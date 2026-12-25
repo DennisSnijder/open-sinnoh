@@ -21,12 +21,12 @@
     <meta property="og:image" content="https://opensinnoh.com/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="OpenSinnoh in beta: the player walking through Twinleaf Town with Charizard following, under the pixel wordmark and the line Pokémon Platinum, rebuilt for the browser." />
+    <meta property="og:image:alt" content="OpenSinnoh in beta: the player and Piplup in Jubilife City at night, street lamps and windows lit, behind the pixel wordmark and the line Pokémon Platinum, rebuilt for the browser." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="OpenSinnoh: Pokémon Platinum in your browser" />
     <meta name="twitter:description" content="A new engine that plays Pokémon Platinum from your own ROM, in your browser, on desktop, phone and tablet." />
     <meta name="twitter:image" content="https://opensinnoh.com/og-image.png" />
-    <meta name="twitter:image:alt" content="OpenSinnoh in beta: the player walking through Twinleaf Town with Charizard following, under the pixel wordmark and the line Pokémon Platinum, rebuilt for the browser." />
+    <meta name="twitter:image:alt" content="OpenSinnoh in beta: the player and Piplup in Jubilife City at night, street lamps and windows lit, behind the pixel wordmark and the line Pokémon Platinum, rebuilt for the browser." />
     <link rel="preload" as="image" href="./shots/montage-poster.webp" fetchpriority="high" />
     <!-- The stored theme before the first paint (the toggle is main.ts; the key is the app's, a legacy pre-rename name). -->
     <script>
@@ -99,7 +99,7 @@
                 "name": "Which ROM do I need?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Pokémon Platinum: the US, European English or German version. Pokémon HeartGold (US) is optional: it adds Johto after the Hall of Fame."
+                  "text": "Pokémon Platinum: the US, European English or German version. That is all you need. Pokémon HeartGold (US) is an optional extra: it adds Johto after the Hall of Fame."
                 }
               },
               {
@@ -107,7 +107,7 @@
                 "name": "Is it finished?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Not yet: it's in beta. The story plays to the credits; the post-game is in progress, and it's still being playtested, so expect rough edges and export your saves. Report bugs on Discord."
+                  "text": "Not yet: it's in beta. The story plays to the credits and on into the post-game, but it's still being playtested, so expect rough edges and export your saves. Report bugs on Discord."
                 }
               },
               {
@@ -116,6 +116,22 @@
                 "acceptedAnswer": {
                   "@type": "Answer",
                   "text": "In your browser, on your device. Export a save file from Options › Data to back it up or move it."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I bring my save from the DS?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "You can import a Platinum save file (.sav or .dsv) in Options › Data. We have only tested this with saves we made ourselves, so keep your original file."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I trade or battle with friends?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. The wireless and online parts of the DS game are not in. Pokémon that evolve by trading can evolve without a trade."
                 }
               },
               {
@@ -138,9 +154,11 @@
 
     <header class="nav wrap">
       <nav aria-label="Sections" class="links">
-        <a href="#engine">The engine</a>
-        <a href="#features">Features</a>
         <a href="#story">The story</a>
+        <a href="#look">The look</a>
+        <a href="#features">Features</a>
+        <a href="#mods">Mods</a>
+        <a href="#engine">The engine</a>
         <a href="#how">Get started</a>
         <a href="#faq">FAQ</a>
       </nav>
@@ -161,10 +179,10 @@
             <p class="runs">Runs right in your browser. No emulator, no download.</p>
             <div class="cta">
               <a class="os-btn primary big" href="https://play.opensinnoh.com" rel="noopener" data-play>Play now<!--icon:right--></a>
-              <a class="os-btn big" href="#engine">About the engine</a>
+              <a class="os-btn big" href="#story">See the game</a>
             </div>
             <p class="small">Free and open source. Your ROM never leaves your device.</p>
-            <p class="small beta-note">Beta: playable to the credits, still being playtested. Expect rough edges, and export your saves. <a href="https://discord.gg/DHKCWq9WkF" rel="noopener">Report bugs on Discord</a></p>
+            <p class="small beta-note">Beta: playable to the credits and beyond, still being playtested. Expect rough edges, and export your saves. <a href="https://discord.gg/DHKCWq9WkF" rel="noopener">Report bugs on Discord</a></p>
           </div>
           <div class="hero-art">
             <div class="devices">
@@ -183,11 +201,174 @@
               </div>
               <div class="phone">
                 <div class="screen">
-                  <img src="./shots/phone.webp" width="390" height="844" alt="OpenSinnoh on a phone: Jubilife City in portrait, Piplup following the player, with the touch controls below." fetchpriority="low" />
+                  <img src="./shots/phone.webp" width="390" height="844" alt="OpenSinnoh on a phone held upright: Route 202 by day, Turtwig following the player, with the touch controls below." fetchpriority="low" />
                 </div>
               </div>
             </div>
           </div>
+        </div>
+      </section>
+
+      <!-- The story: a few moments, to show it is the whole game. -->
+      <section id="story" class="band" aria-labelledby="story-title">
+        <div class="wrap">
+          <div class="head">
+            <p class="kick"><span class="cur"><!--icon:cursor--></span>The story</p>
+            <h2 id="story-title" class="os-title d40">The whole game, to the credits</h2>
+            <p class="lead">Every Gym, Team Galactic, the Distortion World and the Elite Four, with the battles, words and music of your own copy. After the credits the post-game goes on.</p>
+          </div>
+          <ul class="moments">
+            <li><figure class="shot os-win"><figcaption class="os-tab os-tone-world"><span class="t">Spear Pillar</span></figcaption><img src="./shots/spear-pillar.webp" width="640" height="360" loading="lazy" decoding="async" alt="Spear Pillar: Giratina's shadow spreads its wings over Dialga and Palkia." /></figure></li>
+            <li><figure class="shot os-win"><figcaption class="os-tab os-tone-world"><span class="t">Distortion<span class="wide"> World</span></span></figcaption><img src="./shots/distortion.webp" width="640" height="360" loading="lazy" decoding="async" alt="The Distortion World: the camera has turned and the player jumps from a floating platform onto a wall." /></figure></li>
+            <li><figure class="shot os-win"><figcaption class="os-tab os-tone-team"><span class="t">Giratina</span></figcaption><img src="./shots/battle.webp" width="640" height="360" loading="lazy" decoding="async" alt="The battle with Giratina: Garchomp faces Giratina in its Origin Forme." /></figure></li>
+            <li><figure class="shot os-win"><figcaption class="os-tab os-tone-world"><span class="t"><span class="wide">Pokémon </span>League</span></figcaption><img src="./shots/league.webp" width="640" height="360" loading="lazy" decoding="async" alt="The player at the doors of the Pokémon League." /></figure></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- The look: the same moment in the DS look and in Cinematic, compared with a slider (main.ts; half and half without it). -->
+      <section id="look" class="band" aria-labelledby="look-title">
+        <div class="wrap">
+          <div class="head">
+            <p class="kick"><span class="cur"><!--icon:cursor--></span>The look</p>
+            <h2 id="look-title" class="os-title d40">The same Sinnoh, in better light</h2>
+            <p class="lead">The game starts in the look of the DS. Choose Cinematic and lamps light the street, sunlight falls through the leaves and water mirrors what stands beside it. Slide across the picture to compare.</p>
+          </div>
+          <figure class="look os-win">
+            <div class="os-tab os-tone-world"><!--icon:screen--><span class="t">DS and Cinematic</span></div>
+            <div class="cmp" data-compare>
+              <img data-side="cin" src="./shots/look-city-cin.webp" width="1280" height="720" loading="lazy" decoding="async" draggable="false" alt="Jubilife City at night in the Cinematic look: four street lamps and rows of windows light the road and the pavement." />
+              <span class="end">Cinematic</span>
+              <div class="ds">
+                <img data-side="ds" src="./shots/look-city-ds.webp" width="1280" height="720" loading="lazy" decoding="async" draggable="false" alt="The same street in the DS look: an even blue over everything, the lamps unlit." />
+                <span class="end">DS</span>
+              </div>
+              <input type="range" min="0" max="100" value="50" aria-label="How much of the picture is in the DS look" />
+              <span class="bar" aria-hidden="true"><i><!--icon:left--><!--icon:right--></i></span>
+            </div>
+            <div class="scenes os-pick" role="group" aria-label="Place">
+              <button type="button" data-scene="city" aria-pressed="true">City</button>
+              <button type="button" data-scene="harbour" aria-pressed="false">Harbour</button>
+              <button type="button" data-scene="woods" aria-pressed="false">Woods</button>
+            </div>
+            <figcaption class="cap" aria-live="polite">
+              <span data-cap="city">Jubilife City, nine in the evening. Lamps and lit windows light the ground and the walls around them.</span>
+              <span data-cap="harbour" hidden>Canalave City, half past eight in the evening. The harbour lamps light the quay, and the water glints.</span>
+              <span data-cap="woods" hidden>Eterna Forest at noon. The DS lays flat shapes of light over the screen; Cinematic puts the sunlight on the ground.</span>
+            </figcaption>
+          </figure>
+          <ul class="trio">
+            <li><h3>Subtle</h3><p>The step in between: the DS picture with lamplight, colour by the time of day and shadows in their own shape. No blur.</p></li>
+            <li><h3>Angled camera</h3><p>A lower camera that follows you in towns and on routes. It works with every look, and both halves of the picture above use it.</p></li>
+            <li><h3>On slower devices</h3><p>If Cinematic runs slowly, the game takes effects away step by step. Water mirrors on computers only.</p></li>
+          </ul>
+          <p class="note"><!--icon:screen-->All of it is optional. Change it at any time in Options › Device.</p>
+        </div>
+      </section>
+
+      <!-- Features, as one bento grid of windows. -->
+      <section id="features" class="band" aria-labelledby="features-title">
+        <div class="wrap">
+          <div class="head">
+            <p class="kick"><span class="cur"><!--icon:cursor--></span>Features</p>
+            <h2 id="features-title" class="os-title d40">More than the main story</h2>
+            <p class="lead">Contests, the Battle Frontier, the Underground and the town extras are in. So are menus and shortcuts the DS never had, for those who want them.</p>
+          </div>
+          <ul class="bento">
+            <li class="b-compare">
+              <figure class="os-win">
+                <figcaption class="os-tab os-tone-team"><!--icon:menu--><span class="t">Menus</span></figcaption>
+                <div class="pair">
+                  <div class="side">
+                    <img src="./shots/menu-original.webp" width="800" height="600" loading="lazy" decoding="async" alt="The party in the Original menus, as on the DS: six blue panels, Empoleon first." />
+                    <p class="lbl">Original</p>
+                  </div>
+                  <div class="side">
+                    <img src="./shots/menu-modern.webp" width="960" height="540" loading="lazy" decoding="async" alt="The same party in the Modern menus: the list on the left, a large Empoleon in the middle, and its stats, ability, item and moves on the right." />
+                    <p class="lbl">Modern</p>
+                  </div>
+                </div>
+                <p class="cap">The same party twice. The Modern menus fill the screen and show more at once, for the party, bag, summary, PC and Pokédex. You start with the Original ones; switch in Options › Device.</p>
+              </figure>
+            </li>
+            <li class="b-text os-win">
+              <h3 class="os-tab os-tone-items"><!--icon:clock--><span class="t">Quality of life</span></h3>
+              <p>Fast-forward up to 8×, auto-run, an item wheel, EV and IV view, a suspend point, remapping and zoom. All optional.</p>
+            </li>
+            <li class="b-text os-win">
+              <h3 class="os-tab os-tone-world"><!--icon:screen--><span class="t">Any device</span></h3>
+              <p>Desktop, tablet or phone, upright or on its side, with touch controls, keys or a gamepad. On iPhone and Android you can add it to your home screen.</p>
+            </li>
+            <li class="b-shot"><figure class="shot os-win"><figcaption class="os-tab os-tone-team"><span class="t">Contests</span></figcaption><img src="./shots/contest.webp" width="640" height="360" loading="lazy" decoding="async" alt="A Contest's Dance Competition: Pikachu dances in front in its accessories, three Pokémon behind it, with the word Excellent and the four step buttons." /><p>Visual, dance and acting rounds.</p></figure></li>
+            <li class="b-shot"><figure class="shot os-win"><figcaption class="os-tab os-tone-team"><span class="t"><span class="wide">Battle </span>Frontier</span></figcaption><img src="./shots/frontier.webp" width="640" height="360" loading="lazy" decoding="async" alt="The Battle Tower: the VS banner with Palmer, the Tower Tycoon, before his battle." /><p>All five facilities and their Brains.</p></figure></li>
+            <li class="b-shot"><figure class="shot os-win"><figcaption class="os-tab os-tone-world"><span class="t">Underground</span></figcaption><img src="./shots/underground.webp" width="640" height="360" loading="lazy" decoding="async" alt="The Underground: the player has stepped on a leaf trap, with leaves blowing across the tunnel." /><p>Treasure, traps and secret bases.</p></figure></li>
+            <li class="b-shot"><figure class="shot os-win"><figcaption class="os-tab os-tone-items"><span class="t">Game Corner</span></figcaption><img src="./shots/game-corner.webp" width="640" height="360" loading="lazy" decoding="async" alt="A Game Corner slot machine in a bonus round, with Clefairy under the full moon above the reels." /><p>Slots with the DS's odds.</p></figure></li>
+            <li class="b-wide b-johto">
+              <div class="os-win">
+                <h3 class="os-tab os-tone-world"><!--icon:ship--><span class="t">Johto, if you like</span></h3>
+                <div class="split">
+                  <img src="./shots/johto.webp" width="640" height="360" loading="lazy" decoding="async" alt="The Lake of Rage in Johto: the player surfs towards the red Gyarados, which is mirrored in the water." />
+                  <p>Add your own HeartGold (US) ROM and, after the Hall of Fame, a sailor in Canalave City takes you to Johto. Seven Gyms so far; the rest is still being built. Sinnoh needs none of it.</p>
+                </div>
+              </div>
+            </li>
+            <li class="b-wide os-win">
+              <h3 class="os-tab os-tone-system"><!--icon:plus--><span class="t">And also</span></h3>
+              <p class="inline">Seals and Ball Capsules · the Villa · TV broadcasts · the Pokétch · Vs. Seeker · the Day Care · swarms and the Poké Radar · Mystery Gift · Mail · HM cut-ins · the shiny sparkle · following Pokémon (more of them with HeartGold's sprites, from your own ROM) · save import and export · screen-reader support</p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Mods, led by Aurora Isle, the island that comes with the game. -->
+      <section id="mods" class="band" aria-labelledby="mods-title">
+        <div class="wrap">
+          <div class="head">
+            <p class="kick"><span class="cur"><!--icon:cursor--></span>Mods</p>
+            <h2 id="mods-title" class="os-title d40">An island Sinnoh never had</h2>
+            <p class="lead">Mods can add new places and stories to the game. Aurora Isle is one we made, and it comes with OpenSinnoh.</p>
+          </div>
+          <div class="isle">
+            <figure class="shot os-win"><figcaption class="os-tab os-tone-world"><!--icon:pin--><span class="t">Aurora Isle</span></figcaption><img src="./shots/aurora-lamp.webp" width="1280" height="720" loading="lazy" decoding="async" alt="Aurora Isle at night: a lit lighthouse on a snowy cliff above the sea, with green northern lights across the sky." /></figure>
+            <div class="isle-copy">
+              <p>A boat from Canalave City sails to a snowy island. Its great lamp has been dark for years. Find out why, and light it again.</p>
+              <p>The land, the models, the weather and the quest are our own work.</p>
+              <ul class="facts">
+                <li><!--icon:file--><span>Needs only your Platinum ROM.</span></li>
+                <li><!--icon:mods--><span>Off until you turn it on, under Mods in Options › Data.</span></li>
+              </ul>
+            </div>
+          </div>
+          <ul class="moments three">
+            <li><figure class="shot os-win"><img src="./shots/aurora-pier.webp" width="640" height="360" loading="lazy" decoding="async" alt="The island's shore by day: a pier with the boat, and two tents around a campfire in the snow." /><figcaption>The landing</figcaption></figure></li>
+            <li><figure class="shot os-win"><img src="./shots/aurora-cave.webp" width="640" height="360" loading="lazy" decoding="async" alt="An ice cave with the ribs of an old wooden ship and a small lamp beside the player." /><figcaption>The ice cave</figcaption></figure></li>
+            <li><figure class="shot os-win"><img src="./shots/aurora-dark.webp" width="640" height="360" loading="lazy" decoding="async" alt="The lighthouse before the quest: dark, under a grey sky with falling snow." /><figcaption>The dark lamp</figcaption></figure></li>
+          </ul>
+          <ul class="steps mod-facts">
+            <li class="os-win">
+              <h3>What a mod can add</h3>
+              <ul>
+                <li>Places, people, quests and weather</li>
+                <li>Pokémon, moves, abilities and types</li>
+                <li>Items, trainers and battle arenas</li>
+                <li>Its own scripts and Pokétch apps</li>
+              </ul>
+            </li>
+            <li class="os-win">
+              <h3>Playing with mods</h3>
+              <ul>
+                <li>Install or update a mod from a .zip file</li>
+                <li>Switch mods on and off, and set their order</li>
+                <li>The save from before a change is kept</li>
+                <li>If a mod breaks the game, start without mods</li>
+              </ul>
+            </li>
+            <li class="os-win">
+              <h3>Making one</h3>
+              <p>A mod is a folder of plain files and TypeScript scripts, built with our command-line tools. There is no mod editor yet.</p>
+              <a class="os-btn" href="https://github.com/DennisSnijder/open-sinnoh/blob/main/docs/modding.md" rel="noopener">Read the modding guide<!--icon:right--></a>
+            </li>
+          </ul>
         </div>
       </section>
 
@@ -249,75 +430,6 @@
         </div>
       </section>
 
-      <!-- Features and what the open engine makes possible, as one bento grid of windows. -->
-      <section id="features" class="band" aria-labelledby="features-title">
-        <div class="wrap">
-          <div class="head">
-            <p class="kick"><span class="cur"><!--icon:cursor--></span>Features</p>
-            <h2 id="features-title" class="os-title d40">More than the main story</h2>
-            <p class="lead">Contests, the Battle Frontier, the Underground and the town extras are all in. If you like, the game can look better than it did on a DS.</p>
-          </div>
-          <ul class="bento">
-            <li class="b-compare">
-              <figure class="os-win">
-                <figcaption class="os-tab os-tone-world"><!--icon:screen--><span class="t">Visual style</span></figcaption>
-                <div class="pair">
-                  <div class="side">
-                    <img src="./shots/compare-ds.webp" width="960" height="540" loading="lazy" decoding="async" alt="Valley Windworks at 6 pm in the DS look: the player and a following Turtwig on the path between the windmills, seen from the DS camera." />
-                    <p class="lbl">DS</p>
-                  </div>
-                  <div class="side">
-                    <img src="./shots/compare-cinematic.webp" width="960" height="540" loading="lazy" decoding="async" alt="The same moment in the Cinematic style with the angled camera: warm evening light, long shadows, lit windows, and the edges of the frame softly out of focus." />
-                    <p class="lbl">Cinematic<span class="plus"> + angled camera</span></p>
-                  </div>
-                </div>
-                <p class="cap">The same moment twice. Cinematic adds depth of field, bloom, evening light and long shadows; the angled camera looks along the path. Both are optional, in Options › Device.</p>
-              </figure>
-            </li>
-            <li class="b-text os-win">
-              <h3 class="os-tab os-tone-items"><!--icon:clock--><span class="t">Quality of life</span></h3>
-              <p>Fast-forward up to 8×, auto-run, an item wheel, EV and IV view, a suspend point, remapping and zoom. All optional.</p>
-            </li>
-            <li class="b-text os-win">
-              <h3 class="os-tab os-tone-system"><!--icon:mods--><span class="t">Mods</span></h3>
-              <p>A mod is a small pack that patches the game's records and scripts. A demo mod comes with the game, in Options › Data. No mod editor yet.</p>
-            </li>
-            <li class="b-shot"><figure class="shot os-win"><figcaption class="os-tab os-tone-team"><span class="t">Contests</span></figcaption><img src="./shots/contest.webp" width="640" height="360" loading="lazy" decoding="async" alt="A Contest's Dance Competition: four Pokémon in their dress-up accessories on the stage." /><p>Visual, dance and acting rounds.</p></figure></li>
-            <li class="b-shot"><figure class="shot os-win"><figcaption class="os-tab os-tone-team"><span class="t"><span class="wide">Battle </span>Frontier</span></figcaption><img src="./shots/frontier.webp" width="640" height="360" loading="lazy" decoding="async" alt="The Battle Tower: the VS banner with Palmer, the Tower Tycoon, before his battle." /><p>All five facilities and their Brains.</p></figure></li>
-            <li class="b-shot"><figure class="shot os-win"><figcaption class="os-tab os-tone-world"><span class="t">Underground</span></figcaption><img src="./shots/underground.webp" width="640" height="360" loading="lazy" decoding="async" alt="The Underground: the player has stepped on a leaf trap, with leaves blowing across the tunnel." /><p>Treasure, traps and secret bases.</p></figure></li>
-            <li class="b-shot"><figure class="shot os-win"><figcaption class="os-tab os-tone-items"><span class="t">Game Corner</span></figcaption><img src="./shots/game-corner.webp" width="640" height="360" loading="lazy" decoding="async" alt="A Game Corner slot machine in a bonus round, with Clefairy under the full moon above the reels." /><p>Slots with the DS's odds.</p></figure></li>
-            <li class="b-wide os-win">
-              <h3 class="os-tab os-tone-system"><!--icon:plus--><span class="t">And also</span></h3>
-              <p class="inline">Seals and Ball Capsules · the Villa · TV broadcasts · Vs. Seeker · HM cut-ins · the shiny sparkle · following Pokémon (HeartGold's sprites as an add-on, from your own ROM) · touch controls · save import and export · screen-reader support</p>
-            </li>
-            <li class="b-text os-win">
-              <h3 class="os-tab os-tone-world"><!--icon:screen--><span class="t">Any device</span></h3>
-              <p>Desktop, tablet or phone, in portrait or landscape. Installable on iPhone and Android.</p>
-            </li>
-            <li class="b-text os-win">
-              <h3 class="os-tab os-tone-team"><!--icon:star--><span class="t">Fork it</span></h3>
-              <p>MIT-licensed. Fork it and take it somewhere new. Start with the <a href="https://github.com/DennisSnijder/open-sinnoh/blob/main/CONTRIBUTING.md" rel="noopener">contributing guide</a>.</p>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <!-- The story: a few moments, to show it is the whole game. -->
-      <section id="story" class="band" aria-labelledby="story-title">
-        <div class="wrap">
-          <div class="head">
-            <p class="kick"><span class="cur"><!--icon:cursor--></span>The story</p>
-            <h2 id="story-title" class="os-title d40">The whole game, to the credits</h2>
-          </div>
-          <ul class="moments">
-            <li><figure class="shot os-win"><figcaption class="os-tab os-tone-world"><span class="t">Spear Pillar</span></figcaption><img src="./shots/spear-pillar.webp" width="640" height="360" loading="lazy" decoding="async" alt="Spear Pillar: Giratina's shadow spreads its wings over Dialga and Palkia." /></figure></li>
-            <li><figure class="shot os-win"><figcaption class="os-tab os-tone-world"><span class="t">Distortion<span class="wide"> World</span></span></figcaption><img src="./shots/distortion.webp" width="640" height="360" loading="lazy" decoding="async" alt="The Distortion World: floating platforms and sideways trees against a deep blue void." /></figure></li>
-            <li><figure class="shot os-win"><figcaption class="os-tab os-tone-team"><span class="t">Giratina</span></figcaption><img src="./shots/battle.webp" width="640" height="360" loading="lazy" decoding="async" alt="The battle with Giratina: Garchomp faces Giratina in its Origin Forme." /></figure></li>
-            <li><figure class="shot os-win"><figcaption class="os-tab os-tone-world"><span class="t"><span class="wide">Pokémon </span>League</span></figcaption><img src="./shots/league.webp" width="640" height="360" loading="lazy" decoding="async" alt="The player at the entrance of the Pokémon League." /></figure></li>
-          </ul>
-        </div>
-      </section>
-
       <!-- How it works: three steps and the privacy promise. -->
       <section id="how" class="band" aria-labelledby="how-title">
         <div class="wrap">
@@ -340,7 +452,7 @@
             <li class="os-win">
               <span class="n os-num">03</span>
               <h3>Play</h3>
-              <p>The import takes about 15 seconds. After that it starts offline.</p>
+              <p>The import takes about 15 seconds on a computer, longer on a phone. After that the game starts offline.</p>
               <div class="mini-prog" aria-hidden="true"><span class="cells"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="os-num">100%</span></div>
             </li>
           </ol>
@@ -354,7 +466,7 @@
           <div class="oss os-win">
             <h2 class="os-tab os-tone-system"><!--icon:star--><span class="t">Open source</span></h2>
             <div class="oss-body">
-              <p class="big-line">The engine is MIT-licensed. Read the code, report issues and contribute on GitHub.</p>
+              <p class="big-line">The engine is MIT-licensed. Read the code, report issues, or fork it and take it somewhere new. Start with the <a href="https://github.com/DennisSnijder/open-sinnoh/blob/main/CONTRIBUTING.md" rel="noopener">contributing guide</a>.</p>
               <div class="cta">
                 <a class="os-btn big" href="https://github.com/DennisSnijder/open-sinnoh" rel="noopener">View on GitHub<!--icon:right--></a>
               </div>
@@ -386,15 +498,23 @@
             </details>
             <details>
               <summary><span class="cur"><!--icon:cursor--></span>Which ROM do I need?</summary>
-              <p>Pokémon Platinum: the US, European English or German version. Pokémon HeartGold (US) is optional: it adds Johto after the Hall of Fame.</p>
+              <p>Pokémon Platinum: the US, European English or German version. That is all you need. Pokémon HeartGold (US) is an optional extra: it adds Johto after the Hall of Fame.</p>
             </details>
             <details>
               <summary><span class="cur"><!--icon:cursor--></span>Is it finished?</summary>
-              <p>Not yet: it's in beta. The story plays to the credits; the post-game is in progress, and it's still being playtested, so expect rough edges and export your saves. <a href="https://discord.gg/DHKCWq9WkF" rel="noopener">Report bugs on Discord</a>.</p>
+              <p>Not yet: it's in beta. The story plays to the credits and on into the post-game, but it's still being playtested, so expect rough edges and export your saves. <a href="https://discord.gg/DHKCWq9WkF" rel="noopener">Report bugs on Discord</a>.</p>
             </details>
             <details>
               <summary><span class="cur"><!--icon:cursor--></span>Where are my saves?</summary>
               <p>In your browser, on your device. Export a save file from Options › Data to back it up or move it.</p>
+            </details>
+            <details>
+              <summary><span class="cur"><!--icon:cursor--></span>Can I bring my save from the DS?</summary>
+              <p>You can import a Platinum save file (.sav or .dsv) in Options › Data. We have only tested this with saves we made ourselves, so keep your original file.</p>
+            </details>
+            <details>
+              <summary><span class="cur"><!--icon:cursor--></span>Can I trade or battle with friends?</summary>
+              <p>No. The wireless and online parts of the DS game are not in. Pokémon that evolve by trading can evolve without a trade.</p>
             </details>
             <details>
               <summary><span class="cur"><!--icon:cursor--></span>Does it send anything?</summary>

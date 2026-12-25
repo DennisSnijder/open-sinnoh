@@ -14,7 +14,7 @@ pnpm site:preview  # the build, http://localhost:5181
   logo mark, kept there as a third-party mark, not in the pixel icon set); the token sheet and the
   device bezels come from `tokensCss` and `nineSlice` as the CSS module `virtual:os-tokens.css`.
 - `src/site.css` lays the page out; colours, frames, buttons, title tabs and rows are the design system's.
-- `src/main.ts` is the only script (about 2 kB gzip): the theme pick, the gameplay video's play and pause, the
+- `src/main.ts` is the only script (about 3 kB gzip): the theme pick, the gameplay video's play and pause, the DS and Cinematic comparison, the
   whole-pixel snap, and `src/analytics.ts`: anonymous, cookieless visit counting with PostHog EU (the page view,
   Play now, Discord; only on opensinnoh.com, nothing under Do Not Track or Global Privacy Control).
 - `public/`: the favicons and the link card (a gameplay frame, see Screenshots), written by `pnpm brand:assets` (`tools/brand-assets.ts`).
@@ -28,41 +28,46 @@ content in the repository (`docs/decisions.md`, 2026-10-18, "Landing page may sh
 captured from OpenSinnoh running on legally dumped ROMs, compressed for the web, and live only here in
 `site/shots/`. No extracted asset files, no audio, no ROM data, never a ROM.
 
-Captured 2026-10-18 (`phone.webp` again on 2026-10-18 for the centred Select and Start: a fresh game warped to Jubilife City 172,765 with a level 12 Piplup, two steps right) with temporary Playwright specs against the browser-test build, in replay mode (seed 1, clock
-12:00), the HUD buttons hidden on the desktop captures. Desktop stills are 1280 × 720 at DPR 2, cropped where noted and
-scaled down to WebP (quality 82). "Add-on" means the HeartGold (US) follower import.
+Captured 2026-12-25 from v0.27.0-beta (the four marked "October" are from 2026-10-18; those screens have not changed)
+with temporary Playwright scripts against a local build, in replay mode (seed 1), the HUD buttons hidden on the desktop
+captures. Desktop stills are 1280 × 720 at DPR 2, scaled down to WebP (quality 76 to 84). "Cinematic" is VISUAL STYLE
+Cinematic, "angled" the ANGLED CAMERA (`openSinnohEnhanced('cinematic,follow')`; `'follow'` is the DS look with that camera).
+Followers are Platinum's own walking sets.
 
 | File | Source scene | Capture |
 |---|---|---|
-| `montage.webm` (1.31 MB), `montage.mp4` (1.46 MB) | The hero walk montage, 14.3 s, 9 hard cuts, no audio (cuts below) | 1280 × 720, one frame per game tick, 30 fps |
-| `montage-poster.webp` | The montage's frame 12: Charizard following in Twinleaf Town | desktop, 2560 → 1280 |
-| `phone.webp` | Jubilife City on a phone, Piplup following, the touch controls | phone 390 × 844 DPR 3, → 390 wide |
-| `spear-pillar.webp` | Spear Pillar: Giratina's shadow over Dialga and Palkia (story replay `m5-spear-pillar-barry`) | desktop, → 640 wide |
-| `distortion.webp` | Distortion World B1F | desktop, → 640 wide |
-| `battle.webp` | The battle with Giratina (replay `dw-giratina-room`) | desktop, crop 1600 × 900, → 640 wide |
-| `league.webp` | The Pokémon League's entrance | desktop, → 640 wide |
-| `compare-ds.webp` | Valley Windworks (outside, warp 241, 661, one step up) at 18:00, a level 20 Turtwig following, the DS look (captured 2026-10-24) | desktop, → 960 wide |
-| `compare-cinematic.webp` | The same moment with VISUAL STYLE Cinematic and the ANGLED CAMERA (`openSinnohEnhanced`, the cinematic preset with `camera: 'follow'`) | desktop, → 960 wide |
-| `contest.webp` | The Dance Competition, the dancers in their visual-round outfits (replay `sys-contest-normal-cool`) | desktop, crop 1280 × 720 at 0, 320, → 640 wide |
-| `frontier.webp` | Palmer's Frontier Brain cut-in at the Battle Tower (replay `sys-tower-palmer`) | desktop, crop 1792 × 1008 at 384, 216, → 640 wide |
-| `underground.webp` | A leaf trap in the Underground (replay `sys-underground-trap`) | desktop, → 640 wide |
-| `game-corner.webp` | A Game Corner slot machine in a bonus round (replay `sys-game-corner-slots`) | desktop, → 640 wide |
+| `montage.webm` (1.41 MB), `montage.mp4` (1.46 MB) | The hero video, 15.7 s, 7 cuts, no audio (cuts below) | 1280 × 720, one frame per game tick on a held clock, 30 fps |
+| `montage-poster.webp` | The video's first street in Cinematic: Jubilife City, 21:00, Piplup following | the recording's frame 4, 1280 wide |
+| `phone.webp` | Route 202 on a phone at 10:00, Turtwig following, the DS look, the touch controls | phone 390 × 844 DPR 3, → 390 wide |
+| `look-city-ds.webp`, `look-city-cin.webp` | Jubilife City (warp 173, 751, two steps up) at 21:00, Piplup following; the DS look and Cinematic, both angled, the clock held between the two | → 1280 wide |
+| `look-harbour-ds.webp`, `look-harbour-cin.webp` | Canalave City (warp 42, 751, up) at 20:30, Empoleon following; as above | → 1280 wide |
+| `look-woods-ds.webp`, `look-woods-cin.webp` | Eterna Forest (warp 26, 80, up) at 12:00, Turtwig following; as above | → 1280 wide |
+| `spear-pillar.webp` (October) | Spear Pillar: Giratina's shadow over Dialga and Palkia (story replay `m5-spear-pillar-barry`) | → 640 wide |
+| `distortion.webp` | Distortion World B1F, the jump onto the west wall (replay `dw-b1f`, then left) | → 640 wide |
+| `battle.webp` (October) | The battle with Giratina (replay `dw-giratina-room`) | crop 1600 × 900, → 640 wide |
+| `league.webp` | The Pokémon League's doors (warp 847, 560) | → 640 wide |
+| `menu-original.webp`, `menu-modern.webp` | One party of six in Options › Device › Menus Original and Modern, in normal play | Original cropped to the DS screen, → 800 wide; Modern → 960 wide |
+| `contest.webp` | The Dance Competition, the dancers in their outfits (replay `sys-contest-normal-cool`, into the song) | → 640 wide |
+| `frontier.webp` (October) | Palmer's Frontier Brain cut-in at the Battle Tower (replay `sys-tower-palmer`) | crop 1792 × 1008 at 384, 216, → 640 wide |
+| `underground.webp` | A leaf trap in the Underground (replay `sys-underground-trap`) | → 640 wide |
+| `game-corner.webp` (October) | A Game Corner slot machine in a bonus round (replay `sys-game-corner-slots`) | → 640 wide |
+| `johto.webp` | The Lake of Rage in the Johto expansion (HeartGold (US) add-on; warp 525, 74, surfing), Cinematic, angled | → 640 wide |
+| `aurora-lamp.webp` | Aurora Isle, the lamp lit (`ISLE_LIT` 63, 50) at 22:00, Cinematic. The island is our own art; the player and the interface are the game's | → 1280 wide |
+| `aurora-pier.webp`, `aurora-cave.webp`, `aurora-dark.webp` | Aurora Isle: the landing by day (`ISLE_LIT` 65, 83), the ice cave (`CAVE` 24, 8), the lighthouse before the quest (`ISLE` 63, 50, 22:00), Cinematic | → 640 wide |
 
-The montage's cuts, in order (the last cuts back to the first when it loops):
+The video's cuts, in order (the last cuts back to the first when it loops):
 
-| # | Time | Place | Follower |
+| # | Time | Place | Look |
 |---|---|---|---|
-| 1 | 0.0–1.8 s | Twinleaf Town, walking left | Charizard (add-on) |
-| 2 | 1.8–3.4 s | Route 201, through the tall grass | Piplup (Platinum's own) |
-| 3 | 3.4–5.0 s | Jubilife City, down the street | Giratina, Origin Forme (add-on) |
-| 4 | 5.0–6.6 s | Hearthome City plaza | Shiny Gyarados (add-on) |
-| 5 | 6.6–8.2 s | Route 216 in falling snow | Female Pikachu (add-on) |
-| 6 | 8.2–9.6 s | Mt. Coronet 1F | Lucario (add-on) |
-| 7 | 9.6–11.4 s | Distortion World B1F, the camera swings and the player jumps onto a wall | none (no followers there) |
-| 8 | 11.4–12.9 s | The battle with Giratina (replay `dw-giratina-room`) | (battle) |
-| 9 | 12.9–14.3 s | The Pokémon League's plaza | Garchomp (add-on) |
+| 1 | 0.0–3.3 s | Jubilife City at 21:00, walking up the street with Piplup; a line wipes from the DS look to Cinematic (0.8–1.9 s, two recordings of the same steps) | DS, then Cinematic; angled |
+| 2 | 3.3–4.9 s | Route 202 by day, over the ledge with Turtwig | DS |
+| 3 | 4.9–7.0 s | Cynthia's VS cut-in in the Champion's room | DS |
+| 4 | 7.0–8.9 s | Infernape's Flamethrower in that battle | DS |
+| 5 | 8.9–10.5 s | Eterna Forest at noon with Turtwig | Cinematic, angled |
+| 6 | 10.5–12.5 s | Distortion World B1F, the camera turns and the player jumps onto a wall | DS |
+| 7 | 12.5–15.7 s | Aurora Isle at night, up the stairs to the lit lighthouse | Cinematic |
 
-`public/og-image.png`, the link card, is `montage-poster.webp` at ×1 (cropped to 1200 × 630 from x 0, y 76) under our
+`public/og-image.png`, the link card, is `montage-poster.webp` at ×1 (cropped to 1200 × 630 from x 0, y 40) under our
 wordmark, Beta badge and line, written by `pnpm brand:assets` (it needs `pngquant`: `brew install pngquant`). The
 favicons are our own art, not game content. The app's card (`public/og-image.png` at the repository root) stays brand
 only.

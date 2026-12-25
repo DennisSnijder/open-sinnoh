@@ -229,8 +229,8 @@ try {
     c.height = H;
     const g = c.getContext('2d')!;
     g.imageSmoothingEnabled = false;
-    // The frame at ×1 (no resampling): from x 0, below the area sign, so the player and Charizard sit near the centre.
-    g.drawImage(img, 0, 76, W, H, 0, 0, W, H);
+    // The frame at ×1 (no resampling): from x 0, y 40, so the player stands above the wordmark with the street lamps in view.
+    g.drawImage(img, 0, 40, W, H, 0, 0, W, H);
     // The fade behind the brand: the page's near-black, from clear to almost solid.
     const [r, gr, b] = [1, 3, 5].map((i) => parseInt(d.bg.slice(i, i + 2), 16));
     const fade = g.createLinearGradient(0, 300, 0, 440);

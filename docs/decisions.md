@@ -1173,7 +1173,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **The credits end with one OpenSinnoh card** after the game's credits (non-affiliation line and
   contributors).
 - **The landing page** (`site/`) is its own workspace package built from the design system at build time
-  (inline SVG art, CSS tokens, about 1 kB of script).
+  (inline SVG art, CSS tokens, about 3 kB of script). It shows the game before it explains the engine: the story, the look,
+  the features, the mods, then how it works. Johto and mods are named as optional extras. The DS and Cinematic comparison is
+  two stills under one range input, both with the angled camera, so only the look differs.
 
 ## Quality-of-life options
 
