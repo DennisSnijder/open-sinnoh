@@ -25,7 +25,8 @@ export type WorkletMessage =
   | { type: 'player'; record: SoundPlayer }
   | { type: 'waves'; id: string; data: ArrayBuffer }
   | { type: 'command'; command: AudioCommand }
-  | { type: 'output'; volume: number; mono: boolean }
+  /** `silent`: the output is muted, so nothing needs mixing. */
+  | { type: 'output'; silent: boolean; mono: boolean }
   /** The game's speed (fast-forward): the sequencer runs this many times faster, at the same pitch. */
   | { type: 'speed'; speed: number }
   | { type: 'status' };
@@ -99,7 +100,7 @@ class OpenSinnohSynth extends AudioWorkletProcessor {
         this.waves.set(m.id, readWaveArchive(new Uint8Array(m.data)));
         return;
       case 'output':
-        this.engine.gain = m.volume;
+        this.engine.gain = m.silent ? 0 : 1;
         this.mono = m.mono;
         return;
       case 'speed':
