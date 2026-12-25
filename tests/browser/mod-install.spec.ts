@@ -52,7 +52,8 @@ test('installs a mod from a .zip, turns it on and removes it', async ({ page }) 
   const hero = readPack('fixture').registries.sprites!.find((r) => r.id === 'fixture:SPRITE_HERO')!;
   const png = encodePng(16, 16, Uint8Array.from({ length: 1024 }, (_, i) => (i * 37) % 251));
   png.fill(0, 50, 120);
-  const { 'patches.json': _, ...plain } = modFiles();
+  const plain = modFiles();
+  delete plain['patches.json'];
   await install(page, modZip({ ...plain, 'data.json': strToU8(JSON.stringify({ sprites: [{ ...hero, atlas: 'lantern-folk:hero.png' }] })), 'hero.png': png }));
   await expect(status(page)).toContainText('The mod was not installed. hero.png: the picture is damaged and cannot be read.');
   expect(await rows(page)).not.toContain('mod/lantern-folk');
