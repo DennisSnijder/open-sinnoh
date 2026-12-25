@@ -56,7 +56,8 @@ export async function playJohto(file: string, seed: number) {
  * soak, which plays all of it. Without `own` the gate only refuses a stub the chain does not list.
  */
 export function expectJohtoStubs(game: Game, chain: readonly string[], own?: readonly string[]): void {
-  const met = game.log.report().map((s) => s.key).sort();
+  // Which moves a foe picks depends on the seed: a move animation's known gap (docs/research/move-animations.md) is no script stub.
+  const met = game.log.report().map((s) => s.key).filter((key) => key !== 'anim:shake-bg:base').sort();
   if (SOAK || own) expect(met).toEqual(SOAK ? chain : own);
   else expect(met.filter((key) => !chain.includes(key))).toEqual([]);
 }

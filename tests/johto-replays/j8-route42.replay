@@ -1,5 +1,12 @@
 from j7-mineral.replay
 # Johto J8 (docs/research/johto-expansion.md): from Olivine back through Ecruteak and over Route 42, with the hiker's Strength and Suicune, to Mahogany Town.
+# Route 39's Trainers walk about: whom the way down met depends on the seed.
+set flag hgss:flag/1399 true
+set flag hgss:flag/1404 true
+set flag hgss:flag/1405 true
+set flag hgss:flag/1749 true
+# The Togepi Egg gets cycles, as in j6-route36.
+set state party[4].friendship 40
 +0 wild flee
 +0 press down
 until position 8 18 1200
@@ -54,12 +61,6 @@ until position 270 212 1200
 +0 release left
 advance text 6000
 +0 press up
-until message 1200
-+0 release up
-advance text 6000
-battle auto 90000
-advance text 6000
-+0 press up
 until position 270 195 1200
 +0 release up
 advance text 6000
@@ -96,11 +97,11 @@ until position 323 167 1200
 +0 release right
 advance text 6000
 +0 press down
-until position 323 168 1200
+until position 323 169 1200
 +0 release down
 advance text 6000
 +0 press right
-until position 350 168 1200
+until position 350 169 1200
 +0 release right
 advance text 6000
 +0 press up
@@ -219,6 +220,7 @@ until yesno 600
 +1 release a
 advance text 1200
 until idle 1200
+# a Trainer who looks two ways
 +0 press up
 until position 473 174 1200
 +0 release up
@@ -229,30 +231,39 @@ until message 1200
 advance text 6000
 battle auto 90000
 advance text 6000
++0 press down
+until position 495 176 1200
++0 release down
+advance text 6000
 +0 press right
-until message 1200
+until position 498 176 1200
 +0 release right
+advance text 6000
++0 press down
+until position 498 177 1200
++0 release down
+until message 6000
 advance text 6000
 battle auto 90000
 advance text 6000
++0 press up
+until position 498 175 1200
++0 release up
+advance text 6000
 +0 press right
-until position 511 174 1200
+until position 511 175 1200
 +0 release right
 advance text 6000
 +0 press right
 until state player.zone "hgss:MAP_MAHOGANY" 1200
 +0 release right
 advance text 6000
-+0 press down
-until position 512 175 1200
-+0 release down
-advance text 6000
 +0 press right
-until position 522 175 1200
+until position 521 175 1200
 +0 release right
 advance text 6000
 +0 press down
-until position 522 177 1200
+until position 521 177 1200
 +0 release down
 advance text 6000
 +0 press right

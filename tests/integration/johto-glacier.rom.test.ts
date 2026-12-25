@@ -20,7 +20,9 @@ import { JOHTO_ROMS } from '../johto-rom.ts';
 import { SEEDS } from '../soak.ts';
 
 /** The stubs on J8's path: J7's, and the hideout's own second grunt, added while the first still stands there. */
-const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490', 'duplicate-local-id'];
+const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490'];
+/** The alarm of the hideout's Persian sends its second grunt in twice. */
+const HIDEOUT_STUBS = [...STUBS, 'duplicate-local-id'];
 /** What J8 opens. */
 const ZONES = /^hgss:MAP_(ROUTE_4[23]($|_)|MOUNT_MORTAR|MAHOGANY(?!_POKECENTER_B1F)|LAKE_OF_RAGE|TEAM_ROCKET_HEADQUARTERS|WHIRL_ISLANDS?)/;
 /**
@@ -63,7 +65,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J8: Mahogany, the Lake of Rage, Team Rocket\
         console.log(`${file} seed ${seed}: ${result.ticks} ticks, ${result.assertions} asserts; battles ${battles.map((b) => b.levels.join('/')).join(', ')}; stubs ${game.log.report().map((s) => `${s.key}×${s.count}`).join(', ')}`);
         expect(result.error).toBeUndefined();
         expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
-        expectJohtoStubs(game, STUBS);
+        expectJohtoStubs(game, /j8-(route42|lake)/.test(file) ? STUBS : HIDEOUT_STUBS);
         expect(game.state.badges.includes(GLACIER)).toBe(file === 'j8-glacier.replay');
       }, 900_000);
 
@@ -166,7 +168,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J8: Mahogany, the Lake of Rage, Team Rocket\
       const { talked, stuck } = talkSweep(game, ZONES, battles);
       console.log(`J8 talk sweep after ${file}: ${talked} scripts; stubs ${game.log.report().map((s) => `${s.key}×${s.count}`).join(', ')}`);
       expect(stuck).toEqual([]);
-      expect(game.log.report().map((s) => s.key).filter((k) => !STUBS.includes(k))).toEqual([]);
+      expect(game.log.report().map((s) => s.key).filter((k) => !HIDEOUT_STUBS.includes(k))).toEqual([]);
     }
   }, 900_000);
 });

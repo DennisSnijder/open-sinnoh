@@ -63,7 +63,8 @@ until state player.zone "hgss:MAP_MAHOGANY" 1200
 +0 release down
 advance text 6000
 +0 press down
-+126 release down
+until position 524 174 1200
++0 release down
 advance text 6000
 +0 press right
 until position 525 174 1200

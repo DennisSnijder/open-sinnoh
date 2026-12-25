@@ -1,5 +1,7 @@
 from j8-rockets.replay
 # Johto J8: Mahogany's Gym: the ice, a block pushed fast against the next one and another over to the far side, Skier Jill, and Pryce.
+# Someone with an answer to ice, for Pryce.
+party 2 platinum:SPECIES_LUCARIO 82 platinum:MOVE_AURA_SPHERE platinum:MOVE_DARK_PULSE platinum:MOVE_FLASH_CANNON
 +0 evolve cancel
 +0 wild flee
 +0 press down
