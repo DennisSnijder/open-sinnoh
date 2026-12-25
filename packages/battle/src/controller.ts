@@ -39,6 +39,7 @@ import { barColor, canEscape, EXP_PIXELS, gaugeFrame, gaugeCells, gaugeTemp, HP_
 import { CAUGHT, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './catch.ts';
 import { BattleText, plainText, type PartyString, type Who } from './messages.ts';
 import { ESCAPE_MOVE, Lcrng, PASS_MOVE, pauseEndEffects, simData, simOwners, simSet, type SimData, type SimGameType } from './sim/dex.ts';
+import { FORCE_OUT, trapper } from './sim/flee.ts';
 import { BATTLE_TYPE, BATTLE_TYPE_AI_PARTNER, BATTLE_TYPE_TAG_DOUBLES, BATTLE_TYPE_TRAINER_DOUBLES, BATTLE_TYPE_TRAINER_WITH_AI_PARTNER, ITEM_AI_CATEGORY, NO_SLOT } from './ai/constants.ts';
 import { createTrainerAi, type TrainerAi } from './ai/choose.ts';
 import { aiForgetBattler, aiResetSwitches, createAiMemory } from './ai/memory.ts';
@@ -487,6 +488,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     // strictChoices: a choice the sim refuses throws (it would wait for a valid one forever otherwise).
     this.sim = this.data.createBattle(setup.kind, this.format, { prng: simPrng, strictChoices: true }, {
       weather: setup.weather,
+      terrain: setup.terrain,
       rules: {
         // Snapshot native HP before later moves/residuals, including KOs without HP log lines (Self-Destruct).
         // Run after the other faint callbacks, which may themselves KO a participant (e.g. Destiny Bond).
@@ -562,7 +564,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       if (s !== side) return canSwitch(s);
       // During a move: the one it switches (Roar's target, else the user). Before a switch request: the flagged ones.
       const { activeMove, activePokemon, activeTarget } = this.sim;
-      const asked = activeMove ? [activeMove.forceSwitch ? activeTarget! : activePokemon!] : side.active.filter((p) => p?.switchFlag);
+      const asked = activeMove ? [FORCE_OUT.has(activeMove.id) ? activeTarget! : activePokemon!] : side.active.filter((p) => p?.switchFlag);
       if (!asked.length) return canSwitch(s);
       return asked.reduce((n, p) => n + reserve(simOwners.get(p)!).length, 0);
     };
@@ -1352,28 +1354,13 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     return !!this.activeSim(this.teams[this.actor]!).trapped;
   }
 
-  /**
-   * Decomp Battler_IsTrappedMsg: why the acting battler can't run from a wild battle, or null. Unlike a switch, Shed
-   * Shell does not help; a Smoke Ball and Run Away do.
-   */
+  /** Why the acting battler can't run from a wild battle (`trapper`), or null. */
   private runRefusal(): string | null {
-    const side = this.acting;
-    const sim = this.activeSim(this.teams[side.id]!);
-    if (this.dex.holdEffect(side.mon.heldItem).holdEffect === 'FLEE' || sim.hasAbility('runaway')) return null;
-    const holds = (b: Side, ability: string) => {
-      const other = this.activeSim(this.teams[b.id]!);
-      return b !== side && other.hp > 0 && other.hasAbility(ability);
-    };
-    const trapper =
-      // Shadow Tag of any other battler, the ally's too; the others only from across the field.
-      (!sim.hasAbility('shadowtag') && this.battlers.find((b) => holds(b, 'shadowtag'))) ||
-      (sim.isGrounded() && this.foes().find((b) => holds(b, 'arenatrap'))) ||
-      (sim.hasType('Steel') && this.foes().find((b) => holds(b, 'magnetpull')));
-    if (trapper) {
-      const ability = this.protocol.abilityName(this.activeSim(this.teams[trapper.id]!).getAbility().name);
-      return this.text.get('PokemonPreventsEscapeWithAbility', [trapper.view.name, ability], this.who(trapper));
-    }
-    return sim.volatiles['trapped'] || sim.volatiles['partiallytrapped'] || sim.volatiles['ingrain'] ? this.text.get('CantEscape2') : null;
+    const by = trapper(this.activeSim(this.teams[this.acting.id]!));
+    if (by === null) return null;
+    if (by === 'bound') return this.text.get('CantEscape2');
+    const holder = this.battlers[this.battlerOfSim(by)]!;
+    return this.text.get('PokemonPreventsEscapeWithAbility', [holder.view.name, this.protocol.abilityName(by.getAbility().name)], this.who(holder));
   }
 
   /** A move the move list refused (`choose`): its slot and message, until `command` shows it. */
@@ -1493,6 +1480,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (mon.ability && bare(mon.ability) === 'ABILITY_RUN_AWAY') yield* this.say(this.text.get('PokemonFledUsingItsAbility', [view.name, this.protocol.abilityName('Run Away')]));
     else if (this.dex.holdEffect(mon.heldItem).holdEffect === 'FLEE') yield* this.say(this.text.get('PokemonFledUsingItsItem', [view.name, this.item(mon.heldItem!).name]));
     else yield* this.say(this.text.get('GotAwaySafely'));
+    this.naturalCure();
     this.outcome = 'fled';
   }
 
@@ -2616,7 +2604,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    */
   private *end(): Tick {
     const player = this.deps.player.name;
-    if (this.outcome === 'won' || this.outcome === 'caught' || this.outcome === 'fled') this.naturalCure();
+    if (this.outcome === 'won' || this.outcome === 'caught') this.naturalCure();
     if (this.frontier) {
       yield* this.frontierEnd();
       return;
@@ -2671,7 +2659,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     }
   }
 
-  /** Decomp TryRestoreStatusOnSwitch: a Pokémon with Natural Cure still out when the battle is over leaves it healthy. */
+  /** Decomp TryRestoreStatusOnSwitch: a Pokémon with Natural Cure still out when the battle is won, or the player runs, leaves it healthy. */
   private naturalCure(): void {
     for (const sim of this.own.sims) if (sim?.isActive && sim.hp > 0 && sim.ability === 'naturalcure') sim.status = '' as never;
   }
