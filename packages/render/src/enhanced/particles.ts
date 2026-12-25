@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Zone } from '@opensinnoh/contracts';
+import type { Place } from './place.ts';
 import { goldenAt, nightAt } from './time.ts';
 
 /**
@@ -34,17 +35,17 @@ const KINDS: Record<ParticleKind['name'], ParticleKind> = {
   sparkle: { name: 'sparkle', count: 36, color: [0.7, 0.85, 1], size: 1.8, alpha: 1, drift: [0, 0.3, 0], wander: 2, additive: true, shape: 3 },
 };
 
-/** The particles for a zone at an hour: leaves and pollen on routes and in towns by day, fireflies at night, dust indoors, dust and sparkles in caves. */
-export function particleKinds(zone: Zone, hour: number): ParticleKind[] {
+/** The particles for a place at an hour: leaves and pollen on routes and in towns by day, fireflies at night, dust indoors, dust and sparkles in caves. */
+export function particleKinds(place: Place, mapType: Zone['mapType'], hour: number): ParticleKind[] {
+  if (place === 'indoors') return [KINDS.dust];
+  if (place === 'cave') return [KINDS.dust, KINDS.sparkle];
   const night = nightAt(hour);
-  const forest = /FOREST/.test(zone.id);
-  if (zone.mapType === 'indoors' || zone.mapType === 'other') return [KINDS.dust];
-  if (zone.mapType === 'cave') return [KINDS.dust, KINDS.sparkle];
+  const forest = place === 'woods';
   const out: ParticleKind[] = [];
   if (night > 0.5) out.push({ ...KINDS.fireflies, count: forest ? 110 : 70 });
   else {
     const golden = goldenAt(hour);
-    out.push({ ...KINDS.pollen, color: golden > 0.3 ? [1, 0.82, 0.5] : KINDS.pollen.color }, { ...KINDS.leaves, count: forest ? 70 : zone.mapType === 'route' ? 34 : 18 });
+    out.push({ ...KINDS.pollen, color: golden > 0.3 ? [1, 0.82, 0.5] : KINDS.pollen.color }, { ...KINDS.leaves, count: forest ? 70 : mapType === 'route' ? 34 : 18 });
     if (forest) out.push({ ...KINDS.fireflies, count: 40 });
   }
   return out;

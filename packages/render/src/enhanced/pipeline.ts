@@ -3,7 +3,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import type { Camera as CameraRecord, Zone } from '@opensinnoh/contracts';
-import type { EnhancedConfig } from './config.ts';
+import { underSky, type Place } from './place.ts';
+import { angledPitch, type EnhancedConfig } from './config.ts';
 import { AO_SHADER, DOF_SHADER, GRADE_SHADER, SUN_SHADER } from './shaders.ts';
 import { Particles, particleKinds } from './particles.ts';
 import { LampGlows } from './lamps.ts';
@@ -17,13 +18,9 @@ import { bloomAt, goldenAt, gradeAt, nightAt, sunDirection } from './time.ts';
  */
 
 const DEG = Math.PI / 180;
-const OUTDOORS = new Set<Zone['mapType']>(['town', 'city', 'route', 'outdoors']);
 
 /** What the angled camera does to the DS preset: the FOV's tangent grows by this, the distance shrinks by it. */
 const FOV_SCALE = 1.37;
-/** The angled camera's pitch: the DS pitch less this, but no lower than `MIN_PITCH` (degrees). */
-const PITCH_DROP = 21;
-const MIN_PITCH = 30;
 /** Follow: the target's lag (seconds to close 63 %), how far ahead it looks (ticks of movement) and its leash. */
 const FOLLOW_LAG = 0.2;
 const LOOKAHEAD_TICKS = 10;
@@ -42,7 +39,8 @@ export interface EnhancedFrame {
   depth: THREE.Texture;
   /** Clock seconds since midnight. */
   seconds: number;
-  zone: Zone;
+  mapType: Zone['mapType'];
+  place: Place;
   /** A weather draws (rain, snow, fog, sandstorm): no particles. */
   weather: boolean;
   /** The field is fogged: no sun, and the bloom spares the fog's pale colour. */
@@ -103,9 +101,6 @@ export class EnhancedPipeline {
     this.ao.enabled = config.ao;
     this.bloom.enabled = config.bloom || config.lamps;
     this.sun.enabled = config.sun;
-    this.dofH.enabled = config.dof;
-    // Phones blur in the first pass alone (a disc).
-    this.dofV.enabled = config.dof && !config.lowPower;
     // The grade pass always runs last: it writes the screen (neutral when grading is off).
     this.grade.enabled = true;
   }
@@ -132,10 +127,12 @@ export class EnhancedPipeline {
    * The angled camera, after the DS placed `camera` (`dsFov`: the DS preset's FOV widened to the view): lower pitch,
    * wider FOV, nearer, framing the same ground size at the target; `follow` lags and looks ahead of the target. The
    * view reaches farther, so the far plane moves out (fog then reads linear depth: composite.ts LinearFog). Returns how far the view reaches on the ground, for chunk loading, or
-   * null when the DS camera stays: the camera is off, the preset is orthographic, or the zone is not `cameraAllowed`.
+   * null when the DS camera stays: the camera is off, or the preset is orthographic, or
+   * the place is not under the sky: caves show the void past their rooms and props south of the player cover it, and
+   * Spear Pillar shows it past its platform.
    */
-  placeCamera(camera: THREE.PerspectiveCamera | THREE.OrthographicCamera, rec: CameraRecord, target: THREE.Vector3, velocity: THREE.Vector3, dsFov: number, zoom: number, allowed: boolean): Reach | null {
-    if (this.config.camera === 'off' || !allowed || !(camera instanceof THREE.PerspectiveCamera)) {
+  placeCamera(camera: THREE.PerspectiveCamera | THREE.OrthographicCamera, rec: CameraRecord, target: THREE.Vector3, velocity: THREE.Vector3, dsFov: number, zoom: number, place: Place): Reach | null {
+    if (this.config.camera === 'off' || !underSky(place) || !(camera instanceof THREE.PerspectiveCamera)) {
       this.follow = null;
       return null;
     }
@@ -143,8 +140,7 @@ export class EnhancedPipeline {
     camera.fov = (2 * Math.atan(tan)) / DEG;
     camera.far = rec.far * 1.8;
     camera.updateProjectionMatrix();
-    const sign = Math.sign(rec.angle[0]) || -1;
-    const pitch = sign * Math.max(MIN_PITCH, Math.abs(rec.angle[0]) - PITCH_DROP) * DEG;
+    const pitch = angledPitch(rec.angle[0]) * DEG;
     const distance = (rec.distance + zoom) / FOV_SCALE;
     const aim = target.clone();
     if (this.config.camera === 'follow') {
@@ -171,11 +167,11 @@ export class EnhancedPipeline {
   }
 
   /**
-   * Long character shadows at golden hour: each shadow turns away from the sun and stretches with its low elevation.
+   * Long character shadows at golden hour, in fair weather (`fair`) under the open sky: each shadow turns away from the sun and stretches with its low elevation.
    * The shadows' own position and scale are set each frame before this; their rotation is ours.
    */
-  stretchShadows(shadows: readonly THREE.Object3D[], seconds: number, zone: Zone): void {
-    const on = this.config.sun && OUTDOORS.has(zone.mapType);
+  stretchShadows(shadows: readonly THREE.Object3D[], seconds: number, place: Place, fair: boolean): void {
+    const on = this.config.sun && place === 'open' && fair;
     const sun = sunDirection(seconds / 3600);
     const golden = goldenAt(seconds / 3600);
     const away = new THREE.Vector3(-sun.x, 0, -sun.z);
@@ -201,12 +197,12 @@ export class EnhancedPipeline {
   /** Particles and lamp glows into the buffer, then the post chain to the screen. */
   finish(frame: EnhancedFrame): void {
     const { camera, depth } = frame;
-    // Indoors and in caves the DS light does not follow the clock: neither does the look, and there is no sun.
-    const outdoors = OUTDOORS.has(frame.zone.mapType);
+    // Where the DS light does not follow the clock, neither does the look, and there is no sun.
+    const outdoors = underSky(frame.place);
     const hour = outdoors ? frame.seconds / 3600 : 12;
     const night = nightAt(frame.seconds / 3600);
     // No sun at night.
-    const sunOn = this.config.sun && outdoors && night < 0.9 && !frame.fog;
+    const sunOn = this.config.sun && frame.place === 'open' && night < 0.9 && !frame.fog;
     const golden = goldenAt(hour);
     const [w, h] = [this.size.x, this.size.y];
     const persp = camera instanceof THREE.PerspectiveCamera;
@@ -215,7 +211,7 @@ export class EnhancedPipeline {
     const r = this.renderer;
 
     if (this.config.particles) {
-      const kinds = frame.weather ? [] : particleKinds(frame.zone, frame.seconds / 3600);
+      const kinds = frame.weather ? [] : particleKinds(frame.place, frame.mapType, frame.seconds / 3600);
       this.particles.draw(r, camera, frame.target, kinds, depth, w, h, projScale, persp);
     }
     // Lamps and windows light at night, outdoors only.
@@ -251,7 +247,12 @@ export class EnhancedPipeline {
       u.uFlare!.value = golden;
       (u.uColor!.value as THREE.Color).setRGB(1, 0.78 + 0.2 * (1 - golden), 0.45 + 0.4 * (1 - golden));
     }
-    if (this.config.dof) {
+    // Rooms are too small to be a miniature: there the blur ate half the furniture.
+    const dof = this.config.dof && frame.place !== 'indoors';
+    this.dofH.enabled = dof;
+    // Phones blur in the first pass alone (a disc).
+    this.dofV.enabled = dof && !this.config.lowPower;
+    if (dof) {
       const focus = (frame.player ?? frame.target).clone().add(new THREE.Vector3(0, 12, 0));
       const view = focus.clone().applyMatrix4(camera.matrixWorldInverse);
       const screen = focus.clone().project(camera);
@@ -261,7 +262,7 @@ export class EnhancedPipeline {
         [this.dofV, new THREE.Vector2(0, 1 / h)],
       ] as const) {
         (uniforms(pass).uTexel!.value as THREE.Vector2).set(1 / w, 1 / h);
-        set(pass, { tDepth: depth, uDir: dir, uFocusY: screen.y * 0.5 + 0.5, uFocusZ: focusZ, uBand: 0.12, uMaxR: Math.max(4, h / 90) });
+        set(pass, { tDepth: depth, uDir: dir, uFocusY: screen.y * 0.5 + 0.5, uFocusZ: focusZ, uBand: 0.24, uMaxR: Math.max(3, h / 140) });
         setLin(pass, lin);
       }
     }

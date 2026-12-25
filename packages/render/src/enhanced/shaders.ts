@@ -25,7 +25,8 @@ const depthUniforms = () => ({ tDepth: { value: null as THREE.Texture | null }, 
 /**
  * Ambient occlusion by unsharp-masking the depth (Luft et al. 2006): a pixel whose neighbours lie on average nearer
  * the camera is in a crease (a wall's foot, under eaves, between props) and darkens. Pairs of opposite taps cancel
- * on a flat slope, so open ground stays clear. 8 pairs within ~12 world units; 4 with `LOW` (phones).
+ * on a flat slope, so open ground stays clear. 8 pairs within ~12 world units; 4 with `LOW` (phones). The input's alpha is
+ * how much of the pixel the fog leaves (composite.ts `clearAlpha`): a corner the fog hides is not outlined through it.
  */
 export const AO_SHADER = {
   name: 'EnhancedAO',
@@ -58,7 +59,7 @@ void main() {
     float dz = z - 0.5 * (za + zb);
     occ += clamp(dz / 6.0, 0.0, 1.0) * (1.0 - smoothstep(6.0, 16.0, abs(z - min(za, zb))));
   }
-  gl_FragColor = vec4(c.rgb * (1.0 - uStrength * occ / float(PAIRS)), c.a);
+  gl_FragColor = vec4(c.rgb * (1.0 - uStrength * clamp(c.a, 0.0, 1.0) * occ / float(PAIRS)), c.a);
 }`,
 };
 
@@ -109,7 +110,7 @@ void main() {
  */
 export const DOF_SHADER = {
   name: 'EnhancedDof',
-  uniforms: { tDiffuse: { value: null }, ...depthUniforms(), uDir: { value: new THREE.Vector2() }, uTexel: { value: new THREE.Vector2() }, uFocusY: { value: 0.5 }, uFocusZ: { value: 500 }, uBand: { value: 0.12 }, uMaxR: { value: 6 } },
+  uniforms: { tDiffuse: { value: null }, ...depthUniforms(), uDir: { value: new THREE.Vector2() }, uTexel: { value: new THREE.Vector2() }, uFocusY: { value: 0.5 }, uFocusZ: { value: 500 }, uBand: { value: 0.24 }, uMaxR: { value: 6 } },
   vertexShader: VERTEX,
   fragmentShader: /* glsl */ `
 uniform sampler2D tDiffuse;
@@ -190,6 +191,6 @@ void main() {
   c = mix(c, c * uSunset, uSunsetAmt * (0.45 + 0.55 * vUv.y));
   float v = smoothstep(0.95, 0.3, length((vUv - 0.5) * vec2(1.0, 0.85)) * 1.15);
   c *= mix(1.0, v, uVignette);
-  gl_FragColor = vec4(clamp(c, 0.0, 1.0), base.a);
+  gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`,
 };

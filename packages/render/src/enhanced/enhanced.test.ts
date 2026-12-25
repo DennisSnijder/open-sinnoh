@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { Zone } from '@opensinnoh/contracts';
-import { cameraAllowed, ENHANCED_OFF, ENHANCED_PRESETS, enhancedVisuals, parseEnhanced, setEnhancedVisuals, visualStyleConfig } from './config.ts';
+import type { Light, Weather, Zone } from '@opensinnoh/contracts';
+import { ENHANCED_OFF, ENHANCED_PRESETS, enhancedVisuals, parseEnhanced, setEnhancedVisuals, visualStyleConfig } from './config.ts';
 import { glowKind } from './light-sources.ts';
+import { placeOf } from './place.ts';
 import { goldenAt, gradeAt, nightAt, sunDirection } from './time.ts';
 
 describe('enhanced visuals config', () => {
@@ -39,13 +40,30 @@ describe('the Options visual style', () => {
     expect(visualStyleConfig('subtle', false, true, true)).toEqual({ ...ENHANCED_OFF, particles: true, grade: true, lowPower: true });
     expect(visualStyleConfig('ds', false, false, true)).toBeNull();
   });
+});
 
-  it('keeps the DS camera in caves and buildings', () => {
-    const zone = (mapType: Zone['mapType']) => ({ mapType }) as Zone;
-    expect(cameraAllowed(zone('route'))).toBe(true);
-    expect(cameraAllowed(zone('town'))).toBe(true);
-    expect(cameraAllowed(zone('cave'))).toBe(false);
-    expect(cameraAllowed(zone('indoors'))).toBe(false);
+describe('the kind of place', () => {
+  const place = (mapType: Zone['mapType'], o: { hours?: boolean; shade?: boolean; escapeRope?: boolean; battle?: string } = {}) =>
+    placeOf(
+      { mapType, flags: { bike: true, running: true, fly: false, escapeRope: !!o.escapeRope }, battleBackground: o.battle } as Zone,
+      { ...(o.hours ? { schedule: [{}] } : {}) } as Light,
+      { ...(o.shade ? { layer: { follow: {} } } : {}) } as Weather,
+    );
+
+  it('knows the sky by the light that follows the clock, not by the map type alone', () => {
+    expect(place('route', { hours: true })).toBe('open');
+    expect(place('cave', { hours: true })).toBe('open'); // a lake
+    expect(place('cave')).toBe('cave');
+    expect(place('outdoors')).toBe('cave'); // Spear Pillar
+    expect(place('town')).toBe('open'); // a mod's town without hours
+    expect(place('indoors', { hours: true })).toBe('indoors');
+  });
+
+  it('knows woods by the leaves over them', () => {
+    expect(place('cave', { hours: true, shade: true })).toBe('woods');
+    expect(place('cave', { hours: true, escapeRope: true, battle: 'hgss:BATTLE_BG_FOREST' })).toBe('woods');
+    expect(place('cave', { hours: true, battle: 'platinum:BACKGROUND_FOREST' })).toBe('open'); // a lake in the trees
+    expect(place('cave', { escapeRope: true, battle: 'platinum:BACKGROUND_CAVE_1' })).toBe('cave');
   });
 });
 

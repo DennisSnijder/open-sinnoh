@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { disposeTree } from './assets.ts';
-import { CUTAWAY, CUTAWAY_GLSL } from './cutaway.ts';
+import { CUTAWAY, CUTAWAY_GLSL, CUTAWAY_PIXEL, CUTAWAY_RIM_GLSL } from './cutaway.ts';
+import { BED_GLSL, BED_SHIFT } from './pond-beds.ts';
 import type { Weather } from '@opensinnoh/contracts';
 
 /**
@@ -53,11 +54,23 @@ export interface LinearFog {
   dsNear: number;
   dsFar: number;
   shift: number;
+  /**
+   * The DS camera's view depth at its picture's top: ground past it takes no more fog than this. For a weather whose clear
+   * rear plane shows a layer (Route 206's haze), white fog the DS never draws filled the angled picture's far corners.
+   */
+  reach?: number;
+}
+
+/** The view depth of the ground at a DS camera's picture's top (`fovY` as drawn), infinite over the horizon. */
+export function topDepth(distance: number, pitch: number, fovY: number): number {
+  const p = (Math.abs(pitch) * Math.PI) / 180;
+  const half = (fovY / 2) * (Math.PI / 180);
+  return p > half ? (distance * Math.sin(p) * Math.cos(half)) / Math.sin(p - half) : Infinity;
 }
 
 /** The DS window depth (0..1) linear fog gives a drawn window depth (the shader's formula; exported for tests). */
 export function linearFogDepth(depth: number, l: LinearFog): number {
-  const z = (l.near * l.far) / (l.far - depth * (l.far - l.near)) + l.shift;
+  const z = Math.min((l.near * l.far) / (l.far - depth * (l.far - l.near)) + l.shift, l.reach ?? Infinity);
   return Math.min(1, Math.max(0, (l.dsFar * (z - l.dsNear)) / (z * (l.dsFar - l.dsNear))));
 }
 
@@ -90,6 +103,8 @@ export interface FieldOutput {
   actor?: boolean;
   /** Map and prop parts: the angled camera's cutaway can leave the pixels out (cutaway.ts). */
   cutaway?: boolean;
+  /** A pond's painted bed: the angled camera moves it (pond-beds.ts). */
+  bed?: boolean;
 }
 
 /** Every character's outputs: polygon ID 0, the fog flag on unless a map feature keeps them clear of its fog. */
@@ -135,13 +150,17 @@ export function fieldOutputs<M extends THREE.Material>(material: M, out: FieldOu
       if (!shader.fragmentShader.includes('#include <alphatest_fragment>')) throw new Error(`render: material ${material.name} has no alpha test to draw texel alpha in`);
       shader.fragmentShader = shader.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>${TEXEL_ALPHA[out.texels]}`);
     }
-    if (out.cutaway) shader.uniforms.uCutaway = CUTAWAY;
+    if (out.cutaway) Object.assign(shader.uniforms, { uCutaway: CUTAWAY, uCutawayPixel: CUTAWAY_PIXEL });
+    if (out.bed) {
+      shader.uniforms.uBedShift = BED_SHIFT;
+      shader.vertexShader = shader.vertexShader.replace('void main() {', 'uniform float uBedShift;\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>${BED_GLSL}`);
+    }
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', `layout(location = 1) out highp vec4 pc_fragField;\nuniform vec4 uFieldId;\n${out.cutaway ? 'uniform vec4 uCutaway;\n' : ''}void main() {${out.cutaway ? CUTAWAY_GLSL : ''}`)
-      .replace(/}\s*$/, '\tpc_fragField = uFieldId;\n}\n');
+      .replace('void main() {', `layout(location = 1) out highp vec4 pc_fragField;\nuniform vec4 uFieldId;\n${out.cutaway ? 'uniform vec4 uCutaway;\nuniform float uCutawayPixel;\n' : ''}void main() {${out.cutaway ? CUTAWAY_GLSL : ''}`)
+      .replace(/}\s*$/, `\tpc_fragField = uFieldId;\n${out.cutaway ? CUTAWAY_RIM_GLSL : ''}}\n`);
   };
   const key = material.customProgramCacheKey.bind(material);
-  material.customProgramCacheKey = () => `${key()}|field${out.texels ? `|${out.texels}` : ''}${out.cutaway ? '|cutaway' : ''}`;
+  material.customProgramCacheKey = () => `${key()}|field${out.texels ? `|${out.texels}` : ''}${out.cutaway ? '|cutaway' : ''}${out.bed ? '|bed' : ''}`;
   return material;
 }
 
@@ -207,13 +226,14 @@ uniform float uFogAlpha;
 uniform bool uLinearFog;
 uniform vec4 uFogPlanes;
 uniform float uFogShift;
+uniform float uFogReach;
 uniform float uWobble;
 
 int fieldId(vec4 field) { return int(field.r * 63.0 + 0.5); }
 
 // LinearFog: x, y the drawing camera's near and far, z, w the DS camera's.
 float linearFogDepth(float depth) {
-  float z = uFogPlanes.x * uFogPlanes.y / (uFogPlanes.y - depth * (uFogPlanes.y - uFogPlanes.x)) + uFogShift;
+  float z = min(uFogPlanes.x * uFogPlanes.y / (uFogPlanes.y - depth * (uFogPlanes.y - uFogPlanes.x)) + uFogShift, uFogReach);
   return clamp(uFogPlanes.w * (z - uFogPlanes.z) / (z * (uFogPlanes.w - uFogPlanes.z)), 0.0, 1.0);
 }
 
@@ -261,6 +281,8 @@ void main() {
     vec4 nField = texture(tField, n);
     float nDepth = texture(tDepth, n).r;
     if (fieldId(nField) == id || nDepth <= depth) continue;
+    // The cutaway's rim (cutaway.ts): no line around each of its pixels.
+    if (field.b > 0.5) break;
     // Fog runs on both layers before the anti-aliasing blend (melonDS ScanlineFinalPass).
     vec3 edge = fogged(uEdgeColors[id / 8], field, depth);
     // The pixel below the edge is the far polygon, as drawn next to it; the rear plane (cleared depth) is alpha 0.
@@ -311,6 +333,7 @@ export class Composite {
         uLinearFog: { value: false },
         uFogPlanes: { value: new THREE.Vector4(1, 2, 1, 2) },
         uFogShift: { value: 0 },
+        uFogReach: { value: 1e9 },
         uWobble: { value: 0 },
       },
     });
@@ -354,6 +377,15 @@ export class Composite {
     if (!l) return;
     (u.uFogPlanes!.value as THREE.Vector4).set(l.near, l.far, l.dsNear, l.dsFar);
     u.uFogShift!.value = l.shift;
+    u.uFogReach!.value = Math.min(1e9, l.reach ?? 1e9);
+  }
+
+  /**
+   * For the enhanced post chain (after `configure`): the picture's alpha says how much of a pixel the fog leaves. Not
+   * over a layer under the field, which the alpha blends into.
+   */
+  clearAlpha(): void {
+    if (!this.material.transparent) this.material.uniforms.uFogAlpha!.value = 0;
   }
 
   /**

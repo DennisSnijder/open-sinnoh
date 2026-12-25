@@ -3,6 +3,7 @@ import type { AssetRef, StubLog, TextureAnimation } from '@opensinnoh/contracts'
 import type { Id } from '@opensinnoh/core';
 import { pixelTexture, splitRef, type AssetCache } from './assets.ts';
 import { fieldOutputs, translucentId } from './composite.ts';
+import { isPondBed } from './pond-beds.ts';
 
 /**
  * DS material state carried in glTF `materials[].extras.lantern` (contracts records.ts, Model). Every field
@@ -268,9 +269,10 @@ export class Materials {
     };
     const polygonId = ex.polygonId ?? 0;
     const fog = ex.fog ?? false;
+    const marks = isPondBed(Materials.textureName(src)) ? { bed: true } : {};
     // Lit materials are lit per vertex when the chunk is built (lighting.ts), so every material is unlit here.
     const opaque = (texelsOnly: boolean) =>
-      fieldOutputs(new THREE.MeshBasicMaterial({ ...base, transparent: false, depthWrite: true, alphaTest: 0.5 }), { polygonId, fog, cutaway: true, ...(texelsOnly ? { texels: 'opaque' as const } : {}) });
+      fieldOutputs(new THREE.MeshBasicMaterial({ ...base, transparent: false, depthWrite: true, alphaTest: 0.5 }), { polygonId, fog, cutaway: true, ...marks, ...(texelsOnly ? { texels: 'opaque' as const } : {}) });
     // Translucent pixels keep the depth under them unless the material sets depth update.
     const translucent = () =>
       translucentId(

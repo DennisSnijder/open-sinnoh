@@ -6,8 +6,6 @@
  * Dev and test builds also take a list of a preset (`subtle`, `cinematic`) and switches through `parseEnhanced`:
  * `camera` (angled), `follow` (angled with lag and lookahead), `dof`, `particles`, `bloom`, `grade`, `ao`, `lamps`, `sun`.
  */
-import type { Zone } from '@opensinnoh/contracts';
-
 export interface EnhancedConfig {
   /** `angled`: lower pitch, wider FOV. `follow`: the same with a lagging, looking-ahead target. */
   camera: 'off' | 'angled' | 'follow';
@@ -76,6 +74,11 @@ export function needsPost(c: EnhancedConfig): boolean {
   return c.dof || c.bloom || c.grade || c.ao || c.sun || c.particles || c.lamps;
 }
 
+/** The angled camera's pitch: the DS pitch less this, but no lower than `MIN_PITCH` (degrees). */
+const PITCH_DROP = 21;
+const MIN_PITCH = 30;
+export const angledPitch = (ds: number): number => (Math.sign(ds) || -1) * Math.max(MIN_PITCH, Math.abs(ds) - PITCH_DROP);
+
 let current: EnhancedConfig | null = null;
 
 /**
@@ -88,13 +91,4 @@ export function setEnhancedVisuals(config: EnhancedConfig | null): void {
 
 export function enhancedVisuals(): EnhancedConfig | null {
   return current;
-}
-
-/**
- * Where the angled camera may replace the DS camera: outdoor towns, cities and routes (fogged ones too: the fog then
- * reads linear depth, composite.ts LinearFog). Caves show the void past their rooms and props south of the player
- * cover it; interiors are orthographic anyway.
- */
-export function cameraAllowed(zone: Zone): boolean {
-  return (['town', 'city', 'route', 'outdoors'] as Zone['mapType'][]).includes(zone.mapType);
 }
