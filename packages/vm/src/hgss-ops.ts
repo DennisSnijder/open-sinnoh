@@ -9,7 +9,7 @@ import { createEgg, createRandomPokemon, jsonEqual, PARTY_SIZE, setMoveSlot, typ
 import { bySource, cardStars, createTradeMon, giveOrTakeSeal, isMail, npcTrade, scoreCatch, sealsOwned } from '@opensinnoh/services';
 import { HEARTGOLD_COMMANDS } from './commands.ts';
 import { floorEntry, showFloorWindow } from './m1b-ops.ts';
-import { scriptBattle } from './m2a-ops.ts';
+import { battleOutcome, scriptBattle } from './m2a-ops.ts';
 import type { Handler, Runner } from './runner.ts';
 
 /** Platinum's species-with-article bank (M1B_BANKS.speciesNameWithArticles), HeartGold's msg_0238 through `ScriptGame.banks`. */
@@ -44,8 +44,6 @@ const KENYA_LETTER = [
   [[450, 15], [442, 82]], // ADVENTURE was fun, wasn't it?
   [[446, 1], [412, 41]], // ZUBAT was the one thing I wanted to avoid...
 ] as const;
-/** BATTLE_OUTCOME_WIN and BATTLE_OUTCOME_MON_CAUGHT. */
-const STATIC_WON: ReadonlySet<number> = new Set([1, 4]);
 /** MON_DATA_COOL … MON_DATA_TOUGH, in order. */
 const CONTEST_VALUES = ['cool', 'beauty', 'cute', 'smart', 'tough', 'sheen'] as const;
 /** GiveRandomSeal: the seals before SEAL_MYSTERY, each as likely as the player lacks of 99. */
@@ -423,12 +421,13 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
       const level = levelledWild(r.registries, r.state.badges, r.game.ns, r.val(t, a[1]));
       return scriptBattle(r, t, c, { kind: 'static', trainers: [], wild: [{ species: r.record(t, a[0], 'species'), level, ...(shiny ? { shiny } : {}) }] });
     },
-    // ScrCmd_GetStaticEncounterOutcome: BATTLE_OUTCOME_*, Platinum's numbers. ScrCmd_StaticWildWonOrCaughtCheck: 1 for either.
+    // ScrCmd_GetStaticEncounterOutcome: BATTLE_OUTCOME_*, Platinum's numbers. ScrCmd_StaticWildWonOrCaughtCheck: 0 for
+    // either (IsBattleResultStaticWildWin), 1 when the Pokémon is still there.
     get_static_encounter_outcome: (t, c, a) => h('get_battle_result')(t, c, a),
-    static_wild_won_or_caught_check: (t, c, a) => {
-      const dest = r.ref(a[0], 'var');
-      h('get_battle_result')(t, c, a);
-      r.setVar(t, dest, STATIC_WON.has(r.getVar(t, dest)) ? 1 : 0);
+    static_wild_won_or_caught_check: (t, _c, a) => {
+      // 1 reads the field's last battle (VAR_BATTLE_RESULT): the hideout's floor asks as it returns from an Electrode.
+      const outcome = r.val(t, a[1]) === 1 ? r.field.battleDone()!.outcome : battleOutcome(t, 'static_wild_won_or_caught_check');
+      r.setVar(t, r.ref(a[0], 'var'), outcome === 'won' || outcome === 'caught' ? 0 : 1);
       return 'yield';
     },
     // ScrCmd_CreateRoamer (ROAMER_RAIKOU 0, ROAMER_ENTEI 1) and ScrCmd_GiveRibbon (slot, ribbon).

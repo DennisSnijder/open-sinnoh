@@ -197,12 +197,12 @@ describe("HeartGold's own ops", () => {
 
   it('wild_battle: its outcome by number; under level rules the Pokémon stands at the wild band', () => {
     const body = ['wild_battle 1, 20, 0', 'get_static_encounter_outcome var(fixture:VAR_SCENE)', 'static_wild_won_or_caught_check var(fixture:VAR_ROOM_INTRO), 0'];
-    for (const [outcome, number, won] of [['won', 1, 1], ['caught', 4, 1], ['fled', 5, 0]] as const) {
+    for (const [outcome, number, still] of [['won', 1, 0], ['caught', 4, 0], ['fled', 5, 1]] as const) {
       const d = run(body);
       d.field.nextOutcome = outcome;
       d.until(() => !d.vm.running(), 200);
       expect(d.field.battles[0]!.wild).toEqual([expect.objectContaining({ level: 20 })]);
-      expect([d.state.vars['fixture:VAR_SCENE' as Id], d.state.vars['fixture:VAR_ROOM_INTRO' as Id] ?? 0]).toEqual([number, won]);
+      expect([d.state.vars['fixture:VAR_SCENE' as Id], d.state.vars['fixture:VAR_ROOM_INTRO' as Id] ?? 0]).toEqual([number, still]);
     }
   });
 

@@ -1,0 +1,239 @@
+from j8-rockets.replay
+# Johto J8: Mahogany's Gym: the ice, a block pushed fast against the next one and another over to the far side, Skier Jill, and Pryce.
++0 evolve cancel
++0 wild flee
++0 press down
+until position 528 180 1200
++0 release down
+advance text 6000
++0 press right
+until position 531 180 1200
++0 release right
+advance text 6000
++0 press down
+until position 531 184 1200
++0 release down
+advance text 6000
++0 press right
+until position 534 184 1200
++0 release right
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_MAHOGANY_POKECENTER_1F" 1200
++0 release up
+advance text 6000
++0 press up
+until position 8 13 1200
++0 release up
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press down
+until position 8 18 1200
++0 release down
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_MAHOGANY" 1200
++0 release down
+advance text 6000
++0 press left
+until position 523 184 1200
++0 release left
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_MAHOGANY_GYM_ROOM_1" 1200
++0 release up
+advance text 6000
+advance text 6000
++0 press up
+until position 4 13 1200
++0 release up
+advance text 6000
++0 press left
+until position 1 13 1200
++0 release left
+advance text 6000
++0 press up
+until position 1 8 1200
++0 release up
+advance text 6000
++0 press right
+until position 3 8 1200
++0 release right
+advance text 6000
++0 press up
+until position 3 3 1200
++0 release up
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_MAHOGANY_GYM_ROOM_2" 1200
++0 release up
+advance text 6000
+advance text 6000
+# the first block freezes fast to the second: a way to stop below the door
++0 press up
+until position 6 13 1200
++0 release up
+advance text 6000
++0 press right
+until position 10 13 1200
++0 release right
+advance text 6000
++0 press up
+until message 1200
++0 release up
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press up
+until position 10 11 1200
++0 release up
+advance text 6000
++0 press left
+until position 2 11 1200
++0 release left
+advance text 6000
++0 press up
+until position 2 10 1200
++0 release up
+advance text 6000
++0 press right
+until position 4 10 1200
++0 release right
+advance text 6000
+advance text 6000
++0 assert state objects[localId=0].facing "up"
++0 press right
+until position 6 10 1200
++0 release right
+advance text 6000
++0 press up
+until position 6 3 1200
++0 release up
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_MAHOGANY_GYM_LEADER_ROOM" 1200
++0 release up
+advance text 6000
+advance text 6000
+# over the ice, a block pushed out of the way
++0 press up
+until position 5 17 1200
++0 release up
+advance text 6000
++0 press right
+until position 6 17 1200
++0 release right
+advance text 6000
++0 press up
+until position 6 14 1200
++0 release up
+advance text 6000
+advance text 6000
++0 press left
+until position 5 14 1200
++0 release left
+advance text 6000
++0 press up
+until position 5 9 1200
++0 release up
+advance text 6000
++0 press left
+until position 4 9 1200
++0 release left
+advance text 6000
+battle auto 90000
+advance text 6000
+advance text 6000
++0 press down
+until position 4 12 1200
++0 release down
+advance text 6000
++0 press right
+until position 5 12 1200
++0 release right
+advance text 6000
+advance text 6000
++0 press right
+until position 7 12 1200
++0 release right
+advance text 6000
+advance text 6000
+# Pryce
++0 press up
+until position 7 5 1200
++0 release up
+advance text 6000
++1 press a
++1 release a
+advance text 6000
+battle auto 90000
+advance text 6000
+advance text 6000
++0 press down
+until position 7 14 1200
++0 release down
+advance text 6000
++0 press left
+until position 5 14 1200
++0 release left
+advance text 6000
++0 press down
+until position 5 18 1200
++0 release down
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_MAHOGANY_GYM_ROOM_2" 1200
++0 release down
+advance text 6000
++0 press down
+until position 6 11 1200
++0 release down
+advance text 6000
++0 press left
+until position 2 11 1200
++0 release left
+advance text 6000
++0 press up
+until position 2 10 1200
++0 release up
+advance text 6000
++0 press right
+until position 4 10 1200
++0 release right
+advance text 6000
++0 press down
+until position 4 14 1200
++0 release down
+advance text 6000
++0 press right
+until position 6 14 1200
++0 release right
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_MAHOGANY_GYM_ROOM_1" 1200
++0 release down
+advance text 6000
++0 press down
+until position 3 13 1200
++0 release down
+advance text 6000
++0 press right
+until position 4 13 1200
++0 release right
+advance text 6000
++0 press down
+until position 4 18 1200
++0 release down
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_MAHOGANY" 1200
++0 release down
+advance text 6000
+advance text 6000
++0 assert state badges[14] "hgss:BADGE_GLACIER"
++0 assert map hgss:MAP_MAHOGANY

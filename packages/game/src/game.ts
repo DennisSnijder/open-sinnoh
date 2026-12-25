@@ -983,6 +983,8 @@ export function createGame(options: GameOptions): Game {
       battle = null;
     } else if (result) {
       const run = b.run;
+      // Before the field's return: the map's scripts may ask for it (VAR_BATTLE_RESULT, encounter.c).
+      lastResult = result;
       applyBattleResult(state, registries, b.setup, result, { countDefeat, foe: () => run.view().battlers.find((x) => x.side === 'enemy') });
       // The field's return (decomp encounter.c FieldTransition_StartMap → FieldMap_Init), for every field battle:
       // unless the player lost or drew (the tutorial whatever its result), the field is rebuilt, which runs the
@@ -996,7 +998,6 @@ export function createGame(options: GameOptions): Game {
       // A script's own wild battles (the tutorial, static and legendary ones) log as scripted.
       const kind = b.setup.kind === 'wild' || b.setup.kind === 'safari' ? 'wild' : b.setup.kind === 'tutorial' || b.setup.kind === 'static' || b.setup.kind === 'legendary' ? 'scripted' : 'trainer';
       battles.push({ tick: state.tick, kind, trainers: b.setup.trainers, species: b.setup.wild.map((w) => w.species), result: result.outcome, turns: result.turns, topology: b.setup.topology ?? 'single' });
-      lastResult = result;
       if (b.redHp.flag & 1) sound.stopSeBySource(SEQ_SE_DP_HINSI);
       battle = null;
       fieldReplaced = true;

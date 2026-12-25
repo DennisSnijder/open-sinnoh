@@ -1,0 +1,331 @@
+from j8-lake.replay
+# Johto J8: back to Mahogany, Lance and his Dragonite in the souvenir shop, and the hideout's first floor: the Persian's alarm, the switch, a Voltorb, a Geodude and a Koffing under the floor.
++0 wild flee
++0 press down
+until position 528 95 1200
++0 release down
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_ROUTE_43" 1200
++0 release down
+advance text 6000
++0 press down
+until position 528 107 1200
++0 release down
+advance text 6000
++0 press right
+until position 536 107 1200
++0 release right
+advance text 6000
++0 press down
+until position 536 114 1200
++0 release down
+advance text 6000
++0 press right
+until position 537 114 1200
++0 release right
+advance text 6000
++0 press down
+until position 537 133 1200
++0 release down
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_ROUTE_43_GATEHOUSE" 1200
++0 release down
+advance text 6000
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_ROUTE_43" 1200
++0 release down
+advance text 6000
++0 press down
+until position 537 150 1200
++0 release down
+advance text 6000
++0 press left
+until position 525 150 1200
++0 release left
+advance text 6000
++0 press down
+until position 525 155 1200
++0 release down
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_ROUTE_43_MAHOGANY_GATEHOUSE" 1200
++0 release down
+advance text 6000
++0 press down
+until position 5 11 1200
++0 release down
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_MAHOGANY" 1200
++0 release down
+advance text 6000
++0 press down
++126 release down
+advance text 6000
++0 press right
+until position 525 174 1200
++0 release right
+advance text 6000
++0 press down
+until position 525 177 1200
++0 release down
+advance text 6000
++0 press right
+until position 531 177 1200
++0 release right
+advance text 6000
++0 press down
+until position 531 184 1200
++0 release down
+advance text 6000
++0 press right
+until position 534 184 1200
++0 release right
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_MAHOGANY_POKECENTER_1F" 1200
++0 release up
+advance text 6000
++0 press up
+until position 8 13 1200
++0 release up
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press down
+until position 8 18 1200
++0 release down
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_MAHOGANY" 1200
++0 release down
+advance text 6000
++0 press left
+until position 528 184 1200
++0 release left
+advance text 6000
++0 press up
+until position 528 175 1200
++0 release up
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_MAHOGANY_SOUVENIR_SHOP" 1200
++0 release up
+advance text 6000
+advance text 6000
++0 press up
+until position 5 3 1200
++0 release up
+advance text 6000
++0 press right
+until state player.zone "hgss:MAP_TEAM_ROCKET_HEADQUARTERS_B1F" 1200
++0 release right
+advance text 6000
+advance text 6000
+# past the Persian that sees everyone
++0 press left
+until message 1200
++0 release left
+advance text 6000
+battle auto 90000
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press left
+until position 43 4 1200
++0 release left
+advance text 6000
+# the switch behind the machines
++0 press down
+until position 43 5 1200
++0 release down
+advance text 6000
++0 press left
+until position 24 5 1200
++0 release left
+advance text 6000
++0 press down
+until position 24 12 1200
++0 release down
+advance text 6000
++0 press right
+until position 38 12 1200
++0 release right
+advance text 6000
++0 press down
+until position 38 17 1200
++0 release down
+advance text 6000
++0 press left
+until position 21 17 1200
++0 release left
+advance text 6000
++0 press down
+until position 21 21 1200
++0 release down
+advance text 6000
++0 press right
+until position 35 21 1200
++0 release right
+advance text 6000
++0 press down
+until message 1200
++0 release down
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press down
+until position 35 23 1200
++0 release down
+advance text 6000
++0 press right
+until position 37 23 1200
++0 release right
+advance text 6000
++0 press up
+until position 37 22 1200
++0 release up
+advance text 6000
++1 press a
++1 release a
+advance text 6000
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 assert state vars.hgss:VAR_UNK_40AE 1
+# the floor with Pokémon under it
++0 press down
+until position 37 23 1200
++0 release down
+advance text 6000
++0 press left
+until position 32 23 1200
++0 release left
+advance text 6000
++0 press up
+until position 32 21 1200
++0 release up
+advance text 6000
++0 press left
+until position 21 21 1200
++0 release left
+advance text 6000
++0 press up
+until position 21 17 1200
++0 release up
+advance text 6000
++0 press right
+until position 38 17 1200
++0 release right
+advance text 6000
++0 press up
+until position 38 10 1200
++0 release up
+advance text 6000
++0 press left
+until position 23 10 1200
++0 release left
+advance text 6000
++0 press up
+until position 23 5 1200
++0 release up
+advance text 6000
++0 press left
+until position 16 5 1200
++0 release left
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press down
+until position 16 15 1200
++0 release down
+advance text 6000
++0 press down
+until position 16 16 1200
++0 release down
+advance text 6000
+battle auto 90000
+advance text 6000
+advance text 6000
++0 assert state vars.hgss:VAR_ROCKET_TRAP_VOLTORB_2 1
++0 press down
+until position 16 17 1200
++0 release down
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press left
+until position 15 17 1200
++0 release left
+advance text 6000
++0 press up
+until position 15 16 1200
++0 release up
+advance text 6000
+battle auto 90000
+advance text 6000
+advance text 6000
++0 assert state vars.hgss:VAR_ROCKET_TRAP_GEODUDE_1 1
++0 press down
+until position 15 17 1200
++0 release down
+advance text 6000
++0 press left
+until position 13 17 1200
++0 release left
+advance text 6000
++0 press left
+until position 12 17 1200
++0 release left
+advance text 6000
+battle auto 90000
+advance text 6000
+advance text 6000
++0 assert state vars.hgss:VAR_ROCKET_TRAP_KOFFING_1 1
+# round the other tiles that hide one
++0 press down
+until position 12 20 1200
++0 release down
+advance text 6000
++0 press right
+until position 14 20 1200
++0 release right
+advance text 6000
++0 press up
+until position 14 19 1200
++0 release up
+advance text 6000
++0 press right
+until position 16 19 1200
++0 release right
+advance text 6000
++0 press down
+until position 16 21 1200
++0 release down
+advance text 6000
++0 press left
+until position 15 21 1200
++0 release left
+advance text 6000
++0 press down
+until position 15 29 1200
++0 release down
+advance text 6000
++0 press left
+until position 11 29 1200
++0 release left
+advance text 6000
++0 press left
+until state player.zone "hgss:MAP_TEAM_ROCKET_HEADQUARTERS_B2F" 1200
++0 release left
+advance text 6000
+advance text 6000
++0 assert map hgss:MAP_TEAM_ROCKET_HEADQUARTERS_B2F

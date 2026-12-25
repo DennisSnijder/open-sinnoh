@@ -1,0 +1,274 @@
+from j7-mineral.replay
+# Johto J8 (docs/research/johto-expansion.md): from Olivine back through Ecruteak and over Route 42, with the hiker's Strength and Suicune, to Mahogany Town.
++0 wild flee
++0 press down
+until position 8 18 1200
++0 release down
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_OLIVINE" 1200
++0 release down
+advance text 6000
++0 press right
+until position 277 258 1200
++0 release right
+advance text 6000
++0 press up
+until position 277 248 1200
++0 release up
+advance text 6000
++0 press left
+until position 268 248 1200
++0 release left
+advance text 6000
++0 press up
+until position 268 239 1200
++0 release up
+advance text 6000
++0 press right
+until position 277 239 1200
++0 release right
+advance text 6000
++0 press up
+until position 277 224 1200
++0 release up
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_ROUTE_39" 1200
++0 release up
+advance text 6000
++0 press up
+until position 277 218 1200
++0 release up
+advance text 6000
++0 press right
+until position 278 218 1200
++0 release right
+advance text 6000
++0 press up
+until position 278 212 1200
++0 release up
+advance text 6000
++0 press left
+until position 270 212 1200
++0 release left
+advance text 6000
++0 press up
+until message 1200
++0 release up
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press up
+until position 270 195 1200
++0 release up
+advance text 6000
++0 press right
+until position 276 195 1200
++0 release right
+advance text 6000
++0 press up
+until position 276 173 1200
++0 release up
+advance text 6000
++0 press right
+until position 287 173 1200
++0 release right
+advance text 6000
++0 press right
+until state player.zone "hgss:MAP_ROUTE_38" 1200
++0 release right
+advance text 6000
++0 press up
+until position 288 171 1200
++0 release up
+advance text 6000
++0 press right
+until position 302 171 1200
++0 release right
+advance text 6000
++0 press up
+until position 302 167 1200
++0 release up
+advance text 6000
++0 press right
+until position 323 167 1200
++0 release right
+advance text 6000
++0 press down
+until position 323 168 1200
++0 release down
+advance text 6000
++0 press right
+until position 350 168 1200
++0 release right
+advance text 6000
++0 press up
+until position 350 167 1200
++0 release up
+advance text 6000
++0 press right
+until state player.zone "hgss:MAP_ROUTE_38_ECRUTEAK_GATEHOUSE" 1200
++0 release right
+advance text 6000
++0 press right
+until position 9 7 1200
++0 release right
+advance text 6000
++0 press right
+until state player.zone "hgss:MAP_ECRUTEAK" 1200
++0 release right
+advance text 6000
++0 press right
+until position 413 166 1200
++0 release right
+advance text 6000
++0 press down
+until position 413 175 1200
++0 release down
+advance text 6000
++0 press right
+until position 414 175 1200
++0 release right
+advance text 6000
++0 press right
+until state player.zone "hgss:MAP_ROUTE_42_ECRUTEAK_GATEHOUSE" 1200
++0 release right
+advance text 6000
++0 press right
+until position 9 7 1200
++0 release right
+advance text 6000
++0 press right
+until state player.zone "hgss:MAP_ROUTE_42" 1200
++0 release right
+advance text 6000
+# the hiker with Strength
++0 press right
+until position 434 175 1200
++0 release right
+advance text 6000
+advance text 6000
++0 assert state vars.hgss:VAR_UNK_4091 1
++0 press right
+until position 441 175 1200
++0 release right
+advance text 6000
++1 press a
++1 release a
+until yesno 600
++1 press a
++1 release a
+advance text 1200
+until idle 1200
+# over the water; a tree to cut, and Suicune behind it
++0 press down
+until position 442 180 1200
++0 release down
+advance text 6000
++0 press right
+until position 457 180 1200
++0 release right
+advance text 6000
++0 press up
+until position 457 178 1200
++0 release up
+advance text 6000
++0 press right
+until position 460 178 1200
++0 release right
+advance text 6000
++0 press down
+until position 460 180 1200
++0 release down
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press down
+until position 460 181 1200
++0 release down
+advance text 6000
+advance text 6000
++0 press up
+until position 461 176 1200
++0 release up
+advance text 6000
++0 press right
+until position 471 176 1200
++0 release right
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press down
+until position 471 177 1200
++0 release down
+advance text 6000
++0 press right
+until position 472 177 1200
++0 release right
+advance text 6000
++1 press a
++1 release a
+until yesno 600
++1 press a
++1 release a
+advance text 1200
+until idle 1200
++0 press up
+until position 473 174 1200
++0 release up
+advance text 6000
++0 press right
+until message 1200
++0 release right
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press right
+until message 1200
++0 release right
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press right
+until position 511 174 1200
++0 release right
+advance text 6000
++0 press right
+until state player.zone "hgss:MAP_MAHOGANY" 1200
++0 release right
+advance text 6000
++0 press down
+until position 512 175 1200
++0 release down
+advance text 6000
++0 press right
+until position 522 175 1200
++0 release right
+advance text 6000
++0 press down
+until position 522 177 1200
++0 release down
+advance text 6000
++0 press right
+until position 531 177 1200
++0 release right
+advance text 6000
++0 press down
+until position 531 184 1200
++0 release down
+advance text 6000
++0 press right
+until position 534 184 1200
++0 release right
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_MAHOGANY_POKECENTER_1F" 1200
++0 release up
+advance text 6000
++0 assert map hgss:MAP_MAHOGANY_POKECENTER_1F

@@ -171,7 +171,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J6: Ecruteak and the Fog Badge (OPENSINNOH_N
     save.state.packs.find((p) => p.id === 'johto')!.version = '0.5.0';
     expect(save.state.roamers.johto).toBeUndefined();
     const { game, change } = await playedFrom(save, 'until idle\n+0 press up\nuntil position 380 261 600\n+0 release up\n+0 press left\nuntil position 379 261 600\n+0 release left\n+0 press up\nuntil state player.zone "hgss:MAP_ROUTE_36" 600\n+0 release up\nuntil idle', 'arrival');
-    expect(change.updated).toEqual(['johto@0.5.0→0.7.0']);
+    expect(change.updated).toEqual(['johto@0.5.0→0.8.0']);
     expect(game.state.player.zone).toBe('hgss:MAP_ROUTE_36');
   }, 600_000);
 

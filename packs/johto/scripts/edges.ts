@@ -27,8 +27,6 @@ export default [
   // The gates to the National Park (and the Pokéathlon Dome) on Route 35 and Route 36.
   turnBack('Edge_ParkGate', 'MV_StepSouth', 'Text_ParkGateClosed'),
   turnBack('Edge_ParkGateEast', 'MV_StepEast', 'Text_ParkGateClosed'),
-  // Ecruteak City's gatehouse to Route 42.
-  turnBack('Edge_Route42Gate', 'MV_StepWest'),
   // Goldenrod's Global Terminal.
   turnBack('Edge_GlobalTerminal', 'MV_StepSouth', 'Text_GlobalTerminalClosed'),
   // Route 30's north end, shut until the errand is done (HeartGold shuts it with a battle): the thief is met and

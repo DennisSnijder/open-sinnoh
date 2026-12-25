@@ -985,10 +985,10 @@ describe("the Rocket hideout and the Lake of Rage (HeartGold)", () => {
   });
 
   it('the water is low on its weekday once its flag is set, on a load there; its sky is then clear', () => {
-    const regs = { ...registries, gameTables: new Map(registries.gameTables), vars: new Map(registries.vars) } as Registries;
-    regs.vars.set(f('VAR_LAKE'), { id: f('VAR_LAKE'), initial: 0, scope: 'saved' });
-    const { tables } = gameOf(regs, f('TERRAIN'));
-    regs.gameTables.set(tables, { id: tables, lowWater: { zones: [f('TERRAIN')], day: 3, flag: f('FLAG_LAKE_CALM'), var: f('VAR_LAKE'), value: 9, clear: f('OVERWORLD_WEATHER_SNOWING') } });
+    const { tables } = gameOf(registries, f('TERRAIN'));
+    const vars = new Map([...registries.vars, [f('VAR_LAKE'), { id: f('VAR_LAKE'), initial: 0, scope: 'saved' as const }]]);
+    const gameTables = new Map([...registries.gameTables, [tables, { id: tables, lowWater: { zones: [f('TERRAIN')], day: 3, flag: f('FLAG_LAKE_CALM'), var: f('VAR_LAKE'), value: 9, clear: f('OVERWORLD_WEATHER_SNOWING') } }]]);
+    const regs = { ...registries, vars, gameTables } as Registries;
     const lake = (zone: string, date: string, calm = true) => {
       const s = newState(zone, 10, 5);
       s.flags[f('FLAG_LAKE_CALM')] = calm;

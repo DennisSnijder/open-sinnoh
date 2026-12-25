@@ -7,14 +7,12 @@
  * - `j7-mineral`: Ampharos well again, Jasmine's Gym, the Mineral Badge.
  * - The leaders' levels, the shelves of the Mart and the pharmacy, the givers for a trainer who has their gift, Chuck
  *   under his waterfall, Cianwood before the Lighthouse, a whirlpool's roar.
- * - A search on foot and by Surf, with every tree and boulder gone: no way past the edges, and always a way back.
  * - A J6 save (the expansion at 0.6.0) goes on into J7; every person and sign of the zones J7 opens runs to its end.
  */
 import { describe, expect, it } from 'vitest';
 import { levelledTrainer, type AppView } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { expectJohtoStubs, johtoGame, playedEnd, playedFrom, playedTo, playJohto, readJohtoReplay, savedGame, talkSweep } from '../johto-game.ts';
-import { johtoWalk } from '../johto-walk.ts';
 import { DETERMINISM } from '../replay.ts';
 import { JOHTO_ROMS } from '../johto-rom.ts';
 import { SEEDS } from '../soak.ts';
@@ -23,9 +21,6 @@ import { SEEDS } from '../soak.ts';
 const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490'];
 /** What J7 opens: Routes 38 to 41, Olivine City and its pier, Cianwood City, and the gate the workmen keep shut. */
 const ZONES = /^hgss:MAP_(ROUTE_38($|_ECRUTEAK)|ROUTE_39|ROUTE_4[01]$|(OLIVINE|CIANWOOD)(?!_POKECENTER_B1F)|SS_AQUA_OLIVINE_PORT_EXTERIOR|CLIFF_EDGE_GATE)/;
-/** HeartGold's own people at the edges: Bell Tower's sage, the Cliff Edge Gate's workmen, the Battle Frontier's man and the port's sailor. */
-const EDGES = ['D17R0101_001', 'D48R0101_001', 'D48R0101_002', 'W40R0101_000', 'P01R0101_000'].map((l) => `hgss:scr_seq_${l}`);
-const lighthouse = (tile: string) => `hgss:MAP_OLIVINE_LIGHTHOUSE_${tile}`;
 const FOUR = ['ZEPHYR', 'HIVE', 'PLAIN', 'FOG'].map((b) => `hgss:BADGE_${b}` as Id);
 const STORM = 'hgss:BADGE_STORM' as Id;
 const JASMINE = 'hgss:VAR_SCENE_LIGHTHOUSE_JASMINE' as Id;
@@ -130,28 +125,11 @@ describe.skipIf(!JOHTO_ROMS)('Johto J7: Olivine, Cianwood, and the Storm and Min
     expect(game.scripts.view().message!.text).toBe(game.registries.texts.get('hgss:msg_0211_00031' as Id)!.text);
   }, 300_000);
 
-  it('no way past the edges on foot or by Surf, with every tree and boulder gone, and a way back from every place reached', () => {
-    // The Lighthouse: the fourth floor's window is a fall to the balcony, and Jasmine opens the lift down from her room.
-    const walk = johtoWalk(johtoGame(1).registries, EDGES, {
-      [lighthouse('4F|16|9')]: lighthouse('EXTERIOR|15|3'),
-      [lighthouse('LIGHT_ROOM|8|4')]: lighthouse('1F|8|5'),
-    });
-    for (const surf of [false, true]) {
-      const tiles = walk.flood(surf);
-      const zones = [...walk.zonesOf(tiles)];
-      expect(zones).toEqual(expect.arrayContaining(['ECRUTEAK_GYM', 'BURNED_TOWER_B1F', 'OLIVINE_GYM', 'ROUTE_40', ...(surf ? ['ROUTE_41', 'CIANWOOD', 'CIANWOOD_GYM'] : [])].map((z) => `hgss:MAP_${z}`)));
-      expect(zones).toContain(lighthouse('LIGHT_ROOM'));
-      expect(zones.filter((z) => /ROUTE_4[2-8]$|SS_AQUA_\d|WHIRL_ISLAND|MAP_BATTLE_FRONTIER|SAFARI|NATIONAL_PARK|POKEATHLON|BELL_TOWER_\d*[02-9]F|GAME_CORNER|GLOBAL_TERMINAL/.test(z))).toEqual([]);
-      expect(walk.stranded(tiles, surf)).toEqual([]);
-      console.log(`J7 walk: ${tiles.size} tiles${surf ? ' with Surf' : ' on foot'}`);
-    }
-  }, 300_000);
-
   it('a J6 save goes on through the gatehouse J6 kept shut', async () => {
     const save = at(savedGame(await playedEnd('j6-fog.replay')), 'ROUTE_38_ECRUTEAK_GATEHOUSE', 6, 7, 'left');
     save.state.packs.find((p) => p.id === 'johto')!.version = '0.6.0';
     const { game, change } = await playedFrom(save, 'until idle\n+0 press left\nuntil state player.zone "hgss:MAP_ROUTE_38" 600\n+0 release left\nuntil idle 900', 'arrival');
-    expect(change.updated).toEqual(['johto@0.6.0→0.7.0']);
+    expect(change.updated).toEqual(['johto@0.6.0→0.8.0']);
     expect(game.state.player.zone).toBe('hgss:MAP_ROUTE_38');
   }, 600_000);
 
