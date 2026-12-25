@@ -40,7 +40,7 @@ export interface GameSnapshot {
   state: GameState;
   scriptRunning: boolean;
   view: ScriptView;
-  fade: { color: 'black' | 'white'; alpha: number } | null;
+  fade: import('./runtime.ts').FadeView | null;
   /** The open menu app's view (0.11.0), or null. */
   app: AppView | null;
   /** The map-name popup on the field, or null. */

@@ -1,4 +1,4 @@
-import type { FieldView } from '@opensinnoh/contracts';
+import type { FadeView, FieldView } from '@opensinnoh/contracts';
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -8,4 +8,12 @@ export function calmView(view: FieldView): FieldView {
   const calm = { ...view, darkness: view.darkness?.opening ? null : view.darkness };
   delete calm.cameraFov;
   return calm;
+}
+
+/** The screen's fade with "reduce motion": no shape sweeps over the view, the whole of it fades in the same time. */
+export function calmFade(fade: FadeView | null): FadeView | null {
+  if (!fade?.shape || !reduce.matches) return fade;
+  const plain = { ...fade };
+  delete plain.shape;
+  return plain;
 }

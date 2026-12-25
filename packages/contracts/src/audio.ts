@@ -167,6 +167,11 @@ export interface AudioHost {
   stopBgm(): void;
   /** Sound_FadeOutBGM: move the BGM volume to `volume` (0–127) over `ticks`. */
   fadeOutBgm(volume: number, ticks: number): void;
+  /**
+   * 0.88.0. Sound_TryFadeOutToBGM, as a map change to `zone` starts: the BGM fades out over 40 ticks, unless it is fixed or
+   * the zone's own already.
+   */
+  fadeOutForMap(zone: Id): void;
   /** Sound_FadeInBGM(127, ticks, from zero). */
   fadeInBgm(ticks: number): void;
   /** Sound_IsFadeActive: a fade started by the two above (or a BGM change) is still running. */

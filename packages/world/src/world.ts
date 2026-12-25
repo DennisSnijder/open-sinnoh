@@ -92,7 +92,7 @@ import { AzaleaGym, CianwoodGym, EcruteakGym, EternaGym, PastoriaGym, SunyshoreG
 import { DistortionWorld } from './distortion/feature.ts';
 import { SPARKLE_RENDERER, UndergroundField, undergroundArrival, undergroundTables } from './underground.ts';
 import { UndergroundTransit } from './underground-transit.ts';
-import { EntranceZoom, entranceZooms } from './entrance-zoom.ts';
+import { EntranceZoom, OPENS_FROM, passage, type Passage } from './entrance-zoom.ts';
 
 /**
  * HeartGold's Day Care (scrcmd_daycare.c ScrCmd_UpdateDaycareMonObjects): where its two Pokémon stand and how they look
@@ -152,14 +152,13 @@ const previewSquare = (x: number, z: number) => x * 65536 + z;
  */
 
 export type { Vec3, ActorView, FieldView } from '@opensinnoh/contracts';
-import type { NewGame, Vec3, ActorView, DwObject, EffectView, FeatureModelView, FieldView, FlySceneView, MapEntry, UndergroundDecorationView } from '@opensinnoh/contracts';
+import type { NewGame, Vec3, ActorView, DwObject, EffectView, FadeShape, FadeView, FeatureModelView, FieldView, FlySceneView, MapEntry, UndergroundDecorationView } from '@opensinnoh/contracts';
 import { countPoketchStep, saveTvSegment } from '@opensinnoh/contracts';
 
 /** Kept as an alias: World now includes view(). */
 export type OpenSinnohWorld = World;
 
 interface Fade {
-  color: 'black' | 'white';
   from: number;
   to: number;
   ticks: number;
@@ -169,9 +168,10 @@ interface Fade {
 interface Warp {
   /**
    * 'exit': the walk into stairs or an escalator before the fade. 'door-*': entering a door before the
-   * fade; 'arrive-*': leaving the arrival door after the load (decomp ov5_021D433C, ov5_021D453C).
+   * fade; 'arrive': loaded, until the last map's music has faded out; 'step-out': the walk south out of a mouth; 'arrive-*':
+   * leaving the arrival door after the load (decomp ov5_021D433C, ov5_021D453C).
    */
-  phase: 'exit' | 'door-open' | 'door-walk' | 'door-close' | 'out' | 'in' | 'arrive-open' | 'arrive-walk' | 'arrive-close' | 'escalator-arrive' | 'panel-depart' | 'panel-arrive';
+  phase: 'exit' | 'door-open' | 'door-walk' | 'door-close' | 'out' | 'arrive' | 'in' | 'step-out' | 'arrive-open' | 'arrive-walk' | 'arrive-close' | 'escalator-arrive' | 'panel-depart' | 'panel-arrive';
   panel?: { count: number; height: number };
   stairs: boolean;
   escalator?: boolean;
@@ -181,8 +181,13 @@ interface Warp {
   door?: { x: number; z: number };
   /** The arrival warp's index (a warp event); a dynamic arrival warp takes the entrance (special-location.ts). */
   arrivalWarp?: number;
-  /** The next map's view pulls back as it fades in (entranceZooms); a door there does so by itself. */
-  zoomOut?: boolean;
+  /** A warp event that is no door, stairs, escalator or panel: how the screen closes and opens (entrance-zoom.ts). */
+  passage?: Passage;
+  /** The player walks a tile south onto the map (`walked` once it does). */
+  stepOut?: boolean;
+  walked?: boolean;
+  /** A script closed the screen and opens it: the warp does neither. */
+  covered?: boolean;
   zone: Id;
   x: number;
   z: number;
@@ -265,6 +270,8 @@ export class FieldWorld implements OpenSinnohWorld {
   private fadeAnim: Fade | null = null;
   private fadeAlpha = 0;
   private fadeColor: 'black' | 'white' = 'black';
+  private fadeShape: FadeShape | undefined;
+  private fadeMapChange = false;
   loads = 0;
   /** Zone connections so far, and the objects the latest one deleted (FieldView.departed; null after a map load). */
   private crossings = 0;
@@ -383,7 +390,7 @@ export class FieldWorld implements OpenSinnohWorld {
     fadeDone: () => this.fadeAnim === null,
     playSe: (name) => this.sound.playNamed(name),
     heroVisible: (visible) => void (this.hero.visible = visible),
-    fadeOutBgm: () => this.sound.audio.fadeOutBgm(0, 15),
+    fadeOutBgm: () => this.sound.audio.fadeOutBgm(0, 30),
     bgmFading: () => this.sound.audio.fadeActive(),
     changeMap: (id, x, z, down) => {
       const zone = this.get('zones', id);
@@ -845,20 +852,29 @@ export class FieldWorld implements OpenSinnohWorld {
     const override = a === this.hero ? this.avatar.positionOverride() : null;
     if (override) {
       a.cur = [...override];
+      a.jump = [0, 0, 0];
       return;
     }
     const [wx, wz] = actorXZ(a);
     // A step that moves the height itself (Distortion World walls and jumps) keeps it: no height is calculated.
     const authored = a.motion?.kind === 'walk' && a.motion.fromY !== undefined;
     a.y = a === this.camera || (a === this.hero && !this.heightCalc) || a.heightFixed || authored ? a.y : this.groundAt(a, wx, wz);
-    // A Distortion World jump arcs on its own axis, the other way when inverted.
+    a.cur = [wx + a.offset[0], actorY(a) + a.lift + a.offset[1], wz + a.offset[2]];
+    // A jump lifts the sprite alone: a Distortion World jump on its own axis, the other way when inverted.
     const m = a.motion;
     const arc = jumpHeight(a) * (m?.jumpInverted ? -1 : 1);
-    const axis = m?.jumpAxis ?? 'y';
-    a.cur = [wx + a.offset[0] + (axis === 'x' ? arc : 0), actorY(a) + (axis === 'y' ? arc : 0) + a.lift + a.offset[1], wz + a.offset[2] + (axis === 'z' ? arc : 0)];
+    a.jump = [0, 0, 0];
+    a.jump['xyz'.indexOf(m?.jumpAxis ?? 'y')] = arc;
   }
 
   // ---------- map load ----------
+
+  /** The map loaded while the last one's music faded out: its own music and name wait. */
+  private unheard: Id | null = null;
+
+  arriving(): boolean {
+    return this.unheard !== null;
+  }
 
   /**
    * A map load deletes every object, the follower too (decomp FieldMapChange_DeleteObjects); the new
@@ -962,8 +978,11 @@ export class FieldWorld implements OpenSinnohWorld {
       this.sink(a);
     }
     this.syncState();
-    // FieldTask_ChangeMapByLocation (the binoculars' temporary map changes) plays no map BGM.
-    if (!this.lookout) this.mapLoaded?.(zoneId, this.loads);
+    // FieldTask_ChangeMapByLocation (the binoculars' temporary map changes) plays no map BGM. The other map changes load
+    // while the last map's music fades out, then start this one's and open the screen (Sound_IsFadeActive).
+    if (this.lookout) return;
+    if (this.sound.audio.fadeActive()) this.unheard = zoneId;
+    else this.mapLoaded?.(zoneId, this.loads);
   }
 
   /**
@@ -1143,7 +1162,9 @@ export class FieldWorld implements OpenSinnohWorld {
         },
         fade: (kind, ticks) => this.fade(kind, ticks, 'black'),
         fadeDone: () => this.fadeAnim === null,
-        changeMap: (to, mx, mz, facing) => this.startWarp(to, mx, mz, facing, false),
+        fadeOutBgm: (ticks) => this.sound.audio.fadeOutBgm(0, ticks),
+        // The screen is black and the music out already (StartMapAndFadeIn).
+        changeMap: (to, mx, mz, facing) => void (this.warpState = { phase: 'out', stairs: false, event: false, zone: to, x: mx, z: mz, facing }),
         warpDone: () => this.warpState === null,
       },
       travelDir,
@@ -1880,9 +1901,10 @@ export class FieldWorld implements OpenSinnohWorld {
       const facing = behaviour === 'ESCALATOR_FLIP_FACE' ? OPPOSITE[p.facing] : p.facing;
       this.moving = false;
       this.warpState = { phase: 'exit', stairs: false, escalator: true, event: true, zone: dest.zone, x: dest.x, z: dest.z, facing, arrivalWarp: dest.warp };
+      this.sound.audio.fadeOutForMap(dest.zone);
       this.sound.play(1557);
       walk(p, p.facing, WALK_SLOW_TICKS, 'walk', 'auto');
-      this.fade('out', WARP_FADE_TICKS, this.fadeColor);
+      this.fade('out', WARP_FADE_TICKS, 'black');
       return;
     }
     // The arrival facing is the pushed or walked direction (decomp sub_02056BDC, sub_02056C18), except north warps.
@@ -1896,6 +1918,7 @@ export class FieldWorld implements OpenSinnohWorld {
     // Stairs (decomp sub_02056F1C): walk slowly into the stairs, then fade out.
     this.moving = false;
     this.warpState = { phase: 'exit', stairs: true, event: true, zone: dest.zone, x: dest.x, z: dest.z, facing: p.facing, arrivalWarp: dest.warp };
+    this.sound.audio.fadeOutForMap(dest.zone);
     walk(p, p.facing, WALK_SLOW_TICKS, 'walk', 'auto');
   }
 
@@ -1911,6 +1934,7 @@ export class FieldWorld implements OpenSinnohWorld {
     this.moving = false;
     const facing = this.feature?.doorFacing?.(x, z, p.facing) ?? p.facing;
     this.warpState = { phase: 'door-open', stairs: false, event: true, zone: dest.zone, x: dest.x, z: dest.z, facing, door: { x, z }, arrivalWarp: dest.warp };
+    this.sound.audio.fadeOutForMap(dest.zone);
     this.playDoor(x, z, 'open');
     if (!this.elevatorDoor(x, z)) this.entranceZoom = new EntranceZoom('in');
   }
@@ -1941,6 +1965,7 @@ export class FieldWorld implements OpenSinnohWorld {
     for (const a of this.allActors()) {
       a.prev = [...a.cur];
       a.airPrev = a.air;
+      a.jumpPrev = a.jump;
     }
     this.cameraPrev = [...this.cameraCur];
 
@@ -1952,6 +1977,11 @@ export class FieldWorld implements OpenSinnohWorld {
       if (this.flight.ticks === FLIGHT_TICKS) this.flight = null;
     }
     this.stepFade();
+    if (this.unheard && !this.sound.audio.fadeActive()) {
+      this.mapLoaded?.(this.unheard, this.loads);
+      this.unheard = null;
+    }
+    this.openLeftClosed();
     this.entranceZoom?.step();
     if (this.entranceZoom?.done()) this.entranceZoom = null;
     if (this.flashOpening && ++this.flashOpening.tick > FLASH_TICKS) this.flashOpening = null;
@@ -2240,10 +2270,23 @@ export class FieldWorld implements OpenSinnohWorld {
     if (f.elapsed >= f.ticks) this.fadeAnim = null;
   }
 
+  /**
+   * A warp arrived under a closed screen, which its script opens (FadeScreenIn after Warp). Once a script has run and
+   * none does any more, a screen still closed opens by itself: on the DS the next map's frame script does it.
+   */
+  private leftClosed: { ran: boolean; idle: number } | null = null;
+
+  private openLeftClosed(): void {
+    const c = this.leftClosed;
+    if (!c) return;
+    if (this.fadeAnim || this.fadeAlpha < 1) this.leftClosed = null;
+    else if (this.scripts.running()) [c.ran, c.idle] = [true, 0];
+    else if (c.ran && ++c.idle > 2) this.fade('in', WARP_FADE_TICKS, this.fadeColor);
+  }
 
   private stepWarp(): void {
     const w = this.warpState!;
-    if (this.fadeAnim && !w.phase.startsWith('panel-')) return;
+    if (this.fadeAnim && !w.phase.startsWith('panel-') && w.phase !== 'step-out') return;
     const p = this.hero;
     switch (w.phase) {
       case 'panel-depart':
@@ -2259,7 +2302,11 @@ export class FieldWorld implements OpenSinnohWorld {
           if (k.count === (departing ? 20 : 2)) this.fade(departing ? 'out' : 'in', 6, 'black');
         }
         if (k.count <= 20 || this.fadeAnim) return;
-        if (departing) { w.phase = 'out'; return; }
+        if (departing) {
+          w.phase = 'out';
+          this.sound.audio.fadeOutForMap(w.zone);
+          return;
+        }
         // Arrival's terminal animation update is followed by a cleanup callback.
         if (!arrivalFinished) return;
         p.facing = 'down';
@@ -2270,7 +2317,7 @@ export class FieldWorld implements OpenSinnohWorld {
         if (p.motion) return;
         w.phase = 'out';
         if (w.escalator) this.sound.stop(1557);
-        else { this.sound.play(1539); this.fade('out', WARP_FADE_TICKS, this.fadeColor); }
+        else { this.sound.play(1539); this.fade('out', WARP_FADE_TICKS, 'black'); }
         return;
       case 'door-open':
         if (!this.doorDone()) return;
@@ -2286,7 +2333,7 @@ export class FieldWorld implements OpenSinnohWorld {
       case 'door-close':
         if (!this.doorDone()) return;
         w.phase = 'out';
-        this.fade('out', WARP_FADE_TICKS, this.fadeColor);
+        this.fade('out', WARP_FADE_TICKS, 'black');
         return;
       case 'out': {
         onWarp(this.reg, this.state, this.zone, this.get('zones', w.zone), w);
@@ -2298,7 +2345,16 @@ export class FieldWorld implements OpenSinnohWorld {
           if (!this.entrance) throw new Error('world: arrived at a dynamic warp with no entrance recorded');
           this.state.specialLocation = { ...this.entrance };
         }
+        w.phase = 'arrive';
+      }
+      // falls through (the same music plays on: nothing to wait for)
+      case 'arrive': {
+        if (this.arriving()) return;
         const hero = this.hero;
+        if (w.covered) {
+          this.leftClosed = { ran: false, idle: 0 };
+          break;
+        }
         if (w.panel) {
           w.phase = 'panel-arrive';
           w.panel = { count: 0, height: 244 };
@@ -2306,7 +2362,7 @@ export class FieldWorld implements OpenSinnohWorld {
           return;
         }
         w.phase = 'in';
-        this.fade('in', WARP_FADE_TICKS, this.fadeColor);
+        this.fade('in', WARP_FADE_TICKS, 'black');
         if (w.escalator) {
           // Arriving (sub_02057300, then sub_020571A0 → ov5_021D4858): start one tile behind the warp,
           // inside the escalator, and take two WALK_SLOW steps in the facing direction while fading in.
@@ -2315,13 +2371,30 @@ export class FieldWorld implements OpenSinnohWorld {
           w.phase = 'escalator-arrive';
         } else if (w.stairs) this.stepOffStairs();
         // Arriving on a door (decomp sub_02057050 → ov5_021D453C): hidden, the door opens while the screen fades in.
-        else if (w.event && this.behaviour(hero.x, hero.z) === 'DOOR') {
+        else if (w.passage === 'out-of-cave') {
+          // ov5_021D4E10: white clears while the camera pulls back and the player walks out.
+          this.fade('in', WARP_FADE_TICKS, 'white', undefined, true);
+          this.entranceZoom = new EntranceZoom('out');
+          if (this.stepsOut(w)) w.phase = 'step-out';
+        } else if (w.event && this.behaviour(hero.x, hero.z) === 'DOOR') {
+          this.fade('in', WARP_FADE_TICKS, 'black', 'middle');
           hero.visible = false;
           this.playDoor(hero.x, hero.z, 'open');
           w.door = { x: hero.x, z: hero.z };
           w.phase = 'arrive-open';
-          if (!this.elevatorDoor(hero.x, hero.z)) this.entranceZoom = new EntranceZoom('out');
-        } else if (w.zoomOut) this.entranceZoom = new EntranceZoom('out');
+          if (!this.elevatorDoor(hero.x, hero.z)) this.entranceZoom = new EntranceZoom('out', WARP_FADE_TICKS);
+        } else {
+          // ov5_021D5020 out of a building, ov5_021D5150 the others.
+          if (w.passage === 'out-of-building') {
+            this.fade('in', WARP_FADE_TICKS, 'black', OPENS_FROM[w.facing]);
+            this.entranceZoom = new EntranceZoom('out', WARP_FADE_TICKS);
+          }
+          // Hidden until the screen is open, then the walk out.
+          if (this.stepsOut(w)) {
+            hero.visible = false;
+            w.stepOut = true;
+          }
+        }
         return;
       }
       case 'arrive-open':
@@ -2348,6 +2421,17 @@ export class FieldWorld implements OpenSinnohWorld {
       case 'in':
         if (w.escalator && p.motion) return;
         if (w.escalator) this.sound.stop(1557);
+        if (!w.stepOut) break;
+        p.visible = true;
+        w.phase = 'step-out';
+      // falls through
+      case 'step-out':
+        if (!w.walked) {
+          w.walked = true;
+          walk(p, 'down', WALK_NORMAL_TICKS, 'walk', 'auto');
+          return;
+        }
+        if (p.motion || this.fadeAnim) return;
         break;
     }
     this.warpState = null;
@@ -2360,6 +2444,15 @@ export class FieldWorld implements OpenSinnohWorld {
       if (shut) throw new Error(`world: arrival at blocked ${p.x},${p.z} with no way out facing ${p.facing}`);
       walk(p, p.facing, WALK_NORMAL_TICKS, 'walk', 'auto');
     }
+  }
+
+  /**
+   * A player who arrives facing south walks a tile out of the mouth (ov5_021D4E10, ov5_021D5020, ov5_021D5150), but not
+   * into a wall (maps nobody reaches), nor off HeartGold's ladders, whose own way out is not known yet.
+   */
+  private stepsOut(w: Warp): boolean {
+    const p = this.hero;
+    return w.event && w.facing === 'down' && !this.tileBlocked(p.x, p.z + 1) && !this.behaviour(p.x, p.z).startsWith('LADDER');
   }
 
   /**
@@ -2389,19 +2482,23 @@ export class FieldWorld implements OpenSinnohWorld {
     return this.stepCount;
   }
 
-  fadeState(): { color: 'black' | 'white'; alpha: number } | null {
+  fadeState(): FadeView | null {
     // The binoculars' circle fade replaces the main screen's brightness while it is up.
     if (this.lookout?.view().iris !== null && this.lookout) return null;
-    return this.fadeAlpha > 0 ? { color: this.fadeColor, alpha: this.fadeAlpha } : null;
+    if (this.fadeAlpha <= 0) return null;
+    return { color: this.fadeColor, alpha: this.fadeAlpha, ...(this.fadeShape ? { shape: this.fadeShape } : {}), ...(this.fadeMapChange ? { mapChange: true as const } : {}) };
   }
 
   /** What the renderer draws of an actor; `object` for an event object (ActorView.home), not the player. */
   private actorView(a: Actor, object: boolean): ActorView {
+    // The warp panel's spin lifts the sprite as a jump does (MapObject_SetSpritePosOffset).
+    const panel = a === this.hero ? this.warpState?.panel?.height : undefined;
+    const [jump, jumpPrev] = panel ? [[0, panel, 0] as Vec3, [0, panel, 0] as Vec3] : [a.jump, a.jumpPrev];
     return {
       localId: a.cloneLocalId ?? a.localId,
       sprite: a.sprite!,
-      cur: a === this.hero && this.warpState?.panel ? [a.cur[0], a.cur[1] + this.warpState.panel.height, a.cur[2]] : a.cur,
-      prev: a === this.hero && this.warpState?.panel ? [a.prev[0], a.prev[1] + this.warpState.panel.height, a.prev[2]] : a.prev,
+      cur: a.cur,
+      prev: a.prev,
       facing: a.facing,
       ...spriteAnimView(a.frames),
       visible: a.visible,
@@ -2410,6 +2507,7 @@ export class FieldWorld implements OpenSinnohWorld {
       ...(a.pose ? { pose: a.pose, animTick: a.poseTick } : {}),
       ...(a.sink ? { sink: a.sink } : {}),
       ...(a.air || a.airPrev ? { altitude: { cur: a.air, prev: a.airPrev } } : {}),
+      ...(jump.some(Boolean) || jumpPrev.some(Boolean) ? { jump: { cur: jump, prev: jumpPrev } } : {}),
       ...(object ? { home: a.cloneOf ?? a.zone } : {}),
       ...(a.roll ? { roll: a.roll } : {}),
       ...(disguised(a) ? { noShadow: true as const } : {}),
@@ -3317,8 +3415,10 @@ export class FieldWorld implements OpenSinnohWorld {
     const host = {
       cry: () => this.sound.audio.playCry(mon.species, mon.form),
       se: (name: string) => this.playSeNamed(name),
-      fadeOut: () => this.fade('out', FLY_FADE_TICKS, 'white'),
-      fadeIn: () => this.fade('in', FLY_FADE_TICKS, 'white'),
+      fadeOut: () => this.fade('out', FLY_FADE_TICKS, 'white', undefined, true),
+      fadeIn: () => this.fade('in', FLY_FADE_TICKS, 'white', undefined, true),
+      fadeMusic: () => this.sound.audio.fadeOutForMap(dest.zone),
+      arriving: () => this.arriving(),
       fadeDone: () => this.fadeAnim === null,
       hidePlayer: (hidden: boolean) => void (this.hero.visible = !hidden),
       changeMap: () => {
@@ -3364,7 +3464,9 @@ export class FieldWorld implements OpenSinnohWorld {
       cutIn: mon && this.newCutIn(mon),
       sound: kind === 'dig' ? 'SEQ_SE_DP_KAIDAN2' : 'SEQ_SE_DP_TELE',
       se: (name) => this.playSeNamed(name),
-      fade: (kind) => this.fade(kind, TELEPORT_FADE_TICKS, color),
+      fade: (kind) => this.fade(kind, TELEPORT_FADE_TICKS, color, undefined, true),
+      fadeMusic: () => this.sound.audio.fadeOutForMap(dest.zone),
+      arriving: () => this.arriving(),
       fadeDone: () => this.fadeAnim === null,
       face: (facing) => void (this.hero.facing = facing),
       changeMap: () => {
@@ -3956,26 +4058,47 @@ export class FieldWorld implements OpenSinnohWorld {
 
   private startWarp(zone: Id, x: number, z: number, facing: Facing, event: boolean, arrivalWarp?: number): void {
     if (this.warpState) throw new Error('world: warp already in progress');
-    const zooms = event ? entranceZooms(this.zone, this.get('zones', zone)) : null;
+    const way = event ? passage(this.zone, this.get('zones', zone)) : 'plain';
     this.hero.motion = null;
     this.moving = false;
+    this.warpState = { phase: 'out', stairs: false, event, passage: way, zone, x, z, facing, ...(arrivalWarp !== undefined ? { arrivalWarp } : {}) };
+    this.sound.audio.fadeOutForMap(zone);
+    // FieldTask_ChangeMapFull: a script's warp under the screen it has closed.
+    if (!event && this.fadeAlpha >= 1 && !this.fadeAnim) {
+      this.warpState.covered = true;
+      return;
+    }
     this.sound.play(1539);
-    this.warpState = { phase: 'out', stairs: false, event, zone, x, z, facing, ...(arrivalWarp !== undefined ? { arrivalWarp } : {}), ...(zooms?.out ? { zoomOut: true } : {}) };
-    if (zooms?.in) this.entranceZoom = new EntranceZoom('in');
-    this.fade('out', WARP_FADE_TICKS, this.fadeColor);
+    if (way === 'out-of-cave') {
+      // ov5_021D4D78's white, the player gone and the camera closing in beside it.
+      this.hero.visible = false;
+      this.entranceZoom = new EntranceZoom('in');
+      this.fade('out', WARP_FADE_TICKS, 'white', undefined, true);
+    } else {
+      if (way === 'into-cave') this.entranceZoom = new EntranceZoom('in', WARP_FADE_TICKS);
+      this.fade('out', WARP_FADE_TICKS, 'black', way === 'into-cave' ? 'circle' : undefined);
+    }
   }
 
   warpDone(): boolean {
     return this.warpState === null;
   }
 
-  fade(kind: 'in' | 'out', frames: number, color: 'black' | 'white'): void {
+  /** `mapChange`: FadeView.mapChange. */
+  fade(kind: 'in' | 'out', frames: number, color: 'black' | 'white', shape?: FadeShape, mapChange = false): void {
     // A fade in from another colour starts fully in that colour (the DS brightness fade starts at its own end
     // value: faded to black, a white fade-in snaps to white, then clears; Contests_* fade in white after black).
     if (color !== this.fadeColor && this.fadeAlpha > 0 && kind === 'in') this.fadeAlpha = 1;
     this.fadeColor = color;
+    this.fadeShape = shape;
+    this.fadeMapChange = mapChange;
     const to = kind === 'out' ? 1 : 0;
-    this.fadeAnim = { color, from: this.fadeAlpha, to, ticks: Math.max(1, Math.round(frames * Math.abs(to - this.fadeAlpha))), elapsed: 0 };
+    if (frames === 0) {
+      this.fadeAlpha = to;
+      this.fadeAnim = null;
+      return;
+    }
+    this.fadeAnim = { from: this.fadeAlpha, to, ticks: Math.max(1, Math.round(frames * Math.abs(to - this.fadeAlpha))), elapsed: 0 };
   }
 
   fadeDone(): boolean {
