@@ -3,10 +3,11 @@
  * sources are in input-wiring.ts, Options' DATA in data-actions.ts.
  */
 import { DEFAULT_CLOCK, PackError, type Button, type ClockTime } from '@opensinnoh/core';
-import { baseBadgeCount, baseNs, DEFAULT_DEVICE_OPTIONS, PANEL_HEIGHT, PANEL_WIDTH, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
+import { baseBadgeCount, baseNs, CONTRACTS_VERSION, DEFAULT_DEVICE_OPTIONS, PANEL_HEIGHT, PANEL_WIDTH, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
 import { checkSave, IndexedDbSaveStore, loadGamePacks, PackMismatchError, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, type Game, type NewGameOptions, type PackChange, type TextSpeedOption } from '@opensinnoh/game';
 import { checkNewGame, randomSeed, readNewGame, storeNewGame } from './new-game.ts';
 import { scoped } from './game-scope.ts';
+import { readStored, store } from './device-store.ts';
 import { createSession, warmBattleEngine, type Session } from './boot.ts';
 import { easeSteps, parseEnhanced, setEnhancedVisuals, setPhotoMode, visualStyleConfig, type EnhancedConfig, type PhotoMode } from '@opensinnoh/render';
 import { readVisuals, storeVisuals, VISUAL_STYLES, visualStyleChosen, type Visuals } from './visuals.ts';
@@ -59,6 +60,8 @@ import { captureError, reportsEnabled, setReportsEnabled, setTag } from './telem
 import { reportsAnswered } from './telemetry/settings.ts';
 import { readAnswered, storeAnswered, type SetupQuestion } from './title/setup.ts';
 import { fieldScale, readZoom, stepZoom, storeZoom, zoomChoices, zoomLabel, type Zoom } from './zoom.ts';
+import { CHECKED_KEY, modsThatMayFail } from './mod-recheck.ts';
+import { VERSIONS } from './import-kind.ts';
 import { S } from './strings/index.ts';
 
 declare global {
@@ -269,7 +272,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     if (!opts.replay) s.game.textSpeed = device.options().textSpeed as TextSpeedOption;
     return s;
   };
-  /** Why the remembered mods were left off (shown as a notice), or ''. */
+  /** Why remembered mods were left off, or may not work after an update (shown as a notice), or ''. */
   let modsProblem = '';
   if (mods.length && source.remember) {
     // A remembered mod whose add-on is gone (removed in Options, or outdated by an update) is turned off, and said so.
@@ -294,6 +297,14 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     source.remember(mods);
     await refreshKnownMods();
     session = await open(mods, opts.replay ? 1 : randomSeed());
+  }
+  if (mods.length && source.remember) {
+    const stamp = [CONTRACTS_VERSION, ...Object.values(VERSIONS), ...mods].join(' ');
+    const key = scoped(CHECKED_KEY, source.scope);
+    if (readStored(key) !== stamp) {
+      modsProblem = [modsProblem, await modsThatMayFail(source, mods)].filter(Boolean).join(' ');
+      store(key, stamp);
+    }
   }
   if (opts.at !== undefined) await session.load(startAtSave(session.game, parseAt(opts.at)), 'arrival');
   attachAudio(session);
