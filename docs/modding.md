@@ -13,7 +13,8 @@ Dragonite.
 Contents: [Quick start](#quick-start) · [The mod folder](#the-mod-folder) · [Ids and namespaces](#ids-and-namespaces) ·
 [Records](#records) · [Patches](#patches) · [Scripts in TypeScript](#scripts-in-typescript) ·
 [Changing the game's scripts](#changing-the-games-scripts) · [Engine-owned ops](#engine-owned-ops) ·
-[Static encounters](#static-encounters) · [A map of your own](#a-map-of-your-own) · [Mods and saves](#mods-and-saves) ·
+[Static encounters](#static-encounters) · [Items that run a script](#items-that-run-a-script) ·
+[Battle arenas](#battle-arenas) · [A map of your own](#a-map-of-your-own) · [Mods and saves](#mods-and-saves) ·
 [Assets, models and characters](#assets-models-and-characters) ·
 [Pokétch apps and camera regions](#pokétch-apps-and-camera-regions) · [Limits](#limits) ·
 [Testing a mod](#testing-a-mod) · [Commands](#commands) · [ROM content](#rom-content-what-you-may-never-share)
@@ -165,6 +166,9 @@ wrong. The ones a mod needs most:
 | `movements` | `{ "id", "steps": [{ "op": "walk_normal_north", "count": 2 }] }`: the decomp's `MOVEMENT_ACTION_*` names, lower-cased; a step's `altitude` flies the object ([below](#flying)) |
 | `trainers` | a trainer's class, party, AI, prize and lines; its own defeated flag and approach script to spot the player ([A map of your own](#a-map-of-your-own)) |
 | `staticEncounters` | a scripted wild battle ([below](#static-encounters)) |
+| `items` | an item; one can run a script of yours ([below](#items-that-run-a-script)) |
+| `battleBackgrounds`, `battleTerrains` | a battle's arena and its platforms ([below](#battle-arenas)) |
+| `levelRules` | trainers and wild Pokémon that rise with the badges; `badges` are the game's (`platinum:BADGE_ID_COAL`, …), and one it does not have is refused with the list |
 | `zones`, `matrices`, `encounters` | maps and their wild Pokémon ([below](#a-map-of-your-own)) |
 | `sprites`, `models` | what people and objects look like ([below](#assets-models-and-characters)) |
 
@@ -353,6 +357,39 @@ label('fogbound-valley:Dragonite_Battle', (s) => {
 ```
 
 Showing up only once is the script's job: set the object's `hideFlag` after a catch or a win.
+
+## Items that run a script
+
+An `items` record with a `useLabel` runs that script when the player uses it in the field: USE in the bag (which closes
+first), or Y when it is registered (`canRegister`). `fieldUse` must be 0, since the script takes the place of a use of the
+game's.
+
+```json
+{ "id": "my-mod:ITEM_BELL", "name": "Bell", ..., "pocket": "key_items", "preventToss": true, "canRegister": true,
+  "fieldUse": 0, "useLabel": "my-mod:Bell_Use" }
+```
+
+- The script is an ordinary one, with no object talked to: start with `s.lockAll()`, end with `s.releaseAll()`.
+- `"useConsumes": true` takes one from the bag as the script starts, whatever the script then does. Without it the item
+  stays; a script that takes it only sometimes does so itself (`s.removeItem`).
+- The game refuses the use, in its own words, while the player surfs or rides the Bicycle and while somebody walks with
+  them, so your script always finds the player alone and on foot. Other places are the script's to check. There is no bag
+  and no Y in the Underground, and in a battle only the battle fields (`battlePocket`, `battleUse`) count.
+- The last one gone, the item is off Y. A save with the item in the bag needs the mod ([Mods and saves](#mods-and-saves)).
+
+## Battle arenas
+
+A zone's `battleBackground` names the arena of its battles. Yours can have any name: `day`, `twilight` and `night` are
+pictures, `terrain` its platforms (a `battleTerrains` record, yours or the game's).
+
+```json
+"battleBackgrounds": [{ "id": "my-mod:BACKGROUND_STARS", "terrain": "platinum:TERRAIN_BUILDING", "day": ..., "twilight": ..., "night": ... }]
+```
+
+- With `terrain` every battle there is on those platforms. Without it the game picks its own by the tile the player stands
+  on (tall grass, sand, snow, a cave floor), and the plain ones elsewhere. Surfing and fishing keep the game's water.
+- Some rules ask where a battle is (Dusk Balls in a cave, Nature Power, Secret Power, Camouflage) and go by the platforms'
+  name: `my-mod:TERRAIN_CAVE` counts as a cave, a name the game does not know as a building.
 
 ## A map of your own
 

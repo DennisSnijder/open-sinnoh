@@ -67,7 +67,7 @@ import { BINOCULARS_CAMERA, VistaBinoculars } from './vista-binoculars.ts';
 import { VsSeekerTask } from './vs-seeker.ts';
 import { GreatMarshTram } from './gyms/great-marsh.ts';
 import { activateRoamer, roamersAfterBattle, roamersOnContinue, roamerWildSpec, rollRoamerEncounter } from './roamers.ts';
-import { battleWeather, battleScene, partnerWildBattleSetup, VAR_PARTNER_TRAINER_ID, wildBattleSetup } from './battle-setup.ts';
+import { battleWeather, partnerWildBattleSetup, VAR_PARTNER_TRAINER_ID, wildBattleSetup, zoneBattleScene } from './battle-setup.ts';
 import { BEHAVIOUR_EXIT_ARROW, BEHAVIOUR_PUSH_WARP, BEHAVIOUR_STAIRS, BEHAVIOUR_WARP_NORTH, CHUNK_SIZE, CHUNK_TILES, gridOffset, MapGrid, TILE, tileCentre } from './tiles.ts';
 
 export { TILE, CHUNK_TILES, CHUNK_SIZE } from './tiles.ts';
@@ -1518,7 +1518,7 @@ export class FieldWorld implements OpenSinnohWorld {
       const spec = roamerWildSpec(this.state, this.zone.id, roamer);
       if (this.state.repel > 0 && lead && lead.level > spec.level) return false;
       this.radar?.clear();
-      this.startWild({ ...wildBattleSetup(this.zone, behaviour, this.state.playerState === 'surf', spec, this.battleTime()), wild: [spec] });
+      this.startWild({ ...wildBattleSetup(this.reg, this.zone, behaviour, this.state.playerState === 'surf', spec, this.battleTime()), wild: [spec] });
       return true;
     }
     if ([roll, second].some((r) => r && (this.leadScares(first, r.level) || (this.state.repel > 0 && lead && lead.level > r.level)))) return false;
@@ -1599,7 +1599,7 @@ export class FieldWorld implements OpenSinnohWorld {
 
   /** CreateWildSingleBattle: a wild single (in a Safari Game, FieldBattleDTO_NewSafari with the balls left). */
   private startWildSingle(behaviour: string, roll: WildRoll & { shiny?: true }): void {
-    const setup = wildBattleSetup(this.zone, behaviour, this.state.playerState === 'surf', roll, this.battleTime());
+    const setup = wildBattleSetup(this.reg, this.zone, behaviour, this.state.playerState === 'surf', roll, this.battleTime());
     this.startWild(safariActive(this.reg, this.state) ? { ...setup, kind: 'safari', safariBalls: this.state.safari!.balls } : setup);
   }
 
@@ -1931,7 +1931,7 @@ export class FieldWorld implements OpenSinnohWorld {
           this.addGameRecord(RECORD_CAUGHT_FISH);
           // FieldSystem_SaveTVSegment_WhatsFishing: the rod and the hooked Pokémon.
           saveTvSegment(this.state, { kind: 'fishing', rod: this.rodItem(task.rod), species: roll.species });
-          this.startWild({ ...wildBattleSetup(this.zone, 'WATER_RIVER', this.state.playerState === 'surf', roll, battleTime(dayPeriod(this.state.gameTime.now.hour))), fishing: true });
+          this.startWild({ ...wildBattleSetup(this.reg, this.zone, 'WATER_RIVER', this.state.playerState === 'surf', roll, battleTime(dayPeriod(this.state.gameTime.now.hour))), fishing: true });
         }
       }
       return;
@@ -3473,7 +3473,7 @@ export class FieldWorld implements OpenSinnohWorld {
     if (roamer !== null) {
       const spec = roamerWildSpec(this.state, this.zone.id, roamer);
       this.radar?.clear();
-      return this.startWild({ ...wildBattleSetup(this.zone, behaviour, this.state.playerState === 'surf', spec, this.battleTime()), wild: [spec] });
+      return this.startWild({ ...wildBattleSetup(this.reg, this.zone, behaviour, this.state.playerState === 'surf', spec, this.battleTime()), wild: [spec] });
     }
     if (second) {
       const v = bySource(this.reg.vars, VAR_PARTNER_TRAINER_ID, baseNs(this.reg));
@@ -3986,23 +3986,23 @@ export class FieldWorld implements OpenSinnohWorld {
     const p = this.hero;
     // Every scripted encounter (trainers, static Pokémon, honey trees) clears the Poké Radar's chain (encounter.c).
     this.radar?.clear();
-    const scene = battleScene(this.zone, this.behaviour(p.x, p.z), this.state.playerState === 'surf', this.battleTime());
+    const scene = zoneBattleScene(this.reg, this.zone, this.behaviour(p.x, p.z), this.state.playerState === 'surf', this.battleTime());
     // Decomp Encounter_NewVsHoneyTree: BACKGROUND_PLAIN and TERRAIN_PLAIN.
     if (request.honeyTree && scene.background) {
-      const ns = nsOf(scene.background);
+      const ns = gameOf(this.reg, scene.background).ns;
       scene.background = this.get('battleBackgrounds', `${ns}:BACKGROUND_PLAIN` as Id).id;
       scene.terrain = this.get('battleTerrains', `${ns}:TERRAIN_PLAIN` as Id).id;
     }
     // Decomp FieldBattleDTO_NewBattleTower, BattleFactory_SetupBattle, BattleHall_SetupBattle: the facility's background
     // and terrain (BACKGROUND_BATTLE_TOWER, _FACTORY, _HALL).
     if (request.frontier && scene.background) {
-      const ns = nsOf(scene.background);
+      const ns = gameOf(this.reg, scene.background).ns;
       const facility = request.frontier.facility.toUpperCase();
       scene.background = this.get('battleBackgrounds', `${ns}:BACKGROUND_BATTLE_${facility}` as Id).id;
       scene.terrain = this.get('battleTerrains', `${ns}:TERRAIN_BATTLE_${facility}` as Id).id;
     }
     // Decomp Encounter_NewVsGiratinaOrigin: TERRAIN_GIRATINA (a pack with battle art has it).
-    if (request.giratina && scene.terrain) scene.terrain = this.get('battleTerrains', `${nsOf(scene.terrain)}:TERRAIN_GIRATINA` as Id).id;
+    if (request.giratina && scene.terrain) scene.terrain = this.get('battleTerrains', `${gameOf(this.reg, scene.terrain).ns}:TERRAIN_GIRATINA` as Id).id;
     // Decomp FieldBattleDTO_InitFromGameState: the field's weather; the Arcade sets its own (battleDTO->fieldWeather).
     this.battles.start({ ...request, ...scene, weather: request.frontier?.weather ?? battleWeather(this.get('weathers', this.state.weather).name) });
   }

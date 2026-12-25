@@ -409,7 +409,7 @@ export interface ScriptStart {
   zone: Id;
   /** Object local id that was talked to (decomp VAR_LAST_TALKED), when relevant. */
   lastTalked?: number;
-  /** 0.28.1 `item`: a key item's script (the Azure Flute, decomp sub_020685AC). */
+  /** 0.28.1 `item`: a key item's script (the Azure Flute, decomp sub_020685AC); 0.94.0 a mod item's `useLabel`. */
   source: 'object' | 'bg' | 'coord' | 'frame' | 'load' | 'transition' | 'resume' | 'new-game' | 'test' | 'trainer' | 'field-move' | 'step' | 'blackout' | 'item';
   /**
    * Script parameters (decomp FieldSystem_SetScriptParameters, SCRIPT_DATA_PARAMETER_0–3): the VM sets

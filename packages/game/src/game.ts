@@ -74,7 +74,7 @@ import { repelPrompt } from './repel-prompt.ts';
 import { followerTalk } from './follower-talk.ts';
 import { digDestination, fieldMoveError, fieldMoveStart, flyDestination, isTaskMove, systemFlag, teleportDestination, usableFieldMoves } from './field-moves.ts';
 import { applyButtonMode, InputState } from './input.ts';
-import { fieldItemCheck, useFieldItem, useRegisteredItem, type FieldItemDeps } from './field-items.ts';
+import { fieldItemCheck, unregisterGoneItems, useFieldItem, useRegisteredItem, type FieldItemDeps } from './field-items.ts';
 import { MapPopupState } from './map-popup.ts';
 import { loadGamePacks, savedPacks } from './packs.ts';
 import { canonicalState, checkSave, cloneState, type PackChange } from './save.ts';
@@ -1084,6 +1084,7 @@ export function createGame(options: GameOptions): Game {
   /** One tick of game time: the tick counter and, every 30 ticks, a second of play time. */
   const countTick = () => {
     state.tick++;
+    unregisterGoneItems(registries, state);
     if (state.tick % 30 === 0) addPlaySecond(state.playTime);
     world.weatherTick(!battle && !clear && (!app || FIELD_APPS.has(app.name)));
     sound.tick();

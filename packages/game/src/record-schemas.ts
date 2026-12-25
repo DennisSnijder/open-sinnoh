@@ -607,6 +607,9 @@ const item = obj({
   canRegister: bool,
   battlePocket: int(0, 31),
   fieldUse: int(0, 255),
+  // 0.94.0: a mod's item runs a script of its own (packs.ts `checkRecords`: with fieldUse 0, and useConsumes only with it).
+  useLabel: opt(label),
+  useConsumes: opt(lit(true)),
   battleUse: int(0, 255),
   partyUse: opt(
     obj({
@@ -1317,7 +1320,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
   ),
   pokemonSprites: obj({ id, sourceIndex, forms: arr(pokemonSpriteForm), front: pokemonSpriteAnim, back: pokemonSpriteAnim, yOffset: int(), shadow: obj({ x: int(), size: int(0, 3) }) }),
   trainerSprites: obj({ id, sourceIndex, front: ref('ui2d'), back: opt(ref('ui2d')) }),
-  battleBackgrounds: obj({ id, sourceIndex, day: ref('assets'), twilight: ref('assets'), night: ref('assets') }),
+  battleBackgrounds: obj({ id, sourceIndex, terrain: opt(ref('battleTerrains')), day: ref('assets'), twilight: ref('assets'), night: ref('assets') }),
   battleTerrains: obj({ id, sourceIndex, player: battlePlatform, enemy: battlePlatform }),
   sequences: obj({
     id,

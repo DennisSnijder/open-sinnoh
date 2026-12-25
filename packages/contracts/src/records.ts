@@ -981,6 +981,13 @@ export interface Item extends HeldItemData {
   /** Battle bag pockets (decomp battlePocket bits). */
   battlePocket: number;
   fieldUse: number;
+  /**
+   * 0.94.0. A mod's item: the script it runs when used from the bag in the field or with Y, in place of a use of the
+   * game's (`fieldUse` is then 0). Refused with a walking partner, while surfing and on the Bicycle (game field-items.ts).
+   */
+  useLabel?: Id;
+  /** 0.94.0. Each use of `useLabel` takes one from the bag, as the script starts. Absent: the item stays. */
+  useConsumes?: true;
   battleUse: number;
   /** What using it on a party Pokémon does (decomp ItemPartyParam), when it has a party use. */
   partyUse?: ItemPartyUse;
@@ -1747,6 +1754,11 @@ export interface TrainerSprite {
 export interface BattleBackground {
   id: Id;
   sourceIndex?: number;
+  /**
+   * 0.94.0. The platforms it is fought on, whatever tile the player stands on (fishing stays on the water's). Absent: the
+   * tile's, else those the game has for a backdrop of this name, else TERRAIN_PLAIN (world battle-setup.ts).
+   */
+  terrain?: Id;
   day: AssetRef;
   twilight: AssetRef;
   night: AssetRef;
