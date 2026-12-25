@@ -75,8 +75,17 @@ const splitAt = (e: MouseEvent) => {
   showSplit();
 };
 range.addEventListener('input', showSplit);
-compare.addEventListener('pointerdown', (e) => compare.setPointerCapture(e.pointerId));
-compare.addEventListener('pointermove', (e) => void (e.buttons && splitAt(e)));
+// Where the pointer went down, until it has moved further sideways than up or down: a finger that scrolls the page moves nothing.
+let from: PointerEvent | null = null;
+compare.addEventListener('pointerdown', (e) => {
+  from = e;
+  compare.setPointerCapture(e.pointerId);
+});
+compare.addEventListener('pointermove', (e) => {
+  if (!e.buttons || (from && Math.abs(e.clientX - from.clientX) <= Math.abs(e.clientY - from.clientY))) return;
+  from = null;
+  splitAt(e);
+});
 compare.addEventListener('click', splitAt);
 showSplit();
 
