@@ -80,11 +80,11 @@ test('HQ panels raise the drawn avatar, fade, and land south with no residual of
     window.openSinnohGame!.advance(12);
     window.openSinnohGame!.release('up');
   });
-  const pair = await page.evaluate(() => {
-    const g = window.openSinnohApp!.game;
-    return { y: g.state.player.y, draw: g.world.view().actors.find((a) => a.localId === 255)!.cur[1] };
+  const raised = await page.evaluate(() => {
+    const player = window.openSinnohApp!.game.world.view().actors.find((a) => a.localId === 255)!;
+    return player.jump?.cur[1];
   });
-  expect(pair.draw).toBeGreaterThan(pair.y);
+  expect(raised).toBeGreaterThan(0);
   await page.screenshot({ path: `test-artifacts/m5c-${info.project.name}-panel.png` });
   await page.evaluate(() => window.openSinnohGame!.advance(100));
   expect(await page.evaluate(() => window.openSinnohApp!.game.state.player)).toMatchObject({ x: 6, z: 14, facing: 'down' });
