@@ -550,13 +550,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Field moves and items** port FieldMoves_Check* and item_use_functions.c; bag USE and the registered
   item share one module (`field-items.ts`). Platinum's registered button is Y.
 - **Map-name popup** lives in the game, not the world, with the decomp's timing and building rules.
-- **Following Pokémon** (an addition, on by default): the lead party Pokémon follows on Platinum's 24
-  species with walking sets, or every species with the HGSS add-on; no generated art. It is drawn only:
-  it never blocks, is never seen and starts no script, so every replay plays the same with or without
-  it. It hides with the player when a scene hides them (the Canalave boat, a contest's stage), and while a lift or a gym's platform carries them: there is
-  no trail to follow. Follow rules per map type are written by the importer so mods can patch a zone. A stopped follower
-  holds its stand frame by default (Options: Still or Walk in place). Large followers use HGSS's facing
-  offset.
+- **Following Pokémon** (an addition, on by default): the lead party Pokémon follows on Platinum's 24 species with
+  walking sets, or every species with the HGSS add-on; no generated art. It is drawn only: it never blocks, is never
+  seen and starts no script, so every replay plays the same with or without it. It hides with the player when a scene
+  hides them (the Canalave boat, a contest's stage), and while a lift or a gym's platform carries them: there is no
+  trail to follow. Follow rules per map type are written by the importer so mods can patch a zone. A stopped follower
+  holds its stand frame by default (Options: Still or Walk in place). Large followers use HGSS's facing offset.
 - **Nurse turn-away** after healing is a labelled departure: mashing A at fast-forward would otherwise
   re-talk and heal again.
 - **Galactic HQ haze** is drawn at 40 % of its density for readability, a named non-DS constant.
