@@ -1,4 +1,5 @@
 import { Vector2 } from 'three';
+
 /**
  * What water a map material is, by its texture's name in the ROMs. The field's second target carries it to the enhanced
  * visuals (composite.ts `FieldOutput.water`); the DS look does not read it. Banks and foam (`seaside3`, `searock`,
