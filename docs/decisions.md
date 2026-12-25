@@ -715,7 +715,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   that, so the beat stays on the music the player hears and replays stay exact; steps are graded on their input's tick
   (docs/research/contests.md §6.8).
 - Volume and mute are device settings; the DS STEREO/MONO option applies. The audio context suspends with
-  the page and resumes on the next gesture.
+  the page and resumes on the next gesture. Muted, the synth keeps its place without mixing.
+- **The audio device opens before the title, warmed first.** Chromium's first AudioContext holds the page for a quarter
+  to half a second while the audio service starts, so the service is started while the game loads (`warmAudioService`):
+  a phone-speed start is 0.2 s shorter. Opening the device after the title's first frame instead would freeze the title's
+  fade for as long.
 
 ## Battles
 
