@@ -276,6 +276,27 @@ export const DE: Strings = {
     notStored: (message) => `Die Einstellungen konnten nicht gespeichert werden: ${message}`,
   },
 
+  photo: {
+    title: 'Fotomodus',
+    look: 'Stil',
+    looks: ['DS', 'Dezent', 'Filmisch'],
+    reset: 'Kamera zurücksetzen',
+    back: 'Zurück',
+    share: 'Teilen',
+    save: 'Foto speichern',
+    saved: 'Foto gespeichert',
+    notSaved: 'Das Foto wurde nicht gespeichert.',
+    notShared: 'Das Foto wurde nicht geteilt.',
+    camera: 'Kamera',
+    keys: 'Die Pfeiltasten drehen und neigen die Kamera. Mit der Umschalttaste verschieben sie sie. Plus und Minus zoomen.',
+    helpMouse: 'Ziehen dreht, Mausrad zoomt',
+    helpTouch: 'Ziehen dreht, zwei Finger zoomen',
+    helpPad: 'Mit dem rechten Stick umsehen',
+    busy: 'Der Fotomodus öffnet, wenn du laufen kannst',
+    distortion: 'Die Kamera funktioniert in der Zerrwelt nicht',
+    failed: (message) => `Der Fotomodus konnte nicht öffnen: ${message}`,
+  },
+
   game: {
     namesUnused: (message) => `Deine gespeicherten Namen werden nicht verwendet: ${message}`,
     auto: 'Auto',
@@ -467,6 +488,10 @@ export const DE: Strings = {
     menuStyles: ['ORIGINAL', 'MODERN'],
     fullscreen: 'Vollbild',
     fullscreenText: 'Füllt den Bildschirm mit dem Spiel.',
+    photo: 'Fotomodus',
+    photoText: 'Die Welt steht still, während du die Kamera\nbewegst und ein Foto machst.',
+    photoOpen: 'Öffnen',
+    photoAtTitle: 'Starte zuerst ein Spiel oder setze es fort.',
     controller: 'Controller',
     controllerText: (auto) => `Legt die Bestätigungstaste und die Tastennamen fest.\n${auto}`,
     autoFollows: 'AUTO richtet sich nach deinem Controller.',
@@ -689,7 +714,7 @@ export const DE: Strings = {
   },
 
   aria: {
-    hud: { watch: 'Pokétch', menu: 'Startmenü', fast: 'Schnellvorlauf', fullscreen: 'Vollbild' },
+    hud: { watch: 'Pokétch', menu: 'Startmenü', fast: 'Schnellvorlauf', fullscreen: 'Vollbild', photo: 'Fotomodus' },
     closeWatch: 'Pokétch schließen',
     watch: 'Pokétch',
     close: 'Schließen',

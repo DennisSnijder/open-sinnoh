@@ -1,6 +1,6 @@
 /**
  * The gamepad on the page's plain DOM screens: the ROM page (the picker, the import session and its first-run setup,
- * the update toast), the crash screen, the save's retry (save-retry.ts) and the iOS hint. These run before or after the game, so no game input reaches
+ * the update toast), the crash screen, the save's retry (save-retry.ts), photo mode (photo/photo-screen.ts) and the iOS hint. No game input reaches
  * them. While one shows it owns the pad (`controls.padTaken`: the game reads nothing): the d-pad and stick move focus
  * by position (left and right first step the values of a control that has them), wrapping up and down, repeating while
  * held; DS A presses; DS B dismisses what can be dismissed (each pad's own, controls.ts). The screens themselves stay
@@ -19,7 +19,7 @@ const REPEAT_EVERY = 133;
 /** How far the d-pad scrolls a focused text box (px). */
 const SCROLL = 48;
 
-const STOPS = 'button, input[type="file"], summary, [tabindex="0"]';
+const STOPS = 'button, input[type="file"], summary, [tabindex="0"]:not([role="application"])';
 type Dir = 'up' | 'down' | 'left' | 'right';
 const DIRS: readonly Dir[] = ['up', 'down', 'left', 'right'];
 
@@ -36,6 +36,8 @@ function owners(): HTMLElement[] | null {
   if (crash) return [crash];
   const retry = document.querySelector<HTMLElement>('.save-retry');
   if (retry) return [retry];
+  const photo = document.querySelector<HTMLElement>('.photo');
+  if (photo) return [photo];
   const hint = document.getElementById('ios-hint');
   if (hint && !hint.hidden) return [hint];
   const rom = document.getElementById('rom');
@@ -137,7 +139,9 @@ export function startPadNav(deps: PadNavDeps): void {
     }
     controls.padTaken = true;
     const pad = currentPad();
-    const now = pad ? gamepadButtons(pad, controls.bindings) : [];
+    // Photo mode's sticks are its camera's.
+    const sticks = !screens[0]!.matches('.photo');
+    const now = pad ? gamepadButtons(sticks ? pad : { mapping: pad.mapping, buttons: pad.buttons, axes: [] }, controls.bindings) : [];
     const held = new Set(now);
     // A screen that has just appeared: what is down now was pressed for the screen before it.
     const fresh = seeded ? now.filter((b) => !was.has(b)) : [];
@@ -165,7 +169,7 @@ export function startPadNav(deps: PadNavDeps): void {
       move(screens, d);
     }
     if (fresh.includes('a')) press();
-    if (fresh.includes('b')) document.getElementById('ios-hint-close')?.click();
+    if (fresh.includes('b')) (screens[0]!.querySelector<HTMLElement>('[data-pad-back]') ?? document.getElementById('ios-hint-close'))?.click();
   };
   requestAnimationFrame(loop);
 }

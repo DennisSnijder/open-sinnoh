@@ -1172,6 +1172,19 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   from `pnpm brand:assets`. Only on OpenSinnoh's screens and the website, never in game-drawn screens.
 - **The credits end with one OpenSinnoh card** after the game's credits (non-affiliation line and
   contributors).
+- **Photo mode** (`photo/photo-screen.ts`, `render/src/photo.ts`) opens from a corner button and from Options ›
+  Device, never from the ROM-drawn start menu, once the player stands still with no script, message or battle. The
+  wall clock does not tick while it is open and the renderer draws the last tick from another camera, so there is no
+  state to put back and a replay cannot tell. The world was built to be seen from the south and above: the camera
+  turns 45° either way and goes down to 25° (the DS looks down about 59°), 30° and 40° in rooms and caves, where the
+  nearest wall shows its outside sooner. The picture shows no more without land than the game's own view of the place
+  does: points of it are followed to the built chunks' own faces and texels, and where too many meet nothing the
+  camera moves aside, rises or comes closer. Heights alone were not enough, since a raised chunk beside a lower one
+  often has no wall between, and a tree counted as a wall hid the void between its leaves. A room stands in the dark
+  in the game too; outside, where the game shows a few such cracks inside its land, a thin dark line can stay. The
+  only choice is the look; the hour's light and filters were left out. The Distortion World turns its own camera with
+  the player, so photo mode says that it does not work there. The PNG is the canvas' own, with nothing written into
+  it, and goes to a download or the phone's share sheet.
 - **The landing page** (`site/`) is its own workspace package built from the design system at build time
   (inline SVG art, CSS tokens, about 1 kB of script).
 

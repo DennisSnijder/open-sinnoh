@@ -8,7 +8,7 @@ import { checkSave, IndexedDbSaveStore, loadGamePacks, PackMismatchError, SaveEr
 import { checkNewGame, randomSeed, readNewGame, storeNewGame } from './new-game.ts';
 import { scoped } from './game-scope.ts';
 import { createSession, warmBattleEngine, type Session } from './boot.ts';
-import { easeSteps, parseEnhanced, setEnhancedVisuals, visualStyleConfig, type EnhancedConfig } from '@opensinnoh/render';
+import { easeSteps, parseEnhanced, setEnhancedVisuals, setPhotoMode, visualStyleConfig, type EnhancedConfig, type PhotoMode } from '@opensinnoh/render';
 import { readVisuals, storeVisuals, VISUAL_STYLES, visualStyleChosen, type Visuals } from './visuals.ts';
 import { MENU_STYLES, menuStyleChosen, storeMenuStyle } from './menu-style.ts';
 import { createBridge, type AppBridge } from './bridge.ts';
@@ -38,7 +38,8 @@ import { AutoQuality, DS_SLOW_MS, qualityOf, readStoredQuality, storedStage, sto
 import { clearsWhenWritten } from './canvas-writes.ts';
 import { bottomFrame, drawPanel, type DsFrame } from './panel.ts';
 import { frontierFrame } from './frontier-scene.ts';
-import { mountUi, type InGameUi } from './ui/index.ts';
+import { mountUi, scriptBusy, type InGameUi } from './ui/index.ts';
+import type { PhotoScreen } from './photo/photo-screen.ts';
 import type { AppSettings } from './ui/settings.ts';
 import { PixelFont } from './ui/pixel-font.ts';
 import { MapPopupLayer, mapPopupScale } from './map-popup.ts';
@@ -64,7 +65,7 @@ declare global {
   interface Window {
     openSinnohGame?: AppBridge;
     /** Debug/test handle (always present once the game is mounted). */
-    openSinnohApp?: { lastInput: InputFrame | null; ticks: number; layout: Layout; overlayFrame(): DsFrame; game: Game; sceneLoading(): boolean; ui: InGameUi; battleScene(): BattleSceneInfo; audio: WebAudio; zoom(): { setting: Zoom; scale: number }; renderScale(): { setting: RenderScale; pixelRatio: number }; loop: LoopStats; hold(): { holding: boolean; ms: number; reason: string }; speed(): { fast: number; latched: boolean; active: boolean; speed: number }; tileAt(x: number, y: number): { x: number; z: number } | null; qualityFrame(ms: number): void; packsChanged(pack: string): void };
+    openSinnohApp?: { lastInput: InputFrame | null; ticks: number; layout: Layout; overlayFrame(): DsFrame; game: Game; sceneLoading(): boolean; ui: InGameUi; battleScene(): BattleSceneInfo; audio: WebAudio; zoom(): { setting: Zoom; scale: number }; renderScale(): { setting: RenderScale; pixelRatio: number }; loop: LoopStats; hold(): { holding: boolean; ms: number; reason: string }; speed(): { fast: number; latched: boolean; active: boolean; speed: number }; tileAt(x: number, y: number): { x: number; z: number } | null; qualityFrame(ms: number): void; packsChanged(pack: string): void; photo(): PhotoMode | null };
   }
 }
 
@@ -100,6 +101,10 @@ const GRAPHICS_LIMIT_MS = 5000;
  * past a slow phone's cold start, or a machine busy with parallel browser tests).
  */
 const REVEAL_LIMIT_MS = 120_000;
+/** A photo's longer side, px (or the screen's own, where that is more). */
+const PHOTO_LONG_SIDE = 2560;
+/** DS px to a tile. */
+const TILE = 16;
 /** A touch on the controls keeps them solid this long, even in a cut-scene that takes no input. */
 const CONTROLS_WAKE_MS = 2000;
 
@@ -397,6 +402,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   // The OPTIONS screen's settings, in the game and from the title (ui/settings.ts).
   const appSettings = (): AppSettings => ({
     fullscreen,
+    photo: { open: () => openPhoto(), blocked: () => photoBlocked() },
     audio: { get: () => audio.settings(), set: (s) => audio.setSettings(s) },
     zoom: { get: () => zoom, choices: () => zoomChoices(layout.main.width, layout.main.height), set: (z) => setZoom(z, false) },
     renderScale: {
@@ -464,6 +470,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     fastForward: opts.replay ? null : { toggle: toggleFast, speed: () => fastForward.speed() },
     // Where the browser has page fullscreen (not iPhone Safari: the installed app is its fullscreen) and the app is not installed already.
     fullscreen: fullscreen && { toggle: () => void fullscreen.run().catch((e: Error) => ui!.notice(S.game.fullscreenFailed(e.message))), active: fullscreen.active },
+    photo: () => void openPhoto(),
     replay: opts.replay,
   });
   if (device.problem) {
@@ -518,6 +525,75 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       popups.set(game, (p = new MapPopupLayer(source.assets, () => game.registries, () => font)));
     }
     return p;
+  };
+
+  /**
+   * Photo mode (photo/photo-screen.ts): while it is open nothing ticks and the renderer draws its camera over the last
+   * tick. `photoNext`: asked for on the way to somewhere, it opens at the end of the step.
+   */
+  let photo: { mode: PhotoMode; screen: PhotoScreen } | null = null;
+  let photoNext: typeof PhotoScreen | null = null;
+  const photoBlocked = () => (session.game.registries.distortionRooms.has(session.game.state.player.zone) ? S.photo.distortion : null);
+  const openPhoto = async () => {
+    if (photo || photoNext) return;
+    const why = photoBlocked() ?? (scriptBusy(session.game) || session.game.inBattle() ? S.photo.busy : null);
+    if (why) return ui!.toast(why, 3000);
+    let screen: typeof PhotoScreen;
+    try {
+      screen = (await import('./photo/photo-screen.ts')).PhotoScreen;
+    } catch (e) {
+      return ui!.notice(S.photo.failed((e as Error).message));
+    }
+    // Over OPTIONS the world already stands still.
+    if (session.game.app()) startPhoto(screen);
+    else photoNext = screen;
+  };
+  /** Nothing is held: the player stops at the end of the step (a replay's own keys stay). */
+  const letGo = () => (opts.replay ? input.clear('keyboard') : input.reset());
+  /** Opens photo mode once the player stands still, or says why it does not. */
+  const photoTick = () => {
+    if (session.game.canSave()) startPhoto(photoNext!);
+    else if (scriptBusy(session.game) || session.game.inBattle() || session.game.app()) ui!.toast(S.photo.busy, 3000);
+    else return letGo();
+    photoNext = null;
+  };
+  const startPhoto = (Screen: typeof PhotoScreen) => {
+    const focused = document.activeElement as HTMLElement | null;
+    const mode: PhotoMode = { view: null, own: null };
+    setPhotoMode(mode);
+    letGo();
+    root.classList.add('photo-open');
+    const screen = new Screen({
+      root,
+      mode,
+      look: visuals.style,
+      setLook: (style) => (style === visuals.style ? applyVisuals() : setEnhancedVisuals(visualStyleConfig(style, visuals.angledCamera, lowPower(), 0))),
+      ready: () => !session.renderer.loading(),
+      shoot: () => {
+        const { width, height } = layout.main;
+        const at = (ratio: number) => {
+          session.renderer.resize(width, height, ratio, zoomScale);
+          session.renderer.render(1, false);
+        };
+        at(Math.max(fieldDpr, PHOTO_LONG_SIDE / Math.max(width, height)));
+        // The canvas is copied before `toBlob` returns.
+        const blob = new Promise<Blob>((done, failed) => mainCanvas.toBlob((b) => (b ? done(b) : failed(new Error('no picture'))), 'image/png'));
+        at(fieldDpr);
+        return blob;
+      },
+      tile: () => TILE * zoomScale,
+      close: () => {
+        screen.remove();
+        photo = null;
+        setPhotoMode(null);
+        applyVisuals();
+        root.classList.remove('photo-open');
+        relayout();
+        focused?.focus({ preventScroll: true });
+      },
+    });
+    photo = { mode, screen };
+    relayout();
   };
 
   const recorderModule = import.meta.env.DEV ? await import('./recorder.ts') : null;
@@ -601,7 +677,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     const dpr = devicePixelRatio || 1;
     layoutDpr = dpr;
     const controlScale = CONTROL_SIZES[phone.size]!.scale;
-    layout = computeLayout(...viewport(), { controls: coarse.matches && !physicalInput, insets: safeAreaInsets(insetProbe), dpr, controlScale });
+    layout = computeLayout(...viewport(), { controls: coarse.matches && !physicalInput && !photo, insets: safeAreaInsets(insetProbe), dpr, controlScale });
     place(mainCanvas, layout.main);
     place(overlay, layout.main);
     place(panel, layout.panel);
@@ -722,6 +798,14 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     // A pixel ratio change alone (another monitor, device emulation) fires no resize, and the canvases would keep
     // the old ratio (the battle scene drawn at the wrong scale): lay out again.
     if (relayoutNext || (devicePixelRatio || 1) !== layoutDpr) relayout();
+    if (photoNext) photoTick();
+    if (photo) {
+      photo.screen.frame();
+      session.renderer.render(1, false);
+      autoQuality.skip();
+      frameAt = null;
+      return;
+    }
     // What a tick did not change is not drawn again. Only the wall clock's frames: replays and tests step the game by
     // hand, read the canvases at any frame, and must see art the moment it arrives.
     const fresh = opts.replay || redraw || ticks !== drawnTicks;
@@ -759,8 +843,11 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         // The landscape HUD sits above the d-pad, and may be wider than its column: the signboard starts after both.
         const left = layout.mode === 'landscape' && layout.controls ? Math.max(layout.room.left, layout.safe.x + HUD_ROW) : layout.room.left;
         overlayCtx.save();
-        overlayCtx.translate(Math.round(left * (devicePixelRatio || 1)), 0);
-        popupLayer().draw(overlayCtx, session.game.mapPopup(), popupScale);
+        const popup = session.game.mapPopup();
+        // On a narrow phone the corner buttons reach over it: it comes in under them.
+        const under = layout.mode === 'portrait' && popupLayer().width(popup) * popupScale > (layout.main.width - ui.hudWidth()) * (devicePixelRatio || 1);
+        overlayCtx.translate(Math.round(left * (devicePixelRatio || 1)), under ? Math.round(layout.room.top * (devicePixelRatio || 1)) : 0);
+        popupLayer().draw(overlayCtx, popup, popupScale);
         overlayCtx.restore();
       }
       session.drawFade(overlayCtx, overlayFrame(), zoomScale * (devicePixelRatio || 1));
@@ -827,6 +914,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     tileAt: (x, y) => session.renderer.tileAt?.(x, y) ?? null,
     qualityFrame,
     packsChanged: (pack) => packsChanged(pack),
+    photo: () => photo && photo.mode,
   };
   // The title screen runs first (its own loop); the field shows and its loop starts once it is left.
   const titleRecord = opts.title ? [...session.game.registries.titleScreens.values()][0] : undefined;
@@ -892,7 +980,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   });
   const loopTick = () => {
     // The dev packs' reload moves the state to the rebuilt game: nothing may change in between.
-    if (holdForReload) return;
+    if (holdForReload || (photo && !graphicsLost)) return;
     watch.tick();
     const holding = graphicsLost ? 'graphics' : battle.holding() ? 'battle' : starterLoading() ? 'starter' : revealing() ? 'field' : null;
     if (holding !== heldFor) {

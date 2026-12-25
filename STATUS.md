@@ -48,7 +48,7 @@ Versions: contracts 0.97.0, importer `platinum-123`, HeartGold importer `heartgo
 - **App:** the ROM import in the browser, saves with file export and import, a one-way import of a Platinum cartridge save
   (`.sav`/`.dsv`; tested with saves of our own making, not yet with a real cartridge's), the setup, Options, following
   Pokémon and the optional HeartGold sprites, quality-of-life options (the start menu's objective among them, its destination marked on the Town Map), remappable controls, zoom,
-  fast-forward, accessibility options, touch controls and an installable, offline-capable app; optional enhanced
+  fast-forward, photo mode, accessibility options, touch controls and an installable, offline-capable app; optional enhanced
   visuals (a visual style and an angled camera, asked once in the setup, DS by default); Modern menus for the party,
   bag, summary, PC and Pokédex, opt-in beside the original screens.
 

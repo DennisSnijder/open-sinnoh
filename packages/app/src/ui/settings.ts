@@ -133,6 +133,8 @@ export interface AppSettings {
   visuals: { get(): Visuals; set(v: Visuals): void; phone: boolean; eased(): boolean } | null;
   /** Page fullscreen, where the browser has it and the app is not installed (the HUD's button; a pad reaches this row). */
   fullscreen: { run(): Promise<void>; active(): boolean } | null;
+  /** Photo mode (photo/photo-screen.ts): opens it, and says why it cannot where the player is. */
+  photo: { open(): Promise<void>; blocked(): string | null } | null;
   /** The fast-forward speed. */
   speed: { get(): number; choices(): readonly number[]; set(speed: number): void } | null;
   /** The DATA section's actions. */
@@ -463,6 +465,22 @@ export const SETTINGS: readonly Setting[] = [
     values: onOff,
     get: (env) => (env.fullscreen!.active() ? 0 : 1),
     set: (env) => void env.fullscreen!.run().catch((e: Error) => env.say(e.message)),
+  },
+  // Photo mode, for a keyboard and a gamepad (the corner button's): over this screen, and back to it.
+  {
+    id: 'photo',
+    group: 'display',
+    section: 'device',
+    kind: 'action',
+    storage: 'none',
+    available: (env) => !!env.photo,
+    label: () => S.options.photo,
+    description: () => S.options.photoText,
+    values: () => [S.options.photoOpen],
+    get: () => 0,
+    set: () => {},
+    disabled: (env) => (env.where === 'title' ? S.options.photoAtTitle : env.photo!.blocked()),
+    run: (env) => env.photo!.open().then(() => ''),
   },
   // This device's volume and mute (WebAudio settings, `lantern-nds:audio`).
   {
