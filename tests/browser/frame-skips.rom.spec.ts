@@ -176,7 +176,7 @@ test('a still field is drawn once a tick, a walking one every display frame', as
 
 test('the automatic quality step eases a slow Cinematic, says so, keeps the choice stored and yields to a hand pick', async () => {
   test.setTimeout(240_000);
-  const enhanced = () => page.evaluate(() => (globalThis as unknown as { openSinnohRenderStats: { enhanced: { ao: boolean; bloom: boolean; grade: boolean } | null } }).openSinnohRenderStats.enhanced);
+  const enhanced = () => page.evaluate(() => (globalThis as unknown as { openSinnohRenderStats: { enhanced: { dof: boolean; ao: boolean; bloom: boolean; grade: boolean } | null } }).openSinnohRenderStats.enhanced);
   const stored = () => page.evaluate(() => [localStorage.getItem('lantern-nds:visual-style'), localStorage.getItem('lantern-nds:auto-quality')]);
   const frames = (ms: number, n: number) =>
     page.evaluate(
@@ -190,15 +190,17 @@ test('the automatic quality step eases a slow Cinematic, says so, keeps the choi
     localStorage.removeItem('lantern-nds:auto-quality');
   });
   await launch(() => moveTo('platinum:MAP_HEADER_ROUTE_201', 118, 853));
-  await expect.poll(enhanced, { timeout: 30_000 }).toMatchObject({ ao: true, bloom: true });
+  await expect.poll(enhanced, { timeout: 30_000 }).toMatchObject({ dof: true, ao: true, bloom: true });
 
   await frames(40, 240);
-  await expect.poll(enhanced, { message: 'the step is tried', timeout: 10_000 }).toMatchObject({ ao: false, bloom: false, grade: true });
+  await expect.poll(enhanced, { message: 'the first stage is tried', timeout: 10_000 }).toMatchObject({ dof: false, ao: true, bloom: true, grade: true });
+  await frames(40, 150);
+  await expect.poll(enhanced, { message: 'it did not help: the second', timeout: 10_000 }).toMatchObject({ dof: false, ao: false, bloom: true, grade: true });
   expect(await stored(), 'not stored during its trial').toEqual(['cinematic', null]);
   await page.locator('.ui-toast').waitFor({ state: 'hidden' });
   await frames(30, 150);
   await expect(page.locator('.ui-toast')).toContainText(appStrings().game.visualsEased);
-  expect(await stored(), 'the style stays the player\'s').toEqual(['cinematic', 'eased']);
+  expect(await stored(), 'the style stays the player\'s').toEqual(['cinematic', 'eased-2']);
 
   await page.reload();
   await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title' && !window.openSinnohTitle.inputBlocked, undefined, { timeout: 60_000 });
@@ -206,7 +208,7 @@ test('the automatic quality step eases a slow Cinematic, says so, keeps the choi
   await page.waitForFunction(() => window.openSinnohTitle?.focused === 'continue', undefined, { timeout: 60_000 });
   await page.keyboard.press('Enter');
   await expect(page.locator('#title')).toHaveCount(0, { timeout: 30_000 });
-  await expect.poll(enhanced, { message: 'a new session starts eased', timeout: 30_000 }).toMatchObject({ ao: false, grade: true });
+  await expect.poll(enhanced, { message: 'a new session starts eased', timeout: 30_000 }).toMatchObject({ dof: false, ao: false, bloom: true, grade: true });
   await page.evaluate(() => {
     localStorage.setItem('lantern-nds:auto-quality', 'off');
     localStorage.setItem('lantern-nds:visual-style', 'ds');
