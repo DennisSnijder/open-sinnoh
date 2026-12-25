@@ -58,17 +58,17 @@ test("a mod's script runs after a catch, back on the field", async ({ page }) =>
   await page.waitForFunction(() => window.openSinnohApp!.game.battle?.view().prompt?.kind === 'command', undefined, { timeout: 60_000 });
   await page.screenshot({ path: `${SHOTS}/battle-${test.info().project.name}.png` });
   // An orb a turn, everything else read on or declined, until the club speaks.
-  await page.waitForFunction(() => {
-    const { game } = window.openSinnohApp!;
-    const kind = game.battle?.view().prompt?.kind;
-    if (kind === 'command') game.battleChoose({ kind: 'item', item: 'fixture:ITEM_CAPTURE_ORB' as Id });
-    else if (kind === 'nickname') game.battleChoose({ kind: 'nickname', give: false });
-    else if (game.battle?.waitsForButton() || game.app()) {
-      game.press('a');
-      setTimeout(() => game.release('a'), 60);
-    }
-    return !game.inBattle() && game.scripts.view().message?.waitingForInput === true;
-  }, undefined, { polling: 250, timeout: 90_000 });
+  await expect(async () => {
+    const said = await page.evaluate(() => {
+      const { game } = window.openSinnohApp!;
+      const kind = game.battle?.view().prompt?.kind;
+      if (kind === 'command') game.battleChoose({ kind: 'item', item: 'fixture:ITEM_CAPTURE_ORB' as Id });
+      else if (kind === 'nickname') game.battleChoose({ kind: 'nickname', give: false });
+      return !game.inBattle() && game.scripts.view().message?.waitingForInput === true;
+    });
+    if (!said) await page.keyboard.press('z');
+    expect(said).toBe(true);
+  }).toPass({ intervals: [250], timeout: 90_000 });
   expect(await page.evaluate(() => [window.openSinnohApp!.game.scripts.view().message!.text, window.openSinnohApp!.game.app()])).toEqual(['The Catch Club:\nthat makes three!', null]);
   await page.screenshot({ path: `${SHOTS}/third-${test.info().project.name}.png` });
   await page.keyboard.press('z');

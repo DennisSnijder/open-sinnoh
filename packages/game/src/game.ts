@@ -1266,8 +1266,9 @@ export function createGame(options: GameOptions): Game {
         countTick();
         return;
       }
-      // Mods' scripts wait for their turn on the idle field: the player is held until they have run.
-      const held = modMoments.waiting() && !scripts.running();
+      // Mods' scripts wait for their turn on the idle field: the player is held there until they have run (not on a bike
+      // slope or ice, which they may have to leave themselves).
+      const held = modMoments.waiting() && fieldIdle();
       if (held) frame = NO_INPUT;
       // Decomp FieldInput_Process: the registered item (Y) before the start menu.
       if (!held && registeredItem(frame)) {

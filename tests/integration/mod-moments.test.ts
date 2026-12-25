@@ -195,6 +195,18 @@ describe('a Pokémon was caught, a battle ended', () => {
     expect(settle(g)).toEqual(['All done.']);
   });
 
+  it('after a battle on a bike slope it waits until the player has rolled off', () => {
+    const g = field([line('last-word', 'battle-end', 'All done.')], { at: ['TERRAIN', 26, 12], battle: fakeBattles([{ outcome: 'won' }]), edit: (s) => Object.assign(s, { playerState: 'cycle', cyclingGear: 1 }) });
+    g.press('up');
+    for (let i = 0; i < 30 && g.state.player.z === 12; i++) g.advance(1);
+    g.release('up');
+    expect(g.world.idle()).toBe(false);
+    g.meet();
+    g.advance(4);
+    expect(settle(g)).toEqual(['All done.']);
+    expect(g.state.player.z).toBe(12);
+  });
+
   it('one may start a battle, which brings no moments, and one may warp', () => {
     const rematch = momentMod({ id: 'rematch', moments: [['battle-end', 'Again']], vars: ['VAR_RUNS'], ir: '~:Again::\n  add_var var(~:VAR_RUNS), 1\n  lock_all\n  start_wild_battle species(fixture:SPECIES_SKYLET), 2\n  release_all\n  end\n' });
     const results = [{ outcome: 'won' as const }, { outcome: 'won' as const }, { outcome: 'won' as const }];
