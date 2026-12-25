@@ -1,18 +1,20 @@
 /** The starter-choice scene in browser tests: its pixels and touch on its balls. */
 import { expect, type Page } from '@playwright/test';
 
-/** Waits until the scene shows the balls and the pointer (real time: the intro runs on the wall clock). */
-export async function starterReady(page: Page): Promise<void> {
-  await expect(page.locator('.starter')).toBeVisible();
-  await page.waitForFunction(() => window.openSinnohStarter?.phase === 'choose', undefined, { timeout: 90_000 });
-  await popped(page);
-}
+const untilGame = async (page: Page, kind: 'choice' | 'yesno'): Promise<void> => {
+  expect(await page.evaluate((k) => window.openSinnohGame!.until({ kind: k }, 300), kind), `the briefcase reaches its ${kind}`).not.toBeNull();
+  await drawn(page);
+};
 
-/** Waits until the disc is at rest (the 6-frame pop-up ran) and one more frame is drawn. */
-export async function popped(page: Page): Promise<void> {
-  await page.waitForFunction(() => window.openSinnohStarter?.popped === true, undefined, { timeout: 30_000 });
+/** Waits until the scene's art is in and two more frames are drawn (replay mode: the tick stands still). */
+async function drawn(page: Page): Promise<void> {
+  await expect(page.locator('.starter')).toBeVisible();
+  await page.waitForFunction(() => window.openSinnohStarter?.step, undefined, { timeout: 90_000 });
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))));
 }
+
+/** Runs on to the choice: the hand over a ball, the game waiting for it. */
+export const starterReady = (page: Page): Promise<void> => untilGame(page, 'choice');
 
 /**
  * The Pokémon on the disc: opaque pixels inside the disc box that are not the disc's own colour (share
@@ -41,21 +43,20 @@ export function starterSprite(page: Page): Promise<{ share: number; colours: num
   });
 }
 
-/** Taps (phone) or clicks (desktop) ball `i` of the scene. */
-export async function tapBall(page: Page, i: number, phone: boolean): Promise<void> {
-  const p = await page.evaluate((k) => window.openSinnohStarter!.ballPoint(k), i);
+async function tapAt(page: Page, p: { x: number; y: number }, phone: boolean): Promise<void> {
   if (phone) await page.touchscreen.tap(p.x, p.y);
   else await page.mouse.click(p.x, p.y);
 }
 
-/** Taps ball `i` and advances ticks (replay mode) until the VM's cursor is on it. */
-export async function selectBall(page: Page, i: number, phone: boolean): Promise<void> {
-  await tapBall(page, i, phone);
-  for (let k = 0; k < 60 && (await page.evaluate(() => window.openSinnohStarter!.cursor)) !== i; k++) {
-    // The scene presses one step per rendered frame; the tick takes it.
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))));
-    await page.evaluate(() => window.openSinnohGame!.advance(1));
-  }
+/** Taps (phone) or clicks (desktop) ball `i`: its Pokémon comes out, and the scene asks. */
+export async function pickBall(page: Page, i: number, phone: boolean): Promise<void> {
+  await tapAt(page, await page.evaluate((k) => window.openSinnohStarter!.ballPoint(k), i), phone);
+  await untilGame(page, 'yesno');
   expect(await page.evaluate(() => window.openSinnohStarter!.cursor)).toBe(i);
-  await popped(page);
+}
+
+/** Taps YES or NO; NO runs on until the hand is back. */
+export async function answerStarter(page: Page, answer: 'yes' | 'no', phone: boolean): Promise<void> {
+  await tapAt(page, await page.evaluate((a) => window.openSinnohStarter!.answerPoint(a), answer), phone);
+  if (answer === 'no') await starterReady(page);
 }

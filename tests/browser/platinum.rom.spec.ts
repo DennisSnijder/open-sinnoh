@@ -24,7 +24,7 @@ import { aroundBattleWindow, battleRegionLight, healthboxRegion, battleSceneStat
 import { openData, pressData, saveSlot } from './save.ts';
 import { seedRomImport } from './seed.ts';
 import { freshRomPage } from './rom-context.ts';
-import { selectBall, starterReady, starterSprite, tapBall } from './starter.ts';
+import { answerStarter, pickBall, starterReady, starterSprite } from './starter.ts';
 import { appStrings } from './words.ts';
 import { strings } from '../../packages/app/src/strings/index.ts';
 
@@ -462,9 +462,9 @@ test('the opening replay in the app, new game → Lake Verity, with a visible sc
   const second = read('opening.replay').split('\n');
   expect(second[0]).toBe('from opening-rival.replay');
   const text = `${read('opening-rival.replay')}\n${second.slice(1).join('\n')}`;
-  // The phone taps Piplup's ball instead of the "starter key" lines.
+  // The phone taps Piplup's ball and YES instead of the "starter key" lines.
   const starterKeys = new Set(text.split('\n').flatMap((l, i) => (l.includes('# starter key') ? [i + 1] : [])));
-  expect(starterKeys.size).toBe(6);
+  expect(starterKeys.size).toBe(8);
   let beatNo = 0;
   /** Beats wait for a running fade to finish, at the next line boundary (inputs keep their ticks). */
   const pending: string[] = [];
@@ -505,26 +505,25 @@ test('the opening replay in the app, new game → Lake Verity, with a visible sc
         await expectRowanDrawn();
         return name;
       }
+      if (name === 'starter-choose') {
+        // The briefcase scene (ROM models and art) covers the field; the VM runs it.
+        await starterReady(page);
+        await expect(page.locator('#panel-canvas')).toBeHidden();
+        await beat(`${String(beatNo++).padStart(2, '0')}-${name}`, project, false);
+        if (phone) await pickBall(page, PIPLUP, true);
+        return name;
+      }
       if (name !== 'starter-panel') {
         pending.push(name);
         await flush();
         return name;
-      }
-      // The briefcase scene (ROM models and art) covers the field; the VM's choice panel drives it.
-      expect((await snapshot()).view.panel.kind).toBe('choice');
-      await starterReady(page);
-      await expect(page.locator('#panel-canvas')).toBeHidden();
-      if (phone) {
-        // Tap Piplup's ball like a player: the first tap selects it, the second takes it.
-        expect(await page.evaluate(() => window.openSinnohStarter!.preview)).toBe('platinum:SPECIES_TURTWIG');
-        await selectBall(page, PIPLUP, true);
       }
       expect(await page.evaluate(() => window.openSinnohStarter!.preview)).toBe('platinum:SPECIES_PIPLUP');
       const sprite = await starterSprite(page);
       expect(sprite.share, 'Piplup on the disc').toBeGreaterThan(0.03);
       expect(sprite.colours).toBeGreaterThan(8);
       await beat(`${String(beatNo++).padStart(2, '0')}-${name}`, project, false);
-      if (phone) await tapBall(page, PIPLUP, true);
+      if (phone) await answerStarter(page, 'yes', true);
       return name;
     },
   };

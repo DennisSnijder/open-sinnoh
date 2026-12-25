@@ -11,7 +11,7 @@ import { seedRomImport } from './seed.ts';
 import { fastTitle, TitleScreens } from './intro.ts';
 import { expectNamingGrid } from './naming-grid.ts';
 import { settle } from './settle.ts';
-import { selectBall, starterReady } from './starter.ts';
+import { answerStarter, pickBall, starterReady } from './starter.ts';
 import { plainText } from '../../packages/app/src/ui/strings.ts';
 import { appStrings, fixedPart } from './words.ts';
 
@@ -201,10 +201,10 @@ test('hatching and the nickname question stay inside the safe room', async () =>
   expect(await page.evaluate(() => window.openSinnohGame!.until({ kind: 'idle' }, 600))).not.toBeNull();
 });
 
-test('starter scene and all three ball touch targets clear the notch', async () => {
+test('starter scene and all its touch targets (the balls, NO) clear the notch', async () => {
   test.setTimeout(300_000);
   await replayPage();
-  const prefix = read('opening-rival').split('+0 screenshot starter-panel')[0]!;
+  const prefix = read('opening-rival').split('+0 screenshot starter-choose')[0]!;
   const result = await runReplay(pageDriver(page, SHOTS, `${test.info().project.name}-opening`), prefix, { registries, repeat: false });
   expect(result.error).toBeUndefined();
   expect(result.ok).toBe(true);
@@ -212,8 +212,8 @@ test('starter scene and all three ball touch targets clear the notch', async () 
   await starterReady(page);
   await safe('.starter');
   for (let i = 0; i < 3; i++) {
-    await selectBall(page, i, true);
-    expect(await page.evaluate(() => window.openSinnohStarter!.cursor)).toBe(i);
+    await pickBall(page, i, true);
+    if (i === 2) await shot('starter');
+    await answerStarter(page, 'no', true);
   }
-  await shot('starter');
 });

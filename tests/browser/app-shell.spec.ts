@@ -5,10 +5,9 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import type { GameSnapshot } from '@opensinnoh/contracts';
-import { choiceRects } from '../../packages/app/src/panel.ts';
 import { CONTROLS_STRIP } from '../../packages/app/src/layout.ts';
 import { openOptionsData, saveGame } from './save.ts';
-import { selectBall, starterReady, starterSprite, tapBall } from './starter.ts';
+import { answerStarter, pickBall, starterReady, starterSprite } from './starter.ts';
 
 const SHOTS = 'test-artifacts/app-shell';
 
@@ -221,26 +220,25 @@ test('the real engine on the fixture pack: layout, input, talk, warp, starter by
   await starterReady(page);
   await expect(page.locator('#panel-canvas')).toBeHidden();
   expect(await page.locator('.starter').boundingBox()).toEqual(await page.locator('#main-canvas').boundingBox());
-  // The selected starter's picture is drawn on the disc.
+  expect(await page.evaluate(() => window.openSinnohStarter!.preview)).toBeNull();
+  await shot('starter-scene');
+  // Tap the first ball: its Pokémon is on the disc, and YES/NO asks. NO puts it back.
+  await pickBall(page, 0, phone);
   expect(await page.evaluate(() => window.openSinnohStarter!.preview)).toBe('fixture:SPECIES_MOSSLET');
   const mosslet = await starterSprite(page);
   expect(mosslet.share, 'Mosslet on the disc').toBeGreaterThan(0.03);
   expect(mosslet.colours).toBeGreaterThan(4);
-  await shot('starter-scene');
-  // Tap the second ball: the cursor moves there (d-pad presses the VM reads) and Emberkit pops up.
-  await selectBall(page, 1, phone);
-  expect((await snapshot(page)).view.panel.kind).toBe('choice');
+  await answerStarter(page, 'no', phone);
+  expect(await page.evaluate(() => window.openSinnohStarter!.preview)).toBeNull();
+  expect((await snapshot(page)).state.party).toEqual([]);
+  // The second ball, and YES.
+  await pickBall(page, 1, phone);
   const emberkit = await starterSprite(page);
   expect(emberkit.share, 'Emberkit on the disc').toBeGreaterThan(0.03);
   expect(emberkit.hash).not.toBe(mosslet.hash);
   await shot('starter-selected');
-  // Tap it again: taken (a panel touch on its choice rect).
-  await tapBall(page, 1, phone);
-  await advance(page);
-  const option = choiceRects(3)[1]!;
-  expect((await lastInput(page))!.touch).toEqual({ x: Math.floor(option.x + option.width / 2), y: Math.floor(option.y + option.height / 2) });
-  await advance(page);
-  expect((await snapshot(page)).view.panel.kind).toBe('idle');
+  await answerStarter(page, 'yes', phone);
+  await until(page, (x) => !x.view.starterScene);
   await expect(page.locator('.starter')).toHaveCount(0);
   await finishScript(page);
   s = await snapshot(page);

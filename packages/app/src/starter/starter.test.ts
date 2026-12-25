@@ -1,16 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { starterLayout } from './layout.ts';
-import { askMarkup, colourLines } from './text.ts';
-
-const ROM_ASKS = [
-  '{color 3}Tiny Leaf Pokémon TURTWIG{color 0}!\nWill you take this Pokémon?',
-  '{color 1}Chimp Pokémon CHIMCHAR{color 0}!\nDo you choose this Pokémon?',
-  '{color 2}Penguin Pokémon{color 0} {color 2}PIPLUP{color 0}!\nIs this Pokémon the one for you?',
-];
+import { answerAt, starterLayout } from './layout.ts';
+import { colourLines } from './text.ts';
 
 describe('starter scene words', () => {
   it('splits markup into lines of colour runs', () => {
-    expect(colourLines(ROM_ASKS[2]!)).toEqual([
+    expect(colourLines('{color 2}Penguin Pokémon{color 0} {color 2}PIPLUP{color 0}!\nIs this Pokémon the one for you?')).toEqual([
       [
         { text: 'Penguin Pokémon', color: 2 },
         { text: ' ', color: 0 },
@@ -21,53 +15,38 @@ describe('starter scene words', () => {
     ]);
     expect(colourLines('Look!\nThere is one!{clear}')).toEqual([[{ text: 'Look!', color: 0 }], [{ text: 'There is one!', color: 0 }]]);
   });
-
-  it('asks with the entry that names the species, wherever a mod put it', () => {
-    expect(askMarkup(ROM_ASKS, 0, 'TURTWIG')).toBe(ROM_ASKS[0]);
-    // platinum-demo swaps Chimchar and Piplup: slot 1 asks about Piplup with Piplup's own entry.
-    expect(askMarkup(ROM_ASKS, 1, 'PIPLUP')).toBe(ROM_ASKS[2]);
-    expect(askMarkup(ROM_ASKS, 2, 'Chimchar')).toBe(ROM_ASKS[1]);
-  });
-
-  it('builds the ask from the name and the slot question when no entry names the species', () => {
-    const asks = ['The moss one!\nWill you take it?', 'The ember one!\nWill you take it?', 'The drip one!\nAre you sure?'];
-    expect(askMarkup(asks, 2, 'Mosslet')).toBe('Mosslet!\nAre you sure?');
-    // A name inside another word is no match.
-    expect(askMarkup(['Big MEWTWO!\nOK?'], 0, 'MEW')).toBe('MEW!\nOK?');
-  });
 });
 
 describe('starter scene layout', () => {
-  const inside = (r: { x: number; y: number; width: number; height: number }, w: number, h: number) => r.x >= 0 && r.y >= 0 && r.x + r.width <= w && r.y + r.height <= h;
-
   it.each([
     [1280, 720, 1],
     [1920, 1080, 2],
     [844, 390, 3],
-  ])('landscape %i×%i: preview beside the briefcase, everything on screen, crisp', (w, h, dpr) => {
-    const l = starterLayout(w, h, dpr);
-    expect(l.landscape).toBe(true);
-    expect(Number.isInteger(l.u * dpr)).toBe(true);
-    expect(l.preview.x).toBeGreaterThan(l.ds.x + l.ds.width);
-    expect(l.preview.x + 60 * l.preview.k).toBeLessThanOrEqual(w);
-    expect(inside(l.message, w, h)).toBe(true);
-    expect(inside(l.yes, w, h)).toBe(true);
-    // Room for the open lid's rim (54 DS px) above the DS view; 720 px tall keeps the 3× scale.
-    expect(l.ds.y).toBeGreaterThanOrEqual(54 * l.u);
-    if (w === 1280) expect(l.u).toBe(3);
-  });
-
-  it.each([
     [390, 696, 3],
     [390, 844, 3],
     [768, 1024, 2],
-  ])('portrait %i×%i: preview above the briefcase, everything on screen, crisp', (w, h, dpr) => {
+  ])('%i×%i: the case in the middle, everything on screen, crisp', (w, h, dpr) => {
     const l = starterLayout(w, h, dpr);
-    expect(l.landscape).toBe(false);
     expect(Number.isInteger(l.u * dpr) && Number.isInteger(l.preview.k * dpr)).toBe(true);
-    expect(l.preview.y + 84 * l.preview.k).toBeLessThanOrEqual(l.ds.y - 54 * l.u);
-    expect(l.preview.y - 52 * l.preview.k).toBeGreaterThanOrEqual(0);
-    expect(inside(l.message, w, h)).toBe(true);
-    expect(l.ds.x).toBeGreaterThanOrEqual(0);
+    expect(Math.abs(l.ds.x + l.ds.width / 2 - w / 2)).toBeLessThanOrEqual(1);
+    // The open lid's rim (54 DS px over the DS view), the windows with their 8 px frames, the disc.
+    expect(l.ds.y).toBeGreaterThanOrEqual(54 * l.u - 1);
+    for (const r of [l.message, l.yesNo]) {
+      expect(r.x - 8 * l.u).toBeGreaterThanOrEqual(0);
+      expect(r.x + r.width + 8 * l.u).toBeLessThanOrEqual(w);
+      expect(r.y + r.height + 8 * l.u).toBeLessThanOrEqual(h + 1);
+    }
+    expect(l.preview.y - 48 * l.preview.k).toBeGreaterThanOrEqual(0);
+    // The disc stays off the balls (their tops at 88 DS px) and the YES/NO window.
+    expect(l.preview.y + 48 * l.preview.k).toBeLessThanOrEqual(l.yesNo.y + 1);
+    if (w === 1280) expect(l.u).toBe(3);
+  });
+
+  it('YES and NO each take a tap as large as a finger', () => {
+    const l = starterLayout(390, 844, 3);
+    const x = l.yesNo.x + 10;
+    const middle = l.yesNo.y + l.yesNo.height / 2;
+    expect([middle - 43, middle - 1, middle + 1, middle + 43].map((y) => answerAt(l, { x, y }))).toEqual(['yes', 'yes', 'no', 'no']);
+    expect([{ x, y: middle - 60 }, { x, y: middle + 60 }, { x: l.yesNo.x - 40, y: middle }].map((p) => answerAt(l, p))).toEqual([null, null, null]);
   });
 });

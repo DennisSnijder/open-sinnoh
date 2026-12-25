@@ -89,7 +89,7 @@ function state() {
       script: s.scriptRunning,
       at: [s.state.player.x, s.state.player.z, s.state.player.facing],
       waiting: !!s.view.message?.waitingForInput || s.view.yesNo !== null || s.view.panel.kind === 'choice',
-      yesNo: s.view.yesNo !== null,
+      yesNo: s.view.yesNo !== null && !s.view.starterScene,
       message: s.view.message?.text.slice(0, 40) ?? null,
       battle: b ? { transition: b.transition, prompt: b.prompt?.kind ?? null, message: b.message?.text.slice(0, 40) ?? null } : null,
       hold: app.hold(),

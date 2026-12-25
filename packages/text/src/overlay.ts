@@ -57,30 +57,7 @@ export const drawScriptOverlay: DrawScriptOverlay = (ctx, view, font, scale, fra
     px({ x: r.x - 4, y: r.y - 4, width: r.width + 8, height: r.height + 8 }, f.inner);
     px({ x: r.x - 3, y: r.y - 3, width: r.width + 6, height: r.height + 6 }, f.fill);
   };
-  /** A ROM frame around the interior `r`: corners once, edges and centre repeated whole (as the DS tiles them). */
-  const sliced = (r: Rect, art: NineSliceArt) => {
-    const [l, t, rr, b] = art.slice;
-    const cw = art.width - l - rr;
-    const ch = art.height - t - b;
-    const blit = (sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number) => {
-      for (let y = 0; y < dh; y += sh)
-        for (let x = 0; x < dw; x += sw) {
-          const w = Math.min(sw, dw - x);
-          const h = Math.min(sh, dh - y);
-          ctx.drawImage(art.image, sx, sy, w, h, (ox + dx + x) * scale, (oy + dy + y) * scale, w * scale, h * scale);
-        }
-    };
-    const [x0, y0, x1, y1] = [r.x - l, r.y - t, r.x + r.width, r.y + r.height];
-    blit(0, 0, l, t, x0, y0, l, t);
-    blit(l, 0, cw, t, r.x, y0, r.width, t);
-    blit(l + cw, 0, rr, t, x1, y0, rr, t);
-    blit(0, t, l, ch, x0, r.y, l, r.height);
-    blit(l, t, cw, ch, r.x, r.y, r.width, r.height);
-    blit(l + cw, t, rr, ch, x1, r.y, rr, r.height);
-    blit(0, t + ch, l, b, x0, y1, l, b);
-    blit(l, t + ch, cw, b, r.x, y1, r.width, b);
-    blit(l + cw, t + ch, rr, b, x1, y1, rr, b);
-  };
+  const sliced = (r: Rect, art: NineSliceArt) => drawNineSlice(ctx, art, { x: (ox + r.x) * scale, y: (oy + r.y) * scale, width: r.width, height: r.height }, scale);
   const frame = (r: Rect) => (frames ? sliced(r, frames.window) : drawn(r));
   const messageFrame = (r: Rect) => (frames ? sliced(r, frames.message) : drawn(r));
   const ink = frames?.ink;
@@ -224,6 +201,34 @@ function drawSignpost(px: Px, frame: (r: Rect, f: Frame) => void, kind: Signpost
     px({ x: pic.x + 6, y: pic.y + 13, width: 26, height: 6 }, f.border);
     for (let i = 0; i < 9; i++) px({ x: pic.x + 32 + i, y: pic.y + 7 + i, width: 1, height: 18 - 2 * i }, f.border);
   }
+}
+
+/**
+ * A ROM window frame around an interior: its corner at canvas pixel (x, y), its size in DS px. Corners once, edges and
+ * centre repeated whole (as the DS tiles them).
+ */
+export function drawNineSlice(ctx: CanvasRenderingContext2D, art: NineSliceArt, r: Rect, scale: number): void {
+  const [l, t, rr, b] = art.slice;
+  const cw = art.width - l - rr;
+  const ch = art.height - t - b;
+  const blit = (sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number) => {
+    for (let y = 0; y < dh; y += sh)
+      for (let x = 0; x < dw; x += sw) {
+        const w = Math.min(sw, dw - x);
+        const h = Math.min(sh, dh - y);
+        ctx.drawImage(art.image, sx, sy, w, h, r.x + (dx + x) * scale, r.y + (dy + y) * scale, w * scale, h * scale);
+      }
+  };
+  const { width: x1, height: y1 } = r;
+  blit(0, 0, l, t, -l, -t, l, t);
+  blit(l, 0, cw, t, 0, -t, x1, t);
+  blit(l + cw, 0, rr, t, x1, -t, rr, t);
+  blit(0, t, l, ch, -l, 0, l, y1);
+  blit(l, t, cw, ch, 0, 0, x1, y1);
+  blit(l + cw, t, rr, ch, x1, 0, rr, y1);
+  blit(0, t + ch, l, b, -l, y1, l, b);
+  blit(l, t + ch, cw, b, 0, y1, x1, b);
+  blit(l + cw, t + ch, rr, b, x1, y1, rr, b);
 }
 
 /** A string's advance width in font pixels (Font_CalcStringWidth; unknown chars count their cell width, as drawText skips them). */
