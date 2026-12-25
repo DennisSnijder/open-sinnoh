@@ -44,3 +44,10 @@ export function noiseTexture(): THREE.DataTexture {
   texture.needsUpdate = true;
   return texture;
 }
+
+/**
+ * The sheets that sun and moon glint in on water, from one noise texel. Broad noise alone is a square grid whose lines run
+ * along the map and the screen: a sheet ended in a straight upright edge. So the grid is `turn`ed (cosine, sine), and `fine`
+ * of the middle noise breaks the edges. `across`: world units the texture spans; `edge`: the values a sheet fades in over.
+ */
+export const GLINT_SHEET = { turn: [0.8, 0.6], across: 960, fine: 0.38, edge: [0.42, 0.7] } as const;
