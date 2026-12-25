@@ -381,7 +381,7 @@ it('cuts away only map and prop pixels, and only while the angled camera places 
   camera.position.set(0, 200, 300);
   camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld();
-  placeCutaway(camera, new THREE.Vector3(0, 0, 0), 32, 400, 300, 2);
+  placeCutaway(camera, { feet: new THREE.Vector3(0, 0, 0), frameSize: 32, lift: new THREE.Vector3() }, 400, 300, 2);
   const [x, y, radius, depth] = CUTAWAY.value.toArray();
   // Centred on the sprite's middle (above the target, so above the buffer's middle), in front of its head's depth.
   expect(x).toBeCloseTo(200);
@@ -389,8 +389,35 @@ it('cuts away only map and prop pixels, and only while the angled camera places 
   expect(radius).toBeGreaterThan(0);
   expect(depth).toBeGreaterThan(0);
   expect(depth).toBeLessThan(1);
-  placeCutaway(camera, null, 0, 0, 0, 1);
+  placeCutaway(camera, null, 0, 0, 1);
   expect(CUTAWAY.value.toArray()).toEqual([0, 0, 0, 0]);
+});
+
+it('keeps the landing at the feet of someone on a stair down to the north', async () => {
+  const { CUTAWAY, placeCutaway } = await import('./cutaway.ts');
+  const { slopeDepthLift } = await import('./billboard.ts');
+  // The angled camera, 38 degrees down; the player halfway up the last step (Route 209): the landing is 8 units higher.
+  const camera = new THREE.PerspectiveCamera(20, 16 / 9, 100, 2000);
+  camera.position.set(0, 8 + 500 * Math.sin(38 * THREE.MathUtils.DEG2RAD), 500 * Math.cos(38 * THREE.MathUtils.DEG2RAD));
+  camera.lookAt(0, 8, 0);
+  camera.updateMatrixWorld();
+  const feet = new THREE.Vector3(0, 8, 6);
+  const stair = (_x: number, z: number) => [Math.min(16, Math.max(0, 8 + z))];
+  const lift = slopeDepthLift(feet, camera.position.clone().sub(feet).normalize(), 8, stair);
+  placeCutaway(camera, { feet, frameSize: 32, lift }, 1280, 720, 4);
+  const [, y, radius, depth] = CUTAWAY.value.toArray() as [number, number, number, number];
+  placeCutaway(camera, null, 1280, 720, 4);
+  const onScreen = (at: THREE.Vector3) => at.project(camera).multiplyScalar(0.5).addScalar(0.5);
+  let inHole = 0;
+  for (let z = 8; z < 60; z++) {
+    const landing = onScreen(new THREE.Vector3(0, 16, z));
+    if (Math.abs(landing.y * 720 - y) > radius) continue;
+    inHole++;
+    expect(landing.z, `the landing ${z} units south is not cut away`).toBeGreaterThan(depth);
+  }
+  expect(inHole).toBeGreaterThan(4);
+  // A canopy or a roof two tiles south still is.
+  expect(onScreen(new THREE.Vector3(0, 48, 40)).z).toBeLessThan(depth);
 });
 
 it('maps DS fog through the density table: offset, slope steps, interpolation, 127 as full', async () => {
