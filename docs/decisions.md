@@ -539,11 +539,16 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **The renderer works on display values,** no sRGB decode or encode, like the DS. Lit materials are lit
   per vertex with the DS formula and the imported area lights (`Light.schedule` by time of day, switched
   without a blend as AreaLightManager).
-- **Whose material colours light a map model** follows the decomp: the land takes the template's (AreaLight_
-  UseGlobalModelAttributes) only under the outdoor lights (arealight 0 and 3; `Light.indoor` otherwise), and props
-  always keep their own (map_prop.c never calls NNS_G3dMdlUseGlb*), under the template's lights either way. Unlit
-  polygons keep their vertex colours: the global diffuse would replace one only where DIF_AMB sets it, and every
-  unlit material of the outdoor land sends COLOR commands instead (`h_kage` prop shadows keep their own colour).
+- **Whose material colours light a map model** follows the decomp (`MaterialSource`, `packages/render/src/lit.ts`). Under
+  the outdoor lights (arealight 0 and 3; `Light.indoor` otherwise) the land takes the template's (AreaLight_
+  UseGlobalModelAttributes), and so do the props the map places: `MapPropManager_Render` writes the area light's diffuse,
+  ambient, specular and emission into each one as it draws it, doors, boats and honey trees too. An unlit polygon in its
+  material's diffuse takes the template's then (Snowpoint's crane, Sunyshore's lighthouse); one with COLOR commands never
+  does. Indoors both keep their own. A prop a feature loads itself keeps its own everywhere (`MapPropManager_Render2`:
+  the gyms' pieces, the lifts, the Great Marsh tram), as do the Simple3D models (signposts, field effects, the
+  Distortion World's pieces). HeartGold's rule is the same (ov01_021F3A3C, ov01_021F3C9C).
+- **Window panes are the polygons lit by the area light's third light alone** (navy by day, yellow at night), which shines
+  away from the camera, so it reaches them only by the ambient: `E + A × L`. The Cinematic styles find panes by that mask.
 - **Light view space is the camera's.** Normals turn into the DS's view space (camera looking down -Z, a
   camera-facing normal is +Z) with `viewToWorld`, taken from a three.js camera: `lookAt` on a plain
   Object3D points +Z at the target, which mirrored x and z and lit the walls facing away from the sun.

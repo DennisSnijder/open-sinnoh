@@ -10,6 +10,7 @@ export type GlowKind = 'lamp' | 'window';
  */
 const LIGHT = /^(light|lamp)|_(lamp|light)/i;
 const WINDOW = /mado|^window/i;
+const PANE_LIGHT = 0b0100;
 
 /**
  * Street lamps on the land whose material names do not say so, as material → texture: Jubilife's plaza lamps
@@ -33,7 +34,12 @@ const NOT_LIGHTS = new Map([
   ['light_a', 'pcloof'],
 ]);
 
-export function glowKind(material: string, texture: string): GlowKind | null {
+/**
+ * `lights`: the material's light mask. The DS lights window panes, and nothing else outdoors, by the area light's third
+ * light alone (blue by day, yellow at night), whatever their material is called.
+ */
+export function glowKind(material: string, texture: string, lights = 0): GlowKind | null {
+  if (lights === PANE_LIGHT) return 'window';
   const name = material.replace(/_lm\d+$/, '');
   if (NOT_LIGHTS.get(name) === texture) return null;
   return WINDOW.test(name) ? 'window' : LIGHT.test(name) || LAND_LAMPS.get(name) === texture ? 'lamp' : null;
