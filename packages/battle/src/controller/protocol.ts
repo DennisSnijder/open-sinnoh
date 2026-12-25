@@ -4,13 +4,14 @@
  * Lines with no message mapped yet are logged (`stub`).
  */
 import { type Battle as SimBattle, toID } from '@pkmn/sim';
-import type { Id, Pokemon } from '@opensinnoh/core';
-import type { Item, Trainer } from '@opensinnoh/contracts';
+import { runningNumbers, type Id, type Pokemon } from '@opensinnoh/core';
+import type { Ability, Item, Move, Trainer } from '@opensinnoh/contracts';
 import { aiRevealAbility, aiRevealHeldItem } from '../ai/memory.ts';
 import type { AiMemory } from '../ai/view.ts';
 import { PROTOCOL_STRINGS, type BattleText, type Who, type WhoPair } from '../messages.ts';
 import type { SimData } from '../sim/dex.ts';
 import { FLED } from '../sim/flee.ts';
+import { simTypes } from '../sim/mods.ts';
 import { WHY } from '../sim/reasons.ts';
 import { afterHit, dsOrder, ENDS, EXP_DUE, isBlocked, isHit, isStuck } from './ds-order.ts';
 import { DISOBEY, type DISOBEY_STRINGS } from './obedience.ts';
@@ -48,7 +49,7 @@ const WISHES: Record<string, string> = { 'move: Healing Wish': 'TheHealingWishCa
 /** The abilities that cure their holder of a status they keep off, or of any (Shed Skin, Hydration). */
 const STATUS_ABILITIES = new Set(['Shed Skin', 'Hydration', 'Immunity', 'Insomnia', 'Limber', 'Magma Armor', 'Vital Spirit', 'Water Veil', 'Own Tempo', 'Oblivious']);
 /** The two-turn moves whose user cannot be hit meanwhile (decomp MOVE_EFFECT_SEMI_INVULNERABLE). */
-const OUT_OF_REACH = new Set(['MOVE_FLY', 'MOVE_DIG', 'MOVE_DIVE', 'MOVE_BOUNCE', 'MOVE_SHADOW_FORCE']);
+const OUT_OF_REACH = new Set(['fly', 'dig', 'dive', 'bounce', 'shadowforce']);
 /** What an ability that stops a move says, by its sim name; slots: the holder, the ability, the move. */
 const IMMUNE_MESSAGES: Record<string, string> = {
   Levitate: 'PokemonMakesGroundMovesMissByUsingAbility',
@@ -200,8 +201,10 @@ export class ProtocolPlayback {
   private abilityCure: string | null = null;
   /** The weather now (the sim's id), for its end message. */
   private weather: string | null = null;
-  /** The last move used, its user (`p1a: X`) and its side. */
-  private lastMove: { move: string; user: string; side: string; name: string } | null = null;
+  /** The records behind the sim names the lines last gave: a mod's move or item under the name of the one it behaves like, its ability under its `like`'s. */
+  private readonly named = new Map<string, Move | Item | Ability>();
+  /** The last move used (the sim id of the one it behaves like, and its own), its user (`p1a: X`) and its side. */
+  private lastMove: { move: string; id: string; user: string; side: string; name: string } | null = null;
   /** The two-turn move each Pokémon charged (decomp: the attack turn's animation runs with effect chance 1). */
   private readonly charged = new WeakMap<Pokemon, Id>();
   /** The battler whose charged move ends with the lines being told: it comes back from where Fly or Dig took it. */
@@ -227,7 +230,7 @@ export class ProtocolPlayback {
 
   /** Plays the sim's log lines, in DS order; stops where a roamer fled. */
   *play(log: string[][]): Tick {
-    const lines = dsOrder(log, (ident) => this.host.speedRank(this.host.battlerOf(ident)));
+    const lines = dsOrder(this.borrowed(log), (ident) => this.host.speedRank(this.host.battlerOf(ident)));
     /** The item a battler just used up, while the lines of what it did follow (a berry's cure, boost or heal names no source). */
     let used: UsedItem | null = null;
     /** The battler Rest just put to sleep, until its heal. */
@@ -240,6 +243,7 @@ export class ProtocolPlayback {
       const parts = lines[i]!;
       const [, cmd = '', a = '', b = '', c = ''] = parts;
       const from = parts.find((x) => x.startsWith('[from]'))?.slice(7).trim();
+      this.readNames(parts);
       if (cmd === '-ability' || from?.startsWith('ability: ')) this.showAbility(parts, cmd === '-ability' ? b : from!.slice(9));
       if (ENDS.has(cmd) && this.landing) yield* this.land(this.landing);
       if (cmd === 'turn') this.lastMove = this.wish = null;
@@ -260,7 +264,7 @@ export class ProtocolPlayback {
           resting = '';
           if (b === 'OpenSinnoh Pass') break;
           const before = this.lastMove;
-          this.updatePowerMul(a, b);
+          this.updatePowerMul(a, parts);
           const user = this.sideOf(a);
           if (['healingwish', 'lunardance'].includes(this.lastMove!.move)) this.wish = user;
           if (this.charged.has(user.mon)) this.landing = user;
@@ -269,7 +273,7 @@ export class ProtocolPlayback {
           const turned = from === 'move: Nature Power';
           if (bounced) yield* this.say(this.text.get('PokemonsMoveWasBouncedBackByMagicCoat', [bounced.view.name, this.lastMove!.name], this.host.who(bounced)));
           else if (turned) yield* this.say(this.text.get('MoveTurnedIntoMove', [before!.name, this.lastMove!.name]));
-          else yield* this.host.print(this.text.moveUsed(this.host.data.packMove(b), this.host.who(user), user.view.name));
+          else yield* this.host.print(this.text.moveUsed(this.packMove(parts, b), this.host.who(user), user.view.name));
           let held = !!bounced || turned;
           if (lines[i + 1]?.[1] === 'move' && lines[i + 1]!.some((x) => /^\[from\] .*Magic Coat$/.test(x))) {
             yield* this.host.hold();
@@ -539,11 +543,65 @@ export class ProtocolPlayback {
    * decomp BattleContext_SetupLoop resets powerMul to 10 for every move; BtlCmd_CalcRevengePowerMul sets 20
    * when the user took the target's damage first this turn.
    */
-  private updatePowerMul(user: string, simMove: string): void {
+  private updatePowerMul(user: string, parts: string[]): void {
     const side = user.slice(0, 2);
-    const move = this.host.data.packMove(simMove);
-    this.lastMove = { move: toID(simMove), user, side, name: move.name };
+    const move = this.packMove(parts, parts[3]!);
+    this.lastMove = { move: toID(parts[3]), id: this.host.data.move(move.id), user, side, name: move.name };
     this.host.powerMul = bare(move.effect) === 'BATTLE_EFFECT_DOUBLE_POWER_IF_HIT' && this.host.hitThisTurn.has(this.host.battlerOf(user)) ? 20 : 10;
+  }
+
+  /**
+   * The sim's lines with a mod's moves and items under the names of those they behave like, so they are told the same way;
+   * `[own] <name's id> <own sim id>` keeps whose line it is.
+   */
+  private borrowed(log: string[][]): string[][] {
+    const { behaves } = this.host.data;
+    if (!behaves.size) return log;
+    return log.map((line) => {
+      const own: string[] = [];
+      const out = line.map((part, i) => {
+        const [, prefix = '', name = ''] = /^((?:\[from\] )?(?:move: |item: )?)(.*)$/.exec(part) ?? [];
+        const like = i > 1 ? behaves.get(toID(name)) : undefined;
+        // A nickname or a message is no name of the sim's.
+        if (!like || line[1] === '-message' || name !== this.simName(toID(name))) return part;
+        own.push(`[own] ${toID(like)} ${toID(name)}`);
+        return prefix + like;
+      });
+      return [...out, ...own];
+    });
+  }
+
+  private simName(id: string): string {
+    const { moves, items } = this.host.sim.dex;
+    return (moves.get(id).exists ? moves.get(id) : items.get(id)).name;
+  }
+
+  /** Takes in whose names a line gives (`named`). */
+  private readNames(parts: string[]): void {
+    for (const part of parts) {
+      const ability = /^(?:\[from\] )?ability: (.+)$/.exec(part)?.[1] ?? (parts[1] === '-ability' && part === parts[3] ? part : null);
+      if (ability) this.nameAbility(parts, ability);
+    }
+    if (!this.host.data.behaves.size) return;
+    for (const part of parts.slice(2)) if (!part.startsWith('[own] ')) this.named.delete(toID(part.replace(/^(\[from\] )?(move: |item: )?/, '')));
+    for (const part of parts) {
+      const [tag, like = '', own = ''] = part.split(' ');
+      if (tag === '[own]') this.named.set(like, this.host.sim.dex.moves.get(own).exists ? this.host.data.packMove(own) : this.host.item(this.host.data.packItem(own)));
+    }
+  }
+
+  /** The pack move a line's sim name stands for. */
+  private packMove(parts: string[], simName: string): Move {
+    const own = parts.find((x) => x.startsWith(`[own] ${toID(simName)} `))?.split(' ')[2];
+    return this.host.data.packMove(own ?? simName);
+  }
+
+  /** Whether a Pokémon is where its charged move (Fly, Dig …) takes it. */
+  private outOfReach(mon: Pokemon): boolean {
+    const move = this.charged.get(mon);
+    if (!move) return false;
+    const id = this.host.data.move(move);
+    return OUT_OF_REACH.has(toID(this.host.data.behaves.get(id) ?? id));
   }
 
   // ---------- protocol lines → the decomp's battle strings ----------
@@ -557,12 +615,23 @@ export class ProtocolPlayback {
    * `[of]`, whichever has it, shows it from now until it leaves (BattlerView.ability).
    */
   private showAbility(parts: string[], simName: string): void {
-    const id = toID(simName);
-    for (const ident of [parts[2] ?? '', parts.find((x) => x.startsWith('[of] '))?.slice(5) ?? '']) {
-      if (!/^p[1-4][ab]?: /.test(ident)) continue;
-      const side = this.sideOf(ident);
-      if (side.mon.ability && toID(bare(side.mon.ability).replace('ABILITY_', '')) === id) side.view.ability = side.mon.ability;
-    }
+    for (const side of this.holders(parts, simName)) side.view.ability = side.mon.ability!;
+  }
+
+  /** The battlers a line names whose own ability is `simName`, a mod's that is `like` it included. */
+  private holders(parts: string[], simName: string): Side[] {
+    return [parts[2] ?? '', parts.find((x) => x.startsWith('[of] '))?.slice(5) ?? '']
+      .filter((ident) => /^p[1-4][ab]?: /.test(ident))
+      .map((ident) => this.sideOf(ident))
+      .filter((side) => side.mon.ability && toID(this.host.data.ability(side.mon.ability)) === toID(simName));
+  }
+
+  /** The ability a line tells of has its holder's name for it from now on. */
+  private nameAbility(parts: string[], simName: string): void {
+    const holder = this.holders(parts, simName)[0]?.mon.ability;
+    const own = holder && this.host.deps.registries.abilities.get(holder);
+    if (own && own.like) this.named.set(toID(simName), own);
+    else this.named.delete(toID(simName));
   }
 
   /** The battler a `[of] p1a: X` part names. */
@@ -579,6 +648,12 @@ export class ProtocolPlayback {
   /** A pack record's name by its sim name (protocol lines name abilities, items and moves the sim's way). */
   private recordName(kind: 'abilities' | 'items' | 'types', prefix: string, simName: string): string {
     const id = toID(simName);
+    if (kind === 'types') {
+      const names = simTypes(this.host.deps.registries.types);
+      return [...this.host.deps.registries.types.values()].find((t) => names.get(t.id) === simName)!.name;
+    }
+    const named = this.named.get(id);
+    if (named) return named.name;
     const rec = [...this.host.deps.registries[kind].values()].find((r) => toID(bare(r.id).replace(prefix, '')) === id);
     if (!rec) throw new Error(`battle: no pack ${kind} record for the sim's ${simName}`);
     return rec.name;
@@ -600,7 +675,8 @@ export class ProtocolPlayback {
   }
 
   moveName(simName: string): string {
-    return this.host.data.packMove(simName.replace(/^move: /, '')).name;
+    const name = simName.replace(/^move: /, '');
+    return (this.named.get(toID(name)) ?? this.host.data.packMove(name)).name;
   }
 
   /** The side a `p1: player` / `p2: enemy` side id names: the player's (true; multi: p1 or p3) or the foe's. */
@@ -614,7 +690,7 @@ export class ProtocolPlayback {
    */
   private *drainedNothing(lines: string[][], at: number, target: Side): Tick {
     const last = this.lastMove;
-    if (!last || !this.host.sim.dex.moves.get(last.move).drain) return;
+    if (!last || !this.host.sim.dex.moves.get(last.id).drain) return;
     let start = at;
     while (start >= 0 && lines[start]![1] !== 'move') start--;
     // A blank line ends the turn's moves: later hits (Future Sight's) are not this move's.
@@ -1060,7 +1136,7 @@ export class ProtocolPlayback {
         else if (e === 'Future Sight' || e === 'Doom Desire') {
           // The second half of its animation, by the one who foresaw it (decomp subscript_future_sight_damage).
           yield* sided(t, 'PokemonTookTheMoveAttack', [n, this.moveName(e)]);
-          const { id } = this.host.data.packMove(e);
+          const { id } = this.packMove(parts, e);
           yield* this.host.animateMove(id, this.opposite(t), t, 1);
         }
         else if (parts.includes('[partiallytrapped]')) yield* sided(t, 'PokemonWasFreedFromMove', [n, this.moveName(e)]);
@@ -1096,7 +1172,7 @@ export class ProtocolPlayback {
         }
         else if (e === 'Snatch') yield* sided(t, 'PokemonWaitsForATargetToMakeAMove', [t.view.name]);
         else if (e === 'Focus Punch') {
-          const { id } = this.host.data.packMove(e);
+          const { id } = this.packMove(parts, e);
           yield* this.host.animateMove(id, t, t);
           yield* sided(t, 'PokemonIsTighteningItsFocus', [t.view.name]);
         }
@@ -1249,7 +1325,7 @@ export class ProtocolPlayback {
         const message = PREPARE[b];
         if (message) yield* sided(t, message, [t.view.name]);
         else this.stub(parts);
-        if (OUT_OF_REACH.has(this.charged.get(t.mon)?.split(':')[1] ?? '')) t.view.visible = false;
+        if (this.outOfReach(t.mon)) t.view.visible = false;
         return;
       }
       case '-singlemove':
@@ -1278,12 +1354,14 @@ export class ProtocolPlayback {
 
   /** Why a move does nothing to a target (`isBlocked`), or what is told before its animation. */
   private *blockedLine(parts: string[]): Tick {
+    this.readNames(parts);
     const [, cmd = '', a = ''] = parts;
     const from = parts.find((x) => x.startsWith('[from]'))?.slice(7).trim();
     const target = this.sideOf(a);
     const last = this.lastMove?.move;
     const ability = (name: string, message: string) => {
       this.showAbility(parts, name);
+      this.nameAbility(parts, name);
       return this.say(this.text.get(message, [target.view.name, this.abilityName(name), this.lastMove!.name], this.host.who(target)));
     };
     if (cmd === '-activate') yield* this.effectLine(parts, from, null);
@@ -1306,14 +1384,14 @@ export class ProtocolPlayback {
     } else if (cmd === '-miss') {
       // Decomp subscript_missed: a move at several Pokémon, or one out of reach (Fly, Dig …), was avoided by its target.
       const missed = this.sideOf(parts[3]!);
-      const reach = this.host.sim.dex.moves.get(this.lastMove!.move).target;
-      if (reach === 'allAdjacentFoes' || reach === 'allAdjacent' || OUT_OF_REACH.has(this.charged.get(missed.mon)?.split(':')[1] ?? '')) yield* this.say(this.text.get('PokemonAvoidedTheAttack', [missed.view.name], this.host.who(missed)));
+      const reach = this.host.sim.dex.moves.get(this.lastMove!.id).target;
+      if (reach === 'allAdjacentFoes' || reach === 'allAdjacent' || this.outOfReach(missed.mon)) yield* this.say(this.text.get('PokemonAvoidedTheAttack', [missed.view.name], this.host.who(missed)));
       else yield* this.say(this.text.uneven('missed', [target.view.name], this.host.who(target)));
     }
     else if (from?.startsWith('ability: ')) {
       const name = from.slice(9);
       // Leaf Guard keeps off what the move gives, worded as the status' own ability would. Yawn has one line for all.
-      const message = last === 'yawn' && name !== 'Soundproof' ? 'PokemonsAbilityMadeItIneffective' : (IMMUNE_MESSAGES[name] ?? (name === 'Leaf Guard' ? LEAF_GUARD_MESSAGES[this.host.sim.dex.moves.get(this.lastMove!.move).status ?? ''] : undefined));
+      const message = last === 'yawn' && name !== 'Soundproof' ? 'PokemonsAbilityMadeItIneffective' : (IMMUNE_MESSAGES[name] ?? (name === 'Leaf Guard' ? LEAF_GUARD_MESSAGES[this.host.sim.dex.moves.get(this.lastMove!.id).status ?? ''] : undefined));
       if (message) yield* ability(name, message);
       else {
         this.showAbility(parts, name);
@@ -1326,7 +1404,7 @@ export class ProtocolPlayback {
     else if (last === 'trick' || last === 'switcheroo') yield* ability('Sticky Hold', 'PokemonsAbilityMadeMoveIneffective');
     else if (last === 'attract') yield* this.say(this.text.get('ButItFailed'));
     else if (last === 'dreameater' && (target.view.status !== 'sleep' || target.substitute)) yield* this.say(this.text.get('PokemonWasntAffected', [target.view.name], this.host.who(target)));
-    else if (this.magnetRise.has(target.id) && this.host.sim.dex.moves.get(this.lastMove!.move).type === 'Ground') {
+    else if (this.magnetRise.has(target.id) && this.host.sim.dex.moves.get(this.lastMove!.id).type === 'Ground') {
       const magnetRise = this.moveName('Magnet Rise');
       yield* this.say(this.text.get('PokemonEvadesGroundMovesWithAbility', [target.view.name, magnetRise], this.host.who(target)));
     }
@@ -1337,6 +1415,7 @@ export class ProtocolPlayback {
 
   /** What is told right after the hit it belongs to (`afterHit`). */
   private *afterHitLine(parts: string[]): Tick {
+    this.readNames(parts);
     const [, cmd = '', a = '', b = ''] = parts;
     if (cmd === '-crit') yield* this.say(this.text.get('ACriticalHit'));
     else if (cmd === '-supereffective') yield* this.say(this.text.get('ItsSuperEffective'));
@@ -1376,7 +1455,7 @@ export class ProtocolPlayback {
    */
   private *moveAnimation(lines: string[][], at: number, user: Side): Generator<void, boolean, void> {
     const line = lines[at]!;
-    const move = this.host.data.packMove(line[3] ?? '').id;
+    const move = this.packMove(line, line[3] ?? '').id;
     const targetIdent = line[4] ?? '';
     const rest: string[][] = [];
     for (let k = at + 1; k < lines.length && !ENDS.has(lines[k]![1]!); k++) rest.push(lines[k]!);
@@ -1463,17 +1542,17 @@ export class ProtocolPlayback {
     return others.find((b) => b.view.visible) ?? others[0]!;
   }
 
-  /** The decomp number of a Pokémon's ability, as the AI's memory keeps it (0: none, or a pack's own without one). */
+  /** The decomp number of a Pokémon's ability, as the AI's memory keeps it (0: none; a mod's: its `like`'s). */
   private abilityNumber(mon: Pokemon): number {
     if (!mon.ability) return 0;
     const rec = this.host.deps.registries.abilities.get(mon.ability);
     if (!rec) throw new Error(`battle: unknown ability ${mon.ability}`);
-    return rec.sourceIndex ?? 0;
+    return runningNumbers(this.host.deps.registries.abilities).of(rec.like ?? rec.id)!;
   }
 
   /** The decomp number of a Pokémon's held item, likewise. */
   private itemNumber(mon: Pokemon): number {
-    return mon.heldItem ? (this.host.item(mon.heldItem).sourceIndex ?? 0) : 0;
+    return mon.heldItem ? runningNumbers(this.host.deps.registries.items).of(mon.heldItem)! : 0;
   }
 
   private parseHp(s: string): number {

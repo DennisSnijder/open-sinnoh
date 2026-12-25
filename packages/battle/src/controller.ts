@@ -33,7 +33,7 @@
  * (controller/ai-view.ts) and the target cursor (controller/target-screen.ts).
  */
 import { type Battle as SimBattle, PRNG, toID } from '@pkmn/sim';
-import { battlePokerus, bySharedSource, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, leadAbility, leadPid, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, nsOf, Prng, randomIvs, rollWildHeldItem, setMoveSlot, updateFriendship, type Dex, type Id, type Pokemon, type Stats, type StatusCondition } from '@opensinnoh/core';
+import { battlePokerus, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, leadAbility, leadPid, runningNumbers, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, nsOf, Prng, randomIvs, rollWildHeldItem, setMoveSlot, updateFriendship, type Dex, type Id, type Pokemon, type Stats, type StatusCondition } from '@opensinnoh/core';
 import { dexOf, HAND_TICKS, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battle, type BattleChoice, type BattleDeps, type BattleOwner, type BattleTopology, type BattleMoveView, type BattleOutcome, type BattlePrompt, type BattleResult, type BattlerView, type BattleSetup, type BattleView, type CreateBattle, type CryMod, type AppRequest, type AppResult, type BattleAnimation, type InputFrame, type Item, type Move, type PointingHand, type Trainer, pokeBallOf } from '@opensinnoh/contracts';
 import { barColor, canEscape, EXP_PIXELS, gaugeFrame, gaugeCells, gaugeTemp, HP_PIXELS, moneyPenalty, prizeMoney } from './formulas.ts';
 import { CAUGHT, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './catch.ts';
@@ -531,7 +531,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
 
     this.terrainFlash = TerrainFlash.of(deps, setup, (n) => this.engineSe(n));
     this.ai = this.trainers.some((t) => t) ? createTrainerAi(reg) : null;
-    this.memory = createAiMemory(this.battleType, this.trainers.map((t) => (t ? t.items.map((i) => this.item(i).sourceIndex ?? 0) : [])));
+    this.memory = createAiMemory(this.battleType, this.trainers.map((t) => (t ? t.items.map((i) => runningNumbers(this.deps.registries.items).of(i)!) : [])));
 
     const ns = newGameRecord(reg).id.slice(0, newGameRecord(reg).id.indexOf(':'));
     const gender = setup.kind === 'tutorial' ? setup.counterpart!.gender : deps.player.gender;
@@ -1473,7 +1473,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       foeSpeed: this.enemy.mon.stats.speed,
       attempts: this.runAttempts,
       smokeBall: this.dex.holdEffect(lead.mon.heldItem).holdEffect === 'FLEE',
-      runAway: lead.mon.ability !== null && bare(lead.mon.ability) === 'ABILITY_RUN_AWAY',
+      runAway: this.actsAs(lead.mon) === 'ABILITY_RUN_AWAY',
       rand16: () => this.rng.next16(),
     });
     this.runAttempts++;
@@ -1484,7 +1484,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private *runAway(): Tick {
     const { mon, view } = this.player;
     this.engineSe(SE.escape, this.player);
-    if (mon.ability && bare(mon.ability) === 'ABILITY_RUN_AWAY') yield* this.say(this.text.get('PokemonFledUsingItsAbility', [view.name, this.protocol.abilityName('Run Away')]));
+    if (this.actsAs(mon) === 'ABILITY_RUN_AWAY') yield* this.say(this.text.get('PokemonFledUsingItsAbility', [view.name, this.deps.registries.abilities.get(mon.ability!)!.name]));
     else if (this.dex.holdEffect(mon.heldItem).holdEffect === 'FLEE') yield* this.say(this.text.get('PokemonFledUsingItsItem', [view.name, this.item(mon.heldItem!).name]));
     else yield* this.say(this.text.get('GotAwaySafely'));
     this.naturalCure();
@@ -2034,7 +2034,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    * on the active Pokémon. The AI already took the item from its list.
    */
   private *foeItem(user: Side, itemNumber: number, category: number, condition: number): Tick {
-    const item = bySharedSource(this.deps.registries.items, itemNumber);
+    const item = runningNumbers(this.deps.registries.items).records.get(itemNumber);
     if (!item) throw new Error(`battle: the trainer AI used item ${itemNumber}, which no pack has`);
     const sim = this.activeSim(this.teams[user.id]!);
     const cure = () => {
@@ -2713,7 +2713,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       const sim = this.own.sims[i];
       if (sim) this.pullSim(this.own, i);
       if (mon.isEgg || mon.heldItem) return;
-      const found = foundItem(mon.ability && bare(mon.ability), mon.level, () => this.rng.next16());
+      const found = foundItem(this.actsAs(mon), mon.level, () => this.rng.next16());
       if (!found) return;
       mon.heldItem = this.packItem(found).id;
       if (sim) sim.item = toID(this.data.item(mon.heldItem));
@@ -2973,6 +2973,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     // Doubles: the first battler's pick this turn (decomp: passed to the second's party menu).
     if (this.reserved.has(slot)) throw new Error(`battle: ${this.nameOf(mon)} is already coming in`);
     if (this.simMon(slot).hp === 0) throw new Error(`battle: ${this.nameOf(mon)} has no energy left to battle`);
+  }
+
+  /** The decomp name of the ability a Pokémon has, or that its mod's ability is `like`: what the DS's own checks outside a move ask. */
+  private actsAs(mon: Pokemon): string | null {
+    return mon.ability && bare(this.deps.registries.abilities.get(mon.ability)?.like ?? mon.ability);
   }
 
   item(id: Id): Item {

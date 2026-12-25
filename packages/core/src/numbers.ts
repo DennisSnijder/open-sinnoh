@@ -22,6 +22,8 @@ export interface Numbered {
 /** The namespace of an id (`platinum:MAP_X` → `platinum`). */
 export const nsOf = (id: Id): string => id.slice(0, id.indexOf(':'));
 
+const running = new WeakMap<ReadonlyMap<Id, Numbered>, RunningNumbers<Numbered>>();
+
 type Index = Map<string, Map<number, Numbered>>;
 const own = new WeakMap<ReadonlyMap<Id, Numbered>, Index>();
 const shared = new WeakMap<ReadonlyMap<Id, Numbered>, Map<number, Numbered>>();
@@ -60,6 +62,28 @@ export function sharedNumberIndex<T extends Numbered>(records: ReadonlyMap<Id, T
     shared.set(records, index);
   }
   return index as ReadonlyMap<number, Numbered> as ReadonlyMap<number, T>;
+}
+
+export interface RunningNumbers<T> {
+  of(id: Id): number | undefined;
+  readonly records: ReadonlyMap<number, T>;
+}
+
+/**
+ * A number for every record of a shared numbering while the game runs: its own, or for one without (a mod's) the next
+ * above every number in the registry, in load order. The battle needs them (the trainer AI works in numbers). They change
+ * with the mods that are on, so they are no part of the record, no script sees them and no save holds one.
+ */
+export function runningNumbers<T extends Numbered>(records: ReadonlyMap<Id, T>): RunningNumbers<T> {
+  let r = running.get(records);
+  if (!r) {
+    const byNumber = new Map(sharedNumberIndex(records));
+    let next = [...byNumber.keys()].reduce((a, b) => Math.max(a, b), 0);
+    for (const record of records.values()) if (record.sourceIndex === undefined) byNumber.set(++next, record);
+    const numbers = new Map([...byNumber].map(([n, record]) => [record.id, n]));
+    running.set(records, (r = { of: (id) => numbers.get(id), records: byNumber }));
+  }
+  return r as unknown as RunningNumbers<T>;
 }
 
 /** The record numbered `n` in namespace `ns` (and `archive`, for a registry numbered per archive), or undefined. */

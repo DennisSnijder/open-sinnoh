@@ -1036,7 +1036,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
   vars: obj({ id, sourceIndex, initial: int(0, 0xffff), scope: lit('saved', 'map', 'temp') }),
   species,
   moves: move,
-  abilities: obj({ id, sourceIndex, name: str(), description: ref('texts') }),
+  abilities: obj({ id, sourceIndex, name: str(), description: ref('texts'), like: opt(ref('abilities')) }),
   types: obj({ id, sourceIndex, name: str(), matchups: arr(obj({ type: ref('types'), multiplier: lit(0, 5, 20), foresight: bool })) }),
   natures: obj({ id, sourceIndex, name: str(), up: nullable(lit(...STATS)), down: nullable(lit(...STATS)) }),
   growthRates: obj({ id, sourceIndex, exp: arr(int(0)) }, (v) => {

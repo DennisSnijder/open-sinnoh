@@ -1,5 +1,6 @@
 import type { AiScript, Registries } from '@opensinnoh/contracts';
-import { sharedNumberIndex, type Id } from '@opensinnoh/core';
+import { bare } from '../sim/mods.ts';
+import { baseRecord, runningNumbers, type Id } from '@opensinnoh/core';
 
 /** decomp MoveTable fields the AI reads, as decomp numbers. */
 export interface AiMove {
@@ -26,7 +27,7 @@ export interface AiItem {
   hpRestored: number;
 }
 
-/** The pack data the AI reads, by decomp number (`sourceIndex`), plus the AI script. */
+/** The pack data the AI reads, by number (`runningNumbers`: the decomp's, a mod's above them), plus the AI script. */
 export interface AiDex {
   readonly script: AiScript;
   move(move: number): AiMove;
@@ -42,29 +43,21 @@ const NO_MOVE: AiMove = { type: 0, power: 0, effect: 0, class: 0, range: 'SINGLE
 /** decomp ITEM_NONE (item 0): no hold effect; packs need not carry a record for it. */
 const NO_ITEM: AiItem = { holdEffect: 0, holdEffectName: 'NONE', naturalGiftPower: 0, naturalGiftType: 0, flingPower: 0, partyFlags: new Set(), stages: {}, hpRestored: 0 };
 
-/** Moves, items and species by number: numberings all games share. */
-function bySourceIndex<T extends { id: Id; sourceIndex?: number }>(what: string, records: ReadonlyMap<Id, T>): ReadonlyMap<number, T> {
-  const out = sharedNumberIndex(records);
-  if (!out.size) throw new Error(`trainer AI: no ${what} with a sourceIndex`);
-  return out;
-}
-
 /** Index the registries for the AI. Data gaps throw when read: the AI needs decomp numbers for everything. */
 export function createAiDex(registries: Registries): AiDex {
   const scripts = [...registries.aiScripts.values()];
   if (scripts.length !== 1) throw new Error(`trainer AI: expected one aiScripts record, found ${scripts.length}`);
   const script = scripts[0]!;
-  const number = (what: string, map: ReadonlyMap<Id, { sourceIndex?: number }>, id: Id | null): number => {
+  const { abilities, items, moves, species, types } = registries;
+  const number = <T extends { id: Id; sourceIndex?: number }>(what: string, records: ReadonlyMap<Id, T>, id: Id | null): number => {
     if (id === null) return 0;
-    const n = map.get(id)?.sourceIndex;
-    if (n === undefined) throw new Error(`trainer AI: ${what} ${id} has no decomp number`);
+    const n = runningNumbers(records).of(id);
+    if (n === undefined) throw new Error(`trainer AI: unknown ${what} ${id}`);
     return n;
   };
-  const effects = new Map(script.battleEffects.map((e, i) => [e, i]));
+  const ability = (id: Id | null) => number('ability', abilities, (id && abilities.get(id)?.like) ?? id);
+  const effects = new Map(script.battleEffects.map((e, i) => [bare(e, 'BATTLE_EFFECT_'), i]));
   const holdEffects = new Map(script.holdEffects.map((e, i) => [e, i]));
-  const moves = bySourceIndex('moves', registries.moves);
-  const items = bySourceIndex('items', registries.items);
-  const species = bySourceIndex('species', registries.species);
   const moveCache = new Map<number, AiMove>();
   const itemCache = new Map<number, AiItem>();
   return {
@@ -73,11 +66,13 @@ export function createAiDex(registries: Registries): AiDex {
       if (n === 0) return NO_MOVE;
       let m = moveCache.get(n);
       if (!m) {
-        const r = moves.get(n);
+        const r = runningNumbers(moves).records.get(n);
         if (!r) throw new Error(`trainer AI: no move ${n}`);
-        const effect = effects.get(r.effect);
+        const base = baseRecord(moves, r.id);
+        // An effect of a mod's that no move of the game has is, as in the battle, what the move had, or a plain hit.
+        const effect = effects.get(bare(r.effect, 'BATTLE_EFFECT_')) ?? (base === r ? undefined : effects.get(base ? bare(base.effect, 'BATTLE_EFFECT_') : 'HIT'));
         if (effect === undefined) throw new Error(`trainer AI: move ${r.id} effect ${r.effect} is not a decomp battle effect`);
-        m = { type: number('type', registries.types, r.type), power: r.power, effect, class: CLASSES[r.category], range: r.target };
+        m = { type: number('type', types, r.type), power: r.power, effect, class: CLASSES[r.category], range: r.target };
         moveCache.set(n, m);
       }
       return m;
@@ -86,15 +81,16 @@ export function createAiDex(registries: Registries): AiDex {
       if (n === 0) return NO_ITEM;
       let it = itemCache.get(n);
       if (!it) {
-        const r = items.get(n);
+        const r = runningNumbers(items).records.get(n);
         if (!r) throw new Error(`trainer AI: no item ${n}`);
-        const holdEffect = holdEffects.get(r.holdEffect);
+        const base = baseRecord(items, r.id);
+        const holdEffect = holdEffects.get(r.holdEffect) ?? (base === r ? undefined : 0);
         if (holdEffect === undefined) throw new Error(`trainer AI: item ${r.id} hold effect ${r.holdEffect} is not a decomp hold effect`);
         it = {
           holdEffect,
           holdEffectName: r.holdEffect,
           naturalGiftPower: r.naturalGift?.power ?? 0,
-          naturalGiftType: r.naturalGift ? number('type', registries.types, r.naturalGift.type) : 0,
+          naturalGiftType: r.naturalGift ? number('type', types, r.naturalGift.type) : 0,
           flingPower: r.fling.power,
           partyFlags: new Set(r.partyUse?.flags ?? []),
           stages: r.partyUse?.stages ?? {},
@@ -105,10 +101,10 @@ export function createAiDex(registries: Registries): AiDex {
       return it;
     },
     speciesAbilities(n) {
-      const s = species.get(n);
+      const s = runningNumbers(species).records.get(n);
       if (!s) throw new Error(`trainer AI: no species ${n}`);
-      return [number('ability', registries.abilities, s.abilities[0]), number('ability', registries.abilities, s.abilities[1])];
+      return [ability(s.abilities[0]), ability(s.abilities[1])];
     },
-    itemNumber: (id) => number('item', registries.items, id),
+    itemNumber: (id) => number('item', items, id),
   };
 }

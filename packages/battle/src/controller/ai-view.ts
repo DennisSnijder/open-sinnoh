@@ -11,7 +11,8 @@
  * (doubles), Roost.
  */
 import { toID, type Battle as SimBattle } from '@pkmn/sim';
-import { nsOf, sharedNumberIndex, monGender, type Dex, type Id, type Pokemon } from '@opensinnoh/core';
+import { simTypes } from '../sim/mods.ts';
+import { nsOf, runningNumbers, monGender, type Dex, type Id, type Pokemon } from '@opensinnoh/core';
 import { dexOf, type Item, type Move, type Registries } from '@opensinnoh/contracts';
 import { battlerAbility, battlerHeldItem, divide } from '../ai/calc.ts';
 import { PASS_MOVE } from '../sim/dex.ts';
@@ -109,11 +110,12 @@ function tablesOf(reg: Registries): Tables {
   const cached = tablesCache.get(reg);
   if (cached) return cached;
   // Moves, items, abilities, types and species: numberings all games share.
-  const bySource = <T extends { id: Id; sourceIndex?: number }>(m: ReadonlyMap<Id, T>) => sharedNumberIndex(m);
+  const bySource = <T extends { id: Id; sourceIndex?: number }>(m: ReadonlyMap<Id, T>) => runningNumbers(m).records;
   const number: Tables['number'] = (kind, id) => {
     if (!id) return 0;
-    const n = (reg[kind] as ReadonlyMap<Id, { sourceIndex?: number }>).get(id)?.sourceIndex;
-    if (n === undefined) throw new Error(`battle AI view: ${kind} ${id} has no decomp number`);
+    // A mod's ability counts as the one it is like.
+    const n = runningNumbers(reg[kind] as ReadonlyMap<Id, { id: Id; sourceIndex?: number }>).of((kind === 'abilities' && reg.abilities.get(id)?.like) || id);
+    if (n === undefined) throw new Error(`battle AI view: unknown ${kind} ${id}`);
     return n;
   };
   const typeNumber = (id: Id) => number('types' as never, id);
@@ -132,10 +134,10 @@ function tablesOf(reg: Registries): Tables {
     moves: new Map<number, ViewMove>([[0, none], ...bySource(reg.moves)]),
     items: bySource(reg.items),
     abilityNames,
-    abilityNumbers: new Map([['noability', 0], ...[...abilityNames].map(([n, name]) => [toID(name), n] as const)]),
+    abilityNumbers: new Map([['noability', 0], ...[...abilityNames].reverse().map(([n, name]) => [toID(name), n] as const)]),
     typeNumber,
     typeName,
-    simTypes: new Map([...typeName].map(([n, name]) => [name === 'MYSTERY' ? '???' : name[0] + name.slice(1).toLowerCase(), n])),
+    simTypes: new Map([...simTypes(reg.types)].map(([id, name]) => [name, typeNumber(id)])),
     chart,
     number,
     normal: typeNumber(none.type),

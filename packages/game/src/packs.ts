@@ -68,6 +68,9 @@ function checkGamePacks(packs: readonly PackData[]): GamePacks {
   } catch (e) {
     throw new PackError((e as Error).message);
   }
+  for (const { id, like } of registries.abilities.values()) {
+    if (like !== undefined && registries.abilities.get(like)?.like !== undefined) throw new PackError(`abilities ${id}: like names ${like}, which has a like of its own: name that ability itself`);
+  }
   checkObjectIds(loaded.order.map((o) => packs.find((p) => p.manifest.id === o.id)!), registries);
   return { loaded, registries, labels };
 }

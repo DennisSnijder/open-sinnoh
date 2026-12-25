@@ -8,7 +8,7 @@
  *   packs carry. A label of a game's namespace runs with that game's profile; any other label (a mod's) with the profile
  *   of the zone its thread started in, else the base game's (`scriptGameOf`).
  */
-import { bySharedSource, bySource, nsOf, numberIndex, sharedNumberIndex, type Id, type Numbered } from '@opensinnoh/core';
+import { bySharedSource, bySource, nsOf, numberIndex, runningNumbers, type Id, type Numbered } from '@opensinnoh/core';
 import type { GameTables, NewGame, RegistryName } from './records.ts';
 import type { Registries } from './runtime.ts';
 
@@ -22,12 +22,15 @@ export const SHARED_NUMBERS: readonly RegistryName[] = ['species', 'moves', 'abi
  */
 const UNKEYED_NUMBERS: readonly RegistryName[] = ['fieldEffects', 'battleAnimations', 'props'];
 
-/** The loader's rule: builds every registry's number index, which throws on a duplicate number in one namespace. */
+/**
+ * The loader's rule: builds every registry's number index, which throws on a duplicate number in one namespace. The
+ * shared numberings give a mod's records without a number one for this run (`runningNumbers`).
+ */
 export function checkNumbers(registries: Registries): void {
   for (const [name, records] of Object.entries(registries) as [RegistryName, ReadonlyMap<Id, Numbered>][]) {
     if (UNKEYED_NUMBERS.includes(name)) continue;
     try {
-      if (SHARED_NUMBERS.includes(name)) sharedNumberIndex(records);
+      if (SHARED_NUMBERS.includes(name)) runningNumbers(records);
       else numberIndex(records);
     } catch (e) {
       throw new Error(`${name}: ${(e as Error).message}`, { cause: e });
