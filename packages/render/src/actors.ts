@@ -291,6 +291,8 @@ export class Actors {
   private shadowLook: { alpha: number; x: number; z: number; tick: number } = { ...SHADOW_BY_PERIOD.day, tick: -1 };
   /** Goes up with every `clear`: a sprite whose load a clear overtakes is dropped. */
   private clears = 0;
+  /** Materials of removed sprites, kept until the next `clear`: three.js frees a shader with its last material, and the next map's sprites use the same ones. */
+  private readonly retired: THREE.Material[] = [];
 
   constructor(private readonly field: ActorField) {
     void this.loadExclamation().catch(field.failed('the exclamation sprite'));
@@ -350,14 +352,17 @@ export class Actors {
     if (a.kind === 'billboard') {
       this.field.scene.remove(a.object, a.shadow, a.reflection);
       a.texture.dispose();
-      a.object.material.dispose();
       a.reflection.material.map?.dispose();
-      a.reflection.material.dispose();
+      this.retired.push(a.object.material, a.reflection.material);
     } else {
       this.field.scene.remove(a.object);
       a.clips?.mixer.uncacheRoot(a.object);
       disposeGeometries(a.object);
     }
+  }
+
+  private disposeRetired(): void {
+    for (const m of this.retired.splice(0)) m.dispose();
   }
 
   private removeBubble(id: string, b: THREE.Sprite): void {
@@ -371,6 +376,7 @@ export class Actors {
     this.clears++;
     // A map load sets the shadow look at once (the effect's init).
     this.shadowLook.tick = -1;
+    this.disposeRetired();
     for (const a of this.byKey.values()) this.removeActor(a);
     this.byKey.clear();
     this.ghosts.clear();
@@ -737,6 +743,7 @@ export class Actors {
 
   dispose(): void {
     this.clear();
+    this.disposeRetired();
     this.exclamation?.texture.dispose();
     this.doubleExclamation?.texture.dispose();
     if (this.shadowModel) disposeTree(this.shadowModel);
