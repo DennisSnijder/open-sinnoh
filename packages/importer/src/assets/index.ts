@@ -215,7 +215,8 @@ export function importAssets(fs: NitroFs, opts: ImportAssetsOptions = {}): Impor
   for (let i = 0; i < MMODEL.sets; i++) {
     const tex0 = must(readTex0(must(mm[i], `mmodel ${i}`)), `mmodel ${i} TEX0`);
     const n = tex0.textures.length;
-    const walkSet = (n === 16 || n === 32) && tex0.textures.every((t) => t.width === 32 && t.height === 32);
+    // The fishing sets have a walk set's shape and frames of their own.
+    const walkSet = frameTables.get(i)?.frameSeq !== FISHING && (n === 16 || n === 32) && tex0.textures.every((t) => t.width === 32 && t.height === 32);
     const staticSet = !walkSet && isStaticSet(tex0);
     // The surf and save sets are static-shaped but drawn from their frame table (see `isStaticSet`).
     const ownTable = staticSet && TABLE_FRAME_SEQS.has(frameTables.get(i)?.frameSeq ?? -1);
@@ -590,6 +591,8 @@ export function drawnByMatShp(model: G3dModel, pairs: readonly [number, number][
  */
 const TABLE_FRAME_SEQS = new Set([FRAME_SEQ_NAMES.indexOf('surf'), FRAME_SEQ_NAMES.indexOf('save')]);
 
+const FISHING = FRAME_SEQ_NAMES.indexOf('fishing');
+
 /** Ticks per frame of a static set's loop (the decomp's Starly sequence: 4 frames, 4 ticks each). */
 const STATIC_FRAME_TICKS = 4;
 
@@ -875,9 +878,9 @@ function frameTablesByMmodel(gfx: ImportAssetsOptions['objectGfx'], warn: (w: st
 
 /**
  * decomp `BillboardModel`s that are one square quad: generic 32×32 (0, 9 = the same file), 16×16 (1),
- * 64×64 (5), the Distortion World player (15), plus Origin Giratina (11), padded by giratinaAtlas.
+ * 64×64 (5), the fishing player (6), the Distortion World player (15), plus Origin Giratina (11), padded by giratinaAtlas.
  */
-const SQUARE_BILLBOARD_MODELS = new Set([0, 1, 5, 9, 11, 15]);
+const SQUARE_BILLBOARD_MODELS = new Set([0, 1, 5, 6, 9, 11, 15]);
 /** The DS draws a billboard at the object position plus 6 units south (decomp ov5_021EDEB4). */
 const BILLBOARD_ANCHOR_Z = 6;
 /** decomp BILLBOARD_MODEL_BERRY_SPROUT (3) and BILLBOARD_MODEL_BERRY_TREE (4), padded by berryTreeAtlas. */

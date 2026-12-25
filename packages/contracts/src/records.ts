@@ -501,7 +501,8 @@ export interface Weather {
    * 0.45.0 `under`: BG2 at priority 3, behind the 3D field (CLEAR_8, CLEAR_13): it shows where the field's rear plane
    * is clear, blended over the black backdrop.
    * 0.83.0 `follow`: the layer moves with the field instead (weather 23, Eterna Forest): by the camera's DS px, down by
-   * `y` of them, and sideways by `sway[floor(tick / swayTicks) mod its length]` px more.
+   * `y` of them, and sideways by `sway[floor(tick / swayTicks) mod its length]` px more. 0.96.0: and on by its `scroll`
+   * (weather 9, Route 227's and Stark Mountain's ash, which sinks slowly).
    */
   layer?: { image: AssetRef; scroll: [number, number]; alpha: number; under?: true; follow?: { y: number; sway: number[]; swayTicks: number } };
   /**
@@ -664,9 +665,21 @@ export interface Camera {
  */
 export type Sprite = BillboardSprite | ModelSprite;
 
+/**
+ * 0.96.0. What an object with this sprite leaves on the ground (decomp gObjectEventGfxRenderDetailsTable): a shadow under it,
+ * its reflection in water, and its tracks in sand and snow (`bike`: a tyre's line). Absent (followers' and mods' own
+ * sprites): a shadow and a reflection, no tracks. The player's tracks go by walking or cycling, whatever the sprite.
+ */
+export interface SpriteGround {
+  shadow: boolean;
+  reflection: boolean;
+  tracks: 'none' | 'footprints' | 'bike';
+}
+
 export interface ModelSprite {
   id: Id;
   sourceIndex?: number;
+  ground?: SpriteGround;
   model: Id | null;
   /**
    * 0.52.0. Turned to the object's facing (a 3D character in place of a billboard): the model's front is its +Z
@@ -699,6 +712,7 @@ export interface SpeciesSprite {
 export interface BillboardSprite {
   id: Id;
   sourceIndex?: number;
+  ground?: SpriteGround;
   atlas: AssetRef;
   frameSize: number;
   frameCount: number;
@@ -1236,6 +1250,12 @@ export interface NewGame {
   playerSaveSprite?: { male: Id; female: Id };
   /** 0.41.0. The player raising the Vs. Seeker (decomp PLAYER_AVATAR_VS_SEEKER gfx; `pose-vs-seeker`). */
   playerVsSeekerSprite?: { male: Id; female: Id };
+  /**
+   * 0.96.0. The player with the rod out (decomp PLAYER_AVATAR_FISHING gfx; `pose-fishing-<dir>`, the cast's 16 ticks) and
+   * looking at the Pokétch (PLAYER_AVATAR_POKETCH gfx; `pose-poketch-<dir>`).
+   */
+  playerFishingSprite?: { male: Id; female: Id };
+  playerPoketchSprite?: { male: Id; female: Id };
   messageFont: Id;
   /** 0.41.0. The Unown font (decomp FONT_UNOWN) of `message_unown`'s messages (`ScriptView.message.font`). */
   unownFont?: Id;
@@ -1693,6 +1713,8 @@ export interface Ui2dFrame {
   scaleX?: number;
   scaleY?: number;
   rotation?: number;
+  /** 0.96.0. A trainer's intro (`TrainerSprite.front`): the screen flashes white as this frame comes up. */
+  flash?: true;
 }
 
 /**

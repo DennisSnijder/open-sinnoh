@@ -67,3 +67,22 @@ export function readNanr(bytes: Uint8Array): AnimSequence[] {
   }
   return out;
 }
+
+/**
+ * The frames' user attributes, by sequence and frame (NNSG2dUserExAnimAttrBank, the `TAAU` block the animation bank's last
+ * offset names); empty for a file without them. `u16 sequences, u16 attributes per frame, u32 offset`; a sequence is
+ * `u16 frames, u16, u32 its own attribute, u32 offset of its frames`, a frame a `u32` offset of its value.
+ */
+export function frameAttributes(bytes: Uint8Array): number[][] {
+  const { r, blocks: b } = blocks(bytes, 'RNAN');
+  const base = need(b, 'KNBA', 'NANR') + 8;
+  const ext = r.u32(base + 20);
+  if (!ext) return [];
+  if (r.ascii(base + ext, 4) !== 'TAAU') throw new Error('2D NANR: unknown extended block');
+  const bank = base + ext + 8;
+  const sequences = bank + r.u32(bank + 4);
+  return Array.from({ length: r.u16(bank) }, (_, i) => {
+    const frames = bank + r.u32(sequences + i * 12 + 8);
+    return Array.from({ length: r.u16(sequences + i * 12) }, (_, k) => r.u32(bank + r.u32(frames + k * 4)));
+  });
+}

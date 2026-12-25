@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Ui2dAnimation } from '@opensinnoh/contracts';
-import { frameAt, trainerFrame } from './frames.ts';
+import { capFlash, setReduceFlashing } from '@opensinnoh/render/flash';
+import { frameAt, trainerFlash, trainerFrame } from './frames.ts';
 
 /** Frames as [cell, 60 Hz frames]. */
 const anim = (mode: Ui2dAnimation['mode'], ...frames: [number, number][]): Ui2dAnimation => ({ mode, loopStart: 0, frames: frames.map(([cell, ticks]) => ({ cell, ticks })) });
@@ -37,5 +38,24 @@ describe('trainerFrame', () => {
   it('an ordinary trainer has only its rest, a plain picture only its first cell', () => {
     expect(cells([anim('loop', [0, 4])], 62, [0, 62, 90])).toEqual([0, 0, 0]);
     expect(trainerFrame(undefined, 62, 70, false).cell).toBe(0);
+  });
+});
+
+describe('trainerFlash', () => {
+  const intro: Ui2dAnimation = { mode: 'forward', loopStart: 0, frames: [{ cell: 0, ticks: 4 }, { cell: 1, ticks: 5 }, { cell: 2, ticks: 60, flash: true }] };
+  const levels = (animations: Ui2dAnimation[] | undefined, introAt?: number) => Array.from({ length: 12 }, (_, i) => trainerFlash(animations, introAt, 65 + i));
+
+  it('goes to white and back in eight ticks as the marked frame comes up', () => {
+    expect(levels([intro, intro], 62)).toEqual([0, 0, 4, 8, 12, 16, 12, 8, 4, 0, 0, 0]);
+  });
+  it('is none without a marked frame or an intro', () => {
+    expect(new Set([...levels([intro, anim('forward', [0, 4])], 62), ...levels([intro, intro]), ...levels(undefined, 62)])).toEqual(new Set([0]));
+  });
+  it('is capped with Reduce flashing', () => {
+    const top = Math.max(...levels([intro, intro], 62)) / 16;
+    expect(capFlash(top)).toBe(1);
+    setReduceFlashing(true);
+    expect(capFlash(top)).toBeLessThan(0.5);
+    setReduceFlashing(false);
   });
 });

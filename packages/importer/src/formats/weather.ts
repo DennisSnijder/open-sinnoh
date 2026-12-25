@@ -57,9 +57,9 @@ interface TaskParams {
    * The BG2 layer once faded in: per-tick G2_SetBG2Offset step and the G2_SetBlendAlpha EVA (16 = no
    * blend set: opaque). `layer: 'pending'` = the task has a BG we do not import yet; `layer: 'drawn'` =
    * its BG is drawn by another part (DARK_FLASH's darkness, task 17's lightning flash). `follow`: it moves with the
-   * camera, down by this much of it, swaying by the ROM's table (ov5_021DB144).
+   * camera, down by this much of it, swaying by the ROM's table (ov5_021DB144) or by its own.
    */
-  layer?: { scroll: [number, number]; eva: number; under?: true; follow?: number } | 'pending' | 'drawn';
+  layer?: { scroll: [number, number]; eva: number; under?: true; follow?: number; sway?: { px: number[]; ticks: number } } | 'pending' | 'drawn';
   count?: number;
   darkness?: number;
   densityTable?: true;
@@ -89,6 +89,9 @@ const HEAVY_RAIN_SPAWN: TaskParams['spawn'] = { in: [1, 15, 10, 0, -3, 2, 1], ou
 const HEAVY_SNOW_SPAWN: TaskParams['spawn'] = { in: [1, 30, 6, 3, -5, 2, 1], out: [0, 30, 5, -3] };
 const SAND_SPAWN: TaskParams['spawn'] = { in: [1, 15, 8, 1, -2, 4, 2], out: [0, 15, 2, -3] };
 
+/** ov5_021DA244: the ash's BG jumps 32 px sideways every 31 ticks. */
+const ASH_DRIFT = { px: Array.from({ length: 8 }, (_, i) => i * 32), ticks: 31 };
+
 export const WEATHER_TASKS: Record<number, TaskParams> = {
   0x021d7604: {}, // CLEAR
   0x021dac68: { layer: { scroll: [0, 0], eva: 4 }, layerFade: [8, 8] }, // CLOUDY: a still dark BG at 4/16
@@ -99,7 +102,7 @@ export const WEATHER_TASKS: Record<number, TaskParams> = {
   0x021d7e54: { fog: [3, 0x6f6f - 0x200, GREY24], count: 48, spawn: HEAVY_SNOW_SPAWN, fogFade: [2, 1], load: { spawner: [6, 3], prewarm: [20, 2, 3] } }, // HEAVY_SNOW: 6 per 3 ticks
   0x021d8ff8: { fog: [3, 0x6f6f - 0x400, GREY24], count: 48, layer: { scroll: [24, -12], eva: 16 }, spawn: { in: [1, 30, 10, 1, -4, 2, 3], out: [0, 12, 4, -4] }, fogFade: [1, 1], layerFade: 'steady', load: { spawner: [10, 1], prewarm: [20, 2, 2] } }, // BLIZZARD: 10 per tick; BG offset (2b, −b), b += 12
   0x021d879c: { fog: [5, 0x6f6f + 0xaa0, WHITE], layer: { scroll: [0, 0], eva: 16, under: true }, fogFade: [2, 1], layerFade: [30, 30] }, // CLEAR_8: thin white fog + the fog BG behind the 3D (priority 3)
-  0x021da244: { fog: [3, 0x6f6f - 0x40, [20, 20, 14]], count: 24, layer: 'pending', spawn: { in: [1, 12, 1, 6, -1, 4, 0], out: [0, 12, 1, -1] }, fogFade: [1, 1], load: { spawner: [1, 6], prewarm: [20, 2, 16] } }, // SLOW_ASHFALL: 1 per 6 ticks, slow; BG jumps 32 px every 30 ticks
+  0x021da244: { fog: [3, 0x6f6f - 0x40, [20, 20, 14]], count: 24, layer: { scroll: [0, -0.4], eva: 16, follow: 1, sway: ASH_DRIFT }, spawn: { in: [1, 12, 1, 6, -1, 4, 0], out: [0, 12, 1, -1] }, fogFade: [1, 1], layerFade: 'steady', load: { spawner: [1, 6], prewarm: [20, 2, 16] } }, // SLOW_ASHFALL: 1 per 6 ticks, slow; BG follows the camera, sinks 2/5 px a tick
   0x021d8d08: { fog: [3, 28399, SAND], count: 48, layer: { scroll: [12, -6], eva: 16 }, spawn: SAND_SPAWN, fogFade: [1, 1], layerFade: 'steady', load: { spawner: [8, 1], prewarm: [24, 2, 2] } }, // SANDSTORM: 8 per tick; BG offset (2b, −b), b += 6
   0x021d9464: { fog: [3, 0x6f6f + 0x200, GREY26], count: 48, spawn: { in: [2, 16, 20, 2, -2, 4, 2], out: [0, 16, 6, -10] }, fogFade: [1, 1], load: { spawner: [20, 2], prewarm: [20, 10, 1] } }, // HAILING: 20 per 2 ticks
   0x021da8a0: { count: 16, spawn: { in: [1, 35, 4, 15, -2, 5, 1], out: [0, 35, 2, -3] }, load: { spawner: [1, 4], prewarm: [16, 2, 1] } }, // SPIRITS: 15 per 4 ticks, no fog
@@ -147,7 +150,7 @@ export function weatherParts(value: number, task: RawWeatherTask, densityTable: 
   if (!p) throw new Error(`weather ${value}: task function 0x${task.task.toString(16)} is not a known weather task`);
   const out: Pick<Weather, 'particles' | 'fog' | 'darkness' | 'layer' | 'fade' | 'pending'> = {};
   if ((task.bg === null) !== (p.layer === undefined)) throw new Error(`weather ${value}: BG resource ${task.bg} but task layer ${JSON.stringify(p.layer)}`);
-  if (task.bg !== null && typeof p.layer === 'object') out.layer = { image: layerImage(task.bg), scroll: p.layer.scroll, alpha: p.layer.eva / 16, ...(p.layer.under ? { under: true as const } : {}), ...(p.layer.follow ? { follow: { y: p.layer.follow, sway, swayTicks: SWAY_TICKS } } : {}) };
+  if (task.bg !== null && typeof p.layer === 'object') out.layer = { image: layerImage(task.bg), scroll: p.layer.scroll, alpha: p.layer.eva / 16, ...(p.layer.under ? { under: true as const } : {}), ...(p.layer.follow ? { follow: { y: p.layer.follow, sway: p.layer.sway?.px ?? sway, swayTicks: p.layer.sway?.ticks ?? SWAY_TICKS } } : {}) };
   if (p.layer === 'pending') out.pending = ['layer'];
   if (task.particles !== null) {
     const kind = PARTICLE_SETS[task.particles];

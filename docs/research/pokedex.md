@@ -41,7 +41,7 @@ ops, and now the trainer battle stub marks the whole party (it counts as a won b
 | Footprints | `pokefoot/pokefoot.narc` | 0 palette, 1 NANR, 2 NCER (two 16×8 OAMs), 3 + species NCGR; 108 species leave none |
 | UI art | `resource/eng/zukan/zukan.narc` (130 members, `pokedex.order`) | BGs with `banner_sinnoh` palette: `info_main`, `area_map` (+ 4 hidden-place overlays), `height_check_main`; field tiles `dummy1`/`dummy2` NCGR (5 px squares at x = 5·tile, BG palette 8); OBJs: `type_icons` (type → anim per infomain.c), `search_body_shapes` (ball mark), `search_button_forms` (shapes), `size_check_icons`, `page_buttons`, `time_day_icons`, `dungeon_highlight`, `unseen_icon` |
 | Front sprites | `pl_pokegra` / `pl_otherpoke` | the `pokemonSprites` records |
-| New catch's banner blink (not imported) | `zukan.narc` palettes 23 `banner_register` (24 `banner_national` with the National Dex) and 26 `dummy3` | the DS swaps them every 16 frames on BG palette 0 under the entry a catch opens; they differ in colours 9 and 11 to 13. Ours keeps the still banner |
+| New catch's banner blink (`pokedex/banner_registered`) | `zukan.narc` palettes 23 `banner_register` (24 `banner_national` with the National Dex) and 26 `dummy3` | the DS swaps them every 17 frames on BG palette 0 under the entry a catch opens; they change only the banner's rows |
 
 Checked on the ROM (`tests/integration/pokedex.rom.test.ts`): every regional species has its texts and
 valid area indexes (120 of 210 live in the wild), and our sorts and filters reproduce members 11–57 of

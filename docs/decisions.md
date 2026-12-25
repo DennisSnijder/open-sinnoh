@@ -529,14 +529,17 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   as it pulls back. "Reduce motion" leaves it out, and shows a cave lit by Flash at once.
 - **Flash's circle** opens over the DS's 30 ticks, to past the corners of a view larger than the DS's.
 - **What a step leaves behind** (splashes, mud, ripples, grass, landing dust) is every object's, by map_object_move.c's step
-  hooks. Tracks in sand and snow are the player's alone, and every character casts a shadow: which graphics leave tracks
-  or cast none is in overlay 5's render details, which are not imported.
+  hooks. Whether it leaves tracks in sand and snow, casts a shadow and is mirrored comes from overlay 5's render details
+  (`Sprite.ground`): Pachirisu, Shroomish, Buneary, Happiny and Machop leave a tyre's line, as the ROM has them.
+  Followers and mods' sprites have no row: a shadow and a reflection, no tracks. A 3D object's shadow (the snowball's) is
+  not drawn.
 - **Disguised trainers' mounds** are drawn from the movement type and the sprite's depth, never kept as live effects, so a
   save, a battle and a zone's preview all show them right.
 - **The Distortion World** is one shared space addressed as the DS addresses it (matrix tile + room offset,
   height + altitude × 16). Walls and ceilings are surfaces with their own step tables; elevators, jump
   points, camera rows and the boulder puzzle follow the overlay's state machines. Room records are
-  imported, not an asset. No party follower there.
+  imported, not an asset. No party follower there. On a wall or the ceiling the sprite turns clockwise about its
+  middle, so its feet are on the surface; it and the dust there keep their quad's own depth.
 - **Weather** comes from the ROM's task table; changes without a map load fade as ov5_021D5F7C does.
   Yearly weathers read the saved game time. Particles are the tasks' own OAM sprites and spawn and update functions,
   ported per kind; a view wider or taller than the DS screen runs one task per DS screen, each clipped to its screen, so
@@ -785,7 +788,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   at which tick the trainer stands (`introAt`), the scene picks the frame. On the DS the first send-out waits for the
   animation to end; ours does not, so the timeline and replays stay as they are. The messages outlast every animation
   unless the player hurries them, and then the trainer slides off still moving. The white flash ten of the classes have
-  (SysTask_ScreenFlashForThrow) is not imported.
+  (SysTask_ScreenFlashForThrow) comes from the pictures' frame attributes (`Ui2dFrame.flash`), under the textbox and capped
+  by "Reduce flashing". HeartGold's files have the attribute in 19 classes, but nothing confirms what it does there:
+  its trainers do not flash.
 - **Move animations run the ROM's scripts on our animation VM** (SPL particles, OBJ cells, BG fades), one
   DS frame a tick. A script plays only when everything its static walk reaches is implemented; otherwise
   the battle keeps the generic hit and logs it. Choreography is an independent approximation, not a

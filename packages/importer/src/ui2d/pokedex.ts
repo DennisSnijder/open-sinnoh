@@ -10,6 +10,8 @@
  *   with register_species_window at tile (1, 4) (ov21_021D5AEC.c ov21_021D62E4);
  * - `pokedex/entry_screen`: the entry's info page, info_main with info_species_window at tile (0, 3),
  *   info_footprint_window at (12, 8) and info_entry_window at (0, 16) (infomain.c LoadBackground);
+ * - `pokedex/banner_registered`: that banner over a new catch's entry (animations 0 before and 1 with the
+ *   National Dex: its colours blink)
  * - `pokedex/banner`: the entry's banner (banner_sinnoh on BG2 over every entry page, ov21_021E29DC.c), drawn over
  *   the area and size pages' own screens; `entry_screen` has it composed in;
  * - `pokedex/search_screen`: the search's top screen, search_sinnoh's top 256×192 (pokedex_search.c, BG3 with
@@ -33,7 +35,7 @@ import { indexes, PaletteRam, readAffineNscr, readNclr, readNcgr, readNcgrData, 
 import type { Sheets } from './sheets.ts';
 
 const ZUKAN = { path: '/resource/eng/zukan/zukan.narc', count: 130 };
-const NCLR = { scrollDefault: 0, buttons: 3, search: 5, bannerSinnoh: 6, info: 11, typeIcons: 13, sizeCheckIcons: 14, cryDials: 18, cryBar: 19, crySub: 20, formBox: 22 };
+const NCLR = { scrollDefault: 0, buttons: 3, search: 5, bannerSinnoh: 6, info: 11, typeIcons: 13, sizeCheckIcons: 14, cryDials: 18, cryBar: 19, crySub: 20, formBox: 22, bannerRegister: 23, bannerNational: 24, bannerBlink: 26 };
 const NCGR = { scrollMain: 28, areaFields: 30, areaFieldsSpecial: 31, entryMain: 33, entrySub: 34, cryWheel: 35, weightScale: 36 };
 const NSCR = {
   scrollMain: 38,
@@ -55,6 +57,8 @@ const NSCR = {
   heightCheck: 74,
   cryButton: 70,
 };
+/** The banner's rows of its screen: two tiles and its line's. */
+const BANNER_HEIGHT = 24;
 /** ov21_021E4ABC / ov21_021E495C: the waveform window's palette and colour. */
 const CRY_WAVE = { palette: 9, color: 6 };
 /** The cry machine: its panel's first row on the touch screen, the ball's palette, and the wheel's disc in its map (its middle at 67, 67). */
@@ -98,11 +102,16 @@ export function importPokedexArt(fs: NitroFs, sheets: Sheets): void {
   };
   const bannerRam = new PaletteRam().load(banner);
   const bannerLayer = layer(NSCR.bannerSinnoh, entry, bannerRam);
+  const rendered = (ram: PaletteRam): Image => ({ width: 256, height: BANNER_HEIGHT, rgba: renderScreen(readNscr(z[NSCR.bannerSinnoh]!), entry, ram, 256, BANNER_HEIGHT) });
   const entryScreen = layer(NSCR.infoMain, entry, bannerRam);
   for (const [nscr, tx, ty] of [[NSCR.infoSpeciesWindow, 0, 3], [NSCR.infoFootprintWindow, 12, 8], [NSCR.infoEntryWindow, 0, 16]] as const) blit(entryScreen, layer(nscr, entry, bannerRam), tx * 8, ty * 8, true);
   blit(entryScreen, bannerLayer, 0, 0);
   sheets.image('pokedex/entry_screen', entryScreen);
   sheets.image('pokedex/banner', bannerLayer);
+  // ov21_021E9A40: over a new catch's entry the banner's palette swaps between the register one (the national one once
+  // the National Dex is obtained) and another, 16 ticks and the swap's own each (ov21_021E9A9C).
+  const registered = [NCLR.bannerRegister, NCLR.bannerNational, NCLR.bannerBlink].map((n) => ({ ...rendered(new PaletteRam().load(banner).load(readNclr(z[n]!), 0, 32)), originX: 0, originY: 0 }));
+  sheets.add('pokedex/banner_registered', registered, { animations: [0, 1].map((own) => ({ mode: 'loop', loopStart: 0, frames: [own, 2].map((cell) => ({ cell, ticks: 17 })) })) });
   const scrollChars = readNcgr(z[NCGR.scrollMain]!);
   const scrollRam = new PaletteRam().load(readNclr(z[NCLR.scrollDefault]!));
   const listScreen = layer(NSCR.scrollMain, scrollChars, scrollRam);

@@ -563,7 +563,7 @@ export class Actors {
     }
     // The Distortion World turns the player's sprite as it changes surfaces (DistWorldMapObjectRotator).
     const roll = v.localId === LOCALID_PLAYER && v.home === undefined ? this.field.playerRoll : (v.roll ?? 0);
-    a.object.material.rotation = roll * DEG;
+    a.object.material.rotation = -roll * DEG;
     a.paletteDarkness.value = v.paletteDarkness ?? 0;
     a.object.material.color.copy(this.field.billboardColor);
     a.reflection.material.color.copy(this.field.billboardColor);
@@ -572,6 +572,9 @@ export class Actors {
     // The sprite sinks into mud and deep snow (ActorView.sink); its shadow and reflection stay on the ground.
     const feet = p.clone().add(jump).add(new THREE.Vector3(0, air - (v.sink ?? 0), BILLBOARD_ANCHOR_Z));
     placeBillboard(a.object, feet, a.record.frameSize);
+    // The DS turns the picture inside its quad (fldeff 197, a texture animation): clockwise, about its middle.
+    a.object.center.set(0.5, a.plain.value ? 0.5 : 0);
+    if (a.plain.value) a.object.position.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(this.field.camera.quaternion), a.record.frameSize / 2);
     if (v.localId === LOCALID_PLAYER && v.home === undefined && kind === 'live') this.player = { feet, frameSize: a.record.frameSize, visible: v.visible };
     a.anchorZ.value = feet.z;
     // The angled camera looks down less steeply than a stair rises: the steps above a character on a stair down to
@@ -635,7 +638,7 @@ export class Actors {
       a.shadow.add(this.shadowModel ? sharedLightClone(this.shadowModel) : new THREE.Mesh(this.shadowGeometry, this.shadowMaterial));
       a.shadow.userData.kind = want;
     }
-    a.shadow.visible = v.visible && !v.noShadow && !this.field.debug.spritesOnly && !NO_SHADOW.test(this.behaviourAt(p.x, p.z));
+    a.shadow.visible = v.visible && !v.noShadow && a.record.ground?.shadow !== false && !this.field.debug.spritesOnly && !NO_SHADOW.test(this.behaviourAt(p.x, p.z));
     if (want === 'model') a.shadow.position.set(p.x - 0.5, p.y, p.z + 1);
     else a.shadow.position.set(p.x - 0.5, p.y + 0.25, p.z + 1);
     // The ellipse is sized for the day look; the model takes the look's scale itself.
@@ -648,7 +651,7 @@ export class Actors {
   private drawReflection(a: BillboardActor, v: ActorView, p: THREE.Vector3, air: number): void {
     const here = this.behaviourAt(p.x, p.z);
     const reflects = REFLECTS[here] ?? REFLECTS[this.behaviourAt(p.x, p.z + TILE)];
-    a.reflection.visible = v.visible && !this.field.debug.spritesOnly && reflects !== undefined && air === 0;
+    a.reflection.visible = v.visible && !this.field.debug.spritesOnly && reflects !== undefined && air === 0 && a.record.ground?.reflection !== false;
     if (!reflects) return;
     const t = this.field.state.tick % 32;
     const sx = reflects.wobble ? 0.875 + (t < 16 ? t : 32 - t) / 64 : 1;

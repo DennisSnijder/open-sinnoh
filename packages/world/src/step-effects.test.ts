@@ -1,6 +1,7 @@
 /** What walking leaves on the field (map_object_move.c's step hooks) and the exit mats' arrow, on the fixture TERRAIN zone. */
 import { describe, expect, it } from 'vitest';
-import type { Facing, GameState } from '@opensinnoh/contracts';
+import type { Facing, GameState, SpriteGround } from '@opensinnoh/contracts';
+import type { Id } from '@opensinnoh/core';
 import { f, newState, registries, setup, type Harness } from './testing.ts';
 
 
@@ -126,5 +127,23 @@ describe('tracks (ov5_021F1CC8.c Unk_ov5_022003C4)', () => {
     until(snow, 14, 'right');
     until(snow, 8, 'down');
     expect(left(snow)).toEqual(['FOOTPRINT_SNOW_RIGHT', 'TRACK_SNOW_UP_RIGHT']);
+  });
+
+  it("an object leaves its sprite's own tracks, and none without them", () => {
+    const zone = registries.zones.get(f('TERRAIN'))!;
+    const object = { ...registries.zones.get(f('ROUTE_E'))!.events.objects[0]!, localId: 30, x: 11, z: 4, movementType: 0, trainerType: 0 };
+    const zones = new Map(registries.zones).set(zone.id, { ...zone, events: { ...zone.events, objects: [object] } });
+    const walked = (ground?: SpriteGround) => {
+      const sprite = registries.sprites.get(object.sprite as Id)!;
+      const sprites = new Map(registries.sprites).set(sprite.id, { ...sprite, ...(ground ? { ground } : {}) });
+      const one = setup(newState('TERRAIN', 16, 5, 'down'), { regs: { ...regs, fieldEffects, zones, sprites } });
+      one.world.applyMovement(30, WALK);
+      for (let i = 0; i < 24; i++) one.tick();
+      return left(one).filter((e) => e.includes('SAND'));
+    };
+    expect(walked({ shadow: true, reflection: true, tracks: 'footprints' })).toEqual(['FOOTPRINT_SAND_RIGHT', 'FOOTPRINT_SAND_RIGHT']);
+    expect(walked({ shadow: true, reflection: true, tracks: 'bike' })).toEqual(['TRACK_SAND_HORIZONTAL', 'TRACK_SAND_HORIZONTAL']);
+    expect(walked({ shadow: false, reflection: false, tracks: 'none' })).toEqual([]);
+    expect(walked()).toEqual([]);
   });
 });

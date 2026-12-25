@@ -36,6 +36,12 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.96.0 (no save bump; importer platinum-123): what the field and the battle still lacked from the ROM. `Sprite.ground?`
+  (shadow, reflection and tracks per sprite; absent: a shadow and a reflection, no tracks), `NewGame.playerFishingSprite?` and
+  `playerPoketchSprite?` with `World.touchPoketch`, `Ui2dFrame.flash?` (a trainer's intro flashes the screen white),
+  `PokedexEntryView.registered.national` (the sheet `pokedex/banner_registered` blinks over a new catch's entry), and a
+  `Weather.layer` with `follow` moves by its `scroll` too, which may be a fraction. New `fieldEffects`
+  `LANDING_DUST_EAST_WALL`, `_WEST_WALL` and `_CEILING`.
 - 0.95.0 (no save bump): Registries: `moments` (`Moment` {id, on: `step` | `caught` | `battle-end`, label, when? {var, equals}}): a mod's
   script that runs by itself on the idle field. `ScriptStart.source` `moment`, whose `params` are the base game's VAR_0x8000.. in
   any game's zone: for `caught` the species' number and 0 (the party) or the PC box from 1; for `battle-end` the result
