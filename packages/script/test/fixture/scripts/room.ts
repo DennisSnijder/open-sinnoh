@@ -32,6 +32,8 @@ export default [
   helperAgain,
   label('fixture:Room_BlackOutRecover', (s) => {
     s.lockAll();
+    s.fadeScreen(6, 1, 1, 0);
+    s.waitFadeScreen();
     s.healParty();
     say(s, t('Text_BlackOutRecover'));
     s.releaseAll();

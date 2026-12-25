@@ -237,10 +237,10 @@ describe('party follower', () => {
     expect(g.state.player).toMatchObject({ x: 14, z: 15 });
     expect(g.state.partyFollower).toMatchObject({ x: 14, z: 13 });
     g.hold(['down'], 4);
-    // Mid-jump over the ledge: above the ground.
+    // Mid-jump over the ledge: the sprite is above the ground.
     const pet = petView(g)!;
     expect(g.state.partyFollower).toMatchObject({ x: 14, z: 15 });
-    expect(pet.cur[1]).toBeGreaterThan(0);
+    expect(pet.jump!.cur[1]).toBeGreaterThan(0);
     g.hold([], 20);
     g.world.warp(f('ROUTE_W'), 23, 16, 'right');
     g.settle();

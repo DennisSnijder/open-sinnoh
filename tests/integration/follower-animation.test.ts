@@ -47,7 +47,7 @@ it.each(['walk', 'loop'] as const)('%s follower holds its drawn idle frame in ev
   for (let i = 0; i < 8; i++) {
     g.tick(['down']);
     const v = g.world.view().actors.find((a) => a.localId === PARTY_FOLLOWER_LOCALID)!;
-    expect(v.cur[1]).toBeGreaterThan(0);
+    expect(v.jump!.cur[1]).toBeGreaterThan(0);
     hopFrames.push(spriteFrame(sprite, v.anim, v.facing, v.animTick));
   }
   expect(new Set(hopFrames)).toEqual(new Set([2, 3]));

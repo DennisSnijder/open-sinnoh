@@ -199,6 +199,44 @@ describe('SoundSystem', () => {
     expect(sound.fadeActive()).toBe(false);
   });
 
+  it('a map change fades the music out over 40 ticks, unless the next map plays the same, it is fixed or nothing plays', () => {
+    const { sound, sent } = system();
+    sound.playForZone(F('TOWN'));
+    sent.length = 0;
+    sound.fadeOutForMap(F('ROOM'));
+    expect(sound.fadeActive()).toBe(false);
+    sound.setBgmFixed(true);
+    sound.fadeOutForMap(F('TERRAIN'));
+    expect(sound.fadeActive()).toBe(false);
+    sound.setBgmFixed(false);
+    sound.fadeOutForMap(F('TERRAIN'));
+    expect(sent).toEqual([{ op: 'volume', handle: 'field-bgm', volume: 0, ticks: 40 }]);
+    ticks(sound, 39);
+    expect(sound.fadeActive()).toBe(true);
+    ticks(sound, 1);
+    expect(sound.fadeActive()).toBe(false);
+    sound.playForZone(F('TERRAIN'));
+    expect(sent.at(-1)).toEqual({ op: 'start', handle: 'field-bgm', seq: F('SEQ_ROUTE') });
+    sound.stopBgm();
+    sound.fadeOutForMap(F('TOWN'));
+    expect(sound.fadeActive()).toBe(false);
+  });
+
+  it('a map change just after a zone crossing waits out its fade, and the song left behind starts afresh', () => {
+    const { sound, sent } = system();
+    sound.playForZone(F('TOWN'));
+    sound.zoneChanged(F('TERRAIN'));
+    ticks(sound, 10);
+    sent.length = 0;
+    // Back into the town's own room, the route's song not started yet.
+    sound.fadeOutForMap(F('ROOM'));
+    ticks(sound, 60);
+    expect(sound.fadeActive()).toBe(false);
+    expect(sent).toEqual([]);
+    sound.playForZone(F('ROOM'));
+    expect(sent.at(-1)).toEqual({ op: 'start', handle: 'field-bgm', seq: F('SEQ_TOWN') });
+  });
+
   it('a fanfare pauses the BGM, plays for its measured length, then 15 checks, and the BGM resumes', () => {
     const { sound, sent, registries } = system();
     sound.playForZone(F('TOWN'));

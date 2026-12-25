@@ -424,7 +424,8 @@ quest.
   where they meet. Coordinates count across the whole matrix: the chunk in the middle of a 3×3 starts at tile 32.
 - **In and out** are scripts. `s.warp(map('fogbound-valley:MISTWARD_PATH'), 0, 59, 48, 2)` from the elder (the last
   operand is the facing: 0 up, 1 down, 2 left, 3 right), and between areas `coords` events on a map var that is always
-  0, each running a script that warps. A warp names a mod's zone by ref, since a mod's zone has no number. A script
+  0, each running a script that warps. A warp fades the screen out and in by itself; under a screen the script has
+  already faded out it leaves fading in to the script. It names a mod's zone by ref, since a mod's zone has no number. A script
   decides where an exit leads: the Fogwood's paths go deeper only in the right order (`scripts/woods.ts`).
 - **Wild Pokémon**: an `encounters` record (12 `land` slots, 5 `surf`, the rods; `variants: {}`), named by the zone's
   `encounters`. Land encounters happen on grass and cave floor tiles, as in the ROM.

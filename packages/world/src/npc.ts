@@ -98,6 +98,9 @@ export interface Actor {
   offset: Vec3;
   /** Sprite height offset in world units (MapObject_SetSpriteJumpOffset: disguises, warp out/in, reveal). Drawn only. */
   lift: number;
+  /** A jump's arc in world units (MapObject_SetSpriteJumpOffset; ActorView.jump), now and the previous tick. Drawn only. */
+  jump: Vec3;
+  jumpPrev: Vec3;
   /** World units the sprite sinks into mud or snow (MapObject_SetSpriteTerrainOffset; ActorView.sink). Drawn only. */
   sink: number;
   /**
@@ -149,6 +152,8 @@ export function createActor(localId: number, sprite: Id | null, x: number, z: nu
     animPaused: false,
     offset: [0, 0, 0],
     lift: 0,
+    jump: [0, 0, 0],
+    jumpPrev: [0, 0, 0],
     sink: 0,
     altitude: 0,
     takeoff: null,

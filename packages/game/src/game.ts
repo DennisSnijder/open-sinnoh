@@ -212,6 +212,8 @@ const OPENS_MENU = ['x', 'start'] as const;
 const FIELD_APPS: ReadonlySet<string> = new Set(['start-menu', 'save', 'mart', 'ug-menu', 'ug-vendor', 'ug-trap', 'ug-base', 'ug-pc', 'item-wheel']);
 /** The blackout screen's fades (decomp sub_020529C4: StartScreenFade 8 steps of 1 frame each way; ExecScreenFade runs once a tick). */
 const BLACK_OUT_FADE = 8;
+/** FieldTask_BlackOutFromBattle: Sound_FadeOutBGM(0, 20). */
+const BLACK_OUT_BGM_FADE = 20;
 
 export interface Game {
   readonly registries: Registries;
@@ -633,7 +635,13 @@ export function createGame(options: GameOptions): Game {
       // A load that fails shows at the next battle tick.
       engine.load().catch(() => {});
     };
-    const worldDeps = { audio: sound, mapLoaded: (zone: Id, loads: number) => { sound.playForZone(zone); heard = { zone, loads }; }, registries, state, scripts, log, battleLog, battles: { start, done: () => lastResult, blackOut: startBlackOut }, clock, followers: () => device.options().followers === 0, followerWalkInPlace: () => device.options().followerStyle === 1, autoRun: () => device.options().autoRun === 0, hgssCharacter: () => device.options().character === 1 };
+    // FieldTask_BlackOutFromBattle: FieldBGM_Stop, and the map's song once its text has closed (`blackOutStep`).
+    const mapLoaded = (zone: Id, loads: number) => {
+      if (blackOut) sound.stopBgm();
+      else sound.playForZone(zone);
+      heard = { zone, loads };
+    };
+    const worldDeps = { audio: sound, mapLoaded, registries, state, scripts, log, battleLog, battles: { start, done: () => lastResult, blackOut: startBlackOut }, clock, followers: () => device.options().followers === 0, followerWalkInPlace: () => device.options().followerStyle === 1, autoRun: () => device.options().autoRun === 0, hgssCharacter: () => device.options().character === 1 };
     world = options.createWorld(worldDeps);
   };
 
@@ -665,19 +673,22 @@ export function createGame(options: GameOptions): Game {
     return out;
   };
   /**
-   * One field tick of the blackout (decomp FieldTask_BlackOutFromBattle): once the scripts are done, the warp,
-   * the black screen with its text (faded in over 8 DS frames, A or B, faded out over 8), then the recover
-   * script at the spawn once the warp is done.
+   * One field tick of the blackout (decomp FieldTask_BlackOutFromBattle): once the scripts are done, the warp under
+   * a black screen while the music fades out, then its text (faded in over 8 DS frames, A or B, faded out over 8), then
+   * the map's song and the recover script at the spawn, which fades the field in.
    */
   const blackOutStep = (frame: InputFrame) => {
     if (!blackOut || scripts.running()) return;
     if (blackOut.phase === 'pending') {
       const zone = blackOutZone(registries, state);
+      sound.fadeOutBgm(0, BLACK_OUT_BGM_FADE);
+      world.fade('out', 0, 'black');
       world.warp(zone.id, zone.blackOut.x, zone.blackOut.z, 'up');
       // Home is the base game's default spawn; an add-on numbers its own spawns.
       Object.assign(blackOut, { phase: 'screen', text: blackOutText(zone.blackOut.spawn === 1 && nsOf(zone.id) === nsOf(record.id)), t: 0, out: false });
       return;
     }
+    if (world.arriving()) return;
     if (blackOut.phase === 'screen') {
       blackOut.t++;
       if (!blackOut.out && blackOut.t > BLACK_OUT_FADE && (frame.pressed.includes('a') || frame.pressed.includes('b'))) {
@@ -689,6 +700,7 @@ export function createGame(options: GameOptions): Game {
     if (!world.warpDone()) return;
     const label = blackOut.label;
     blackOut = null;
+    sound.playForZone(state.player.zone);
     scripts.start({ label, zone: state.player.zone, source: 'blackout' });
   };
 
@@ -1311,8 +1323,9 @@ export function createGame(options: GameOptions): Game {
       repel.after(repelBefore);
       talk.stepMood();
       stepPoketch(frame);
-      // Both observers need the same load count, not two complete actor/feature views per tick.
-      hearZone(watchZone());
+      // Both observers need the same load count, not two complete actor/feature views per tick. A new map's name and song
+      // come as its picture opens, once the last map's music has faded out.
+      if (!world.arriving()) hearZone(watchZone());
       countTick();
       const request = scripts.running() ? scripts.view().app : null;
       if (request?.app === 'hall-of-fame' && request.mode === 'record') {

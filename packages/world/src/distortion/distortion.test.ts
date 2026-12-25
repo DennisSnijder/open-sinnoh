@@ -52,8 +52,8 @@ describe('Distortion World rooms', () => {
     press(g, 'left');
     // JumpOnFloatingPlatform: the next frame turns and moves; 16 moves; the frame after lands and ends.
     g.hold([], 8);
-    const mid = g.world.view().actors[0]!.cur;
-    expect(mid[1]).toBeGreaterThan(288 + 8);
+    const { cur: mid, jump } = g.world.view().actors[0]!;
+    expect([mid[1], jump!.cur]).toEqual([288 + 8, [0, 11, 0]]);
     expect(g.world.idle()).toBe(false);
     g.hold([], 8);
     expect(g.world.idle()).toBe(false);

@@ -1111,7 +1111,7 @@ until idle
 +1 release a
 until message 600
 advance text 12000
-battle auto 30000
+battle auto move 2 30000
 advance text 12000
 until idle 3000
 +0 assert battle trainer platinum:TRAINER_COMMANDER_SATURN_GALACTIC_HQ won single

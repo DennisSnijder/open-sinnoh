@@ -4,8 +4,8 @@ import { FLAG_STRENGTH_ACTIVE } from './avatar.ts';
 import { recordMap } from './map-history.ts';
 import { roamersOnContinue, roamersOnWarp, roamersOnZoneConnection } from './roamers.ts';
 
-/** Fade length for warps, in ticks (not yet measured against the DS). */
-export const WARP_FADE_TICKS = 8;
+/** Fade length for warps, in ticks (decomp StartScreenFade and FieldTransition_FadeIn/Out: 6 steps of 1 frame). */
+export const WARP_FADE_TICKS = 6;
 
 /** Fixed system flags by number (decomp generated/vars_flags.txt). */
 export const FLAG_FLASH_ACTIVE = 2426;
