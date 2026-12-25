@@ -166,7 +166,7 @@ for (const v of VIEWPORTS) {
     expect((JSON.parse((await stored(page, 'lantern-nds:options'))!) as { textSpeed: number }).textSpeed).toBe(2);
     await choose('Subtle');
     expect(await stored(page, 'lantern-nds:visual-style')).toBe('subtle');
-    await expect(wizard.locator('[data-question="visualStyle"] .desc')).toContainText('Soft bloom');
+    await expect(wizard.locator('[data-question="visualStyle"] .desc')).toContainText('lamps that light the street');
     await expect(wizard.locator('[data-question="visualStyle"] .desc')).toBeInViewport();
     expect(await chosen()).toEqual(['Fast', 'Subtle', 'Original']);
     if (v.mobile) for (const b of await wizard.locator('.os-pick button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
