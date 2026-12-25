@@ -274,12 +274,16 @@ export function journalTrainer(reg: Registries, state: GameState, trainer: Id, z
   const page = journalPage(reg, state);
   const t = journalTables(reg);
   if (!page || !t) return;
-  const n = reg.trainers.get(trainer)?.sourceIndex;
-  if (n === undefined) throw new Error(`journal: trainer ${trainer} has no source index`);
+  // Only the base game's own leaders are written by number; any other trainer by id (a mod's has no number).
+  const index = () => {
+    const n = reg.trainers.get(trainer)?.sourceIndex;
+    if (n === undefined) throw new Error(`journal: trainer ${trainer} has no source index`);
+    return n;
+  };
   const gym = t.gyms.findIndex((g) => g.trainer === trainer);
-  if (gym >= 0) addJournalEvent(page, { type: JOURNAL_EVENT.gymLeader, value: gym, trainer: n });
-  else if (t.eliteFour.includes(trainer)) addJournalEvent(page, { type: JOURNAL_EVENT.eliteFour, value: 0, trainer: n });
-  else if (t.champion.includes(trainer)) addJournalEvent(page, { type: JOURNAL_EVENT.champion, value: 0, trainer: n });
+  if (gym >= 0) addJournalEvent(page, { type: JOURNAL_EVENT.gymLeader, value: gym, trainer: index() });
+  else if (t.eliteFour.includes(trainer)) addJournalEvent(page, { type: JOURNAL_EVENT.eliteFour, value: 0, trainer: index() });
+  else if (t.champion.includes(trainer)) addJournalEvent(page, { type: JOURNAL_EVENT.champion, value: 0, trainer: index() });
   else page.trainer = { trainer, zone };
 }
 

@@ -8,7 +8,7 @@ import { SAVE_SCHEMA_VERSION } from './save-schema.ts';
 import { saveToJson } from './storage.ts';
 import type { GameState, SaveEnvelope } from '@opensinnoh/contracts';
 import { createPokemon, type Id, type Pokemon } from '@opensinnoh/core';
-import { dexOf } from '@opensinnoh/contracts';
+import { dexOf, JOURNAL_EVENT } from '@opensinnoh/contracts';
 import { loadGamePacks } from './packs.ts';
 import { CountingStubLog } from './stub-log.ts';
 import { createFakeScriptRunner, createFakeWorld } from '../test/fakes.ts';
@@ -156,6 +156,15 @@ describe('saves and mods (the pack-set rule)', () => {
     const state = checkSave(env, base.registries, base.loaded.order, base.labels).env.state;
     expect([state.previousZone, state.roamers.previous, state.roamers.current]).toEqual([state.player.zone, null, state.player.zone]);
     expect(game(false).load(env)).toMatchObject({ removed: ['demo-mod@0.1.0'] });
+  });
+
+  it("the journal keeps its pages without the mod: a day begun there becomes the player's place, its caves and trainers go", () => {
+    const env = withMod((s) => {
+      s.journal = [{ date: { year: 9, month: 3, day: 22, weekday: 0 }, zone: 'demo-mod:HOLLOW' as Id, events: [{ type: JOURNAL_EVENT.leftCave, value: 1000, trainer: 0 }, { type: JOURNAL_EVENT.pcBox, value: 0, trainer: 0 }], mon: null, trainer: { trainer: 'demo-mod:KEEPER' as Id, zone: 'demo-mod:HOLLOW' as Id } }];
+    });
+    const base = loadGamePacks([FIXTURE]);
+    const { state } = checkSave(env, base.registries, base.loaded.order, base.labels).env;
+    expect(state.journal).toEqual([{ date: { year: 9, month: 3, day: 22, weekday: 0 }, zone: state.player.zone, events: [{ type: JOURNAL_EVENT.pcBox, value: 0, trainer: 0 }], mon: null, trainer: null }]);
   });
 
   it('a mod may change version within its major; another major, or another base version, is refused', () => {
