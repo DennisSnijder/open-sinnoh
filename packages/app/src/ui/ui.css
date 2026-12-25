@@ -154,8 +154,11 @@
 .save-info { display: grid; grid-template-columns: auto 1fr; gap: calc(var(--dot) * 1) calc(var(--dot) * 8); margin: 0; padding: calc(var(--dot) * 4); background: var(--paper-2); }
 .save-info dd { margin: 0; justify-self: end; }
 .save-box { position: relative; display: grid; gap: calc(var(--dot) * 3); border-top: var(--dot) solid var(--frame-hi); padding: calc(var(--dot) * 4) calc(var(--dot) * 4) calc(var(--dot) * 2); }
-/* The waiting dial, where the message's own arrow stands. */
-.save-box > .msg-arrow { position: absolute; right: calc(var(--dot) * 4); bottom: calc(var(--dot) * 4); }
+/* The waiting dial, a white disc for a message frame's coloured side: here on the paper by the short first line, outlined. */
+.ui-layer[data-mode] .save-box > .msg-arrow {
+  --edge: #58585f; position: absolute; left: auto; right: 0; top: calc(var(--dot) * -1); width: calc(var(--dot) * 16); height: calc(var(--dot) * 16);
+  filter: drop-shadow(var(--dot) 0 0 var(--edge)) drop-shadow(calc(var(--dot) * -1) 0 0 var(--edge)) drop-shadow(0 var(--dot) 0 var(--edge)) drop-shadow(0 calc(var(--dot) * -1) 0 var(--edge));
+}
 .choices.to-come { visibility: hidden; }
 .message { margin: 0; min-height: calc(var(--dot) * 32); }
 .message-button { display: block; padding: calc(var(--dot) * 2) calc(var(--dot) * 2) calc(var(--dot) * 2) calc(var(--dot) * 9); }

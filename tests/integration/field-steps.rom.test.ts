@@ -207,6 +207,12 @@ describe.skipIf(!ROM)('steps on the field (OPENSINNOH_NDS_ROM)', () => {
     expect(sprite(game).sprite).toBe(bike);
   });
 
+  it('the ships in view of another area name the zone they lie in, whose textures they take', async () => {
+    const { game } = await at('TWINLEAF_TOWN', 116, 886, 'down');
+    const ships = game.world.view().props!.filter((p) => p.prop === 'platinum:prop/34');
+    expect(new Set(ships.map((p) => p.zone))).toEqual(new Set(['CANALAVE_CITY', 'IRON_ISLAND', 'FULLMOON_ISLAND', 'NEWMOON_ISLAND'].map((z) => `platinum:MAP_HEADER_${z}`)));
+  });
+
   it("the Battle Tower's two Wi-Fi machines say that there is no data yet", async () => {
     const said: string[] = [];
     for (const x of [17, 21]) {

@@ -462,10 +462,10 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
     const heal = sprites.get('platinum:OBJ_EVENT_GFX_PLAYER_M_POKECENTER_HEAL')!.animations!;
     expect(['pose-give', 'pose-receive'].map((k) => heal[k]!.reduce((n, f) => n + f.ticks, 0))).toEqual([21, 21]);
     expect(Object.keys(sprites.get('platinum:OBJ_EVENT_GFX_PLAYER_M_POKETCH')!.animations!)).toContain('pose-poketch-left');
-    // Saving: nine frames once, the notebook out and the pen writing.
+    // Saving: the player bent over the notebook, two pictures over and over.
     for (const g of ['M', 'F']) {
       const save = sprites.get(`platinum:OBJ_EVENT_GFX_PLAYER_${g}_SAVE`)!.animations!['pose-save']!;
-      expect(new Set(save.map((f) => f.frame)).size, g).toBeGreaterThan(1);
+      expect(save, g).toEqual([{ frame: 0, ticks: 4 }, { frame: 1, ticks: 5 }]);
     }
     // Left as model: null: gfx 117 and 119, the berry soil (its plant is drawn instead), the invisible gfx (the snowball is the fldeff model).
     expect(sprites.get('platinum:OBJ_EVENT_GFX_GIRATINA_ORIGIN')).toMatchObject({ atlas: 'platinum:sprites/393.png', frameSize: 128, frameCount: 2 });
