@@ -174,6 +174,8 @@ test('a broken mod beside a good one: the good one stays on, CONTINUE asks, SAVE
 
   // Yes: the copy is there before the game goes on.
   await press(page, 'Enter');
+  // The save is read before the question opens; an arrow pressed sooner reaches nothing.
+  await expect(question(page).getByRole('button', { name: 'No' })).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(question(page).getByRole('button', { name: 'Yes' })).toBeFocused();
   await page.keyboard.press('Enter');
