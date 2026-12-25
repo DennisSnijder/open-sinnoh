@@ -436,6 +436,8 @@ export interface BuildArchive {
    * its joint animation is their `pose-0`, its material alphas `alpha` texture animations. Their own go on looping.
    */
   borrowed?: ReadonlyMap<number, number>;
+  /** Models whose second texture scroll is where the first stands once a map feature stops it (`TextureAnimation` `stopped`). */
+  stopping?: ReadonlySet<number>;
   matShp: [number, number][][];
 }
 
@@ -472,6 +474,7 @@ export function importBuildAssets(o: {
     if (!model || rest.length) throw new Error(`build_model ${i}: expected one model`);
     const specials = o.platinumSpecials ? i : -1;
     const { texture: animations, patterns, joints, door, elevator } = buildAnimations(specials, `${ns}:TEXANIM_BUILD_${name.id.slice('MODEL_BUILD_'.length)}`, archive.doors.has(i) || !!archive.pcs?.has(i) || (o.platinumSpecials && PC_MODELS.has(i)), must(archive.animeList[i], `bm_anime_list ${archive.kind}${i}`), archive.listIdsAt, anime, model.materials, !!archive.posed?.has(i), warn);
+    if (archive.stopping?.has(i)) stopScrolls(animations, must(archive.animeList[i], `bm_anime_list ${archive.kind}${i}`), archive.listIdsAt, anime, `build_model ${i}`);
     const lender = archive.borrowed?.get(i);
     if (lender !== undefined) {
       const lent = borrowedAnimations(must(archive.animeList[lender], `bm_anime_list ${archive.kind}${lender}`), archive.listIdsAt, anime, `${ns}:TEXANIM_BUILD_${name.id.slice('MODEL_BUILD_'.length)}`);
@@ -817,6 +820,18 @@ function buildAnimations(
   const [open, close] = doorClips;
   if (model === ELEVATOR_LIGHTS_MODEL && elevator.length !== ELEVATOR_USES.length) throw new Error(`build_model ${model}: the elevator lights have ${elevator.length} of 2 animations`);
   return { texture: out, patterns, joints, door: open && close ? { open, close } : null, elevator };
+}
+
+/** Puts the still offsets of a model's second scroll file on the scrolls of its first (`BuildArchive.stopping`). */
+function stopScrolls(animations: TextureAnimation[], list: Uint8Array, idsAt: number, anime: Uint8Array[], where: string): void {
+  const [still, ...more] = readSrtAnimations(must(anime[new Reader(list).i32(idsAt + 4)], `${where}: no second animation`));
+  if (!still || more.length) throw new Error(`${where}: expected one still animation`);
+  for (const a of animations) {
+    if (a.kind !== 'scroll') continue;
+    const m = still.materials.find((x) => x.material === a.material);
+    if (!m || typeof m.translateS !== 'number' || typeof m.translateT !== 'number') throw new Error(`${where}: material ${a.material} does not stand still`);
+    a.stopped = [m.translateS, m.translateT];
+  }
 }
 
 /** The parts of a lender's animation list its borrower does not have itself (`BuildArchive.borrowed`): one BCA0 and one BMA0. */
