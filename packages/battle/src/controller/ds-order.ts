@@ -6,8 +6,11 @@
  *   time(s)!", recoil, then who fainted; after the last target the user of Explosion faints; then Life Orb and Shell
  *   Bell; and last the experience for every foe that fainted (`EXP_DUE`).
  *
- * A move that hits several times tells its effectiveness once, after its last hit.
+ * A move that hits several times tells its effectiveness once, after its last hit. Some moves have an order, or say one
+ * line for several, of their own (`ownOrder`), and what an uproar wakes wakes later (`uproarWakes`).
  */
+
+import { WHY } from '../sim/reasons.ts';
 
 /** Added after the faints of a move, or of one check at the turn's end: the experience for the foes that fell is due. */
 export const EXP_DUE = '-opensinnohexp';
@@ -29,11 +32,104 @@ export function afterHit(l: string[]): number | null {
 /** A move's hit on a Pokémon, or on its substitute. */
 export const isHit = (l: string[]) => (l[1] === '-damage' && !source(l)) || (l[1] === '-activate' && /Substitute$/.test(l[3] ?? '') && l.includes('[damage]')) || (l[1] === '-end' && l[3] === 'Substitute');
 
-/** A line that says a move does nothing to a target: missed, immune, protected. */
-export const isBlocked = (l: string[]) => l[1] === '-immune' || l[1] === '-miss' || (l[1] === '-activate' && /Protect|Detect/.test(l[3] ?? ''));
+/** The reasons (sim/reasons.ts) that stop a move; Memento's effect alone comes to nothing. */
+const STOPS = new Set(['confusion', 'leechseed', 'Oblivious']);
+
+/** A line that says a move does nothing to a target: missed, immune, protected, or what keeps its effect off. */
+export const isBlocked = (l: string[]) => l[1] === '-immune' || l[1] === '-miss' || (l[1] === '-activate' && /Protect|Detect|move: (Safeguard|Mist|Ingrain)|ability: Suction Cups/.test(l[3] ?? '')) || (l[1] === WHY && STOPS.has(l[3]!));
+
+/** A stat a move could not change: at its end already. */
+export const isStuck = (l: string[]) => (l[1] === '-boost' || l[1] === '-unboost') && l[4] === '0';
 
 /** The target a move's line is about. */
 export const targetOf = (l: string[]) => (l[1] === '-miss' ? l[3]! : l[2]!);
+
+/** The stat moves that say once that neither stat can change, and nothing of one that cannot while the other does. */
+const STATS_AT_ONCE: Record<string, string> = { 'Bulk Up': '-boost', 'Calm Mind': '-boost', 'Cosmic Power': '-boost', 'Defend Order': '-boost', 'Dragon Dance': '-boost', Tickle: '-unboost' };
+/** The moves whose first stat may be at its end without a word; they fail when nothing is left to do. */
+const STATS_UNSAID = new Set(['Swagger', 'Flatter', 'Memento']);
+const CRASHES = new Set(['Jump Kick', 'High Jump Kick']);
+/** What a Pokémon comes out of by Rapid Spin, in order (decomp BtlCmd_RapidSpin). */
+const SPUN_OFF = ['[partiallytrapped]', 'Leech Seed', 'Spikes', 'Toxic Spikes', 'Stealth Rock'];
+
+/** A failure the sim gives no reason for. */
+const isPlainFail = (l: string[]) => l[1] === '-fail' && !l[3];
+
+/** Puts the lines `of` picks into the order `rank` gives, in the places they have. */
+function reorder(lines: string[][], of: (l: string[]) => boolean, rank: (l: string[]) => number): string[][] {
+  const sorted = lines.filter(of).sort((a, b) => rank(a) - rank(b));
+  return lines.map((l) => (of(l) ? sorted.shift()! : l));
+}
+
+/** The reasons sim/reasons.ts logged, each in the place of what the sim says of it. */
+function reasons(lines: string[][]): string[][] {
+  const out: string[][] = [];
+  /** A reason that stands for the move's plain failure, wherever that comes. */
+  let failed = false;
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i]!;
+    const next = lines[i + 1];
+    if (ENDS.has(l[1]!)) failed = false;
+    if (failed && isPlainFail(l)) failed = false;
+    else if (l[1] !== WHY) out.push(l);
+    else if (l[3] === 'Rage') {
+      // Rage tells its raise itself, after what else the hit did, and nothing at the top.
+      if (next?.[1] !== '-boost' || next[2] !== l[2]) continue;
+      i++;
+      while (lines[i + 1]?.[2] === l[2] && ['-status', '-start', '-unboost'].includes(lines[i + 1]![1]!) && !source(lines[i + 1]!)) out.push(lines[++i]!);
+      if (next[4] !== '0') out.push(l);
+    } else if (l[3] === 'Oblivious' || l[3] === 'memento') {
+      // Something else may stop the move first.
+      if (!next || !(isPlainFail(next) || (next[1] === '-immune' && next.length === 3))) continue;
+      out.push(l);
+      i++;
+    } else {
+      out.push(l);
+      failed = l[3] !== 'Inner Focus';
+    }
+  }
+  return out;
+}
+
+/**
+ * An uproar wakes a sleeper when it would move, or as the turn ends (decomp subscript_check_status_disruption's uproar
+ * test, BattleControllerPlayer_CheckMonConditions); the sim wakes everyone at the hit.
+ */
+function uproarWakes(lines: string[][]): string[][] {
+  const out = [...lines];
+  for (let i = out.length - 1; i >= 0; i--) {
+    if (out[i]![1] !== 'move' || out[i]![3] !== 'Uproar') continue;
+    let n = 0;
+    while (out[i + 1 + n]?.[1] === '-curestatus' && out[i + 1 + n]![3] === 'slp') n++;
+    for (const cure of out.splice(i + 1, n).reverse()) {
+      const at = out.findIndex((l, k) => k > i && ((l[2] === cure[2] && ['move', 'cant', 'faint'].includes(l[1]!)) || (l[3] === 'Uproar' && (l[1] === '-end' || l.includes('[upkeep]'))) || l[1] === 'turn'));
+      if (out[at]?.[1] === 'faint') continue;
+      out.splice(at < 0 ? out.length : at, 0, [...cure, '[from] move: Uproar']);
+    }
+  }
+  return out;
+}
+
+/** What some moves tell in an order, or in words, of their own (the decomp's scripts of each). */
+function ownOrder(lines: string[][]): string[][] {
+  const [move, ...rest] = lines as [string[], ...string[][]];
+  const user = move[2]!;
+  const name = move[3]!;
+  if (CRASHES.has(name)) return lines.map((l) => (l[1] === '-damage' && l[2] === user && !source(l) ? [...l, '[from] crash'] : l));
+  // What Stockpile raised goes without a word.
+  if (name === 'Spit Up' || name === 'Swallow') return lines.filter((l) => l[1] !== '-unboost' || l[2] !== user);
+  if (name === 'Trick' || name === 'Switcheroo') return reorder(lines, (l) => l[1] === '-item', (l) => (l[2] === user ? 0 : 1));
+  if (name === 'Rapid Spin') {
+    const spun = lines.map((l) => (l[1] === '-end' && l[2] === user && l.includes('[partiallytrapped]') ? [...l, '[from] move: Rapid Spin'] : l));
+    return reorder(spun, (l) => source(l) === 'move: Rapid Spin', (l) => SPUN_OFF.findIndex((x) => l.includes(x)));
+  }
+  const once = STATS_AT_ONCE[name];
+  const stuck = rest.filter(isStuck);
+  if (!stuck.length || (!once && !STATS_UNSAID.has(name))) return lines;
+  const others = rest.filter((l) => !isStuck(l));
+  if (others.some((l) => l[1]!.endsWith('boost') || l[1] === '-start' || isBlocked(l))) return [move, ...others];
+  return [move, once ? ['', once, stuck[0]![2]!, 'stats', '0'] : ['', '-fail', user], ...others.filter((l) => !isPlainFail(l))];
+}
 
 /** Each hit's own lines right after it. */
 function hitsFirst(lines: string[][]): string[][] {
@@ -122,7 +218,7 @@ function moveOrder(lines: string[][], rank: (ident: string) => number): string[]
 
 /** The sim's log lines in the DS's order, without the log's private copies (`split`: the line comes twice, both exact). */
 export function dsOrder(log: string[][], rank: (ident: string) => number): string[][] {
-  const lines = hitsFirst(log.filter((l, i) => l[1] !== 'split' && log[i - 1]?.[1] !== 'split'));
+  const lines = hitsFirst(uproarWakes(reasons(log.filter((l, i) => l[1] !== 'split' && l[1] !== 'debug' && log[i - 1]?.[1] !== 'split'))));
   const out: string[][] = [];
   for (let i = 0; i < lines.length; ) {
     if (lines[i]![1] === 'move') {
@@ -133,7 +229,7 @@ export function dsOrder(log: string[][], rank: (ident: string) => number): strin
       for (let k = i + 1; k < end; k++) if (isHit(lines[k]!)) struck = k;
       const next = lines.slice(struck + 1, end).findIndex((l) => beforeMove(l, move));
       if (next >= 0) end = struck + 1 + next;
-      out.push(...moveOrder(lines.slice(i, end), rank));
+      out.push(...moveOrder(ownOrder(lines.slice(i, end)), rank));
       i = end;
       continue;
     }
