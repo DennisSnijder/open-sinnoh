@@ -160,7 +160,7 @@ void main() {
   if (uClouds > 0.0) {
     vec2 w = art / 3400.0 + vec2(uTime * 0.0028, uTime * 0.0011);
     vec4 c = texture(tNoise, w);
-    float shade = smoothstep(0.52, 0.66, c.r * 0.62 + texture(tNoise, w * 2.3 + 0.37).r * 0.28 + c.b * 0.1);
+    float shade = smoothstep(0.55, 0.69, c.r * 0.62 + texture(tNoise, w * 2.3 + 0.37).r * 0.28 + c.b * 0.1);
     light *= mix(vec3(1.0), vec3(0.78, 0.83, 0.91), shade * uClouds);
   }
 

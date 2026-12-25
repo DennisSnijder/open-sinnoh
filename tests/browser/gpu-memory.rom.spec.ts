@@ -168,7 +168,7 @@ const SCENES: Record<string, { at: Place; play?: () => Promise<void> }> = {
     at: { zone: 'ROUTE_212_SOUTH', x: 482, z: 846 },
     async play() {
       const off: Memory[] = [];
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 8; i++) {
         await enhanced('cinematic,follow');
         await expect.poll(async () => (await draw(2), page.evaluate(() => !!(globalThis as unknown as { openSinnohRenderStats: { enhanced: unknown } }).openSinnohRenderStats.enhanced))).toBe(true);
         await draw(8);
@@ -178,9 +178,9 @@ const SCENES: Record<string, { at: Place; play?: () => Promise<void> }> = {
         off.push(await page.evaluate(() => window.gpu.memory()));
         expect(on.textures - off.at(-1)!.textures, 'the passes’ targets and maps go').toBeGreaterThan(10);
       }
-      // The first rounds load the farther chunks' textures, which the caches keep.
-      expect(off[3]!.textures, 'textures, round after round').toBe(off[2]!.textures);
-      expect(off[3]!.geometries, 'geometries').toBe(off[2]!.geometries);
+      // The first rounds load the textures of the chunks farther out, which the caches keep; then nothing is added.
+      expect(off[7]!.textures, 'textures, round after round').toBe(off[6]!.textures);
+      expect(off[7]!.geometries, 'geometries').toBe(off[6]!.geometries);
     },
   },
   'light through leaves': {
