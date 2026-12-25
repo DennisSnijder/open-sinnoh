@@ -13,7 +13,8 @@ storage and download budgets. The numbers live in `tools/perf-budgets.json`. `pn
   60 Hz frame row and the dropped-tick row.
 
 All profiles use the real GPU, not the test suite's SwiftShader. The scenes are the bedroom, Route 201, Jubilife,
-Hearthome, Eterna, Canalave, Distortion World B1F, a single battle, a doubles battle and the title.
+Hearthome, Eterna, Canalave, Distortion World B1F, the full Pokédex and bag (standing still, then a cursor step four
+times a second), a single battle, a doubles battle and the title.
 
 ## Budgets
 
@@ -46,8 +47,8 @@ reading that archive takes 0.1 ms, and the worst block of the music measured 0.5
   `--profiles=` and `--scenes=` narrow it.
 - `pnpm perf --bundle`: the built app's JS sizes. Run `pnpm build` first. It needs no ROM or browser.
 - `pnpm perf --fixture`: heap growth over zone round trips on `packs/fixture`. It needs no ROM.
-- `pnpm perf --lab --label=x`: the same steps on any build, to compare two: Jubilife (walking, standing, the start menu)
-  and a wild battle (intro, command prompt, turn), per profile and visual style, three runs. It prints frame work, the
+- `pnpm perf --lab --label=x`: the same steps on any build, to compare two: Jubilife (walking, standing, the start menu,
+  the full Pokédex and bag) and a wild battle (intro, command prompt, turn), per profile and visual style, three runs. It prints frame work, the
   display interval, 2D and GL calls per frame and the browser's CPU ms per second, and judges no budget. Call counts do
   not depend on the machine's load; frame work and CPU do, so compare them only between runs on an equally quiet machine.
   `--cpu` writes self time by function instead (one run; its frames are slower).

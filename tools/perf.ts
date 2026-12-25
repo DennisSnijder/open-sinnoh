@@ -5,7 +5,7 @@
  *   pnpm perf --bundle                 the built app's JS sizes (reads `dist`: run `pnpm build` first); no browser
  *   pnpm perf --fixture                heap growth over zone round trips on packs/fixture (no ROM; CI runs this)
  *   pnpm perf [--profiles=a,b]         the ROM run (OPENSINNOH_NDS_ROM; skipped without it): desktop, phone-4x, phone-6x
- *            [--scenes=a,b]           only these scenes (bedroom, route201, …, battle-single, battle-doubles): for
+ *            [--scenes=a,b]           only these scenes (bedroom, route201, …, pokedex, bag, battle-single, battle-doubles): for
  *                                     a quick look; budgets that need the others then fail as not measured
  *   pnpm perf --lab --label=x [--profiles=a,b] [--styles=ds,cinematic] [--runs=3] [--cpu]
  *                                     the same frames per look, to compare two builds; no budgets (see `labRun`)
@@ -13,8 +13,9 @@
  * Flags combine. The ROM run, per profile (viewport, DPR and CPU throttle as §2 says):
  *   - desktop imports the ROM into a fresh browser profile (import seconds, IndexedDB size, the renderer's memory peak);
  *     the phones keep theirs in .opensinnoh-cache/perf/<profile> and import once;
- *   - field scenes and two battles, each from CONTINUE on a save placed there, in the real wall-clock loop: 10 s of
- *     walking (battles: the intro and a turn, A pressed every 300 ms), reading `openSinnohApp.loop` (frame work per
+ *   - field scenes, the Pokédex and the bag, and two battles, each from CONTINUE on a save placed there, in the real
+ *     wall-clock loop: 10 s of walking (menus: 5 s standing still, then 5 s of cursor steps; battles: the intro and a
+ *     turn, A pressed every 300 ms), reading `openSinnohApp.loop` (frame work per
  *     display frame, each tick, dropped ticks); then a forced GC for the heap, the field's live WebGL texture and
  *     buffer bytes (counted by a WebGL hook in the page), the renderer process's private memory footprint;
  *   - load times: to an interactive title, CONTINUE to the field (at the profile's throttle), and a first visit to
@@ -28,6 +29,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileS
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium, type BrowserContext, type CDPSession, type Page } from '@playwright/test';
+import type { StartMenuView } from '@opensinnoh/contracts';
 import { browserExecutable } from './browser.ts';
 import { bundleMetrics, checkBudgets, formatRows, markdownRows, summary, type BudgetRow, type Budgets, type Metrics } from './perf-check.ts';
 
@@ -67,10 +69,11 @@ const FIELD: [string, string, number, number][] = [
   ['dw-b1f', 'platinum:MAP_HEADER_DISTORTION_WORLD_B1F', 40, 54],
 ];
 const WALK_MS = 10_000;
+const MENU_MS = 5000;
 const BATTLE_MS = 15_000;
 const ROUND_TRIPS = 20;
 
-const SETUP_DONE = { 'lantern-nds:setup': '["reports","addon","textSpeed","visualStyle"]', 'lantern-nds:error-reports': 'false', 'lantern-nds:visual-style': 'ds', 'lantern-nds:auto-quality': 'off' };
+const SETUP_DONE = { 'lantern-nds:setup': '["reports","addon","textSpeed","visualStyle"]', 'lantern-nds:error-reports': 'false', 'lantern-nds:visual-style': 'ds', 'lantern-nds:auto-quality': 'off', 'lantern-nds:suspend': 'off' };
 
 /**
  * Counts live WebGL texture, buffer and renderbuffer bytes per canvas (by its id): w×h×4 per texel level (a
@@ -127,11 +130,15 @@ if (flag('bundle')) {
 
 // ---- browser helpers -------------------------------------------------------------------------------------------
 
+// A run that fails or is stopped must not leave a server holding a port (`exit` handlers do not run on a signal).
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(signal, () => process.exit(1));
+
 let server: ChildProcess | null = null;
 async function startServer(): Promise<void> {
   if (server) return;
-  server = spawn('pnpm', ['exec', 'tsx', 'tools/browser-server.ts', String(PORT)], { cwd: ROOT, env: { ...process.env, OPENSINNOH_TEST_SHARD: 'perf' }, stdio: ['ignore', 'inherit', 'inherit'] });
-  // A failed run must not leave the server holding the port.
+  if (await fetch(BASE).then(() => true, () => false)) throw new Error(`port ${PORT} is taken: another server would be measured (OPENSINNOH_PERF_PORT)`);
+  // Node itself, not `pnpm exec`: killing pnpm leaves what it started.
+  server = spawn(process.execPath, ['--import', 'tsx', 'tools/browser-server.ts', String(PORT)], { cwd: ROOT, env: { ...process.env, OPENSINNOH_TEST_SHARD: 'perf' }, stdio: ['ignore', 'inherit', 'inherit'] });
   process.on('exit', () => server?.kill());
   const until = Date.now() + 180_000;
   for (;;) {
@@ -218,6 +225,7 @@ function footprint(pid: number): { now: number; peak: number } {
   return { now: +now[1]! / 1e6, peak: +peak[1]! / 1e6 };
 }
 
+/** Makes `json` the only save: a suspend point left by the page before would win over it at CONTINUE. */
 async function writeSave(page: Page, json: string): Promise<void> {
   await page.evaluate(
     (json) =>
@@ -227,6 +235,7 @@ async function writeSave(page: Page, json: string): Promise<void> {
         open.onerror = () => reject(open.error);
         open.onsuccess = () => {
           const tx = open.result.transaction('saves', 'readwrite');
+          tx.objectStore('saves').clear();
           tx.objectStore('saves').put(json, 'main');
           tx.oncomplete = () => (open.result.close(), resolve());
           tx.onerror = () => reject(tx.error);
@@ -263,6 +272,17 @@ const moved = (save: string, zone: string, x: number, z: number, facing?: string
   env.state.partyFollower = null;
   return JSON.stringify(env);
 };
+
+/** The page's game with the National Pokédex complete and one of every item, saved: its menus at their longest. */
+async function filledSave(page: Page): Promise<string> {
+  await page.evaluate(() => {
+    const { state, registries } = window.openSinnohApp!.game;
+    const species = [...registries.species.values()].filter((s) => s.dex && (s.sourceIndex ?? 0) > 0).map((s) => s.id);
+    state.pokedex = { ...state.pokedex, obtained: true, national: true, seen: species, caught: [...species] };
+    for (const [pocket, slots] of Object.entries(state.bag)) slots.splice(0, slots.length, ...[...registries.items.values()].filter((i) => i.pocket === pocket && (i.sourceIndex ?? 0) > 0).map((i) => ({ item: i.id, count: 1 })));
+  });
+  return bridgeSave(page);
+}
 
 /** Battle saves, made with the dev build's debug panel (`?debug=1`): Pokémon given and the player warped. */
 async function battleSave(page: Page, party: [string, number][], zone: string, x: number, z: number, facing: string): Promise<string> {
@@ -374,6 +394,40 @@ async function walk(page: Page): Promise<void> {
     }
   }
 }
+
+/** Opens an app from the start menu over the field. */
+async function openMenu(page: Page, id: 'pokedex' | 'bag'): Promise<void> {
+  const app = (name: string) => page.waitForFunction((name) => window.openSinnohApp!.game.app()?.app === name, name, { timeout: 10_000 });
+  await page.keyboard.press('KeyC');
+  await app('start-menu');
+  await page.waitForTimeout(500);
+  const steps = await page.evaluate((id) => {
+    const menu = window.openSinnohApp!.game.app() as StartMenuView;
+    return menu.entries.findIndex((e) => e.id === id) - menu.cursor;
+  }, id);
+  for (let i = 0; i < Math.abs(steps); i++) {
+    await page.keyboard.press(steps > 0 ? 'ArrowDown' : 'ArrowUp', { delay: 60 });
+    await page.waitForTimeout(100);
+  }
+  await page.keyboard.press('KeyZ', { delay: 60 });
+  await app(id);
+  await page.waitForTimeout(1500);
+}
+
+/** An open menu: standing still, then a cursor step four times a second. */
+async function useMenu(page: Page): Promise<void> {
+  await page.waitForTimeout(MENU_MS);
+  for (const end = Date.now() + MENU_MS; Date.now() < end; ) {
+    await page.keyboard.press('ArrowDown', { delay: 60 });
+    await page.waitForTimeout(190);
+  }
+}
+
+const menuScene = (id: 'pokedex' | 'bag') => async (page: Page) => {
+  await openMenu(page, id);
+  await resetLoop(page);
+  await useMenu(page);
+};
 
 /** Holds the keys (and presses A) until a battle starts, then A every 300 ms for BATTLE_MS; the loop is read from the battle's start. */
 function battle(keys: string[]): (page: Page) => Promise<void> {
@@ -556,7 +610,7 @@ async function labProfile(cdp: CDPSession, play: () => Promise<void>): Promise<{
 
 /**
  * `pnpm perf --lab --label=x`: CONTINUE in Jubilife, then on Route 201's grass, per profile and visual style, `--runs`
- * times. Windows: walking, standing, the start menu over the field, a wild battle's intro, its command prompt and its
+ * times. Windows: walking, standing, the start menu over the field, the full Pokédex and bag, a wild battle's intro, its command prompt and its
  * turn. Writes test-artifacts/perf/lab-<label>.json and prints the medians of the runs. The saves and the browser
  * profile stay in .opensinnoh-cache/perf/lab, so the import runs once. `--cpu`: one run with CPU profiles of the same
  * windows instead (the profiler slows the page, so its numbers compare only with another `--cpu` run). `--looks=a/b`:
@@ -573,7 +627,7 @@ async function labRun(): Promise<void> {
   await startServer();
   const dir = join(ROOT, '.opensinnoh-cache/perf/lab');
   mkdirSync(dir, { recursive: true });
-  const savesFile = join(ROOT, '.opensinnoh-cache/perf/lab-saves.json');
+  const savesFile = join(ROOT, '.opensinnoh-cache/perf/lab-saves-menus.json');
   if (!existsSync(savesFile)) {
     const { context, page } = await launch(PROFILES[0]!, dir);
     await page.goto(`${BASE}/`);
@@ -584,7 +638,8 @@ async function labRun(): Promise<void> {
       await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title', undefined, { timeout: 120_000 });
     }
     const single = await battleSave(page, [['platinum:SPECIES_MONFERNO', 25]], 'platinum:MAP_HEADER_ROUTE_201', 118, 853, 'right');
-    writeFileSync(savesFile, JSON.stringify({ jubilife: await warpedSave(page, 'platinum:MAP_HEADER_JUBILIFE_CITY', 174, 770), battle: single }));
+    await warpedSave(page, 'platinum:MAP_HEADER_JUBILIFE_CITY', 174, 770);
+    writeFileSync(savesFile, JSON.stringify({ jubilife: await filledSave(page), battle: single }));
     await context.close();
   }
   const saves = JSON.parse(readFileSync(savesFile, 'utf8')) as { jubilife: string; battle: string };
@@ -635,6 +690,16 @@ async function labRun(): Promise<void> {
           await page.waitForTimeout(800);
           await take('menu', () => page.waitForTimeout(4000));
           await page.keyboard.press('KeyC');
+          await page.waitForTimeout(800);
+          for (const id of ['pokedex', 'bag'] as const) {
+            await openMenu(page, id);
+            await take(id, () => useMenu(page));
+            await page.keyboard.press('KeyX');
+            await page.waitForFunction(() => window.openSinnohApp!.game.app()?.app === 'start-menu');
+            await page.waitForTimeout(800);
+            await page.keyboard.press('KeyC');
+            await page.waitForTimeout(800);
+          }
           if (!cpu) {
             await throttle(cdp, 1);
             result.heapMB = await heapAfterGc(cdp);
@@ -707,7 +772,7 @@ if (romRun && ROM) {
   await startServer();
   // The production build for the first visit: the browser-test build carries dev hooks and its own entries.
   execSync('pnpm exec vite build', { cwd: ROOT, stdio: 'ignore' });
-  const prod = spawn('pnpm', ['exec', 'vite', 'preview', '--host', '127.0.0.1', '--port', String(PORT + 1), '--strictPort'], { cwd: ROOT, stdio: 'ignore' });
+  const prod = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(PORT + 1), '--strictPort'], { cwd: ROOT, stdio: 'ignore' });
   process.on('exit', () => prod.kill());
   try {
     for (const profile of profiles) {
@@ -761,6 +826,7 @@ if (romRun && ROM) {
         await openReplay(page);
         await page.evaluate(() => window.openSinnohGame!.reset(1));
         const base = await bridgeSave(page);
+        const menus = moved(await filledSave(page), 'platinum:MAP_HEADER_JUBILIFE_CITY', 174, 770);
         const single = await battleSave(page, [['platinum:SPECIES_MONFERNO', 25]], 'platinum:MAP_HEADER_ROUTE_201', 118, 853, 'right');
         const doubles = await battleSave(page, [['platinum:SPECIES_STARAVIA', 25], ['platinum:SPECIES_MONFERNO', 25]], 'platinum:MAP_HEADER_ROUTE_204_NORTH', 176, 685, 'up');
 
@@ -768,6 +834,8 @@ if (romRun && ROM) {
         const scenePlan: [string, string, (page: Page) => Promise<void>][] = [
           ['bedroom', base, walk],
           ...FIELD.map(([name, zone, x, z]): [string, string, (page: Page) => Promise<void>] => [name, moved(base, zone, x, z), walk]),
+          ['pokedex', menus, menuScene('pokedex')],
+          ['bag', menus, menuScene('bag')],
           ['battle-single', single, battle(['ArrowLeft', 'ArrowRight'])],
           ['battle-doubles', doubles, battle(['ArrowUp'])],
         ];
