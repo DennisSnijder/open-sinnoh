@@ -152,7 +152,6 @@ export class StarterScene {
     this.el = document.createElement('div');
     this.el.className = 'starter';
     this.el.setAttribute('role', 'group');
-    this.el.setAttribute('aria-label', 'Choose your partner');
     this.overlay = document.createElement('canvas');
     this.overlay.className = 'starter-2d';
     this.overlay.setAttribute('aria-hidden', 'true');
@@ -170,7 +169,7 @@ export class StarterScene {
       return b;
     };
     this.ballButtons = view.options.map((o, i) => button(o.label, () => this.touch(i, view.options.length)));
-    this.answerButtons = [button('YES', () => this.touch(0, 2)), button('NO', () => this.touch(1, 2))];
+    this.answerButtons = [0, 1].map((i) => button('', () => this.touch(i, 2)));
     this.el.append(this.overlay, this.live, ...this.ballButtons, ...this.answerButtons);
     this.el.addEventListener('pointerdown', (e) => this.pointerDown(e));
     this.el.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -278,17 +277,24 @@ export class StarterScene {
   }
 
   /** Per render frame: the scene, its line and its question as the VM has them now. `fresh`: a tick ran since the last frame. */
-  frame(view: StarterSceneView, { message, yesNo }: Pick<ScriptView, 'message' | 'yesNo'>, fresh: boolean): void {
+  frame(view: StarterSceneView, { message, yesNo, panel }: Pick<ScriptView, 'message' | 'yesNo' | 'panel'>, fresh: boolean): void {
     const moved = view.step === 'choose' && (this.view.step !== 'choose' || view.cursor !== this.view.cursor);
     this.view = view;
     if (this.failed) throw this.failed;
     if (!this.scene3d) return;
-    if (moved) this.live.textContent = view.options[view.cursor]!.label;
+    if (moved) {
+      // The game's own prompt names the scene.
+      this.el.setAttribute('aria-label', panel.title);
+      this.live.textContent = view.options[view.cursor]!.label;
+    }
     this.ballButtons.forEach((b, i) => {
       b.hidden = view.step !== 'choose';
       b.setAttribute('aria-pressed', String(i === view.cursor));
     });
-    for (const b of this.answerButtons) b.hidden = !yesNo;
+    this.answerButtons.forEach((b, i) => {
+      b.hidden = !yesNo;
+      if (yesNo) b.textContent = [yesNo.yes, yesNo.no][i]!;
+    });
     if (!fresh && !this.stale) return;
     this.stale = false;
     const shut = view.step === 'fade-in' || view.step === 'closed';

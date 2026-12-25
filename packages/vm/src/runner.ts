@@ -23,7 +23,7 @@ import { TEXT_SPEED, TextPrinter, hitChoice, plainMarkup, toPrintOps } from '@op
 import { classifyOp, stubDefault } from './classify.ts';
 import { COMMAND_BY_NAME, CONDITIONS } from './commands.ts';
 import type { ScriptMenu } from './menu.ts';
-import { BANKS, m1aHandlers } from './ops.ts';
+import { m1aHandlers } from './ops.ts';
 import { m1bHandlers } from './m1b-ops.ts';
 import { partyHandlers } from './party-ops.ts';
 import { daycareHandlers } from './daycare-ops.ts';
