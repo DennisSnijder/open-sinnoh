@@ -757,6 +757,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   white, and leaves out the over-exposure, Mythical's camera jumps, the VS's outlines and the League's burst, light stripes
   and running banners. With "reduce motion" the field only fades to black, and the Leaders and the League appear in
   place. A pack without the art keeps the wild cut-ins. The Distortion World keeps its own camera.
+- **An opposing trainer's picture plays its intro animation as drawing only** (Task_SetTrainerEncounter): the view says
+  at which tick the trainer stands (`introAt`), the scene picks the frame. On the DS the first send-out waits for the
+  animation to end; ours does not, so the timeline and replays stay as they are. The messages outlast every animation
+  unless the player hurries them, and then the trainer slides off still moving. The white flash ten of the classes have
+  (SysTask_ScreenFlashForThrow) is not imported.
 - **Move animations run the ROM's scripts on our animation VM** (SPL particles, OBJ cells, BG fades), one
   DS frame a tick. A script plays only when everything its static walk reaches is implemented; otherwise
   the battle keeps the generic hit and logs it. Choreography is an independent approximation, not a

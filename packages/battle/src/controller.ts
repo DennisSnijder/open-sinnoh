@@ -1078,12 +1078,14 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (partner && sprites.get(partner.class)?.back) this.partnerTrainer = { class: partner.class, dx: 0, throwTick: null };
     const foes = this.foes();
     if (!this.trainer) for (const f of foes) Object.assign(f.view, { visible: true, tint: WILD_SHADE });
+    // The view's tick at the slide's last step, from which the enemy trainers' pictures move.
+    const introAt = this.tick + SCENE_BACK + SLIDE_IN;
     if (this.setup.giratina) yield* this.giratinaEntrance();
     else for (let t = 0; t < SCENE_BACK + SLIDE_IN; t++) {
       this.slide(t);
-      if (this.trainer) this.enemyTrainer = trainerClass ? { class: trainerClass, dx: this.platforms.enemyDx } : null;
+      if (this.trainer) this.enemyTrainer = trainerClass ? { class: trainerClass, dx: this.platforms.enemyDx, introAt } : null;
       else for (const f of foes) f.view.dx = this.platforms.enemyDx;
-      if (secondClass) this.enemyTrainer2 = { class: secondClass, dx: this.platforms.enemyDx };
+      if (secondClass) this.enemyTrainer2 = { class: secondClass, dx: this.platforms.enemyDx, introAt };
       if (this.partnerTrainer) this.partnerTrainer.dx = this.platforms.playerDx;
       this.fade = Math.max(0, 1 - t / FADE_IN);
       yield;

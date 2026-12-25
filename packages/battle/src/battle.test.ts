@@ -307,6 +307,43 @@ describe('wild battle (fixture pack)', () => {
   });
 });
 
+describe("the enemy trainer's picture", () => {
+  it('stands from `introAt` on at the start, on every tick the same, and comes back after the win without it', () => {
+    const picnicker = registries.trainers.get(f('TRAINER_PICNICKER'))!;
+    const trainerSprites = new Map([[picnicker.class, { id: picnicker.class, sourceIndex: 0, front: f('ui2d/picnicker') }]]);
+    const b = createBattle({ kind: 'trainer', trainers: [picnicker.id], wild: [], background: null, terrain: null, time: 'day' }, {
+      registries: { ...registries, trainerSprites },
+      party: [mon('SPECIES_MOSSLET', 40, { moves: ['MOVE_BOP'] })],
+      bag: {},
+      pc: { current: { box: 0, name: 'CRATE 1' }, free: { box: 0, name: 'CRATE 1' }, metBebe: false },
+      met: { zone: null, date: null },
+      player: { name: 'Ash', gender: 'male', trainerId: 77, rival: 'Bo' },
+      money: 3000,
+      badges: 0,
+      caught: [],
+      seed: 3,
+      textSpeed: 4,
+      log: new CountingStubLog(() => {}),
+    });
+    const seen: { tick: number; dx: number; introAt: number | undefined }[] = [];
+    for (let i = 0; i < 5000 && !b.done(); i++) {
+      b.step(idle(b));
+      const v = b.view();
+      if (v.enemyTrainer) seen.push({ tick: v.tick, dx: v.enemyTrainer.dx, introAt: v.enemyTrainer.introAt });
+      if (v.prompt?.kind === 'command') b.choose({ kind: 'move', slot: 0 });
+    }
+    expect(b.done()?.outcome).toBe('won');
+    const start = seen.filter((t) => t.introAt !== undefined);
+    const arrived = start.find((t) => t.dx === 0)!.tick;
+    expect(start.every((t) => t.introAt === arrived)).toBe(true);
+    expect(start.every((t) => (t.tick < arrived ? t.dx < 0 : t.dx >= 0))).toBe(true);
+    const back = seen.slice(start.length);
+    expect(back[0]!.tick).toBeGreaterThan(start.at(-1)!.tick + 1);
+    expect(back.at(-1)).toMatchObject({ dx: 0 });
+    expect(back.every((t) => t.introAt === undefined)).toBe(true);
+  });
+});
+
 describe('battle formulas (decomp)', () => {
   it('escape: faster always runs; slower rolls u8(speed·128/foe + attempts·30) against rand % 256, wrapping', () => {
     const r = (v: number) => () => v;
