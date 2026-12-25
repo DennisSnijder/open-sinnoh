@@ -195,7 +195,7 @@ AI. Leave `sourceIndex` out of your own: the game numbers them while it runs, an
 - **An ability** says which one it is `like`: `"like": "platinum:ABILITY_LEVITATE"`. In battle it is that ability under your
   name; what the ability does in the field (a lead's effect on wild Pokémon, hatching) does not come with it.
 - **A type** has the matchups of its attacks in its own record. What the game's types do against it is a patch to theirs. The
-  Move Tester shows your type after the game's.
+  Move Tester shows your type after the game's, and screens with type icons write its name.
 - **A later game's** move, ability or held item, or species, called by its name there (`my-mod:MOVE_SCALD`), does in battle
   what the battle engine knows of it, with your record's numbers.
 - **A held item** of your own does nothing in battle otherwise.

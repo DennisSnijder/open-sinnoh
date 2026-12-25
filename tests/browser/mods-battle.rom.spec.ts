@@ -26,7 +26,7 @@ function mods(): PackData[] {
   const { registries: reg } = loadGamePacks([romSlice().pack]);
   const without = (record: object) => Object.fromEntries(Object.entries(record).filter(([key]) => key !== 'sourceIndex'));
   const description = P('text/646/1');
-  const trainer = [...reg.trainers.values()].find((t) => t.party.length && !t.items.length)!;
+  const trainer = [...reg.trainers.values()].find((t) => t.party.length && !t.items.length && !t.rematches)!;
   const glint = mod('glint', {
     registries: {
       types: [{ id: G('TYPE_GLINT'), name: 'GLINT', matchups: [{ type: P('TYPE_NORMAL'), multiplier: 20, foresight: false }] }],
@@ -103,8 +103,12 @@ test('battles with a mod on: its own records on either side, a changed type char
 
   await open(page, [glint, changes], ['glint']);
   expect(await fight(page, [glint], its, trainer)).toMatch(/foe’s GLINTMON used Glint Burn!/);
+  // Its move in the list: the type has no icon of the ROM's, so its name.
+  await page.waitForFunction(() => window.openSinnohApp?.sceneLoading() === false, undefined, { timeout: 120_000 });
+  await page.locator('.bc-fight').click();
+  await expect(page.locator('.bc-move').first()).toHaveAttribute('aria-label', /^Glint Burn, glint, PP 9 of 10$/);
+  await page.screenshot({ path: info.outputPath('glint-moves.png') });
   expect(await fight(page, [glint], snorlax, trainer)).toMatch(/super effective!.*SNORLAX was burned!/);
-  await page.screenshot({ path: info.outputPath('glint.png') });
 
   await open(page, [glint, changes], ['changes']);
   expect(await fight(page, [changes], snorlax, geodude)).toMatch(/super effective/);
