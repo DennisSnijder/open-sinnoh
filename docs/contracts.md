@@ -36,6 +36,10 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.94.0 (no save bump): `Item.useLabel?` (a mod's item runs this script from the bag in the field and with Y; its `fieldUse` is 0)
+  and `Item.useConsumes?` (each use takes one); `BattleBackground.terrain?` (an arena's own platforms, in place of the ones its
+  name gave). The loader refuses, naming the mod and the record: a `useLabel` with no such script or beside a `fieldUse`, a
+  `useConsumes` without it, a `terrain` with no such record, and a `levelRules` badge that no game has.
 - 0.89.0: `ActorView.noShadow?` (a trainer still hidden under its mound casts none).
 - 0.88.0 (same schema v27, an optional field): `GameState.packs[].name?`, the name of a mod a save was made with, so a game
   without it can still say which one the save wants. Older saves have none and show the id; a build before 0.88.0 calls a

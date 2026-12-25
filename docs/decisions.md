@@ -1360,6 +1360,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   once-only is the script's (a hide flag set after a catch or a win). The legendary kind changes no music: as on the DS
   the battle music is by species (`battle-music.ts`); a record's optional `music` (a sequence) replaces it, so the
   Fogbound Valley's Dragonite plays the ROM's legendary theme (SEQ_BA_SECRET2, Heatran's and the Kanto birds').
+- **A mod's item runs its script only for a player alone and on foot** (`Item.useLabel`, 0.94.0): refused with a walking
+  partner as the rods and the Escape Rope, while surfing as the Bicycle, on the Bicycle as the Poké Radar, in the DS's
+  words. The Vs. Seeker's script runs anywhere outdoors, but it never moves the player; a mod's may walk, warp or battle.
+  When the last one leaves the bag it goes off Y and the item wheel; the game's own registered items stay, as on the DS.
+- **A mod's arena brings its platforms or takes the game's** (`BattleBackground.terrain`, 0.94.0): its own hold on every
+  tile (the author chose them for the picture), the water's stay for fishing. The game's arenas keep the rule by name.
 - **The following Pokémon may react to a scene** (`opensinnoh_party_follower_movement`): a movement that keeps it on
   its tile (a turn, an emote), played only when one is out and never waited for. A script cannot ask whether one is
   out: the follower is drawn only, so every script, replay and save plays the same with or without it.
