@@ -12511,6 +12511,10 @@
    "text": "Range not known"
   },
   {
+   "id": "demo:pl_msg_pokedex_registered",
+   "text": "A new page in the log."
+  },
+  {
    "id": "demo:pl_msg_pokedex_morning",
    "text": "Dawn"
   },
@@ -17080,11 +17084,11 @@
   },
   {
    "id": "demo:BattleStrings_Text_PokemonGrewToLevel",
-   "text": "{var 0} reached\nlevel {var 1}!{clear}"
+   "text": "{var 0} reached\nlevel {var 1}!{wait 5}{wait 2}{clear}"
   },
   {
    "id": "demo:BattleStrings_Text_PokemonLearnedMove",
-   "text": "{var 0} now knows\n{var 1}!{clear}"
+   "text": "{var 0} now knows\n{var 1}!{wait 5}{wait 2}{clear}"
   },
   {
    "id": "demo:BattleStrings_Text_PokemonIsTryingToLearnMove",
@@ -17144,7 +17148,7 @@
   },
   {
    "id": "demo:BattleStrings_Text_BattleOneTwoAndPoof",
-   "text": "One, two... gone!{clear}"
+   "text": "One, two... {wait 4}gone!{clear}"
   },
   {
    "id": "demo:BattleStrings_Text_BattlePokemonForgotHowToUseMove",
@@ -17156,7 +17160,7 @@
   },
   {
    "id": "demo:BattleStrings_Text_BattlePokemonLearnedMove",
-   "text": "{var 0} now knows\n{var 1}!{clear}"
+   "text": "{var 0} now knows\n{var 1}!{wait 5}{wait 2}{clear}"
   },
   {
    "id": "demo:BattleStrings_Text_YouAreChallengedByTr",
@@ -17276,7 +17280,7 @@
   },
   {
    "id": "demo:BattleStrings_Text_GotchaPokemonWasCaught",
-   "text": "Got it!\n{var 0} is yours!{clear}"
+   "text": "{wait 3}Got it!\n{var 0} is yours!{wait 2}{clear}"
   },
   {
    "id": "demo:BattleStrings_Text_PokemonsDataWasAddedToThePokedex",
@@ -17857,6 +17861,26 @@
   {
    "id": "demo:BattleStrings_Text_ButThereWasNoPPLeftForTheMove",
    "text": "ButThereWasNoPPLeftForTheMove"
+  },
+  {
+   "id": "demo:BattleStrings_Text_ButItFailedToSpitUpAThing",
+   "text": "ButItFailedToSpitUpAThing"
+  },
+  {
+   "id": "demo:BattleStrings_Text_ButItFailedToSwallowAThing",
+   "text": "ButItFailedToSwallowAThing"
+  },
+  {
+   "id": "demo:BattleStrings_Text_MirrorMoveFailed",
+   "text": "MirrorMoveFailed"
+  },
+  {
+   "id": "demo:BattleStrings_Text_ButItHadNoEffect",
+   "text": "ButItHadNoEffect"
+  },
+  {
+   "id": "demo:BattleStrings_Text_MoveTurnedIntoMove",
+   "text": "MoveTurnedIntoMove"
   },
   {
    "id": "demo:BattleStrings_Text_ItStartedToRain",
@@ -20227,6 +20251,210 @@
    "text": "the foe's {var 0}: PokemonCouldntStayAirborneBecauseOfGravity"
   },
   {
+   "id": "demo:BattleStrings_Text_PokemonTransformed_Ally",
+   "text": "{var 0}: PokemonTransformed"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonTransformed_Wild",
+   "text": "wild {var 0}: PokemonTransformed"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonTransformed_Foe",
+   "text": "the foe's {var 0}: PokemonTransformed"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonsStatusReturnedToNormal_Ally",
+   "text": "{var 0}: PokemonsStatusReturnedToNormal"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonsStatusReturnedToNormal_Wild",
+   "text": "wild {var 0}: PokemonsStatusReturnedToNormal"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonsStatusReturnedToNormal_Foe",
+   "text": "the foe's {var 0}: PokemonsStatusReturnedToNormal"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonsRageIsBuilding_Ally",
+   "text": "{var 0}: PokemonsRageIsBuilding"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonsRageIsBuilding_Wild",
+   "text": "wild {var 0}: PokemonsRageIsBuilding"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonsRageIsBuilding_Foe",
+   "text": "the foe's {var 0}: PokemonsRageIsBuilding"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonLostSomeHPBecauseOfItsAbility_Ally",
+   "text": "{var 0}: PokemonLostSomeHPBecauseOfItsAbility"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonLostSomeHPBecauseOfItsAbility_Wild",
+   "text": "wild {var 0}: PokemonLostSomeHPBecauseOfItsAbility"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonLostSomeHPBecauseOfItsAbility_Foe",
+   "text": "the foe's {var 0}: PokemonLostSomeHPBecauseOfItsAbility"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonsAbilityMadeItType_Ally",
+   "text": "{var 0}: PokemonsAbilityMadeItType"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonsAbilityMadeItType_Wild",
+   "text": "wild {var 0}: PokemonsAbilityMadeItType"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonsAbilityMadeItType_Foe",
+   "text": "the foe's {var 0}: PokemonsAbilityMadeItType"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonTwistedTheDimensions_Ally",
+   "text": "{var 0}: PokemonTwistedTheDimensions"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonTwistedTheDimensions_Wild",
+   "text": "wild {var 0}: PokemonTwistedTheDimensions"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonTwistedTheDimensions_Foe",
+   "text": "the foe's {var 0}: PokemonTwistedTheDimensions"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonRestoredTheTwistedDimensions_Ally",
+   "text": "{var 0}: PokemonRestoredTheTwistedDimensions"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonRestoredTheTwistedDimensions_Wild",
+   "text": "wild {var 0}: PokemonRestoredTheTwistedDimensions"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonRestoredTheTwistedDimensions_Foe",
+   "text": "the foe's {var 0}: PokemonRestoredTheTwistedDimensions"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonsMoveWasBouncedBackByMagicCoat_Ally",
+   "text": "{var 0}: PokemonsMoveWasBouncedBackByMagicCoat"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonsMoveWasBouncedBackByMagicCoat_Wild",
+   "text": "wild {var 0}: PokemonsMoveWasBouncedBackByMagicCoat"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonsMoveWasBouncedBackByMagicCoat_Foe",
+   "text": "the foe's {var 0}: PokemonsMoveWasBouncedBackByMagicCoat"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonKeptGoingAndCrashed_Ally",
+   "text": "{var 0}: PokemonKeptGoingAndCrashed"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonKeptGoingAndCrashed_Wild",
+   "text": "wild {var 0}: PokemonKeptGoingAndCrashed"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonKeptGoingAndCrashed_Foe",
+   "text": "the foe's {var 0}: PokemonKeptGoingAndCrashed"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonIsAlreadyConfused_Ally",
+   "text": "{var 0}: PokemonIsAlreadyConfused"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonIsAlreadyConfused_Wild",
+   "text": "wild {var 0}: PokemonIsAlreadyConfused"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonIsAlreadyConfused_Foe",
+   "text": "the foe's {var 0}: PokemonIsAlreadyConfused"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonEvadedTheAttack_Ally",
+   "text": "{var 0}: PokemonEvadedTheAttack"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonEvadedTheAttack_Wild",
+   "text": "wild {var 0}: PokemonEvadedTheAttack"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonEvadedTheAttack_Foe",
+   "text": "the foe's {var 0}: PokemonEvadedTheAttack"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonsStatsWontGoAnyHigher_Ally",
+   "text": "{var 0}: PokemonsStatsWontGoAnyHigher"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonsStatsWontGoAnyHigher_Wild",
+   "text": "wild {var 0}: PokemonsStatsWontGoAnyHigher"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonsStatsWontGoAnyHigher_Foe",
+   "text": "the foe's {var 0}: PokemonsStatsWontGoAnyHigher"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonsStatsWontGoAnyLower_Ally",
+   "text": "{var 0}: PokemonsStatsWontGoAnyLower"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonsStatsWontGoAnyLower_Wild",
+   "text": "wild {var 0}: PokemonsStatsWontGoAnyLower"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonsStatsWontGoAnyLower_Foe",
+   "text": "the foe's {var 0}: PokemonsStatsWontGoAnyLower"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonCantStockpileAnyMore_Ally",
+   "text": "{var 0}: PokemonCantStockpileAnyMore"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonCantStockpileAnyMore_Wild",
+   "text": "wild {var 0}: PokemonCantStockpileAnyMore"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonCantStockpileAnyMore_Foe",
+   "text": "the foe's {var 0}: PokemonCantStockpileAnyMore"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonWasntAffected_Ally",
+   "text": "{var 0}: PokemonWasntAffected"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonWasntAffected_Wild",
+   "text": "wild {var 0}: PokemonWasntAffected"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonWasntAffected_Foe",
+   "text": "the foe's {var 0}: PokemonWasntAffected"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonsAbilityMadeItIneffective_Ally",
+   "text": "{var 0}: PokemonsAbilityMadeItIneffective"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonsAbilityMadeItIneffective_Wild",
+   "text": "wild {var 0}: PokemonsAbilityMadeItIneffective"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonsAbilityMadeItIneffective_Foe",
+   "text": "the foe's {var 0}: PokemonsAbilityMadeItIneffective"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonWontFlinchBecauseOfItsAbility_Ally",
+   "text": "{var 0}: PokemonWontFlinchBecauseOfItsAbility"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonWontFlinchBecauseOfItsAbility_Wild",
+   "text": "wild {var 0}: PokemonWontFlinchBecauseOfItsAbility"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonWontFlinchBecauseOfItsAbility_Foe",
+   "text": "the foe's {var 0}: PokemonWontFlinchBecauseOfItsAbility"
+  },
+  {
    "id": "demo:BattleStrings_Text_PokemonWasSqueezedByPokemon_AllyAlly",
    "text": "{var 0}: PokemonWasSqueezedByPokemon"
   },
@@ -21039,6 +21267,34 @@
    "text": "the foe's {var 0}: PokemonsItemInfatuatedPokemon"
   },
   {
+   "id": "demo:BattleStrings_Text_PokemonGotFreeOfPokemonsMove_AllyAlly",
+   "text": "{var 0}: PokemonGotFreeOfPokemonsMove"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonGotFreeOfPokemonsMove_AllyWild",
+   "text": "{var 0}: PokemonGotFreeOfPokemonsMove"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonGotFreeOfPokemonsMove_AllyFoe",
+   "text": "{var 0}: PokemonGotFreeOfPokemonsMove"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonGotFreeOfPokemonsMove_WildAlly",
+   "text": "wild {var 0}: PokemonGotFreeOfPokemonsMove"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonGotFreeOfPokemonsMove_WildWild",
+   "text": "wild {var 0}: PokemonGotFreeOfPokemonsMove"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonGotFreeOfPokemonsMove_FoeAlly",
+   "text": "the foe's {var 0}: PokemonGotFreeOfPokemonsMove"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonGotFreeOfPokemonsMove_FoeFoe",
+   "text": "the foe's {var 0}: PokemonGotFreeOfPokemonsMove"
+  },
+  {
    "id": "demo:BattleStrings_Text_PokemonsAttackMissed_Ally",
    "text": "{var 0} missed!"
   },
@@ -21085,6 +21341,18 @@
   {
    "id": "demo:BattleStrings_Text_PokemonsForewarnAlertedItToMove_Foe",
    "text": "the foe's {var 0}: forewarn"
+  },
+  {
+   "id": "demo:BattleStrings_Text_TheUproarWokeUpThePokemon_Ally",
+   "text": "{var 0}: uproarWoke"
+  },
+  {
+   "id": "demo:BattleStrings_Text_TheUproarWokeUpPokemon_Wild",
+   "text": "wild {var 0}: uproarWoke"
+  },
+  {
+   "id": "demo:BattleStrings_Text_TheUproarWokeUpPokemon_Foe",
+   "text": "the foe's {var 0}: uproarWoke"
   },
   {
    "id": "demo:BattleStrings_Text_PokemonsAbilityPreventsBufferStatLoss",
