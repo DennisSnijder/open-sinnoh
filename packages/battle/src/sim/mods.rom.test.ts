@@ -142,4 +142,28 @@ describe.skipIf(!ROM)('a mod in battle (OPENSINNOH_NDS_ROM)', () => {
     // The numbers the battle uses are nowhere in the records.
     expect(types.every((t) => t.sourceIndex === undefined)).toBe(true);
   });
+
+  it("a later game's records by their names there, from two mods at once", () => {
+    const { reg } = romRecords();
+    const later = (id: string, effectChance: number) => {
+      const { moves, items, species } = glint(id, id).registries as unknown as Record<string, object[]>;
+      return {
+        id,
+        registries: {
+          moves: [{ ...moves![0], id: `${id}:MOVE_SCALD`, name: `${id} Scald`, type: P('TYPE_WATER'), effect: `${id}:BATTLE_EFFECT_SCALD`, effectChance }],
+          items: [{ ...items![0], id: `${id}:ITEM_LEFTOVERS`, name: `${id} Food` }],
+          species: [{ ...species![0], id: `${id}:SPECIES_SYLVEON`, name: `${id} Ribbon`, eggSpecies: `${id}:SPECIES_SYLVEON`, types: [P('TYPE_NORMAL'), P('TYPE_NORMAL')], abilities: [P('ABILITY_CUTE_CHARM'), null], learnset: [] }],
+          pokemonSprites: [{ ...unnumbered(reg.pokemonSprites.get(P('SPECIES_BUNEARY'))!), id: `${id}:SPECIES_SYLVEON` }],
+        },
+      } as never;
+    };
+    const both = romWith(later('one', 100), later('two', 0));
+    const mon = (id: string): RomMon => ({ species: `${id}:SPECIES_SYLVEON`, moves: [`${id}:MOVE_SCALD`], item: `${id}:ITEM_LEFTOVERS` });
+    const { text, b } = fight(both, [mon('one')], [mon('two')], 2);
+    expect(text).toMatch(/one Ribbon used one Scald!.*two Ribbon was burned!/);
+    expect(text).toMatch(/two Ribbon used two Scald!/);
+    expect(text).toMatch(/HP using its two Food!/);
+    expect(b.party[0]!.heldItem).toBe('one:ITEM_LEFTOVERS');
+    expect(battleGaps(both)).toEqual([]);
+  });
 });

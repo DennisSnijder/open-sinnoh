@@ -189,7 +189,8 @@ AI. Leave `sourceIndex` out of your own: the game numbers them while it runs, an
 
 - **A move** does what the game's moves with the same `effect` do (`platinum:BATTLE_EFFECT_BURN_HIT` is Ember's), with your
   type, power, accuracy, PP, priority, category, `effectChance`, `target` and `flags`. Of several, the one with the same
-  target, category, type and chance is taken. Sketch's and Mimic's effects work for those moves alone.
+  target, category, type and chance is taken. Sketch's and Mimic's effects work for those
+  moves alone. Without an animation of its own (`battleAnimations`) the generic hit plays.
 - **A patch to a game's move** changes the same fields, in battle and in the menus.
 - **An ability** says which one it is `like`: `"like": "platinum:ABILITY_LEVITATE"`. In battle it is that ability under your
   name; what the ability does in the field (a lead's effect on wild Pokémon, hatching) does not come with it.

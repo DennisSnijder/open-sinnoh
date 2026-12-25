@@ -9,7 +9,7 @@ import type { Move, PokemonType, Registries } from '@opensinnoh/contracts';
 
 /** Something a record asks for that the battle does not do: logged as a stub, listed by `battleGaps`. */
 export interface BattleGap {
-  registry: 'species' | 'moves' | 'abilities' | 'items' | 'types';
+  registry: 'moves' | 'abilities' | 'items' | 'types';
   id: Id;
   message: string;
 }
