@@ -7,7 +7,7 @@
 import type { Button } from '@opensinnoh/core';
 import { baseNs, type AppView, type AssetSource, type InputFrame, type LoadedFont } from '@opensinnoh/contracts';
 import type { Game } from '@opensinnoh/game';
-import { startMenuScale, type Layout, type Rect } from '../layout.ts';
+import { startMenuScale, watchCorner, type Layout, type Rect } from '../layout.ts';
 import { controls } from '../input.ts';
 import { KeyHint } from '../key-hint.ts';
 import { drawApp, type DrawContext } from './apps.ts';
@@ -28,6 +28,7 @@ import { isRegistered, moveRegistered, registeredDrawn } from './dex-registered.
 import { OptionsScreen } from './options-screen.ts';
 import { PoketchCard } from './poketch.ts';
 import { SignaturePen } from './signature-pen.ts';
+import { cardShown, cardTurn } from './apps-m3a.ts';
 import type { AppSettings } from './settings.ts';
 import { UiStrings } from './strings.ts';
 import { Letters, settle } from './letters.ts';
@@ -334,7 +335,7 @@ export function mountUi(deps: UiDeps): InGameUi {
   };
 
   const draw = (view: AppView | null) => {
-    const key = view ? `${scale}|${unit}|${deps.frame()}|${view.app === 'options' ? options.key(view) : ''}|${JSON.stringify(view.app === 'summary' ? { ...(modern() ? summaryDrawn(view) : view), mon: { ...view.mon, entrance: null } } : view.app === 'pokedex' ? registeredDrawn(cryDrawn(modern() ? dexDrawn(view) : view)) : view)}` : '';
+    const key = view ? `${scale}|${unit}|${deps.frame()}|${view.app === 'options' ? options.key(view) : view.app === 'trainer-card' ? cardShown() : ''}|${JSON.stringify(view.app === 'summary' ? { ...(modern() ? summaryDrawn(view) : view), mon: { ...view.mon, entrance: null } } : view.app === 'pokedex' ? registeredDrawn(cryDrawn(modern() ? dexDrawn(view) : view)) : view)}` : '';
     // The summary's picture and the Pokédex's cry machine move in place: rebuilt for it, the page's buttons would be replaced under a finger.
     if (view?.app === 'pokedex') moveCry(view);
     if (key === drawn) return view?.app === 'summary' ? moveSummaryPicture(view) : undefined;
@@ -420,6 +421,7 @@ export function mountUi(deps: UiDeps): InGameUi {
   // touch mode on Y), named in the controls the player uses: once each time the card's back shows, once a visit to the
   // Underground, once a session.
   let signHinted = false;
+  let signing = false;
   let radarHinted = false;
   let watchHinted = false;
   const hints = (game: Game, view: AppView | null) => {
@@ -428,6 +430,9 @@ export function mountUi(deps: UiDeps): InGameUi {
       signHinted = true;
       api.toast(S.game.signHint(controls.buttonName('y')), HINT_MS);
     }
+    // Signing has its own prompt there.
+    if (view?.app === 'trainer-card' && view.signing && !signing) toast.replaceChildren();
+    signing = view?.app === 'trainer-card' && !!view.signing;
     if (!back) signHinted = false;
     const underground = !!game.world.undergroundView();
     if (underground && !view && !radarHinted && !scriptBusy(game)) {
@@ -472,6 +477,7 @@ export function mountUi(deps: UiDeps): InGameUi {
       hints(game, view);
       keyHints(game, view, frame);
       if (view?.app === 'trainer-card') pen.input(frame, view);
+      frame = cardTurn(frame, view);
       if (view?.app === 'party' && modern()) frame = partyListInput(frame, view);
       // The Underground's touch radar has no button on the DS: R pings around the player, as a touch on the field does.
       if (!view && !poketch.shown && frame.pressed.includes('r') && game.world.undergroundView()) deps.tap(`tile:${game.state.player.x},${game.state.player.z}`);
@@ -523,8 +529,11 @@ export function mountUi(deps: UiDeps): InGameUi {
       layer.style.setProperty('--dot', `${scale}px`);
       layer.style.setProperty('--unit', `${unit}px`);
       // Whole device pixels per DS pixel, capped at 512 × 384 CSS px on big screens.
-      // Keep the whole card (including its close button) between the landscape touch controls.
-      poketch.size(compact ? l.main.width - 16 : Math.min(512, l.main.width * 0.45, l.main.width - l.room.left - l.room.right - 32), compact ? l.main.height * 0.45 : Math.min(384, l.main.height * 0.55));
+      // Beside the landscape touch controls the whole card (including its close button) fits between them; it goes in the corner above the buttons.
+      const watchHeight = poketch.size(compact ? l.main.width - 16 : Math.min(512, l.main.width * 0.45, l.main.width - l.room.left - l.room.right - 32), compact ? l.main.height * 0.45 : Math.min(384, l.main.height * 0.55));
+      const corner = watchCorner(l, watchHeight);
+      poketch.el.style.inset = corner ? `${corner.top}px ${corner.right}px auto auto` : '';
+      poketch.el.toggleAttribute('data-corner', !!corner);
       drawn = null;
       fitted = null;
     },

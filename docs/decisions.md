@@ -927,6 +927,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Touch on DS screens:** rows keep their DS size (16 DS px at the unit; 24 in the portrait bag and party menu); a row
   alone on its line taps across its whole window, and the d-pad drives every menu. Outside DS screens targets are 44 px;
   the start menu's rows are at least 40 (on a phone in landscape it is drawn at a bigger dot than the sheets).
+- **A phone held sideways** (`layout.ts`): at size M the control columns give up their spare margin, and their keys down to a
+  finger's 44 px, where the DS screens between them then grow a step (an iPhone SE: 1 to 1.5); the sizes S and L are the
+  player's and stay. Over an open screen the HUD row keeps full screen and fast-forward only. The open Pokétch stands in
+  the top right corner, clear of the player, unless large buttons reach up under its screen (`watchCorner`). The trainer
+  card and its case, too small there as a pair, show one at a time at the full unit: right and left, or the arrow, turn
+  between them, and signing's windows lie on the card's upper half.
 - **Text reflows to its window;** message boxes wrap a line only when it does not fit.
 - **Words the game draws come from the ROM where the DS has them** (YES/NO, AP/PP, the level mark from the font), so a
   German game shows German. Where the DS has no such text (the gift-code prompt, the Wonder Cards, our credits card),
@@ -959,8 +965,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   cursor is the message font's own arrow.
 - **Town Map:** what the DS's bottom screen says of the place under the cursor (its signpost and descriptions) is a
   panel of the same board as the map: beside it on wide views, below it on an upright phone, never the DS's second,
-  zoomed map. The map takes the largest scale that leaves the panel at least 60 % of it. The panel stays, empty, where
-  the map names nothing, so the map never moves. A map on a wall has none, as on the DS.
+  zoomed map. The map takes the largest scale that leaves the panel at least 60 % of it; where that makes the panel's
+  text small (a phone held sideways) the panel is narrower or wider and its lines wrap anew. The panel stays, empty,
+  where the map names nothing, so the map never moves. A map on a wall has none, as on the DS.
 - **Keyboard and accessibility:** menus trap Tab, follow the game cursor with focus and restore focus on
   close; Escape is B outside text fields. A question, action menu, waiting message or count (the mart's) makes
   the rest of the screen inert, so focus and Space/Enter go to it, not to the row picked before it. Canvas-drawn

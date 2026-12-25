@@ -88,15 +88,18 @@
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 @media (hover: hover) { [data-nav]:hover:not(.is-cursor) { background: rgb(217 227 245 / 0.5); } }
-/* Focus that follows the game cursor shows as the cursor; a stop or button Tab reaches off the cursor gets an outline. */
-.ui-layer :is(.is-cursor, .msg-box, .ug-records, [data-screen]):focus-visible { outline: none; }
-.ui-layer :is(button, [tabindex]):focus-visible:not(.is-cursor, .msg-box, .ug-records, .hud-button, [data-screen]) { outline: var(--dot) dashed var(--cursor); outline-offset: var(--dot); }
+/* Focus that follows the game cursor shows as the cursor; a stop or button Tab reaches off the cursor gets an outline
+   (`data-placed`: the app put the focus there, focus.ts). */
+.ui-layer :is(.is-cursor, .msg-box, .ug-records, [data-screen], [data-placed]):focus-visible { outline: none; }
+.ui-layer :is(button, [tabindex]):focus-visible:not(.is-cursor, .msg-box, .ug-records, .hud-button, [data-screen], [data-placed]) { outline: var(--dot) dashed var(--cursor); outline-offset: var(--dot); }
 @media (forced-colors: active) { .ui-layer :focus-visible { outline: 2px solid Highlight !important; } }
 
 /* --- HUD ---------------------------------------------------------------------------------- */
 .ui-hud { position: absolute; z-index: 1; top: max(8px, var(--sat)); right: max(8px, var(--sar)); display: flex; gap: 8px; }
 /* Landscape touch controls take the side columns (menu screens keep clear of them): the HUD sits above the d-pad. */
 .ui-layer[data-controls='side'] .ui-hud { right: auto; left: max(8px, var(--sal)); }
+/* The Pokétch and the menu do nothing over an open screen, and would lie on its corner: the row fits its column without them. */
+.ui-layer[data-controls='side'] .ui-hud[inert] :is(.hud-watch, .hud-menu) { display: none; }
 /* Busy: dimmed by colour, not opacity (style.css has the buttons). Fast-forward stays usable mid-event: cut-scenes are where it helps. */
 .ui-hud.busy .hud-button:not(.hud-fast, .hud-fullscreen) { color: var(--os-ink-off); }
 
@@ -205,6 +208,8 @@
 .poketch-side.next { top: 50%; }
 .poketch-close { position: absolute; top: -14px; left: -14px; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: transparent; }
 .poketch-close::before { content: ''; width: 18px; height: 18px; background: #f7f7f0; box-shadow: 0 0 0 2px #303848; clip-path: polygon(20% 0, 50% 30%, 80% 0, 100% 20%, 70% 50%, 100% 80%, 80% 100%, 50% 70%, 20% 100%, 0 80%, 30% 50%, 0 20%); }
+/* At the view's top (layout.ts `watchCorner`) nothing may hang over that edge: beside the watch instead. */
+.poketch[data-corner] .poketch-close { top: -2px; left: -34px; }
 .ui-layer[data-mode='compact'] .poketch { left: 0; right: 0; bottom: 8px; width: fit-content; margin: 0 auto; }
 
 /* --- DS boards (board.ts): DS-pixel layouts at the UI unit ------------------------------------ */

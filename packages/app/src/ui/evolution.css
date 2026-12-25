@@ -47,7 +47,7 @@
 .ds-scene-boxes > .town-map-text { line-height: 0; white-space: nowrap; pointer-events: none; }
 .ds-scene-boxes > .town-map-town { padding: 0; border: 0; background: none; cursor: pointer; }
 /* What the map says of the place under the cursor: one board with the map, in the dark of the DS's zoomed map. */
-.town-map-board { position: relative; display: grid; }
+.town-map-board { position: relative; display: grid; place-items: center; background: #18342f; }
 .town-map-board.is-beside { grid-auto-flow: column; }
 .town-map-panel { box-sizing: border-box; padding: calc(var(--dot) * 5) calc(var(--dot) * 7); background: #18342f; overflow: hidden; }
 .town-map-panel[hidden] { display: none; }

@@ -57,7 +57,7 @@ font. The layout reflows: it does not scale a 256×192 bitmap.
 |---|---|---|
 | Window (start menu, save) | Column at the top right of the field, under the HUD (where the DS draws it), or beside the touch controls from the top; rows at least 40 px | Bottom sheet over the field, full width, one column |
 | DS screen (party, summary, bag, PC, naming, options, card, dex) | One or two DS boards at the unit, centred in the room (clear of the landscape controls and the HUD), field dimmed | Full screen: the board at the width's unit on an opaque backdrop of its edge colours (the bag's own art grows to fill it); the controls strip and HUD stay usable |
-| Pokétch card | Device at the bottom right; the field keeps running | Bottom centre above the controls strip |
+| Pokétch card | Device at the bottom right (the top right above the touch controls); the field keeps running | Bottom centre above the controls strip |
 | VM panel (choices, M1 `PanelView`) | Unchanged: card above the message box | Same |
 
 ## 4. Inventory: Platinum menus and every bottom-screen use
@@ -76,7 +76,7 @@ counter; Union Room shows Chat.
 | Party | 6 panels + context menu / 6 ball buttons | Sheet, 2×3 panels (folds both screens); context menu later | **now** (list), M3 (Summary/Switch/Item) |
 | Summary | Page / arc of page buttons | Sheet with tabs | M3 |
 | Bag | List + description / pocket dial (drag), pocket buttons | Sheet: pocket rail (desktop) or tab strip (phone); ←/→, L/R | **now** (list), M3 (use/give/toss, description) |
-| Trainer card | Card front/back / badge case (rub to polish) | Sheet: card, then badge case under it | **now** (front), M3 (back, signature) |
+| Trainer card | Card front/back / badge case (rub to polish) | Sheet: card, then badge case under it (one at a time on a phone held sideways) | **now** (front), M3 (back, signature) |
 | Save | Info window + message / none | Window with YES/NO | **now** (writes the app save slot) |
 | Options | Top only | The DS options screen, a page per section (`docs/decisions.md`, 2026-10-15, OPTIONS redesign); ←/→ change values | done |
 | Pokédex | List/entry / touch control panel | Sheet: list beside a showcase (phones: list only), entry with page tabs, search rows; touch panel → buttons + tabs | **now** (cry M4) |
