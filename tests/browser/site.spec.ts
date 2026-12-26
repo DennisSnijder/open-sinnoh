@@ -1,6 +1,6 @@
 /**
  * opensinnoh.com, the landing page (site/): its production build, served by the second web server in
- * playwright.config.ts. At 360, 768 and 1280 px in both themes: no sideways overflow, no console errors, text
+ * playwright.config.ts. From 320 to 1280 px in both themes: no sideways overflow, no console errors, text
  * contrast ≥ 4.5, no axe violations, every image described (or inside decorative art), and every Play link going
  * to play.opensinnoh.com, every Discord link to the invite, every external link with rel="noopener". Each image is scrolled into view (lazy loading as a reader meets it) and must load and
  * keep a real box: the iPhone once showed two follower frames collapsed to their title tabs. Desktop project, and the
@@ -12,7 +12,7 @@ import { contrastFailures } from './contrast.ts';
 
 const SITE = `http://127.0.0.1:${process.env.OPENSINNOH_SITE_PORT}/`;
 const DISCORD = 'https://discord.gg/DHKCWq9WkF';
-const WIDTHS = [360, 390, 768, 1280];
+const WIDTHS = [320, 360, 390, 768, 1280];
 
 for (const theme of ['dark', 'light'] as const) {
   test(`landing page: layout, errors, contrast, images, links (${theme})`, async ({ browser }) => {
@@ -97,6 +97,49 @@ test('landing page: the loop plays, pauses, and the theme pick sticks', async ({
   await page.reload();
   expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('light');
   await expect(page.locator('.foot [data-theme-pick="light"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.close();
+});
+
+/**
+ * The DS and Cinematic comparison: the range input splits the picture by keys and says so, a pointer drags it anywhere on
+ * the picture, and each place shows its own two pictures, texts and caption.
+ */
+test('landing page: the look comparison, by keys, pointer and place', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+  await page.goto(SITE);
+  const compare = page.locator('[data-compare]');
+  await compare.scrollIntoViewIfNeeded();
+  const range = page.getByRole('slider', { name: 'How much of the picture is in the DS look' });
+  // The DS side's right edge, as a part of the picture (its clip follows --at).
+  const split = () => compare.evaluate((c) => parseFloat(getComputedStyle(c).getPropertyValue('--at')));
+  expect(await split()).toBe(50);
+  await range.focus();
+  await page.keyboard.press('ArrowRight');
+  expect(await split()).toBe(51);
+  await expect(range).toHaveAttribute('aria-valuetext', '51% DS, 49% Cinematic');
+  await page.keyboard.press('Home');
+  expect(await split()).toBe(0);
+
+  const box = (await compare.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + 100);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.8, box.y + 100, { steps: 4 });
+  await page.mouse.up();
+  expect(await split()).toBe(80);
+
+  const pictures = page.locator('[data-compare] img');
+  for (const [place, word] of [['Harbour', 'Canalave City'], ['Woods', 'Eterna Forest'], ['City', 'Jubilife City']] as const) {
+    const before = await pictures.evaluateAll((is) => is.map((i) => (i as HTMLImageElement).src));
+    const pick = page.getByRole('group', { name: 'Place' }).getByRole('button', { name: place });
+    await pick.click();
+    await expect(pick).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-cap]:visible')).toHaveCount(1);
+    await expect(page.locator('[data-cap]:visible')).toContainText(word);
+    await expect(pictures.first()).toHaveAttribute('alt', new RegExp(word));
+    const after = await pictures.evaluateAll((is) => is.map((i) => (i as HTMLImageElement).src));
+    after.forEach((src, i) => expect(src).not.toBe(before[i]));
+    await expect.poll(() => pictures.evaluateAll((is) => is.every((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth === 1280))).toBe(true);
+  }
   await page.close();
 });
 

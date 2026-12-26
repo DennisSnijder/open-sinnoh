@@ -1196,7 +1196,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the player, so photo mode says that it does not work there. The PNG is the canvas' own, with nothing written into
   it, and goes to a download or the phone's share sheet.
 - **The landing page** (`site/`) is its own workspace package built from the design system at build time
-  (inline SVG art, CSS tokens, about 1 kB of script).
+  (inline SVG art, CSS tokens, about 3 kB of script). It shows the game before it explains the engine: the story, the look,
+  the features, the mods, then how it works. Johto and mods are named as optional extras. The DS and Cinematic comparison is
+  two stills under one range input, both with the angled camera, so only the look differs.
 
 ## Quality-of-life options
 
