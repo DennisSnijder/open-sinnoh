@@ -669,7 +669,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   next field draws with (`gpu-memory.rom.spec.ts`). Cinematic scene models load on first use, not at each mount.
 - **The generic HM cut-in is Fly's cut-in without Fly's states** (one `FlyCutIn`, `fly` false: sCutInTaskFuncs closes
   the window after the slide), drawn through the same `FieldView.fly`; its timing (cry on tick 36, done on tick 59)
-  is the one the field moves already waited on.
+  is the one the field moves already waited on. A wide view stretches the Pokémon's ways in and out to its own edges in
+  the same ticks (`fly-scene.ts` `monX`): the DS has it wait just past its screen, which the view would show.
 - **Cinematics draw the authored scenes** (ships, Spear Pillar, the Distortion World entry, the title)
   from their own models, cameras and animations, with no procedural stand-ins. Where a scene used both DS
   screens it is recomposed as one; sub-screen-only parts are left out. The boats take the area light and its material
@@ -1269,7 +1270,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   `PokemonFace.opaque`), and the photo keeps those and what touches them. The case's scatter uses a local LCRNG seeded
   from the contest RNG's state without drawing (the DS uses MTRNG); the judging draws from the contest RNG as the DS
   does. The DS has no keys here: the PC's hand stands in for the stylus (Y jumps to the next item or the Pokémon's
-  head), so replays dress up by keys. Its one screen folds the top screen's clock, theme and count into a line.
+  head), so replays dress up by keys. Its one screen folds the top screen's clock, theme and count into a line
+  on black over the background's hearts and crown, which stood behind the letters.
 - **The acting round** (contest/acting-rules.ts, acting.ts) keeps the decomp's own state (the turn's per-act fields
   and their snapshots) rather than a cleaner model: the pity points compare snapshots taken at different steps, and the
   forced next-turn places wrap in a 2-bit field, so only the same state gives the same results. Its tables (base appeal,

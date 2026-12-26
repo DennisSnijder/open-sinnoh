@@ -247,7 +247,8 @@ export async function createSession(
     drawFade(ctx, frame, fieldScale) {
       const { frontier } = game.scripts.view();
       if (frontier) {
-        screenFade(ctx, game.inBattle() ? null : frontier.fade, { x: frame.x, y: frame.y, width: 256 * frame.scale, height: 192 * frame.scale }, frame.scale);
+        // The room stands in its DS frame, but the black around it is the DS's backdrop: a flash lights it too.
+        screenFade(ctx, game.inBattle() ? null : frontier.fade, { x: 0, y: 0, width: ctx.canvas.width, height: ctx.canvas.height }, frame.scale);
         return;
       }
       screenFade(ctx, ownScreen() ? null : calmFade(game.world.fadeState()), { x: 0, y: 0, width: ctx.canvas.width, height: ctx.canvas.height }, fieldScale);

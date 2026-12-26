@@ -67,6 +67,9 @@ async function dsRect(selector: string, name: string) {
   expect(s.y + s.h, name).toBeLessThanOrEqual(s.vh + 0.5);
 }
 
+/** The radar's hint shows only while the player can use the radar: not over the ways in and out, a screen or a message. */
+const radarHint = () => page.locator('.ui-toast > *').count();
+
 async function field(name: string) {
   await waitForScene(page);
   const stats = await mainCanvasStats(page);
@@ -166,6 +169,7 @@ for (const [file, shots] of Object.entries(FILES)) {
       async screenshot(name: string) {
         await frame();
         await CHECKS[KIND[name] ?? name]!(name);
+        if (name !== 'ug-field') expect(await radarHint(), `${name}: no hint over it`).toBe(0);
         seen.push(name);
         return base.screenshot!(name);
       },

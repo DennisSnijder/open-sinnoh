@@ -3,8 +3,8 @@
  * frame centred on the view at the field's own scale (CSS px per DS px times the pixel ratio), so the sprites stand
  * where the DS draws them over the player. The window band hides the field under the cut-in pattern, its rows those of
  * the DS frame, spanning the view once it reaches both DS edges (it widens from the right edge as on the DS); the
- * pattern and the wind repeat every 256 DS px across it. The Pokémon's front picture, the player and the bird are
- * scaled and turned about their centres.
+ * pattern and the wind repeat every 256 DS px across it. The Pokémon's front picture (it comes from and leaves past the
+ * view's edges, `monX`), the player and the bird are scaled and turned about their centres.
  */
 import { baseNs, type AssetRef, type AssetSource, type FlySceneView, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
@@ -12,6 +12,19 @@ import type { Id } from '@opensinnoh/core';
 const W = 256;
 const H = 192;
 const PICTURE = 80;
+/** Where the cut-in's Pokémon waits (HMCutIn's 256 + 40), stops short of the middle, stands, and is gone (−40), DS px. */
+const MON = { wait: W + PICTURE / 2, stop: 192, middle: W / 2, gone: -PICTURE / 2 };
+
+/**
+ * The cut-in Pokémon's x in a view `width` DS px wide: the DS has it wait and leave just past its screen's edges, which a wide
+ * view shows, so its ways in and out reach the view's own edges in the same ticks. Between its two stops it moves as on the DS.
+ */
+export function monX(x: number, width: number): number {
+  const beyond = Math.max(0, (width - W) / 2);
+  if (x > MON.stop) return x + (beyond * (x - MON.stop)) / (MON.wait - MON.stop);
+  if (x < MON.middle) return x - (beyond * (MON.middle - x)) / (MON.middle - MON.gone);
+  return x;
+}
 
 export function createFlyDrawer(assets: AssetSource, registries: () => Registries) {
   const images = new Map<AssetRef, ImageBitmap | null>();
@@ -88,7 +101,7 @@ export function createFlyDrawer(assets: AssetSource, registries: () => Registrie
       const img = form ? image(fly.mon.shiny ? form.shinyAtlas : form.atlas) : null;
       if (form && img) {
         const face = (fly.mon.female && form.frontFemale) || form.front;
-        sprite(img, 0, face.y, PICTURE, PICTURE, PICTURE / 2, PICTURE / 2, { x: fly.mon.x, y: fly.mon.y, scale: 1, rotation: 0 });
+        sprite(img, 0, face.y, PICTURE, PICTURE, PICTURE / 2, PICTURE / 2, { x: monX(fly.mon.x, cw / k), y: fly.mon.y, scale: 1, rotation: 0 });
       }
     }
     const cell = (path: string, index: number, at: { x: number; y: number; scale: number; rotation: number }) => {

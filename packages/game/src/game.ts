@@ -540,6 +540,13 @@ export function createGame(options: GameOptions): Game {
     // A lift or a waterfall between the Distortion World's floors shows no name (FieldMap_ChangeZoneDistortionWorld).
     const floor = before && registries.distortionRooms.get(before.zone);
     if (floor && (floor.next === now.zone || floor.previous === now.zone)) return now.loads;
+    // The ways into and out of the Underground ask for none either: the DS does so only in its warp and fly transitions
+    // (FieldSystem_RequestLocationName), not in FieldTask_MapChangeToUnderground and _FromUnderground.
+    const under = newGameRecord(registries).underground?.zone;
+    if (under && (now.zone === under || before?.zone === under)) {
+      popup.hide();
+      return now.loads;
+    }
     if (before?.loads !== now.loads) popup.arrived(zoneOf(now.zone));
     else if (before.zone !== now.zone) popup.crossed(zoneOf(before.zone), zoneOf(now.zone));
     return now.loads;

@@ -64,6 +64,8 @@ until app ug-menu
 +1 screenshot ug-menu
 +0 tap entry:5
 until printed
+# The menu goes before its question (UndergroundMenu_EraseCurrentMenu).
++0 assert state app.entries null
 +1 tap yes
 until state player.zone "platinum:MAP_HEADER_ETERNA_CITY"
 until idle

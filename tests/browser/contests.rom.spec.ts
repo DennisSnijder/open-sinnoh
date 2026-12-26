@@ -64,8 +64,9 @@ async function board(name: string, heading = true, frames: boolean | 'none' = tr
   // The screen's slide-in (ui.css ui-in, 160 ms) ends first.
   await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => (a as CSSAnimation).animationName?.startsWith('ui-in')).map((a) => a.finished)));
   const s = await page.evaluate(() => {
-    const r = document.querySelector('.contest-board')!.getBoundingClientRect();
-    return { x: r.x, y: r.y, w: r.width, h: r.height, vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio };
+    const el = document.querySelector<HTMLElement>('.contest-board')!;
+    const [r, room] = [el.getBoundingClientRect(), el.offsetParent!.getBoundingClientRect()];
+    return { x: r.x, y: r.y, w: r.width, h: r.height, vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio, above: r.y - room.y, below: room.bottom - r.bottom };
   });
   const k = s.w / 256;
   expect(s.h, name).toBeCloseTo(192 * k, 0);
@@ -73,6 +74,8 @@ async function board(name: string, heading = true, frames: boolean | 'none' = tr
   expect(s.x, name).toBeGreaterThanOrEqual(-0.5);
   expect(s.x + s.w, name).toBeLessThanOrEqual(s.vw + 0.5);
   expect(s.y + s.h, name).toBeLessThanOrEqual(s.vh + 0.5);
+  // A screen of its own: in the middle of its room, not at the field windows' place at the bottom.
+  expect(Math.abs(s.above - s.below), name).toBeLessThanOrEqual(2);
   if (frames === true) expect(await page.locator('.contest-board .rom-frame').count(), name).toBeGreaterThan(0);
   else if (frames === false) expect(await page.locator('.contest-board .px, .contest-board .contest-canvas-boxes canvas').count(), name).toBeGreaterThan(0);
   if (heading) expect(await page.locator('.contest-heading .px, .contest-heading canvas').count(), name).toBeGreaterThan(0);
@@ -91,6 +94,9 @@ async function canvasPixel(x: number, y: number): Promise<number[]> {
   );
   return page.evaluate(([px, py]) => [...document.querySelector<HTMLCanvasElement>('.contest-board .contest-canvas')!.getContext('2d')!.getImageData(px!, py!, 1, 1).data], [x, y]);
 }
+
+/** The canvas's lit pixels in the dress-up's top line (DS rows 0–15). */
+const strip = () => page.evaluate(() => [...document.querySelector<HTMLCanvasElement>('.contest-board .contest-canvas')!.getContext('2d')!.getImageData(0, 0, 256, 16).data].filter((c, i) => i % 4 !== 3 && c > 0).length);
 
 /** Drags with the mouse (desktop) or a finger (phone) from DS (x0, y0) to (x1, y1) on the contest board, a few ticks per step. */
 async function dragOnBoard([x0, y0]: [number, number], [x1, y1]: [number, number]) {
@@ -168,7 +174,9 @@ const CHECKS: Record<string, (name: string) => Promise<void>> = {
     expect(v?.dress?.placed, name).toBe(1);
     await page.waitForSelector('.contest-board.contest-visual[data-phase="dress"] .contest-dress-line', { timeout: 20_000 });
     await board(name, false, false);
-    expect((await canvasPixel(64, 4)).slice(0, 3).some((c) => c > 100), name).toBe(true);
+    expect((await canvasPixel(4, 100)).slice(0, 3).some((c) => c > 40), name).toBe(true);
+    // The top line stands on black, clear of the background's hearts and crown.
+    expect(await strip(), name).toBe(0);
     // A second White Fluff, from the case to the stage's corner (away from Staravia), by the pointer.
     const tables = (registries.newGame.get('platinum:NEW_GAME' as Id) as NewGame).contests!;
     const item = v!.dress!.items.find((i) => i.kind === 'accessory' && i.x < 120)!;

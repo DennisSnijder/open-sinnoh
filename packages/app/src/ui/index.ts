@@ -47,6 +47,8 @@ const FIRST_MINUTES = 10;
 /** How long a new player stands before the arrow keys are named, and plays on before the menu's key is (ticks). */
 const WALK_AFTER = 90;
 const MENU_AFTER = 600;
+/** How long nothing goes on in the Underground before the radar's button is named: past the way down's last 30 ticks and the gap between two messages. */
+const RADAR_AFTER = 45;
 
 export interface UiDeps {
   /** The #game element; the UI adds its own layer. */
@@ -455,8 +457,10 @@ export function mountUi(deps: UiDeps): InGameUi {
   let signHinted = false;
   let signing = false;
   let radarHinted = false;
+  let radarFree = 0;
+  let radarToast: Element | null = null;
   let watchHinted = false;
-  const hints = (game: Game, view: AppView | null) => {
+  const hints = (game: Game, view: AppView | null, frame: InputFrame) => {
     const back = view?.app === 'trainer-card' && view.side === 'back';
     if (back && !view.signing && !signHinted) {
       signHinted = true;
@@ -467,9 +471,16 @@ export function mountUi(deps: UiDeps): InGameUi {
     signing = view?.app === 'trainer-card' && !!view.signing;
     if (!back) signHinted = false;
     const underground = !!game.world.undergroundView();
-    if (underground && !view && !radarHinted && !scriptBusy(game)) {
+    // Only while the player can use it: not over the way down, a message, the menu or the digging. Cut short there, it comes back.
+    radarFree = underground && !view && !scriptBusy(game) && !game.world.undergroundTransition() ? radarFree + 1 : 0;
+    const pinged = radarFree > 0 && frame.pressed.includes('r');
+    if (radarToast?.isConnected && (!radarFree || pinged)) {
+      radarToast.remove();
+      radarHinted = pinged;
+    } else if (radarFree >= RADAR_AFTER && !radarHinted) {
       radarHinted = true;
       api.toast(S.game.radarHint(controls.buttonName('r')), HINT_MS);
+      radarToast = toast.firstElementChild;
     }
     if (!underground) radarHinted = false;
     // A finger needs no telling that its screen is touched.
@@ -506,7 +517,7 @@ export function mountUi(deps: UiDeps): InGameUi {
       const game = deps.game();
       if (poketch.shown && (scriptBusy(game) || game.app() || !game.poketch())) poketch.show(false);
       const view = game.app();
-      hints(game, view);
+      hints(game, view, frame);
       keyHints(game, view, frame);
       if (view?.app === 'trainer-card') pen.input(frame, view);
       frame = cardTurn(frame, view);
