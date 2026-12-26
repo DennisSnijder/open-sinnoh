@@ -10,6 +10,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import type { GameSnapshot } from '@opensinnoh/contracts';
 import { waitForScene } from '../../packages/cli/src/browser.ts';
 import { spawnPoint } from '../../packages/cli/src/sweep.ts';
+import { inWebKit } from './engine.ts';
 import { romContext, resetRomDevice } from './rom-context.ts';
 
 const ROM = process.env.OPENSINNOH_NDS_ROM;
@@ -69,6 +70,7 @@ for (const name of ZONES) {
 
 test('loads free the last scene: GL objects and the heap stay level over round trips', async () => {
   test.setTimeout(600_000);
+  test.skip(inWebKit(page), 'heap snapshots are Chromium only');
   const cdp = await context.newCDPSession(page);
   /**
    * The live objects' size in MB: a heap snapshot (which collects first), every node but compiled code. The used heap

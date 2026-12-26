@@ -9,6 +9,7 @@
  * (original art only: this screen shows before any ROM exists).
  */
 import { devices, expect, test, type Page } from '@playwright/test';
+import { tabKey } from './engine.ts';
 import { fakeImports, fakeImportWorker, fakeRom, importDone, importProgress, sendImport } from './fake-import.ts';
 import { settle } from './settle.ts';
 
@@ -100,10 +101,10 @@ for (const v of VIEWPORTS) {
     await page.screenshot({ path: `${SHOTS}/${v.name}-picker.png` });
 
     // Keyboard: Tab reaches the file input and the drop box shows focus.
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(tabKey(page));
     await expect(page.locator('#rom-input')).toBeFocused();
     expect(await page.locator('#drop').evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(tabKey(page));
     await expect(page.locator('#addon-input')).toBeFocused();
     expect(await page.locator('#johto-add').evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
 
@@ -172,7 +173,7 @@ for (const v of VIEWPORTS) {
     if (v.mobile) for (const b of await wizard.locator('.os-pick button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     // By key: one stop a row, on its chosen value; left and right pick.
     await wizard.getByRole('button', { name: 'Subtle' }).focus();
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(tabKey(page));
     await expect(wizard.getByRole('button', { name: 'Original' })).toBeFocused();
     await page.keyboard.press('ArrowRight');
     expect(await chosen()).toEqual(['Fast', 'Subtle', 'Modern']);

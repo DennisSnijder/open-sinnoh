@@ -8,6 +8,9 @@ interface Point {
   y: number;
 }
 
+/** The key that goes to the next control. Safari's Tab stops at text fields alone unless its setting says otherwise. */
+export const tabKey = (page: Page): string => (inWebKit(page) ? 'Alt+Tab' : 'Tab');
+
 /** One finger held on the page: a real touch in Chromium; in WebKit, which Playwright gives taps only, the pointer events of a mouse. */
 export async function finger(page: Page): Promise<{ down(at: Point): Promise<void>; move(to: Point): Promise<void>; up(): Promise<void> }> {
   if (inWebKit(page)) {

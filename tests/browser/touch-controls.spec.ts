@@ -5,6 +5,7 @@
  * test-artifacts/touch-controls.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { inWebKit } from './engine.ts';
 import { press, skipSetup } from './intro.ts';
 import { expectGameSurface, pageScale, rapidTaps, recordTouches, selection, takeTouches, touchStyles } from './touch-guards.ts';
 
@@ -251,6 +252,7 @@ test.describe('iPhone touch', () => {
   });
 
   test('a thumb slides round the d-pad without lifting, beside a held button', async ({ page }) => {
+    test.skip(inWebKit(page), 'two fingers');
     await page.goto('/?packs=fixture&replay');
     await page.waitForFunction(() => window.openSinnohGame?.ready === true);
     const pad = (await page.locator('#dpad').boundingBox())!;

@@ -66,6 +66,8 @@ What Playwright's WebKit cannot do, and `tests/browser/engine.ts` stands in for:
 - `fileChooser(page)`, not `page.waitForEvent('filechooser')`: it does not report the dialog of `showPicker()`.
 - A page closed by Playwright gets no `pagehide`.
 
+Safari's own habit: `tabKey(page)`, not `'Tab'`, goes to the next control (its Tab stops at text fields alone).
+
 ## Writing a spec that is quick
 
 Most of a spec's time is waiting for the page. These keep what is tested the same and drop the wait:
