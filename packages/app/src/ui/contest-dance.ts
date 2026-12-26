@@ -27,8 +27,8 @@ type Img = HTMLImageElement;
 /** The DS screen. */
 const W = 256;
 const H = 192;
-/** ov17_0223E380: the banner's window (27 × 2 tiles from (2, 11)) with its frame; the message window with its frame. */
-const BANNER = { w: 232, h: 32, middle: 96 };
+/** ov17_0223E380: the banner's window (27 × 2 tiles from (2, 11)) in the message box's frame (2 tiles left of it, 3 right); the message window with its frame. */
+const BANNER = { w: 256, h: 32, middle: 96 };
 const MESSAGE = { w: 256, h: 48 };
 /** ov17_022498F4: the labels' centre on their button's cell. */
 const LABEL = { x: 40, y: 24 };
@@ -401,8 +401,9 @@ class DanceScene {
     if (v.banner) {
       const b = messageBox(talk, { text: v.banner, waiting: false });
       b.classList.add('ds-scene-message', 'dance-banner');
-      // Over the dancers' middle: from the message box's place to theirs.
-      const x = (l.stage.x + 128 * l.stage.k - l.line.x - 128 * l.line.k) / l.text + (MESSAGE.w - BANNER.w) / 2;
+      // Over the dancers' middle, inside the view: from the message box's place to theirs.
+      const talkX = l.line.x + 128 * l.line.k - (MESSAGE.w / 2) * l.text;
+      const x = (Math.max(0, l.stage.x + 128 * l.stage.k - (BANNER.w / 2) * l.text) - talkX) / l.text;
       const y = (l.stage.y + BANNER.middle * l.stage.k - l.line.bottom) / l.text + MESSAGE.h - BANNER.h / 2;
       place(b, { x, y, w: BANNER.w, h: BANNER.h });
       parts.push(b);

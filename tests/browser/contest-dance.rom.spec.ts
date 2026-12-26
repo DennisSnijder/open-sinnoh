@@ -141,9 +141,40 @@ test('sys-contest-practice-dance in the app: the steps by keys, mouse and touch,
   const base = pageDriver(page, SHOTS, `${project}-dance`);
   const seen: string[] = [];
   let steps = 0;
-  const onPad = async () => (await page.locator('.contest-dance-scene .dance-pad.shown').count()) > 0;
+  let banners = 0;
+  /** The instruction banner: one line of text, inside its box and the view. */
+  const banner = async () => {
+    await frame();
+    const s = await page.evaluate(() => {
+      const rect = (e: Element) => (({ left, top, right, bottom }) => ({ left, top, right, bottom }))(e.getBoundingClientRect());
+      const box = document.querySelector('.dance-banner')!;
+      return { box: rect(box), view: rect(document.querySelector('.contest-dance-scene')!), lines: [...box.querySelectorAll('canvas')].map(rect) };
+    });
+    expect(s.lines.length, 'banner').toBeGreaterThan(0);
+    for (const l of s.lines) {
+      expect(l.right, 'banner').toBeLessThanOrEqual(s.box.right + 0.5);
+      expect(l.bottom, 'banner').toBeLessThanOrEqual(s.box.bottom + 0.5);
+    }
+    expect(s.box.left, 'banner').toBeGreaterThanOrEqual(s.view.left - 0.5);
+    expect(s.box.right, 'banner').toBeLessThanOrEqual(s.view.right + 0.5);
+    banners++;
+  };
+  const onPad = async () => {
+    // The pad shows with the frame after its tick.
+    await frame();
+    return (await page.locator('.contest-dance-scene .dance-pad.shown').count()) > 0;
+  };
   const driver = {
     ...base,
+    async advance(n: number) {
+      // The backup steps' long wait: the lead's banner comes up in it.
+      if (seen.at(-1) === 'dance-backup' && !banners)
+        for (; n > 0 && !banners; n -= Math.min(n, 10)) {
+          await base.advance(Math.min(n, 10));
+          if ((await dance())?.banner) await banner();
+        }
+      if (n > 0) await base.advance(n);
+    },
     async press(b: Button) {
       if (STEP[b] === undefined || !(await onPad())) return base.press(b);
       steps++;
@@ -184,6 +215,7 @@ test('sys-contest-practice-dance in the app: the steps by keys, mouse and touch,
   expect(result.ok).toBe(true);
   expect(seen).toEqual(['dance-intro', 'dance-backup', 'dance-lead']);
   expect(steps).toBe(6);
+  expect(banners).toBe(1);
   expect(errors).toEqual([]);
   // The view the replay ended on is the field again.
   expect(((await page.evaluate(() => window.openSinnohGame!.snapshot().app)) as ContestView | null)?.app ?? null).not.toBe('contest');
