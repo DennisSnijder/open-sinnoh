@@ -239,8 +239,11 @@ void main() {
 #ifdef MIRROR
   if (level && (water > 0 || pool > 0.0)) {
     // Ripples in whole world units, so the mirror picture breaks into pixels; the sea's are the tallest, a pond's faint.
-    // A pond's mirror is its surface, over the bed the depth holds.
-    if (water == 4) p -= v * (${BED_DEPTH.toFixed(1)} / max(0.2, -v.y));
+    // A pond's mirror is its surface, over the bed the depth holds: at the player's feet, if those are about as high.
+    if (water == 4) {
+      float over = uTarget.y - p.y;
+      p -= v * ((over > 12.0 && over < 36.0 ? over : ${BED_DEPTH.toFixed(1)}) / max(0.2, -v.y));
+    }
     vec3 swell = water == 1 ? vec3(0.03, 0.022, 1.7) : water == 2 ? vec3(0.022, 0.016, 2.6) : vec3(0.007, 0.005, 0.8);
     vec3 normal = normalize(vec3(
       (sin(art.y * 0.55 + uTime * swell.z) + sin(art.y * 0.23 - uTime * swell.z * 0.65 + art.x * 0.09)) * swell.x,

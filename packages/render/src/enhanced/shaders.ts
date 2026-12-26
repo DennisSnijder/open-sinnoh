@@ -124,6 +124,7 @@ export const GRADE_SHADER = {
     uSat: { value: 1 },
     uContrast: { value: 1 },
     uExposure: { value: 1 },
+    uCalm: { value: 0 },
     uVignette: { value: 0 },
     uSunset: { value: new THREE.Vector3(1, 1, 1) },
     uSunsetAmt: { value: 0 },
@@ -136,6 +137,7 @@ uniform vec3 uLift;
 uniform float uSat;
 uniform float uContrast;
 uniform float uExposure;
+uniform float uCalm;
 uniform float uVignette;
 uniform vec3 uSunset;
 uniform float uSunsetAmt;
@@ -145,7 +147,10 @@ void main() {
   vec3 c = base.rgb * uExposure * uGain;
   float l = dot(c, vec3(0.299, 0.587, 0.114));
   c = mix(vec3(l), c, uSat);
-  c = (c - 0.5) * uContrast + 0.5;
+  c = clamp((c - 0.5) * uContrast + 0.5, 0.0, 1.0);
+  float top = max(c.r, max(c.g, c.b));
+  float calm = uCalm * (top - min(c.r, min(c.g, c.b))) * smoothstep(0.6, 1.0, top);
+  c = mix(c, vec3(dot(c, vec3(0.299, 0.587, 0.114))), 0.16 * calm) * (1.0 - 0.1 * calm);
   c += uLift * (1.0 - c);
   c = mix(c, c * uSunset, uSunsetAmt * (0.45 + 0.55 * vUv.y));
   float v = smoothstep(0.95, 0.3, length((vUv - 0.5) * vec2(1.0, 0.85)) * 1.15);

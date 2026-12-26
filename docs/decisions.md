@@ -626,6 +626,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   depth is that of a plane 1 unit under the character's ground, not the quad's own: the quad reaches past a shallow
   puddle bed (Pastoria City, Route 212: 16 units deep), which would hide all but the feet where the DS shows the
   whole reflection. The opaque ground in front still hides them outside the water of the reflective tiles.
+  The angled and the photo camera move the quad so that it still starts at the feet (water.ts `REFLECTION`).
+- **A material's program key is read when it is wrapped** (composite.ts `fieldOutputs`): three's default key is the text
+  of `onBeforeCompile`, the same wrapper for every field material. Read later, the first plain sprite of a session (a
+  '!') gave the reflections its program, and puddles showed their feet only.
+- **The enhanced looks calm midday's colours** (`Grade.calm`): the DS's noon light takes lawns to full green, so by day
+  the grading adds no brightness or saturation and takes a little from texels that are both bright and strong.
 - **Flat field effect models** are lifted to 0.5 units over the ground, except the berry soil, the mounds and the exit mats' arrow, which keep their DS
   heights (2 to 3 units): the map draws berry plots 0.5 units up, and the soil at that height fought the plot for depth.
 - **Texture cards rest on the map:** a leaning single-quad prop is moved along the DS view direction

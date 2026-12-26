@@ -153,6 +153,9 @@ export function fieldOutputs<M extends THREE.Material>(material: M, out: FieldOu
   // Kept in userData so a clone (which drops onBeforeCompile) can be given the same outputs.
   material.userData.fieldOutput = out;
   const before = material.onBeforeCompile.bind(material);
+  // Read now: three's default key is the text of `onBeforeCompile`, which is the function below for every material from
+  // here on. Read later, a '!' drawn first gave the water's reflections its program, without their depth.
+  const key = material.customProgramCacheKey();
   material.onBeforeCompile = (shader, renderer) => {
     before(shader, renderer);
     shader.uniforms.uFieldId = { value: out.actor ? ACTOR_FIELD_ID : new THREE.Vector4(out.polygonId / 63, material.transparent ? 0 : (out.water ?? 0) * WATER_STEP, 0, material.transparent || !out.fog ? 0 : 1) };
@@ -169,8 +172,7 @@ export function fieldOutputs<M extends THREE.Material>(material: M, out: FieldOu
       .replace('void main() {', `layout(location = 1) out highp vec4 pc_fragField;\nuniform vec4 uFieldId;\n${out.cutaway ? 'uniform vec4 uCutaway;\nuniform float uCutawayPixel;\n' : ''}void main() {${out.cutaway ? CUTAWAY_GLSL : ''}`)
       .replace(/}\s*$/, `\tpc_fragField = uFieldId;\n${out.cutaway ? CUTAWAY_RIM_GLSL : ''}}\n`);
   };
-  const key = material.customProgramCacheKey.bind(material);
-  material.customProgramCacheKey = () => `${key()}|field${out.texels ? `|${out.texels}` : ''}${out.cutaway ? '|cutaway' : ''}${out.water === WATER.bed ? '|bed' : ''}`;
+  material.customProgramCacheKey = () => `${key}|field${out.texels ? `|${out.texels}` : ''}${out.cutaway ? '|cutaway' : ''}${out.water === WATER.bed ? '|bed' : ''}`;
   return material;
 }
 

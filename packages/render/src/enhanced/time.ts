@@ -79,6 +79,8 @@ export interface Grade {
   saturation: number;
   contrast: number;
   exposure: number;
+  /** How far colours both bright and strong are calmed: the DS's own noon light already takes its lawns to full green. */
+  calm: number;
   vignette: number;
   sunset: [number, number, number];
   sunsetAmount: number;
@@ -90,16 +92,16 @@ export interface Grade {
  * orange then, and a second coat turned paths into orange paint and snow into sand.
  */
 export function gradeAt(hour: number, on: boolean, sun: boolean): Grade {
-  if (!on && !sun) return { gain: [1, 1, 1], lift: [0, 0, 0], saturation: 1, contrast: 1, exposure: 1, vignette: 0, sunset: [1, 1, 1], sunsetAmount: 0 };
+  if (!on && !sun) return { gain: [1, 1, 1], lift: [0, 0, 0], saturation: 1, contrast: 1, exposure: 1, calm: 0, vignette: 0, sunset: [1, 1, 1], sunsetAmount: 0 };
   const [temp, sat, contrast, exposure, vignette, lift] = on
     ? curve(
         [
           [0, -0.55, 0.82, 1.06, 1.04, 0.42, 0.05],
           [4.5, -0.45, 0.85, 1.05, 1.02, 0.4, 0.04],
-          [6.3, 0.16, 1.03, 1.04, 1.02, 0.3, 0],
-          [9, 0.06, 1.06, 1.05, 1.02, 0.22, 0],
-          [14, 0.02, 1.07, 1.05, 1.02, 0.22, 0],
-          [16.5, 0.1, 1.06, 1.05, 1.02, 0.26, 0],
+          [6.3, 0.16, 1.02, 1.04, 1.01, 0.3, 0],
+          [9, 0.06, 1, 1.03, 1, 0.22, 0],
+          [14, 0.02, 1, 1.03, 1, 0.22, 0],
+          [16.5, 0.1, 1.02, 1.04, 1, 0.26, 0],
           [18.3, 0.16, 1.04, 1.06, 1.0, 0.34, 0],
           [20.2, -0.4, 0.88, 1.06, 1.04, 0.42, 0.05],
         ],
@@ -113,6 +115,7 @@ export function gradeAt(hour: number, on: boolean, sun: boolean): Grade {
     saturation: sat!,
     contrast: contrast!,
     exposure: exposure!,
+    calm: on ? 1 - nightAt(hour) : 0,
     vignette: vignette!,
     sunset: [1.18, 0.86, 0.68],
     sunsetAmount: sun ? g * 0.16 : 0,

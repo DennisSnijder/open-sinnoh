@@ -5,6 +5,7 @@ import { TILE, type ActorView, type FieldView, type MapGrid, type Vec3 } from '@
 import { disposeGeometries, disposeTree, type AssetCache } from './assets.ts';
 import { meshesOf } from './lit.ts';
 import type { CutawaySprite } from './cutaway.ts';
+import { REFLECTION } from './water.ts';
 import { billboardMaterial, feetOnGround, type Footing, footings, reflectionMaterial, slopeDepthLift, type Upright, uprightAt } from './billboard.ts';
 import { DEG } from './camera.ts';
 import { ceilingsFor, type Ceiling } from './ceilings.ts';
@@ -41,7 +42,7 @@ const NO_SHADOW = /^(TALL_GRASS|VERY_TALL_GRASS|WATER_RIVER|WATER_SEA|WATERFALL|
  * (16 under river water), with an x-scale wobble of ±1/8 over 32 ticks on river water and splashing puddles. The
  * quad's own depth would put most of it behind a shallow water bed (Pastoria City's and Route 212's puddles lie 16
  * units deep) where the DS shows the whole reflection, so its fragments take the depth of a plane `REFLECTION_PLANE`
- * under the character's ground instead: the opaque ground in front hides it, and it shows through the water of the
+ * under the character's ground instead (the angled and the photo camera move it: water.ts REFLECTION): the opaque ground in front hides it, and it shows through the water of the
  * reflective tiles down to their bed.
  */
 const REFLECTS: Record<string, { wobble: boolean; depth: number }> = {
@@ -50,7 +51,6 @@ const REFLECTS: Record<string, { wobble: boolean; depth: number }> = {
   REFLECTIVE: { wobble: false, depth: 12 },
   PUDDLE_NO_SPLASHING: { wobble: false, depth: 12 },
 };
-const REFLECTION_Z = -7;
 /** How far under the character's ground the reflection's depth plane lies. */
 const REFLECTION_PLANE = 1;
 /**
@@ -685,7 +685,7 @@ export class Actors {
     if (!reflects) return;
     const t = this.field.state.tick % 32;
     const sx = reflects.wobble ? 0.875 + (t < 16 ? t : 32 - t) / 64 : 1;
-    a.reflection.position.set(p.x, p.y - reflects.depth, p.z + REFLECTION_Z);
+    a.reflection.position.set(p.x + REFLECTION.x, p.y - reflects.depth - REFLECTION.lower, p.z + REFLECTION.z);
     (a.reflection.userData.groundY as { value: number }).value = p.y - REFLECTION_PLANE;
     a.reflection.scale.set(a.record.frameSize * sx, a.record.frameSize, 1);
     const map = a.reflection.material.map!;
