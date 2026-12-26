@@ -9,7 +9,7 @@ import { checkReferences, createGame, loadGamePacks, type Game } from '@opensinn
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { modHints } from '../../packages/cli/src/hints.ts';
+import { engineHint, modHints } from '../../packages/cli/src/hints.ts';
 import { readPack } from '../../packages/game/test/packs.ts';
 import { momentMod } from '../fixtures/moment-mod.ts';
 
@@ -162,6 +162,17 @@ describe('the checks', () => {
 
   it('a script that names a weather there is none of', () => {
     expect(problems((mod) => (weathers(mod)[0]!.id = m('GALE')))).toEqual([`label ${m('Storm')} #0 opensinnoh_set_weather: unknown weathers ${m('STORM')}`]);
+  });
+
+  it('an engine that lets in an OpenSinnoh without these is warned of', () => {
+    const said = (edit: (mod: PackData) => void) => engineHint(skyMod(edit)).map((d) => `${d.location}: ${d.message}`);
+    const engine = (range: string, edit: (mod: PackData) => void = () => {}) => (mod: PackData) => ((mod.manifest.engine = range), edit(mod));
+    const needs = 'needs mod API 1.2.0, and pack.json lets in older versions (engine ^1.0.0): write "engine": "^1.2.0"';
+    const none = (mod: PackData) => ((mod.registries.flags = []), (mod.registries.weathers = []), (mod.registries.matrices = []));
+    expect(said(engine('^1.2.0'))).toEqual([]);
+    expect(said(engine('^1.0.0', (mod) => (mod.registries.flags = [{ id: m('FLAG_TODAY'), initial: false, scope: 'saved', daily: true }] as never)))).toEqual([`flags ${m('FLAG_TODAY')}: a daily flag ${needs}`]);
+    expect(said(engine('^1.0.0', none))).toEqual([expect.stringContaining(`opensinnoh_set_weather ${needs}`)]);
+    expect(said(engine('^1.0.0', (mod) => (none(mod), (mod.scripts.labels = {}))))).toEqual([]);
   });
 
   it('a clock that changes the ground is warned of', () => {
