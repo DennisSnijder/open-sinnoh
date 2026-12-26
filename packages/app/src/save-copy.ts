@@ -63,7 +63,7 @@ export function createSaveCopy(deps: { store: Pick<IndexedDbSaveStore, 'get' | '
       await store.change({ [slot]: save });
     } catch (e) {
       if (!(e instanceof SaveStorageFullError)) throw e;
-      console.warn(`the save from before the mods changed is not kept: ${e.message}`);
+      console.warn(`the save that was here before is not kept: ${e.message}`);
       return false;
     }
     return true;

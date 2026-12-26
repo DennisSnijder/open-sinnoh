@@ -2,7 +2,8 @@
  * One tab plays at a time: two on one save overwrite each other's, and an import in one takes the files away from under
  * the other. The page that starts the imported game (or shows the ROM page) holds a Web Lock for as long as it lives; the
  * browser frees it when the page closes, reloads or crashes. Another page that finds it held shows a plain screen first,
- * whose Play here takes the lock over, whatever state the other page is in; that one writes the player's place, reloads and shows the screen itself.
+ * whose Play here takes the lock over, whatever state the other page is in; that one writes the
+ * player's place, reloads and shows the screen itself.
  */
 import { button, h, snapPixels, titleTab } from '@opensinnoh/ui';
 import { S } from './strings/index.ts';

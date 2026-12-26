@@ -3,9 +3,9 @@
  * the page hides or goes away the game is kept in its own save slot, next to the real save the in-game SAVE writes, and
  * about once a minute while it is played (a killed tab says nothing). The next CONTINUE loads it when it is newer than
  * the save (more play ticks; a new game's beside an older adventure's save: the one written last), and it stays in its
- * slot until this run writes its own: a phone can kill the tab while the place loads. It is the game's state at the hide when the field can be saved then
- * (idle, no menu, no battle), else the last idle moment, which is checked every IDLE_EVERY ticks. Changeable in Options
- * (DATA): `lantern-nds:suspend`, on by default. Never in replays.
+ * slot until this run writes its own: a phone can kill the tab while the place loads. It is the game's state at the
+ * hide when the field can be saved then (idle, no menu, no battle), else the last idle moment, which is checked every
+ * IDLE_EVERY ticks. Changeable in Options (DATA): `lantern-nds:suspend`, on by default. Never in replays.
  *
  * A crash keeps the place too, but a place that crashes again must not come between the player and the save. So a crash
  * never replaces a point this run already wrote (it is up to a minute old, a moment the game got past), and when the
@@ -24,7 +24,6 @@ const IDLE_EVERY = 90;
 const MINUTE = 1800;
 /** Set by a crash, cleared once the game has run for a MINUTE. */
 const CRASHED_KEY = 'lantern-nds:suspend-crashed';
-
 /** Set while the point loads: still there at the next start, the tab was gone before the game's first idle moment. */
 const LOADING_KEY = 'lantern-nds:suspend-loading';
 
@@ -169,8 +168,8 @@ export function createSuspend(deps: SuspendDeps) {
     },
     /**
      * What CONTINUE loads: the suspend point's JSON when it is newer than the save (`pointWins`), else the save's;
-     * undefined when there is neither. A point the tab did not survive loading twice, or a damaged one, goes aside; one the player can still use (a mod to turn
-     * on, a newer version) stays picked, and its load says so.
+     * undefined when there is neither. A point the tab did not survive loading twice, or a damaged one, goes aside; one
+     * the player can still use (a mod to turn on, a newer version) stays picked, and its load says so.
      */
     async pick(save: string | undefined): Promise<string | undefined> {
       const point = await deps.store.get(deps.slot);

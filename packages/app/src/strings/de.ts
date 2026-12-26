@@ -238,7 +238,7 @@ export const DE: Strings = {
     notBrought: 'Nicht übernommen',
     dropped: {
       place: () => 'Der Ort, an dem du gesichert hast: Du startest vor dem letzten Pokémon-Center',
-      copy: () => 'Vielleicht dein neuester Spielstand: Ein Teil der Datei ist beschädigt, dies kann der davor sein',
+      copy: () => 'Vielleicht dein neuester Spielstand: Ein Teil der Datei fehlt oder ist beschädigt, dies kann der davor sein',
       mixedCopies: () => 'Ein Teil der Datei ist beschädigt: Deine PC-Boxen können älter oder neuer sein als dein Team, ein Pokémon kann also fehlen oder doppelt da sein',
       badEggs: (n) => `${n} ${n === 1 ? 'beschädigtes' : 'beschädigte'} Pokémon`,
       unknown: (n) => `${n} ${n === 1 ? 'Eintrag, den' : 'Einträge, die'} dieses Spiel nicht kennt`,

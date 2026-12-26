@@ -11,7 +11,7 @@
  * - Options › Data's re-import works when the game started from the stored import, before the ROM screen was ever built
  *   (the Sentry issue "Cannot set properties of null" in clearRomError);
  * - an import from an older importer (an engine update) shows the same notice, asks no setup again, and the save
- *   made before it is untouched and CONTINUE loads it.
+ *   made before it is untouched and CONTINUE loads it; clearing the imported game in Options leaves it too.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { IMPORTER_VERSION } from '../../packages/app/src/importer.ts';
@@ -19,7 +19,7 @@ import { romSha1 } from '../rom.ts';
 import type { ImportMeta } from '../../packages/app/src/store.ts';
 import { fakeImportWorker, fakeRom, importDoneAs, importStarted } from './fake-import.ts';
 import { fastTitle, skipSetup } from './intro.ts';
-import { saveSlot } from './save.ts';
+import { openOptionsData, saveSlot } from './save.ts';
 import { seedRomImport } from './seed.ts';
 import { appStrings } from './words.ts';
 
@@ -214,5 +214,14 @@ test('an engine update re-imports the ROM: the notice, no setup again, and the s
   await page.locator('.tm-continue').click();
   await expect(page.locator('#title')).toHaveCount(0, { timeout: 60_000 });
   await page.waitForFunction(() => window.openSinnohApp?.game.state.player.zone === 'platinum:MAP_HEADER_TWINLEAF_TOWN_PLAYER_HOUSE_2F', undefined, { timeout: 60_000 });
+
+  // Clearing the imported game in Options leaves the save, and the place it was left at.
+  await page.waitForFunction(() => window.openSinnohApp!.game.canSave());
+  await openOptionsData(page);
+  await board(page).locator('[data-setting="deleteRom"] .options-value').click();
+  await board(page).locator('[data-tap="settings:answer:yes"]').click();
+  await expect(page.locator('#picker')).toBeVisible({ timeout: 60_000 });
+  expect(await storedImport(page)).toBeUndefined();
+  expect(await storedSave(page)).toEqual(save);
   expect(errors).toEqual([]);
 });

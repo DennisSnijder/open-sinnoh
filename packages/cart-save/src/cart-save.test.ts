@@ -135,6 +135,30 @@ describe('a cartridge save', () => {
     expect(state.boxes.map((b) => b.wallpaper)).toEqual([0, 1, 2, 3]);
   });
 
+  it('brings over Pokémon of other languages, games and events', () => {
+    const w = writer();
+    const guests: CartMon[] = [
+      // Japanese, and Korean from HeartGold: a place only the newer field has.
+      { ...MON, language: 1, nickname: 'ピカチュウ', otName: 'サトシ' },
+      { ...MON, language: 8, nickname: '피카츄', otName: '골드', met: { place: 3002, level: 5, platinumPlace: 126 } },
+      // Out of Pal Park, by link trade, and from an event.
+      { ...MON, met: { place: 55, level: 30 } },
+      { ...MON, met: { place: 2002, level: 1 } },
+      { ...MON, met: { place: 3030, level: 50 } },
+    ];
+    guests.forEach((m, i) => w.box(0, i, m));
+    const { state, dropped } = bring(w.file());
+    expect(state.boxes[0]!.slots.slice(0, 5).map((m) => [m!.language, m!.nickname, m!.otName, m!.met.level, m!.fatefulEncounter])).toEqual([
+      [1, 'ピカチュウ', 'サトシ', 7, true],
+      [8, '피카츄', '골드', 5, true],
+      [2, 'Zündi', 'Mira', 30, true],
+      [2, 'Zündi', 'Mira', 1, true],
+      [2, 'Zündi', 'Mira', 50, true],
+    ]);
+    // These records name none of the places.
+    expect(dropped).toEqual([{ code: 'metPlaces', count: 5 }, { code: 'link', count: 1 }]);
+  });
+
   it('brings over the Pokédex: seen, caught, the genders in the order seen', () => {
     const w = writer();
     const dex = 0x1328;
@@ -300,8 +324,19 @@ describe('which copy', () => {
     expect(name(last.into(old.into(blankFlash(), 0, 8, { writes: 20 }), 1, 8, { writes: 21 }))).toEqual(['Neu', false]);
   });
 
-  it('is found under a DeSmuME footer', () => {
-    expect(name(dsv(last.file()))).toEqual(['Neu', false]);
+  it('is found under a DeSmuME footer, in a padded dump, and after a tool\'s own header', () => {
+    const file = last.file();
+    expect(name(dsv(file))).toEqual(['Neu', false]);
+    for (const [before, after] of [[0, SAVE_SIZE], [500, 0]] as const) {
+      const dump = new Uint8Array(before + SAVE_SIZE + after).fill(before ? 0x41 : 0xff);
+      dump.set(file, before);
+      expect(name(dump)).toEqual(['Neu', false]);
+    }
+  });
+
+  it('is the first one in a dump of half the size, and says it may not be the newest', () => {
+    const half = last.into(old.into(blankFlash(), 0, 8), 1, 9).slice(0, SAVE_SIZE / 2);
+    expect(name(half)).toEqual(['Alt', true]);
   });
 });
 
@@ -313,8 +348,9 @@ describe('a file that cannot be brought over', () => {
     const noise = blankFlash().map((_, i) => (i * 31 + (i >> 8)) & 0xff);
     expect({
       empty: codeOf(new Uint8Array(0)),
-      half: codeOf(writer().file().slice(0, SAVE_SIZE / 2)),
-      long: codeOf(new Uint8Array(SAVE_SIZE + 122)),
+      quarter: codeOf(writer().file().slice(0, SAVE_SIZE / 4)),
+      blankHalf: codeOf(blankFlash().slice(0, SAVE_SIZE / 2)),
+      long: codeOf(new Uint8Array(SAVE_SIZE * 2).map((_, i) => i % 251)),
       diamond: codeOf(otherGame(0xc100)),
       heartgold: codeOf(otherGame(0xf628)),
       noise: codeOf(noise),
@@ -326,7 +362,7 @@ describe('a file that cannot be brought over', () => {
       korean: codeOf(writer().into(blankFlash(), 0, 1, { signature: 0x20070903 })),
       frontier: codeOf(writer().var(0x4104, 0xff).file()),
     }).toEqual({
-      empty: 'size', half: 'size', long: 'size', diamond: 'diamond-pearl', heartgold: 'heartgold', noise: 'not-platinum', unused: 'unused', zeros: 'unused', damaged: 'damaged', cut: 'damaged', german: 'language', korean: 'language', frontier: 'challenge',
+      empty: 'size', quarter: 'size', blankHalf: 'unused', long: 'not-platinum', diamond: 'diamond-pearl', heartgold: 'heartgold', noise: 'not-platinum', unused: 'unused', zeros: 'unused', damaged: 'damaged', cut: 'damaged', german: 'language', korean: 'language', frontier: 'challenge',
     });
   });
 });

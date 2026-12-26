@@ -225,7 +225,7 @@ export const EN = {
     /** What stays behind (`DroppedCode`), with how many. */
     dropped: {
       place: () => 'The place you saved in: you start outside the last Pokémon Center',
-      copy: () => 'Perhaps your newest save: part of the file is damaged, so this can be the one before it',
+      copy: () => 'Perhaps your newest save: part of the file is missing or damaged, so this can be the one before it',
       mixedCopies: () => 'Part of the file is damaged: your PC boxes may be older or newer than your party, so a Pokémon can be missing or there twice',
       badEggs: (n: number) => `${n} damaged Pokémon`,
       unknown: (n: number) => `${n} ${n === 1 ? 'thing' : 'things'} this game does not know`,

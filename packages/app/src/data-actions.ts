@@ -251,7 +251,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
       return S.game.exported;
     },
     async importSave(ask, review, askLoss) {
-      const file = await pickFile('.json,.sav,.dsv,application/json,application/octet-stream');
+      const file = await pickFile('.json,.sav,.dsv,.duc,.srm,.SaveRAM,.bin,application/json,application/octet-stream');
       if (!file) return '';
       if (file.size > MAX_SAVE_FILE) throw new Error(S.game.saveTooLarge);
       const bytes = new Uint8Array(await file.arrayBuffer());
