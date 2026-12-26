@@ -478,17 +478,12 @@ export class BattleScene {
       // The move animation's sprite copies, then its particles, over the battlers and under the healthboxes.
       if (view.anim.curtain) {
         const { top, bottom } = view.anim.curtain;
-        const k = this.scale;
+        const { y, ky } = this.back;
         ctx.fillStyle = '#000';
-        if (this.stage) {
-          const { back } = this.stage;
-          if (top > 0) ctx.fillRect(0, 0, canvas.width, back.y + top * back.ky);
-          // From the stage's floor, as far as it shows over the DS's textbox.
-          ctx.fillRect(0, this.origin.y + (SCENE.height - bottom) * k, canvas.width, bottom * k);
-        } else {
-          ctx.fillRect(this.origin.x, this.origin.y, SCENE.width * k, top * k);
-          ctx.fillRect(this.origin.x, this.origin.y + (SCENE.height - bottom) * k, SCENE.width * k, bottom * k);
-        }
+        if (top > 0) ctx.fillRect(0, 0, canvas.width, y + top * ky);
+        // From the screen's bottom or the stage's floor, as far as it shows over the DS's textbox, and what is under it.
+        const floor = this.origin.y + (SCENE.height - bottom) * this.scale;
+        if (bottom > 0) ctx.fillRect(0, floor, canvas.width, canvas.height - floor);
       }
       for (const c of view.anim.sprites) {
         const b = view.battlers.find((v) => v.battler === c.battler);
