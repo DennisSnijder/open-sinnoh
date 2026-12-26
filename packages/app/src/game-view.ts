@@ -1192,8 +1192,12 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       },
       pickAddon(): boolean {
         // The add-on import path (main.ts): the ROM page's session, then Start playing; the setup goes on after it.
-        const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.nds' });
+        const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.nds,application/octet-stream', hidden: true });
+        // In the page while its dialog is open: Safari can drop one that is not, with the file.
+        document.body.append(input);
+        input.addEventListener('cancel', () => input.remove());
         input.addEventListener('change', () => {
+          input.remove();
           const file = input.files?.[0];
           if (!file) return;
           stored('addon');
