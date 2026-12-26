@@ -224,7 +224,7 @@ export class Chunks {
         const land = landOf(placed);
         if (land.maxX - land.minX < CHUNK_SIZE || land.maxZ - land.minZ < CHUNK_SIZE) out.userData.land = land;
       }
-      for (const [i, geometry] of (modelId === chunk.model ? withSkirts(placed, sides) : placed).entries()) {
+      for (const [i, geometry] of (modelId === chunk.model ? withSkirts(placed, sides, meshes.map((m) => singleMaterial(m, modelId).transparent)) : placed).entries()) {
         const mesh = meshes[i]!;
         const src = singleMaterial(mesh, modelId);
         // First the light: it is the vertex colours of a model that brings none (a mod's).

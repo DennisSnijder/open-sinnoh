@@ -42,6 +42,15 @@ describe("walls under a chunk's edges", () => {
     expect(Math.max(...added(way!).map((v) => v.y))).toBeCloseTo(0, 6);
   });
 
+  it('hang from the bed of a pond; a pond without one leaves its side bare', () => {
+    const [water, bed] = withSkirts([ground(16), ground(0)], ['east'], [true, false]);
+    expect(water!.attributes.position!.count).toBe(6);
+    expect(added(bed!).length).toBeGreaterThan(0);
+    // The ground beside the pond ends before the edge's middle: its wall would show through the water.
+    const beside = ground(16).scale(1, 1, 0.25).translate(0, 0, -192);
+    for (const g of withSkirts([ground(16), beside], ['east'], [true, false])) expect(g.attributes.position!.count).toBe(6);
+  });
+
   it('follow a slope along the edge', () => {
     const slope = ground(0);
     const p = slope.attributes.position!;

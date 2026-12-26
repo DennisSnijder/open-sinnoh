@@ -42,9 +42,11 @@ interface Piece {
 
 /**
  * The land with its walls: `land` is a chunk's own model (not indexed, in the chunk's coordinates), `sides` those with a
- * neighbour. Where land lies over land (a bridge), the wall hangs from the lowest.
+ * neighbour. Where land lies over land (a bridge), the wall hangs from the lowest. A side that see-through land
+ * (`clear`) crosses with nothing under it has none: every wall there would show through the water (the ponds round the
+ * lakefronts, which the DS draws over black).
  */
-export function withSkirts(land: readonly THREE.BufferGeometry[], sides: readonly Side[]): THREE.BufferGeometry[] {
+export function withSkirts(land: readonly THREE.BufferGeometry[], sides: readonly Side[], clear: readonly boolean[] = []): THREE.BufferGeometry[] {
   const walls: number[][][][] = land.map(() => []);
   for (const side of sides) {
     const { out, right } = SIDES[side];
@@ -65,11 +67,12 @@ export function withSkirts(land: readonly THREE.BufferGeometry[], sides: readonl
             const [t0, t1] = [Math.max(0, (k * PIECE - EDGE - start) / length), Math.min(1, ((k + 1) * PIECE - EDGE - start) / length)];
             const low = Math.min(y(t0), y(t1));
             const before = lowest[k];
-            if (before && before.low <= low + 0.5) continue;
+            if (before && (clear[g] || (!clear[before.geometry] && before.low <= low + 0.5))) continue;
             lowest[k] = { geometry: g, corner, from, to, start: t0, end: t1, low };
           }
         }
     });
+    if (lowest.some((piece) => piece && clear[piece.geometry])) continue;
     // A wall as long as one side of a triangle goes along the edge.
     let wall: Piece | null = null;
     for (let k = 0; k <= PIECES; k++) {
