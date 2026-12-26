@@ -885,6 +885,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   `ScaleBattlerSprite` measure from it.
 - **The acting Pokémon and its healthbox bob in singles too, and stand still under `prefers-reduced-motion`:** the bob
   only decorates a prompt that is already on screen.
+- **CINEMATIC lights a battle by where it was met** (`battle/light.ts`): the place, the hour and the weather give one light,
+  as in the field. It is on the art, not over the picture: the backdrop, the platforms and each Pokémon and trainer are lit
+  once at the art's own size, the edge that faces the light brighter in its own colour, and the battle draws those where the
+  DS's look draws the ROM's. So everything a battle does afterwards (a move's fades, flashes and particles, the
+  healthboxes, the text) keeps its colours and time, and a frame pays one more fill, the shade over the backdrop. By day the
+  light only takes away: the art is at full green and white already. Weather a move brings is the move's, and changes nothing.
 - **Entrances and party rows are headless steppers** (`PokemonAnimPlayer`, `PartyGauge` in packages/battle): a tick each a
   game frame, a plain view out. The player takes a record's `PokemonSpriteAnim` and nothing of the battle, so any screen
   that shows a Pokémon can run it. The importer writes the frame tables' loops out, so a player only walks rows.

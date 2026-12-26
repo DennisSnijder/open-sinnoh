@@ -52,7 +52,9 @@ describe('the Options visual style', () => {
     // A phone never drew the mirror: its first stage is the blur.
     expect(easeSteps('cinematic', true)).toBe(3);
     expect(visualStyleConfig('cinematic', false, true, 1)).toMatchObject({ dof: false, ao: true });
-    // A cave's dark goes last, and only Cinematic has it.
+    // A cave's dark and a battle's light go last, and only Cinematic has them.
+    expect([0, 1, 2, 3].map((n) => visualStyleConfig('cinematic', false, true, n)!.battles)).toEqual([true, true, true, false]);
+    expect(visualStyleConfig('subtle', false, false)!.battles).toBe(false);
     expect([0, 1, 2, 3].map((n) => visualStyleConfig('cinematic', false, true, n)!.caves)).toEqual([true, true, true, false]);
     expect(visualStyleConfig('subtle', false, false)!.caves).toBe(false);
     // Stages that take nothing from a style are none.
