@@ -231,8 +231,9 @@ export function limitFlash(particles: AnimParticle[]): AnimParticle[] {
 
 /**
  * A veil over the whole DS screen (sand, haze, fog, a strong wind: one picture of clouds stretched over it) goes on past
- * its edges: the same quad with its picture repeated on every side, which is how these pictures are drawn. Defog's plain
- * white is stretched instead: sideways, and its one square (cell 0) up and down too; the rest opens like a curtain there.
+ * its edges: the same quad with its picture repeated above and below, and mirrored beside it (Mist Ball's one side does
+ * not meet the other). Defog's plain white is stretched instead: sideways, and its one square (cell 0) up and down too; the
+ * rest opens like a curtain there.
  */
 export function veil(p: AnimParticle): AnimParticle {
   if (isWhite(p)) return stretched(p, 4, p.cell === 0 ? 4 : 1);
@@ -240,5 +241,5 @@ export function veil(p: AnimParticle): AnimParticle {
   const u = Math.hypot(a, b);
   const v = Math.hypot(c, d);
   if (p.tile[0] !== 1 || p.tile[1] !== 1 || Math.max(u, v) < 512 || Math.min(u, v) < 192) return p;
-  return { ...p, tile: [3, 3], m: [3 * a, 3 * b, 3 * c, 3 * d, e - a - c, f - b - d] };
+  return { ...p, tile: [-3, 3], mirror: [true, false], m: [3 * a, 3 * b, 3 * c, 3 * d, e - a - c, f - b - d] };
 }
