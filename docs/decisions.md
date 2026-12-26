@@ -533,6 +533,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A script's warp** has no fade or sound under a screen the script has closed (FieldTask_ChangeMapFull), and the script
   opens it; over an open screen it fades black both ways (FieldTask_ChangeMap), so a mod's `warp` alone still looks right.
   A screen left closed when the scripts have ended opens by itself.
+- **Some maps have no character shadows:** where the DS turns them off (MapObjectMan_SetEndMovement FALSE: the Distortion
+  World, the Hearthome Gym's rooms, the Underground) nobody has one, in Cinematic either (`World.shadowless`).
 - **A jump lifts the sprite alone** (`ActorView.jump`, MapObject_SetSpriteJumpOffset): the shadow, the reflection and the
   camera stay on the ground.
 - **The camera at doors and cave mouths** narrows its view as ov5_021D431C does (12 steps of 65536 to a turn a tick for 9
@@ -1091,7 +1093,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   player's and stay. Over an open screen the HUD row keeps full screen and fast-forward only. The open Pokétch stands in
   the top right corner, clear of the player, unless large buttons reach up under its screen (`watchCorner`). The trainer
   card and its case, too small there as a pair, show one at a time at the full unit: right and left, or the arrow, turn
-  between them, and signing's windows lie on the card's upper half.
+  between them, and signing's windows lie on the card's upper half. PC compare and the Pokédex's cry
+  page do the same (`ui/turn.ts`): X turns to the compared pages or the cry's machine, B turns back. The Underground's map
+  takes the top right corner, over X (`rightCorner`).
 - **Text reflows to its window;** message boxes wrap a line only when it does not fit.
 - **Words the game draws come from the ROM where the DS has them** (YES/NO, AP/PP, the level mark from the font), so a
   German game shows German. Where the DS has no such text (the gift-code prompt, the Wonder Cards, our credits card),
@@ -1452,7 +1456,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   standby lottery checks one share twice).
 - **The slot screen** is one composition: the moonlit field above, the machine below, Clefairy and the ball on the
   cabinet's top edge. Touch is ours: a reel's column stops it and the help bar's three parts bet, spin and quit. Lamp and
-  moon fades are alpha blends of separately imported lit or recoloured cells.
+  moon fades are alpha blends of separately imported lit or recoloured cells. Where the whole of it would be under 1.5 px a dot (a phone held sideways) the plain sky is left out and the moon and the
+  counters come down (`slots-layout.ts`). It does not turn as the pairs do: the reels are stopped by what Clefairy, the
+  ball and the moon show.
 - **The Villa's furniture** is a map feature built from its flags on each map load (props, player collision, a talk
   hook after bg events), not hidden props: a purchase warps into the Villa again, so the new piece appears with that
   load, as on the DS. The daily visitor uses the field stream after the daily level.
