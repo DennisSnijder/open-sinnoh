@@ -207,7 +207,16 @@ export class CanalaveGym implements MapFeature {
     this.t.platforms.forEach((p, i) => {
       if (!shown(this.floors[i]!)) return;
       const d = this.drawn[i]!;
-      models.push({ key: `canalave-platform-${i}`, prop: p.prop, position: [...d.cur], prev: [...d.prev], rotation: [0, 0, 0] });
+      const model: FeatureModelView = { key: `canalave-platform-${i}`, prop: p.prop, position: [...d.cur], prev: [...d.prev], rotation: [0, 0, 0] };
+      const r = this.ride;
+      if (r?.index === i && r.axis !== 'y' && r.state > 0) {
+        // The DS draws a field frame between its tasks and the objects' moves (FieldMap_Main), so the platform it set to the
+        // player's position is under the player in every picture; ours is drawn after the moves: it takes where they are now.
+        const k = r.axis === 'x' ? 0 : 2;
+        model.position[k] = this.h.hero().cur[k];
+        model.prev![k] = this.h.hero().prev[k];
+      }
+      models.push(model);
     });
     return { effects: [], features: { models, fog: FOG, clip: CLIP } };
   }

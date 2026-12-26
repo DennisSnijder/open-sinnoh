@@ -43,10 +43,16 @@ function vertexColors(lit: Lit, template: LightTemplate, viewToWorld: THREE.Quat
   const worldToView = viewToWorld.clone().invert();
   const n = new THREE.Vector3();
   const rgb: [number, number, number] = [0, 0, 0];
-  for (let i = 0; i < lit.normals.length; i += 3) {
-    n.fromArray(lit.normals, i).normalize().applyQuaternion(worldToView);
-    dsVertexLight([n.x, n.y, n.z], lit.mask, colours, rgb);
-    out.set(rgb, i);
+  const from = lit.normals;
+  for (let i = 0; i < from.length; i += 3) {
+    // A face's vertices mostly share a normal, and so a colour.
+    if (i === 0 || from[i] !== from[i - 3] || from[i + 1] !== from[i - 2] || from[i + 2] !== from[i - 1]) {
+      n.fromArray(from, i).normalize().applyQuaternion(worldToView);
+      dsVertexLight([n.x, n.y, n.z], lit.mask, colours, rgb);
+    }
+    out[i] = rgb[0];
+    out[i + 1] = rgb[1];
+    out[i + 2] = rgb[2];
   }
   return out;
 }

@@ -473,7 +473,7 @@ export class BattleScene {
     for (const b of drawOrder('player', battlers)) this.drawBattler(b, battlerTransform(view.anim, b.battler), undefined, -bob(b));
     if (view.anim?.bgMon?.front) this.drawBgMon(view.anim.bgMon);
     // The terrain's particles as the scene opens; the send-out effect's (a capsule's seals or the ball's burst), like an animation's.
-    // Kept to the scene: seals at the capsule's rim reach past its bottom edge, where the phone layout has no frame.
+    // Filling the view they spread over all of the picture, down to where it ends; in the window, over the DS's screen.
     const opening = view.opening?.particles ?? [];
     const sendOut = view.sendOut ?? [];
     if (opening.length || sendOut.length) {
