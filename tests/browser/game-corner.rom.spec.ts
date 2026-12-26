@@ -149,6 +149,7 @@ test('sys-game-corner-slots in the app: Clefairy on the field in standby, the bo
   const project = test.info().project.name;
   const base = pageDriver(page, SHOTS, `${project}-replay`);
   const seen: string[] = [];
+  const skies = new Set<string>();
   const driver = {
     ...base,
     async screenshot(name: string) {
@@ -156,6 +157,13 @@ test('sys-game-corner-slots in the app: Clefairy on the field in standby, the bo
       expect(v.clefairy, name).not.toBeNull();
       if (name === 'bonus') expect(v.counters, name).not.toBeNull();
       await composition(`replay-${name}`);
+      // The room beside the machine has the sky's colour of the moment: the bonus round's night too.
+      const [beside, sky] = await page.evaluate(() => {
+        const [r, g, b] = document.querySelector<HTMLCanvasElement>('.slots-scene .ds-scene-canvas')!.getContext('2d')!.getImageData(0, 0, 1, 1).data;
+        return [/rgb\([^)]*\)/.exec(document.querySelector<HTMLElement>('.slots-scene')!.style.background)?.[0], `rgb(${r}, ${g}, ${b})`];
+      });
+      expect(beside, name).toBe(sky);
+      skies.add(sky!);
       seen.push(name);
       return base.screenshot!(name);
     },
@@ -163,5 +171,6 @@ test('sys-game-corner-slots in the app: Clefairy on the field in standby, the bo
   const result = await runReplay(driver, readReplay('sys-game-corner-slots.replay'), { registries, seed: 1, name: 'sys-game-corner-slots.replay', resolve: resolveReplay, repeat: false });
   expect(result.error).toBeUndefined();
   expect(seen).toEqual(['standby', 'bonus']);
+  expect(skies.size).toBe(2);
   expect(errors).toEqual([]);
 });

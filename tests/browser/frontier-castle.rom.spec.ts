@@ -33,7 +33,13 @@ facilitySpec(
     },
     'castle-room': (page, name) => facilityRoom(page, name, CORRIDOR),
     'castle-opponent': (page, name) => dsAppDrawn(page, name, 'castle', '.frontier-tap', 4),
-    'castle-self': (page, name) => dsAppDrawn(page, name, 'castle', '.frontier-tap', 4),
+    'castle-self': async (page, name) => {
+      await dsAppDrawn(page, name, 'castle', '.frontier-tap', 4);
+      // The HP in the party screen's 8-px digits: the slash is cut to their height.
+      const [k, ...heights] = await page.evaluate(() => [document.querySelector('.frontier-app .ds-scene-stage')!.getBoundingClientRect().height / 192, ...[...document.querySelectorAll('.frontier-hp-slash')].map((e) => e.getBoundingClientRect().height)]);
+      expect(heights, name).toHaveLength(3);
+      for (const h of heights) expect(h, name).toBeCloseTo(8 * k!, 1);
+    },
     'castle-rental': (page, name) => dsAppDrawn(page, name, 'castle', '.frontier-row', 6),
     'castle-battle': (page, name) => facilityBattle(page, name, 'CASTLE'),
     'castle-after': (page, name) => facilityRoom(page, name, CORRIDOR),

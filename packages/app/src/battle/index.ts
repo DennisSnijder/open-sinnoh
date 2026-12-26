@@ -142,7 +142,7 @@ export function mountBattle(deps: {
     deps.root.style.setProperty('--window-bottom', bottom);
   };
 
-  /** After a battle that filled the view: the tick it ended (the field fades in from black). */
+  /** After a battle that filled the view: the tick the field came back, which fades in from black. */
   let ended: number | null = null;
   const view = (): BattleView | null => deps.game().battle?.view() ?? null;
   /** The battle whose art `scene.preload` is loading. */
@@ -211,6 +211,8 @@ export function mountBattle(deps: {
       card.update(v, maxDot(), layout?.mode === 'portrait');
       placeHand(v);
       if (!v) {
+        // An evolution follows the battle: black waits under its scene, and the field fades in after it.
+        if (shown && !scene.windowed && game.app()?.app === 'evolution') return scene.blackout(1);
         if (shown && !scene.windowed && ended === null) ended = game.state.tick;
         const left = ended === null ? 0 : RETURN_TICKS - (game.state.tick - ended);
         if (left > 0) scene.blackout(left / RETURN_TICKS);

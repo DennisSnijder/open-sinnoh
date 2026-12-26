@@ -3,7 +3,8 @@
  * Underground's map (`ui2d/underground/radar_map`), the player's marker and the radar's blips (`radar_markers`, MARKER_ANIM_*
  * animations) at UndergroundMap_DrawPlayerMarkers' positions, and the ticker's two lines in its message window
  * (FieldMessage_AddWindow: tiles 2, 19). One DS screen drawn at half the field's scale (at least 1) in the top-left
- * corner: the DS's second screen as a card (one composed screen, no split layout).
+ * corner: the DS's second screen as a card (one composed screen, no split layout). Where that is under a CSS px per DS
+ * px (a phone), the ticker's window under the map is drawn at one, so its lines can be read.
  */
 import type { AssetSource, LoadedFont, Registries, UndergroundFieldView } from '@opensinnoh/contracts';
 import { UNDERGROUND_MARKER, type Ui2dSheet } from '@opensinnoh/contracts';
@@ -13,7 +14,8 @@ import { tint } from './map-popup.ts';
 
 /** MAP_MIN_X/Y, MAP_WIDTH/HEIGHT and the main area's size (UNDERGROUND_MAIN_AREA_WIDTH/DEPTH + 1). */
 const MAP = { x: 7 * 8 + 4, y: 8 + 1, w: 17 * 8 + 2, h: 16 * 8, areaW: 448, areaD: 416 };
-const TICKER = { x: 16, y: 152, line: 16 };
+/** The ticker's window from its frame's first row on, and its lines in it. */
+const TICKER = { top: 144, x: 16, y: 8, line: 16 };
 const MARGIN = 8;
 
 export function createRadarDrawer(assets: AssetSource, registries: () => Registries) {
@@ -69,19 +71,23 @@ export function createRadarDrawer(assets: AssetSource, registries: () => Registr
   };
   return (ctx: CanvasRenderingContext2D, view: UndergroundFieldView | null, font: LoadedFont, fieldScale: number, tick: number, screenOf?: (x: number, z: number) => { x: number; y: number } | null) => {
     if (!view) return;
-    if (view.touchRadar && screenOf) drawTouchRadar(ctx, view.touchRadar, fieldScale, ctx.canvas.width / (ctx.canvas.clientWidth || ctx.canvas.width), screenOf);
+    const ratio = ctx.canvas.width / (ctx.canvas.clientWidth || ctx.canvas.width);
+    if (view.touchRadar && screenOf) drawTouchRadar(ctx, view.touchRadar, fieldScale, ratio, screenOf);
     const map = sheet('underground/radar_map');
     const markers = sheet('underground/radar_markers');
     const bg = image(map);
     const sprites = image(markers);
     if (!map || !bg) return;
     const s = Math.max(1, Math.floor(fieldScale / 2));
+    const text = Math.max(s, Math.round(ratio));
     const ox = MARGIN;
     const oy = MARGIN;
     const c = map.cells[0]!;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(bg, c.x, c.y, c.w, c.h, ox, oy, c.w * s, c.h * s);
+    const ty = oy + TICKER.top * s;
+    ctx.drawImage(bg, c.x, c.y, c.w, TICKER.top, ox, oy, c.w * s, TICKER.top * s);
+    ctx.drawImage(bg, c.x, c.y + TICKER.top, c.w, c.h - TICKER.top, ox, ty, c.w * text, (c.h - TICKER.top) * text);
     const mark = (x: number, z: number, anim: number) => {
       if (!markers || !sprites) return;
       const cell = frame(markers, anim, tick);
@@ -95,7 +101,7 @@ export function createRadarDrawer(assets: AssetSource, registries: () => Registr
     if (view.player) mark(view.player.x, view.player.z, UNDERGROUND_MARKER.player);
     let white = fonts.get(font);
     if (!white) fonts.set(font, (white = tint(font, { fg: '#f8f8f8', shadow: '#686868' })));
-    view.log.forEach((line, i) => drawText(ctx, white, line, ox + TICKER.x * s, oy + (TICKER.y + i * TICKER.line) * s, s));
+    view.log.forEach((line, i) => drawText(ctx, white, line, ox + TICKER.x * text, ty + (TICKER.y + i * TICKER.line) * text, text));
     ctx.restore();
   };
 }

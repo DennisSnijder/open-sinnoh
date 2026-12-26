@@ -138,8 +138,24 @@ for (const [file, shots] of Object.entries(FILES)) {
     const project = test.info().project.name;
     const base = pageDriver(page, SHOTS, `${project}-${file}`);
     const seen: string[] = [];
+    let fades = 0;
     const driver = {
       ...base,
+      async advance(n: number) {
+        // DECORATE's fade, on the way to the decoration's screen: black over the whole field and the radar's card.
+        if (seen.at(-1) === 'pc' && !fades && n > 5) {
+          await base.advance(5);
+          await frame();
+          const [fade, field] = await page.evaluate(() => ['.ug-pc .ug-fade', '#main-canvas'].map((q) => (({ left, top, right, bottom }) => ({ left, top, right, bottom }))(document.querySelector(q)!.getBoundingClientRect())));
+          expect(fade!.left).toBeLessThanOrEqual(field!.left);
+          expect(fade!.top).toBeLessThanOrEqual(field!.top);
+          expect(fade!.right).toBeGreaterThanOrEqual(field!.right);
+          expect(fade!.bottom).toBeGreaterThanOrEqual(field!.bottom);
+          fades++;
+          n -= 5;
+        }
+        await base.advance(n);
+      },
       async screenshot(name: string) {
         await frame();
         await CHECKS[name]!(name);
@@ -151,6 +167,19 @@ for (const [file, shots] of Object.entries(FILES)) {
     expect(result.error).toBeUndefined();
     expect(result.ok).toBe(true);
     expect(seen).toEqual(shots);
+    expect(fades).toBe(shots.includes('decoration') ? 1 : 0);
     expect(errors).toEqual([]);
   });
 }
+
+test("the radar's hint on a phone stands at the field's bottom, clear of the radar's card", async () => {
+  test.skip(test.info().project.name !== 'phone', "a wide view has room beside the card");
+  test.setTimeout(300_000);
+  const text = readReplay('sys-underground-base.replay').split('\n').slice(0, 46).filter((l) => !l.includes('screenshot drill'));
+  const result = await runReplay(pageDriver(page, SHOTS, 'phone-hint'), [...text, 'advance text', '+60 release a'].join('\n'), { registries, seed: 1, name: 'underground-hint.replay', resolve: resolveReplay, repeat: false });
+  expect(result.error).toBeUndefined();
+  const hint = (await page.locator('.ui-toast > *').boundingBox())!;
+  const field = (await page.locator('#main-canvas').boundingBox())!;
+  expect(hint.y).toBeGreaterThan(field.y + field.height / 2);
+  expect(hint.y + hint.height).toBeLessThanOrEqual(field.y + field.height);
+});
