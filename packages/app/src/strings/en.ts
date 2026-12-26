@@ -126,6 +126,7 @@ export const EN = {
   storage: {
     saveFull: 'Your browser is out of storage space, so this save was not written. Your previous save is kept. Free some space on your device, then save again.',
     saveFailed: (message: string) => `This save could not be written (${message}). Your previous save is kept. Try again in a moment.`,
+    importFull: 'Your browser is out of storage space, so this file was not imported. Nothing was changed. Free some space on your device, then try again.',
     /** The save failed the game's own check (game `checkSave`), so it could not have been loaded again. */
     saveRefused: 'OpenSinnoh found a mistake in this save and did not write it: it could not be loaded again. Your previous save is kept. Play on for a moment, then save again.',
     /** The save the game must keep before it goes back to the title (after the credits, the Battle Tower's REST). */
@@ -224,7 +225,7 @@ export const EN = {
     /** What stays behind (`DroppedCode`), with how many. */
     dropped: {
       place: () => 'The place you saved in: you start outside the last Pokémon Center',
-      copy: () => 'Perhaps your newest save: part of the file is damaged, so this can be the one before it',
+      copy: () => 'Perhaps your newest save: part of the file is missing or damaged, so this can be the one before it',
       mixedCopies: () => 'Part of the file is damaged: your PC boxes may be older or newer than your party, so a Pokémon can be missing or there twice',
       badEggs: (n: number) => `${n} damaged Pokémon`,
       unknown: (n: number) => `${n} ${n === 1 ? 'thing' : 'things'} this game does not know`,
@@ -298,6 +299,8 @@ export const EN = {
     visualsEased: 'Visuals eased to keep the game smooth',
     newGameStarted: 'New game started.',
     backAtSave: 'Back at your last save.',
+    /** The game was never saved. */
+    backAtPlace: 'Back where you were.',
     /** The mod turned on again had put what it kept away in the save. */
     backAtSaveRestored: 'Back at your last save, with what you did in the mod before.',
     backAtSaveDropped: (n: number) => `Back at your last save, without the ${n} ${n === 1 ? 'thing' : 'things'} the mod kept in it.`,
@@ -306,8 +309,8 @@ export const EN = {
     saveFirst: 'Save first; the exported file is your last save.',
     exported: 'Exported.',
     saveTooLarge: 'This file is too large to be a save.',
-    replaceSaved: 'Replace your saved game with this file?',
-    replaceGame: 'Replace this game with the save file? Progress since your last save is lost.',
+    replaceSaved: 'Replace your saved game with this file? The saved game stays as EARLIER SAVE.',
+    replaceGame: 'Replace this game with the save file? Your last save stays as EARLIER SAVE; progress since then may be lost.',
     loadedSave: 'Loaded the save file. Save to keep it in this browser.',
     savedRestarting: 'Saved. Restarting…',
     restarting: 'Restarting…',
@@ -614,14 +617,17 @@ export const EN = {
     noRoomText: 'The browser has no room for the copy of your save, so what is left out cannot be brought back. Choose No to free some space first, or to export your save under Options › DATA.',
     /** No was the answer. */
     stayed: 'Nothing was changed. Your save is as it was.',
-    /** The game saved, but the copy of the save before it did not fit. */
-    savedNoCopy: 'Saved. The browser had no room for the copy of your save from before the mods changed.',
+    /** The game saved, but the copy of the save it replaced did not fit. */
+    savedNoCopy: 'Saved. The browser had no room for a copy of the save that was here before.',
     /** A mod was turned on again that the copy still has the things of. */
-    copyHasIt: (name: string) => `The copy of your save from before the mods changed still has what you did in ${name}: Options › DATA, EARLIER SAVE.`,
+    copyHasIt: (name: string) => `Your earlier save still has what you did in ${name}: Options › DATA, EARLIER SAVE.`,
     row: 'EARLIER SAVE',
     restore: 'RESTORE',
-    rowText: (when: string, mods: string) => (mods ? `From before the mods changed, ${when}.\nMade with ${mods}.` : `From before the mods changed, ${when}.\nMade without mods.`),
-    confirm: (when: string, mods: string) => `Go back to your save of ${when}, ${mods ? `with ${mods} on` : 'without mods'}? The save you have now takes its place as the copy. The game restarts, and progress since your last save is lost.`,
+    /** The last save that another took the place of. */
+    rowText: (player: string, when: string, mods: string) => `${player}'s save of ${when}, kept\nwhen another took its place${mods ? `. With ${mods}.` : '.'}`,
+    confirm: (player: string, when: string, mods: string) => `Go back to ${player}'s save of ${when}, ${mods ? `with ${mods} on` : 'without mods'}? The save you have now takes its place as the copy. The game restarts, and progress since your last save is lost.`,
+    /** At the title, with no save to continue: the last place kept the game from starting twice, and went out of the way. */
+    waits: (player: string) => `${player}'s game is kept as EARLIER SAVE under Options › DATA.`,
   },
   mods: {
     /** Names in a sentence. */

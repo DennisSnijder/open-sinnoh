@@ -18,12 +18,8 @@ export const HALL_OF_FAME = { at: 0x20000, size: 0x2ab0 } as const;
 /** The general block's size in the other games of the generation. */
 const DIAMOND_PEARL_GENERAL = 0xc100;
 const HEARTGOLD_GENERAL = 0xf628;
-/** DeSmuME's .dsv: the save, then its own footer, which ends in this text. */
-const DSV_FOOTER_MAX = 0x200;
-const DSV_MARK = '|-DESMUME SAVE-|';
-
 /**
- * Why a file cannot be brought over: `size` not 512 KiB, `diamond-pearl` / `heartgold` another game's save, `not-platinum`
+ * Why a file cannot be brought over: `size` less than half the cartridge's memory, `diamond-pearl` / `heartgold` another game's save, `not-platinum`
  * no save of these games, `unused` a cartridge never saved on, `damaged` neither copy whole, `language` made in another
  * language than the loaded game, `challenge` saved inside a Battle Frontier challenge, `game` the loaded game is not Platinum.
  */
@@ -118,12 +114,21 @@ function hallOfFame(file: Uint8Array): Bytes | null {
   return copies.sort((a, b) => newer(b.saves, a.saves))[0]?.bytes ?? null;
 }
 
-/** The save without DeSmuME's footer; refuses other sizes. */
+/**
+ * The cartridge's memory out of the file. Emulators and tools put something of their own after it (DeSmuME's .dsv, a
+ * dump padded to a larger size) or before it (Action Replay's .duc). A dump of half the size holds the first copy alone:
+ * the other is blank here.
+ */
 function flash(file: Uint8Array): Uint8Array {
-  if (file.length === SAVE_SIZE) return file;
-  const extra = file.length - SAVE_SIZE;
-  if (extra > 0 && extra <= DSV_FOOTER_MAX && String.fromCharCode(...file.subarray(-DSV_MARK.length)) === DSV_MARK) return file.subarray(0, SAVE_SIZE);
-  throw new CartSaveError('size', `${file.length} bytes`);
+  if (file.length < COPY) throw new CartSaveError('size', `${file.length} bytes`);
+  if (file.length < SAVE_SIZE) {
+    const whole = new Uint8Array(SAVE_SIZE).fill(0xff);
+    whole.set(file.subarray(0, COPY));
+    return whole;
+  }
+  const [first, last] = [file.subarray(0, SAVE_SIZE), file.subarray(-SAVE_SIZE)];
+  const holds = (part: Uint8Array) => [0, COPY].some((copy) => readBlock(part, copy, GENERAL));
+  return !holds(first) && holds(last) ? last : first;
 }
 
 /** Flash never written: one byte throughout (0xff, or the 0 some emulators fill with). */
@@ -159,7 +164,8 @@ function pair([general, oldGeneral]: Block[], [storage, oldStorage]: Block[]): [
 /** Finds the save the game would load. */
 export function openCartSave(input: Uint8Array): CartSave {
   const file = flash(input);
-  let damaged = false;
+  // Half a dump: the newest save may have been in the other half.
+  let damaged = input.length < SAVE_SIZE;
   const read = (kind: typeof GENERAL | typeof STORAGE) =>
     byAge(
       [0, COPY].map((copy) => {

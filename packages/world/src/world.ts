@@ -730,7 +730,12 @@ export class FieldWorld implements OpenSinnohWorld {
       }
       // An object kept from a neighbouring zone takes its sprite and script from that zone's event.
       const events = this.reg.distortionRooms.get(o.zone)?.objects ?? (o.zone === this.zone.id ? this.events.objects : this.get('zones', o.zone).events.objects);
-      const i = this.savedEvent(events, o, (k) => !used.has(`${o.zone}#${k}`));
+      let i = this.savedEvent(events, o, (k) => !used.has(`${o.zone}#${k}`));
+      if (i < 0) {
+        // A script added the object while it was there already (addObject): both are the one event's, and the later one has the id.
+        i = this.savedEvent(events, o, () => true);
+        if (i >= 0) this.yieldId(o.localId);
+      }
       if (i < 0) throw new Error(`world: saved object ${o.localId}${o.cloneOf ? ` (clone of ${o.cloneOf})` : ''} has no event in ${o.zone}`);
       used.add(`${o.zone}#${i}`);
       this.spawn(events[i]!, -1 - i, o.zone, o);
@@ -3858,16 +3863,20 @@ export class FieldWorld implements OpenSinnohWorld {
     if (!a.dirLocked) a.facing = OPPOSITE[this.hero.facing];
   }
 
+  /** The object with a local id gives it up to the next one with it, and is kept under a key no local id uses. */
+  private yieldId(localId: number): boolean {
+    const other = this.actors.get(localId);
+    if (!other) return false;
+    this.actors.delete(localId);
+    this.actors.set(-1 - this.events.objects.map((o) => o.localId).lastIndexOf(localId), other);
+    return true;
+  }
+
   addObject(localId: number): void {
     const ev = this.eventObject(localId);
     if (!ev) throw new Error(`world: ${this.zone.id} has no object event ${localId}`);
     // Another object with this local id (a duplicate event) yields the id to the one the script adds.
-    const other = this.actors.get(localId);
-    if (other) {
-      this.actors.delete(localId);
-      this.actors.set(-1 - this.events.objects.map((o) => o.localId).lastIndexOf(localId), other);
-      this.log.stub('duplicate-local-id', `${this.zone.id}: add_object ${localId} while another object has that local id`);
-    }
+    if (this.yieldId(localId)) this.log.stub('duplicate-local-id', `${this.zone.id}: add_object ${localId} while another object has that local id`);
     this.spawn(ev);
     const a = this.actors.get(localId)!;
     this.updatePosition(a);

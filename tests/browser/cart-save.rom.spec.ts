@@ -50,7 +50,7 @@ test('a cartridge save is shown, asked about and continued; a file that cannot b
   const sheet = board(page).locator('.options-sheet');
   // 0x40bf: VAR_BATTLE_ARCADE_LOBBY_LOAD_ACTION.
   const refused: [keyof typeof S.cartSave.refused, Uint8Array][] = [
-    ['size', damaged.slice(0, 0x40000)],
+    ['size', damaged.slice(0, 0x20000)],
     ['diamond-pearl', otherGame(0xc100)],
     ['heartgold', otherGame(0xf628)],
     ['not-platinum', blankFlash().map((_, i) => (i * 31 + (i >> 8)) & 0xff)],

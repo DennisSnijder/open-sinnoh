@@ -8,7 +8,7 @@
  * - the battle engine's chunk that did not load at the start loads at the battle; still gone there, the reload screen
  *   keeps the player's place;
  * - a visible tab closed, reloaded or sent elsewhere keeps the suspend point;
- * - a crash keeps the place, and a place that crashes again goes: CONTINUE is the save;
+ * - a crash keeps the place, and a place that crashes again is the earlier save: CONTINUE is the save;
  * - a file missing from the import, however the renderer wraps it, leads to the import again;
  * - a lost WebGL context holds the game until it is back, and past five seconds asks for a reload.
  */
@@ -42,7 +42,7 @@ async function toField(page: Page): Promise<void> {
   await page.waitForFunction(() => window.openSinnohApp!.game.canSave() && !window.openSinnohApp!.game.scripts.running());
 }
 
-const slot = (page: Page, key: 'main' | 'suspend') =>
+const slot = (page: Page, key: 'main' | 'suspend' | 'before-mods') =>
   page.evaluate(
     (key) =>
       new Promise<string | null>((resolve, reject) => {
@@ -140,11 +140,14 @@ test("a new game not saved yet is what CONTINUE offers, beside an older adventur
   await page.waitForFunction(() => (window.openSinnohApp?.ticks ?? 0) > 5 && !document.querySelector('.at-title'));
   expect(await page.evaluate(() => window.openSinnohApp!.game.state.seed)).toBe(fresh);
   expect(await slot(page, 'main')).toBe(old);
+  // Until this run writes its own, the place stays: a phone can kill the tab while it loads.
+  expect(seedOf(await slot(page, 'suspend'))).toBe(fresh);
 
-  // The new game's own SAVE replaces it.
+  // The new game's own SAVE replaces it, and it is the earlier save.
   await page.waitForFunction(() => window.openSinnohApp!.game.canSave());
   await saveGame(page);
   await expect.poll(() => slot(page, 'main').then(seedOf)).toBe(fresh);
+  expect(await slot(page, 'before-mods')).toBe(old);
 });
 
 test('a save that would not load again is refused, reported, and the last one stays', async ({ page }, info) => {
@@ -318,7 +321,7 @@ const throwInTick = (page: Page) =>
     };
   });
 
-test('a crash keeps the place once; a place that crashes again goes, and CONTINUE is the save', async ({ page }) => {
+test('a crash keeps the place once; a place that crashes again is the earlier save, and CONTINUE is the save', async ({ page }) => {
   test.setTimeout(180_000);
   const crash = page.getByRole('alertdialog', { name: 'Something went wrong' });
   await toField(page);
@@ -339,6 +342,7 @@ test('a crash keeps the place once; a place that crashes again goes, and CONTINU
   await throwInTick(page);
   await expect(crash).toContainText('Progress since your last save may be lost');
   await expect.poll(() => slot(page, 'suspend')).toBeNull();
+  expect(ticksOf(await slot(page, 'before-mods'))).toBe(kept);
   const again = await cont();
   expect(again).toBeGreaterThanOrEqual(saved);
   expect(again).toBeLessThan(kept);

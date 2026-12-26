@@ -21,7 +21,7 @@ import { createDataActions } from './data-actions.ts';
 import { wireInputs } from './input-wiring.ts';
 import { newLoopStats, startLoop, type LoopStats } from './loop.ts';
 import { CONTROL_SIZES, fullscreenSupported, hapticsSupported, readPhone, ScreenAwake, standalone, storePhone, wakeLockSupported, type PhoneSettings } from './phone.ts';
-import { applyUpdate, canInstall, promptInstall, updateWaiting } from './platform.ts';
+import { applyUpdate, canInstall, persistQuietly, promptInstall, updateWaiting } from './platform.ts';
 import { updateRoms } from './update-roms.ts';
 import { isChunkError } from './chunk.ts';
 import { packProblem } from './mod-words.ts';
@@ -29,6 +29,7 @@ import { saveImportMessage, saveWriteMessage } from './save-errors.ts';
 import { agreeToLoss, COPY_SLOT, createSaveCopy } from './save-copy.ts';
 import { askOver, askRetry } from './save-retry.ts';
 import { setKnownMods } from './mods-on.ts';
+import { beforeTaken } from './one-tab.ts';
 import { setPlaying } from './update-toast.ts';
 import { icon } from '@opensinnoh/ui';
 import { splashDone, splashPhase } from './splash.ts';
@@ -193,11 +194,11 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   const saves = new IndexedDbSaveStore(SAVES_DB);
   // The suspend point (suspend.ts): kept when the page hides, outside the title; never in replays.
   const suspendSlot = scoped(SUSPEND_SLOT, source.scope);
+  const copy = createSaveCopy({ store: saves, slot: scoped(COPY_SLOT, source.scope), saveSlot, suspendSlot });
   /** The save as CONTINUE would load it (`checkSave`, migrated) and what its mods lose; throws when it would not load. */
   const fits = (save: unknown) => checkSave(save, session.game.registries, session.game.loadOrder, session.game.labels);
   const loadable = (save: unknown) => fits(save).env;
-  const suspend = createSuspend({ game: () => session.game, store: saves, on: () => !opts.replay && !quitting && !resetKept && suspendOn(), slot: suspendSlot, check: (point) => void loadable(point) });
-  const copy = createSaveCopy({ store: saves, slot: scoped(COPY_SLOT, source.scope), saveSlot, suspendSlot });
+  const suspend = createSuspend({ game: () => session.game, store: saves, on: () => !opts.replay && !quitting && !resetKept && suspendOn(), slot: suspendSlot, check: (point) => void loadable(point), aside: (point) => copy.aside(point) });
   /** Every mod's name, by id (`refreshKnownMods`). */
   let modNames: ReadonlyMap<string, string> = new Map();
   /** The mods that are on, for the crash screen, a failed start and the reports (mods-on.ts). */
@@ -232,9 +233,10 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   const writeSave = async (save: SaveEnvelope, asked: boolean): Promise<void> => {
     const before = asked ? undefined : await saves.get(saveSlot);
     if (before !== undefined && otherAdventure(before, saveToJson(save))) await saves.put(suspendSlot, save);
-    // The save before the mods changed is kept first; with no room for it the game is saved all the same, and it is said.
+    // A save this one does not go on from is kept first; with no room for it the game is saved all the same, and it is said.
     else if (!(await copy.replace(save))) ui!.notice(S.modSaves.savedNoCopy);
     if (session.game.resetSave() === save) resetKept = true;
+    if (asked) void persistQuietly();
   };
   /** The save a reset goes back to the title with is written: the suspend point, an older moment now, is not. */
   let resetKept = false;
@@ -991,6 +993,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     void (titleActive ? Promise.resolve() : suspend.hide()).catch(notKept).then(() => !e.persisted && saves.close());
   });
   addEventListener('pageshow', () => (leaving = false));
+  if (!opts.replay) beforeTaken(async () => void (titleActive || (await suspend.handOver().catch(notKept))));
   // The browser may take the field's WebGL context away (the graphics process died, a phone short of memory) and mostly gives
   // it back, complete. Until then the game holds; past GRAPHICS_LIMIT_MS it stops with a reload.
   let graphicsLost = false;
@@ -1138,6 +1141,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     atTitle: () => titleActive,
     notice: (text) => ui!.notice(text, 'info'),
     loadedSave: () => suspend.loaded(),
+    place: () => suspend.place(),
     open: (next) => open(next, opts.replay ? 1 : randomSeed()),
     swapIn,
   });
@@ -1224,6 +1228,8 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         if (typeof name === 'string') titleNote = S.title.unsavedAdventure(name);
       }
     }
+    const ahead = await copy.ahead(saved);
+    if (ahead !== null) titleNote ||= S.modSaves.waits(ahead);
     await showTitle({
       record: titleRecord,
       scope: source.scope,
@@ -1238,11 +1244,11 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       newGameDefaults: { names: { ...session.game.state.names }, gender: session.game.state.gender },
       continueGame: async () => {
         // Read again: MYSTERY GIFT may have written the save since the title opened. A newer suspend point wins, once.
-        const json = (await suspend.pick(await saves.get(saveSlot)))!;
-        // One that will not load (a mod that is off) throws here and the point stays; past it the point goes first, so a
-        // load that crashes cannot come back for more.
+        const save = await saves.get(saveSlot);
+        const json = (await suspend.pick(save))!;
+        // One that will not load (a mod that is off) throws here and the point stays.
         if (!(await agreed(json))) throw new Error(S.modSaves.stayed);
-        await suspend.loaded(loadable(saveFromJson(json)));
+        await suspend.loaded(loadable(saveFromJson(json)), json !== save);
         await session.load(json);
         // The title's CONTINUE (not a plain load): the roamers scatter, as on the DS.
         session.game.onContinue();
@@ -1259,6 +1265,13 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       today: () => session.game.clock().date,
       newGame: async (form) => {
         const settings = checkNewGame(form, session.messageChars);
+        // The place CONTINUE would have gone on from, when it was never saved: this game's own will take its slot.
+        const save = await saves.get(saveSlot);
+        const last = await suspend.pick(save);
+        if (last !== undefined && last !== save)
+          await copy.settle(last).catch((e: Error) => {
+            throw new Error(saveWriteMessage(e), { cause: e });
+          });
         storeNewGame(settings, source.scope);
         newGameProblem = '';
         await session.reset(randomSeed(), settings);

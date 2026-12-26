@@ -169,4 +169,5 @@ nondeterminism or a gap in the save. Browser specs load anchors through `tests/b
 ## Saves
 
 Each `GameState` version has a migration and an id-only fixture test. Every replay above survives a save round trip.
-A fixture-pack save written by an earlier release is part of the round-trip specs.
+Fixture-pack saves written by earlier releases' own code (`packages/game/test/saves/release-*.json`, one per save version)
+load with every value kept.

@@ -4,7 +4,7 @@
  */
 import { PackError, resolvePackOrder, type PackData } from '@opensinnoh/core';
 import { baseNs, type SaveEnvelope } from '@opensinnoh/contracts';
-import { checkSave, ENGINE_VERSION, loadGamePacks, PackMismatchError, saveFromJson, type IndexedDbSaveStore, type PackChange } from '@opensinnoh/game';
+import { checkSave, ENGINE_VERSION, loadGamePacks, PackMismatchError, saveFromJson, saveToJson, SaveStorageFullError, type IndexedDbSaveStore, type PackChange } from '@opensinnoh/game';
 import { isCartFile, readCartSave } from './cart-save.ts';
 import { DialogRefused, openFileDialog } from './file-dialog.ts';
 import type { GameOptions } from './game-view.ts';
@@ -43,6 +43,8 @@ export interface DataHost extends Pick<GameOptions, 'imported' | 'demo'> {
   notice(text: string): void;
   /** The player's save took the game's place: the suspend point goes. */
   loadedSave(): Promise<void>;
+  /** The game's last idle moment as JSON, or null. */
+  place(): string | null;
   /** A new game with these mods on, and that game put in the old one's place. */
   open(mods: readonly string[]): Promise<Session>;
   swapIn(fresh: Session, mods: readonly string[]): Promise<void>;
@@ -150,13 +152,14 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
     return S.game.restarting;
   };
   /**
-   * Rebuilds the game from the new pack set at the last save (a new game without one). When the save cannot take the
+   * Rebuilds the game from the new pack set at the last save (one never saved: at its last idle moment). When the save cannot take the
    * new set (it still uses a mod turned off: game save.ts `savePackChange`), nothing changes and the error says why
    * (`kept`: the player's line, given the reason). Null when the save would lose something of another mod than `asked`
    * (the one with a new version, whose own question said it) and the player said no. `restored`: a mod has back what it kept in this save.
    */
   const setMods = async (next: readonly string[], asked: string, kept: (why: string) => string, ask: AskLoss): Promise<{ text: string; restored: boolean } | null> => {
-    const save = (await saves.get(saveSlot)) ?? null;
+    const saved = await saves.get(saveSlot);
+    const save = saved ?? host.place();
     let fresh: Session;
     try {
       fresh = await open(next);
@@ -175,7 +178,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
         }
         await fresh.load(save);
         result.restored = change.restored.length > 0;
-        result.text = change.dropped ? S.game.backAtSaveDropped(change.dropped) : result.restored ? S.game.backAtSaveRestored : S.game.backAtSave;
+        result.text = change.dropped ? S.game.backAtSaveDropped(change.dropped) : result.restored ? S.game.backAtSaveRestored : saved === undefined ? S.game.backAtPlace : S.game.backAtSave;
       } catch (e) {
         fresh.dispose();
         if (e instanceof PackMismatchError) throw new Error(kept(saveImportMessage(e, host.modNames())), { cause: e });
@@ -241,13 +244,14 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
   if (imported) void refreshStorage();
   const actions: DataActions = {
     async exportSave() {
-      const json = await saves.get(saveSlot);
+      // At the title nothing is played: what CONTINUE goes on from, a place never saved too.
+      const json = host.atTitle() ? await copy.latest() : await saves.get(saveSlot);
       if (json === undefined) throw new Error(S.game.saveFirst);
       download(`opensinnoh-${source.scope === null ? '' : `${source.scope}-`}save-${new Date().toISOString().slice(0, 10)}.json`, json, 'application/json');
       return S.game.exported;
     },
     async importSave(ask, review, askLoss) {
-      const file = await pickFile('.json,.sav,.dsv,application/json,application/octet-stream');
+      const file = await pickFile('.json,.sav,.dsv,.duc,.srm,.SaveRAM,.bin,application/json,application/octet-stream');
       if (!file) return '';
       if (file.size > MAX_SAVE_FILE) throw new Error(S.game.saveTooLarge);
       const bytes = new Uint8Array(await file.arrayBuffer());
@@ -256,23 +260,24 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
       if (cart && !(await review(cart.facts))) return '';
       if (!(await ask(host.atTitle() ? S.game.replaceSaved : S.game.replaceGame))) return '';
       const text = cart ? JSON.stringify(cart.save) : new TextDecoder().decode(bytes);
-      // Loading validates it (strictly: shape, packs, ids) before anything is kept.
+      // Validated (strictly: shape, packs, ids) before anything is kept; then the player's game is, as the earlier save.
       try {
         const { game } = session();
         // At the title the file is stored as it is: CONTINUE asks.
-        if (!host.atTitle() && !(await agree(text, checkSave(saveFromJson(text), game.registries, game.loadOrder, game.labels).change, session(), askLoss, { copied: false }))) return '';
-        await session().load(text);
+        if (host.atTitle()) await session().load(text);
+        else if (!(await agree(text, checkSave(saveFromJson(text), game.registries, game.loadOrder, game.labels).change, session(), askLoss, { copied: false }))) return '';
+        await copy.importing(saveToJson(saveFromJson(text) as SaveEnvelope), host.atTitle());
+        if (!host.atTitle()) await session().load(text);
       } catch (e) {
-        throw new Error(saveImportMessage(e, host.modNames()), { cause: e });
+        throw new Error(e instanceof SaveStorageFullError ? S.storage.importFull : saveImportMessage(e, host.modNames()), { cause: e });
       }
-      await host.loadedSave();
       if (!host.atTitle()) {
+        await host.loadedSave();
         // The load closes the OPTIONS app that asked, so the line goes where it is still read.
         const text = S.game.loadedSave;
         host.notice(text);
         return text;
       }
-      await copy.replace(saveFromJson(text) as SaveEnvelope);
       // The title read its save when it opened: start again so CONTINUE shows this one.
       location.reload();
       return S.game.savedRestarting;
@@ -319,6 +324,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
       const when = earlier.savedAt.toLocaleString(language(), { dateStyle: 'medium', timeStyle: 'short' });
       return {
         when,
+        player: earlier.player,
         mods: packNames(earlierMods(), new Map([...earlier.names, ...host.modNames()])),
         async restore() {
           // Its mods, those this browser still has, in the order it was made with; the page opens with them.
