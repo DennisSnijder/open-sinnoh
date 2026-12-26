@@ -339,6 +339,8 @@ void main() {
       color = mix(color, uSky, uWater * clear * (water >= 3 ? 0.16 : 0.09) * (0.3 + 0.7 * (1.0 - abs(v.y))));
 #ifdef MIRROR
       vec4 m = texelFetch(tMirror, lo, 0);
+      // A few rows alone (two DS pixels) are a tree the ray passed close by, not a mirror picture.
+      if (texelFetch(tMirror, lo + ivec2(0, 4), 0).a + texelFetch(tMirror, lo - ivec2(0, 4), 0).a <= 0.0) m.a = 0.0;
       color = mix(color, m.rgb, m.a * clear);
 #endif
       // Sun or moon on the ripples: single texels, in sheets that drift; a river's run with it, a pond has few.
