@@ -537,6 +537,9 @@ export function createGame(options: GameOptions): Game {
     if (before && (before.loads !== now.loads || before.zone !== now.zone)) delete state.flute;
     // The binoculars' temporary map changes request no location name (Task_GreatMarshLookout uses FieldTransition_StartMap).
     if (world.lookoutView()) return now.loads;
+    // A lift or a waterfall between the Distortion World's floors shows no name (FieldMap_ChangeZoneDistortionWorld).
+    const floor = before && registries.distortionRooms.get(before.zone);
+    if (floor && (floor.next === now.zone || floor.previous === now.zone)) return now.loads;
     if (before?.loads !== now.loads) popup.arrived(zoneOf(now.zone));
     else if (before.zone !== now.zone) popup.crossed(zoneOf(before.zone), zoneOf(now.zone));
     return now.loads;

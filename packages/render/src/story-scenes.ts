@@ -2,7 +2,16 @@ import * as THREE from 'three';
 import type { Registries, SpearPillarAssets, StorySceneView } from '@opensinnoh/contracts';
 import { Ships } from './ships.ts';
 import { disposeTree, type AssetCache } from './assets.ts';
-import type { LightTemplate } from './lighting.ts';
+import type { LightTemplate, Vec3 } from './lighting.ts';
+
+const unit = (x: number, y: number, z: number): Vec3 => new THREE.Vector3(x, y, z).normalize().toArray();
+/** The summoning's own two lights, set every frame (decomp overlay100 ov100_021D47A0), whatever the hour. */
+export const SUMMONING_LIGHTS: LightTemplate['lights'] = [
+  { direction: unit(0, -1, -1), color: [1, 1, 1] },
+  { direction: unit(-2043, -3548, 110), color: [23 / 31, 23 / 31, 25 / 31] },
+  null,
+  null,
+];
 
 /** Shares the ROM-model/material posing path with ships; the authoritative scene view owns the clock. */
 export class StoryScenes {
@@ -73,8 +82,10 @@ export class StoryScenes {
     }
     return this.models.ready() && !this.pendingBackgrounds;
   }
-  pose(view: StorySceneView, aspect: number, light: LightTemplate): { scene: THREE.Scene; camera: THREE.PerspectiveCamera } | null {
+  /** `area`: the zone's area light, which lights the effects on the field; the summoning has its own. Neither changes the models' colours. */
+  pose(view: StorySceneView, aspect: number, area: LightTemplate): { scene: THREE.Scene; camera: THREE.PerspectiveCamera } | null {
     if (!this.ready()) return null;
+    const lights = view.kind === 'spear-app' ? SUMMONING_LIGHTS : area.lights;
     this.scene.clear();
     this.scene.background = null;
     if (view.background) {
@@ -91,7 +102,7 @@ export class StoryScenes {
       if (n >= (a.asset === '65' ? 4 : 2)) throw new Error(`story: too many instances of ${a.asset}`);
       const key = this.indices.get(a.asset);
       if (key === undefined) throw new Error(`story: missing asset ${a.asset}`);
-      const p = this.models.pose({ direction: key + n, tick: a.tick, frames: this.data!.models[a.asset]!.frames }, aspect, light);
+      const p = this.models.pose({ direction: key + n, tick: a.tick, frames: this.data!.models[a.asset]!.frames }, aspect, { lights });
       if (!p) return null;
       p.root.position.set(...a.position);
       p.root.scale.set(...(a.scale ?? [1, 1, 1]));

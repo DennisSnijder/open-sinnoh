@@ -565,7 +565,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   at map load; a zone connection keeps the loaded matrix.
 - **Field moves and items** port FieldMoves_Check* and item_use_functions.c; bag USE and the registered
   item share one module (`field-items.ts`). Platinum's registered button is Y.
-- **Map-name popup** lives in the game, not the world, with the decomp's timing and building rules.
+- **Map-name popup** lives in the game, not the world, with the decomp's timing and building rules. A floor change inside
+  the Distortion World shows none.
 - **Following Pokémon** (an addition, on by default): the lead party Pokémon follows on Platinum's 24 species with
   walking sets, or every species with the HGSS add-on; no generated art. It is drawn only: it never blocks, is never
   seen and starts no script, so every replay plays the same with or without it. It hides with the player when a scene
@@ -601,6 +602,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Light view space is the camera's.** Normals turn into the DS's view space (camera looking down -Z, a
   camera-facing normal is +Z) with `viewToWorld`, taken from a three.js camera: `lookAt` on a plain
   Object3D points +Z at the target, which mirrored x and z and lit the walls facing away from the sun.
+  The colours are baked, so the Distortion World's turning camera bakes them again in every frame of a turn, as the DS lights
+  each frame: 0.5 to 0.8 ms on a Mac, 3 to 5 ms slowed down six times, for the few ticks a turn takes.
 - **Billboards take the area light too.** Map objects and the billboard field effects (grass, ripples,
   dust, smoke, reflections) use the template's global material colours on a camera-facing quad that
   enables light 0, so they get one colour per template (`billboardLight`) that modulates the texture.
@@ -669,7 +672,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   is the one the field moves already waited on.
 - **Cinematics draw the authored scenes** (ships, Spear Pillar, the Distortion World entry, the title)
   from their own models, cameras and animations, with no procedural stand-ins. Where a scene used both DS
-  screens it is recomposed as one; sub-screen-only parts are left out.
+  screens it is recomposed as one; sub-screen-only parts are left out. The boats take the area light and its material
+  colours; Spear Pillar's summoning has its own two lights (ov100_021D47A0), and its models keep their own colours.
 - **Enhanced visuals are opt-in** (`packages/render/src/enhanced/`): Options › VISUAL STYLE (DS, SUBTLE, CINEMATIC) and
   ANGLED CAMERA, device settings off by default; the setup asks the style once (DS first and default) and skips the
   question once a style is stored. The DS look pays nothing (one null check per frame); the effects are a
