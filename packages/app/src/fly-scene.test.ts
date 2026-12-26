@@ -39,4 +39,12 @@ describe("Fly's bird in a tall view", () => {
     for (const y of [56, 88, 104, 136]) expect(at(y)).toBe(y);
     for (const [way, sign] of [[UP, -1], [DOWN, 1]] as const) for (let i = 1; i < way.length; i++) expect((at(way[i]!) - at(way[i - 1]!)) * sign).toBeGreaterThan(0);
   });
+
+  it('goes past the same edges when the player stands above or below the middle (a view stopped at the map\'s end)', () => {
+    for (const player of [-90, 90]) {
+      const at = (y: number) => player + y + flyShift(y, 422, player);
+      expect(at(-56) + 16).toBeLessThan(96 - 211);
+      expect(at(242) - 32).toBeGreaterThan(96 + 211);
+    }
+  });
 });

@@ -41,6 +41,14 @@ export function followOffset(follow: { y: number; sway: readonly number[]; swayT
 }
 
 /**
+ * A layer that stands still behind the field is a sky: over its top row a tall view goes on in that row's colours, where
+ * the repeating image would begin again from its foot (a hard line across Spear Pillar's).
+ */
+export function isSky({ under, follow, scroll }: Pick<NonNullable<Weather['layer']>, 'under' | 'follow' | 'scroll'>): boolean {
+  return !!under && !follow && !scroll[1];
+}
+
+/**
  * The BG layer's scroll at `tick` (G2_SetBG2Offset): the image pixel at the DS screen's top-left, in
  * 0..255 (the 256×256 BG wraps). Pure; exported for tests.
  */
@@ -258,7 +266,7 @@ export class WeatherOverlay {
   /** The BG layer: a full-view quad sampling the repeating 256×256 image at DS-pixel centres. */
   private readonly layer: THREE.Mesh;
   private readonly layerUnder: THREE.Mesh;
-  private readonly layerUniforms = { uMap: { value: null as THREE.Texture | null }, uOrigin: { value: new THREE.Vector2() }, uAlpha: { value: 1 } };
+  private readonly layerUniforms = { uMap: { value: null as THREE.Texture | null }, uOrigin: { value: new THREE.Vector2() }, uAlpha: { value: 1 }, uSky: { value: false } };
   private readonly flash: THREE.Mesh;
   private readonly dark: THREE.Mesh;
   private readonly darkUniforms = { uCenter: { value: new THREE.Vector2() }, uRadius: { value: 0 } };
@@ -287,7 +295,7 @@ export class WeatherOverlay {
       uniforms: this.layerUniforms,
       vertexShader: 'varying vec2 vPos; void main() { vPos = (modelMatrix * vec4(position, 1.0)).xy; gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 0.0, 1.0); }',
       fragmentShader:
-        'uniform sampler2D uMap; uniform vec2 uOrigin; uniform float uAlpha; varying vec2 vPos; void main() { vec4 c = texture2D(uMap, fract((floor(vPos - uOrigin) + 0.5) / 256.0)); gl_FragColor = vec4(c.rgb, c.a * uAlpha); }',
+        'uniform sampler2D uMap; uniform vec2 uOrigin; uniform float uAlpha; uniform bool uSky; varying vec2 vPos; void main() { vec2 p = floor(vPos - uOrigin) + 0.5; if (uSky) p.y = clamp(p.y, 0.5, 255.5); vec4 c = texture2D(uMap, fract(p / 256.0)); gl_FragColor = vec4(c.rgb, c.a * uAlpha); }',
     });
     this.layer = new THREE.Mesh(quad(), layerMaterial);
     this.layerUnder = new THREE.Mesh(this.layer.geometry, layerMaterial);
@@ -385,6 +393,7 @@ export class WeatherOverlay {
       const l = layer.shown.weather.layer!;
       this.layerUniforms.uMap.value = layer.texture;
       const [ox, oy] = l.follow ? followOffset(l.follow, this.moved, tick, l.scroll) : layerOffset(l.scroll, tick);
+      this.layerUniforms.uSky.value = isSky(l);
       this.layerUniforms.uOrigin.value.set(Math.round((width - 256) / 2) - ox, Math.round((height - 192) / 2) - oy);
       this.layerUniforms.uAlpha.value = l.alpha * WeatherFades.layerLevel(layer.shown);
     }
