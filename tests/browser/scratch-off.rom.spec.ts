@@ -172,6 +172,13 @@ test('the attendant opens the app: pick three cards, scratch the first, stop the
     if (i === 0) await composition('confirm', 3);
     await click('.scratch-yesno >> nth=0');
   }
+  // The fade is over the prizes' names too (DOM text over the canvas).
+  await expect.poll(async () => (await view())?.fade || (await advance(1), 0), { timeout: 30_000, intervals: [1] }).toBeGreaterThan(0);
+  const dark = await page.evaluate(async () => {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return { filter: document.querySelector<HTMLElement>('.scratch-scene')!.style.filter, fade: (window.openSinnohGame!.snapshot().app as { fade: number }).fade };
+  });
+  expect(dark.filter).toBe(`brightness(${1 - dark.fade / 16})`);
   await until((s) => s === null, 'the app closes');
   expect(errors).toEqual([]);
 });
