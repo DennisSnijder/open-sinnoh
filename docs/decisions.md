@@ -661,7 +661,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   is the one the field moves already waited on.
 - **Cinematics draw the authored scenes** (ships, Spear Pillar, the Distortion World entry, the title)
   from their own models, cameras and animations, with no procedural stand-ins. Where a scene used both DS
-  screens it is recomposed as one; sub-screen-only parts are left out.
+  screens it is recomposed as one; sub-screen-only parts are left out. The boats take the area light and its material
+  colours; Spear Pillar's summoning has its own two lights (ov100_021D47A0), and its models keep their own colours.
 - **Enhanced visuals are opt-in** (`packages/render/src/enhanced/`): Options › VISUAL STYLE (DS, SUBTLE, CINEMATIC) and
   ANGLED CAMERA, device settings off by default; the setup asks the style once (DS first and default) and skips the
   question once a style is stored. The DS look pays nothing (one null check per frame); the effects are a
