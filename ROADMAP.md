@@ -147,7 +147,9 @@ browser suite pass on the US, the European English and the German game.
 DATA and added to or removed from saves; scripts in TypeScript; `opensinnoh new`, `dev`, `check`, `pack` and `eject`;
 mod Pokétch apps in a QuickJS sandbox; maps, trainers, static encounters, 3D characters, camera regions and fog; species,
 moves, abilities and types of a mod's own in battle, and its changes to the game's; mods may need an add-on (the HGSS
-asset pack). The first expansion, the Fogbound Valley, and an original no-ROM demo, *The Lantern of Mossbrook*, for
+asset pack). Since mod API 1.2.0 a script changes the weather with its light and sky and plays the mod's own music and
+shop, zones follow the clock, flags can be daily, and what a mod kept in a save waits there while it is off. The first
+expansion, the Fogbound Valley, and an original no-ROM demo, *The Lantern of Mossbrook*, for
 development and tests (not in the production build).
 
 **Aurora Isle.** A bundled mod, off by default, that needs no add-on: from Canalave City a boat sails to a snowy island

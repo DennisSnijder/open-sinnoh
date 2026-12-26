@@ -1681,9 +1681,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   in new flags and a var, so a save of 0.3.0, even one standing in the glade, carries over to 0.4.0.
 - **Aurora Isle shows what a mod can make from nothing.** Its land, models, pictures, lights and weathers are drawn by
   its own code (`packs/aurora-isle/source`) from text maps of letters; the ROM is only named by id (people, Pokémon,
-  music, items). A script cannot change a map's weather, light or sky, so the island is three zones on the same tiles
-  (in snowfall, the night of the lamp, lit), and the lit one takes its sky from a matrix variant that the scripts set
-  before each way in. Halvard is on every one of them but the night summit, so a save made there can always leave.
+  music, items). The island is three zones on the same tiles (in snowfall, the night of the lamp, lit), since its people
+  and lights differ too, and the lit one takes its sky from a matrix variant by the clock (1.1.0; 1.0.0 set a var before
+  each way in, and keeps that var's record for its saves). Halvard is on every one of them but the night summit, so a save made there can always leave.
 - **The journal takes a mod's trainers and places.** It wrote a beaten trainer by the game's number, which a mod's
   trainer lacks, so the win threw once the journal was owned; now only a leader's event needs the number. A mod's map
   label is past the ROM's names, so its zone's name is printed. Taking the mod off takes its trainers and caves out of
