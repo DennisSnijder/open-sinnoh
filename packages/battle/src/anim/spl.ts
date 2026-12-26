@@ -12,6 +12,8 @@ import { cosIdx, cross, fxMul, idiv, normalize, s16, sinIdx, type Vec } from './
 
 export const MAX_EMITTERS = 20;
 export const MAX_PARTICLES = 200;
+/** An emitter at least this wide (fx32: 48 DS px) whose particles come across it is a shower over the screen: rain, petals, meteors. */
+const SHOWER = 2 * 4096;
 
 /** The SPL random generator (gSPLRandomState): one stream for every particle system. */
 export class SplRandom {
@@ -51,13 +53,23 @@ export class SplRandom {
   }
 }
 
-interface Particle {
+/** What moves: `pos` from `emitterPos`. */
+interface Body {
   pos: Vec;
   vel: Vec;
-  rotation: number;
-  angularVelocity: number;
   life: number;
   age: number;
+  emitterPos: Vec;
+}
+
+interface Particle extends Body {
+  /**
+   * The middle of its burst: a particle emitted with it, straight along the axis and with no scatter. It stays at an
+   * impact and flies with a beam (`AnimParticle.at`). Null in a shower.
+   */
+  middle: Body | null;
+  rotation: number;
+  angularVelocity: number;
   loopTimeFactor: number;
   lifeTimeFactor: number;
   texture: number;
@@ -67,7 +79,6 @@ interface Particle {
   baseScale: number;
   animScale: number;
   color: number;
-  emitterPos: Vec;
 }
 
 export class Emitter {
@@ -209,10 +220,7 @@ export class ParticleManager {
     for (const p of [...e.particles]) {
       const rates = [((p.lifeTimeFactor * p.age) >> 8) & 255, (p.lifeRateOffset + ((p.loopTimeFactor * p.age) >> 8)) & 255];
       for (const [f, loop] of anims) f(p, rates[loop ? 1 : 0]!);
-      const acc: Vec = [0, 0, 0];
-      if (flag(res, 15)) p.emitterPos = [...e.position];
-      this.behave(res, p, acc, e);
-      this.integrate(p, acc, e, air);
+      this.move(p, e, air, flag(res, 15), true);
       if (child) {
         const delay = fxMul(p.life * 4096, child.delay * 4096);
         const diff = p.age * 4096 - (delay >> 8);
@@ -232,10 +240,7 @@ export class ParticleManager {
         const rate = idiv(p.age << 8, p.life) & 255;
         if (scaleAnim) p.animScale = child.endScale + idiv((child.endScale - 4096) * (rate - 255), 255);
         if (alphaAnim) p.animAlpha = idiv((255 - rate) * 31, 255);
-        const acc: Vec = [0, 0, 0];
-        if (((child.flags >>> 5) & 1) === 1) p.emitterPos = [...e.position];
-        if (behaviours) this.behave(res, p, acc, e);
-        this.integrate(p, acc, e, air);
+        this.move(p, e, air, ((child.flags >>> 5) & 1) === 1, behaviours);
         p.age++;
         if (p.age > p.life) {
           e.children.splice(e.children.indexOf(p), 1);
@@ -246,19 +251,26 @@ export class ParticleManager {
     e.age++;
   }
 
-  private integrate(p: Particle, acc: Vec, e: Emitter, air: number): void {
+  /** One frame of a particle and of its burst's middle; `follows`: it goes where the emitter goes. */
+  private move(p: Particle, e: Emitter, air: number, follows: boolean, behaves: boolean): void {
     p.rotation = (p.rotation + p.angularVelocity) & 0xffff;
-    for (let i = 0; i < 3; i++) {
-      p.vel[i] = (p.vel[i]! * air) >> 9;
-      p.vel[i]! += acc[i]!;
-      p.pos[i]! += p.vel[i]! + e.velocity[i]!;
+    if (p.middle) p.middle.age = p.age;
+    for (const b of p.middle ? [p, p.middle] : [p]) {
+      const acc: Vec = [0, 0, 0];
+      if (follows) b.emitterPos = [...e.position];
+      if (behaves) this.behave(e.res, b, acc, e, b === p);
+      for (let i = 0; i < 3; i++) {
+        b.vel[i] = (b.vel[i]! * air) >> 9;
+        b.vel[i]! += acc[i]!;
+        b.pos[i]! += b.vel[i]! + e.velocity[i]!;
+      }
     }
   }
 
   /** The behaviours in SPLManager_LoadResources order: gravity, random, magnet, spin, collision plane, convergence. */
-  private behave(res: ParticleEmitter, p: Particle, acc: Vec, e: Emitter): void {
+  private behave(res: ParticleEmitter, p: Body, acc: Vec, e: Emitter, scatters: boolean): void {
     if (res.gravity) for (let i = 0; i < 3; i++) acc[i]! += res.gravity[i]!;
-    if (res.random && p.age % res.random.interval === 0) for (let i = 0; i < 3; i++) acc[i]! += this.rng.range(res.random.magnitude[i]!);
+    if (scatters && res.random && p.age % res.random.interval === 0) for (let i = 0; i < 3; i++) acc[i]! += this.rng.range(res.random.magnitude[i]!);
     if (res.magnet) {
       const m = res.magnet;
       for (let i = 0; i < 3; i++) acc[i]! += (m.force * (m.target[i]! - p.pos[i]! - p.vel[i]!)) >> 12;
@@ -385,6 +397,7 @@ export class ParticleManager {
         animScale: 4096,
         color: 0,
         emitterPos: [0, 0, 0],
+        middle: null,
       };
       e.particles.unshift(p);
       const rf = () => rng.range(4096);
@@ -475,6 +488,9 @@ export class ParticleManager {
       p.loopTimeFactor = idiv(0xffff, res.loopFrames || 1) & 0xffff;
       p.lifeTimeFactor = idiv(0xffff, p.life) & 0xffff;
       p.lifeRateOffset = flag(res, 20) ? rng.u32(8) : 0;
+      const along = [0, 1, 2].map((k) => fxMul(e.axis[k]!, e.velAxis) + e.particleInitVelocity[k]!) as Vec;
+      const shower = e.radius >= SHOWER && Math.hypot(...along) * e.particleLife >= e.radius;
+      if (!shower) p.middle = { pos: [0, 0, 0], vel: along, life: p.life, age: 0, emitterPos: [...e.position] };
     }
   }
 
@@ -487,6 +503,7 @@ export class ParticleManager {
       this.particleCount++;
       const vel: Vec = [0, 0, 0];
       for (let k = 0; k < 3; k++) vel[k] = fxMul(parent.vel[k]!, ratio) + this.rng.range(c.randomVel);
+      const middle = parent.middle;
       const parentScale = (parent.baseScale * parent.animScale) >> 12;
       const p: Particle = {
         pos: [...parent.pos],
@@ -505,6 +522,7 @@ export class ParticleManager {
         animScale: 4096,
         color: ((c.flags >>> 6) & 1) === 1 ? c.color : parent.color,
         emitterPos: [...parent.emitterPos],
+        middle: middle && { pos: [...middle.pos], vel: middle.vel.map((v) => fxMul(v, ratio)) as Vec, life: c.life, age: 0, emitterPos: [...middle.emitterPos] },
       };
       e.children.unshift(p);
     }
@@ -549,9 +567,13 @@ export class ParticleManager {
     else sclY *= anim;
     const viewSpace = flag(res, 23);
     const base = viewSpace ? res.basePos : ([0, 0, 0] as Vec);
-    const world: Vec = [p.pos[0] + p.emitterPos[0] - base[0], p.pos[1] + p.emitterPos[1] - base[1], p.pos[2] + p.emitterPos[2] - base[2]];
-    const t = toView(view, world);
-    if (viewSpace) for (let i = 0; i < 3; i++) t[i]! += base[i]! / 4096;
+    const seen = (b: Body): Vec => {
+      const v = toView(view, [b.pos[0] + b.emitterPos[0] - base[0], b.pos[1] + b.emitterPos[1] - base[1], b.pos[2] + b.emitterPos[2] - base[2]]);
+      if (viewSpace) for (let i = 0; i < 3; i++) v[i]! += base[i]! / 4096;
+      return v;
+    };
+    const t = seen(p);
+    const at = p.middle && seen(p.middle);
     const drawType = child ? (res.child!.flags >>> 7) & 3 : (res.flags >>> 4) & 3;
     // The quad's axes in view space (rows of the SPL draw matrix).
     let ax: [number, number];
@@ -598,6 +620,7 @@ export class ParticleManager {
       mirror: [((param >>> 14) & 1) === 1, ((param >>> 15) & 1) === 1],
       color,
       alpha,
+      ...(at ? { at: [SCREEN_CENTER.x + at[0] * k, SCREEN_CENTER.y - at[1] * k] as [number, number] } : {}),
     });
   }
 

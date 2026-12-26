@@ -79,6 +79,14 @@ describe('portraitStage', () => {
       expect(Math.abs(s.shift(192 + dx, 50 + dy).y - foe.y)).toBeLessThanOrEqual(-foe.y * 0.12);
       expect(Math.abs(s.shift(64 + dx, 112 + dy).y - own.y)).toBeLessThanOrEqual(-foe.y * 0.12);
     }
+    // What lies at the foe's feet, or bursts under it, is the foe's; over the player's Pokémon the stage's upper part is as far up.
+    for (const [x, y] of [[188, 78], [188, 115], [229, 115], [188, -9], [68, -40]] as const) expect(s.shift(x, y).y, `${x}, ${y}`).toBeLessThanOrEqual(foe.y * 0.97);
+    for (const [x, y] of [[68, 134], [90, 119], [40, 112], [80, 120]] as const) expect(s.shift(x, y).y, `${x}, ${y}`).toBeGreaterThanOrEqual(foe.y * 0.08);
+    // A shower keeps to its rows: its lowest drops reach the deck on both sides.
+    for (const x of [40, 128, 200]) {
+      expect(s.spread(x, 140).y).toBeGreaterThanOrEqual(foe.y * 0.2);
+      expect(s.spread(x, 0).y).toBeLessThanOrEqual(foe.y * 0.9);
+    }
     // A projectile's way across: each step on is a step up and right, with no jump.
     let last = side(64, 112);
     for (let t = 1; t <= 32; t++) {

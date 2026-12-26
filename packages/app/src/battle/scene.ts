@@ -19,7 +19,7 @@
 import type { Id } from '@opensinnoh/core';
 import { deskScale, type Rect } from '../layout.ts';
 import { type Frame, portraitStage, type Stage, type StageInsets } from './stage.ts';
-import { type AnimBattlerView, type AnimBgMonView, type AnimPicture, type AnimSpriteView, type AssetRef, type AssetSource, type BattlerView, type BattleView, type LoadedFont, type PartyGaugeView, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
+import { type AnimBattlerView, type AnimBgMonView, type AnimParticle, type AnimPicture, type AnimSpriteView, type AssetRef, type AssetSource, type BattlerView, type BattleView, type LoadedFont, type PartyGaugeView, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
 import { barColor, gaugeCells } from '@opensinnoh/battle/formulas';
 import { drawText, textWidth } from '@opensinnoh/text';
 import { plainText } from '@opensinnoh/menus';
@@ -358,6 +358,7 @@ export class BattleScene {
     const sheet = (id: Id | undefined) => (id && reg.ui2d.get(id)?.atlas) || null;
     const bg = view.background ? reg.battleBackgrounds.get(view.background) : undefined;
     const terrain = view.terrain ? reg.battleTerrains.get(view.terrain) : undefined;
+    this.opened = false;
     const refs: (AssetRef | null)[] = [
       bg?.[view.time] ?? null,
       sheet(terrain?.enemy[view.time]),
@@ -460,7 +461,6 @@ export class BattleScene {
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (view.transition) {
-      this.opened = false;
       this.cutIns.draw(ctx, field, view.transition);
       return;
     }
@@ -503,6 +503,7 @@ export class BattleScene {
     // The terrain's particles as the scene opens; the send-out effect's (a capsule's seals or the ball's burst), like an animation's.
     // Filling the view they spread over all of the picture, down to where it ends; in the window, over the DS's screen.
     const opening = view.opening?.particles ?? [];
+    const burst = (x: number, y: number, { at }: AnimParticle) => (at ? this.shift(...at) : (this.stage?.spread(x, y) ?? { x: 0, y: 0 }));
     const sendOut = view.sendOut ?? [];
     if (opening.length || sendOut.length) {
       ctx.save();
@@ -510,7 +511,7 @@ export class BattleScene {
       ctx.rect(0, 0, canvas.width, this.stage ? this.stage.deck.y : canvas.height);
       ctx.clip();
       this.particles.draw(ctx, opening, this.origin, this.scale, (_x, _y, { m: [, b, , d, , f] }) => ({ x: 0, y: this.stage?.rise(f + Math.max(0, b, d, b + d)) ?? 0 }));
-      this.particles.draw(ctx, sendOut, this.origin, this.scale, (x, y) => this.shift(x, y));
+      this.particles.draw(ctx, sendOut, this.origin, this.scale, burst);
       ctx.restore();
     }
     if (view.anim) {
@@ -531,7 +532,7 @@ export class BattleScene {
       }
       if (view.anim.overlay) this.drawOverlay(view, view.anim.overlay);
       const particles = limitFlash(view.anim.particles);
-      this.particles.draw(ctx, this.panel ? particles : particles.map(veil), this.origin, this.scale, (x, y) => this.shift(x, y));
+      this.particles.draw(ctx, this.panel ? particles : particles.map(veil), this.origin, this.scale, burst);
     }
     const box = (side: BattlerView['side'], draw: () => void) => (this.stage ? this.within(this.stage.boxes[side], draw) : draw());
     for (const b of view.battlers) if (b.healthbox.visible && !view.anim?.hideHealthboxes) box(b.side, () => this.drawHealthbox(b, bob(b)));
@@ -1058,10 +1059,12 @@ export class BattleScene {
       ctx.rect(this.origin.x + (cx - 40 + t.partial.x) * k, this.origin.y + (top + t.partial.y) * k, t.partial.w * k, t.partial.h * k);
       ctx.clip();
     }
-    // Fainting: the sprite sinks into the ground (a hovering foe came down to it first).
+    // Fainting: the sprite sinks into the ground (a hovering foe came down to it first). The DS cuts it at its square's
+    // foot, behind the player's healthbox; in portrait nothing covers a foe there, so it sinks at its feet.
     if (b.clip) {
+      const rows = this.stage && b.side === 'enemy' ? 80 - (pic?.yOffset ?? 0) : 80;
       ctx.beginPath();
-      ctx.rect(this.origin.x + (cx - 40) * k, this.origin.y + (top + Math.max(0, this.float(b))) * k, 80 * k, 80 * k);
+      ctx.rect(this.origin.x + (cx - 40) * k, this.origin.y + (top + Math.max(0, this.float(b))) * k, 80 * k, rows * k);
       ctx.clip();
     }
     if (!pic) {

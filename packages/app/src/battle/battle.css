@@ -29,8 +29,9 @@
 .battle-card canvas { display: block; flex: none; image-rendering: pixelated; image-rendering: crisp-edges; }
 .battle-card .px { display: inline-flex; flex: none; align-items: center; }
 .battle-card .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-/* Wide screens: the card is the scene's bottom band, flush with its edges (a dark line on top, no corners cut, no shadow). */
-.battle-card.is-band { padding: var(--dot); gap: var(--dot); box-shadow: inset 0 var(--dot) 0 #10141c; clip-path: none; filter: none; }
+/* Wide screens: the card is the scene's bottom band, flush with its edges (a dark line on top, no corners cut, no shadow).
+   It takes the message box's place at once: moving or fading in, it would bare the black behind the box. */
+.battle-card.is-band { animation: none; padding: var(--dot); gap: var(--dot); box-shadow: inset 0 var(--dot) 0 #10141c; clip-path: none; filter: none; }
 .battle-card.is-band .bc-moves, .battle-card.is-band .bc-command, .battle-card.is-band .bc-row, .battle-card.is-band .bc-yesno { gap: var(--dot); }
 
 .bc-head { display: flex; flex: none; align-items: center; min-width: 0; margin: 0 var(--dot); overflow: hidden; }
