@@ -739,6 +739,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   bloomed Jubilife's pale fountain) and the golden-hour shafts are a
   fan from the sun's side, not a radial scatter of the frame's bright pixels. A top-down view has no sky to scatter
   from: the scatter washed beaches out to white and dragged lit windows and white roofs into streaks.
+- **A chunk's land folds down at its edges** (`skirts.ts`): two chunks do not always meet at one height. Filler land stands
+  up to 128 units over a route's, with nothing between, and a tall or wide view saw the haze or black through the gap
+  (Route 208). The walls take the edge's own texture and light, in the land's own meshes, so they add no draw call.
 - **The angled camera rises where the low angle would show mostly trees and roofs** (`camera-rise.ts`), towards the DS's
   angle and never past it. How far follows from the place alone: for each tile, how much of the ground around it (and of
   the player) the DS's angle shows and the low one hides, from the built chunks' own heights; the camera takes the mean

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Id } from '@opensinnoh/core';
-import type { Area, AssetRef, Camera as CameraRecord, DoorView, GameState, Prop, Registries, TextureAnimation } from '@opensinnoh/contracts';
+import type { Area, AssetRef, Camera as CameraRecord, DoorView, GameState, Matrix, Prop, Registries, TextureAnimation } from '@opensinnoh/contracts';
 import { CHUNK_SIZE, TILE, type FieldView, type Vec3 } from '@opensinnoh/world';
 import { disposeGeometries, type AssetCache } from './assets.ts';
 import { cameraOffset, DEG } from './camera.ts';
@@ -14,6 +14,7 @@ import type { LightTemplate } from './lighting.ts';
 import { lightMesh, meshesOf, relight, singleMaterial, type Lit, type MaterialSource } from './lit.ts';
 import { Materials, patternAt, withTranslucentParts } from './materials.ts';
 import { need } from './records.ts';
+import { withSkirts, type Side } from './skirts.ts';
 
 /** DS animation frames per second (joint animations play one frame per tick). */
 const FRAME_RATE = 30;
@@ -36,6 +37,12 @@ function setMap(material: THREE.MeshBasicMaterial, map: THREE.Texture | null): v
   if (material.map === map) return;
   material.map = map;
   material.needsUpdate = true;
+}
+
+/** Where a cell's land folds down: beside a chunk, and to the south always, where a view may reach just under trees at the map's end. */
+function foldedSides({ width, chunks }: Matrix, cell: number): Side[] {
+  const x = cell % width;
+  return ['south', ...(x + 1 < width && chunks[cell + 1] ? ['east' as const] : []), ...(x > 0 && chunks[cell - 1] ? ['west' as const] : [])];
 }
 
 /** A door clip: poses the door at a frame (0..ticks-1, fractional between ticks). */
@@ -148,8 +155,11 @@ export class Chunks {
     return false;
   }
 
-  /** Chunk model + props, merged per material in chunk-local coordinates; doors stay separate objects. */
-  private async buildChunk(chunkId: Id, area: Area, view: THREE.Quaternion, origin: THREE.Vector3, own: Area | null): Promise<{ group: THREE.Group; doors: Door[]; loops: LoopingProp[]; posed: PosedProp[]; healBalls: HealPart[]; elevators: ElevatorLights[] }> {
+  /**
+   * Chunk model + props, merged per material in chunk-local coordinates; doors stay separate objects. `sides`: where the
+   * land's edge folds down (skirts.ts).
+   */
+  private async buildChunk(chunkId: Id, area: Area, view: THREE.Quaternion, origin: THREE.Vector3, own: Area | null, sides: readonly Side[]): Promise<{ group: THREE.Group; doors: Door[]; loops: LoopingProp[]; posed: PosedProp[]; healBalls: HealPart[]; elevators: ElevatorLights[] }> {
     const chunk = need(this.field.reg.chunks, chunkId, 'chunk');
     const template = this.field.lightTemplate;
     const lightKey = this.field.lightKey;
@@ -194,9 +204,9 @@ export class Chunks {
       const { scene: root } = await this.field.assets.model(ref);
       root.updateMatrixWorld(true);
       const meshes = meshesOf(root);
-      for (const mesh of meshes) {
-        const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
-        geometry.applyMatrix4(new THREE.Matrix4().multiplyMatrices(placement, mesh.matrixWorld));
+      const placed = meshes.map((mesh) => (mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone()).applyMatrix4(new THREE.Matrix4().multiplyMatrices(placement, mesh.matrixWorld)));
+      for (const [i, geometry] of (modelId === chunk.model ? withSkirts(placed, sides) : placed).entries()) {
+        const mesh = meshes[i]!;
         const src = singleMaterial(mesh, modelId);
         // First the light: it is the vertex colours of a model that brings none (a mod's).
         const l = lit(mesh, geometry, null, source);
@@ -489,7 +499,7 @@ export class Chunks {
         const mz = Math.floor(cell / matrix.width);
         const origin = new THREE.Vector3(mx * CHUNK_SIZE + CHUNK_SIZE / 2 + f.offset[0], (matrix.altitudes?.[cell] ?? 0) * 8 + f.offset[1], mz * CHUNK_SIZE + CHUNK_SIZE / 2 + f.offset[2]);
         entry.pending++;
-        void this.buildChunk(chunk, area, this.field.viewToWorld(), origin, null)
+        void this.buildChunk(chunk, area, this.field.viewToWorld(), origin, null, [])
           .then(({ group }) => {
             if (entry.cancelled) return;
             group.position.copy(origin);
@@ -565,6 +575,7 @@ export class Chunks {
     const target = world.clone().sub(offset);
     // The area of the last map load, not the zone under the camera (FieldView.area).
     const area = need(this.field.reg.areas, view.area, 'area');
+    const sky = !!need(this.field.reg.lights, area.light, 'light').schedule;
     const wanted = this.wantedCells(view, target, matrix.width, matrix.height);
     this.viewCells = new Set([...wanted].filter(([, d]) => d === 0).map(([cell]) => cell));
     const cx = Math.floor(target.x / CHUNK_SIZE);
@@ -593,7 +604,7 @@ export class Chunks {
       this.builds++;
       const cellZone = matrix.zones?.[cell];
       const own = cellZone ? need(this.field.reg.areas, need(this.field.reg.zones, cellZone, 'zone').area, 'area') : null;
-      void this.buildChunk(matrix.chunks[cell]!, area, this.field.viewToWorld(), origin, own)
+      void this.buildChunk(matrix.chunks[cell]!, area, this.field.viewToWorld(), origin, own, sky ? foldedSides(matrix, cell) : [])
         .then(({ group, doors, loops, posed, healBalls, elevators }) => {
           this.field.stats.chunkBuilds++;
           if (entry.cancelled) {
