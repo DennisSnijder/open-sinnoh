@@ -52,8 +52,7 @@ Followers are Platinum's own walking sets.
 | `underground.webp` | A leaf trap in the Underground (replay `sys-underground-trap`) | → 640 wide |
 | `game-corner.webp` (October) | A Game Corner slot machine in a bonus round (replay `sys-game-corner-slots`) | → 640 wide |
 | `johto.webp` | The Lake of Rage in the Johto expansion (HeartGold (US) add-on; warp 525, 74, surfing), Cinematic, angled | → 640 wide |
-| `aurora-lamp.webp` | Aurora Isle, the lamp lit (`ISLE_LIT` 63, 50) at 22:00, Cinematic. The island is our own art; the player and the interface are the game's | → 1280 wide |
-| `aurora-pier.webp`, `aurora-cave.webp`, `aurora-dark.webp` | Aurora Isle: the landing by day (`ISLE_LIT` 65, 83), the ice cave (`CAVE` 24, 8), the lighthouse before the quest (`ISLE` 63, 50, 22:00), Cinematic | → 640 wide |
+| `aurora-lamp.webp` | Aurora Isle, the lamp lit (`ISLE_LIT` 63, 50) at 22:00, Cinematic. The island is our own art; the player and the interface are the game's | → 640 wide |
 
 The video's cuts, in order (the last cuts back to the first when it loops):
 
