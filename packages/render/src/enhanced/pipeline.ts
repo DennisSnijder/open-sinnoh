@@ -245,6 +245,11 @@ export class EnhancedPipeline {
     return { ...fog, color: woodsAt(seconds / 3600).haze };
   }
 
+  /** The sky over the map's far edge, at the clock's hour and in the weather's rain. */
+  sky(seconds: number, rain: number): readonly [number, number, number] {
+    return skyAt(seconds / 3600, rain).sky;
+  }
+
   /** Sends the composite to this chunk's buffer (call instead of drawing to the screen). */
   begin(): void {
     this.renderer.setRenderTarget(this.composer.readBuffer);

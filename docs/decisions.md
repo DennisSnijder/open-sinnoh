@@ -748,6 +748,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   there, so it never jumps, across a zone's border either. Sinnoh's own ends only: caves, rooms and Spear Pillar keep the
   DS's view. The far plane goes out with it: from a height the DS's cut the low land off just past its own picture
   (Valor Lakefront's woods, Route 216), and the fog still reads the DS's depth.
+- **Over the map's far edge the angled camera sees a plain sky** of the hour, the colour water shows; holding the view there
+  would give up the look ahead that camera is for. Where the weather has a fog or a layer of its own, that stays.
 - **The angled camera rises where the low angle would show mostly trees and roofs** (`camera-rise.ts`), towards the DS's
   angle and never past it. How far follows from the place alone: for each tile, how much of the ground around it (and of
   the player) the DS's angle shows and the low one hides, from the built chunks' own heights; the camera takes the mean
