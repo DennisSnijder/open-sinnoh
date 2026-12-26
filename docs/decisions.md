@@ -1455,10 +1455,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   shuffle of `dailyRandom`. DS quirks are kept (the payout is the last winning line's rate times the lines won; the
   standby lottery checks one share twice).
 - **The slot screen** is one composition: the moonlit field above, the machine below, Clefairy and the ball on the
-  cabinet's top edge. Touch is ours: a reel's column stops it and the help bar's three parts bet, spin and quit. Lamp and
-  moon fades are alpha blends of separately imported lit or recoloured cells. Where the whole of it would be under 1.5 px a dot (a phone held sideways) the plain sky is left out and the moon, beside Clefairy, and the
-  counters come down (`slots-layout.ts`). It does not turn as the pairs do: the reels are stopped by what Clefairy, the
-  ball and the moon show.
+  cabinet's top edge. Touch is ours: a reel's column stops it and the help bar's three parts bet, spin and quit. Lamp
+  and moon fades are alpha blends of separately imported lit or recoloured cells. Where the whole of it would be under
+  1.5 px a dot (a phone held sideways) the plain sky is left out and the moon, beside Clefairy, and the counters come
+  down (`slots-layout.ts`). It does not turn as the pairs do: the reels are stopped by what Clefairy, the ball and the
+  moon show.
 - **The Villa's furniture** is a map feature built from its flags on each map load (props, player collision, a talk
   hook after bg events), not hidden props: a purchase warps into the Villa again, so the new piece appears with that
   load, as on the DS. The daily visitor uses the field stream after the daily level.
