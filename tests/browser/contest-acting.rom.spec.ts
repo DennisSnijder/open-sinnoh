@@ -204,3 +204,44 @@ test('Taunt on the contest stage: the mirrored hand at the contest spot', async 
   await base.screenshot!('acting-taunt');
   expect(errors).toEqual([]);
 });
+
+/** Seismic Toss swaps in a sky that scrolls past its own end: it wraps, so the stage above the message window is never bare black. */
+test('Seismic Toss on the contest stage: its scrolling background fills the screen all the way', async () => {
+  test.setTimeout(900_000);
+  const base = pageDriver(page, SHOTS, `${test.info().project.name}-acting-seismic-toss`);
+  const lines = readReplay('sys-contest-practice-acting.replay').split('\n');
+  const text = lines
+    .slice(0, lines.findIndex((l) => l.includes('screenshot acting-stage')))
+    .map((l) => (l.startsWith('party 0 ') ? 'party 0 platinum:SPECIES_MACHOP 20 platinum:MOVE_SEISMIC_TOSS platinum:MOVE_PSYCHIC' : l))
+    .join('\n');
+  const result = await runReplay({ ...base, screenshot: async () => '' }, text, { registries, seed: 1, name: 'sys-contest-practice-acting.replay (Seismic Toss)', resolve: resolveReplay, repeat: false });
+  expect(result.error).toBeUndefined();
+  const { frames, scrolled, bare } = await page.evaluate(async () => {
+    const drawn = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    let [frames, scrolled, bare] = [0, 0, 0];
+    for (let i = 0; i < 3000; i++) {
+      window.openSinnohGame!.advance(1);
+      const round = (window.openSinnohApp!.game.app() as ContestView | null)?.round;
+      if (!round || round.placeholder || round.round !== 'acting') throw new Error(`not in the acting round: ${JSON.stringify(round)}`);
+      const effect = round.performer?.contestant === 0 ? round.anim?.bg?.effect : null;
+      if (!effect) {
+        if (frames) break;
+        continue;
+      }
+      if (effect.alpha < 1 || effect.fade) continue;
+      await drawn();
+      // The left edge's column over the message window: black there is a row without background.
+      const px = (document.querySelector('.acting-canvas') as HTMLCanvasElement).getContext('2d')!.getImageData(2, 0, 1, 140).data;
+      let black = 0;
+      for (let y = 0; y < 140; y++) if (px[y * 4]! + px[y * 4 + 1]! + px[y * 4 + 2]! === 0) black++;
+      frames++;
+      scrolled = Math.max(scrolled, Math.abs(effect.dy));
+      bare = Math.max(bare, black);
+    }
+    return { frames, scrolled, bare };
+  });
+  expect(frames).toBeGreaterThan(5);
+  expect(scrolled).toBeGreaterThan(192);
+  expect(bare).toBe(0);
+  expect(errors).toEqual([]);
+});
