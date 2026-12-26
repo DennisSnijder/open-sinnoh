@@ -107,7 +107,7 @@ interface Animated {
   frames?: { shown: THREE.Texture | null; ticks: number }[];
 }
 
-/** A material whose polygon alpha a map feature poses: drawn opaque at 31, by its translucent part below, not at all at 0. */
+/** A material whose polygon alpha a map feature poses, or a field effect plays (effects.ts): drawn opaque at 31, by its translucent part below, not at all at 0. */
 interface Fading {
   opaque: THREE.MeshBasicMaterial;
   part: THREE.MeshBasicMaterial;
@@ -116,6 +116,22 @@ interface Fading {
   /** Its polygon alpha until it is posed: 31, or 0 (not drawn). */
   rest: number;
   anim: Extract<TextureAnimation, { kind: 'alpha' }>;
+}
+
+/** Shows a faded material (`Fading`) at the polygon alpha `alpha`, 0-31. */
+export function showAlpha(opaque: THREE.Material, part: THREE.Material, partial: boolean, alpha: number): void {
+  opaque.visible = alpha === 31;
+  part.visible = alpha > 0 && (alpha < 31 || partial);
+  part.opacity = alpha / 31;
+}
+
+/** Moves and turns a texture to a frame of its animation. */
+export function moveTexture(map: THREE.Texture, anim: Extract<TextureAnimation, { kind: 'scroll' }>, frame: number): void {
+  const at = (v: number[] | number) => (typeof v === 'number' ? v : v[frame]!);
+  map.offset.set(at(anim.translateS), at(anim.translateT));
+  if (!anim.rotation) return;
+  map.center.set(0.5, 0.5);
+  map.rotation = THREE.MathUtils.degToRad(anim.rotation[frame]!);
 }
 
 /** Index of the pattern frame shown at a tick (frames loop). */
@@ -301,6 +317,7 @@ export class Materials {
       // The DS draws translucent polygons by their lowest edge on the screen: a fall comes before the pool under it, whose
       // polygon ID it shares (`translucentId` draws only the first of them).
       part.userData.first = true;
+      part.userData.partial = partial;
       parts.set(material, part);
       this.fading.push({ opaque: material, part, partial, rest: alpha, anim: fade });
     } else if (opacity < 1 || (texels?.partial && !texels.opaque)) material = translucent();
@@ -335,18 +352,14 @@ export class Materials {
   animate(simTick: number, held: readonly string[] = [], posed: ReadonlyMap<Id, number> = new Map(), stopped: ReadonlySet<Id> = new Set()): void {
     for (const { opaque, part, partial, rest, anim } of this.fading) {
       const tick = posed.get(anim.id);
-      const alpha = tick === undefined ? rest : anim.alpha[tick]!;
-      opaque.visible = alpha === 31;
-      part.visible = alpha > 0 && (alpha < 31 || partial);
-      part.opacity = alpha / 31;
+      showAlpha(opaque, part, partial, tick === undefined ? rest : anim.alpha[tick]!);
     }
     for (const { material, anim, frames } of this.animated) {
       const tick = posed.get(anim.id) ?? (held.includes(anim.id) ? 0 : simTick);
       if (anim.kind === 'scroll') {
-        const i = tick % anim.frames;
-        const at = (v: number[] | number) => (typeof v === 'number' ? v : v[i]!);
-        const [s, t] = (stopped.has(anim.id) && anim.stopped) || [at(anim.translateS), at(anim.translateT)];
-        material.map?.offset.set(s, t);
+        if (!material.map) continue;
+        if (stopped.has(anim.id) && anim.stopped) material.map.offset.set(...anim.stopped);
+        else moveTexture(material.map, anim, tick % anim.frames);
       } else if (frames) {
         const { shown } = frames[patternAt(frames, tick)]!;
         if (material.map !== shown) {

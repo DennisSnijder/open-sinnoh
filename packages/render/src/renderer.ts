@@ -22,6 +22,7 @@ import { cameraOffset, DEG, groundReach, viewToWorld } from './camera.ts';
 import { CameraRegions } from './camera-regions.ts';
 import { CameraRise, RISE_REACH } from './camera-rise.ts';
 import { keepInBounds } from './camera-bounds.ts';
+import { CameraHold } from './camera-hold.ts';
 import { allowedView, emptyPart, groundAt, photoAim, PHOTO_LIMITS, photoMode, type Lens, type PhotoMode, type PhotoView, type Ray } from './photo.ts';
 import { showsLand } from './photo-land.ts';
 import { WeatherOverlay, weatherCameraScale } from './weather.ts';
@@ -117,6 +118,12 @@ function rendererFor(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
   return r;
 }
 
+/**
+ * How much farther than the DS's camera a larger view's reaches: from a height the DS's own far plane, just past its
+ * picture, cuts off the low land beyond.
+ */
+const FARTHER = 1.8;
+
 class Field implements FieldRenderer {
   private readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -165,7 +172,10 @@ class Field implements FieldRenderer {
   private readonly cameraRegions = new CameraRegions();
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   private readonly cameraRise = new CameraRise();
+  private readonly cameraHold = new CameraHold();
   private aspect = DS_ASPECT;
+  /** The DS camera sees `FARTHER` than on the DS: the view is larger, and the place under the sky. */
+  private farther = false;
   /** The view's height in DS px (192 when the DS view just fits; more when zoomed out or on a narrow screen). */
   private viewHeight = 192;
   /** How far the view reaches on the ground from the camera target (world units, x and z), for chunk loading. */
@@ -240,7 +250,7 @@ class Field implements FieldRenderer {
         );
     // Animations no model lists apply by texture name everywhere (Platinum map frame swaps).
     this.materials = new Materials(assets, [...byId.values()].filter((a) => !owned.has(a.id)), log);
-    this.effects = new FieldEffects(this.scene, reg, assets, (id) => this.modelObject(id), log, (what) => this.failed(what));
+    this.effects = new FieldEffects(this.scene, reg, assets, (id) => this.modelObject(id, 'own', this.modelAnimations.get(id)?.filter((a) => a.kind === 'alpha')), log, (what) => this.failed(what));
     // A feature loads its props itself (MapPropManager_LoadOne): MapPropManager_Render2 leaves their colours alone,
     // outdoors too (the Great Marsh tram).
     this.featureModels = new FeatureModels(this.scene, (prop, zone) => this.loadProp(prop, this.area!, 'own', zone), (id) => this.modelObject(id), (what) => this.failed(what));
@@ -358,7 +368,7 @@ class Field implements FieldRenderer {
    * with Simple3D, which keeps their materials' own colours (signposts, field effects, the Distortion World's and
    * the gyms' pieces); `global`: a model in a billboard's place takes the area light's.
    */
-  async modelObject(modelId: Id, source: MaterialSource = 'own'): Promise<THREE.Object3D> {
+  async modelObject(modelId: Id, source: MaterialSource = 'own', fades: readonly TextureAnimation[] = []): Promise<THREE.Object3D> {
     const { scene } = await this.assets.model(need(this.reg.models, modelId, 'model').gltf);
     const root = scene.clone(true);
     root.updateMatrixWorld(true);
@@ -374,7 +384,7 @@ class Field implements FieldRenderer {
       const lit = lightMesh(src, geometry, world, template, view, source);
       if (lit) mesh.userData.lit = lit;
       mesh.geometry = geometry;
-      mesh.material = await this.materials.convert(src, undefined, 'color' in geometry.attributes);
+      mesh.material = await this.materials.convert(src, undefined, 'color' in geometry.attributes, fades);
       const glow = Materials.glow(src);
       if (glow) Object.assign(mesh.userData, { glow, said: true });
     }
@@ -390,7 +400,6 @@ class Field implements FieldRenderer {
     this.cameraRecord = rec;
     this.camera = rec.projection === 'perspective' ? new THREE.PerspectiveCamera() : new THREE.OrthographicCamera();
     this.camera.near = rec.near;
-    this.camera.far = rec.far;
     this.applyProjection();
   }
 
@@ -402,6 +411,7 @@ class Field implements FieldRenderer {
     const rec = this.cameraRecord;
     if (!rec) return;
     this.camera.zoom = 1;
+    this.camera.far = rec.far * (this.farther ? FARTHER : 1);
     const tanV = Math.tan((rec.fovY / 2) * DEG) * (this.viewHeight / 192);
     if (this.camera instanceof THREE.PerspectiveCamera) {
       this.camera.fov = (2 * Math.atan(tanV)) / DEG;
@@ -507,6 +517,17 @@ class Field implements FieldRenderer {
     const place = { grid: this.grid!, chunkAt: this.chunkAt, lens: { low: -angledPitch(own), ds: -own, distance: distance / FOV_SCALE } };
     const rise = this.cameraRise.at(new THREE.Vector3(...view.camera.cur), this.state.tick, alpha, view.loads, place) * (1 - this.cameraRegions.share);
     return low + (ds - low) * rise;
+  }
+
+  /** How far the camera's target moves so that a view larger than the DS's stays on the map (camera-hold.ts). `angled`: the angled camera's pitch. */
+  private viewShift(aim: THREE.Vector3, above: number, angled: number | null): THREE.Vector3 {
+    const { angle, distance, fovY } = this.cameraRecord!;
+    // The map's edges are straight ahead and to the sides of the games' own cameras, which all look north.
+    if (angle[1]) return new THREE.Vector3();
+    const scale = angled === null ? 1 : FOV_SCALE;
+    const lens = { pitch: -(angled ?? angle[0]), distance: distance / scale, tan: Math.tan((fovY / 2) * DEG) * scale, width: this.viewHeight * this.aspect, height: this.viewHeight, above, far: angled === null };
+    const { x, z } = this.cameraHold.at(aim, lens, this.grid!, this.chunks.landIn, this.chunks.partCells);
+    return new THREE.Vector3(x, 0, z);
   }
 
   private placeCamera(target: THREE.Vector3, zoom = 0): void {
@@ -648,7 +669,6 @@ class Field implements FieldRenderer {
       if (this.cameraRecord?.id === rec.id && this.cameraRecord !== rec) {
         this.cameraRecord = rec;
         this.camera.near = rec.near;
-        this.camera.far = rec.far;
         this.applyProjection();
       } else this.setCamera(rec);
       this.playerRoll = 0;
@@ -687,7 +707,22 @@ class Field implements FieldRenderer {
       }
     }
     const target = view.viewCamera ? new THREE.Vector3(...view.viewCamera.target) : lerp3(view.camera.prev, view.camera.cur, alpha);
-    this.chunks.update(view, target);
+    // Enhanced visuals stay out of the Distortion World (its own camera and sky) and the binoculars' view.
+    const enhanced = dw || view.viewCamera ? null : this.enhanced;
+    const weather = need(this.reg.weathers, view.weather, 'weather');
+    const place = placeOf(zone, need(this.reg.lights, this.area!.light, 'light'), weather);
+    const dsPitch = this.cameraRecord!.angle[0];
+    const farther = (this.viewHeight > 192 || this.aspect > DS_ASPECT) && underSky(place) && !dw && !view.viewCamera;
+    if (farther !== this.farther) {
+      this.farther = farther;
+      this.applyProjection();
+    }
+    const angled = !!enhanced && this.enhancedConfig!.camera !== 'off' && underSky(place) && this.camera instanceof THREE.PerspectiveCamera;
+    const pitch = angled ? this.angledPitch(view, alpha) : dsPitch;
+    const aim = target.clone().add(new THREE.Vector3(...view.cameraOffset));
+    const shift = underSky(place) && !zone.cameraBounds && !dw && !view.viewCamera ? this.viewShift(aim, view.cameraOffset[1], angled ? pitch : null) : new THREE.Vector3();
+    aim.add(shift);
+    this.chunks.update(view, target.clone().add(shift));
     this.chunks.updateFloors(dw?.floors ?? [], this.area!);
     this.dwProps?.update(dw?.props ?? [], view.loads, alpha);
     this.chunks.updateDoors(view.doors ?? [], alpha);
@@ -698,7 +733,6 @@ class Field implements FieldRenderer {
     this.featureModels.update(view.features, view.loads, alpha);
     this.worldProps.update(view.props ? { models: view.props } : undefined, view.loads, alpha);
     this.chunks.updateHealMachine(view.healMachine);
-    const aim = target.clone().add(new THREE.Vector3(...view.cameraOffset));
     this.magnify(0);
     this.placeCamera(aim, view.cameraDistance ?? 0);
     // A zone's bounds keep the view on its tiles (Zone.cameraBounds): the target moves so the view stays inside them.
@@ -706,21 +740,13 @@ class Field implements FieldRenderer {
       keepInBounds(this.camera, aim, zone.cameraBounds);
       this.placeCamera(aim, view.cameraDistance ?? 0);
     }
-    // Enhanced visuals stay out of the Distortion World (its own camera and sky) and the binoculars' view.
-    const enhanced = dw || view.viewCamera ? null : this.enhanced;
-    const weather = need(this.reg.weathers, view.weather, 'weather');
-    const place = placeOf(zone, need(this.reg.lights, this.area!.light, 'light'), weather);
-    const dsPitch = this.cameraRecord!.angle[0];
-    let pitch = dsPitch;
     // Under the DS's circle of dark a cave stays the DS's, until Flash opens it.
     const lit = !!this.enhancedConfig?.caves && isCavern(zone, place) && (!view.darkness || !!view.darkness.opening);
     if (enhanced) {
       const velocity = new THREE.Vector3(...view.camera.cur).sub(new THREE.Vector3(...view.camera.prev));
-      pitch = this.angledPitch(view, alpha);
       const r = enhanced.placeCamera(this.camera, this.cameraRecord!, pitch, aim, velocity, this.dsFov, view.cameraDistance ?? 0, place);
       // Back to the DS camera (a cave, a building, the switch off): its own projection and far plane again.
       if (!r && this.enhancedCamera) {
-        this.camera.far = this.cameraRecord!.far;
         this.applyProjection();
       }
       this.enhancedCamera = !!r;
@@ -731,7 +757,6 @@ class Field implements FieldRenderer {
     if (photo) this.placePhoto(photo, aim, target, place);
     else if (this.photo && !this.enhancedCamera) {
       // The angled camera has set its own lens again.
-      this.camera.far = this.cameraRecord!.far;
       this.applyProjection();
     }
     this.photo = !!photo;
@@ -756,14 +781,16 @@ class Field implements FieldRenderer {
     if (dw) this.composite.configure(DISTORTION_FOG, false, { edges: this.debug.edges, ids: this.debug.polygonIds }, true);
     // A weather BG behind the field (CLEAR_8, CLEAR_13) shows through its clear rear plane.
     else this.composite.configure(fog && enhanced ? enhanced.woodsFog(fog, place, view.clock.seconds) : fog, zone.mapType !== 'outdoors' && zone.mapType !== 'town', { edges: this.debug.edges, ids: this.debug.polygonIds }, this.weather.under());
+    // The sprites alone (a test's picture) stand on black.
+    this.composite.rear(enhanced && this.enhancedCamera && !this.debug.spritesOnly ? enhanced.sky(view.clock.seconds, this.weather.overGround().rain) : [0, 0, 0]);
     // The angled camera's fog reads linear view depth; at the target it is the DS camera's (composite.ts LinearFog). A
     // zone's fog camera (Zone.fogCamera): the fog is that camera's at the same distance from the target, whatever draws.
     const fogCamera = zone.fogCamera && !dw ? need(this.reg.cameras, zone.fogCamera, 'camera') : null;
-    if (fogCamera || photo || (enhanced && this.enhancedCamera)) {
+    if (fogCamera || photo || farther) {
       this.camera.updateMatrixWorld();
       const depth = -aim.clone().applyMatrix4(this.camera.matrixWorldInverse).z;
       const ds = fogCamera ?? rec;
-      this.composite.linearFog({ near: this.camera.near, far: this.camera.far, dsNear: ds.near, dsFar: ds.far, shift: ds.distance + (view.cameraDistance ?? 0) - depth, flat: !!photo && !(this.camera instanceof THREE.PerspectiveCamera), bareRear: !!photo && !fogCamera && !this.enhancedCamera && !underSky(place), ...(!fogCamera && this.weather.under() ? { reach: topDepth(rec.distance + (view.cameraDistance ?? 0), rec.angle[0], this.dsFov) } : {}) });
+      this.composite.linearFog({ near: this.camera.near, far: this.camera.far, dsNear: ds.near, dsFar: ds.far, shift: ds.distance + (view.cameraDistance ?? 0) - depth, flat: !!photo && !(this.camera instanceof THREE.PerspectiveCamera), bareRear: !fogCamera && !underSky(place), ...(!fogCamera && (photo || this.enhancedCamera) && this.weather.under() ? { reach: topDepth(rec.distance + (view.cameraDistance ?? 0), rec.angle[0], this.dsFov) } : {}) });
     }
 
     // The 3D field into colour + polygon ID/fog flag + depth, then edge marking and fog to the screen,
@@ -813,7 +840,7 @@ class Field implements FieldRenderer {
         field: this.composite.target.textures[1]!,
       });
     }
-    if (this.weather.active() && this.debug.weather) this.weather.draw(this.renderer, !post?.lightsWoods(place), post?.cave);
+    if (this.weather.active() && this.debug.weather) this.weather.draw(this.renderer, !post?.lightsWoods(place), post?.cave, view.weatherLayerOff);
     if (view.storyScene?.kind === 'spear-field' && view.storyScene.brightness !== 0) {
       const white = view.storyScene.brightness > 0;
       this.drawFade(white ? 0xffffff : 0x000000, this.storyFlash.fade(white ? 'white' : 'black', Math.abs(view.storyScene.brightness) / 16));

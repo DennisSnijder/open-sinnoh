@@ -29,7 +29,7 @@ import { capFlash } from '@opensinnoh/render/flash';
 import { frameAt, trainerFlash, trainerFrame } from './frames.ts';
 import { litGround, litPicture, shadeImage, type BattleLight } from './light.ts';
 import { cutInDrawsArt, cutInEnded, CutIns, cutInSheets } from './cut-ins.ts';
-import { type ArtRows, carry, veil, waveRows, type WideArt, wideArt, wrap } from './wide.ts';
+import { type ArtRows, carry, limitFlash, veil, waveRows, type WideArt, wideArt, wrap } from './wide.ts';
 import { applyBattlerTransform, applyEntrance, battlerTransform, css555, drawBgMon, fadeImage, mosaicImage, ParticleTextures } from './anim/draw.ts';
 
 export const SCENE = { width: 256, height: 192 } as const;
@@ -530,7 +530,8 @@ export class BattleScene {
         else if (c.kind === 'cell') this.shifted(c.x, c.y, () => this.drawAnimCell(c));
       }
       if (view.anim.overlay) this.drawOverlay(view, view.anim.overlay);
-      this.particles.draw(ctx, this.panel ? view.anim.particles : view.anim.particles.map(veil), this.origin, this.scale, (x, y) => this.shift(x, y));
+      const particles = limitFlash(view.anim.particles);
+      this.particles.draw(ctx, this.panel ? particles : particles.map(veil), this.origin, this.scale, (x, y) => this.shift(x, y));
     }
     const box = (side: BattlerView['side'], draw: () => void) => (this.stage ? this.within(this.stage.boxes[side], draw) : draw());
     for (const b of view.battlers) if (b.healthbox.visible && !view.anim?.hideHealthboxes) box(b.side, () => this.drawHealthbox(b, bob(b)));
@@ -550,7 +551,7 @@ export class BattleScene {
       else this.drawTextbox(view);
     }
     if (view.levelUp) {
-      if (this.stage) this.within(this.stage.text, () => this.drawLevelUp(view.levelUp!));
+      if (this.stage) this.within(this.stage.levelUp, () => this.drawLevelUp(view.levelUp!));
       else this.drawLevelUp(view.levelUp);
     }
     if (view.caught) this.drawCaught(view.caught);

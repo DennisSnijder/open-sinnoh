@@ -360,7 +360,7 @@ export function undergroundPc(wide: DrawContext, v: UndergroundPcView): HTMLElem
   if (v.message) root.append(message(d, v.message));
   if (v.yesNo) root.append(yesNo(d, v.yesNo));
   if (v.fade) {
-    const fade = at(el('div', 'ug-fade'), 0, 0, W, H);
+    const fade = el('div', 'ug-fade');
     fade.style.opacity = String(v.fade / 16);
     root.append(fade);
   }
@@ -380,9 +380,9 @@ function drawCell(g: CanvasRenderingContext2D, img: Img, c: Ui2dSheet['cells'][n
 }
 
 /**
- * A trap's screen over the field (contracts `UndergroundTrapView`), one 256×192 DS canvas on the board: the flash or
- * dimming, the smoke tiles (`underground/trap_smoke`), the sprites (`underground/trap_*`, translucent ones at the
- * DS's blend), the keys' stylus, the message box. The stylus: a press is `hit:<x>,<y>`, a held one `rub:<x>,<y>` each
+ * A trap's screen over the field (contracts `UndergroundTrapView`), one 256×192 DS canvas on the board: the smoke
+ * tiles (`underground/trap_smoke`), the sprites (`underground/trap_*`, translucent ones at the DS's blend), the keys'
+ * stylus, the message box; the flash or dimming is on the field under it (`drawTrapCover`). The stylus: a press is `hit:<x>,<y>`, a held one `rub:<x>,<y>` each
  * move and `blow:on` until it lifts (`rub:end`, `blow:off`).
  */
 class TrapScene {
@@ -485,9 +485,6 @@ class TrapScene {
       g.arc(v.cursor.x, v.cursor.y, 6, 0, Math.PI * 2);
       g.stroke();
     }
-    this.root.style.setProperty('--ug-brightness', String(v.brightness / 16));
-    this.root.classList.toggle('is-bright', v.brightness > 0);
-    this.root.classList.toggle('is-dim', v.brightness < 0);
     this.root.classList.toggle('is-blowing', v.blowing);
     const d = ugContext(boardContext(wide), this.root);
     const key = JSON.stringify([v.message, d.unit]);

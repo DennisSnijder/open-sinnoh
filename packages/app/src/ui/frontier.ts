@@ -24,6 +24,7 @@ import type { Id } from '@opensinnoh/core';
 import { framed, messageBox, stop, type DrawContext } from './apps.ts';
 import type { Art } from './art.ts';
 import { hpColor, ICON_ANIM } from './art.ts';
+import { smallText } from './board.ts';
 import { el } from './core.ts';
 import { layoutScene, place, sceneContext } from './evolution.ts';
 import { DsScene } from './journal.ts';
@@ -347,9 +348,8 @@ class HallBoardScene extends FrontierScene<HallBoardView> {
         parts.push(label);
       }
       if (c.rank !== null) {
-        const rank = el('div', 'frontier-label frontier-rank', d.text(String(c.rank)));
-        place(rank, { x: 26 + COL * col, y: 4 + ROW * row, w: 24, h: 16 });
-        parts.push(rank);
+        const [x, y, rank] = [26 + COL * col, 4 + ROW * row, String(c.rank)];
+        parts.push(smallLine(d, rank, x, y) ?? line(d, rank, x, y));
       }
     });
     if (!v.message) {
@@ -385,6 +385,15 @@ function line(d: DrawContext, text: string, x: number, y: number, palette: Palet
   const w = align === 'left' ? Math.min(160, W - x) : align === 'right' ? Math.min(160, x) : 2 * Math.min(80, x, W - x);
   const n = el('div', `frontier-label frontier-line is-${align}`, d.text(text, palette));
   place(n, { x: align === 'left' ? x : align === 'right' ? x - w : x - w / 2, y, w, h: 16 });
+  return n;
+}
+
+/** `smallText` at a DS place; null in packs without the small characters (they print a `line`). */
+function smallLine(d: DrawContext, text: string, x: number, y: number, mark = ''): HTMLElement | null {
+  const n = smallText(d, text, 'ink', mark);
+  if (!n) return null;
+  n.classList.add('frontier-label');
+  place(n, { x, y, w: text.length * 8 + (mark ? 16 : 0), h: 8 });
   return n;
 }
 
@@ -565,17 +574,20 @@ class CastleScene extends FrontierScene<CastleView> {
     return { ...v, sparkle: undefined };
   }
 
-  /** The level mark and number at x, the gender symbol at `gender` (decomp PrintMonLevelAndGender). */
+  /** The small level mark and number at x, the gender symbol at `gender` (decomp PrintMonLevelAndGender). */
   private level(d: DrawContext, m: CastleMonView, x: number, gender: number, y: number): HTMLElement[] {
     const mark = levelMark(d.registries);
-    const parts = [line(d, mark, x, y), line(d, String(m.level), x + 16, y)];
+    const small = smallLine(d, String(m.level), x, y, mark);
+    const parts = small ? [small] : [line(d, mark, x, y), line(d, String(m.level), x + 16, y)];
     if (m.gender !== 'none') parts.push(line(d, m.gender === 'male' ? '♂' : '♀', gender, y, m.gender));
     return parts;
   }
 
-  /** The HP as current (right-aligned to 24), slash, maximum (from 32) (decomp PrintMonHP). */
+  /** The HP as current (right-aligned to 24), slash, maximum (from 32) in the small characters (decomp PrintMonHP). */
   private hp(d: DrawContext, m: CastleMonView, x: number, y: number): HTMLElement[] {
-    return [line(d, String(m.hp), x + 24, y, 'ink', 'right'), line(d, '/', x + 24, y), line(d, String(m.maxHp), x + 32, y)];
+    const hp = String(m.hp);
+    const small = smallLine(d, `${hp}/${m.maxHp}`, x + 24 - hp.length * 8, y);
+    return small ? [small] : [line(d, hp, x + 24, y, 'ink', 'right'), line(d, '/', x + 24, y), line(d, String(m.maxHp), x + 32, y)];
   }
 
   protected drawBoxes(d: DrawContext, v: CastleView): HTMLElement[] {

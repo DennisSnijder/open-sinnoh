@@ -5,6 +5,7 @@
  * touched: the art's own pixels stay where they are.
  */
 import type { AnimParticle } from '@opensinnoh/contracts';
+import { capFlash } from '@opensinnoh/render/flash';
 
 /**
  * The rows a background has, `top` to `bottom` (of its layer; it may reach a little above 0), and how many of its first
@@ -207,10 +208,34 @@ function rays(map: HTMLCanvasElement, [cx, cy]: readonly [number, number], [x0, 
 export const waveRows = (cell: number): ArtRows => (cell === 1 ? { top: 0, bottom: 256, up: 128, down: 0 } : { top: 0, bottom: 256, up: 0, down: 128 });
 
 /**
+ * Defog's flash and its streaks of wind (particle textures 449): plain white, larger than the DS's screen but with clear
+ * margins in the picture, so a wider view sees where they end. `flash`: not a streak.
+ */
+const isWhite = (p: AnimParticle) => p.textures.endsWith('/particles/449');
+const isFlash = (p: AnimParticle) => isWhite(p) && Math.hypot(p.m[2], p.m[3]) >= 192;
+
+/** The particle made `x` and `y` times as large about its own middle (by which an upright view places it: `Scene.shift`). */
+function stretched(p: AnimParticle, x: number, y: number): AnimParticle {
+  const [a, b, c, d, e, f] = p.m;
+  return { ...p, m: [a * x, b * y, c * x, d * y, e + ((1 - x) * (a + c)) / 2, f + ((1 - y) * (b + d)) / 2] };
+}
+
+/** Defog's flash as white as the reduced-flashing setting lets a flash be: its layers over each other show no more than the cap. */
+export function limitFlash(particles: AnimParticle[]): AnimParticle[] {
+  const clear = particles.filter(isFlash).reduce((n, p) => n * (1 - p.alpha / 31), 1);
+  const cap = capFlash(1 - clear);
+  if (cap === 1 - clear) return particles;
+  const less = Math.log(1 - cap) / Math.log(clear);
+  return particles.map((p) => (isFlash(p) ? { ...p, alpha: 31 * (1 - (1 - p.alpha / 31) ** less) } : p));
+}
+
+/**
  * A veil over the whole DS screen (sand, haze, fog, a strong wind: one picture of clouds stretched over it) goes on past
- * its edges: the same quad with its picture repeated on every side, which is how these pictures are drawn.
+ * its edges: the same quad with its picture repeated on every side, which is how these pictures are drawn. Defog's plain
+ * white is stretched instead: sideways, and its one square (cell 0) up and down too; the rest opens like a curtain there.
  */
 export function veil(p: AnimParticle): AnimParticle {
+  if (isWhite(p)) return stretched(p, 4, p.cell === 0 ? 4 : 1);
   const [a, b, c, d, e, f] = p.m;
   const u = Math.hypot(a, b);
   const v = Math.hypot(c, d);

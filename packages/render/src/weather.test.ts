@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { Id } from '@opensinnoh/core';
 import { WEATHER_LOAD_TICKS } from '@opensinnoh/contracts';
-import { darkRadius, followOffset, WeatherFades, fogFadeDensities } from './weather.ts';
+import { darkRadius, followOffset, isSky, WeatherFades, fogFadeDensities } from './weather.ts';
 
 const densities = Array.from({ length: 32 }, (_, i) => i * 4);
 const drawn = { sprites: { image: 'test:weather/sprites.png' as Id, cells: [], frames: [] }, spawner: { load: [4, 0] as [number, number], steady: [4, 0] as [number, number], prewarm: [20, 10, 1] as [number, number, number] } };
@@ -101,4 +101,13 @@ it("opens Flash's circle to the DS's 256 pixels, and past the corners of a large
   expect(darkRadius({ radius: 32, opening: { cur: 1, prev: 1 } }, 1, 256, 192)).toBe(256);
   // A wide view: past the bottom corners, which lie farthest from the circle's centre (12 pixels above the middle).
   expect(darkRadius({ radius: 32, opening: { cur: 1, prev: 1 } }, 1, 640, 360)).toBeCloseTo(Math.hypot(320, 192));
+});
+
+it('holds the top row of a still picture behind the field, and repeats every other layer', () => {
+  expect(isSky({ under: true, scroll: [0, 0] })).toBe(true);
+  // One that drifts sideways has a top all the same.
+  expect(isSky({ under: true, scroll: [0.5, 0] })).toBe(true);
+  expect(isSky({ under: true, scroll: [0, 1] })).toBe(false);
+  expect(isSky({ under: true, scroll: [0, 0], follow: { y: 1, sway: [0], swayTicks: 1 } })).toBe(false);
+  expect(isSky({ scroll: [0, 0] })).toBe(false);
 });

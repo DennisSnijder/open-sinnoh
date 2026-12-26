@@ -162,11 +162,42 @@ test('svc-rare-candy: the evolution scene mid-swap and after, drawn whole-pixel'
   expect(errors).toEqual([]);
 });
 
-test('m2-evolve: after a won battle Piplup evolves into Prinplup and learns Metal Claw', async () => {
+test('m2-evolve: after a won battle Piplup evolves into Prinplup and learns Metal Claw, and the field fades in', async () => {
   const project = test.info().project.name;
   test.setTimeout(300_000);
+  // A view the battle and the evolution fill (a bigger one shows them in a window over the field).
+  await page.setViewportSize({ width: 960, height: 540 });
   const driver = pageDriver(page, SHOTS, `${project}-m2-evolve`);
-  const result = await runReplay(driver, read('m2-evolve.replay'), { registries, name: 'm2-evolve.replay', repeat: false });
+  /** The black over the field, 0 to 255; null once it is gone. */
+  const black = () =>
+    page.evaluate(async () => {
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const c = document.getElementById('battle-canvas') as HTMLCanvasElement;
+      return c.hidden ? null : c.getContext('2d')!.getImageData(c.width >> 1, c.height >> 1, 1, 1).data[3]!;
+    });
+  const fade: (number | null)[] = [];
+  const text = read('m2-evolve.replay');
+  /** The line after the scene. */
+  const back = text.split('\n').indexOf('until app none 3000') + 2;
+  const result = await runReplay(driver, text, {
+    registries,
+    name: 'm2-evolve.replay',
+    repeat: false,
+    async beforeLine(line: ReplayLine) {
+      // The replay runs without drawing: a frame in the battle and one in the scene.
+      if (line.action.type === 'battle-auto' || line.line === back - 1) await black();
+      if (line.line !== back) return;
+      fade.push(await black());
+      for (const n of [3, 8]) {
+        await page.evaluate((t) => window.openSinnohGame!.advance(t), n);
+        fade.push(await black());
+      }
+    },
+  });
+  const [first, later, last] = fade as [number, number, null];
+  expect(first).toBeGreaterThan(200);
+  expect(later).toBeLessThan(first);
+  expect(last).toBeNull();
   expect(result.error).toBeUndefined();
   expect(result.ok).toBe(true);
   expect(errors).toEqual([]);

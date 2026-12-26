@@ -11,7 +11,8 @@
  *   pocket_selector_icons.NCGR (palette pocket_selector_icons.NCLR): cell 2t pocket type t, 2t + 1 its
  *   focused icon (x = 32t, 32t + 16);
  * - `bag/numbers`: the list's small numbers (BagUI_PrintTMHMNumber, BagUI_PrintBerryNumber: font_special_chars in the
- *   list's text colours), cells `0`–`9` (8 × 8) and `no` ("No.", 16 × 8);
+ *   list's text colours), cells `0`–`9` (8 × 8), `no` ("No.", 16 × 8), `slash` (8 × 8) and `lv` ("Lv.",
+ *   16 × 8), which the party, the summary, the PC and the Frontier's apps print in their own colours;
  * - `bag/entry_icons`: item_entry_icons.NCGR on the list window's palette 3: `registered` (the SELECT
  *   mark, BagUI_DrawRegisteredIcon: 40 × 16 at x 0) and `hm` (DrawHMIcon: 24 × 16 at x 40).
  */
@@ -42,8 +43,8 @@ const POCKETS = 8;
 const ICON = 10;
 /** The list window's BG palette (BagUI_CreateWindows: palette 3). */
 const LIST_PALETTE = 3;
-/** pl_font's font_special_chars (font_special_chars.c): the ten digits, "No." two characters wide at 13; font.NCLR, the text palette. */
-export const SPECIAL_CHARS = { path: '/graphic/pl_font.narc', member: 4, palette: 6, no: 13 };
+/** pl_font's font_special_chars (font_special_chars.c): the ten digits, the slash, "Lv" and "No." two characters wide; font.NCLR, the text palette. */
+export const SPECIAL_CHARS = { path: '/graphic/pl_font.narc', member: 4, palette: 6, slash: 10, lv: 11, no: 13 };
 
 /** A character-format bitmap (`width` px wide, as Window_BlitBitmapRect reads it) cut at a rect with 16 colours. */
 function bitmapRect(chars: Uint8Array, bitDepth: 4 | 8, width: number, colors: Uint16Array, x: number, y: number, w: number, h: number): CellImage {
@@ -94,5 +95,5 @@ export function importBagArt(fs: NitroFs, sheets: Sheets): void {
 
   // FontSpecialChars_Init(1, 2, 0).
   const chars = specialChars(fs, listColors[1]!, listColors[2]!);
-  sheets.add('bag/numbers', [...Array.from({ length: 10 }, (_, i) => chars(i, 1)), chars(SPECIAL_CHARS.no, 2)], { names: [...'0123456789', 'no'] });
+  sheets.add('bag/numbers', [...Array.from({ length: 10 }, (_, i) => chars(i, 1)), chars(SPECIAL_CHARS.no, 2), chars(SPECIAL_CHARS.slash, 1), chars(SPECIAL_CHARS.lv, 2)], { names: [...'0123456789', 'no', 'slash', 'lv'] });
 }

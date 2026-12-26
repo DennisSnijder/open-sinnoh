@@ -234,6 +234,7 @@ uniform float uFogStep;
 uniform float uDensity[32];
 uniform vec3 uFogColor;
 uniform bool uRearTransparent;
+uniform vec3 uRear;
 uniform float uFogAlpha;
 uniform bool uLinearFog;
 uniform bool uFogFlat;
@@ -247,7 +248,7 @@ uniform float uWobble;
 // own colour at its own alpha (GBATEK "DS 3D Alpha Blending": nothing is blended with a pixel of alpha 0).
 vec4 fieldColor(vec2 at) {
   vec4 c = texture(tColor, at);
-  if (!uRearTransparent) return vec4(c.rgb, 1.0);
+  if (!uRearTransparent) return vec4(c.rgb + uRear * (1.0 - c.a), 1.0);
   return c.a > 0.0 ? vec4(c.rgb / c.a, c.a) : vec4(0.0);
 }
 
@@ -353,6 +354,7 @@ export class Composite {
         uDensity: { value: new Array<number>(32).fill(0) },
         uFogColor: { value: new THREE.Color() },
         uRearTransparent: { value: false },
+        uRear: { value: new THREE.Color(0, 0, 0) },
         uFogAlpha: { value: 31 },
         uLinearFog: { value: false },
         uFogFlat: { value: false },
@@ -394,6 +396,11 @@ export class Composite {
     u.uFogStep!.value = 0x400 >> fog.slope;
     u.uDensity!.value = fog.densities;
     (u.uFogColor!.value as THREE.Color).setRGB(...fog.color);
+  }
+
+  /** The colour where there is nothing at all: the DS's black, or the sky the angled camera sees over the map's far edge. */
+  rear(color: readonly [number, number, number]): void {
+    (this.material.uniforms.uRear!.value as THREE.Color).setRGB(...color);
   }
 
   /** Fog from linear view depth (the enhanced angled camera), or null: the DS's window depth. */

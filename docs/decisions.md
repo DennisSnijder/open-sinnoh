@@ -696,9 +696,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   look-up, however many lamps there are. What counts as lit glass, and its colours, is one table (`PANE`,
   light-sources.ts); panes are found by the DS's own light mask.
 - **CINEMATIC's caves are dark but for their lights** (`scene-light.ts` `torch`): a pool of light goes with the player,
-  round, soft and stopped by rock (a short march over the lamps' height map), and the rest falls to a blue dark that still
-  shows the way. The games' caves have no lamp or lava; their own lights are the daylight painted before a way out and the
-  bright floor of a passage, so those light the rock around them, as do crystals and what a mod calls a lamp
+  round, soft and stopped by rock, and the rest falls to a blue dark that still shows the way. What stops it is drawn
+  each frame as seen from the light, over the lamps' height map: for every way out, the steepest rise up to each
+  distance (`HORIZON`), which a pixel looks up. A march from each pixel would have to be as fine as the rock's edges:
+  16 steps left stairs along every pillar's shadow. A shadow is as soft as a lamp 7 units across makes it, wider the
+  farther it falls. The games' caves have no lamp or lava; their own lights are the daylight painted before a way out
+  and the bright floor of a passage, so those light the rock around them, as do crystals and what a mod calls a lamp
   (`light-sources.ts` `caveLight`). People keep their own colours in the light, where the DS's area light paints them blue.
   A cave is rock by its records (`isCavern`): the ironworks, the Old Chateau and Spear Pillar are none. A cave that needs
   Flash keeps the DS's circle and its light until Flash opens it. The specks show only over drawn rock, brightest near the
@@ -739,6 +742,17 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   bloomed Jubilife's pale fountain) and the golden-hour shafts are a
   fan from the sun's side, not a radial scatter of the frame's bright pixels. A top-down view has no sky to scatter
   from: the scatter washed beaches out to white and dragged lit windows and white roofs into streaks.
+- **A chunk's land folds down at its edges** (`skirts.ts`): two chunks do not always meet at one height. Filler land stands
+  up to 128 units over a route's, with nothing between, and a tall or wide view saw the haze or black through the gap
+  (Route 208). The walls take the edge's own texture and light, in the land's own meshes, so they add no draw call.
+- **At the map's end a view larger than the DS's stops and the player walks on** (`camera-hold.ts`), as far as the ground
+  the DS's own picture shows around them stays in view. A view the DS's size therefore never moves. The shift is worked
+  out per tile from the matrix's empty cells and the land's size, then taken as the largest around the player less the way
+  there, so it never jumps, across a zone's border either. Sinnoh's own ends only: caves, rooms and Spear Pillar keep the
+  DS's view. The far plane goes out with it: from a height the DS's cut the low land off just past its own picture
+  (Valor Lakefront's woods, Route 216), and the fog still reads the DS's depth.
+- **Over the map's far edge the angled camera sees a plain sky** of the hour, the colour water shows; holding the view there
+  would give up the look ahead that camera is for. Where the weather has a fog or a layer of its own, that stays.
 - **The angled camera rises where the low angle would show mostly trees and roofs** (`camera-rise.ts`), towards the DS's
   angle and never past it. How far follows from the place alone: for each tile, how much of the ground around it (and of
   the player) the DS's angle shows and the low one hides, from the built chunks' own heights; the camera takes the mean

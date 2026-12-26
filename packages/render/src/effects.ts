@@ -5,7 +5,7 @@ import type { AssetCache } from './assets.ts';
 import { disposeGeometries, splitRef } from './assets.ts';
 import { billboardMaterial, type Upright, uprightAt } from './billboard.ts';
 import { fieldOutputs, type FieldOutput } from './composite.ts';
-import { Materials } from './materials.ts';
+import { Materials, moveTexture, showAlpha } from './materials.ts';
 
 /**
  * Field effects from `FieldView.effects` (decomp FIELD_EFFECT_RENDERER_*). The world gives each
@@ -89,13 +89,18 @@ interface Instance {
   pattern?: { frames: { texture: THREE.Texture; ticks: number }[]; total: number; materials: THREE.MeshBasicMaterial[] };
   /** Model: its glTF joint clip (the destroy-obstacle animations), posed at the effect's tick. */
   joint?: { mixer: THREE.AnimationMixer; action: THREE.AnimationAction; ticks: number };
-  /** Model: its materials whose polygon alpha goes by frame (`Model.animations` `alpha`: a floor trap's smoke). */
-  fades: { alpha: number[]; materials: THREE.MeshBasicMaterial[] }[];
+  /** Model: its materials whose polygon alpha goes by frame (`Model.animations` `alpha`: a floor trap's smoke, Cut's slashes). */
+  fades: { alpha: number[]; opaque: THREE.MeshBasicMaterial[]; parts: THREE.MeshBasicMaterial[] }[];
+  /** Model: its textures that turn or move by frame (`scroll`: Cut's leaves, Rock Smash's rubble), copies of its own. */
+  scrolls: { anim: Extract<TextureAnimation, { kind: 'scroll' }>; map: THREE.Texture }[];
   lift: number;
 }
 
 /** DS frames per second: a joint clip plays one frame per tick. */
 const FRAME_RATE = 30;
+
+/** The name of a material's translucent part (materials.ts). */
+const partOf = (material: string) => `${material}:translucent`;
 
 const lerp = (a: Vec3, b: Vec3, t: number) => new THREE.Vector3(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
 
@@ -134,6 +139,7 @@ export class FieldEffects {
     // A billboard's quad is every sprite's (three.js).
     if (!i.sprite) disposeGeometries(i.object);
     for (const m of i.materials) m.dispose();
+    for (const s of i.scrolls) s.map.dispose();
   }
 
   /**
@@ -185,7 +191,7 @@ export class FieldEffects {
     const object = new THREE.Sprite(fieldOutputs(material, { polygonId: 0, fog: true }));
     object.center.set(0.5, 0);
     object.scale.set(record.frameSize, record.frameSize, 1);
-    return { effect, object, sprite: { record, texture, anchorZ, upright }, materials: [], fades: [], lift: 0 };
+    return { effect, object, sprite: { record, texture, anchorZ, upright }, materials: [], fades: [], scrolls: [], lift: 0 };
   }
 
   private async modelInstance(effect: FieldEffect, modelId: Id): Promise<Instance> {
@@ -208,7 +214,7 @@ export class FieldEffects {
       mesh.material = m;
       materials.push(m);
     });
-    const inst: Instance = { effect, object, materials, fades: [], lift };
+    const inst: Instance = { effect, object, materials, fades: [], scrolls: [], lift };
     const anim = Object.values(effect.animations ?? {})[0];
     // A clip names a texture animation, or a glTF joint clip; a joint clip plays the model's own pattern
     // (`Model.animations`) on the same tick (Rock Smash's dust).
@@ -218,10 +224,12 @@ export class FieldEffects {
     const { scene, animations } = await this.assets.model(model.gltf);
     for (const id of model.animations ?? []) {
       const a = this.reg.textureAnimations.get(id);
-      if (a?.kind !== 'alpha') continue;
-      const faded = materials.filter((m) => m.name === a.material || m.name === `${a.material}:translucent`);
-      for (const m of faded) m.transparent = true;
-      inst.fades.push({ alpha: a.alpha, materials: faded });
+      if (a?.kind === 'alpha') inst.fades.push({ alpha: a.alpha, opaque: materials.filter((m) => m.name === a.material), parts: materials.filter((m) => m.name === partOf(a.material)) });
+      if (a?.kind !== 'scroll') continue;
+      for (const m of materials) {
+        if (!m.map || (m.name !== a.material && m.name !== partOf(a.material))) continue;
+        inst.scrolls.push({ anim: a, map: (m.map = m.map.clone()) });
+      }
     }
     if (anim && !textureAnim) {
       const clip = animations.find((c) => c.name === anim.clip);
@@ -242,7 +250,7 @@ export class FieldEffects {
         const mesh = o as THREE.Mesh;
         if (mesh.isMesh && Materials.textureName(mesh.material as THREE.Material) === pattern.texture) names.add((mesh.material as THREE.Material).name);
       });
-      inst.pattern = { ...(await this.patternFrames(modelId, pattern)), materials: materials.filter((m) => names.has(m.name)) };
+      inst.pattern = { ...(await this.patternFrames(modelId, pattern)), materials: materials.filter((m) => [...names].some((n) => m.name === n || m.name === partOf(n))) };
     }
     return inst;
   }
@@ -302,7 +310,8 @@ export class FieldEffects {
       inst.joint.action.time = Math.min(e.tick, inst.joint.ticks - 1) / FRAME_RATE;
       inst.joint.mixer.update(0);
     }
-    for (const f of inst.fades) for (const m of f.materials) m.opacity = f.alpha[Math.min(e.tick, f.alpha.length - 1)]! / 31;
+    for (const f of inst.fades) f.opaque.forEach((m, i) => showAlpha(m, f.parts[i]!, f.parts[i]!.userData.partial as boolean, f.alpha[Math.min(e.tick, f.alpha.length - 1)]!));
+    for (const { anim, map } of inst.scrolls) moveTexture(map, anim, Math.min(e.tick, anim.frames - 1));
     if (inst.pattern) {
       let t = Math.min(e.tick, inst.pattern.total - 1);
       const frame = inst.pattern.frames.find((f) => (t -= f.ticks) < 0) ?? inst.pattern.frames[inst.pattern.frames.length - 1]!;

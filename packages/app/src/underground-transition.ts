@@ -1,7 +1,7 @@
 /**
  * Draws the way down to the Underground and back up (`World.undergroundTransition`, world underground-transition.ts) on
  * the overlay canvas over the field: the 256×192 DS frame centred on the view at the field's own scale, as Fly's
- * cut-in is (the player at its centre), the hole (`ui2d/underground/transition_hole`) under the player
+ * cut-in is (its centre on the player, as there), the hole (`ui2d/underground/transition_hole`) under the player
  * (`transition_<gender>`), each at its animation's frame.
  */
 import type { AssetSource, Registries, Ui2dSheet, UndergroundTransitionView } from '@opensinnoh/contracts';
@@ -39,14 +39,14 @@ export function createUndergroundTransitionDrawer(assets: AssetSource, registrie
     return images.get(s.atlas) ?? null;
   };
 
-  return (g: CanvasRenderingContext2D, view: UndergroundTransitionView | null, k: number) => {
+  return (g: CanvasRenderingContext2D, view: UndergroundTransitionView | null, k: number, player: { x: number; y: number }) => {
     if (!view || (!view.player && !view.hole)) return;
     const cw = g.canvas.width;
     const ch = g.canvas.height;
     g.save();
     g.imageSmoothingEnabled = false;
-    const ox = Math.round((cw - W * k) / 2);
-    const oy = Math.round((ch - H * k) / 2);
+    const ox = Math.round((cw - W * k) / 2 + player.x);
+    const oy = Math.round((ch - H * k) / 2 + player.y);
     const put = (path: string, s: { anim: number; frame: number; x: number; y: number }) => {
       const sh = sheet(path);
       if (!sh) throw new Error(`underground transition: no sheet ui2d/${path}`);

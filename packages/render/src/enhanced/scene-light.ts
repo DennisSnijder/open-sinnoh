@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
-import { heightAt, SPAN } from './lamp-light.ts';
+import { SPAN } from './lamp-light.ts';
 import { GLINT_SHEET, noiseTexture } from './noise.ts';
 import { ACTOR_MARK, WATER_STEP } from '../composite.ts';
 import { BED_DEPTH } from '../water.ts';
@@ -22,6 +22,16 @@ import { BED_DEPTH } from '../water.ts';
  * colour of the dark and of the light, as factors of the DS's picture. The dark stays light enough to find the way in.
  */
 const CAVE = { near: 30, far: 225, behind: 0.22, dark: [0.26, 0.31, 0.46], lit: [1.08, 1.02, 0.9] };
+
+/**
+ * What stands round the player's light, seen from it, drawn again each frame: for each of `TURNS` ways out (across) and
+ * `STEPS` distances (up), the steepest rise from the light to the rock up to there, and how far off that rock is. A place
+ * is lit when it stands over that rise. So every step of the way counts, and a shadow's edge has no stairs; it is as soft
+ * as a light `size` world units across makes it: narrow at the rock, wider the farther the shadow falls (`widest`: to each
+ * side, radians). Rock nearer to a place than `own` is the place's own, and hides nothing.
+ */
+const HORIZON = { full: { TURNS: 512, STEPS: 96 }, low: { TURNS: 256, STEPS: 64 }, size: 7, widest: 0.1, own: 8 };
+const TURN = (2 * Math.PI).toFixed(5);
 
 const COMMON = /* glsl */ `
 precision highp float;
@@ -54,6 +64,26 @@ int waterAt(ivec2 pixel) { return int(texelFetch(tField, pixel, 0).g / ${WATER_S
 const VERTEX = /* glsl */ `
 void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
+/** `HORIZON`'s map. */
+const HORIZON_FRAGMENT = /* glsl */ `
+precision highp float;
+layout(location = 0) out vec4 outMost;
+uniform vec3 uTorch;
+uniform vec3 uLampMiddle;
+uniform highp sampler2D tHeights;
+void main() {
+  float turn = gl_FragCoord.x / float(TURNS) * ${TURN};
+  vec2 way = vec2(cos(turn), sin(turn));
+  vec2 most = vec2(-1000.0, 1.0);
+  for (int i = 1; i <= int(gl_FragCoord.y) + 1; i++) {
+    float far = float(i) * ${CAVE.far.toFixed(1)} / float(STEPS);
+    vec2 at = (uTorch.xz + way * far - uLampMiddle.xz) / ${SPAN.toFixed(1)};
+    float rise = (uLampMiddle.y + texture(tHeights, vec2(0.5 + at.x, 0.5 - at.y)).r - uTorch.y) / far;
+    if (rise > most.x) most = vec2(rise, far);
+  }
+  outMost = vec4(most, 0.0, 1.0);
+}`;
+
 /** Rays through leaves: steps in the air; the mirror's steps. */
 const LIGHT_FRAGMENT = /* glsl */ `
 ${COMMON}
@@ -76,8 +106,42 @@ uniform vec3 uLampMiddle;
 #ifdef CAVE
 uniform vec3 uTorch;
 uniform vec3 uActor;
-uniform highp sampler2D tHeights;
-${heightAt('uLampMiddle')}
+uniform highp sampler2D tHorizon;
+
+/** How much of the light the rock hides on column \`turn\` of \`HORIZON\`'s map from a place that stands \`rise\` from it; and how far off the rock is. */
+vec2 rock(float turn, float row, float rise) {
+  vec2 most = texture(tHorizon, vec2((turn + 0.5) / float(TURNS), row)).rg;
+  return vec2(smoothstep(0.0, 18.0, (most.x - rise) * most.y), most.y);
+}
+
+/** How much of the light reaches p past the rock. */
+float openTo(vec3 p) {
+  vec2 way = p.xz - uTorch.xz;
+  float far = length(way);
+  if (far < ${HORIZON.own.toFixed(1)}) return 1.0;
+  float rise = (p.y - uTorch.y) / far;
+  float turn = atan(way.y, way.x) / ${TURN} * float(TURNS) - 0.5;
+  float row = ((far - ${HORIZON.own.toFixed(1)}) / ${CAVE.far.toFixed(1)} * float(STEPS) - 0.5) / float(STEPS);
+  float widest = ${(HORIZON.widest / 2 / Math.PI).toFixed(5)} * float(TURNS);
+  float seen = 0.0;
+  float off = 0.0;
+  for (int i = -2; i <= 2; i++) {
+    vec2 r = rock(floor(turn + 0.5 + float(i) / 2.0 * widest), row, rise);
+    seen += r.x;
+    off += r.x * r.y;
+  }
+  if (seen <= 0.0) return 1.0;
+  float wide = clamp(${HORIZON.size.toFixed(1)} * (seen / off - 1.0 / far) / ${TURN} * float(TURNS), 1.5, widest);
+  // Whole columns, each by its share of the light: nothing jumps as the light moves over them.
+  float hidden = 0.0;
+  float all = 0.0;
+  for (float c = ceil(turn - wide); c <= turn + wide; c++) {
+    float share = 1.0 - abs(c - turn) / wide;
+    hidden += share * rock(c, row, rise).x;
+    all += share;
+  }
+  return 1.0 - hidden / all;
+}
 
 /** The light the player carries through a cave, on a place that faces n (people are cards: lit whole): round, soft, stopped by rock. */
 float torch(vec3 p, vec3 n, bool card) {
@@ -87,13 +151,7 @@ float torch(vec3 p, vec3 n, bool card) {
   if (light <= 0.0) return 0.0;
   // What turns away from it is darker, but for what stands right beside it (the player).
   if (!card) light *= mix(1.0, clamp(0.5 + 0.7 * dot(n, way / far), 0.0, 1.0), smoothstep(10.0, 48.0, far));
-  float open = 1.0;
-  vec3 from = p + n * 3.0;
-  for (int i = 0; i < TORCH; i++) {
-    vec3 q = mix(from, uTorch, (float(i) + 0.5) / float(TORCH));
-    open = min(open, 1.0 - smoothstep(0.0, 18.0, heightAt(q.xz) - q.y));
-  }
-  return light * mix(${CAVE.behind.toFixed(2)}, 1.0, open);
+  return light * mix(${CAVE.behind.toFixed(2)}, 1.0, openTo(p + n * 3.0));
 }
 #endif
 
@@ -442,6 +500,7 @@ export class SceneLightPass extends Pass {
     uActor: { value: new THREE.Color() },
     uTorch: { value: new THREE.Vector3() },
     tHeights: { value: null as THREE.Texture | null },
+    tHorizon: { value: null as THREE.Texture | null },
   };
   private readonly apply = {
     tLight: { value: null as THREE.Texture | null },
@@ -453,8 +512,10 @@ export class SceneLightPass extends Pass {
   };
   private readonly lightMaterial = material(LIGHT_FRAGMENT, { ...this.shared, ...this.light });
   private readonly applyMaterial = material(APPLY_FRAGMENT, { ...this.shared, ...this.apply });
+  private readonly horizonMaterial = material(HORIZON_FRAGMENT, { uTorch: this.light.uTorch, uLampMiddle: this.light.uLampMiddle, tHeights: this.light.tHeights });
   private readonly quad = new FullScreenQuad();
   private target: THREE.WebGLRenderTarget | null = null;
+  private horizon: THREE.WebGLRenderTarget | null = null;
   private size = { width: 1, height: 1, dsPixel: 1 };
   private options = { mirror: false, low: false, caves: false };
 
@@ -463,13 +524,20 @@ export class SceneLightPass extends Pass {
   configure(options: { mirror: boolean; low: boolean; caves: boolean }): void {
     if (this.target && options.mirror === this.options.mirror && options.low === this.options.low && options.caves === this.options.caves) return;
     this.options = options;
-    const defines = { PAIRS: options.low ? 4 : 8, SHAFT: options.low ? 6 : 12, ...(options.mirror ? { MIRROR: '' } : {}), ...(options.caves ? { CAVE: '', TORCH: options.low ? 8 : 16 } : {}) };
-    for (const m of [this.lightMaterial, this.applyMaterial]) {
+    const defines = { PAIRS: options.low ? 4 : 8, SHAFT: options.low ? 6 : 12, ...(options.mirror ? { MIRROR: '' } : {}), ...(options.caves ? { CAVE: '', ...HORIZON[options.low ? 'low' : 'full'] } : {}) };
+    for (const m of [this.lightMaterial, this.applyMaterial, this.horizonMaterial]) {
       m.defines = { ...defines };
       m.needsUpdate = true;
     }
     this.target?.dispose();
     this.target = new THREE.WebGLRenderTarget(1, 1, { count: options.mirror ? 2 : 1, type: THREE.HalfFloatType, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, depthBuffer: false });
+    this.horizon?.dispose();
+    this.horizon = null;
+    if (options.caves) {
+      const { TURNS, STEPS } = HORIZON[options.low ? 'low' : 'full'];
+      this.horizon = new THREE.WebGLRenderTarget(TURNS, STEPS, { format: THREE.RGFormat, type: THREE.HalfFloatType, wrapS: THREE.RepeatWrapping, depthBuffer: false });
+      this.light.tHorizon.value = this.horizon.texture;
+    }
     this.resize();
   }
 
@@ -525,6 +593,11 @@ export class SceneLightPass extends Pass {
   override render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget): void {
     const target = this.target!;
     this.shared.tDiffuse.value = readBuffer.texture;
+    if (this.horizon && this.shared.uCave.value > 0) {
+      renderer.setRenderTarget(this.horizon);
+      this.quad.material = this.horizonMaterial;
+      this.quad.render(renderer);
+    }
     renderer.setRenderTarget(target);
     this.quad.material = this.lightMaterial;
     this.quad.render(renderer);
@@ -537,7 +610,9 @@ export class SceneLightPass extends Pass {
 
   override dispose(): void {
     this.target?.dispose();
+    this.horizon?.dispose();
     this.noise.dispose();
+    this.horizonMaterial.dispose();
     this.lightMaterial.dispose();
     this.applyMaterial.dispose();
     this.quad.dispose();

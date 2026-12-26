@@ -482,6 +482,8 @@ export function mountUi(deps: UiDeps): InGameUi {
       api.toast(S.game.radarHint(controls.buttonName('r')), HINT_MS);
       radarToast = toast.firstElementChild;
     }
+    // In portrait it would lie over the radar's card: there it stands at the field's bottom (apps.css).
+    toast.classList.toggle('for-radar', !!radarToast?.isConnected);
     if (!underground) radarHinted = false;
     // A finger needs no telling that its screen is touched.
     const y = controls.device === 'touch' ? null : controls.buttonName('y');

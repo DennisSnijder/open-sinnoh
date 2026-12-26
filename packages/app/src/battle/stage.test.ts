@@ -27,7 +27,7 @@ describe('portraitStage', () => {
         const W = Math.round(w * dpr);
         const H = Math.round(h * dpr);
         const s = portraitStage(W, H, dpr, doubles, { top: 0, bottom: 0 });
-        const { frame, back, boxes, text, deck } = s;
+        const { frame, back, boxes, text, levelUp, deck } = s;
         for (const v of [frame.x, frame.y, frame.k, back.x, back.y, back.kx, back.ky, text.x, text.y, text.k, boxes.enemy.y, boxes.player.x]) expect(Number.isInteger(v)).toBe(true);
         // The deck rests on the bottom, room for three rows of buttons.
         expect(deck.y + deck.height).toBe(H);
@@ -54,6 +54,9 @@ describe('portraitStage', () => {
         // The player's lowest box ends at DS row 144 in singles and 148 in doubles, and bobs a row: clear of the deck.
         expect(boxes.player.y + (doubles ? 149 : 144) * boxes.player.k).toBeLessThanOrEqual(deck.y);
         expect(boxes.player.x + 256 * boxes.player.k).toBeLessThanOrEqual(W);
+        // The level-up box, at the DS screen's right edge, is whole in the view; where the DS's width fits, it is the text's.
+        expect(levelUp.x + 256 * levelUp.k).toBeLessThanOrEqual(W);
+        if (W >= 256 * text.k) expect(levelUp).toEqual(text);
       });
 
   it('runs the backdrop under the notch and keeps the foe, its box and the deck clear of the insets', () => {

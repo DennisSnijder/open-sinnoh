@@ -4,7 +4,9 @@
  * where the DS draws them over the player. The window band hides the field under the cut-in pattern, its rows those of
  * the DS frame, spanning the view once it reaches both DS edges (it widens from the right edge as on the DS); the
  * pattern and the wind repeat every 256 DS px across it. The Pokémon's front picture (it comes from and leaves past the
- * view's edges, `monX`), the player and the bird are scaled and turned about their centres.
+ * view's edges, `monX`), the player and the bird (which does so above and below, `flyShift`) are scaled and turned about
+ * their centres. Those two stand where the player does: at a map's edge a tall or wide view's camera stops short of them
+ * (render camera-hold.ts).
  */
 import { baseNs, type AssetRef, type AssetSource, type FlySceneView, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
@@ -26,6 +28,21 @@ export function monX(x: number, width: number): number {
   return x;
 }
 
+/** The bird's way up and down, DS px: as on the DS from `above` to `below` (the cut-in's band); by `top` and `bottom` it is at the screen's edges. */
+const BIRD = { top: -10, above: 56, below: 136, bottom: 208 };
+
+/**
+ * What to add to the bird's `y` in a view `height` DS px high: the DS hides it, and brings it back, just past its screen's
+ * edges, which an upright phone shows, so above and below the band it goes on to the view's own edges in the same ticks.
+ * `player`: how far under the view's middle the player stands.
+ */
+export function flyShift(y: number, height: number, player = 0): number {
+  const beyond = (height - H) / 2;
+  if (y < BIRD.above) return -Math.max(0, beyond + player) * Math.min(1, (BIRD.above - y) / (BIRD.above - BIRD.top));
+  if (y > BIRD.below) return Math.max(0, beyond - player) * Math.min(1, (y - BIRD.below) / (BIRD.bottom - BIRD.below));
+  return 0;
+}
+
 export function createFlyDrawer(assets: AssetSource, registries: () => Registries) {
   const images = new Map<AssetRef, ImageBitmap | null>();
   const image = (ref: AssetRef): ImageBitmap | null => {
@@ -44,7 +61,7 @@ export function createFlyDrawer(assets: AssetSource, registries: () => Registrie
     return reg.ui2d.get(`${ns}:ui2d/${path}` as Id);
   };
 
-  return (g: CanvasRenderingContext2D, fly: FlySceneView | null, k: number) => {
+  return (g: CanvasRenderingContext2D, fly: FlySceneView | null, k: number, player: { x: number; y: number }) => {
     if (!fly) return;
     const cw = g.canvas.width;
     const ch = g.canvas.height;
@@ -110,6 +127,9 @@ export function createFlyDrawer(assets: AssetSource, registries: () => Registrie
       const c = s?.cells[index];
       if (img && c) sprite(img, c.x, c.y, c.w, c.h, c.ox, c.oy, at);
     };
+    const down = (y: number) => flyShift(y, ch / k, player.y / k);
+    const bird = fly.bird && { ...fly.bird, y: fly.bird.y + down(fly.bird.y) };
+    g.translate(Math.round(player.x), Math.round(player.y));
     if (fly.player) {
       const s = sheet(`field_cutin/player_${fly.gender}`);
       const frames = s?.animations?.[fly.player.anim]?.frames ?? [];
@@ -120,9 +140,11 @@ export function createFlyDrawer(assets: AssetSource, registries: () => Registrie
         if (t < f.ticks) break;
         t -= f.ticks;
       }
-      cell(`field_cutin/player_${fly.gender}`, index, fly.player);
+      // The bird carries the player away from the middle, and leaves the player's sprite where it was hidden itself.
+      const carried = fly.player.x !== W / 2;
+      cell(`field_cutin/player_${fly.gender}`, index, carried ? { ...fly.player, y: fly.player.y + down((fly.bird ?? fly.player).y) } : fly.player);
     }
-    if (fly.bird) cell('field_cutin/bird', 0, fly.bird);
+    if (bird) cell('field_cutin/bird', 0, bird);
 
     g.restore();
   };

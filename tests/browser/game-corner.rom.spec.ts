@@ -138,6 +138,16 @@ until state app.prompt "bet" 600
   // A tapped target keeps the focus, and Enter would press it: START from the game's keys with nothing focused.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await key('Enter');
+  // The fade is over the machine and the room beside it alike.
+  await expect.poll(async () => ((await slots())?.fade || (await advance(1), 0)), { timeout: 30_000, intervals: [1] }).toBeGreaterThan(0);
+  const dark = await page.evaluate(async () => {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const [scene, field] = ['.slots-scene', '#main-canvas'].map((q) => document.querySelector<HTMLElement>(q)!);
+    const [a, b] = [scene!, field!].map((e) => (({ left, top, right, bottom }) => [left, top, right, bottom].map(Math.round))(e.getBoundingClientRect()));
+    return { filter: scene!.style.filter, fade: (window.openSinnohGame!.snapshot().app as { fade: number }).fade, a, b };
+  });
+  expect(dark.filter).toBe(`brightness(${1 - dark.fade / 16})`);
+  expect(dark.a).toEqual(dark.b);
   await expect.poll(async () => (await advance(10), page.evaluate(() => window.openSinnohGame!.snapshot().app)), { timeout: 30_000 }).toBeNull();
   expect(await page.evaluate(() => window.openSinnohGame!.snapshot().state.coins)).toBe(credit);
   expect(errors).toEqual([]);
@@ -149,6 +159,7 @@ test('sys-game-corner-slots in the app: Clefairy on the field in standby, the bo
   const project = test.info().project.name;
   const base = pageDriver(page, SHOTS, `${project}-replay`);
   const seen: string[] = [];
+  const skies = new Set<string>();
   const driver = {
     ...base,
     async screenshot(name: string) {
@@ -156,6 +167,13 @@ test('sys-game-corner-slots in the app: Clefairy on the field in standby, the bo
       expect(v.clefairy, name).not.toBeNull();
       if (name === 'bonus') expect(v.counters, name).not.toBeNull();
       await composition(`replay-${name}`);
+      // The room beside the machine has the sky's colour of the moment: the bonus round's night too.
+      const [beside, sky] = await page.evaluate(() => {
+        const [r, g, b] = document.querySelector<HTMLCanvasElement>('.slots-scene .ds-scene-canvas')!.getContext('2d')!.getImageData(0, 0, 1, 1).data;
+        return [/rgb\([^)]*\)/.exec(document.querySelector<HTMLElement>('.slots-scene')!.style.background)?.[0], `rgb(${r}, ${g}, ${b})`];
+      });
+      expect(beside, name).toBe(sky);
+      skies.add(sky!);
       seen.push(name);
       return base.screenshot!(name);
     },
@@ -163,5 +181,6 @@ test('sys-game-corner-slots in the app: Clefairy on the field in standby, the bo
   const result = await runReplay(driver, readReplay('sys-game-corner-slots.replay'), { registries, seed: 1, name: 'sys-game-corner-slots.replay', resolve: resolveReplay, repeat: false });
   expect(result.error).toBeUndefined();
   expect(seen).toEqual(['standby', 'bonus']);
+  expect(skies.size).toBe(2);
   expect(errors).toEqual([]);
 });

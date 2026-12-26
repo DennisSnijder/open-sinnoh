@@ -160,6 +160,8 @@ export interface FieldView {
    * decomp VistaLighthouseBinoculars_SetCamera): the camera record and its target in world units. Absent otherwise.
    */
   viewCamera?: { camera: import('./records.ts').Camera; target: Vec3 };
+  /** 0.100.0. The weather's flat layer over the field (a forest's leaves) is off: a legendary Pokémon's cut-in (decomp EncounterEffect_Mythical). */
+  weatherLayerOff?: true;
   zone: Id;
   matrix: Id;
   /**

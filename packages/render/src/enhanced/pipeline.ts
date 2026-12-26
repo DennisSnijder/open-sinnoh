@@ -245,6 +245,11 @@ export class EnhancedPipeline {
     return { ...fog, color: woodsAt(seconds / 3600).haze };
   }
 
+  /** The sky over the map's far edge, at the clock's hour and in the weather's rain. */
+  sky(seconds: number, rain: number): readonly [number, number, number] {
+    return skyAt(seconds / 3600, rain).sky;
+  }
+
   /** Sends the composite to this chunk's buffer (call instead of drawing to the screen). */
   begin(): void {
     this.renderer.setRenderTarget(this.composer.readBuffer);
@@ -306,7 +311,7 @@ export class EnhancedPipeline {
         clouds: this.config.clouds && frame.place === 'open' ? clock.clouds * (1 - night) : 0,
         canopy: { amount: this.lightsWoods(frame.place) ? 1 : 0, ...woodsAt(hour) },
         lamps: { strength, map: this.pools?.texture ?? null, middle: this.pools?.middle ?? frame.target },
-        cave: { amount: clock.cave, torch: (frame.player ?? frame.target).clone().add(new THREE.Vector3(0, TORCH_HEIGHT, 0)), actor: actorInTorch(frame.actorLight), heights: this.pools?.heightMap ?? null },
+        cave: { amount: clock.cave, torch: (frame.player ?? frame.target).clone().add(new THREE.Vector3(0, TORCH_HEIGHT, 0)), actor: actorInTorch(frame.actorLight), heights: (clock.cave > 0 && this.pools?.smoothHeights(r)) || null },
         water: outdoors && this.config.water !== 'off' ? 1 : 0,
         wet,
         ...skyAt(hour, wet),
