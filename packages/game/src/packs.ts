@@ -280,6 +280,14 @@ export function checkReferences(game: GamePacks, assetExists?: (ref: Id) => bool
       }
     }
   }
+  // The view blends from one camera to the other, which two projections cannot.
+  for (const zone of game.registries.zones.values()) {
+    const own = game.registries.cameras.get(zone.camera);
+    zone.cameraRegions?.forEach((r, i) => {
+      const to = game.registries.cameras.get(r.camera);
+      if (own && to && own.projection !== to.projection) out.push({ severity: 'error', location: `zones ${zone.id} cameraRegions[${i}]`, message: `${to.id} is ${to.projection}, the zone's own camera ${own.id} ${own.projection}: give both the same projection` });
+    });
+  }
   // A weather by the clock names the weathers of the day themselves: `weatherAt` looks one step on.
   for (const w of game.registries.weathers.values()) {
     w.schedule?.forEach((s, i) => {

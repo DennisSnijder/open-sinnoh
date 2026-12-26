@@ -94,6 +94,11 @@ describe('record validators', () => {
     expect(load(regions((r) => delete r.camera))).toThrow(/cameraRegions\[0\]\.camera: missing \(expected an id \(cameras\)\)/);
     const refs = checkReferences(loadGamePacks([regions((r) => (r.camera = 'fixture:CAM_NONE'))]));
     expect(refs).toContainEqual({ severity: 'error', location: 'zones fixture:TOWN cameraRegions[0].camera', message: 'unknown cameras fixture:CAM_NONE' });
+    // The view cannot blend between two projections.
+    const flat = regions(() => {});
+    flat.registries.cameras = flat.registries.cameras!.map((c) => (c.id === 'fixture:CAM_INTERIOR' ? { ...c, projection: 'orthographic' } : c));
+    const own = flat.registries.zones!.find((z) => z.id === 'fixture:TOWN')!.camera as string;
+    expect(checkReferences(loadGamePacks([flat]))).toContainEqual({ severity: 'error', location: 'zones fixture:TOWN cameraRegions[0]', message: `fixture:CAM_INTERIOR is orthographic, the zone's own camera ${own} perspective: give both the same projection` });
   });
 
   it('check camera bounds, the fog camera and flights (0.57.0)', () => {

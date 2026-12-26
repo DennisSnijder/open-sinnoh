@@ -161,6 +161,7 @@ class Field implements FieldRenderer {
    */
   fieldCamera: CameraRecord | null = null;
   private readonly cameraRegions = new CameraRegions();
+  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   private aspect = DS_ASPECT;
   /** The view's height in DS px (192 when the DS view just fits; more when zoomed out or on a narrow screen). */
   private viewHeight = 192;
@@ -619,7 +620,7 @@ class Field implements FieldRenderer {
       // The Vista Lighthouse binoculars' own camera replaces the zone's while it is up; otherwise the zone's camera
       // regions pick the camera for the player's tile (one record id while one blends: its numbers change each frame).
       this.fieldCamera = view.viewCamera?.camera ?? need(this.reg.cameras, zone.camera, 'camera');
-      let rec = view.viewCamera ? this.fieldCamera : this.cameraRegions.camera(zone, this.reg.cameras, this.state.player, this.state.tick + alpha, view.loads);
+      let rec = view.viewCamera ? this.fieldCamera : this.cameraRegions.camera(zone, this.reg.cameras, this.state.player, this.state.tick + alpha, view.loads, this.calm.matches);
       const clip = view.features?.clip;
       if (clip) {
         const now = this.cameraRecord;

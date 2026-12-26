@@ -74,6 +74,20 @@ describe('camera regions', () => {
     expect(r.blending).toBe(false);
   });
 
+  it('with reduce motion a region is a cut, also in the middle of a blend', () => {
+    const r = new CameraRegions();
+    const z = zone('t:CALM', [{ x: 5, z: 0, width: 2, height: 1, camera: LOW.id, blend: 20 }]);
+    const at = (x: number, now: number, calm: boolean) => r.camera(z, cameras, { x, z: 0 }, now, 0, calm);
+    expect(at(0, 0, true)).toBe(BASE);
+    expect(at(5, 1, true)).toBe(LOW);
+    expect(r.blending).toBe(false);
+    expect(at(0, 2, true)).toBe(BASE);
+    // Turned on while one blends.
+    at(5, 3, false);
+    expect(at(5, 10, false).id).toBe(BLEND_CAMERA_ID);
+    expect(at(5, 11, true)).toBe(LOW);
+  });
+
   it('fails loudly on an unknown camera or a blend across projections', () => {
     expect(() => new CameraRegions().camera(zone('t:BAD', [{ x: 0, z: 0, width: 1, height: 1, camera: 't:NONE' as Id, blend: 4 }]), cameras, { x: 0, z: 0 }, 0, 0)).toThrow('render: zone t:BAD names unknown camera t:NONE');
     const flat = cam('t:FLAT', 500, [-55, 0, 0], 20);

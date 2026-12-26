@@ -877,10 +877,11 @@ the order of your records; the player switches to them with the Pokétch's side 
 **Camera regions** are a zone field, `cameraRegions`. Each one is a tile rectangle, in the same coordinates as
 objects' `x`/`z`, with its own camera.
 - While the player stands in a region, the camera blends to that region's `camera` over `blend` ticks (30 ticks is
-  1 s). It blends back when the player leaves. The first region that holds the player wins.
+  1 s). It blends back when the player leaves. The first region that holds the player wins. For a player who asked for
+  reduced motion the view cuts instead, so do not count on the blend to show something.
 - `camera` is a `cameras` record, which can be your own.
 - Regions change only the view: scripts, saves and replays never see them.
-- Use the same projection as the zone's own camera. Check tall phone screens too, so the empty space beyond your map
+- Use the same projection as the zone's own camera (`check` reports another). Check tall phone screens too, so the empty space beyond your map
   stays out of view.
 
 ```json
