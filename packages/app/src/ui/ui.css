@@ -100,6 +100,9 @@
 .ui-layer[data-controls='side'] .ui-hud { right: auto; left: max(8px, var(--sal)); }
 /* The Pokétch and the menu do nothing over an open screen, and would lie on its corner: the row fits its column without them. */
 .ui-layer[data-controls='side'] .ui-hud[inert] :is(.hud-watch, .hud-menu) { display: none; }
+/* Nor does the camera, in any layout: it stands at the row's outer end, so the others keep their places. */
+.ui-hud[inert] .hud-camera { display: none; }
+.ui-layer[data-controls='side'] .hud-camera { order: 1; }
 /* Busy: dimmed by colour, not opacity (style.css has the buttons). Fast-forward stays usable mid-event: cut-scenes are where it helps. */
 .ui-hud.busy .hud-button:not(.hud-fast, .hud-fullscreen) { color: var(--os-ink-off); }
 

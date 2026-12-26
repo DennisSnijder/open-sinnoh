@@ -59,15 +59,17 @@ describe('opensinnoh build', () => {
     rmSync(join(dir, 'scripts.ir'));
     mkdirSync(join(dir, 'scripts'));
     const file = join(dir, 'scripts/a.ts');
-    writeFileSync(file, A.replaceAll('mod:', 'fixture:').replaceAll('@opensinnoh/script', SCRIPT));
+    const good = A.replaceAll('mod:', 'fixture:').replaceAll('@opensinnoh/script', SCRIPT);
+    writeFileSync(file, good);
     let onChange: (file: string) => Promise<void> | void = () => {};
     const logs: string[] = [];
+    let loads = 0;
     const server = {
       watcher: { add() {}, on: (_: string, fn: typeof onChange) => void (onChange = fn) },
       ws: { send: (e: { event: string; data: { pack: string } }) => logs.push(`${e.event} ${e.data.pack}`) },
       middlewares: { use() {} },
       moduleGraph: { invalidateAll() {} },
-      ssrLoadModule: (f: string) => import(`${pathToFileURL(f).href}?v=${logs.length}`),
+      ssrLoadModule: (f: string) => import(`${pathToFileURL(f).href}?v=${loads++}`),
       config: { logger: { info: (m: string) => logs.push(m), error: (m: string) => logs.push(m) } },
     };
     (openSinnohPacksPlugin([dir]).configureServer as unknown as (s: typeof server) => void)(server);
@@ -75,8 +77,15 @@ describe('opensinnoh build', () => {
     expect(readFileSync(join(dir, 'scripts.ir'), 'utf8')).toBe(`${GENERATED_HEADER}fixture:A::\n  go_to label(fixture:B)\n`);
     writeFileSync(file, 'export default 1;\n');
     await onChange(file);
+    const changed = 'opensinnoh:packs-changed fixture';
+    // The game is told of the mistake too: it asks for the packs and shows the error.
+    expect(logs.splice(0)).toEqual([`opensinnoh: rebuilt ${join(dir, 'scripts.ir')} (1 labels)`, `opensinnoh: build ${dir}: scripts/a.ts: needs \`export default [label(...), ...]\``, changed]);
     await onChange(join(dir, 'data.json'));
-    expect(logs).toEqual([`opensinnoh: rebuilt ${join(dir, 'scripts.ir')} (1 labels)`, `opensinnoh: build ${dir}: scripts/a.ts: needs \`export default [label(...), ...]\``, 'opensinnoh:packs-changed fixture']);
+    expect(logs.splice(0)).toEqual([changed]);
+    // Back as it was: scripts.ir is not written again, and the game is told.
+    writeFileSync(file, good);
+    await onChange(file);
+    expect(logs).toEqual([`opensinnoh: rebuilt ${join(dir, 'scripts.ir')} (1 labels)`, changed]);
   });
 
   it('builds a Pokétch app to the .js beside it (types stripped), and refuses one that imports at run time', async () => {

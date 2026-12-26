@@ -115,7 +115,7 @@ inline SVG.
 
 ## Icons
 
-59 original 16 × 16 icons in `packages/ui/src/icons.ts`, each with its meaning (`m`): solid silhouettes with
+60 original 16 × 16 icons in `packages/ui/src/icons.ts`, each with its meaning (`m`): solid silhouettes with
 1-pixel cut-outs, `currentColor`, ×1 or ×2. Ink or muted only, never a tone; the ▶ `cursor` is the accent.
 The clock has an open face and hands, the coin an edge-on rim and inset stamp, and Normal a hollow diamond, so their silhouettes differ at 16 px.
 Always beside a label; an icon-only button has an accessible name and a tooltip. Use an icon only for its meaning.
@@ -188,6 +188,8 @@ Always beside a label; an icon-only button has an accessible name and a tooltip.
   its name; its facts have a window beside it (under it on a tablet). An action window takes the plate's place. Windows
   keep 24 px from the room's edge and 16 px from each other, and the top 60 px where the app's corner buttons are stay
   free. A phone has no veil and no frames: one `face` from edge to edge, the title as a bar.
+- **Photo mode** (`packages/app/src/photo/`): the picture is the page. One window of one row, 768 px at most, stands at its
+  foot (a sheet without a frame on an upright phone) and goes away while the camera moves; how the camera moves is a sentence as a toast.
 - **A list that goes on fades** over 32 px at that edge (`scrolls()` in `modern.ts`), and the cursor's row stays clear of
   the fade. Nothing is cut without an ellipsis.
 - **Motion** steps on the game's 30 Hz frame (`--os-f`, 33.3 ms): windows open in 4 frames (`.os-enter`), sheets

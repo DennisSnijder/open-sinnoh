@@ -1,6 +1,6 @@
 /**
- * `pnpm opensinnoh <command>`:
- *   check <pack> [--all] [--dependency id=path]...      validate records and references (JSON on stdout; --all: the base's findings too)
+ * `pnpm opensinnoh <command>` (check, test, coverage and sweep also give their result as JSON on stdout, check and test only when it is not a terminal):
+ *   check <pack> [--all] [--dependency id=path]...      validate records and references (--all: the base's findings too)
  *   test <pack> [--browser] [--replay f]... [--seed n]   run replays headless (and through the app)
  *   import <rom> --output <git-ignored dir> [--base heartgold]   build the base pack from a ROM (HGSS: the hgss asset pack, or with --base heartgold the HeartGold base)
  *   build <pack>                                         compile scripts/*.ts to scripts.ir and poketch/*.ts to .js
@@ -12,11 +12,11 @@
  *   sweep <pack> [--zones regex] [--ticks n]             load every playable zone headless; errors and stubs per zone
  */
 import { existsSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createServer } from 'vite';
-import { writeScripts } from './build-command.ts';
-import { checkPack, checkSummary } from './check.ts';
+import { buildPack, writeScripts } from './build-command.ts';
+import { checkMod, checkSummary } from './check.ts';
 import { coverageReport, coverageSummary } from './coverage.ts';
 import { ejectToPack } from './eject-command.ts';
 import { loadEngine } from './engine.ts';
@@ -27,7 +27,7 @@ import { poketchAppFiles, writePoketchApps } from './poketch-build.ts';
 import { openSinnohPacksPlugin } from './plugin.ts';
 import { sweepSummary, sweepZones } from './sweep.ts';
 import { testPack, testSummary } from './test-command.ts';
-import { loadWorkspace, readDevStart, readPackDir } from './workspace.ts';
+import { loadWorkspace, readDevStart, readPackDir, shown } from './workspace.ts';
 
 interface Args {
   positional: string[];
@@ -65,6 +65,12 @@ function int(s: string | undefined, name: string): number | undefined {
   return Number(s);
 }
 
+/** The result as JSON for a program that reads the output, and its summary for a person. */
+function report(result: object, summary: string): void {
+  if (!process.stdout.isTTY) process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+  process.stderr.write(summary + '\n');
+}
+
 const USAGE = 'usage: opensinnoh check <pack> [--all] | test <pack> [--browser] | import <rom> --output <dir> | build <pack> | new <mod-id> [--base b] | eject <label> --pack <mod> | pack <mod> | dev <pack...> | coverage <pack> [--zones re] | sweep <pack> [--zones re] [--ticks n]';
 
 export async function main(argv: readonly string[]): Promise<number> {
@@ -74,14 +80,14 @@ export async function main(argv: readonly string[]): Promise<number> {
     case 'check': {
       const pack = args.positional[0];
       if (!pack || args.positional.length > 1) throw new Error('usage: opensinnoh check <pack> [--all] [--dependency id=path]');
-      const result = checkPack(pack, args.dependencies, args.flags.has('all'));
-      process.stdout.write(JSON.stringify(result, null, 2) + '\n');
-      process.stderr.write(checkSummary(result) + '\n');
+      const result = await checkMod(pack, args.dependencies, args.flags.has('all'));
+      report(result, checkSummary(result));
       return result.ok ? 0 : 1;
     }
     case 'test': {
       const pack = args.positional[0];
       if (!pack || args.positional.length > 1) throw new Error('usage: opensinnoh test <pack> [--browser] [--replay file]... [--seed n]');
+      await buildPack(pack);
       const browser = args.flags.has('browser') ? (await import('./browser.ts')).runBrowserReplays : undefined;
       const result = await testPack({
         packDir: pack,
@@ -92,8 +98,7 @@ export async function main(argv: readonly string[]): Promise<number> {
         engine: loadEngine,
         ...(browser ? { browser } : {}),
       });
-      process.stdout.write(JSON.stringify(result, null, 2) + '\n');
-      process.stderr.write(testSummary(result) + '\n');
+      report(result, testSummary(result));
       return result.ok ? 0 : 1;
     }
     case 'import': {
@@ -117,14 +122,14 @@ export async function main(argv: readonly string[]): Promise<number> {
         process.stderr.write(`wrote ${r.file} (${r.labels} labels)\n`);
       }
       const written = writePoketchApps(pack);
-      if (apps.length) process.stderr.write(`built ${apps.length} Pokétch app${apps.length === 1 ? '' : 's'}${written.length ? `: wrote ${written.map((f) => relative(process.cwd(), f)).join(', ')}` : ' (up to date)'}\n`);
+      if (apps.length) process.stderr.write(`built ${apps.length} Pokétch app${apps.length === 1 ? '' : 's'}${written.length ? `: wrote ${written.map((f) => shown(f)).join(', ')}` : ' (up to date)'}\n`);
       return 0;
     }
     case 'new': {
       const id = args.positional[0];
       if (!id || args.positional.length > 1) throw new Error('usage: opensinnoh new <mod-id> [--base platinum|fixture] [--output <dir>]');
       const r = await newMod(id, args.values.base ?? 'platinum', args.values.output);
-      process.stderr.write(`made ${relative(process.cwd(), r.dir)}: ${r.files.join(', ')}\nplay it: pnpm opensinnoh dev ${relative(process.cwd(), r.dir)} (then open the ${id} link it prints)\n`);
+      process.stderr.write(`made ${shown(r.dir)}: ${r.files.join(', ')}\nplay it: pnpm opensinnoh dev ${shown(r.dir)} (then open the ${id} link it prints)\n`);
       return 0;
     }
     case 'eject': {
@@ -132,14 +137,14 @@ export async function main(argv: readonly string[]): Promise<number> {
       const pack = args.values.pack;
       if (!label || !pack || args.positional.length > 1) throw new Error('usage: opensinnoh eject <label> --pack <mod> [--dependency id=path]');
       const r = ejectToPack(label, pack, args.dependencies);
-      process.stderr.write(`wrote ${relative(process.cwd(), r.file)} (${r.labels.length} labels from ${r.from})\n`);
+      process.stderr.write(`wrote ${shown(r.file)} (${r.labels.length} labels from ${r.from})\n`);
       return 0;
     }
     case 'pack': {
       const pack = args.positional[0];
       if (!pack || args.positional.length > 1) throw new Error('usage: opensinnoh pack <mod> [--output file.zip] [--dependency id=path]');
       const r = await packMod(pack, args.dependencies, args.values.output);
-      process.stderr.write(`wrote ${relative(process.cwd(), r.file)} (${r.files.length} files, ${(r.bytes / 1024).toFixed(1)} kB): ${r.files.join(', ')}\n`);
+      process.stderr.write(`wrote ${shown(r.file)} (${r.files.length} files, ${(r.bytes / 1024).toFixed(1)} kB): ${r.files.join(', ')}\n`);
       const warning = packWarning(r);
       if (warning) process.stderr.write(warning + '\n');
       return 0;

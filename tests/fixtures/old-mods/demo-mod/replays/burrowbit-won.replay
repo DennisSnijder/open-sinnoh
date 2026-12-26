@@ -1,0 +1,13 @@
+# demo-mod: the hollow's Burrowbit defeated (the battle auto policy): won, the hide flag set, no Pokémon added.
+party 0 fixture:SPECIES_MOSSLET 20 fixture:MOVE_BOP
+warp demo-mod:HOLLOW 16 24 up
+until idle
++1 press a
++1 release a
+advance text 3000
+battle auto 20000
++0 assert battle scripted fixture:SPECIES_BURROWBIT won
+advance text 20000
+until idle 3000
++0 assert flag demo-mod:FLAG_HIDE_HOLLOW_BURROWBIT true
++0 assert state party.length 1

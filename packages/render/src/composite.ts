@@ -54,6 +54,10 @@ export interface LinearFog {
   dsNear: number;
   dsFar: number;
   shift: number;
+  /** Both cameras are orthographic: window depth is linear already. */
+  flat?: boolean;
+  /** Where there is no land takes no fog, as the DS's rear plane does not: a room's dark stays dark. */
+  bareRear?: boolean;
   /**
    * The DS camera's view depth at its picture's top: ground past it takes no more fog than this. For a weather whose clear
    * rear plane shows a layer (Route 206's haze), white fog the DS never draws filled the angled picture's far corners.
@@ -70,6 +74,7 @@ export function topDepth(distance: number, pitch: number, fovY: number): number 
 
 /** The DS window depth (0..1) linear fog gives a drawn window depth (the shader's formula; exported for tests). */
 export function linearFogDepth(depth: number, l: LinearFog): number {
+  if (l.flat) return Math.min(1, Math.max(0, (l.near + depth * (l.far - l.near) + l.shift - l.dsNear) / (l.dsFar - l.dsNear)));
   const z = Math.min((l.near * l.far) / (l.far - depth * (l.far - l.near)) + l.shift, l.reach ?? Infinity);
   return Math.min(1, Math.max(0, (l.dsFar * (z - l.dsNear)) / (z * (l.dsFar - l.dsNear))));
 }
@@ -156,7 +161,7 @@ export function fieldOutputs<M extends THREE.Material>(material: M, out: FieldOu
     if (out.cutaway) Object.assign(shader.uniforms, { uCutaway: CUTAWAY, uCutawayPixel: CUTAWAY_PIXEL });
     if (out.water === WATER.bed) {
       shader.uniforms.uBedShift = BED_SHIFT;
-      shader.vertexShader = shader.vertexShader.replace('void main() {', 'uniform float uBedShift;\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>${BED_GLSL}`);
+      shader.vertexShader = shader.vertexShader.replace('void main() {', 'uniform vec2 uBedShift;\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>${BED_GLSL}`);
     }
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', `layout(location = 1) out highp vec4 pc_fragField;\nuniform vec4 uFieldId;\n${out.cutaway ? 'uniform vec4 uCutaway;\nuniform float uCutawayPixel;\n' : ''}void main() {${out.cutaway ? CUTAWAY_GLSL : ''}`)
@@ -227,6 +232,8 @@ uniform vec3 uFogColor;
 uniform bool uRearTransparent;
 uniform float uFogAlpha;
 uniform bool uLinearFog;
+uniform bool uFogFlat;
+uniform bool uFogRear;
 uniform vec4 uFogPlanes;
 uniform float uFogShift;
 uniform float uFogReach;
@@ -244,6 +251,7 @@ int fieldId(vec4 field) { return int(field.r * 63.0 + 0.5); }
 
 // LinearFog: x, y the drawing camera's near and far, z, w the DS camera's.
 float linearFogDepth(float depth) {
+  if (uFogFlat) return clamp((uFogPlanes.x + depth * (uFogPlanes.y - uFogPlanes.x) + uFogShift - uFogPlanes.z) / (uFogPlanes.w - uFogPlanes.z), 0.0, 1.0);
   float z = min(uFogPlanes.x * uFogPlanes.y / (uFogPlanes.y - depth * (uFogPlanes.y - uFogPlanes.x)) + uFogShift, uFogReach);
   return clamp(uFogPlanes.w * (z - uFogPlanes.z) / (z * (uFogPlanes.w - uFogPlanes.z)), 0.0, 1.0);
 }
@@ -252,7 +260,7 @@ float fogAmount(vec4 field, float depth) {
   if (!uFog) return 0.0;
   // The angled camera sees past the map where the DS camera never looks, and so does a big screen in a small room (a
   // zone's fog camera, Zone.fogCamera): the rear plane takes the fog's colour.
-  if (uLinearFog && depth >= 1.0) return 1.0;
+  if (uLinearFog && uFogRear && depth >= 1.0) return 1.0;
   if (field.a < 0.5) return 0.0;
   if (uLinearFog) depth = linearFogDepth(depth);
   float t = (depth * 32767.0 - uFogOffset) / uFogStep;
@@ -343,6 +351,8 @@ export class Composite {
         uRearTransparent: { value: false },
         uFogAlpha: { value: 31 },
         uLinearFog: { value: false },
+        uFogFlat: { value: false },
+        uFogRear: { value: true },
         uFogPlanes: { value: new THREE.Vector4(1, 2, 1, 2) },
         uFogShift: { value: 0 },
         uFogReach: { value: 1e9 },
@@ -389,6 +399,8 @@ export class Composite {
     if (!l) return;
     (u.uFogPlanes!.value as THREE.Vector4).set(l.near, l.far, l.dsNear, l.dsFar);
     u.uFogShift!.value = l.shift;
+    u.uFogFlat!.value = !!l.flat;
+    u.uFogRear!.value = !l.bareRear;
     u.uFogReach!.value = Math.min(1e9, l.reach ?? 1e9);
   }
 

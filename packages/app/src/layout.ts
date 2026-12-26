@@ -234,8 +234,8 @@ const EDGE = 8;
 const EDGE_TIGHT = 4;
 /** The HUD row (style.css: 8 px margin, 44 px buttons, 8 px gap) that portrait menu screens keep clear. */
 export const HUD_BAND = 60;
-/** The same row's width sideways (full screen, the watch, the menu), which the map-name board starts after. */
-export const HUD_ROW = 160;
+/** The same row's width sideways (the camera, full screen, the watch, the menu), which the map-name board starts after. */
+export const HUD_ROW = 212;
 
 export function panelScale(maxFit: number): number {
   if (!(maxFit > 0)) throw new Error(`panelScale: bad fit ${maxFit}`);

@@ -591,6 +591,7 @@ const move = obj({
   flags: arr(str(/^[A-Z][A-Z0-9_]*$/)),
   contest: obj({ effect: int(0), type: int(0) }),
   description: ref('texts'),
+  animation: opt(ref('moves')),
 });
 const item = obj({
   id,

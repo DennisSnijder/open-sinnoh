@@ -70,6 +70,8 @@ export interface UiDeps {
   fastForward: { toggle(): void; speed(): number } | null;
   /** Page fullscreen (the HUD button), where the browser has it and the app is not installed; null otherwise. */
   fullscreen: { toggle(): void; active(): boolean } | null;
+  /** Photo mode (the HUD's camera). */
+  photo(): void;
   /** Replay/test mode: the Pokétch clock is frozen so screenshots are stable. */
   replay: boolean;
 }
@@ -81,6 +83,8 @@ export interface InGameUi {
    */
   input(frame: InputFrame): InputFrame;
   layout(layout: Layout): void;
+  /** How far the corner buttons reach from their edge, CSS px. */
+  hudWidth(): number;
   /** Per rendered frame that follows a tick or a layout: the open app's view, HUD state and the Pokétch redraw. */
   frame(): void;
   /** Opens the start menu (X for one tick) when the field takes it. */
@@ -194,8 +198,9 @@ export function mountUi(deps: UiDeps): InGameUi {
   fullscreenButton.hidden = !deps.fullscreen;
   fullscreenButton.setAttribute('aria-pressed', 'false');
   document.addEventListener('fullscreenchange', () => fullscreenButton.setAttribute('aria-pressed', String(!!deps.fullscreen?.active())));
+  const photoButton = hudButton('camera', S.aria.hud.photo, () => deps.photo());
   const notices = el('div', 'ui-notices');
-  const hud = el('div', 'ui-hud', fastMark, fastButton, fullscreenButton, watchButton, menuButton);
+  const hud = el('div', 'ui-hud', photoButton, fastMark, fastButton, fullscreenButton, watchButton, menuButton);
   const toast = el('div', 'os ui-toast');
   toast.setAttribute('role', 'status');
   let hudCount = 0;
@@ -536,6 +541,7 @@ export function mountUi(deps: UiDeps): InGameUi {
     toast(message, ms = 1200) {
       showToast(toast, message, { check: false, hold: ms });
     },
+    hudWidth: () => hudCount * 52,
     layout(l) {
       layer.style.left = `${l.main.x}px`;
       layer.style.top = `${l.main.y}px`;

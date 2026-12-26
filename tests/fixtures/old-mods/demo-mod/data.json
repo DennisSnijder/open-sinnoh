@@ -1,0 +1,44 @@
+{
+  "texts": [
+    { "id": "demo-mod:Text_GuideRemix", "text": "Rainlet loves the rain.\nTake it for a walk in the grass!" },
+    { "id": "demo-mod:Text_KeeperNotYet", "text": "The hollow is no place to go\nwithout a companion." },
+    { "id": "demo-mod:Text_KeeperAsk", "text": "A quiet hollow lies past here.\nWill you go in?" },
+    { "id": "demo-mod:Text_KeeperStay", "text": "Come back when you are ready." },
+    { "id": "demo-mod:Text_BurrowbitCry", "text": "Grrrbit!" }
+  ],
+  "flags": [{ "id": "demo-mod:FLAG_HIDE_HOLLOW_BURROWBIT", "initial": false, "scope": "saved" }],
+  "vars": [{ "id": "demo-mod:VAR_HOLLOW_STATE", "initial": 0, "scope": "saved" }],
+  "staticEncounters": [
+    {
+      "id": "demo-mod:STATIC_BURROWBIT",
+      "species": "fixture:SPECIES_BURROWBIT",
+      "level": 6,
+      "moves": ["fixture:MOVE_DIG_PAW", "fixture:MOVE_BARK_SHIELD"],
+      "heldItem": "fixture:ITEM_TONIC",
+      "legendary": true
+    }
+  ],
+  "matrices": [{ "id": "demo-mod:MATRIX_HOLLOW", "width": 1, "height": 1, "chunks": ["fixture:CHUNK_GROTTO"] }],
+  "zones": [
+    {
+      "id": "demo-mod:HOLLOW",
+      "name": "Quiet Hollow",
+      "matrix": "demo-mod:MATRIX_HOLLOW",
+      "area": "fixture:AREA_INDOOR",
+      "camera": "fixture:CAM_INTERIOR",
+      "mapType": "cave",
+      "weather": "fixture:OVERWORLD_WEATHER_CLEAR",
+      "music": { "day": "fixture:SEQ_ROUTE", "night": "fixture:SEQ_ROUTE" },
+      "flags": { "bike": false, "running": true, "escapeRope": false, "fly": false },
+      "mapScripts": { "onFrame": [] },
+      "events": {
+        "bgs": [],
+        "objects": [
+          { "localId": 1, "sprite": "fixture:SPRITE_HELPER", "movementType": 15, "trainerType": 0, "hideFlag": "demo-mod:FLAG_HIDE_HOLLOW_BURROWBIT", "label": "demo-mod:Hollow_Burrowbit", "facing": "down", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 16, "z": 23, "y": 0 }
+        ],
+        "warps": [],
+        "coords": [{ "label": "demo-mod:Hollow_Exit", "x": 15, "z": 27, "width": 3, "length": 1, "y": 0, "var": "demo-mod:VAR_HOLLOW_STATE", "value": 0 }]
+      }
+    }
+  ]
+}

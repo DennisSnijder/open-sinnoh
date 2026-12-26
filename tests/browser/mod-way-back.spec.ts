@@ -9,7 +9,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { strToU8, zipSync } from 'fflate';
 import { readPackFolder, type PackData } from '@opensinnoh/core';
 import type { SaveEnvelope } from '@opensinnoh/contracts';
-import { CountingStubLog, createGame } from '@opensinnoh/game';
+import { ENGINE_VERSION, CountingStubLog, createGame } from '@opensinnoh/game';
 import { loadEngine } from '../../packages/cli/src/engine.ts';
 import { DEMO_PACK_DIR } from '../../tools/demo-pack.ts';
 import { fastTitle, press, skipSetup } from './intro.ts';
@@ -156,7 +156,7 @@ test('a broken mod beside a good one: the good one stays on, CONTINUE asks, SAVE
   broken.manifest.engine = '^0.1.0';
   await open(page, { save, mods: [good, broken], on: ['good-quest', 'old-quest'] });
   await menu(page);
-  await expect(page.locator('.tm-status')).toHaveText('The game opened without Old quest: it does not load (old-quest needs engine ^0.1.0, have 1.0.0). Turn it on again in Options › DATA once that is fixed. Still on: Good quest.');
+  await expect(page.locator('.tm-status')).toHaveText(`The game opened without Old quest: it does not load (old-quest needs engine ^0.1.0, have ${ENGINE_VERSION}). Turn it on again in Options › DATA once that is fixed. Still on: Good quest.`);
   expect(await on(page)).toEqual(['good-quest']);
   await shot(page, 'title-notice');
 

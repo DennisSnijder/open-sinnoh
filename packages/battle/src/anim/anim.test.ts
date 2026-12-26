@@ -3,11 +3,11 @@
  * particles, background fades, and the static walk that decides coverage.
  */
 import { describe, expect, it } from 'vitest';
-import type { BattleAnimData, ParticleEmitter, ParticleSystem } from '@opensinnoh/contracts';
+import type { BattleAnimation, BattleAnimData, ParticleEmitter, ParticleSystem, Registries } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { PaletteFade } from './bg.ts';
 import { degToIdx, fxMul, sinIdx } from './fx.ts';
-import { AnimVm, scriptUse } from './index.ts';
+import { AnimVm, moveAnimation, scriptUse } from './index.ts';
 import { FUNCS, OP } from './script.ts';
 import { SplRandom } from './spl.ts';
 import { anchoredOffset, PosLerp, Shake } from './tasks.ts';
@@ -290,4 +290,12 @@ describe('palette fades', () => {
     expect(amounts).toEqual([0, 2, 2, 4, 4, 6]);
     expect(f.applied.effect.amount).toBe(0);
   });
+});
+
+it("a mod's move plays the animation of the move it names, its own when it has one, or none", () => {
+  const surf = { id: 'my-mod:ANIM_SURF', move: 'my-mod:MOVE_SURF' } as unknown as BattleAnimation;
+  const battleAnimations = new Map([[surf.id, surf]]);
+  const moves = new Map([['my-mod:MOVE_TIDE', { animation: 'my-mod:MOVE_SURF' }], ['my-mod:MOVE_FLOP', {}]]) as unknown as Registries['moves'];
+  const of = (move: Id) => moveAnimation({ battleAnimations, moves } as unknown as Registries, move);
+  expect([of('my-mod:MOVE_SURF'), of('my-mod:MOVE_TIDE'), of('my-mod:MOVE_FLOP')]).toEqual([surf, surf, null]);
 });

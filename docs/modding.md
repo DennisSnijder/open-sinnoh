@@ -5,6 +5,9 @@ JSON records, patches to the base game's records and scripts, and players instal
 mod holds data and compiled script IR; the only code it can run is its Pokétch apps, each in a sandbox that reaches
 nothing but what the game hands it. Scripts are written in TypeScript and compiled to IR when you build the mod.
 
+**New here?** Start with [your first mod](modding-tutorial.md): from an empty folder to a place, a person who talks, a
+battle and a Pokémon of your own, step by step. This page is the reference behind it.
+
 A mod is made for a **base** game: `platinum` (the player's own Platinum, imported from their ROM) or `fixture` (the
 small original test game in `packs/fixture`, playable with no ROM). The worked example throughout this guide is the Fogbound
 Valley (`packs/fogbound-valley`), a quest through five foggy areas north of Route 210 that ends in a battle with a
@@ -17,8 +20,10 @@ then `opensinnoh build`), and `replays/quest.replay` plays the whole trip.
 Contents: [Quick start](#quick-start) · [The mod folder](#the-mod-folder) · [Ids and namespaces](#ids-and-namespaces) ·
 [Records](#records) · [Patches](#patches) · [Scripts in TypeScript](#scripts-in-typescript) ·
 [Changing the game's scripts](#changing-the-games-scripts) · [Engine-owned ops](#engine-owned-ops) ·
+[Music, windows, weather and the start](#music-windows-weather-and-the-start) ·
 [Static encounters](#static-encounters) · [Items that run a script](#items-that-run-a-script) ·
 [Battle arenas](#battle-arenas) · [A map of your own](#a-map-of-your-own) · [Mods and saves](#mods-and-saves) ·
+[What stays the same](#what-stays-the-same) ·
 [Assets, models and characters](#assets-models-and-characters) ·
 [Pokétch apps and camera regions](#pokétch-apps-and-camera-regions) · [Limits](#limits) ·
 [Testing a mod](#testing-a-mod) · [Commands](#commands) · [ROM content](#rom-content-what-you-may-never-share)
@@ -70,9 +75,10 @@ pnpm 10, `pnpm install`) and your Platinum ROM. All commands run from the checko
    pnpm opensinnoh pack mods/my-mod      # writes mods/my-mod-0.1.0.zip
    ```
 
-   `check` prints your mod's findings as JSON and a summary line, `my-mod: ok (0 errors, 0 warnings, …)`. It leaves
-   out the base game's own (on Platinum, about 900 warnings about its unreachable labels) and says how many;
-   `--all` shows them.
+   `check` builds the scripts, prints `my-mod: ok (0 errors, 0 warnings, …)` and lists what it found, each with its
+   record and field. It leaves out the base game's own findings (on Platinum, about 900 warnings about its unreachable
+   labels) and says how many; `--all` shows them. An error keeps players from installing the mod. A warning is something
+   that loads but will not do what you may expect: a move without an animation, a held item a battle does not know.
 
 6. **Install it.** In OpenSinnoh with your game imported, open Options › DATA › INSTALL A MOD and pick
    `my-mod-0.1.0.zip`. The mod is listed below: choose its row and TURN ON. Use opensinnoh.com, or the plain URL of a
@@ -107,7 +113,7 @@ mods/my-mod/
   "author": "Your name",
   "description": "What your mod adds, in a sentence.",
   "version": "0.1.0",
-  "engine": "^1.0.0",
+  "engine": "^1.1.0",
   "base": "platinum",
   "dependencies": { "platinum": "^0.1.0" },
   "loadAfter": ["platinum"]
@@ -118,8 +124,9 @@ mods/my-mod/
   saves remember it by: choose it once.
 - `version`: semver. Players' saves keep working across versions within the same major (`0.1.0` to `0.4.2`, `1.0.0`
   to `1.3.0`); a new major is a different mod to a save. See [Mods and saves](#mods-and-saves).
-- `engine`: the mod API versions the mod works with. The mod API is 1.0.0 (`ENGINE_VERSION` in `packages/game`);
-  declare `^1.0.0`.
+- `engine`: the mod API versions the mod works with. The mod API is 1.1.0 (`ENGINE_VERSION` in `packages/game`).
+  `^1.1.0`, as `new` writes it, means 1.1.0 and every later 1.x; a mod that says `^1.0.0` goes on working too. See
+  [What stays the same](#what-stays-the-same).
 - `base`: the game the mod is for. A mod is loaded after its base and its `dependencies`; `loadAfter` orders it after
   other packs when they are present.
 - `dependencies`: the base game and its add-ons only (see [Asset packs](#asset-packs)). A mod cannot depend on another
@@ -131,9 +138,11 @@ mods/my-mod/
 new game on that tile (the app's `?at=`, only with the dev server's `?packs=`). `new` points it beside its person;
 point it at whatever you are working on (Developer tools, with `&debug=1`, shows the map and tile you stand on).
 
-Mods live in `mods/` inside the checkout because their scripts import `@opensinnoh/script` from it. The checkout's
-own `packs/` folder holds the project's packs (the fixture, the demo mods, the Fogbound Valley); use it to read, not
-for your mods.
+A mod lives in `mods/` or in any other folder, such as a repository of your own: `pnpm opensinnoh new my-mod --output
+~/my-mods/my-mod`, and the same path after `dev`, `check`, `test` and `pack`. The commands still run from the checkout. In
+a mod outside it, they add a link, `node_modules/@opensinnoh/script`, so that its scripts and your editor find the
+builder; the mod's `.gitignore` leaves the link out. The checkout's own `packs/` folder holds the project's packs (the
+fixture, the demo mods, the Fogbound Valley); use it to read, not for your mods.
 
 ## Ids and namespaces
 
@@ -168,13 +177,15 @@ wrong. The ones a mod needs most:
 | `flags` | `{ "id", "initial": false, "scope": "saved" }` (`map` flags clear on a map change) |
 | `vars` | `{ "id", "initial": 0, "scope": "saved" }` (`map` vars clear on a map change) |
 | `movements` | `{ "id", "steps": [{ "op": "walk_normal_north", "count": 2 }] }`: the decomp's `MOVEMENT_ACTION_*` names, lower-cased; a step's `altitude` flies the object ([below](#flying)) |
-| `trainers` | a trainer's class, party, AI, prize and lines; its own defeated flag and approach script to spot the player ([A map of your own](#a-map-of-your-own)) |
+| `trainers` | a trainer's class, party, AI, prize and lines ([below](#trainers)); its own defeated flag and approach script to spot the player ([A map of your own](#a-map-of-your-own)) |
+| `marts` | what a shop sells: `items` with the badges each needs. `platinum:MART_COMMON` is every Poké Mart's. Patch the game's shops: scripts open them by number, which a mod's own has none of |
 | `staticEncounters` | a scripted wild battle ([below](#static-encounters)) |
 | `species`, `moves`, `abilities`, `types` | Pokémon and what they fight with ([below](#species-moves-abilities-and-types)) |
+| `pokemonSprites`, `cries` | a species' pictures and its cry, under the species' id ([below](#a-pokémon-of-your-own)) |
 | `items` | an item; one can run a script of yours ([below](#items-that-run-a-script)) |
 | `moments` | a script that runs by itself after a step, a catch or a battle ([below](#scripts-that-run-by-themselves)) |
 | `battleBackgrounds`, `battleTerrains` | a battle's arena and its platforms ([below](#battle-arenas)) |
-| `levelRules` | trainers and wild Pokémon that rise with the badges; `badges` are the game's (`platinum:BADGE_ID_COAL`, …), and one it does not have is refused with the list |
+| `levelRules`, `weathers`, `sequences`, `newGame` | levels that rise with the badges, weather, music, the start of the game ([below](#music-windows-weather-and-the-start)) |
 | `zones`, `matrices`, `encounters` | maps and their wild Pokémon ([below](#a-map-of-your-own)) |
 | `sprites`, `models` | what people and objects look like ([below](#assets-models-and-characters)) |
 
@@ -199,7 +210,10 @@ AI. Leave `sourceIndex` out of your own: the game numbers them while it runs, an
 - **A move** does what the game's moves with the same `effect` do (`platinum:BATTLE_EFFECT_BURN_HIT` is Ember's), with your
   type, power, accuracy, PP, priority, category, `effectChance`, `target` and `flags`. Of several, the one with the same
   target, category, type and chance is taken. Sketch's and Mimic's effects work for those
-  moves alone. Without an animation of its own (`battleAnimations`) the generic hit plays.
+  moves alone. It looks like the move that its `animation` names (`"animation": "platinum:MOVE_EMBER"`); without one the
+  generic hit plays. A `battleAnimations` record of your own (`move`, `code`) is a script in the game's own animation
+  commands as plain numbers, and there is no tool to write one yet: name an animation of the game's. Its `sourceIndex` is a
+  number that only the game's own records need: give any.
 - **A patch to a game's move** changes the same fields, in battle and in the menus.
 - **An ability** says which one it is `like`: `"like": "platinum:ABILITY_LEVITATE"`. In battle it is that ability under your
   name; what the ability does in the field (a lead's effect on wild Pokémon, hatching) does not come with it.
@@ -209,8 +223,35 @@ AI. Leave `sourceIndex` out of your own: the game numbers them while it runs, an
   what the battle engine knows of it, with your record's numbers.
 - **A held item** of your own does nothing in battle otherwise.
 
-What the battle cannot do is logged once in the console (`[stub] battle:moves:my-mod:MOVE_…`), and the battle goes on: a
-move with an effect no move of the game has only deals damage.
+`check` warns of what the battle cannot do (a move with an effect no move of the game has only deals damage). In the
+game it is logged once in the console (`[stub] battle:moves:my-mod:MOVE_…`), and the battle goes on.
+
+### A Pokémon of your own
+
+It is three records with the same id: `species` (its numbers), `pokemonSprites` (its pictures) and `cries` (its cry, which
+may be the `sequence` and `bank` of one of the game's). The [tutorial](modding-tutorial.md#3-a-pokémon-a-move-and-an-item)
+has all three in full. The pictures are PNGs with a clear background:
+
+- `atlas` and `shinyAtlas`: 160 wide, and 80 high for each row. A row is two 80×80 frames side by side, which `frames`
+  names 0 and 1. `front` and `back` say at which `y` their row starts. A species whose female looks different has
+  `frontFemale` and `backFemale` rows.
+- `icon`: 32×64, two 32×32 pictures one below the other.
+- To walk behind the player or stand in a map it needs a field sprite too ([Assets](#assets-models-and-characters)).
+
+### Trainers
+
+A `party` has one to six Pokémon: `species`, `level`, `ivs` (0 to 255, how good they all are), and if you like `moves` and
+`item`. `pid` and `otId` decide nature, gender and shininess: any two different numbers. `messages` names a text for each
+moment:
+
+| Line | When |
+|---|---|
+| `defeat` | the trainer is beaten, still on the battle's screen |
+| `firstDamage`, `activeBattlerHalfHp`, `lastBattler`, `lastBattlerHalfHp` | during a single battle |
+| `doubleBattleDefeat1`, `doubleBattleDefeat2` | a trainer with `"double": true` is beaten: one line for each of the two, in place of `defeat`. The lines during a battle never show in a double battle |
+
+The game's own trainers have more (`preBattle`, `postBattle`, …), which its common scripts read. Your script says what comes
+before and after the battle itself.
 
 ## Patches
 
@@ -350,6 +391,62 @@ s.opensinnohSetVarFromRecord(pv('VAR_0x8004'), DRACO_PLATE); // item('platinum:I
 s.setVarFromValue(pv('VAR_0x8005'), 1);
 s.callCommonScript(label('platinum:CommonScript_AddItemQuantityNoLineFeed'));
 ```
+
+## Music, windows, weather and the start
+
+Records name the game's music, weathers and windows by id. These examples make some of your own and change others.
+
+**Music** is a `sequences` record: the notes in a file of the DS's own format (SSEQ), a `soundBanks` record with the
+instruments and, for sampled sounds, a `waveArchives` record. Your notes may play on the game's instruments:
+
+```json title="data.json" add
+{
+  "sequences": [
+    { "id": "my-mod:SEQ_CLUB", "data": "my-mod:sound/club.sseq", "bank": "platinum:BANK_BGM_FIELD", "volume": 100,
+      "channelPriority": 30, "playerPriority": 64, "player": "platinum:PLAYER_FIELD", "frames": null }
+  ]
+}
+```
+
+`frames` is `null` for music that loops. The file is written by code: `Seq` in `packages/audio/src/writer.ts` makes one, and
+`tools/demo/music.ts` composes a whole pack's music and instruments with it (`packs/demo`). There is no MIDI converter. Name
+the sequence in a zone's `music` or a static encounter's; `s.playMusic` takes a number and plays the game's music only.
+
+**Windows and the font.** The boxes are `ui2d` records, one picture each: `platinum:ui2d/windows/standard_field` (menus) and
+`…/message_box_00` to `_19` (the frames in the game's Options). A patch gives one your picture, of the same size. The font is
+`platinum:FONT_MESSAGE` (`fonts`): a picture of equal cells, the `chars` in them, and the width of each. The player's first
+money is in `newGame`, with the place and the names the game starts with:
+
+```json title="patches.json" add
+[
+  { "registry": "ui2d", "id": "platinum:ui2d/windows/standard_field",
+    "operations": [{ "op": "replace", "path": "/atlas", "value": "my-mod:ui/window.png" }] },
+  { "registry": "newGame", "id": "platinum:NEW_GAME",
+    "operations": [{ "op": "replace", "path": "/money", "value": 5000 }] }
+]
+```
+
+**Weather** is a `weathers` record, named by a zone's `weather`. `layer` is a picture of 256×256 that repeats over the whole
+view: `alpha` is how strong it is, `scroll` how far it moves in a tick. `fog` gets thicker with the distance (`densities`, 32
+steps from 0 to 127). The Fogbound Valley's mist has both. **Levels** can rise with the badges, by one `levelRules` record:
+
+```json title="data.json" add
+{
+  "weathers": [
+    { "id": "my-mod:WEATHER_HAZE", "name": "HAZE", "layer": { "image": "platinum:weather/bg6.png", "scroll": [1, 0], "alpha": 0.3 } }
+  ],
+  "levelRules": [
+    { "id": "my-mod:LEVELS", "ns": "platinum", "badges": ["platinum:BADGE_ID_COAL", "platinum:BADGE_ID_FOREST"],
+      "bands": [10, 20, 30], "wildBelow": 3 }
+  ]
+}
+```
+
+- `ns` is whose trainers and wild Pokémon rise: `platinum`, or your mod's id. There can be one record for each.
+- `bands` is the level of a trainer's best Pokémon with no badge, one, two and so on; wild Pokémon are `wildBelow` under it.
+  The others of a trainer keep their distance to the best. Who is stronger already stays so.
+- `above` lifts single trainers (a Gym Leader) over the band, and `swaps` gives a trainer another's party. The `johto` pack
+  uses both.
 
 ## Static encounters
 
@@ -609,6 +706,25 @@ player reads there what two mods both change ("1 map, 2 texts") and can move one
 So prefer flags and vars over items and Pokémon of your own when you can, and give anything a player may keep a
 reason to exist after the mod is gone.
 
+- **After an update of the game** the mods that are on are checked again, and the player is told which may no longer work.
+
+## What stays the same
+
+Within mod API 1.x, a mod that works goes on working in later versions of OpenSinnoh. These stay as they are:
+
+- the ids of the base game's records, labels and files, or an old id goes on meaning the same;
+- the script commands and what they do;
+- the fields of records: new ones are optional.
+
+A new 1.x version adds something (1.1.0: a move's `animation`). When you use it, ask for that version in `engine`, so that an
+older OpenSinnoh refuses the mod in plain words. Two mods made for 1.0.0 are kept as they were and tested with every change.
+
+These may change, so do not build on them:
+
+- the labels inside the game's scripts (`platinum:TwinleafTown/off_a3`): replace the whole script by its name;
+- places in a list (`/events/objects/3`): put a `test` operation first, or add to the end;
+- files in the import that no record names, and everything in the checkout's code but `@opensinnoh/script`.
+
 ## Assets, models and characters
 
 A mod's own files are named from its records as `<mod-id>:<path>` and packed with it. `pack` takes the files your
@@ -764,12 +880,11 @@ Only pictures and models that a record or a model names are looked at: a screens
 
 ## Testing a mod
 
-- `pnpm opensinnoh check mods/my-mod` loads the mod with its base as the game does, and checks every reference and the
-  [limits](#limits). It
-  shows the mod's own findings: those naming its namespace, or in a record or label its files add, replace or patch.
+- `pnpm opensinnoh check mods/my-mod` builds the mod, loads it with its base as the game does, and checks every
+  reference, every script command and the [limits](#limits). It shows the mod's own findings: those naming its namespace, or in a record or label its files add, replace or patch.
   `--all` shows the base game's too.
 - `pnpm opensinnoh dev mods/my-mod` reloads the mod in the running game as you save, keeping your place; reload the
-  page for a new game.
+  page for a new game. An edit that does not build or load is named on the screen, and the game goes on as it was.
 - `pnpm opensinnoh test mods/my-mod` runs the replays in the mod's `replays/` folder headless: scripted input with
   assertions on the game state. The demo mod's are short examples (`packs/demo-mod/replays/`), and the replay
   grammar is in [contracts.md](contracts.md) (Replays). A replay to talk to the new mod's youngster:
@@ -783,6 +898,10 @@ Only pictures and models that a record or a model names are looked at: a screens
   +0 assert text my-mod:Text_Hello 0
   ```
 
+  With `--browser` they run a second and third time in the real game, on a wide and a phone screen. A line `+30 screenshot
+  club` then writes a picture of each to `test-artifacts/opensinnoh/my-mod/screenshots/`. They show the game's art: keep
+  them to yourself.
+
 ## Commands
 
 Run as `pnpm opensinnoh <command>` from the checkout. A command that needs the base game finds it next to the mod,
@@ -794,10 +913,10 @@ in `packs/`, or in `.opensinnoh-cache/` (where `import` puts it); `--dependency 
 | `new <mod-id> [--base platinum\|fixture] [--output <dir>]` | Makes a mod that runs as it is, in `mods/<mod-id>` by default |
 | `dev <mod>...` | Serves the game with the mods and prints a link per mod with a `dev.json`; builds their scripts at start and on every save, and the game reloads the mods in place |
 | `build <mod>` | Compiles `scripts/*.ts` to `scripts.ir` and the Pokétch apps' `poketch/*.ts` to `.js` |
-| `check <mod> [--all]` | Loads the mod with its base and checks every record, reference, picture and model and the [limits](#limits); shows the mod's findings (`--all`: every one) |
+| `check <mod> [--all]` | Builds the mod, loads it with its base and checks every record, reference, script command, picture and model and the [limits](#limits), and what a battle will not do; shows the mod's findings (`--all`: every one) |
 | `eject <label> --pack <mod>` | Writes a base game label as TypeScript into the mod's `scripts/` |
-| `test <mod>` | Runs the mod's replays headless |
-| `pack <mod> [--output <file.zip>]` | Builds, checks as `check` and as the game's installer do, and writes `<id>-<version>.zip` next to the mod folder; warns when the mod replaces base labels, and refuses scripts eject wrote and records naming a folder |
+| `test <mod> [--browser] [--replay <file>]` | Builds the mod and runs its replays headless (`--browser`: in the game too, with screenshots) |
+| `pack <mod> [--output <file.zip>]` | Builds, checks as `check` and as the game's installer do, and writes `<id>-<version>.zip` next to the mod folder; warns when the mod replaces base labels or whole records; refuses records naming a folder, scripts eject wrote, and files and scripts that are the game's own |
 
 ## ROM content: what you may never share
 
@@ -814,3 +933,6 @@ in a mod, not in a repository, not in a screenshot of game content posted with y
 
 `mods/` is git-ignored in the checkout for this reason. If you keep your mod in a repository of its own, keep ejected
 scripts out of it.
+
+`pack` compares a mod with your import: a file or a script that is the same as the game's is refused, and a long text that is
+the same gets a warning. It cannot see a copy that was edited. That stays your responsibility.

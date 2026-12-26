@@ -85,6 +85,7 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean;
     install: null,
     update: null,
     fullscreen: null,
+    photo: withApp ? { open: async () => void calls.push('photo'), blocked: () => null } : null,
   };
   return { env, taps, calls, answers, app, view };
 }
@@ -108,7 +109,7 @@ describe('the settings registry', () => {
       textSpeed: 'device', sound: 'save', battleScene: 'save', battleStyle: 'save', buttonMode: 'save', frame: 'save',
       introSkip: 'device', suspend: 'device', repelPrompt: 'device', followerTalk: 'device', statView: 'device', summaryRename: 'device', dexNameSearch: 'device', spiritombVendors: 'device', objective: 'device', character: 'device', autoRun: 'device', itemWheel: 'device', padLayout: 'device',
       zoom: 'device', renderScale: 'device', visualStyle: 'device', menuStyle: 'device', angledCamera: 'device', speed: 'device', followers: 'device', followerStyle: 'device', autoLowercase: 'device', volume: 'device', mute: 'device', tradeEvolution: 'device', theme: 'device', uiFrame: 'device', reduceFlashing: 'device',
-      controlSize: 'device', controlOpacity: 'device', haptics: 'device', keepAwake: 'device', fullscreen: 'none',
+      controlSize: 'device', controlOpacity: 'device', haptics: 'device', keepAwake: 'device', fullscreen: 'none', photo: 'none',
       ...Object.fromEntries(['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => [`bind/${a}`, 'device'])), deadZone: 'device', resetControls: 'none',
       exportSave: 'none', importSave: 'none', earlierSave: 'none', install: 'none', update: 'none', ownGame: 'none', storage: 'none', reimport: 'none', addon: 'none', deleteRom: 'none',
       reports: 'device',
@@ -130,7 +131,7 @@ describe('the settings registry', () => {
     expect(p.map((x) => x.section.id)).toEqual(['game', 'device', 'controls', 'data', 'privacy']);
     expect(p.map((x) => x.settings.map((s) => s.id))).toEqual([
       ['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'repelPrompt', 'followerTalk', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'introSkip'],
-      ['controlSize', 'controlOpacity', 'haptics', 'keepAwake', 'zoom', 'renderScale', 'visualStyle', 'menuStyle', 'angledCamera', 'reduceFlashing', 'volume', 'mute', 'speed', 'followers', 'followerStyle', 'character', 'autoLowercase', 'tradeEvolution', 'theme', 'uiFrame'],
+      ['controlSize', 'controlOpacity', 'haptics', 'keepAwake', 'zoom', 'renderScale', 'visualStyle', 'menuStyle', 'angledCamera', 'reduceFlashing', 'photo', 'volume', 'mute', 'speed', 'followers', 'followerStyle', 'character', 'autoLowercase', 'tradeEvolution', 'theme', 'uiFrame'],
       ['autoRun', 'itemWheel', ...['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => `bind/${a}`), 'padLayout', 'deadZone', 'resetControls'],
       ['exportSave', 'importSave', 'earlierSave', 'suspend', 'storage', 'reimport', 'addon', 'deleteRom', ...MOD_ROWS],
       ['reports'],
@@ -190,6 +191,16 @@ describe('the settings registry', () => {
     const two = Object.entries(DEVICE_OPTION_COUNTS).filter(([, n]) => n === 2).map(([k]) => k);
     expect(two.filter((id) => byId(id).kind !== 'toggle').sort()).toEqual(['battleStyle', 'character', 'followerStyle', 'sound']);
     expect(['introSkip', 'angledCamera', 'reduceFlashing', 'fullscreen', 'mute', 'haptics', 'keepAwake', 'suspend', 'reports'].map((id) => SETTINGS.find((s) => s.id === id)!.kind)).toEqual(Array(9).fill('toggle'));
+  });
+
+  it('photo mode opens from its row, not at the title, and says why it cannot elsewhere', async () => {
+    const row = byId('photo');
+    const { env, calls } = fakeEnv();
+    expect(row.disabled!({ ...env, where: 'game' })).toBeNull();
+    await row.run!(env);
+    expect(calls).toEqual(['photo']);
+    expect(row.disabled!({ ...env, where: 'title' })).toBe('Start or continue a game first.');
+    expect(row.disabled!({ ...env, where: 'game', photo: { open: async () => {}, blocked: () => 'not here' } })).toBe('not here');
   });
 
   it('fullscreen is a switch; a refusal is said', async () => {
@@ -254,7 +265,7 @@ describe('the title and the game share the screen', () => {
     expect(pages(title).map((p) => p.settings.map((s) => s.id))).toEqual(pages(game).map((p) => p.settings.map((s) => s.id)));
     const off = (env: SettingsEnv) => allSettings(env).filter((s) => s.disabled?.(env)).map((s) => s.id);
     expect(off(game)).toEqual([]);
-    expect(off(title)).toEqual(['sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame']);
+    expect(off(title)).toEqual(['sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'photo']);
     // A muted setting does not step.
     const { env, taps } = fakeEnv({ where: 'title' });
     stepSetting(env, byId('frame'), 1);

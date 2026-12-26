@@ -11,6 +11,7 @@ import { LampGlows } from './lamps.ts';
 import { CastShadows, fallAt, fallByLamps, type Caster } from './cast-shadows.ts';
 import { LampLight } from './lamp-light.ts';
 import { SceneLightPass } from './scene-light.ts';
+import { photoMode } from '../photo.ts';
 import { reduceFlashing } from '../flash.ts';
 import { bloomAt, goldenAt, gradeAt, nightAt, skyAt, sunDirection, woodsAt } from './time.ts';
 
@@ -178,7 +179,8 @@ export class EnhancedPipeline {
       if (ahead.length() > LEASH) ahead.setLength(LEASH);
       if (!this.follow || this.follow.aim.distanceTo(target) > 96) this.follow = { aim: target.clone(), ahead, last: now };
       const f = this.follow;
-      const k = 1 - Math.exp(-Math.min(0.1, (now - f.last) / 1000) / FOLLOW_LAG);
+      // Photo mode holds the world still, and the camera's lag with it.
+      const k = photoMode() ? 0 : 1 - Math.exp(-Math.min(0.1, (now - f.last) / 1000) / FOLLOW_LAG);
       f.last = now;
       f.ahead.lerp(ahead, k * 0.5);
       f.aim.lerp(target.clone().add(f.ahead), k);
@@ -253,7 +255,8 @@ export class EnhancedPipeline {
 
     const { clock } = this;
     const now = performance.now();
-    const dt = Math.min(0.1, (now - clock.last) / 1000);
+    // Photo mode holds the wind and the water too.
+    const dt = photoMode() ? 0 : Math.min(0.1, (now - clock.last) / 1000);
     clock.last = now;
     clock.moves += dt * (this.calm.matches ? CALM : 1);
     clock.twinkles += dt * (this.calm.matches || reduceFlashing() ? CALM : 1);

@@ -10,9 +10,14 @@ describe('water', () => {
 
   it('moves a pond’s bed only under a camera that is not the DS’s', () => {
     setBedShift(-55, -55);
-    expect(BED_SHIFT.value).toBeCloseTo(0);
+    expect(BED_SHIFT.value.length()).toBeCloseTo(0);
     setBedShift(-34, -55);
-    expect(BED_SHIFT.value).toBeGreaterThan(10);
+    // To the north by what that camera sees farther; photo mode's turned one sees farther to the side.
+    expect(BED_SHIFT.value.x).toBeCloseTo(0);
+    expect(BED_SHIFT.value.y).toBeLessThan(-10);
+    setBedShift(-55, -55, 45);
+    expect(BED_SHIFT.value.x).toBeLessThan(-10);
+    expect(BED_SHIFT.value.y).toBeGreaterThan(0);
     setBedShift(-55, -55);
   });
 });

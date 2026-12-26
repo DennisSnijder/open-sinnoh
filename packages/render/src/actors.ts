@@ -12,6 +12,7 @@ import { fieldOutputs } from './composite.ts';
 import { SHADOW_ALPHA_STEP, SHADOW_BY_PERIOD, SHADOW_SCALE_STEP } from './lighting.ts';
 import type { Caster } from './enhanced/cast-shadows.ts';
 import { sharedLightClone, type MaterialSource } from './lit.ts';
+import { photoMode } from './photo.ts';
 import { need } from './records.ts';
 
 /** The round shadow's place from the character's. */
@@ -606,7 +607,7 @@ export class Actors {
     a.anchorZ.value = feet.z;
     // The angled camera looks down less steeply than a stair rises: the steps above a character on a stair down to
     // the north hide its lower half (or all of it), where the DS camera shows it whole.
-    if (this.field.enhancedCamera) {
+    if (this.field.enhancedCamera || photoMode()) {
       const anchor = new THREE.Vector3(p.x, p.y, a.anchorZ.value);
       const toCamera = this.field.camera.position.clone().sub(anchor).normalize();
       const heights: number[] = [];

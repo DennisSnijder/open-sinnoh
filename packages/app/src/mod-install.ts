@@ -13,6 +13,7 @@ import { unzipSync } from 'fflate';
 import { PackError, readPackFolder, satisfies, unmetAddons, type AddonNeed, type PackData, type PackManifest } from '@opensinnoh/core';
 import { brokenPicture, checkReferences, inspectModFiles, loadGamePacks, MOD_LIMITS, modPackProblems, plainText, recordRefs, type GamePacks, type ModPicture, type ModProblem } from '@opensinnoh/game';
 import { REGISTRIES } from '@opensinnoh/contracts';
+import { scriptProblems } from '@opensinnoh/vm';
 import { S } from './strings/index.ts';
 
 /** A mod's files by path in its folder (`pack.json`, `models/a.gltf`). */
@@ -58,8 +59,8 @@ const refuseFor = ([first]: readonly ModProblem[]): void => {
   if (first) refuse(S.modFiles.problem(first));
 };
 
-/** Leaves out what archivers and systems add (macOS's `__MACOSX`, `.DS_Store`, any dotfile) and code. */
-const kept = (path: string) => !path.split('/').some((part) => part.startsWith('.') || part === '__MACOSX') && !CODE.test(path);
+/** Leaves out what archivers and systems add (macOS's `__MACOSX`, `.DS_Store`, any dotfile), `node_modules` and code. */
+const kept = (path: string) => !path.split('/').some((part) => part.startsWith('.') || part === '__MACOSX' || part === 'node_modules') && !CODE.test(path);
 
 /**
  * The files with their common top folder taken off when the mod is inside one (as zipping a folder makes it), with
@@ -177,6 +178,14 @@ export function addonRefErrors(game: GamePacks, mod: PackManifest): string[] {
   return checkReferences(game).filter((d) => d.severity === 'error' && into(d.message)).map((d) => `${d.location}: ${d.message}`);
 }
 
+const refErrors = (g: GamePacks) => checkReferences(g).filter((d) => d.severity === 'error').map((d) => `${d.location}: ${d.message}`);
+
+/** What a mod names that is not in the game, as `location: message`: the errors `loaded` (the packs with the mod) has and `game` (without) has not. */
+export function modRefErrors(game: GamePacks, loaded: GamePacks): string[] {
+  const before = new Set(refErrors(game));
+  return refErrors(loaded).filter((d) => !before.has(d));
+}
+
 /** Reads and checks a mod's files for this game; throws `ModRefused` with the reason. */
 export function checkMod(files: ModFiles, target: ModTarget): CheckedMod {
   const text = new TextDecoder('utf-8', { fatal: true });
@@ -236,10 +245,11 @@ export function checkMod(files: ModFiles, target: ModTarget): CheckedMod {
   // Every reference resolves as `opensinnoh check` sees it: what the mod adds or changes names nothing the game lacks.
   // Only the errors the mod brings count (the base game's own data is checked by its import).
   const game = loadGamePacks(target.packs);
-  const errors = (g: GamePacks) => checkReferences(g).filter((d) => d.severity === 'error').map((d) => `${d.location}: ${d.message}`);
-  const before = new Set(errors(game));
-  const broken = errors(loaded).filter((d) => !before.has(d) && !later(d.slice(d.lastIndexOf(' ') + 1)));
+  const broken = modRefErrors(game, loaded).filter((d) => !later(d.slice(d.lastIndexOf(' ') + 1)));
   if (broken.length) refuse(S.mods.brokenRefs(name, broken.slice(0, 3).join('; ')));
+  // What a script does wrong would stop the game when the player gets there.
+  const wrong = scriptProblems(pack.scripts.labels).filter((p) => p.severity === 'error').map((p) => `${p.location}: ${p.message}`);
+  if (wrong.length) refuse(S.mods.badData(name, wrong.slice(0, 3).join('; ')));
   // A file of another pack is named only as the game's own records name it: the import has those, and nothing else
   // of the game can be checked here.
   const gameFiles = new Set<string>();

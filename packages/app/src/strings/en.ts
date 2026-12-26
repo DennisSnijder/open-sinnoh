@@ -264,6 +264,28 @@ export const EN = {
     notStored: (message: string) => `Could not store the settings: ${message}`,
   },
 
+  /** Photo mode (photo/photo-screen.ts). */
+  photo: {
+    title: 'Photo mode',
+    look: 'Look',
+    looks: ['DS', 'Subtle', 'Cinematic'] as [string, string, string],
+    reset: 'Reset the camera',
+    back: 'Back',
+    share: 'Share',
+    save: 'Save photo',
+    saved: 'Photo saved',
+    notSaved: 'The photo was not saved.',
+    notShared: 'The photo was not shared.',
+    camera: 'Camera',
+    keys: 'The arrow keys turn and tilt the camera. With Shift they move it. Plus and minus zoom.',
+    helpMouse: 'Drag to look, scroll to zoom',
+    helpTouch: 'Drag to look, pinch to zoom',
+    helpPad: 'Look with the right stick',
+    busy: 'Photo mode opens when you can walk',
+    distortion: 'The camera does not work in the Distortion World',
+    failed: (message: string) => `Photo mode did not open: ${message}`,
+  },
+
   game: {
     namesUnused: (message: string) => `Your stored names are not used: ${message}`,
     auto: 'Auto',
@@ -467,6 +489,10 @@ export const EN = {
     menuStyles: ['ORIGINAL', 'MODERN'] as [string, string],
     fullscreen: 'FULLSCREEN',
     fullscreenText: 'Fills the screen with the game.',
+    photo: 'PHOTO MODE',
+    photoText: 'The world stands still while you move\nthe camera and take a picture.',
+    photoOpen: 'OPEN',
+    photoAtTitle: 'Start or continue a game first.',
     controller: 'CONTROLLER',
     controllerText: (auto: string) => `Sets the confirm button and button names.\n${auto}`,
     autoFollows: 'AUTO follows the controller you use.',
@@ -648,6 +674,8 @@ export const EN = {
     appStopped: (app: string, why: string) => `The Pokétch app ${app} could not run and is off until OpenSinnoh is opened again. ${why}`,
     /** Remembered mods that do not load (game-view.ts): the game opened without them. */
     leftOff: (names: string, many: boolean, why: string, rest: string) => `The game opened without ${names}: ${many ? 'they do' : 'it does'} not load (${why}). Turn ${many ? 'them' : 'it'} on again in Options › DATA once that is fixed.${rest ? ` Still on: ${rest}.` : ''}`,
+    /** An installed mod that names what this version of the game no longer has (mod-recheck.ts): it stays on. */
+    mayFail: (name: string, detail: string) => `${name} may not work with this version of OpenSinnoh: ${detail}. Look for a newer version of the mod.`,
     removeKept: (name: string, why: string) => `${name} stays installed. ${why}`,
     refused: (why: string) => `The mod was not installed. ${why}`,
     noRoom: 'The browser has no room to keep the mod. Free some space and try again.',
@@ -718,7 +746,7 @@ export const EN = {
 
   /** Aria labels of the screens that recreate the DS (their text is the ROM's). */
   aria: {
-    hud: { watch: 'Watch', menu: 'Start menu', fast: 'Fast-forward', fullscreen: 'Fullscreen' },
+    hud: { watch: 'Watch', menu: 'Start menu', fast: 'Fast-forward', fullscreen: 'Fullscreen', photo: 'Photo mode' },
     closeWatch: 'Close watch',
     watch: 'Watch',
     close: 'Close',

@@ -11,6 +11,7 @@ import { assetsFromUrls } from './bundled-mods.ts';
 import { HGSS_PACK } from '@opensinnoh/importer';
 import { encodePng } from '@opensinnoh/text';
 import { addonRefErrors, checkMod, decodePictures, folderFiles, IMPORTABLE_ADDONS, MAX_MOD_FILES, MAX_MOD_MB, ModRefused, zipFiles, type ModTarget } from './mod-install.ts';
+import { modsThatMayFail } from './mod-recheck.ts';
 import { openModsDb } from './mods-db.ts';
 import { connect } from './store.ts';
 import { bundledAsset, installedMods, modSource } from './pack-source.ts';
@@ -63,6 +64,22 @@ describe('installing a mod from a file', () => {
     const { assets } = checkMod(zipFiles(modZip({ ...modFiles(), ...extra })), target);
     expect([...assets.keys()].sort()).toEqual(['apps/lantern.js', 'models/character.bin', 'models/character.gltf']);
     expect(refusal(() => checkMod(files({ 'data.json': json(data) }), target))).toBe(S.mods.missingFile('Lantern folk', 'apps/lantern.js'));
+  });
+
+  it('refuses a script the game could not run, naming the command', () => {
+    const script = (body: string) => refusal(() => checkMod(files({ 'scripts.ir': strToU8(`${MOD_ID}:Talk::\n${body}`) }), target));
+    expect(script('  lock_all\n  mesage 1\n  end\n')).toBe(S.mods.badData('Lantern folk', `label ${MOD_ID}:Talk #1 mesage: there is no script command mesage`));
+    expect(script('  lock_all\n')).toBe(S.mods.badData('Lantern folk', `label ${MOD_ID}:Talk: runs past its last command: end it with end, go_to or return`));
+  });
+
+  it('checked again after an update: a mod that names what the game no longer has is named, and stays on', async () => {
+    const { pack } = checkMod(zipFiles(modZip()), target);
+    // The next version of the game lacks the model the mod's record draws.
+    const data = { ...pack, registries: { ...pack.registries, sprites: [{ id: `${MOD_ID}:SPRITE_X`, model: 'fixture:MODEL_GONE' } as unknown as RegistryRecord] } };
+    const source = { load: async (mods: readonly string[]) => [fixture, ...(mods.length ? [data] : [])], mods: async () => [{ id: MOD_ID, name: 'Lantern folk', version: '1.2.0', source: 'installed' as const, needs: [] }] };
+    const said = await modsThatMayFail(source, [MOD_ID]);
+    expect(said).toMatch(/^Lantern folk may not work with this version of OpenSinnoh: sprites .*fixture:MODEL_GONE.* Look for a newer version of the mod\.$/);
+    expect(await modsThatMayFail({ ...source, load: async (mods) => [fixture, ...(mods.length ? [pack] : [])] }, [MOD_ID])).toBe('');
   });
 
   it('refuses a file that is not a mod, saying why', () => {
@@ -212,7 +229,7 @@ describe('installing a mod from a file', () => {
     expect(refusal(() => checkMod(files({ 'data.json': strToU8('[') }), target))).toMatch(/^One of its files cannot be read: data\.json: /);
     expect(refusal(() => checkMod(files({}, modManifest({ base: undefined })), target))).toBe(S.mods.notAMod('Lantern folk'));
     expect(refusal(() => checkMod(files({}, modManifest({ base: 'platinum' })), target))).toBe(S.mods.otherBase('Lantern folk', 'platinum', 'fixture'));
-    expect(refusal(() => checkMod(files({}, modManifest({ engine: '^0.1.0' })), target))).toBe(S.mods.engine('Lantern folk', '^0.1.0', '1.0.0'));
+    expect(refusal(() => checkMod(files({}, modManifest({ engine: '^0.1.0' })), target))).toBe(S.mods.engine('Lantern folk', '^0.1.0', ENGINE_VERSION));
     expect(refusal(() => checkMod(files({}, modManifest({ engine: 'soon' })), target))).toBe(S.mods.badManifest('engine "soon" is not a version range'));
     expect(refusal(() => checkMod(files({}, modManifest({ dependencies: { fixture: '' } })), target))).toBe(S.mods.badManifest('its dependencies: invalid version range ""'));
     expect(refusal(() => checkMod(files({}, modManifest({ id: 'demo-mod' })), target))).toBe(S.mods.bundled('Lantern folk'));

@@ -69,6 +69,11 @@ export class MapPopupLayer {
     return null;
   }
 
+  /** The board's width, DS px. */
+  width(view: MapPopupView | null): number {
+    return (view && this.board(view.window)?.sheet.cells[0]!.w) || 0;
+  }
+
   draw(ctx: CanvasRenderingContext2D, view: MapPopupView | null, scale: number): void {
     if (!view) return;
     const b = this.board(view.window);

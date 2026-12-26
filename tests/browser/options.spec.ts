@@ -95,7 +95,7 @@ test('the title and the game open the same Options screen: five sections, the sa
   expect(title.tabs).toEqual(SECTIONS);
   // Kept-in-the-save options and the mods are listed, muted, with the reason as the description.
   const muted = (p: typeof title) => Object.values(p.rows).flatMap((r) => r.filter(([, off]) => off).map(([id]) => id));
-  expect(muted(title)).toEqual(['sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'mod/demo-mod']);
+  expect(muted(title)).toEqual(['sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'photo', 'mod/demo-mod']);
   await board(page).locator('[role="tab"][data-section="game"]').click();
   await expect(board(page).locator('[data-setting="textSpeed"] .options-label')).toHaveText('Text pace');
   await expect(board(page).locator('[data-setting="battleScene"] .options-label')).toHaveText('Effects');
@@ -122,7 +122,7 @@ test('the title and the game open the same Options screen: five sections, the sa
   // The phone rows are listed where the device has the feature: haptics and keep-screen-on in Chromium, the touch controls' size and opacity on a touch screen, where the group comes first.
   const phone = info.project.name === 'phone';
   const touch = ['controlSize', 'controlOpacity'];
-  expect(title.rows.device!.map(([id]) => id)).toEqual([...(phone ? [...touch, 'haptics', 'keepAwake'] : []), 'zoom', 'renderScale', 'visualStyle', 'menuStyle', 'angledCamera', 'reduceFlashing', 'fullscreen', 'volume', 'mute', 'speed', 'followers', 'followerStyle', 'character', 'autoLowercase', 'tradeEvolution', 'theme', 'uiFrame', ...(phone ? [] : ['haptics', 'keepAwake'])]);
+  expect(title.rows.device!.map(([id]) => id)).toEqual([...(phone ? [...touch, 'haptics', 'keepAwake'] : []), 'zoom', 'renderScale', 'visualStyle', 'menuStyle', 'angledCamera', 'reduceFlashing', 'fullscreen', 'photo', 'volume', 'mute', 'speed', 'followers', 'followerStyle', 'character', 'autoLowercase', 'tradeEvolution', 'theme', 'uiFrame', ...(phone ? [] : ['haptics', 'keepAwake'])]);
   // Installing a mod from a folder is offered where the browser picks folders (not on a phone).
   expect(title.rows.data!.map(([id]) => id)).toEqual(['exportSave', 'importSave', 'suspend', 'installMod', ...(info.project.name === 'phone' ? [] : ['installModFolder']), 'mod/demo-mod']);
   // The QoL additions (OpenSinnoh): GAME after the DS's six, CONTROLS before the bindings.

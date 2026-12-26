@@ -57,4 +57,11 @@ describe("a mod's records at load", () => {
     // Johto's, with no Johto in the game: the reference check's.
     expect(checkReferences(load(rules('hgss:BADGE_HIVE')))).toContainEqual({ severity: 'error', location: 'levelRules small-tools:RULES badges', message: 'unknown badge hgss:BADGE_HIVE' });
   });
+
+  it("level rules are for a game that is loaded, one record each", () => {
+    const rules = (...ns: string[]) => checkReferences(load((m) => void (m.registries.levelRules = ns.map((n, i) => ({ id: `small-tools:RULES_${i}`, ns: n, badges: [], bands: [10], wildBelow: 2 }) as unknown as RegistryRecord)))).filter((d) => d.location.startsWith('levelRules'));
+    expect(rules('fixture', 'small-tools')).toEqual([]);
+    expect(rules('platnum')).toEqual([{ severity: 'error', location: 'levelRules small-tools:RULES_0 ns', message: 'there are no trainers and no wild Pokémon with ids that start with platnum:' }]);
+    expect(rules('fixture', 'fixture')).toEqual([{ severity: 'error', location: 'levelRules small-tools:RULES_1 ns', message: '"fixture" has the rules small-tools:RULES_0 already, and only those count' }]);
+  });
 });

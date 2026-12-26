@@ -46,27 +46,29 @@ interface TexelAlphas {
   partial: boolean;
 }
 
+/** A texture's pixels, RGBA. */
+export function texels(texture: THREE.Texture): { data: ArrayLike<number>; width: number; height: number } {
+  const image = texture.image as ImageBitmap | { data: ArrayLike<number>; width: number; height: number };
+  if ('data' in image) return image;
+  // A canvas in memory, not on the GPU: a GPU one read each texture back, 780 ms of a first visit at 4x CPU throttling.
+  const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(image, 0, 0);
+  return ctx.getImageData(0, 0, image.width, image.height);
+}
+
 const scanned = new WeakMap<object, TexelAlphas>();
 
 function texelAlphas(texture: THREE.Texture): TexelAlphas {
   const known = scanned.get(texture.image as object);
   if (known) return known;
-  const image = texture.image as ImageBitmap | { data: ArrayLike<number>; width: number; height: number };
-  let data: ArrayLike<number>;
-  if ('data' in image) data = image.data;
-  else {
-    // A canvas in memory, not on the GPU: a GPU one read each texture back, 780 ms of a first visit at 4x CPU throttling.
-    const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d', { willReadFrequently: true })!;
-    ctx.drawImage(image, 0, 0);
-    data = ctx.getImageData(0, 0, image.width, image.height).data;
-  }
+  const { data } = texels(texture);
   const out = { opaque: false, partial: false };
   for (let i = 3; i < data.length; i += 4) {
     const a = data[i]!;
     if (a === 255) out.opaque = true;
     else if (a > 0) out.partial = true;
   }
-  scanned.set(image, out);
+  scanned.set(texture.image as object, out);
   return out;
 }
 

@@ -28,7 +28,8 @@ describe('opensinnoh cli', () => {
     expect(r.loadOrder.map((p) => p.id)).toEqual(['fixture', 'demo-mod']);
     expect(r.overrides).toEqual([{ label: 'fixture:Town_Guide', previousPack: 'fixture', pack: 'demo-mod' }]);
     expect(r.diagnostics).toEqual([]);
-    expect(checkSummary(r)).toBe('demo-mod: ok (0 errors, 0 warnings, 2 packs, 1 label overrides)');
+    // The fixture's abilities do nothing in battle: counted, not shown.
+    expect(checkSummary(r)).toBe('demo-mod: ok (0 errors, 0 warnings, 2 packs, 1 label overrides; not shown: 6 warnings of the packs below it (--all shows them))');
   });
 
   it("check fails loudly on a mod record outside the mod's namespace", () => {
@@ -51,11 +52,11 @@ describe('opensinnoh cli', () => {
     writeFileSync(join(root, 'demo-mod/scripts.ir'), readFileSync(join(root, 'demo-mod/scripts.ir'), 'utf8') + '\ndemo-mod:Mod_Unused::\n  end\n');
     const r = checkPack(join(root, 'demo-mod'));
     expect(r.diagnostics).toEqual([{ severity: 'warning', location: 'label demo-mod:Mod_Unused', message: 'unreachable: no record or reachable label refers to it' }]);
-    expect(r.hidden).toEqual({ errors: 0, warnings: 1 });
-    expect(checkSummary(r)).toBe('demo-mod: ok (0 errors, 1 warnings, 2 packs, 1 label overrides; not shown: 1 warnings of the packs below it (--all shows them))');
+    expect(r.hidden).toEqual({ errors: 0, warnings: 7 });
+    expect(checkSummary(r)).toBe('demo-mod: ok (0 errors, 1 warnings, 2 packs, 1 label overrides; not shown: 7 warnings of the packs below it (--all shows them))\n  warning: label demo-mod:Mod_Unused: unreachable: no record or reachable label refers to it');
     const all = checkPack(join(root, 'demo-mod'), {}, true);
-    expect(all.diagnostics.map((d) => d.location).sort()).toEqual(['label demo-mod:Mod_Unused', 'label fixture:Base_Unused']);
-    expect(checkSummary(all)).toBe('demo-mod: ok (0 errors, 2 warnings, 2 packs, 1 label overrides)');
+    expect(all.diagnostics.map((d) => d.location).filter((l) => l.startsWith('label')).sort()).toEqual(['label demo-mod:Mod_Unused', 'label fixture:Base_Unused']);
+    expect(checkSummary(all)).toMatch(/^demo-mod: ok \(0 errors, 8 warnings, 2 packs, 1 label overrides\)\n/);
   });
 
   it("a finding is the mod's own when it names the mod, or sits in a record or label the mod's files hold", () => {

@@ -3,7 +3,12 @@ import { loadPacks, nsOf, PackError, type Id, type LoadedPacks, type PackData, t
 import { checkNumbers, REGISTRIES, SCRIPT_GAMES, type GameState, type Labels, type Registries, type RegistryName, type SpeciesSprite, type Sprite } from '@opensinnoh/contracts';
 import { recordRefs, validateRecord } from './record-schemas.ts';
 
-export const ENGINE_VERSION = '1.0.0';
+/**
+ * The mod API's version: a mod's `engine` range is held against it (docs/modding.md, "What stays the same"). Raise the
+ * minor when mods can use something new (a record field, a registry, a script command), so a mod can ask for it
+ * (`^1.2.0`). Raising the major locks out every mod made before: tests/integration/old-mods.test.ts loads some.
+ */
+export const ENGINE_VERSION = '1.1.0';
 
 export interface GamePacks {
   loaded: LoadedPacks;
@@ -240,8 +245,16 @@ export function checkReferences(game: GamePacks, assetExists?: (ref: Id) => bool
     if (!reached.has(label)) out.push({ severity: 'warning', location: `label ${label}`, message: 'unreachable: no record or reachable label refers to it' });
   }
   // A badge of a game that is not loaded (`checkRecords` refuses one no game has).
-  const badges = badgesOf(game.loaded.order.map((p) => p.id));
+  const loaded = game.loaded.order.map((p) => p.id);
+  const badges = badgesOf(loaded);
+  const ruled = new Map<string, Id>();
   for (const rules of game.registries.levelRules.values()) {
+    const location = `levelRules ${rules.id} ns`;
+    // The name last, with its colon: an add-on that can still be added is looked for there (the installer).
+    if (!loaded.includes(rules.ns)) out.push({ severity: 'error', location, message: `there are no trainers and no wild Pokémon with ids that start with ${rules.ns}:` });
+    const first = ruled.get(rules.ns);
+    if (first) out.push({ severity: 'error', location, message: `"${rules.ns}" has the rules ${first} already, and only those count` });
+    else ruled.set(rules.ns, rules.id);
     for (const b of rules.badges) if (!badges.has(b)) out.push({ severity: 'error', location: `levelRules ${rules.id} badges`, message: `unknown badge ${b}` });
   }
   // A static encounter's form is one its species has: form 0, a form with its own data, or one its pictures have.
