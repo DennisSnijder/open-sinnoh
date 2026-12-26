@@ -37,10 +37,10 @@ export function at<T extends HTMLElement>(node: T, x: number, y: number, width?:
 
 /**
  * A text in the DS's small characters (FontSpecialChars_Draw*: `bag/numbers`, 8 px each way): digits and `/`, after
- * `mark`, the level mark (16 px wide). Null for packs without them (the caller prints it in the message font).
+ * `mark`, the level mark or "No." (16 px wide). Null for packs without them (the caller prints it in the message font).
  */
 export function smallText(d: DrawContext, text: string, ink: Palette = 'ink', mark = ''): HTMLElement | null {
-  const canvas = d.art.cells('bag/numbers', [...(mark ? ['lv'] : []), ...[...text].map((c) => (c === '/' ? 'slash' : c))], d.scale, ink);
+  const canvas = d.art.cells('bag/numbers', [...(mark ? [mark === 'No.' ? 'no' : 'lv'] : []), ...[...text].map((c) => (c === '/' ? 'slash' : c))], d.scale, ink);
   return canvas && el('span', 'ds-small', canvas, el('span', 'sr-only', mark + text));
 }
 

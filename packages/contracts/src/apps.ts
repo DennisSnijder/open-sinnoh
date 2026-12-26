@@ -1389,9 +1389,10 @@ export interface StorageView {
    * The Pokémon under the cursor (or in hand): name, level, gender; `fields` its nature, item and (0.27.17)
    * ability, none for an Egg; `types` (0.27.17) its type or two (the decomp preview's type1, type2 when
    * different; none for an Egg); `markings` (0.20.0) its six box marks (bit i: circle, triangle, square, heart,
-   * star, diamond); `sheet` (0.69.1) its facts as the summary prints them, absent for an Egg.
+   * star, diamond); `sheet` (0.69.1) its facts as the summary prints them, absent for an Egg; `dexNumber` (0.101.0) its
+   * three digits in the Pokédex in use, absent for an Egg and for one the Sinnoh Pokédex does not have.
    */
-  preview: { mon: BoxMonView; shiny: boolean; name: string; species: string; level: string; gender: Gender; fields: AppField[]; types: Id[]; markings: number; sheet?: MonSheetView } | null;
+  preview: { mon: BoxMonView; shiny: boolean; name: string; species: string; dexNumber?: string; level: string; gender: Gender; fields: AppField[]; types: Id[]; markings: number; sheet?: MonSheetView } | null;
   /** The Pokémon's or the box's action window. */
   menu: AppMenu | null;
   /**

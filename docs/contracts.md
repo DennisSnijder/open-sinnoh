@@ -36,6 +36,7 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.101.0 (no save bump): the PC preview's number, `StorageView.preview.dexNumber?`.
 - 0.100.0 (no save bump; importer platinum-124): Cut's and Rock Smash's effects whole. `TextureAnimation` `scroll.rotation?` (degrees by
   frame); a field effect plays its model's `scroll` animations with its clip, as it does `alpha`.
   `FieldView.weatherLayerOff?` (a cut-in hides the weather's flat layer).
