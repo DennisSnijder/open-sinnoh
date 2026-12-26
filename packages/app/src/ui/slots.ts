@@ -11,6 +11,8 @@
  * - Input: the keys are the DS's buttons (the game's bindings). Touch (our addition): a reel's column stops it, and the
  *   machine's help bar ("X INSERT COINS / ✚ SPIN / START EXIT") bets, spins and quits, its three parts reaching up into
  *   the field so they are thumb-sized.
+ * - A view too short for the whole of it (a phone held sideways) leaves out the field's top (`layoutSlots`): the moon,
+ *   which tells the bonus by its colour, and the counters come down, over plain sky that is left out (`field`).
  * Packs without the art (the fixture) get plain shapes in the same places.
  */
 import type { SlotsView, Ui2dSheet } from '@opensinnoh/contracts';
@@ -19,14 +21,13 @@ import { messageBox, stop, type DrawContext } from './apps.ts';
 import type { Art } from './art.ts';
 import { el } from './core.ts';
 import { place, sceneContext } from './evolution.ts';
+import { H, layoutSlots, MACHINE_Y, W } from './slots-layout.ts';
 import './slots.css';
 import { S } from '../strings/index.ts';
 
 type Img = HTMLImageElement;
-const W = 256;
-/** The machine's top in the composition (the field above it is 192 tall: the cabinet covers its bottom 16 px). */
-const MACHINE_Y = 176;
-const H = MACHINE_Y + 192;
+/** The field's rows with the moon, and the row its mountains start at: the sky between is plain. */
+const SKY = { moon: 64, mountains: 98 };
 /** The reels' centres (ov101_021D59AC: 40 + 28 + 60 · reel). */
 const REEL_X = [68, 128, 188];
 /** The touch targets, in composition px: the reel columns and the help bar's three parts. */
@@ -61,6 +62,8 @@ class SlotsScene {
   private readonly images = new Map<string, Img | null>();
   private boxesKey = '';
   private last: { d: DrawContext; v: SlotsView } | null = null;
+  /** The composition's first row shown. */
+  private top = 0;
 
   constructor(private readonly art: Art) {
     this.canvas.width = W;
@@ -115,11 +118,39 @@ class SlotsScene {
     });
   }
 
+  /** The view's scale and the rows it shows; CSS px per DS px. */
+  private layout(d: DrawContext): number {
+    const { k, top } = layoutSlots(d.size ?? { width: innerWidth, height: innerHeight }, devicePixelRatio || 1);
+    this.stage.style.setProperty('--k', `${k}px`);
+    this.stage.style.setProperty('--dot', `${k}px`);
+    this.stage.style.width = `${W * k}px`;
+    this.stage.style.height = `${(H - top) * k}px`;
+    this.top = top;
+    if (this.canvas.height !== H - top) this.canvas.height = H - top;
+    this.g.setTransform(1, 0, 0, 1, 0, -top);
+    return k;
+  }
+
+  /** The field's picture `name`: from the first row shown on, less the plain sky the view has no room for. */
+  private field(name: string, alpha = 1): boolean {
+    const { g, top } = this;
+    const cut = Math.min(top, SKY.mountains - SKY.moon);
+    let drawn = false;
+    for (const [y, end, offset] of [[top, top + SKY.moon, top], [top + SKY.moon, H, top - cut]] as const) {
+      g.save();
+      g.beginPath();
+      g.rect(0, y, W, end - y);
+      g.clip();
+      drawn = this.cell('slots/field', name, 0, offset, { alpha });
+      g.restore();
+    }
+    return drawn;
+  }
+
   draw(ctx: DrawContext, v: SlotsView): void {
     this.last = { d: ctx, v };
-    const k = layoutSlots(ctx, this.root, this.stage);
-    const d = sceneContext(ctx, k);
-    const g = this.g;
+    const d = sceneContext(ctx, this.layout(ctx));
+    const { g, top } = this;
     g.imageSmoothingEnabled = false;
     g.globalAlpha = 1;
     g.fillStyle = '#000';
@@ -129,12 +160,12 @@ class SlotsScene {
 
     // The field (BG3 sub) and its palette blends.
     this.cell('slots/backdrop', 'sub', 0, 0, { scale: 32 });
-    if (!this.cell('slots/field', 'normal', 0, 0)) {
+    if (!this.field('normal')) {
       g.fillStyle = '#284878';
       g.fillRect(0, 0, W, 192);
     }
-    if (v.field.bonus) this.cell('slots/field', 'bonus', 0, 0, { alpha: v.field.bonus / 16 });
-    if (v.field.moon) this.cell('slots/field', v.field.moon.kind, 0, 0, { alpha: v.field.moon.level / 16 });
+    if (v.field.bonus) this.field('bonus', v.field.bonus / 16);
+    if (v.field.moon) this.field(v.field.moon.kind, v.field.moon.level / 16);
 
     // The machine: the backdrop, the reels behind BG1, the shading, BG1 and its lamps and buttons.
     g.save();
@@ -184,7 +215,7 @@ class SlotsScene {
 
     // The stage: the 7s, the ball and its sparkle, Clefairy, the Pikachu pair; then the bonus counters.
     if (v.sevens) {
-      const to = 48;
+      const to = top ? top + 24 : 48;
       for (const p of v.sevens.at) {
         const t = Math.min(1, Math.max(0, (p.y - v.sevens.from) / (192 + to - v.sevens.from)));
         const y = (v.sevens.from + MACHINE_Y) * (1 - t) + to * t;
@@ -207,21 +238,22 @@ class SlotsScene {
       this.anim('slots/pikachu', 0, v.tick, v.pikachu.right.x, v.pikachu.right.y, { flip: true });
     }
     if (v.counters) {
-      this.anim('slots/bonus_label', 0, v.tick, 24, 8);
-      this.digits('slots/counter_digits', v.counters.spins, v.counters.spins >= 10 ? 2 : 1, v.counters.spins >= 10 ? 60 : 52, 8, 8);
-      this.anim('slots/get_label', 0, v.tick, 200, 8);
-      this.digits('slots/counter_digits', v.counters.gained, 5, 252, 8, 8, 1, '0');
+      this.anim('slots/bonus_label', 0, v.tick, 24, top + 8);
+      this.digits('slots/counter_digits', v.counters.spins, v.counters.spins >= 10 ? 2 : 1, v.counters.spins >= 10 ? 60 : 52, top + 8, 8);
+      this.anim('slots/get_label', 0, v.tick, 200, top + 8);
+      this.digits('slots/counter_digits', v.counters.gained, 5, 252, top + 8, 8, 1, '0');
     }
     if (v.banner) {
       const n = v.banner.round;
       const count = n >= 100 ? 3 : n >= 10 ? 2 : 1;
-      this.digits('slots/round_digits', n, count, 128 + (count - 1) * 8, 32, 16);
+      this.digits('slots/round_digits', n, count, 128 + (count - 1) * 8, top ? top + 20 : 32, 16);
     }
     if (v.summary) {
-      this.anim('slots/bonus_label', 0, v.tick, 128 - 44, 112, { scale: 2 });
-      this.anim('slots/get_label', 0, v.tick, 128 - 60, 80, { scale: 2 });
-      this.digits('slots/counter_digits', v.summary.rounds, String(v.summary.rounds).length, 128 + 72, 112, 16, 2);
-      this.digits('slots/counter_digits', v.summary.gained, String(v.summary.gained).length, 128 + 72, 80, 16, 2);
+      const y = top ? top + 24 : 80;
+      this.anim('slots/bonus_label', 0, v.tick, 128 - 44, y + 32, { scale: 2 });
+      this.anim('slots/get_label', 0, v.tick, 128 - 60, y, { scale: 2 });
+      this.digits('slots/counter_digits', v.summary.rounds, String(v.summary.rounds).length, 128 + 72, y + 32, 16, 2);
+      this.digits('slots/counter_digits', v.summary.gained, String(v.summary.gained).length, 128 + 72, y, 16, 2);
     }
     // The fade covers the whole view (the DS's two screens): the room beside the machine too.
     this.root.style.filter = v.fade ? `brightness(${1 - v.fade / 16})` : '';
@@ -231,60 +263,45 @@ class SlotsScene {
   /** The room around the composition takes the sky's and the cabinet's edge colours (once the art has drawn), again when the sky's blend changes. */
   private edges = '';
   private sampleEdges({ field }: SlotsView): void {
-    const key = JSON.stringify(field);
+    const key = JSON.stringify([field, this.top]);
     if (this.edges === key || !this.art.sheet('slots/field') || [...this.images.values()].some((i) => i === null)) return;
     const px = (x: number, y: number) => {
       const [r, g, b] = this.g.getImageData(x, y, 1, 1).data;
       return `rgb(${r} ${g} ${b})`;
     };
-    this.root.style.background = `linear-gradient(${px(0, 0)} 50%, ${px(0, H - 1)} 50%)`;
+    // Where the field's top is left out the machine starts higher.
+    const split = this.top ? `calc(50% + ${MACHINE_Y - (this.top + H) / 2} * ${this.stage.style.getPropertyValue('--k')})` : '50%';
+    this.root.style.background = `linear-gradient(${px(0, 0)} ${split}, ${px(0, H - this.top - 1)} ${split})`;
     this.edges = key;
   }
 
   /** The message box and the touch targets (DOM, at composition px). */
   private drawBoxes(d: DrawContext, v: SlotsView): void {
-    const key = JSON.stringify([v.message, d.frame, d.scale]);
+    const key = JSON.stringify([v.message, d.frame, d.scale, this.top]);
     if (key === this.boxesKey) return;
     this.boxesKey = key;
     const parts: HTMLElement[] = [];
     COLUMNS.forEach((c, r) => {
       const b = stop(d, `stop:${r}`, [], 'slots-target slots-stop', false);
       b.setAttribute('aria-label', S.aria.stopReel(r));
-      place(b, c);
+      place(b, { ...c, y: c.y - this.top });
       parts.push(b);
     });
     for (const h of HELP) {
       const b = stop(d, h.id, [], `slots-target slots-help slots-${h.id}`, false);
       b.setAttribute('aria-label', h.label());
-      place(b, { x: h.x, y: HELP_Y, w: h.w, h: HELP_H });
+      place(b, { x: h.x, y: HELP_Y - this.top, w: h.w, h: HELP_H });
       parts.push(b);
     }
     if (v.message) {
       // The message window (slotMessageWindow: BG0 tile (2, 19), 26 × 4) with its frame.
       const box = messageBox(d, v.message);
       box.classList.add('ds-scene-message');
-      place(box, { x: 8, y: MACHINE_Y + 144, w: 240, h: 48 });
+      place(box, { x: 8, y: MACHINE_Y + 144 - this.top, w: 240, h: 48 });
       parts.push(box);
     }
     this.boxes.replaceChildren(...parts);
   }
-}
-
-/**
- * The composition's scale: whole device pixels per DS pixel when that fills at least three quarters of the room, else
- * the room's exact fit (a short landscape view). Sizes the stage; returns CSS px per DS px.
- */
-function layoutSlots(d: DrawContext, root: HTMLElement, stage: HTMLElement): number {
-  const size = d.size ?? { width: innerWidth, height: innerHeight };
-  const dpr = devicePixelRatio || 1;
-  const fit = Math.min(size.width / W, size.height / H);
-  const whole = Math.floor(fit * dpr) / dpr;
-  const k = whole >= fit * 0.75 ? whole : fit;
-  stage.style.setProperty('--k', `${k}px`);
-  stage.style.setProperty('--dot', `${k}px`);
-  stage.style.width = `${W * k}px`;
-  stage.style.height = `${H * k}px`;
-  return k;
 }
 
 const scenes = new WeakMap<Art, SlotsScene>();
