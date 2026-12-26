@@ -298,6 +298,8 @@ export const EN = {
     visualsEased: 'Visuals eased to keep the game smooth',
     newGameStarted: 'New game started.',
     backAtSave: 'Back at your last save.',
+    /** The mod turned on again had put what it kept away in the save. */
+    backAtSaveRestored: 'Back at your last save, with what you did in the mod before.',
     backAtSaveDropped: (n: number) => `Back at your last save, without the ${n} ${n === 1 ? 'thing' : 'things'} the mod kept in it.`,
     /** Turning a mod on or off was refused: the mod stays as it was; `why` is `saveImportMessage`'s. */
     modKept: (on: boolean, name: string, why: string) => `${name} stays ${on ? 'off' : 'on'}. ${why}`,
@@ -568,7 +570,7 @@ export const EN = {
     modConfirmOnTitle: 'Turn this mod on? OpenSinnoh opens again with it. Your save is not changed.',
     modConfirmOffTitle: 'Turn this mod off? OpenSinnoh opens again without it. Your save is not changed: CONTINUE asks you before it leaves anything out.',
     modConfirmOn: 'Turn this mod on? The game restarts from your last save, with the mod: progress since then is lost.',
-    modConfirmOff: 'Turn this mod off? The game restarts from your last save, without what you did in the mod: progress since then is lost. A copy of the save as it is now stays under EARLIER SAVE. If the save still uses the mod, it stays on.',
+    modConfirmOff: 'Turn this mod off? The game restarts from your last save, without the mod: progress since then is lost. Your save keeps what you did in the mod for when you turn it on again. If the save still uses the mod, it stays on.',
     installMod: 'INSTALL A MOD',
     chooseZip: 'CHOOSE .ZIP',
     installModText: "Adds a mod from its .zip file. A mod can't\nreach your files or the internet.",

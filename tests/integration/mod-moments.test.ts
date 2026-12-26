@@ -296,13 +296,14 @@ describe('without a moment', () => {
     expect(walked([line('never', 'step', 'Never.')])).toEqual(plain);
   });
 
-  it('turning the mod off drops only its vars', () => {
+  it('turning the mod off puts only its vars away', () => {
     const g = field([club()], { battle: fakeBattles([{ outcome: 'won' }]) });
     g.meet();
     g.advance(4);
     settle(g);
     const plain = createGame({ packs: [readPack('fixture')], createWorld, createScriptRunner, createApp, seed: 1, now: () => SAVED });
-    expect(plain.load(JSON.parse(saveToJson(g.save())))).toMatchObject({ removed: [`${CLUB}@1.0.0`], dropped: 2 });
+    expect(plain.load(JSON.parse(saveToJson(g.save())))).toMatchObject({ removed: [`${CLUB}@1.0.0`], dropped: 0 });
     settle(plain);
+    expect(plain.state.modsOff).toMatchObject([{ id: CLUB, flags: {} }]);
   });
 });

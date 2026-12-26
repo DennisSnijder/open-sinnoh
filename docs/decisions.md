@@ -308,12 +308,20 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   adaptation: the base pack(s) exactly as saved; a mod (or an add-on) may be added (its flags and vars start at their initial
   values), change version within its major, or be removed when nothing in the save refers to its namespace (the
   `collectRefs` walk: where the player stands or came from, a Pokémon's met zone, items, labels). A removed mod's flags
-  and vars go, and so do saved objects it patched into a base zone (their event is gone); anything else is a
+  and vars are put away (below), saved objects it patched into a base zone go (their event is gone), and its weather over a
+  base zone gives way to the zone's own; anything else is a
   `PackMismatchError` that says where the save still uses the mod. A mod added while the player stands in a zone it
   patched shows its new objects on the next entry: a loaded save spawns only its saved objects, as on the DS.
+- **A mod that is off waits in the save** (0.99.0, `GameState.modsOff`, game `mods-off.ts`): its flags, vars, names and
+  Pokétch apps are put away with the version and the day, and are back when it is on again within the major. It is apart
+  from the live state, so nothing that walks the state meets an id without a record. No schema bump, as with the mods'
+  names: a save that never lost a mod is the same bytes and still loads in an older build. Bounded at 8 mods and 256K
+  characters, the oldest going first, so mods removed for good cannot grow a save without end. No separate "forget it":
+  the bound does that.
 - **Nothing of a mod leaves a save before the player said yes.** `savePackChange` counts what a pack set has no place for
-  (flags, vars, names, objects' places, Pokétch apps, interviews) and whose it is; CONTINUE, MYSTERY GIFT, an imported
-  file and a mod change that costs another mod something ask first, on No. Turning one mod off is its own question.
+  (flags, vars and Pokétch apps a new version lacks, interviews, what was put away and no longer fits) and whose it is;
+  CONTINUE, MYSTERY GIFT, an imported file and a mod change ask first, on No. A new version of a mod has its own question.
+  An object's saved place is no loss: it is kept for the visit only.
 - **A save names its mods** (0.88.0, an optional field, no schema bump: a bump would lock every save out of an older build,
   the field only those with a mod). A refusal says the mod's name, the Pokémon by name and box, and for HeartGold's
   content which ROM to add.

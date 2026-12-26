@@ -695,18 +695,22 @@ out of the mist (`face_south` at 112 in the flash, then `walk_on_spot_slow_south
 Players turn mods on and off on a running game, so a mod has to be safe to add to a save and, where possible, to
 remove:
 
-- **Adding a mod** to a save always works. Its flags and vars start at their `initial` values.
-- **A new version** within the same major keeps the save. What the new version no longer has is dropped as when the mod
-  is removed: its flags and vars (a renamed flag starts again from its `initial` value), the saved places of objects
+- **Adding a mod** to a save always works. Its flags and vars start at their `initial` values, unless the save kept them
+  from before (below).
+- **A new version** within the same major keeps the save. What the new version no longer has is dropped: its flags and vars (a renamed flag starts again from its `initial` value), the saved places of objects
   whose event is gone, and its Pokétch apps with their state; the player is told how much before the update goes in. Its apps that were turned off run again. A save that
   stands in or holds something the new version lacks (one of its zones, a Pokémon or item of it) keeps the old
   version, and Options says where. So keep ids stable. A new major version is refused for a save made with the old one.
 - **Removing a mod** works when nothing in the save refers to it: the player is not in one of its zones, and no
-  Pokémon, item or other part of the save names one of its records. Then its flags and vars are dropped, and so are
-  the saved places of objects it patched into the base game's maps. Otherwise Options says where the save still uses
+  Pokémon, item or other part of the save names one of its records. Otherwise Options says where the save still uses
   the mod, and it stays on.
-- **The player is asked first** whenever something of a mod would go: at CONTINUE too, when a mod is off that the save
-  was made with. The save from before the change is kept as EARLIER SAVE under Options › DATA (one copy, replaced at the
+- **On again, the player goes on where they were.** The save puts away what a mod that is off kept: its flags and vars,
+  the names it gave, its Pokétch apps with their state. It is back when the mod is on again, at any version of the same
+  major. A daily flag is back only on the same day, flags and vars of the scopes `map` and `temp` are not. So write your
+  scripts to stand a gap: the player may have gone on in the base game meanwhile. The save keeps this for the last 8 mods
+  that were turned off, and 256 KB in all; past that, the mod off the longest loses its part.
+- **The player is asked first** whenever something of a mod would go: at CONTINUE too, when a mod has a version that
+  lacks what the save has. The save from before the change is kept as EARLIER SAVE under Options › DATA (one copy, replaced at the
   next change of mods), and putting it back turns its mods on again.
 - **A mod that stops the game** (a script that throws, a picture that does not load) is named on the crash screen when
   the error holds one of its ids, with "Start without mods" beside it; mods can be turned off at the title as well.
@@ -740,7 +744,7 @@ Within mod API 1.x, a mod that works goes on working in later versions of OpenSi
 - the fields of records: new ones are optional.
 
 A new 1.x version adds something (1.1.0: a move's `animation`; 1.2.0: weather by script and by the clock, a mod's own music and
-shop in its scripts, daily flags). When you use it, ask for that version in `engine`, so that an
+shop in its scripts, daily flags, what a mod kept coming back with it). When you use it, ask for that version in `engine`, so that an
 older OpenSinnoh refuses the mod in plain words. Two mods made for 1.0.0 are kept as they were and tested with every change.
 
 These may change, so do not build on them:

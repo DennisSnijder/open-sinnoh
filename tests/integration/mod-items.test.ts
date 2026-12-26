@@ -154,13 +154,13 @@ describe('removing the mod', () => {
     expect(uses((s) => (held(s), (s.registeredWheel = [BELL as Id])))).toHaveLength(2);
   });
 
-  it('goes once the item has left the bag, registered or not: its vars are dropped', () => {
+  it('goes once the item has left the bag, registered or not: its vars are put away', () => {
     const { plain, load } = without((s) => {
       s.registeredItem = CRACKER as Id;
       s.registeredWheel = [CRACKER as Id];
       s.vars[POPS as Id] = 2;
     });
-    expect(load()).toMatchObject({ removed: [`${ITEM_MOD}@1.0.0`], dropped: 1 });
+    expect(load()).toMatchObject({ removed: [`${ITEM_MOD}@1.0.0`], dropped: 0 });
     expect(plain.state.registeredItem).toBeNull();
   });
 });

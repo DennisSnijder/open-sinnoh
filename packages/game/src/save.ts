@@ -1,6 +1,7 @@
 /** Save boundary: strict envelope validation, pack-set match and id resolution. */
 import { isBasePoketchApp, JOURNAL_EVENT, type GameState, type Labels, type Registries, type RegistryName, type SaveEnvelope } from '@opensinnoh/contracts';
 import { copyPlain, nsOf, type Id, type LoadedPacks, type Pokemon } from '@opensinnoh/core';
+import { putAway, putBack } from './mods-off.ts';
 import { savedPacks } from './packs.ts';
 import { collectRefs, validate, ValidationError } from './schema.ts';
 import { NewerSaveError, NotASaveError, PackMismatchError, SaveError, type UsedPokemon } from './save-errors.ts';
@@ -9,15 +10,17 @@ import { GAME_STATE_SCHEMA, OLD_SAVE_SCHEMAS, SAVE_SCHEMA, SAVE_SCHEMA_VERSION }
 
 /** What a save keeps and drops when it loads with other mods (`savePackChange`). */
 export interface PackChange {
-  /** `id@version` of the mods turned on since the save (their flags and vars start at their initial values). */
+  /** `id@version` of the mods turned on since the save (their flags and vars start at their initial values, unless `restored`). */
   added: string[];
-  /** `id@version` of the mods turned off (nothing in the save refers to them). */
+  /** The ids of the added mods that have back what they kept when they were turned off (`GameState.modsOff`). */
+  restored: string[];
+  /** `id@version` of the mods turned off (nothing in the save refers to them; what they kept is put away). */
   removed: string[];
   /** `id@old→new` of the mods at another version within their major. */
   updated: string[];
   /**
-   * What the save kept of the removed and updated mods that the packs have no place for, dropped: flags, vars, names,
-   * the saved places of objects, Pokétch apps (with their state) and TV interviews naming one.
+   * What the save kept of its mods and has no place for now, dropped: flags, vars and Pokétch apps (with their state) a
+   * new version lacks, TV interviews naming an app that is gone, and all of a mod put away for which there is no room.
    */
   dropped: number;
   /** The ids of the mods that lose it. */
@@ -47,9 +50,10 @@ function pokemonAt(state: GameState, registries: Registries, paths: readonly str
 
 /**
  * The pack-set rule (docs/decisions.md, Saves): the base pack(s) as saved, exactly; a mod or an add-on may be added (its
- * flags and vars start at their initial values), updated within its major version, or removed. A removed or updated mod's namespace is
- * adapted to what the packs have now: its flags and vars they lack are dropped, saved objects whose event is gone (a
- * patched-in NPC) with them, its Pokétch apps they lack (with their state) and a TV interview naming one, and a previous
+ * flags and vars start at their initial values), updated within its major version, or removed. A removed mod's flags, vars,
+ * names and Pokétch apps are put away in the save, and are back when it is added again (mods-off.ts). An updated one's that
+ * the new version lacks are dropped. With either go the saved places of objects whose event is gone (a patched-in NPC), a TV
+ * interview naming a lost app and a weather over the player's map, which gets its own back; a previous
  * zone they lack becomes the player's (`GameState.previousZone`, the roamers' recent zones, the journal's pages, whose
  * lines about its caves and trainers go). Anything else of that
  * namespace the save still names and the packs lack (the player standing in its zone, a Pokémon or item of it) refuses
@@ -64,7 +68,7 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
   const savedVersion = new Map(saved.map((p) => [p.id, p.version]));
   const loaded = new Set(current.map((p) => p.id));
   const at = (p: { id: string; version: string }) => `${p.id}@${p.version}`;
-  const change: PackChange = { added: [], removed: [], updated: [], dropped: 0, losing: [] };
+  const change: PackChange = { added: [], restored: [], removed: [], updated: [], dropped: 0, losing: [] };
   const needed: string[] = [];
   const extra: string[] = [];
   const updated: { id: string; version: string }[] = [];
@@ -90,32 +94,28 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
   const names = Object.fromEntries([...current, ...saved].flatMap((p) => (p.name === undefined ? [] : [[p.id, p.name]])));
   if (needed.length || extra.length) throw new PackMismatchError(message(), [...needed, ...removed.map(at)], extra, [], [], names);
   const changed = new Set([...removed, ...updated].map((p) => p.id));
+  const losing = new Set<string>();
+  /** Counts what mod `id` loses. */
+  const drop = (id: string, count = 1) => {
+    change.dropped += count;
+    losing.add(id);
+  };
   if (changed.size) {
     /** An id of a removed or updated mod that the packs no longer have. */
     const gone = (id: Id | null): id is Id => id !== null && changed.has(nsOf(id));
     const lacks = (to: RegistryName | 'labels', id: Id) => gone(id) && (to === 'labels' ? !(labels?.has(id) ?? false) : !registries[to].has(id));
-    const losing = new Set<string>();
-    /** Drops what `ids` of the changed mods kept. */
-    const drop = (ids: readonly string[]) => {
-      change.dropped++;
-      for (const id of ids) losing.add(id);
-    };
-    /** `of` without the entries `goes` names, each a loss of its namespace's mod. */
-    const without = <T>(of: Record<string, T>, goes: (id: Id) => boolean): Record<string, T> =>
-      Object.fromEntries(Object.entries(of).filter(([k]) => !goes(k as Id) || (drop([nsOf(k as Id)]), false)));
-    state.flags = without(state.flags, (k) => lacks('flags', k));
-    state.vars = without(state.vars, (k) => lacks('vars', k));
-    const given = without(state.names.extra ?? {}, (k) => removed.some((m) => m.id === nsOf(k)));
-    if (Object.keys(given).length) state.names.extra = given;
-    else delete state.names.extra;
-    // An object a mod patched into a base zone has no event without it: its saved place goes too. The save does not say
-    // whose it was, so it counts for every mod that is off (or, with none off, at another version).
-    const patchers = (removed.length ? removed : updated).map((m) => m.id);
-    state.objects = state.objects.filter((o) => {
-      const known = (registries.distortionRooms.get(o.zone)?.objects ?? registries.zones.get(o.zone)?.events.objects ?? []).some((e) => e.localId === o.localId);
-      if (!known) drop(changed.has(nsOf(o.zone as Id)) ? [nsOf(o.zone as Id)] : patchers);
-      return known;
-    });
+    // What a mod that is off kept waits for it; what a new version has no record for goes.
+    putAway(state, removed, drop);
+    /** `of` without the entries of the registry the packs lack, each a loss of its namespace's mod. */
+    const without = <T>(of: Record<string, T>, registry: RegistryName): Record<string, T> =>
+      Object.fromEntries(Object.entries(of).filter(([k]) => !lacks(registry, k as Id) || (drop(nsOf(k as Id)), false)));
+    state.flags = without(state.flags, 'flags');
+    state.vars = without(state.vars, 'vars');
+    // An object a mod patched into a base zone has no event without it, and its saved place goes. No loss: a place is kept
+    // for the visit only, and the object stands at its event's again when the player comes back.
+    state.objects = state.objects.filter((o) => (registries.distortionRooms.get(o.zone)?.objects ?? registries.zones.get(o.zone)?.events.objects ?? []).some((e) => e.localId === o.localId));
+    // A mod's weather over a map of the game: the map's own.
+    if (lacks('weathers', state.weather)) state.weather = registries.zones.get(state.player.zone)?.weather ?? state.weather;
     // Where the player came from, when that is a mod's zone the packs lack (just out of it): the previous location (decomp
     // FieldOverworldState previous, which only get_previous_map_id and Route 206's Cycling Road gate check read, and
     // the next map change overwrites) becomes the zone the player stands in, as the clear's continue sets it; the
@@ -131,12 +131,12 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
       page.events = page.events.filter((e) => (e.type !== JOURNAL_EVENT.leftCave && e.type !== JOURNAL_EVENT.leftBuilding) || places.has(e.value));
       if (page.trainer && (lacks('trainers', page.trainer.trainer) || lacks('zones', page.trainer.zone))) page.trainer = null;
     }
-    // Its Pokétch apps the packs lack go as its flags do (with their state; the current app moves on), and a TV
+    // A new version's Pokétch apps the packs lack go as its flags do (with their state; the current app moves on), and a TV
     // interview naming one. A changed mod's apps that were turned off run again: the new version may have fixed them.
     const p = state.poketch;
     const goneApps = p.apps.filter((a) => gone(a) && !registries.poketchApps.has(a));
     if (goneApps.length) {
-      for (const a of goneApps) drop([nsOf(a as Id)]);
+      for (const a of goneApps) drop(nsOf(a as Id));
       const kept = p.apps.filter((a) => !goneApps.includes(a));
       if (p.current !== null && goneApps.includes(p.current)) p.current = kept[0] ?? null;
       p.apps = kept;
@@ -145,12 +145,12 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
       for (const a of Object.keys(p.appState) as Id[])
         if (gone(a) && !registries.poketchApps.has(a)) {
           delete p.appState[a];
-          drop([nsOf(a)]);
+          drop(nsOf(a));
         }
     if (p.appsOff) for (const a of Object.keys(p.appsOff) as Id[]) if (gone(a)) delete p.appsOff[a];
     state.tv.interviews = state.tv.interviews.map((r) => {
       if (r?.data.kind !== 'poketch' || r.data.app === null || !gone(r.data.app) || registries.poketchApps.has(r.data.app)) return r;
-      drop([nsOf(r.data.app)]);
+      drop(nsOf(r.data.app));
       return null;
     });
     const uses = collectRefs(GAME_STATE_SCHEMA, state, 'state').filter((u) => u.to !== 'assets' && lacks(u.to, u.id));
@@ -159,8 +159,9 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
       throw new PackMismatchError(`${message()}; the save still uses ${inUse.map((m) => m.id).join(', ')}`, inUse.map(at), [], uses.slice(0, USES_SHOWN).map((u) => `${u.path} (${u.id})`), pokemonAt(state, registries, uses.map((u) => u.path)), names);
     }
     change.removed = removed.map(at);
-    change.losing = [...losing];
   }
+  for (const p of current) if (!savedVersion.has(p.id) && putBack(state, registries, p, drop)) change.restored.push(p.id);
+  change.losing = [...losing];
   state.packs = savedPacks(packs);
   return change;
 }

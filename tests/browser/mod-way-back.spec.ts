@@ -1,6 +1,6 @@
 /**
  * The way back from a mod (no ROM: the demo, whose mods are remembered as the imported game's are): a mod that does not
- * load beside a good one, CONTINUE's question before a save loses what a mod kept in it, the copy from before, and
+ * load beside a good one, what a mod kept coming back with it, CONTINUE's question before a save loses some of it, the copy from before, and
  * "Start without mods" when a mod stops the start, the title or the field. The save is read back from the browser's
  * storage at each step.
  */
@@ -148,7 +148,7 @@ test.beforeAll(async () => {
   SAVE = await newSave();
 });
 
-test('a broken mod beside a good one: the good one stays on, CONTINUE asks, SAVE keeps a copy, and the earlier save brings it all back', async ({ page }) => {
+test('a broken mod beside a good one: the good one stays on, what the other kept waits in the save and is back once it is fixed, and the earlier save is kept', async ({ page }) => {
   const good = flagMod('good-quest', 'Good quest');
   const old = flagMod('old-quest', 'Old quest');
   const save = withMods(SAVE, [good, old], ['good-quest:FLAG_LIT', 'old-quest:FLAG_LIT']);
@@ -160,9 +160,57 @@ test('a broken mod beside a good one: the good one stays on, CONTINUE asks, SAVE
   expect(await on(page)).toEqual(['good-quest']);
   await shot(page, 'title-notice');
 
-  // CONTINUE: the question opens on No; No changes nothing.
+  // CONTINUE: nothing is lost, so nothing is asked. The next SAVE keeps the save as it was too.
   await press(page, 'Enter');
-  await expect(question(page)).toContainText('Go on without Old quest?');
+  await inField(page);
+  expect(await flags(page)).toEqual(['good-quest:FLAG_LIT']);
+  await saveGame(page, 'main:demo');
+  await expect.poll(async () => (await slot(page, 'main:demo'))!.state.packs.map((p) => p.id)).toEqual(['demo', 'good-quest']);
+  expect((await slot(page, 'main:demo'))!.state.modsOff).toMatchObject([{ id: 'old-quest', version: '1.0.0', flags: { 'old-quest:FLAG_LIT': true } }]);
+  expect(await slot(page, 'before-mods:demo')).toEqual(save);
+
+  // The mod is fixed and turned on again at the title: that changes the list only.
+  const saved = await slot(page, 'main:demo');
+  await page.goto('/');
+  await install(page, [old]);
+  await page.goto('/?demo');
+  await menu(page);
+  await titleData(page);
+  await expect(options(page).locator('[data-setting="mod/old-quest"]')).toContainText('OFF');
+  await shot(page, 'title-mods');
+  await reloads(page, () => run(page, 'mod/old-quest', 'TURN ON'));
+  await menu(page);
+  expect(await on(page)).toEqual(['good-quest', 'old-quest']);
+  expect(await slot(page, 'main:demo')).toEqual(saved);
+  await press(page, 'Enter');
+  await inField(page);
+  expect((await flags(page)).sort()).toEqual(['good-quest:FLAG_LIT', 'old-quest:FLAG_LIT']);
+  await page.goto('/?demo');
+  await menu(page);
+
+  // The earlier save: back as it was, and the newer one is the copy now.
+  await titleData(page);
+  const row = options(page).locator('[data-setting="earlierSave"]');
+  await expect(row).toContainText('Earlier save');
+  await expect(row.locator('.desc')).toContainText('Made with Good quest and Old quest.');
+  await row.locator('.options-label').click();
+  await shot(page, 'earlier-save');
+  await reloads(page, () => run(page, 'earlierSave'));
+  await menu(page);
+  expect(await slot(page, 'main:demo')).toEqual(save);
+  expect(await slot(page, 'before-mods:demo')).toEqual(saved);
+  await press(page, 'Enter');
+  await inField(page);
+  expect((await flags(page)).sort()).toEqual(['good-quest:FLAG_LIT', 'old-quest:FLAG_LIT']);
+});
+
+test('a version that lacks what the save has: CONTINUE asks, on No, and keeps the save as it was before it goes on', async ({ page }) => {
+  const old = flagMod('old-quest', 'Old quest');
+  const save = withMods(SAVE, [old], ['old-quest:FLAG_LIT']);
+  await open(page, { save, mods: [mod('old-quest', 'Old quest', {}, '1.1.0')], on: ['old-quest'] });
+  await menu(page);
+  await press(page, 'Enter');
+  await expect(question(page)).toContainText('Go on with this version of Old quest?');
   await expect(question(page)).toContainText('Your save holds 1 thing you did there');
   await expect(question(page).getByRole('button', { name: 'No' })).toBeFocused();
   await shot(page, 'continue-question');
@@ -181,42 +229,10 @@ test('a broken mod beside a good one: the good one stays on, CONTINUE asks, SAVE
   await page.keyboard.press('Enter');
   await inField(page);
   expect(await slot(page, 'before-mods:demo')).toEqual(save);
-  expect(await flags(page)).toEqual(['good-quest:FLAG_LIT']);
-  await saveGame(page, 'main:demo');
-  await expect.poll(async () => (await slot(page, 'main:demo'))!.state.packs.map((p) => p.id)).toEqual(['demo', 'good-quest']);
-  expect(await slot(page, 'before-mods:demo')).toEqual(save);
-
-  // The mod is fixed and turned on again at the title: that changes the list only.
-  const saved = await slot(page, 'main:demo');
-  await page.goto('/');
-  await install(page, [old]);
-  await page.goto('/?demo');
-  await menu(page);
-  await titleData(page);
-  await expect(options(page).locator('[data-setting="mod/old-quest"]')).toContainText('OFF');
-  await shot(page, 'title-mods');
-  await reloads(page, () => run(page, 'mod/old-quest', 'TURN ON'));
-  await menu(page);
-  expect(await on(page)).toEqual(['good-quest', 'old-quest']);
-  expect(await slot(page, 'main:demo')).toEqual(saved);
-
-  // The earlier save: back with everything, and the newer one is the copy now.
-  await titleData(page);
-  const row = options(page).locator('[data-setting="earlierSave"]');
-  await expect(row).toContainText('Earlier save');
-  await expect(row.locator('.desc')).toContainText('Made with Good quest and Old quest.');
-  await row.locator('.options-label').click();
-  await shot(page, 'earlier-save');
-  await reloads(page, () => run(page, 'earlierSave'));
-  await menu(page);
-  expect(await slot(page, 'main:demo')).toEqual(save);
-  expect(await slot(page, 'before-mods:demo')).toEqual(saved);
-  await press(page, 'Enter');
-  await inField(page);
-  expect((await flags(page)).sort()).toEqual(['good-quest:FLAG_LIT', 'old-quest:FLAG_LIT']);
+  expect(await flags(page)).toEqual([]);
 });
 
-test('turning a mod off in the game keeps a copy at the next SAVE; one that is off at the title is asked about at CONTINUE', async ({ page }) => {
+test('turning a mod off in the game and on again: what it kept is back, and the save from before stays as the copy', async ({ page }) => {
   const quest = flagMod('good-quest', 'Good quest');
   const save = withMods(SAVE, [quest], ['good-quest:FLAG_LIT']);
   await open(page, { save, mods: [quest], on: ['good-quest'] });
@@ -225,20 +241,20 @@ test('turning a mod off in the game keeps a copy at the next SAVE; one that is o
   await inField(page);
   await openOptionsData(page);
   await run(page, 'mod/good-quest', 'TURN OFF');
-  await expect(page.locator('.ui-notice')).toContainText('Disabled Good quest. Back at your last save, without the 1 thing the mod kept in it.');
+  await expect(page.locator('.ui-notice')).toContainText('Disabled Good quest. Back at your last save.');
   await inField(page);
-  // Its own question was enough: no second one. The save itself is still the old one.
+  // The save itself is still the old one.
   expect(await slot(page, 'main:demo')).toEqual(save);
-  expect(await slot(page, 'before-mods:demo')).toEqual(save);
   expect(await flags(page)).toEqual([]);
   await saveGame(page, 'main:demo');
-  // On again: the notice says where what was in it still is.
+  await expect.poll(() => slot(page, 'before-mods:demo')).toEqual(save);
   await openOptionsData(page);
   await run(page, 'mod/good-quest', 'TURN ON');
-  await expect(page.locator('.ui-notice').filter({ hasText: 'Enabled' })).toContainText('The copy of your save from before the mods changed still has what you did in Good quest: Options › DATA, EARLIER SAVE.');
+  await expect(page.locator('.ui-notice').filter({ hasText: 'Enabled' })).toContainText('Enabled Good quest. Back at your last save, with what you did in the mod before.');
   await inField(page);
+  expect(await flags(page)).toEqual(['good-quest:FLAG_LIT']);
   await saveGame(page, 'main:demo');
-  expect(await slot(page, 'before-mods:demo')).toEqual(save);
+  expect((await slot(page, 'main:demo'))!.state.modsOff).toBeUndefined();
 });
 
 /** A script of the mod that jumps into itself without end: the VM stops the game with an error naming it. */
