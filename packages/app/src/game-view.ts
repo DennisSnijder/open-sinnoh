@@ -1268,7 +1268,10 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         // The place CONTINUE would have gone on from, when it was never saved: this game's own will take its slot.
         const save = await saves.get(saveSlot);
         const last = await suspend.pick(save);
-        if (last !== undefined && last !== save) await copy.settle(last);
+        if (last !== undefined && last !== save)
+          await copy.settle(last).catch((e: Error) => {
+            throw new Error(saveWriteMessage(e), { cause: e });
+          });
         storeNewGame(settings, source.scope);
         newGameProblem = '';
         await session.reset(randomSeed(), settings);
