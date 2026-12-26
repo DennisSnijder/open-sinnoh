@@ -14,7 +14,7 @@ import { actorsFogged, Composite, topDepth } from './composite.ts';
 import { angledPitch, type EnhancedConfig, enhancedVisuals, FOV_SCALE, lightsLamps, needsPost } from './enhanced/config.ts';
 import { CutawayView, placeCutaway } from './cutaway.ts';
 import type { EnhancedPipeline } from './enhanced/pipeline.ts';
-import { isCavern, placeOf, underSky, type Place } from './enhanced/place.ts';
+import { endsHeld, isCavern, placeOf, underSky, type Place } from './enhanced/place.ts';
 import { FieldEffects } from './effects.ts';
 import { FeatureModels } from './gyms/index.ts';
 import { DISTORTION_FOG, DistortionProps, DistortionSky, distortionCamera } from './distortion/index.ts';
@@ -520,12 +520,12 @@ class Field implements FieldRenderer {
   }
 
   /** How far the camera's target moves so that a view larger than the DS's stays on the map (camera-hold.ts). `angled`: the angled camera's pitch. */
-  private viewShift(aim: THREE.Vector3, above: number, angled: number | null): THREE.Vector3 {
+  private viewShift(aim: THREE.Vector3, above: number, angled: number | null, far: boolean): THREE.Vector3 {
     const { angle, distance, fovY } = this.cameraRecord!;
     // The map's edges are straight ahead and to the sides of the games' own cameras, which all look north.
     if (angle[1]) return new THREE.Vector3();
     const scale = angled === null ? 1 : FOV_SCALE;
-    const lens = { pitch: -(angled ?? angle[0]), distance: distance / scale, tan: Math.tan((fovY / 2) * DEG) * scale, width: this.viewHeight * this.aspect, height: this.viewHeight, above, far: angled === null };
+    const lens = { pitch: -(angled ?? angle[0]), distance: distance / scale, tan: Math.tan((fovY / 2) * DEG) * scale, width: this.viewHeight * this.aspect, height: this.viewHeight, above, far };
     const { x, z } = this.cameraHold.at(aim, lens, this.grid!, this.chunks.landIn, this.chunks.partCells);
     return new THREE.Vector3(x, 0, z);
   }
@@ -720,7 +720,9 @@ class Field implements FieldRenderer {
     const angled = !!enhanced && this.enhancedConfig!.camera !== 'off' && underSky(place) && this.camera instanceof THREE.PerspectiveCamera;
     const pitch = angled ? this.angledPitch(view, alpha) : dsPitch;
     const aim = target.clone().add(new THREE.Vector3(...view.cameraOffset));
-    const shift = underSky(place) && !zone.cameraBounds && !dw && !view.viewCamera ? this.viewShift(aim, view.cameraOffset[1], angled ? pitch : null) : new THREE.Vector3();
+    const held = endsHeld(place, need(this.reg.weathers, zone.weather, 'weather')) && !zone.cameraBounds && !dw && !view.viewCamera;
+    // A foggy cave's far edge is lost in its fog, and so would a player be who walked on towards it.
+    const shift = held ? this.viewShift(aim, view.cameraOffset[1], angled ? pitch : null, !angled && underSky(place)) : new THREE.Vector3();
     aim.add(shift);
     this.chunks.update(view, target.clone().add(shift));
     this.chunks.updateFloors(dw?.floors ?? [], this.area!);

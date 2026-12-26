@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Registries, ShipScene, ShipSceneView } from '@opensinnoh/contracts';
 import { AssetCache, disposeGeometries, pixelTexture } from './assets.ts';
+import { faceCameraNodes } from './billboard.ts';
 import { fieldOutputs } from './composite.ts';
 import type { LightTemplate } from './lighting.ts';
 
@@ -68,13 +69,17 @@ export class Ships {
   private loaded = false;
   private start: (() => void) | null = null;
 
-  /** Loads on the first `ready()` or `pose()`, not at mount: a mount-time burst of asset reads delays saves. */
-  constructor(reg: Registries, assets: AssetCache, failed: (e: unknown) => void, records?: ShipScene[]) {
+  /**
+   * Loads on the first `ready()` or `pose()`, not at mount: a mount-time burst of asset reads delays saves. `prepare`
+   * sees each scene once it is loaded.
+   */
+  constructor(reg: Registries, assets: AssetCache, failed: (e: unknown) => void, records?: ShipScene[], prepare?: (pass: ScenePass) => void) {
     const scenes = records ?? [...reg.newGame.values()][0]?.boat?.scenes;
     if (!scenes) return;
     this.start = () => {
       void Promise.all(scenes.map(s => this.load(s, reg, assets))).then(passes => {
         this.passes = passes;
+        if (prepare) passes.forEach(prepare);
         this.loaded = true;
         if (this.disposed) this.dispose();
       }, failed);
@@ -135,6 +140,8 @@ export class Ships {
       mesh.frustumCulled = false;
       materials.push(material);
     });
+    // Cyrus, the player, Dialga and Palkia at Spear Pillar are cards that look at the camera; no boat has any.
+    faceCameraNodes(root);
     await Promise.all(record.patterns.flatMap(a => a.materials.flatMap(m => m.keys.map(async k => textures.set(k.image, await assets.texture(k.image))))));
     const clip = record.clip === '' ? new THREE.AnimationClip('static', 0, []) : loaded.animations.find(a => a.name === record.clip);
     if (!clip) throw new Error(`ship: missing clip ${record.clip}`);

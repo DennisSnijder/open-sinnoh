@@ -132,6 +132,9 @@ it('binds the names a texture set lists; unlisted names stay unbound (logged); a
   expect(unbound.map).toBeNull();
   expect(stubs).toEqual(['render:unbound-texture test:textures/map/0 does not list rock__pal (drawn untextured)']);
   await expect(materials.convert(mat('grass', 'grass'), 'test:textures/map/0', false)).rejects.toThrow(/no asset test:textures\/map\/0\/grass__grass.png/);
+  // Its texture under another palette (Iron Island's B2F).
+  await expect(materials.convert(mat('grass', 'dark'), 'test:textures/map/0', false)).rejects.toThrow(/no asset test:textures\/map\/0\/grass__grass.png/);
+  expect(stubs[1]).toBe('render:unbound-texture test:textures/map/0 does not list grass__dark (drawn as grass__grass)');
 });
 
 it("binds a name the loaded area's set lacks from the chunk's own area's set; names the loaded set lists stay its own", async () => {

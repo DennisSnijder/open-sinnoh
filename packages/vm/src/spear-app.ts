@@ -302,7 +302,7 @@ export class SpearPillarApplication {
     yield;
     this.actors.clear();
     this.scanline = 0;
-    this.brightness = 0;
+    // Both screens stay black: the field fades in from there.
     yield* this.wait(60);
   }
 }
