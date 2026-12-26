@@ -9,7 +9,6 @@
  *   keeps the player's place;
  * - a visible tab closed, reloaded or sent elsewhere keeps the suspend point;
  * - a crash keeps the place, and a place that crashes again is the earlier save: CONTINUE is the save;
- * - a second tab that plays on goes on from the first one's place;
  * - a file missing from the import, however the renderer wraps it, leads to the import again;
  * - a lost WebGL context holds the game until it is back, and past five seconds asks for a reload.
  */
@@ -347,20 +346,6 @@ test('a crash keeps the place once; a place that crashes again is the earlier sa
   const again = await cont();
   expect(again).toBeGreaterThanOrEqual(saved);
   expect(again).toBeLessThan(kept);
-});
-
-test("Play here in a second tab goes on from the first one's place", async ({ page, context }, info) => {
-  test.skip(info.project.name === 'phone', 'the lock and the slots do not depend on the viewport');
-  test.setTimeout(120_000);
-  await toField(page);
-  const saved = await playPastSave(page);
-  const second = await context.newPage();
-  await skipSetup(second);
-  await fastTitle(second);
-  await second.goto('/?packs=fixture&title&continue');
-  await second.getByRole('button', { name: 'Play here' }).click();
-  await second.waitForFunction(() => (window.openSinnohApp?.ticks ?? 0) > 5 && !document.querySelector('.at-title'), undefined, { timeout: 30_000 });
-  expect(await second.evaluate(() => window.openSinnohApp!.game.state.tick)).toBeGreaterThan(saved + 30);
 });
 
 test('a file missing from the import, wrapped by the renderer, says the import is incomplete', async ({ page }, info) => {

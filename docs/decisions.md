@@ -325,10 +325,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A save names its mods** (0.88.0, an optional field, no schema bump: a bump would lock every save out of an older build,
   the field only those with a mod). A refusal says the mod's name, the Pokémon by name and box, and for HeartGold's
   content which ROM to add.
-- **One copy of the save from before the mods changed** (app `save-copy.ts`, slot `before-mods`, scoped as the others):
-  made at that yes, and by any write that puts another mod set over the same adventure. It stays while a mod that only
-  the copy has comes back, and until the next change otherwise. Options › DATA puts it back (the two change places) with
-  its mods on. No room for it is said, and never stops a save.
+- **What takes a save's place leaves it as the earlier save** (app `save-copy.ts`, one copy, slot `before-mods`, scoped as
+  the others): made at that yes, and by any write of a save with another mod set, of another adventure or with less play
+  (an older file). An imported file keeps what CONTINUE would have gone on from, in the same transaction as the file;
+  the file itself, not played yet, is never what is kept (the wrong file, then the right one). It stays while a mod that
+  only the copy has comes back. Options › DATA puts it back (it and what CONTINUE goes on from change places) with its
+  mods on, and the title says so when it is newer and further on than the save. No room for it is said, and never stops a
+  save of the game; an import stops there, with nothing changed.
 - **Loading a save is not a map change** (FieldTask_LoadSavedGameMap): no flag clearing, weather reset,
   onTransition or blackout spawn; the saved objects return. `World.enter('load' | 'arrival')` is told
   which it is, never guesses. Arrivals (warps, new game) set first-arrival and fly flags.
@@ -350,8 +353,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   that is closed or reloaded gets `pagehide` before `visibilitychange`, and may be gone after it: the point is put and
   its transaction committed there, before the save database closes. A crash keeps the place only while that cannot
   stand between the player and the save: it never replaces the last minute's point with the moment just before the
-  crash, and a second crash before a minute of play drops the point, so CONTINUE is the save. A game that crashes
-  before its first idle moment keeps the place CONTINUE took it from, by the same rule.
+  crash, and a second crash before a minute of play makes the point the earlier save, so CONTINUE is the save. A game
+  that crashes before its first idle moment keeps the place CONTINUE took it from, by the same rule.
+- **CONTINUE leaves the point in its slot** until the run writes its own: a phone short of memory kills the tab while the
+  map loads, and says nothing. A mark in localStorage from the load to the first idle moment tells the next start, which
+  counts it as a crash. A new game puts the older game's point in the save slot first (or, beside another adventure's
+  save, makes it the earlier save): it may be all there is of a game never saved.
+- **Saves are written with strict durability:** "saved" means on the disk, not in a cache a power cut empties.
 - **A lost connection to the save database** (iOS, after a long time in the background) is opened again once and the
   call repeated; every call is one whole put, get or delete, so twice is the same as once.
 - **A save the game must have before it goes on** (the credits' reset, the Battle Tower's REST) waits in a dialog with
@@ -380,7 +388,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **One tab plays at a time** (`one-tab.ts`): two on one save overwrite each other's, and an import in one takes the other's
   files away. The page holds a Web Lock while it lives, which the browser frees when it closes, reloads or crashes.
   Another tab or window shows a plain screen with Play here, which takes the lock whatever the first is doing; the first
-  reloads onto the same screen. It never goes on by itself when the lock comes free: a reload of the first tab frees it
+  writes the player's place, unless the slot holds one it did not write (a phone's frozen tab hears of it hours later),
+  and reloads onto the same screen. It never goes on by itself when the lock comes free: a reload of the first tab frees it
   for a moment too, and would lose the game to the waiting one. Replays, dev packs and the demo do not take part, and a
   browser without Web Locks plays as before.
 - **A Platinum cartridge save comes over one way** (`packages/cart-save`, docs/research/cartridge-save.md). A pure
