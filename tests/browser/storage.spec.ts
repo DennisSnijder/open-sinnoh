@@ -29,7 +29,7 @@ type Store = typeof import('../../packages/app/src/store.ts');
 const stubEstimate = (page: Page, usage: number, quota: number) =>
   page.addInitScript(
     ({ usage, quota }) => {
-      navigator.storage.estimate = async () => ({ usage, quota });
+      StorageManager.prototype.estimate = async () => ({ usage, quota });
     },
     { usage, quota },
   );

@@ -950,7 +950,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   const fatal = (e: Error) =>
     crash(e, 'loop', {
       ...reimport,
-      ...(opts.replay ? {} : { kept: isChunkError(e) || e instanceof GraphicsLostError ? suspend.keep() : suspend.crashed() }),
+      ...(opts.replay ? {} : { keep: () => (isChunkError(e) || e instanceof GraphicsLostError ? suspend.keep() : suspend.crashed()) }),
     });
   if (!opts.replay) {
     watchPerf(loopStats, mainCanvas, () => ({ renderDpr: fieldDpr, style: visuals.style, eased: eased > 0 }));

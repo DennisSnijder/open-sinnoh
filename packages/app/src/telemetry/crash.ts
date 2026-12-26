@@ -9,6 +9,7 @@
  */
 import { banner, button, h, snapPixels, titleTab } from '@opensinnoh/ui';
 import { isChunkError } from '../chunk.ts';
+import { unlessLeaving } from '../leaving.ts';
 import { splashDone } from '../splash.ts';
 import { modsLine, startWithoutMods } from '../mods-on.ts';
 import { ImportIncompleteError } from '../store.ts';
@@ -19,8 +20,8 @@ import './crash.css';
 export interface CrashOptions {
   /** Shown as a quieter third action (the imported game's re-import), or omitted. */
   secondary?: { label: string; run(): void };
-  /** Resolves true once the player's place is kept for CONTINUE, which the screen then says. */
-  kept?: Promise<boolean>;
+  /** Keeps the player's place; resolves true once it is kept for CONTINUE, which the screen then says. */
+  keep?: () => Promise<boolean>;
   /** No game runs yet: nothing was played that could be lost. */
   atTitle?: boolean;
 }
@@ -36,8 +37,12 @@ function causedBy(error: unknown, kind: (e: unknown) => boolean): boolean {
 
 let shown: HTMLElement | null = null;
 
-/** Reports `err` as fatal and shows the crash screen. `where`: `loop`, `watchdog`, … */
+/** Reports `err` as fatal and shows the crash screen (not while the page is leaving: leaving.ts). `where`: `loop`, `watchdog`, … */
 export function crash(err: unknown, where: string, opts: CrashOptions = {}): void {
+  unlessLeaving(() => show(err, where, opts));
+}
+
+function show(err: unknown, where: string, opts: CrashOptions): void {
   const error = err instanceof Error ? err : new Error(String(err));
   console.error(error);
   const report = captureError(error, where, { fatal: true });
@@ -63,7 +68,7 @@ export function crash(err: unknown, where: string, opts: CrashOptions = {}): voi
     return body;
   };
   const body = bodyText(false);
-  opts.kept?.then(
+  opts.keep?.().then(
     (kept) => kept && body.replaceWith(bodyText(true)),
     (e: Error) => console.error(`suspend: not kept (${e.message})`),
   );

@@ -44,8 +44,9 @@ test('Options › Data shows the storage and asks the browser to keep it; a miss
   // The browser's answer to persist(): refuse until the test says otherwise.
   await page.addInitScript(() => {
     let kept = false;
-    navigator.storage.persisted = async () => kept;
-    navigator.storage.persist = async () => (kept = (window as { grantPersist?: boolean }).grantPersist === true);
+    // On the prototype: WebKit forgets what is set on `navigator.storage` itself.
+    StorageManager.prototype.persisted = async () => kept;
+    StorageManager.prototype.persist = async () => (kept = (window as { grantPersist?: boolean }).grantPersist === true);
   });
   await seedRomImport(page, { stored: true });
   await skipSetup(page);

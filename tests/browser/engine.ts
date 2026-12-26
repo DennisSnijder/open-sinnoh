@@ -1,5 +1,5 @@
 /** What Playwright does through Chromium's DevTools protocol only, and what stands in for it in WebKit (OPENSINNOH_TEST_WEBKIT). */
-import type { FileChooser, Page } from '@playwright/test';
+import type { BrowserContext, FileChooser, Page } from '@playwright/test';
 
 export const inWebKit = (page: Page): boolean => page.context().browser()!.browserType().name() === 'webkit';
 
@@ -56,4 +56,23 @@ export async function fileChooser(page: Page): Promise<FileChooser> {
       };
     });
   return chooser;
+}
+
+/**
+ * WebKit cancels a page's loads once it is told to leave, and the page runs on until the next one is there: what it still
+ * says is not the spec's (packages/app/src/leaving.ts is the game's half). For the pages the context opens from now on.
+ */
+export async function quietLeaving(context: BrowserContext): Promise<void> {
+  if (context.browser()!.browserType().name() !== 'webkit') return;
+  await context.addInitScript(() => {
+    const left = new AbortController();
+    const load = window.fetch.bind(window);
+    // Aborted by the page, a load is not logged by the browser as well.
+    window.fetch = (request, init) => load(request, { signal: left.signal, ...init });
+    addEventListener('beforeunload', () => {
+      left.abort();
+      console.error = () => {};
+      addEventListener('unhandledrejection', (e) => e.preventDefault());
+    });
+  });
 }

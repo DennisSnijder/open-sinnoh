@@ -30,6 +30,7 @@ import { heartgoldPreview } from './heartgold-preview.ts';
 import { kindOf, outdated } from './import-kind.ts';
 import type { ImportMessage, ImportRequest } from './import-worker.ts';
 import { captureInstallPrompt, formatBytes, importSpaceProblem, installSafeAreaHook, registerServiceWorker, requestPersistence, showIosHint, storageSummary, warmAudioService } from './platform.ts';
+import { unlessLeaving } from './leaving.ts';
 import { ScreenAwake } from './phone.ts';
 import { isChunkError, loadChunk } from './chunk.ts';
 import { checkRomSize, romGame } from './rom-check.ts';
@@ -635,7 +636,9 @@ async function start(): Promise<void> {
   });
 }
 
-start().catch((e: Error) => {
+start().catch((e: Error) => unlessLeaving(() => startFailed(e)));
+
+function startFailed(e: Error): void {
   // A stale chunk after a deploy: the crash screen says so and offers a reload.
   if (isChunkError(e)) return crash(e, 'start');
   console.error(e);
@@ -651,4 +654,4 @@ start().catch((e: Error) => {
   captureError(e, 'start', { fatal: true });
   show('picker');
   showRomError([e.message, modsLine(e)].filter(Boolean).join(' '), undefined, S.rom.couldNotStart, withoutModsButton());
-});
+}

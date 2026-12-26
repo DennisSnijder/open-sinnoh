@@ -325,6 +325,18 @@ const throwInTick = (page: Page) =>
     };
   });
 
+test('what fails because the page is leaving (Safari cancels its loads first) is no crash; a page that stays shows it after all', async ({ page }) => {
+  await toField(page);
+  await page.evaluate(() => dispatchEvent(new Event('beforeunload')));
+  await throwInTick(page);
+  const ticks = await page.evaluate(() => window.openSinnohApp!.ticks);
+  await page.waitForTimeout(1000);
+  expect(await page.evaluate(() => window.openSinnohApp!.ticks), 'the loop stopped').toBe(ticks);
+  await expect(page.locator('.crash')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('lantern-nds:suspend-crashed'))).toBeNull();
+  await expect(page.locator('.crash')).toBeVisible({ timeout: 10_000 });
+});
+
 test('a crash keeps the place once; a place that crashes again goes, and CONTINUE is the save', async ({ page }) => {
   test.setTimeout(180_000);
   const crash = page.getByRole('alertdialog', { name: 'Something went wrong' });

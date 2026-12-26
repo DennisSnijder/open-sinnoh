@@ -14,6 +14,7 @@ import { HGSS_STAND_IN } from '../hgss-stand-in.ts';
 import { TEST_IMPORTS } from '../../tools/test-imports.ts';
 import { hgssCacheDir, hgssSha1 } from '../hgss-rom.ts';
 import { romCacheDir, romFullFiles, romSha1 } from '../rom.ts';
+import { quietLeaving } from './engine.ts';
 import { SETUP_DONE } from './intro.ts';
 import { serveImport } from './served-import.ts';
 
@@ -63,6 +64,7 @@ const STORE = '/__test/store.js';
 
 /** Writes an import's meta row (store.ts) and its files, or for a cached import's path has the server give them. Navigates the page. */
 async function writeImport(page: Page, files: [string, Uint8Array][] | string, meta: Meta): Promise<void> {
+  await quietLeaving(page.context());
   // Any same-origin page will do; this one boots nothing.
   await page.goto('/__opensinnoh/packs.json');
   const key = await page.evaluate(
