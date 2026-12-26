@@ -4,7 +4,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import type { Camera as CameraRecord, Weather, Zone } from '@opensinnoh/contracts';
 import { underSky, type Place } from './place.ts';
-import { angledPitch, type EnhancedConfig } from './config.ts';
+import { FOV_SCALE, type EnhancedConfig } from './config.ts';
 import { DOF_SHADER, GRADE_SHADER, SUN_SHADER } from './shaders.ts';
 import { Particles, particleKinds } from './particles.ts';
 import { LampGlows } from './lamps.ts';
@@ -24,8 +24,6 @@ import { bloomAt, goldenAt, gradeAt, nightAt, skyAt, sunDirection, woodsAt } fro
 
 const DEG = Math.PI / 180;
 
-/** What the angled camera does to the DS preset: the FOV's tangent grows by this, the distance shrinks by it. */
-const FOV_SCALE = 1.37;
 /** Follow: the target's lag (seconds to close 63 %), how far ahead it looks (ticks of movement) and its leash. */
 const FOLLOW_LAG = 0.2;
 const LOOKAHEAD_TICKS = 10;
@@ -154,14 +152,14 @@ export class EnhancedPipeline {
   }
 
   /**
-   * The angled camera, after the DS placed `camera` (`dsFov`: the DS preset's FOV widened to the view): lower pitch,
+   * The angled camera, after the DS placed `camera` (`dsFov`: the DS preset's FOV widened to the view): lower pitch (`drawn`, degrees),
    * wider FOV, nearer, framing the same ground size at the target; `follow` lags and looks ahead of the target. The
    * view reaches farther, so the far plane moves out (fog then reads linear depth: composite.ts LinearFog). Returns how far the view reaches on the ground, for chunk loading, or
    * null when the DS camera stays: the camera is off, or the preset is orthographic, or
    * the place is not under the sky: caves show the void past their rooms and props south of the player cover it, and
    * Spear Pillar shows it past its platform.
    */
-  placeCamera(camera: THREE.PerspectiveCamera | THREE.OrthographicCamera, rec: CameraRecord, target: THREE.Vector3, velocity: THREE.Vector3, dsFov: number, zoom: number, place: Place): Reach | null {
+  placeCamera(camera: THREE.PerspectiveCamera | THREE.OrthographicCamera, rec: CameraRecord, drawn: number, target: THREE.Vector3, velocity: THREE.Vector3, dsFov: number, zoom: number, place: Place): Reach | null {
     if (this.config.camera === 'off' || !underSky(place) || !(camera instanceof THREE.PerspectiveCamera)) {
       this.follow = null;
       return null;
@@ -170,7 +168,7 @@ export class EnhancedPipeline {
     camera.fov = (2 * Math.atan(tan)) / DEG;
     camera.far = rec.far * 1.8;
     camera.updateProjectionMatrix();
-    const pitch = angledPitch(rec.angle[0]) * DEG;
+    const pitch = drawn * DEG;
     const distance = (rec.distance + zoom) / FOV_SCALE;
     const aim = target.clone();
     if (this.config.camera === 'follow') {

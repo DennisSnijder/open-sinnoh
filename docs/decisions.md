@@ -731,6 +731,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   bloomed Jubilife's pale fountain) and the golden-hour shafts are a
   fan from the sun's side, not a radial scatter of the frame's bright pixels. A top-down view has no sky to scatter
   from: the scatter washed beaches out to white and dragged lit windows and white roofs into streaks.
+- **The angled camera rises where the low angle would show mostly trees and roofs** (`camera-rise.ts`), towards the DS's
+  angle and never past it. How far follows from the place alone: for each tile, how much of the ground around it (and of
+  the player) the DS's angle shows and the low one hides, from the built chunks' own heights; the camera takes the mean
+  over the tiles around it and follows it softly by the game's ticks. A rule with an on and an off switch would have
+  gone up and down at every gap in a row of trees, and one on the clock or the frames would have drawn a replay differently
+  each time. A camera region's angle is its author's and stays; with reduced motion the camera stays low. The simulation knows nothing of it.
 - **The angled camera cuts away what hides the player** (`cutaway.ts`): it looks down less steeply than the DS
   camera, so canopies and roofs south of the player cover it. Map and prop pixels nearer the camera than the player's
   sprite, inside a circle around it on screen, are discarded: one shared uniform and one test in shaders that
@@ -739,8 +745,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   DS's translucency rules. The hole is edge-marked like any polygon edge. The DS camera never sets it.
   The ground has nothing under it, so the hole starts at the depth the sprite is drawn at (over a stair's landing,
   `slopeDepthLift`) and from the ground the player sank into, not from its sunk feet: both cut the ground at the feet to
-  black. A cliff that hides the player (a few tiles: Routes 206, 208 and 211, north of Mt. Coronet) is hollow too, and
-  still shows it.
+  black. A cliff is a shell: past its face there is no ground, and a hole in it showed the void around the player (Routes
+  206, 208 and 211, north of Mt. Coronet, Johto's Route 47). So the hole alone is drawn first, with everything nearer cut,
+  and a pixel that is empty there keeps the rock: the player's own shape shows, and the rock around it stays. The
+  first draw covers only the hole's square, so few chunks are in it.
 - **The glints' sheets are turned noise:** value noise is a square grid, so sheets cut from it ended in straight edges
   along the screen. The lookup is turned and two sizes of the noise are mixed (`GLINT_SHEET`), from the same one texel.
 - **Phones take a cheaper post chain** (`lowPower`, a coarse pointer): the bloom at a quarter of the pixels, half the

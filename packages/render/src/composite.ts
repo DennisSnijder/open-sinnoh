@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { disposeTree } from './assets.ts';
-import { CUTAWAY, CUTAWAY_GLSL, CUTAWAY_PIXEL, CUTAWAY_RIM_GLSL } from './cutaway.ts';
+import { CUTAWAY, CUTAWAY_CORNER, CUTAWAY_GLSL, CUTAWAY_PIXEL, CUTAWAY_RIM_GLSL, CUTAWAY_SHOWS } from './cutaway.ts';
 import { BED_GLSL, BED_SHIFT, WATER, type Water } from './water.ts';
 import type { Weather } from '@opensinnoh/contracts';
 
@@ -161,13 +161,13 @@ export function fieldOutputs<M extends THREE.Material>(material: M, out: FieldOu
       if (!shader.fragmentShader.includes('#include <alphatest_fragment>')) throw new Error(`render: material ${material.name} has no alpha test to draw texel alpha in`);
       shader.fragmentShader = shader.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>${TEXEL_ALPHA[out.texels]}`);
     }
-    if (out.cutaway) Object.assign(shader.uniforms, { uCutaway: CUTAWAY, uCutawayPixel: CUTAWAY_PIXEL });
+    if (out.cutaway) Object.assign(shader.uniforms, { uCutaway: CUTAWAY, uCutawayPixel: CUTAWAY_PIXEL, uCutawayShows: CUTAWAY_SHOWS, uCutawayCorner: CUTAWAY_CORNER });
     if (out.water === WATER.bed) {
       shader.uniforms.uBedShift = BED_SHIFT;
       shader.vertexShader = shader.vertexShader.replace('void main() {', 'uniform vec2 uBedShift;\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>${BED_GLSL}`);
     }
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', `layout(location = 1) out highp vec4 pc_fragField;\nuniform vec4 uFieldId;\n${out.cutaway ? 'uniform vec4 uCutaway;\nuniform float uCutawayPixel;\n' : ''}void main() {${out.cutaway ? CUTAWAY_GLSL : ''}`)
+      .replace('void main() {', `layout(location = 1) out highp vec4 pc_fragField;\nuniform vec4 uFieldId;\n${out.cutaway ? 'uniform vec4 uCutaway;\nuniform float uCutawayPixel;\nuniform sampler2D uCutawayShows;\nuniform vec3 uCutawayCorner;\n' : ''}void main() {${out.cutaway ? CUTAWAY_GLSL : ''}`)
       .replace(/}\s*$/, `\tpc_fragField = uFieldId;\n${out.cutaway ? CUTAWAY_RIM_GLSL : ''}}\n`);
   };
   material.customProgramCacheKey = () => `${key}|field${out.texels ? `|${out.texels}` : ''}${out.cutaway ? '|cutaway' : ''}${out.water === WATER.bed ? '|bed' : ''}`;

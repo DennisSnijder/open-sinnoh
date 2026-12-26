@@ -53,6 +53,20 @@ describe('camera regions', () => {
     expect(r.camera(VALLEY, cameras, { x: 12, z: 15 }, 55, 0).distance).toBe(487.5);
   });
 
+  it('says how far the camera is a region\'s', () => {
+    const r = new CameraRegions();
+    const at = (x: number, now: number) => (r.camera(VALLEY, cameras, { x, z: 15 }, now, 0), r.share);
+    expect(at(9, 0)).toBe(0);
+    expect(at(10, 1)).toBe(0);
+    expect(at(10, 11)).toBe(0.5);
+    // Out again halfway in.
+    expect(at(12, 11)).toBe(0.5);
+    expect(at(12, 21)).toBe(0.25);
+    expect(at(12, 31)).toBe(0);
+    // Loaded in a region: its own at once.
+    expect([r.camera(VALLEY, cameras, { x: 10, z: 15 }, 40, 1), r.share]).toEqual([LOW, 1]);
+  });
+
   it('the first region holding the player wins', () => {
     const r = new CameraRegions();
     expect(r.camera(VALLEY, cameras, { x: 10, z: 14 }, 0, 0)).toBe(LOW);
