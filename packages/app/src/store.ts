@@ -159,7 +159,7 @@ const MIME: Record<string, string> = { json: 'application/json', gltf: 'model/gl
 export const mimeOf = (path: string) => MIME[path.slice(path.lastIndexOf('.') + 1)] ?? 'application/octet-stream';
 
 /** `data` with a buffer of its own: storing a view of a larger buffer would store all of that buffer. */
-const whole = (data: Uint8Array): Uint8Array => (data.byteLength === data.buffer.byteLength ? data : data.slice());
+export const whole = (data: Uint8Array): Uint8Array => (data.byteLength === data.buffer.byteLength ? data : data.slice());
 
 /** Writes files in batches (one transaction each) so a large pack does not sit in one huge transaction. */
 export async function putFiles(db: IDBDatabase, key: string, files: Iterable<[string, Uint8Array]>, batchBytes = 16 * 1024 * 1024, onWritten: (files: number) => void = () => {}): Promise<{ files: number; bytes: number }> {

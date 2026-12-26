@@ -85,8 +85,8 @@ test('opens, moves, takes a photo and closes; the game is as it was', async ({ p
   const picture = png(readFileSync(await file.path()));
   expect(Math.max(picture.width, picture.height)).toBeGreaterThanOrEqual(info.project.name === 'phone' ? 2500 : 2560);
   expect(picture.width / picture.height).toBeCloseTo(size.width / size.height, 1);
-  // Nothing but the picture: no text, no time, no EXIF.
-  expect(picture.chunks.filter((c) => !['IHDR', 'sRGB', 'gAMA', 'cHRM', 'iCCP', 'pHYs', 'sBIT', 'IDAT', 'IEND'].includes(c))).toEqual([]);
+  // Nothing but the picture: no text, no time, no EXIF (WebKit writes the picture's size as one).
+  expect(picture.chunks.filter((c) => !['IHDR', 'sRGB', 'gAMA', 'cHRM', 'iCCP', 'pHYs', 'sBIT', 'IDAT', 'IEND', ...(inWebKit(page) ? ['eXIf'] : [])].includes(c))).toEqual([]);
   await expect(photo(page).getByRole('status')).toHaveText('Photo saved');
 
   // Not a tick ran.
