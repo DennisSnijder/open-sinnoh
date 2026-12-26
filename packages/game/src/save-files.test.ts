@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createGame } from './game.ts';
@@ -59,6 +59,31 @@ describe('save files from other places', () => {
       expect((e as PackMismatchError).needed).toEqual(['fixture@0.2.0']);
       expect((e as PackMismatchError).extra).toEqual(['fixture@0.1.0']);
     }
+  });
+});
+
+/** Every value of `was` that `now` has differently or not at all, by path. */
+function lost(was: unknown, now: unknown, at = 'state'): string[] {
+  if (was === null || typeof was !== 'object') return Object.is(was, now) ? [] : [`${at}: ${JSON.stringify(was)} → ${JSON.stringify(now)}`];
+  if (now === null || typeof now !== 'object') return [`${at}: gone`];
+  if (Array.isArray(was) && was.length !== (now as unknown[]).length) return [`${at}: ${was.length} → ${(now as unknown[]).length}`];
+  return Object.entries(was).flatMap(([k, v]) => lost(v, (now as Record<string, unknown>)[k], `${at}.${k}`));
+}
+
+describe("the releases' own saves", () => {
+  // Each written by that release's code on the fixture pack (only our own ids): v0.8's save filled (party, a box, the Day
+  // Care, money, mail and the journal) and played on. One release for each version of the save since.
+  const files = readdirSync(join(import.meta.dirname, '../test/saves')).filter((f) => f.startsWith('release-v0.') && f.endsWith('-beta.json'));
+
+  it.each(files)('%s loads with every value it had', (file) => {
+    const env = JSON.parse(readFileSync(join(import.meta.dirname, '../test/saves', file), 'utf8')) as SaveEnvelope;
+    const base = loadGamePacks([readPack('fixture')]);
+    const { env: loaded, change } = checkSave(structuredClone(env), base.registries, base.loaded.order, base.labels);
+    expect(change).toMatchObject({ dropped: 0, removed: [], added: [] });
+    expect(lost({ ...env.state, schemaVersion: SAVE_SCHEMA_VERSION }, loaded.state)).toEqual([]);
+    const game = newGame();
+    game.load(env);
+    expect(game.save().state).toMatchObject({ party: loaded.state.party, boxes: loaded.state.boxes, bag: loaded.state.bag, flags: loaded.state.flags, money: 4321, coins: 55 });
   });
 });
 
