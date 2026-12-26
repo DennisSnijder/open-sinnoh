@@ -173,9 +173,9 @@ for (const width of [320, 400, 1280]) {
           if (width === 400) await page.screenshot({ path: `test-artifacts/ui-gallery/close-focus-${theme}.png` });
           await page.keyboard.press(tabKey(page));
           await expect(list).toBeFocused();
-          await page.keyboard.press('Shift+Tab');
+          await page.keyboard.press(`Shift+${tabKey(page)}`);
           await expect(modal.getByRole('button', { name: 'Close', exact: true })).toBeFocused();
-          await page.keyboard.press('Shift+Tab');
+          await page.keyboard.press(`Shift+${tabKey(page)}`);
           await expect(list).toBeFocused();
           const { violations } = await axe(page, 'dialog[open]');
           expect(violations).toEqual([]);
