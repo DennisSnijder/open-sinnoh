@@ -4,7 +4,8 @@
  * where the DS draws them over the player. The window band hides the field under the cut-in pattern, its rows those of
  * the DS frame, spanning the view once it reaches both DS edges (it widens from the right edge as on the DS); the
  * pattern and the wind repeat every 256 DS px across it. The Pokémon's front picture (it comes from and leaves past the
- * view's edges, `monX`), the player and the bird are scaled and turned about their centres.
+ * view's edges, `monX`), the player and the bird are scaled and turned about their centres. Those two stand where the
+ * player does: at a map's edge a tall or wide view's camera stops short of them (render camera-hold.ts).
  */
 import { baseNs, type AssetRef, type AssetSource, type FlySceneView, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
@@ -44,7 +45,7 @@ export function createFlyDrawer(assets: AssetSource, registries: () => Registrie
     return reg.ui2d.get(`${ns}:ui2d/${path}` as Id);
   };
 
-  return (g: CanvasRenderingContext2D, fly: FlySceneView | null, k: number) => {
+  return (g: CanvasRenderingContext2D, fly: FlySceneView | null, k: number, player: { x: number; y: number }) => {
     if (!fly) return;
     const cw = g.canvas.width;
     const ch = g.canvas.height;
@@ -110,6 +111,7 @@ export function createFlyDrawer(assets: AssetSource, registries: () => Registrie
       const c = s?.cells[index];
       if (img && c) sprite(img, c.x, c.y, c.w, c.h, c.ox, c.oy, at);
     };
+    g.translate(Math.round(player.x), Math.round(player.y));
     if (fly.player) {
       const s = sheet(`field_cutin/player_${fly.gender}`);
       const frames = s?.animations?.[fly.player.anim]?.frames ?? [];

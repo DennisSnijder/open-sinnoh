@@ -5,6 +5,7 @@ import type { Area, AssetRef, Camera as CameraRecord, DoorView, GameState, Matri
 import { CHUNK_SIZE, TILE, type FieldView, type Vec3 } from '@opensinnoh/world';
 import { disposeGeometries, type AssetCache } from './assets.ts';
 import { cameraOffset, DEG } from './camera.ts';
+import type { Land } from './camera-hold.ts';
 import { cardFoot, restCards } from './cards.ts';
 import { fieldOutputs } from './composite.ts';
 import { enhancedVisuals } from './enhanced/config.ts';
@@ -37,6 +38,14 @@ function setMap(material: THREE.MeshBasicMaterial, map: THREE.Texture | null): v
   if (material.map === map) return;
   material.map = map;
   material.needsUpdate = true;
+}
+
+const WHOLE_CELL: Land = { minX: 0, maxX: CHUNK_SIZE, minZ: 0, maxZ: CHUNK_SIZE };
+/** A few chunks are smaller than their cell (Mt. Coronet's slopes). */
+function landOf(land: readonly THREE.BufferGeometry[]): Land {
+  const { min, max } = land.reduce((all, g) => all.union(new THREE.Box3().setFromBufferAttribute(g.attributes.position as THREE.BufferAttribute)), new THREE.Box3());
+  const from = (v: number) => THREE.MathUtils.clamp(v + CHUNK_SIZE / 2, 0, CHUNK_SIZE);
+  return { minX: from(min.x), maxX: from(max.x), minZ: from(min.z), maxZ: from(max.z) };
 }
 
 /** Where a cell's land folds down: beside a chunk, and to the south always, where a view may reach just under trees at the map's end. */
@@ -149,6 +158,12 @@ export class Chunks {
     return false;
   }
 
+  /** How many chunks were built whose land is smaller than their cell. */
+  partCells = 0;
+
+  /** Where the land of a cell's chunk is, from the cell's corner: all of the cell until the chunk is built. */
+  readonly landIn = (cell: number): Land => (this.byCell.get(cell)?.group?.userData.land as Land | undefined) ?? WHOLE_CELL;
+
   /** A built chunk holds a looping prop. */
   looping(): boolean {
     for (const c of this.byCell.values()) if (c.loops.length) return true;
@@ -205,6 +220,10 @@ export class Chunks {
       root.updateMatrixWorld(true);
       const meshes = meshesOf(root);
       const placed = meshes.map((mesh) => (mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone()).applyMatrix4(new THREE.Matrix4().multiplyMatrices(placement, mesh.matrixWorld)));
+      if (modelId === chunk.model) {
+        const land = landOf(placed);
+        if (land.maxX - land.minX < CHUNK_SIZE || land.maxZ - land.minZ < CHUNK_SIZE) out.userData.land = land;
+      }
       for (const [i, geometry] of (modelId === chunk.model ? withSkirts(placed, sides) : placed).entries()) {
         const mesh = meshes[i]!;
         const src = singleMaterial(mesh, modelId);
@@ -615,6 +634,7 @@ export class Chunks {
           // Built under a template the clock has since passed: light it with the current one.
           if (group.userData.lightKey !== this.field.lightKey) relight(group, this.field.lightTemplate, this.field.viewToWorld());
           entry.group = group;
+          if (group.userData.land) this.partCells++;
           entry.doors = doors;
           entry.loops = loops;
           entry.posed = posed;

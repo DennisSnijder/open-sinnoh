@@ -213,6 +213,13 @@ export async function createSession(
     dispose: () => renderer.dispose(),
   };
 
+  /** Where the player is from the view's centre, in the overlay canvas's pixels: off it at a map's edge (render camera-hold.ts). */
+  const playerOffset = ({ width, clientWidth, clientHeight }: HTMLCanvasElement): { x: number; y: number } => {
+    const at = renderer.screenOf?.(game.state.player.x, game.state.player.z);
+    const ratio = width / (clientWidth || width);
+    return at ? { x: (at.x - clientWidth / 2) * ratio, y: (at.y - clientHeight / 2) * ratio } : { x: 0, y: 0 };
+  };
+
   /** Whether a screen with fades of its own stands in the field's place, over the field's held fade: the blackout's, a ship's, a story scene's. */
   const ownScreen = (): boolean => {
     if (game.blackOutScreen()) return true;
@@ -228,8 +235,9 @@ export async function createSession(
     tick: (input) => game.step(input),
     frames,
     drawOverlay(ctx, frame, fieldScale) {
-      drawFly(ctx, game.world.flyScene(), fieldScale);
-      drawUgTransition(ctx, game.world.undergroundTransition(), fieldScale);
+      const player = playerOffset(ctx.canvas);
+      drawFly(ctx, game.world.flyScene(), fieldScale, player);
+      drawUgTransition(ctx, game.world.undergroundTransition(), fieldScale, player);
       drawRadar(ctx, game.world.undergroundView(), font, fieldScale, game.state.tick, (x, z) => renderer.screenOf?.(x, z) ?? null);
       const view = game.scripts.view();
       const scale = frame.scale;
