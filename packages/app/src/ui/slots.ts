@@ -223,20 +223,16 @@ class SlotsScene {
       this.digits('slots/counter_digits', v.summary.rounds, String(v.summary.rounds).length, 128 + 72, 112, 16, 2);
       this.digits('slots/counter_digits', v.summary.gained, String(v.summary.gained).length, 128 + 72, 80, 16, 2);
     }
-    if (v.fade) {
-      g.globalAlpha = v.fade / 16;
-      g.fillStyle = '#000';
-      g.fillRect(0, 0, W, H);
-      g.globalAlpha = 1;
-    }
+    // The fade covers the whole view (the DS's two screens): the room beside the machine too.
+    this.root.style.filter = v.fade ? `brightness(${1 - v.fade / 16})` : '';
     this.drawBoxes(d, v);
   }
 
   /** The room around the composition takes the sky's and the cabinet's edge colours (once the art has drawn), again when the sky's blend changes. */
   private edges = '';
-  private sampleEdges({ field, fade }: SlotsView): void {
+  private sampleEdges({ field }: SlotsView): void {
     const key = JSON.stringify(field);
-    if (this.edges === key || fade || !this.art.sheet('slots/field') || [...this.images.values()].some((i) => i === null)) return;
+    if (this.edges === key || !this.art.sheet('slots/field') || [...this.images.values()].some((i) => i === null)) return;
     const px = (x: number, y: number) => {
       const [r, g, b] = this.g.getImageData(x, y, 1, 1).data;
       return `rgb(${r} ${g} ${b})`;
