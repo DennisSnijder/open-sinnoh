@@ -4,7 +4,7 @@
  * - Wide screens: the scene and the command card's band under the player's healthboxes (LANDSCAPE_CARD) fill
  *   the view's height at the largest whole-pixel scale that fits, resting on the view's bottom, the sky
  *   extending upward; sideways the backdrop's 512 px map wraps, as the DS BG
- *   layer does. Openings and send-outs fill the same view (wide.ts); in the window, only the DS's screen.
+ *   layer does. Moves, openings and send-outs fill the same view (wide.ts); in the window, only the DS's screen.
  * - Portrait: a stage over a command deck (stage.ts), the foe higher than on the DS and both sides drawn bigger;
  *   the deck holds the textbox.
  * Positions are the decomp's (docs/decisions.md: 2D art import): in landscape platforms, battlers, healthboxes and the
@@ -28,7 +28,7 @@ import { levelMark } from '../ui/strings.ts';
 import { capFlash } from '@opensinnoh/render/flash';
 import { frameAt, trainerFlash, trainerFrame } from './frames.ts';
 import { cutInDrawsArt, cutInEnded, CutIns, cutInSheets } from './cut-ins.ts';
-import { type ArtRows, carry, type WideArt, wrap } from './wide.ts';
+import { type ArtRows, carry, waveRows, type WideArt, wideArt, wrap } from './wide.ts';
 import { applyBattlerTransform, applyEntrance, battlerTransform, css555, drawBgMon, fadeImage, mosaicImage, ParticleTextures } from './anim/draw.ts';
 
 export const SCENE = { width: 256, height: 192 } as const;
@@ -171,6 +171,8 @@ export class BattleScene {
   private battlers: BattlerView[] = [];
   /** The system asks for less motion: nothing bobs while the player picks a command. */
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
+  /** The moves' backgrounds made to cover the view on screen (wide.ts), by sheet and cell. */
+  private readonly moveBgs = new Map<string, WideArt>();
   /** A second scratch canvas: BG2's picture. */
   private readonly bgMonCanvas = document.createElement('canvas');
 
@@ -210,6 +212,7 @@ export class BattleScene {
   private size: { width: number; height: number; dpr: number; portrait: StageInsets | null } = { width: 1, height: 1, dpr: 1, portrait: null };
 
   private layoutScene(): void {
+    this.moveBgs.clear();
     const { width, height, dpr, portrait } = this.size;
     const W = this.canvas.width;
     const H = this.canvas.height;
@@ -574,25 +577,18 @@ export class BattleScene {
     if (bgFx?.custom) this.drawCustomBg(bgFx.custom);
   }
 
-  /** A background loaded into BG2 (Surf's and Muddy Water's waves): the cell at the 512×512 layer's top-left, wrapping, at its weight. */
+  /** A background loaded into BG2 (Surf's and Muddy Water's waves): the cell at the 512×512 layer's top-left, at its weight. */
   private drawCustomBg(c: NonNullable<NonNullable<BattleView['anim']>['bg']['custom']>): void {
     const s = this.sheet(c.sheet);
     const cell = s?.sheet.cells[c.cell];
     if (!s || !cell || c.alpha <= 0) return;
-    const { ctx, canvas } = this;
-    const { x: ox, y: oy, kx, ky } = this.back;
-    const mod = (v: number, m: number) => ((v % m) + m) % m;
-    ctx.save();
-    ctx.globalAlpha = c.alpha;
-    ctx.beginPath();
-    ctx.rect(0, oy, canvas.width, SCENE.height * ky);
-    ctx.clip();
-    const top = mod(-c.dy, 512);
-    const left = mod(-c.dx, 512);
-    for (const y of [top, top - 512])
-      for (let x = left - Math.ceil((left + ox / kx) / 512) * 512; ox + x * kx < canvas.width; x += 512)
-        ctx.drawImage(s.img, cell.x, cell.y, cell.w, cell.h, ox + x * kx, oy + y * ky, cell.w * kx, cell.h * ky);
-    ctx.restore();
+    this.ctx.save();
+    this.ctx.globalAlpha = c.alpha;
+    // The layer's one copy that the screen can show.
+    const dy = ((((c.dy + 255) % 512) + 512) % 512) - 255;
+    const wave = this.wideBg(c.sheet, c.cell, () => ({ img: this.cut(s.img, cell), x: 0, y: 0, width: cell.w, repeats: true, rows: this.panel ? { ...waveRows(c.cell), up: 0, down: 0 } : waveRows(c.cell) }));
+    this.drawLayer(wave, c.dx, dy);
+    this.ctx.restore();
   }
 
   /** BG2 holding a battler's picture (LoadPokemonSpriteIntoBg). */
@@ -663,34 +659,55 @@ export class BattleScene {
   }
 
   /**
-   * A background a move switched in (decomp BattleBgSwitch): its image over the backdrop at its weight, scrolled
-   * (the 256 or 512 px map wraps sideways like the backdrop's), row by row when an HBlank wave moves it, with its
-   * palette fade.
+   * A background a move switched in (decomp BattleBgSwitch): its image over the backdrop at its weight, scrolled, row by
+   * row when an HBlank wave moves it, with its palette fade.
    */
   private drawSwitchedBg(e: NonNullable<NonNullable<BattleView['anim']>['bg']['effect']>): void {
     const s = this.sheet(e.sheet);
     const cell = s?.sheet.cells[e.cell];
     if (!s || !cell || e.alpha <= 0) return;
-    const { ctx, canvas } = this;
-    const { x: ox, y: oy, kx, ky } = this.back;
-    const g = this.scratchCtx(cell.w, cell.h);
-    g.drawImage(s.img, cell.x, cell.y, cell.w, cell.h, 0, 0, cell.w, cell.h);
-    fadeImage(g, cell.w, cell.h, e.fade);
-    const img = this.scratch;
-    const h = Math.min(cell.h, 192);
-    ctx.save();
-    ctx.globalAlpha = e.alpha;
-    const rows = e.rows ?? [];
-    // One offset for every row: the map from its scroll down, and its top again under its last row.
-    const cut = cell.h - (((e.dy % cell.h) + cell.h) % cell.h);
-    const bands: [number, number, number][] = rows.length ? rows.map((dx, y) => [y, 1, dx]) : cut < h ? [[0, cut, 0], [cut, h - cut, 0]] : [[0, h, 0]];
-    for (const [y, rh, rx] of bands) {
-      const sy = (((y + e.dy) % cell.h) + cell.h) % cell.h;
-      const shift = (((e.dx + rx) % cell.w) + cell.w) % cell.w;
-      const x0 = ox - shift * kx;
-      for (let x = x0 - Math.ceil(x0 / (cell.w * kx)) * cell.w * kx; x < canvas.width; x += cell.w * kx) ctx.drawImage(img, 0, sy, cell.w, rh, x, oy + y * ky, cell.w * kx, rh * ky);
+    const art = this.moveBg(e.sheet, e.cell, s.img, cell);
+    let { img } = art;
+    if (e.fade) {
+      const { width, height } = img as HTMLCanvasElement;
+      const g = this.scratchCtx(width, height);
+      g.drawImage(img, 0, 0);
+      fadeImage(g, width, height, e.fade);
+      img = this.scratch;
     }
-    ctx.restore();
+    this.ctx.save();
+    this.ctx.globalAlpha = e.alpha;
+    this.drawLayer({ ...art, img }, e.dx, e.dy, e.rows);
+    this.ctx.restore();
+  }
+
+  /** A move's background made ready for the view on screen, once. In the window, the map as it is. */
+  private moveBg(sheet: Id, cell: number, img: Img, c: Ui2dSheet['cells'][number]): WideArt {
+    return this.wideBg(sheet, cell, () => {
+      const map = this.cut(img, c);
+      if (this.panel) return { img: map, x: 0, y: 0, width: c.w, repeats: true, rows: c.h };
+      const { x, y, kx, ky } = this.back;
+      const reach = { left: Math.ceil(x / kx), right: Math.ceil((this.canvas.width - x) / kx), top: Math.ceil(y / ky), bottom: Math.ceil((this.canvas.height - y) / ky) };
+      // HeartGold's table has one more than Platinum's, after the first.
+      const n = Number(sheet.slice(sheet.lastIndexOf('/') + 1));
+      return wideArt(sheet.startsWith('heartgold:') && n ? n - 1 : n, cell, map, reach);
+    });
+  }
+
+  private wideBg(sheet: Id, cell: number, make: () => WideArt): WideArt {
+    const key = `${sheet}/${cell}`;
+    const art = this.moveBgs.get(key) ?? make();
+    this.moveBgs.set(key, art);
+    return art;
+  }
+
+  /** A sheet's cell as a picture of its own. */
+  private cut(img: Img, { x, y, w, h }: Ui2dSheet['cells'][number]): HTMLCanvasElement {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    c.getContext('2d')!.drawImage(img, x, y, w, h, 0, 0, w, h);
+    return c;
   }
 
   /**
