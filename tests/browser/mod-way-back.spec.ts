@@ -171,7 +171,7 @@ test('a broken mod beside a good one: the good one stays on, what the other kept
   await page.goto('/?demo');
   await menu(page);
 
-  // The earlier save: back as it was, and the newer one is the copy now.
+  // The earlier save: back as it was, and where the player was since (the place the tab kept, both flags) is the copy now.
   await titleData(page);
   const row = options(page).locator('[data-setting="earlierSave"]');
   await expect(row).toContainText('Earlier save');
@@ -181,7 +181,8 @@ test('a broken mod beside a good one: the good one stays on, what the other kept
   await reloads(page, () => run(page, 'earlierSave'));
   await menu(page);
   expect(await slot(page, 'main:demo')).toEqual(save);
-  expect(await slot(page, 'before-mods:demo')).toEqual(saved);
+  expect(Object.keys((await slot(page, 'before-mods:demo'))!.state.flags).sort()).toEqual(['good-quest:FLAG_LIT', 'old-quest:FLAG_LIT']);
+  expect(await slot(page, 'suspend:demo')).toBeNull();
   await press(page, 'Enter');
   await inField(page);
   expect((await flags(page)).sort()).toEqual(['good-quest:FLAG_LIT', 'old-quest:FLAG_LIT']);

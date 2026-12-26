@@ -177,14 +177,20 @@ const storedSave = (page: Page) =>
 async function makeSave(page: Page): Promise<void> {
   await page.goto('/?replay');
   await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 60_000 });
-  // The replay page does not tick on its own: tick to an idle field (the opening message waits for A).
+  // The replay page does not tick on its own: tick to the idle field after the opening message, which waits for A (the
+  // field is idle for a moment before it too).
   const idle = await page.evaluate(() => {
     const g = window.openSinnohGame!;
-    for (let i = 0; i < 3000 && !window.openSinnohApp!.game.canSave(); i++) {
-      if (g.snapshot().view.message?.waitingForInput) g.press('a');
+    let read = false;
+    for (let i = 0; i < 3000 && !(read && window.openSinnohApp!.game.canSave()); i++) {
+      if (g.snapshot().view.message?.waitingForInput) {
+        g.press('a');
+        read = true;
+      }
       g.advance(1);
+      g.release('a');
     }
-    return window.openSinnohApp!.game.canSave();
+    return read && window.openSinnohApp!.game.canSave();
   });
   expect(idle).toBe(true);
   await saveSlot(page);
