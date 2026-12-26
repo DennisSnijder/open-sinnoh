@@ -3,7 +3,7 @@
  * number of device pixels per DS pixel, composed as one screen:
  * - Wide screens: the scene and the command card's band under the player's healthboxes (LANDSCAPE_CARD) fill
  *   the view's height at the largest whole-pixel scale that fits, resting on the view's bottom, the sky
- *   extending upward; sideways the backdrop's 512 px map wraps, as the DS BG
+ *   extending upward and the ground under the DS's textbox; sideways the backdrop's 512 px map wraps, as the DS BG
  *   layer does. Moves, openings and send-outs fill the same view (wide.ts); in the window, only the DS's screen.
  * - Portrait: a stage over a command deck (stage.ts), the foe higher than on the DS and both sides drawn bigger;
  *   the deck holds the textbox.
@@ -131,8 +131,8 @@ const TEXTBOX = { x: 16, y: 152, width: 216, height: 32 };
 const LEVEL_UP = { x: 136, y: 56, width: 112, height: 96 };
 const messageFrame = (frame: number) => `ui2d/windows/message_box_${String(frame).padStart(2, '0')}`;
 
-/** The battle backgrounds' art: 160 rows, black under it (the DS's textbox covers it). Above it the sky's go on; below the DS's screen the last one does. */
-const BACKDROP_ROWS: ArtRows = { top: 0, bottom: 192, up: 160, down: 1 };
+/** The battle backgrounds' art: 160 rows, the ground's last ones going on under it (on the DS, black behind the textbox), the sky's above it. */
+const BACKDROP_ROWS: ArtRows = { top: 0, bottom: 160, up: 40, down: 80 };
 /** Portrait: the deck under the stage, the command card's slate (battle.css). */
 const DECK_FILL = '#283040';
 
