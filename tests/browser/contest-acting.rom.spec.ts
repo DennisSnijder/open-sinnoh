@@ -229,11 +229,17 @@ test('Seismic Toss on the contest stage: its scrolling background fills the scre
         continue;
       }
       if (effect.alpha < 1 || effect.fade) continue;
-      await drawn();
       // The left edge's column over the message window: black there is a row without background.
-      const px = (document.querySelector('.acting-canvas') as HTMLCanvasElement).getContext('2d')!.getImageData(2, 0, 1, 140).data;
-      let black = 0;
-      for (let y = 0; y < 140; y++) if (px[y * 4]! + px[y * 4 + 1]! + px[y * 4 + 2]! === 0) black++;
+      const blackRows = async () => {
+        await drawn();
+        const px = (document.querySelector('.acting-canvas') as HTMLCanvasElement).getContext('2d')!.getImageData(2, 0, 1, 140).data;
+        let black = 0;
+        for (let y = 0; y < 140; y++) if (px[y * 4]! + px[y * 4 + 1]! + px[y * 4 + 2]! === 0) black++;
+        return black;
+      };
+      let black = await blackRows();
+      // The game loads the picture as the animation starts; this loop steps faster than that.
+      for (const start = performance.now(); !frames && black && performance.now() - start < 5000; ) black = await blackRows();
       frames++;
       scrolled = Math.max(scrolled, Math.abs(effect.dy));
       bare = Math.max(bare, black);
