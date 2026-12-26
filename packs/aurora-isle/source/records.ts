@@ -263,7 +263,6 @@ const ZONES: Record_[] = [
       music: music('PL_PIANO'),
       flags: { bike: false, running: false, escapeRope: false, fly: false },
       mapPopup: { label: 1002, window: rom('ui2d/map_popups/route'), onWarp: false },
-      ...(after && { mapScripts: { onTransition: own('Inside_OnTransition'), onFrame: [] } }),
       events: {
         bgs: [spot('Log', 4, 6, 0), spot('Stove', 2, 3, 0), spot('ModelBoat', 7, 3, 0), spot('Bed', 9, 4, 0)],
         objects: [person(1, 'BOOK', 4, 6, 12)],
@@ -283,7 +282,6 @@ const ZONES: Record_[] = [
       cameraRegions: [{ x: 16, z: 2, width: 13, height: 7, camera: own('CAMERA_WRECK'), blend: 50 }],
       cameraBounds: { x: 4, z: 0, width: 26, height: 32 },
       mapPopup: { label: 1002, window: rom('ui2d/map_popups/cave'), onWarp: false },
-      ...(after && { mapScripts: { onTransition: own('Inside_OnTransition'), onFrame: [] } }),
       events: {
         bgs: [spot('Lantern_Cave', 26, 6, 16), ...[18, 19, 20, 21, 22, 23, 24, 25].map((x) => spot('Wreck', x, 5, 16))],
         objects: [
@@ -391,8 +389,8 @@ export function records({ props, sprites, chunks, matrices, sliding }: Built): R
     zones: ZONES,
     matrices: [
       ...Object.entries(matrices).map(([name, m]) => ({ id: own(`MATRIX_${name}`), width: m.width, height: m.height, chunks: m.chunks.map((c) => c && own(`land/${c}`)) })),
-      // The lamp is lit: the night's sky while VAR_NIGHT is 1 (the scripts set it before every way in).
-      { id: own('MATRIX_LIT'), width: matrices.DAY!.width, height: matrices.DAY!.height, chunks: matrices.DAY!.chunks.map((c) => c && own(`land/${c}`)), variants: [{ matrix: own('MATRIX_NIGHT'), when: [{ var: own('VAR_NIGHT'), value: 1, equals: true }] }] },
+      // The lamp is lit: the night's sky from eight in the evening to four (the hours get_time_of_day calls night).
+      { id: own('MATRIX_LIT'), width: matrices.DAY!.width, height: matrices.DAY!.height, chunks: matrices.DAY!.chunks.map((c) => c && own(`land/${c}`)), variants: [{ matrix: own('MATRIX_NIGHT'), when: [{ from: 20 * 3600, until: 4 * 3600 }] }] },
     ],
     chunks: Object.entries(chunks).map(([name, c]) => ({ id: own(`land/${name}`), tiles: c.tiles, terrain: c.terrain, model: own(`models/${land(name)}`), props: c.props })),
     areas: ['DARK', 'LIT', 'NIGHT', 'CAVE', 'HOUSE'].map(area),
@@ -410,7 +408,11 @@ export function records({ props, sprites, chunks, matrices, sliding }: Built): R
     staticEncounters: [{ id: own('FROSLASS'), species: rom('SPECIES_FROSLASS'), level: 38, moves: ['ICE_SHARD', 'OMINOUS_WIND', 'CONFUSE_RAY', 'ICY_WIND'].map((m) => rom(`MOVE_${m}`)), legendary: true, music: rom('SEQ_BA_SECRET2') }],
     trainers: TRAINERS,
     movements: Object.entries(MOVEMENTS).map(([name, list]) => ({ id: own(`MV_${name}`), steps: list.map(([op, count]) => ({ op, count })) })),
-    flags: Object.entries(FLAGS).map(([name, initial]) => ({ id: own(name), initial, scope: 'saved' })),
+    flags: [
+      ...Object.entries(FLAGS).map(([name, initial]) => ({ id: own(name), initial, scope: 'saved' })),
+      ...['FLAG_TODAY_TIDE', 'FLAG_TODAY_SPAR'].map((name) => ({ id: own(name), initial: false, scope: 'saved', daily: true })),
+    ],
+    // VAR_NIGHT, VAR_TIDE and VAR_SPAR do nothing since 1.1.0 (the clock and daily flags do): they stay for the saves of 1.0.0.
     vars: [...['VAR_QUEST', 'VAR_LAMPS', 'VAR_ARRIVED', 'VAR_NIGHT', 'VAR_TIDE', 'VAR_SPAR'].map((name) => ({ id: own(name), initial: 0, scope: 'saved' })), { id: own('VAR_ZERO'), initial: 0, scope: 'map' }],
     texts: Object.entries(TEXTS).map(([name, text]) => ({ id: own(`Text_${name}`), text })),
   };

@@ -2,7 +2,7 @@ import { checkReferences, loadGamePacks, modPackProblems, type Diagnostic, type 
 import type { LabelOverride, PackData } from '@opensinnoh/core';
 import { scriptProblems } from '@opensinnoh/vm';
 import { buildPack } from './build-command.ts';
-import { modHints } from './hints.ts';
+import { engineHint, modHints } from './hints.ts';
 import { modFolder } from './mod-files.ts';
 import { assetExists, loadWorkspace } from './workspace.ts';
 
@@ -38,7 +38,7 @@ export function checkPack(packDir: string, dependencies: Record<string, string> 
     const game = loadGamePacks(ws.packs);
     const references = checkReferences(game, (ref) => assetExists(ws, ref));
     // A file that is missing is a reference error already: the files are looked into once they are all there.
-    if (isMod) references.push(...scriptProblems(mod.scripts.labels), ...modHints(ws, game.registries));
+    if (isMod) references.push(...scriptProblems(mod.scripts.labels), ...modHints(ws, game.registries), ...engineHint(mod));
     const files = isMod && !references.some((d) => d.message.startsWith(`missing asset ${pack}:`)) ? asErrors(modFolder(ws.dirs.get(pack)!, mod, game).problems) : [];
     const found = [...references, ...files];
     const own = all ? found : [...references.filter(ownFinding(mod, game)), ...files];

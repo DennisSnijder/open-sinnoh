@@ -562,7 +562,6 @@ advance message
 until state player.zone "aurora-isle:ISLE_LIT" 3000
 until idle 3000
 +0 assert position aurora-isle:ISLE_LIT 62 60
-+0 assert var aurora-isle:VAR_NIGHT 1
 +0 reload
 until idle
 +0 press up

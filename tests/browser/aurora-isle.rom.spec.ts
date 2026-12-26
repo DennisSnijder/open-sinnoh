@@ -76,7 +76,7 @@ async function light(): Promise<void> {
 }
 
 /** Arrives in a zone of the island with the quest at `quest`, at `time`. */
-async function arrive(zone: string, x: number, z: number, quest: number, time: string, vars: Record<string, number> = {}): Promise<void> {
+async function arrive(zone: string, x: number, z: number, quest: number, time: string): Promise<void> {
   const state: GameState = await page.evaluate(async () => {
     await window.openSinnohGame!.reset(1);
     return window.openSinnohGame!.snapshot().state;
@@ -84,7 +84,7 @@ async function arrive(zone: string, x: number, z: number, quest: number, time: s
   state.player = { zone: `${MOD}:${zone}` as never, x, z, y: 0, facing: 'up' };
   state.objects = [];
   state.follower = null;
-  Object.assign(state.vars, { [`${MOD}:VAR_ARRIVED`]: 1, [`${MOD}:VAR_QUEST`]: quest, ...Object.fromEntries(Object.entries(vars).map(([k, v]) => [`${MOD}:${k}`, v])) });
+  Object.assign(state.vars, { [`${MOD}:VAR_ARRIVED`]: 1, [`${MOD}:VAR_QUEST`]: quest });
   Object.assign(state.flags, Object.fromEntries(['REEF', 'WOOD', 'CAVE'].map((l) => [`${MOD}:FLAG_DARK_${l}`, false])), { [`${MOD}:FLAG_ICE_GONE`]: true, [`${MOD}:FLAG_TOWER_DARK`]: quest < 3 });
   await page.evaluate((time) => window.openSinnohGame!.setClock(undefined, time), time);
   await page.evaluate((json) => window.openSinnohGame!.load(json, 'arrival'), JSON.stringify({ format: 'lantern-nds-save', version: 1, savedAt: '1970-01-01T00:00:00.000Z', state }));
@@ -130,6 +130,30 @@ test('up the stairs the camera comes down behind the player, and the sky is the 
   expect(errors).toEqual([]);
 });
 
+test('with reduce motion the view cuts to the summit', async () => {
+  test.setTimeout(120_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await arrive('ISLE', 61, 54, 1, '12:00');
+  expect((await stats()).camera.id).toBe(`${MOD}:CAMERA_ISLE`);
+  const seen = await page.evaluate(async () => {
+    const g = window.openSinnohGame!;
+    const { openSinnohRenderStats: stats } = globalThis as unknown as { openSinnohRenderStats: { frames: number; camera: { id: string } } };
+    const ids = new Set<string>();
+    g.press('up');
+    for (let i = 0; i < 90; i++) {
+      g.advance(1);
+      const from = stats.frames;
+      while (stats.frames === from) await new Promise(requestAnimationFrame);
+      ids.add(stats.camera.id);
+    }
+    g.release('up');
+    return [...ids];
+  });
+  expect(seen).toEqual([`${MOD}:CAMERA_ISLE`, `${MOD}:CAMERA_SUMMIT`]);
+  await page.emulateMedia({ reducedMotion: null });
+  expect(errors).toEqual([]);
+});
+
 test('the night of the lamp: the aurora over the sea', async () => {
   test.setTimeout(120_000);
   await arrive('SUMMIT_NIGHT', 63, 51, 4, '12:00');
@@ -142,7 +166,7 @@ test('the night of the lamp: the aurora over the sea', async () => {
 test('the lit island: the aurora and the visitor at night, neither by day', async () => {
   test.setTimeout(120_000);
   const visitor = () => page.evaluate(() => window.openSinnohApp!.game.world.view().actors.some((a) => a.localId === 5));
-  await arrive('ISLE_LIT', 63, 50, 4, '22:00', { VAR_NIGHT: 1 });
+  await arrive('ISLE_LIT', 63, 50, 4, '22:00');
   expect([await visitor(), (await green()) > 0.02]).toEqual([true, true]);
   await light();
   await shot('lit-night');

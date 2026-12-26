@@ -2,9 +2,9 @@
  * The sound commands (decomp scrcmd_sound.c, scrcmd.c's bike music, scrcmd_trainer.c's eyes-meet music)
  * on the game's sound system (contracts `AudioHost`, 0.18.0). Waits poll the host once per tick, as the
  * decomp's ScriptContext_Pause checks do: the host is deterministic, so replays keep their timing.
- * Sequence operands are the decomp's numbers (`sequences` sourceIndex); 0 is SEQ_NONE.
+ * Sequence operands are the decomp's numbers (`sequences` sourceIndex), 0 is SEQ_NONE, or a mod's `sequence(...)` ref.
  */
-import type { Id } from '@opensinnoh/core';
+import type { Arg, Id } from '@opensinnoh/core';
 import type { Handler, Runner, Thread } from './runner.ts';
 
 /** decomp SEQ_BICYCLE_sseq_1 = SEQ_PL_BICYCLE (set_cycling_bgm): the engine's own (Platinum's number). */
@@ -18,6 +18,8 @@ export function audioHandlers(r: Runner): Record<string, Handler> {
   const audio = r.audio;
   const val = (t: Thread, a: Parameters<Runner['val']>[1]) => r.val(t, a);
   const dest = (t: Thread, a: Parameters<Runner['ref']>[0], v: number) => r.setVar(t, r.ref(a, 'var'), v);
+  /** The sequence an operand names: its ref (a mod's own), or by its number. */
+  const named = (t: Thread, a: Arg | undefined): Id | null => (a?.kind === 'sequence' ? r.record(t, a, 'sequences') : seq(val(t, a)));
   /** The sequence of a decomp number; a pack without it plays nothing (logged). */
   const seq = (n: number): Id | null => {
     if (n === 0) return null;
@@ -30,17 +32,17 @@ export function audioHandlers(r: Runner): Record<string, Handler> {
 
   return {
     play_se: (t, _c, a) => {
-      const s = seq(val(t, a[0]));
+      const s = named(t, a[0]);
       if (s) audio.playSe(s);
       return 'continue';
     },
     stop_se: (t, _c, a) => {
-      const s = seq(val(t, a[0]));
+      const s = named(t, a[0]);
       if (s) audio.stopSe(s);
       return 'continue';
     },
     wait_se: (t, c, a) => {
-      const s = seq(val(t, a[0]));
+      const s = named(t, a[0]);
       if (!s) return 'continue';
       return r.pause(c, () => !audio.sePlaying(s));
     },
@@ -56,14 +58,14 @@ export function audioHandlers(r: Runner): Record<string, Handler> {
     },
     wait_cry: (_t, c) => r.pause(c, () => !audio.cryPlaying()),
     play_fanfare: (t, _c, a) => {
-      const s = seq(val(t, a[0]));
+      const s = named(t, a[0]);
       if (s) audio.playFanfare(s);
       return 'continue';
     },
     // Sound_IsBGMPausedByFanfare: each check counts down the 15-check tail, then the BGM resumes.
     wait_fanfare: (_t, c) => r.pause(c, () => !audio.waitFanfare()),
     play_music: (t, _c, a) => {
-      const s = seq(val(t, a[0]));
+      const s = named(t, a[0]);
       if (s) audio.playBgm(s);
       return 'continue';
     },

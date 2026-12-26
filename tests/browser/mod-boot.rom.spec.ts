@@ -2,7 +2,7 @@
  * A remembered mod that no longer loads (OPENSINNOH_NDS_ROM; skipped without it): an installed mod made for another mod
  * API version, turned on on this device, would stop the imported game from ever opening. It opens without that mod,
  * forgets it, and the notice says which mod failed and why. The same for Johto when its HeartGold import is of an older
- * OpenSinnoh: what a save holds of it is asked about at CONTINUE, and a save standing in Johto is left alone.
+ * OpenSinnoh: what a save holds of it stays put away in it, and a save standing in Johto is left alone.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { ENGINE_VERSION } from '@opensinnoh/game';
@@ -63,7 +63,7 @@ const slots = (page: Page, write: Record<string, string> | null = null): Promise
     write,
   );
 
-test('an outdated HeartGold import: the game opens without Johto; CONTINUE asks before a save loses Johto, and leaves one standing there alone', async ({ page }) => {
+test('an outdated HeartGold import: the game opens without Johto; CONTINUE goes on with what was done there kept in the save, and leaves one standing there alone', async ({ page }) => {
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -110,17 +110,14 @@ test('an outdated HeartGold import: the game opens without Johto; CONTINUE asks 
   await shot('johto-refused');
   expect(await slots(page)).toEqual({ main: there });
 
-  // Back in Sinnoh: asked, and the copy is there before the game goes on.
+  // Back in Sinnoh: nothing is lost, so nothing is asked; the save on disk is as it was until the next SAVE.
   await title(sinnoh);
   await press(page, 'Enter');
-  const question = page.locator('.save-retry');
-  await expect(question).toContainText('Go on without HeartGold and Johto?');
-  await expect(question).toContainText('Your save holds 2 things you did there');
-  await expect(question).toContainText('add your HeartGold ROM again under Options › DATA');
-  await shot('johto-question');
-  expect(await slots(page)).toEqual({ main: sinnoh });
-  await question.getByRole('button', { name: 'Yes' }).click();
   await page.waitForFunction(() => !window.openSinnohTitle && window.openSinnohApp?.game.canSave() === true, undefined, { timeout: 60_000 });
-  expect((await slots(page))['before-mods']).toEqual(sinnoh);
+  expect((await slots(page)).main).toEqual(sinnoh);
+  expect(await page.evaluate(() => window.openSinnohApp!.game.state.modsOff)).toMatchObject([
+    { id: 'hgss', flags: { 'hgss:FLAG_HIDE_NEW_BARK_RIVAL': true } },
+    { id: 'johto', flags: { 'johto:FLAG_ARRIVED': true } },
+  ]);
   expect(errors).toEqual([]);
 });

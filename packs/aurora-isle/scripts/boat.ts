@@ -1,7 +1,7 @@
 // The crossing: Halvard on Canalave City's dock (patched in beside the Iron Island boat, patches.json) and at the
 // island's jetty. His boat uses Platinum's own boat scene. He is always on the island, so whoever is there can leave.
 import { eq, ge, label, map } from '@opensinnoh/script';
-import { ask, DIR, done, line, own, Q, QUEST, lookUp, say, SE_SELECT, shore, t, v, zone } from './lib/common.ts';
+import { ask, DIR, done, line, own, Q, QUEST, say, SE_SELECT, shore, t, v, zone } from './lib/common.ts';
 
 /** Decomp BOAT_TRAVEL_DIR_*: out of Canalave (the ship at the dock sails south), and into it. */
 const [HOME, OUT] = [0, 3];
@@ -18,10 +18,7 @@ export default [
     say(s, t('HalvardAboard'));
     s.if(
       ge(QUEST, Q.SEEN),
-      (s) => {
-        lookUp(s);
-        s.playBoatCutscene(OUT, DIR.UP, zone('ISLE_LIT'), ...shore(32, 55));
-      },
+      (s) => s.playBoatCutscene(OUT, DIR.UP, zone('ISLE_LIT'), ...shore(32, 55)),
       (s) => s.playBoatCutscene(OUT, DIR.UP, zone('ISLE'), ...shore(32, 55)),
     );
     done(s);

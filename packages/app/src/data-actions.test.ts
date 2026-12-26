@@ -79,7 +79,7 @@ async function setup(o: { atTitle?: boolean } = {}) {
   /** The running game saved, with these flags set. */
   const save = async (...flags: string[]) => {
     for (const f of flags) session.game.state.flags[f as Id] = true;
-    await store.put('main', session.game.save());
+    await copy.replace(session.game.save());
   };
   const versions = async () => (await source.mods()).map((m) => `${m.id}@${m.version}`);
   return { t, store, install, save, versions, ask, says, mods: actions.mods, on: () => mods, session: () => session, source, actions, refresh };
@@ -175,7 +175,20 @@ describe('a mod that is off and in the save', () => {
     await s.mods.set('quest', true, s.ask);
     await s.mods.set('quest', false, s.ask);
     await s.save();
+    await s.refresh();
     expect(await s.mods.savedWith('quest')).toBe('earlier');
+  });
+
+  it('has what it kept back when it is turned on again', async () => {
+    const s = await setup();
+    await s.install(zip('quest', 'Old quest'));
+    await s.mods.set('quest', true, s.ask);
+    await s.save('quest:FLAG_LIT');
+    expect(await s.mods.set('quest', false, s.ask)).toBe('Disabled Old quest. Back at your last save.');
+    await s.save();
+    expect(s.session().game.state.flags['quest:FLAG_LIT' as Id]).toBeUndefined();
+    expect(await s.mods.set('quest', true, s.ask)).toBe('Enabled Old quest. Back at your last save, with what you did in the mod before.');
+    expect([s.session().game.state.flags['quest:FLAG_LIT' as Id], s.says]).toEqual([true, []]);
   });
 });
 

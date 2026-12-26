@@ -15,6 +15,8 @@ export type LabelRef = Ref<'label'>;
 export type Encounter = Ref<'encounter'>;
 /** A `poketchApps` record (a mod's Pokétch app: `opensinnoh_give_poketch_app`, `opensinnoh_take_poketch_app`). */
 export type PoketchApp = Ref<'poketchApp'>;
+/** A `weathers` record (`opensinnoh_set_weather`). */
+export type WeatherRef = Ref<'weather'>;
 /** A var-or-value operand: a number or a var. */
 export type Value = number | Var;
 /** Records an op may name by ref (vm REF_OPERANDS: only those operands take one, of their kind). */
@@ -22,6 +24,9 @@ export type MapRef = Ref<'map'>;
 export type SpeciesRef = Ref<'species'>;
 export type ItemRef = Ref<'item'>;
 export type TrainerRef = Ref<'trainer'>;
+export type SequenceRef = Ref<'sequence'>;
+export type MartRef = Ref<'mart'>;
+/** The records whose number `opensinnohSetVarFromRecord` reads. */
 export type RecordRef = MapRef | SpeciesRef | ItemRef | TrainerRef;
 
 export function ref<K extends RefKind>(kind: K, id: Id): Ref<K> {
@@ -38,8 +43,13 @@ export const map = (id: Id): MapRef => ref('map', id);
 export const species = (id: Id): SpeciesRef => ref('species', id);
 export const item = (id: Id): ItemRef => ref('item', id);
 export const trainer = (id: Id): TrainerRef => ref('trainer', id);
+/** Music, a fanfare or a sound (`playMusic`, `playFanfare`, `playSe`, `stopSe`, `waitSe`). */
+export const sequence = (id: Id): SequenceRef => ref('sequence', id);
+/** A shop's stock (`pokeMartSpecialties`). */
+export const mart = (id: Id): MartRef => ref('mart', id);
 export const encounter = (id: Id): Encounter => ref('encounter', id);
 export const poketchApp = (id: Id): PoketchApp => ref('poketchApp', id);
+export const weather = (id: Id): WeatherRef => ref('weather', id);
 
 /** `go_to_if` / `call_if` conditions, on the last compare (`check_flag`: a set flag compares `eq`). */
 export const CONDITIONS = ['lt', 'eq', 'gt', 'le', 'ge', 'ne'] as const;

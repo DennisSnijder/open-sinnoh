@@ -12,7 +12,8 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
  * Zone.cameraRegions: the camera for the player's tile, blended from the camera in use when the player entered or left
  * a region to the new one over the region's `blend` ticks (leaving: the region left's). Distance, angles (the short
  * way), FOV and planes blend linearly in `now` (the tick plus the frame's alpha). A new zone or map load (`load`:
- * FieldView.loads) starts at its camera for the player's tile, with no blend. Presentation only.
+ * FieldView.loads) starts at its camera for the player's tile, with no blend. `calm` ("reduce motion"): every change is
+ * a cut. Presentation only.
  */
 export class CameraRegions {
   /** `leave`: the blend of the region the player is in, or was last in (the blend back). */
@@ -20,13 +21,13 @@ export class CameraRegions {
   /** The last `camera` was still on its way to its preset: frames between two ticks differ. */
   blending = false;
 
-  camera(zone: Zone, cameras: ReadonlyMap<Id, Camera>, tile: { x: number; z: number }, now: number, load: number): Camera {
+  camera(zone: Zone, cameras: ReadonlyMap<Id, Camera>, tile: { x: number; z: number }, now: number, load: number, calm = false): Camera {
     const region = zone.cameraRegions?.find((r) => tile.x >= r.x && tile.x < r.x + r.width && tile.z >= r.z && tile.z < r.z + r.height);
     const id = region?.camera ?? zone.camera;
     const target = cameras.get(id);
     if (!target) throw new Error(`render: zone ${zone.id} names unknown camera ${id}`);
     let s = this.state;
-    if (!s || s.zone !== zone.id || s.load !== load) s = this.state = { zone: zone.id, load, target, from: target, start: now, ticks: 1, leave: 1 };
+    if (!s || s.zone !== zone.id || s.load !== load || calm) s = this.state = { zone: zone.id, load, target, from: target, start: now, ticks: 1, leave: 1 };
     else if (s.target.id !== target.id) {
       const from = this.at(s, now);
       if (from.projection !== target.projection) throw new Error(`render: zone ${zone.id}: a camera region blends ${from.id} (${from.projection}) with ${target.id} (${target.projection})`);

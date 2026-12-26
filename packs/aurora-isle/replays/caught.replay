@@ -53,7 +53,6 @@ until message 3000
 advance message
 until state player.zone "aurora-isle:ISLE_LIT" 3000
 until idle 3000
-+0 assert var aurora-isle:VAR_NIGHT 1
 +0 assert flag aurora-isle:FLAG_HIDE_VISIT true
 
 # Morning, and the fire
@@ -82,7 +81,6 @@ until message 3000
 +0 assert text aurora-isle:Text_FireRested 0
 advance message
 until idle 1200
-+0 assert var aurora-isle:VAR_NIGHT 0
 
 # Solveig, once a day
 +0 press left

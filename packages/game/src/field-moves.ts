@@ -13,8 +13,8 @@
  * checked yet: Surf from an elevated bridge (PlayerAvatar_CanUseSurf; the world has no bridge layer yet) and
  * the link rooms.
  */
-import { bySource, nsOf, type Id } from '@opensinnoh/core';
-import { baseNs, blackOutZone, gameOf, johtoHmBadge, loadedMatrix, newGameRecord, type Facing, type GameState, type Registries } from '@opensinnoh/contracts';
+import { bySource, nsOf, secondsSinceMidnight, type Id } from '@opensinnoh/core';
+import { baseNs, blackOutZone, gameOf, johtoHmBadge, loadedMatrix, newGameRecord, weatherAt, type Facing, type GameState, type Registries } from '@opensinnoh/contracts';
 
 /** Why a move cannot be used now (decomp enum FieldMoveError). */
 export type FieldMoveError = 'location' | 'badge' | 'partner' | 'state';
@@ -78,7 +78,7 @@ const split = (id: Id) => {
  * or on an empty cell). A Distortion World room's tiles are in its shared space: its matrix starts at the room's offset.
  */
 export function behaviourAt(registries: Registries, state: GameState, zone: Id, x: number, z: number): string | null {
-  const matrix = loadedMatrix(registries.matrices, registries.matrices.get(registries.zones.get(zone)!.matrix)!, (id) => state.vars[id] ?? registries.vars.get(id)!.initial);
+  const matrix = loadedMatrix(registries.matrices, registries.matrices.get(registries.zones.get(zone)!.matrix)!, (id) => state.vars[id] ?? registries.vars.get(id)!.initial, secondsSinceMidnight(state.gameTime.now));
   const room = registries.distortionRooms.get(zone);
   if (room) {
     x -= room.offset.x;
@@ -125,7 +125,7 @@ export function fieldMoveContext(registries: Registries, state: GameState): Fiel
     const axisOk = move !== 'MOVE_ROCK_CLIMB' || (next!.endsWith('_N_S') ? p.facing === 'up' || p.facing === 'down' : p.facing === 'left' || p.facing === 'right');
     if (axisOk) usable.add(move);
   }
-  const weather = registries.weathers.get(state.weather)?.name;
+  const weather = weatherAt(registries.weathers, state.weather, secondsSinceMidnight(state.gameTime.now)).name;
   if (weather === 'FOG') usable.add('MOVE_DEFOG');
   if (weather === 'DARK_FLASH') usable.add('MOVE_FLASH');
   if (!dw) usable.add('MOVE_CHATTER');

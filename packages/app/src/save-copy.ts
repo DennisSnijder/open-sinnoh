@@ -85,14 +85,15 @@ export function packNames(ids: readonly string[], names: ReadonlyMap<string, str
 /** The question before a save loses what mods kept in it: its title and what it says (`copied`: the save as it was is kept). */
 export function lossQuestion(change: PackChange, names: ReadonlyMap<string, string>, copied: boolean): { title: string; text: string } {
   const list = packNames(change.losing, names);
-  const updated = change.updated.map(idOf);
+  // A mod that is on again lacks what an older version of it kept.
+  const updated = [...change.updated, ...change.added].map(idOf);
   const off = change.losing.some((id) => !updated.includes(id));
   return { title: S.modSaves.leave(list, off), text: [S.modSaves.leaveText(change.dropped), ...(copied ? [S.modSaves.copied] : []), off ? S.modSaves.keepIt(change.losing.includes('hgss')) : S.modSaves.keepOld].join(' ') };
 }
 
 /**
  * Whether the player goes on with a save that would lose what mods kept in it (`change`, game `savePackChange`): asked
- * unless the one mod that loses it is `asked` (just turned off, after its own question), then `json`, the save as it was,
+ * unless the one mod that loses it is `asked` (a new version of it, after its own question), then `json`, the save as it was,
  * is kept as the copy (`copy` null: the save is a file of the player's). With no room for that copy the player is asked
  * again, told so. True at once when nothing is lost.
  */

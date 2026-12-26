@@ -1,14 +1,14 @@
 // The island: its people, the three lanterns (reef, then wood, then cave: any other order and a cold breath blows them
 // all out), the fire, the tideline, and what the seasons of the quest change.
-import { eq, ge, item, label, not, type Script } from '@opensinnoh/script';
+import { eq, ge, item, label, not } from '@opensinnoh/script';
 import {
-  ask, ball, battle, CAMERA, DIR, done, f, FANFARE_ITEM, give, LAMPS, line, lookUp, move, NIGHT, own, pv, Q, QUEST, RESULT, rival, RUMBLE, say, SE_SELECT, SE_SPARKLE,
+  ask, ball, battle, CAMERA, DIR, done, f, FANFARE_ITEM, give, LAMPS, line, move, NIGHT, own, pv, Q, QUEST, RESULT, rival, RUMBLE, say, SE_SELECT, SE_SPARKLE,
   SE_WIND, shore, sight, t, talk, v, veil, zone,
 } from './lib/common.ts';
 
 const LOG_READ = f('FLAG_READ_LOG');
-/** The day of the last find at the tideline, and of the last practice battle: get_day_of_week's number and one. */
-const [TIDE, SPAR] = [v('VAR_TIDE'), v('VAR_SPAR')];
+/** Up for the rest of the day (daily flags): the tideline is picked over, Solveig has had her practice battle. */
+const [TIDE, SPAR] = [f('FLAG_TODAY_TIDE'), f('FLAG_TODAY_SPAR')];
 /** What the sea brings, Sunday first. */
 const FINDS = ['ITEM_BIG_PEARL', 'ITEM_HEART_SCALE', 'ITEM_STARDUST', 'ITEM_BLUE_SHARD', 'ITEM_PEARL', 'ITEM_RED_SHARD', 'ITEM_STARDUST'];
 
@@ -57,33 +57,12 @@ const lantern = (which: (typeof LANTERNS)[number], order: number) =>
     done(s);
   });
 
-/** Runs `then` for the day of the week, unless it already ran for `last` today. */
-function onceADay(s: Script, last: ReturnType<typeof v>, then: (s: Script, day: number) => void, otherwise: (s: Script) => void): void {
-  s.getDayOfWeek(RESULT);
-  for (let day = 0; day < 7; day++) {
-    s.if(eq(RESULT, day), (s) => {
-      s.if(eq(last, day + 1), (s) => {
-        otherwise(s);
-        done(s);
-      });
-      then(s, day);
-      s.setVarFromValue(last, day + 1);
-      done(s);
-    });
-  }
-}
-
 export default [
   /** The visitor by the lamp comes at night, if she was not caught. */
   label(own('Lit_OnTransition'), (s) => {
     s.setFlag(f('FLAG_HIDE_VISIT'));
     s.getTimeOfDay(RESULT);
     s.if(ge(RESULT, NIGHT), (s) => s.if(not(f('FLAG_CAUGHT')), (s) => s.clearFlag(f('FLAG_HIDE_VISIT'))));
-    s.end();
-  }),
-  /** Under a roof: what the sky will be on the way out. */
-  label(own('Inside_OnTransition'), (s) => {
-    lookUp(s);
     s.end();
   }),
 
@@ -166,10 +145,7 @@ export default [
     ask(s, t('Fire'));
     veil(s, 'black', (s) => {
       s.healParty();
-      s.if(ge(QUEST, Q.SEEN), (s) => {
-        lookUp(s);
-        s.warp(zone('ISLE_LIT'), 0, ...shore(27, 49), DIR.UP);
-      });
+      s.if(ge(QUEST, Q.SEEN), (s) => s.warp(zone('ISLE_LIT'), 0, ...shore(27, 49), DIR.UP));
     });
     say(s, t('FireRested'));
     done(s);
@@ -178,14 +154,18 @@ export default [
   label(own('Tideline'), (s) => {
     s.playSe(SE_SELECT);
     s.lockAll();
-    onceADay(
-      s,
-      TIDE,
-      (s, day) => {
-        line(s, t('TideFind'));
-        give(s, item(`platinum:${FINDS[day]!}`));
-      },
-      (s) => say(s, t('TideNone')),
+    s.if(TIDE, (s) => {
+      say(s, t('TideNone'));
+      done(s);
+    });
+    line(s, t('TideFind'));
+    s.setFlag(TIDE);
+    s.getDayOfWeek(RESULT);
+    FINDS.forEach((find, day) =>
+      s.if(eq(RESULT, day), (s) => {
+        give(s, item(`platinum:${find}`));
+        done(s);
+      }),
     );
     done(s);
   }),
@@ -197,16 +177,14 @@ export default [
     s.playSe(SE_SELECT);
     s.lockAll();
     s.facePlayer();
-    onceADay(
-      s,
-      SPAR,
-      (s) => {
-        s.if(f('FLAG_BEAT_SOLVEIG'), (s) => ask(s, t('SolveigAgain'), t('SolveigAfter')), (s) => say(s, t('SolveigIntro')));
-        battle(s, 'Solveig');
-        say(s, t('SolveigAfter'));
-      },
-      (s) => say(s, t('SolveigAfter')),
-    );
+    s.if(SPAR, (s) => {
+      say(s, t('SolveigAfter'));
+      done(s);
+    });
+    s.if(f('FLAG_BEAT_SOLVEIG'), (s) => ask(s, t('SolveigAgain'), t('SolveigAfter')), (s) => say(s, t('SolveigIntro')));
+    battle(s, 'Solveig');
+    s.setFlag(SPAR);
+    say(s, t('SolveigAfter'));
     done(s);
   }),
 

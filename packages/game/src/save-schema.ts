@@ -1,6 +1,6 @@
 /** What a save is, field by field: this build's schema and those of every older version, each built on the one before. */
-import { ACCESSORIES, MAIL, DRESS_UP_PHOTOS, TV, TV_SAVED_TYPES, tvSegmentId, type DressUpPhoto, type TvState, JOURNAL_LOCATION_EVENTS, JOURNAL_PAGES, CONTEST_RANKS, CONTEST_TYPES, BERRY_STAGES, SEALS, type SealCase, POFFIN_CASE_SIZE, POFFIN_TYPES, type FashionCase, BOX_SIZE, COINS_MAX, DW_PLATFORM_FLAGS, DW_PUZZLE_FLAGS, GAME_RECORDS, HALL_OF_FAME_ENTRIES, HALL_OF_FAME_TOTAL_MAX, MAP_HISTORY_LENGTH, ITEM_WHEEL_SIZE, DEFAULT_WALLPAPERS, DELIVERY_SLOTS, EXTRA_WALLPAPERS, TABLET_NAME_LENGTH, MONEY_MAX, ROAMING_SLOTS, PLAY_HOURS_MAX, POKETCH_COLORS, POKETCH_APP_STATE_CHARS, POKETCH_DEFAULT_MARKERS, POKETCH_HISTORY_MAX, POKETCH_PEDOMETER_MAX, isBasePoketchApp, type GameState, type MysteryGiftState, WONDER_CARD_SLOTS } from '@opensinnoh/contracts';
-import { CONDITIONS, MAX_CONDITION, DAYCARE_SLOTS, HONEY_SLATHER_MINUTES, HONEY_TREES, isDate, PARTY_SIZE, POISON_STEPS, RADAR_BATTERY_STEPS, RADAR_CHAIN_MAX, RADAR_RECORDS, STATS, UNDERGROUND_LIMITS, type Id, type UndergroundState } from '@opensinnoh/core';
+import { ACCESSORIES, MAIL, MODS_OFF, DRESS_UP_PHOTOS, TV, TV_SAVED_TYPES, tvSegmentId, type DressUpPhoto, type TvState, JOURNAL_LOCATION_EVENTS, JOURNAL_PAGES, CONTEST_RANKS, CONTEST_TYPES, BERRY_STAGES, SEALS, type SealCase, POFFIN_CASE_SIZE, POFFIN_TYPES, type FashionCase, BOX_SIZE, COINS_MAX, DW_PLATFORM_FLAGS, DW_PUZZLE_FLAGS, GAME_RECORDS, HALL_OF_FAME_ENTRIES, HALL_OF_FAME_TOTAL_MAX, MAP_HISTORY_LENGTH, ITEM_WHEEL_SIZE, DEFAULT_WALLPAPERS, DELIVERY_SLOTS, EXTRA_WALLPAPERS, TABLET_NAME_LENGTH, MONEY_MAX, ROAMING_SLOTS, PLAY_HOURS_MAX, POKETCH_COLORS, POKETCH_APP_STATE_CHARS, POKETCH_DEFAULT_MARKERS, POKETCH_HISTORY_MAX, POKETCH_PEDOMETER_MAX, isBasePoketchApp, type GameState, type MysteryGiftState, WONDER_CARD_SLOTS } from '@opensinnoh/contracts';
+import { CONDITIONS, MAX_CONDITION, DAYCARE_SLOTS, HONEY_SLATHER_MINUTES, HONEY_TREES, isDate, nsOf, PARTY_SIZE, POISON_STEPS, RADAR_BATTERY_STEPS, RADAR_CHAIN_MAX, RADAR_RECORDS, STATS, UNDERGROUND_LIMITS, type Id, type UndergroundState } from '@opensinnoh/core';
 import { BADGE_POLISH } from '@opensinnoh/services';
 import { arr, bool, dict, id, int, json, lit, nullable, num, obj, ref, str, opt, tagged, tuple, union, type Schema } from './schema.ts';
 
@@ -831,7 +831,16 @@ export const GAME_STATE_V26_SCHEMA: Schema = obj({ ...stateV26Fields, schemaVers
 /** v27: the recent route. A cell is a u8 pair on the DS. */
 const mapCell = obj({ x: int(0, 255), z: int(0, 255) });
 const mapHistory: Schema = obj({ cells: arr(mapCell), current: mapCell }, (v) => ((v.cells as unknown[]).length > MAP_HISTORY_LENGTH ? `mapHistory.cells holds at most ${MAP_HISTORY_LENGTH} cells` : undefined));
-export const GAME_STATE_SCHEMA: Schema = obj({ ...stateV26Fields, schemaVersion: lit(SAVE_SCHEMA_VERSION), mapHistory }, stateV25Check);
+/** 0.99.0, same schema: what mods that are off kept. Its ids name no record while the mod is off, so they are ids, not refs. */
+const modOff = obj(
+  { id: str(/^[a-z][a-z0-9-]*$/), version: str(/^\d+\.\d+\.\d+$/), date: str(/^\d{4}-\d\d-\d\d$/), flags: dict(id, bool), vars: dict(id, int(0, 0xffff)), names: opt(dict(str(/^[a-z0-9-]+:[a-z0-9_]+$/), str())), apps: opt(arr(id)), appState: opt(dict(id, json)) },
+  (v) => {
+    const other = [v.flags, v.vars, v.names, v.appState].flatMap((x) => Object.keys(x ?? {})).concat((v.apps as string[] | undefined) ?? []).find((k) => nsOf(k as Id) !== v.id);
+    return other && `${other} is not of the mod ${v.id as string}`;
+  },
+);
+const modsOffCheck = (v: Record<string, unknown>) => ((v.modsOff as unknown[] | undefined)?.length ?? 0) > MODS_OFF.mods ? `modsOff has more than ${MODS_OFF.mods} mods` : undefined;
+export const GAME_STATE_SCHEMA: Schema = obj({ ...stateV26Fields, schemaVersion: lit(SAVE_SCHEMA_VERSION), mapHistory, modsOff: opt(arr(modOff)) }, (v) => stateV25Check(v) ?? modsOffCheck(v));
 
 const envelope = (state: Schema): Schema =>
   obj({

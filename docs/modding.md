@@ -113,7 +113,7 @@ mods/my-mod/
   "author": "Your name",
   "description": "What your mod adds, in a sentence.",
   "version": "0.1.0",
-  "engine": "^1.1.0",
+  "engine": "^1.2.0",
   "base": "platinum",
   "dependencies": { "platinum": "^0.1.0" },
   "loadAfter": ["platinum"]
@@ -124,8 +124,8 @@ mods/my-mod/
   saves remember it by: choose it once.
 - `version`: semver. Players' saves keep working across versions within the same major (`0.1.0` to `0.4.2`, `1.0.0`
   to `1.3.0`); a new major is a different mod to a save. See [Mods and saves](#mods-and-saves).
-- `engine`: the mod API versions the mod works with. The mod API is 1.1.0 (`ENGINE_VERSION` in `packages/game`).
-  `^1.1.0`, as `new` writes it, means 1.1.0 and every later 1.x; a mod that says `^1.0.0` goes on working too. See
+- `engine`: the mod API versions the mod works with. The mod API is 1.2.0 (`ENGINE_VERSION` in `packages/game`).
+  `^1.2.0`, as `new` writes it, means 1.2.0 and every later 1.x; a mod that says `^1.0.0` goes on working too. See
   [What stays the same](#what-stays-the-same).
 - `base`: the game the mod is for. A mod is loaded after its base and its `dependencies`; `loadAfter` orders it after
   other packs when they are present.
@@ -174,11 +174,11 @@ wrong. The ones a mod needs most:
 | Registry | A record |
 |---|---|
 | `texts` | `{ "id", "text" }`: `\n` breaks the line, `{clear}` starts a new box, `{var 0}` prints buffer 0 (the player's name after `s.bufferPlayerName(0)`) |
-| `flags` | `{ "id", "initial": false, "scope": "saved" }` (`map` flags clear on a map change) |
+| `flags` | `{ "id", "initial": false, "scope": "saved" }` (`map` flags clear on a map change). `"daily": true` puts a saved one back to `initial` each new day, at midnight or when the game is opened on a later day: a gift or a fight once a day |
 | `vars` | `{ "id", "initial": 0, "scope": "saved" }` (`map` vars clear on a map change) |
 | `movements` | `{ "id", "steps": [{ "op": "walk_normal_north", "count": 2 }] }`: the decomp's `MOVEMENT_ACTION_*` names, lower-cased; a step's `altitude` flies the object ([below](#flying)) |
 | `trainers` | a trainer's class, party, AI, prize and lines ([below](#trainers)); its own defeated flag and approach script to spot the player ([A map of your own](#a-map-of-your-own)) |
-| `marts` | what a shop sells: `items` with the badges each needs. `platinum:MART_COMMON` is every Poké Mart's. Patch the game's shops: scripts open them by number, which a mod's own has none of |
+| `marts` | what a shop sells: `items` with the badges each needs. `platinum:MART_COMMON` is every Poké Mart's. Patch the game's shops, or open your own from its clerk's script: `s.message(...)`, `s.closeMessageWithoutErasing()`, then `s.pokeMartSpecialties(mart('my-mod:MART_CLUB'))`: the clerk's line stays up as the greeting |
 | `staticEncounters` | a scripted wild battle ([below](#static-encounters)) |
 | `species`, `moves`, `abilities`, `types` | Pokémon and what they fight with ([below](#species-moves-abilities-and-types)) |
 | `pokemonSprites`, `cries` | a species' pictures and its cry, under the species' id ([below](#a-pokémon-of-your-own)) |
@@ -312,9 +312,9 @@ export default [
 - Every script op is a method on `s`, named from the decompilation's command (`ScrCmd_LockAll` is `lock_all` in the
   IR and `s.lockAll()` here), with typed operands: your editor completes them and flags a wrong kind. The builder
   checks the same when it builds, and that every label ends (`s.end()`, `s.goTo(...)` or `s.return()`).
-- Refs: `text(id)`, `flag(id)`, `variable(id)`, `movement(id)`, `encounter(id)`, `label(id)`; `map(id)`,
-  `species(id)`, `item(id)` and `trainer(id)` in the operands that name such a record (`warp`, the bag ops,
-  `give_pokemon`, `play_cry`, the battles: the list is `REF_OPERANDS` in `packages/vm/src/ref-operands.ts`).
+- Refs: `text(id)`, `flag(id)`, `variable(id)`, `movement(id)`, `encounter(id)`, `weather(id)`, `label(id)`; `map(id)`,
+  `species(id)`, `item(id)`, `trainer(id)`, `sequence(id)` and `mart(id)` in the operands that name such a record (`warp`,
+  the bag ops, `give_pokemon`, `play_cry`, the battles, `play_music`, `poke_mart_specialties`: the list is `REF_OPERANDS` in `packages/vm/src/ref-operands.ts`).
   Elsewhere an operand takes a number or a var.
 - Branches: `s.if(cond, then, otherwise?)` and `s.switch(var, { 0: ..., 1: ... }, otherwise?)`, on a flag,
   `eq`/`ne`/`lt`/`le`/`gt`/`ge(var, value)` or `not(...)`.
@@ -382,6 +382,7 @@ builder method:
 | `opensinnoh_party_follower_movement movement(...)` | `s.opensinnohPartyFollowerMovement(movement(id))` | The following Pokémon, when one is out, plays a movement that keeps it on its tile (a turn, an emote). Never waited for, so the script plays the same with or without a follower |
 | `opensinnoh_give_poketch_app poketchApp(...)` | `s.opensinnohGivePoketchApp(poketchApp(id))` | Gives the player one of your Pokétch apps (see [Pokétch apps](#pokétch-apps-and-camera-regions)); giving it twice does nothing |
 | `opensinnoh_take_poketch_app poketchApp(...)` | `s.opensinnohTakePoketchApp(poketchApp(id))` | Takes it back, with its saved state |
+| `opensinnoh_set_weather weather(...)` | `s.opensinnohSetWeather(weather(id))` | Changes the weather at once, with its light, fog and sky, until the player goes to another map ([Weather](#music-windows-weather-and-the-start)) |
 | `opensinnoh_run_label label(...)` | `s.opensinnohRunLabel(label(id))` | Runs a label to its end at once, as a map's load script runs (it must not wait), then goes on: the Johto expansion runs HeartGold's new game script this way |
 
 The Fogbound Valley gives its reward through the ROM's item script:
@@ -410,7 +411,10 @@ instruments and, for sampled sounds, a `waveArchives` record. Your notes may pla
 
 `frames` is `null` for music that loops. The file is written by code: `Seq` in `packages/audio/src/writer.ts` makes one, and
 `tools/demo/music.ts` composes a whole pack's music and instruments with it (`packs/demo`). There is no MIDI converter. Name
-the sequence in a zone's `music` or a static encounter's; `s.playMusic` takes a number and plays the game's music only.
+the sequence in a zone's `music` or a static encounter's, or play it from a script: `s.playMusic(sequence('my-mod:SEQ_CLUB'))`,
+until `s.playDefaultMusic()` brings the map's own back or the player goes to another map. `s.playFanfare` and `s.playSe` take a
+`sequence(...)` too, on `platinum:PLAYER_ME` and `platinum:PLAYER_SE_1` to `_4`, with `frames` their length
+(192 to a second; `measureSequence` in `packages/audio` counts them). `check` says when one cannot play what a script names.
 
 **Windows and the font.** The boxes are `ui2d` records, one picture each: `platinum:ui2d/windows/standard_field` (menus) and
 `…/message_box_00` to `_19` (the frames in the game's Options). A patch gives one your picture, of the same size. The font is
@@ -427,13 +431,28 @@ money is in `newGame`, with the place and the names the game starts with:
 ```
 
 **Weather** is a `weathers` record, named by a zone's `weather`. `layer` is a picture of 256×256 that repeats over the whole
-view: `alpha` is how strong it is, `scroll` how far it moves in a tick. `fog` gets thicker with the distance (`densities`, 32
-steps from 0 to 127). The Fogbound Valley's mist has both. **Levels** can rise with the badges, by one `levelRules` record:
+view: `alpha` is how strong it is, `scroll` how far it moves in a tick, and `"under": true` puts it behind the land, as the
+sky where the map ends. `fog` gets thicker with the distance (`densities`, 32 steps from 0 to 127). The Fogbound Valley's mist
+has both. `light` is a `lights` record that lights the map instead of the area's while the weather lasts.
+
+- **By script**: `s.opensinnohSetWeather(weather('my-mod:WEATHER_HAZE'))` changes the weather of the map the player is on, at
+  once, with its light and sky. It lasts until the player goes to another map and is saved with the game. Called in the map's
+  `onTransition` script, it is the weather the map opens with: test a flag there to keep a storm until the quest is done.
+- **By the clock**: a weather with a `schedule` says which weather it is until each time of day, in seconds since midnight; the
+  last one ends at 86400. It changes under a player who stands there, and has no layer, fog or light of its own. A `lights`
+  record can have a `schedule` too, for light alone.
+
+**Levels** can rise with the badges, by one `levelRules` record:
 
 ```json title="data.json" add
 {
   "weathers": [
-    { "id": "my-mod:WEATHER_HAZE", "name": "HAZE", "layer": { "image": "platinum:weather/bg6.png", "scroll": [1, 0], "alpha": 0.3 } }
+    { "id": "my-mod:WEATHER_HAZE", "name": "HAZE", "layer": { "image": "platinum:weather/bg6.png", "scroll": [1, 0], "alpha": 0.3 } },
+    { "id": "my-mod:WEATHER_HAZY_MORNINGS", "name": "HAZY_MORNINGS", "schedule": [
+      { "until": 18000, "weather": "platinum:OVERWORLD_WEATHER_CLEAR" },
+      { "until": 36000, "weather": "my-mod:WEATHER_HAZE" },
+      { "until": 86400, "weather": "platinum:OVERWORLD_WEATHER_CLEAR" }
+    ] }
   ],
   "levelRules": [
     { "id": "my-mod:LEVELS", "ns": "platinum", "badges": ["platinum:BADGE_ID_COAL", "platinum:BADGE_ID_FOREST"],
@@ -610,6 +629,10 @@ quest.
   corner of a ROM forest, and the Mistward Path is one route chunk with the mountain filler chunks the ROM puts around
   it, with their `altitudes` (a chunk's height, per cell). Chunks that were never neighbours leave gaps or cliffs
   where they meet. Coordinates count across the whole matrix: the chunk in the middle of a 3×3 starts at tile 32.
+- **Another look by the story or the hour**: a matrix's `variants` are copies of it that a map opens with while their `when`
+  holds: a var (`{ "var": "my-mod:VAR_LAMPS", "value": 3, "equals": true }`) or a part of the day
+  (`{ "from": 72000, "until": 14400 }`, from 20:00 to 04:00). It is chosen when the map opens, so keep the ground of a variant by
+  the hour the same (`check` warns when it is not) and change only what is drawn: Aurora Isle's houses light up at night.
 - **In and out** are scripts. `s.warp(map('fogbound-valley:MISTWARD_PATH'), 0, 59, 48, 2)` from the elder (the last
   operand is the facing: 0 up, 1 down, 2 left, 3 right), and between areas `coords` events on a map var that is always
   0, each running a script that warps. A warp fades the screen out and in by itself; under a screen the script has
@@ -672,18 +695,22 @@ out of the mist (`face_south` at 112 in the flash, then `walk_on_spot_slow_south
 Players turn mods on and off on a running game, so a mod has to be safe to add to a save and, where possible, to
 remove:
 
-- **Adding a mod** to a save always works. Its flags and vars start at their `initial` values.
-- **A new version** within the same major keeps the save. What the new version no longer has is dropped as when the mod
-  is removed: its flags and vars (a renamed flag starts again from its `initial` value), the saved places of objects
+- **Adding a mod** to a save always works. Its flags and vars start at their `initial` values, unless the save kept them
+  from before (below).
+- **A new version** within the same major keeps the save. What the new version no longer has is dropped: its flags and vars (a renamed flag starts again from its `initial` value), the saved places of objects
   whose event is gone, and its Pokétch apps with their state; the player is told how much before the update goes in. Its apps that were turned off run again. A save that
   stands in or holds something the new version lacks (one of its zones, a Pokémon or item of it) keeps the old
   version, and Options says where. So keep ids stable. A new major version is refused for a save made with the old one.
 - **Removing a mod** works when nothing in the save refers to it: the player is not in one of its zones, and no
-  Pokémon, item or other part of the save names one of its records. Then its flags and vars are dropped, and so are
-  the saved places of objects it patched into the base game's maps. Otherwise Options says where the save still uses
+  Pokémon, item or other part of the save names one of its records. Otherwise Options says where the save still uses
   the mod, and it stays on.
-- **The player is asked first** whenever something of a mod would go: at CONTINUE too, when a mod is off that the save
-  was made with. The save from before the change is kept as EARLIER SAVE under Options › DATA (one copy, replaced at the
+- **On again, the player goes on where they were.** The save puts away what a mod that is off kept: its flags and vars,
+  the names it gave, its Pokétch apps with their state. It is back when the mod is on again, at any version of the same
+  major. A daily flag is back only on the same day, flags and vars of the scopes `map` and `temp` are not. So write your
+  scripts to stand a gap: the player may have gone on in the base game meanwhile. The save keeps this for the last 8 mods
+  that were turned off, and 256 KB in all; past that, the mod off the longest loses its part.
+- **The player is asked first** whenever something of a mod would go: at CONTINUE too, when a mod has a version that
+  lacks what the save has. The save from before the change is kept as EARLIER SAVE under Options › DATA (one copy, replaced at the
   next change of mods), and putting it back turns its mods on again.
 - **A mod that stops the game** (a script that throws, a picture that does not load) is named on the crash screen when
   the error holds one of its ids, with "Start without mods" beside it; mods can be turned off at the title as well.
@@ -716,7 +743,8 @@ Within mod API 1.x, a mod that works goes on working in later versions of OpenSi
 - the script commands and what they do;
 - the fields of records: new ones are optional.
 
-A new 1.x version adds something (1.1.0: a move's `animation`). When you use it, ask for that version in `engine`, so that an
+A new 1.x version adds something (1.1.0: a move's `animation`; 1.2.0: weather by script and by the clock, a mod's own music and
+shop in its scripts, daily flags, what a mod kept coming back with it). When you use it, ask for that version in `engine`, so that an
 older OpenSinnoh refuses the mod in plain words. Two mods made for 1.0.0 are kept as they were and tested with every change.
 
 These may change, so do not build on them:
@@ -849,10 +877,11 @@ the order of your records; the player switches to them with the Pokétch's side 
 **Camera regions** are a zone field, `cameraRegions`. Each one is a tile rectangle, in the same coordinates as
 objects' `x`/`z`, with its own camera.
 - While the player stands in a region, the camera blends to that region's `camera` over `blend` ticks (30 ticks is
-  1 s). It blends back when the player leaves. The first region that holds the player wins.
+  1 s). It blends back when the player leaves. The first region that holds the player wins. For a player who asked for
+  reduced motion the view cuts instead, so do not count on the blend to show something.
 - `camera` is a `cameras` record, which can be your own.
 - Regions change only the view: scripts, saves and replays never see them.
-- Use the same projection as the zone's own camera. Check tall phone screens too, so the empty space beyond your map
+- Use the same projection as the zone's own camera (`check` reports another). Check tall phone screens too, so the empty space beyond your map
   stays out of view.
 
 ```json
