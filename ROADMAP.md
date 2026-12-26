@@ -156,6 +156,21 @@ development and tests (not in the production build).
 **Aurora Isle.** A bundled mod, off by default, that needs no add-on: from Canalave City a boat sails to a snowy island
 whose great lamp has gone dark. Its land, models, light and weather are its own, made by the generator beside it.
 
+## To 1.0
+
+The content of Platinum is in. 1.0 is about holding up for every player, on every device. Until then no large new features.
+
+- **Full playthroughs by people:** a few players finish the story on one ordinary save, on a desktop, an iPhone and an
+  Android phone.
+- **Safari and iPhone:** the import, saves, sound, memory and long sessions tested in Safari's engine, not only in Chromium.
+- **Safe saves:** a clear way to keep a backup, saves of every earlier beta still load, and the cartridge import tried with
+  a save from a real cartridge.
+- **No visible faults on the way:** the battles, menus and scenes looked at by eye on a desktop, a phone both ways up and a tablet.
+- **A quiet beta:** a release candidate played for a few weeks without a crash, a blocked story or a lost save.
+
+With 1.0 or soon after: trading through a file or a code, so the National Pokédex can be completed, and any other US
+version of the ROM. The Johto expansion stays experimental and does not hold 1.0 up.
+
 ## Next
 
 - **Town extras:** the TV's group segments, once groups exist.
