@@ -115,8 +115,10 @@ export interface FieldOutput {
   water?: Water;
 }
 
-/** Every character's outputs: polygon ID 0, the fog flag on unless a map feature keeps them clear of its fog. */
-const ACTOR_FIELD_ID = new THREE.Vector4(0, 0, 0, 1);
+/** What marks a character in the field's second target, for the enhanced visuals (blue; the cutaway's rim is 1 there). */
+export const ACTOR_MARK = 0.25;
+/** Every character's outputs: polygon ID 0, the mark, the fog flag on unless a map feature keeps them clear of its fog. */
+const ACTOR_FIELD_ID = new THREE.Vector4(0, 0, ACTOR_MARK, 1);
 export function actorsFogged(on: boolean): void {
   ACTOR_FIELD_ID.w = on ? 1 : 0;
 }

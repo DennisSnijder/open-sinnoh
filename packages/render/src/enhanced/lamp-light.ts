@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { GlowKind } from './light-sources.ts';
+import type { CaveLight, GlowKind } from './light-sources.ts';
 
 /**
  * The light that street lamps and windows throw on the ground, walls and people around them, as a map seen from above:
@@ -24,6 +24,13 @@ const LAMP = { radius: 96, beacon: 34, beaconSize: 7, beaconShare: 0.12 };
 const WINDOW = { radius: 60, color: new THREE.Color(1.3, 0.86, 0.4) };
 /** Lamplight is warm, whatever white its texture is. */
 const WARM = new THREE.Color(1, 0.8, 0.52);
+
+/** What lights a cave (light-sources.ts `caveLight`): its colour and reach (world units). */
+const CAVE: Record<CaveLight, { color: THREE.Color; radius: number }> = {
+  daylight: { color: new THREE.Color(0.85, 0.95, 1.1), radius: 150 },
+  passage: { color: new THREE.Color(0.5, 0.48, 0.42), radius: 64 },
+  crystal: { color: new THREE.Color(0.3, 0.62, 0.7), radius: 80 },
+};
 
 interface Cluster {
   box: THREE.Box3;
@@ -57,7 +64,8 @@ function clusters(mesh: THREE.Mesh, kind: GlowKind): Cluster[] {
 
 /** The lights of one light-source mesh (light-sources.ts); `color` is what its texture shines in. */
 export function lampsOf(mesh: THREE.Mesh, color: THREE.Color): SceneLamp[] {
-  const kind = mesh.userData.glow as GlowKind;
+  const cave = mesh.userData.said ? undefined : (mesh.userData.cave as CaveLight | undefined);
+  const kind = cave ? 'lamp' : (mesh.userData.glow as GlowKind);
   mesh.updateWorldMatrix(true, false);
   return clusters(mesh, kind).flatMap(({ box, normal }): SceneLamp[] => {
     const at = box.getCenter(new THREE.Vector3());
@@ -71,6 +79,7 @@ export function lampsOf(mesh: THREE.Mesh, color: THREE.Color): SceneLamp[] {
       at.z += facing.y * 3;
       return [{ at, color: WINDOW.color, radius: WINDOW.radius, facing }];
     }
+    if (cave) return [{ at: at.setY(box.max.y + 12), ...CAVE[cave], facing: new THREE.Vector2() }];
     // The head of a lamp drawn whole (post and lantern in one texture) is its top.
     at.y = box.max.y - Math.min(8, size.y / 2);
     const beacon = Math.max(size.x, size.y) < LAMP.beaconSize;
@@ -107,6 +116,12 @@ export const SPAN = 1280;
 const STRAY = 128;
 /** The heights' camera hangs this far over the target and looks as far under it. */
 const DEPTH = 512;
+/** GLSL: the built map's height at a place seen from above, from the heights' depth and the map's middle. */
+export const HEIGHT_AT = /* glsl */ `
+float heightAt(highp sampler2D heights, vec3 middle, vec2 p) {
+  vec2 q = (p - middle.xz) / ${SPAN.toFixed(1)};
+  return middle.y + ${DEPTH.toFixed(1)} * (1.0 - 2.0 * texture2D(heights, vec2(0.5 + q.x, 0.5 - q.y)).r);
+}`;
 
 const VERTEX = /* glsl */ `
 attribute vec4 lamp;
@@ -133,13 +148,10 @@ varying vec2 vAt;
 varying vec4 vLamp;
 varying vec3 vShine;
 varying vec2 vFacing;
-float heightAt(vec2 p) {
-  vec2 q = (p - uMiddle.xz) / ${SPAN.toFixed(1)};
-  return uMiddle.y + ${DEPTH.toFixed(1)} * (1.0 - 2.0 * texture2D(tHeights, vec2(0.5 + q.x, 0.5 - q.y)).r);
-}
+${HEIGHT_AT}
 void main() {
   bool window = dot(vFacing, vFacing) > 0.5;
-  float ground = heightAt(vAt);
+  float ground = heightAt(tHeights, uMiddle, vAt);
   // The eaves lie over the strip of ground before a window.
   if (window && ground > vLamp.y) ground = vLamp.y - 12.0;
   vec2 way = vLamp.xz - vAt;
@@ -155,7 +167,7 @@ void main() {
   float open = 1.0;
   for (int i = 0; i < 16; i++) {
     float t = (float(i) + 1.0) / 16.0 * reach;
-    float over = heightAt(vAt + way * t) - mix(ground, vLamp.y, t);
+    float over = heightAt(tHeights, uMiddle, vAt + way * t) - mix(ground, vLamp.y, t);
     open = min(open, 1.0 - smoothstep(1.0, 8.0, over));
   }
   vec3 c = vShine * light * open;
@@ -198,6 +210,11 @@ export class LampLight {
 
   get texture(): THREE.Texture | null {
     return this.light?.texture ?? null;
+  }
+
+  /** The heights of the built map from above (`HEIGHT_AT`). */
+  get heightMap(): THREE.Texture | null {
+    return this.heights?.depthTexture ?? null;
   }
 
   /** The lamps of the light-source meshes `glows` over the built chunks `ground`, around `target`. */

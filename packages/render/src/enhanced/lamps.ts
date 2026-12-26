@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { PANE, type GlowKind } from './light-sources.ts';
+import { PANE, type CaveLight, type GlowKind } from './light-sources.ts';
 
 /**
  * Night glows on the map's light sources (light-sources.ts): each light-source mesh is drawn again with only its bright
  * texels (lamp glass, a lit sign, a beacon, a window pane), so a glow has the shape and colour the DS texture gives it;
  * the bloom pass then spreads it into a soft halo. Lamps add light in their texel's colour (a red beacon glows red and
- * blinks with its texture animation); a pane turns to lamplight in its own two tones, streaks and all. A texel the field covers
+ * blinks with its texture animation), a cave's crystals too; a pane turns to lamplight in its own two tones, streaks and all. A texel the field covers
  * (its depth nearer than the glow's) stays dark. Fades in with the night.
  */
 
 /** What a lamp adds of its colour. The ROM's lamps are lit by the night, so dark; one its model draws unlit is bright already. */
-const ADDS = { lit: 0.8, bright: 0.1 };
+const ADDS = { lit: 0.8, bright: 0.1, crystal: 0.14 };
 
 const VERTEX = /* glsl */ `
 uniform mat3 uUvTransform;
@@ -32,6 +32,7 @@ uniform float uNear;
 uniform float uFar;
 uniform float uNight;
 uniform bool uWindow;
+uniform bool uCrystal;
 uniform float uAdds;
 varying vec2 vUv;
 varying float vDepth;
@@ -49,7 +50,7 @@ void main() {
     return;
   }
   float lit = smoothstep(0.6, 0.95, bright);
-  gl_FragColor = vec4(mix(t.rgb, t.rgb * vec3(1.0, 0.78, 0.48), 0.5) * lit * uAdds * uNight, 0.0);
+  gl_FragColor = vec4((uCrystal ? t.rgb : mix(t.rgb, t.rgb * vec3(1.0, 0.78, 0.48), 0.5)) * lit * uAdds * uNight, 0.0);
 }`;
 
 const vec = (v: readonly number[]) => `vec${v.length}(${v.map((x) => x.toFixed(3)).join(', ')})`;
@@ -78,6 +79,7 @@ export class LampGlows {
       uFar: { value: 1000 },
       uNight: { value: 0 },
       uWindow: { value: false },
+      uCrystal: { value: false },
       uAdds: { value: 0 },
     },
   });
@@ -117,10 +119,13 @@ export class LampGlows {
       this.proxies.delete(mesh);
     }
     for (const mesh of glows) {
-      if (this.proxies.has(mesh)) continue;
+      // The daylight at a cave's ways out is bright as it is drawn.
+      const cave = mesh.userData.said ? undefined : (mesh.userData.cave as CaveLight | undefined);
+      if (this.proxies.has(mesh) || (cave && cave !== 'crystal')) continue;
       const material = this.base.clone();
       material.uniforms.uWindow!.value = (mesh.userData.glow as GlowKind) === 'window';
-      material.uniforms.uAdds!.value = mesh.userData.said && !mesh.userData.lit ? ADDS.bright : ADDS.lit;
+      material.uniforms.uCrystal!.value = !!cave;
+      material.uniforms.uAdds!.value = cave ? ADDS.crystal : mesh.userData.said && !mesh.userData.lit ? ADDS.bright : ADDS.lit;
       const proxy = new THREE.Mesh(mesh.geometry, material);
       proxy.matrixAutoUpdate = false;
       proxy.matrixWorldAutoUpdate = false;

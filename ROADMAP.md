@@ -100,7 +100,8 @@ cries, battle music by encounter, the title and app music.
 once in the setup (DS by default): bloom, grading by the hour, particles, depth of field, ambient occlusion, golden-hour
 sun; the angled camera on fogged routes too (fog from linear depth); night glows on the map's lamps, signs and windows, street lamps drawn as land included,
 and their light on the street, walls and people; light through the leaves of woods; water that mirrors its banks, with
-glints, and puddles in the rain; characters' shadows in their own shape and clouds' shadows; a cheaper post chain on phones. Replays and tests keep the DS look.
+glints, and puddles in the rain; characters' shadows in their own shape and clouds' shadows; Cinematic's dark caves with a pool of light around the
+player; a cheaper post chain on phones. Replays and tests keep the DS look.
 
 **Johto, J1** (docs/research/johto-expansion.md). With the player's HeartGold ROM, the `hgss` add-on imports Johto
 beside Platinum, and the bundled `johto` expansion sails there from Canalave after the Hall of Fame: Elm's partner,
