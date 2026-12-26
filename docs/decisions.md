@@ -1258,7 +1258,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   `PokemonFace.opaque`), and the photo keeps those and what touches them. The case's scatter uses a local LCRNG seeded
   from the contest RNG's state without drawing (the DS uses MTRNG); the judging draws from the contest RNG as the DS
   does. The DS has no keys here: the PC's hand stands in for the stylus (Y jumps to the next item or the Pokémon's
-  head), so replays dress up by keys. Its one screen folds the top screen's clock, theme and count into a line.
+  head), so replays dress up by keys. Its one screen folds the top screen's clock, theme and count into a line
+  on black over the background's hearts and crown, which stood behind the letters.
 - **The acting round** (contest/acting-rules.ts, acting.ts) keeps the decomp's own state (the turn's per-act fields
   and their snapshots) rather than a cleaner model: the pity points compare snapshots taken at different steps, and the
   forced next-turn places wrap in a 2-bit field, so only the same state gives the same results. Its tables (base appeal,

@@ -95,6 +95,9 @@ async function canvasPixel(x: number, y: number): Promise<number[]> {
   return page.evaluate(([px, py]) => [...document.querySelector<HTMLCanvasElement>('.contest-board .contest-canvas')!.getContext('2d')!.getImageData(px!, py!, 1, 1).data], [x, y]);
 }
 
+/** The canvas's lit pixels in the dress-up's top line (DS rows 0–15). */
+const strip = () => page.evaluate(() => [...document.querySelector<HTMLCanvasElement>('.contest-board .contest-canvas')!.getContext('2d')!.getImageData(0, 0, 256, 16).data].filter((c, i) => i % 4 !== 3 && c > 0).length);
+
 /** Drags with the mouse (desktop) or a finger (phone) from DS (x0, y0) to (x1, y1) on the contest board, a few ticks per step. */
 async function dragOnBoard([x0, y0]: [number, number], [x1, y1]: [number, number]) {
   const r = (await page.locator('.contest-board .contest-canvas').boundingBox())!;
@@ -171,7 +174,9 @@ const CHECKS: Record<string, (name: string) => Promise<void>> = {
     expect(v?.dress?.placed, name).toBe(1);
     await page.waitForSelector('.contest-board.contest-visual[data-phase="dress"] .contest-dress-line', { timeout: 20_000 });
     await board(name, false, false);
-    expect((await canvasPixel(64, 4)).slice(0, 3).some((c) => c > 100), name).toBe(true);
+    expect((await canvasPixel(4, 100)).slice(0, 3).some((c) => c > 40), name).toBe(true);
+    // The top line stands on black, clear of the background's hearts and crown.
+    expect(await strip(), name).toBe(0);
     // A second White Fluff, from the case to the stage's corner (away from Staravia), by the pointer.
     const tables = (registries.newGame.get('platinum:NEW_GAME' as Id) as NewGame).contests!;
     const item = v!.dress!.items.find((i) => i.kind === 'accessory' && i.x < 120)!;

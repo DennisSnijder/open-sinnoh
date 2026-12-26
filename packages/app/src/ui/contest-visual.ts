@@ -24,6 +24,8 @@ const W = DS_WIDTH;
 const H = DS_HEIGHT;
 /** The message box's tiles, as the contest app's (contest.ts). */
 const MESSAGE_TILES = [1, 18, 30, 6] as const;
+/** The dress-up's line over the case and the stage: its height, its text's place and the clock's. */
+const LINE = { h: 16, text: [4, 1, 188, 14], clock: [196, 1, 56, 14] } as const;
 /** The frames' window the accessories draw in. */
 const CLIP = { x: 10, y: 18, w: 236, h: 125 };
 /** The buttons' sprite places (ov22_02259DBC) and their cells in `contest/buttons` (three each: up, pressed, held). */
@@ -176,6 +178,12 @@ class ContestCanvas {
     g.restore();
   }
 
+  /** Black over the rows above the case and the stage, for the line of text (`LINE`). */
+  strip(): void {
+    this.g.fillStyle = '#000';
+    this.g.fillRect(0, 0, W, LINE.h);
+  }
+
   /** A Pokémon's front picture (frame 0) centred at (x, y). */
   mon(d: DrawContext, m: ContestPicture['mon']): void {
     const sprites = d.registries.pokemonSprites.get(m.species);
@@ -225,12 +233,12 @@ function drawVisual(s: ContestCanvas, d: DrawContext, v: ContestVisualRoundView)
     keys.push(dv.theme, dv.status, dv.seconds, dv.hurry, dv.pulse, dv.placed, dv.limit, dv.pressed === 'done');
     windows.push(() => {
       const line = el('div', 'contest-dress-line', d.text(dv.status ?? dv.theme, 'light'));
-      return at(line, 4, 1, 152, 14);
+      return at(line, ...LINE.text);
     });
     windows.push(() => {
       const right = el('div', `contest-dress-clock${dv.hurry ? ' is-hurry' : ''}`, d.text(`${dv.placed}/${dv.limit}`, 'light'), d.text(String(dv.seconds).padStart(2, '0'), dv.hurry ? 'chosen' : 'light'));
       if (dv.pulse !== 1) right.style.setProperty('--pulse', String(dv.pulse));
-      return at(right, 196, 1, 56, 14);
+      return at(right, ...LINE.clock);
     });
     windows.push(() => at(el('div', `contest-done-label${dv.pressed === 'done' ? ' is-pressed' : ''}`, d.text(doneLabel(d), 'ink')), 184, dv.pressed === 'done' ? 159 : 163, 72, 16));
   }
@@ -261,6 +269,8 @@ function drawVisual(s: ContestCanvas, d: DrawContext, v: ContestVisualRoundView)
 /** The finish's look (the gallery's stage moving to the photo's place); the contest's stage stays still. */
 interface StageLook {
   bg: 'contest/dress_bg' | 'contest/dress_photo_bg';
+  /** The line folded in from the top screen shows: on black, clear of the background's hearts and crown. */
+  line: boolean;
   shade: number;
   caseShown: boolean;
   shift: { x: number; y: number };
@@ -268,7 +278,7 @@ interface StageLook {
 }
 /** The stage's slide in x (−8 a frame for 8 frames), which the photo's background keeps. */
 const PHOTO_BG_X = -64;
-const STILL: StageLook ={ bg: 'contest/dress_bg', shade: 0, caseShown: true, shift: { x: 0, y: 0 }, buttonsDrop: 0 };
+const STILL: StageLook = { bg: 'contest/dress_bg', line: true, shade: 0, caseShown: true, shift: { x: 0, y: 0 }, buttonsDrop: 0 };
 
 /** The dress-up's background, the case's page, the stage (backdrop, Pokémon, accessories), the buttons and the keys' hand. */
 function drawStage(s: ContestCanvas, d: DrawContext, dv: DressUpStageView, o: StageLook): void {
@@ -280,6 +290,7 @@ function drawStage(s: ContestCanvas, d: DrawContext, dv: DressUpStageView, o: St
   } else s.cell(o.bg, 0, 0, 0);
   // The brightness change covers the background (BG1) only.
   if (o.shade) s.darken(o.shade);
+  if (o.line) s.strip();
   if (o.caseShown) s.cell('contest/case_bg', dv.pageBg, 8, 16);
   const { x: sx, y: sy } = o.shift;
   s.cell('contest/backdrops', dv.backdrop, 136 + sx, 16 + sy);
@@ -353,7 +364,8 @@ function drawGallery(s: ContestCanvas, d: DrawContext, v: GalleryDressUpView): v
   s.begin(d, () => drawGallery(s, d, v));
   s.root.dataset.phase = v.phase;
   const dv = v.stage;
-  drawStage(s, d, dv, { bg: v.photoBg ? 'contest/dress_photo_bg' : 'contest/dress_bg', shade: v.shade, caseShown: v.caseShown, shift: v.shift, buttonsDrop: v.buttonsDrop });
+  const line = v.phase === 'dress' || v.phase === 'intro';
+  drawStage(s, d, dv, { bg: v.photoBg ? 'contest/dress_photo_bg' : 'contest/dress_bg', line, shade: v.shade, caseShown: v.caseShown, shift: v.shift, buttonsDrop: v.buttonsDrop });
   const q = v.question;
   if (q) {
     s.cell('gallery/yes_no', q.pressed === 'yes' ? q.frame : 0, ...YES_NO_AT.yes);
@@ -362,9 +374,9 @@ function drawGallery(s: ContestCanvas, d: DrawContext, v: GalleryDressUpView): v
   }
   const windows: (() => HTMLElement)[] = [];
   const keys: unknown[] = [v.phase, v.message, q?.text, q?.yes, dv.status, dv.placed, dv.pressed === 'done', v.buttonsDrop, d.frame, d.unit];
-  if (v.phase === 'dress' || v.phase === 'intro') {
-    windows.push(() => at(el('div', 'contest-dress-line', d.text(dv.status ?? '', 'light')), 4, 1, 152, 14));
-    windows.push(() => at(el('div', 'contest-dress-clock', d.text(`${dv.placed}/${dv.limit}`, 'light')), 196, 1, 56, 14));
+  if (line) {
+    windows.push(() => at(el('div', 'contest-dress-line', d.text(dv.status ?? '', 'light')), ...LINE.text));
+    windows.push(() => at(el('div', 'contest-dress-clock', d.text(`${dv.placed}/${dv.limit}`, 'light')), ...LINE.clock));
   }
   windows.push(() => at(el('div', `contest-done-label${dv.pressed === 'done' ? ' is-pressed' : ''}`, d.text(doneLabel(d), 'ink')), 184, (dv.pressed === 'done' ? 159 : 163) + v.buttonsDrop, 72, 16));
   if (q) {
