@@ -30,6 +30,7 @@ until app ug-menu
 +1 tap row:0
 +1 tap menu:0
 until printed
++0 assert state app.list null
 +1 assert state underground.treasures []
 +0 assert state bag.items [{"item":"platinum:ITEM_HEART_SCALE","count":1}]
 +1 tap next
