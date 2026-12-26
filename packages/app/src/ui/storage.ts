@@ -45,7 +45,7 @@ const PAGE_WIDTH = 88 + TRAY.end - TRAY.left;
 /** PARTY POKéMON / CLOSE (ov19_021DA864) at (183, 176). */
 const BUTTONS = { x: 183, y: 176 };
 /** The preview (ov19_021DA92C): the front sprite's centre, the windows' text, the marks' tile row. */
-const PREVIEW = { front: [44, 84], species: [2, 8], name: [2, 128], gender: [70, 128], level: [2, 144], info: [8, 168], marks: [32, 152] } as const;
+const PREVIEW = { front: [44, 84], species: [2, 8], number: [40, 24], name: [2, 128], gender: [70, 128], level: [2, 144], info: [8, 168], marks: [32, 152] } as const;
 /** box/cursor animations (ov19_021D8C1C): open hand, grabbing hand, shadow, the header arrows (selected: + 2). */
 const CURSOR = { open: 0, grab: 2, shadow: 5, arrows: [6, 7], selected: 2 };
 
@@ -59,8 +59,8 @@ const THUMB_DOTS = { x: 10, y: 11, step: 2 };
 const ITEM_INFO = { h: 56, icon: [18, 32], text: [40, 8, 216, 48], frames: 6 } as const;
 /** The markings filter's buttons (the DS's touch screen has them; here the board's foot): 32 px each. */
 const FILTER = { h: 32, size: 32 };
-/** Our button for it, in the preview's top panel (the DS's is on the touch screen). */
-const FILTER_BUTTON = [46, 23, 38, 16] as const;
+/** Our button for it, in the preview's top panel beside the number (the DS's is on the touch screen). */
+const FILTER_BUTTON = [1, 23, 38, 16] as const;
 /** The preview's panels on `box/screen`: the left 88 columns, and the strip's frame from row 162 on, 112 wide. */
 const PANEL = { w: 88, strip: 162, stripW: 112 };
 /** Phones: the wallpaper's stripes repeat every 4 rows, the tray's every 2; a menu's rows are a finger's size (CSS px). */
@@ -422,6 +422,10 @@ function preview({ d, page, lower }: Places, v: StorageView): HTMLElement[] {
   const text = (s: string, [x, y]: readonly [number, number], className: string, palette: Palette = 'ink') => at(el('div', className, d.text(s, palette)), x, lower + y);
   out.push(text(p.species, PREVIEW.species, 'box-preview-species'), text(p.name, PREVIEW.name, 'box-preview-name'));
   if (p.gender !== 'none') out.push(text(p.gender === 'male' ? '♂' : '♀', PREVIEW.gender, 'box-preview-gender', p.gender));
+  if (p.dexNumber) {
+    const small = smallText(d, p.dexNumber, 'ink', 'No.');
+    out.push(small ? at(small, PREVIEW.number[0], lower + PREVIEW.number[1]) : text(`No.${p.dexNumber}`, PREVIEW.number, 'box-preview-number'));
+  }
   if (p.level) {
     // The mark is the level's text less its number.
     const [, mark, level] = /^(\D*)(\d+)$/.exec(p.level)!;

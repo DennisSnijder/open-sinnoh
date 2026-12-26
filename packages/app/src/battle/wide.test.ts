@@ -28,13 +28,14 @@ describe('the battle picture past the DS screen', () => {
     expect(rowsOf(wrap(-2, 12, 5))).toEqual([3, 4, 0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1]);
   });
 
-  it('repeats a veil on every side with its middle in place, and leaves other particles', () => {
+  it('carries a veil on to every side with its middle in place, mirrored beside it, and leaves other particles', () => {
     const p = { textures: 'platinum:ui2d/battle/particles/140', tile: [1, 1], m: [600, 20, -10, 240, -170, -30] } as unknown as AnimParticle;
     const v = veil(p);
     // The veil's middle ninth is the particle's own quad.
     const at = (m: readonly number[], x: number, y: number) => [m[0]! * x + m[2]! * y + m[4]!, m[1]! * x + m[3]! * y + m[5]!];
     for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) at(v.m, (1 + x) / 3, (1 + y) / 3).forEach((n, i) => expect(n).toBeCloseTo(at(p.m, x, y)[i]!));
-    expect(v.tile).toEqual([3, 3]);
+    expect(v.tile).toEqual([-3, 3]);
+    expect(v.mirror).toEqual([true, false]);
     const small = { ...p, m: [64, 0, 0, 64, 0, 0] } as AnimParticle;
     expect(veil(small)).toBe(small);
   });

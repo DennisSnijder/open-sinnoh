@@ -628,6 +628,17 @@ describe('PC boxes (storage)', () => {
     press(dep, 'b');
     expect(press(dep, 'b')).toEqual({ app: 'storage' });
 
+    // The preview's number: the regional Pokédex's until the National one, none for a species it lacks.
+    const number = () => view(open(s, { app: 'storage', mode: 'deposit' })).preview!.dexNumber;
+    const mosslet = registries.species.get(s.party[0]!.species)!;
+    expect(number()).toBe(String(mosslet.regionalDex).padStart(3, '0'));
+    const foreign = { ...mosslet, regionalDex: undefined };
+    const without = { ...registries, species: new Map([...registries.species, [mosslet.id, foreign]]) } as typeof registries;
+    expect(view(open(s, { app: 'storage', mode: 'deposit' }, {}, without)).preview!.dexNumber).toBeUndefined();
+    s.pokedex.national = true;
+    expect(number()).toBe(String(mosslet.sourceIndex).padStart(3, '0'));
+    s.pokedex.national = false;
+
     Object.assign(s.boxes[1]!.slots[0]!, { hp: 1, status: 'poison' });
     const wd = open(s, { app: 'storage', mode: 'withdraw' });
     tap(wd, 'box:1');

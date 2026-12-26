@@ -93,6 +93,14 @@ describe('a view held on the map', () => {
     expect(hold(high, 48, 84).z).toBeGreaterThan(hold(grid, 48, 84).z);
   });
 
+  it("stands woods without a height at their cell's level, under a player on high ground", () => {
+    const grid = map(['###', '###', '###'], 96);
+    const woods = { ...grid, terrainHeight: () => null, altitude: () => 0 } as unknown as MapGrid;
+    const high = at(48, 10).setY(96);
+    const [level, low] = [grid, woods].map((g) => new CameraHold().at(high, phone, g, whole, 0).z);
+    expect(low).toBeGreaterThan(level! + 20);
+  });
+
   it('leaves the far side open under the angled camera, and holds its near one', () => {
     const grid = map(['###', '###', '###']);
     expect(hold(grid, 48, 6, angled).z).toBe(0);

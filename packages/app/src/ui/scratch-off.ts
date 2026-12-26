@@ -220,12 +220,8 @@ class ScratchOffScene {
     g.restore();
 
     if (v.win) this.drawWin(v);
-    if (v.fade) {
-      g.globalAlpha = v.fade / 16;
-      g.fillStyle = '#000';
-      g.fillRect(0, 0, W, H);
-      g.globalAlpha = 1;
-    }
+    // The fade is over the prizes' names and the buttons too, not only the canvas.
+    this.root.style.filter = v.fade ? `brightness(${1 - v.fade / 16})` : '';
     this.drawBoxes(d, v, playing, dx);
   }
 
