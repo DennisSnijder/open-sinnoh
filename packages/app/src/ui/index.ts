@@ -28,7 +28,7 @@ import { isRegistered, moveRegistered, registeredDrawn } from './dex-registered.
 import { OptionsScreen } from './options-screen.ts';
 import { PoketchCard } from './poketch.ts';
 import { SignaturePen } from './signature-pen.ts';
-import { cardShown, cardTurn } from './apps-m3a.ts';
+import { turned, turnInput } from './turn.ts';
 import type { AppSettings } from './settings.ts';
 import { UiStrings } from './strings.ts';
 import { Letters, settle } from './letters.ts';
@@ -369,7 +369,7 @@ export function mountUi(deps: UiDeps): InGameUi {
   };
 
   const draw = (view: AppView | null) => {
-    const key = view ? `${scale}|${unit}|${deps.frame()}|${view.app === 'options' ? options.key(view) : view.app === 'trainer-card' ? cardShown() : ''}|${JSON.stringify(view.app === 'summary' ? { ...(modern() ? summaryDrawn(view) : view), mon: { ...view.mon, entrance: null } } : view.app === 'pokedex' ? registeredDrawn(cryDrawn(modern() ? dexDrawn(view) : view)) : view)}` : '';
+    const key = view ? `${scale}|${unit}|${deps.frame()}|${view.app === 'options' ? options.key(view) : turned()}|${JSON.stringify(view.app === 'summary' ? { ...(modern() ? summaryDrawn(view) : view), mon: { ...view.mon, entrance: null } } : view.app === 'pokedex' ? registeredDrawn(cryDrawn(modern() ? dexDrawn(view) : view)) : view)}` : '';
     // The summary's picture and the Pokédex's cry machine move in place: rebuilt for it, the page's buttons would be replaced under a finger.
     if (view?.app === 'pokedex') moveCry(view);
     if (key === drawn) return view?.app === 'summary' ? moveSummaryPicture(view) : undefined;
@@ -524,7 +524,7 @@ export function mountUi(deps: UiDeps): InGameUi {
       hints(game, view, frame);
       keyHints(game, view, frame);
       if (view?.app === 'trainer-card') pen.input(frame, view);
-      frame = cardTurn(frame, view);
+      frame = turnInput(frame, view, modern(), deps.tap);
       if (view?.app === 'party' && modern()) frame = partyListInput(frame, view);
       // The Underground's touch radar has no button on the DS: R pings around the player, as a touch on the field does.
       if (!view && !poketch.shown && frame.pressed.includes('r') && game.world.undergroundView()) deps.tap(`tile:${game.state.player.x},${game.state.player.z}`);

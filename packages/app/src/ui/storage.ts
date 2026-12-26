@@ -15,6 +15,7 @@ import { at, board, boardContext, DS_HEIGHT, DS_WIDTH, dsPair, smallText } from 
 import { el } from './core.ts';
 import { animCell, bgPicture, sprite, tapButton } from './sprites.ts';
 import { endless } from './transition.ts';
+import { turnButton, turnedTo } from './turn.ts';
 import './storage.css';
 import { S } from '../strings/index.ts';
 
@@ -69,6 +70,8 @@ const TRAY_STRIPES = 2;
 const MENU_ROW = 44;
 /** A compare page's strip between the box and the board: a pixel of the side panels' plain colour, and their arrows' heads (`h` rows). */
 const COMPARE_STRIP = { h: 34, plain: [16, 60], arrow: [3, 141, 29] } as const;
+/** Shown one at a time (turn.ts): the arrow to the compare page, on the side panel, and the one back, beside the page's names. */
+const COMPARE_TURN = { box: [236, 60, 20, 48], page: [0, 0, 22, 32] } as const;
 /** Phones: how far the pictures run on past the page, under the HUD and to the glass (DS px). */
 const BLEED = { x: 2, y: 160 };
 
@@ -149,9 +152,19 @@ export function storage(wide: DrawContext, v: StorageView): HTMLElement {
     return top;
   }
   // Compare: the touch screen's page and the whole top screen (never cropped through its art), side by side or
-  // stacked, whichever is larger in the view.
+  // stacked, whichever is larger in the view; one at a time where neither is legible.
+  const page = `box/compare_${v.compare.page}`;
+  const side = turnedTo(p.d);
+  if (side) {
+    const root = side === 'second' ? compareBoard(p.d, v.compare) : top;
+    root.classList.add('ds-screen');
+    root.append(turnButton(side === 'second' ? 'first' : 'second', side === 'second' ? COMPARE_TURN.page : COMPARE_TURN.box));
+    // Beside the page its stripes run on: the moves' has no button under its edges.
+    if (p.d.art.sheet(page)) root.dataset.backdrop = side === 'second' ? 'box/compare_moves' : 'box/compare_sides';
+    return root;
+  }
   const pair = dsPair(p.d, 'storage-compare', compareBoard(p.d, v.compare), top);
-  if (p.d.art.sheet(`box/compare_${v.compare.page}`) && p.d.art.sheet('box/screen')) Object.assign(pair.dataset, { backdrop: `box/compare_${v.compare.page}`, backdropBottom: 'box/screen' });
+  if (p.d.art.sheet(page) && p.d.art.sheet('box/screen')) Object.assign(pair.dataset, { backdrop: page, backdropBottom: 'box/screen' });
   return pair;
 }
 
