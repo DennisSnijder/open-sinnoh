@@ -8,7 +8,7 @@ import { classifyOps, implementedOps } from './coverage.ts';
 import { ENGINE_COMMANDS } from './engine-ops.ts';
 import { FRONTIER_COMMAND_BY_NAME } from './frontier/commands.ts';
 import { operandsOf } from './operands.ts';
-import { RECORD_REF_KIND } from './ref-operands.ts';
+import { NUMBERED_KINDS } from './ref-operands.ts';
 
 export interface ScriptProblem {
   severity: 'error' | 'warning';
@@ -17,7 +17,6 @@ export interface ScriptProblem {
   message: string;
 }
 
-const RECORD_KINDS: readonly string[] = Object.values(RECORD_REF_KIND);
 /** The ops a label may end with: after any other it runs past its last command. */
 const ENDS = new Set(['end', 'go_to', 'return']);
 
@@ -25,7 +24,7 @@ const ENDS = new Set(['end', 'go_to', 'return']);
 function mismatch(a: Arg, kind: string): string | null {
   if (/^u\d/.test(kind)) return a.kind === 'int' ? null : 'a number';
   if (kind === 'condition') return a.kind === 'string' && (CONDITIONS as readonly string[]).includes(a.value) ? null : `a condition (${CONDITIONS.map((c) => `"${c}"`).join(', ')})`;
-  if (kind === 'record') return RECORD_KINDS.includes(a.kind) ? null : RECORD_KINDS.map((k) => `${k}(...)`).join(' or ');
+  if (kind === 'record') return NUMBERED_KINDS.includes(a.kind) ? null : NUMBERED_KINDS.map((k) => `${k}(...)`).join(' or ');
   if (!kind.startsWith('value')) return a.kind === kind ? null : `${kind}(...)`;
   const ref = kind.slice('value:'.length);
   return a.kind === 'int' || a.kind === 'var' || a.kind === ref ? null : `a number or var(...)${ref ? ` or ${ref}(...)` : ''}`;

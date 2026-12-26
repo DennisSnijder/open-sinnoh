@@ -6,7 +6,7 @@
  */
 import type { Arg, Id, RefKind } from '@opensinnoh/core';
 import { registerPoketchApp, takePoketchApp } from '@opensinnoh/contracts';
-import { RECORD_REF_KIND } from './ref-operands.ts';
+import { NUMBERED_KINDS, RECORD_REF_KIND } from './ref-operands.ts';
 import type { Handler, Runner } from './runner.ts';
 
 export interface EngineCommandSpec {
@@ -57,7 +57,6 @@ export const ENGINE_COMMANDS: readonly EngineCommandSpec[] = [
 
 export const ENGINE_OPS: ReadonlySet<string> = new Set(ENGINE_COMMANDS.map((c) => c.name));
 
-const RECORD_KINDS = new Set<string>(Object.values(RECORD_REF_KIND));
 const REGISTRY = Object.fromEntries(Object.entries(RECORD_REF_KIND).map(([registry, kind]) => [kind, registry])) as Record<string, keyof typeof RECORD_REF_KIND>;
 
 export function engineHandlers(r: Runner): Record<string, Handler> {
@@ -69,7 +68,7 @@ export function engineHandlers(r: Runner): Record<string, Handler> {
   return {
     opensinnoh_set_var_from_record: (t, _c, a) => {
       const ref = a[1];
-      if (!ref || !('id' in ref) || !RECORD_KINDS.has(ref.kind)) throw new Error(`expected a map, species, item or trainer ref, got ${JSON.stringify(ref)}`);
+      if (!ref || !('id' in ref) || !NUMBERED_KINDS.includes(ref.kind)) throw new Error(`expected a map, species, item or trainer ref, got ${JSON.stringify(ref)}`);
       const registry = REGISTRY[ref.kind]!;
       const rec = r.registries[registry].get(ref.id);
       if (!rec) throw new Error(`unknown ${registry} record ${ref.id}`);

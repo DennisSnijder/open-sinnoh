@@ -133,6 +133,8 @@ export function m3aHandlers(r: Runner): Record<string, Handler> {
     // Decomp ScrCmd_PokeMartCommon: the operand is unused (0 in Sandgem, 1 elsewhere); the stock follows the badges.
     poke_mart_common: (_t, c) => openMart(c, martBy('common'), null),
     poke_mart_specialties: (t, c, a) => {
+      // A mod's own mart by ref, or the game's by number.
+      if (a[0]?.kind === 'mart') return openMart(c, r.record(t, a[0], 'marts'), null);
       const n = r.val(t, a[0]);
       const countVar = DEPARTMENT_STORE_MARTS.has(n) ? r.source('vars', DEPARTMENT_STORE_COUNTER)! : null;
       return openMart(c, martBy(n), countVar);

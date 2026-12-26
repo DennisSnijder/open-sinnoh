@@ -178,7 +178,7 @@ wrong. The ones a mod needs most:
 | `vars` | `{ "id", "initial": 0, "scope": "saved" }` (`map` vars clear on a map change) |
 | `movements` | `{ "id", "steps": [{ "op": "walk_normal_north", "count": 2 }] }`: the decomp's `MOVEMENT_ACTION_*` names, lower-cased; a step's `altitude` flies the object ([below](#flying)) |
 | `trainers` | a trainer's class, party, AI, prize and lines ([below](#trainers)); its own defeated flag and approach script to spot the player ([A map of your own](#a-map-of-your-own)) |
-| `marts` | what a shop sells: `items` with the badges each needs. `platinum:MART_COMMON` is every Poké Mart's. Patch the game's shops: scripts open them by number, which a mod's own has none of |
+| `marts` | what a shop sells: `items` with the badges each needs. `platinum:MART_COMMON` is every Poké Mart's. Patch the game's shops, or open your own from its clerk's script: `s.message(...)`, `s.closeMessageWithoutErasing()`, then `s.pokeMartSpecialties(mart('my-mod:MART_CLUB'))`: the clerk's line stays up as the greeting |
 | `staticEncounters` | a scripted wild battle ([below](#static-encounters)) |
 | `species`, `moves`, `abilities`, `types` | Pokémon and what they fight with ([below](#species-moves-abilities-and-types)) |
 | `pokemonSprites`, `cries` | a species' pictures and its cry, under the species' id ([below](#a-pokémon-of-your-own)) |
@@ -313,8 +313,8 @@ export default [
   IR and `s.lockAll()` here), with typed operands: your editor completes them and flags a wrong kind. The builder
   checks the same when it builds, and that every label ends (`s.end()`, `s.goTo(...)` or `s.return()`).
 - Refs: `text(id)`, `flag(id)`, `variable(id)`, `movement(id)`, `encounter(id)`, `weather(id)`, `label(id)`; `map(id)`,
-  `species(id)`, `item(id)` and `trainer(id)` in the operands that name such a record (`warp`, the bag ops,
-  `give_pokemon`, `play_cry`, the battles: the list is `REF_OPERANDS` in `packages/vm/src/ref-operands.ts`).
+  `species(id)`, `item(id)`, `trainer(id)`, `sequence(id)` and `mart(id)` in the operands that name such a record (`warp`,
+  the bag ops, `give_pokemon`, `play_cry`, the battles, `play_music`, `poke_mart_specialties`: the list is `REF_OPERANDS` in `packages/vm/src/ref-operands.ts`).
   Elsewhere an operand takes a number or a var.
 - Branches: `s.if(cond, then, otherwise?)` and `s.switch(var, { 0: ..., 1: ... }, otherwise?)`, on a flag,
   `eq`/`ne`/`lt`/`le`/`gt`/`ge(var, value)` or `not(...)`.
@@ -411,7 +411,10 @@ instruments and, for sampled sounds, a `waveArchives` record. Your notes may pla
 
 `frames` is `null` for music that loops. The file is written by code: `Seq` in `packages/audio/src/writer.ts` makes one, and
 `tools/demo/music.ts` composes a whole pack's music and instruments with it (`packs/demo`). There is no MIDI converter. Name
-the sequence in a zone's `music` or a static encounter's; `s.playMusic` takes a number and plays the game's music only.
+the sequence in a zone's `music` or a static encounter's, or play it from a script: `s.playMusic(sequence('my-mod:SEQ_CLUB'))`,
+until `s.playDefaultMusic()` brings the map's own back or the player goes to another map. `s.playFanfare` and `s.playSe` take a
+`sequence(...)` too, on `platinum:PLAYER_ME` and `platinum:PLAYER_SE_1` to `_4`, with `frames` their length
+(192 to a second; `measureSequence` in `packages/audio` counts them). `check` says when one cannot play what a script names.
 
 **Windows and the font.** The boxes are `ui2d` records, one picture each: `platinum:ui2d/windows/standard_field` (menus) and
 `…/message_box_00` to `_19` (the frames in the game's Options). A patch gives one your picture, of the same size. The font is
@@ -736,7 +739,8 @@ Within mod API 1.x, a mod that works goes on working in later versions of OpenSi
 - the script commands and what they do;
 - the fields of records: new ones are optional.
 
-A new 1.x version adds something (1.1.0: a move's `animation`; 1.2.0: weather by script and by the clock). When you use it, ask for that version in `engine`, so that an
+A new 1.x version adds something (1.1.0: a move's `animation`; 1.2.0: weather by script and by the clock, a mod's own music and
+shop in its scripts). When you use it, ask for that version in `engine`, so that an
 older OpenSinnoh refuses the mod in plain words. Two mods made for 1.0.0 are kept as they were and tested with every change.
 
 These may change, so do not build on them:

@@ -728,7 +728,7 @@ export class Runner implements ScriptRunner {
    * The record a script names by number: in the running game's namespace (contracts `ScriptGame`), or in the numbering
    * all games share (species, items).
    */
-  source(registry: 'vars' | 'flags' | 'species' | 'items' | 'zones' | 'trainers' | 'textBanks' | 'weathers' | 'sequences', sourceIndex: number, required = true): Id | undefined {
+  source(registry: 'vars' | 'flags' | 'species' | 'items' | 'zones' | 'trainers' | 'textBanks' | 'weathers' | 'sequences' | 'marts', sourceIndex: number, required = true): Id | undefined {
     const records: ReadonlyMap<Id, Numbered> = this.registries[registry];
     const id = (SHARED_NUMBERS.includes(registry) ? bySharedSource(records, sourceIndex) : bySource(records, sourceIndex, this.game.ns))?.id;
     if (!id && required) throw new Error(`no ${registry} record with sourceIndex ${sourceIndex}${SHARED_NUMBERS.includes(registry) ? '' : ` in ${this.game.ns}`}`);
@@ -775,8 +775,8 @@ export class Runner implements ScriptRunner {
   }
 
   /**
-   * An operand that names a zone, species, item or trainer (`REF_OPERANDS`): its ref (`map(...)`, `species(...)`,
-   * `item(...)`, `trainer(...)`, how a mod names its own records, which have no `sourceIndex`) or an int or var
+   * An operand that names a record (`REF_OPERANDS`): its ref (`map(...)`, `species(...)`, `item(...)`, `trainer(...)`,
+   * `sequence(...)`, `mart(...)`, how a mod names its own records, which have no `sourceIndex`) or an int or var
    * operand looked up by `sourceIndex`, as the ROM's scripts do.
    */
   record(t: Thread, a: Arg | undefined, registry: RecordRegistry): Id {

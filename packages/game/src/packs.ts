@@ -2,6 +2,7 @@
 import { loadPacks, nsOf, PackError, type Id, type LoadedPacks, type PackData, type RefKind } from '@opensinnoh/core';
 import { checkNumbers, REGISTRIES, SCRIPT_GAMES, type GameState, type Labels, type Registries, type RegistryName, type SpeciesSprite, type Sprite } from '@opensinnoh/contracts';
 import { recordRefs, validateRecord } from './record-schemas.ts';
+import { cannotPlay } from './sound.ts';
 
 /**
  * The mod API's version: a mod's `engine` range is held against it (docs/modding.md, "What stays the same"). Raise the
@@ -198,6 +199,8 @@ export const REF_KIND_TARGET: Record<RefKind, RegistryName | 'labels'> = {
   encounter: 'staticEncounters',
   poketchApp: 'poketchApps',
   weather: 'weathers',
+  sequence: 'sequences',
+  mart: 'marts',
 };
 
 /**
@@ -230,6 +233,8 @@ export function checkReferences(game: GamePacks, assetExists?: (ref: Id) => bool
         const to = REF_KIND_TARGET[a.kind];
         if (to === 'labels') targets.push(a.id);
         if (!has(to, a.id)) out.push({ severity: 'error', location: `label ${label} #${i} ${c.op}`, message: `unknown ${to} ${a.id}` });
+        const wrong = a.kind === 'sequence' && cannotPlay(game.registries, c.op, a.id);
+        if (wrong) out.push({ severity: 'error', location: `label ${label} #${i} ${c.op}`, message: wrong });
       }
     });
     calls.set(label, targets);

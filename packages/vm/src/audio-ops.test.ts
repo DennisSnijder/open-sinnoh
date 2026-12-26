@@ -37,6 +37,28 @@ test:Music::
     expect(ticks).toBeGreaterThanOrEqual(FakeAudio.TICKS.fanfare + FakeAudio.TICKS.se);
   });
 
+  it("a mod's own music, fanfare and sound by ref; a sequence there is none of fails", () => {
+    const d = drive(`
+test:Own::
+  play_music sequence(fixture:SEQ_ROUTE)
+  play_fanfare sequence(fixture:SEQ_JINGLE)
+  wait_fanfare
+  play_se sequence(fixture:SEQ_SE_BLIP)
+  wait_se sequence(fixture:SEQ_SE_BLIP)
+  stop_se sequence(fixture:SEQ_SE_BLIP)
+  end
+
+test:None::
+  play_music sequence(test:SEQ_NONE)
+  end
+`);
+    const ticks = run(d, 'test:Own');
+    expect(d.audio.played).toEqual(['bgm fixture:SEQ_ROUTE', 'fanfare fixture:SEQ_JINGLE', 'se fixture:SEQ_SE_BLIP']);
+    expect(ticks).toBeGreaterThanOrEqual(FakeAudio.TICKS.fanfare + FakeAudio.TICKS.se);
+    expect(() => run(d, 'test:None')).toThrow('unknown sequences record test:SEQ_NONE');
+    expect(() => run(drive('test:Elsewhere::\n  set_special_bgm sequence(fixture:SEQ_ROUTE)\n  end\n'), 'test:Elsewhere')).toThrow('operand 1 takes no sequence(...) ref');
+  });
+
   it('fade_out_bgm waits for the fade; a sequence the packs lack is logged and not played', () => {
     const d = drive(`
 test:Fade::
