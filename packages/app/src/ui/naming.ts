@@ -180,6 +180,9 @@ const presses = new Moves<NamingView, 'key' | 'back'>((from, to) => {
   return [...to.text].length < [...from.text].length ? ['back', HOME.pressed.ticks * TICK] : null;
 });
 
+/** A board that fills the view with its backdrop: a phone's (index.ts), the title's (new-game-flow.ts). */
+const OPEN = '.ui-scrim.opaque + .ui-frame, .tm-flow';
+
 function slidePanels(d: DrawContext, panel: HTMLElement, home: HTMLElement, move: Move<NamingView, 'page'>, v: NamingView): void {
   const px = (n: number) => `${n * d.unit}px`;
   const length = SHAKE.from + SHAKE.ticks;
@@ -195,8 +198,15 @@ function slidePanels(d: DrawContext, panel: HTMLElement, home: HTMLElement, move
   }) as [HTMLElement, HTMLElement];
   home.before(old.parentElement!);
   home.after(next.parentElement!);
-  play(move, old, [{ transform: 'none' }, { transform: `translateY(${px(SLIDE.out.to)})` }], SLIDE.wait * TICK, SLIDE.out.ticks * TICK);
-  play(move, next, [{ transform: `translateX(${px(SLIDE.in.from)})` }, { transform: 'none' }], SLIDE.wait * TICK, SLIDE.in.ticks * TICK);
+  // Once the board stands on the page: on a backdrop of its own (naming.css) they come from and go to the view's edges.
+  queueMicrotask(() => {
+    const slide = old.parentElement!;
+    const view = slide.closest(OPEN) && slide.closest('.ui-layer')?.getBoundingClientRect();
+    const box = slide.getBoundingClientRect();
+    const [left, below] = view ? [box.left - view.left, view.bottom - box.bottom] : [0, 0];
+    play(move, old, [{ transform: 'none' }, { transform: `translateY(calc(${px(SLIDE.out.to)} + ${below}px))` }], SLIDE.wait * TICK, SLIDE.out.ticks * TICK);
+    play(move, next, [{ transform: `translateX(calc(${px(SLIDE.in.from)} - ${left}px))` }, { transform: 'none' }], SLIDE.wait * TICK, SLIDE.in.ticks * TICK);
+  });
   panel.classList.add('arriving');
   setTimeout(() => panel.classList.remove('arriving'), left);
 }
