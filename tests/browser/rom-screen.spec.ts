@@ -8,7 +8,7 @@
  * both themes, nothing spills sideways and Start playing stays in view. Screenshots go to test-artifacts/rom-screen
  * (original art only: this screen shows before any ROM exists).
  */
-import { expect, test, type Page } from '@playwright/test';
+import { devices, expect, test, type Page } from '@playwright/test';
 import { fakeImports, fakeImportWorker, fakeRom, importDone, importProgress, sendImport } from './fake-import.ts';
 import { settle } from './settle.ts';
 
@@ -250,6 +250,31 @@ test('Platinum only: the setup goes on after the import, Start playing takes the
   await expect(page.locator('#picker-error')).toContainText('0'.repeat(40));
   await expect(page.locator('#rom-input')).toBeFocused();
   await expect(page.locator('#johto-add')).toBeVisible();
+});
+
+test('on an iPhone: the page says to add it to the Home Screen first, until a ROM is picked, and the screen stays on while it is imported', async ({ browser }, info) => {
+  test.skip(info.project.name !== 'phone', 'an iPhone');
+  const context = await browser.newContext({ userAgent: devices['iPhone 14'].userAgent });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    const w = window as unknown as { awake: number };
+    w.awake = 0;
+    const request = async () => (w.awake++, Object.assign(new EventTarget(), { release: async () => void w.awake-- }));
+    Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request } });
+  });
+  const awake = () => page.evaluate(() => (window as unknown as { awake: number }).awake);
+  await fakeImportWorker(page);
+  await page.goto('/');
+  const hint = page.locator('#ios-hint');
+  await expect(hint).toContainText('Home Screen first');
+  expect(await awake()).toBe(0);
+  await page.locator('#rom-input').setInputFiles(fakeRom());
+  await expect(page.locator('#importing')).toBeVisible();
+  await expect(hint).toBeHidden();
+  await expect.poll(awake).toBe(1);
+  await importDone(page, 0);
+  await expect.poll(awake).toBe(0);
+  await context.close();
 });
 
 test('started with the question open: only that one is left for the title', async ({ page }) => {

@@ -5,6 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { inWebKit } from './engine.ts';
 import { fastOpening } from './intro.ts';
 import { hold, installPads, PAD, press, run } from './pad.ts';
 
@@ -186,7 +187,8 @@ test('the controls fit the page, at touch size on a phone, and a pinch zooms', a
       expect(await b.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
     }
   }
-  if (!phone) return;
+  // Two fingers: Playwright gives them to Chromium only.
+  if (!phone || inWebKit(page)) return;
   await page.setViewportSize({ width: 390, height: 844 });
   const start = await view(page);
   const touch = await page.context().newCDPSession(page);
