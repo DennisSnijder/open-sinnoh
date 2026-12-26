@@ -64,8 +64,9 @@ async function board(name: string, heading = true, frames: boolean | 'none' = tr
   // The screen's slide-in (ui.css ui-in, 160 ms) ends first.
   await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => (a as CSSAnimation).animationName?.startsWith('ui-in')).map((a) => a.finished)));
   const s = await page.evaluate(() => {
-    const r = document.querySelector('.contest-board')!.getBoundingClientRect();
-    return { x: r.x, y: r.y, w: r.width, h: r.height, vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio };
+    const el = document.querySelector<HTMLElement>('.contest-board')!;
+    const [r, room] = [el.getBoundingClientRect(), el.offsetParent!.getBoundingClientRect()];
+    return { x: r.x, y: r.y, w: r.width, h: r.height, vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio, above: r.y - room.y, below: room.bottom - r.bottom };
   });
   const k = s.w / 256;
   expect(s.h, name).toBeCloseTo(192 * k, 0);
@@ -73,6 +74,8 @@ async function board(name: string, heading = true, frames: boolean | 'none' = tr
   expect(s.x, name).toBeGreaterThanOrEqual(-0.5);
   expect(s.x + s.w, name).toBeLessThanOrEqual(s.vw + 0.5);
   expect(s.y + s.h, name).toBeLessThanOrEqual(s.vh + 0.5);
+  // A screen of its own: in the middle of its room, not at the field windows' place at the bottom.
+  expect(Math.abs(s.above - s.below), name).toBeLessThanOrEqual(2);
   if (frames === true) expect(await page.locator('.contest-board .rom-frame').count(), name).toBeGreaterThan(0);
   else if (frames === false) expect(await page.locator('.contest-board .px, .contest-board .contest-canvas-boxes canvas').count(), name).toBeGreaterThan(0);
   if (heading) expect(await page.locator('.contest-heading .px, .contest-heading canvas').count(), name).toBeGreaterThan(0);
