@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { CaveLight, GlowKind } from './light-sources.ts';
 
 /**
@@ -117,7 +118,7 @@ const STRAY = 128;
 /** The heights' camera hangs this far over the target and looks as far under it. */
 const DEPTH = 512;
 /** GLSL: the built map's height at a place seen from above, from the heights' depth (`tHeights`) and the uniform of the map's middle. */
-export const heightAt = (middle: string) => /* glsl */ `float heightAt(vec2 p) {
+const heightAt = (middle: string) => /* glsl */ `float heightAt(vec2 p) {
   vec2 q = (p - ${middle}.xz) / ${SPAN.toFixed(1)};
   return ${middle}.y + ${DEPTH.toFixed(1)} * (1.0 - 2.0 * texture2D(tHeights, vec2(0.5 + q.x, 0.5 - q.y)).r);
 }`;
@@ -173,10 +174,28 @@ void main() {
   gl_FragColor = vec4(c, max(c.r, max(c.g, c.b)) * (vLamp.y - uMiddle.y));
 }`;
 
+/** The heights over the map's middle, each mixed with its neighbours: a rock's edge has no stairs of texels. */
+const SMOOTH_FRAGMENT = /* glsl */ `
+uniform highp sampler2D tHeights;
+void main() {
+  ivec2 last = textureSize(tHeights, 0) - 1;
+  float sum = 0.0;
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+    sum += texelFetch(tHeights, clamp(ivec2(gl_FragCoord.xy) + ivec2(i, j), ivec2(0), last), 0).r * float((2 - abs(i)) * (2 - abs(j)));
+  }
+  gl_FragColor = vec4(${DEPTH.toFixed(1)} * (1.0 - sum / 8.0), 0.0, 0.0, 1.0);
+}`;
+
 export class LampLight {
   /** Light (rgb) and, in alpha, the lamps' height over the middle times that light; null before the first night. */
   private light: THREE.WebGLRenderTarget | null = null;
   private heights: THREE.WebGLRenderTarget | null = null;
+  /** The heights for the cave's light (`smoothHeights`), and whether they are the last drawn. */
+  private smooth: THREE.WebGLRenderTarget | null = null;
+  private smoothed = false;
+  private readonly smoothing = new FullScreenQuad(
+    new THREE.ShaderMaterial({ vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: SMOOTH_FRAGMENT, uniforms: { tHeights: { value: null } }, depthTest: false, depthWrite: false }),
+  );
   readonly middle = new THREE.Vector3(Infinity, 0, Infinity);
   private readonly camera = new THREE.OrthographicCamera(-SPAN / 2, SPAN / 2, SPAN / 2, -SPAN / 2, 0, 2 * DEPTH);
   private readonly quads = new THREE.InstancedBufferGeometry();
@@ -211,9 +230,18 @@ export class LampLight {
     return this.light?.texture ?? null;
   }
 
-  /** The heights of the built map from above (`heightAt`). */
-  get heightMap(): THREE.Texture | null {
-    return this.heights?.depthTexture ?? null;
+  /** The heights of the built map from above, over the middle's, smooth between texels; after `update`. */
+  smoothHeights(renderer: THREE.WebGLRenderer): THREE.Texture {
+    this.smooth ??= new THREE.WebGLRenderTarget(this.size, this.size, { format: THREE.RedFormat, type: THREE.HalfFloatType, depthBuffer: false });
+    if (!this.smoothed) {
+      const before = renderer.getRenderTarget();
+      (this.smoothing.material as THREE.ShaderMaterial).uniforms.tHeights!.value = this.heights!.depthTexture;
+      renderer.setRenderTarget(this.smooth);
+      this.smoothing.render(renderer);
+      renderer.setRenderTarget(before);
+      this.smoothed = true;
+    }
+    return this.smooth.texture;
   }
 
   /** The lamps of the light-source meshes `glows` over the built chunks `ground`, around `target`. */
@@ -239,6 +267,7 @@ export class LampLight {
 
   private draw(renderer: THREE.WebGLRenderer): void {
     const { size } = this;
+    this.smoothed = false;
     this.light ??= new THREE.WebGLRenderTarget(size, size, { type: THREE.HalfFloatType, depthBuffer: false });
     this.heights ??= new THREE.WebGLRenderTarget(size, size, { magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(size, size, THREE.UnsignedIntType) });
     const lamps = this.lamps;
@@ -280,6 +309,9 @@ export class LampLight {
     this.light?.dispose();
     this.heights?.depthTexture?.dispose();
     this.heights?.dispose();
+    this.smooth?.dispose();
+    this.smoothing.material.dispose();
+    this.smoothing.dispose();
     this.quads.dispose();
     this.material.dispose();
   }

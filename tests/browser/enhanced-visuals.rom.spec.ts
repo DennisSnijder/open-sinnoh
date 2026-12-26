@@ -472,3 +472,50 @@ test('light and shade fall where and when they belong', async () => {
   expect((await at('ETERNA_CITY_GYM', 11, 24, '12:00', 'clouds')).shaded, 'only people and water move').toBeLessThan(0.05);
   expect(errors).toEqual([]);
 });
+
+/**
+ * The player's light in a cave ends softly behind a pillar, and is still held back (Snowpoint Temple): between two
+ * neighbouring pixels of one surface it hardly changes (what is left is where a rock's faces turn, 0.07 % of the pixels;
+ * shadows with hard, stepped edges came to 0.35 %); behind the pillars the ground keeps little of it.
+ */
+test("the shadows of the player's light in a cave are soft", async () => {
+  test.setTimeout(120_000);
+  await arrive('SNOWPOINT_TEMPLE_1F', 10, 8, 'down', '12:00');
+  const luma = async (config: string | null) => {
+    await look(config);
+    await page.waitForTimeout(1000); // the dark comes slowly
+    await page.screenshot({ path: `${SHOTS}/${project}-snowpoint-temple-${config ?? 'ds'}.png` });
+    return page.evaluateHandle(async () => {
+      await new Promise(requestAnimationFrame);
+      const src = document.getElementById('main-canvas') as HTMLCanvasElement;
+      const c = document.createElement('canvas');
+      [c.width, c.height] = [src.width, src.height];
+      const g = c.getContext('2d')!;
+      g.drawImage(src, 0, 0);
+      const px = g.getImageData(0, 0, c.width, c.height).data;
+      return { width: c.width, luma: Float32Array.from({ length: px.length / 4 }, (_, i) => 0.299 * px[i * 4]! + 0.587 * px[i * 4 + 1]! + 0.114 * px[i * 4 + 2]!) };
+    });
+  };
+  const [ds, lit] = [await luma(null), await luma('caves')];
+  const got = await page.evaluate(
+    ([ds, lit]) => {
+      const share = lit.luma.map((v, i) => v / ds.luma[i]!);
+      const [ground, hard] = [{ all: 0, dark: 0, bright: 0 }, { n: 0 }];
+      for (let i = 0; i + ds.width < share.length; i++) {
+        if (ds.luma[i]! < 60) continue;
+        ground.all++;
+        if (share[i]! < 0.5) ground.dark++;
+        if (share[i]! > 0.8) ground.bright++;
+        // The same surface: the DS draws the two alike.
+        for (const j of [i + 1, i + ds.width]) if (Math.abs(ds.luma[j]! - ds.luma[i]!) < 3 && Math.abs(share[j]! - share[i]!) > 0.25) hard.n++;
+      }
+      return { dark: ground.dark / ground.all, bright: ground.bright / ground.all, hard: hard.n / ground.all };
+    },
+    [ds, lit] as const,
+  );
+  console.log(`cave shadows (${project}): ${JSON.stringify(got)}`);
+  expect(got.hard, 'no hard edges').toBeLessThan(0.0015);
+  expect(got.dark, 'the pillars and walls hold the light back').toBeGreaterThan(0.15);
+  expect(got.bright, 'the pool of light').toBeGreaterThan(0.15);
+  expect(errors).toEqual([]);
+});
