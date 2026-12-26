@@ -696,8 +696,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   look-up, however many lamps there are. What counts as lit glass, and its colours, is one table (`PANE`,
   light-sources.ts); panes are found by the DS's own light mask.
 - **CINEMATIC's caves are dark but for their lights** (`scene-light.ts` `torch`): a pool of light goes with the player,
-  round, soft and stopped by rock (a short march over the lamps' height map), and the rest falls to a blue dark that still
-  shows the way. The games' caves have no lamp or lava; their own lights are the daylight painted before a way out and the
+  round, soft and stopped by rock, and the rest falls to a blue dark that still shows the way. What stops it is drawn each
+  frame as seen from the light, over the lamps' height map: for every way out, the steepest rise up to each distance
+  (`HORIZON`), which a pixel looks up. A march from each pixel would have to be as fine as the rock's edges: 16 steps left
+  stairs along every pillar's shadow. A shadow is as soft as a lamp 7 units across makes it, wider the farther it falls. The games' caves have no lamp or lava; their own lights are the daylight painted before a way out and the
   bright floor of a passage, so those light the rock around them, as do crystals and what a mod calls a lamp
   (`light-sources.ts` `caveLight`). People keep their own colours in the light, where the DS's area light paints them blue.
   A cave is rock by its records (`isCavern`): the ironworks, the Old Chateau and Spear Pillar are none. A cave that needs
