@@ -116,7 +116,14 @@ const CHECKS: Record<string, (name: string) => Promise<void>> = {
     await page.waitForSelector('.ug-trap .ug-trap-canvas', { timeout: 20_000 });
     await lit(name);
     await expect.poll(async () => (await canvasStats(page, '.ug-trap .ug-trap-canvas')).colours, { timeout: 20_000 }).toBeGreaterThan(3);
-    expect(await page.locator('.ug-trap.is-dim').count(), `${name}: dimmed`).toBe(1);
+    // The field is dimmed by 4/16 from edge to edge, on a phone too.
+    const dim = await page.evaluate(() => {
+      const c = document.getElementById('overlay-canvas') as HTMLCanvasElement;
+      const rect = (e: Element) => (({ left, top, right, bottom }) => [left, top, right, bottom].map(Math.round))(e.getBoundingClientRect());
+      return { corners: [[c.width - 1, 0], [c.width - 1, c.height - 1], [0, c.height - 1]].map(([x, y]) => [...c.getContext('2d')!.getImageData(x!, y!, 1, 1).data]), overlay: rect(c), field: rect(document.getElementById('main-canvas')!) };
+    });
+    expect(dim.corners, `${name}: dimmed`).toEqual(Array(3).fill([0, 0, 0, 64]));
+    expect(dim.overlay, name).toEqual(dim.field);
     expect(await emotes(), `${name}: the '!'`).toEqual(['platinum:FIELD_EFFECT_UG_EMOTE_EXCLAMATION']);
   },
   async 'trap-ok'(name) {
