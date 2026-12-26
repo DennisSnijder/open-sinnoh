@@ -594,6 +594,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Light view space is the camera's.** Normals turn into the DS's view space (camera looking down -Z, a
   camera-facing normal is +Z) with `viewToWorld`, taken from a three.js camera: `lookAt` on a plain
   Object3D points +Z at the target, which mirrored x and z and lit the walls facing away from the sun.
+  The colours are baked, so the Distortion World's turning camera bakes them again in every frame of a turn, as the DS lights
+  each frame: 0.5 to 0.8 ms on a Mac, 3 to 5 ms slowed down six times, for the few ticks a turn takes.
 - **Billboards take the area light too.** Map objects and the billboard field effects (grass, ripples,
   dust, smoke, reflections) use the template's global material colours on a camera-facing quad that
   enables light 0, so they get one colour per template (`billboardLight`) that modulates the texture.

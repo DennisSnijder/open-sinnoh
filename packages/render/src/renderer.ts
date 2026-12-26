@@ -460,12 +460,13 @@ class Field implements FieldRenderer {
 
   /**
    * The clock's effects on the scene: the area light template (switched, not blended, when the clock
-   * passes a template's end: every lit mesh is relit) and the shadow look.
+   * passes a template's end: every lit mesh is relit) and the shadow look. The lights turn with the Distortion
+   * World's camera, so its turns relight too.
    */
   private updateClock(view: FieldView): void {
     const light = need(this.reg.lights, this.area!.light, 'light');
     const { template, index } = lightAt(light, view.clock.seconds);
-    const key = `${light.id}#${index}`;
+    const key = `${light.id}#${index}${view.distortion ? `@${this.fieldCamera!.angle.join()}` : ''}`;
     if (key !== this.lightKey) {
       const relit = this.lightKey !== '';
       this.lightKey = key;
