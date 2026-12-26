@@ -11,15 +11,16 @@ import { AssetCache, disposeGeometries, disposeTree } from './assets.ts';
 import { Chunks } from './chunks.ts';
 import { billboardMatrix, faceCameraNodes, nodeBillboard } from './billboard.ts';
 import { actorsFogged, Composite, topDepth } from './composite.ts';
-import { angledPitch, type EnhancedConfig, enhancedVisuals, lightsLamps, needsPost } from './enhanced/config.ts';
-import { placeCutaway } from './cutaway.ts';
+import { angledPitch, type EnhancedConfig, enhancedVisuals, FOV_SCALE, lightsLamps, needsPost } from './enhanced/config.ts';
+import { CutawayView, placeCutaway } from './cutaway.ts';
 import type { EnhancedPipeline } from './enhanced/pipeline.ts';
-import { placeOf, underSky, type Place } from './enhanced/place.ts';
+import { isCavern, placeOf, underSky, type Place } from './enhanced/place.ts';
 import { FieldEffects } from './effects.ts';
 import { FeatureModels } from './gyms/index.ts';
 import { DISTORTION_FOG, DistortionProps, DistortionSky, distortionCamera } from './distortion/index.ts';
 import { cameraOffset, DEG, groundReach, viewToWorld } from './camera.ts';
 import { CameraRegions } from './camera-regions.ts';
+import { CameraRise, RISE_REACH } from './camera-rise.ts';
 import { keepInBounds } from './camera-bounds.ts';
 import { allowedView, emptyPart, groundAt, photoAim, PHOTO_LIMITS, photoMode, type Lens, type PhotoMode, type PhotoView, type Ray } from './photo.ts';
 import { showsLand } from './photo-land.ts';
@@ -134,6 +135,7 @@ class Field implements FieldRenderer {
   /** Texture animations by model (`Model.animations`). */
   readonly modelAnimations = new Map<Id, TextureAnimation[]>();
   private readonly composite = new Composite();
+  private readonly cutawayView = new CutawayView();
   private readonly weather: WeatherOverlay;
   private readonly effects: FieldEffects;
   /** Models the map's dynamic features place (gyms/). */
@@ -162,6 +164,7 @@ class Field implements FieldRenderer {
   fieldCamera: CameraRecord | null = null;
   private readonly cameraRegions = new CameraRegions();
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly cameraRise = new CameraRise();
   private aspect = DS_ASPECT;
   /** The view's height in DS px (192 when the DS view just fits; more when zoomed out or on a narrow screen). */
   private viewHeight = 192;
@@ -341,10 +344,11 @@ class Field implements FieldRenderer {
 
   /**
    * The light sources in the scene: the built chunks' and those of the objects drawn as models; where there is no sky, only
-   * those a model calls so itself (a cave's `dun_light` is none). The same list while they stay.
+   * those a model calls so itself (a cave's `dun_light` is none), and in a dark cavern what lights it (light-sources.ts
+   * `caveLight`). The same list while they stay.
    */
-  private lightSources(place: Place): readonly THREE.Mesh[] {
-    const all = [...this.chunks.glowList(), ...this.actors.glows()].filter((m) => underSky(place) || m.userData.said);
+  private lightSources(place: Place, cavern: boolean): readonly THREE.Mesh[] {
+    const all = [...this.chunks.glowList(), ...this.actors.glows()].filter((m) => m.userData.said || (cavern ? m.userData.cave : underSky(place) && m.userData.glow));
     if (all.length !== this.lights.length || all.some((m, i) => m !== this.lights[i])) this.lights = all;
     return this.lights;
   }
@@ -437,7 +441,7 @@ class Field implements FieldRenderer {
     }
     this.reach = this.baseReach;
     // The night's lights read the chunks' light sources, found only while a config is on: build the chunks again.
-    if (lightsLamps(config) && !lightsLamps(before)) this.chunks.clear();
+    if ((lightsLamps(config) && !lightsLamps(before)) || (config?.caves && !before?.caves)) this.chunks.clear();
     if (!config) {
       this.enhanced?.dispose();
       this.enhanced = null;
@@ -488,6 +492,23 @@ class Field implements FieldRenderer {
     return viewToWorld(this.fieldCamera!);
   }
 
+  /** The built chunk over a tile, null while it builds, undefined where there is none. */
+  private readonly chunkAt = (x: number, z: number): THREE.Group | null | undefined => {
+    const cell = this.grid!.chunkAt(x, z)?.cell;
+    return cell === undefined ? undefined : (this.chunks.byCell.get(cell)?.group ?? null);
+  };
+
+  /** The angled camera's pitch: its low one, or nearer the DS's where the place asks for it (camera-rise.ts). A camera region's angle is its author's. */
+  private angledPitch(view: FieldView, alpha: number): number {
+    const ds = this.cameraRecord!.angle[0];
+    const low = angledPitch(ds);
+    // The place is looked at with the zone's own camera, so a blend to a region's does not work it out anew each frame.
+    const { angle: [own], distance } = this.fieldCamera!;
+    const place = { grid: this.grid!, chunkAt: this.chunkAt, lens: { low: -angledPitch(own), ds: -own, distance: distance / FOV_SCALE } };
+    const rise = this.cameraRise.at(new THREE.Vector3(...view.camera.cur), this.state.tick, alpha, view.loads, place) * (1 - this.cameraRegions.share);
+    return low + (ds - low) * rise;
+  }
+
   private placeCamera(target: THREE.Vector3, zoom = 0): void {
     const rec = this.cameraRecord!;
     cameraOffset(rec, this.camera.position, zoom).add(target);
@@ -513,11 +534,7 @@ class Field implements FieldRenderer {
     mode.view ??= own;
     const checked = JSON.stringify([mode.view, lens, about, this.stats.chunkBuilds]);
     if (checked !== this.photoChecked) {
-      const chunkAt = (x: number, z: number) => {
-        const cell = this.grid!.chunkAt(x, z)?.cell;
-        return cell === undefined ? undefined : (this.chunks.byCell.get(cell)?.group ?? null);
-      };
-      const land = ({ from, along }: Ray) => showsLand({ from: [from[0] + about.x, from[1] + about.y, from[2] + about.z], along }, about.y, lens.far, chunkAt);
+      const land = ({ from, along }: Ray) => showsLand({ from: [from[0] + about.x, from[1] + about.y, from[2] + about.z], along }, about.y, lens.far, this.chunkAt);
       const limits = underSky(place) ? PHOTO_LIMITS.outside : PHOTO_LIMITS.inside;
       const ground = { lens, land, ...limits };
       // A platform in the open (Spear Pillar) has a backdrop where its land ends.
@@ -693,9 +710,14 @@ class Field implements FieldRenderer {
     const enhanced = dw || view.viewCamera ? null : this.enhanced;
     const weather = need(this.reg.weathers, view.weather, 'weather');
     const place = placeOf(zone, need(this.reg.lights, this.area!.light, 'light'), weather);
+    const dsPitch = this.cameraRecord!.angle[0];
+    let pitch = dsPitch;
+    // Under the DS's circle of dark a cave stays the DS's, until Flash opens it.
+    const lit = !!this.enhancedConfig?.caves && isCavern(zone, place) && (!view.darkness || !!view.darkness.opening);
     if (enhanced) {
       const velocity = new THREE.Vector3(...view.camera.cur).sub(new THREE.Vector3(...view.camera.prev));
-      const r = enhanced.placeCamera(this.camera, this.cameraRecord!, aim, velocity, this.dsFov, view.cameraDistance ?? 0, place);
+      pitch = this.angledPitch(view, alpha);
+      const r = enhanced.placeCamera(this.camera, this.cameraRecord!, pitch, aim, velocity, this.dsFov, view.cameraDistance ?? 0, place);
       // Back to the DS camera (a cave, a building, the switch off): its own projection and far plane again.
       if (!r && this.enhancedCamera) {
         this.camera.far = this.cameraRecord!.far;
@@ -703,7 +725,7 @@ class Field implements FieldRenderer {
       }
       this.enhancedCamera = !!r;
       const b = this.baseReach;
-      this.reach = r ? { minX: Math.min(b.minX, r.minX), maxX: Math.max(b.maxX, r.maxX), minZ: Math.min(b.minZ, r.minZ), maxZ: Math.max(b.maxZ, r.maxZ) } : b;
+      this.reach = r ? { minX: Math.min(b.minX, r.minX), maxX: Math.max(b.maxX, r.maxX), minZ: Math.min(b.minZ, r.minZ), maxZ: Math.max(b.maxZ, r.maxZ, RISE_REACH) } : b;
     }
     const photo = dw || view.viewCamera ? null : photoMode();
     if (photo) this.placePhoto(photo, aim, target, place);
@@ -713,8 +735,7 @@ class Field implements FieldRenderer {
       this.applyProjection();
     }
     this.photo = !!photo;
-    const dsPitch = this.cameraRecord!.angle[0];
-    setBedShift(photo ? photo.view!.tilt : enhanced && this.enhancedCamera ? angledPitch(dsPitch) : dsPitch, dsPitch, photo?.view!.turn);
+    setBedShift(photo ? photo.view!.tilt : this.enhancedCamera ? pitch : dsPitch, dsPitch, photo?.view!.turn);
     if (view.cameraFov) this.magnify(view.cameraFov.prev + (view.cameraFov.cur - view.cameraFov.prev) * alpha);
     this.stats.actors = this.actors.draw(view, alpha);
     if (enhanced) enhanced.castShadows(this.scene, this.actors.casters(), view.clock.seconds, place, this.weather.overGround().fair, (x, z, y) => this.grid!.heightAt(x, z, y));
@@ -748,10 +769,12 @@ class Field implements FieldRenderer {
     // The 3D field into colour + polygon ID/fog flag + depth, then edge marking and fog to the screen,
     // then the 2D layers (weather, darkness). The app draws the world's fade over the field and the boxes on it.
     for (const c of this.chunks.byCell.values()) if (c.group) c.group.visible = !this.debug.spritesOnly;
-    this.composite.clear(this.renderer);
     // The angled camera cuts away what stands between it and the player (cutaway.ts), for this render only.
     const player = this.enhancedCamera && !photo && this.actors.player?.visible ? this.actors.player : null;
-    placeCutaway(this.camera, player, this.composite.target.width, this.composite.target.height, this.dsPixel);
+    const { width, height } = this.composite.target;
+    placeCutaway(this.camera, player, width, height, this.dsPixel);
+    if (player) this.cutawayView.draw(this.renderer, this.scene, this.camera as THREE.PerspectiveCamera, width, height);
+    this.composite.clear(this.renderer);
     this.renderer.render(this.scene, this.camera);
     placeCutaway(this.camera, null, 0, 0, 1);
     // Enhanced post: the composite goes to the pipeline's buffer, which draws it to the screen with its effects.
@@ -778,16 +801,19 @@ class Field implements FieldRenderer {
         seconds: view.clock.seconds,
         mapType: zone.mapType,
         place,
+        cavern: lit,
+        actorLight: this.billboardColor,
         weather: this.weather.overGround(),
         fog: !!fog,
         player: player ? lerp3(player.prev, player.cur, alpha) : null,
         target: aim,
-        glows: lightsLamps(this.enhancedConfig) ? this.lightSources(place) : [],
+        glows: lightsLamps(this.enhancedConfig) ? this.lightSources(place, lit) : [],
         ground: this.chunks.ground(),
+        picture: this.composite.target.textures[0]!,
         field: this.composite.target.textures[1]!,
       });
     }
-    if (this.weather.active() && this.debug.weather) this.weather.draw(this.renderer, !post?.lightsWoods(place));
+    if (this.weather.active() && this.debug.weather) this.weather.draw(this.renderer, !post?.lightsWoods(place), post?.cave);
     if (view.storyScene?.kind === 'spear-field' && view.storyScene.brightness !== 0) {
       const white = view.storyScene.brightness > 0;
       this.drawFade(white ? 0xffffff : 0x000000, this.storyFlash.fade(white ? 'white' : 'black', Math.abs(view.storyScene.brightness) / 16));
@@ -819,7 +845,7 @@ class Field implements FieldRenderer {
     s.textures = this.renderer.info.memory.textures;
     s.cachedModels = this.assets.sizes().models;
     s.enhanced = this.enhanced ? this.enhancedConfig : null;
-    s.enhancedFrame = enhanced ? { angled: this.enhancedCamera, lamps: this.enhancedConfig!.lamps ? this.lightSources(place).length : 0, quality: enhanced.quality } : null;
+    s.enhancedFrame = enhanced ? { angled: this.enhancedCamera, lamps: this.enhancedConfig!.lamps ? this.lightSources(place, lit).length : 0, quality: enhanced.quality } : null;
   }
 
   /** Draws a scene in place of the whole field (the ships, Spear Pillar's, the Distortion World's warp), without fog. */
@@ -893,6 +919,7 @@ class Field implements FieldRenderer {
     this.dwWarp.dispose();
     this.stories.dispose();
     this.composite.dispose();
+    this.cutawayView.dispose();
     this.enhanced?.dispose();
     this.weather.dispose();
     this.dwSky?.dispose();

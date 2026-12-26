@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Light, Weather, Zone } from '@opensinnoh/contracts';
 import { easeSteps, ENHANCED_OFF, ENHANCED_PRESETS, enhancedVisuals, parseEnhanced, setEnhancedVisuals, visualStyleConfig } from './config.ts';
-import { glowKind } from './light-sources.ts';
-import { placeOf } from './place.ts';
+import { caveLight, glowKind } from './light-sources.ts';
+import { isCavern, placeOf } from './place.ts';
 import { feetOnGround, footings } from '../billboard.ts';
 import { fallAt, fallByLamps, lay, shows } from './cast-shadows.ts';
 import { lampsOf } from './lamp-light.ts';
@@ -52,6 +52,11 @@ describe('the Options visual style', () => {
     // A phone never drew the mirror: its first stage is the blur.
     expect(easeSteps('cinematic', true)).toBe(3);
     expect(visualStyleConfig('cinematic', false, true, 1)).toMatchObject({ dof: false, ao: true });
+    // A cave's dark and a battle's light go last, and only Cinematic has them.
+    expect([0, 1, 2, 3].map((n) => visualStyleConfig('cinematic', false, true, n)!.battles)).toEqual([true, true, true, false]);
+    expect(visualStyleConfig('subtle', false, false)!.battles).toBe(false);
+    expect([0, 1, 2, 3].map((n) => visualStyleConfig('cinematic', false, true, n)!.caves)).toEqual([true, true, true, false]);
+    expect(visualStyleConfig('subtle', false, false)!.caves).toBe(false);
     // Stages that take nothing from a style are none.
     expect(easeSteps('subtle', false)).toBe(2);
     expect(easeSteps('subtle', true)).toBe(1);
@@ -83,6 +88,14 @@ describe('the kind of place', () => {
     expect(place('cave', { hours: true, escapeRope: true, battle: 'hgss:BATTLE_BG_FOREST' })).toBe('woods');
     expect(place('cave', { hours: true, battle: 'platinum:BACKGROUND_FOREST' })).toBe('open'); // a lake in the trees
     expect(place('cave', { escapeRope: true, battle: 'platinum:BACKGROUND_CAVE_1' })).toBe('cave');
+  });
+
+  it('knows a cave of rock from the other maps without a sky', () => {
+    const zone = (mapType: Zone['mapType'], battleBackground: string) => ({ mapType, battleBackground }) as Zone;
+    expect(isCavern(zone('cave', 'platinum:BACKGROUND_CAVE_2'), 'cave')).toBe(true);
+    expect(isCavern(zone('cave', 'platinum:BACKGROUND_INDOORS_1'), 'cave')).toBe(false); // the Old Chateau
+    expect(isCavern(zone('outdoors', 'platinum:BACKGROUND_CAVE_1'), 'cave')).toBe(false); // Spear Pillar
+    expect(isCavern(zone('cave', 'platinum:BACKGROUND_CAVE_1'), 'open')).toBe(false);
   });
 });
 
@@ -146,6 +159,27 @@ describe('light sources', () => {
   it('takes what a model says a material is before its name', () => {
     expect(glowKind('fire', 'fire.png', 0, 'lamp')).toBe('lamp');
     expect(glowKind('lamp03', '', 0b0100, 'window')).toBe('window');
+  });
+});
+
+describe("a cave's own lights", () => {
+  it('finds the ways out, the passages and the crystals', () => {
+    for (const [material, texture] of [['dun_light_lm2', 'dun_light'], ['dun01', 'dun_light'], ['chole_light', ''], ['light', '']] as const) expect(caveLight(material, texture), material).toBe('daylight');
+    expect(caveLight('ent_lm1', 'dun_ent2')).toBe('passage');
+    expect(caveLight('crystal', 'crystal')).toBe('crystal');
+    for (const name of ['dun_wall', 'lightstone', 'fice_a']) expect(caveLight(name, name), name).toBeNull();
+  });
+
+  it('light the ground around them, whatever their material is by night', () => {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(16, 16).rotateX(-Math.PI / 2));
+    Object.assign(mesh.userData, { glow: 'lamp', cave: 'daylight' });
+    const [light, ...more] = lampsOf(mesh, new THREE.Color(1, 1, 1));
+    expect(more).toEqual([]);
+    expect(light!.at.y).toBeGreaterThan(0);
+    // Daylight is not warm, and a mod's own lamp stays its lamp.
+    expect(light!.color.b).toBeGreaterThan(light!.color.r);
+    mesh.userData.said = true;
+    expect(lampsOf(mesh, new THREE.Color(1, 1, 1))[0]!.color.b).toBeLessThan(light!.color.b);
   });
 });
 

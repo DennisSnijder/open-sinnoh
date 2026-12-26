@@ -8,12 +8,14 @@
 import { isShiny } from '@opensinnoh/core';
 import type { AssetSource, BattleSetup, BattleView } from '@opensinnoh/contracts';
 import type { Game } from '@opensinnoh/game';
+import { enhancedVisuals, placeOf, type EnhancedConfig } from '@opensinnoh/render';
 import type { Layout, Rect } from '../layout.ts';
 import type { PixelFont } from '../ui/pixel-font.ts';
 import type { CardStrings } from './strings.ts';
 import { BattleCard } from './card.ts';
 import { cutInEnded } from './cut-ins.ts';
 import { LessonHand } from './hand.ts';
+import { battleLight, type BattleLight } from './light.ts';
 import { BattleScene, SCENE } from './scene.ts';
 import './battle.css';
 
@@ -24,6 +26,14 @@ import './battle.css';
  */
 /** Ticks the field takes to come back out of black after a battle that filled the view. */
 const RETURN_TICKS = 8;
+
+/** The light where and when the player stands. */
+function lightOf({ registries: reg, world }: Game, { background }: BattleSetup): BattleLight {
+  const v = world.view();
+  const zone = reg.zones.get(v.zone)!;
+  const weather = reg.weathers.get(v.weather)!;
+  return battleLight({ zone, place: placeOf(zone, reg.lights.get(reg.areas.get(v.area)!.light)!, weather), weather, hour: v.clock.seconds / 3600, background });
+}
 
 export interface BattleUi {
   /** True while the battle scene covers the whole field (skip the field render). Asked before the field renders. */
@@ -137,10 +147,15 @@ export function mountBattle(deps: {
   const view = (): BattleView | null => deps.game().battle?.view() ?? null;
   /** The battle whose art `scene.preload` is loading. */
   let preloaded: BattleSetup | null = null;
+  /** The visual style the battle on screen is lit for. */
+  let look: EnhancedConfig | null = null;
   /** From the battle's first view: its art and every Pokémon that can come out (both parties). */
   const preload = (v: BattleView) => {
     const game = deps.game();
     const setup = game.battleSetup();
+    const visuals = enhancedVisuals();
+    if (setup && (setup !== preloaded || visuals !== look)) scene.setLight(visuals?.battles ? lightOf(game, setup) : null);
+    look = visuals;
     if (!setup || setup === preloaded) return;
     preloaded = setup;
     const reg = game.registries;

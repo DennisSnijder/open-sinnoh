@@ -553,9 +553,13 @@ export class WeatherOverlay {
   }
 
   /** The 2D layers over the field: the BG layer in front of it, the particles, the flash and the dark circle. */
-  /** `shade` false leaves the leaves' shade out (a layer that follows the field): the enhanced visuals light the woods. */
-  draw(renderer: THREE.WebGLRenderer, shade = true): void {
+  /**
+   * `shade` false leaves the leaves' shade out (a layer that follows the field): the enhanced visuals light the woods.
+   * `cave` (0..1) thins the layer over a cave they darken: a fog no light reaches is not white.
+   */
+  draw(renderer: THREE.WebGLRenderer, shade = true, cave = 0): void {
     const visible = this.layer.visible;
+    this.layerUniforms.uAlpha.value *= 1 - 0.7 * cave;
     if (!shade && this.fades.shown.some((s) => s.weather.layer?.follow)) this.layer.visible = false;
     renderer.render(this.scene, this.camera);
     this.layer.visible = visible;

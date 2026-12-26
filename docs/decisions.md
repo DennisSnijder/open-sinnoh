@@ -695,6 +695,14 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   built chunks, so walls stop it; the map is drawn again only when the chunks or the place change. A frame pays one
   look-up, however many lamps there are. What counts as lit glass, and its colours, is one table (`PANE`,
   light-sources.ts); panes are found by the DS's own light mask.
+- **CINEMATIC's caves are dark but for their lights** (`scene-light.ts` `torch`): a pool of light goes with the player,
+  round, soft and stopped by rock (a short march over the lamps' height map), and the rest falls to a blue dark that still
+  shows the way. The games' caves have no lamp or lava; their own lights are the daylight painted before a way out and the
+  bright floor of a passage, so those light the rock around them, as do crystals and what a mod calls a lamp
+  (`light-sources.ts` `caveLight`). People keep their own colours in the light, where the DS's area light paints them blue.
+  A cave is rock by its records (`isCavern`): the ironworks, the Old Chateau and Spear Pillar are none. A cave that needs
+  Flash keeps the DS's circle and its light until Flash opens it. The specks show only over drawn rock, brightest near the
+  player. A cave's fog is dark with it, and its white layer thinner. The last quality step drops it all.
 - **Woods trade the DS's leaf layer for light on the ground**, and their white fog for green by day and blue by night: the
   layer is a flat picture made for the DS camera, and the angled camera sees far enough for the white to look pale.
 - **Water is known by its material name** (`water.ts`), which the field's second target carries. The mirror is the picture
@@ -731,6 +739,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   bloomed Jubilife's pale fountain) and the golden-hour shafts are a
   fan from the sun's side, not a radial scatter of the frame's bright pixels. A top-down view has no sky to scatter
   from: the scatter washed beaches out to white and dragged lit windows and white roofs into streaks.
+- **The angled camera rises where the low angle would show mostly trees and roofs** (`camera-rise.ts`), towards the DS's
+  angle and never past it. How far follows from the place alone: for each tile, how much of the ground around it (and of
+  the player) the DS's angle shows and the low one hides, from the built chunks' own heights; the camera takes the mean
+  over the tiles around it and follows it softly by the game's ticks. A rule with an on and an off switch would have
+  gone up and down at every gap in a row of trees, and one on the clock or the frames would have drawn a replay differently
+  each time. A camera region's angle is its author's and stays; with reduced motion the camera stays low. The simulation knows nothing of it.
 - **The angled camera cuts away what hides the player** (`cutaway.ts`): it looks down less steeply than the DS
   camera, so canopies and roofs south of the player cover it. Map and prop pixels nearer the camera than the player's
   sprite, inside a circle around it on screen, are discarded: one shared uniform and one test in shaders that
@@ -739,8 +753,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   DS's translucency rules. The hole is edge-marked like any polygon edge. The DS camera never sets it.
   The ground has nothing under it, so the hole starts at the depth the sprite is drawn at (over a stair's landing,
   `slopeDepthLift`) and from the ground the player sank into, not from its sunk feet: both cut the ground at the feet to
-  black. A cliff that hides the player (a few tiles: Routes 206, 208 and 211, north of Mt. Coronet) is hollow too, and
-  still shows it.
+  black. A cliff is a shell: past its face there is no ground, and a hole in it showed the void around the player (Routes
+  206, 208 and 211, north of Mt. Coronet, Johto's Route 47). So the hole alone is drawn first, with everything nearer cut,
+  and a pixel that is empty there keeps the rock: the player's own shape shows, and the rock around it stays. The
+  first draw covers only the hole's square, so few chunks are in it.
 - **The glints' sheets are turned noise:** value noise is a square grid, so sheets cut from it ended in straight edges
   along the screen. The lookup is turned and two sizes of the noise are mixed (`GLINT_SHEET`), from the same one texel.
 - **Phones take a cheaper post chain** (`lowPower`, a coarse pointer): the bloom at a quarter of the pixels, half the
@@ -872,6 +888,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   answer once per card shown.
 - **Layout:** a framed window over the dimmed field on big landscape views, full screen on phones; scene
   and card composed at the largest whole-pixel scale.
+- **Past the DS's screen a battle's pictures go on by a few rules** (`battle/wide.ts`), not one per move; the DS-sized middle
+  and the window stay as on the DS. Rows go on to and fro (the sky above, the ground beside and under the textbox), columns
+  repeat or go on mirrored, rays go on in the colour each has at the picture's edge, a veil (sand, haze) repeats on every
+  side, and a shake scrolls the layer instead of moving the drawing. What each of the moves' 49 backgrounds is, a table says.
 - **Portrait battles are a stage over a command deck** (`battle/stage.ts`), not the DS's 4:3 frame: the deck (27 % of
   the view) holds the textbox and the command card in turn, the stage fills the rest, the foe stands higher and both
   sides draw bigger, their healthboxes at the view's edges. The backdrop's rows stretch by a whole scale of their own,
@@ -890,6 +910,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   `ScaleBattlerSprite` measure from it.
 - **The acting Pokémon and its healthbox bob in singles too, and stand still under `prefers-reduced-motion`:** the bob
   only decorates a prompt that is already on screen.
+- **CINEMATIC lights a battle by where it was met** (`battle/light.ts`): the place, the hour and the weather give one light,
+  as in the field. It is on the art, not over the picture: the backdrop, the platforms and each Pokémon and trainer are lit
+  once at the art's own size, the edge that faces the light brighter in its own colour, and the battle draws those where the
+  DS's look draws the ROM's. So everything a battle does afterwards (a move's fades, flashes and particles, the
+  healthboxes, the text) keeps its colours and time, and a frame pays one more fill, the shade over the backdrop. By day the
+  light only takes away: the art is at full green and white already. Weather a move brings is the move's, and changes nothing.
 - **Entrances and party rows are headless steppers** (`PokemonAnimPlayer`, `PartyGauge` in packages/battle): a tick each a
   game frame, a plain view out. The player takes a record's `PokemonSpriteAnim` and nothing of the battle, so any screen
   that shows a Pokémon can run it. The importer writes the frame tables' loops out, so a player only walks rows.
