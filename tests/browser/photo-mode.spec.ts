@@ -42,6 +42,7 @@ function png(bytes: Buffer): { chunks: string[]; width: number; height: number }
 }
 
 test('opens, moves, takes a photo and closes; the game is as it was', async ({ page }, info) => {
+  test.skip(inWebKit(page) && info.project.name === 'phone', 'the mouse wheel');
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await toField(page);
@@ -95,7 +96,8 @@ test('opens, moves, takes a photo and closes; the game is as it was', async ({ p
   await expect.poll(() => view(page)).toEqual(start);
   await page.keyboard.press('Escape');
   await expect(photo(page)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Photo mode', exact: true })).toBeFocused();
+  // Safari gives a clicked button no focus to come back to.
+  if (!inWebKit(page)) await expect(page.getByRole('button', { name: 'Photo mode', exact: true })).toBeFocused();
   await expect.poll(() => enhanced(page)).toBeNull();
   expect(await page.evaluate(() => localStorage.getItem('lantern-nds:visual-style'))).toBeNull();
   // The world goes on from there, and no key pressed in photo mode reached it.
