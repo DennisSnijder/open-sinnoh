@@ -355,6 +355,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Safari drops a write begun as its page goes away**, committed or not (Chromium keeps it), and keeps localStorage. So on
   `pagehide` the point is also left in localStorage (`opensinnoh:suspend-left:<slot>`), and the next start moves it to the
   suspend slot before the title reads the save, unless the slot holds a newer one.
+- **Safari cancels a page's loads at `beforeunload`,** and the page runs on until the next one answers. What fails then is
+  held back for five seconds (`leaving.ts`): no crash screen, no report, and no crash counted against the kept place.
+- **Installed mods are stored as bytes, not Blobs,** which Safari's private windows refuse; older installs' Blobs are read.
 - **An iPhone's Home Screen app has its own storage.** The hint to install shows on the ROM page only, before a ROM is
   picked, and says to install first; later it would send the player away from the game and save just made.
 - **The screen is held on during an import:** a phone that locks itself stops the worker.
