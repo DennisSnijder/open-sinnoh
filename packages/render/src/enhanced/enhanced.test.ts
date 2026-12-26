@@ -106,6 +106,9 @@ describe('enhanced visuals by the hour', () => {
   it('grades neutrally when grading and the sun are off', () => {
     expect(gradeAt(18, false, false)).toMatchObject({ gain: [1, 1, 1], saturation: 1, vignette: 0, sunsetAmount: 0 });
     expect(gradeAt(22, true, false).gain[2]).toBeGreaterThan(1);
+    // Midday adds nothing to the DS's full greens and calms them; the night has none to calm.
+    expect(gradeAt(12, true, false)).toMatchObject({ exposure: 1, saturation: 1, calm: 1 });
+    expect(gradeAt(23, true, false).calm).toBe(0);
   });
 });
 
