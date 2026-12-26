@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { SUPPORTED_ROMS } from '@opensinnoh/nds';
 import { blankFlash, dsv, midGame, otherGame } from '../fixtures/cart-save.ts';
 import { romSha1 } from '../rom.ts';
+import { fileChooser } from './engine.ts';
 import { fastTitle } from './intro.ts';
 import { resetRomDevice, romContext } from './rom-context.ts';
 import { hasSave, sheetIn } from './save.ts';
@@ -25,7 +26,7 @@ async function toMenu(page: Page): Promise<void> {
 }
 
 async function pick(page: Page, name: string, bytes: Uint8Array): Promise<void> {
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), board(page).locator('[data-setting="importSave"] .options-value').click()]);
+  const [chooser] = await Promise.all([fileChooser(page), board(page).locator('[data-setting="importSave"] .options-value').click()]);
   await chooser.setFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) });
 }
 

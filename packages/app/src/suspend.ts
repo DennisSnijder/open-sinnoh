@@ -22,6 +22,8 @@ const KEY = 'lantern-nds:suspend'; // pre-rename name, kept: players' stored dat
 const IDLE_EVERY = 90;
 /** Ticks between two points written while playing, and how long a game must run after a crash to count as sound: a minute. */
 const MINUTE = 1800;
+/** With the slot after it: the point of a page that went away while it showed (`leave`), until the next start. */
+const LEFT_KEY = 'opensinnoh:suspend-left:';
 /** Set by a crash, cleared once the game has run for a MINUTE. */
 const CRASHED_KEY = 'lantern-nds:suspend-crashed';
 /** Set while the point loads: still there at the next start, the tab was gone before the game's first idle moment. */
@@ -94,6 +96,11 @@ export function createSuspend(deps: SuspendDeps) {
   };
   /** The game now when the field can be saved, else the last idle moment, or null. */
   const moment = (): SaveEnvelope | null => (deps.game().canSave() ? deps.game().save() : idle);
+  const leftKey = LEFT_KEY + deps.slot;
+  const forgetLeft = (): void => {
+    // A storage that refuses has nothing left in it.
+    if (readStored(leftKey) !== null) localStorage.removeItem(leftKey);
+  };
   return {
     /** Once a field tick, after it: keeps the last idle moment fresh. Resolves once a due point is written (most ticks: null). */
     tick(): Promise<void> | null {
@@ -109,7 +116,7 @@ export function createSuspend(deps: SuspendDeps) {
     },
     /** The last idle moment as JSON, or null. */
     place: (): string | null => idle && JSON.stringify(idle),
-    /** The page hides or goes away: the suspend point is written, when it is on in Options. */
+    /** The page hides: the suspend point is written, when it is on in Options. */
     async hide(): Promise<void> {
       doneLoading();
       const point = deps.on() && !over ? moment() : null;
@@ -125,6 +132,26 @@ export function createSuspend(deps: SuspendDeps) {
       const point = own && deps.on() && !over ? moment() : null;
       over = true;
       if (point) await write(point);
+    },
+    /**
+     * The page goes away while it shows (reloaded, closed, sent to another page). Safari drops an IndexedDB write that
+     * starts now, so the point goes to localStorage, which has it before this returns; the next start puts it in the slot.
+     */
+    leave(): void {
+      doneLoading();
+      const point = deps.on() && !over ? moment() : null;
+      if (!point) return;
+      deps.check(point);
+      const refused = store(leftKey, JSON.stringify(point));
+      if (refused) throw new Error(refused);
+    },
+    /** At a start, before the slot is read: the point a page left goes in, unless the one there is newer (another tab's). */
+    async arrive(): Promise<void> {
+      const left = readStored(leftKey);
+      if (left === null) return;
+      const point = await deps.store.get(deps.slot);
+      if (point === undefined || pointWins(left, point)) await deps.store.put(deps.slot, JSON.parse(left) as SaveEnvelope);
+      forgetLeft();
     },
     /**
      * The game is sound but the player must reload to go on (a stale build, lost graphics): the point is written whatever
@@ -161,6 +188,7 @@ export function createSuspend(deps: SuspendDeps) {
       idle = from;
       since = IDLE_EVERY;
       played = wroteAt = 0;
+      forgetLeft();
       stored = point ? from : null;
       loading = point;
       if (point) mark(LOADING_KEY, true);

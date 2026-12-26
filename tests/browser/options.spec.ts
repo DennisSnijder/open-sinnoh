@@ -7,6 +7,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { fileChooser, inWebKit } from './engine.ts';
 import { fastOpening, fastTitle, skipSetup } from './intro.ts';
 import { saveGame } from './save.ts';
 
@@ -119,10 +120,11 @@ test('the title and the game open the same Options screen: five sections, the sa
   expect(game.tabs).toEqual(SECTIONS);
   expect(Object.fromEntries(Object.entries(game.rows).map(([k, v]) => [k, v.map(([id]) => id)]))).toEqual(Object.fromEntries(Object.entries(title.rows).map(([k, v]) => [k, v.map(([id]) => id)])));
   expect(muted(game)).toEqual([]);
-  // The phone rows are listed where the device has the feature: haptics and keep-screen-on in Chromium, the touch controls' size and opacity on a touch screen, where the group comes first.
+  // The phone rows are listed where the device has the feature: haptics (not in Safari), fullscreen (not on an iPhone) and keep-screen-on, the touch controls' size and opacity on a touch screen, where the group comes first.
   const phone = info.project.name === 'phone';
   const touch = ['controlSize', 'controlOpacity'];
-  expect(title.rows.device!.map(([id]) => id)).toEqual([...(phone ? [...touch, 'haptics', 'keepAwake'] : []), 'zoom', 'renderScale', 'visualStyle', 'menuStyle', 'angledCamera', 'reduceFlashing', 'fullscreen', 'photo', 'volume', 'mute', 'speed', 'followers', 'followerStyle', 'character', 'autoLowercase', 'tradeEvolution', 'theme', 'uiFrame', ...(phone ? [] : ['haptics', 'keepAwake'])]);
+  const missing = inWebKit(page) ? ['haptics', ...(phone ? ['fullscreen'] : [])] : [];
+  expect(title.rows.device!.map(([id]) => id)).toEqual([...(phone ? [...touch, 'haptics', 'keepAwake'] : []), 'zoom', 'renderScale', 'visualStyle', 'menuStyle', 'angledCamera', 'reduceFlashing', 'fullscreen', 'photo', 'volume', 'mute', 'speed', 'followers', 'followerStyle', 'character', 'autoLowercase', 'tradeEvolution', 'theme', 'uiFrame', ...(phone ? [] : ['haptics', 'keepAwake'])].filter((id) => !missing.includes(id)));
   // Installing a mod from a folder is offered where the browser picks folders (not on a phone).
   expect(title.rows.data!.map(([id]) => id)).toEqual(['exportSave', 'importSave', 'suspend', 'installMod', ...(info.project.name === 'phone' ? [] : ['installModFolder']), 'mod/demo-mod']);
   // The QoL additions (OpenSinnoh): GAME after the DS's six, CONTROLS before the bindings.
@@ -162,7 +164,7 @@ test('a save file imported at the title is what CONTINUE loads', async ({ page }
   page.on('dialog', (d) => {
     throw new Error(`a browser dialog: ${d.message()}`);
   });
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), board(page).locator('[data-setting="importSave"] .options-value').click()]);
+  const [chooser] = await Promise.all([fileChooser(page), board(page).locator('[data-setting="importSave"] .options-value').click()]);
   await chooser.setFiles(file);
   await expect(board(page).locator('.options-question [role="alertdialog"]')).toContainText('Replace your saved game');
   await expect(board(page).locator('.options-question [aria-current="true"]')).toContainText('No');

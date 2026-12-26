@@ -2,11 +2,12 @@
  * The mods a player installed from a file (Options › DATA), in their own IndexedDB database `lantern-nds-mods` (a new
  * name with the stored names' pre-rename prefix; the `lantern-nds` imports database is not touched):
  * - `mods`: one row per mod, keyed by pack id: its checked PackData (mod-install.ts), file count and bytes, and when.
- * - `files`: its asset files as Blobs keyed `<pack id>/<path>` (the AssetRef `<pack id>:<path>`).
+ * - `files`: its asset files' bytes keyed `<pack id>/<path>` (the AssetRef `<pack id>:<path>`). Safari's private windows store
+ *   no Blobs, which mods installed before 0.31 have there.
  * A mod is written and removed in one transaction over both stores, so a half-installed mod is never listed.
  */
 import type { PackData } from '@opensinnoh/core';
-import { committed, done, mimeOf } from './store.ts';
+import { committed, done, mimeOf, whole } from './store.ts';
 
 const DB_NAME = 'lantern-nds-mods';
 const DB_VERSION = 1;
@@ -18,6 +19,8 @@ export interface InstalledMod {
   bytes: number;
   installedAt: string;
 }
+
+type Stored = Uint8Array<ArrayBuffer> | Blob;
 
 export function openModsDb(): Promise<IDBDatabase> {
   const req = indexedDB.open(DB_NAME, DB_VERSION);
@@ -49,7 +52,7 @@ export async function putInstalled(db: IDBDatabase, pack: PackData, assets: Read
   const tx = db.transaction(['mods', 'files'], 'readwrite');
   const files = tx.objectStore('files');
   files.delete(filesOf(id));
-  for (const [path, bytes] of assets) files.put(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mimeOf(path) }), `${id}/${path}`);
+  for (const [path, bytes] of assets) files.put(whole(bytes), `${id}/${path}`);
   tx.objectStore('mods').put(row);
   await committed(tx);
   return row;
@@ -59,13 +62,13 @@ export async function putInstalled(db: IDBDatabase, pack: PackData, assets: Read
 export async function readInstalled(db: IDBDatabase, id: string): Promise<{ pack: PackData; assets: Map<string, Uint8Array> } | null> {
   const tx = db.transaction(['mods', 'files']);
   const files = tx.objectStore('files');
-  const [row, keys, blobs] = await Promise.all([
+  const [row, keys, stored] = await Promise.all([
     done(tx.objectStore('mods').get(id) as IDBRequest<InstalledMod | undefined>),
     done(files.getAllKeys(filesOf(id))),
-    done(files.getAll(filesOf(id)) as IDBRequest<Blob[]>),
+    done(files.getAll(filesOf(id)) as IDBRequest<Stored[]>),
   ]);
   if (!row) return null;
-  const bytes = await Promise.all(blobs.map(async (b) => new Uint8Array(await b.arrayBuffer())));
+  const bytes = await Promise.all(stored.map(async (b) => (b instanceof Blob ? new Uint8Array(await b.arrayBuffer()) : b)));
   return { pack: row.pack, assets: new Map(keys.map((key, i) => [String(key).slice(id.length + 1), bytes[i]!])) };
 }
 
@@ -77,5 +80,6 @@ export async function deleteInstalled(db: IDBDatabase, id: string): Promise<void
 }
 
 export async function readInstalledFile(db: IDBDatabase, id: string, path: string): Promise<Blob | undefined> {
-  return done(db.transaction('files').objectStore('files').get(`${id}/${path}`) as IDBRequest<Blob | undefined>);
+  const file = await done(db.transaction('files').objectStore('files').get(`${id}/${path}`) as IDBRequest<Stored | undefined>);
+  return file && (file instanceof Blob ? file : new Blob([file], { type: mimeOf(path) }));
 }

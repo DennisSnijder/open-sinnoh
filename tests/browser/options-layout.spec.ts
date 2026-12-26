@@ -166,6 +166,8 @@ test('a cursor step moves the cursor in the rows that are there; a changed value
   const first = () => page.evaluate(() => [...document.querySelectorAll('[data-screen="options"] .options-row')].filter((r) => 'first' in r).length);
   const rows = await first();
   const cursors = () => board(page).locator('.is-cursor').evaluateAll((all) => all.map((e) => [(e as HTMLElement).dataset.setting ?? (e as HTMLElement).dataset.section ?? 'back', e.getAttribute('aria-current')]));
+  // The mouse off the list: rows that scroll under it are read as pointed at.
+  await page.mouse.move(0, 0);
   // From the first setting up to the tabs, round to Back, and up to the list's end, which scrolls into view.
   await key(page, 'ArrowUp');
   expect(await cursors()).toEqual([['game', null]]);

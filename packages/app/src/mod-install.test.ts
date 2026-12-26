@@ -13,7 +13,7 @@ import { encodePng } from '@opensinnoh/text';
 import { addonRefErrors, checkMod, decodePictures, folderFiles, IMPORTABLE_ADDONS, MAX_MOD_FILES, MAX_MOD_MB, ModRefused, zipFiles, type ModTarget } from './mod-install.ts';
 import { modsThatMayFail } from './mod-recheck.ts';
 import { openModsDb } from './mods-db.ts';
-import { connect } from './store.ts';
+import { connect, done } from './store.ts';
 import { bundledAsset, installedMods, modSource } from './pack-source.ts';
 import { strings } from './strings/index.ts';
 
@@ -347,6 +347,11 @@ describe('installed mods (lantern-nds-mods)', () => {
     expect(new Uint8Array(await (await installed.file(MOD_ID, 'models/character.bin'))!.arrayBuffer())).toEqual(characterGltf().bin);
     expect(await installed.file('fixture', 'models/room.gltf')).toBeUndefined();
     await expect(installed.file(MOD_ID, 'models/nope.png')).rejects.toThrow('installed mod lantern-folk has no file models/nope.png');
+    // As bytes: Safari's private windows store no Blobs. One of an earlier version, a Blob, is served too.
+    const stored = await db.use((d) => done(d.transaction('files').objectStore('files').get(`${MOD_ID}/models/character.bin`)));
+    expect(stored).toEqual(characterGltf().bin);
+    await db.use((d) => done(d.transaction('files', 'readwrite').objectStore('files').put(new Blob(['old']), `${MOD_ID}/models/character.bin`)));
+    expect(await (await installed.file(MOD_ID, 'models/character.bin'))!.text()).toBe('old');
     // Kept across a reload of the list (a new source on the same database).
     expect((await (await installedMods(async () => [fixture], [], db)).list()).map((p) => p.manifest.version)).toEqual(['1.2.0']);
     // A new version replaces it, and its old files go.

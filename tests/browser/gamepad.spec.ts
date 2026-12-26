@@ -4,6 +4,7 @@
  * press reaches the file dialog depends on the browser, so both answers are driven here.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { fileChooser } from './engine.ts';
 import { fakeImportWorker, fakeRom, importDone } from './fake-import.ts';
 import { fastOpening, skipSetup } from './intro.ts';
 import { hold, installPads, NINTENDO, NINTENDO_ID, PAD, PLAYSTATION_ID, press, refuseFileDialog, run, stick, XBOX_ID } from './pad.ts';
@@ -57,7 +58,7 @@ test('the ROM page: a press opens the file dialog where the browser lets it', as
   await onRomPage(page);
   await press(page, PAD.a);
   await expect(page.locator('#rom-input')).toBeFocused();
-  const [dialog] = await Promise.all([page.waitForEvent('filechooser'), press(page, PAD.a)]);
+  const [dialog] = await Promise.all([fileChooser(page), press(page, PAD.a)]);
   expect(dialog.isMultiple()).toBe(false);
   await expect(page.locator('#rom-refused')).toHaveCount(0);
 });
@@ -72,7 +73,7 @@ for (const [name, id, confirm, cancel, label] of [['an Xbox', XBOX_ID, PAD.a, PA
     await expect(page.locator('#picker-pad-note')).toContainText(`Confirm with ${label}.`);
     // The other face button does not open the dialog: the next filechooser is the confirm press's.
     await press(page, cancel);
-    const [dialog] = await Promise.all([page.waitForEvent('filechooser'), press(page, confirm)]);
+    const [dialog] = await Promise.all([fileChooser(page), press(page, confirm)]);
     expect(dialog.isMultiple()).toBe(false);
   });
 }

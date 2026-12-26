@@ -7,6 +7,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { axe } from './axe.ts';
+import { tabKey } from './engine.ts';
 import { fakeImportWorker, fakeRom, importDone, importProgress } from './fake-import.ts';
 import { contrastFailures } from './contrast.ts';
 import { fastTitle, skipSetup } from './intro.ts';
@@ -58,7 +59,7 @@ async function tabOrder(page: Page, scope: string, n: number): Promise<{ label: 
         return { label: e.getAttribute('aria-label') ?? e.textContent!.trim().slice(0, 30), x: Math.round(r.left), y: Math.round(r.top) };
       }),
     );
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(tabKey(page));
   }
   return stops;
 }
@@ -118,7 +119,7 @@ test.describe('options', () => {
     await board(page).locator('[data-setting="theme"] .options-label').click();
     await expect(board(page).locator('[data-setting="theme"].is-cursor')).toHaveCount(1);
     await settled(page);
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(tabKey(page));
     const r = await page.evaluate(() => {
       const style = (e: Element) => getComputedStyle(e);
       const edges = (e: Element) => {

@@ -952,7 +952,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   const fatal = (e: Error) =>
     crash(e, 'loop', {
       ...reimport,
-      ...(opts.replay ? {} : { kept: isChunkError(e) || e instanceof GraphicsLostError ? suspend.keep() : suspend.crashed() }),
+      ...(opts.replay ? {} : { keep: () => (isChunkError(e) || e instanceof GraphicsLostError ? suspend.keep() : suspend.crashed()) }),
     });
   if (!opts.replay) {
     watchPerf(loopStats, mainCanvas, () => ({ renderDpr: fieldDpr, style: visuals.style, eased: eased > 0 }));
@@ -986,11 +986,16 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     }
   });
   // A tab closed or reloaded while it shows: `pagehide` comes before `visibilitychange`, and the page may be gone after it,
-  // so the point is written here. Leaving for good (not into the back/forward cache), the save database is closed after it.
+  // so the point is written here. Leaving for good (not into the back/forward cache), the save database is closed.
   let leaving = false;
   addEventListener('pagehide', (e) => {
     leaving = true;
-    void (titleActive ? Promise.resolve() : suspend.hide()).catch(notKept).then(() => !e.persisted && saves.close());
+    try {
+      if (!titleActive) suspend.leave();
+    } catch (e) {
+      notKept(e as Error);
+    }
+    if (!e.persisted) saves.close();
   });
   addEventListener('pageshow', () => (leaving = false));
   if (!opts.replay) beforeTaken(async () => void (titleActive || (await suspend.handOver().catch(notKept))));
@@ -1191,8 +1196,12 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       },
       pickAddon(): boolean {
         // The add-on import path (main.ts): the ROM page's session, then Start playing; the setup goes on after it.
-        const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.nds' });
+        const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.nds,application/octet-stream', hidden: true });
+        // In the page while its dialog is open: Safari can drop one that is not, with the file.
+        document.body.append(input);
+        input.addEventListener('cancel', () => input.remove());
         input.addEventListener('change', () => {
+          input.remove();
           const file = input.files?.[0];
           if (!file) return;
           stored('addon');
@@ -1205,6 +1214,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
 
   if (titleRecord) {
     // The title's CONTINUE shows (and loads) the save, or the suspend point when it is newer.
+    await suspend.arrive();
     const real = await saves.get(saveSlot);
     const saved = await suspend.pick(real);
     let save: ContinueInfo | null = null;

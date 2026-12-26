@@ -8,6 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { contrast } from '../../packages/ui/src/tokens.ts';
 import { axe } from './axe.ts';
+import { tabKey } from './engine.ts';
 import { contrastFailures } from './contrast.ts';
 
 test.describe.configure({ mode: 'parallel' });
@@ -155,7 +156,7 @@ for (const width of [320, 400, 1280]) {
           const r = await modal.locator('.os-sheet').boundingBox();
           expect(Math.abs(r!.y + r!.height - 860)).toBeLessThan(1);
           // Native modality keeps Tab on the sheet's two controls.
-          await page.keyboard.press('Tab');
+          await page.keyboard.press(tabKey(page));
           const close = modal.getByRole('button', { name: 'Close', exact: true });
           await expect(close).toBeFocused();
           const mark = await close.evaluate((e) => {
@@ -170,11 +171,11 @@ for (const width of [320, 400, 1280]) {
             expect(spread).toBeGreaterThanOrEqual(mark.reach);
           }
           if (width === 400) await page.screenshot({ path: `test-artifacts/ui-gallery/close-focus-${theme}.png` });
-          await page.keyboard.press('Tab');
+          await page.keyboard.press(tabKey(page));
           await expect(list).toBeFocused();
-          await page.keyboard.press('Shift+Tab');
+          await page.keyboard.press(`Shift+${tabKey(page)}`);
           await expect(modal.getByRole('button', { name: 'Close', exact: true })).toBeFocused();
-          await page.keyboard.press('Shift+Tab');
+          await page.keyboard.press(`Shift+${tabKey(page)}`);
           await expect(list).toBeFocused();
           const { violations } = await axe(page, 'dialog[open]');
           expect(violations).toEqual([]);

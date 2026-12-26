@@ -11,13 +11,14 @@
  *   trainers in the tag intro.
  * Screenshots go to OPENSINNOH_DOUBLES_SHOTS (ROM content, never commit).
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type BrowserContext, type CDPSession, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import type { ReplayLine } from '@opensinnoh/core';
 import type { BattleMoveView, BattlePrompt, BattleView, Registries } from '@opensinnoh/contracts';
 import { loadGamePacks } from '@opensinnoh/game';
 import { romSlice } from '../rom.ts';
+import { inWebKit, screenOf } from './engine.ts';
 import { runReplay } from './replay.ts';
 import { romContext, resetRomDevice } from './rom-context.ts';
 import { pageDriver, waitForScene } from '../../packages/cli/src/browser.ts';
@@ -33,7 +34,6 @@ test.skip(!ROM, 'OPENSINNOH_NDS_ROM is not set');
 let registries: Registries;
 let context: BrowserContext;
 let page: Page;
-let cdp: CDPSession;
 const errors: string[] = [];
 
 test.beforeAll(async ({ browser }, info) => {
@@ -44,7 +44,6 @@ test.beforeAll(async ({ browser }, info) => {
   context = await romContext(browser, info.project.use);
   page = await context.newPage();
   await page.setViewportSize({ width: 1280, height: 720 });
-  cdp = await context.newCDPSession(page);
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await resetRomDevice(page);
@@ -248,8 +247,7 @@ function measureCard() {
 async function shot(name: string): Promise<void> {
   if (!SHOTS) return;
   mkdirSync(SHOTS, { recursive: true });
-  const s = (await cdp.send('Page.captureScreenshot', { format: 'png' })) as { data: string };
-  writeFileSync(join(SHOTS, `${name}.png`), Buffer.from(s.data, 'base64'));
+  await page.screenshot({ path: join(SHOTS, `${name}.png`) });
 }
 
 /** Plays `replay` until its first `screenshot` line, then runs `at` there (the rest of the replay is skipped). */
@@ -318,11 +316,12 @@ test('the twins (type 3): four battlers and boxes at every size, the target scre
     const group: BattleMoveView = { ...move, aim: { targets: [3, 1], group: true } };
     const v0 = (await battleView())!;
     expect(v0.topology).toBe('double');
-    for (const vp of VIEWPORTS) {
+    const screen = await screenOf(page);
+    // A phone's sizes need its pixel ratio, which stays the project's in WebKit.
+    for (const vp of VIEWPORTS.filter((v) => !v.mobile || !inWebKit(page))) {
       const label = `${vp.width}x${vp.height}@${vp.dpr}`;
-      await page.setViewportSize({ width: vp.width, height: vp.height });
-      await cdp.send('Emulation.setDeviceMetricsOverride', { width: vp.width, height: vp.height, deviceScaleFactor: vp.dpr, mobile: vp.mobile });
-      await settle(vp.width * vp.dpr);
+      await screen.set(vp, vp.mobile);
+      await settle(vp.width * (await page.evaluate(() => devicePixelRatio)));
       await waitForScene(page);
       const view = { x: 0, y: 0, width: vp.width, height: vp.height };
       // Each battler drawn at its doubles spot.
@@ -378,7 +377,7 @@ test('the twins (type 3): four battlers and boxes at every size, the target scre
       }
       await patchView(null);
     }
-    await cdp.send('Emulation.clearDeviceMetricsOverride');
+    await screen.clear();
     await page.setViewportSize({ width: 1280, height: 720 });
     await waitForScene(page);
 

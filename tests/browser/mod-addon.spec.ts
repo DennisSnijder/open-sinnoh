@@ -7,6 +7,7 @@
 import { Buffer } from 'node:buffer';
 import { expect, test, type Page } from '@playwright/test';
 import { modFiles, modManifest, modZip } from '../fixtures/mod.ts';
+import { fileChooser } from './engine.ts';
 import { openOptionsData, saveGame, sheetIn } from './save.ts';
 import { fastOpening } from './intro.ts';
 
@@ -28,7 +29,7 @@ test('a mod that needs the HGSS asset pack installs, is muted with how to add it
   await openOptionsData(page);
 
   const zip = modZip(modFiles(modManifest({ dependencies: { fixture: '^0.1.0', hgss: '^1.0.0' } })));
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), data(page).locator('[data-setting="installMod"] .options-value').click()]);
+  const [chooser] = await Promise.all([fileChooser(page), data(page).locator('[data-setting="installMod"] .options-value').click()]);
   await chooser.setFiles({ name: 'lantern-folk.zip', mimeType: 'application/zip', buffer: Buffer.from(zip) });
   await expect(data(page).locator('.options-desc.is-status')).toContainText('Installed Lantern folk 1.2.0. It needs the HeartGold asset pack before it can be turned on.');
 

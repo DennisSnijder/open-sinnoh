@@ -33,6 +33,7 @@ const errors: string[] = [];
 
 test.beforeAll(async ({ browser }, info) => {
   test.skip(info.project.name !== 'desktop', 'the spec sets its own viewports');
+  test.skip(browser.browserType().name() === 'webkit', 'sets pixel ratios, which Playwright does in Chromium only');
   test.setTimeout(420_000);
   const { pack } = romSlice();
   registries = loadGamePacks([pack]).registries;

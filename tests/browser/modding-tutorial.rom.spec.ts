@@ -15,6 +15,7 @@ import { pageDriver } from '../../packages/cli/src/browser.ts';
 import { readPackDir } from '../../packages/cli/src/workspace.ts';
 import { writeTutorialMod } from '../fixtures/tutorial.ts';
 import { romSlice } from '../rom.ts';
+import { fileChooser } from './engine.ts';
 import { runReplay } from './replay.ts';
 import { openData } from './save.ts';
 import { seedRomImport } from './seed.ts';
@@ -41,7 +42,7 @@ test("the tutorial's mod: installed from its .zip, turned on and played", async 
   await openData(page);
   const data = page.locator('[data-screen="options"]');
   const advance = () => page.evaluate(() => window.openSinnohGame!.advance(2));
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), data.locator('[data-setting="installMod"] .options-value').click().then(advance)]);
+  const [chooser] = await Promise.all([fileChooser(page), data.locator('[data-setting="installMod"] .options-value').click().then(advance)]);
   await chooser.setFiles({ name: 'my-mod-0.1.0.zip', mimeType: 'application/zip', buffer: Buffer.from(zip) });
   const row = data.locator('[data-setting="mod/my-mod"]');
   await expect(async () => {

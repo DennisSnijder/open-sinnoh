@@ -12,6 +12,7 @@ import type { Id, ReplayLine } from '@opensinnoh/core';
 import type { Registries } from '@opensinnoh/contracts';
 import { loadGamePacks } from '@opensinnoh/game';
 import { romSlice } from '../rom.ts';
+import { finger } from './engine.ts';
 import { runReplay } from './replay.ts';
 import { narrowRowHits } from './row-hits.ts';
 import { seedRomImport } from './seed.ts';
@@ -293,11 +294,10 @@ async function holdDown(n: number, phone: boolean): Promise<void> {
     return;
   }
   const down = (await page.getByRole('button', { name: appStrings().page.down, exact: true }).boundingBox())!;
-  const cdp = await context.newCDPSession(page);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: down.x + down.width / 2, y: down.y + down.height / 2 }] });
+  const thumb = await finger(page);
+  await thumb.down({ x: down.x + down.width / 2, y: down.y + down.height / 2 });
   await ticks(n);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await cdp.detach();
+  await thumb.up();
 }
 
 test('nine ROM plates follow the DS curve through d-pad and touch scrolling', async () => {
@@ -350,14 +350,13 @@ test('nine ROM plates follow the DS curve through d-pad and touch scrolling', as
   const x = board.x + 210 * unit;
   const y = board.y + 110 * unit;
   if (phone) {
-    const cdp = await context.newCDPSession(page);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    const thumb = await finger(page);
+    await thumb.down({ x, y });
     for (let i = 1; i <= 5; i++) {
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - i * 8 * unit }] });
+      await thumb.move({ x, y: y - i * 8 * unit });
       await ticks(2);
     }
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await cdp.detach();
+    await thumb.up();
   } else {
     await page.mouse.move(x, y);
     await page.mouse.down();

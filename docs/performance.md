@@ -77,7 +77,7 @@ The browser specs and `pnpm perf` store `off`: software GL would set it off, and
 CPU throttling slows only the main thread, and the desktop GPU draws every frame. So these are not measured locally:
 - the phone GPU filling a DPR 3 screen, the likely phone bottleneck;
 - thermal throttling over a session;
-- Safari and WebKit (JavaScriptCore, its IndexedDB, its memory limits);
+- Safari on an iPhone: its memory limits and speed (the specs do run in its engine, see `docs/browser-tests.md`);
 - Android's slower storage;
 - the import on a phone, since the import runs in a worker.
 
@@ -99,6 +99,12 @@ A real-device check covers these:
   installed app is fullscreen. Wake Lock works in an installed iOS app (16.4+), and the setting shows only where the
   API exists.
 - `beforeinstallprompt` exists only in Chromium. Safari installs from its Share menu.
+- Safari can delete a site's data after seven days of use without a visit; a Home Screen app is exempt. The two do not
+  share storage.
+- Web Audio follows an iPhone's silent switch.
+- Measured in Playwright's WebKit on the Mac (26 December 2026): the import of Platinum 16 to 20 s and up to 1.0 GB in the
+  page's process, against 575 MB in Chromium (WebKit gives buffers back later); a return visit is at the title in about a
+  second. Whether an older iPhone allows that much is not known: the import is the first thing to try on one.
 - The service worker precaches the whole build at install. A new version waits and offers "Restart to update"; it never
   swaps mid-session. A stale dynamic chunk is retried once, then the crash screen offers a reload.
 - The manifest's screenshots show the ROM page only, never ROM content. `tools/manifest-screenshots.ts` regenerates

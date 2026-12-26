@@ -20,6 +20,7 @@ import { dexOf, pokeBallOf } from '@opensinnoh/contracts';
 import { loadGamePacks } from '@opensinnoh/game';
 import { readPack } from '../../packages/game/test/packs.ts';
 import { mainCanvasStats } from '../../packages/cli/src/browser.ts';
+import { inWebKit } from './engine.ts';
 import { fastOpening, fastTitle, skipSetup } from './intro.ts';
 import { saveGame } from './save.ts';
 
@@ -263,6 +264,8 @@ test('the battle engine that did not load at the start loads at the battle', asy
   await page.unroute(engineChunk());
   await toTrainer(page);
   await startBattle(page);
+  // WebKit never fetches a module again once it failed (packages/app/src/chunk.ts): the player reloads, the place kept.
+  if (inWebKit(page)) return void (await expect(page.getByRole('alertdialog', { name: 'OpenSinnoh needs a reload' })).toContainText('Your place is kept'));
   await page.waitForFunction(() => window.openSinnohApp!.game.battle !== null, undefined, { timeout: 30_000 });
   await expect(page.locator('.crash')).toHaveCount(0);
 });
@@ -302,6 +305,7 @@ for (const [how, leave] of [
 ] as const)
   test(`a visible tab ${how} keeps the player's place`, async ({ page, context }, info) => {
     test.skip(info.project.name === 'phone', 'leaving a page does not depend on the viewport');
+    test.skip(how === 'closed' && inWebKit(page), "Playwright's WebKit closes a page without its pagehide");
     test.setTimeout(120_000);
     // A second tab of the site, without the game, to read the slots from.
     const other = await context.newPage();
@@ -311,7 +315,10 @@ for (const [how, leave] of [
     const saved = await playPastSave(page);
     expect(await slot(other, 'suspend')).toBeNull();
     await leave(page);
-    await expect.poll(() => slot(other, 'suspend').then(ticksOf), { timeout: 10_000 }).toBeGreaterThan(saved + 30);
+    // The next start's CONTINUE.
+    await other.goto('/?packs=fixture&title&continue');
+    await other.waitForFunction(() => (window.openSinnohApp?.ticks ?? 0) > 5 && !document.querySelector('.at-title'), undefined, { timeout: 30_000 });
+    expect(await other.evaluate(() => window.openSinnohApp!.game.state.tick)).toBeGreaterThan(saved + 30);
   });
 
 const throwInTick = (page: Page) =>
@@ -320,6 +327,18 @@ const throwInTick = (page: Page) =>
       throw new Error('test crash');
     };
   });
+
+test('what fails because the page is leaving (Safari cancels its loads first) is no crash; a page that stays shows it after all', async ({ page }) => {
+  await toField(page);
+  await page.evaluate(() => dispatchEvent(new Event('beforeunload')));
+  await throwInTick(page);
+  const ticks = await page.evaluate(() => window.openSinnohApp!.ticks);
+  await page.waitForTimeout(1000);
+  expect(await page.evaluate(() => window.openSinnohApp!.ticks), 'the loop stopped').toBe(ticks);
+  await expect(page.locator('.crash')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('lantern-nds:suspend-crashed'))).toBeNull();
+  await expect(page.locator('.crash')).toBeVisible({ timeout: 10_000 });
+});
 
 test('a crash keeps the place once; a place that crashes again is the earlier save, and CONTINUE is the save', async ({ page }) => {
   test.setTimeout(180_000);

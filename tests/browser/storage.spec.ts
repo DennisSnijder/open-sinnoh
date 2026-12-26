@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { IMPORTER_VERSION } from '../../packages/app/src/importer.ts';
 import { midGame } from '../fixtures/cart-save.ts';
+import { fileChooser } from './engine.ts';
 import { fakeImports, fakeImportWorker, fakeRom, importDone } from './fake-import.ts';
 import { fastOpening, fastTitle, skipSetup } from './intro.ts';
 import { saveGame, sheetIn } from './save.ts';
@@ -28,7 +29,7 @@ type Store = typeof import('../../packages/app/src/store.ts');
 const stubEstimate = (page: Page, usage: number, quota: number) =>
   page.addInitScript(
     ({ usage, quota }) => {
-      navigator.storage.estimate = async () => ({ usage, quota });
+      StorageManager.prototype.estimate = async () => ({ usage, quota });
     },
     { usage, quota },
   );
@@ -251,7 +252,7 @@ async function toData(page: Page): Promise<void> {
 
 /** DATA › IMPORT SAVE with this file, answering YES to the question. */
 async function importSave(page: Page, file: string): Promise<void> {
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), board(page).locator('[data-setting="importSave"] .options-value').click()]);
+  const [chooser] = await Promise.all([fileChooser(page), board(page).locator('[data-setting="importSave"] .options-value').click()]);
   await chooser.setFiles(file);
   await board(page).locator('[data-tap="settings:answer:yes"]').click();
 }
@@ -312,7 +313,7 @@ test('the previous release\'s save imports and CONTINUE loads it; files that are
   }
   // A cartridge save (told by its bytes, whatever its name) goes on in Platinum only; this game is the fixture.
   for (const [name, bytes, message] of [['mine.json', midGame().file(), 'needs Pokémon Platinum'], ['mine.sav', new Uint8Array(100), 'needs Pokémon Platinum']] as const) {
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), board(page).locator('[data-setting="importSave"] .options-value').click()]);
+    const [chooser] = await Promise.all([fileChooser(page), board(page).locator('[data-setting="importSave"] .options-value').click()]);
     await chooser.setFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) });
     await expect(board(page).locator('.options-sheet-text'), name).toContainText(message);
     expect(await slot(page), name).toBe(stored);

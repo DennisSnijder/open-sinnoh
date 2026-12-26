@@ -8,6 +8,7 @@ import { Buffer } from 'node:buffer';
 import { expect, test, type Page } from '@playwright/test';
 import { BELL, CRACKER, ITEM_MOD, itemModFiles, POPS, RINGS } from '../fixtures/item-mod.ts';
 import { modZip } from '../fixtures/mod.ts';
+import { fileChooser } from './engine.ts';
 import { fastOpening } from './intro.ts';
 import { openOptionsData, saveGame, sheetIn } from './save.ts';
 
@@ -62,7 +63,7 @@ test("a mod's items run its script from the bag, Original and Modern, and with Y
   await idle(page);
   await saveGame(page);
   await openOptionsData(page);
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), data(page).locator('[data-setting="installMod"] .options-value').click()]);
+  const [chooser] = await Promise.all([fileChooser(page), data(page).locator('[data-setting="installMod"] .options-value').click()]);
   await chooser.setFiles({ name: 'small-tools.zip', mimeType: 'application/zip', buffer: Buffer.from(modZip(itemModFiles())) });
   await expect(data(page).locator('.options-desc.is-status')).toContainText('Installed Small tools 1.0.0.');
   await row(page).click();

@@ -7,6 +7,7 @@ import { expect, test } from '@playwright/test';
 import type { Id } from '@opensinnoh/core';
 import { modZip } from '../fixtures/mod.ts';
 import { momentModFiles } from '../fixtures/moment-mod.ts';
+import { fileChooser } from './engine.ts';
 import { fastOpening } from './intro.ts';
 import { openOptionsData, saveGame, sheetIn } from './save.ts';
 
@@ -34,7 +35,7 @@ test("a mod's storm darkens who stands in it, and clears", async ({ page }) => {
     weathers: [{ id: `${M}:STORM`, name: 'STORM', light: `${M}:LIGHT_STORM` }],
     ir: '~:Storm::\n  opensinnoh_set_weather weather(~:STORM)\n  end\n\n~:Clear::\n  opensinnoh_set_weather weather(fixture:OVERWORLD_WEATHER_CLEAR)\n  end\n',
   });
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), data.locator('[data-setting="installMod"] .options-value').click()]);
+  const [chooser] = await Promise.all([fileChooser(page), data.locator('[data-setting="installMod"] .options-value').click()]);
   await chooser.setFiles({ name: `${M}.zip`, mimeType: 'application/zip', buffer: Buffer.from(modZip(files)) });
   await expect(data.locator('.options-desc.is-status')).toContainText('Installed sky mod 1.0.0.');
   await data.locator(`[data-setting="mod/${M}"] .options-value`).click();

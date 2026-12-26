@@ -360,6 +360,15 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   counts it as a crash. A new game puts the older game's point in the save slot first (or, beside another adventure's
   save, makes it the earlier save): it may be all there is of a game never saved.
 - **Saves are written with strict durability:** "saved" means on the disk, not in a cache a power cut empties.
+- **Safari drops a write begun as its page goes away**, committed or not (Chromium keeps it), and keeps localStorage. So on
+  `pagehide` the point is also left in localStorage (`opensinnoh:suspend-left:<slot>`), and the next start moves it to the
+  suspend slot before the title reads the save, unless the slot holds a newer one.
+- **Safari cancels a page's loads at `beforeunload`,** and the page runs on until the next one answers. What fails then is
+  held back for five seconds (`leaving.ts`): no crash screen, no report, and no crash counted against the kept place.
+- **Installed mods are stored as bytes, not Blobs,** which Safari's private windows refuse; older installs' Blobs are read.
+- **An iPhone's Home Screen app has its own storage.** The hint to install shows on the ROM page only, before a ROM is
+  picked, and says to install first; later it would send the player away from the game and save just made.
+- **The screen is held on during an import:** a phone that locks itself stops the worker.
 - **A lost connection to the save database** (iOS, after a long time in the background) is opened again once and the
   call repeated; every call is one whole put, get or delete, so twice is the same as once.
 - **A save the game must have before it goes on** (the credits' reset, the Battle Tower's REST) waits in a dialog with

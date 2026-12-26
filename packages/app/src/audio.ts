@@ -9,6 +9,7 @@
 import workletUrl from '@opensinnoh/audio/worklet?worker&url';
 import type { WorkletMessage, WorkletReply } from '@opensinnoh/audio/worklet';
 import { readStored, store } from './device-store.ts';
+import { unlessLeaving } from './leaving.ts';
 import { captureError } from './telemetry/index.ts';
 import type { AssetSource, AudioCommand, AudioOutput, Registries, StubLog } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
@@ -172,7 +173,7 @@ export function createWebAudio(assets: AssetSource): WebAudio {
         .catch((e: Error) => {
           errors.push(e.message);
           console.error(`audio: ${e.message}`);
-          captureError(e, 'audio.output');
+          unlessLeaving(() => captureError(e, 'audio.output'));
           log?.stub('audio:output-error', e.message);
         });
     },

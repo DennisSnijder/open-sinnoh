@@ -7,6 +7,7 @@
  * (the setup's question, or "Error reports" in Options; settings.ts). Until the player answers, nothing is sent. Local dev, tests and forks have no DSN and send
  * nothing; the crash screen's report text works without one.
  */
+import { unlessLeaving, watchLeaving } from '../leaving.ts';
 import { scrubText, scrubUrl } from './scrub.ts';
 import { readReports, storeReports } from './settings.ts';
 
@@ -222,8 +223,9 @@ export function initTelemetry(next: TelemetryConfig): void {
  * failures go through `crash`), and loads the reporter once the page has settled, off the startup path.
  */
 export function installGlobalHandlers(): void {
-  addEventListener('error', (e) => captureError(e.error ?? e.message, 'window.error'));
-  addEventListener('unhandledrejection', (e) => captureError(e.reason, 'unhandledrejection'));
+  watchLeaving();
+  addEventListener('error', (e) => unlessLeaving(() => captureError(e.error ?? e.message, 'window.error')));
+  addEventListener('unhandledrejection', (e) => unlessLeaving(() => captureError(e.reason, 'unhandledrejection')));
   if (reportsSending()) setTimeout(() => void ensureAdapter(), 5000);
 }
 

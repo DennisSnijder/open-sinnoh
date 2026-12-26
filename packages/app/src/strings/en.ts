@@ -112,7 +112,7 @@ export const EN = {
     down: 'Down',
     left: 'Left',
     right: 'Right',
-    iosHint: 'On iPhone and iPad, add OpenSinnoh to your Home Screen (Share → Add to Home Screen) so the imported data is kept.',
+    iosHint: 'On iPhone and iPad, add OpenSinnoh to your Home Screen first (Share → Add to Home Screen) and add your ROM there. Safari can clear your game and save after a week without a visit; the app keeps its own.',
     dismiss: 'Dismiss',
     reload: 'Reload',
   },

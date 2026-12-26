@@ -8,6 +8,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { fileChooser } from './engine.ts';
 import { romContext, resetRomDevice } from './rom-context.ts';
 import { openOptionsData, saveSlot } from './save.ts';
 import { appStrings } from './words.ts';
@@ -249,7 +250,7 @@ test('a save file imported in the field: the same reveal', async () => {
   const file = test.info().outputPath('save.json');
   writeFileSync(file, await slot());
   await openOptionsData(page);
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('[data-screen="options"] [data-setting="importSave"] .options-value').click()]);
+  const [chooser] = await Promise.all([fileChooser(page), page.locator('[data-screen="options"] [data-setting="importSave"] .options-value').click()]);
   await chooser.setFiles(file);
   await startSampling();
   await page.locator('[data-tap="settings:answer:yes"]').click();

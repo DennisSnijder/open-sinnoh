@@ -6,6 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { GameSnapshot } from '@opensinnoh/contracts';
 import { CONTROLS_STRIP } from '../../packages/app/src/layout.ts';
+import { inWebKit } from './engine.ts';
 import { openOptionsData, saveGame } from './save.ts';
 import { answerStarter, pickBall, starterReady, starterSprite } from './starter.ts';
 
@@ -260,7 +261,7 @@ test('the real engine on the fixture pack: layout, input, talk, warp, starter by
 });
 
 test('a pixel ratio change alone (no resize event) lays the canvases out again', async ({ page }, info) => {
-  test.skip(info.project.name !== 'desktop', 'CDP device metrics at the desktop size');
+  test.skip(info.project.name !== 'desktop' || inWebKit(page), 'CDP device metrics at the desktop size');
   test.setTimeout(120_000);
   const errors = await open(page);
   const widths = () => page.evaluate(() => ['main-canvas', 'battle-canvas'].map((id) => (document.getElementById(id) as HTMLCanvasElement).width));

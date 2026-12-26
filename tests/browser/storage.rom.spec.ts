@@ -18,6 +18,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { IMPORTER_VERSION } from '../../packages/app/src/importer.ts';
 import { romSha1 } from '../rom.ts';
 import type { ImportMeta } from '../../packages/app/src/store.ts';
+import { fileChooser } from './engine.ts';
 import { fakeImportWorker, fakeRom, importDoneAs, importStarted } from './fake-import.ts';
 import { fastTitle, skipSetup } from './intro.ts';
 import { openOptionsData, saveSlot } from './save.ts';
@@ -44,8 +45,9 @@ test('Options › Data shows the storage and asks the browser to keep it; a miss
   // The browser's answer to persist(): refuse until the test says otherwise.
   await page.addInitScript(() => {
     let kept = false;
-    navigator.storage.persisted = async () => kept;
-    navigator.storage.persist = async () => (kept = (window as { grantPersist?: boolean }).grantPersist === true);
+    // On the prototype: WebKit forgets what is set on `navigator.storage` itself.
+    StorageManager.prototype.persisted = async () => kept;
+    StorageManager.prototype.persist = async () => (kept = (window as { grantPersist?: boolean }).grantPersist === true);
   });
   await seedRomImport(page, { stored: true });
   await skipSetup(page);
@@ -117,7 +119,7 @@ test('Options › Data re-imports the ROM when the game started from the stored 
   await toMenu(page);
   await page.locator('.tm-options').click();
   await board(page).locator('[role="tab"][data-section="data"]').click();
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), board(page).locator('[data-setting="reimport"] .options-value').click()]);
+  const [chooser] = await Promise.all([fileChooser(page), board(page).locator('[data-setting="reimport"] .options-value').click()]);
   await chooser.setFiles(fakeRom());
   await reimported(page, () => importAgain(page, meta));
   await toMenu(page);

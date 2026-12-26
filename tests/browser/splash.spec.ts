@@ -4,6 +4,7 @@
  * no blank frame between them (sampled every frame); reduced motion; and a stuck phase showing its hint and Reload.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { inWebKit } from './engine.ts';
 import { TOKENS } from '../../packages/ui/src/tokens.ts';
 import { skipSetup } from './intro.ts';
 
@@ -25,7 +26,8 @@ test('shows before any script, themed and clear of the safe areas', async ({ pag
     expect(await page.evaluate(() => document.getElementById('os-tokens'))).toBeNull();
     await expect(splash).toHaveCSS('background-color', rgb(TOKENS.color.bg![theme]));
     await expect(splash.locator('.lt b')).toHaveCSS('color', rgb(TOKENS.color.ink![theme]));
-    await page.screenshot({ path: `${SHOTS}/${info.project.name}-${theme}.png` });
+    // Playwright's WebKit takes no picture of a page whose module script is held.
+    if (!inWebKit(page)) await page.screenshot({ path: `${SHOTS}/${info.project.name}-${theme}.png` });
   }
   // The stored theme wins over the system's, before the first paint.
   await page.addInitScript(() => localStorage.setItem('lantern-nds:theme', 'light'));

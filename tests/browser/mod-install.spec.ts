@@ -13,6 +13,7 @@ import { ENGINE_VERSION } from '@opensinnoh/game';
 import { encodePng } from '@opensinnoh/g3d';
 import { readPack } from '../../packages/game/test/packs.ts';
 import { modFiles, modManifest, modZip } from '../fixtures/mod.ts';
+import { fileChooser, inWebKit } from './engine.ts';
 import { openOptionsData, saveGame, sheetIn } from './save.ts';
 import { fastOpening } from './intro.ts';
 
@@ -27,7 +28,7 @@ const sheetCursor = (page: Page) => sheet(page).locator('.options-sheet-action.i
 
 /** Clicks INSTALL A MOD and gives the file dialog `zip`. */
 async function install(page: Page, zip: Uint8Array, name = 'lantern-folk.zip'): Promise<void> {
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), data(page).locator('[data-setting="installMod"] .options-value').click()]);
+  const [chooser] = await Promise.all([fileChooser(page), data(page).locator('[data-setting="installMod"] .options-value').click()]);
   await chooser.setFiles({ name, mimeType: 'application/zip', buffer: Buffer.from(zip) });
 }
 
@@ -49,15 +50,17 @@ test('installs a mod from a .zip, turns it on and removes it', async ({ page }) 
   await expect(status(page)).toContainText(`The mod was not installed. Lantern folk needs OpenSinnoh's mod version ^0.1.0, and this OpenSinnoh has ${ENGINE_VERSION}. Look for a version of the mod made for it.`);
   expect(await rows(page)).not.toContain('mod/lantern-folk');
 
-  // A picture with a good header and damaged pixels: only decoding it tells.
-  const hero = readPack('fixture').registries.sprites!.find((r) => r.id === 'fixture:SPRITE_HERO')!;
-  const png = encodePng(16, 16, Uint8Array.from({ length: 1024 }, (_, i) => (i * 37) % 251));
-  png.fill(0, 50, 120);
-  const plain = modFiles();
-  delete plain['patches.json'];
-  await install(page, modZip({ ...plain, 'data.json': strToU8(JSON.stringify({ sprites: [{ ...hero, atlas: 'lantern-folk:hero.png' }] })), 'hero.png': png }));
-  await expect(status(page)).toContainText('The mod was not installed. hero.png: the picture is damaged and cannot be read.');
-  expect(await rows(page)).not.toContain('mod/lantern-folk');
+  // A picture with a good header and damaged pixels: only decoding it tells. WebKit draws what is left of it instead.
+  if (!inWebKit(page)) {
+    const hero = readPack('fixture').registries.sprites!.find((r) => r.id === 'fixture:SPRITE_HERO')!;
+    const png = encodePng(16, 16, Uint8Array.from({ length: 1024 }, (_, i) => (i * 37) % 251));
+    png.fill(0, 50, 120);
+    const plain = modFiles();
+    delete plain['patches.json'];
+    await install(page, modZip({ ...plain, 'data.json': strToU8(JSON.stringify({ sprites: [{ ...hero, atlas: 'lantern-folk:hero.png' }] })), 'hero.png': png }));
+    await expect(status(page)).toContainText('The mod was not installed. hero.png: the picture is damaged and cannot be read.');
+    expect(await rows(page)).not.toContain('mod/lantern-folk');
+  }
 
   // The good one (zipped in its folder) is installed and listed with its version, author and origin.
   await install(page, modZip(modFiles(), 'lantern-folk'));
