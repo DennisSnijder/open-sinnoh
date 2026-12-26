@@ -258,6 +258,10 @@ describe('Hearthome Gym rooms (decomp gym_features.c HearthomeGym_*)', () => {
     const g = gym('hearthome-gym', 14, 16);
     const slot = g.state.mapFeatures;
     expect(slot).toMatchObject({ kind: 'hearthome-gym', initialized: true, clueX: 14, clueZ: 13 });
+    // MapObjectMan_SetEndMovement(FALSE): nobody has a shadow here; elsewhere they do.
+    expect(g.world.view().actors.length).toBeGreaterThan(1);
+    expect(g.world.view().actors.every((a) => a.noShadow)).toBe(true);
+    expect(gym('eterna-gym').world.view().actors.some((a) => a.noShadow)).toBe(false);
     const correct = (slot as { correctDoor: number }).correctDoor;
     expect([3, 4]).toContain(correct);
     const warps = (g.world as unknown as { events: { warps: { x: number; z: number; toZone: Id; toWarp: number }[] } }).events.warps;

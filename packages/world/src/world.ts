@@ -2527,9 +2527,12 @@ export class FieldWorld implements OpenSinnohWorld {
     return { color: this.fadeColor, alpha: this.fadeAlpha, ...(this.fadeShape ? { shape: this.fadeShape } : {}), ...(this.fadeMapChange ? { mapChange: true as const } : {}) };
   }
 
-  /** The Distortion World's and Hearthome Gym's own Pokétch and save pictures: the same as the others, without a shadow. */
-  private shadowless(a: Actor): boolean {
-    return a === this.hero && (a.pose === 'poketch' || a.pose === 'save') && (this.featureSprite !== null || !!this.distortion());
+  /**
+   * No character has a shadow in the Distortion World, in Hearthome Gym's rooms (their feature sets the player's own
+   * sprite) and in the Underground (MapObjectMan_SetEndMovement(FALSE): sub_02063A78 then makes none).
+   */
+  private shadowless(): boolean {
+    return this.featureSprite !== null || !!this.distortion() || !!this.ug;
   }
 
   /** What the renderer draws of an actor; `object` for an event object (ActorView.home), not the player. */
@@ -2553,7 +2556,7 @@ export class FieldWorld implements OpenSinnohWorld {
       ...(jump.some(Boolean) || jumpPrev.some(Boolean) ? { jump: { cur: jump, prev: jumpPrev } } : {}),
       ...(object ? { home: a.cloneOf ?? a.zone } : {}),
       ...(a.roll ? { roll: a.roll } : {}),
-      ...(disguised(a) || this.shadowless(a) ? { noShadow: true as const } : {}),
+      ...(disguised(a) || this.shadowless() ? { noShadow: true as const } : {}),
       ...(a.paletteDarkness !== undefined ? { paletteDarkness: a.paletteDarkness } : {}),
     };
   }
