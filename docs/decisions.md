@@ -726,8 +726,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   DS's translucency rules. The hole is edge-marked like any polygon edge. The DS camera never sets it.
   The ground has nothing under it, so the hole starts at the depth the sprite is drawn at (over a stair's landing,
   `slopeDepthLift`) and from the ground the player sank into, not from its sunk feet: both cut the ground at the feet to
-  black. A cliff that hides the player (a few tiles: Routes 206, 208 and 211, north of Mt. Coronet) is hollow too, and
-  still shows it.
+  black. A cliff is a shell: past its face there is no ground, and a hole in it showed the void around the player (Routes
+  206, 208 and 211, north of Mt. Coronet, Johto's Route 47). So the hole alone is drawn first, with everything nearer cut,
+  and a pixel that is empty there keeps the rock: the player's own shape shows, and the rock around it stays. The
+  first draw covers only the hole's square, so few chunks are in it.
 - **The glints' sheets are turned noise:** value noise is a square grid, so sheets cut from it ended in straight edges
   along the screen. The lookup is turned and two sizes of the noise are mixed (`GLINT_SHEET`), from the same one texel.
 - **Phones take a cheaper post chain** (`lowPower`, a coarse pointer): the bloom at a quarter of the pixels, half the

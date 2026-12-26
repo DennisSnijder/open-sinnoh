@@ -393,6 +393,38 @@ it('cuts away only map and prop pixels, and only while the angled camera places 
   expect(CUTAWAY.value.toArray()).toEqual([0, 0, 0, 0]);
 });
 
+it('draws the hole alone first, and gives the camera and the hole back as they were', async () => {
+  const { CUTAWAY, CUTAWAY_CORNER, CUTAWAY_SHOWS, CutawayView, placeCutaway } = await import('./cutaway.ts');
+  const camera = new THREE.PerspectiveCamera(30, 4 / 3, 1, 1000);
+  camera.position.set(0, 200, 300);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+  placeCutaway(camera, { feet: new THREE.Vector3(40, 0, 0), frameSize: 32, lift: new THREE.Vector3() }, 400, 300, 2);
+  const [hole, projection] = [CUTAWAY.value.toArray(), camera.projectionMatrix.toArray()];
+  const drawn: { corner: number[]; hole: number[]; shows: unknown; at: THREE.Vector3 }[] = [];
+  const point = new THREE.Vector3(40, 16, 0);
+  const renderer = {
+    setRenderTarget: () => {}, getClearAlpha: () => 1, setClearAlpha: () => {}, clear: () => {},
+    render: () => drawn.push({ corner: CUTAWAY_CORNER.value.toArray(), hole: CUTAWAY.value.toArray(), shows: CUTAWAY_SHOWS.value, at: point.clone().project(camera) }),
+  } as unknown as THREE.WebGLRenderer;
+  const view = new CutawayView();
+  view.draw(renderer, new THREE.Scene(), camera, 400, 300);
+  const [{ corner, hole: all, shows, at }] = drawn as [(typeof drawn)[0]];
+  // Its texture is not read while it is drawn, and all of it is cut.
+  expect([corner[2], shows]).toEqual([0, null]);
+  expect(all[2]).toBeGreaterThan(hole[2]! * 2);
+  // A point of the field is at the same pixel of the hole's picture as on the screen, less its corner.
+  const side = (CUTAWAY_SHOWS.value!.image as { width: number }).width;
+  const screen = point.clone().project(camera);
+  expect((at.x * 0.5 + 0.5) * side + corner[0]!).toBeCloseTo((screen.x * 0.5 + 0.5) * 400);
+  expect((at.y * 0.5 + 0.5) * side + corner[1]!).toBeCloseTo((screen.y * 0.5 + 0.5) * 300);
+  expect(CUTAWAY.value.toArray()).toEqual(hole);
+  expect(camera.projectionMatrix.toArray()).toEqual(projection);
+  expect(CUTAWAY_CORNER.value.z).toBe(1);
+  view.dispose();
+  placeCutaway(camera, null, 0, 0, 1);
+});
+
 it('keeps the landing at the feet of someone on a stair down to the north', async () => {
   const { CUTAWAY, placeCutaway } = await import('./cutaway.ts');
   const { slopeDepthLift } = await import('./billboard.ts');

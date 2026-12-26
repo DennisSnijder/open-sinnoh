@@ -12,7 +12,7 @@ import { Chunks } from './chunks.ts';
 import { billboardMatrix, faceCameraNodes, nodeBillboard } from './billboard.ts';
 import { actorsFogged, Composite, topDepth } from './composite.ts';
 import { angledPitch, type EnhancedConfig, enhancedVisuals, FOV_SCALE, lightsLamps, needsPost } from './enhanced/config.ts';
-import { placeCutaway } from './cutaway.ts';
+import { CutawayView, placeCutaway } from './cutaway.ts';
 import type { EnhancedPipeline } from './enhanced/pipeline.ts';
 import { placeOf, underSky, type Place } from './enhanced/place.ts';
 import { FieldEffects } from './effects.ts';
@@ -135,6 +135,7 @@ class Field implements FieldRenderer {
   /** Texture animations by model (`Model.animations`). */
   readonly modelAnimations = new Map<Id, TextureAnimation[]>();
   private readonly composite = new Composite();
+  private readonly cutawayView = new CutawayView();
   private readonly weather: WeatherOverlay;
   private readonly effects: FieldEffects;
   /** Models the map's dynamic features place (gyms/). */
@@ -762,10 +763,12 @@ class Field implements FieldRenderer {
     // The 3D field into colour + polygon ID/fog flag + depth, then edge marking and fog to the screen,
     // then the 2D layers (weather, darkness). The app draws the world's fade over the field and the boxes on it.
     for (const c of this.chunks.byCell.values()) if (c.group) c.group.visible = !this.debug.spritesOnly;
-    this.composite.clear(this.renderer);
     // The angled camera cuts away what stands between it and the player (cutaway.ts), for this render only.
     const player = this.enhancedCamera && !photo && this.actors.player?.visible ? this.actors.player : null;
-    placeCutaway(this.camera, player, this.composite.target.width, this.composite.target.height, this.dsPixel);
+    const { width, height } = this.composite.target;
+    placeCutaway(this.camera, player, width, height, this.dsPixel);
+    if (player) this.cutawayView.draw(this.renderer, this.scene, this.camera as THREE.PerspectiveCamera, width, height);
+    this.composite.clear(this.renderer);
     this.renderer.render(this.scene, this.camera);
     placeCutaway(this.camera, null, 0, 0, 1);
     // Enhanced post: the composite goes to the pipeline's buffer, which draws it to the screen with its effects.
@@ -907,6 +910,7 @@ class Field implements FieldRenderer {
     this.dwWarp.dispose();
     this.stories.dispose();
     this.composite.dispose();
+    this.cutawayView.dispose();
     this.enhanced?.dispose();
     this.weather.dispose();
     this.dwSky?.dispose();
