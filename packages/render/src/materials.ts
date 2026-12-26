@@ -199,7 +199,9 @@ export class Materials {
   /**
    * A texture bound by name from a set, or null when the set does not list it (`index.json`): the DS
    * binds the names its texture set holds and leaves the others unbound, so those polygons draw
-   * untextured (logged once). A listed texture that fails to load is an error.
+   * untextured (logged once). It binds textures and palettes apart, so a texture the set lists under other
+   * palettes only still shows: in the first of those here (a corner in Iron Island's B2F asks for a palette
+   * its set does not have, and stood there white). A listed texture that fails to load is an error.
    *
    * `own`: the set of the area of the chunk's own zone, for a chunk of another area than the loaded one
    * (the matrix cell's zone). A name the loaded set does not list binds from it: the DS binds the loaded
@@ -213,11 +215,14 @@ export class Materials {
       this.log.stub('render:unbound-texture', `${texture}/${palette}: the area has no texture set (drawn untextured)`);
       return null;
     }
-    const name = `${texture}__${palette}`;
-    const from = (await this.assets.textureSet(set)).has(name) ? set : own && (await this.assets.textureSet(own)).has(name) ? own : null;
+    let name = `${texture}__${palette}`;
+    const listed = await this.assets.textureSet(set);
+    let from = listed.has(name) ? set : own && (await this.assets.textureSet(own)).has(name) ? own : null;
     if (!from) {
-      this.log.stub('render:unbound-texture', `${set} does not list ${name} (drawn untextured)`);
-      return null;
+      const other = [...listed].find((n) => n.startsWith(`${texture}__`));
+      this.log.stub('render:unbound-texture', `${set} does not list ${name} (drawn ${other ? `as ${other}` : 'untextured'})`);
+      if (!other) return null;
+      [name, from] = [other, set];
     }
     const { pack, path } = splitRef(from);
     return this.assets.texture(`${pack}:${path}/${name}.png`);

@@ -3,6 +3,7 @@
  * desktop's wide one). In the DS look: Route 208's land folds down to the filler land over it (skirts.ts), a small
  * garden and a lake keep the view on themselves (camera-hold.ts), and the low woods past Valor Lakefront's cliff are not
  * cut off by the DS's far plane. Under the angled camera the garden's far edge has a sky. Spear Pillar's sky has one top.
+ * A foggy cave's near edge is held too.
  */
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import type { GameState } from '@opensinnoh/contracts';
@@ -88,4 +89,14 @@ test("Spear Pillar's sky goes on over its top row", async ({ isMobile }) => {
   const blue = left.map((c) => Number(c.split(',')[2]));
   expect(blue[0]).toBeGreaterThan(140);
   for (let y = 1; y < blue.length; y++) expect(blue[y]!).toBeLessThanOrEqual(blue[y - 1]!);
+});
+
+test("a foggy cave's near edge stays low in a tall view", async ({ isMobile }) => {
+  test.skip(!isMobile, "a view of the DS's height never moves");
+  await arrive('VICTORY_ROAD_1F_ROOM_2', 43, 59);
+  const { left } = await picture();
+  // Below the wall there is nothing but the fog's flat grey, down to the last row.
+  const grey = left.at(-1)!.split(',');
+  expect(new Set(grey).size).toBe(1);
+  expect(left.filter((c) => c === left.at(-1)).length / left.length).toBeLessThan(0.3);
 });
