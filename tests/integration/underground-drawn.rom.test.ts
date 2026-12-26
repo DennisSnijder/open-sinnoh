@@ -42,7 +42,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the Underground drawn (OPENSIN
     // parts/underground-down.replay up to the Explorer Kit: out of the Underground Man's house into Eterna City.
     const walkOut = ['from sys-underground-enter.replay', '+0 press left', 'until position 4 6', '+0 release left', 'until idle', '+0 press down', 'until state player.zone "platinum:MAP_HEADER_ETERNA_CITY"', '+0 release down', 'until idle'];
     const game = await gameAfter(walkOut.join('\n'), 'underground-drawn.replay');
-    const look = () => ({ zone: game.state.player.zone, view: game.world.undergroundTransition(), hero: game.world.view().actors[0]!.visible, idle: game.world.idle() });
+    const look = () => ({ zone: game.state.player.zone, view: game.world.undergroundTransition(), hero: game.world.view().actors[0]!.visible, idle: game.world.idle(), name: game.mapPopup() });
     type Seen = ReturnType<typeof look>;
     ticks(game, () => game.world.idle() && !game.world.undergroundTransition(), () => null);
     const surface = game.state.player.zone;
@@ -53,6 +53,8 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the Underground drawn (OPENSIN
     game.release('y');
     const down = ticks(game, () => game.state.player.zone === UG && game.world.idle(), look);
     const sprites = (s: Seen[], zone: (z: string) => boolean, part: 'player' | 'hole') => s.filter((t) => zone(t.zone) && t.view?.[part]).map((t) => t.view![part]!);
+    // The ways down and up ask for no location name (the Underground's is "Mystery Zone").
+    expect(down.filter((t) => t.name)).toEqual([]);
     // On the surface: the hole opens under the jumping player, who is hidden as a map object.
     const holeOpen = sprites(down, (z) => z !== UG, 'hole');
     expect(holeOpen.length).toBeGreaterThan(10);
