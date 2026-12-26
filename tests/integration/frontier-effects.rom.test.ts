@@ -43,12 +43,15 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Frontier Brain cut-ins (OPENSI
     expect(last.name?.text).toBe((game.registries as Registries).texts.get(tower.name)!.text);
     expect(last.roomDark).toBe(true);
     expect(cut.some((c) => c.mugshot?.dark)).toBe(true);
-    // It ends in white, and the room is black under the battle and as it ends, until it fades in.
+    // It ends in white; the battle turns the room black under it, and the room fades in from that.
     const end = views.map((v) => Boolean(v.brainCutIn)).lastIndexOf(true);
     expect(views[end]!.fade).toEqual({ color: 'white', alpha: 1 });
-    const back = views.slice(end + 1).findIndex((v) => !v.fade || v.fade.alpha < 1);
-    expect(back).toBeGreaterThan(100);
-    for (const v of views.slice(end + 1, end + 1 + back)) expect(v.fade).toEqual({ color: 'black', alpha: 1 });
+    const after = views.slice(end + 1);
+    const battle = after.findIndex((v) => v.fade?.color !== 'white');
+    expect(battle).toBeLessThan(10);
+    const back = after.findIndex((v, i) => i > battle && v.fade?.alpha !== 1);
+    expect(back - battle).toBeGreaterThan(100);
+    for (const v of after.slice(battle, back)) expect(v.fade).toEqual({ color: 'black', alpha: 1 });
     // Sound_SetSceneAndPlayBGM: the Frontier Brain music from the cut-in on.
     const brainMusic = [...(game.registries as Registries).sequences.values()].find((s) => s.sourceIndex === 1202)!.id;
     const first = views.findIndex((v) => v.brainCutIn);
