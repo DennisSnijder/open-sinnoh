@@ -152,6 +152,42 @@ describe('the suspend point (OpenSinnoh)', () => {
     expect(f.stored()).toBeNull();
   });
 
+  it('a page that goes away leaves its point at once, for the next start to put in the slot', async () => {
+    const f = fake();
+    f.tick(100);
+    f.suspend.leave();
+    expect(f.stored()).toBeNull();
+    const next = fake(f.slots);
+    await next.suspend.arrive();
+    expect(next.stored()).toBe(100);
+    // Taken once: the slot's own point, newer by now, stays.
+    next.tick(50);
+    await next.suspend.loaded();
+    await next.suspend.arrive();
+    expect(next.stored()).toBeNull();
+    // A point another tab wrote later stays; an old one does not.
+    for (const [there, kept] of [[500, 500], [20, 100]] as const) {
+      f.suspend.leave();
+      f.slots.set(SUSPEND_SLOT, save(there));
+      await next.suspend.arrive();
+      expect(next.stored()).toBe(kept);
+    }
+  });
+
+  it('a page that goes away with the point off, or after a crash, leaves nothing', async () => {
+    const f = fake();
+    f.tick(100);
+    f.off();
+    f.suspend.leave();
+    const g = fake();
+    g.tick(100);
+    await g.suspend.crashed();
+    g.slots.clear();
+    g.suspend.leave();
+    await g.suspend.arrive();
+    expect(g.stored()).toBeNull();
+  });
+
   it("a new game's point wins over an older, longer save of another adventure, unless that save was written later", async () => {
     const f = fake();
     const env = (tick: number, seed: number, savedAt?: string, trainerId?: number) => JSON.stringify({ savedAt, state: { tick, seed, trainerId } });

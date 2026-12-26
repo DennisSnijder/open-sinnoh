@@ -984,11 +984,16 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     }
   });
   // A tab closed or reloaded while it shows: `pagehide` comes before `visibilitychange`, and the page may be gone after it,
-  // so the point is written here. Leaving for good (not into the back/forward cache), the save database is closed after it.
+  // so the point is written here. Leaving for good (not into the back/forward cache), the save database is closed.
   let leaving = false;
   addEventListener('pagehide', (e) => {
     leaving = true;
-    void (titleActive ? Promise.resolve() : suspend.hide()).catch(notKept).then(() => !e.persisted && saves.close());
+    try {
+      if (!titleActive) suspend.leave();
+    } catch (e) {
+      notKept(e as Error);
+    }
+    if (!e.persisted) saves.close();
   });
   addEventListener('pageshow', () => (leaving = false));
   // The browser may take the field's WebGL context away (the graphics process died, a phone short of memory) and mostly gives
@@ -1201,6 +1206,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
 
   if (titleRecord) {
     // The title's CONTINUE shows (and loads) the save, or the suspend point when it is newer.
+    await suspend.arrive();
     const real = await saves.get(saveSlot);
     const saved = await suspend.pick(real);
     let save: ContinueInfo | null = null;

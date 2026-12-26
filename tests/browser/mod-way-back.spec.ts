@@ -12,6 +12,7 @@ import type { SaveEnvelope } from '@opensinnoh/contracts';
 import { ENGINE_VERSION, CountingStubLog, createGame } from '@opensinnoh/game';
 import { loadEngine } from '../../packages/cli/src/engine.ts';
 import { DEMO_PACK_DIR } from '../../tools/demo-pack.ts';
+import { fileChooser } from './engine.ts';
 import { fastTitle, press, skipSetup } from './intro.ts';
 import { openOptionsData, saveGame, sheetIn } from './save.ts';
 
@@ -332,7 +333,7 @@ test('two mods that change the same text: their rows say the order, the sheet wh
   const red = mod('red-words', 'Red words', words('red-words', 'Red'));
   const said = () => page.evaluate((id) => window.openSinnohApp!.game.registries.texts.get(id as never)!.text, line);
   const install = async (files: Record<string, string>) => {
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), options(page).locator('[data-setting="installMod"] .options-value').click()]);
+    const [chooser] = await Promise.all([fileChooser(page), options(page).locator('[data-setting="installMod"] .options-value').click()]);
     await chooser.setFiles({ name: 'mod.zip', mimeType: 'application/zip', buffer: Buffer.from(zipSync(Object.fromEntries(Object.entries(files).map(([path, text]) => [path, strToU8(text)])))) });
   };
   const notice = (text: string) => expect(page.locator('.ui-notice').filter({ hasText: text })).toBeVisible({ timeout: 30_000 });

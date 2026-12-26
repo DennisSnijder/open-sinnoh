@@ -11,6 +11,7 @@ import { loadGamePacks } from '@opensinnoh/game';
 import { readPack } from '../../packages/game/test/packs.ts';
 import { modZip } from '../fixtures/mod.ts';
 import { CATCH_CLUB, CLUB, momentModFiles } from '../fixtures/moment-mod.ts';
+import { fileChooser } from './engine.ts';
 import { fastOpening } from './intro.ts';
 import { openOptionsData, saveGame, sheetIn } from './save.ts';
 
@@ -29,7 +30,7 @@ test("a mod's script runs after a catch, back on the field", async ({ page }) =>
   await idle();
   await saveGame(page);
   await openOptionsData(page);
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), data.locator('[data-setting="installMod"] .options-value').click()]);
+  const [chooser] = await Promise.all([fileChooser(page), data.locator('[data-setting="installMod"] .options-value').click()]);
   await chooser.setFiles({ name: `${CLUB}.zip`, mimeType: 'application/zip', buffer: Buffer.from(modZip(momentModFiles(CATCH_CLUB))) });
   await expect(data.locator('.options-desc.is-status')).toContainText('Installed catch club 1.0.0.');
   await data.locator(`[data-setting="mod/${CLUB}"] .options-value`).click();

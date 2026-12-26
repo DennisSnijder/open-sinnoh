@@ -11,6 +11,7 @@ import type { AppView, Registries, ScratchOffView } from '@opensinnoh/contracts'
 import { loadGamePacks } from '@opensinnoh/game';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 import { romSlice } from '../rom.ts';
+import { finger } from './engine.ts';
 import { canvasStats } from './canvas.ts';
 import { runReplay } from './replay.ts';
 import { seedRomImport } from './seed.ts';
@@ -110,10 +111,10 @@ const pixel = (x: number, y: number) =>
 async function rub() {
   const r = (await page.locator('.scratch-scene .ds-scene-canvas').boundingBox())!;
   const at = (x: number, y: number) => ({ x: r.x + ((x + 0.5) * r.width) / W, y: r.y + ((CARD_Y + y + 0.5) * r.height) / H });
-  const cdp = phone ? await context.newCDPSession(page) : null;
+  const touch = phone ? await finger(page) : null;
   for (let y = CELL.top + 2; y <= CELL.bottom - 2; y += 4) {
     const a = at(CELL.left + 2, y);
-    if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [a] });
+    if (touch) await touch.down(a);
     else {
       await page.mouse.move(a.x, a.y);
       await page.mouse.down();
@@ -121,11 +122,11 @@ async function rub() {
     await advance(1);
     for (let x = CELL.left + 8; x <= CELL.right - 2; x += 6) {
       const p = at(x, y);
-      if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [p] });
+      if (touch) await touch.move(p);
       else await page.mouse.move(p.x, p.y);
       await advance(1);
     }
-    if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    if (touch) await touch.up();
     else await page.mouse.up();
     await advance(1);
     const v = await view();

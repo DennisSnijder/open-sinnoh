@@ -1,5 +1,6 @@
 /** The other screens a menu must fit, checked by resizing the open page instead of replaying the way there on each. */
 import type { Page, TestInfo } from '@playwright/test';
+import { screenOf } from './engine.ts';
 import { settle } from './settle.ts';
 
 interface Screen {
@@ -33,11 +34,9 @@ export async function onEveryScreen(page: Page, info: TestInfo, check: (screen: 
   if (!(own in screens)) throw new Error(`no screens for the project ${own}`);
   await settle(page);
   await check(own);
-  const cdp = await page.context().newCDPSession(page);
-  const show = async ({ width, height, dpr }: Screen) => {
-    await page.setViewportSize({ width, height });
-    await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dpr, mobile });
-    await page.waitForFunction(([w, h, d]) => innerWidth === w && innerHeight === h && devicePixelRatio === d, [width, height, dpr] as const);
+  const device = await screenOf(page);
+  const show = async (screen: Screen) => {
+    await device.set(screen, mobile);
     await settle(page);
   };
   try {
@@ -48,6 +47,6 @@ export async function onEveryScreen(page: Page, info: TestInfo, check: (screen: 
     }
   } finally {
     await show(screens[own]!);
-    await cdp.detach();
+    await device.clear();
   }
 }

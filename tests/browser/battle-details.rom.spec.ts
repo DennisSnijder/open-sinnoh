@@ -4,6 +4,7 @@ import type { BattleView } from '@opensinnoh/contracts';
 import { loadGamePacks } from '@opensinnoh/game';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 import { romSlice } from '../rom.ts';
+import { screenOf } from './engine.ts';
 import { runReplay } from './replay.ts';
 import { seedRomImport } from './seed.ts';
 
@@ -104,13 +105,12 @@ test('START HP mode, target icons and unobscured doubles boxes', async ({ page }
   await page.evaluate(() => window.openSinnohApp!.game.world.startBattle({ kind: 'trainer', trainers: ['platinum:TRAINER_TWINS_LIV_AND_LIZ'], wild: [], topology: 'double' }));
   await command(page);
   await waitForScene(page);
-  const cdp = await page.context().newCDPSession(page);
+  const screen = await screenOf(page);
   const sizes = info.project.name === 'phone'
     ? [{ width: 390, height: 844, dpr: 3 }, { width: 375, height: 812, dpr: 3 }, { width: 844, height: 390, dpr: 3 }]
     : [{ width: 1280, height: 720, dpr: 1 }, { width: 1000, height: 750, dpr: 1.25 }, { width: 1920, height: 1080, dpr: 1 }, { width: 2560, height: 1440, dpr: 1 }];
-  for (const { width, height, dpr } of sizes) {
-    await page.setViewportSize({ width, height });
-    await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dpr, mobile: info.project.name === 'phone' });
+  for (const size of sizes) {
+    await screen.set(size, info.project.name === 'phone');
     await geometry(page);
     await startButton(page);
     expect(await page.evaluate(() => window.openSinnohApp!.battleScene().healthboxes.map((b) => b.hpDisplay))).toEqual(['numbers', 'bar', 'numbers', 'bar']);
@@ -134,7 +134,7 @@ test('START HP mode, target icons and unobscured doubles boxes', async ({ page }
     await startButton(page);
     expect(await page.evaluate(() => window.openSinnohApp!.battleScene().healthboxes.map((b) => b.hpDisplay))).toEqual(['bar', 'bar', 'bar', 'bar']);
   }
-  await cdp.send('Emulation.clearDeviceMetricsOverride');
+  await screen.clear();
   expect(errors).toEqual([]);
 });
 

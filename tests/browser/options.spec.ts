@@ -7,6 +7,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { fileChooser } from './engine.ts';
 import { fastOpening, fastTitle, skipSetup } from './intro.ts';
 import { saveGame } from './save.ts';
 
@@ -162,7 +163,7 @@ test('a save file imported at the title is what CONTINUE loads', async ({ page }
   page.on('dialog', (d) => {
     throw new Error(`a browser dialog: ${d.message()}`);
   });
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), board(page).locator('[data-setting="importSave"] .options-value').click()]);
+  const [chooser] = await Promise.all([fileChooser(page), board(page).locator('[data-setting="importSave"] .options-value').click()]);
   await chooser.setFiles(file);
   await expect(board(page).locator('.options-question [role="alertdialog"]')).toContainText('Replace your saved game');
   await expect(board(page).locator('.options-question [aria-current="true"]')).toContainText('No');

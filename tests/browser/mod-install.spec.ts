@@ -13,6 +13,7 @@ import { ENGINE_VERSION } from '@opensinnoh/game';
 import { encodePng } from '@opensinnoh/g3d';
 import { readPack } from '../../packages/game/test/packs.ts';
 import { modFiles, modManifest, modZip } from '../fixtures/mod.ts';
+import { fileChooser } from './engine.ts';
 import { openOptionsData, saveGame, sheetIn } from './save.ts';
 import { fastOpening } from './intro.ts';
 
@@ -27,7 +28,7 @@ const sheetCursor = (page: Page) => sheet(page).locator('.options-sheet-action.i
 
 /** Clicks INSTALL A MOD and gives the file dialog `zip`. */
 async function install(page: Page, zip: Uint8Array, name = 'lantern-folk.zip'): Promise<void> {
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), data(page).locator('[data-setting="installMod"] .options-value').click()]);
+  const [chooser] = await Promise.all([fileChooser(page), data(page).locator('[data-setting="installMod"] .options-value').click()]);
   await chooser.setFiles({ name, mimeType: 'application/zip', buffer: Buffer.from(zip) });
 }
 

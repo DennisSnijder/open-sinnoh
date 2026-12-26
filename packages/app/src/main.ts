@@ -112,6 +112,7 @@ initAnalytics({
 function show(screen: 'picker' | 'importing'): void {
   romScreen();
   showRomStep(screen);
+  showIosHint(screen === 'picker');
   splashDone();
 }
 
@@ -499,7 +500,6 @@ async function start(): Promise<void> {
   registerServiceWorker();
   watchForUpdate();
   track('app_open');
-  if (!replay) showIosHint();
   const packs = params.get('packs');
   const demo = DEMO !== null && params.has('demo');
   setTag('source', packs !== null ? 'dev-packs' : demo ? 'demo' : 'imported');

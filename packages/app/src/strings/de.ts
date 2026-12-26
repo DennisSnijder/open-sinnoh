@@ -137,7 +137,7 @@ export const DE: Strings = {
     down: 'Runter',
     left: 'Links',
     right: 'Rechts',
-    iosHint: 'Füge OpenSinnoh auf iPhone und iPad zum Home-Bildschirm hinzu (Teilen → Zum Home-Bildschirm), damit die importierten Daten erhalten bleiben.',
+    iosHint: 'Füge OpenSinnoh auf iPhone und iPad zuerst zum Home-Bildschirm hinzu (Teilen → Zum Home-Bildschirm) und füge dein ROM dort hinzu. Safari kann Spiel und Spielstand nach einer Woche ohne Besuch löschen; die App behält ihre eigenen.',
     dismiss: 'Schließen',
     reload: 'Neu laden',
   },

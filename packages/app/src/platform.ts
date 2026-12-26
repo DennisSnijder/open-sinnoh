@@ -189,11 +189,17 @@ export function warmAudioService(): void {
 
 const HINT_KEY = 'lantern-nds:ios-hint-dismissed'; // pre-rename name, kept: players' stored data uses it
 
-export function showIosHint(): void {
+/**
+ * The ROM page's hint, while no ROM is picked (`on`): the app on the Home Screen has storage of its own, so it comes before
+ * the import, and over the game it would lie on the controls and the answers.
+ */
+export function showIosHint(on: boolean): void {
+  const hint = document.getElementById('ios-hint')!;
+  hint.hidden = true;
+  if (!on) return;
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
   // With storage blocked it shows every time.
   if (!ios || standalone() || readStored(HINT_KEY)) return;
-  const hint = document.getElementById('ios-hint')!;
   hint.hidden = false;
   document.getElementById('ios-hint-close')!.addEventListener('click', () => {
     hint.hidden = true;

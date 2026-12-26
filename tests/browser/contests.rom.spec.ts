@@ -16,6 +16,7 @@ import { loadGamePacks } from '@opensinnoh/game';
 import { accessoryHit, accessoryOpaque } from '@opensinnoh/services';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 import { romSlice } from '../rom.ts';
+import { finger } from './engine.ts';
 import { runReplay } from './replay.ts';
 import { seedRomImport } from './seed.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
@@ -105,16 +106,15 @@ async function dragOnBoard([x0, y0]: [number, number], [x1, y1]: [number, number
   const a = at(x0, y0);
   const b = at(x1, y1);
   if (phone) {
-    const cdp = await context.newCDPSession(page);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [a] });
+    const touch = await finger(page);
+    await touch.down(a);
     await ticks(2);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }] });
+    await touch.move({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
     await ticks(2);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [b] });
+    await touch.move(b);
     await ticks(2);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await touch.up();
     await ticks(2);
-    await cdp.detach();
   } else {
     await page.mouse.move(a.x, a.y);
     await page.mouse.down();
