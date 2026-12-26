@@ -125,6 +125,14 @@ test('the party: ROM icons and the front picture, status, HP, held item, ♂ as 
     await expect.poll(painted).toBe(true);
   }
   await shot('party');
+  if ((await layoutOf(root)) !== 'phone') {
+    // On the way out the stage keeps the last member shown.
+    const last = (await root.locator('.mm-slot').last().locator('.lab').first().textContent())!.trim();
+    for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown', { delay: 120 });
+    await expect(root.locator('.os-btn.is-cursor')).toHaveCount(1);
+    await expect(root.locator('.mm-plate .mm-name')).toContainText(last);
+    await expect(root.locator('.mm-pic canvas')).toHaveCount(1);
+  }
   await tap(root.locator('.mm-slot').nth(1));
   await expect(root.locator('.mm-prompt')).toBeVisible();
   await shot('party-actions');
