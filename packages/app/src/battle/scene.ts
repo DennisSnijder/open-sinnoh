@@ -407,6 +407,17 @@ export class BattleScene {
     this.ctx.drawImage(img, sx, sy, w, h, this.origin.x + Math.round(x * k), this.origin.y + Math.round(y * k), Math.round(w * k * scale), Math.round(h * k * scale));
   }
 
+  /** `blit`, left and right swapped. */
+  private mirrored(img: CanvasImageSource, sx: number, sy: number, w: number, h: number, x: number, y: number): void {
+    const { ctx } = this;
+    const k = this.scale;
+    ctx.save();
+    ctx.translate(this.origin.x + (x + w) * k, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(img, sx, sy, w, h, 0, this.origin.y + y * k, w * k, h * k);
+    ctx.restore();
+  }
+
   private fill(color: string, x: number, y: number, w: number, h: number): void {
     const k = this.scale;
     this.ctx.fillStyle = color;
@@ -1089,14 +1100,7 @@ export class BattleScene {
       this.blit(img, x, y, c.w, c.h, ax - c.ox, anchor.y - c.oy);
       if (b.side !== 'player' || doublesBox) return;
       // The DS box runs off the right screen edge; beyond it (wide screens) its left frame, mirrored, closes it.
-      const [x0, y0] = at([c.w, 0]);
-      const k = this.scale;
-      const ctx = this.ctx;
-      ctx.save();
-      ctx.translate(this.origin.x + (x0 + 8) * k, 0);
-      ctx.scale(-1, 1);
-      ctx.drawImage(img, x + 18, y, 8, c.h, 0, this.origin.y + y0 * k, 8 * k, c.h * k);
-      ctx.restore();
+      this.mirrored(img, x + 18, y, 8, c.h, ...at([c.w, 0]));
     };
     box(s.img, c.x, c.y);
     const L = HEALTHBOX[doublesBox ? 'playerDoubles' : b.side];
@@ -1166,6 +1170,8 @@ export class BattleScene {
     const ax = POS.player.healthbox.x + safari.healthbox.dx;
     const ay = POS.player.healthbox.y;
     this.cell(s, 0, ax, ay);
+    // Closed as the player's box is: by its round left end.
+    this.mirrored(s.img, c.x, c.y, 18, c.h, ax - c.ox + c.w, ay - c.oy);
     const text = (name: string, slots: string[] = []) => {
       const t = this.deps.registries().texts.get(this.ns(`BattleStrings_Text_${name}`));
       if (!t) throw new Error(`battle scene: the packs have no text BattleStrings_Text_${name}`);
