@@ -8,7 +8,7 @@ import type { CutawaySprite } from './cutaway.ts';
 import { REFLECTION } from './water.ts';
 import { billboardMaterial, feetOnGround, type Footing, footings, reflectionMaterial, slopeDepthLift, type Upright, uprightAt } from './billboard.ts';
 import { DEG } from './camera.ts';
-import { ceilingsFor, type Ceiling } from './ceilings.ts';
+import { ceilingsFor, climbTop, type Ceiling } from './ceilings.ts';
 import { fieldOutputs } from './composite.ts';
 import { SHADOW_ALPHA_STEP, SHADOW_BY_PERIOD, SHADOW_SCALE_STEP } from './lighting.ts';
 import type { Caster } from './enhanced/cast-shadows.ts';
@@ -628,10 +628,13 @@ export class Actors {
     // east gate's doorway capped the whole sprites of the Route 209 blockade standing on its threshold ramp.
     // In the air (a flight), no deck over the ground caps the sprite.
     const reach = air > 0 ? -1 : Math.max(0, a.record.frameSize / 2 - TILE / 2);
+    const heightAt = (x: number, z: number, y: number) => this.field.grid!.heightAt(x, z, y);
+    const top = reach < 0 ? 0 : climbTop(p.x, p.y, p.z, heightAt);
     for (let dx = -reach; dx <= reach; dx += TILE / 2) {
       const x = p.x + dx, z = a.anchorZ.value;
-      // The floor of an adjacent raised landing or stair is not an overhead deck.
-      const ground = Math.max(p.y, this.field.grid!.heightAt(x, z, p.y));
+      // The floor of an adjacent raised landing or stair is not an overhead deck. Just outward: on the tile's west edge too
+      // it is the height beside, or the rock beside a waterfall caps whoever waits at its foot.
+      const ground = Math.max(top, heightAt(p.x + dx * 1.001, z, p.y));
       // The actor's own tile is one it stands on, even with the collision bit (the bedroom stair well's tiles):
       // otherwise the stair's own steps, a few units above its feet, cap it like a deck and hide it.
       const tx = Math.floor(x / TILE), tz = Math.floor(z / TILE);
