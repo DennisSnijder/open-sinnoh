@@ -245,6 +245,24 @@ export interface HallOfFameEntry {
   party: HallOfFameMon[];
 }
 
+/** What one mod kept in a save that goes on without it (`GameState.modsOff`). */
+export interface ModOff {
+  id: string;
+  /** The version the save had: the state goes back to a mod of the same major. */
+  version: string;
+  /** The game clock's day it was put away: its flags of the day (`Flag.daily`) are over on another. */
+  date: string;
+  flags: Record<Id, boolean>;
+  vars: Record<Id, number>;
+  /** `GameState.names.extra` of its namespace. */
+  names?: Record<string, string>;
+  /** Its Pokétch apps, and what they kept. */
+  apps?: Id[];
+  appState?: Record<Id, unknown>;
+}
+/** The bounds of `GameState.modsOff`: how many mods, and characters of JSON in all. Over them the oldest goes. */
+export const MODS_OFF = { mods: 8, chars: 256 * 1024 } as const;
+
 export interface GameState {
   /** Independent saved field-event stream; absent in older saves, seeded from the game seed on first use. */
   fieldRng?: PrngState;
@@ -253,6 +271,11 @@ export interface GameState {
   schemaVersion: 27;
   /** The packs it was made with. 0.88.0 `name`: a mod's, so a game without the mod can say which one the save wants. */
   packs: { id: string; version: string; name?: string }[];
+  /**
+   * 0.99.0. What the mods that are off kept, oldest first (game `savePackChange`): put back when they are on again. Absent
+   * until a mod that kept something was turned off, so no other save changes and no older build is locked out of one.
+   */
+  modsOff?: ModOff[];
   /**
    * The player's and the base game's rival's names. 0.67.0 `extra`: a name another game's scripts give (`name_rival` in
    * Johto), keyed by its namespace (`hgss:rival`), so it never touches the base's.

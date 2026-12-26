@@ -19,7 +19,7 @@ function setup() {
   };
   return { store, copy, tick };
 }
-const change = (losing: string[], o: Partial<PackChange> = {}): PackChange => ({ added: [], removed: losing.map((id) => `${id}@1.0.0`), updated: [], dropped: losing.length, losing, ...o });
+const change = (losing: string[], o: Partial<PackChange> = {}): PackChange => ({ added: [], restored: [], removed: losing.map((id) => `${id}@1.0.0`), updated: [], dropped: losing.length, losing, ...o });
 
 describe('the save from before the mods changed', () => {
   it('is kept when a save with other mods takes its place, and not for the saves after it', async () => {

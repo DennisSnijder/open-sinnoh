@@ -46,6 +46,8 @@ void main() {
 }`;
 
 const at = (track: number | number[], tick: number) => typeof track === 'number' ? track : track[Math.min(tick, track.length - 1)]!;
+const COLOURS = ['diffuse', 'ambient', 'specular', 'emission'] as const;
+type MaterialColours = Pick<LightTemplate, (typeof COLOURS)[number]>;
 const rgb = (v: number) => new THREE.Vector3((v & 31) / 31, ((v >> 5) & 31) / 31, ((v >> 10) & 31) / 31);
 
 export interface ScenePass {
@@ -108,7 +110,7 @@ export class Ships {
       if (!mesh.isMesh) return;
       const src = mesh.material as THREE.MeshStandardMaterial;
       if (src.map) textures.set(`base:${src.name}`, src.map);
-      const ex = src.userData.lantern as { alpha: number; lights: number; lit: boolean; polygonId: number; cull: 'back' | 'front' | 'none'; projectionMap?: boolean };
+      const ex = src.userData.lantern as { alpha: number; lights: number; lit: boolean; polygonId: number; cull: 'back' | 'front' | 'none'; projectionMap?: boolean } & MaterialColours;
       const animatedAlpha = record.colors.some(a => a.materials.some(m => m.material === src.name));
       const transparent = src.transparent || ex.alpha < 31 || animatedAlpha;
       const material = fieldOutputs(new THREE.ShaderMaterial({
@@ -127,6 +129,7 @@ export class Ships {
         transparent, depthWrite: !transparent,
       }), { polygonId: ex.polygonId, fog: false });
       material.name = src.name;
+      material.userData.own = ex;
       mesh.material = material;
       // Authored joints move beyond the rest-pose bounds.
       mesh.frustumCulled = false;
@@ -143,7 +146,11 @@ export class Ships {
     return { root, scene, camera, mixer, action, record, materials, textures };
   }
 
-  pose(view: ShipSceneView, aspect: number, light: LightTemplate): ScenePass | null {
+  /**
+   * Poses a scene under `light`. Its material colours, where given, replace the models' (the boats' NNS_G3dMdlUseGlb*);
+   * without them the models keep their own (Spear Pillar's).
+   */
+  pose(view: ShipSceneView, aspect: number, light: Pick<LightTemplate, 'lights'> & Partial<LightTemplate>): ScenePass | null {
     if (!this.ready()) return null;
     const p = this.passes[view.direction];
     if (!p) throw new Error(`ship: no scene for direction ${view.direction}`);
@@ -167,7 +174,8 @@ export class Ships {
     p.camera.updateProjectionMatrix();
     for (const material of p.materials) {
       const u = material.uniforms;
-      for (const key of ['diffuse', 'ambient', 'specular', 'emission'] as const) (u[key]!.value as THREE.Vector3).set(...light[key]);
+      const own = material.userData.own as MaterialColours;
+      for (const key of COLOURS) (u[key]!.value as THREE.Vector3).set(...(light[key] ?? own[key]));
       for (let i = 0; i < 4; i++) {
         (u.lightDir!.value as THREE.Vector3[])[i]!.set(...(light.lights[i]?.direction ?? [0, 0, 0]));
         (u.lightColor!.value as THREE.Vector3[])[i]!.set(...(light.lights[i]?.color ?? [0, 0, 0]));
@@ -176,7 +184,7 @@ export class Ships {
         const m = a.materials.find(m => m.material === material.name);
         if (!m) continue;
         const t = frame(a.frames);
-        for (const key of ['diffuse', 'ambient', 'specular', 'emission'] as const) u[key]!.value = rgb(at(m[key], t));
+        for (const key of COLOURS) u[key]!.value = rgb(at(m[key], t));
         u.opacity!.value = at(m.alpha, t) / 31;
       }
       for (const a of p.record.srt) {

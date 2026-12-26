@@ -18,8 +18,6 @@ export const QUEST = v('VAR_QUEST');
 export const Q = { ASKED: 1, LIT: 2, SETTLED: 3, SEEN: 4 } as const;
 /** How many lanterns burn, lit in the right order. */
 export const LAMPS = v('VAR_LAMPS');
-/** 1 at night: the sky the island loads with once the lamp is lit (its matrix's variant). */
-const SKY = v('VAR_NIGHT');
 
 export const RESULT = pv('VAR_RESULT');
 /** show_yes_no_menu writes 0 for YES. */
@@ -89,12 +87,6 @@ export function veil(s: Script, colour: 'white' | 'black', behind: (s: Script) =
 export function blackOut(s: Script): void {
   s.blackOutFromBattle();
   done(s);
-}
-
-/** Before every way back onto the lit island: whether it loads with the night's sky. */
-export function lookUp(s: Script): void {
-  s.getTimeOfDay(RESULT);
-  s.if(ge(RESULT, NIGHT), (s) => s.setVarFromValue(SKY, 1), (s) => s.setVarFromValue(SKY, 0));
 }
 
 /** The game's own script puts the item in the bag, with its fanfare and lines. */

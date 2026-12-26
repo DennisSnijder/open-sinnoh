@@ -1,6 +1,6 @@
 /**
- * The var-or-value operands that name a zone, species, item or trainer and so take a ref (`map(x:ZONE)`,
- * `species(…)`, `item(…)`, `trainer(…)`: how a mod names its own records, which have no `sourceIndex`) as well
+ * The var-or-value operands that name a zone, species, item, trainer, sequence or mart and so take a ref (`map(x:ZONE)`,
+ * `species(…)`, `item(…)`, `trainer(…)`, `sequence(…)`, `mart(…)`: how a mod names its own records, which have no `sourceIndex`) as well
  * as a number looked up by `sourceIndex` (`Runner.record`). One list: the runner refuses a record ref in any other
  * operand, and the TypeScript builder (packages/script/tools/gen-ops.ts) lets only these operands take a ref, of
  * this kind.
@@ -8,7 +8,9 @@
 import type { Arg } from '@opensinnoh/core';
 
 /** The IR ref kind that names a record of each registry. */
-export const RECORD_REF_KIND = { zones: 'map', species: 'species', items: 'item', trainers: 'trainer' } as const;
+export const RECORD_REF_KIND = { zones: 'map', species: 'species', items: 'item', trainers: 'trainer', sequences: 'sequence', marts: 'mart' } as const;
+/** The kinds `opensinnoh_set_var_from_record` takes: the numbers the ROM's common scripts read from a var. */
+export const NUMBERED_KINDS: readonly string[] = ['map', 'species', 'item', 'trainer'];
 export type RecordRegistry = keyof typeof RECORD_REF_KIND;
 
 /** Op → operand index → the registry its ref names. */
@@ -33,6 +35,12 @@ export const REF_OPERANDS: Readonly<Record<string, Readonly<Record<number, Recor
   start_tag_battle: { 0: 'trainers', 1: 'trainers', 2: 'trainers' },
   start_first_battle: { 0: 'trainers' },
   play_trainer_encounter_bgm: { 0: 'trainers' },
+  play_music: { 0: 'sequences' },
+  play_fanfare: { 0: 'sequences' },
+  play_se: { 0: 'sequences' },
+  stop_se: { 0: 'sequences' },
+  wait_se: { 0: 'sequences' },
+  poke_mart_specialties: { 0: 'marts' },
 };
 
 const REGISTRY_OF = new Map<string, RecordRegistry>(Object.entries(RECORD_REF_KIND).map(([registry, kind]) => [kind, registry as RecordRegistry]));

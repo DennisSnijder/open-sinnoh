@@ -55,6 +55,8 @@ function operand(a: unknown, kind: OperandKind, where: string): Arg {
     case 'value:species':
     case 'value:item':
     case 'value:trainer':
+    case 'value:sequence':
+    case 'value:mart':
       return typeof a === 'number' ? int(a, MAX.u16, where) : refArg(a, ['var', kind.slice('value:'.length) as RefKind], where);
     case 'record':
       return refArg(a, RECORD_KINDS, where);

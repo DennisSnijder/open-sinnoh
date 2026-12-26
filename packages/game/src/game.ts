@@ -537,6 +537,16 @@ export function createGame(options: GameOptions): Game {
     if (before && (before.loads !== now.loads || before.zone !== now.zone)) delete state.flute;
     // The binoculars' temporary map changes request no location name (Task_GreatMarshLookout uses FieldTransition_StartMap).
     if (world.lookoutView()) return now.loads;
+    // A lift or a waterfall between the Distortion World's floors shows no name (FieldMap_ChangeZoneDistortionWorld).
+    const floor = before && registries.distortionRooms.get(before.zone);
+    if (floor && (floor.next === now.zone || floor.previous === now.zone)) return now.loads;
+    // The ways into and out of the Underground ask for none either: the DS does so only in its warp and fly transitions
+    // (FieldSystem_RequestLocationName), not in FieldTask_MapChangeToUnderground and _FromUnderground.
+    const under = newGameRecord(registries).underground?.zone;
+    if (under && (now.zone === under || before?.zone === under)) {
+      popup.hide();
+      return now.loads;
+    }
     if (before?.loads !== now.loads) popup.arrived(zoneOf(now.zone));
     else if (before.zone !== now.zone) popup.crossed(zoneOf(before.zone), zoneOf(now.zone));
     return now.loads;
@@ -1445,11 +1455,12 @@ export function reloadGame(game: Game, options: GameOptions): Game {
 
 /**
  * FieldSystem_HandleDailyEvents, the days that passed (at midnight, or while the game was closed): the daily values and
- * flags (core `dailyEvents`), Party_UpdatePokerusStatus, the TV's day, the badges' polish, and Underground_HandleDailyEvents (buried spheres
+ * flags (core `dailyEvents`; a mod's say so themselves), Party_UpdatePokerusStatus, the TV's day, the badges' polish, and Underground_HandleDailyEvents (buried spheres
  * grow, the seed moves on, new spots are due).
  */
 function daysPassed(registries: Registries, state: GameState, days: number): void {
   if (hasFieldSystems(registries)) dailyEvents(registries, state, days, villaDaily(registries, state));
+  for (const f of registries.flags.values()) if (f.daily) delete state.flags[f.id];
   elapsePokerus(state.party, days);
   tvDaily(state);
   tarnishBadges(registries, state, days);

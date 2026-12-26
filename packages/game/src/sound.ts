@@ -26,6 +26,18 @@ const FANFARE_DELAY = 15;
 /** Sound_TryFadeOutToBGM: Sound_FadeOutBGM(0, 40). */
 const MAP_FADE = 40;
 
+/** Why a script's op cannot play the sequence it names (a mod's `sequence(...)` ref), or undefined (`checkReferences`). */
+export function cannotPlay(reg: Registries, op: string, id: Id): string | undefined {
+  const seq = reg.sequences.get(id);
+  const player = seq && reg.soundPlayers.get(seq.player)?.sourceIndex;
+  if (!seq || player === undefined) return undefined;
+  if (op === 'play_music') return player === PLAYER_FIELD || player === PLAYER_BGM ? undefined : `${id} is no music: its player is ${seq.player}, not PLAYER_FIELD or PLAYER_BGM`;
+  if (op === 'play_fanfare' && player !== PLAYER_ME) return `${id} is no fanfare: its player is ${seq.player}, not PLAYER_ME`;
+  if (op !== 'play_fanfare' && (player < PLAYER_SE_1 || player >= PLAYER_BGM)) return `${id} is no sound effect: its player is ${seq.player}, not PLAYER_SE_1 to PLAYER_SE_4`;
+  if (seq.frames === null && (op === 'play_fanfare' || op === 'wait_se')) return `${id} never ends ("frames": null), so a script waits for it for ever: give it its length in frames`;
+  return undefined;
+}
+
 type State = 'idle' | 'play' | 'playing' | 'fade-in' | 'fade-out' | 'fade-out-play' | 'fade-out-fade-in';
 
 /** The sample rate Sound_PlayWaveOutReversed plays a cry's wave at (before its speed). */

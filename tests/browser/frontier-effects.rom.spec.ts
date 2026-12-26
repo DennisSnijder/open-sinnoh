@@ -85,11 +85,11 @@ test("Palmer's cut-in: the banner in its band, the lit mugshot, the room dimmed"
       // The second `advance text` (an `advance message` is one with `close`).
       if (line.action.type !== 'advance-text' || line.action.close || ++advanceTexts !== 2) return true;
       // Palmer's intro, pressed through, up to the cut-in's lit hold (the name shown, the flash faded).
-      const ticks = await page.evaluate(() => {
+      const until = (what: 'flash' | 'lit') => page.evaluate((what) => {
         const g = window.openSinnohApp!.game;
         for (let i = 0; i < 4000; i++) {
           const v = g.scripts.view();
-          if (v.frontier?.brainCutIn?.name && !v.frontier.fade) return i;
+          if (what === 'flash' ? v.frontier?.fade?.alpha === 1 : v.frontier?.brainCutIn?.name && !v.frontier.fade) return i;
           if (v.message?.waitingForInput) {
             g.press('a');
             g.advance(1);
@@ -98,8 +98,17 @@ test("Palmer's cut-in: the banner in its band, the lit mugshot, the room dimmed"
           g.advance(1);
         }
         return -1;
+      }, what);
+      // The first flash: the whole view, with the black around the room's frame.
+      expect(await until('flash')).toBeGreaterThan(0);
+      await frame(page);
+      expect((await view())!.fade).toMatchObject({ color: 'white', alpha: 1 });
+      const corners = await page.evaluate(() => {
+        const c = document.getElementById('overlay-canvas') as HTMLCanvasElement;
+        return [[0, 0], [c.width - 1, 0], [0, c.height - 1], [c.width - 1, c.height - 1]].map(([x, y]) => c.getContext('2d')!.getImageData(x!, y!, 1, 1).data[0]!);
       });
-      expect(ticks).toBeGreaterThan(0);
+      expect(Math.min(...corners)).toBeGreaterThan(200);
+      expect(await until('lit')).toBeGreaterThan(0);
       await frame(page);
       const cut = (await view())!.brainCutIn!;
       expect(cut).toMatchObject({ facility: 'tower', band: { y1: 46, y2: 114 }, mugshot: { x: 208, dark: false }, roomDark: true });

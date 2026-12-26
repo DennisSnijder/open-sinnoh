@@ -34,7 +34,7 @@ aurora-isle:Canalave_Halvard/4::
   compare_var_to_value var(aurora-isle:VAR_QUEST), 4
   go_to_if "ge", label(aurora-isle:Canalave_Halvard/6)
   play_boat_cutscene 3, 0, map(aurora-isle:ISLE), 64, 87
-  go_to label(aurora-isle:Canalave_Halvard/9)
+  go_to label(aurora-isle:Canalave_Halvard/7)
 
 aurora-isle:Canalave_Halvard/5::
   message text(aurora-isle:Text_HalvardLater)
@@ -44,21 +44,10 @@ aurora-isle:Canalave_Halvard/5::
   end
 
 aurora-isle:Canalave_Halvard/6::
-  get_time_of_day var(platinum:VAR_RESULT)
-  compare_var_to_value var(platinum:VAR_RESULT), 3
-  go_to_if "ge", label(aurora-isle:Canalave_Halvard/7)
-  set_var_from_value var(aurora-isle:VAR_NIGHT), 0
-  go_to label(aurora-isle:Canalave_Halvard/8)
+  play_boat_cutscene 3, 0, map(aurora-isle:ISLE_LIT), 64, 87
+  go_to label(aurora-isle:Canalave_Halvard/7)
 
 aurora-isle:Canalave_Halvard/7::
-  set_var_from_value var(aurora-isle:VAR_NIGHT), 1
-  go_to label(aurora-isle:Canalave_Halvard/8)
-
-aurora-isle:Canalave_Halvard/8::
-  play_boat_cutscene 3, 0, map(aurora-isle:ISLE_LIT), 64, 87
-  go_to label(aurora-isle:Canalave_Halvard/9)
-
-aurora-isle:Canalave_Halvard/9::
   release_all
   end
 
@@ -112,20 +101,6 @@ aurora-isle:Lit_OnTransition/2::
   go_to label(aurora-isle:Lit_OnTransition/3)
 
 aurora-isle:Lit_OnTransition/3::
-  end
-
-aurora-isle:Inside_OnTransition::
-  get_time_of_day var(platinum:VAR_RESULT)
-  compare_var_to_value var(platinum:VAR_RESULT), 3
-  go_to_if "ge", label(aurora-isle:Inside_OnTransition/1)
-  set_var_from_value var(aurora-isle:VAR_NIGHT), 0
-  go_to label(aurora-isle:Inside_OnTransition/2)
-
-aurora-isle:Inside_OnTransition/1::
-  set_var_from_value var(aurora-isle:VAR_NIGHT), 1
-  go_to label(aurora-isle:Inside_OnTransition/2)
-
-aurora-isle:Inside_OnTransition/2::
   end
 
 aurora-isle:Isle_Arrival::
@@ -588,28 +563,17 @@ aurora-isle:Fire::
   heal_party
   compare_var_to_value var(aurora-isle:VAR_QUEST), 4
   go_to_if "ge", label(aurora-isle:Fire/2)
-  go_to label(aurora-isle:Fire/5)
+  go_to label(aurora-isle:Fire/3)
 
 aurora-isle:Fire/1::
   release_all
   end
 
 aurora-isle:Fire/2::
-  get_time_of_day var(platinum:VAR_RESULT)
-  compare_var_to_value var(platinum:VAR_RESULT), 3
-  go_to_if "ge", label(aurora-isle:Fire/3)
-  set_var_from_value var(aurora-isle:VAR_NIGHT), 0
-  go_to label(aurora-isle:Fire/4)
+  warp map(aurora-isle:ISLE_LIT), 0, 59, 81, 0
+  go_to label(aurora-isle:Fire/3)
 
 aurora-isle:Fire/3::
-  set_var_from_value var(aurora-isle:VAR_NIGHT), 1
-  go_to label(aurora-isle:Fire/4)
-
-aurora-isle:Fire/4::
-  warp map(aurora-isle:ISLE_LIT), 0, 59, 81, 0
-  go_to label(aurora-isle:Fire/5)
-
-aurora-isle:Fire/5::
   fade_screen 6, 1, 1, 0
   wait_fade_screen
   message text(aurora-isle:Text_FireRested)
@@ -621,160 +585,88 @@ aurora-isle:Fire/5::
 aurora-isle:Tideline::
   play_se 1500
   lock_all
+  check_flag flag(aurora-isle:FLAG_TODAY_TIDE)
+  go_to_if "eq", label(aurora-isle:Tideline/1)
+  message text(aurora-isle:Text_TideFind)
+  wait_button
+  set_flag flag(aurora-isle:FLAG_TODAY_TIDE)
   get_day_of_week var(platinum:VAR_RESULT)
   compare_var_to_value var(platinum:VAR_RESULT), 0
-  go_to_if "eq", label(aurora-isle:Tideline/1)
+  go_to_if "eq", label(aurora-isle:Tideline/2)
   compare_var_to_value var(platinum:VAR_RESULT), 1
   go_to_if "eq", label(aurora-isle:Tideline/3)
   compare_var_to_value var(platinum:VAR_RESULT), 2
-  go_to_if "eq", label(aurora-isle:Tideline/5)
+  go_to_if "eq", label(aurora-isle:Tideline/4)
   compare_var_to_value var(platinum:VAR_RESULT), 3
-  go_to_if "eq", label(aurora-isle:Tideline/7)
+  go_to_if "eq", label(aurora-isle:Tideline/5)
   compare_var_to_value var(platinum:VAR_RESULT), 4
-  go_to_if "eq", label(aurora-isle:Tideline/9)
+  go_to_if "eq", label(aurora-isle:Tideline/6)
   compare_var_to_value var(platinum:VAR_RESULT), 5
-  go_to_if "eq", label(aurora-isle:Tideline/11)
+  go_to_if "eq", label(aurora-isle:Tideline/7)
   compare_var_to_value var(platinum:VAR_RESULT), 6
-  go_to_if "eq", label(aurora-isle:Tideline/13)
+  go_to_if "eq", label(aurora-isle:Tideline/8)
   release_all
   end
 
 aurora-isle:Tideline/1::
-  compare_var_to_value var(aurora-isle:VAR_TIDE), 1
-  go_to_if "eq", label(aurora-isle:Tideline/2)
-  message text(aurora-isle:Text_TideFind)
+  message text(aurora-isle:Text_TideNone)
   wait_button
-  opensinnoh_set_var_from_record var(platinum:VAR_0x8004), item(platinum:ITEM_BIG_PEARL)
-  set_var_from_value var(platinum:VAR_0x8005), 1
-  call_common_script label(platinum:CommonScript_AddItemQuantityNoLineFeed)
   close_message
-  set_var_from_value var(aurora-isle:VAR_TIDE), 1
   release_all
   end
 
 aurora-isle:Tideline/2::
-  message text(aurora-isle:Text_TideNone)
-  wait_button
+  opensinnoh_set_var_from_record var(platinum:VAR_0x8004), item(platinum:ITEM_BIG_PEARL)
+  set_var_from_value var(platinum:VAR_0x8005), 1
+  call_common_script label(platinum:CommonScript_AddItemQuantityNoLineFeed)
   close_message
   release_all
   end
 
 aurora-isle:Tideline/3::
-  compare_var_to_value var(aurora-isle:VAR_TIDE), 2
-  go_to_if "eq", label(aurora-isle:Tideline/4)
-  message text(aurora-isle:Text_TideFind)
-  wait_button
   opensinnoh_set_var_from_record var(platinum:VAR_0x8004), item(platinum:ITEM_HEART_SCALE)
   set_var_from_value var(platinum:VAR_0x8005), 1
   call_common_script label(platinum:CommonScript_AddItemQuantityNoLineFeed)
   close_message
-  set_var_from_value var(aurora-isle:VAR_TIDE), 2
   release_all
   end
 
 aurora-isle:Tideline/4::
-  message text(aurora-isle:Text_TideNone)
-  wait_button
+  opensinnoh_set_var_from_record var(platinum:VAR_0x8004), item(platinum:ITEM_STARDUST)
+  set_var_from_value var(platinum:VAR_0x8005), 1
+  call_common_script label(platinum:CommonScript_AddItemQuantityNoLineFeed)
   close_message
   release_all
   end
 
 aurora-isle:Tideline/5::
-  compare_var_to_value var(aurora-isle:VAR_TIDE), 3
-  go_to_if "eq", label(aurora-isle:Tideline/6)
-  message text(aurora-isle:Text_TideFind)
-  wait_button
-  opensinnoh_set_var_from_record var(platinum:VAR_0x8004), item(platinum:ITEM_STARDUST)
+  opensinnoh_set_var_from_record var(platinum:VAR_0x8004), item(platinum:ITEM_BLUE_SHARD)
   set_var_from_value var(platinum:VAR_0x8005), 1
   call_common_script label(platinum:CommonScript_AddItemQuantityNoLineFeed)
   close_message
-  set_var_from_value var(aurora-isle:VAR_TIDE), 3
   release_all
   end
 
 aurora-isle:Tideline/6::
-  message text(aurora-isle:Text_TideNone)
-  wait_button
+  opensinnoh_set_var_from_record var(platinum:VAR_0x8004), item(platinum:ITEM_PEARL)
+  set_var_from_value var(platinum:VAR_0x8005), 1
+  call_common_script label(platinum:CommonScript_AddItemQuantityNoLineFeed)
   close_message
   release_all
   end
 
 aurora-isle:Tideline/7::
-  compare_var_to_value var(aurora-isle:VAR_TIDE), 4
-  go_to_if "eq", label(aurora-isle:Tideline/8)
-  message text(aurora-isle:Text_TideFind)
-  wait_button
-  opensinnoh_set_var_from_record var(platinum:VAR_0x8004), item(platinum:ITEM_BLUE_SHARD)
-  set_var_from_value var(platinum:VAR_0x8005), 1
-  call_common_script label(platinum:CommonScript_AddItemQuantityNoLineFeed)
-  close_message
-  set_var_from_value var(aurora-isle:VAR_TIDE), 4
-  release_all
-  end
-
-aurora-isle:Tideline/8::
-  message text(aurora-isle:Text_TideNone)
-  wait_button
-  close_message
-  release_all
-  end
-
-aurora-isle:Tideline/9::
-  compare_var_to_value var(aurora-isle:VAR_TIDE), 5
-  go_to_if "eq", label(aurora-isle:Tideline/10)
-  message text(aurora-isle:Text_TideFind)
-  wait_button
-  opensinnoh_set_var_from_record var(platinum:VAR_0x8004), item(platinum:ITEM_PEARL)
-  set_var_from_value var(platinum:VAR_0x8005), 1
-  call_common_script label(platinum:CommonScript_AddItemQuantityNoLineFeed)
-  close_message
-  set_var_from_value var(aurora-isle:VAR_TIDE), 5
-  release_all
-  end
-
-aurora-isle:Tideline/10::
-  message text(aurora-isle:Text_TideNone)
-  wait_button
-  close_message
-  release_all
-  end
-
-aurora-isle:Tideline/11::
-  compare_var_to_value var(aurora-isle:VAR_TIDE), 6
-  go_to_if "eq", label(aurora-isle:Tideline/12)
-  message text(aurora-isle:Text_TideFind)
-  wait_button
   opensinnoh_set_var_from_record var(platinum:VAR_0x8004), item(platinum:ITEM_RED_SHARD)
   set_var_from_value var(platinum:VAR_0x8005), 1
   call_common_script label(platinum:CommonScript_AddItemQuantityNoLineFeed)
   close_message
-  set_var_from_value var(aurora-isle:VAR_TIDE), 6
   release_all
   end
 
-aurora-isle:Tideline/12::
-  message text(aurora-isle:Text_TideNone)
-  wait_button
-  close_message
-  release_all
-  end
-
-aurora-isle:Tideline/13::
-  compare_var_to_value var(aurora-isle:VAR_TIDE), 7
-  go_to_if "eq", label(aurora-isle:Tideline/14)
-  message text(aurora-isle:Text_TideFind)
-  wait_button
+aurora-isle:Tideline/8::
   opensinnoh_set_var_from_record var(platinum:VAR_0x8004), item(platinum:ITEM_STARDUST)
   set_var_from_value var(platinum:VAR_0x8005), 1
   call_common_script label(platinum:CommonScript_AddItemQuantityNoLineFeed)
-  close_message
-  set_var_from_value var(aurora-isle:VAR_TIDE), 7
-  release_all
-  end
-
-aurora-isle:Tideline/14::
-  message text(aurora-isle:Text_TideNone)
-  wait_button
   close_message
   release_all
   end
@@ -927,50 +819,44 @@ aurora-isle:Solveig::
   play_se 1500
   lock_all
   face_player
-  get_day_of_week var(platinum:VAR_RESULT)
-  compare_var_to_value var(platinum:VAR_RESULT), 0
+  check_flag flag(aurora-isle:FLAG_TODAY_SPAR)
   go_to_if "eq", label(aurora-isle:Solveig/1)
-  compare_var_to_value var(platinum:VAR_RESULT), 1
-  go_to_if "eq", label(aurora-isle:Solveig/7)
-  compare_var_to_value var(platinum:VAR_RESULT), 2
-  go_to_if "eq", label(aurora-isle:Solveig/13)
-  compare_var_to_value var(platinum:VAR_RESULT), 3
-  go_to_if "eq", label(aurora-isle:Solveig/19)
-  compare_var_to_value var(platinum:VAR_RESULT), 4
-  go_to_if "eq", label(aurora-isle:Solveig/25)
-  compare_var_to_value var(platinum:VAR_RESULT), 5
-  go_to_if "eq", label(aurora-isle:Solveig/31)
-  compare_var_to_value var(platinum:VAR_RESULT), 6
-  go_to_if "eq", label(aurora-isle:Solveig/37)
-  release_all
-  end
-
-aurora-isle:Solveig/1::
-  compare_var_to_value var(aurora-isle:VAR_SPAR), 1
-  go_to_if "eq", label(aurora-isle:Solveig/2)
   check_flag flag(aurora-isle:FLAG_BEAT_SOLVEIG)
-  go_to_if "eq", label(aurora-isle:Solveig/3)
+  go_to_if "eq", label(aurora-isle:Solveig/2)
   message text(aurora-isle:Text_SolveigIntro)
   wait_button
   close_message
-  go_to label(aurora-isle:Solveig/5)
+  go_to label(aurora-isle:Solveig/4)
 
-aurora-isle:Solveig/2::
+aurora-isle:Solveig/1::
   message text(aurora-isle:Text_SolveigAfter)
   wait_button
   close_message
   release_all
   end
 
-aurora-isle:Solveig/3::
+aurora-isle:Solveig/2::
   message text(aurora-isle:Text_SolveigAgain)
   show_yes_no_menu var(platinum:VAR_RESULT)
   close_message
   compare_var_to_value var(platinum:VAR_RESULT), 1
-  go_to_if "eq", label(aurora-isle:Solveig/4)
-  go_to label(aurora-isle:Solveig/5)
+  go_to_if "eq", label(aurora-isle:Solveig/3)
+  go_to label(aurora-isle:Solveig/4)
+
+aurora-isle:Solveig/3::
+  message text(aurora-isle:Text_SolveigAfter)
+  wait_button
+  close_message
+  release_all
+  end
 
 aurora-isle:Solveig/4::
+  start_trainer_battle trainer(aurora-isle:TRAINER_SOLVEIG), 0
+  check_won_battle var(platinum:VAR_RESULT)
+  compare_var_to_value var(platinum:VAR_RESULT), 0
+  go_to_if "eq", label(aurora-isle:Solveig/5)
+  set_flag flag(aurora-isle:FLAG_BEAT_SOLVEIG)
+  set_flag flag(aurora-isle:FLAG_TODAY_SPAR)
   message text(aurora-isle:Text_SolveigAfter)
   wait_button
   close_message
@@ -978,319 +864,6 @@ aurora-isle:Solveig/4::
   end
 
 aurora-isle:Solveig/5::
-  start_trainer_battle trainer(aurora-isle:TRAINER_SOLVEIG), 0
-  check_won_battle var(platinum:VAR_RESULT)
-  compare_var_to_value var(platinum:VAR_RESULT), 0
-  go_to_if "eq", label(aurora-isle:Solveig/6)
-  set_flag flag(aurora-isle:FLAG_BEAT_SOLVEIG)
-  message text(aurora-isle:Text_SolveigAfter)
-  wait_button
-  close_message
-  set_var_from_value var(aurora-isle:VAR_SPAR), 1
-  release_all
-  end
-
-aurora-isle:Solveig/6::
-  black_out_from_battle
-  release_all
-  end
-
-aurora-isle:Solveig/7::
-  compare_var_to_value var(aurora-isle:VAR_SPAR), 2
-  go_to_if "eq", label(aurora-isle:Solveig/8)
-  check_flag flag(aurora-isle:FLAG_BEAT_SOLVEIG)
-  go_to_if "eq", label(aurora-isle:Solveig/9)
-  message text(aurora-isle:Text_SolveigIntro)
-  wait_button
-  close_message
-  go_to label(aurora-isle:Solveig/11)
-
-aurora-isle:Solveig/8::
-  message text(aurora-isle:Text_SolveigAfter)
-  wait_button
-  close_message
-  release_all
-  end
-
-aurora-isle:Solveig/9::
-  message text(aurora-isle:Text_SolveigAgain)
-  show_yes_no_menu var(platinum:VAR_RESULT)
-  close_message
-  compare_var_to_value var(platinum:VAR_RESULT), 1
-  go_to_if "eq", label(aurora-isle:Solveig/10)
-  go_to label(aurora-isle:Solveig/11)
-
-aurora-isle:Solveig/10::
-  message text(aurora-isle:Text_SolveigAfter)
-  wait_button
-  close_message
-  release_all
-  end
-
-aurora-isle:Solveig/11::
-  start_trainer_battle trainer(aurora-isle:TRAINER_SOLVEIG), 0
-  check_won_battle var(platinum:VAR_RESULT)
-  compare_var_to_value var(platinum:VAR_RESULT), 0
-  go_to_if "eq", label(aurora-isle:Solveig/12)
-  set_flag flag(aurora-isle:FLAG_BEAT_SOLVEIG)
-  message text(aurora-isle:Text_SolveigAfter)
-  wait_button
-  close_message
-  set_var_from_value var(aurora-isle:VAR_SPAR), 2
-  release_all
-  end
-
-aurora-isle:Solveig/12::
-  black_out_from_battle
-  release_all
-  end
-
-aurora-isle:Solveig/13::
-  compare_var_to_value var(aurora-isle:VAR_SPAR), 3
-  go_to_if "eq", label(aurora-isle:Solveig/14)
-  check_flag flag(aurora-isle:FLAG_BEAT_SOLVEIG)
-  go_to_if "eq", label(aurora-isle:Solveig/15)
-  message text(aurora-isle:Text_SolveigIntro)
-  wait_button
-  close_message
-  go_to label(aurora-isle:Solveig/17)
-
-aurora-isle:Solveig/14::
-  message text(aurora-isle:Text_SolveigAfter)
-  wait_button
-  close_message
-  release_all
-  end
-
-aurora-isle:Solveig/15::
-  message text(aurora-isle:Text_SolveigAgain)
-  show_yes_no_menu var(platinum:VAR_RESULT)
-  close_message
-  compare_var_to_value var(platinum:VAR_RESULT), 1
-  go_to_if "eq", label(aurora-isle:Solveig/16)
-  go_to label(aurora-isle:Solveig/17)
-
-aurora-isle:Solveig/16::
-  message text(aurora-isle:Text_SolveigAfter)
-  wait_button
-  close_message
-  release_all
-  end
-
-aurora-isle:Solveig/17::
-  start_trainer_battle trainer(aurora-isle:TRAINER_SOLVEIG), 0
-  check_won_battle var(platinum:VAR_RESULT)
-  compare_var_to_value var(platinum:VAR_RESULT), 0
-  go_to_if "eq", label(aurora-isle:Solveig/18)
-  set_flag flag(aurora-isle:FLAG_BEAT_SOLVEIG)
-  message text(aurora-isle:Text_SolveigAfter)
-  wait_button
-  close_message
-  set_var_from_value var(aurora-isle:VAR_SPAR), 3
-  release_all
-  end
-
-aurora-isle:Solveig/18::
-  black_out_from_battle
-  release_all
-  end
-
-aurora-isle:Solveig/19::
-  compare_var_to_value var(aurora-isle:VAR_SPAR), 4
-  go_to_if "eq", label(aurora-isle:Solveig/20)
-  check_flag flag(aurora-isle:FLAG_BEAT_SOLVEIG)
-  go_to_if "eq", label(aurora-isle:Solveig/21)
-  message text(aurora-isle:Text_SolveigIntro)
-  wait_button
-  close_message
-  go_to label(aurora-isle:Solveig/23)
-
-aurora-isle:Solveig/20::
-  message text(aurora-isle:Text_SolveigAfter)
-  wait_button
-  close_message
-  release_all
-  end
-
-aurora-isle:Solveig/21::
-  message text(aurora-isle:Text_SolveigAgain)
-  show_yes_no_menu var(platinum:VAR_RESULT)
-  close_message
-  compare_var_to_value var(platinum:VAR_RESULT), 1
-  go_to_if "eq", label(aurora-isle:Solveig/22)
-  go_to label(aurora-isle:Solveig/23)
-
-aurora-isle:Solveig/22::
-  message text(aurora-isle:Text_SolveigAfter)
-  wait_button
-  close_message
-  release_all
-  end
-
-aurora-isle:Solveig/23::
-  start_trainer_battle trainer(aurora-isle:TRAINER_SOLVEIG), 0
-  check_won_battle var(platinum:VAR_RESULT)
-  compare_var_to_value var(platinum:VAR_RESULT), 0
-  go_to_if "eq", label(aurora-isle:Solveig/24)
-  set_flag flag(aurora-isle:FLAG_BEAT_SOLVEIG)
-  message text(aurora-isle:Text_SolveigAfter)
-  wait_button
-  close_message
-  set_var_from_value var(aurora-isle:VAR_SPAR), 4
-  release_all
-  end
-
-aurora-isle:Solveig/24::
-  black_out_from_battle
-  release_all
-  end
-
-aurora-isle:Solveig/25::
-  compare_var_to_value var(aurora-isle:VAR_SPAR), 5
-  go_to_if "eq", label(aurora-isle:Solveig/26)
-  check_flag flag(aurora-isle:FLAG_BEAT_SOLVEIG)
-  go_to_if "eq", label(aurora-isle:Solveig/27)
-  message text(aurora-isle:Text_SolveigIntro)
-  wait_button
-  close_message
-  go_to label(aurora-isle:Solveig/29)
-
-aurora-isle:Solveig/26::
-  message text(aurora-isle:Text_SolveigAfter)
-  wait_button
-  close_message
-  release_all
-  end
-
-aurora-isle:Solveig/27::
-  message text(aurora-isle:Text_SolveigAgain)
-  show_yes_no_menu var(platinum:VAR_RESULT)
-  close_message
-  compare_var_to_value var(platinum:VAR_RESULT), 1
-  go_to_if "eq", label(aurora-isle:Solveig/28)
-  go_to label(aurora-isle:Solveig/29)
-
-aurora-isle:Solveig/28::
-  message text(aurora-isle:Text_SolveigAfter)
-  wait_button
-  close_message
-  release_all
-  end
-
-aurora-isle:Solveig/29::
-  start_trainer_battle trainer(aurora-isle:TRAINER_SOLVEIG), 0
-  check_won_battle var(platinum:VAR_RESULT)
-  compare_var_to_value var(platinum:VAR_RESULT), 0
-  go_to_if "eq", label(aurora-isle:Solveig/30)
-  set_flag flag(aurora-isle:FLAG_BEAT_SOLVEIG)
-  message text(aurora-isle:Text_SolveigAfter)
-  wait_button
-  close_message
-  set_var_from_value var(aurora-isle:VAR_SPAR), 5
-  release_all
-  end
-
-aurora-isle:Solveig/30::
-  black_out_from_battle
-  release_all
-  end
-
-aurora-isle:Solveig/31::
-  compare_var_to_value var(aurora-isle:VAR_SPAR), 6
-  go_to_if "eq", label(aurora-isle:Solveig/32)
-  check_flag flag(aurora-isle:FLAG_BEAT_SOLVEIG)
-  go_to_if "eq", label(aurora-isle:Solveig/33)
-  message text(aurora-isle:Text_SolveigIntro)
-  wait_button
-  close_message
-  go_to label(aurora-isle:Solveig/35)
-
-aurora-isle:Solveig/32::
-  message text(aurora-isle:Text_SolveigAfter)
-  wait_button
-  close_message
-  release_all
-  end
-
-aurora-isle:Solveig/33::
-  message text(aurora-isle:Text_SolveigAgain)
-  show_yes_no_menu var(platinum:VAR_RESULT)
-  close_message
-  compare_var_to_value var(platinum:VAR_RESULT), 1
-  go_to_if "eq", label(aurora-isle:Solveig/34)
-  go_to label(aurora-isle:Solveig/35)
-
-aurora-isle:Solveig/34::
-  message text(aurora-isle:Text_SolveigAfter)
-  wait_button
-  close_message
-  release_all
-  end
-
-aurora-isle:Solveig/35::
-  start_trainer_battle trainer(aurora-isle:TRAINER_SOLVEIG), 0
-  check_won_battle var(platinum:VAR_RESULT)
-  compare_var_to_value var(platinum:VAR_RESULT), 0
-  go_to_if "eq", label(aurora-isle:Solveig/36)
-  set_flag flag(aurora-isle:FLAG_BEAT_SOLVEIG)
-  message text(aurora-isle:Text_SolveigAfter)
-  wait_button
-  close_message
-  set_var_from_value var(aurora-isle:VAR_SPAR), 6
-  release_all
-  end
-
-aurora-isle:Solveig/36::
-  black_out_from_battle
-  release_all
-  end
-
-aurora-isle:Solveig/37::
-  compare_var_to_value var(aurora-isle:VAR_SPAR), 7
-  go_to_if "eq", label(aurora-isle:Solveig/38)
-  check_flag flag(aurora-isle:FLAG_BEAT_SOLVEIG)
-  go_to_if "eq", label(aurora-isle:Solveig/39)
-  message text(aurora-isle:Text_SolveigIntro)
-  wait_button
-  close_message
-  go_to label(aurora-isle:Solveig/41)
-
-aurora-isle:Solveig/38::
-  message text(aurora-isle:Text_SolveigAfter)
-  wait_button
-  close_message
-  release_all
-  end
-
-aurora-isle:Solveig/39::
-  message text(aurora-isle:Text_SolveigAgain)
-  show_yes_no_menu var(platinum:VAR_RESULT)
-  close_message
-  compare_var_to_value var(platinum:VAR_RESULT), 1
-  go_to_if "eq", label(aurora-isle:Solveig/40)
-  go_to label(aurora-isle:Solveig/41)
-
-aurora-isle:Solveig/40::
-  message text(aurora-isle:Text_SolveigAfter)
-  wait_button
-  close_message
-  release_all
-  end
-
-aurora-isle:Solveig/41::
-  start_trainer_battle trainer(aurora-isle:TRAINER_SOLVEIG), 0
-  check_won_battle var(platinum:VAR_RESULT)
-  compare_var_to_value var(platinum:VAR_RESULT), 0
-  go_to_if "eq", label(aurora-isle:Solveig/42)
-  set_flag flag(aurora-isle:FLAG_BEAT_SOLVEIG)
-  message text(aurora-isle:Text_SolveigAfter)
-  wait_button
-  close_message
-  set_var_from_value var(aurora-isle:VAR_SPAR), 7
-  release_all
-  end
-
-aurora-isle:Solveig/42::
   black_out_from_battle
   release_all
   end
@@ -1517,17 +1090,6 @@ aurora-isle:Night_Linnea::
 
 aurora-isle:Night_Down::
   lock_all
-  get_time_of_day var(platinum:VAR_RESULT)
-  compare_var_to_value var(platinum:VAR_RESULT), 3
-  go_to_if "ge", label(aurora-isle:Night_Down/1)
-  set_var_from_value var(aurora-isle:VAR_NIGHT), 0
-  go_to label(aurora-isle:Night_Down/2)
-
-aurora-isle:Night_Down/1::
-  set_var_from_value var(aurora-isle:VAR_NIGHT), 1
-  go_to label(aurora-isle:Night_Down/2)
-
-aurora-isle:Night_Down/2::
   fade_screen 6, 1, 0, 0
   wait_fade_screen
   message text(aurora-isle:Text_Downstairs)

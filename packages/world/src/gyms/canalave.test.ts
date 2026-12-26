@@ -100,10 +100,17 @@ describe('Canalave Gym lifts (decomp gym_features.c CanalaveGym_*)', () => {
     for (let i = 0; i < 20 && (g.state.mapFeatures as { platformStates: number }).platformStates === 0b010; i++) g.tick();
     expect(g.state.mapFeatures).toEqual({ kind: 'canalave-gym', platformStates: 0b000 });
     let ticks = 0;
+    const xs: number[] = [];
     while (!g.world.idle() && ticks < 100) {
       g.tick();
       ticks++;
+      // In every picture the platform is under the player: the DS draws between its task and the player's move.
+      const platform = g.world.view().features!.models.find((m) => m.key === 'canalave-platform-1')!;
+      const { hero } = g.world as unknown as { hero: { cur: number[]; prev: number[] } };
+      expect([platform.position[0], platform.prev![0]]).toEqual([hero.cur[0], hero.prev[0]]);
+      xs.push(platform.position[0]);
     }
+    expect(new Set(xs).size).toBe(8);
     expect(g.state.player).toMatchObject({ x: 13, z: 17 });
     expect(probe(g).positions[1]).toEqual([13, 0, 17]);
     // Four tiles at 2 ticks each, plus the task's waits.

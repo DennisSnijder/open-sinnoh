@@ -210,7 +210,9 @@ export function undergroundMenu(ctx: MenuContext): Screen {
   };
 
   const view = (): UndergroundMenuView => {
-    const L = list as { kind: Kind; list: List } | null;
+    // UndergroundMenu_EraseCurrentMenu: the menu or the list goes before a question or a message, which would cover its last rows.
+    const alone = dialog.active || selected !== null;
+    const L = alone ? null : (list as { kind: Kind; list: List } | null);
     const listView = L
       ? (() => {
           const r = rows(ctx, u(), L.kind);
@@ -232,7 +234,7 @@ export function undergroundMenu(ctx: MenuContext): Screen {
     const ug = u();
     return {
       app: 'ug-menu',
-      entries: list || records ? null : ENTRIES.map((e) => ({ label: e === 'trainer' ? ctx.state.names.player : t.message(`Common_Text_${{ traps: 'Traps', spheres: 'Spheres', goods: 'Goods', treasures: 'Treasures', up: 'GoUp', close: 'Close' }[e]}`) })),
+      entries: list || records || alone ? null : ENTRIES.map((e) => ({ label: e === 'trainer' ? ctx.state.names.player : t.message(`Common_Text_${{ traps: 'Traps', spheres: 'Spheres', goods: 'Goods', treasures: 'Treasures', up: 'GoUp', close: 'Close' }[e]}`) })),
       cursor: entry,
       list: listView,
       menu,

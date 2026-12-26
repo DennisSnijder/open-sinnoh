@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
-import { Ceilings } from './ceilings.ts';
+import { Ceilings, climbTop } from './ceilings.ts';
 
 it('finds a bridge deck above the ground, excludes walls, and permits walking on the deck', () => {
   const group = new THREE.Group();
@@ -75,4 +75,14 @@ it('builds each connected surface once per floor level and reuses it', () => {
   // The same faces stay above any floor below the deck's lowest edge: the same ceiling.
   expect(ceilings.above(4, 3.5, 8, true)).toBe(first);
   expect(first.bounds.min.toArray()).toEqual([0, 12, -16]);
+});
+
+it('finds how high a stair leads and that an actor off the ground passes all, but nothing on level ground or at a ledge', () => {
+  // A stair of two tiles up to the north from 0 to 32; to its east a ledge 32 high.
+  const heightAt = (x: number, z: number) => (x >= 16 ? 32 : Math.min(32, Math.max(0, 48 - z)));
+  expect(climbTop(8, 14, 34, heightAt)).toBe(32);
+  expect(climbTop(8, 0, 56, heightAt)).toBe(0);
+  expect(climbTop(8, 32, 8, heightAt)).toBe(32);
+  // Carried up the ledge's face, as on a waterfall.
+  expect(climbTop(8, 12, 56, heightAt)).toBe(Infinity);
 });

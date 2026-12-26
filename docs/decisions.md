@@ -308,12 +308,20 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   adaptation: the base pack(s) exactly as saved; a mod (or an add-on) may be added (its flags and vars start at their initial
   values), change version within its major, or be removed when nothing in the save refers to its namespace (the
   `collectRefs` walk: where the player stands or came from, a Pokémon's met zone, items, labels). A removed mod's flags
-  and vars go, and so do saved objects it patched into a base zone (their event is gone); anything else is a
+  and vars are put away (below), saved objects it patched into a base zone go (their event is gone), and its weather over a
+  base zone gives way to the zone's own; anything else is a
   `PackMismatchError` that says where the save still uses the mod. A mod added while the player stands in a zone it
   patched shows its new objects on the next entry: a loaded save spawns only its saved objects, as on the DS.
+- **A mod that is off waits in the save** (0.99.0, `GameState.modsOff`, game `mods-off.ts`): its flags, vars, names and
+  Pokétch apps are put away with the version and the day, and are back when it is on again within the major. It is apart
+  from the live state, so nothing that walks the state meets an id without a record. No schema bump, as with the mods'
+  names: a save that never lost a mod is the same bytes and still loads in an older build. Bounded at 8 mods and 256K
+  characters, the oldest going first, so mods removed for good cannot grow a save without end. No separate "forget it":
+  the bound does that.
 - **Nothing of a mod leaves a save before the player said yes.** `savePackChange` counts what a pack set has no place for
-  (flags, vars, names, objects' places, Pokétch apps, interviews) and whose it is; CONTINUE, MYSTERY GIFT, an imported
-  file and a mod change that costs another mod something ask first, on No. Turning one mod off is its own question.
+  (flags, vars and Pokétch apps a new version lacks, interviews, what was put away and no longer fits) and whose it is;
+  CONTINUE, MYSTERY GIFT, an imported file and a mod change ask first, on No. A new version of a mod has its own question.
+  An object's saved place is no loss: it is kept for the visit only.
 - **A save names its mods** (0.88.0, an optional field, no schema bump: a bump would lock every save out of an older build,
   the field only those with a mod). A refusal says the mod's name, the Pokémon by name and box, and for HeartGold's
   content which ROM to add.
@@ -557,7 +565,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   at map load; a zone connection keeps the loaded matrix.
 - **Field moves and items** port FieldMoves_Check* and item_use_functions.c; bag USE and the registered
   item share one module (`field-items.ts`). Platinum's registered button is Y.
-- **Map-name popup** lives in the game, not the world, with the decomp's timing and building rules.
+- **Map-name popup** lives in the game, not the world, with the decomp's timing and building rules. A floor change inside
+  the Distortion World shows none.
 - **Following Pokémon** (an addition, on by default): the lead party Pokémon follows on Platinum's 24 species with
   walking sets, or every species with the HGSS add-on; no generated art. It is drawn only: it never blocks, is never
   seen and starts no script, so every replay plays the same with or without it. It hides with the player when a scene
@@ -593,6 +602,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Light view space is the camera's.** Normals turn into the DS's view space (camera looking down -Z, a
   camera-facing normal is +Z) with `viewToWorld`, taken from a three.js camera: `lookAt` on a plain
   Object3D points +Z at the target, which mirrored x and z and lit the walls facing away from the sun.
+  The colours are baked, so the Distortion World's turning camera bakes them again in every frame of a turn, as the DS lights
+  each frame: 0.5 to 0.8 ms on a Mac, 3 to 5 ms slowed down six times, for the few ticks a turn takes.
 - **Billboards take the area light too.** Map objects and the billboard field effects (grass, ripples,
   dust, smoke, reflections) use the template's global material colours on a camera-facing quad that
   enables light 0, so they get one colour per template (`billboardLight`) that modulates the texture.
@@ -658,10 +669,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   next field draws with (`gpu-memory.rom.spec.ts`). Cinematic scene models load on first use, not at each mount.
 - **The generic HM cut-in is Fly's cut-in without Fly's states** (one `FlyCutIn`, `fly` false: sCutInTaskFuncs closes
   the window after the slide), drawn through the same `FieldView.fly`; its timing (cry on tick 36, done on tick 59)
-  is the one the field moves already waited on.
+  is the one the field moves already waited on. A wide view stretches the Pokémon's ways in and out to its own edges in
+  the same ticks (`fly-scene.ts` `monX`): the DS has it wait just past its screen, which the view would show.
 - **Cinematics draw the authored scenes** (ships, Spear Pillar, the Distortion World entry, the title)
   from their own models, cameras and animations, with no procedural stand-ins. Where a scene used both DS
-  screens it is recomposed as one; sub-screen-only parts are left out.
+  screens it is recomposed as one; sub-screen-only parts are left out. The boats take the area light and its material
+  colours; Spear Pillar's summoning has its own two lights (ov100_021D47A0), and its models keep their own colours.
 - **Enhanced visuals are opt-in** (`packages/render/src/enhanced/`): Options › VISUAL STYLE (DS, SUBTLE, CINEMATIC) and
   ANGLED CAMERA, device settings off by default; the setup asks the style once (DS first and default) and skips the
   question once a style is stored. The DS look pays nothing (one null check per frame); the effects are a
@@ -1257,7 +1270,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   `PokemonFace.opaque`), and the photo keeps those and what touches them. The case's scatter uses a local LCRNG seeded
   from the contest RNG's state without drawing (the DS uses MTRNG); the judging draws from the contest RNG as the DS
   does. The DS has no keys here: the PC's hand stands in for the stylus (Y jumps to the next item or the Pokémon's
-  head), so replays dress up by keys. Its one screen folds the top screen's clock, theme and count into a line.
+  head), so replays dress up by keys. Its one screen folds the top screen's clock, theme and count into a line
+  on black over the background's hearts and crown, which stood behind the letters.
 - **The acting round** (contest/acting-rules.ts, acting.ts) keeps the decomp's own state (the turn's per-act fields
   and their snapshots) rather than a cleaner model: the pity points compare snapshots taken at different steps, and the
   forced next-turn places wrap in a 2-bit field, so only the same state gives the same results. Its tables (base appeal,
@@ -1446,6 +1460,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   always did, its type chart included. What a battle cannot do is a `battleGaps` entry and one stub, never a crash.
 - **Numbers for a mod's records are made at load, above the ROM's,** beside the record and not on it (`runningNumbers`):
   they change with the mods that are on, so no script, var or save may see one.
+- **A mod's camera region cuts under "reduce motion"** (render `CameraRegions`): the region still counts, since a mod may
+  frame a scene with it, only the move between the two views goes. The renderer decides, so no mod can forget it.
 - **A removed mod's zone as the previous zone is no use of it.** A save just out of a mod's zone remembers it as the
   previous location (decomp FieldOverworldState previous: read only by `get_previous_map_id`, Route 206's Cycling
   Road check, and overwritten by the next map change) and in the roamers' recent zones; removing the mod sets the
@@ -1478,6 +1494,17 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   in circles. Not the player's catch or battle: a gift, a trade, an egg, the catching lesson, the frontier (played on copies).
 - **A step moment needs a condition**: its script takes the place of the wild encounter roll, as the game's own step scripts
   do, so one at every step would end wild Pokémon. The condition is one saved var and costs a map lookup a step.
+- **A mod's weather is the whole picture** (0.99.0): light, fog and sky are parts of one `weathers` record, so one op
+  (`opensinnoh_set_weather`) changes them together and the save keeps one id. It lasts until the next map, as every weather of
+  the DS does; a map's transition script sets it for longer. By the clock it is a `schedule` of weathers in the shape lights had:
+  the save keeps the scheduled weather and `weatherAt` reads the step of the hour, so nothing has to run when it turns.
+- **A mod's music and shop take the game's own commands, by ref** (`sequence(...)`, `mart(...)` in `REF_OPERANDS`, 0.99.0), as its
+  maps and items did: no second set of ops. A sequence on the wrong sound player, or an endless one a script waits for, is an
+  error of `check`. The notes stay SSEQ.
+- **A mod's daily flags say so themselves** (`Flag.daily`, 0.99.0): the game's own are a range of numbers (2720 to 2911), which a
+  mod's flags have none of. They go down with the game's daily events (`daysPassed`), and follow its rules for a clock that is set back.
+- **A map's look by the hour is chosen when it opens** (`MatrixVariant.when` with `from`/`until`): the land is loaded with the
+  map, as on the DS, so the clock never swaps ground under a player.
 - **A mod's arena brings its platforms or takes the game's** (`BattleBackground.terrain`, 0.94.0): its own hold on every
   tile (the author chose them for the picture), the water's stay for fishing. The game's arenas keep the rule by name.
 - **The following Pokémon may react to a scene** (`opensinnoh_party_follower_movement`): a movement that keeps it on
@@ -1666,9 +1693,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   in new flags and a var, so a save of 0.3.0, even one standing in the glade, carries over to 0.4.0.
 - **Aurora Isle shows what a mod can make from nothing.** Its land, models, pictures, lights and weathers are drawn by
   its own code (`packs/aurora-isle/source`) from text maps of letters; the ROM is only named by id (people, Pokémon,
-  music, items). A script cannot change a map's weather, light or sky, so the island is three zones on the same tiles
-  (in snowfall, the night of the lamp, lit), and the lit one takes its sky from a matrix variant that the scripts set
-  before each way in. Halvard is on every one of them but the night summit, so a save made there can always leave.
+  music, items). The island is three zones on the same tiles (in snowfall, the night of the lamp, lit), since its people
+  and lights differ too, and the lit one takes its sky from a matrix variant by the clock (1.1.0; 1.0.0 set a var before
+  each way in, and keeps that var's record for its saves). Halvard is on every one of them but the night summit, so a save made there can always leave.
 - **The journal takes a mod's trainers and places.** It wrote a beaten trainer by the game's number, which a mod's
   trainer lacks, so the win threw once the journal was owned; now only a leader's event needs the number. A mod's map
   label is past the ROM's names, so its zone's name is printed. Taking the mod off takes its trainers and caves out of

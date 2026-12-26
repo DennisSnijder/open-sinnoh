@@ -161,6 +161,7 @@ class Field implements FieldRenderer {
    */
   fieldCamera: CameraRecord | null = null;
   private readonly cameraRegions = new CameraRegions();
+  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   private aspect = DS_ASPECT;
   /** The view's height in DS px (192 when the DS view just fits; more when zoomed out or on a narrow screen). */
   private viewHeight = 192;
@@ -459,13 +460,15 @@ class Field implements FieldRenderer {
   }
 
   /**
-   * The clock's effects on the scene: the area light template (switched, not blended, when the clock
-   * passes a template's end: every lit mesh is relit) and the shadow look.
+   * The clock's effects on the scene: the light template (switched, not blended, when the clock passes a
+   * template's end or the weather changes it: every lit mesh is relit) and the shadow look. The lights turn with
+   * the Distortion World's camera, so its turns relight too.
    */
   private updateClock(view: FieldView): void {
-    const light = need(this.reg.lights, this.area!.light, 'light');
+    // The weather's own light, or the area's.
+    const light = need(this.reg.lights, need(this.reg.weathers, view.weather, 'weather').light ?? this.area!.light, 'light');
     const { template, index } = lightAt(light, view.clock.seconds);
-    const key = `${light.id}#${index}`;
+    const key = `${light.id}#${index}${view.distortion ? `@${this.fieldCamera!.angle.join()}` : ''}`;
     if (key !== this.lightKey) {
       const relit = this.lightKey !== '';
       this.lightKey = key;
@@ -618,7 +621,7 @@ class Field implements FieldRenderer {
       // The Vista Lighthouse binoculars' own camera replaces the zone's while it is up; otherwise the zone's camera
       // regions pick the camera for the player's tile (one record id while one blends: its numbers change each frame).
       this.fieldCamera = view.viewCamera?.camera ?? need(this.reg.cameras, zone.camera, 'camera');
-      let rec = view.viewCamera ? this.fieldCamera : this.cameraRegions.camera(zone, this.reg.cameras, this.state.player, this.state.tick + alpha, view.loads);
+      let rec = view.viewCamera ? this.fieldCamera : this.cameraRegions.camera(zone, this.reg.cameras, this.state.player, this.state.tick + alpha, view.loads, this.calm.matches);
       const clip = view.features?.clip;
       if (clip) {
         const now = this.cameraRecord;

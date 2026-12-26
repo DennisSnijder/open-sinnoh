@@ -162,6 +162,30 @@ function connected(found: Surface, ground: number): Ceiling {
   return { height: found.low, bounds };
 }
 
+/** How far apart `climbTop` looks, and the most a stair or slope rises between two looks (they rise one unit in one). */
+const LOOK = 8;
+const RISE = 9;
+
+/**
+ * How high an actor at x/y/z is climbing, by the terrain's `heightAt`: to the head of the stair or slope it is on, or past
+ * everything while it is off the ground (a waterfall, a rock face, a lift); `y` on level ground. What stands beside it up to
+ * there is what it climbs, not a deck over it (the floor at the head of Pastoria Gym's stairs, a waterfall's cliff).
+ */
+export function climbTop(x: number, y: number, z: number, heightAt: (x: number, z: number, y: number) => number): number {
+  if (Math.abs(heightAt(x, z, y) - y) > TOUCHING) return Infinity;
+  let top = y;
+  for (const [dx, dz] of [[LOOK, 0], [-LOOK, 0], [0, LOOK], [0, -LOOK]] as const) {
+    let h = y;
+    for (let i = 1; ; i++) {
+      const next = heightAt(x + dx * i, z + dz * i, h);
+      if (next <= h || next > h + RISE) break;
+      h = next;
+    }
+    top = Math.max(top, h);
+  }
+  return top;
+}
+
 const indices = new WeakMap<THREE.Group, Ceilings>();
 export function ceilingsFor(group: THREE.Group): Ceilings {
   let index = indices.get(group);

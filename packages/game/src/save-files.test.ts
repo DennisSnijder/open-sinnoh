@@ -87,14 +87,14 @@ describe('saves and mods (the pack-set rule)', () => {
   it('a save made without a mod loads with it: its flags and vars start at their initial values', () => {
     const before = game(false).save();
     const g = game(true);
-    expect(g.load(JSON.parse(saveToJson(before)))).toEqual({ added: ['demo-mod@0.1.0'], removed: [], updated: [], dropped: 0, losing: [] });
+    expect(g.load(JSON.parse(saveToJson(before)))).toEqual({ added: ['demo-mod@0.1.0'], restored: [], removed: [], updated: [], dropped: 0, losing: [] });
     expect(g.state.packs).toEqual([{ id: 'fixture', version: '0.1.0' }, { id: 'demo-mod', version: '0.1.0', name: 'Demo mod' }]);
     expect(g.state.flags['demo-mod:FLAG_HIDE_HOLLOW_BURROWBIT' as Id]).toBeUndefined();
     // Saved again, it is a save with the mod: it loads as it is.
-    expect(game(true).load(JSON.parse(saveToJson(g.save())))).toEqual({ added: [], removed: [], updated: [], dropped: 0, losing: [] });
+    expect(game(true).load(JSON.parse(saveToJson(g.save())))).toEqual({ added: [], restored: [], removed: [], updated: [], dropped: 0, losing: [] });
   });
 
-  it('a save made with a mod loads without it when nothing refers to it: its flags and vars are dropped, its patched-in objects too', () => {
+  it('a save made with a mod loads without it when nothing refers to it: its flags and vars are put away, its patched-in objects go', () => {
     const env = withMod((s) => {
       s.flags['demo-mod:FLAG_HIDE_HOLLOW_BURROWBIT' as Id] = true;
       s.vars['demo-mod:VAR_HOLLOW_STATE' as Id] = 1;
@@ -103,7 +103,7 @@ describe('saves and mods (the pack-set rule)', () => {
       s.objects = [{ localId: 100, x: 20, z: 24, y: 0, facing: 'down', movementType: 15, zone: 'fixture:TOWN' as Id }];
     });
     const g = game(false);
-    expect(g.load(env)).toEqual({ added: [], removed: ['demo-mod@0.1.0'], updated: [], dropped: 3, losing: ['demo-mod'] });
+    expect(g.load(env)).toEqual({ added: [], restored: [], removed: ['demo-mod@0.1.0'], updated: [], dropped: 0, losing: [] });
     expect(g.state.packs).toEqual([{ id: 'fixture', version: '0.1.0' }]);
     expect(Object.keys(g.state.flags).filter((k) => k.startsWith('demo-mod:'))).toEqual([]);
     expect(g.state.vars['demo-mod:VAR_HOLLOW_STATE' as Id]).toBeUndefined();
@@ -113,7 +113,7 @@ describe('saves and mods (the pack-set rule)', () => {
     expect(checkSave(env, base.registries, base.loaded.order, base.labels).env.state.objects).toEqual([]);
   });
 
-  it("a save holding the mod's Pokétch app loads without it: the app, its state and a TV interview naming it go", () => {
+  it("a save holding the mod's Pokétch app loads without it: the app and its state are put away, a TV interview naming it goes", () => {
     const tally = 'demo-mod:APP_TALLY' as Id;
     const watch = 'fixture:POKETCH_APPID_DIGITALWATCH' as Id;
     const env = withMod((s) => {
@@ -124,8 +124,9 @@ describe('saves and mods (the pack-set rule)', () => {
     expect(game(true).load(structuredClone(env))).toMatchObject({ removed: [] });
     const base = loadGamePacks([FIXTURE]);
     const { env: { state }, change } = checkSave(env, base.registries, base.loaded.order, base.labels);
-    // Each is something the player loses: the app, its state, the interview.
-    expect(change).toMatchObject({ dropped: 3, losing: ['demo-mod'] });
+    // The player loses the interview.
+    expect(change).toMatchObject({ dropped: 1, losing: ['demo-mod'] });
+    expect(state.modsOff).toMatchObject([{ id: 'demo-mod', apps: [tally], appState: { [tally]: { taps: 2 } } }]);
     expect(state.poketch).toMatchObject({ apps: [watch], current: watch, appState: {} });
     expect(state.tv.interviews[0]).toBeNull();
     // An app no pack has, or state for an app not given, is refused.
@@ -180,7 +181,7 @@ describe('saves and mods (the pack-set rule)', () => {
 
   it('a mod may change version within its major; another major, or another base version, is refused', () => {
     const minor = withMod((s) => (s.packs[1]!.version = '0.0.9'));
-    expect(game(true).load(minor)).toEqual({ added: [], removed: [], updated: ['demo-mod@0.0.9→0.1.0'], dropped: 0, losing: [] });
+    expect(game(true).load(minor)).toEqual({ added: [], restored: [], removed: [], updated: ['demo-mod@0.0.9→0.1.0'], dropped: 0, losing: [] });
     const major = refusal(() => game(true).load(withMod((s) => (s.packs[1]!.version = '1.0.0'))));
     expect([major.needed, major.extra]).toEqual([['demo-mod@1.0.0'], ['demo-mod@0.1.0']]);
     const base = refusal(() => game(true).load(withMod((s) => (s.packs[0]!.version = '0.1.1'))));
@@ -203,7 +204,7 @@ describe('saves and mods (the pack-set rule)', () => {
       Object.assign(s.poketch, { enabled: true, apps: [watch, tally], current: tally, appState: { [tally]: { taps: 2 } }, appsOff: { [tally]: 'mod demo-mod:APP_TALLY: step threw' } });
     });
     const g = updated();
-    expect(g.load(structuredClone(env))).toEqual({ added: [], removed: [], updated: ['demo-mod@0.1.0→0.2.0'], dropped: 3, losing: ['demo-mod'] });
+    expect(g.load(structuredClone(env))).toEqual({ added: [], restored: [], removed: [], updated: ['demo-mod@0.1.0→0.2.0'], dropped: 3, losing: ['demo-mod'] });
     expect(g.state.flags[FLAG]).toBeUndefined();
     expect(g.state.flags[`${FLAG}_2` as Id]).toBeUndefined();
     expect(g.state.flags['fixture:FLAG_HIDE_GUIDE' as Id]).toBe(true);

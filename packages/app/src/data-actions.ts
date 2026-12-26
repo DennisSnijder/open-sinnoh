@@ -153,9 +153,9 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
    * Rebuilds the game from the new pack set at the last save (a new game without one). When the save cannot take the
    * new set (it still uses a mod turned off: game save.ts `savePackChange`), nothing changes and the error says why
    * (`kept`: the player's line, given the reason). Null when the save would lose something of another mod than `asked`
-   * (the one being turned off) and the player said no.
+   * (the one with a new version, whose own question said it) and the player said no. `restored`: a mod has back what it kept in this save.
    */
-  const setMods = async (next: readonly string[], asked: string, kept: (why: string) => string, ask: AskLoss): Promise<string | null> => {
+  const setMods = async (next: readonly string[], asked: string, kept: (why: string) => string, ask: AskLoss): Promise<{ text: string; restored: boolean } | null> => {
     const save = (await saves.get(saveSlot)) ?? null;
     let fresh: Session;
     try {
@@ -165,7 +165,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
       if (e instanceof PackError) throw new Error(kept(packProblem(e, host.modNames())), { cause: e });
       throw e;
     }
-    let result = S.game.newGameStarted;
+    const result = { text: S.game.newGameStarted, restored: false };
     if (save !== null) {
       try {
         const { change } = checkSave(saveFromJson(save), fresh.game.registries, fresh.game.loadOrder, fresh.game.labels);
@@ -174,7 +174,8 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
           return null;
         }
         await fresh.load(save);
-        result = change.dropped ? S.game.backAtSaveDropped(change.dropped) : S.game.backAtSave;
+        result.restored = change.restored.length > 0;
+        result.text = change.dropped ? S.game.backAtSaveDropped(change.dropped) : result.restored ? S.game.backAtSaveRestored : S.game.backAtSave;
       } catch (e) {
         fresh.dispose();
         if (e instanceof PackMismatchError) throw new Error(kept(saveImportMessage(e, host.modNames())), { cause: e });
@@ -213,7 +214,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
       if (host.atTitle()) {
         (await open(mods())).dispose();
         result = S.game.restarting;
-      } else result = await setMods(mods(), id, (why) => why, ask);
+      } else result = (await setMods(mods(), id, (why) => why, ask))?.text ?? null;
     } catch (e) {
       // What the check at install did not find too (a picture this browser does not decode).
       throw new Error(kept((e as Error).message), { cause: e });
@@ -345,12 +346,12 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
           host.openAgain();
           return text;
         }
-        const result = await setMods(next, id, kept, ask);
+        const result = await setMods(next, '', kept, ask);
         if (result === null) return S.modSaves.stayed;
         if (id === JOHTO) storeJohto(on);
         await refresh();
-        const hint = on && earlier?.packs.some((p) => p.startsWith(`${id}@`)) ? ` ${S.modSaves.copyHasIt(name)}` : '';
-        const text = `${S.game.modToggled(on, name, result)}${also(id)}${hint}`;
+        const hint = on && !result.restored && earlier?.packs.some((p) => p.startsWith(`${id}@`)) ? ` ${S.modSaves.copyHasIt(name)}` : '';
+        const text = `${S.game.modToggled(on, name, result.text)}${also(id)}${hint}`;
         // The restart closes the OPTIONS app that asked.
         host.notice(text);
         return text;
@@ -367,7 +368,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
         const result = await setMods(next, '', kept, ask);
         if (result === null) return S.modSaves.stayed;
         await refresh();
-        const text = `${S.mods.moved(row.name, next.indexOf(id) + 1, next.length)} ${result}${also(id)}`;
+        const text = `${S.mods.moved(row.name, next.indexOf(id) + 1, next.length)} ${result.text}${also(id)}`;
         host.notice(text);
         return text;
       },
@@ -424,7 +425,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
         const next = toggleMod(mods(), id, false);
         const kept = (why: string) => S.mods.removeKept(mod.name, why);
         // An enabled mod is turned off first, by the save rules (refused while the save still uses it); at the title for the next start.
-        const result = !mod.on ? '' : host.atTitle() ? await setModsAtTitle(next, kept) : await setMods(next, id, kept, ask);
+        const result = !mod.on ? '' : host.atTitle() ? await setModsAtTitle(next, kept) : ((await setMods(next, '', kept, ask))?.text ?? null);
         if (result === null) return S.modSaves.stayed;
         try {
           await source.installs.remove(id);

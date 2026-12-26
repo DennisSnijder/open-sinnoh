@@ -141,9 +141,16 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Aurora Isle (OPENSINNOH_NDS_RO
     expect(without.load(saved(g))).toMatchObject({ removed: [`${MOD}@${mod.manifest.version}`] });
     expect(count(without, 'platinum:ITEM_DAWN_STONE')).toBe(1);
     const again = newGame([base, mod]);
-    expect(again.load(saved(without))).toMatchObject({ added: [`${MOD}@${mod.manifest.version}`] });
-    // Its flags and vars went with it: the lamp is dark again.
-    expect(again.state.vars[own('VAR_QUEST')] ?? 0).toBe(0);
+    expect(again.load(saved(without))).toMatchObject({ added: [`${MOD}@${mod.manifest.version}`], restored: [MOD], dropped: 0 });
+    // The save kept what was done there: the lamp still burns.
+    expect(again.state.vars[own('VAR_QUEST')]).toBe(4);
+    expect(again.state.flags[own('FLAG_TOWER_DARK')]).toBe(g.state.flags[own('FLAG_TOWER_DARK')]);
+
+    // A save of 1.0.0, which kept the night and the day of the week in vars: it goes on, and nothing is left out.
+    const old = saved(g);
+    old.state.packs.find((p) => p.id === MOD)!.version = '1.0.0';
+    Object.assign(old.state.vars, { [own('VAR_NIGHT')]: 1, [own('VAR_TIDE')]: 3, [own('VAR_SPAR')]: 3 });
+    expect(newGame([base, mod]).load(old)).toMatchObject({ updated: [`${MOD}@1.0.0→${mod.manifest.version}`], dropped: 0 });
   }, 600_000);
 
   it('Froslass caught, the fire by day, one battle a day with Solveig', async () => {
@@ -153,6 +160,21 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Aurora Isle (OPENSINNOH_NDS_RO
     // A Pokémon that was met on the island keeps the save with the mod.
     expect(() => newGame([base]).load(saved(g))).toThrow(PackMismatchError);
   }, 120_000);
+
+  it('the lit island opens with the sky of the hour, and the tideline and Solveig are for once a day', () => {
+    const g = newGame([base, mod]);
+    const sky = (time: string) => {
+      g.setClock('2030-01-10', time);
+      g.world.warp(own('ISLE_LIT'), 63, 50, 'up');
+      g.advance(120);
+      return g.world.view().matrix;
+    };
+    expect(['19:59', '20:00', '03:59', '04:00'].map(sky)).toEqual(['MATRIX_LIT', 'MATRIX_NIGHT', 'MATRIX_NIGHT', 'MATRIX_LIT'].map(own));
+    Object.assign(g.state.flags, { [own('FLAG_TODAY_TIDE')]: true, [own('FLAG_TODAY_SPAR')]: true, [own('FLAG_READ_LOG')]: true });
+    g.setClock('2030-01-11', '00:00');
+    g.advance(2);
+    expect(['FLAG_TODAY_TIDE', 'FLAG_TODAY_SPAR', 'FLAG_READ_LOG'].map((name) => g.state.flags[own(name)] ?? false)).toEqual([false, false, true]);
+  });
 
   it('a lost battle at the summit changes nothing, and Halvard still sails', async () => {
     const g = await play(`

@@ -35,9 +35,11 @@ import {
   type ScriptRunner,
   type StubLog,
   type World,
+  type Weather,
   type Zone,
   type ZoneEvents,
   loadedMatrix,
+  weatherAt,
 } from '@opensinnoh/contracts';
 import { DELTA, OPPOSITE, WALK_NORMAL_TICKS, WALK_SLOW_TICKS, parseAction } from './movement.ts';
 import { HmCutIn } from './hm-cut-in.ts';
@@ -911,7 +913,7 @@ export class FieldWorld implements OpenSinnohWorld {
     // Decomp FieldMapChange_UpdateGameData on a warp: a blackout spawn's map becomes the blackout destination.
     if (!saved && this.zone.blackOut) this.state.blackOut = this.zone.id;
     // The DS loads the matrix with the map, with its game-state edits (Matrix.variants).
-    this.grid = new MapGrid(this.reg, loadedMatrix(this.reg.matrices, this.get('matrices', this.zone.matrix), (id) => this.varValue(id)), gridOffset(this.reg, this.zone.id));
+    this.grid = new MapGrid(this.reg, loadedMatrix(this.reg.matrices, this.get('matrices', this.zone.matrix), (id) => this.varValue(id), secondsSinceMidnight(this.clock())), gridOffset(this.reg, this.zone.id));
     this.area = this.zone.area;
     this.events = structuredClone(this.zone.events) as ZoneEvents;
     this.actors.clear();
@@ -1070,9 +1072,20 @@ export class FieldWorld implements OpenSinnohWorld {
     return low && this.zone.id === lake.zones[0] ? lake.clear : null;
   }
 
+  /** The field's weather now (a weather by the clock: the one of this time of day). */
+  private weather(): Weather {
+    return weatherAt(this.reg.weathers, this.state.weather, secondsSinceMidnight(this.clock()));
+  }
+
+  /** `id`, or a yearly weather's of the day. */
+  private dayWeather(id: Id): Id {
+    const w = this.get('weathers', id);
+    return w.yearly || w.pending?.includes('yearly') ? yearlyWeather(this.reg, w, this.date).id : id;
+  }
+
   private mapChangeWeather(zone: Zone): Id {
     // Defog's and Flash's flags are the base game's system flags.
-    return mapChangeWeather(this.reg, zone, this.date, (index) => {
+    return mapChangeWeather(this.reg, zone, this.date, secondsSinceMidnight(this.clock()), (index) => {
       const fl = bySource(this.reg.flags, index, baseNs(this.reg));
       if (!fl) throw new Error(`world: no flag with sourceIndex ${index}`);
       return this.flag(fl.id);
@@ -1297,8 +1310,7 @@ export class FieldWorld implements OpenSinnohWorld {
     if (!load) unlockFlyLocation(this.state, this.get('zones', p.zone));
     this.loadMap(p.zone, p.x, p.z, p.y, p.facing, saved, pet);
     // A state from before yearly weathers were resolved (a v3 save) carries the header's yearly value.
-    const w = this.get('weathers', this.state.weather);
-    if (w.yearly || w.pending?.includes('yearly')) this.state.weather = yearlyWeather(this.reg, w, this.date).id;
+    this.state.weather = this.dayWeather(this.state.weather);
     this.fadeAlpha = 1;
     this.fadeColor = 'black';
     this.fade('in', WARP_FADE_TICKS, 'black');
@@ -1525,7 +1537,7 @@ export class FieldWorld implements OpenSinnohWorld {
     const table = this.encounterTable();
     const first = this.encounterLead();
     const prng = Prng.from(this.state.encounterRng);
-    const gate = encounterGate(table, behaviour, prng, this.encounterAttempts, this.state.playerState === 'cycle', (rate) => modifiedRate(rate, first, this.get('weathers', this.state.weather).name, this.state.flute));
+    const gate = encounterGate(table, behaviour, prng, this.encounterAttempts, this.state.playerState === 'cycle', (rate) => modifiedRate(rate, first, this.weather().name, this.state.flute));
     // PokeRadar_ShouldDoRadarEncounter after ShouldGetRandomEncounter: a live patch forces the encounter.
     const radar = gate === null ? null : (this.radar?.enter(p.x, p.z) ?? null);
     if (!gate && !radar) {
@@ -1634,7 +1646,7 @@ export class FieldWorld implements OpenSinnohWorld {
     const prng = Prng.from(this.state.encounterRng);
     const wild = withForms(this.get('encounters', this.zone.encounters!), setup.wild, prng);
     this.state.encounterRng = prng.save();
-    this.battles.start({ ...setup, wild, weather: battleWeather(this.get('weathers', this.state.weather).name) });
+    this.battles.start({ ...setup, wild, weather: battleWeather(this.weather().name) });
     this.wildFoe = setup.wild[0]!.species;
     this.wildSafari = setup.kind === 'safari';
   }
@@ -2262,7 +2274,7 @@ export class FieldWorld implements OpenSinnohWorld {
     this.encounterAttempts.count = 0;
     onZoneConnection(this.reg, this.state, zoneId);
     this.zone = this.get('zones', zoneId);
-    this.grid = new MapGrid(this.reg, loadedMatrix(this.reg.matrices, this.get('matrices', this.zone.matrix), (id) => this.varValue(id)), gridOffset(this.reg, zoneId));
+    this.grid = new MapGrid(this.reg, loadedMatrix(this.reg.matrices, this.get('matrices', this.zone.matrix), (id) => this.varValue(id), secondsSinceMidnight(this.clock())), gridOffset(this.reg, zoneId));
     this.events = structuredClone(this.zone.events) as ZoneEvents;
     for (const [id, a] of this.actors) if (a.zone !== zoneId && !a.persistent) this.actors.delete(id);
     this.rekeyDistortionObjects();
@@ -2631,7 +2643,7 @@ export class FieldWorld implements OpenSinnohWorld {
       actors.push(this.pet.drawView(this.actorView(this.pet.actor, false)));
     }
     const feature = this.feature?.view();
-    const weather = this.get('weathers', this.state.weather);
+    const weather = this.weather();
     const clock = this.clock();
     const view: FieldView = {
       zone: this.zone.id,
@@ -2912,7 +2924,7 @@ export class FieldWorld implements OpenSinnohWorld {
 
   weatherTick(field: boolean): void {
     if (this.flashTicks > 0) this.flashTicks--;
-    this.weatherTasks.step(this.get('weathers', this.state.weather), this.loads, field);
+    this.weatherTasks.step(this.weather(), this.loads, field);
   }
 
   fieldReturned(): void {
@@ -3425,7 +3437,7 @@ export class FieldWorld implements OpenSinnohWorld {
     const prng = Prng.from(this.state.encounterRng);
     const first = this.state.repel > 0 ? this.state.party.find((m) => !m.isEgg && m.hp > 0) : undefined;
     const table = this.zone.encounters && levelledTable(this.reg, this.state.badges, this.get('encounters', this.zone.encounters));
-    const wild = table ? rockSmashRoll(table, lead, first?.level ?? null, prng, (rate) => modifiedRate(rate, lead, this.get('weathers', this.state.weather).name, this.state.flute)) : null;
+    const wild = table ? rockSmashRoll(table, lead, first?.level ?? null, prng, (rate) => modifiedRate(rate, lead, this.weather().name, this.state.flute)) : null;
     const rocks = this.reg.gameTables.get(gameOf(this.reg, this.zone.id).tables)?.rockSmash;
     const odds = rocks?.odds[this.zone.id];
     const item = wild || !odds ? null : smashedItem(odds.odds, lead.ability, prng);
@@ -3586,7 +3598,7 @@ export class FieldWorld implements OpenSinnohWorld {
     }
     this.sweet = new SweetScentTask({
       cutIn,
-      blocked: () => [...SWEET_SCENT_BLOCKED_WEATHERS].some((n) => hasNumber(this.get('weathers', this.state.weather), n, baseNs(this.reg))),
+      blocked: () => [...SWEET_SCENT_BLOCKED_WEATHERS].some((n) => hasNumber(this.weather(), n, baseNs(this.reg))),
       zoneEncounters: () => !!this.zone.encounters,
       tileRate: () => this.tileHasEncounterRate(),
       playSe: () => this.sound.audio.playSe(tables.sweetScent.sound),
@@ -3687,12 +3699,11 @@ export class FieldWorld implements OpenSinnohWorld {
     return this.obstacleTicks === 0;
   }
 
-  /** Decomp ScrCmd_0C3/0C4 and the Flash/Defog tasks: the saved weather changes now; the view follows. */
+  /** Decomp ScrCmd_0C3/0C4, the Flash/Defog tasks and a mod's script: the saved weather changes now; the view follows. */
   setWeather(weather: Id): void {
-    const dark = this.get('weathers', this.state.weather).darkness;
-    const { darkness } = this.get('weathers', weather);
-    this.flashOpening = dark && !darkness ? { radius: dark.radius, tick: 0 } : null;
-    this.state.weather = weather;
+    const dark = this.weather().darkness;
+    this.state.weather = this.dayWeather(weather);
+    this.flashOpening = dark && !this.weather().darkness ? { radius: dark.radius, tick: 0 } : null;
   }
 
   /**
@@ -4176,7 +4187,7 @@ export class FieldWorld implements OpenSinnohWorld {
     // Decomp Encounter_NewVsGiratinaOrigin: TERRAIN_GIRATINA (a pack with battle art has it).
     if (request.giratina && scene.terrain) scene.terrain = this.get('battleTerrains', `${gameOf(this.reg, scene.terrain).ns}:TERRAIN_GIRATINA` as Id).id;
     // Decomp FieldBattleDTO_InitFromGameState: the field's weather; the Arcade sets its own (battleDTO->fieldWeather).
-    this.battles.start({ ...request, ...scene, weather: request.frontier?.weather ?? battleWeather(this.get('weathers', this.state.weather).name) });
+    this.battles.start({ ...request, ...scene, weather: request.frontier?.weather ?? battleWeather(this.weather().name) });
   }
 
   activateRoamer(slot: number): void {

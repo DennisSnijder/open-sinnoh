@@ -57,8 +57,9 @@ const ticks = (n: number) => page.evaluate((t) => window.openSinnohGame!.advance
 async function board(name: string) {
   await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => (a as CSSAnimation).animationName?.startsWith('ui-in')).map((a) => a.finished)));
   const s = await page.evaluate(() => {
-    const r = document.querySelector('.contest-board')!.getBoundingClientRect();
-    return { x: r.x, y: r.y, w: r.width, h: r.height, vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio };
+    const el = document.querySelector<HTMLElement>('.contest-board')!;
+    const [r, room] = [el.getBoundingClientRect(), el.offsetParent!.getBoundingClientRect()];
+    return { x: r.x, y: r.y, w: r.width, h: r.height, vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio, above: r.y - room.y, below: room.bottom - r.bottom };
   });
   const k = s.w / 256;
   expect(s.h, name).toBeCloseTo(192 * k, 0);
@@ -66,6 +67,8 @@ async function board(name: string) {
   expect(s.x, name).toBeGreaterThanOrEqual(-0.5);
   expect(s.x + s.w, name).toBeLessThanOrEqual(s.vw + 0.5);
   expect(s.y + s.h, name).toBeLessThanOrEqual(s.vh + 0.5);
+  // A screen of its own: in the middle of its room, not at the field windows' place at the bottom.
+  expect(Math.abs(s.above - s.below), name).toBeLessThanOrEqual(2);
 }
 
 /** The canvas pixel at DS (x, y), once the ROM art has drawn there (not the black clear). */

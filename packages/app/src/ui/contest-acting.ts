@@ -46,6 +46,8 @@ const JUDGE_BUTTONS = [
 
 type Img = HTMLImageElement;
 
+const mod = (v: number, m: number) => ((v % m) + m) % m;
+
 class ActingScene {
   readonly root = el('section', 'ds-scene acting-scene');
   private readonly stage = el('div', 'ds-scene-stage acting-stage');
@@ -174,7 +176,11 @@ class ActingScene {
       const c = s?.sheet.cells[bg.effect.cell];
       if (s && c) {
         g.globalAlpha = bg.effect.alpha;
-        g.drawImage(s.img, c.x - bg.effect.dx, c.y - bg.effect.dy, W, H, 0, 0, W, H);
+        // The map scrolls under the screen and wraps both ways, row by row as an HBlank wave moves each (as in battle, scene.ts drawSwitchedBg).
+        for (let y = 0; y < H; y++) {
+          const x = -mod(bg.effect.dx + (bg.effect.rows?.[y] ?? 0), c.w);
+          for (const left of [x, x + c.w]) g.drawImage(s.img, c.x, c.y + mod(y + bg.effect.dy, c.h), c.w, 1, left, y, c.w, 1);
+        }
         g.globalAlpha = 1;
         if (bg.effect.fade) {
           g.globalAlpha = capFlash(bg.effect.fade.amount / 16) * bg.effect.alpha;
@@ -209,7 +215,6 @@ class ActingScene {
       const s = this.sheet(custom.sheet.slice(custom.sheet.indexOf(':ui2d/') + 6));
       const c = s?.sheet.cells[custom.cell];
       if (s && c && custom.alpha > 0) {
-        const mod = (x: number, m: number) => ((x % m) + m) % m;
         g.globalAlpha = custom.alpha;
         for (const y of [mod(-custom.dy, 512), mod(-custom.dy, 512) - 512])
           for (const x of [mod(-custom.dx, 512), mod(-custom.dx, 512) - 512]) g.drawImage(s.img, c.x, c.y, c.w, c.h, x, y, c.w, c.h);

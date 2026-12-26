@@ -3,7 +3,7 @@
 // (SUMMIT_NIGHT: the same ground under another sky). The way down leads to the island as it stays from then on.
 import { encounter, eq, ge, item, label, species } from '@opensinnoh/script';
 import {
-  BATTLE, blackOut, DIR, done, f, give, line, lookUp, move, own, PLAYER, Q, QUEST, RESULT, RUMBLE, say, SE_SPARKLE, SE_WIND, SEQ_EV_LEGEND, shore, t, veil, zone,
+  BATTLE, blackOut, DIR, done, f, give, line, move, own, PLAYER, Q, QUEST, RESULT, RUMBLE, say, SE_SPARKLE, SE_WIND, SEQ_EV_LEGEND, shore, t, veil, zone,
 } from './lib/common.ts';
 
 const [LINNEA, FROSLASS, LAMP] = [2, 5, 24];
@@ -93,7 +93,6 @@ export default [
   // Down the stairs, and the night is over.
   label(own('Night_Down'), (s) => {
     s.lockAll();
-    lookUp(s);
     veil(s, 'black', (s) => {
       say(s, t('Downstairs'));
       s.warp(zone('ISLE_LIT'), 0, ...shore(30, 28), DIR.DOWN);

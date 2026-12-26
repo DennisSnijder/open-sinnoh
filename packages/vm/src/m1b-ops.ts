@@ -4,8 +4,8 @@
  * follows its decomp handler (src/scrcmd*.c); a handler returns 'yield' where the decomp returns TRUE, and
  * a field task the decomp waits on (FieldTask_InitCall) is polled with `pause`.
  */
-import { bySource, type Arg, type Id } from '@opensinnoh/core';
-import { baseNs, BOX_SIZE } from '@opensinnoh/contracts';
+import { bySource, secondsSinceMidnight, type Arg, type Id } from '@opensinnoh/core';
+import { baseNs, BOX_SIZE, weatherAt } from '@opensinnoh/contracts';
 import { plainMarkup, toPrintOps } from '@opensinnoh/text';
 import { MOVES } from './commands.ts';
 import { bikeMusic } from './audio-ops.ts';
@@ -291,8 +291,8 @@ export function m1bHandlers(r: Runner): Record<string, Handler> {
       return r.pause(c, () => r.field.elevatorDone());
     },
     get_overworld_weather: (t, _c, a) => {
-      const w = r.registries.weathers.get(r.state.weather);
-      if (w?.sourceIndex === undefined) throw new Error(`weather ${r.state.weather} has no sourceIndex`);
+      const w = weatherAt(r.registries.weathers, r.state.weather, secondsSinceMidnight(r.state.gameTime.now));
+      if (w.sourceIndex === undefined) throw new Error(`weather ${w.id} has no sourceIndex`);
       dest(t, a[0], w.sourceIndex);
       return 'continue';
     },
