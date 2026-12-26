@@ -306,7 +306,7 @@ export class EnhancedPipeline {
         clouds: this.config.clouds && frame.place === 'open' ? clock.clouds * (1 - night) : 0,
         canopy: { amount: this.lightsWoods(frame.place) ? 1 : 0, ...woodsAt(hour) },
         lamps: { strength, map: this.pools?.texture ?? null, middle: this.pools?.middle ?? frame.target },
-        cave: { amount: clock.cave, torch: (frame.player ?? frame.target).clone().add(new THREE.Vector3(0, TORCH_HEIGHT, 0)), actor: actorInTorch(frame.actorLight), heights: this.pools?.heightMap ?? null },
+        cave: { amount: clock.cave, torch: (frame.player ?? frame.target).clone().add(new THREE.Vector3(0, TORCH_HEIGHT, 0)), actor: actorInTorch(frame.actorLight), heights: (clock.cave > 0 && this.pools?.smoothHeights(r)) || null },
         water: outdoors && this.config.water !== 'off' ? 1 : 0,
         wet,
         ...skyAt(hour, wet),
