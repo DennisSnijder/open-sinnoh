@@ -123,4 +123,5 @@
 /* Under the HUD row (44 px buttons at the safe-area top), so a long toast never runs beneath them; it wraps inside the
  * field instead of running off it. */
 .ui-toast { position: absolute; top: calc(max(8px, var(--sat)) + 52px); left: 12px; right: 12px; display: flex; justify-content: center; text-align: center; pointer-events: none; }
+.ui-layer[data-mode='compact'] .ui-toast.for-radar { top: auto; bottom: calc(var(--room-bottom, 0px) + 12px); }
 .ui-layer[data-mode] .mart-board .yes-no .choice { min-height: 0; }

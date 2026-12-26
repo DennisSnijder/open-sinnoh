@@ -171,3 +171,15 @@ for (const [file, shots] of Object.entries(FILES)) {
     expect(errors).toEqual([]);
   });
 }
+
+test("the radar's hint on a phone stands at the field's bottom, clear of the radar's card", async () => {
+  test.skip(test.info().project.name !== 'phone', "a wide view has room beside the card");
+  test.setTimeout(300_000);
+  const text = readReplay('sys-underground-base.replay').split('\n').slice(0, 46).filter((l) => !l.includes('screenshot drill'));
+  const result = await runReplay(pageDriver(page, SHOTS, 'phone-hint'), [...text, 'advance text', '+60 release a'].join('\n'), { registries, seed: 1, name: 'underground-hint.replay', resolve: resolveReplay, repeat: false });
+  expect(result.error).toBeUndefined();
+  const hint = (await page.locator('.ui-toast > *').boundingBox())!;
+  const field = (await page.locator('#main-canvas').boundingBox())!;
+  expect(hint.y).toBeGreaterThan(field.y + field.height / 2);
+  expect(hint.y + hint.height).toBeLessThanOrEqual(field.y + field.height);
+});
