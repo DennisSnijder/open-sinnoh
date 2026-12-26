@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import type { SaveEnvelope } from '@opensinnoh/contracts';
 import { IndexedDbSaveStore, SaveStorageFullError, type PackChange } from '@opensinnoh/game';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { agreeToLoss, COPY_SLOT, copyStays, createSaveCopy, lossQuestion, packNames } from './save-copy.ts';
 
 const NAMES = new Map([['a', 'Lantern folk'], ['b', 'Old lantern'], ['johto', 'Johto']]);
@@ -9,6 +9,11 @@ const NAMES = new Map([['a', 'Lantern folk'], ['b', 'Old lantern'], ['johto', 'J
 const save = (tick: number, mods: string[], seed = 1): SaveEnvelope =>
   ({ format: 'lantern-nds-save', version: 1, savedAt: new Date(tick * 1000).toISOString(), state: { tick, seed, trainerId: seed, packs: ['base@1.0.0', ...mods].map((p) => ({ id: p.split('@')[0]!, version: p.split('@')[1]! })) } }) as unknown as SaveEnvelope;
 const text = (s: SaveEnvelope) => JSON.stringify(s);
+beforeEach(() => {
+  const kept = new Map<string, string>();
+  vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
+});
+afterEach(() => vi.unstubAllGlobals());
 let dbs = 0;
 function setup() {
   const store = new IndexedDbSaveStore(`save-copy-${dbs++}`);
@@ -38,9 +43,9 @@ describe('the save from before the mods changed', () => {
     // The next change starts from a save that has it again.
     await copy.replace(save(60, ['a@1.0.0']));
     expect(await tick(COPY_SLOT)).toBe(50);
-    // Another adventure over it is the player's own choice, as before.
+    // Another adventure over it is the player's own choice, and the one it replaced is the copy.
     await copy.replace(save(5, [], 2));
-    expect([await tick('main'), await tick(COPY_SLOT)]).toEqual([5, 50]);
+    expect([await tick('main'), await tick(COPY_SLOT)]).toEqual([5, 60]);
     expect(await store.get('suspend')).toBeUndefined();
   });
 
@@ -71,9 +76,69 @@ describe('the save from before the mods changed', () => {
     await copy.replace(save(20, []));
     await store.put('suspend', save(25, []));
     await copy.restore();
-    expect([await tick('main'), await tick(COPY_SLOT), await tick('suspend')]).toEqual([10, 20, null]);
+    // The place was newer than the save: it is what comes back.
+    expect([await tick('main'), await tick(COPY_SLOT), await tick('suspend')]).toEqual([10, 25, null]);
     await copy.restore();
-    expect([await tick('main'), await tick(COPY_SLOT)]).toEqual([20, 10]);
+    expect([await tick('main'), await tick(COPY_SLOT)]).toEqual([25, 10]);
+  });
+});
+
+describe('the earlier save, whatever took its place', () => {
+  it('is the save an older one goes over', async () => {
+    const { copy, tick } = setup();
+    await copy.replace(save(90, []));
+    await copy.replace(save(10, []));
+    expect([await tick('main'), await tick(COPY_SLOT)]).toEqual([10, 90]);
+    await copy.replace(save(20, []));
+    expect([await tick('main'), await tick(COPY_SLOT)]).toEqual([20, 90]);
+  });
+
+  it('is where the player was when a save file is imported, and stays when the wrong file is followed by the right one', async () => {
+    const { store, copy, tick } = setup();
+    await copy.replace(save(90, []));
+    await store.put('suspend', save(95, []));
+    await copy.importing(text(save(10, [], 2)), true);
+    expect([await tick('main'), await tick(COPY_SLOT), await tick('suspend')]).toEqual([10, 95, null]);
+    await copy.importing(text(save(80, [])), true);
+    expect([await tick('main'), await tick(COPY_SLOT)]).toEqual([80, 95]);
+    // Played since: it is the player's again.
+    await copy.replace(save(85, []));
+    await copy.importing(text(save(80, [])), true);
+    expect([await tick('main'), await tick(COPY_SLOT)]).toEqual([80, 85]);
+  });
+
+  it('a file imported in a game leaves the save slot to SAVE, and into an empty browser leaves no copy', async () => {
+    const { copy, tick } = setup();
+    await copy.importing(text(save(10, [])), false);
+    expect([await tick('main'), await tick(COPY_SLOT)]).toEqual([null, null]);
+    await copy.replace(save(90, []));
+    await copy.importing(text(save(15, [])), false);
+    expect([await tick('main'), await tick(COPY_SLOT)]).toEqual([90, 90]);
+  });
+
+  it('a new game does not cost a place that was never saved', async () => {
+    const { store, copy, tick } = setup();
+    await copy.settle(text(save(30, [])));
+    expect([await tick('main'), await tick(COPY_SLOT)]).toEqual([30, null]);
+    await copy.settle(text(save(40, [])));
+    expect([await tick('main'), await tick(COPY_SLOT)]).toEqual([40, null]);
+    // Beside another adventure's save.
+    await copy.settle(text(save(7, [], 2)));
+    expect([await tick('main'), await tick(COPY_SLOT)]).toEqual([40, 7]);
+    expect(await store.get('suspend')).toBeUndefined();
+  });
+
+  it('is told at the title when it is further on than the save, and newer', async () => {
+    const { store, copy } = setup();
+    const named = (tick: number, seed = 1) => ({ ...save(tick, [], seed), state: { ...save(tick, [], seed).state, names: { player: 'Ari' } } }) as SaveEnvelope;
+    expect(await copy.ahead(undefined)).toBeNull();
+    await store.put('suspend', named(50));
+    await copy.aside(text(named(50)));
+    expect(await store.get('suspend')).toBeUndefined();
+    expect(await copy.ahead(undefined)).toBe('Ari');
+    expect(await copy.ahead(text(named(40)))).toBe('Ari');
+    expect(await copy.ahead(text(named(60)))).toBeNull();
+    expect(await copy.ahead(text(named(40, 2)))).toBeNull();
   });
 });
 

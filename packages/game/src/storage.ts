@@ -83,7 +83,8 @@ export class IndexedDbSaveStore {
   /** Resolves after the transaction commits. */
   private request<T>(db: IDBDatabase, mode: IDBTransactionMode, op: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE, mode);
+      // Strict: a save that says it is written is on the disk, not in a cache that a power cut empties.
+      const tx = db.transaction(STORE, mode, { durability: 'strict' });
       const req = op(tx.objectStore(STORE));
       // At once, not when the request's event has been handled: a page that is going away handles no more events.
       if (mode === 'readwrite') tx.commit();

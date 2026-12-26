@@ -32,6 +32,15 @@ export async function requestPersistence(): Promise<boolean> {
   return (await navigator.storage.persisted()) || navigator.storage.persist();
 }
 
+/**
+ * Asks again after a save, where that shows the player nothing: Chrome and Safari decide by how much the site is used, so
+ * what they refused after the import they may grant later. Firefox asks the player each time, so not there.
+ */
+export async function persistQuietly(): Promise<void> {
+  if (navigator.userAgent.includes('Firefox/')) return;
+  await requestPersistence().catch((e: Error) => console.warn(`persistent storage: ${e.message}`));
+}
+
 /** What Options › Data shows about the browser's storage: what is used, and whether the browser may clear it. */
 export interface StorageStatus {
   /** Null where the browser cannot persist at all (no `navigator.storage.persist`). */

@@ -16,7 +16,8 @@ function fake(slots = new Map<string, string>(), from = 0) {
   const check = () => {
     if (!g.sound) throw new Error('would not load');
   };
-  const suspend = createSuspend({ game: () => game, store, on: () => on, slot: SUSPEND_SLOT, check });
+  const aside = async (point: string) => void (slots.set('aside', point), slots.delete(SUSPEND_SLOT));
+  const suspend = createSuspend({ game: () => game, store, on: () => on, slot: SUSPEND_SLOT, check, aside });
   const tick = (n: number) => {
     for (let i = 0; i < n; i++) {
       g.tick++;
@@ -27,6 +28,7 @@ function fake(slots = new Map<string, string>(), from = 0) {
   return { g, suspend, tick, stored, slots, off: () => (on = false) };
 }
 const save = (tick: number) => JSON.stringify({ state: { tick } });
+const f500 = (slots: Map<string, string>) => (JSON.parse(slots.get(SUSPEND_SLOT)!) as SaveEnvelope).state.tick;
 
 /** A localStorage of its own: a crash is remembered in it. */
 beforeEach(() => {
@@ -78,15 +80,76 @@ describe('the suspend point (OpenSinnoh)', () => {
     const f = fake();
     f.g.idle = false;
     f.slots.set(SUSPEND_SLOT, save(500));
-    await f.suspend.loaded(JSON.parse(save(500)) as SaveEnvelope);
-    expect(f.stored()).toBeNull();
+    await f.suspend.loaded(JSON.parse(save(500)) as SaveEnvelope, true);
+    // It stays until this run writes its own: a phone can kill the tab while the place loads.
+    expect(f.stored()).toBe(500);
     f.tick(3);
     expect(await f.suspend.crashed()).toBe(true);
     expect(f.stored()).toBe(500);
     const second = fake(f.slots);
-    await second.suspend.loaded(JSON.parse(save(500)) as SaveEnvelope);
+    await second.suspend.loaded(JSON.parse(save(500)) as SaveEnvelope, true);
     expect(await second.suspend.crashed()).toBe(false);
     expect(second.stored()).toBeNull();
+    // Out of the way, not gone.
+    expect(f.slots.get('aside')).toBe(save(500));
+  });
+
+  it('a tab gone while the place loads keeps it; gone a second time, the place goes aside and CONTINUE is the save', async () => {
+    const slots = new Map([[SUSPEND_SLOT, save(500)]]);
+    const start = async () => {
+      const f = fake(slots);
+      f.g.idle = false;
+      const picked = (await f.suspend.pick(save(40)))!;
+      expect(await f.suspend.pick(save(40))).toBe(picked);
+      await f.suspend.loaded(JSON.parse(picked) as SaveEnvelope, picked !== save(40));
+      return picked;
+    };
+    expect(await start()).toBe(save(500));
+    expect(await start()).toBe(save(500));
+    expect(await start()).toBe(save(40));
+    expect(slots.get('aside')).toBe(save(500));
+  });
+
+  it('a page left in order while the place loads is no crash', async () => {
+    const slots = new Map([[SUSPEND_SLOT, save(500)]]);
+    for (let i = 0; i < 4; i++) {
+      const f = fake(slots);
+      f.g.idle = false;
+      expect(await f.suspend.pick(save(40))).toBe(slots.get(SUSPEND_SLOT));
+      await f.suspend.loaded(JSON.parse(save(500)) as SaveEnvelope, true);
+      await f.suspend.hide();
+    }
+    expect(f500(slots)).toBe(500);
+  });
+
+  it("a tab another took over from writes its moment, but never over that tab's", async () => {
+    const a = fake();
+    a.tick(100);
+    await a.suspend.hide();
+    a.tick(50);
+    await a.suspend.handOver();
+    expect(a.stored()).toBe(150);
+    // The page reloads onto the other-tab screen: nothing more is written.
+    a.tick(50);
+    await a.suspend.hide();
+    expect(a.stored()).toBe(150);
+    // Frozen by the phone, it hears of it only when it is shown again: the other tab has played on.
+    const frozen = fake(a.slots, 150);
+    await frozen.suspend.loaded(JSON.parse(a.slots.get(SUSPEND_SLOT)!) as SaveEnvelope, true);
+    const other = fake(a.slots, 150);
+    await other.suspend.loaded(JSON.parse(a.slots.get(SUSPEND_SLOT)!) as SaveEnvelope, true);
+    other.tick(5000);
+    await other.suspend.hide();
+    await frozen.suspend.handOver();
+    expect(frozen.stored()).toBe(5150);
+    // Or has cleared it (EXIT without saving).
+    await other.suspend.loaded();
+    const late = fake(a.slots, 150);
+    late.tick(100);
+    await late.suspend.hide();
+    await other.suspend.loaded();
+    await late.suspend.handOver();
+    expect(late.stored()).toBeNull();
   });
 
   it('a place that crashes again within a minute goes: CONTINUE is the save, also when the page was hidden in between', async () => {
@@ -116,6 +179,7 @@ describe('the suspend point (OpenSinnoh)', () => {
     await f.suspend.hide();
     f.g.sound = false;
     expect(await f.suspend.pick(save(40))).toBe(save(40));
+    expect(f.slots.has('aside')).toBe(true);
   });
 
   it('a hide keeps the game now when it can be saved, else its last idle moment', async () => {
