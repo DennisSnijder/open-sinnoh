@@ -88,7 +88,7 @@ async function board(name: string, phase: CapsuleEditorView['screen'], font = '.
     });
     expect(Math.abs(fit.above - fit.below), `${name}: ${fit.above} px above the board, ${fit.below} px below`).toBeLessThanOrEqual(2);
     // The backdrop follows the phase's picture (the board is patched in place between phases).
-    expect(fit.painted, name).toBe(`${fit.backdrop}|${fit.backdrop}`);
+    expect(fit.painted, name).toMatch(new RegExp(`^${fit.backdrop}\\|${fit.backdrop}\\|`));
   }
 }
 

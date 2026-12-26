@@ -359,16 +359,16 @@ test('a phone held sideways shows the Pokédex\'s cry page and its machine one a
   test.skip(info.project.name !== 'phone', 'requires touch controls');
   await page.setViewportSize({ width: 844, height: 390 });
   const errors = await open(page);
-  await page.evaluate(() => {
+  await page.evaluate((all) => {
     const d = window.openSinnohApp!.game.state.pokedex;
-    d.seen.push('fixture:SPECIES_EMBERKIT' as never);
-    d.caught.push('fixture:SPECIES_EMBERKIT' as never);
-  });
+    d.seen = all as never;
+    d.caught = all as never;
+  }, [...registries.species.values()].map((s) => s.id));
   const pad = (name: string) => press(page, page.locator(`.controls [data-button="${name}"]`), true);
   await press(page, page.locator('.hud-menu'), true);
   await press(page, page.locator('[data-screen="start-menu"] [data-entry="pokedex"]'), true);
   await pad('a');
-  await press(page, page.locator('.dex-tab', { hasText: /cry/i }), true);
+  await press(page, page.locator('.dex-tab[data-tap="page:2"]'), true);
   const picture = page.locator('.page-cry .dex-pic');
   const machine = page.locator('.dex-cry-panel');
   for (const [to, back] of [[() => pad('x'), () => pad('b')], [() => press(page, page.locator('.screen-turn.next'), true), () => press(page, page.locator('.screen-turn.prev'), true)]] as const) {
