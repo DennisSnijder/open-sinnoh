@@ -3,7 +3,8 @@
  * number of device pixels per DS pixel, composed as one screen:
  * - Wide screens: the scene and the command card's band under the player's healthboxes (LANDSCAPE_CARD) fill
  *   the view's height at the largest whole-pixel scale that fits, resting on the view's bottom, the sky
- *   extending upward; sideways the backdrop's 512 px map wraps, as the DS BG layer does.
+ *   extending upward; sideways the backdrop's 512 px map wraps, as the DS BG
+ *   layer does. Openings and send-outs fill the same view (wide.ts); in the window, only the DS's screen.
  * - Portrait: a stage over a command deck (stage.ts), the foe higher than on the DS and both sides drawn bigger;
  *   the deck holds the textbox.
  * Positions are the decomp's (docs/decisions.md: 2D art import): in landscape platforms, battlers, healthboxes and the
@@ -27,6 +28,7 @@ import { levelMark } from '../ui/strings.ts';
 import { capFlash } from '@opensinnoh/render/flash';
 import { frameAt, trainerFlash, trainerFrame } from './frames.ts';
 import { cutInDrawsArt, cutInEnded, CutIns, cutInSheets } from './cut-ins.ts';
+import { type ArtRows, carry, type WideArt, wrap } from './wide.ts';
 import { applyBattlerTransform, applyEntrance, battlerTransform, css555, drawBgMon, fadeImage, mosaicImage, ParticleTextures } from './anim/draw.ts';
 
 export const SCENE = { width: 256, height: 192 } as const;
@@ -129,8 +131,8 @@ const TEXTBOX = { x: 16, y: 152, width: 216, height: 32 };
 const LEVEL_UP = { x: 136, y: 56, width: 112, height: 96 };
 const messageFrame = (frame: number) => `ui2d/windows/message_box_${String(frame).padStart(2, '0')}`;
 
-/** The battle backgrounds' art: this many rows of their map, black under it (the DS's textbox covers it). */
-const BACKDROP_ROWS = 160;
+/** The battle backgrounds' art: 160 rows, black under it (the DS's textbox covers it). Above it the sky's go on; below the DS's screen the last one does. */
+const BACKDROP_ROWS: ArtRows = { top: 0, bottom: 192, up: 160, down: 1 };
 /** Portrait: the deck under the stage, the command card's slate (battle.css). */
 const DECK_FILL = '#283040';
 
@@ -564,8 +566,7 @@ export class BattleScene {
     const bgFx = view.anim?.bg;
     ctx.save();
     if (bgFx?.grayscale) ctx.filter = 'grayscale(1)';
-    if (bgFx && (bgFx.dx || bgFx.dy)) ctx.translate(-bgFx.dx * this.back.kx, -bgFx.dy * this.back.ky);
-    this.drawBackdropLayer(view);
+    this.drawBackdropLayer(view, bgFx?.dx ?? 0, bgFx?.dy ?? 0);
     ctx.restore();
     // A move animation's flash of the backdrop toward a bright colour is capped by Reduce flashing.
     if (bgFx?.fade) this.layer('source-over', css555(bgFx.fade.color), isBright555(bgFx.fade.color) ? capFlash(bgFx.fade.amount / 16) : bgFx.fade.amount / 16);
@@ -692,7 +693,43 @@ export class BattleScene {
     ctx.restore();
   }
 
-  private drawBackdropLayer(view: BattleView): void {
+  /**
+   * A background layer scrolled by (`dx`, `dy`) over the whole view, not only the DS's screen; `lines`: what each of the
+   * DS's lines is scrolled by besides. In the window there is only the DS's screen.
+   */
+  private drawLayer(art: WideArt, dx: number, dy: number, lines: number[] | null = null): void {
+    const { ctx, canvas } = this;
+    const { x: ox, y: oy, kx, ky } = this.back;
+    const from = dy + (this.panel ? 0 : Math.floor(-oy / ky));
+    const to = dy + (this.panel ? SCENE.height : Math.ceil((canvas.height - oy) / ky));
+    const w = art.width * kx;
+    const row = (at: number, h: number, y: number, flip: boolean, scroll: number) => {
+      let x = ox + (art.x - scroll) * kx;
+      if (art.repeats) x -= Math.ceil(x / w) * w;
+      for (; x < canvas.width; x += w) {
+        const top = oy + (y - dy) * ky;
+        if (flip) {
+          ctx.save();
+          ctx.scale(1, -1);
+          ctx.drawImage(art.img, 0, at - art.y, art.width, h, x, -top - h * ky, w, h * ky);
+          ctx.restore();
+        } else ctx.drawImage(art.img, 0, at - art.y, art.width, h, x, top, w, h * ky);
+        if (!art.repeats) break;
+      }
+    };
+    const runs = typeof art.rows === 'number' ? wrap(from, to, art.rows) : carry(from, to, art.rows);
+    for (const r of runs) {
+      if (!lines) row(r.from, r.h, r.y, r.flip, dx);
+      else
+        for (let i = 0; i < r.h; i++) {
+          const at = r.from + (r.flip ? r.h - 1 - i : i);
+          // A line beyond the screen's is scrolled with the line that shows the same row of the art.
+          row(at, 1, r.y + i, r.flip, dx + lines[Math.max(0, Math.min(lines.length - 1, at - dy))]!);
+        }
+    }
+  }
+
+  private drawBackdropLayer(view: BattleView, dx: number, dy: number): void {
     const { ctx, canvas } = this;
     const bg = view.background ? this.deps.registries().battleBackgrounds.get(view.background) : undefined;
     if (view.background && !bg) throw new Error(`battle scene: no battle background ${view.background}`);
@@ -706,23 +743,7 @@ export class BattleScene {
       return;
     }
     const img = this.image(bg[view.time]);
-    if (!img) return;
-    const { x: ox, y: oy, kx, ky } = this.back;
-    // Wider screens see more of the 512 px BG map, which wraps horizontally as the DS BG layer does.
-    const mapW = img.width;
-    for (let x = ox - Math.ceil(ox / (mapW * kx)) * mapW * kx; x < canvas.width; x += mapW * kx) {
-      ctx.drawImage(img, 0, 0, mapW, SCENE.height, x, oy, mapW * kx, SCENE.height * ky);
-      // Above the scene the sky goes on: the art's rows again, the other way up, so it meets itself without an edge.
-      if (oy > 0) {
-        ctx.save();
-        ctx.scale(1, -1);
-        ctx.drawImage(img, 0, 0, mapW, BACKDROP_ROWS, x, -oy, mapW * kx, BACKDROP_ROWS * ky);
-        ctx.restore();
-      }
-    }
-    // Below the scene its bottom row repeats.
-    const bottom = oy + SCENE.height * ky;
-    if (bottom < canvas.height) ctx.drawImage(canvas, 0, bottom - 1, canvas.width, 1, 0, bottom, canvas.width, canvas.height - bottom);
+    if (img) this.drawLayer({ img, x: 0, y: 0, width: img.width, repeats: true, rows: this.panel ? { ...BACKDROP_ROWS, bottom: img.height } : BACKDROP_ROWS }, dx, dy);
   }
 
   private drawPlatforms(view: BattleView): void {
