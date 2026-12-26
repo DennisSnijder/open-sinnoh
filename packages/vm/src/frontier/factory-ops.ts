@@ -109,12 +109,7 @@ export function factoryFrontierHandlers(): Record<string, FrontierHandler> {
     // Decomp FrontierScrCmd_BattleFactory_StartBattle: the battle (a sub-app); the scripts wait for its end.
     fr_battle_factory_start_battle: (f, c) => {
       const t = factory(f);
-      f.r.field.startBattle({ kind: 'trainer', trainers: [], wild: [], ...(t.challengeType === 1 ? { topology: 'double' as const } : {}), frontier: t.battleSetup() });
-      return f.pause(c, () => {
-        if (!f.r.field.battleDone()) return false;
-        f.afterSubApp();
-        return true;
-      });
+      return f.startBattle(c, { ...(t.challengeType === 1 ? { topology: 'double' as const } : {}), frontier: t.battleSetup() });
     },
     // Decomp FrontierScrCmd_BattleFactory_CleanupBattle: CheckPlayerWonBattle (anything but a loss or a draw).
     fr_battle_factory_cleanup_battle: (f) => {

@@ -40,7 +40,7 @@ export function cutInSheets(cutIn: EncounterCutIn): string[] {
     return [...['vs', `${name}_banner`, `${name}_mugshot`, 'player_male', 'player_female'].map((n) => `ui2d/cut_in/${n}`), `ui2d/battle/${BURST.system}`, `ui2d/battle/${STRIPES.system}`];
   }
   if (cutIn === 'galactic-boss') return ['ui2d/cut_in/galactic'];
-  if (cutIn === 'trainer-grass-lower' || cutIn === 'trainer-water-lower' || cutIn === 'frontier') return ['ui2d/cut_in/ball_large'];
+  if (cutIn === 'trainer-grass-lower' || cutIn === 'trainer-water-lower') return ['ui2d/cut_in/ball_large'];
   return cutIn.startsWith('trainer-') || cutIn === 'double' || cutIn === 'galactic-grunt' ? ['ui2d/cut_in/ball'] : [];
 }
 
@@ -350,12 +350,6 @@ const DRAW: Record<Faceless, (f: Frame, tick: number) => void> = {
     if (t > at.art) f.put('galactic', 0, f.W / 2, f.H / 2, { alpha: linear(t - at.art - 1, 0, 1, 15), mosaic: Math.floor(linear(k, 0, 14, 16)) });
     f.sectors(8, linear(k, 0, 1, 16));
   },
-  frontier: (f, t) => {
-    const at = CUT_INS.frontier;
-    const k = t - at.close - 1;
-    if (t > at.art) f.put('ball_large', 0, f.W / 2, f.H / 2, { alpha: linear(t - at.art - 1, 0, 1, 12), scale: linear(k, 1, 0.1, 6) });
-    if (k >= 0) f.circle(128, 96, linear(k, 1, 0, 6));
-  },
   mythical: (f, t) => {
     if (t > CUT_INS.mythical.cuts) f.trail(3, 15);
     f.out(linear(t - CUT_INS.mythical.fade - 1, 0, 1, 10));
@@ -539,17 +533,19 @@ function league(f: Frame, t: number, name: string): void {
     const shake = n > 0 ? quadratic(n - 1, 0, -2, 0, at.apart - at.tremble - 1) * ((n >> 1) % 2 ? -1 : 1) : 0;
     const apart = quadratic(t - at.apart - 1, 0, 192, 24, 16);
     const by = (shake - apart) * k;
+    // On the DS each leaves by its own upper or lower corner; one above the other, by the corner on its side of the VS.
+    const up = f.narrow ? -by : by;
     player.x += by;
-    player.y += by;
+    player.y += up;
     foe.x -= by;
-    foe.y -= by;
+    foe.y -= up;
   }
   const run = coloured && lively ? t - at.colour - 4 : 0;
   f.put(`${name}_banner`, run % 12, player.x + 16 * k, player.y + 4 * k);
   f.put(`${name}_banner`, 12 + (run % 11), foe.x - 16 * k, foe.y + 4 * k);
   f.put(`player_${f.art.gender()}`, 0, player.x, player.y, { dark: !coloured });
   f.put(`${name}_mugshot`, 0, foe.x, foe.y, { dark: !coloured });
-  if (t >= at.burst && t <= at.apart) f.name(foe.x - 32 * k, foe.y + 12 * k);
+  if (t >= at.burst && t <= at.apart) f.name(foe.x - 32 * k, foe.y + (f.narrow ? 6 : 12) * k);
   f.vs(t - at.vs, W / 2, H / 2);
   if (t > at.burst && t < at.colour && lively) f.art.textures.draw(f.ctx, f.art.particles(BURST, t - at.burst - 1), { x: W / 2 - (SCREEN.width / 2) * k, y: H / 2 - (SCREEN.height / 2) * k }, k);
   f.white(t <= at.colour + 4 ? linear(t - at.colour - 1, 0, 1, 3) : linear(t - at.colour - 6, 1, 0, 6));

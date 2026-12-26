@@ -142,12 +142,7 @@ export function arcadeFrontierHandlers(): Record<string, FrontierHandler> {
     // Decomp FrontierScrCmd_BattleArcade_StartBattle: the battle (a sub-app) with the board's weather.
     fr_battle_arcade_start_battle: (f, c) => {
       const t = arcade(f);
-      f.r.field.startBattle({ kind: 'trainer', trainers: [], wild: [], ...(t.challengeType === 1 ? { topology: 'double' as const } : {}), frontier: t.battleSetup() });
-      return f.pause(c, () => {
-        if (!f.r.field.battleDone()) return false;
-        f.afterSubApp();
-        return true;
-      });
+      return f.startBattle(c, { ...(t.challengeType === 1 ? { topology: 'double' as const } : {}), frontier: t.battleSetup() });
     },
     fr_battle_arcade_cleanup_battle: (f) => {
       const result = f.r.field.battleDone();

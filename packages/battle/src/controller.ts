@@ -545,7 +545,9 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.entrances = new Entrances(this);
     // decomp PartyGaugeData_New: two enemy trainers' row, and in the Frontier's battles with a partner both sides'.
     this.gauges = new PartyGauges(this, (b) => (b & 1 ? this.twoTrainers : this.format === 'multi' && frontier !== undefined));
-    this.transition = this.cutIn();
+    // The Frontier starts its battles itself, from a black screen: the cut-ins are the field's (decomp encounter.c).
+    this.transition = frontier ? null : this.cutIn();
+    if (frontier) this.fade = 1;
     this.script = this.main();
   }
 
@@ -1051,7 +1053,6 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       species: this.trainer ? null : local(this.setup.wild[0]!.species),
       terrain: this.setup.terrain && local(this.setup.terrain),
       doubles: this.doubles,
-      frontier: this.frontier !== null,
       higher: this.enemy.view.level > this.player.view.level,
       art: reg.ui2d.has(`${nsOf(newGameRecord(reg).id)}:ui2d/cut_in/ball` as Id),
     });
@@ -1060,9 +1061,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
 
   private *intro(): Tick {
     // The encounter cut-in over the field, a tick a DS frame (cut-in.ts).
-    const { cutIn } = this.transition!;
-    for (let tick = 0; tick < cutInTicks(cutIn); tick++) {
-      this.transition = { ...this.transition!, tick };
+    for (let tick = 0; this.transition && tick < cutInTicks(this.transition.cutIn); tick++) {
+      this.transition = { ...this.transition, tick };
       yield;
     }
     // The scene fades in while both sides slide into place: the wild Pokémon, or the trainer.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chooseCutIn, CUT_IN_FLASH, CUT_INS, cutInTicks, linear, quadratic, type CutInInput } from './cut-in.ts';
 
-const WILD: CutInInput = { trainerClass: null, species: 'SPECIES_BIDOOF', terrain: 'TERRAIN_GRASS', doubles: false, frontier: false, higher: false, art: true };
+const WILD: CutInInput = { trainerClass: null, species: 'SPECIES_BIDOOF', terrain: 'TERRAIN_GRASS', doubles: false, higher: false, art: true };
 const TRAINER: CutInInput = { ...WILD, trainerClass: 'TRAINER_CLASS_YOUNGSTER', species: null };
 
 describe('encounter cut-ins', () => {
@@ -29,7 +29,7 @@ describe('encounter cut-ins', () => {
     expect(cutInTicks('league-cynthia')).toBeLessThan(cutInTicks('league-flint'));
   });
 
-  it('doubles, Team Galactic, the Frontier and rare Pokémon', () => {
+  it('doubles, Team Galactic and rare Pokémon', () => {
     const trainer = (more: Partial<CutInInput>) => chooseCutIn({ ...TRAINER, ...more });
     const wild = (species: string, more: Partial<CutInInput> = {}) => chooseCutIn({ ...WILD, species, ...more });
     expect(trainer({ doubles: true })).toBe('double');
@@ -38,9 +38,6 @@ describe('encounter cut-ins', () => {
     expect(trainer({ trainerClass: 'TRAINER_CLASS_GALACTIC_GRUNT_FEMALE', doubles: true })).toBe('galactic-grunt');
     expect(trainer({ trainerClass: 'TRAINER_CLASS_COMMANDER_MARS' })).toBe('galactic-boss');
     expect(trainer({ trainerClass: 'TRAINER_CLASS_GALACTIC_BOSS' })).toBe('galactic-boss');
-    expect(trainer({ frontier: true })).toBe('frontier');
-    expect(trainer({ frontier: true, doubles: true })).toBe('double');
-    expect(trainer({ trainerClass: 'TRAINER_CLASS_TOWER_TYCOON', frontier: true, doubles: true })).toBe('frontier');
     expect(wild('SPECIES_BIDOOF', { doubles: true })).toBe('double');
     expect(wild('SPECIES_ROTOM')).toBe('mythical');
     expect(wild('SPECIES_DIALGA')).toBe('legendary');

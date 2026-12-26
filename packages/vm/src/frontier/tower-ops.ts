@@ -219,12 +219,7 @@ export function towerFrontierHandlers(): Record<string, FrontierHandler> {
       const t = tower(f);
       // Decomp BattleTower_GetBattleTypeFromChallengeMode: singles, doubles, or multi beside the AI partner.
       const topology = t.mode === 1 ? { topology: 'double' as const } : t.mode === 2 ? { topology: 'ai-partner' as const } : {};
-      f.r.field.startBattle({ kind: 'trainer', trainers: [], wild: [], ...topology, frontier: t.battle() });
-      return f.pause(c, () => {
-        if (!f.r.field.battleDone()) return false;
-        f.afterSubApp();
-        return true;
-      });
+      return f.startBattle(c, { ...topology, frontier: t.battle() });
     },
     // Decomp FrontierScrCmd_BattleTower_CheckWonBattle (CheckPlayerWonBattle): anything but a loss or a draw.
     fr_battle_tower_check_won_battle: (f, c, a) => {
