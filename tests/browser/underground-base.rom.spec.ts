@@ -138,8 +138,24 @@ for (const [file, shots] of Object.entries(FILES)) {
     const project = test.info().project.name;
     const base = pageDriver(page, SHOTS, `${project}-${file}`);
     const seen: string[] = [];
+    let fades = 0;
     const driver = {
       ...base,
+      async advance(n: number) {
+        // DECORATE's fade, on the way to the decoration's screen: black over the whole field and the radar's card.
+        if (seen.at(-1) === 'pc' && !fades && n > 5) {
+          await base.advance(5);
+          await frame();
+          const [fade, field] = await page.evaluate(() => ['.ug-pc .ug-fade', '#main-canvas'].map((q) => (({ left, top, right, bottom }) => ({ left, top, right, bottom }))(document.querySelector(q)!.getBoundingClientRect())));
+          expect(fade!.left).toBeLessThanOrEqual(field!.left);
+          expect(fade!.top).toBeLessThanOrEqual(field!.top);
+          expect(fade!.right).toBeGreaterThanOrEqual(field!.right);
+          expect(fade!.bottom).toBeGreaterThanOrEqual(field!.bottom);
+          fades++;
+          n -= 5;
+        }
+        await base.advance(n);
+      },
       async screenshot(name: string) {
         await frame();
         await CHECKS[name]!(name);
@@ -151,6 +167,7 @@ for (const [file, shots] of Object.entries(FILES)) {
     expect(result.error).toBeUndefined();
     expect(result.ok).toBe(true);
     expect(seen).toEqual(shots);
+    expect(fades).toBe(shots.includes('decoration') ? 1 : 0);
     expect(errors).toEqual([]);
   });
 }

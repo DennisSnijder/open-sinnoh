@@ -360,7 +360,7 @@ export function undergroundPc(wide: DrawContext, v: UndergroundPcView): HTMLElem
   if (v.message) root.append(message(d, v.message));
   if (v.yesNo) root.append(yesNo(d, v.yesNo));
   if (v.fade) {
-    const fade = at(el('div', 'ug-fade'), 0, 0, W, H);
+    const fade = el('div', 'ug-fade');
     fade.style.opacity = String(v.fade / 16);
     root.append(fade);
   }
