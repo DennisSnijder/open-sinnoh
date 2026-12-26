@@ -102,6 +102,9 @@ A real-device check covers these:
 - Safari can delete a site's data after seven days of use without a visit; a Home Screen app is exempt. The two do not
   share storage.
 - Web Audio follows an iPhone's silent switch.
+- Measured in Playwright's WebKit on the Mac (26 December 2026): the import of Platinum 16 to 20 s and up to 1.0 GB in the
+  page's process, against 575 MB in Chromium (WebKit gives buffers back later); a return visit is at the title in about a
+  second. Whether an older iPhone allows that much is not known: the import is the first thing to try on one.
 - The service worker precaches the whole build at install. A new version waits and offers "Restart to update"; it never
   swaps mid-session. A stale dynamic chunk is retried once, then the crash screen offers a reload.
 - The manifest's screenshots show the ROM page only, never ROM content. `tools/manifest-screenshots.ts` regenerates
