@@ -17,6 +17,9 @@
 .ds-scene-boxes > .frontier-line { display: flex; align-items: flex-start; }
 .ds-scene-boxes > .frontier-line.is-right { justify-content: flex-end; }
 .ds-scene-boxes > .frontier-line.is-centre { justify-content: center; }
+/* The Castle's HP: the slash's middle rows, beside 8-px digits. */
+.ds-scene-boxes > .frontier-hp-slash { overflow: hidden; }
+.frontier-hp-slash > * { margin-top: calc(var(--dot) * -4); }
 /* The Castle's item list: the name at the row's left, the price right-aligned at x 128 of the 152-px row. */
 .ds-scene-boxes > .frontier-row { line-height: 0; text-align: left; }
 .frontier-row > .frontier-row-name, .frontier-row > .frontier-row-cp { position: absolute; top: 0; }

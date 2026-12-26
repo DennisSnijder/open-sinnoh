@@ -34,6 +34,22 @@ function hex(c: string): [number, number, number] {
   return [n >> 16, (n >> 8) & 255, n & 255];
 }
 
+/** Recolours two-ink art (dark foreground, light shadow) in place. */
+export function recolour(canvas: HTMLCanvasElement, p: Palette): void {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const [fg, shadow] = (typeof p === 'string' ? PALETTES[p] : p).map(hex) as [[number, number, number], [number, number, number]];
+  const px = img.data;
+  for (let i = 0; i < px.length; i += 4) {
+    if (px[i + 3] === 0) continue;
+    const c = px[i]! < 140 ? fg : shadow;
+    px[i] = c[0];
+    px[i + 1] = c[1];
+    px[i + 2] = c[2];
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
 export class PixelFont {
   private readonly tinted = new Map<string, LoadedFont>();
 
@@ -56,17 +72,7 @@ export class PixelFont {
     canvas.height = src.height;
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
     ctx.drawImage(src, 0, 0);
-    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const [fg, shadow] = (typeof p === 'string' ? PALETTES[p] : p).map(hex) as [[number, number, number], [number, number, number]];
-    const px = img.data;
-    for (let i = 0; i < px.length; i += 4) {
-      if (px[i + 3] === 0) continue;
-      const c = px[i]! < 140 ? fg : shadow;
-      px[i] = c[0];
-      px[i + 1] = c[1];
-      px[i + 2] = c[2];
-    }
-    ctx.putImageData(img, 0, 0);
+    recolour(canvas, p);
     f = { ...this.font, image: canvas };
     this.tinted.set(key, f);
     return f;

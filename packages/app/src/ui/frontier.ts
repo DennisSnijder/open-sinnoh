@@ -573,9 +573,27 @@ class CastleScene extends FrontierScene<CastleView> {
     return parts;
   }
 
-  /** The HP as current (right-aligned to 24), slash, maximum (from 32) (decomp PrintMonHP). */
+  /**
+   * The HP as current (right-aligned to 24), slash, maximum (from 32) (decomp PrintMonHP), in the 8-px digits of
+   * FontSpecialChars (the bag's `bag/numbers`; packs without them: the message font). Their slash is not imported: the
+   * message font's, cut to their height.
+   */
   private hp(d: DrawContext, m: CastleMonView, x: number, y: number): HTMLElement[] {
-    return [line(d, String(m.hp), x + 24, y, 'ink', 'right'), line(d, '/', x + 24, y), line(d, String(m.maxHp), x + 32, y)];
+    const small = (n: number, at: number) => {
+      const s = String(n);
+      const digits = d.art.cells('bag/numbers', [...s], d.scale, 'ink');
+      if (!digits) return null;
+      const e = el('div', 'frontier-label', digits, el('span', 'sr-only', s));
+      place(e, { x: at, y, w: s.length * 8, h: 8 });
+      return e;
+    };
+    const slash = line(d, '/', x + 24, y);
+    const now = small(m.hp, x + 24 - String(m.hp).length * 8);
+    const max = small(m.maxHp, x + 32);
+    if (!now || !max) return [line(d, String(m.hp), x + 24, y, 'ink', 'right'), slash, line(d, String(m.maxHp), x + 32, y)];
+    slash.classList.add('frontier-hp-slash');
+    place(slash, { x: x + 24, y, w: 8, h: 8 });
+    return [now, slash, max];
   }
 
   protected drawBoxes(d: DrawContext, v: CastleView): HTMLElement[] {

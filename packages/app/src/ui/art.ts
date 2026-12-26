@@ -7,6 +7,7 @@ import { baseNs, type AssetRef, type AssetSource, type Registries, type Ui2dShee
 import { nsOf, type Id } from '@opensinnoh/core';
 import { S } from '../strings/index.ts';
 import { speciesPlaceholder } from './icons.ts';
+import { recolour, type Palette } from './pixel-font.ts';
 
 type PxRect = [x: number, y: number, width: number, height: number];
 /** `Art.pieces`: a rect of the cell and where it goes (DS px). */
@@ -160,9 +161,9 @@ export class Art {
 
   /**
    * Draws cells of a sheet (by name, or by index) left to right on a canvas (one DS px = `scale` CSS px,
-   * whole device pixels). Returns null when the pack has no such sheet.
+   * whole device pixels), recoloured with `ink`. Returns null when the pack has no such sheet.
    */
-  cells(path: string, names: (string | number)[], scale: number): HTMLCanvasElement | null {
+  cells(path: string, names: (string | number)[], scale: number, ink?: Palette): HTMLCanvasElement | null {
     const sheet = this.sheet(path);
     if (!sheet || (names.some((n) => typeof n === 'string') && !sheet.names)) return null;
     const cells = names.map((n) => {
@@ -188,6 +189,7 @@ export class Art {
         g.drawImage(img, c.x, c.y, c.w, c.h, x * k, 0, c.w * k, c.h * k);
         x += c.w;
       }
+      if (ink) recolour(canvas, ink);
     });
     return canvas;
   }
