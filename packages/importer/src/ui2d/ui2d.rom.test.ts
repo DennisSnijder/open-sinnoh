@@ -441,8 +441,10 @@ describe.skipIf(!romPath)('2D art import (OPENSINNOH_NDS_ROM)', () => {
     const iconImg = png(icons.atlas);
     for (const c of icons.cells) expect(opaque(iconImg, c.x, c.y, c.w, c.h)).toBeGreaterThan(20);
     expect(sheet('bag/entry_icons').names).toEqual(['registered', 'hm']);
-    expect(sheet('bag/numbers').names).toEqual([...'0123456789', 'no']);
-    expect(sheet('bag/numbers').cells.map((c) => [c.w, c.h])).toEqual([...Array(10).fill([8, 8]), [16, 8]]);
+    expect(sheet('bag/numbers').names).toEqual([...'0123456789', 'no', 'slash', 'lv']);
+    expect(sheet('bag/numbers').cells.map((c) => [c.w, c.h])).toEqual([...Array(10).fill([8, 8]), [16, 8], [8, 8], [16, 8]]);
+    const numbers = png(sheet('bag/numbers').atlas);
+    for (const c of sheet('bag/numbers').cells) expect(opaque(numbers, c.x, c.y, c.w, c.h)).toBeGreaterThan(10);
     expect(sheet('bag/item_highlight').cells[0]).toMatchObject({ w: 152, h: 32, ox: 72, oy: 16 });
     expect(sheet('bag/arrows').animations!.length).toBeGreaterThanOrEqual(2);
     expect(sheet('bag/pocket_highlight').cells).toHaveLength(1);

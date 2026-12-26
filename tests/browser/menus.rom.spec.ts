@@ -159,6 +159,8 @@ function art() {
       partyBg: [...host.querySelectorAll<HTMLElement>('.party-bg.rom-picture')].filter((e) => e.style.backgroundImage.startsWith('url(')).length,
       panels: [...host.querySelectorAll<HTMLCanvasElement>('.party-panel canvas')].filter(painted).length,
       hpBars: host.querySelectorAll('.party-slot .hp-bar.rom canvas').length,
+      // The HP numbers in the DS's small characters.
+      hpSmall: [...host.querySelectorAll<HTMLCanvasElement>('.party-slot .party-hp .ds-small canvas')].filter(painted).length,
       cancel: [...host.querySelectorAll<HTMLCanvasElement>('.party-cancel-art canvas')].filter(painted).length,
       // The summary's page art, its detail panel, its HP/EXP bars from the page's characters.
       page: [...host.querySelectorAll<HTMLCanvasElement>('.sum-bg canvas')].filter(painted).length,
@@ -236,7 +238,7 @@ const BEATS: Record<string, { screen: string; art: (a: Awaited<ReturnType<typeof
   'compare-moves': { screen: 'storage', art: (a) => a.compare === 1 && a.compareNames === 2 && a.compareCells >= 3 },
   keyboard: { screen: 'naming', art: (a) => a.pictures >= 2 && a.icons >= 1 },
   // The party on its DS screen: backdrop, a panel and an HP bar per member (svc-bag: a Potion's target, its message over CANCEL).
-  potion: { screen: 'party', art: (a) => a.icons >= 1 && a.partyBg === 1 && a.panels === a.icons && a.hpBars === a.icons },
+  potion: { screen: 'party', art: (a) => a.icons >= 1 && a.partyBg === 1 && a.panels === a.icons && a.hpBars === a.icons && a.hpSmall === a.icons },
   // The bag on its DS screen (BG, bag picture, item highlight) with the registered key item's SELECT mark.
   registered: { screen: 'bag', art: (a) => a.bagScreen === 1 && a.bagSprite === 1 && a.itemHighlight === 1 && a.registered === 1 },
   // BATTLE MOVES with a move selected: the page art, the move detail panel, the tabs, the move and category type icons, the caught ball.

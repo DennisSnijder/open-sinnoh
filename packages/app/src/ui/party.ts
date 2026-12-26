@@ -15,7 +15,7 @@
 import type { AppMenu, PartySlotView, PartyView } from '@opensinnoh/contracts';
 import { ICON_ANIM, hpColor, hpPixels } from './art.ts';
 import { framed, messageBox, stop, type DrawContext } from './apps.ts';
-import { at, atTiles, board, boardContext } from './board.ts';
+import { at, atTiles, board, boardContext, smallText } from './board.ts';
 import { el } from './core.ts';
 import { burstCanvas } from './particles.ts';
 import type { Palette } from './pixel-font.ts';
@@ -42,14 +42,13 @@ const STATUS = { x: 36, y: 44 };
 /** Window rects inside a panel (tiles, windows.c sMemberWindowTemplates less the panel): name, level, HP, HP bar, comment. */
 const WIN = { name: [6, 1, 9, 2], level: [0, 4, 6, 2], hp: [7, 4, 8, 2], bar: [8, 3, 6, 1], comment: [6, 4, 10, 2] } as const;
 /**
- * In-window text offsets (px): the gender mark (x 64 of the name window); the level (FontSpecialChars_DrawPartyScreenText
- * draws its small "Lv" glyph at x 5 and the number 16 px further; our "Lv." label in the system font is wider and inks from
- * its first column, so it starts at x 8 and the number at x 22, clear of the lead panel's rounded edge and its selection
- * frame: an adjustment, not measured against the glyph);
- * the HP numbers (current right-aligned to 28, the slash, the maximum from 36).
+ * In-window text offsets (px): the gender mark (x 64 of the name window); the level (its small mark, then the number) and
+ * the HP numbers (current right-aligned to 28, the slash, the maximum from 36) in the small characters, 2 px down. Packs
+ * without those print them in the message font, whose level mark is wider: from x 8, the number at x 22.
  */
 const GENDER_X = 64;
-const LEVEL = { mark: 8, number: 22 };
+const SMALL_Y = 2;
+const LEVEL = { x: 5, mark: 8, number: 22 };
 const HP_SLASH = 28;
 const HP_MAX = 36;
 /** CANCEL: the button sprite (template 232, 184, moved up 8 with no CONFIRM; tall cells 0/1) and its text window (26, 21, 5 × 2). */
@@ -134,14 +133,17 @@ function slot(d: DrawContext, v: PartyView, i: number, m: PartySlotView, x: numb
   parts.push(name);
   if (!m.egg) {
     const status = m.status === 'none' ? null : (sprite(d, 'summary/status', STATUS_CELLS[m.status], STATUS.x, STATUS.y, 'status-icon') ?? at(el('span', `status-chip ${m.status}`, m.status.slice(0, 3).toUpperCase()), STATUS.x - 16, STATUS.y - 8, 24, 8));
+    const smallLevel = smallText(d, m.level, ink, m.levelLabel);
     if (status) parts.push(status);
-    else parts.push(atTiles(el('span', 'party-level', at(el('span', 'party-level-mark', d.text(m.levelLabel, ink)), LEVEL.mark, 0), at(el('span', 'party-level-number', d.text(m.level, ink)), LEVEL.number, 0)), ...WIN.level));
+    else parts.push(atTiles(el('span', 'party-level', ...(smallLevel ? [at(smallLevel, LEVEL.x, SMALL_Y)] : [at(el('span', 'party-level-mark', d.text(m.levelLabel, ink)), LEVEL.mark, 0), at(el('span', 'party-level-number', d.text(m.level, ink)), LEVEL.number, 0)])), ...WIN.level));
     const note = v.notes[i];
     if (note) parts.push(atTiles(el('span', 'party-note', d.text(note, ink)), ...WIN.comment));
     else {
       const [hx, hy, hw, hh] = WIN.hp;
       parts.push(hpFill(d, m.hp, m.maxHp));
-      parts.push(at(el('span', 'party-hp', at(el('span', 'party-hp-now', d.text(String(m.hp), ink)), 0, 0, HP_SLASH), at(el('span', 'party-hp-slash', d.text('/', ink)), HP_SLASH, 0), at(el('span', 'party-hp-max', d.text(String(m.maxHp), ink)), HP_MAX, 0)), hx * 8, hy * 8, hw * 8, hh * 8));
+      const hp = String(m.hp);
+      const small = smallText(d, `${hp}/${m.maxHp}`, ink);
+      parts.push(at(el('span', 'party-hp', ...(small ? [at(small, HP_SLASH - hp.length * 8, SMALL_Y)] : [at(el('span', 'party-hp-now', d.text(String(m.hp), ink)), 0, 0, HP_SLASH), at(el('span', 'party-hp-slash', d.text('/', ink)), HP_SLASH, 0), at(el('span', 'party-hp-max', d.text(String(m.maxHp), ink)), HP_MAX, 0)])), hx * 8, hy * 8, hw * 8, hh * 8));
     }
   }
   const b = at(stop(d, `slot:${i}`, parts, `party-slot ${state}${i === 0 ? ' lead' : ''}${m.status === 'fainted' ? ' fainted' : ''}${v.moving === i ? ' moving' : ''}`, v.cursor === i), x, y, PANEL_W, PANEL_H);
