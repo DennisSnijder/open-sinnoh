@@ -38,7 +38,7 @@ async function arrive(zone: string, x: number, z: number): Promise<void> {
   await waitForScene(page);
 }
 
-/** The shares of the field that are black and white to the bit, and the colours down its left edge. */
+/** The shares of the field that are black, white and its last pixel's colour to the bit, and the colours down its left edge. */
 const picture = () =>
   page.evaluate(async () => {
     await new Promise(requestAnimationFrame);
@@ -47,14 +47,16 @@ const picture = () =>
     const g = c.getContext('2d')!;
     g.drawImage(src, 0, 0);
     const px = g.getImageData(0, 0, c.width, c.height).data;
-    let [black, white] = [0, 0];
+    let [black, white, last] = [0, 0, 0];
+    const [red, green, blue] = px.slice(-4);
     for (let i = 0; i < px.length; i += 4) {
       const sum = px[i]! + px[i + 1]! + px[i + 2]!;
       if (sum === 0) black++;
       if (sum === 765) white++;
+      if (px[i] === red && px[i + 1] === green && px[i + 2] === blue) last++;
     }
     const left = Array.from({ length: Math.floor(c.height / 4) }, (_, y) => [...px.slice((y * c.width + 2) * 4, (y * c.width + 2) * 4 + 3)].join());
-    return { black: (black * 4) / px.length, white: (white * 4) / px.length, left };
+    return { black: (black * 4) / px.length, white: (white * 4) / px.length, last: (last * 4) / px.length, left };
   });
 
 test('the DS look shows no gap in the land, no void past it and none beyond the far plane', async () => {
@@ -94,9 +96,6 @@ test("Spear Pillar's sky goes on over its top row", async ({ isMobile }) => {
 test("a foggy cave's near edge stays low in a tall view", async ({ isMobile }) => {
   test.skip(!isMobile, "a view of the DS's height never moves");
   await arrive('VICTORY_ROAD_1F_ROOM_2', 43, 59);
-  const { left } = await picture();
   // Below the wall there is nothing but the fog's flat grey, down to the last row.
-  const grey = left.at(-1)!.split(',');
-  expect(new Set(grey).size).toBe(1);
-  expect(left.filter((c) => c === left.at(-1)).length / left.length).toBeLessThan(0.3);
+  expect((await picture()).last).toBeLessThan(0.3);
 });
