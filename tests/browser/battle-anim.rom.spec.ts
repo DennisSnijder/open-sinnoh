@@ -7,6 +7,7 @@
  * the attacker, and the BG2 pictures of Acid Armor (the attacker), Sketch, Spite and Extrasensory (the defender).
  * A Ball Capsule's seals at the player's send-out are drawn around the player's Pokémon (docs/research/seals.md §6),
  * and so is a shiny lead's sparkle (common animation `shiny`).
+ * The moves' own backgrounds are drawn one by one: in a view wider than the DS's screen none leaves a row or column bare.
  * With OPENSINNOH_ANIM_SHOTS set, frame strips of each animation go there (ROM content, never commit).
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -384,5 +385,69 @@ test("a shiny lead sparkles at the player's send-out (common animation shiny), a
   expect(best.changed, 'the sparkles are drawn').toBeGreaterThan(20);
   expect(Math.hypot(best.x - AT.player.x, best.y - AT.player.y), `the sparkles are around the player's Pokémon (centre ${best.x.toFixed(0)}, ${best.y.toFixed(0)})`).toBeLessThan(56);
   expect(await page.evaluate(() => window.openSinnohApp!.game.log.report().filter((s) => s.key === 'anim:shiny'))).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("the moves' backgrounds cover the whole picture, shaken too, not only the DS screen", async () => {
+  test.setTimeout(300_000);
+  const before = page.viewportSize()!;
+  // A window the battle fills, wider than the DS's screen and with rows over it and under its textbox.
+  if (test.info().project.name !== 'phone') await page.setViewportSize({ width: 960, height: 540 });
+  let bare: string[] | undefined;
+  const result = await runReplay(pageDriver(page, 'test-artifacts/battle-anim', 'backgrounds'), replay('MOVE_TACKLE'), {
+    registries,
+    name: 'backgrounds.replay',
+    seed: 1,
+    repeat: false,
+    beforeLineAt: ['screenshot'],
+    async beforeLine(line: ReplayLine) {
+      if (line.action.type !== 'screenshot') return;
+      await page.evaluate(() => {
+        const g = window.openSinnohGame!;
+        for (let i = 0; i < 600 && !g.battleView()?.anim; i++) g.advance(1);
+      });
+      await waitForScene(page);
+      bare = await page.evaluate(async (sheets) => {
+        const app = window.openSinnohApp!;
+        const battle = app.game.battle as unknown as { view(): BattleView };
+        const src = document.getElementById('battle-canvas') as HTMLCanvasElement;
+        const { view } = battle;
+        const still = view.call(battle);
+        const draw = async (bg: Partial<NonNullable<BattleView['anim']>['bg']>) => {
+          battle.view = () => ({ ...still, prompt: null, anim: { battlers: [], sprites: [], particles: [], overlay: null, bg: { fade: null, dx: 0, dy: 0, effect: null, grayscale: false, ...bg } } as unknown as BattleView['anim'] });
+          const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          await frame();
+          while (app.sceneLoading()) await frame();
+          await frame();
+          return new Uint32Array(src.getContext('2d')!.getImageData(0, 0, src.width, src.height).data.buffer);
+        };
+        const found: string[] = [];
+        for (const [dx, dy] of [[0, 0], [9, 9], [-9, -9]] as const) {
+          if ((await draw({ dx, dy })).some((p) => p >>> 24 < 255)) found.push(`the backdrop, shaken by ${dx}, ${dy}`);
+          // Over a white and a black backdrop: a row or column of the view that is all backdrop has no background.
+          for (const sheet of dx ? sheets.slice(0, 3) : sheets)
+            for (const cell of [0, 1]) {
+              const effect = { sheet, cell, alpha: 1, dx, dy, fade: null, rows: null };
+              const white = await draw({ effect, fade: { color: 0x7fff, amount: 16 } });
+              const black = await draw({ effect, fade: { color: 0, amount: 16 } });
+              const rows = new Set<number>();
+              const columns = new Set<number>();
+              white.forEach((p, i) => {
+                if (p !== black[i]) return;
+                rows.add(Math.floor(i / src.width));
+                columns.add(i % src.width);
+              });
+              if (rows.size < src.height || columns.size < src.width) found.push(`${sheet} ${cell}, shaken by ${dx}, ${dy}: ${src.height - rows.size} rows, ${src.width - columns.size} columns`);
+            }
+        }
+        battle.view = view;
+        return found;
+        // Surf's and Muddy Water's waves (39, 40) have a crest: nothing is above it.
+      }, [...registries.ui2d.keys()].filter((id) => /\/anim_backgrounds\/(?!39$|40$)/.test(id)));
+    },
+  });
+  await page.setViewportSize(before);
+  expect(result.error).toBeUndefined();
+  expect(bare).toEqual([]);
   expect(errors).toEqual([]);
 });

@@ -872,6 +872,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   answer once per card shown.
 - **Layout:** a framed window over the dimmed field on big landscape views, full screen on phones; scene
   and card composed at the largest whole-pixel scale.
+- **Past the DS's screen a battle's pictures go on by a few rules** (`battle/wide.ts`), not one per move; the DS-sized middle
+  and the window stay as on the DS. Rows go on to and fro (the sky above, the ground beside and under the textbox), columns
+  repeat or go on mirrored, rays go on in the colour each has at the picture's edge, a veil (sand, haze) repeats on every
+  side, and a shake scrolls the layer instead of moving the drawing. What each of the moves' 49 backgrounds is, a table says.
 - **Portrait battles are a stage over a command deck** (`battle/stage.ts`), not the DS's 4:3 frame: the deck (27 % of
   the view) holds the textbox and the command card in turn, the stage fills the rest, the foe stands higher and both
   sides draw bigger, their healthboxes at the view's edges. The backdrop's rows stretch by a whole scale of their own,
