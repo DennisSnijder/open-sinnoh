@@ -6,7 +6,8 @@ import { goldenAt, nightAt } from './time.ts';
 /**
  * Ambient particles: points in a box that follows the camera target and wraps (an endless field), animated wholly
  * in the vertex shader. Drawn over the composited frame with the field's depth as a manual depth test, so the map
- * hides them, and never over the rear plane (the void around an indoor map).
+ * hides them, and never over the rear plane (the void around an indoor map). In a dark
+ * cave they catch the player's light: none over the black that is drawn past the rock, and few in the dark.
  */
 
 export interface ParticleKind {
@@ -66,6 +67,9 @@ uniform vec2 uViewport;
 varying float vSeed;
 varying float vAngle;
 varying float vFade;
+#ifdef CAVE
+varying float vFar;
+#endif
 void main() {
   vec3 s = seed.xyz;
   float t = uTime;
@@ -80,6 +84,9 @@ void main() {
   // Fade at the box's walls, so the wrap is never seen.
   vec3 e = abs(p - uCenter) / (0.5 * uBox);
   vFade = 1.0 - smoothstep(0.75, 1.0, max(e.x, e.z));
+#ifdef CAVE
+  vFar = length(p - uCenter);
+#endif
 }`;
 
 const FRAGMENT = /* glsl */ `
@@ -94,6 +101,11 @@ uniform bool uAdditive;
 varying float vSeed;
 varying float vAngle;
 varying float vFade;
+#ifdef CAVE
+uniform sampler2D tPicture;
+uniform float uCave;
+varying float vFar;
+#endif
 void main() {
   float scene = texture2D(tDepth, gl_FragCoord.xy / uViewport).r;
   if (scene >= 1.0 || gl_FragCoord.z > scene) discard;
@@ -115,6 +127,12 @@ void main() {
     a = (exp(-dot(q, q) * 8.0) + max(0.0, 1.0 - abs(q.x) * 6.0) * max(0.0, 1.0 - abs(q.y)) * 0.5 + max(0.0, 1.0 - abs(q.y) * 6.0) * max(0.0, 1.0 - abs(q.x)) * 0.5) * tw;
   }
   a *= uAlpha * vFade;
+#ifdef CAVE
+  {
+    vec3 under = texture2D(tPicture, gl_FragCoord.xy / uViewport).rgb;
+    a *= mix(1.0, step(0.04, max(under.r, max(under.g, under.b))) * (1.0 - 0.85 * smoothstep(40.0, 150.0, vFar)), uCave);
+  }
+#endif
   if (a < 0.01) discard;
   gl_FragColor = uAdditive ? vec4(color * a, 1.0) : vec4(color, a);
 }`;
@@ -129,8 +147,9 @@ export class Particles {
   private readonly scene = new THREE.Scene();
   private readonly layers = new Map<string, Layer>();
 
-  draw(renderer: THREE.WebGLRenderer, camera: THREE.Camera, target: THREE.Vector3, kinds: readonly ParticleKind[], depth: THREE.Texture, width: number, height: number, projScale: number, persp: boolean, time: number): void {
-    const wanted = new Set(kinds.map((k) => `${k.name}:${k.count}`));
+  draw(renderer: THREE.WebGLRenderer, camera: THREE.Camera, target: THREE.Vector3, kinds: readonly ParticleKind[], depth: THREE.Texture, width: number, height: number, projScale: number, persp: boolean, time: number, dark: { cave: number; picture: THREE.Texture } | null): void {
+    const id = (k: ParticleKind) => `${k.name}:${k.count}:${!!dark}`;
+    const wanted = new Set(kinds.map(id));
     for (const [key, layer] of this.layers)
       if (!wanted.has(key)) {
         this.scene.remove(layer.points);
@@ -140,10 +159,10 @@ export class Particles {
       }
     if (!kinds.length) return;
     for (const kind of kinds) {
-      const key = `${kind.name}:${kind.count}`;
+      const key = id(kind);
       let layer = this.layers.get(key);
       if (!layer) {
-        layer = this.layer(kind);
+        layer = this.layer(kind, !!dark);
         this.layers.set(key, layer);
         this.scene.add(layer.points);
       }
@@ -151,6 +170,10 @@ export class Particles {
       u.uTime!.value = time;
       (u.uCenter!.value as THREE.Vector3).set(target.x, target.y + (kind.name === 'dust' || kind.name === 'sparkle' ? 30 : 60), target.z);
       u.tDepth!.value = depth;
+      if (dark) {
+        u.uCave!.value = dark.cave;
+        u.tPicture!.value = dark.picture;
+      }
       (u.uViewport!.value as THREE.Vector2).set(width, height);
       u.uProjScale!.value = projScale;
       u.uPersp!.value = persp;
@@ -159,7 +182,7 @@ export class Particles {
     renderer.render(this.scene, camera);
   }
 
-  private layer(kind: ParticleKind): Layer {
+  private layer(kind: ParticleKind, caves: boolean): Layer {
     const seeds = new Float32Array(kind.count * 4);
     for (let i = 0; i < seeds.length; i++) seeds[i] = Math.random();
     const geometry = new THREE.BufferGeometry();
@@ -167,6 +190,7 @@ export class Particles {
     geometry.setAttribute('seed', new THREE.BufferAttribute(seeds, 4));
     const indoorBox = kind.name === 'dust' || kind.name === 'sparkle';
     const material = new THREE.ShaderMaterial({
+      ...(caves ? { defines: { CAVE: '' } } : {}),
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
       transparent: true,
@@ -183,6 +207,8 @@ export class Particles {
         uProjScale: { value: 1 },
         uPersp: { value: true },
         tDepth: { value: null },
+        uCave: { value: 0 },
+        tPicture: { value: null },
         uViewport: { value: new THREE.Vector2(1, 1) },
         uColor: { value: new THREE.Vector3(...kind.color) },
         uColor2: { value: new THREE.Vector3(...(kind.color2 ?? kind.color)) },

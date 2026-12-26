@@ -27,6 +27,7 @@ import { PALETTES } from '../ui/pixel-font.ts';
 import { levelMark } from '../ui/strings.ts';
 import { capFlash } from '@opensinnoh/render/flash';
 import { frameAt, trainerFlash, trainerFrame } from './frames.ts';
+import { litGround, litPicture, shadeImage, type BattleLight } from './light.ts';
 import { cutInDrawsArt, cutInEnded, CutIns, cutInSheets } from './cut-ins.ts';
 import { type ArtRows, carry, veil, waveRows, type WideArt, wideArt, wrap } from './wide.ts';
 import { applyBattlerTransform, applyEntrance, battlerTransform, css555, drawBgMon, fadeImage, mosaicImage, ParticleTextures } from './anim/draw.ts';
@@ -137,6 +138,7 @@ const BACKDROP_ROWS: ArtRows = { top: 0, bottom: 160, up: 40, down: 80 };
 const DECK_FILL = '#283040';
 
 type Img = ImageBitmap;
+type Drawn = { sheet: Ui2dSheet; img: Img | HTMLCanvasElement };
 
 export class BattleScene {
   private readonly ctx: CanvasRenderingContext2D;
@@ -157,6 +159,10 @@ export class BattleScene {
   private doubles = false;
   /** The art the battle on screen opens with (`preload`); the scene stays black until all of it is in. */
   private need: AssetRef[] = [];
+  /** Cinematic: the light on the battle on screen (light.ts), and its art in that light, by image; null draws the DS's. */
+  private light: BattleLight | null = null;
+  private readonly lit = new Map<AssetRef, HTMLCanvasElement>();
+  private shade: { key: string; x: number; y: number; img: HTMLCanvasElement } | null = null;
   /** An image that failed to load: the next draw throws (no silent fallback). */
   private failed: Error | null = null;
   /** Placeholder draws (packs without art), for tests: a pack with the art must never draw one. */
@@ -311,6 +317,22 @@ export class BattleScene {
     return this.panel > 0;
   }
 
+  /** Lights the battle (null: the DS's look). */
+  setLight(light: BattleLight | null): void {
+    this.light = light;
+    this.lit.clear();
+    this.shade = null;
+  }
+
+  /** An image in the battle's light: a part of the scene, or someone in it. */
+  private inLight(ref: AssetRef, how: (art: Img, light: BattleLight) => HTMLCanvasElement): Img | HTMLCanvasElement | null {
+    const img = this.image(ref);
+    if (!img || !this.light) return img;
+    let lit = this.lit.get(ref);
+    if (!lit) this.lit.set(ref, (lit = how(img, this.light)));
+    return lit;
+  }
+
   private image(ref: AssetRef): Img | null {
     if (this.images.has(ref)) return this.images.get(ref)!;
     this.images.set(ref, null);
@@ -373,6 +395,12 @@ export class BattleScene {
     return this.need.filter((r) => !this.images.get(r));
   }
 
+  /** A sheet whose cells stand in the battle's light. */
+  private litSheet(id: Id | null | undefined, how: typeof litGround): Drawn | null {
+    const s = this.sheet(id);
+    return s && { sheet: s.sheet, img: this.inLight(s.sheet.atlas, how)! };
+  }
+
   private sheet(id: Id | null | undefined): { sheet: Ui2dSheet; img: Img } | null {
     if (!id) return null;
     const sheet = this.deps.registries().ui2d.get(id);
@@ -382,7 +410,7 @@ export class BattleScene {
   }
 
   /** A sheet cell with its origin at DS (x, y). */
-  private cell(s: { sheet: Ui2dSheet; img: Img } | null, n: number, x: number, y: number): void {
+  private cell(s: Drawn | null, n: number, x: number, y: number): void {
     const c = s?.sheet.cells[n];
     if (!s || !c) return;
     this.blit(s.img, c.x, c.y, c.w, c.h, x - c.ox, y - c.oy);
@@ -576,6 +604,7 @@ export class BattleScene {
     ctx.save();
     if (bgFx?.grayscale) ctx.filter = 'grayscale(1)';
     this.drawBackdropLayer(view, bgFx?.dx ?? 0, bgFx?.dy ?? 0);
+    if (this.light) this.drawShade(this.light);
     ctx.restore();
     // A move animation's flash of the backdrop toward a bright colour is capped by Reduce flashing.
     if (bgFx?.fade) this.layer('source-over', css555(bgFx.fade.color), isBright555(bgFx.fade.color) ? capFlash(bgFx.fade.amount / 16) : bgFx.fade.amount / 16);
@@ -618,20 +647,20 @@ export class BattleScene {
    * A picture's first 80×80 frame, its place in its image and its height: a battler's form and face (of its gender and
    * shininess when it is on the field: those it shows, its `look` after Transform), or the substitute's doll. Null: no art.
    */
-  private picture(p: AnimPicture): { img: Img | null; x: number; y: number; yOffset: number } | null {
+  private picture(p: AnimPicture): { img: Img | HTMLCanvasElement | null; x: number; y: number; yOffset: number } | null {
     const name = p.back ? 'back' : 'front';
     if (p.substitute) {
       const sheet = this.deps.registries().ui2d.get(this.ns('ui2d/battle/substitute'));
       if (!sheet) return null;
       const cell = sheet.cells[sheet.names!.indexOf(name)]!;
-      return { img: this.image(sheet.atlas), x: cell.x, y: cell.y, yOffset: 40 - cell.oy };
+      return { img: this.inLight(sheet.atlas, litPicture), x: cell.x, y: cell.y, yOffset: 40 - cell.oy };
     }
     const v = this.battlers.find((x) => x.battler === p.battler);
     const b = v?.look ?? v;
     const sprites = this.deps.registries().pokemonSprites.get(p.species);
     const form = sprites?.forms[p.form] ?? sprites?.forms[0];
     const face = (b?.gender === 'female' && form?.[`${name}Female`]) || form?.[name];
-    return form && face ? { img: this.image(b?.shiny ? form.shinyAtlas : form.atlas), x: 0, y: face.y, yOffset: face.yOffset } : null;
+    return form && face ? { img: this.inLight(b?.shiny ? form.shinyAtlas : form.atlas, litPicture), x: 0, y: face.y, yOffset: face.yOffset } : null;
   }
 
   /** The picture a battler shows by itself: its own, its target's after Transform, or its substitute's doll. */
@@ -765,8 +794,27 @@ export class BattleScene {
       ctx.fillRect(0, this.origin.y + 96 * this.scale, canvas.width, canvas.height);
       return;
     }
-    const img = this.image(bg[view.time]);
+    const img = this.inLight(bg[view.time], litGround);
     if (img) this.drawLayer({ img, x: 0, y: 0, width: img.width, repeats: true, rows: this.panel ? { ...BACKDROP_ROWS, bottom: img.height } : BACKDROP_ROWS }, dx, dy);
+  }
+
+  /** The light's fall over the backdrop, in the backdrop's own pixels. */
+  private drawShade(light: BattleLight): void {
+    const { ctx, canvas } = this;
+    const { x: ox, y: oy, kx, ky } = this.back;
+    const key = [canvas.width, canvas.height, ox, oy, kx, ky].join();
+    if (this.shade?.key !== key) {
+      // A window shows the scene alone; elsewhere the backdrop goes on past it.
+      const x = this.panel ? 0 : Math.floor(-ox / kx);
+      const y = this.panel ? 0 : Math.floor(-oy / ky);
+      const w = this.panel ? SCENE.width : Math.ceil((canvas.width - ox) / kx) - x;
+      const h = this.panel ? SCENE.height : Math.ceil((canvas.height - oy) / ky) - y;
+      this.shade = { key, x, y, img: shadeImage(w, h, x, y, light) };
+    }
+    const { x, y, img } = this.shade;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.drawImage(img, ox + x * kx, oy + y * ky, img.width * kx, img.height * ky);
   }
 
   private drawPlatforms(view: BattleView): void {
@@ -778,7 +826,7 @@ export class BattleScene {
     ];
     for (const { p, dx, x, y, at } of sides)
       this.shifted(at.x, at.y, () => {
-        if (p) return this.cell(this.sheet(p[view.time]), 0, p.x + dx, p.y);
+        if (p) return this.cell(this.litSheet(p[view.time], litGround), 0, p.x + dx, p.y);
         this.placeholders++;
         this.ctx.fillStyle = '#6aa056';
         const k = this.scale;
@@ -797,7 +845,7 @@ export class BattleScene {
 
   /** An opposing trainer's front sprite on its spot, slid by `dx`, in its animation's frame. */
   private drawEnemyTrainer(t: NonNullable<BattleView['enemyTrainer']>, at: { x: number; y: number }, tick: number): void {
-    const s = this.sheet(this.deps.registries().trainerSprites.get(t.class)?.front);
+    const s = this.litSheet(this.deps.registries().trainerSprites.get(t.class)?.front, litPicture);
     if (!s) return;
     const f = trainerFrame(s.sheet.animations, t.introAt, tick, this.calm.matches);
     this.cell(s, f.cell, at.x + t.dx + (f.dx ?? 0), at.y + (f.dy ?? 0));
@@ -806,7 +854,7 @@ export class BattleScene {
   /** A trainer's back sprite (the player's, an AI partner's) on its spot: its throw frame while it throws. */
   private drawTrainer(t: NonNullable<BattleView['trainer']>, at: { x: number; y: number }): void {
     const record = this.deps.registries().trainerSprites.get(t.class);
-    const s = this.sheet(record?.back);
+    const s = this.litSheet(record?.back, litPicture);
     if (!s) return;
     let cell = 0;
     const anim = s.sheet.animations?.[1];

@@ -8,7 +8,7 @@ import { cameraOffset, DEG } from './camera.ts';
 import { cardFoot, restCards } from './cards.ts';
 import { fieldOutputs } from './composite.ts';
 import { enhancedVisuals } from './enhanced/config.ts';
-import { glowKind, type GlowKind } from './enhanced/light-sources.ts';
+import { caveLight, type CaveLight, glowKind, type GlowKind } from './enhanced/light-sources.ts';
 import { capFlash } from './flash.ts';
 import type { LightTemplate } from './lighting.ts';
 import { lightMesh, meshesOf, relight, singleMaterial, type Lit, type MaterialSource } from './lit.ts';
@@ -153,7 +153,7 @@ export class Chunks {
     const chunk = need(this.field.reg.chunks, chunkId, 'chunk');
     const template = this.field.lightTemplate;
     const lightKey = this.field.lightKey;
-    const parts: { geometry: THREE.BufferGeometry; material: THREE.Material; lit: Lit | null; glow: GlowKind | null; said: boolean }[] = [];
+    const parts: { geometry: THREE.BufferGeometry; material: THREE.Material; lit: Lit | null; glow: GlowKind | null; cave: CaveLight | null; said: boolean }[] = [];
     // Texture cards (cards.ts) slide over the ground only under a perspective camera.
     const cards: { geometry: THREE.BufferGeometry; foot: THREE.Vector3 }[] = [];
     const camera = this.field.fieldCamera!;
@@ -169,6 +169,8 @@ export class Chunks {
     // (Materials.convert keys by texture), and only the light glows.
     const glowing = !!enhancedVisuals();
     const glowOf = (src: THREE.Material) => (glowing ? glowKind(src.name, Materials.textureName(src), (src.userData.lantern as { lights?: number } | undefined)?.lights, Materials.glow(src)) : null);
+    // Where no hour changes the light, what lights the cave.
+    const caves = !!enhancedVisuals()?.caves && !need(this.field.reg.lights, area.light, 'light').schedule;
     const machine = [...this.field.reg.newGame.values()][0]?.healMachine;
     const lifts = [...this.field.reg.newGame.values()][0]?.platformLiftProps;
     const boat = [...this.field.reg.newGame.values()][0]?.boat;
@@ -203,7 +205,7 @@ export class Chunks {
         // A card is a whole prop model; one quad of a larger model belongs to that model's shape.
         const foot = camera.projection === 'perspective' && meshes.length === 1 ? cardFoot(geometry, material) : null;
         if (foot) cards.push({ geometry, foot });
-        parts.push({ geometry, material, lit: l, glow, said: !!Materials.glow(src) });
+        parts.push({ geometry, material, lit: l, glow, cave: caves ? caveLight(src.name, Materials.textureName(src)) : null, said: !!Materials.glow(src) });
       }
       if (once) this.field.assets.copied(ref);
     };
@@ -433,20 +435,21 @@ export class Chunks {
     for (const foot of unrested) this.field.reportOnce(`card:${chunkId}`, 'render:card', `chunk ${chunkId}: a texture card at ${foot.toArray().map(Math.round).join(',')} has no map surface beyond it (drawn as placed)`);
     out.userData.cardFeet = rested;
     // One mesh per material, attribute set, light mask and glow; a lit mesh keeps its parts' normals in order.
-    const groups = new Map<string, { material: THREE.Material; geometries: THREE.BufferGeometry[]; lits: Lit[]; glow: GlowKind | null; said: boolean }>();
-    for (const { geometry, material, lit: l, glow, said } of parts) {
-      const key = `${material.uuid}|${Object.keys(geometry.attributes).sort().join(',')}|${l ? `${l.mask}|${JSON.stringify(l.own ?? null)}` : '-'}|${glow ?? '-'}|${said}`;
+    const groups = new Map<string, { material: THREE.Material; geometries: THREE.BufferGeometry[]; lits: Lit[]; glow: GlowKind | null; cave: CaveLight | null; said: boolean }>();
+    for (const { geometry, material, lit: l, glow, cave, said } of parts) {
+      const key = `${material.uuid}|${Object.keys(geometry.attributes).sort().join(',')}|${l ? `${l.mask}|${JSON.stringify(l.own ?? null)}` : '-'}|${glow ?? '-'}|${cave ?? '-'}|${said}`;
       let g = groups.get(key);
-      if (!g) groups.set(key, (g = { material, geometries: [], lits: [], glow, said }));
+      if (!g) groups.set(key, (g = { material, geometries: [], lits: [], glow, cave, said }));
       g.geometries.push(geometry);
       if (l) g.lits.push(l);
     }
-    for (const { material, geometries, lits, glow, said } of groups.values()) {
+    for (const { material, geometries, lits, glow, cave, said } of groups.values()) {
       const merged = geometries.length === 1 ? geometries[0]! : mergeGeometries(geometries);
       if (!merged) throw new Error(`render: could not merge chunk ${chunkId} geometry for ${material.name}`);
       for (const g of geometries) if (g !== merged) g.dispose();
       const mesh = new THREE.Mesh(merged, material);
       if (glow) Object.assign(mesh.userData, { glow, said });
+      if (cave) mesh.userData.cave = cave;
       if (lits.length) {
         const normals = new Float32Array(lits.reduce((n, l) => n + l.normals.length, 0));
         lits.reduce((at, l) => (normals.set(l.normals, at), at + l.normals.length), 0);
@@ -457,7 +460,7 @@ export class Chunks {
     }
     withTranslucentParts(out);
     out.userData.lightKey = lightKey;
-    if (glowing) out.userData.glows = meshesOf(out).filter((m) => !!m.userData.glow);
+    if (glowing) out.userData.glows = meshesOf(out).filter((m) => !!m.userData.glow || !!m.userData.cave);
     return { group: out, doors, loops, posed, healBalls, elevators };
   }
 

@@ -1,13 +1,28 @@
 /** What a light source glows as: a lamp, sign or beacon in its own texel colour, or a window in warm light. */
 export type GlowKind = 'lamp' | 'window';
 
+/** What lights a cave besides its lamps: day through its way out, the glimmer of the next room at a passage, a crystal. */
+export type CaveLight = 'daylight' | 'passage' | 'crystal';
+
+/**
+ * A cave's own light sources, which the DS paints and a dark cave (scene-light.ts) needs lit: the white fan before a way out
+ * (`dun_light`; Johto's `d_light`, `chole_light`), the bright patch of floor in a passage (`dun_ent`) and crystals. No cave of
+ * the games has lava or a lamp; one a mod makes says so itself (`extras.lantern.glow`).
+ */
+export function caveLight(material: string, texture: string): CaveLight | null {
+  const name = material.replace(/_lm\d+$/, '');
+  if (/(^|_)light$/.test(name) || texture === 'dun_light') return 'daylight';
+  if (/^dun_ent/.test(texture)) return 'passage';
+  return /crystal/i.test(name) ? 'crystal' : null;
+}
+
 /**
  * The map's light sources, by the material names the map models give them (an `_lmN` suffix is the importer's): the
  * buildings' `light` parts (porch lamps, street lamp props), street lamps and beacons on the land (`c1_lamp01`,
  * `lamp03`, `c2_light_a`), and windows (`h_mado`, `gingamado`, `window01_mat`; under other names by `PANE_LIGHT`). Only
  * their bright texels glow
  * (lamps.ts), so the dark frame of a lamp or a window stays as drawn. The ROM's glows draw outdoors only
- * (renderer.ts `lightSources`): a cave's `dun_light` never does; what a mod's model says itself also draws in caves.
+ * (renderer.ts `lightSources`): a cave's `dun_light` never does, it only lights (`caveLight`); what a mod's model says itself also draws in caves.
  */
 const LIGHT = /^(light|lamp)|_(lamp|light)/i;
 const WINDOW = /mado|^window/i;

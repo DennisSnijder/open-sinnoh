@@ -44,6 +44,10 @@ export interface EnhancedFrame {
   seconds: number;
   mapType: Zone['mapType'];
   place: Place;
+  /** A cave of rock (place.ts `isCavern`) that is dark but for its own lights: not under the DS's circle of dark, which stays as it is. */
+  cavern: boolean;
+  /** The colour the area light gives a character. */
+  actorLight: THREE.Color;
   /** The weather over the ground (weather.ts `overGround`). */
   weather: { fair: boolean; particles: boolean; rain: number };
   /** The field is fogged: no sun, and the bloom spares the fog's pale colour. */
@@ -55,7 +59,8 @@ export interface EnhancedFrame {
   /** The light-source meshes to draw here (light-sources.ts), the same list while they stay, and the built chunks. */
   glows: readonly THREE.Mesh[];
   ground: readonly THREE.Object3D[];
-  /** The composite's second target: what the water is (composite.ts `FieldOutput.water`). */
+  /** The field render's targets: its picture, and what the water is (composite.ts `FieldOutput.water`). */
+  picture: THREE.Texture;
   field: THREE.Texture;
 }
 
@@ -65,6 +70,10 @@ const AO_STRENGTH = 0.55;
 const CALM = 0.12;
 /** Seconds for the clouds' shadows to come and go with the weather. */
 const CLOUDS_EASE = 3;
+/** Seconds for a cave's dark to come once Flash has lit it (as its circle opens). */
+const CAVE_EASE = 0.5;
+/** The player's light in a cave is held this far over the feet, world units. */
+const TORCH_HEIGHT = 30;
 
 export class EnhancedPipeline {
   private config: EnhancedConfig;
@@ -83,8 +92,8 @@ export class EnhancedPipeline {
   private lampLevel = 0;
   private readonly casts = new CastShadows();
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
-  /** Seconds of what moves and what twinkles, and the clouds' share. */
-  private readonly clock = { last: performance.now(), moves: 0, twinkles: 0, clouds: 1 };
+  /** Seconds of what moves and what twinkles, and the clouds' and a cave's dark's share (null: a new map). */
+  private readonly clock = { last: performance.now(), moves: 0, twinkles: 0, clouds: 1, cave: null as number | null };
   private readonly size = new THREE.Vector2(1, 1);
   private dsPixel = 1;
   private follow: { aim: THREE.Vector3; ahead: THREE.Vector3; last: number } | null = null;
@@ -110,7 +119,7 @@ export class EnhancedPipeline {
     if (config.camera !== this.config.camera) this.follow = null;
     const resize = config.lowPower !== this.config.lowPower;
     this.config = config;
-    this.light.configure({ mirror: config.water === 'mirror' && !config.lowPower, low: config.lowPower });
+    this.light.configure({ mirror: config.water === 'mirror' && !config.lowPower, low: config.lowPower, caves: config.caves });
     if (!config.casts) this.casts.dispose();
     if (resize || !config.pools) {
       this.pools?.dispose();
@@ -147,7 +156,13 @@ export class EnhancedPipeline {
   }
 
   /** A new map: the follow camera snaps. */
+  /** How dark the cave is (0..1): what lies over the field is dark with it. */
+  get cave(): number {
+    return this.clock.cave ?? 0;
+  }
+
   reset(): void {
+    this.clock.cave = null;
     this.follow = null;
   }
 
@@ -260,19 +275,22 @@ export class EnhancedPipeline {
     clock.twinkles += dt * (this.calm.matches || reduceFlashing() ? CALM : 1);
     clock.clouds = THREE.MathUtils.clamp(clock.clouds + (frame.weather.fair ? dt : -dt) / CLOUDS_EASE, 0, 1);
 
+    const cavern = this.config.caves && frame.cavern;
+    clock.cave = clock.cave === null ? Number(cavern) : THREE.MathUtils.clamp(clock.cave + (cavern ? dt : -dt) / CAVE_EASE, 0, 1);
+
     if (this.config.particles) {
       const kinds = (!frame.weather.fair || frame.weather.particles) && frame.place === 'open' ? [] : particleKinds(frame.place, frame.mapType, frame.seconds / 3600);
-      this.particles.draw(r, camera, frame.target, kinds, depth, w, h, projScale, persp, clock.moves);
+      this.particles.draw(r, camera, frame.target, kinds, depth, w, h, projScale, persp, clock.moves, this.config.caves ? { cave: clock.cave, picture: frame.picture } : null);
     }
     // Lamps and windows light at night; what a mod calls a lamp lights a cave too, or a place where it is always night.
     const lampLevel = outdoors ? night : frame.place === 'cave' && frame.glows.length ? 1 : 0;
     this.lampLevel = lampLevel;
     if (this.config.lamps && lampLevel > 0.05) this.lamps.draw(r, camera, frame.glows, depth, w, h, persp, lampLevel);
 
-    this.light.enabled = this.config.ao || (this.config.pools > 0 && lampLevel > 0) || (outdoors && (this.config.clouds || this.config.woods || this.config.water !== 'off'));
+    this.light.enabled = this.config.ao || (this.config.pools > 0 && lampLevel > 0) || clock.cave > 0 || (outdoors && (this.config.clouds || this.config.woods || this.config.water !== 'off'));
     if (this.light.enabled) {
       const strength = this.config.pools * lampLevel;
-      if (strength > 0) {
+      if (strength > 0 || clock.cave > 0) {
         this.pools ??= new LampLight(this.config.lowPower ? 320 : 640);
         this.pools.update(r, frame.glows, frame.ground, frame.target);
       }
@@ -288,6 +306,7 @@ export class EnhancedPipeline {
         clouds: this.config.clouds && frame.place === 'open' ? clock.clouds * (1 - night) : 0,
         canopy: { amount: this.lightsWoods(frame.place) ? 1 : 0, ...woodsAt(hour) },
         lamps: { strength, map: this.pools?.texture ?? null, middle: this.pools?.middle ?? frame.target },
+        cave: { amount: clock.cave, torch: (frame.player ?? frame.target).clone().add(new THREE.Vector3(0, TORCH_HEIGHT, 0)), actor: actorInTorch(frame.actorLight), heights: this.pools?.heightMap ?? null },
         water: outdoors && this.config.water !== 'off' ? 1 : 0,
         wet,
         ...skyAt(hour, wet),
@@ -364,6 +383,13 @@ export class EnhancedPipeline {
     this.particles.dispose();
     this.lamps.dispose();
   }
+}
+
+/** What brings a character under the area light `light` near its own colours, as it stands in the player's light. */
+function actorInTorch(light: THREE.Color): THREE.Color {
+  const { r, g, b } = light.clone().convertLinearToSRGB();
+  const own = (v: number) => Math.max(1, 0.9 / Math.max(0.3, v));
+  return new THREE.Color(own(r), own(g), own(b));
 }
 
 function uniforms(pass: ShaderPass): Record<string, THREE.IUniform> {

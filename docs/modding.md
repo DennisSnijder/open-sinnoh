@@ -780,6 +780,8 @@ records name, and the buffers and images their glTF models name, and nothing els
   colour of its texture's bright texels, and only those glow. It works for land, props and model sprites, so a script can
   light a lamp by adding an object; the object should stand still. In a cave, or a map whose light has no `schedule` (always
   night, say), it shines at every hour; indoors never. Leave it out for a dark window. The DS look is unchanged.
+  Cinematic also makes caves dark around the player (`mapType: "cave"` with a cave battle background): there a material with
+  `crystal` in its name shines blue by itself.
   A weather of yours with particles in clear air (glittering ice) says `"fair": true` to keep the sun's shadows.
 - The base game's art, sound and models are used by id (`platinum:OBJ_EVENT_GFX_YOUNGSTER`, `platinum:chunk/444`),
   never copied into a mod.

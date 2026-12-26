@@ -695,6 +695,14 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   built chunks, so walls stop it; the map is drawn again only when the chunks or the place change. A frame pays one
   look-up, however many lamps there are. What counts as lit glass, and its colours, is one table (`PANE`,
   light-sources.ts); panes are found by the DS's own light mask.
+- **CINEMATIC's caves are dark but for their lights** (`scene-light.ts` `torch`): a pool of light goes with the player,
+  round, soft and stopped by rock (a short march over the lamps' height map), and the rest falls to a blue dark that still
+  shows the way. The games' caves have no lamp or lava; their own lights are the daylight painted before a way out and the
+  bright floor of a passage, so those light the rock around them, as do crystals and what a mod calls a lamp
+  (`light-sources.ts` `caveLight`). People keep their own colours in the light, where the DS's area light paints them blue.
+  A cave is rock by its records (`isCavern`): the ironworks, the Old Chateau and Spear Pillar are none. A cave that needs
+  Flash keeps the DS's circle and its light until Flash opens it. The specks show only over drawn rock, brightest near the
+  player. A cave's fog is dark with it, and its white layer thinner. The last quality step drops it all.
 - **Woods trade the DS's leaf layer for light on the ground**, and their white fog for green by day and blue by night: the
   layer is a flat picture made for the DS camera, and the angled camera sees far enough for the white to look pale.
 - **Water is known by its material name** (`water.ts`), which the field's second target carries. The mirror is the picture
@@ -902,6 +910,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   `ScaleBattlerSprite` measure from it.
 - **The acting Pokémon and its healthbox bob in singles too, and stand still under `prefers-reduced-motion`:** the bob
   only decorates a prompt that is already on screen.
+- **CINEMATIC lights a battle by where it was met** (`battle/light.ts`): the place, the hour and the weather give one light,
+  as in the field. It is on the art, not over the picture: the backdrop, the platforms and each Pokémon and trainer are lit
+  once at the art's own size, the edge that faces the light brighter in its own colour, and the battle draws those where the
+  DS's look draws the ROM's. So everything a battle does afterwards (a move's fades, flashes and particles, the
+  healthboxes, the text) keeps its colours and time, and a frame pays one more fill, the shade over the backdrop. By day the
+  light only takes away: the art is at full green and white already. Weather a move brings is the move's, and changes nothing.
 - **Entrances and party rows are headless steppers** (`PokemonAnimPlayer`, `PartyGauge` in packages/battle): a tick each a
   game frame, a plain view out. The player takes a record's `PokemonSpriteAnim` and nothing of the battle, so any screen
   that shows a Pokémon can run it. The importer writes the frame tables' loops out, so a player only walks rows.

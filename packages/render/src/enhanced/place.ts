@@ -23,4 +23,7 @@ export function placeOf(zone: Zone, light: Light, weather: Weather): Place {
   return zone.mapType === 'cave' && zone.flags.escapeRope && /FOREST/.test(zone.battleBackground ?? '') ? 'woods' : 'open';
 }
 
+/** Rock all round, and no lamps but its own: of the maps the games call caves, not the ironworks, the Old Chateau or Spear Pillar's rooms. */
+export const isCavern = (zone: Zone, place: Place): boolean => place === 'cave' && zone.mapType === 'cave' && /CAVE/.test(zone.battleBackground ?? '');
+
 export const underSky = (place: Place): boolean => place === 'open' || place === 'woods';

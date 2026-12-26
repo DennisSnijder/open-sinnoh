@@ -14,7 +14,7 @@ import { actorsFogged, Composite, topDepth } from './composite.ts';
 import { angledPitch, type EnhancedConfig, enhancedVisuals, FOV_SCALE, lightsLamps, needsPost } from './enhanced/config.ts';
 import { CutawayView, placeCutaway } from './cutaway.ts';
 import type { EnhancedPipeline } from './enhanced/pipeline.ts';
-import { placeOf, underSky, type Place } from './enhanced/place.ts';
+import { isCavern, placeOf, underSky, type Place } from './enhanced/place.ts';
 import { FieldEffects } from './effects.ts';
 import { FeatureModels } from './gyms/index.ts';
 import { DISTORTION_FOG, DistortionProps, DistortionSky, distortionCamera } from './distortion/index.ts';
@@ -344,10 +344,11 @@ class Field implements FieldRenderer {
 
   /**
    * The light sources in the scene: the built chunks' and those of the objects drawn as models; where there is no sky, only
-   * those a model calls so itself (a cave's `dun_light` is none). The same list while they stay.
+   * those a model calls so itself (a cave's `dun_light` is none), and in a dark cavern what lights it (light-sources.ts
+   * `caveLight`). The same list while they stay.
    */
-  private lightSources(place: Place): readonly THREE.Mesh[] {
-    const all = [...this.chunks.glowList(), ...this.actors.glows()].filter((m) => underSky(place) || m.userData.said);
+  private lightSources(place: Place, cavern: boolean): readonly THREE.Mesh[] {
+    const all = [...this.chunks.glowList(), ...this.actors.glows()].filter((m) => m.userData.said || (cavern ? m.userData.cave : underSky(place) && m.userData.glow));
     if (all.length !== this.lights.length || all.some((m, i) => m !== this.lights[i])) this.lights = all;
     return this.lights;
   }
@@ -440,7 +441,7 @@ class Field implements FieldRenderer {
     }
     this.reach = this.baseReach;
     // The night's lights read the chunks' light sources, found only while a config is on: build the chunks again.
-    if (lightsLamps(config) && !lightsLamps(before)) this.chunks.clear();
+    if ((lightsLamps(config) && !lightsLamps(before)) || (config?.caves && !before?.caves)) this.chunks.clear();
     if (!config) {
       this.enhanced?.dispose();
       this.enhanced = null;
@@ -711,6 +712,8 @@ class Field implements FieldRenderer {
     const place = placeOf(zone, need(this.reg.lights, this.area!.light, 'light'), weather);
     const dsPitch = this.cameraRecord!.angle[0];
     let pitch = dsPitch;
+    // Under the DS's circle of dark a cave stays the DS's, until Flash opens it.
+    const lit = !!this.enhancedConfig?.caves && isCavern(zone, place) && (!view.darkness || !!view.darkness.opening);
     if (enhanced) {
       const velocity = new THREE.Vector3(...view.camera.cur).sub(new THREE.Vector3(...view.camera.prev));
       pitch = this.angledPitch(view, alpha);
@@ -798,16 +801,19 @@ class Field implements FieldRenderer {
         seconds: view.clock.seconds,
         mapType: zone.mapType,
         place,
+        cavern: lit,
+        actorLight: this.billboardColor,
         weather: this.weather.overGround(),
         fog: !!fog,
         player: player ? lerp3(player.prev, player.cur, alpha) : null,
         target: aim,
-        glows: lightsLamps(this.enhancedConfig) ? this.lightSources(place) : [],
+        glows: lightsLamps(this.enhancedConfig) ? this.lightSources(place, lit) : [],
         ground: this.chunks.ground(),
+        picture: this.composite.target.textures[0]!,
         field: this.composite.target.textures[1]!,
       });
     }
-    if (this.weather.active() && this.debug.weather) this.weather.draw(this.renderer, !post?.lightsWoods(place));
+    if (this.weather.active() && this.debug.weather) this.weather.draw(this.renderer, !post?.lightsWoods(place), post?.cave);
     if (view.storyScene?.kind === 'spear-field' && view.storyScene.brightness !== 0) {
       const white = view.storyScene.brightness > 0;
       this.drawFade(white ? 0xffffff : 0x000000, this.storyFlash.fade(white ? 'white' : 'black', Math.abs(view.storyScene.brightness) / 16));
@@ -839,7 +845,7 @@ class Field implements FieldRenderer {
     s.textures = this.renderer.info.memory.textures;
     s.cachedModels = this.assets.sizes().models;
     s.enhanced = this.enhanced ? this.enhancedConfig : null;
-    s.enhancedFrame = enhanced ? { angled: this.enhancedCamera, lamps: this.enhancedConfig!.lamps ? this.lightSources(place).length : 0, quality: enhanced.quality } : null;
+    s.enhancedFrame = enhanced ? { angled: this.enhancedCamera, lamps: this.enhancedConfig!.lamps ? this.lightSources(place, lit).length : 0, quality: enhanced.quality } : null;
   }
 
   /** Draws a scene in place of the whole field (the ships, Spear Pillar's, the Distortion World's warp), without fog. */
