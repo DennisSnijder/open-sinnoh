@@ -4,7 +4,7 @@ import { resolvePackPath, type Id } from '@opensinnoh/core';
 import type { ActorView, BillboardSprite as Sprite, Camera, FieldView, Vec3 } from '@opensinnoh/contracts';
 import { actorKeys, emoteBounce, spriteFrame } from './actors.ts';
 import { AssetCache, splitRef } from './assets.ts';
-import { billboardDepth, slopeDepthLift } from './billboard.ts';
+import { billboardDepth, slopeDepthLift, uprightAt, uprightDepth } from './billboard.ts';
 import { viewToWorld } from './camera.ts';
 import { lightMesh, relight, sharedLightClone, type MaterialSource } from './lit.ts';
 import { Materials, patternAt, patternBlend, withTranslucentParts } from './materials.ts';
@@ -710,4 +710,37 @@ it('lights a model by whose colours the DS gives it: its own, the global ones, o
   expect(light(unlit, 0.2, 'global')).toEqual([0.2, 0.2]);
   expect(light(unlit, 0.2, 'own')).toEqual([0.2, 0.2]);
   expect(light(unlit, 0.5, 'stamped')).toEqual([0.5, 0.5]);
+});
+
+it('no wall or ceiling of the Distortion World hides the sprite that stands on it', () => {
+  const p = new THREE.Vector3(184, 100, 920);
+  const upright = { normal: new THREE.Vector3(), at: 0 };
+  // The camera looks at each surface from its open side: the wall west of the player, the one east, the ceiling.
+  for (const [roll, from, surface] of [
+    [90, [512, 342, 250], (v: THREE.Vector3) => v.x - 176],
+    [270, [-512, 342, 250], (v: THREE.Vector3) => 192 - v.x],
+    [180, [-240, -225, 585], (v: THREE.Vector3) => 132 - v.y],
+  ] as const) {
+    uprightAt(roll, p, upright);
+    const camera = new THREE.PerspectiveCamera(18, 16 / 9, 10, 2000);
+    camera.position.copy(p).add(new THREE.Vector3(...from));
+    camera.lookAt(p);
+    camera.updateMatrixWorld();
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+    const middle = p.clone().add(new THREE.Vector3(0, 0, 6)).addScaledVector(up, 16);
+    let behind = 0;
+    for (let x = -14; x <= 14; x += 7)
+      for (let y = -14; y <= 14; y += 7) {
+        const at = middle.clone().addScaledVector(right, x).addScaledVector(up, y);
+        const view = at.clone().applyMatrix4(camera.matrixWorldInverse);
+        const z = uprightDepth(view, upright, camera.matrixWorldInverse, false);
+        // Where the fragment's depth lies along its ray, in the world.
+        const drawn = view.clone().multiplyScalar(z / view.z).applyMatrix4(camera.matrixWorld);
+        if (surface(at) < 0) behind++;
+        expect(surface(drawn), `${roll}: ${x}, ${y}`).toBeGreaterThan(0);
+        if (surface(at) > 2.01) expect(z).toBe(view.z);
+      }
+    if (roll !== 180) expect(behind, `${roll}`).toBeGreaterThan(0);
+  }
 });
