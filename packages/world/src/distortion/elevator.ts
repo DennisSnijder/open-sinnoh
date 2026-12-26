@@ -91,8 +91,8 @@ export class ElevatorRide {
   private passengerY = 0;
   /** Cyrus walking off on B4F after the ride (DistWorldElevatorPlatform_CyrusB4F*). */
   private cyrus: Actor | null = null;
-  /** Drawn only: the platform prop's position in world units where the ride began (it moves on from there by `cur`). */
-  private readonly from: [number, number, number];
+  /** Drawn only: the platform prop's position in world units where the path began (it moves on from there by `cur`). */
+  private from: [number, number, number];
 
   constructor(
     private readonly h: RideHost,
@@ -132,6 +132,7 @@ export class ElevatorRide {
           }
           // The path continues (decomp: tiles set, the platform's path changed, back to INIT in the same frame).
           this.placeHero();
+          this.from = this.propPosition();
           this.platform.path = this.next;
           this.phase = 'begin';
           continue;
