@@ -126,6 +126,9 @@ const PITCH_DROP = 21;
 const MIN_PITCH = 30;
 export const angledPitch = (ds: number): number => (Math.sign(ds) || -1) * Math.max(MIN_PITCH, Math.abs(ds) - PITCH_DROP);
 
+/** What the angled camera does to the DS preset: the FOV's tangent grows by this, the distance shrinks by it. */
+export const FOV_SCALE = 1.37;
+
 let current: EnhancedConfig | null = null;
 
 /**

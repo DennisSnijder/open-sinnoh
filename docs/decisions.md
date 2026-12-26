@@ -712,6 +712,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   bloomed Jubilife's pale fountain) and the golden-hour shafts are a
   fan from the sun's side, not a radial scatter of the frame's bright pixels. A top-down view has no sky to scatter
   from: the scatter washed beaches out to white and dragged lit windows and white roofs into streaks.
+- **The angled camera rises where the low angle would show mostly trees and roofs** (`camera-rise.ts`), towards the DS's
+  angle and never past it. How far follows from the place alone: for each tile, how much of the ground around it (and of
+  the player) the DS's angle shows and the low one hides, from the built chunks' own heights; the camera takes the mean
+  over the tiles around it and follows it softly by the game's ticks. A rule with an on and an off switch would have
+  gone up and down at every gap in a row of trees, and one on the clock or the frames would have drawn a replay differently
+  each time. A camera region's angle is its author's and stays; with reduced motion the camera stays low. The simulation knows nothing of it.
 - **The angled camera cuts away what hides the player** (`cutaway.ts`): it looks down less steeply than the DS
   camera, so canopies and roofs south of the player cover it. Map and prop pixels nearer the camera than the player's
   sprite, inside a circle around it on screen, are discarded: one shared uniform and one test in shaders that
