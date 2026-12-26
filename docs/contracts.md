@@ -36,6 +36,7 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.105.0 (no save bump; no importer change): `AnimParticle.at?`, the middle of a particle's burst, by which a view that draws the two sides further apart than the DS moves it (a portrait phone). `EncounterCutIn` loses `frontier`: a Battle Frontier battle has no cut-in, its `BattleView.transition` is null from the start.
 - 0.100.0 (no save bump; importer platinum-124): Cut's and Rock Smash's effects whole. `TextureAnimation` `scroll.rotation?` (degrees by
   frame); a field effect plays its model's `scroll` animations with its clip, as it does `alpha`.
   `FieldView.weatherLayerOff?` (a cut-in hides the weather's flat layer).
