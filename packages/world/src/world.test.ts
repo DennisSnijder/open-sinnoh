@@ -526,6 +526,23 @@ describe('map load', () => {
     expect(saved.objects.map((o) => [o.localId, o.x, o.z])).toEqual([[0, 44, 16]]);
   });
 
+  it('a save with an object a script added a second time loads: both are there, and the id names the later one', () => {
+    const g = setup(newState('TOWN', 20, 16));
+    g.world.setObjectPosition(0, 40, 10);
+    g.world.addObject(0);
+    const places = (s: typeof g.state) => s.objects.map((o) => [o.localId, o.x, o.z]);
+    expect(places(g.state)).toEqual([
+      [0, 44, 16],
+      [0, 40, 10],
+    ]);
+    const saved = structuredClone(g.state);
+    const world = createWorld({ audio: fixtureAudio(registries, saved), registries, state: saved, scripts: new FakeRunner(saved), log: { stub: () => {} }, battleLog: () => {}, battles: { start: () => {}, done: () => null, blackOut: () => {} }, clock: () => DEFAULT_CLOCK });
+    world.enter('load');
+    expect(places(saved)).toEqual(places(g.state));
+    world.removeObject(0);
+    expect(places(saved)).toEqual([[0, 44, 16]]);
+  });
+
   it('a loaded save in a zone with no objects keeps its map-local flags, vars and weather and runs no onTransition or fly unlock; an arrival resets them and unlocks', () => {
     const zones = new Map(registries.zones);
     const route = zones.get(f('ROUTE_W'))!;
