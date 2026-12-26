@@ -253,8 +253,9 @@ export function nodeBillboard(node: THREE.Object3D): NodeBillboard | undefined {
 
 /**
  * Turns the billboard nodes under `root` to the camera whenever they are drawn: each mesh of a node (itself, its
- * primitives, their translucent parts) takes the node's `billboardMatrix` for the camera it is drawn with. The importer
- * rejects glTF child nodes under a billboard node, whose turn the DS's matrix stack would decide.
+ * primitives, their translucent parts) takes the node's `billboardMatrix` for the camera it is drawn with. The nodes
+ * under it turn with it, as the DS's matrix stack has it for the one model with any (the light over Spear Pillar;
+ * the importer rejects them in the field's models).
  */
 export function faceCameraNodes(root: THREE.Object3D): void {
   root.traverse((node) => {
