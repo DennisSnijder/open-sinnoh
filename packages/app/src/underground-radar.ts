@@ -6,9 +6,10 @@
  * corner: the DS's second screen as a card (one composed screen, no split layout). Where that is under a CSS px per DS
  * px (a phone), the ticker's window under the map is drawn at one, so its lines can be read.
  */
-import type { AssetSource, LoadedFont, Registries, UndergroundFieldView } from '@opensinnoh/contracts';
+import type { AppView, AssetSource, LoadedFont, Registries, UndergroundFieldView } from '@opensinnoh/contracts';
 import { UNDERGROUND_MARKER, type Ui2dSheet } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
+import { capFlash } from '@opensinnoh/render/flash';
 import { drawText } from '@opensinnoh/text';
 import { tint } from './map-popup.ts';
 
@@ -17,6 +18,20 @@ const MAP = { x: 7 * 8 + 4, y: 8 + 1, w: 17 * 8 + 2, h: 16 * 8, areaW: 448, area
 /** The ticker's window from its frame's first row on, and its lines in it. */
 const TICKER = { top: 144, x: 16, y: 8, line: 16 };
 const MARGIN = 8;
+
+/**
+ * A trap's flash (white) or dimming (black) over the whole field, under the radar's card: the DS changes the bottom
+ * screen's brightness alone (traps.c, BRIGHTNESS_MAIN_SCREEN). The trap's sprites and message box stand over it (ui/underground.ts).
+ */
+export function drawTrapCover(ctx: CanvasRenderingContext2D, view: AppView | null): void {
+  if (view?.app !== 'ug-trap' || !view.brightness) return;
+  const level = Math.abs(view.brightness) / 16;
+  ctx.save();
+  ctx.globalAlpha = view.brightness > 0 ? capFlash(level) : level;
+  ctx.fillStyle = view.brightness > 0 ? '#fff' : '#000';
+  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.restore();
+}
 
 export function createRadarDrawer(assets: AssetSource, registries: () => Registries) {
   const images = new Map<Id, ImageBitmap | null>();

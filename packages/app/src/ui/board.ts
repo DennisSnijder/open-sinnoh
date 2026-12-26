@@ -5,6 +5,7 @@
  */
 import type { DrawContext } from './apps.ts';
 import { el } from './core.ts';
+import type { Palette } from './pixel-font.ts';
 
 /** The DS screen. */
 export const DS_WIDTH = 256;
@@ -32,6 +33,15 @@ export function at<T extends HTMLElement>(node: T, x: number, y: number, width?:
   if (width !== undefined) node.style.setProperty('--at-w', String(width));
   if (height !== undefined) node.style.setProperty('--at-h', String(height));
   return node;
+}
+
+/**
+ * A text in the DS's small characters (FontSpecialChars_Draw*: `bag/numbers`, 8 px each way): digits and `/`, after
+ * `mark`, the level mark (16 px wide). Null for packs without them (the caller prints it in the message font).
+ */
+export function smallText(d: DrawContext, text: string, ink: Palette = 'ink', mark = ''): HTMLElement | null {
+  const canvas = d.art.cells('bag/numbers', [...(mark ? ['lv'] : []), ...[...text].map((c) => (c === '/' ? 'slash' : c))], d.scale, ink);
+  return canvas && el('span', 'ds-small', canvas, el('span', 'sr-only', mark + text));
 }
 
 /** Places `node` at a DS tile rect (8 px tiles, as decomp WindowTemplates give them). */

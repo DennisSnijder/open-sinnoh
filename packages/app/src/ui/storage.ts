@@ -11,7 +11,7 @@ import type { Palette } from './pixel-font.ts';
 import { ICON_ANIM, markCell, marksLabel, type Piece } from './art.ts';
 import { framed, messageBox, stop, type DrawContext } from './apps.ts';
 import { dragFrom } from './box-drag.ts';
-import { at, board, boardContext, DS_HEIGHT, DS_WIDTH, dsPair } from './board.ts';
+import { at, board, boardContext, DS_HEIGHT, DS_WIDTH, dsPair, smallText } from './board.ts';
 import { el } from './core.ts';
 import { animCell, bgPicture, sprite, tapButton } from './sprites.ts';
 import { endless } from './transition.ts';
@@ -374,7 +374,8 @@ function boxListBand(p: Places, l: BoxListView): HTMLElement {
     const n = (l.cursor + i + l.boxes.length) % l.boxes.length;
     const box = l.boxes[n]!;
     const cx = b.x + DS_WIDTH / 2 + i * POPUP.step;
-    const s = stop(b.d, i ? `jump-to:${n}` : `jump:${n}`, [el('span', 'sr-only', `${box.name} ${box.count}`), at(el('span', 'box-list-count', b.d.text(String(box.count), COUNT_INK)), 0, POPUP.count - 32, POPUP.step, 16)], 'box-list-entry', i === 0);
+    const count = smallText(b.d, String(box.count).padStart(2, '0'), COUNT_INK);
+    const s = stop(b.d, i ? `jump-to:${n}` : `jump:${n}`, [el('span', 'sr-only', `${box.name} ${box.count}`), count ? at(count, POPUP.step / 2 - 8, POPUP.count - 32) : at(el('span', 'box-list-count', b.d.text(String(box.count), COUNT_INK)), 0, POPUP.count - 32, POPUP.step, 16)], 'box-list-entry', i === 0);
     b.node.append(sprite(b.d, 'box/thumbs', box.wallpaper, cx, POPUP.thumb, 'box-thumb') ?? at(el('span', `box-thumb-css css-wallpaper w${box.wallpaper % 4}`), cx - 9, POPUP.thumb - 9, 18, 18));
     box.mons.forEach((color, slot) => {
       if (color === null) return;
@@ -421,7 +422,12 @@ function preview({ d, page, lower }: Places, v: StorageView): HTMLElement[] {
   const text = (s: string, [x, y]: readonly [number, number], className: string, palette: Palette = 'ink') => at(el('div', className, d.text(s, palette)), x, lower + y);
   out.push(text(p.species, PREVIEW.species, 'box-preview-species'), text(p.name, PREVIEW.name, 'box-preview-name'));
   if (p.gender !== 'none') out.push(text(p.gender === 'male' ? '♂' : '♀', PREVIEW.gender, 'box-preview-gender', p.gender));
-  if (p.level) out.push(text(p.level, PREVIEW.level, 'box-preview-level'));
+  if (p.level) {
+    // The mark is the level's text less its number.
+    const [, mark, level] = /^(\D*)(\d+)$/.exec(p.level)!;
+    const small = smallText(d, level!, 'ink', mark);
+    out.push(small ? at(small, 0, lower + PREVIEW.level[1]) : text(p.level, PREVIEW.level, 'box-preview-level'));
+  }
   if (p.fields.length) out.push(previewStrip(d, p, lower, page));
   const marks = d.art.cells('box/preview_marks', S.modern.marks.map((_, i) => markCell(p.markings, i)), d.unit);
   if (marks) {

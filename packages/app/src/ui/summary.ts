@@ -15,7 +15,7 @@ import type { Id } from '@opensinnoh/core';
 import { type SummaryPageId, type SummaryView } from '@opensinnoh/contracts';
 import { ICON_ANIM, MARK_COUNT, hpColor, hpPixels, markCell, marksLabel } from './art.ts';
 import { messageBox, stop, type DrawContext } from './apps.ts';
-import { at, atTiles, board, boardContext } from './board.ts';
+import { at, atTiles, board, boardContext, smallText } from './board.ts';
 import { el } from './core.ts';
 import { summaryPicture } from './front-picture.ts';
 import { STATUS_CELLS, sprite, textColor } from './party.ts';
@@ -436,9 +436,12 @@ export function summary(wide: DrawContext, v: SummaryView): HTMLElement {
     if (!balls.names!.includes(ball)) throw new Error(`ui: no caught-ball art for ${m.ball}`);
     root.append(sprite(d, 'summary/balls', ball, BALL.x, BALL.y, 'sum-ball')!);
   }
-  // PrintLevel: the level mark at (0, 5) of the window, the number from x 16 (past a mark wider than that).
-  const mark = levelMark(d.registries);
-  if (!m.egg) root.append(atTiles(el('span', 'sum-level', at(el('span', 'sum-text', d.text(mark, c.black)), 0, 0), at(el('span', 'sum-text', d.text(m.level, c.black)), Math.max(16, d.measure(mark) + 1), 0)), ...W.level));
+  // PrintLevel: the small level mark at (0, 5) of the window, the number from x 16 (past the message font's mark, in packs without the small one).
+  if (!m.egg) {
+    const mark = levelMark(d.registries);
+    const small = smallText(d, '', c.black, mark);
+    root.append(atTiles(el('span', 'sum-level', small ? at(small, 0, 5) : at(el('span', 'sum-text', d.text(mark, c.black)), 0, 0), at(el('span', 'sum-text', d.text(m.level, c.black)), small ? 16 : Math.max(16, d.measure(mark) + 1), 0)), ...W.level));
+  }
   if (m.status !== 'none') {
     const s = sprite(d, 'summary/status', STATUS_CELLS[m.status], STATUS.x, STATUS.y, 'status-icon');
     if (s) root.append(s);

@@ -17,7 +17,7 @@ import { cutInView } from './battle/cut-ins.ts';
 import { drawBlackOut } from './black-out.ts';
 import { calmFade, calmView } from './calm-view.ts';
 import { tint } from './map-popup.ts';
-import { createRadarDrawer } from './underground-radar.ts';
+import { createRadarDrawer, drawTrapCover } from './underground-radar.ts';
 import { loadChunk } from './chunk.ts';
 import { createFrontierDrawer } from './frontier-scene.ts';
 import { bottomFrame, type DsFrame } from './panel.ts';
@@ -238,6 +238,7 @@ export async function createSession(
       const player = playerOffset(ctx.canvas);
       drawFly(ctx, game.world.flyScene(), fieldScale, player);
       drawUgTransition(ctx, game.world.undergroundTransition(), fieldScale, player);
+      drawTrapCover(ctx, game.app());
       drawRadar(ctx, game.world.undergroundView(), font, fieldScale, game.state.tick, (x, z) => renderer.screenOf?.(x, z) ?? null);
       const view = game.scripts.view();
       const scale = frame.scale;
