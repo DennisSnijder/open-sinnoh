@@ -26,6 +26,8 @@ export interface Stage {
   boxes: { enemy: Frame; player: Frame };
   /** The message box's frame: along the deck's top. */
   text: Frame;
+  /** The level-up box's frame: the message box's, moved in so the DS's right edge is in the view. */
+  levelUp: Frame;
   /** The deck under the stage: the message box, and the command card over it. Device px. */
   deck: { y: number; height: number };
   /** How far (device px) what the DS has at (x, y) is drawn from `frame`'s place for it. */
@@ -89,6 +91,7 @@ export function portraitStage(W: number, H: number, dpr: number, doubles: boolea
   const own = frame.y + OWN_Y * k;
   const ky = Math.max(k, Math.min(Math.ceil(own / OWN_Y), Math.floor((own - top - HUD * dpr - FOE_ABOVE * k) / (OWN_Y - FOE_Y))));
   const rise = (OWN_Y - FOE_Y) * (ky - k);
+  const text = { x: Math.floor(W / 2) - (WIDTH / 2) * ui, y: floor - FLOOR * ui, k: ui };
   // Sideways: the pictures inside the view.
   const foeX = Math.min(0, W - (frame.x + SPAN[kind].foe * k));
   const ownX = Math.max(0, -(frame.x + SPAN[kind].own * k));
@@ -96,7 +99,8 @@ export function portraitStage(W: number, H: number, dpr: number, doubles: boolea
     frame,
     back: { x: frame.x, y: own - OWN_Y * ky, kx: k, ky },
     boxes: { enemy: { x: BOX_INSET * ui, y: own - rise - (OWN_Y - FOE_Y) * k - FOE_Y * ui, k: ui }, player: { x: W - (WIDTH + BOX_INSET) * ui, y: floor - (FLOOR + BOX_LIFT[kind]) * ui, k: ui } },
-    text: { x: Math.floor(W / 2) - (WIDTH / 2) * ui, y: floor - FLOOR * ui, k: ui },
+    text,
+    levelUp: { ...text, x: Math.min(text.x, W - WIDTH * ui) },
     deck: { y: floor, height: deckH },
     shift(x, y) {
       const s = side(x, y);

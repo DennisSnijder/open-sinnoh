@@ -550,7 +550,7 @@ export class BattleScene {
       else this.drawTextbox(view);
     }
     if (view.levelUp) {
-      if (this.stage) this.within(this.stage.text, () => this.drawLevelUp(view.levelUp!));
+      if (this.stage) this.within(this.stage.levelUp, () => this.drawLevelUp(view.levelUp!));
       else this.drawLevelUp(view.levelUp);
     }
     if (view.caught) this.drawCaught(view.caught);
