@@ -29,14 +29,18 @@ export interface EdgeColors {
   left: (string | null)[];
   right: (string | null)[];
 }
-/** A CSS background that runs a screen `height` px tall at `y` on to the edges: its top row's colour above, each row's edge colour beside it, its bottom row's below. */
-export function runOn({ top, bottom, left, right }: EdgeColors, y: number, height: number): string {
-  const k = height / left.length;
+/**
+ * A CSS background that runs a screen `height` px tall at `y` on to the edges: its top row's colour above, each row's edge
+ * colour beside it, its bottom row's below. `rows`: the screen's DS rows, where it goes on under the picture's (the
+ * Ball Capsule's message strip, which stretches its last row).
+ */
+export function runOn({ top, bottom, left, right }: EdgeColors, y: number, height: number, rows = left.length): string {
+  const k = height / Math.max(rows, left.length);
   const bands = (side: (string | null)[]) => {
     const stops = [`${top} 0 ${y}px`];
     for (let row = 0, start = 0; row < side.length; row++) {
       if (row + 1 < side.length && side[row + 1] === side[row]) continue;
-      stops.push(`${side[row] ?? (row < side.length / 2 ? top : bottom)} ${y + start * k}px ${y + (row + 1) * k}px`);
+      stops.push(`${side[row] ?? (row < side.length / 2 ? top : bottom)} ${y + start * k}px ${row + 1 < side.length ? y + (row + 1) * k : y + height}px`);
       start = row + 1;
     }
     stops.push(`${bottom} ${y + height}px 100%`);

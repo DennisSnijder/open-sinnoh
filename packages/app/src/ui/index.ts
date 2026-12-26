@@ -289,6 +289,8 @@ export function mountUi(deps: UiDeps): InGameUi {
     const { kind, root } = drawApp(ctx, view);
     // A view that patches itself in place (the Pokédex list keeps its rows and scroll position).
     if (root.isConnected) {
+      // The view may have turned under a DS screen (a sheet's fit draws it anew instead).
+      if (kind !== 'sheet') root.closest<HTMLElement>('.ui-frame')?.style.setProperty('--unit', `${u}px`);
       if (view.app !== 'options') return null;
       // Options has moved its cursor in place: the scroll and the focus follow as in a new drawing.
       newParts = [];
@@ -339,12 +341,12 @@ export function mountUi(deps: UiDeps): InGameUi {
    * below it its bottom row's. The boundary is the top of the element marked `data-backdrop-split` (the naming keys,
    * a stacked pair's touch screen), else the screen's centre. A screen with room beside it (a phone held sideways) runs
    * each row's edge colour on instead (`runOn`). Repainted when a screen patched in place changes its
-   * picture (the Ball Capsule editor's phases).
+   * picture (the Ball Capsule editor's phases) or the view its size.
    */
   const paintBackdrop = (scrim: HTMLElement, root: HTMLElement) => {
     const backdrop = root.dataset.backdrop;
     // `data-backdrop-bottom`: a screen whose bottom is another picture (a stacked pair's touch screen).
-    const spec = backdrop ? `${backdrop}|${root.dataset.backdropBottom ?? backdrop}` : '';
+    const spec = backdrop ? `${backdrop}|${root.dataset.backdropBottom ?? backdrop}|${host.offsetWidth}x${host.offsetHeight}` : '';
     if (scrim.dataset.painted === spec) return;
     scrim.dataset.painted = spec;
     if (!backdrop) return;
@@ -357,7 +359,7 @@ export function mountUi(deps: UiDeps): InGameUi {
         return at;
       };
       if (!root.dataset.backdropBottom && root.offsetWidth < host.offsetWidth && host.offsetWidth > host.offsetHeight) {
-        scrim.style.background = runOn(upper, y(root), root.offsetHeight);
+        scrim.style.background = runOn(upper, y(root), root.offsetHeight, Number(root.style.getPropertyValue('--board-h')));
         return;
       }
       const mark = root.querySelector<HTMLElement>('[data-backdrop-split]');

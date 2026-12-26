@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Id } from '@opensinnoh/core';
-import { hpColor, hpPixels } from './art.ts';
+import { hpColor, hpPixels, runOn } from './art.ts';
 import { DEFAULT_OPTIONS, parseOptions } from './options.ts';
 import { fingerTouch } from './poketch.ts';
 import { poketchAppIndex, UiStrings } from './strings.ts';
@@ -68,4 +68,10 @@ describe('a finger on the Pokétch', () => {
     expect(fingerTouch({ x: 60, y: 120 }, arrows, 2)).toEqual({ x: 60, y: 120 });
     expect(fingerTouch({ x: 61, y: 120 }, arrows, 2)).toEqual({ x: 64, y: 120 });
   });
+});
+
+it("runs a board's edge colours on at the picture's rows, the last one's down a strip under it", () => {
+  const colors = { top: 'red', bottom: 'blue', left: ['red', 'green'], right: ['red', 'green'] };
+  expect(runOn(colors, 0, 20)).toContain('red 0px 10px, green 10px 20px, blue 20px 100%');
+  expect(runOn(colors, 0, 40, 4)).toContain('red 0px 10px, green 10px 40px, blue 40px 100%');
 });
