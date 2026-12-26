@@ -556,10 +556,12 @@ export class WeatherOverlay {
   /**
    * `shade` false leaves the leaves' shade out (a layer that follows the field): the enhanced visuals light the woods.
    * `cave` (0..1) thins the layer over a cave they darken: a fog no light reaches is not white.
+   * `layerOff`: the BG layer is off (`FieldView.weatherLayerOff`).
    */
-  draw(renderer: THREE.WebGLRenderer, shade = true, cave = 0): void {
+  draw(renderer: THREE.WebGLRenderer, shade = true, cave = 0, layerOff = false): void {
     const visible = this.layer.visible;
     this.layerUniforms.uAlpha.value *= 1 - 0.7 * cave;
+    if (layerOff) this.layer.visible = false;
     if (!shade && this.fades.shown.some((s) => s.weather.layer?.follow)) this.layer.visible = false;
     renderer.render(this.scene, this.camera);
     this.layer.visible = visible;

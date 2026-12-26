@@ -115,7 +115,10 @@ function cutAt(tick: number): (typeof CUTS)[number] | null {
 
 /** The field as the cut-in's camera sees it, for the field's renderer. */
 export function cutInView(view: FieldView, transition: BattleView['transition'] | undefined, registries: Registries): FieldView {
-  if (!transition || view.distortion || reducedMotion()) return view;
+  if (!transition) return view;
+  // The DS turns the layers over its 3D field off here, before the flash and the white (EncounterEffect_Mythical, _Legendary).
+  if (endsWhite(transition.cutIn)) view = { ...view, weatherLayerOff: true };
+  if (view.distortion || reducedMotion()) return view;
   const zone = registries.zones.get(view.zone);
   const camera = zone && registries.cameras.get(zone.camera);
   if (!camera) throw new Error(`cut-in: no camera for ${view.zone}`);

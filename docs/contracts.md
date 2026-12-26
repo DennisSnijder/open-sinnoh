@@ -38,6 +38,7 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 ## Changelog
 - 0.100.0 (no save bump; importer platinum-124): Cut's and Rock Smash's effects whole. `TextureAnimation` `scroll.rotation?` (degrees by
   frame); a field effect plays its model's `scroll` animations with its clip, as it does `alpha`.
+  `FieldView.weatherLayerOff?` (a cut-in hides the weather's flat layer).
 - 0.99.0 (no save bump): what mods could only fake. `opensinnoh_set_weather weather(...)`, `Weather.schedule?` (a weather by the
   clock; `weatherAt`), `Weather.light` drawn, `MatrixVariant.when` by the clock (`loadedMatrix` takes the seconds). `sequence(...)` and
   `mart(...)` refs in `play_music`, `play_fanfare`, `play_se`, `stop_se`, `wait_se` and `poke_mart_specialties`. `Flag.daily?`.
