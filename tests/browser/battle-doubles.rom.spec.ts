@@ -18,7 +18,7 @@ import type { ReplayLine } from '@opensinnoh/core';
 import type { BattleMoveView, BattlePrompt, BattleView, Registries } from '@opensinnoh/contracts';
 import { loadGamePacks } from '@opensinnoh/game';
 import { romSlice } from '../rom.ts';
-import { screenOf } from './engine.ts';
+import { inWebKit, screenOf } from './engine.ts';
 import { runReplay } from './replay.ts';
 import { romContext, resetRomDevice } from './rom-context.ts';
 import { pageDriver, waitForScene } from '../../packages/cli/src/browser.ts';
@@ -317,7 +317,8 @@ test('the twins (type 3): four battlers and boxes at every size, the target scre
     const v0 = (await battleView())!;
     expect(v0.topology).toBe('double');
     const screen = await screenOf(page);
-    for (const vp of VIEWPORTS) {
+    // A phone's sizes need its pixel ratio, which stays the project's in WebKit.
+    for (const vp of VIEWPORTS.filter((v) => !v.mobile || !inWebKit(page))) {
       const label = `${vp.width}x${vp.height}@${vp.dpr}`;
       await screen.set(vp, vp.mobile);
       await settle(vp.width * (await page.evaluate(() => devicePixelRatio)));

@@ -383,6 +383,8 @@ for (const style of ['original', 'modern'] as const) {
     for (let i = 1; i <= steps; i++) {
       await page.keyboard.press('ArrowDown');
       await expect(rows.nth(i)).toHaveClass(/is-cursor/);
+      // A press every tick would read as the key held, which scrolls faster.
+      await page.waitForFunction(() => !window.openSinnohApp!.lastInput!.held.length);
     }
     // Modern's cursor is the row's own style; on the DS's screen it is a picture in the row.
     expect(await page.evaluate(() => (window as unknown as { drawnRows: Set<Node> }).drawnRows.size)).toBe(style === 'modern' ? 0 : steps + 1);
