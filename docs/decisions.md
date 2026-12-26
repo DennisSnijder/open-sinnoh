@@ -1479,6 +1479,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A mod's music and shop take the game's own commands, by ref** (`sequence(...)`, `mart(...)` in `REF_OPERANDS`, 0.99.0), as its
   maps and items did: no second set of ops. A sequence on the wrong sound player, or an endless one a script waits for, is an
   error of `check`. The notes stay SSEQ.
+- **A mod's daily flags say so themselves** (`Flag.daily`, 0.99.0): the game's own are a range of numbers (2720 to 2911), which a
+  mod's flags have none of. They go down with the game's daily events (`daysPassed`), and follow its rules for a clock that is set back.
 - **A map's look by the hour is chosen when it opens** (`MatrixVariant.when` with `from`/`until`): the land is loaded with the
   map, as on the DS, so the clock never swaps ground under a player.
 - **A mod's arena brings its platforms or takes the game's** (`BattleBackground.terrain`, 0.94.0): its own hold on every

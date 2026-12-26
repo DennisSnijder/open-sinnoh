@@ -38,7 +38,7 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 ## Changelog
 - 0.99.0 (no save bump): what mods could only fake. `opensinnoh_set_weather weather(...)`, `Weather.schedule?` (a weather by the
   clock; `weatherAt`), `Weather.light` drawn, `MatrixVariant.when` by the clock (`loadedMatrix` takes the seconds). `sequence(...)` and
-  `mart(...)` refs in `play_music`, `play_fanfare`, `play_se`, `stop_se`, `wait_se` and `poke_mart_specialties`. The mod API
+  `mart(...)` refs in `play_music`, `play_fanfare`, `play_se`, `stop_se`, `wait_se` and `poke_mart_specialties`. `Flag.daily?`. The mod API
   (`ENGINE_VERSION`) is 1.2.0.
 - 0.98.0 (no save bump): `Move.animation?`, the move whose animation a mod's move plays. The mod API (`ENGINE_VERSION`) is 1.1.0.
 - 0.97.0 (no save bump): a mod's lights and clear air for the enhanced looks. A model material's `extras.lantern.glow?`

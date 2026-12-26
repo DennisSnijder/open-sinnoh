@@ -1047,7 +1047,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     }
   }),
   textBanks: obj({ id, sourceIndex, messages: arr(ref('texts')) }),
-  flags: obj({ id, sourceIndex, initial: bool, scope: lit('saved', 'map') }),
+  flags: obj({ id, sourceIndex, initial: bool, scope: lit('saved', 'map'), daily: opt(lit(true)) }, (v) => (v.daily && v.scope !== 'saved' ? 'a daily flag has the scope "saved": a map flag is gone at the next map already' : undefined)),
   vars: obj({ id, sourceIndex, initial: int(0, 0xffff), scope: lit('saved', 'map', 'temp') }),
   species,
   moves: move,

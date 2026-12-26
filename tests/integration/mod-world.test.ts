@@ -1,6 +1,6 @@
 /**
  * What a mod does with the world by script and by the clock, on the fixture with the real world and script runner: weather
- * with its light and sky, a map drawn by the hour (contracts 0.99.0).
+ * with its light and sky, a map drawn by the hour, flags of the day (contracts 0.99.0).
  */
 import { describe, expect, it } from 'vitest';
 import type { Id, PackData } from '@opensinnoh/core';
@@ -107,6 +107,33 @@ describe('weather', () => {
     const now = (h: number) => weatherAt(registries.weathers, m('MISTY_MORNINGS'), h * HOUR).name;
     expect([0, 4.99, 5, 8.99, 9, 23.99].map(now)).toEqual(['CLEAR', 'CLEAR', 'FOG', 'FOG', 'CLEAR', 'CLEAR']);
     expect(weatherAt(registries.weathers, m('STORM'), 0).id).toBe(m('STORM'));
+  });
+});
+
+describe('daily flags', () => {
+  const [TODAY, EVER] = [m('FLAG_TODAY'), m('FLAG_EVER')];
+  const daily = () => skyMod((mod) => (mod.registries.flags = [{ id: TODAY, initial: false, scope: 'saved', daily: true }, { id: EVER, initial: false, scope: 'saved' }] as never));
+  const flags = (g: Game) => [TODAY, EVER].map((id) => g.state.flags[id] ?? false);
+
+  it('are down again at midnight, in the game and in a save opened another day; the others stay', () => {
+    const g = at('ROUTE_W', 20, 20, '23:58', daily());
+    Object.assign(g.state.flags, { [TODAY]: true, [EVER]: true });
+    const save = g.save();
+    g.setClock(undefined, '23:59');
+    g.advance(2);
+    expect(flags(g)).toEqual([true, true]);
+    g.setClock('2009-03-23', '00:00');
+    g.advance(2);
+    expect(flags(g)).toEqual([false, true]);
+    g.load(save);
+    expect(flags(g)).toEqual([false, true]);
+    g.setClock('2009-03-22', '23:58');
+    g.load(save);
+    expect(flags(g)).toEqual([true, true]);
+  });
+
+  it('are saved flags', () => {
+    expect(() => loadGamePacks([base, skyMod((mod) => (mod.registries.flags = [{ id: TODAY, initial: false, scope: 'map', daily: true }] as never))])).toThrow('a daily flag has the scope "saved"');
   });
 });
 

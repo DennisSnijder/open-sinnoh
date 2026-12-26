@@ -795,6 +795,8 @@ export interface Flag {
   initial: boolean;
   /** 'map' flags are cleared on map change. */
   scope: 'saved' | 'map';
+  /** 0.99.0. A saved flag that is back at `initial` each new day (with the game's own daily events; the game's are by number). */
+  daily?: true;
 }
 
 /** Native commands that use fixed native vars/flags (e.g. VAR_PLAYER_STARTER 0x4030) find them by `sourceIndex`. */

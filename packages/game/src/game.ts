@@ -1445,11 +1445,12 @@ export function reloadGame(game: Game, options: GameOptions): Game {
 
 /**
  * FieldSystem_HandleDailyEvents, the days that passed (at midnight, or while the game was closed): the daily values and
- * flags (core `dailyEvents`), Party_UpdatePokerusStatus, the TV's day, the badges' polish, and Underground_HandleDailyEvents (buried spheres
+ * flags (core `dailyEvents`; a mod's say so themselves), Party_UpdatePokerusStatus, the TV's day, the badges' polish, and Underground_HandleDailyEvents (buried spheres
  * grow, the seed moves on, new spots are due).
  */
 function daysPassed(registries: Registries, state: GameState, days: number): void {
   if (hasFieldSystems(registries)) dailyEvents(registries, state, days, villaDaily(registries, state));
+  for (const f of registries.flags.values()) if (f.daily) delete state.flags[f.id];
   elapsePokerus(state.party, days);
   tvDaily(state);
   tarnishBadges(registries, state, days);

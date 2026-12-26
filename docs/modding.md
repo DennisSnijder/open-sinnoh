@@ -174,7 +174,7 @@ wrong. The ones a mod needs most:
 | Registry | A record |
 |---|---|
 | `texts` | `{ "id", "text" }`: `\n` breaks the line, `{clear}` starts a new box, `{var 0}` prints buffer 0 (the player's name after `s.bufferPlayerName(0)`) |
-| `flags` | `{ "id", "initial": false, "scope": "saved" }` (`map` flags clear on a map change) |
+| `flags` | `{ "id", "initial": false, "scope": "saved" }` (`map` flags clear on a map change). `"daily": true` puts a saved one back to `initial` each new day, at midnight or when the game is opened on a later day: a gift or a fight once a day |
 | `vars` | `{ "id", "initial": 0, "scope": "saved" }` (`map` vars clear on a map change) |
 | `movements` | `{ "id", "steps": [{ "op": "walk_normal_north", "count": 2 }] }`: the decomp's `MOVEMENT_ACTION_*` names, lower-cased; a step's `altitude` flies the object ([below](#flying)) |
 | `trainers` | a trainer's class, party, AI, prize and lines ([below](#trainers)); its own defeated flag and approach script to spot the player ([A map of your own](#a-map-of-your-own)) |
@@ -740,7 +740,7 @@ Within mod API 1.x, a mod that works goes on working in later versions of OpenSi
 - the fields of records: new ones are optional.
 
 A new 1.x version adds something (1.1.0: a move's `animation`; 1.2.0: weather by script and by the clock, a mod's own music and
-shop in its scripts). When you use it, ask for that version in `engine`, so that an
+shop in its scripts, daily flags). When you use it, ask for that version in `engine`, so that an
 older OpenSinnoh refuses the mod in plain words. Two mods made for 1.0.0 are kept as they were and tested with every change.
 
 These may change, so do not build on them:
