@@ -13,6 +13,7 @@ import { messageBox, stop, type DrawContext } from './apps.ts';
 import { at, board, boardContext } from './board.ts';
 import { el } from './core.ts';
 import { cryPageOf } from './dex-cry.ts';
+import { turnButton, turnedTo } from './turn.ts';
 import { PANEL } from './dex-cry-panel.ts';
 import { formsStage, scaleStage } from './dex-stage.ts';
 import { bgPicture, playing, sprite } from './sprites.ts';
@@ -549,6 +550,20 @@ export function pageSize(v: PokedexEntryView, room: { width: number; height: num
   return scale(side) >= scale(under) ? side : under;
 }
 
+/** The arrow to the cry's machine, shown one at a time with the page (turn.ts), and the one back: over the board's edges, clear of the meter's columns and the switch. */
+const CRY_TURN = { page: [242, 52, 20, 48], machine: [-6, 52, 20, 48] } as const;
+
+/** The ground over the panel shown alone, under the banner. */
+function machineGround(d: DrawContext): HTMLElement {
+  const { g, node } = screenCanvas(d, [0, 18, PANEL.width, CRY_TOP - 18]);
+  const ground = sheetOf(d, 'pokedex/info_background');
+  if (ground) void d.art.image(ground.atlas).then((img) => {
+    const c = ground.cells[0]!;
+    g.drawImage(img, c.x, c.y, c.w, CRY_TOP, 0, 0, PANEL.width, CRY_TOP);
+  });
+  return node;
+}
+
 /** The ground over the panel beside the DS screen: the page's, and the banner's end run on (not in Modern, which has none). */
 function cryGround(d: DrawContext, banner: boolean): HTMLElement {
   const { g, node } = screenCanvas(d, [DEX.width, 0, PANEL.width, CRY_TOP]);
@@ -561,16 +576,22 @@ function cryGround(d: DrawContext, banner: boolean): HTMLElement {
   return node;
 }
 
-function cryPage(d: DrawContext, v: PokedexEntryView, size: { width: number }, banner: boolean): HTMLElement[] {
+function cryPage(d: DrawContext, v: PokedexEntryView, size: { width: number }, banner: boolean, side: ReturnType<typeof turnedTo> = null): HTMLElement[] {
   const pic = at(button(d, 'cry', 'dex-pic', [frontCanvas(d, v.species, v.form, v.female, kOf(d))], S.aria.playCry), CRY_PICTURE[0] - 40, CRY_PICTURE[1] - 40, 80, 80);
   // Outside a game (no sound) the page has the picture only; a game without the machine needs the ROM's screen for the rest.
   if (!d.sound || (!v.cry && !d.art.sheet('pokedex/cry_screen'))) return [pic];
   const page = cryPageOf(d, v.species, v.cry);
   if (!page.panel) return [page.el, pic];
-  const side = size.width > DEX.width;
-  const panel = at(page.panel.el, ...((side ? [DEX.width, CRY_TOP] : [0, DEX.height]) as [number, number]), PANEL.width, PANEL.height);
-  if (!side) panel.dataset.backdropSplit = '';
-  return [page.el, pic, panel, ...(side ? [cryGround(d, banner)] : [])];
+  if (side === 'first') return [page.el, pic, turnButton('second', CRY_TURN.page)];
+  // The page goes on under its machine: it turns the wheel.
+  if (side) {
+    page.panel.el.dataset.backdropSplit = '';
+    return [page.el, machineGround(d), at(page.panel.el, 0, CRY_TOP, PANEL.width, PANEL.height), turnButton('first', CRY_TURN.machine)];
+  }
+  const beside = size.width > DEX.width;
+  const panel = at(page.panel.el, ...((beside ? [DEX.width, CRY_TOP] : [0, DEX.height]) as [number, number]), PANEL.width, PANEL.height);
+  if (!beside) panel.dataset.backdropSplit = '';
+  return [page.el, pic, panel, ...(beside ? [cryGround(d, banner)] : [])];
 }
 
 /** Each page's screen: info on info_main with its windows composed in, forms and cry on info_main, area and size on their own (the banner over them). */
@@ -586,14 +607,15 @@ export function tapAnywhere(d: DrawContext, root: HTMLElement): HTMLElement {
 
 function drawEntry(wide: DrawContext, v: PokedexEntryView): HTMLElement {
   const d = boardContext(wide);
-  const size = pageSize(v, wide.size ?? DEX);
+  const side = v.cry ? turnedTo(d) : null;
+  const size = side ? DEX : pageSize(v, wide.size ?? DEX);
   const root = dexBoard(d, `dex-entry-sheet page-${v.page}`, pageArt(v), size);
-  if (size.height > DEX.height && d.art.sheet('pokedex/cry_panel')) root.dataset.backdropBottom = 'pokedex/cry_panel';
+  if ((size.height > DEX.height || side === 'second') && d.art.sheet('pokedex/cry_panel')) root.dataset.backdropBottom = 'pokedex/cry_panel';
   if (v.page !== 'info') {
     const banner = bgPicture(d, 'pokedex/banner', 0, 0, 'dex-banner');
     if (banner) root.append(banner);
   }
-  root.append(...(v.page === 'area' ? areaPage(d, v) : v.page === 'size' ? sizePage(d, v) : v.page === 'forms' ? formsPage(d, v) : v.page === 'cry' ? cryPage(d, v, size, true) : infoPage(d, v)));
+  root.append(...(v.page === 'area' ? areaPage(d, v) : v.page === 'size' ? sizePage(d, v) : v.page === 'forms' ? formsPage(d, v) : v.page === 'cry' ? cryPage(d, v, size, true, side) : infoPage(d, v)));
   root.setAttribute('aria-label', `${v.number} ${v.name}`);
   if (v.registered) {
     root.querySelector<HTMLElement>('.dex-pic')!.dataset.caught = '';

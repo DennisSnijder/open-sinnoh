@@ -278,6 +278,14 @@ function placeBillboard(object: THREE.Sprite, anchor: THREE.Vector3, size: numbe
   object.scale.set(size, size, 1);
 }
 
+/**
+ * An '!' or a bubble over a character: over all that is drawn, and writing its depth (which `depthTest: false` would turn
+ * off), so the fog takes it by its own distance and not by the far ground's behind it.
+ */
+export function markMaterial(map: THREE.Texture): THREE.SpriteMaterial {
+  return fieldOutputs(new THREE.SpriteMaterial({ map, alphaTest: 0.5, depthFunc: THREE.AlwaysDepth }), { polygonId: 0, fog: true, actor: true });
+}
+
 /** The characters and objects of the view: their sprites or models, shadows, reflections, emotes and bubbles. */
 export class Actors {
   /** Drawables by actor key (`actorKeys`): local ids repeat, so they cannot key the drawables alone. */
@@ -708,7 +716,7 @@ export class Actors {
     if (!v.emote || !v.visible || !this.exclamation) return;
     const art = double ? this.doubleExclamation! : this.exclamation;
     if (!e) {
-      const object = new THREE.Sprite(fieldOutputs(new THREE.SpriteMaterial({ map: art.texture, alphaTest: 0.5, depthTest: false }), { polygonId: 0, fog: true, actor: true }));
+      const object = new THREE.Sprite(markMaterial(art.texture));
       object.center.set(0.5, 0);
       object.renderOrder = 10;
       this.field.scene.add(object);
@@ -738,7 +746,7 @@ export class Actors {
     const atlas = this.bubbleAtlases.get(want.sprite);
     if (!atlas) return;
     if (!b) {
-      b = new THREE.Sprite(fieldOutputs(new THREE.SpriteMaterial({ map: atlas.clone(), alphaTest: 0.5, depthTest: false }), { polygonId: 0, fog: true, actor: true }));
+      b = new THREE.Sprite(markMaterial(atlas.clone()));
       b.center.set(0.5, 0);
       b.renderOrder = 10;
       this.field.scene.add(b);

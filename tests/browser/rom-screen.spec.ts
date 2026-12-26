@@ -252,6 +252,19 @@ test('Platinum only: the setup goes on after the import, Start playing takes the
   await expect(page.locator('#johto-add')).toBeVisible();
 });
 
+test('a file chosen with the page scrolled down (a phone held sideways): the import shows from its top', async ({ page }) => {
+  await fakeImportWorker(page);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('/');
+  const screen = page.locator('#rom');
+  await expect(page.locator('#picker')).toBeVisible();
+  await screen.evaluate((e) => e.scrollTo(0, 150));
+  expect(await screen.evaluate((e) => e.scrollTop)).toBe(150);
+  await page.locator('#rom-input').setInputFiles(fakeRom());
+  await expect(page.locator('#importing')).toBeInViewport();
+  expect(await screen.evaluate((e) => e.scrollTop)).toBe(0);
+});
+
 test('started with the question open: only that one is left for the title', async ({ page }) => {
   await fakeImportWorker(page);
   await page.goto('/');

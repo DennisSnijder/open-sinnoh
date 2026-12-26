@@ -152,6 +152,8 @@ function tab(step: Step): HTMLElement {
 /** Shows the picker or the session (the imports and the setup). Johto's place moves along: it is the same one in both. */
 export function showRomStep(step: 'picker' | 'importing' | 'choose'): void {
   $('rom').hidden = false;
+  // Another step starts at its top: where the page was scrolled to for the last one is not its place.
+  if ($('rom').dataset.step !== step) $('rom').scrollTop = 0;
   $('rom').dataset.step = step;
   $('picker').hidden = step !== 'picker';
   $('importing').hidden = step !== 'importing';

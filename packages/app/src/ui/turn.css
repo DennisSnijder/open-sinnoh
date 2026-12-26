@@ -1,0 +1,4 @@
+/* The arrow between two DS screens shown one at a time (turn.ts). */
+.screen-turn { display: grid; place-items: center; background: none; border: 0; cursor: pointer; }
+.screen-turn::before { content: ''; width: calc(var(--unit) * 8); height: calc(var(--unit) * 14); background: var(--cursor); clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+.screen-turn.next::before { clip-path: polygon(0 0, 100% 50%, 0 100%); }

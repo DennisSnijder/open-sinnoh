@@ -35,8 +35,10 @@
 .naming-glow { animation: naming-glow 300ms cubic-bezier(0.37, 0, 0.63, 1) infinite alternate; }
 @keyframes naming-glow { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .naming-glow { animation: none; opacity: 0; } }
-/* While a page slides in, its picture and glyphs do (.naming-slide, cut at the board), its keys wait at their places. */
-.naming-slide { overflow: clip; pointer-events: none; }
+/* While a page slides in, its picture and glyphs do (.naming-slide), its keys wait at their places. They are
+   cut at the board where it is a window, at the view's edges where the board's backdrop fills the view. */
+.naming-slide { clip-path: inset(0); pointer-events: none; }
+:is(.ui-scrim.opaque + .ui-frame, .tm-flow) .naming-slide { clip-path: inset(0 0 -100vmax -100vmax); }
 .naming-keys.arriving, .naming-keys.arriving .naming-key:not(.is-cursor) { background: none !important; box-shadow: none; }
 .naming-keys.arriving .naming-glyph { visibility: hidden; }
 .naming-key:active { background: rgb(255 255 255 / 0.35); }

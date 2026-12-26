@@ -17,6 +17,7 @@ import { cutInView } from './battle/cut-ins.ts';
 import { drawBlackOut } from './black-out.ts';
 import { calmFade, calmView } from './calm-view.ts';
 import { tint } from './map-popup.ts';
+import type { Corner } from './layout.ts';
 import { createRadarDrawer, drawTrapCover } from './underground-radar.ts';
 import { loadChunk } from './chunk.ts';
 import { createFrontierDrawer } from './frontier-scene.ts';
@@ -53,7 +54,7 @@ export interface Session {
    * frame while a frontier scene runs; its scale is device px per DS px, an integer).
    * `fieldScale`: device px per DS px of the field (Fly's cut-in stands over the player).
    */
-  drawOverlay(ctx: CanvasRenderingContext2D, frame: DsFrame, fieldScale: number): void;
+  drawOverlay(ctx: CanvasRenderingContext2D, frame: DsFrame, fieldScale: number, corner: Corner | null): void;
   /** The screen's fade over the field and all that is on the overlay, drawn after it (screen-fade.ts); takes `drawOverlay`'s arguments. */
   drawFade(ctx: CanvasRenderingContext2D, frame: DsFrame, fieldScale: number): void;
   /** The field boxes' frames as the options have them now; undefined for a base without them. */
@@ -234,12 +235,12 @@ export async function createSession(
     font,
     tick: (input) => game.step(input),
     frames,
-    drawOverlay(ctx, frame, fieldScale) {
+    drawOverlay(ctx, frame, fieldScale, corner) {
       const player = playerOffset(ctx.canvas);
       drawFly(ctx, game.world.flyScene(), fieldScale, player);
       drawUgTransition(ctx, game.world.undergroundTransition(), fieldScale, player);
       drawTrapCover(ctx, game.app());
-      drawRadar(ctx, game.world.undergroundView(), font, fieldScale, game.state.tick, (x, z) => renderer.screenOf?.(x, z) ?? null);
+      drawRadar(ctx, game.world.undergroundView(), font, fieldScale, game.state.tick, (x, z) => renderer.screenOf?.(x, z) ?? null, corner);
       const view = game.scripts.view();
       const scale = frame.scale;
       drawFrontier(ctx, view.frontier, frame, font, game.inBattle());
