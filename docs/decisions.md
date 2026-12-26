@@ -352,6 +352,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   stand between the player and the save: it never replaces the last minute's point with the moment just before the
   crash, and a second crash before a minute of play drops the point, so CONTINUE is the save. A game that crashes
   before its first idle moment keeps the place CONTINUE took it from, by the same rule.
+- **Safari drops a write begun as its page goes away**, committed or not (Chromium keeps it), and keeps localStorage. So on
+  `pagehide` the point is also left in localStorage (`opensinnoh:suspend-left:<slot>`), and the next start moves it to the
+  suspend slot before the title reads the save, unless the slot holds a newer one.
+- **An iPhone's Home Screen app has its own storage.** The hint to install shows on the ROM page only, before a ROM is
+  picked, and says to install first; later it would send the player away from the game and save just made.
+- **The screen is held on during an import:** a phone that locks itself stops the worker.
 - **A lost connection to the save database** (iOS, after a long time in the background) is opened again once and the
   call repeated; every call is one whole put, get or delete, so twice is the same as once.
 - **A save the game must have before it goes on** (the credits' reset, the Battle Tower's REST) waits in a dialog with
