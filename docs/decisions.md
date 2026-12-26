@@ -658,7 +658,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   next field draws with (`gpu-memory.rom.spec.ts`). Cinematic scene models load on first use, not at each mount.
 - **The generic HM cut-in is Fly's cut-in without Fly's states** (one `FlyCutIn`, `fly` false: sCutInTaskFuncs closes
   the window after the slide), drawn through the same `FieldView.fly`; its timing (cry on tick 36, done on tick 59)
-  is the one the field moves already waited on.
+  is the one the field moves already waited on. A wide view stretches the Pokémon's ways in and out to its own edges in
+  the same ticks (`fly-scene.ts` `monX`): the DS has it wait just past its screen, which the view would show.
 - **Cinematics draw the authored scenes** (ships, Spear Pillar, the Distortion World entry, the title)
   from their own models, cameras and animations, with no procedural stand-ins. Where a scene used both DS
   screens it is recomposed as one; sub-screen-only parts are left out.
