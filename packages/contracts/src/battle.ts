@@ -142,7 +142,7 @@ export interface BattleSetup {
 /**
  * 0.71.0. The encounter cut-ins (decomp enum EncEffectCutIn): by place, against a trainer or not, and whether the foe's
  * first Pokémon has the higher level; the Gym Leaders' and the League's by name; doubles, Team Galactic's grunts and its
- * bosses, the Battle Frontier, and the two for rare Pokémon.
+ * bosses, and the two for rare Pokémon. 0.105.0: not the Battle Frontier's, whose battles have no cut-in.
  */
 export type EncounterCutIn =
   | `${'' | 'trainer-'}${'grass' | 'water' | 'cave'}-${'lower' | 'higher'}`
@@ -150,7 +150,6 @@ export type EncounterCutIn =
   | `league-${'aaron' | 'bertha' | 'flint' | 'lucian' | 'cynthia'}`
   | 'double'
   | `galactic-${'grunt' | 'boss'}`
-  | 'frontier'
   | 'mythical'
   | 'legendary';
 
@@ -624,6 +623,12 @@ export interface AnimParticle {
   color: number;
   /** Polygon alpha, 1–31 (31 opaque). */
   alpha: number;
+  /**
+   * 0.105.0. DS px: the middle of its burst now (an impact's stays at the impact, a beam's flies with it). A view that
+   * draws the two sides further apart than the DS moves the particle by this point, so a burst stays whole. Absent in a
+   * shower over the screen, whose every particle is moved by its own place.
+   */
+  at?: [number, number];
 }
 
 /** A sprite the animation adds: a copy of a battler's sprite, or a cell of a `ui2d` sheet (centre at DS (x, y)). */

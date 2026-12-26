@@ -62,6 +62,10 @@ function until(b: Battle, max = 5000): { messages: string[]; view: BattleView } 
 describe('frontier battle (fixture pack)', () => {
   it("fights the frontier trainer's party with the frontier party, without the BAG", () => {
     const b = battle();
+    // From black, with no cut-in of the field's before it.
+    expect(b.view()).toMatchObject({ transition: null, fade: 1 });
+    b.step(IDLE);
+    expect(b.view().transition).toBeNull();
     const { view } = until(b);
     expect(view.prompt).toMatchObject({ kind: 'command', enabled: [true, false, true, true] });
     expect(view.battlers.find((x) => x.side === 'player')?.species).toBe(f('SPECIES_MOSSLET'));

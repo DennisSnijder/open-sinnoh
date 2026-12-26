@@ -239,7 +239,10 @@ export function mountBattle(deps: {
     },
     holding() {
       const v = view();
-      return !!v?.transition && preloaded === deps.game().battleSetup() && (scene.waits(v.transition) || (cutInEnded(v.transition) && card.loading()));
+      if (!v || preloaded !== deps.game().battleSetup()) return false;
+      // A battle without a cut-in (the Frontier's) waits on its first, black picture.
+      if (!v.transition) return !scene.ready() || (v.fade === 1 && card.loading());
+      return scene.waits(v.transition) || (cutInEnded(v.transition) && card.loading());
     },
     holdReason: () => [...scene.missing(), ...card.loadingArt()].join(', ') || 'nothing',
     scene: () => {

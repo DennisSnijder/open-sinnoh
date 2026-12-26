@@ -89,13 +89,16 @@ function row(d: DrawContext, v: PartyView, f: Frame, i: number, m: PartySlotView
   return b;
 }
 
-/** The Pokémon under the cursor on the stage: its picture on the plate, or the action window in the plate's place. */
+/** The slot on the stage: the cursor's, and on CONFIRM and CANCEL the one it came from. */
+let staged = 0;
+
+/** That Pokémon on the stage: its picture on the plate, or the action window in the plate's place. */
 function stage(d: DrawContext, v: PartyView, f: Frame, m: PartySlotView | null | undefined): Node[] {
   const menu = v.menu ? actions(d, v.menu, v.prompt).onStage() : null;
   if (!m) return menu ? [menu] : [];
   const scale = f.layout === 'side' ? SIDE_SCALE : stageScale(f, FRONT_PX);
   const front = d.art.pokemonFront(m.species, m.form, !!m.shiny, m.gender === 'female', scale, m.egg);
-  const note = v.notes[v.cursor];
+  const note = v.notes[staged];
   const types = m.sheet ? h('div', 'mm-nl mm-wrap', ...m.sheet.types.map((t) => typeMark(d, t.id, t.name)), statusMark(d, m.status, m.egg), m.capsule ? h('span', 'mm-heldname', icon('ball'), S.modern.capsule) : null) : null;
   return [
     h('span', 'mm-pic', front ?? d.art.pokemonIcon(m.species, m.form, ICON_ANIM.hpMax, m.egg), v.burst ? burstCanvas(d, v.burst, scale) : null),
@@ -116,7 +119,8 @@ export function modernParty(d: DrawContext, v: PartyView): HTMLElement {
   const foot: HTMLElement[] = [];
   if (v.confirm) foot.push(footButton(d, 'confirm', v.confirm, v.cursor === 6 && !v.menu, true, false));
   if (v.cancel) foot.push(footButton(d, 'cancel', v.cancel, v.cursor === (v.confirm ? 7 : 6) && !v.menu));
-  const m = v.slots[v.cursor];
+  if (v.cursor < 6) staged = v.cursor;
+  const m = v.slots[staged];
   return screen({
     className: `mm-party mm-${v.mode}`,
     title: v.title,

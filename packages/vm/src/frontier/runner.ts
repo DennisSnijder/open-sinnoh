@@ -15,7 +15,7 @@
  */
 import { bySource, type Arg, type Command, type Id } from '@opensinnoh/core';
 import { SplRandom } from '@opensinnoh/battle/particles';
-import { baseNs, type AppRequest, type AppResult, type FrontierSceneData, type FrontierTables, type FrontierView, type InputFrame, type ParticleSystem, type Ui2dAnimation } from '@opensinnoh/contracts';
+import { baseNs, type AppRequest, type AppResult, type BattleRequest, type FrontierSceneData, type FrontierTables, type FrontierView, type InputFrame, type ParticleSystem, type Ui2dAnimation } from '@opensinnoh/contracts';
 import type { BattleArcade, BattleCastle, BattleFactory, BattleHall, BattleTower } from '@opensinnoh/services';
 import type { Runner } from '../runner.ts';
 import { FRONTIER_VARS } from './commands.ts';
@@ -160,6 +160,20 @@ export class FrontierRunner {
       if (!result) return false;
       this.r.app = null;
       done(result);
+      this.afterSubApp();
+      return true;
+    });
+  }
+
+  /**
+   * Decomp BattleFrontier_RunSubApp with the battle (every facility's StartBattle): it has no cut-in of the field's, and
+   * the room is black when it is over, also after a Brain's banner, which ends in white.
+   */
+  startBattle(c: FrontierContext, setup: Pick<BattleRequest, 'topology' | 'frontier'>): FrontierResult {
+    this.r.field.startBattle({ kind: 'trainer', trainers: [], wild: [], ...setup });
+    this.scene.blackOut();
+    return this.pause(c, () => {
+      if (!this.r.field.battleDone()) return false;
       this.afterSubApp();
       return true;
     });

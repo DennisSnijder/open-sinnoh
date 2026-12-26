@@ -924,7 +924,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Portrait moves the battlers, so everything placed in DS coordinates moves with them:** particles, cells, sprite
   copies, balls and lunges are shifted whole, by the shift at their centre: one amount around the foe, another around
   the player's Pokémon, a smooth blend between. An impact keeps its shape on its battler; a projectile leaves one and
-  arrives at the other, its path bent a little. The timing, the animation VM and landscape are untouched. The other way
+  arrives at the other, its path bent a little. A particle takes the shift at the middle of its burst (`AnimParticle.at`:
+  a particle without scatter that the SPL port moves beside it, no random number drawn), so jaws, rings and debris stay
+  whole however far they reach; the particles of a shower over the screen go each by their own place. The timing, the animation VM and landscape are untouched. The other way
   (a larger DS frame centred under a sky, no battler moved) left the foe small and the height unused.
 - **A copy beside its battler that portrait would cut stands on the other side.** Role Play's copy is 32 px behind the
   player's Pokémon, where a portrait phone's view ends. The animation marks it (`AnimSpriteView.beside`) and the scene
@@ -1401,6 +1403,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   origin on the hardware, so each pair shows the layer's row at the point's y (the decomp reads BG2's and BG3's X offset
   for both axes, kept). The brightness ramps are drawn as the scene's fade. Type 5 (an endless BG3 wave) is in no
   script and throws.
+- **A Frontier battle has no field cut-in** (the facilities start the battle application themselves; only encounter.c plays
+  one): the facility's wipe or the Brain's cut-in, black until the battle's art is in, then the battle. The scene is black
+  under it (`FrontierRunner.startBattle`), so the room comes back from black after a Brain's white too.
 - **The record viewer** reads the saved Frontier state as the DS's app reads its save (the Hall's latest streak only for
   the species that set it; always PREV there). Its text comes from the ROM's records bank by name, so packs without it
   (the fixture) have no record viewer. The Hall's record list is a scripted list menu built from the A–Z name groups

@@ -3,7 +3,8 @@
  * language (docs/ui/design.md); its buttons are the ROM's touch screen buttons as nine-slice border
  * images (`--art`, `--slice`, `--slice-w` set per button), every length a multiple of --dot (one font and
  * art pixel at the card's scale, which the card fits to its box). Text never wraps: a button's content is
- * one line (two for a move), centred on the button's face, inside its padding.
+ * one line (two for a move), centred on the button's face, inside its padding. It takes the message box's place at once:
+ * moving or fading in, it would bare the black behind the box.
  */
 #battle-canvas { position: absolute; display: block; z-index: 1; image-rendering: pixelated; image-rendering: crisp-edges; }
 
@@ -21,11 +22,8 @@
   box-shadow: inset 0 0 0 var(--dot) #10141c, inset 0 0 0 calc(var(--dot) * 2) #4a5670;
   clip-path: polygon(var(--n) 0, calc(100% - var(--n)) 0, 100% var(--n), 100% calc(100% - var(--n)), calc(100% - var(--n)) 100%, var(--n) 100%, 0 calc(100% - var(--n)), 0 var(--n));
   filter: drop-shadow(0 calc(var(--dot) * 2) 0 rgb(8 12 20 / 0.45));
-  animation: bc-in 120ms steps(3, end) both;
   font: 13px/1.4 system-ui, sans-serif;
 }
-@keyframes bc-in { from { transform: translateY(calc(var(--dot) * 10)); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .battle-card { animation: none; } }
 .battle-card canvas { display: block; flex: none; image-rendering: pixelated; image-rendering: crisp-edges; }
 .battle-card .px { display: inline-flex; flex: none; align-items: center; }
 .battle-card .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
