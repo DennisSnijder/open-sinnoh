@@ -459,11 +459,12 @@ class Field implements FieldRenderer {
   }
 
   /**
-   * The clock's effects on the scene: the area light template (switched, not blended, when the clock
-   * passes a template's end: every lit mesh is relit) and the shadow look.
+   * The clock's effects on the scene: the light template (switched, not blended, when the clock passes a
+   * template's end or the weather changes it: every lit mesh is relit) and the shadow look.
    */
   private updateClock(view: FieldView): void {
-    const light = need(this.reg.lights, this.area!.light, 'light');
+    // The weather's own light, or the area's.
+    const light = need(this.reg.lights, need(this.reg.weathers, view.weather, 'weather').light ?? this.area!.light, 'light');
     const { template, index } = lightAt(light, view.clock.seconds);
     const key = `${light.id}#${index}`;
     if (key !== this.lightKey) {

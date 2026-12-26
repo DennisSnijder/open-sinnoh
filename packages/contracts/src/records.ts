@@ -342,15 +342,20 @@ export interface Matrix {
   variants?: MatrixVariant[];
 }
 
-/** A matrix variant: used while each `when` var equals (`equals: true`) or differs from (`false`) its value. */
+/**
+ * A matrix variant: used while each `when` holds: a var equals (`equals: true`) or differs from (`false`) its value, or
+ * (0.99.0) the clock is in a part of the day, in seconds since midnight (`from` after `until`: across midnight).
+ */
 export interface MatrixVariant {
   matrix: Id;
-  when: { var: Id; value: number; equals: boolean }[];
+  when: ({ var: Id; value: number; equals: boolean } | { from: number; until: number })[];
 }
 
-/** The matrix a map load of `matrix` uses (`Matrix.variants`); `varValue` reads a var by id. */
-export function loadedMatrix(matrices: ReadonlyMap<Id, Matrix>, matrix: Matrix, varValue: (id: Id) => number): Matrix {
-  const v = matrix.variants?.find((x) => x.when.every((c) => (varValue(c.var) === c.value) === c.equals));
+/** The matrix a map load of `matrix` uses (`Matrix.variants`); `varValue` reads a var by id, `seconds` is the clock's. */
+export function loadedMatrix(matrices: ReadonlyMap<Id, Matrix>, matrix: Matrix, varValue: (id: Id) => number, seconds: number): Matrix {
+  const holds = (c: MatrixVariant['when'][number]) =>
+    'var' in c ? (varValue(c.var) === c.value) === c.equals : c.from <= c.until ? seconds >= c.from && seconds < c.until : seconds >= c.from || seconds < c.until;
+  const v = matrix.variants?.find((x) => x.when.every(holds));
   if (!v) return matrix;
   const m = matrices.get(v.matrix);
   if (!m) throw new Error(`matrix ${matrix.id}: variant ${v.matrix} is not a matrix`);
@@ -486,7 +491,7 @@ export interface Weather {
   fog?: { slope: number; offset: number; color: [number, number, number]; alpha: number; densities: number[] };
   /** 0.97.0. Its particles hang in clear air: under the enhanced looks the sun still casts shadows (the ROM's never say so). */
   fair?: boolean;
-  /** A light template used instead of the area's while this weather is active. */
+  /** A light template used instead of the area's while this weather is active (0.99.0: drawn; the ROM's have none). */
   light?: Id;
   /** Dark map: everything outside a circle of `radius` DS px around the player is black (decomp DARK_FLASH). */
   darkness?: { radius: number };
@@ -512,8 +517,24 @@ export interface Weather {
    * connection, or a script's weather update); a map load shows it at full at once (ov5_021D5F24). Absent = no fade.
    */
   fade?: WeatherFade;
+  /**
+   * 0.99.0. A weather by the clock: which weather it is until each time of day (seconds since midnight, in order, the last
+   * 86400, as `Light.schedule`). `GameState.weather` keeps this record's id; `weatherAt` gives the one of the moment.
+   */
+  schedule?: { until: number; weather: Id }[];
   /** Fields that are not decoded yet (absent from the record for now). */
   pending?: ('particles' | 'fog' | 'light' | 'darkness' | 'yearly' | 'layer')[];
+}
+
+/** The weather `id` is at `seconds` since midnight: its own record, or its `schedule`'s of that time. */
+export function weatherAt(weathers: ReadonlyMap<Id, Weather>, id: Id, seconds: number): Weather {
+  const get = (x: Id): Weather => {
+    const w = weathers.get(x);
+    if (!w) throw new Error(`unknown weather ${x}`);
+    return w;
+  };
+  const w = get(id);
+  return w.schedule ? get(w.schedule.find((s) => s.until > seconds)!.weather) : w;
 }
 
 /**

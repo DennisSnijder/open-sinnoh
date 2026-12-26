@@ -1,7 +1,7 @@
 /**
  * What loads but does not do in the game what its author would expect, as warnings of `opensinnoh check`: what a battle
  * cannot do with the mod's records, a Pokémon without a picture or a cry, a move without an animation, a trainer's lines nobody ever says, a set of map
- * textures with holes.
+ * textures with holes, a map that changes its ground with the clock.
  */
 import { baseRecord, type Id, type RegistryRecord } from '@opensinnoh/core';
 import { animSupport, battleGaps, moveAnimation } from '@opensinnoh/battle';
@@ -56,6 +56,17 @@ export function modHints(ws: Workspace, reg: Registries): Diagnostic[] {
       const has = new Set(names(now));
       const lost = names(before).filter((n) => !has.has(n));
       if (lost.length) hint('areas', area.id, field, `${now} lacks ${lost.length} of the ${names(before).length} textures of ${before}: what names them is drawn white (${lost.slice(0, 3).join(', ')}${lost.length > 3 ? ', …' : ''})`);
+    }
+  }
+
+  // A map picks its variant when it opens: by a var a script changes at the door, but the clock goes on under the player.
+  for (const m of touched(reg.matrices)) {
+    const ground = (id: Id) => {
+      const x = reg.matrices.get(id)!;
+      return JSON.stringify([x.width, x.height, x.altitudes ?? null, x.chunks.map((c) => c && reg.chunks.get(c)!.tiles)]);
+    };
+    for (const [i, v] of (m.variants ?? []).entries()) {
+      if (v.when.some((w) => !('var' in w)) && ground(v.matrix) !== ground(m.id)) hint('matrices', m.id, `variants[${i}]`, `the clock picks ${v.matrix}, whose ground differs: the time can pass while the player stands there, so keep the tiles the same and change only what is drawn`);
     }
   }
   return out;

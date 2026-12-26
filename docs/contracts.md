@@ -36,6 +36,9 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.99.0 (no save bump): what mods could only fake. `opensinnoh_set_weather weather(...)`, `Weather.schedule?` (a weather by the
+  clock; `weatherAt`), `Weather.light` drawn, `MatrixVariant.when` by the clock (`loadedMatrix` takes the seconds). The mod API
+  (`ENGINE_VERSION`) is 1.2.0.
 - 0.98.0 (no save bump): `Move.animation?`, the move whose animation a mod's move plays. The mod API (`ENGINE_VERSION`) is 1.1.0.
 - 0.97.0 (no save bump): a mod's lights and clear air for the enhanced looks. A model material's `extras.lantern.glow?`
   (`lamp` | `window`) makes it a light source, and `Weather.fair?` keeps the sun's shadows under a weather with particles.

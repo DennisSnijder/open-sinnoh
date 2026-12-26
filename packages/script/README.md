@@ -48,7 +48,7 @@ export default [
 - `label(id, (s) => …)` defines a label. Every op is a method on `s`, named in camelCase (`lock_all` is
   `s.lockAll()`), with typed operands from the VM's op table, so a typo or a flag where a text goes fails the
   type check. The builder checks the same at run time, and a label must end (`s.end()`, `s.goTo(…)`, `s.return()`).
-- Refs: `text(id)`, `flag(id)`, `variable(id)` (`var` is reserved), `movement(id)`, `encounter(id)`; `map(id)`,
+- Refs: `text(id)`, `flag(id)`, `variable(id)` (`var` is reserved), `movement(id)`, `encounter(id)`, `weather(id)`; `map(id)`,
   `species(id)`, `item(id)` and `trainer(id)` where the op names that record (vm `REF_OPERANDS`: `warp`, the bag
   ops, `give_pokemon`, `play_cry`, the battles, …; elsewhere a number or a var), and in
   `s.opensinnohSetVarFromRecord(v, item(id))` for the ROM's common scripts that read a number from a var;

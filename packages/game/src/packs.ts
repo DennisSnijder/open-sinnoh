@@ -8,7 +8,7 @@ import { recordRefs, validateRecord } from './record-schemas.ts';
  * minor when mods can use something new (a record field, a registry, a script command), so a mod can ask for it
  * (`^1.2.0`). Raising the major locks out every mod made before: tests/integration/old-mods.test.ts loads some.
  */
-export const ENGINE_VERSION = '1.1.0';
+export const ENGINE_VERSION = '1.2.0';
 
 export interface GamePacks {
   loaded: LoadedPacks;
@@ -197,6 +197,7 @@ export const REF_KIND_TARGET: Record<RefKind, RegistryName | 'labels'> = {
   trainer: 'trainers',
   encounter: 'staticEncounters',
   poketchApp: 'poketchApps',
+  weather: 'weathers',
 };
 
 /**
@@ -273,6 +274,13 @@ export function checkReferences(game: GamePacks, assetExists?: (ref: Id) => bool
         out.push({ severity: 'error', location: `zones ${zone.id} object ${o.localId}`, message: `${trainer.id} spots the player (trainerType ${o.trainerType}) but has no approach script` });
       }
     }
+  }
+  // A weather by the clock names the weathers of the day themselves: `weatherAt` looks one step on.
+  for (const w of game.registries.weathers.values()) {
+    w.schedule?.forEach((s, i) => {
+      const step = game.registries.weathers.get(s.weather);
+      if (step?.schedule || step?.yearly) out.push({ severity: 'error', location: `weathers ${w.id} schedule[${i}]`, message: `${s.weather} is ${step.schedule ? 'a weather by the clock' : 'a weather of the year'} itself: name the weather it should be` });
+    });
   }
   const newGames = game.registries.newGame.size;
   if (newGames !== 1) out.push({ severity: 'error', location: 'newGame', message: `expected exactly one newGame record, found ${newGames}` });

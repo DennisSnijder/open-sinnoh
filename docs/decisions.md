@@ -1472,6 +1472,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   in circles. Not the player's catch or battle: a gift, a trade, an egg, the catching lesson, the frontier (played on copies).
 - **A step moment needs a condition**: its script takes the place of the wild encounter roll, as the game's own step scripts
   do, so one at every step would end wild Pokémon. The condition is one saved var and costs a map lookup a step.
+- **A mod's weather is the whole picture** (0.99.0): light, fog and sky are parts of one `weathers` record, so one op
+  (`opensinnoh_set_weather`) changes them together and the save keeps one id. It lasts until the next map, as every weather of
+  the DS does; a map's transition script sets it for longer. By the clock it is a `schedule` of weathers in the shape lights had:
+  the save keeps the scheduled weather and `weatherAt` reads the step of the hour, so nothing has to run when it turns.
+- **A map's look by the hour is chosen when it opens** (`MatrixVariant.when` with `from`/`until`): the land is loaded with the
+  map, as on the DS, so the clock never swaps ground under a player.
 - **A mod's arena brings its platforms or takes the game's** (`BattleBackground.terrain`, 0.94.0): its own hold on every
   tile (the author chose them for the picture), the water's stay for fishing. The game's arenas keep the rule by name.
 - **The following Pokémon may react to a scene** (`opensinnoh_party_follower_movement`): a movement that keeps it on

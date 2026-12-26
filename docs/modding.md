@@ -113,7 +113,7 @@ mods/my-mod/
   "author": "Your name",
   "description": "What your mod adds, in a sentence.",
   "version": "0.1.0",
-  "engine": "^1.1.0",
+  "engine": "^1.2.0",
   "base": "platinum",
   "dependencies": { "platinum": "^0.1.0" },
   "loadAfter": ["platinum"]
@@ -124,8 +124,8 @@ mods/my-mod/
   saves remember it by: choose it once.
 - `version`: semver. Players' saves keep working across versions within the same major (`0.1.0` to `0.4.2`, `1.0.0`
   to `1.3.0`); a new major is a different mod to a save. See [Mods and saves](#mods-and-saves).
-- `engine`: the mod API versions the mod works with. The mod API is 1.1.0 (`ENGINE_VERSION` in `packages/game`).
-  `^1.1.0`, as `new` writes it, means 1.1.0 and every later 1.x; a mod that says `^1.0.0` goes on working too. See
+- `engine`: the mod API versions the mod works with. The mod API is 1.2.0 (`ENGINE_VERSION` in `packages/game`).
+  `^1.2.0`, as `new` writes it, means 1.2.0 and every later 1.x; a mod that says `^1.0.0` goes on working too. See
   [What stays the same](#what-stays-the-same).
 - `base`: the game the mod is for. A mod is loaded after its base and its `dependencies`; `loadAfter` orders it after
   other packs when they are present.
@@ -312,7 +312,7 @@ export default [
 - Every script op is a method on `s`, named from the decompilation's command (`ScrCmd_LockAll` is `lock_all` in the
   IR and `s.lockAll()` here), with typed operands: your editor completes them and flags a wrong kind. The builder
   checks the same when it builds, and that every label ends (`s.end()`, `s.goTo(...)` or `s.return()`).
-- Refs: `text(id)`, `flag(id)`, `variable(id)`, `movement(id)`, `encounter(id)`, `label(id)`; `map(id)`,
+- Refs: `text(id)`, `flag(id)`, `variable(id)`, `movement(id)`, `encounter(id)`, `weather(id)`, `label(id)`; `map(id)`,
   `species(id)`, `item(id)` and `trainer(id)` in the operands that name such a record (`warp`, the bag ops,
   `give_pokemon`, `play_cry`, the battles: the list is `REF_OPERANDS` in `packages/vm/src/ref-operands.ts`).
   Elsewhere an operand takes a number or a var.
@@ -382,6 +382,7 @@ builder method:
 | `opensinnoh_party_follower_movement movement(...)` | `s.opensinnohPartyFollowerMovement(movement(id))` | The following Pokémon, when one is out, plays a movement that keeps it on its tile (a turn, an emote). Never waited for, so the script plays the same with or without a follower |
 | `opensinnoh_give_poketch_app poketchApp(...)` | `s.opensinnohGivePoketchApp(poketchApp(id))` | Gives the player one of your Pokétch apps (see [Pokétch apps](#pokétch-apps-and-camera-regions)); giving it twice does nothing |
 | `opensinnoh_take_poketch_app poketchApp(...)` | `s.opensinnohTakePoketchApp(poketchApp(id))` | Takes it back, with its saved state |
+| `opensinnoh_set_weather weather(...)` | `s.opensinnohSetWeather(weather(id))` | Changes the weather at once, with its light, fog and sky, until the player goes to another map ([Weather](#music-windows-weather-and-the-start)) |
 | `opensinnoh_run_label label(...)` | `s.opensinnohRunLabel(label(id))` | Runs a label to its end at once, as a map's load script runs (it must not wait), then goes on: the Johto expansion runs HeartGold's new game script this way |
 
 The Fogbound Valley gives its reward through the ROM's item script:
@@ -427,13 +428,28 @@ money is in `newGame`, with the place and the names the game starts with:
 ```
 
 **Weather** is a `weathers` record, named by a zone's `weather`. `layer` is a picture of 256×256 that repeats over the whole
-view: `alpha` is how strong it is, `scroll` how far it moves in a tick. `fog` gets thicker with the distance (`densities`, 32
-steps from 0 to 127). The Fogbound Valley's mist has both. **Levels** can rise with the badges, by one `levelRules` record:
+view: `alpha` is how strong it is, `scroll` how far it moves in a tick, and `"under": true` puts it behind the land, as the
+sky where the map ends. `fog` gets thicker with the distance (`densities`, 32 steps from 0 to 127). The Fogbound Valley's mist
+has both. `light` is a `lights` record that lights the map instead of the area's while the weather lasts.
+
+- **By script**: `s.opensinnohSetWeather(weather('my-mod:WEATHER_HAZE'))` changes the weather of the map the player is on, at
+  once, with its light and sky. It lasts until the player goes to another map and is saved with the game. Called in the map's
+  `onTransition` script, it is the weather the map opens with: test a flag there to keep a storm until the quest is done.
+- **By the clock**: a weather with a `schedule` says which weather it is until each time of day, in seconds since midnight; the
+  last one ends at 86400. It changes under a player who stands there, and has no layer, fog or light of its own. A `lights`
+  record can have a `schedule` too, for light alone.
+
+**Levels** can rise with the badges, by one `levelRules` record:
 
 ```json title="data.json" add
 {
   "weathers": [
-    { "id": "my-mod:WEATHER_HAZE", "name": "HAZE", "layer": { "image": "platinum:weather/bg6.png", "scroll": [1, 0], "alpha": 0.3 } }
+    { "id": "my-mod:WEATHER_HAZE", "name": "HAZE", "layer": { "image": "platinum:weather/bg6.png", "scroll": [1, 0], "alpha": 0.3 } },
+    { "id": "my-mod:WEATHER_HAZY_MORNINGS", "name": "HAZY_MORNINGS", "schedule": [
+      { "until": 18000, "weather": "platinum:OVERWORLD_WEATHER_CLEAR" },
+      { "until": 36000, "weather": "my-mod:WEATHER_HAZE" },
+      { "until": 86400, "weather": "platinum:OVERWORLD_WEATHER_CLEAR" }
+    ] }
   ],
   "levelRules": [
     { "id": "my-mod:LEVELS", "ns": "platinum", "badges": ["platinum:BADGE_ID_COAL", "platinum:BADGE_ID_FOREST"],
@@ -610,6 +626,10 @@ quest.
   corner of a ROM forest, and the Mistward Path is one route chunk with the mountain filler chunks the ROM puts around
   it, with their `altitudes` (a chunk's height, per cell). Chunks that were never neighbours leave gaps or cliffs
   where they meet. Coordinates count across the whole matrix: the chunk in the middle of a 3×3 starts at tile 32.
+- **Another look by the story or the hour**: a matrix's `variants` are copies of it that a map opens with while their `when`
+  holds: a var (`{ "var": "my-mod:VAR_LAMPS", "value": 3, "equals": true }`) or a part of the day
+  (`{ "from": 72000, "until": 14400 }`, from 20:00 to 04:00). It is chosen when the map opens, so keep the ground of a variant by
+  the hour the same (`check` warns when it is not) and change only what is drawn: Aurora Isle's houses light up at night.
 - **In and out** are scripts. `s.warp(map('fogbound-valley:MISTWARD_PATH'), 0, 59, 48, 2)` from the elder (the last
   operand is the facing: 0 up, 1 down, 2 left, 3 right), and between areas `coords` events on a map var that is always
   0, each running a script that warps. A warp fades the screen out and in by itself; under a screen the script has
@@ -716,7 +736,7 @@ Within mod API 1.x, a mod that works goes on working in later versions of OpenSi
 - the script commands and what they do;
 - the fields of records: new ones are optional.
 
-A new 1.x version adds something (1.1.0: a move's `animation`). When you use it, ask for that version in `engine`, so that an
+A new 1.x version adds something (1.1.0: a move's `animation`; 1.2.0: weather by script and by the clock). When you use it, ask for that version in `engine`, so that an
 older OpenSinnoh refuses the mod in plain words. Two mods made for 1.0.0 are kept as they were and tested with every change.
 
 These may change, so do not build on them:

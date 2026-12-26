@@ -44,6 +44,11 @@ export const ENGINE_COMMANDS: readonly EngineCommandSpec[] = [
     doc: 'Takes a mod\'s Pokétch app back, with its saved state; when it is shown, the Pokétch moves on to the next app. Taking one the player does not have does nothing.',
   },
   {
+    name: 'opensinnoh_set_weather',
+    operands: [{ name: 'weather', kind: 'weather' }],
+    doc: 'Changes the weather of the map at once, with its light, fog and sky (a `weathers` record), until the player goes to another map; in a map\'s transition script it is the weather the map opens with.',
+  },
+  {
     name: 'opensinnoh_run_label',
     operands: [{ name: 'label', kind: 'label' }],
     doc: 'Runs a label to its end at once, as a map\'s load script runs (it must not wait), then goes on: an expansion runs a game\'s own new-game script on the first arrival, whose `end` would otherwise end the caller.',
@@ -75,6 +80,12 @@ export function engineHandlers(r: Runner): Record<string, Handler> {
     opensinnoh_party_follower_movement: (_t, _c, a) => (r.field.partyFollowerMovement(r.ref(a[0], 'movement')), 'continue'),
     opensinnoh_give_poketch_app: (_t, _c, a) => (registerPoketchApp(r.state.poketch, modApp(a[0]), r.registries.poketchApps), 'continue'),
     opensinnoh_take_poketch_app: (_t, _c, a) => (takePoketchApp(r.state.poketch, modApp(a[0]), r.registries.poketchApps), 'continue'),
+    opensinnoh_set_weather: (_t, _c, a) => {
+      const id = r.ref(a[0], 'weather');
+      if (!r.registries.weathers.has(id)) throw new Error(`unknown weathers record ${id}`);
+      r.field.setWeather(id);
+      return 'continue';
+    },
     opensinnoh_run_label: (t, _c, a) => (r.runImmediate({ label: r.ref(a[0], 'label'), zone: t.zone, source: 'new-game' }), 'continue'),
   };
 }

@@ -7,6 +7,14 @@ const facing = lit('up', 'down', 'left', 'right');
 const sourceIndex = opt(int(0));
 const vec3 = tuple(num, num, num);
 const label = ref('labels');
+const DAY_SECONDS = 24 * 3600;
+/** A schedule by the clock (`Light.schedule`, `Weather.schedule`): what holds until each time of day. */
+const scheduleCheck = (v: Record<string, unknown>): string | undefined => {
+  const schedule = v.schedule as { until: number }[] | undefined;
+  return schedule && (!schedule.length || schedule.at(-1)!.until !== DAY_SECONDS || schedule.some((t, i) => i > 0 && t.until < schedule[i - 1]!.until))
+    ? `schedule must be non-empty, in order and end at ${DAY_SECONDS} (midnight)`
+    : undefined;
+};
 const creditsRow = obj(
   { count: int(0, 16), speed: int(0), start: tuple(int(), int(), int()), spacing: tuple(int(), int(), int()) },
   v => v.count && (!v.speed || (v.spacing as number[])[0]! <= 0) ? 'credits: a populated row needs positive speed and x spacing' : undefined,
@@ -294,7 +302,7 @@ const matrix = obj(
     chunks: arr(nullable(ref('chunks'))),
     zones: opt(arr(nullable(ref('zones')))),
     altitudes: opt(arr(int())),
-    variants: opt(arr(obj({ matrix: ref('matrices'), when: arr(obj({ var: ref('vars'), value: int(), equals: bool })) }))),
+    variants: opt(arr(obj({ matrix: ref('matrices'), when: arr(union(obj({ var: ref('vars'), value: int(), equals: bool }), obj({ from: int(0, DAY_SECONDS), until: int(0, DAY_SECONDS) }))) }))),
   },
   (v) => {
     for (const k of ['chunks', 'zones', 'altitudes']) {
@@ -376,7 +384,6 @@ const templateCheck = (v: Record<string, unknown>): string | undefined => {
   const bad = colours.find(([, c]) => c.some((x) => x < 0 || x > 1));
   return bad ? `${bad[0]} has a component outside 0..1` : undefined;
 };
-const DAY_SECONDS = 24 * 3600;
 const light = obj(
   {
     id,
@@ -386,11 +393,7 @@ const light = obj(
     indoor: opt(bool),
   },
   (v) => {
-    const schedule = v.schedule as { until: number }[] | undefined;
-    if (schedule && (!schedule.length || schedule.at(-1)!.until !== DAY_SECONDS || schedule.some((t, i) => i > 0 && t.until < schedule[i - 1]!.until))) {
-      return `schedule must be non-empty, in order and end at ${DAY_SECONDS} (midnight)`;
-    }
-    return templateCheck(v);
+    return scheduleCheck(v) ?? templateCheck(v);
   },
 );
 
@@ -433,9 +436,14 @@ const weather = obj(
         overlaps: opt(arr(ref('weathers'))),
       }),
     ),
+    schedule: opt(arr(obj({ until: int(0, DAY_SECONDS), weather: ref('weathers') }))),
     pending: opt(arr(lit(...WEATHER_PARTS))),
   },
   (v) => {
+    const part = v.schedule !== undefined && ['particles', 'fog', 'fair', 'light', 'darkness', 'yearly', 'layer', 'fade'].find((k) => v[k] !== undefined);
+    if (part) return `a weather by the clock (schedule) has no ${part} of its own: the weathers it names have`;
+    const order = scheduleCheck(v);
+    if (order) return order;
     const yearly = v.yearly as unknown[] | undefined;
     if (yearly && yearly.length !== 366) return `yearly has ${yearly.length} entries, expected 366`;
     const both = ((v.pending as string[] | undefined) ?? []).find((k) => v[k] !== undefined);
