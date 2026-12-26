@@ -557,7 +557,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   at map load; a zone connection keeps the loaded matrix.
 - **Field moves and items** port FieldMoves_Check* and item_use_functions.c; bag USE and the registered
   item share one module (`field-items.ts`). Platinum's registered button is Y.
-- **Map-name popup** lives in the game, not the world, with the decomp's timing and building rules.
+- **Map-name popup** lives in the game, not the world, with the decomp's timing and building rules. A floor change inside
+  the Distortion World shows none.
 - **Following Pokémon** (an addition, on by default): the lead party Pokémon follows on Platinum's 24 species with
   walking sets, or every species with the HGSS add-on; no generated art. It is drawn only: it never blocks, is never
   seen and starts no script, so every replay plays the same with or without it. It hides with the player when a scene

@@ -125,16 +125,21 @@ until idle
 +0 assert state player.facing "down"
 `,
   // 1F: the elevator platform at (40, 289, 54) rides path 0 down to B1F (the floor changes on the way), and leaves
-  // the player on B1F's platform at (40, 257, 54) with its platform flag set. Progress ENTERED_B1F: past 1F's scenes.
+  // the player on B1F's platform at (40, 257, 54) with its platform flag set. The place's name shows on arriving, not on
+  // changing floors. Progress ENTERED_B1F: past 1F's scenes.
   '1f-elevator': `
 set var platinum:VAR_DISTORTION_WORLD_PROGRESS 3
 warp ${R('1F')} 40 55 up
++0 assert state mapPopup.name "Distortion World"
+until state mapPopup null 300
 until idle
 +0 press up
 until position 40 54
 +0 release up
 until state player.zone "${R('B1F')}" 200
++1 assert state mapPopup null
 until idle 200
++0 assert state mapPopup null
 +0 assert state player {"zone":"${R('B1F')}","x":40,"z":54,"y":${257 * 16},"facing":"up"}
 +0 assert state mapFeatures.platformFlags ${(1 << 0) | (1 << 3) | (1 << 7)}
 `,
