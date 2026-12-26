@@ -159,10 +159,10 @@ export class Particles {
       }
     if (!kinds.length) return;
     for (const kind of kinds) {
-      const key = `${kind.name}:${kind.count}`;
+      const key = id(kind);
       let layer = this.layers.get(key);
       if (!layer) {
-        layer = this.layer(kind);
+        layer = this.layer(kind, !!dark);
         this.layers.set(key, layer);
         this.scene.add(layer.points);
       }
@@ -182,7 +182,7 @@ export class Particles {
     renderer.render(this.scene, camera);
   }
 
-  private layer(kind: ParticleKind): Layer {
+  private layer(kind: ParticleKind, caves: boolean): Layer {
     const seeds = new Float32Array(kind.count * 4);
     for (let i = 0; i < seeds.length; i++) seeds[i] = Math.random();
     const geometry = new THREE.BufferGeometry();
@@ -190,6 +190,7 @@ export class Particles {
     geometry.setAttribute('seed', new THREE.BufferAttribute(seeds, 4));
     const indoorBox = kind.name === 'dust' || kind.name === 'sparkle';
     const material = new THREE.ShaderMaterial({
+      ...(caves ? { defines: { CAVE: '' } } : {}),
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
       transparent: true,
