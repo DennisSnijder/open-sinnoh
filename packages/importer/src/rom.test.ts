@@ -626,8 +626,23 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
     expect(effects.get('platinum:FIELD_EFFECT_CUT' as Id)).toEqual({ id: 'platinum:FIELD_EFFECT_CUT', name: 'CUT', model: 'platinum:MODEL_HIDEN_EFFECT_3', animations: { cut: { clip: 'cut', ticks: 45 } } });
     expect(effects.get('platinum:FIELD_EFFECT_ROCK_SMASH' as Id)).toEqual({ id: 'platinum:FIELD_EFFECT_ROCK_SMASH', name: 'ROCK_SMASH', model: 'platinum:MODEL_HIDEN_EFFECT_8', animations: { smash: { clip: 'smash', ticks: 45 } } });
     const models = reg<{ gltf: string; animations?: string[] }>('models');
-    expect(models.get('platinum:MODEL_HIDEN_EFFECT_3' as Id)!.animations).toBeUndefined();
-    expect(models.get('platinum:MODEL_HIDEN_EFFECT_8' as Id)!.animations).toEqual(['platinum:TEXANIM_HIDEN_EFFECT_8_lambert3']);
+    const animated = (m: number, ...names: string[]) => expect([...models.get(`platinum:MODEL_HIDEN_EFFECT_${m}` as Id)!.animations!].sort()).toEqual(names.map((n) => `platinum:TEXANIM_HIDEN_EFFECT_${m}_${n}`).sort());
+    animated(3, 'ha1_alpha', 'ha2_alpha', 'ha3_alpha', 'lambert2_alpha', 'lambert3_alpha', 'ha1_turn', 'ha2_turn', 'ha3_turn');
+    animated(8, 'hahen1_alpha', 'hahen2_alpha', 'hahen3_alpha', 'lambert3_alpha', 'hahen1_turn', 'hahen2_turn', 'hahen3_turn', 'lambert3');
+    // Every material fades (BMA0): the slash flickers out, the flash, the leaves and the rubble fade; leaves and rubble turn (BTA0).
+    const played = reg<{ kind: string; material: string; alpha: number[]; rotation: number[] }>('textureAnimations');
+    const anim = (name: string) => played.get(`platinum:TEXANIM_HIDEN_EFFECT_${name}` as Id)!;
+    for (const name of ['3_ha1', '3_lambert2', '3_lambert3', '8_hahen1', '8_lambert3']) {
+      const { kind, alpha } = anim(`${name}_alpha`);
+      expect([name, kind, alpha.length, alpha.at(-1)]).toEqual([name, 'alpha', 45, 0]);
+      expect(Math.max(...alpha)).toBe(31);
+    }
+    expect([anim('3_ha1_alpha').alpha[0], anim('3_lambert2_alpha').alpha[0]]).toEqual([0, 31]);
+    for (const name of ['3_ha1', '3_ha2', '3_ha3', '8_hahen1', '8_hahen2', '8_hahen3']) {
+      const { kind, rotation } = anim(`${name}_turn`);
+      expect([name, kind, rotation.length]).toEqual([name, 'scroll', 45]);
+      expect(new Set(rotation).size).toBeGreaterThan(5);
+    }
     const dust = reg<{ kind: string; texture: string; frames: { texture: string; ticks: number }[] }>('textureAnimations').get('platinum:TEXANIM_HIDEN_EFFECT_8_lambert3' as Id)!;
     expect(dust).toMatchObject({ kind: 'frames', texture: 'kemuri.1' });
     expect(dust.frames.map((f) => f.ticks)).toEqual([8, 9, 7, 8, 8, 5]);

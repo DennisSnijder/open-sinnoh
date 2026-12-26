@@ -648,7 +648,7 @@ export interface Model {
 /**
  * Texture animation keyed by texture name (frame swap / pattern) or material name (SRT scroll). 0.80.0: `alpha`, a
  * material's polygon alpha (0-31) by frame; it plays only while a map feature poses its prop (`FeaturesView.propPoses`), or with the clip of its
- * field effect (0.85.0).
+ * field effect (0.85.0). A field effect's `scroll` plays with its clip too, once (0.100.0).
  */
 export type TextureAnimation =
   | { id: Id; kind: 'frames'; texture: string; frames: { texture: string; ticks: number }[] }
@@ -661,6 +661,8 @@ export type TextureAnimation =
       /** Per-frame values (length = frames) or a constant. */
       translateS: number[] | number;
       translateT: number[] | number;
+      /** 0.100.0. How far the picture is turned about its middle by frame, in degrees clockwise (length = frames). */
+      rotation?: number[];
       /** 0.85.0. Where the texture stands while a map feature has stopped its prop (`FeaturesView.stoppedProps`). */
       stopped?: [number, number];
     }

@@ -240,7 +240,7 @@ class Field implements FieldRenderer {
         );
     // Animations no model lists apply by texture name everywhere (Platinum map frame swaps).
     this.materials = new Materials(assets, [...byId.values()].filter((a) => !owned.has(a.id)), log);
-    this.effects = new FieldEffects(this.scene, reg, assets, (id) => this.modelObject(id), log, (what) => this.failed(what));
+    this.effects = new FieldEffects(this.scene, reg, assets, (id) => this.modelObject(id, 'own', this.modelAnimations.get(id)?.filter((a) => a.kind === 'alpha')), log, (what) => this.failed(what));
     // A feature loads its props itself (MapPropManager_LoadOne): MapPropManager_Render2 leaves their colours alone,
     // outdoors too (the Great Marsh tram).
     this.featureModels = new FeatureModels(this.scene, (prop, zone) => this.loadProp(prop, this.area!, 'own', zone), (id) => this.modelObject(id), (what) => this.failed(what));
@@ -358,7 +358,7 @@ class Field implements FieldRenderer {
    * with Simple3D, which keeps their materials' own colours (signposts, field effects, the Distortion World's and
    * the gyms' pieces); `global`: a model in a billboard's place takes the area light's.
    */
-  async modelObject(modelId: Id, source: MaterialSource = 'own'): Promise<THREE.Object3D> {
+  async modelObject(modelId: Id, source: MaterialSource = 'own', fades: readonly TextureAnimation[] = []): Promise<THREE.Object3D> {
     const { scene } = await this.assets.model(need(this.reg.models, modelId, 'model').gltf);
     const root = scene.clone(true);
     root.updateMatrixWorld(true);
@@ -374,7 +374,7 @@ class Field implements FieldRenderer {
       const lit = lightMesh(src, geometry, world, template, view, source);
       if (lit) mesh.userData.lit = lit;
       mesh.geometry = geometry;
-      mesh.material = await this.materials.convert(src, undefined, 'color' in geometry.attributes);
+      mesh.material = await this.materials.convert(src, undefined, 'color' in geometry.attributes, fades);
       const glow = Materials.glow(src);
       if (glow) Object.assign(mesh.userData, { glow, said: true });
     }

@@ -18,7 +18,7 @@
  */
 import type { BillboardSprite, FieldEffect, Model, PropAnimation, TextureAnimation } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
-import { decodeTexture, encodePng, findPalette, findTexture, modelToGltf, readFrameSequence, readJointAnimations, readModels, readPatternAnimations, readTex0, type Tex0 } from '@opensinnoh/g3d';
+import { decodeTexture, encodePng, findPalette, findTexture, modelToGltf, readColorAnimations, readFrameSequence, readJointAnimations, readModels, readPatternAnimations, readSrtAnimations, readTex0, type Tex0 } from '@opensinnoh/g3d';
 
 const enc = new TextEncoder();
 
@@ -182,13 +182,13 @@ export function importFieldEffects(fldeff: Uint8Array[], assets: Map<string, Uin
 /**
  * The destroy-obstacle animations (decomp ov6_02248050.c, `/graphic/hiden_effect.narc`): Cut
  * (ov6_0224825C: model 3, animations 0–2) and Rock Smash (ov6_02248340: model 8, animations 4–7), 45
- * frames, played once. Converted: the BCA0 joint animation (a glTF clip named after the use) and the
- * Rock Smash dust BTP0 pattern (the model's own `frames` texture animation, played on the same tick).
- * Not converted: the BMA0 material animations (1, 5) and the BTA0 texture SRTs (2, 7), which rotate.
+ * frames, played once: the BCA0 joint animation (a glTF clip named after the use) and, as the model's own texture
+ * animations on the same tick, the BMA0's polygon alpha (the slashes, the flash, the leaves and the rubble fade; its
+ * colours are the materials' own), the BTA0 (leaves and rubble turn) and Rock Smash's dust pattern (BTP0).
  */
-const OBSTACLE_EFFECTS: { name: string; model: number; joint: number; use: string; pattern?: number }[] = [
-  { name: 'CUT', model: 3, joint: 0, use: 'cut' },
-  { name: 'ROCK_SMASH', model: 8, joint: 4, use: 'smash', pattern: 6 },
+const OBSTACLE_EFFECTS: { name: string; model: number; joint: number; colour: number; srt: number; use: string; pattern?: number }[] = [
+  { name: 'CUT', model: 3, joint: 0, colour: 1, srt: 2, use: 'cut' },
+  { name: 'ROCK_SMASH', model: 8, joint: 4, colour: 5, srt: 7, use: 'smash', pattern: 6 },
 ];
 
 export function importObstacleEffects(hiden: Uint8Array[], assets: Map<string, Uint8Array>, warn: (w: string) => void): FieldEffectAssets {
@@ -208,29 +208,40 @@ export function importObstacleEffects(hiden: Uint8Array[], assets: Map<string, U
     if (!joint || more.length) throw new Error(`hiden_effect ${e.joint}: expected one joint animation`);
     const res = modelToGltf(model, { embed: tex0, animations: [{ clip: e.use, animation: joint }] });
     res.warnings.forEach(warn);
-    warn('hiden_effect material (BMA0) and rotating texture SRT (BTA0) animations not converted');
     const dir = `models/hiden_effect/${e.model}`;
     for (const [file, png] of res.images) assets.set(`${dir}/${file}`, png);
     assets.set(`${dir}/model.gltf`, enc.encode(JSON.stringify(res.gltf)));
     const modelId = `platinum:MODEL_HIDEN_EFFECT_${e.model}` as Id;
     const record: Model = { id: modelId, gltf: `platinum:${dir}/model.gltf` };
+    const animate = (material: string, kind: string, anim: (id: Id) => TextureAnimation) => {
+      const id = `platinum:TEXANIM_HIDEN_EFFECT_${e.model}_${material.replace(/[^A-Za-z0-9_.-]/g, '_')}${kind}` as Id;
+      out.textureAnimations.push(anim(id));
+      (record.animations ??= []).push(id);
+    };
+    const timed = <A extends { frames: number }>(m: number, animations: A[]): A => {
+      if (animations.length !== 1 || animations[0]!.frames !== joint.frames) throw new Error(`hiden_effect ${m}: expected one animation of ${joint.frames} frames`);
+      return animations[0]!;
+    };
+    for (const { material, alpha } of timed(e.colour, readColorAnimations(member(e.colour))).materials)
+      animate(material, '_alpha', (id) => ({ id, kind: 'alpha', material, alpha: typeof alpha === 'number' ? Array.from({ length: joint.frames }, () => alpha) : alpha }));
+    for (const m of timed(e.srt, readSrtAnimations(member(e.srt))).materials) {
+      if (m.scaleS !== 1 || m.scaleT !== 1 || !m.rotationFrames) throw new Error(`hiden_effect ${e.srt}: ${m.material} scales or does not turn`);
+      const rotation = m.rotationFrames.map(([sin, cos]) => (Math.atan2(sin, cos) * 180) / Math.PI);
+      animate(m.material, '_turn', (id) => ({ id, kind: 'scroll', material: m.material, frames: joint.frames, translateS: m.translateS, translateT: m.translateT, rotation }));
+    }
     if (e.pattern !== undefined) {
       const listed: string[] = [];
-      for (const a of readPatternAnimations(member(e.pattern))) {
-        if (a.frames !== joint.frames) throw new Error(`hiden_effect ${e.pattern}: ${a.frames} frames, the joint animation has ${joint.frames}`);
-        for (const m of a.materials) {
-          const mat = model.materials.find((x) => x.name === m.material);
-          if (!mat?.texture || !mat.palette) throw new Error(`hiden_effect ${e.pattern}: pattern material ${m.material} has no textured material in model ${e.model}`);
-          const frames = m.keys.map((key, k) => {
-            const name = `${mat.texture}~${k}`;
-            assets.set(`${dir}/${name}__${mat.palette}.png`, pair(tex0, key.texture, key.palette));
-            listed.push(`${name}__${mat.palette}`);
-            return { texture: name, ticks: (m.keys[k + 1]?.frame ?? a.frames) - key.frame };
-          });
-          const id = `platinum:TEXANIM_HIDEN_EFFECT_${e.model}_${m.material.replace(/[^A-Za-z0-9_.-]/g, '_')}` as Id;
-          out.textureAnimations.push({ id, kind: 'frames', texture: mat.texture, frames });
-          (record.animations ??= []).push(id);
-        }
+      const a = timed(e.pattern, readPatternAnimations(member(e.pattern)));
+      for (const m of a.materials) {
+        const mat = model.materials.find((x) => x.name === m.material);
+        if (!mat?.texture || !mat.palette) throw new Error(`hiden_effect ${e.pattern}: pattern material ${m.material} has no textured material in model ${e.model}`);
+        const frames = m.keys.map((key, k) => {
+          const name = `${mat.texture}~${k}`;
+          assets.set(`${dir}/${name}__${mat.palette}.png`, pair(tex0, key.texture, key.palette));
+          listed.push(`${name}__${mat.palette}`);
+          return { texture: name, ticks: (m.keys[k + 1]?.frame ?? a.frames) - key.frame };
+        });
+        animate(m.material, '', (id) => ({ id, kind: 'frames', texture: mat.texture!, frames }));
       }
       assets.set(`${dir}/index.json`, enc.encode(JSON.stringify(listed.sort())));
     }
