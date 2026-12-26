@@ -1456,7 +1456,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   standby lottery checks one share twice).
 - **The slot screen** is one composition: the moonlit field above, the machine below, Clefairy and the ball on the
   cabinet's top edge. Touch is ours: a reel's column stops it and the help bar's three parts bet, spin and quit. Lamp and
-  moon fades are alpha blends of separately imported lit or recoloured cells. Where the whole of it would be under 1.5 px a dot (a phone held sideways) the plain sky is left out and the moon and the
+  moon fades are alpha blends of separately imported lit or recoloured cells. Where the whole of it would be under 1.5 px a dot (a phone held sideways) the plain sky is left out and the moon, beside Clefairy, and the
   counters come down (`slots-layout.ts`). It does not turn as the pairs do: the reels are stopped by what Clefairy, the
   ball and the moon show.
 - **The Villa's furniture** is a map feature built from its flags on each map load (props, player collision, a talk

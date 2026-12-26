@@ -26,8 +26,8 @@ import './slots.css';
 import { S } from '../strings/index.ts';
 
 type Img = HTMLImageElement;
-/** The field's rows with the moon, and the row its mountains start at: the sky between is plain. */
-const SKY = { moon: 64, mountains: 98 };
+/** The field's rows with the moon, and the row its mountains start at: the sky between is plain. `beside`: how far left the moon stands where it comes down, clear of Clefairy. */
+const SKY = { moon: 64, mountains: 98, beside: 48 };
 /** The reels' centres (ov101_021D59AC: 40 + 28 + 60 · reel). */
 const REEL_X = [68, 128, 188];
 /** The touch targets, in composition px: the reel columns and the help bar's three parts. */
@@ -135,16 +135,20 @@ class SlotsScene {
   private field(name: string, alpha = 1): boolean {
     const { g, top } = this;
     const cut = Math.min(top, SKY.mountains - SKY.moon);
-    let drawn = false;
-    for (const [y, end, offset] of [[top, top + SKY.moon, top], [top + SKY.moon, H, top - cut]] as const) {
+    const rows = (y: number, end: number, offset: number, x: number) => {
       g.save();
       g.beginPath();
       g.rect(0, y, W, end - y);
       g.clip();
-      drawn = this.cell('slots/field', name, 0, offset, { alpha });
+      const drawn = this.cell('slots/field', name, x, offset, { alpha });
       g.restore();
-    }
-    return drawn;
+      return drawn;
+    };
+    if (!top) return rows(0, H, 0, 0);
+    // The moon's rows go round: the sky beside it is plain.
+    rows(top, top + SKY.moon, top, -SKY.beside);
+    rows(top, top + SKY.moon, top, W - SKY.beside);
+    return rows(top + SKY.moon, H, top - cut, 0);
   }
 
   draw(ctx: DrawContext, v: SlotsView): void {
