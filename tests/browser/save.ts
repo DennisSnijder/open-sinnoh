@@ -59,6 +59,8 @@ export async function saveSlot(page: Page): Promise<void> {
           tx.objectStore('saves').delete('suspend');
           tx.oncomplete = () => {
             db.close();
+            // The place an earlier page left (suspend.ts `leave`): CONTINUE is this save.
+            localStorage.removeItem('opensinnoh:suspend-left:suspend');
             resolve();
           };
           tx.onerror = () => reject(tx.error);
