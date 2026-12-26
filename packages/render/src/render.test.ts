@@ -365,6 +365,15 @@ it('draws billboards opaque, so their pixels carry their own polygon ID to edge 
   expect((shader.uniforms.uFieldId!.value as THREE.Vector4).w).toBe(1);
 });
 
+it('gives a sprite, a reflection and an emote a program of their own, whichever is drawn first', async () => {
+  const { billboardMaterial, reflectionMaterial } = await import('./billboard.ts');
+  const { fieldOutputs } = await import('./composite.ts');
+  const map = new THREE.Texture();
+  const materials = [billboardMaterial(map).material, reflectionMaterial(map).material, new THREE.SpriteMaterial({ map, alphaTest: 0.5, depthTest: false })];
+  const keys = materials.map((m) => fieldOutputs(m, { polygonId: 0, fog: true, actor: true }).customProgramCacheKey());
+  expect(new Set(keys).size).toBe(3);
+});
+
 it('cuts away only map and prop pixels, and only while the angled camera places the hole', async () => {
   const { fieldOutputs } = await import('./composite.ts');
   const { CUTAWAY, placeCutaway } = await import('./cutaway.ts');

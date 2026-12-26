@@ -345,6 +345,7 @@ export class EnhancedPipeline {
     u.uSat!.value = g.saturation;
     u.uContrast!.value = g.contrast;
     u.uExposure!.value = g.exposure;
+    u.uCalm!.value = g.calm;
     u.uVignette!.value = g.vignette;
     (u.uSunset!.value as THREE.Vector3).set(...g.sunset);
     u.uSunsetAmt!.value = g.sunsetAmount;
