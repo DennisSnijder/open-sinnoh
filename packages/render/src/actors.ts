@@ -5,7 +5,7 @@ import { TILE, type ActorView, type FieldView, type MapGrid, type Vec3 } from '@
 import { disposeGeometries, disposeTree, type AssetCache } from './assets.ts';
 import { meshesOf } from './lit.ts';
 import type { CutawaySprite } from './cutaway.ts';
-import { billboardMaterial, feetOnGround, type Footing, footings, reflectionMaterial, slopeDepthLift } from './billboard.ts';
+import { billboardMaterial, feetOnGround, type Footing, footings, reflectionMaterial, slopeDepthLift, type Upright, uprightAt } from './billboard.ts';
 import { DEG } from './camera.ts';
 import { ceilingsFor, type Ceiling } from './ceilings.ts';
 import { fieldOutputs } from './composite.ts';
@@ -174,8 +174,9 @@ interface BillboardActor {
   anchorZ: { value: number };
   /** Where the depth plane's anchor moves on a slope under the angled camera (billboard.ts slopeDepthLift). */
   depthLift: { value: THREE.Vector3 };
-  /** 1: the quad's own depth (a turned sprite on a Distortion World wall or ceiling; billboard.ts). */
+  /** 1: a turned sprite on a Distortion World wall or ceiling, `upright` (billboard.ts). */
   plain: { value: number };
+  upright: { value: Upright };
   paletteDarkness: { value: number };
   ceilingY: { value: number };
   ceilingMin: { value: THREE.Vector3 };
@@ -442,7 +443,7 @@ export class Actors {
       void this.field.assets.texture(record.atlas).then((atlas) => {
         const texture = atlas.clone();
         texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
-        const { material, anchorZ, depthLift, plain, paletteDarkness, ceilingY, ceilingMin, ceilingMax } = billboardMaterial(texture);
+        const { material, anchorZ, depthLift, plain, upright, paletteDarkness, ceilingY, ceilingMin, ceilingMax } = billboardMaterial(texture);
         const object = new THREE.Sprite(fieldOutputs(material, { polygonId: 0, fog: true, actor: true }));
         object.center.set(0.5, 0);
         const shadow = new THREE.Group();
@@ -455,7 +456,7 @@ export class Actors {
         // Before the translucent map polygons (water drawn over it).
         reflection.renderOrder = -1;
         this.field.scene.add(object, shadow, reflection);
-        done({ kind: 'billboard', sprite: v.sprite, record, object, texture, frame: 0, anchorZ, depthLift, plain, paletteDarkness, ceilingY, ceilingMin, ceilingMax, shadow, reflection });
+        done({ kind: 'billboard', sprite: v.sprite, record, object, texture, frame: 0, anchorZ, depthLift, plain, upright, paletteDarkness, ceilingY, ceilingMin, ceilingMax, shadow, reflection });
       }, this.field.failed(`sprite ${v.sprite}`));
     } else {
       void (async () => {
@@ -595,8 +596,9 @@ export class Actors {
     a.paletteDarkness.value = v.paletteDarkness ?? 0;
     a.object.material.color.copy(this.field.billboardColor);
     a.reflection.material.color.copy(this.field.billboardColor);
-    // A turned sprite stands on a wall or the ceiling: no upright plane is behind it, so it keeps the quad's depth.
+    // A turned sprite stands on a wall or the ceiling: no upright plane is behind it, and that surface never hides it.
     a.plain.value = ((roll % 360) + 360) % 360 === 0 ? 0 : 1;
+    if (a.plain.value) uprightAt(roll, p, a.upright.value);
     // The sprite sinks into mud and deep snow (ActorView.sink); its shadow and reflection stay on the ground.
     const feet = p.clone().add(jump).add(new THREE.Vector3(0, air - (v.sink ?? 0), BILLBOARD_ANCHOR_Z));
     placeBillboard(a.object, feet, a.record.frameSize);

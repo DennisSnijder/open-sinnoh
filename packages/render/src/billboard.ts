@@ -42,6 +42,46 @@ export function billboardDepth(view: THREE.Vector3, anchor: THREE.Vector3, viewM
   return (clip.z / clip.w) * 0.5 + 0.5;
 }
 
+/** A surface off the floor that a sprite stands on: its outward unit normal and its distance along it (world). */
+export type Upright = { normal: THREE.Vector3; at: number };
+
+/** The most a sprite on a wall or the ceiling comes forward (view units): its frame. */
+const UPRIGHT_REACH = 32;
+/** How far off the surface it is drawn at least (world units): the walls stand on the tile's edge, give or take a little. */
+const UPRIGHT_GAP = 2;
+
+/**
+ * The Distortion World surface under a sprite turned by `roll` degrees at `p` (its object's position): the west wall
+ * (90), the east wall (270), half a tile to that side, or the ceiling, two tiles up. In a jump between them, the nearest.
+ */
+export function uprightAt(roll: number, p: THREE.Vector3, out: Upright): void {
+  const turn = ((roll % 360) + 360) % 360;
+  if (Math.abs(turn - 180) < 45) {
+    out.normal.set(0, -1, 0);
+    out.at = -(p.y + 32) + UPRIGHT_GAP;
+  } else if (turn < 180) {
+    out.normal.set(1, 0, 0);
+    out.at = p.x - 8 + UPRIGHT_GAP;
+  } else {
+    out.normal.set(-1, 0, 0);
+    out.at = -(p.x + 8) + UPRIGHT_GAP;
+  }
+}
+
+/**
+ * The view depth (z, negative ahead) of a fragment at `view` of a sprite on `upright`: the quad's own, but where the
+ * quad runs into the surface, the surface's (no more than `UPRIGHT_REACH` nearer), so the surface a character stands on
+ * never hides it. Mirrors the shader in `billboardMaterial`; exported for tests.
+ */
+export function uprightDepth(view: THREE.Vector3, upright: Upright, viewMatrix: THREE.Matrix4, orthographic: boolean): number {
+  const origin = orthographic ? view.clone().setZ(0) : new THREE.Vector3();
+  const dir = orthographic ? new THREE.Vector3(0, 0, -1) : view.clone();
+  const n = upright.normal.clone().transformDirection(viewMatrix);
+  const c = n.dot(upright.normal.clone().multiplyScalar(upright.at).applyMatrix4(viewMatrix));
+  if (n.dot(view) >= c || n.dot(dir) >= 0) return view.z;
+  return Math.min(origin.z + (dir.z * (c - n.dot(origin))) / n.dot(dir), view.z + UPRIGHT_REACH);
+}
+
 /** How far toward the camera (world units, along the ground) `slopeDepthLift` follows the ground. */
 const SLOPE_REACH = 96;
 /** The ground's sample spacing for `slopeDepthLift`, and the most a sample may rise or fall past the last one. */
@@ -81,17 +121,18 @@ export function slopeDepthLift(anchor: THREE.Vector3, toCamera: THREE.Vector3, s
 
 /**
  * A sprite material whose fragments take the billboard depth (`billboardDepth`: the sprite's position is the anchor,
- * `anchorZ.value` its z, `depthLift.value` a world offset of the lean plane's anchor: `slopeDepthLift`), or, with `plain.value` 1, the quad's own depth (a character on a Distortion World wall or
- * ceiling, where no upright plane stands behind it).
+ * `anchorZ.value` its z, `depthLift.value` a world offset of the lean plane's anchor: `slopeDepthLift`), or, with `plain.value` 1, that
+ * of a sprite on a Distortion World wall or ceiling (`uprightDepth`, on `upright`), where no upright plane stands behind it.
  * The material colour is the billboard's lit colour (lighting.ts billboardLight), modulating the texture.
  * It is opaque (alpha-tested, not blended), like the DS quad (alpha 31): its pixels write their own
  * polygon ID to the field target, so edge marking outlines the sprite and never draws the edges of
  * the geometry behind it across the sprite.
  */
-export function billboardMaterial(map: THREE.Texture): { material: THREE.SpriteMaterial; anchorZ: { value: number }; depthLift: { value: THREE.Vector3 }; plain: { value: number }; paletteDarkness: { value: number }; ceilingY: { value: number }; ceilingMin: { value: THREE.Vector3 }; ceilingMax: { value: THREE.Vector3 } } {
+export function billboardMaterial(map: THREE.Texture): { material: THREE.SpriteMaterial; anchorZ: { value: number }; depthLift: { value: THREE.Vector3 }; plain: { value: number }; upright: { value: Upright }; paletteDarkness: { value: number }; ceilingY: { value: number }; ceilingMin: { value: THREE.Vector3 }; ceilingMax: { value: THREE.Vector3 } } {
   const anchorZ = { value: 0 };
   const depthLift = { value: new THREE.Vector3() };
   const plain = { value: 0 };
+  const upright = { value: { normal: new THREE.Vector3(1, 0, 0), at: 0 } };
   const paletteDarkness = { value: 0 };
   const ceilingY = { value: 1e9 };
   const ceilingMin = { value: new THREE.Vector3(-1e9, -1e9, -1e9) };
@@ -101,6 +142,7 @@ export function billboardMaterial(map: THREE.Texture): { material: THREE.SpriteM
     shader.uniforms.uAnchorZ = anchorZ;
     shader.uniforms.uDepthLift = depthLift;
     shader.uniforms.uPlain = plain;
+    shader.uniforms.uUpright = upright;
     shader.uniforms.uPaletteDarkness = paletteDarkness;
     shader.uniforms.uCeilingY = ceilingY;
     shader.uniforms.uCeilingMin = ceilingMin;
@@ -115,7 +157,7 @@ export function billboardMaterial(map: THREE.Texture): { material: THREE.SpriteM
         vec3 base = floor(sampledDiffuseColor.rgb * 31.0 + 0.5);
         sampledDiffuseColor.rgb = floor(base * (16.0 - uPaletteDarkness) / 16.0) / 31.0;
       }
-      diffuseColor *= sampledDiffuseColor;`).replace('void main() {', 'uniform float uPaletteDarkness;\nuniform mat4 projectionMatrix;\nuniform float uAnchorZ;\nuniform float uPlain;\nuniform float uCeilingY;\nuniform vec3 uCeilingMin;\nuniform vec3 uCeilingMax;\nvarying vec3 vBillboardView;\nvarying vec3 vAnchorView;\nvoid main() {').replace(
+      diffuseColor *= sampledDiffuseColor;`).replace('void main() {', 'uniform float uPaletteDarkness;\nuniform mat4 projectionMatrix;\nuniform float uAnchorZ;\nuniform float uPlain;\nstruct Upright { vec3 normal; float at; };\nuniform Upright uUpright;\nuniform float uCeilingY;\nuniform vec3 uCeilingMin;\nuniform vec3 uCeilingMax;\nvarying vec3 vBillboardView;\nvarying vec3 vAnchorView;\nvoid main() {').replace(
       '#include <alphatest_fragment>',
       `#include <alphatest_fragment>
 	vec3 rayO = isOrthographic ? vBillboardView : vec3( 0.0 );
@@ -141,11 +183,18 @@ export function billboardMaterial(map: THREE.Texture): { material: THREE.SpriteM
 			hit = rayO + rayD * ( ( ceilingC - dot( up, rayO ) ) / dot( up, rayD ) );
 		}
 	}
+	if ( uPlain > 0.5 ) {
+		hit = vBillboardView;
+		vec3 n = ( viewMatrix * vec4( uUpright.normal, 0.0 ) ).xyz;
+		float c = dot( n, ( viewMatrix * vec4( uUpright.normal * uUpright.at, 1.0 ) ).xyz );
+		vec3 o = isOrthographic ? vec3( hit.xy, 0.0 ) : vec3( 0.0 );
+		if ( dot( n, hit ) < c && dot( n, rayD ) < 0.0 ) hit.z = min( o.z + rayD.z * ( c - dot( n, o ) ) / dot( n, rayD ), hit.z + ${UPRIGHT_REACH.toFixed(1)} );
+	}
 	vec4 hitClip = projectionMatrix * vec4( hit, 1.0 );
-	gl_FragDepth = uPlain > 0.5 ? gl_FragCoord.z : ( hitClip.z / hitClip.w ) * 0.5 + 0.5;`,
+	gl_FragDepth = ( hitClip.z / hitClip.w ) * 0.5 + 0.5;`,
     );
   };
-  return { material, anchorZ, depthLift, plain, paletteDarkness, ceilingY, ceilingMin, ceilingMax };
+  return { material, anchorZ, depthLift, plain, upright, paletteDarkness, ceilingY, ceilingMin, ceilingMax };
 }
 
 /**

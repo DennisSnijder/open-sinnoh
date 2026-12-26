@@ -3,7 +3,7 @@ import type { Id } from '@opensinnoh/core';
 import type { BillboardSprite, EffectView, Facing, FieldEffect, Registries, StubLog, TextureAnimation, Vec3 } from '@opensinnoh/contracts';
 import type { AssetCache } from './assets.ts';
 import { disposeGeometries, splitRef } from './assets.ts';
-import { billboardMaterial } from './billboard.ts';
+import { billboardMaterial, type Upright, uprightAt } from './billboard.ts';
 import { fieldOutputs, type FieldOutput } from './composite.ts';
 import { Materials } from './materials.ts';
 
@@ -54,7 +54,8 @@ const YAW: Record<Facing, number> = { up: 180, down: 0, left: 270, right: 90 };
 /** Footprints and tracks: opaque for 16 ticks, then alpha −2 (of 31) per tick (ov5_021F1CC8.c). */
 const FADES = /^(FOOTPRINT|TRACK)_/;
 const MOUNDS = /^DISGUISE_MOUND_/;
-const OFF_FLOOR = /^LANDING_DUST_/;
+/** The dust on a wall or the ceiling, and how the player there is turned (degrees). */
+const OFF_FLOOR: Record<string, number> = { LANDING_DUST_WEST_WALL: 90, LANDING_DUST_EAST_WALL: 270, LANDING_DUST_CEILING: 180 };
 /** Surf blob bob (surf_mount_renderer.c): 1 → 4 units and back at 0.25 per tick; drawn at y + bob − 1. */
 export function surfBob(tick: number): number {
   const t = tick % 24;
@@ -82,7 +83,7 @@ interface Instance {
   effect: FieldEffect;
   object: THREE.Object3D;
   /** Billboard: its texture and record. */
-  sprite?: { record: BillboardSprite; texture: THREE.Texture; anchorZ: { value: number } };
+  sprite?: { record: BillboardSprite; texture: THREE.Texture; anchorZ: { value: number }; upright: { value: Upright } };
   /** Model: per-instance materials (fades, patterns), the pattern frames, and the lift to the ground. */
   materials: THREE.MeshBasicMaterial[];
   pattern?: { frames: { texture: THREE.Texture; ticks: number }[]; total: number; materials: THREE.MeshBasicMaterial[] };
@@ -178,13 +179,13 @@ export class FieldEffects {
     if (!record || !('atlas' in record)) throw new Error(`render: effect sprite ${spriteId} is not a billboard`);
     const texture = (await this.assets.texture(record.atlas)).clone();
     texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
-    const { material, anchorZ, plain } = billboardMaterial(texture);
-    // On a wall or the ceiling no upright plane is behind it, as for the player's turned sprite (actors.ts).
-    if (OFF_FLOOR.test(effect.name)) plain.value = 1;
+    const { material, anchorZ, plain, upright } = billboardMaterial(texture);
+    // On a wall or the ceiling it is drawn as the player's turned sprite (actors.ts).
+    if (effect.name in OFF_FLOOR) plain.value = 1;
     const object = new THREE.Sprite(fieldOutputs(material, { polygonId: 0, fog: true }));
     object.center.set(0.5, 0);
     object.scale.set(record.frameSize, record.frameSize, 1);
-    return { effect, object, sprite: { record, texture, anchorZ }, materials: [], fades: [], lift: 0 };
+    return { effect, object, sprite: { record, texture, anchorZ, upright }, materials: [], fades: [], lift: 0 };
   }
 
   private async modelInstance(effect: FieldEffect, modelId: Id): Promise<Instance> {
@@ -266,6 +267,10 @@ export class FieldEffects {
   private place(inst: Instance, e: EffectView, alpha: number, camera: THREE.Camera): void {
     const name = inst.effect.name;
     const p = lerp(e.prev, e.cur, alpha);
+    if (inst.sprite && name in OFF_FLOOR) {
+      uprightAt(OFF_FLOOR[name]!, p, inst.sprite.upright.value);
+      inst.sprite.upright.value.at += 1; // in front of the player's sprite, as on the DS (17 units south, not 6)
+    }
     const offset = OFFSETS.find(([re]) => re.test(name))?.[1];
     if (offset && !e.rotation) p.add(new THREE.Vector3(...offset));
     const use = e.anim ?? Object.keys(inst.effect.animations ?? {})[0];
