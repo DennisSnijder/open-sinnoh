@@ -4,6 +4,8 @@
  * up and down its rows go on the other way up (`carry`), so it meets itself without an edge. What the DS shows is never
  * touched: the art's own pixels stay where they are.
  */
+import type { AnimParticle } from '@opensinnoh/contracts';
+
 /**
  * The rows a background has, `top` to `bottom` (of its layer; it may reach a little above 0), and how many of its first
  * and last ones go on above and below it, to and fro (0: nothing is there).
@@ -203,3 +205,15 @@ function rays(map: HTMLCanvasElement, [cx, cy]: readonly [number, number], [x0, 
 
 /** The waves loaded into BG2 (Surf, Muddy Water): the crest of the player's is at the picture's top, the foe's at its bottom; the water goes on from the other end. */
 export const waveRows = (cell: number): ArtRows => (cell === 1 ? { top: 0, bottom: 256, up: 128, down: 0 } : { top: 0, bottom: 256, up: 0, down: 128 });
+
+/**
+ * A veil over the whole DS screen (sand, haze, fog, a strong wind: one picture of clouds stretched over it) goes on past
+ * its edges: the same quad with its picture repeated on every side, which is how these pictures are drawn.
+ */
+export function veil(p: AnimParticle): AnimParticle {
+  const [a, b, c, d, e, f] = p.m;
+  const u = Math.hypot(a, b);
+  const v = Math.hypot(c, d);
+  if (p.tile[0] !== 1 || p.tile[1] !== 1 || Math.max(u, v) < 512 || Math.min(u, v) < 192) return p;
+  return { ...p, tile: [3, 3], m: [3 * a, 3 * b, 3 * c, 3 * d, e - a - c, f - b - d] };
+}
