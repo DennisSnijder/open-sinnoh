@@ -457,14 +457,13 @@ export class BattleScene {
     for (const b of drawOrder('player', battlers)) this.drawBattler(b, battlerTransform(view.anim, b.battler), undefined, -bob(b));
     if (view.anim?.bgMon?.front) this.drawBgMon(view.anim.bgMon);
     // The terrain's particles as the scene opens; the send-out effect's (a capsule's seals or the ball's burst), like an animation's.
-    // Kept to the scene: seals at the capsule's rim reach past its bottom edge, where the phone layout has no frame.
+    // Filling the view they spread over all of the picture, down to where it ends; in the window, over the DS's screen.
     const opening = view.opening?.particles ?? [];
     const sendOut = view.sendOut ?? [];
     if (opening.length || sendOut.length) {
       ctx.save();
       ctx.beginPath();
-      if (!this.stage) ctx.rect(this.origin.x, this.origin.y, SCENE.width * this.scale, SCENE.height * this.scale);
-      else ctx.rect(0, 0, canvas.width, this.stage.deck.y);
+      ctx.rect(0, 0, canvas.width, this.stage ? this.stage.deck.y : this.origin.y + (this.panel ? SCENE.height : BACKDROP_ROWS) * this.scale);
       ctx.clip();
       this.particles.draw(ctx, opening, this.origin, this.scale, (_x, _y, { m: [, b, , d, , f] }) => ({ x: 0, y: this.stage?.rise(f + Math.max(0, b, d, b + d)) ?? 0 }));
       this.particles.draw(ctx, sendOut, this.origin, this.scale, (x, y) => this.shift(x, y));
@@ -713,11 +712,12 @@ export class BattleScene {
     const mapW = img.width;
     for (let x = ox - Math.ceil(ox / (mapW * kx)) * mapW * kx; x < canvas.width; x += mapW * kx) {
       ctx.drawImage(img, 0, 0, mapW, SCENE.height, x, oy, mapW * kx, SCENE.height * ky);
-      // Above the scene the sky goes on: the art's rows again, the other way up, so it meets itself without an edge.
-      if (oy > 0) {
+      // Above the scene the sky goes on to the view's top: the art's rows again, every other time the other way up, so
+      // it meets itself without an edge.
+      for (let y = oy, flip = true; y > 0; y -= BACKDROP_ROWS * ky, flip = !flip) {
         ctx.save();
-        ctx.scale(1, -1);
-        ctx.drawImage(img, 0, 0, mapW, BACKDROP_ROWS, x, -oy, mapW * kx, BACKDROP_ROWS * ky);
+        if (flip) ctx.scale(1, -1);
+        ctx.drawImage(img, 0, 0, mapW, BACKDROP_ROWS, x, flip ? -y : y - BACKDROP_ROWS * ky, mapW * kx, BACKDROP_ROWS * ky);
         ctx.restore();
       }
     }
