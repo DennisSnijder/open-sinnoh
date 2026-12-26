@@ -32,7 +32,6 @@ uniform float uNear;
 uniform float uFar;
 uniform float uNight;
 uniform bool uWindow;
-uniform bool uCrystal;
 uniform float uAdds;
 varying vec2 vUv;
 varying float vDepth;
@@ -50,7 +49,11 @@ void main() {
     return;
   }
   float lit = smoothstep(0.6, 0.95, bright);
-  gl_FragColor = vec4((uCrystal ? t.rgb : mix(t.rgb, t.rgb * vec3(1.0, 0.78, 0.48), 0.5)) * lit * uAdds * uNight, 0.0);
+#ifdef CRYSTAL
+  gl_FragColor = vec4(t.rgb * lit * uAdds * uNight, 0.0);
+#else
+  gl_FragColor = vec4(mix(t.rgb, t.rgb * vec3(1.0, 0.78, 0.48), 0.5) * lit * uAdds * uNight, 0.0);
+#endif
 }`;
 
 const vec = (v: readonly number[]) => `vec${v.length}(${v.map((x) => x.toFixed(3)).join(', ')})`;
@@ -79,7 +82,6 @@ export class LampGlows {
       uFar: { value: 1000 },
       uNight: { value: 0 },
       uWindow: { value: false },
-      uCrystal: { value: false },
       uAdds: { value: 0 },
     },
   });
@@ -124,7 +126,7 @@ export class LampGlows {
       if (this.proxies.has(mesh) || (cave && cave !== 'crystal')) continue;
       const material = this.base.clone();
       material.uniforms.uWindow!.value = (mesh.userData.glow as GlowKind) === 'window';
-      material.uniforms.uCrystal!.value = !!cave;
+      if (cave) material.defines = { ...material.defines, CRYSTAL: '' };
       material.uniforms.uAdds!.value = cave ? ADDS.crystal : mesh.userData.said && !mesh.userData.lit ? ADDS.bright : ADDS.lit;
       const proxy = new THREE.Mesh(mesh.geometry, material);
       proxy.matrixAutoUpdate = false;

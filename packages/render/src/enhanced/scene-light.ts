@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
-import { HEIGHT_AT, SPAN } from './lamp-light.ts';
+import { heightAt, SPAN } from './lamp-light.ts';
 import { GLINT_SHEET, noiseTexture } from './noise.ts';
 import { ACTOR_MARK, WATER_STEP } from '../composite.ts';
 import { BED_DEPTH } from '../water.ts';
@@ -38,7 +38,9 @@ uniform int uK;
 uniform float uTime;
 uniform float uWet;
 uniform vec3 uSky;
+#ifdef CAVE
 uniform float uCave;
+#endif
 
 float linearDepth(float d) { return uPersp ? uNear * uFar / (uFar - d * (uFar - uNear)) : uNear + d * (uFar - uNear); }
 vec3 worldAt(vec2 pixel, float d) {
@@ -71,10 +73,11 @@ uniform vec3 uTarget;
 uniform float uLamps;
 uniform sampler2D tLamps;
 uniform vec3 uLampMiddle;
+#ifdef CAVE
 uniform vec3 uTorch;
 uniform vec3 uActor;
 uniform highp sampler2D tHeights;
-${HEIGHT_AT}
+${heightAt('uLampMiddle')}
 
 /** The light the player carries through a cave, on a place that faces n (people are cards: lit whole): round, soft, stopped by rock. */
 float torch(vec3 p, vec3 n, bool card) {
@@ -88,10 +91,11 @@ float torch(vec3 p, vec3 n, bool card) {
   vec3 from = p + n * 3.0;
   for (int i = 0; i < TORCH; i++) {
     vec3 q = mix(from, uTorch, (float(i) + 0.5) / float(TORCH));
-    open = min(open, 1.0 - smoothstep(0.0, 18.0, heightAt(tHeights, uLampMiddle, q.xz) - q.y));
+    open = min(open, 1.0 - smoothstep(0.0, 18.0, heightAt(q.xz) - q.y));
   }
   return light * mix(${CAVE.behind.toFixed(2)}, 1.0, open);
 }
+#endif
 
 /** Contact shade by unsharp-masking the depth (Luft et al. 2006): pairs of opposite places cancel on a flat slope. */
 float occlusion(ivec2 pixel, float z) {
@@ -206,6 +210,7 @@ void main() {
     air *= uCanopy * near / float(SHAFT);
   }
 
+#ifdef CAVE
   if (uCave > 0.0) {
     bool actor = abs(texelFetch(tField, pixel, 0).b - ${ACTOR_MARK.toFixed(2)}) < 0.05;
     float lit = torch(vec3(art.x, floor(p.y) + 0.5, art.y), n, actor);
@@ -214,6 +219,7 @@ void main() {
     if (actor) cave *= mix(vec3(1.0), uActor, lit);
     light *= mix(vec3(1.0), cave, uCave);
   }
+#endif
 
   if (uLamps > 0.0) {
     // A wall takes the light of the ground before it, so it is dark where the lamp stands behind it.
@@ -224,8 +230,13 @@ void main() {
       float over = p.y - uLampMiddle.y - lamp.a / strength;
       vec2 edge = smoothstep(vec2(0.5), vec2(0.44), abs(at));
       // The DS's night light is blue: what a lamp lights shows the colour under it.
+#ifdef CAVE
+      // A cave's dark has no such colour: there the light is simply added.
       vec3 shine = lamp.rgb * uLamps * (1.0 - smoothstep(4.0, 30.0, over)) * edge.x * edge.y;
       light = mix(light * (1.0 + shine / vec3(0.62, 0.66, 1.0)), light + shine, uCave);
+#else
+      light *= 1.0 + lamp.rgb / vec3(0.62, 0.66, 1.0) * uLamps * (1.0 - smoothstep(4.0, 30.0, over)) * edge.x * edge.y;
+#endif
     }
   }
   int water = waterAt(pixel);
@@ -272,7 +283,9 @@ uniform vec3 uBeam;
 uniform float uWater;
 uniform vec3 uGlint;
 uniform float uTwinkle;
+#ifdef CAVE
 const vec3 CAVE_DARK = vec3(${CAVE.dark.join(', ')});
+#endif
 
 void main() {
   ivec2 pixel = ivec2(gl_FragCoord.xy);
@@ -280,7 +293,9 @@ void main() {
   float d = texelFetch(tDepth, pixel, 0).r;
   outColor = base;
   if (d >= 1.0) {
+#ifdef CAVE
     outColor.rgb *= mix(vec3(1.0), CAVE_DARK, uCave);
+#endif
     return;
   }
 
@@ -301,13 +316,19 @@ void main() {
   vec4 light = texelFetch(tLight, lo, 0);
   // The fog leaves base.a of a pixel (composite.ts clearAlpha): light behind it is hidden too.
   float clear = clamp(base.a, 0.0, 1.0);
+#ifdef CAVE
   // A cave's fog is as dark as the cave, and stays under white in the player's light.
   vec3 color = base.rgb * mix(mix(vec3(1.0), min(light.rgb, vec3(0.82)), uCave), light.rgb, clear);
+#else
+  vec3 color = base.rgb * mix(vec3(1.0), light.rgb, clear);
+#endif
   // Strong lamplight brings its own colour: a green lawn under a warm window turns to warm grey, not to neon.
   float glow = clamp(max(light.r, max(light.g, light.b)) - 1.0, 0.0, 1.0) * clear;
   color = mix(color, dot(base.rgb, vec3(0.299, 0.587, 0.114)) * light.rgb, 0.3 * glow);
+#ifdef CAVE
   // The white of the daylight painted before a way out stays white.
   if (uCave > 0.0) color = mix(color, vec3(max(color.r, max(color.g, color.b))), uCave * smoothstep(0.75, 0.95, min(base.r, min(base.g, base.b))));
+#endif
 
   int water = uWater > 0.0 ? waterAt(pixel) : 0;
   if (water > 0 || uWet > 0.0) {
@@ -433,13 +454,14 @@ export class SceneLightPass extends Pass {
   private readonly quad = new FullScreenQuad();
   private target: THREE.WebGLRenderTarget | null = null;
   private size = { width: 1, height: 1, dsPixel: 1 };
-  private options = { mirror: false, low: false };
+  private options = { mirror: false, low: false, caves: false };
 
   /** `mirror`: water mirrors; `low`: a phone's step counts and grain. */
-  configure(options: { mirror: boolean; low: boolean }): void {
-    if (this.target && options.mirror === this.options.mirror && options.low === this.options.low) return;
+  /** `caves`: the style has dark caves; the others' shaders are without them. */
+  configure(options: { mirror: boolean; low: boolean; caves: boolean }): void {
+    if (this.target && options.mirror === this.options.mirror && options.low === this.options.low && options.caves === this.options.caves) return;
     this.options = options;
-    const defines = { PAIRS: options.low ? 4 : 8, SHAFT: options.low ? 6 : 12, TORCH: options.low ? 8 : 16, ...(options.mirror ? { MIRROR: '' } : {}) };
+    const defines = { PAIRS: options.low ? 4 : 8, SHAFT: options.low ? 6 : 12, ...(options.mirror ? { MIRROR: '' } : {}), ...(options.caves ? { CAVE: '', TORCH: options.low ? 8 : 16 } : {}) };
     for (const m of [this.lightMaterial, this.applyMaterial]) {
       m.defines = { ...defines };
       m.needsUpdate = true;

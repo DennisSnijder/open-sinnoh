@@ -116,11 +116,10 @@ export const SPAN = 1280;
 const STRAY = 128;
 /** The heights' camera hangs this far over the target and looks as far under it. */
 const DEPTH = 512;
-/** GLSL: the built map's height at a place seen from above, from the heights' depth and the map's middle. */
-export const HEIGHT_AT = /* glsl */ `
-float heightAt(highp sampler2D heights, vec3 middle, vec2 p) {
-  vec2 q = (p - middle.xz) / ${SPAN.toFixed(1)};
-  return middle.y + ${DEPTH.toFixed(1)} * (1.0 - 2.0 * texture2D(heights, vec2(0.5 + q.x, 0.5 - q.y)).r);
+/** GLSL: the built map's height at a place seen from above, from the heights' depth (`tHeights`) and the uniform of the map's middle. */
+export const heightAt = (middle: string) => /* glsl */ `float heightAt(vec2 p) {
+  vec2 q = (p - ${middle}.xz) / ${SPAN.toFixed(1)};
+  return ${middle}.y + ${DEPTH.toFixed(1)} * (1.0 - 2.0 * texture2D(tHeights, vec2(0.5 + q.x, 0.5 - q.y)).r);
 }`;
 
 const VERTEX = /* glsl */ `
@@ -148,10 +147,10 @@ varying vec2 vAt;
 varying vec4 vLamp;
 varying vec3 vShine;
 varying vec2 vFacing;
-${HEIGHT_AT}
+${heightAt('uMiddle')}
 void main() {
   bool window = dot(vFacing, vFacing) > 0.5;
-  float ground = heightAt(tHeights, uMiddle, vAt);
+  float ground = heightAt(vAt);
   // The eaves lie over the strip of ground before a window.
   if (window && ground > vLamp.y) ground = vLamp.y - 12.0;
   vec2 way = vLamp.xz - vAt;
@@ -167,7 +166,7 @@ void main() {
   float open = 1.0;
   for (int i = 0; i < 16; i++) {
     float t = (float(i) + 1.0) / 16.0 * reach;
-    float over = heightAt(tHeights, uMiddle, vAt + way * t) - mix(ground, vLamp.y, t);
+    float over = heightAt(vAt + way * t) - mix(ground, vLamp.y, t);
     open = min(open, 1.0 - smoothstep(1.0, 8.0, over));
   }
   vec3 c = vShine * light * open;
@@ -212,7 +211,7 @@ export class LampLight {
     return this.light?.texture ?? null;
   }
 
-  /** The heights of the built map from above (`HEIGHT_AT`). */
+  /** The heights of the built map from above (`heightAt`). */
   get heightMap(): THREE.Texture | null {
     return this.heights?.depthTexture ?? null;
   }

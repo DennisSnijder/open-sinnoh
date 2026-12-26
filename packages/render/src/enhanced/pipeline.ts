@@ -121,7 +121,7 @@ export class EnhancedPipeline {
     if (config.camera !== this.config.camera) this.follow = null;
     const resize = config.lowPower !== this.config.lowPower;
     this.config = config;
-    this.light.configure({ mirror: config.water === 'mirror' && !config.lowPower, low: config.lowPower });
+    this.light.configure({ mirror: config.water === 'mirror' && !config.lowPower, low: config.lowPower, caves: config.caves });
     if (!config.casts) this.casts.dispose();
     if (resize || !config.pools) {
       this.pools?.dispose();
@@ -282,7 +282,7 @@ export class EnhancedPipeline {
 
     if (this.config.particles) {
       const kinds = (!frame.weather.fair || frame.weather.particles) && frame.place === 'open' ? [] : particleKinds(frame.place, frame.mapType, frame.seconds / 3600);
-      this.particles.draw(r, camera, frame.target, kinds, depth, w, h, projScale, persp, clock.moves, clock.cave, frame.picture);
+      this.particles.draw(r, camera, frame.target, kinds, depth, w, h, projScale, persp, clock.moves, this.config.caves ? { cave: clock.cave, picture: frame.picture } : null);
     }
     // Lamps and windows light at night; what a mod calls a lamp lights a cave too, or a place where it is always night.
     const lampLevel = outdoors ? night : frame.place === 'cave' && frame.glows.length ? 1 : 0;
