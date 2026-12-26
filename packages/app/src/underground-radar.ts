@@ -3,7 +3,8 @@
  * Underground's map (`ui2d/underground/radar_map`), the player's marker and the radar's blips (`radar_markers`, MARKER_ANIM_*
  * animations) at UndergroundMap_DrawPlayerMarkers' positions, and the ticker's two lines in its message window
  * (FieldMessage_AddWindow: tiles 2, 19). One DS screen drawn at half the field's scale (at least 1) in the top-left
- * corner: the DS's second screen as a card (one composed screen, no split layout). Where that is under a CSS px per DS
+ * corner, or the top-right one where the HUD's buttons and the d-pad stand at the left (`rightCorner` in layout.ts): the
+ * DS's second screen as a card (one composed screen, no split layout). Where that is under a CSS px per DS
  * px (a phone), the ticker's window under the map is drawn at one, so its lines can be read.
  */
 import type { AppView, AssetSource, LoadedFont, Registries, UndergroundFieldView } from '@opensinnoh/contracts';
@@ -11,6 +12,7 @@ import { UNDERGROUND_MARKER, type Ui2dSheet } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { capFlash } from '@opensinnoh/render/flash';
 import { drawText } from '@opensinnoh/text';
+import type { Corner } from './layout.ts';
 import { tint } from './map-popup.ts';
 
 /** MAP_MIN_X/Y, MAP_WIDTH/HEIGHT and the main area's size (UNDERGROUND_MAIN_AREA_WIDTH/DEPTH + 1). */
@@ -84,7 +86,7 @@ export function createRadarDrawer(assets: AssetSource, registries: () => Registr
     for (const p of [...t.spots, ...t.spheres]) put(p.x, p.z, 2, 1);
     ctx.restore();
   };
-  return (ctx: CanvasRenderingContext2D, view: UndergroundFieldView | null, font: LoadedFont, fieldScale: number, tick: number, screenOf?: (x: number, z: number) => { x: number; y: number } | null) => {
+  return (ctx: CanvasRenderingContext2D, view: UndergroundFieldView | null, font: LoadedFont, fieldScale: number, tick: number, screenOf?: (x: number, z: number) => { x: number; y: number } | null, corner: Corner | null = null) => {
     if (!view) return;
     const ratio = ctx.canvas.width / (ctx.canvas.clientWidth || ctx.canvas.width);
     if (view.touchRadar && screenOf) drawTouchRadar(ctx, view.touchRadar, fieldScale, ratio, screenOf);
@@ -93,16 +95,20 @@ export function createRadarDrawer(assets: AssetSource, registries: () => Registr
     const bg = image(map);
     const sprites = image(markers);
     if (!map || !bg) return;
-    const s = Math.max(1, Math.floor(fieldScale / 2));
-    const text = Math.max(s, Math.round(ratio));
-    const ox = MARGIN;
-    const oy = MARGIN;
     const c = map.cells[0]!;
+    let s = Math.max(1, Math.floor(fieldScale / 2));
+    const text = Math.max(s, Math.round(ratio));
+    // Where the card would reach X, the map over the ticker is smaller, as on an upright phone.
+    while (corner && s > 1 && TICKER.top * s + (c.h - TICKER.top) * text > corner.height * ratio) s--;
+    const left = (width: number) => (corner ? ctx.canvas.width - Math.round(corner.right * ratio) - width : MARGIN);
+    const ox = left(c.w * s);
+    const tx = left(c.w * text);
+    const oy = corner ? Math.round(corner.top * ratio) : MARGIN;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     const ty = oy + TICKER.top * s;
     ctx.drawImage(bg, c.x, c.y, c.w, TICKER.top, ox, oy, c.w * s, TICKER.top * s);
-    ctx.drawImage(bg, c.x, c.y + TICKER.top, c.w, c.h - TICKER.top, ox, ty, c.w * text, (c.h - TICKER.top) * text);
+    ctx.drawImage(bg, c.x, c.y + TICKER.top, c.w, c.h - TICKER.top, tx, ty, c.w * text, (c.h - TICKER.top) * text);
     const mark = (x: number, z: number, anim: number) => {
       if (!markers || !sprites) return;
       const cell = frame(markers, anim, tick);
@@ -116,7 +122,7 @@ export function createRadarDrawer(assets: AssetSource, registries: () => Registr
     if (view.player) mark(view.player.x, view.player.z, UNDERGROUND_MARKER.player);
     let white = fonts.get(font);
     if (!white) fonts.set(font, (white = tint(font, { fg: '#f8f8f8', shadow: '#686868' })));
-    view.log.forEach((line, i) => drawText(ctx, white, line, ox + TICKER.x * text, ty + (TICKER.y + i * TICKER.line) * text, text));
+    view.log.forEach((line, i) => drawText(ctx, white, line, tx + TICKER.x * text, ty + (TICKER.y + i * TICKER.line) * text, text));
     ctx.restore();
   };
 }

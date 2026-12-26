@@ -316,6 +316,9 @@ export function computeLayout(width: number, height: number, opts: { controls: b
 /** How far X (the diamond's top) may lie over the open Pokétch's lower edge, as a share of its height: the watch's frame, hardly its screen. */
 const WATCH_UNDER_X = 0.15;
 
+/** The Underground's map card and the view's edges (CSS px): no more, as X comes right under it on a phone. */
+const CARD_MARGIN = 4;
+
 /**
  * The open Pokétch's place with the landscape controls: the view's top right corner, above the diamond, where it leaves
  * the player in sight. Null without them, and where it would reach further down under X (large buttons on a small
@@ -326,6 +329,18 @@ export function watchCorner(l: Layout, height: number): { top: number; right: nu
   const free = l.controls.buttons.y - l.safe.y - height;
   if (free < -height * WATCH_UNDER_X) return null;
   return { top: l.safe.y + Math.min(EDGE, Math.max(0, Math.floor(free / 2))), right: Math.max(EDGE, l.main.width - l.safe.x - l.safe.width) };
+}
+
+/** The Underground's map with the landscape controls: the top right corner, clear of the HUD's buttons and the d-pad, and its height over X. Null without them (the top left one). */
+export function rightCorner(l: Layout): Corner | null {
+  if (l.mode !== 'landscape' || !l.controls) return null;
+  const top = l.safe.y + CARD_MARGIN;
+  return { top, right: l.main.width - l.safe.x - l.safe.width + CARD_MARGIN, height: l.controls.buttons.y - top };
+}
+export interface Corner {
+  top: number;
+  right: number;
+  height: number;
 }
 
 /**
