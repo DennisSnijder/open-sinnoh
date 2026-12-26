@@ -463,8 +463,7 @@ export class BattleScene {
     if (opening.length || sendOut.length) {
       ctx.save();
       ctx.beginPath();
-      if (!this.stage) ctx.rect(this.origin.x, this.origin.y, SCENE.width * this.scale, SCENE.height * this.scale);
-      else ctx.rect(0, 0, canvas.width, this.stage.deck.y);
+      ctx.rect(0, 0, canvas.width, this.stage ? this.stage.deck.y : canvas.height);
       ctx.clip();
       this.particles.draw(ctx, opening, this.origin, this.scale, (_x, _y, { m: [, b, , d, , f] }) => ({ x: 0, y: this.stage?.rise(f + Math.max(0, b, d, b + d)) ?? 0 }));
       this.particles.draw(ctx, sendOut, this.origin, this.scale, (x, y) => this.shift(x, y));
