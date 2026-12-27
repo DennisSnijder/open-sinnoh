@@ -160,6 +160,28 @@ test('fast-forward: a press of Y uses the registered item, only Y held opens the
   await page.keyboard.up('KeyV');
 });
 
+test('a turned screen lays out before the next frame is drawn, not after it', async ({ page }) => {
+  await field(page);
+  // As the event comes on a phone (inside a frame, before its callbacks): the canvas is not left cleared for that frame.
+  const drawn = await page.evaluate(
+    () =>
+      new Promise<number>((done) => {
+        const canvas = document.querySelector<HTMLCanvasElement>('#main-canvas')!;
+        requestAnimationFrame(() => {
+          screen.orientation.dispatchEvent(new Event('change'));
+          // The game's own callback of the next frame comes first, then any the event asked for, then this one: what the frame shows.
+          requestAnimationFrame(() => {
+            const copy = Object.assign(document.createElement('canvas'), { width: 8, height: 8 });
+            const ctx = copy.getContext('2d')!;
+            ctx.drawImage(canvas, 0, 0, 8, 8);
+            done(ctx.getImageData(0, 0, 8, 8).data.filter((v, i) => i % 4 === 3 && v > 0).length);
+          });
+        });
+      }),
+  );
+  expect(drawn).toBe(64);
+});
+
 test('the touch controls leave for a pad or a key and come back when the pad goes and at the next touch', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'touch controls');
   await installPads(page);

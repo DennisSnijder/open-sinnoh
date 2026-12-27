@@ -771,10 +771,12 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     return frontierFrame(overlay, { top: Math.round(r.top * dpr), right: Math.round(r.right * dpr), bottom: Math.round(r.bottom * dpr), left: Math.round(r.left * dpr) }, overlayScale);
   };
   addEventListener('resize', relayout);
-  // Rotation: a browser may report the old size at the change itself (iOS), so lay out again at the next frame too.
+  // Rotation: a browser may report the old size at the change itself (iOS), so lay out again at the next frame too: in the
+  // game before that frame is drawn, as a layout after it would leave its cleared canvases on screen.
   screen.orientation?.addEventListener('change', () => {
     relayout();
-    requestAnimationFrame(relayout);
+    if (titleActive) requestAnimationFrame(relayout);
+    else relayoutNext = true;
   });
   coarse.addEventListener('change', relayout);
   const sawPhysical = () => {
