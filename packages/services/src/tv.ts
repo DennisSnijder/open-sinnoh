@@ -8,7 +8,7 @@
  * A message is `{ bank, message, slots }`: a text bank by its decomp name, the message index in it, and the string
  * template's arguments by index, which the VM turns into text.
  */
-import { bySharedSource, dayOfWeek, dayPeriod, swarmDailyOf, swarmIndex, yearlyDayIndex, type Id } from '@opensinnoh/core';
+import { bySharedSource, dayOfWeek, dayPeriod, swarmDailyOf, STATS, swarmIndex, yearlyDayIndex, type Id, type StatName } from '@opensinnoh/core';
 import {
   ACCESSORIES,
   baseNs,
@@ -490,9 +490,8 @@ const BERRY_LOOKOUT: [arrival: string, header: string, count: number][] = [
   ['RESORT_AREA', 'RESORT_AREA', 4], ['SURVIVAL_AREA', 'ROUTE_230', 4],
 ];
 const BERRY_STAGE_TEXT: Record<string, string> = { fruit: 'Fruit', blooming: 'Blooming', growing: 'Growing', sprouted: 'Sprouted' };
-/** Decomp FLAVOR_* liked by a nature's raised stat (Pokemon_GetFlavorAffinityOf), and STAT_* order after HP. */
-const FLAVOR_BY_STAT: Record<string, number> = { atk: 0, spa: 1, spe: 2, spd: 3, def: 4 };
-const STAT_ORDER = ['atk', 'def', 'spe', 'spa', 'spd'];
+/** Decomp FLAVOR_* liked by a nature's raised stat (Pokemon_GetFlavorAffinityOf); no nature raises HP. */
+const FLAVOR_BY_STAT: Record<Exclude<StatName, 'hp'>, number> = { attack: 0, spAttack: 1, speed: 2, spDefense: 3, defense: 4 };
 
 function sinnohNowMessage(c: TvContext, id: number): Omit<TvMessage, 'bank'> | null {
   const B = BANKS[4];
@@ -538,9 +537,9 @@ function sinnohNowMessage(c: TvContext, id: number): Omit<TvMessage, 'bank'> | n
       const nature = personality % 25;
       const up = natures[nature]!.up;
       const slots: Record<number, TvSlot> = { 0: { bank: 'TEXT_BANK_NATURE_NAMES', entry: nature } };
-      if (!up || natures[nature]!.down === up) return m('RichBoyNatureCorner_NeutralNature', slots);
-      if (personality % 2 === 0) return m('RichBoyNatureCorner_FlavorAffinity', { ...slots, 2: { bank: 'TEXT_BANK_FLAVOR_NAMES', entry: FLAVOR_BY_STAT[up]! } });
-      return m('RichBoyNatureCorner_StatAffinity', { ...slots, 1: { bank: 'TEXT_BANK_POKEMON_STAT_NAMES', entry: 1 + STAT_ORDER.indexOf(up) } });
+      if (!up || up === 'hp' || natures[nature]!.down === up) return m('RichBoyNatureCorner_NeutralNature', slots);
+      if (personality % 2 === 0) return m('RichBoyNatureCorner_FlavorAffinity', { ...slots, 2: { bank: 'TEXT_BANK_FLAVOR_NAMES', entry: FLAVOR_BY_STAT[up] } });
+      return m('RichBoyNatureCorner_StatAffinity', { ...slots, 1: { bank: 'TEXT_BANK_POKEMON_STAT_NAMES', entry: STATS.indexOf(up) } });
     }
     case 15: {
       const route = zoneId(c, ROAMING_ROUTES[random(c, ROAMING_ROUTES.length)]!.replace(/^MAP_HEADER_/, ''));
