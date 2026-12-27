@@ -477,10 +477,7 @@ export class FlyLanding {
   private pending: (() => void)[] = [];
   finished = false;
 
-  constructor(
-    private readonly h: FlyHost,
-    private readonly fly = true,
-  ) {}
+  constructor(private readonly h: FlyHost) {}
 
   tick(): void {
     for (const start of this.pending.splice(0)) start();
