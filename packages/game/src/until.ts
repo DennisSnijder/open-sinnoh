@@ -255,7 +255,8 @@ function useless(ability: Id | undefined, move: { type: Id; power: number }, mat
  * usable move with the most damage by a plain estimate, power × 1.5 when it shares a type with the user ×
  * the foe's type matchups (the first on a tie), below every other move when the foe's shown ability
  * (BattlerView.ability) takes its type or, Wonder Guard, it is not super effective. At the move-learn questions YES; on the forget screen: forget the move with the lowest
- * power (the first on a tie) when the new one has more, else keep. With no PP left: slot 1 (Struggle). After
+ * power (the first on a tie) when the new one has more, else keep. Never an HM's move, nor the only attack of its type
+ * when another attack has the new move's type. With no PP left: slot 1 (Struggle). After
  * a catch: no nickname. At the shift question: no. `refused`: move slots the battle refused this turn (autoAnswer).
  */
 export function autoChoice(view: BattleView | null, reg: Registries, refused: ReadonlySet<number> = new Set()): BattleChoice | null {
@@ -270,8 +271,9 @@ export function autoChoice(view: BattleView | null, reg: Registries, refused: Re
   // SHIFT style's "Will you switch?": no (the policy keeps its Pokémon in).
   if (p.kind === 'shift') return { kind: 'keep' };
   if (p.kind === 'learn') {
-    // An HM's move is never forgotten.
-    const slots = p.moves.flatMap((m, i) => (isHmMove(reg, m.move) ? [] : [i]));
+    // An HM's move is never forgotten (the DS refuses), nor the only attack of its type for one of a type another attack has.
+    const attacks = (type: Id, but: number) => p.moves.some((m, i) => i !== but && m.power > 0 && m.type === type);
+    const slots = p.moves.flatMap((m, i) => (isHmMove(reg, m.move) || (m.power > 0 && m.type !== p.move.type && attacks(p.move.type, i) && !attacks(m.type, i)) ? [] : [i]));
     const weakest = slots.reduce<number | null>((w, i) => (w === null || p.moves[i]!.power < p.moves[w]!.power ? i : w), null);
     return weakest !== null && p.move.power > p.moves[weakest]!.power ? { kind: 'forget', slot: weakest } : { kind: 'keep' };
   }

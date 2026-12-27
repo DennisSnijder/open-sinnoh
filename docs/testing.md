@@ -95,7 +95,8 @@ The grammar is documented at the top of `packages/core/src/replay.ts`. Ticks are
   tests compare with the text records (`texts.get(id)`), not with English words.
 - Randomness that only some paths use (encounters, wandering NPCs, daily rolls) has its own saved PRNG stream, so
   adding an NPC or an encounter check moves no other roll.
-- `battle auto` picks the highest-damage legal move. Story replays use it for grinding, and explicit moves elsewhere.
+- `battle auto` picks the highest-damage legal move, and learns a stronger move over the weakest one that is no HM's
+  and not the only attack of its type. Story replays use it for grinding, and explicit moves elsewhere.
 - The dev build's replay recorder writes replay lines from play.
 
 ## Filming a moment
