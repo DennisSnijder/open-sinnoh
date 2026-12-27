@@ -534,9 +534,7 @@ function overlays(p: Places, v: StorageView): HTMLElement[] {
   if (v.menu) {
     const list = el('div', 'app-menu-list');
     v.menu.entries.forEach((e, i) => list.append(stop(d, `menu:${i}`, [d.text(e.label)], 'menu-entry', i === v.menu!.cursor)));
-    const w = menu(framed(d, 'app-menu', list), v.menu.entries.length);
-    w.setAttribute('role', 'menu');
-    out.push(w);
+    out.push(menu(framed(d, 'app-menu', list), v.menu.entries.length));
   }
   if (v.marking) {
     // BoxMenu_FillMarkingsMenu: the six marks (8 × 8 at x 44 of the window), then CONFIRM and CANCEL.
@@ -549,9 +547,7 @@ function overlays(p: Places, v: StorageView): HTMLElement[] {
       list.append(row);
     });
     list.append(stop(d, 'mark:6', [d.text(m.confirm)], 'menu-entry', m.cursor === 6), stop(d, 'mark:7', [d.text(m.cancel)], 'menu-entry', m.cursor === 7));
-    const w = menu(framed(d, 'app-menu marking-menu', list), 8);
-    w.setAttribute('role', 'menu');
-    out.push(w);
+    out.push(menu(framed(d, 'app-menu marking-menu', list), 8));
   }
   if (v.yesNo) {
     const yn = v.yesNo;

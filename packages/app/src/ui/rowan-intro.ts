@@ -319,7 +319,6 @@ class IntroScene {
     }
     if (v.menu) {
       const menu = framed(d, 'intro-menu', ...v.menu.entries.map((e, i) => stop(d, `menu:${i}`, [d.text(e)], 'choice', v.menu!.cursor === i)));
-      menu.setAttribute('role', 'menu');
       place(menu, v.menu.rect);
       parts.push(menu);
     }

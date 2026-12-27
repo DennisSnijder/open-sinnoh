@@ -149,7 +149,9 @@ function tabs(d: DrawContext, v: SummaryView): HTMLElement[] {
   const all = [...v.pages.map((p) => ({ id: p.id as SummaryPageId | 'exit', label: p.label, anim: TAB_ANIM[p.id] })), { id: 'exit' as const, label: '', anim: EXIT_ANIM }];
   const current = all.findIndex((t) => t.id === v.page);
   const base = TABS.centre - (TABS.focused + (all.length - 1) * TABS.unfocused) / 2;
-  return all.map((t, k) => {
+  const list = el('div', 'sum-tabs');
+  list.setAttribute('role', 'tablist');
+  const stops = all.map((t, k) => {
     const on = k === current;
     const x = k <= current ? base + k * TABS.unfocused : base + TABS.focused + (k - 1) * TABS.unfocused;
     const cell = tabCell(d, t.anim + (on ? SELECTED : 0));
@@ -165,6 +167,8 @@ function tabs(d: DrawContext, v: SummaryView): HTMLElement[] {
     if (t.label) tab.title = t.label;
     return at(tab, x - 8, TABS.y - 8, w, 16);
   });
+  list.append(...stops.slice(0, -1));
+  return [list, stops.at(-1)!];
 }
 
 function page(d: DrawContext, v: SummaryView, c: Colors): Node[] {
@@ -445,6 +449,7 @@ export function summary(wide: DrawContext, v: SummaryView): HTMLElement {
   if (m.status !== 'none') {
     const s = sprite(d, 'summary/status', STATUS_CELLS[m.status], STATUS.x, STATUS.y, 'status-icon');
     if (s) root.append(s);
+    root.append(el('span', 'sr-only', S.aria.condition[m.status]));
   }
   root.append(...marks(d, m, c));
   const front = summaryPicture(d.art, m, d.unit) ?? d.art.pokemonIcon(m.species, m.form, ICON_ANIM.hpMax, m.egg);

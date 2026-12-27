@@ -862,6 +862,18 @@ export const EN = {
     previousMon: 'Previous Pokémon',
     nextMon: 'Next Pokémon',
     battleCommands: 'Battle commands',
+    battleStatus: 'Battle status',
+    /** A healthbox in words: whose, its HP (a foe's as near as its bar shows it) and its condition. */
+    foe: (name: string) => `Foe ${name}`,
+    hpExact: (hp: number, max: number) => `${hp} of ${max} HP`,
+    hpAbout: (percent: number) => `about ${percent} percent HP`,
+    hpFull: 'full HP',
+    /** A condition the game draws as a picture. */
+    condition: { paralysis: 'Paralyzed', freeze: 'Frozen', sleep: 'Asleep', poison: 'Poisoned', toxic: 'Poisoned', burn: 'Burned', fainted: 'Fainted' },
+    battleMove: (name: string, type: string, pp: number, max: number) => `${name}, ${type}, PP ${pp} of ${max}`,
+    entryOf: (entry: string, n: number, count: number) => `${entry}, ${n} of ${count}`,
+    save: 'Save the game',
+    shop: 'Shop',
     flipCard: 'Flip the card',
     signCard: 'Sign the card',
     tenFewer: 'Ten fewer',
