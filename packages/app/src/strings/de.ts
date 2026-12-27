@@ -8,7 +8,9 @@ import type { ModProblem } from '@opensinnoh/game';
 import type { Strings } from './en.ts';
 
 /** Ein Add-on nach seiner Id, wie ein Satz es nennt (das Paket aus dem HeartGold-ROM des Spielers). */
-const addonName = (id: string) => (id === 'hgss' ? 'das HeartGold-Asset-Paket' : `das Add-on ${id}`);
+const addonName = (id: string) => (id === 'hgss' ? 'dein HeartGold-ROM' : `das Add-on ${id}`);
+/** Dasselbe in einer Version seiner Daten. */
+const addonAt = (id: string, range: string) => (id === 'hgss' ? `HeartGold ${range}` : `das Add-on ${id} ${range}`);
 
 /** Was an den Dateien einer Mod nicht stimmt (packages/game mod-files.ts). */
 function modProblem(p: ModProblem): string {
@@ -456,7 +458,7 @@ export const DE: Strings = {
     sections: 'Bereiche der Optionen',
     no: 'Nein',
     yes: 'Ja',
-    groups: { platinum: 'Platin', additions: 'Zusätze', display: 'Anzeige', sound: 'Ton', play: 'Spiel', appearance: 'Aussehen', touch: 'Touchscreen', dpad: 'Steuerkreuz', face: 'Aktionstasten', other: 'Weitere Tasten', setup: 'Einrichtung', saves: 'Spielstände', app: 'App', gameData: 'Spieldaten', mods: 'Mods' },
+    groups: { platinum: 'Platin', additions: 'Zusätze', followers: 'Begleiter', display: 'Anzeige', sound: 'Ton', play: 'Spiel', appearance: 'Aussehen', touch: 'Touchscreen', dpad: 'Steuerkreuz', face: 'Aktionstasten', other: 'Weitere Tasten', setup: 'Einrichtung', saves: 'Spielstände', app: 'App', gameData: 'Spieldaten', mods: 'Mods' },
     section: { game: 'Spiel', device: 'Gerät', controls: 'Tasten', data: 'Daten', privacy: 'Datenschutz' },
     needsGame: 'Im Spielstand gespeichert: Ändere es,\nsobald ein Spiel offen ist.',
     auto: 'AUTO',
@@ -470,7 +472,8 @@ export const DE: Strings = {
     renderScale: 'Auflösung',
     renderScaleText: 'Wie scharf das 3D-Feld gezeigt wird. AUTO\nspart Strom auf Handys; VOLL ist am schärfsten.',
     speed: 'Schnellvorlauf',
-    speedText: 'Das Tempo des Schnellvorlaufs: Halte seine\nTaste oder tippe auf die am Bildschirm.',
+    speedText: 'Das Tempo des Schnellvorlaufs. Seine Taste\nam Bildschirm schaltet ihn ein und aus.',
+    speedTextHeld: (hold, toggle) => (toggle === null ? `Das Tempo des Schnellvorlaufs:\nHalte ${hold}.` : `Das Tempo des Schnellvorlaufs: Halte ${hold}\noder drück ${toggle}, dann bleibt er an.`),
     volume: 'Lautstärke',
     volumeText: 'Die Lautstärke von Musik und Tönen\nauf diesem Gerät.',
     mute: 'Stumm',
@@ -481,8 +484,11 @@ export const DE: Strings = {
     windowsText: 'Der Rahmen der Fenster von OpenSinnoh.\nDas Textfeld des Spiels behält RAHMEN.',
     reduceFlashing: 'Weniger Blitze',
     reduceFlashingText: 'Mildert Blitze, weiße Überblendungen und\nKampfeffekte. Das Spiel bleibt gleich.',
+    reduceMotion: 'Weniger Bewegung',
+    reduceMotionText: 'Kein Schwanken, keine Schwenks und Fahrten\nder Kamera. SYSTEM folgt diesem Gerät.',
+    motionModes: ['SYSTEM', 'EIN'],
     visualStyle: 'Grafikstil',
-    visualStyleEased: 'Auf diesem Gerät reduziert, damit es flüssig\nbleibt. Wähle einen Stil für den vollen Look.',
+    visualStyleEased: 'Auf diesem Gerät reduziert, damit es flüssig\nbleibt. Wähle ihn noch einmal für alles.',
     visualStyleHeavy: 'Dazu Licht durch Blätter und Spiegelungen.\nAnspruchsvoller: Auf Handys evtl. langsamer.',
     visualStyleText: 'DS zeigt das Feld wie der DS. DEZENT\nfügt Lampenlicht, Farbe, Schatten hinzu.',
     menus: 'Menüs',
@@ -515,7 +521,7 @@ export const DE: Strings = {
     pressKey: 'TASTE DRÜCKEN',
     bound: (action, what) => `${action} ist jetzt ${what}.`,
     swapped: (holder, now) => ` Mit ${holder} getauscht: Es nutzt jetzt ${now}.`,
-    noKey: 'keine Taste',
+    taken: (holder, what) => ` ${holder} nutzt ${what} nicht mehr.`,
     keptForVisit: (text, error) => `${text} Nur für diesen Besuch gespeichert: ${error}`,
     deadZone: 'Stick-Totzone',
     deadZoneText: 'Wie weit sich ein Stick bewegt, bevor es zählt.\nErhöhe sie, wenn das Spiel driftet.',
@@ -523,6 +529,10 @@ export const DE: Strings = {
     resetControlsText: 'Setzt alle Tasten und Controller-Tasten\nauf den Auslieferungszustand zurück.',
     reset: 'ZURÜCKSETZEN',
     controlsReset: 'Steuerung zurückgesetzt.',
+    resetControlsConfirm: 'Alle Tasten, Controller-Tasten und die Stick-Einstellung zurücksetzen? Deine eigenen sind dann weg.',
+    bindings: 'Tasten und Controller',
+    bindingsShow: 'ZEIGEN',
+    bindingsText: 'Zeigt die Tasten und Controller-Tasten. Sie\nkommen von selbst, sobald du eine benutzt.',
     exportSave: 'Spielstand exportieren',
     export: 'EXPORTIEREN',
     exportSaveText: 'Lädt deinen letzten Spielstand als Datei\nherunter. Sichere zuerst im Spiel.',
@@ -557,6 +567,12 @@ export const DE: Strings = {
     add: 'HINZUFÜGEN',
     addonOn: (johto) => (johto ? 'HeartGold ist hinzugefügt: Johto ist an,\nund jedes Pokémon kann dir folgen.' : 'HeartGold ist hinzugefügt: Jedes Pokémon\nkann dir folgen. Schalte Johto unter Mods ein.'),
     addonOff: 'Fügt dein HeartGold-ROM hinzu: Johto nach der\nRuhmeshalle, und jedes Pokémon kann dir folgen.',
+    followersFew: (hasRom) => `Dein erstes Pokémon folgt dir, wenn Platin\nes zeigen kann.${hasRom ? ' HeartGold bringt die übrigen.' : ''}`,
+    followersAll: 'Das erste Pokémon in deinem Team\nläuft hinter dir her.',
+    followerTalkText: 'Sprich das Pokémon an, das dir folgt,\nund sieh, wie es ihm geht.',
+    characterText: 'Dein Aussehen im Feld: wie in Platin oder\nEthan oder Lyra aus HeartGold.',
+    characters: ['PLATIN', 'HEARTGOLD'],
+    needsAddon: (hasRom) => (hasRom ? 'Braucht dein HeartGold-ROM. Füge es unter\nDaten › HeartGold-ROM hinzu.' : 'Braucht ein HeartGold-ROM, das\ndieses Spiel nicht hat.'),
     addonConfirm: 'HeartGold aus diesem Browser entfernen? Johto und die Mods, die es brauchen, werden ausgeschaltet. Deine Spielstände bleiben erhalten, aber einer, der sie benutzt, braucht HeartGold wieder.',
     deleteRom: 'ROM löschen',
     delete: 'LÖSCHEN',
@@ -592,9 +608,9 @@ export const DE: Strings = {
     removeModConfirmTitle: (name) => `${name} aus diesem Browser entfernen? Die Mod ist an: OpenSinnoh öffnet sich neu, ohne sie. Dein Spielstand wird nicht verändert: WEITER fragt dich, bevor etwas wegfällt.`,
     modNeeds: (need) =>
       need.have !== null
-        ? `Braucht ${addonName(need.id)} ${need.range} (dieses ist\n${need.have}): Such nach einer neueren Mod-Version.`
+        ? `Braucht ${addonAt(need.id, need.range)} (dieses ist\n${need.have}): Such nach einer neueren Mod-Version.`
         : need.id === 'hgss'
-          ? 'Braucht das HeartGold-Asset-Paket.\nFüge es unter Spieldaten › HeartGold-ROM hinzu.'
+          ? 'Braucht dein HeartGold-ROM. Füge es unter\nSpieldaten › HeartGold-ROM hinzu.'
           : `Braucht ${addonName(need.id)}, das\ndieses Spiel nicht hat.`,
   },
 
@@ -622,7 +638,7 @@ export const DE: Strings = {
     addonName,
     needsAddon: (name, need) =>
       need.have !== null
-        ? `${name} braucht ${addonName(need.id)} ${need.range}, und dieses Spiel hat ${need.have}. Such nach einer Version der Mod, die dafür gemacht ist.`
+        ? `${name} braucht ${addonAt(need.id, need.range)}, und dieses Spiel hat ${need.have}. Such nach einer Version der Mod, die dafür gemacht ist.`
         : `${name} braucht ${addonName(need.id)}, und das hat dieses Spiel noch nicht.${need.id === 'hgss' ? ' Füge es unter Optionen › Daten › HeartGold-ROM hinzu.' : ''}`,
     leftOffAddon: (names, addon) => `Das Spiel wurde ohne ${names} geöffnet: Sie braucht ${addon}. Füge es unter Optionen › Daten › HeartGold-ROM wieder hinzu und schalte die Mod dort ein, falls sie noch aus ist.`,
     updated: (name, from, to) => `${name} von ${from} auf ${to} aktualisiert.`,

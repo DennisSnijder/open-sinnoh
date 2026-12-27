@@ -3,7 +3,7 @@
  * sources are in input-wiring.ts, Options' DATA in data-actions.ts.
  */
 import { DEFAULT_CLOCK, PackError, type Button, type ClockTime } from '@opensinnoh/core';
-import { baseBadgeCount, baseNs, CONTRACTS_VERSION, DEFAULT_DEVICE_OPTIONS, PANEL_HEIGHT, PANEL_WIDTH, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
+import { baseBadgeCount, baseNs, CONTRACTS_VERSION, DEFAULT_DEVICE_OPTIONS, HGSS_PLAYER_SPRITES, PANEL_HEIGHT, PANEL_WIDTH, type DeviceOptions, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
 import { checkSave, IndexedDbSaveStore, loadGamePacks, PackMismatchError, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, type Game, type NewGameOptions, type PackChange, type TextSpeedOption } from '@opensinnoh/game';
 import { checkNewGame, randomSeed, readNewGame, storeNewGame } from './new-game.ts';
 import { scoped } from './game-scope.ts';
@@ -16,7 +16,7 @@ import { createBridge, type AppBridge } from './bridge.ts';
 import type { ReplayRecorder } from './recorder.ts';
 import { openFileDialog } from './file-dialog.ts';
 import { controls, gamepadFastForward, gamepadPoketch, InputState, onPadGesture, pollGamepads } from './input.ts';
-import { computeLayout, HUD_ROW, easedPixelRatio, readRenderScale, renderPixelRatio, rightCorner, storeRenderScale, type Insets, type Layout, type Rect, type RenderScale } from './layout.ts';
+import { computeLayout, easedPixelRatio, readRenderScale, RENDER_SCALES, renderPixelRatio, rightCorner, storeRenderScale, type Insets, type Layout, type Rect, type RenderScale } from './layout.ts';
 import { createDataActions } from './data-actions.ts';
 import { wireInputs } from './input-wiring.ts';
 import { newLoopStats, startLoop, type LoopStats } from './loop.ts';
@@ -36,7 +36,7 @@ import { splashDone, splashPhase } from './splash.ts';
 import { FAST_SPEEDS, FastForward, readFastSpeed, storeFastSpeed, type FastSpeed } from './speed.ts';
 import type { PackSource } from './pack-source.ts';
 import { parseAt, startAtSave } from './dev-start.ts';
-import { AutoQuality, DS_SLOW_MS, qualityOf, readStoredQuality, storedStage, storeQuality } from './auto-quality.ts';
+import { AutoQuality, DS_SLOW_MS, qualityOf, readQuality, storedStage, storeQuality } from './auto-quality.ts';
 import { clearsWhenWritten } from './canvas-writes.ts';
 import { bottomFrame, drawPanel, type DsFrame } from './panel.ts';
 import { frontierFrame } from './frontier-scene.ts';
@@ -48,6 +48,7 @@ import { MapPopupLayer, mapPopupScale } from './map-popup.ts';
 import { CardStrings } from './battle/strings.ts';
 import { mountBattle, type BattleSceneInfo } from './battle/index.ts';
 import { createDevice, OPENSINNOH_OPTIONS } from './ui/options.ts';
+import { savedOptions } from './ui/options-store.ts';
 import { createSuspend, otherAdventure, SUSPEND_SLOT, suspendOn } from './suspend.ts';
 import { showTitle, type ContinueInfo } from './title/index.ts';
 import { hasBriefcase, StarterScene } from './starter/index.ts';
@@ -128,6 +129,8 @@ function placeTitle(el: HTMLElement, l: Layout): void {
   const vars: [string, number][] = l.controls ? [['--sal', l.room.left], ['--sar', l.room.right], ['--sab', l.room.bottom], ['--room-top', l.safe.y], ['--room-right', l.room.right], ['--room-bottom', l.room.bottom], ['--room-left', l.room.left]] : [];
   for (const name of ['--sal', '--sar', '--sab', '--room-top', '--room-right', '--room-bottom', '--room-left']) el.style.removeProperty(name);
   for (const [name, px] of vars) el.style.setProperty(name, `${px}px`);
+  // The same word as the in-game layer's (ui/index.ts), for the Options page both show.
+  el.dataset.controls = l.controls && l.mode === 'landscape' ? 'side' : l.controls ? 'strip' : 'none';
 }
 
 /** The safe-area insets as CSS resolves them, read off a probe padded with `env(safe-area-inset-*)`. */
@@ -314,11 +317,12 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   // live; replays keep the DS look whatever is stored. Dev and test builds also get a hook to set a config directly.
   let visuals: Visuals = readVisuals();
   const lowPower = () => matchMedia('(pointer: coarse)').matches;
-  const storedQuality = readStoredQuality();
-  /** The automatic quality step's stages of the style now, and how many are taken (auto-quality.ts): the player's style stays stored and shown. */
+  /** The automatic quality step (auto-quality.ts): each style's stored answer, the stages of the style now, how many are taken, and how many of those stay whatever the trial says. The player's style stays stored and shown. */
+  const quality = readQuality(visuals.style);
   const qualitySteps = () => easeSteps(visuals.style, lowPower());
-  let eased = storedStage(storedQuality, qualitySteps());
-  const autoQuality = new AutoQuality(opts.replay ? 'off' : storedQuality);
+  let eased = storedStage(quality[visuals.style] ?? null, qualitySteps());
+  let kept = eased;
+  const autoQuality = new AutoQuality(opts.replay ? 'off' : (quality[visuals.style] ?? null));
   const applyVisuals = () => setEnhancedVisuals(opts.replay ? null : visualStyleConfig(visuals.style, visuals.angledCamera, lowPower(), eased));
   applyVisuals();
   // A preset or switch list takes this device's power, as the Options' style does.
@@ -412,12 +416,23 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       ? { run: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })), active: () => document.fullscreenElement !== null }
       : null;
 
+  /** The quality step has eased the DS look's field, which FULL takes back. */
+  let fieldEased = false;
+  const setVisuals = (v: Visuals) => {
+    visuals = v;
+    restyled = true;
+    relayout();
+    const err = storeVisuals(v);
+    if (err) session.game.log.stub('ui:visuals-storage', `the visual style is kept for this visit only: ${err}`);
+    applyVisuals();
+  };
+
   // The OPTIONS screen's settings, in the game and from the title (ui/settings.ts).
   const appSettings = (): AppSettings => ({
     fullscreen,
     photo: { open: () => openPhoto(), blocked: () => photoBlocked() },
     audio: { get: () => audio.settings(), set: (s) => audio.setSettings(s) },
-    zoom: { get: () => zoom, choices: () => zoomChoices(layout.main.width, layout.main.height), set: (z) => setZoom(z, false) },
+    zoom: { get: () => zoom, choices: () => zoomChoices(layout.main.width, layout.main.height, zoom), set: (z) => setZoom(z, false) },
     renderScale: {
       get: () => renderScale,
       set: (s) => {
@@ -426,26 +441,32 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         if (err) session.game.log.stub('ui:render-scale-storage', `the render scale is kept for this visit only: ${err}`);
         relayout();
       },
+      matters: () => {
+        const [auto, full] = RENDER_SCALES.map((s) => renderPixelRatio(devicePixelRatio || 1, coarse.matches, s));
+        // Once it did something it stays listed while the page is open: no row goes away under a press.
+        fieldEased ||= visuals.style === 'ds' && eased > 0;
+        return auto !== full || fieldEased;
+      },
     },
+    heartGold: () => session.game.registries.sprites.has(HGSS_PLAYER_SPRITES.walk.male),
     speed: { get: () => fastForward.fast, choices: () => FAST_SPEEDS, set: setFastSpeed },
     visuals: {
       get: () => visuals,
-      set: (v) => {
-        // A style picked by hand is the player's answer to the step: the full look, not watched again.
-        if (v.style !== visuals.style) {
-          autoQuality.stop();
-          if (eased) storeQuality('off');
-          eased = 0;
+      pick: (style) => {
+        // A style picked by hand, also the one shown now, is the player's answer to the step for that style: the full
+        // look, not watched again. One that was never eased is watched again on the next visit.
+        if ((style === visuals.style && eased) || storedStage(quality[style] ?? null, 1)) {
+          quality[style] = 'off';
+          storeQuality(quality);
         }
-        visuals = v;
-        restyled = true;
-        relayout();
-        const err = storeVisuals(v);
-        if (err) session.game.log.stub('ui:visuals-storage', `the visual style is kept for this visit only: ${err}`);
-        applyVisuals();
+        autoQuality.stop();
+        eased = kept = 0;
+        setVisuals({ ...visuals, style });
       },
+      setAngled: (on) => setVisuals({ ...visuals, angledCamera: on }),
       phone: coarse.matches,
-      eased: () => eased > 0,
+      // Not on the DS look with the render scale on FULL: that is the player's word on the field's sharpness.
+      eased: () => eased > 0 && (visuals.style !== 'ds' || easesField()),
     },
     data: dataActions,
     reports: {
@@ -783,13 +804,12 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     fastForward: opts.replay ? null : { speed: fastForward, toggle: toggleFast },
   });
 
-  /** The stages kept: a trial that does not help goes back to them. */
-  let kept = eased;
   /** One display frame's interval, on the automatic quality step's watch (auto-quality.ts). */
   const qualityFrame = (ms: number) => {
     const step = autoQuality.frame(ms, qualitySteps() - eased, visuals.style === 'ds' ? DS_SLOW_MS : undefined);
     if (step === 'keep') {
-      storeQuality(qualityOf(eased, qualitySteps()));
+      quality[visuals.style] = qualityOf(eased, qualitySteps());
+      storeQuality(quality);
       if (!kept) ui!.toast(S.game.visualsEased, 6000);
       kept = eased;
     } else if (step) {
@@ -864,7 +884,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       if (!starter) session.drawOverlay(overlayCtx, overlayFrame(), zoomScale * (devicePixelRatio || 1), rightCorner(layout));
       if (!battleCovers) {
         // The landscape HUD sits above the d-pad, and may be wider than its column: the signboard starts after both.
-        const left = layout.mode === 'landscape' && layout.controls ? Math.max(layout.room.left, layout.safe.x + HUD_ROW) : layout.room.left;
+        const left = layout.mode === 'landscape' && layout.controls ? Math.max(layout.room.left, layout.safe.x + ui.hudWidth() + 4) : layout.room.left;
         overlayCtx.save();
         const popup = session.game.mapPopup();
         // On a narrow phone the corner buttons reach over it: it comes in under them.
@@ -1218,6 +1238,8 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     const real = await saves.get(saveSlot);
     const saved = await suspend.pick(real);
     let save: ContinueInfo | null = null;
+    /** What that save holds of the options. */
+    let saveOptions: Partial<DeviceOptions> = {};
     let saveProblem = '';
     let titleNote = '';
     if (saved !== undefined) {
@@ -1228,6 +1250,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         if (typeof s?.names?.player !== 'string' || (s.gender !== 'male' && s.gender !== 'female') || typeof s.tick !== 'number' || !Array.isArray(s.badges) || typeof s.pokedex?.obtained !== 'boolean')
           throw new Error('it has no player data');
         // MYSTERY GIFT edits the real save (never the suspend point), so it shows by that save's state.
+        saveOptions = savedOptions(s.options);
         save = { player: s.names.player, gender: s.gender, ticks: s.tick, badges: baseBadgeCount(s.badges, session.game.registries), pokedex: s.pokedex.obtained ? ((s.pokedex.seen as readonly unknown[] | undefined)?.length ?? 0) : null, mysteryGift: s.mysteryGift?.unlocked === true && real !== undefined && saved === real };
       } catch (e) {
         saveProblem = S.game.saveUnreadable((e as Error).message);
@@ -1289,10 +1312,10 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         ticks = 0;
         track('game_new');
       },
-      // The device's options as the game lists them (the saved ones are the new game's, shown muted).
+      // The device's options as the game lists them; what a save keeps is CONTINUE's, shown muted (with no save, nothing is shown there).
       options: {
         host: {
-          options: () => ({ ...device.options(), ...session.game.state.options }),
+          options: () => ({ ...device.options(), ...session.game.state.options, ...saveOptions }),
           setOption: (key, value) => {
             device.setOption(key, value);
             if (key === 'textSpeed') session.game.textSpeed = value as TextSpeedOption;

@@ -24,6 +24,8 @@ export interface OptionsFlowDeps {
   font: PixelFont;
   /** The device's options (text speed and the modern options apply here; the saved ones are listed muted). */
   host: Pick<AppHost, 'options' | 'setOption'>;
+  /** Whether there is a save, whose options the muted rows show. */
+  hasSave: boolean;
   log: StubLog;
   /** The app's settings and data actions (the same the game's OPTIONS shows). */
   settings(): AppSettings;
@@ -47,7 +49,7 @@ export class OptionsFlow {
     this.root.setAttribute('aria-label', S.title.options);
     this.model = createOptions(deps.registries, deps.host, deps.log);
     // The title's keys are the DS's own: BUTTON MODE belongs to a game's save.
-    this.screen = new OptionsScreen({ where: 'title', settings: deps.settings, tap: deps.tap, buttonMode: () => 0 });
+    this.screen = new OptionsScreen({ where: 'title', hasSave: deps.hasSave, settings: deps.settings, tap: deps.tap, buttonMode: () => 0 });
     this.art = new Art(() => deps.assets, () => deps.registries);
   }
 

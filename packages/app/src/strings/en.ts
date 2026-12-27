@@ -8,7 +8,9 @@
 import type { ModProblem } from '@opensinnoh/game';
 
 /** An add-on by its id, as a sentence names it (the pack of the player's HeartGold ROM, importer `HGSS_PACK`). */
-const addonName = (id: string) => (id === 'hgss' ? 'the HeartGold asset pack' : `the add-on ${id}`);
+const addonName = (id: string) => (id === 'hgss' ? 'your HeartGold ROM' : `the add-on ${id}`);
+/** The same at a version of its data. */
+const addonAt = (id: string, range: string) => (id === 'hgss' ? `HeartGold ${range}` : `the add-on ${id} ${range}`);
 
 export const EN = {
   /** The decimal separator in sizes (1.5 MB). */
@@ -459,7 +461,7 @@ export const EN = {
     sections: 'Options sections',
     no: 'No',
     yes: 'Yes',
-    groups: { platinum: 'Platinum', additions: 'Additions', display: 'Display', sound: 'Sound', play: 'Play', appearance: 'Appearance', touch: 'Touch', dpad: 'D-pad', face: 'Face buttons', other: 'Other buttons', setup: 'Setup', saves: 'Saves', app: 'App', gameData: 'Game data', mods: 'Mods' },
+    groups: { platinum: 'Platinum', additions: 'Additions', followers: 'Followers', display: 'Display', sound: 'Sound', play: 'Play', appearance: 'Appearance', touch: 'Touch', dpad: 'D-pad', face: 'Face buttons', other: 'Other buttons', setup: 'Setup', saves: 'Saves', app: 'App', gameData: 'Game data', mods: 'Mods' },
     section: { game: 'GAME', device: 'DEVICE', controls: 'CONTROLS', data: 'DATA', privacy: 'PRIVACY' },
     needsGame: 'Kept in your save: change it\nonce a game is open.',
     auto: 'AUTO',
@@ -473,7 +475,9 @@ export const EN = {
     renderScale: 'RENDER SCALE',
     renderScaleText: 'How sharp the 3D field is drawn. AUTO\nsaves power on phones; FULL is sharpest.',
     speed: 'FAST-FORWARD',
-    speedText: 'The speed of fast-forward: hold its key\nor button, or tap the on-screen one.',
+    speedText: 'The speed of fast-forward. Its button on\nthe screen turns it on and off.',
+    /** `hold`: the key or pad button that is held; `toggle`: the key that keeps it on (none on a pad). */
+    speedTextHeld: (hold: string, toggle: string | null) => (toggle === null ? `The speed of fast-forward:\nhold ${hold}.` : `The speed of fast-forward: hold ${hold}, or\npress ${toggle === '`' ? 'the backtick' : toggle} to keep it on.`),
     volume: 'VOLUME',
     volumeText: 'The volume of the music and sounds\non this device.',
     mute: 'MUTE',
@@ -484,8 +488,11 @@ export const EN = {
     windowsText: "The frame of OpenSinnoh's own windows.\nThe game's message box keeps FRAME.",
     reduceFlashing: 'REDUCE FLASHING',
     reduceFlashingText: 'Softens lightning, white fades and\nbattle flashes. The game is unchanged.',
+    reduceMotion: 'REDUCE MOTION',
+    reduceMotionText: 'Stops swaying, sweeps and camera moves.\nSYSTEM follows this device.',
+    motionModes: ['SYSTEM', 'ON'] as [string, string],
     visualStyle: 'VISUAL STYLE',
-    visualStyleEased: 'Eased on this device to keep it smooth.\nPick a style for its full look.',
+    visualStyleEased: 'Eased on this device to keep it smooth.\nPick it again for its full look.',
     visualStyleHeavy: 'Light through leaves, clouds and mirrors.\nHeavier: it may run slower on a phone.',
     visualStyleText: 'DS draws the field as the DS did. SUBTLE\nadds lamplight, colour and shadows.',
     menus: 'MENUS',
@@ -518,7 +525,7 @@ export const EN = {
     pressKey: 'PRESS A KEY OR BUTTON',
     bound: (action: string, what: string) => `${action} is now ${what}.`,
     swapped: (holder: string, now: string) => ` Swapped with ${holder}: it now uses ${now}.`,
-    noKey: 'no key',
+    taken: (holder: string, what: string) => ` ${holder} no longer uses ${what}.`,
     keptForVisit: (text: string, error: string) => `${text} Kept for this visit only: ${error}`,
     deadZone: 'STICK DEAD ZONE',
     deadZoneText: 'How far a stick moves before it counts.\nRaise it if the game drifts.',
@@ -526,6 +533,10 @@ export const EN = {
     resetControlsText: 'Puts every key and gamepad button back\nas the game ships.',
     reset: 'RESET',
     controlsReset: 'Controls reset.',
+    resetControlsConfirm: 'Put every key, gamepad button and stick setting back as the game ships? Your own are gone then.',
+    bindings: 'KEYS AND GAMEPAD',
+    bindingsShow: 'SHOW',
+    bindingsText: 'Lists the keys and gamepad buttons. They\ncome by themselves once you use either.',
     exportSave: 'EXPORT SAVE',
     export: 'EXPORT',
     exportSaveText: 'Downloads your last save as a file.\nSave in the game first.',
@@ -560,6 +571,14 @@ export const EN = {
     add: 'ADD',
     addonOn: (johto: boolean): string => (johto ? 'HeartGold is added: Johto is on, and\nevery Pokémon can follow you.' : 'HeartGold is added: every Pokémon can\nfollow you. Turn on Johto under Mods.'),
     addonOff: 'Adds your HeartGold ROM: Johto after the\nHall of Fame, and every Pokémon can follow.',
+    /** Following without it (`hasRom`: this is the player's own game, so it can be added). */
+    followersFew: (hasRom: boolean): string => `Your first Pokémon walks behind you, if\nPlatinum can draw it.${hasRom ? ' HeartGold adds the rest.' : ''}`,
+    followersAll: 'The first Pokémon in your party\nwalks behind you.',
+    followerTalkText: 'Talk to the Pokémon following you\nto see how it feels.',
+    characterText: 'Your look in the field: as in Platinum, or\nEthan or Lyra from HeartGold.',
+    characters: ['PLATINUM', 'HEARTGOLD'] as [string, string],
+    /** Why a row that only HeartGold makes work is off. */
+    needsAddon: (hasRom: boolean): string => (hasRom ? 'Needs your HeartGold ROM.\nAdd it under Data › HeartGold ROM.' : 'Needs a HeartGold ROM, which\nthis game does not have.'),
     addonConfirm: 'Remove HeartGold from this browser? Johto and the mods that need it turn off. Your saves are kept, but one that uses them needs HeartGold again.',
     deleteRom: 'DELETE ROM',
     delete: 'DELETE',
@@ -598,9 +617,9 @@ export const EN = {
     /** A mod row whose add-on is missing or at another version (`need`: core `AddonNeed`, the first it lacks). */
     modNeeds: (need: { id: string; range: string; have: string | null }) =>
       need.have !== null
-        ? `Needs ${addonName(need.id)} ${need.range} (this one\nis ${need.have}): look for a newer mod version.`
+        ? `Needs ${addonAt(need.id, need.range)} (this one\nis ${need.have}): look for a newer mod version.`
         : need.id === 'hgss'
-          ? 'Needs the HeartGold asset pack.\nAdd it under Game data › HeartGold ROM.'
+          ? 'Needs your HeartGold ROM.\nAdd it under Game data › HeartGold ROM.'
           : `Needs ${addonName(need.id)}, which\nthis game does not have.`,
   },
 
@@ -640,7 +659,7 @@ export const EN = {
     /** Why a mod cannot be turned on: an add-on it needs is missing or at another version (`need`: core `AddonNeed`). */
     needsAddon: (name: string, need: { id: string; range: string; have: string | null }) =>
       need.have !== null
-        ? `${name} needs ${addonName(need.id)} ${need.range}, and this game has ${need.have}. Look for a version of the mod made for it.`
+        ? `${name} needs ${addonAt(need.id, need.range)}, and this game has ${need.have}. Look for a version of the mod made for it.`
         : `${name} needs ${addonName(need.id)}, which this game does not have yet.${need.id === 'hgss' ? ' Add it under Options › DATA › HeartGold ROM.' : ''}`,
     /** Remembered mods whose add-on is gone (game-view.ts): the game opened without them. */
     leftOffAddon: (names: string, addon: string) => `The game opened without ${names}: it needs ${addon}. Add it again under Options › DATA › HeartGold ROM, and turn the mod on there if it is still off.`,
