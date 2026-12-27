@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CLOCK, formatClock, type Id } from '@opensinnoh/core';
-import type { GameSnapshot, Registries } from '@opensinnoh/contracts';
+import type { GameSnapshot, Registries, Sequence } from '@opensinnoh/contracts';
 import { createGame } from './game.ts';
 import { checkAssert, gameDriver, runReplay } from './replay-runner.ts';
 import { CountingStubLog } from './stub-log.ts';
@@ -46,6 +46,17 @@ describe('checkAssert text by id', () => {
 });
 
 describe('runReplay (headless, fake world and VM)', () => {
+  it('stops where two songs play at once, in a plain wait and in an `until`', async () => {
+    const scene = 'fixture:SEQ_SCENE' as Id;
+    for (const text of ['+5 press a\n+10 release a\n', '+5 press a\nuntil message 40\n']) {
+      const g = game('fixture');
+      (g.registries.sequences as Map<Id, Sequence>).set(scene, { ...g.registries.sequences.get('fixture:SEQ_ROUTE' as Id)!, id: scene, player: 'fixture:PLAYER_BGM' as Id });
+      const play = (over: boolean) => runReplay(gameDriver(g), text, { registries: g.registries, repeat: false, beforeLine: () => void (over ? g.sound.playBgm(scene) : g.sound.replaceBgm(scene)) });
+      expect((await play(true)).error).toMatch(/two songs at once at tick 6: fixture:SEQ_\w+ and fixture:SEQ_SCENE/);
+      expect((await play(false)).error ?? '').not.toMatch(/two songs/);
+    }
+  });
+
   it('reports the failing line and the expected value', async () => {
     const g = game('fixture');
     const r = await runReplay(gameDriver(g), '0 assert position fixture:ROOM 14 16\n3 assert flag fixture:FLAG_TALKED_TO_HELPER true\n', { registries: g.registries });

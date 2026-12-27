@@ -45,7 +45,7 @@ function setup(outcome: 'won' | 'lost' | 'fled', levelled: number[]) {
   const s = game.state;
   // Slot 0: Mosslet at 16 (evolves by level), 1: Burrowbit (a stone only), 2: Mosslet at 15 (not yet), 3: Mosslet at 18.
   s.party = [setupPokemon(s, game.registries, 0, id('SPECIES_MOSSLET'), 16), setupPokemon(s, game.registries, 1, id('SPECIES_BURROWBIT'), 9), setupPokemon(s, game.registries, 2, id('SPECIES_MOSSLET'), 15), setupPokemon(s, game.registries, 3, id('SPECIES_MOSSLET'), 18)];
-  start({ kind: 'wild', trainers: [], wild: [{ species: id('SPECIES_SKYLET'), level: 3 }], background: null, terrain: null, time: 'day' } as BattleSetup);
+  start({ kind: 'wild', trainers: [], wild: [{ species: id('SPECIES_SKYLET'), level: 3 }], background: null, terrain: null, time: 'day', music: id('SEQ_ROUTE') } as BattleSetup);
   return { game, opened, log };
 }
 
@@ -67,5 +67,50 @@ describe('evolutions after a battle', () => {
     const lost = setup('lost', [0, 3]);
     for (let i = 0; i < 10; i++) lost.game.tick();
     expect(lost.opened).toEqual([]);
+  });
+});
+
+describe("the field's music comes back with the field", () => {
+  const field = (game: ReturnType<typeof setup>['game']) => game.sound.fieldBgm(game.state.player.zone)!;
+
+  it('after the last evolution, not between them', () => {
+    const { game } = setup('won', [0, 3]);
+    let scenes = 0;
+    for (let i = 0; i < 30 && (game.inBattle() || game.app()); i++) {
+      expect(game.sound.songs()).toEqual([id('SEQ_ROUTE')]);
+      if (game.app()) scenes++;
+      game.tick();
+    }
+    expect(scenes).toBeGreaterThan(3);
+    expect(game.sound.songs()).toEqual([field(game)]);
+  });
+
+  it("a lost battle's music goes on into the blackout and fades there; the spawn's starts after the text", () => {
+    const { game } = setup('lost', []);
+    for (let i = 0; i < 30 && game.inBattle(); i++) game.tick();
+    game.tick();
+    expect(game.blackOutScreen()).not.toBeNull();
+    const heard = new Set<string>();
+    for (let i = 0; i < 60; i++) {
+      for (const s of game.sound.songs()) heard.add(s);
+      game.tick();
+    }
+    expect([...heard]).toEqual([]);
+    expect(game.blackOutScreen()?.waiting).toBe(true);
+    game.press('a');
+    for (let i = 0; i < 60 && game.sound.songs().length === 0; i++) game.tick();
+    expect(game.sound.songs()).toEqual([field(game)]);
+    expect(game.sound.fadeActive()).toBe(false);
+  });
+
+  it('after a screen with a song of its own, whichever way it closes', () => {
+    const { game } = setup('fled', []);
+    for (let i = 0; i < 30 && game.inBattle(); i++) game.tick();
+    const opened = game.sound.bgmHandles();
+    game.openMysteryGift();
+    game.sound.playCutsceneBgm(id('SEQ_ROUTE'));
+    for (let i = 0; i < 10 && game.app(); i++) game.tick();
+    expect(game.app()).toBeNull();
+    expect(game.sound.bgmHandles()).toEqual(opened);
   });
 });

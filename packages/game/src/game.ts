@@ -510,6 +510,8 @@ export function createGame(options: GameOptions): Game {
   };
   /** After a battle: the party slots still to check for a level-up evolution (decomp leveledUpMonsMask). */
   let evolving: number[] = [];
+  /** A battle was lost: its script says next tick whether the field goes on. */
+  let afterLoss = false;
   /** X/Start arrived mid-step: the start menu opens once the field is idle (as on the DS). */
   let pendingMenu = false;
   /** The Pokétch device (not saved: a load or new game starts it afresh, as the DS's power-on does). */
@@ -596,6 +598,7 @@ export function createGame(options: GameOptions): Game {
     app = null;
     clear = null;
     evolving = [];
+    afterLoss = false;
     pendingMenu = false;
     poketch = null;
     // Fresh sandboxes for the mod apps' code: nothing of a module's own variables carries into a new game or a save.
@@ -655,7 +658,7 @@ export function createGame(options: GameOptions): Game {
     };
     // FieldTask_BlackOutFromBattle: FieldBGM_Stop, and the map's song once its text has closed (`blackOutStep`).
     const mapLoaded = (zone: Id, loads: number) => {
-      if (blackOut) sound.stopBgm();
+      if (blackOut) sound.stopAllSequences();
       else sound.playForZone(zone);
       heard = { zone, loads };
     };
@@ -974,7 +977,7 @@ export function createGame(options: GameOptions): Game {
           // The victory music (decomp: the result check for trainers, the exp or catch for wild battles);
           // it turns the low-HP beep off for the rest of the battle (BattleSystem_SetRedHPSoundFlag 2).
           victory: () => {
-            sound.playBgm(musicSequence(victoryBgm(b.setup, registries, state.player.zone)));
+            sound.replaceBgm(musicSequence(victoryBgm(b.setup, registries, state.player.zone)));
             if (b.redHp.flag & 1) sound.stopSeBySource(SEQ_SE_DP_HINSI);
             b.redHp.flag = 2;
           },
@@ -1048,8 +1051,10 @@ export function createGame(options: GameOptions): Game {
       fieldReplaced = true;
       // Decomp: after a win, a catch or a flight, the Pokémon that levelled may evolve before the field returns.
       evolving = result.outcome === 'won' || result.outcome === 'caught' || result.outcome === 'fled' ? [...result.levelled] : [];
-      // Back on the field (FieldBGM_PlayEffectiveForMapHeader): the paused field BGM fades back in.
-      if (!nextEvolution()) sound.playEffectiveForZone(state.player.zone);
+      // Back on the field (FieldBGM_PlayEffectiveForMapHeader): the paused field BGM fades back in. A lost battle's music
+      // goes on into the blackout (FieldTask_Encounter starts no map); a script that does not black out brings the field's back.
+      if (result.outcome === 'lost' || result.outcome === 'draw') afterLoss = true;
+      else if (!nextEvolution()) sound.playEffectiveForZone(state.player.zone);
     }
     return true;
   };
@@ -1197,9 +1202,7 @@ export function createGame(options: GameOptions): Game {
       return sound.output;
     },
     set audioOutput(v) {
-      sound.output = v;
-      // A late output starts what the sound system plays now (the zone's BGM).
-      if (v && sound.currentBgm()) v.send({ op: 'start', handle: sound.currentHandleName()!, seq: sound.currentBgm()! });
+      sound.attach(v);
     },
     useFieldMove(slot, move, location) {
       // The party menu opens only from the idle field (start menu), as on the DS.
@@ -1275,7 +1278,8 @@ export function createGame(options: GameOptions): Game {
             if (!retire) throw new Error('start menu: RETIRE without a Great Marsh (NewGame.greatMarsh)');
             scripts.start({ label: retire, zone: state.player.zone, source: 'field-move' });
           }
-          if (evolution && !nextEvolution()) sound.playEffectiveForZone(state.player.zone);
+          // The field map starts again (FieldMap_Init), with its music where a screen had its own; the clear never comes back to it.
+          if (!(evolution && nextEvolution()) && !clear) sound.playEffectiveForZone(state.player.zone);
           // A field move or item from the start menu's party or bag: the field map starts again first (decomp the field
           // move tasks and useItemFromMenuFunc after FieldSystem_StartFieldMap).
           if (pendingFieldMove) {
@@ -1350,6 +1354,10 @@ export function createGame(options: GameOptions): Game {
         }
       }
       scripts.step(frame);
+      if (afterLoss) {
+        afterLoss = false;
+        if (!blackOut) sound.playEffectiveForZone(state.player.zone);
+      }
       world.step(frame);
       repel.after(repelBefore);
       modMoments.after(idle && fieldIdle() && !battle);

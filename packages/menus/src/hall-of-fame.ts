@@ -148,7 +148,7 @@ export function hallOfFameRecordScreen(ctx: MenuContext): Screen {
     switch (phase) {
       case 'fade-in':
         if (state === 0) {
-          if (sound) sound.playBgm(ctx.registries.sequences.has(t.id(MUSIC)) ? t.id(MUSIC) : (ctx.log.stub('menus:hall-of-fame-music', `the pack has no ${MUSIC}`), null));
+          if (sound) sound.playCutsceneBgm(ctx.registries.sequences.has(t.id(MUSIC)) ? t.id(MUSIC) : (ctx.log.stub('menus:hall-of-fame-music', `the pack has no ${MUSIC}`), null));
           state = 1;
         }
         if (++fade >= 16) [phase, state, delay] = ['members', 0, 0];

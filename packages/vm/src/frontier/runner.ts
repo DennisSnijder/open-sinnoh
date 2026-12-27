@@ -98,7 +98,7 @@ export class FrontierRunner {
     this.load(entry);
   }
 
-  /** Decomp FrontierGraphics_New: the scene's room and music (the scene BGM plays again after a battle too). */
+  /** Decomp FrontierGraphics_New: the scene's room and music (Sound_SetSceneAndPlayBGM: the field scene's, so a song that plays goes on). */
   loadScene(sceneId: number, screen: { color: 'black' | 'white'; alpha: number }): void {
     const data = this.sceneData(sceneId);
     // Decomp BattleFrontier unk_24: the loaded 2D characters outlive the scene (FrontierGraphics is rebuilt).
@@ -106,7 +106,7 @@ export class FrontierRunner {
     this.scene = new FrontierScene(sceneId, data, this.tables, (sheet) => this.animations(sheet), screen, particles, this.scene?.loaded);
     this.textBank = data.textBank;
     if (data.setup) this.setupScene(sceneId);
-    if (data.bgm) this.r.audio.playBgm(data.bgm);
+    if (data.bgm) this.r.audio.playFieldBgm(data.bgm);
   }
 
   /**
@@ -179,10 +179,10 @@ export class FrontierRunner {
     });
   }
 
-  /** Decomp BattleFrontier_RunSubApp's return: the scene's music again (the room and its characters are kept). */
+  /** Decomp BattleFrontier_RunSubApp's return: the scene's music again, faded back in after a battle (the room and its characters are kept). */
   afterSubApp(): void {
     const bgm = this.sceneData(this.scene.id).bgm;
-    if (bgm) this.r.audio.playBgm(bgm);
+    if (bgm) this.r.audio.playFieldBgm(bgm);
   }
 
   sceneData(sceneId: number): FrontierSceneData {

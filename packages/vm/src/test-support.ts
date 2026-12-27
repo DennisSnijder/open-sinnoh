@@ -390,6 +390,24 @@ export class FakeAudio implements AudioHost {
     this.played.push('stop bgm');
     this.bgm = null;
   }
+  replaceBgm(seq: Id | null) {
+    this.playBgm(seq);
+  }
+  playCutsceneBgm(seq: Id | null) {
+    this.played.push(`cutscene ${seq}`);
+    this.bgm = seq;
+  }
+  playBattleBgm(seq: Id | null) {
+    this.played.push(`battle ${seq}`);
+    this.bgm = seq;
+  }
+  playFieldBgm(seq: Id | null) {
+    this.played.push(`field ${seq}`);
+    this.bgm = seq;
+  }
+  playEffectiveForZone(zone: Id) {
+    this.played.push(`field of ${zone}`);
+  }
   fadeOutBgm(volume: number, ticks: number) {
     this.played.push(`fade out ${volume} ${ticks}`);
     this.left.fade = ticks;

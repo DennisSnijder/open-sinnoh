@@ -165,6 +165,27 @@ export interface AudioHost {
   playBgm(seq: Id | null): void;
   /** Sound_StopBGM(current): stop the current BGM. */
   stopBgm(): void;
+  /**
+   * 0.109.0. `playBgm` in place of the song that sounds now, whichever music player that is on (a mod's song may use either):
+   * scripts and the victory music. A paused song waits as before. Null stops.
+   */
+  replaceBgm(seq: Id | null): void;
+  /**
+   * 0.109.0. Sound_SetSceneAndPlayBGM for a scene with music of its own (a trade, an egg, a contest, the credits …):
+   * everything stops, the field's music too, then `seq` plays alone (null: silence). `reverb` (0–127): over it until it
+   * ends (Sound_ConfigureBGMChannelsAndReverb: the title 30, the ending 15). The game brings the field's music back as the
+   * field comes back.
+   */
+  playCutsceneBgm(seq: Id | null, reverb?: number): void;
+  /** 0.109.0. Sound_SetSceneAndPlayBGM for the battle scene: the field's music pauses under `seq`. */
+  playBattleBgm(seq: Id | null): void;
+  /**
+   * 0.109.0. Sound_SetSceneAndPlayBGM for the field scene: nothing while the field scene is on (its song goes on), else the
+   * song that a battle paused fades back in over 40 ticks, or `seq` starts.
+   */
+  playFieldBgm(seq: Id | null): void;
+  /** 0.109.0. FieldBGM_PlayEffectiveForMapHeader: `playFieldBgm` of the zone's effective BGM. */
+  playEffectiveForZone(zone: Id): void;
   /** Sound_FadeOutBGM: move the BGM volume to `volume` (0–127) over `ticks`. */
   fadeOutBgm(volume: number, ticks: number): void;
   /**

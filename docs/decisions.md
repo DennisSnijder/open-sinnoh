@@ -820,6 +820,18 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the app). The same commands come at the same ticks on every run.
 - **One BGM at a time,** as the DS: cutscene BGM stops every sequence first. Battle and trainer-encounter
   music come from the decomp's tables; day and night music follow the game clock.
+- **A screen with its own song asks for its sound scene, not for a song.** The map's song and the others sit on two
+  music players, so a bare `playBgm` for the second leaves the first on. Evolutions from the Bag, eggs, trades, Poffins,
+  contests, the Hall of Fame and the credits ask for a cutscene scene (everything stops, `playCutsceneBgm`), the
+  Frontier's Brain for the battle scene. The game brings the field's music back in one place, as an app closes (the DS:
+  FieldMap_Init), so no way out of a screen can forget it: nothing when the field scene is still on, the paused song faded
+  back in after a battle, else the song from the top. A lost battle's music goes on into the blackout and fades there.
+- **Where the DS starts a song directly, ours takes the place of the one that sounds** (`replaceBgm`: scripts' `play_music`,
+  the victory music, SEQ_SHINKA). Platinum's own scripts silence the map first, so nothing changes for them; a mod's song
+  may use either player, and would play over the map's. Every replay stops where two songs sound at once
+  (`SoundSystem.songs`; one that is paused or fades out for the next does not count).
+- **The title's and the ending's reverb belongs to their song** and ends with it, whatever ends it. The Pokédex cry page
+  sets the same effect itself.
 - **Fast-forward keeps pitch:** the sequencer and fades run N times per sound frame; channels stay in real
   time.
 - **The message box's confirm sound comes from the text printer,** as the DS's TextPrinter_Continue: SE_CONFIRM
