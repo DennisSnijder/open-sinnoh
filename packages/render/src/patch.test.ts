@@ -8,6 +8,8 @@ import { billboardMaterial, reflectionMaterial } from './billboard.ts';
 import { fieldOutputs } from './composite.ts';
 import { FieldEffects } from './effects.ts';
 import { CastShadows, type Caster } from './enhanced/cast-shadows.ts';
+import { LampGlows } from './enhanced/lamps.ts';
+import { Particles, type ParticleKind } from './enhanced/particles.ts';
 import { patch } from './patch.ts';
 import { WATER } from './water.ts';
 
@@ -77,10 +79,13 @@ it('a footprint keeps the program for the next one: the last material goes only 
     throw new Error(what, { cause: e });
   });
   const camera = new THREE.PerspectiveCamera();
-  const show = async (...keys: number[]) => {
+  const show = async (...keys: number[]) => add(keys, true);
+  const add = async (keys: number[], inView: boolean) => {
     effects.update(keys.map((key) => ({ key, effect: id, prev: [0, 0, 0], cur: [0, 0, 0], tick: 0, facing: 'down' }) as unknown as EffectView), 1, new THREE.Color(1, 1, 1), camera);
     for (let i = 0; i < 20; i++) await Promise.resolve();
-    return (scene.children as THREE.Mesh[]).map((m) => m.material as THREE.Material);
+    const meshes = scene.children as THREE.Mesh[];
+    if (inView) for (const m of meshes) m.onBeforeRender({} as THREE.WebGLRenderer, scene, camera, m.geometry, m.material as THREE.Material, null as unknown as THREE.Group);
+    return meshes.map((m) => m.material as THREE.Material);
   };
   const first = disposed((await show(1))[0]!);
   await show();
@@ -90,6 +95,10 @@ it('a footprint keeps the program for the next one: the last material goes only 
   await show();
   // One is enough to hold the program.
   expect([first.yes, second.yes]).toEqual([true, false]);
+  // Tracks of someone out of view have no program to keep, and do not take the place of one that has.
+  const unseen = disposed((await add([3], false))[0]!);
+  await show();
+  expect([second.yes, unseen.yes]).toEqual([false, true]);
   effects.clear();
   expect(second.yes).toBe(true);
 });
@@ -103,4 +112,42 @@ it("a character's shadow keeps the program as its sprite sheet changes and while
   expect([walking.yes, cycling.yes]).toEqual([true, false]);
   casts.dispose();
   expect(cycling.yes).toBe(true);
+});
+
+it('the particles in the air and the lamps keep their programs from one place to the next', () => {
+  const renderer = { render: () => {} } as unknown as THREE.WebGLRenderer;
+  const camera = new THREE.PerspectiveCamera();
+  const depth = new THREE.Texture();
+  const last = (of: Particles | LampGlows) => ((of as unknown as { scene: THREE.Scene }).scene.children.at(-1) as THREE.Mesh).material as THREE.Material;
+
+  const air = new Particles();
+  const kind = (name: string) => ({ name, count: 4, color: [1, 1, 1], drift: [0, 0, 0], wander: 0, size: 1, alpha: 1, shape: 0, additive: false }) as unknown as ParticleKind;
+  const fly = (...kinds: ParticleKind[]) => air.draw(renderer, camera, new THREE.Vector3(), kinds, depth, 1, 1, 1, true, 0, null);
+  fly(kind('petals'));
+  const petals = disposed(last(air));
+  fly();
+  expect(petals.yes).toBe(false);
+  fly(kind('dust'));
+  const dust = disposed(last(air));
+  fly(kind('petals'));
+  expect([petals.yes, dust.yes]).toEqual([true, false]);
+  air.dispose();
+  expect(dust.yes).toBe(true);
+
+  const lamps = new LampGlows();
+  const lamp = (visible: boolean) => {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({ map: new THREE.Texture() }));
+    mesh.visible = visible;
+    new THREE.Group().add(mesh);
+    return [mesh];
+  };
+  const shine = (glows: THREE.Mesh[]) => lamps.draw(renderer, camera, glows, depth, 1, 1, true, 1);
+  shine(lamp(true));
+  const street = disposed(last(lamps));
+  shine(lamp(false));
+  const hidden = disposed(last(lamps));
+  shine([]);
+  expect([street.yes, hidden.yes]).toEqual([false, true]);
+  lamps.dispose();
+  expect(street.yes).toBe(true);
 });
