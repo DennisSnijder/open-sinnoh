@@ -364,3 +364,28 @@ describe('synth', () => {
     expect(SOUND_FRAME_SECONDS * 1000).toBeCloseTo(5.2095, 3);
   });
 });
+
+describe('a sequence that breaks as it plays', () => {
+  const good = new Seq().label('top').note(60, 100, 4).wait(4).jump('top').build();
+  const bad = Uint8Array.from([...new Seq().tempo(240).note(64, 100, 4).wait(4).build().filter((b) => b !== 0xff), 0xe2]);
+
+  it('stops alone: the other goes on, and the engine tells it once', () => {
+    const engine = new SoundEngine(source({ good, bad }, [[square(3)]]), null);
+    const told: string[] = [];
+    engine.broken = (e) => told.push(e.message);
+    engine.start('bgm', 'good');
+    engine.start('se', 'bad');
+    engine.frame();
+    expect(engine.handles()).toEqual(['bgm', 'se']);
+    for (let f = 0; f < 200; f++) engine.frame();
+    expect(engine.handles()).toEqual(['bgm']);
+    expect(told).toHaveLength(1);
+    const ticks = engine.ticks('bgm');
+    for (let f = 0; f < 20; f++) engine.frame();
+    expect(engine.ticks('bgm')).toBeGreaterThan(ticks);
+  });
+
+  it('is an error for who only measures it (the importer)', () => {
+    expect(() => measureSequence(source({ bad }, [[square(3)]]), 'bad', 200)).toThrow();
+  });
+});
