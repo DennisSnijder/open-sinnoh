@@ -7,9 +7,8 @@
  * A step names only what the game has told the player by then, in its own direction: where the story speaks at the Gym's
  * door (Veilstone, Pastoria, Canalave), the step after the badge only leads outside.
  */
-import { asId, type Id } from '@opensinnoh/core';
+import { asId, ENGLISH, forLanguage, GERMAN } from '@opensinnoh/core';
 import type { ObjectiveCheck, ObjectiveTables } from '@opensinnoh/contracts';
-import type { RomLanguage } from '@opensinnoh/nds';
 
 type Check = `FLAG_${string}` | `VAR_${string} ${number}` | `BADGE_${string}`;
 
@@ -159,15 +158,15 @@ const GERMAN_STEPS: Record<string, string> = {
   StarkDepths: 'Kehre in die Tiefen des Kahlbergs zurück.',
 };
 
-const OWN_TEXTS: Record<RomLanguage, { title: string; explore: string; option: string; optionDescription: string; step(name: string, english: string): string }> = {
-  en: {
+const OWN_TEXTS: Record<number, { title: string; explore: string; option: string; optionDescription: string; step(name: string, english: string): string }> = {
+  [ENGLISH]: {
     title: 'OBJECTIVE',
     explore: 'Explore Sinnoh.',
     option: 'OBJECTIVE',
     optionDescription: 'The START menu shows what to\ndo next in the story.',
     step: (_, english) => english,
   },
-  de: {
+  [GERMAN]: {
     title: 'ZIEL',
     explore: 'Erkunde Sinnoh.',
     option: 'ZIEL',
@@ -180,9 +179,9 @@ const OWN_TEXTS: Record<RomLanguage, { title: string; explore: string; option: s
   },
 };
 
-/** Our texts for the table and its option (text id → words) in the game's language, added to the pack's texts. */
-export function objectiveTexts(language: RomLanguage): Record<string, string> {
-  const own = OWN_TEXTS[language];
+/** Our texts for the table and its option (text id without its namespace → words) in the game's language. */
+export function objectiveTexts(language: number): Record<string, string> {
+  const own = forLanguage(language, OWN_TEXTS);
   return {
     OpenSinnoh_Options_Objective: own.option,
     OpenSinnoh_Options_ObjectiveDescription: own.optionDescription,
@@ -192,25 +191,18 @@ export function objectiveTexts(language: RomLanguage): Record<string, string> {
   };
 }
 
-/**
- * The table, with every flag and var resolved through the names (an unknown name fails the import); a destination must
- * be one of the Town Map's fly locations (`towns`).
- */
-export function objectiveTables(names: { flag(name: string): Id; var(name: string): Id }, towns: readonly Id[]): ObjectiveTables {
-  const town = (name: string): Id => {
-    const id = asId(`platinum:MAP_HEADER_${name}`);
-    if (!towns.includes(id)) throw new Error(`objectives: ${name} is not a Town Map fly location`);
-    return id;
-  };
-  const check = (c: Check): ObjectiveCheck => {
-    if (c.startsWith('BADGE_')) return { kind: 'badge', badge: asId(`platinum:${c}`) };
-    if (c.startsWith('FLAG_')) return { kind: 'flag', flag: names.flag(c) };
-    const [name, atLeast] = c.split(' ') as [string, string];
-    return { kind: 'var', var: names.var(name), atLeast: Number(atLeast) };
-  };
-  return {
-    title: asId(`platinum:${textId('Title')}`),
-    explore: asId(`platinum:${textId('Explore')}`),
-    steps: STEPS.map(([name, , checks, to]) => ({ text: asId(`platinum:${textId(name)}`), done: checks.map(check), ...(to ? { to: town(to) } : {}) })),
-  };
-}
+const id = (name: string) => asId(`platinum:${name}`);
+
+const check = (c: Check): ObjectiveCheck => {
+  if (c.startsWith('BADGE_')) return { kind: 'badge', badge: id(c) };
+  if (c.startsWith('FLAG_')) return { kind: 'flag', flag: id(c) };
+  const [name, atLeast] = c.split(' ') as [string, string];
+  return { kind: 'var', var: id(name), atLeast: Number(atLeast) };
+};
+
+/** The table (tests/integration/own-records.rom.test.ts: its flags, vars and zones are the game's, its towns the Town Map's). */
+export const OBJECTIVES: ObjectiveTables = {
+  title: id(textId('Title')),
+  explore: id(textId('Explore')),
+  steps: STEPS.map(([name, , checks, to]) => ({ text: id(textId(name)), done: checks.map(check), ...(to ? { to: id(`MAP_HEADER_${to}`) } : {}) })),
+};

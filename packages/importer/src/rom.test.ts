@@ -343,7 +343,7 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
         tv: expect.objectContaining({ programs: expect.toSatisfy((p: unknown[]) => p.length === 9) }),
         diploma: expect.objectContaining({ sinnoh: 'platinum:ui2d/diploma/sinnoh', national: 'platinum:ui2d/diploma/national' }),
         contestHallFlag: 'platinum:FLAG_CONTEST_HALL_VISITED',
-        // The start menu's objectives (objectives.ts): our texts, the first and last steps' checks.
+        // The start menu's objectives (game own-objectives.ts): our texts, the first and last steps' checks.
         objectives: expect.objectContaining({
           title: 'platinum:OpenSinnoh_Objective_Title',
           explore: 'platinum:OpenSinnoh_Objective_Explore',

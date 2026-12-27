@@ -292,6 +292,9 @@ importers:
       '@opensinnoh/g3d':
         specifier: workspace:*
         version: link:../g3d
+      '@opensinnoh/game':
+        specifier: workspace:*
+        version: link:../game
       '@opensinnoh/nds':
         specifier: workspace:*
         version: link:../nds

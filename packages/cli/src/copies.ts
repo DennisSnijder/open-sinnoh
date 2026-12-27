@@ -6,6 +6,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import type { Command } from '@opensinnoh/core';
+import { withOwnRecords } from '@opensinnoh/game';
 import { fromRom, type Workspace } from './workspace.ts';
 
 /** Shorter scripts, texts and records are the same by chance ("Yes, please!", a flag). */
@@ -24,7 +25,7 @@ const some = (items: readonly string[]) => `${items.slice(0, 3).join(', ')}${ite
 /** `files`: the mod's asset files, by path in `ws`'s first pack. */
 export function copiedFromGame(ws: Workspace, files: readonly string[]): { refused: string[]; warnings: string[] } {
   const mod = ws.packs[0];
-  const games = ws.packs.slice(1).filter((p) => fromRom(ws.dirs.get(p.manifest.id)!));
+  const games = ws.packs.slice(1).filter((p) => fromRom(ws.dirs.get(p.manifest.id)!)).map(withOwnRecords);
   const dir = ws.dirs.get(mod!.manifest.id)!;
   const refused: string[] = [];
   const sizes = new Map<number, string[]>();

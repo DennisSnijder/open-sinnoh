@@ -115,8 +115,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   The European English build needs neither: its tables are in their US places (an empty layout); only its Game Corner
   differs (no playable slot machines, as in every European build), which the slot replays already skip on.
   The text ids hold because every bank has the same messages. Our own texts in the game's screens (the modern options,
-  the objectives) are written per language at import; the pack's `NewGame.language` (decomp `LANGUAGE_*`) is the
-  language new Pokémon get.
+  the objectives) are in each language too, chosen by the pack's `NewGame.language` (decomp `LANGUAGE_*`), which is also
+  the language new Pokémon get.
 - **Packs:** `pack.json` manifest, `PackData` registries, `RecordPatch` (RFC 6902 JSON Patch), load order
   base, then add-ons, then mods; later packs win. Records are strictly validated on every load; dangling
   references are reported by `opensinnoh check`, not by `createGame`.
@@ -173,8 +173,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   and a mark in `sessionStorage` tells the next page that it was cut off (iOS has no such question).
 - **Cosmetic packs** (`cosmetic: true`) may touch only `sprites` and `followers` and bind no scripts.
   Saves ignore them when checking the pack set, so adding or removing the HGSS add-on keeps progress.
-- **Engine text** our additions need (option labels, QoL prompts) lives in the base pack as `Lantern_*`
-  text records, never in source. Game UI strings always come from the imported text banks.
+- **What we wrote ourselves comes from the app, not from the import** (`packages/game/src/own-records.ts`: the `Lantern_*`
+  and `OpenSinnoh_*` texts, the objective table, HeartGold's missing menu words). `loadGamePacks` lays these records over
+  the imported base game, before any mod, so the browser, the command line and the tests all get them, mods patch them as
+  any record of the game, and correcting one is a normal update that makes nobody import again. They replace what an older
+  import has and are added to one without them. They are checked at every start, the new-game record they sit in too: some
+  ten milliseconds. The importer still writes them until its next version bump. Game UI strings always come from the
+  imported text banks.
 - **HeartGold is a base game of its own** (docs/research/heartgold-1.md; H1, New Bark): one base pack per edition
   (`heartgold`; SoulSilver later), its own importer (`importer/src/hgss/base.ts`, version `HEARTGOLD_VERSION`) beside
   Platinum's, reusing Platinum's readers where the formats match (matrices, events, BDHC, textures, text, SDAT, the land
@@ -1455,8 +1460,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   reloads the page to the title without `?continue`. The suspend point is cleared and not written on the way out, so
   NO really leaves the unsaved play behind.
 - **The objective:** the start menu shows the next story beat in a field window beside it (above it on phones), on
-  by default. It is derived, never tracked: an ordered table in the pack (`NewGame.objectives`, our words, written by
-  the importer) whose first step with no check holding is shown; each step also lists a later beat that proves it
+  by default. It is derived, never tracked: an ordered table (`NewGame.objectives`, our words, laid
+  over the import) whose first step with no check holding is shown; each step also lists a later beat that proves it
   (the next badge, the Champion's clear), so a skipped or reset marker never brings an old step back. With every
   step done it says "Explore Sinnoh." The ROM test checks it at every story checkpoint's end. A step names only what the
   game has told the player by then (no Elite Four or Champion by name).

@@ -1,6 +1,7 @@
 /** Pack boundary: core loadPacks + strict record validation, then typed registries and labels. */
 import { loadPacks, nsOf, PackError, type Id, type LoadedPacks, type PackData, type RefKind, type RegistryRecord } from '@opensinnoh/core';
 import { checkNumbers, REGISTRIES, SCRIPT_GAMES, type GameState, type Labels, type Registries, type RegistryName, type SpeciesSprite, type Sprite } from '@opensinnoh/contracts';
+import { withOwnRecords } from './own-records.ts';
 import { recordRefs, validateRecord } from './record-schemas.ts';
 import { cannotPlay } from './sound.ts';
 
@@ -71,7 +72,8 @@ export function recordsPassed(pack: PackData, registries: Registries): boolean {
   }
 }
 
-function checkGamePacks(packs: readonly PackData[]): GamePacks {
+function checkGamePacks(given: readonly PackData[]): GamePacks {
+  const packs = given.map(withOwnRecords);
   for (const p of packs) {
     const where = p.manifest.id;
     for (const name of Object.keys(p.registries)) if (!known(name)) throw new PackError(`${where}: unknown registry "${name}"`);
@@ -83,8 +85,8 @@ function checkGamePacks(packs: readonly PackData[]): GamePacks {
       if (Object.keys(p.scripts.labels).length > 0) throw new PackError(`${where}: a cosmetic pack may not bind script labels`);
     }
   }
-  // By the record, not its id: one that another pack replaced or patched is another object.
-  const passed = new Set<RegistryRecord>(packs.filter((p) => trusted.has(p)).flatMap((p) => Object.values(p.registries).flat()));
+  // By the record, not its id: one that another pack replaced or patched is another object, and so are our own.
+  const passed = new Set<RegistryRecord>(given.filter((p) => trusted.has(p)).flatMap((p) => Object.values(p.registries).flat()));
   const loaded = loadPacks(packs, ENGINE_VERSION, (name, r) => passed.has(r) || validateRecord(name, r));
   const registries = Object.fromEntries(REGISTRIES.map((name) => [name, loaded.registries[name] ?? new Map()])) as unknown as Registries;
   const labels: Labels = new Map([...loaded.labels].map(([label, { pack, binding }]) => [label, { pack, commands: binding.commands }]));

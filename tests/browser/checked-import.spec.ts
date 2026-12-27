@@ -1,7 +1,8 @@
 /**
  * An import is checked record by record once by a build (packages/app/src/checked-import.ts). The fixture pack stands in
  * for the imported game (no ROM needed): the first start checks and stamps it, the next ones do not look again, another
- * build does, and a start that fails on what was not looked at has the one after it say what is wrong.
+ * build does, and a start that fails on what was not looked at has the one after it say what is wrong. Our own words come
+ * from the build all the same (packages/game/src/own-records.ts).
  */
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -17,19 +18,20 @@ const ASSETS = (readdirSync(ROOT, { recursive: true, withFileTypes: true }) as {
 const SHA1 = '0123456789abcdef0123456789abcdef01234567';
 const KEY = 'opensinnoh:import-checked';
 
-/** Stores the fixture as this device's import, with `field` of its first `registry` record set to `value` (null: taken away). */
-async function seed(page: Page, edit?: { registry: string; field: string; value: string | null }): Promise<void> {
+/** Stores the fixture as this device's import, with `field` of its first `registry` record (`id`: that one) set to `value` (null: taken away); `as`: under this pack id. */
+async function seed(page: Page, edit?: { registry: string; id?: string; field: string; value: string | null }, as = 'fixture'): Promise<void> {
   await page.goto('/__opensinnoh/packs.json');
   await page.evaluate(
-    async ({ sha1, version, assets, edit }) => {
+    async ({ sha1, version, assets, edit, as }) => {
       const store = (await new Function('u', 'return import(u)')('/__test/store.js')) as Store;
       const { packs } = (await (await fetch('/__opensinnoh/packs.json?packs=fixture')).json()) as { packs: { registries: Record<string, Record<string, unknown>[]> }[] };
       if (edit) {
-        const record = packs[0]!.registries[edit.registry]![0]!;
+        const records = packs[0]!.registries[edit.registry]!;
+        const record = edit.id ? records.find((r) => r.id === edit.id)! : records[0]!;
         if (edit.value === null) delete record[edit.field];
         else record[edit.field] = edit.value;
       }
-      const files: [string, Uint8Array][] = [['@pack-data.json', new TextEncoder().encode(JSON.stringify(packs[0]))]];
+      const files: [string, Uint8Array][] = [['@pack-data.json', new TextEncoder().encode(JSON.stringify(packs[0]).replaceAll('"fixture:', `"${as}:`).replace('"id":"fixture"', `"id":"${as}"`))]];
       for (const path of assets) files.push([path, new Uint8Array(await (await fetch(`/__opensinnoh/assets/fixture/${path}`)).arrayBuffer())]);
       const key = store.importKey(sha1, version);
       const db = await store.openDb();
@@ -38,7 +40,7 @@ async function seed(page: Page, edit?: { registry: string; field: string; value:
       await store.putMeta(db, { key, romSha1: sha1, romName: 'Pokémon Platinum', importerVersion: version, files: files.length, bytes: files.reduce((n, [, b]) => n + b.length, 0), importedAt: new Date().toISOString() });
       db.close();
     },
-    { sha1: SHA1, version: IMPORTER_VERSION, assets: ASSETS, edit },
+    { sha1: SHA1, version: IMPORTER_VERSION, assets: ASSETS, edit, as },
   );
 }
 
@@ -77,4 +79,17 @@ test('a start that fails on an import it did not check says what is wrong at the
   await fails(page, 'is not a font record');
   expect(await stamp(page)).toBeNull();
   await fails(page, 'messageFont: missing');
+});
+
+test("our own words are this build's, whatever the import has, checked before or not", async ({ page }) => {
+  await skipSetup(page);
+  await seed(page, { registry: 'texts', id: 'fixture:Lantern_Options_AutoRun', field: 'text', value: 'Old words' }, 'platinum');
+  const words = () => page.evaluate(() => [...window.openSinnohApp!.game.registries.texts.values()].find((t) => t.id === 'platinum:Lantern_Options_AutoRun')?.text);
+  await opens(page);
+  expect(await words()).toBe('AUTO-RUN');
+  const checked = await stamp(page);
+  expect(checked).not.toBeNull();
+  await opens(page);
+  expect(await words()).toBe('AUTO-RUN');
+  expect(await stamp(page)).toBe(checked);
 });

@@ -3,6 +3,6 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
+  "exports": { ".": "./src/index.ts", "./own-records": "./src/own-records.ts" },
   "dependencies": { "@opensinnoh/core": "workspace:*", "@opensinnoh/contracts": "workspace:*", "@opensinnoh/sandbox": "workspace:*", "@opensinnoh/services": "workspace:*" }
 }

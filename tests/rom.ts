@@ -29,6 +29,7 @@ const ROOT = join(REPO, '.opensinnoh-cache/tests');
 const ENV = 'OPENSINNOH_TEST_ROM_CACHE';
 /** What the importer's output depends on: its own code and data, and the packages it calls into. */
 const SOURCES = ['importer', 'nds', 'g3d', 'text', 'vm', 'core', 'contracts', 'audio'].flatMap((p) => [`packages/${p}/src`, `packages/${p}/data`]);
+const OWN_SOURCES = ['packages/app/src/importer.ts', 'packages/game/src/own-records.ts', 'packages/game/src/own-objectives.ts'];
 
 interface Key {
   romSha1: string;
@@ -46,7 +47,7 @@ function sourceFiles(dir: string): string[] {
 
 function currentKey(rom: Uint8Array): Key {
   const sources = createHash('sha1');
-  for (const file of [...SOURCES.flatMap((d) => sourceFiles(join(REPO, d))), join(REPO, 'packages/app/src/importer.ts')]) {
+  for (const file of [...SOURCES.flatMap((d) => sourceFiles(join(REPO, d))), ...OWN_SOURCES.map((f) => join(REPO, f))]) {
     sources.update(file.slice(REPO.length)).update('\0').update(readFileSync(file)).update('\0');
   }
   return { romSha1: createHash('sha1').update(rom).digest('hex'), importerVersion: IMPORTER_VERSION, sources: sources.digest('hex').slice(0, 16) };
