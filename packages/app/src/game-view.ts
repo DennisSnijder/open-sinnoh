@@ -22,7 +22,7 @@ import { wireInputs } from './input-wiring.ts';
 import { newLoopStats, startLoop, type LoopStats } from './loop.ts';
 import { CONTROL_SIZES, fullscreenSupported, hapticsSupported, readPhone, ScreenAwake, standalone, storePhone, wakeLockSupported, type PhoneSettings } from './phone.ts';
 import { applyUpdate, canInstall, persistQuietly, promptInstall, updateWaiting } from './platform.ts';
-import { updateRoms } from './update-roms.ts';
+import { updateNeeds } from './update-roms.ts';
 import { isChunkError, loadChunk } from './chunk.ts';
 import { packProblem } from './mod-words.ts';
 import { saveImportMessage, saveWriteMessage } from './save-errors.ts';
@@ -85,9 +85,10 @@ export interface GameOptions {
   /**
    * OPTIONS > DATA's imported-game actions; null in fixture mode (no re-import/delete). `reimport` goes to the ROM
    * page (the crash screen's button); `importRom` imports the chosen file (`addon`: the HGSS follower add-on) and
-   * offers Start playing when it is done (the ROM page's session); `addAddon` is the setup's ADD HEARTGOLD; `addon` is the add-on's ROM name, or null when none.
+   * offers Start playing when it is done (the ROM page's session); `addAddon` is the setup's ADD HEARTGOLD; `addon` is the add-on's ROM name, or null when none;
+   * `keptRom`: the size of the Platinum ROM kept on this device (kept-rom.ts), or null, which `forgetRom` deletes.
    */
-  imported: { reimport(): void; importRom(file: File, addon: boolean): void; remove(): Promise<void>; addon: string | null; removeAddon(): Promise<void>; addAddon(file: File): void } | null;
+  imported: { keptRom: number | null; forgetRom(): Promise<void>; reimport(): void; importRom(file: File, addon: boolean): void; remove(): Promise<void>; addon: string | null; removeAddon(): Promise<void>; addAddon(file: File): void } | null;
   /** The demo (main.ts `?demo`): OPTIONS > DATA's way to the ROM page, for the player's own game. */
   demo?: { leave(): void };
   /** Dev packs' `?at=` (`zone,x,z[,facing]`): the new game starts at this tile (dev-start.ts); never with the title or a replay. */
@@ -486,7 +487,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     },
     phone: { get: () => phone, set: setPhone, touch: coarse.matches, haptics: hapticsSupported(), wakeLock: wakeLockSupported() },
     install: { available: canInstall, run: promptInstall },
-    update: { waiting: updateWaiting, roms: updateRoms, apply: applyUpdate },
+    update: { waiting: updateWaiting, needs: updateNeeds, apply: applyUpdate },
   });
 
   // In-game UI: draws the open menu app (run by the game) and the Pokétch; taps go into the same input frame.

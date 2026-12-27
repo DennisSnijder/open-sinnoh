@@ -106,7 +106,13 @@ export function buildRomScreen(d: RomScreenDeps, returning: boolean): void {
   stage.setAttribute('role', 'status');
   const bar = progress(S.rom.platinum, 0);
   bar.id = 'import-progress';
-  const baseJob = h('div', 'rom-job', icon('file', 32), h('div', 'rom-jobline', bar, stage, h('p', 'rom-keep', S.rom.keepOpen)));
+  const keep = h('p', 'rom-keep', S.rom.keepOpen);
+  keep.id = 'rom-keep';
+  const notKept = h('p', 'rom-stage', S.rom.notKept);
+  notKept.id = 'rom-not-kept';
+  notKept.setAttribute('role', 'status');
+  notKept.hidden = true;
+  const baseJob = h('div', 'rom-job', icon('file', 32), h('div', 'rom-jobline', bar, stage, notKept, keep));
   baseJob.id = 'base-job';
   const wizard = h('div', 'rom-wizard');
   wizard.id = 'wizard-slot';
@@ -164,9 +170,29 @@ function startButton(why: string | null): HTMLButtonElement {
 
 type Step = 'picker' | 'importing' | 'ready' | 'choose';
 
+/** The game converts again from the kept ROM: for a new version, or because a part of it is missing. */
+let converting: 'updating' | 'repairing' | null = null;
+
+/**
+ * What the session's import is: the game converts again from the kept ROM, or a file is imported (null). `alone`: the
+ * player has nothing to do here, so Johto's place and Start playing stay away and the page goes on by itself (main.ts).
+ */
+export function setConverting(what: 'updating' | 'repairing' | null, alone: boolean): void {
+  converting = what;
+  $('rom-keep').textContent = what ? `${S.rom.saveSafe} ${S.rom.keepOpen}` : S.rom.keepOpen;
+  $('importing').setAttribute('aria-label', what ? S.rom[what] : S.rom.settingUp);
+  $('johto').hidden = alone;
+  $('start-row').hidden = alone;
+}
+
+/** The game is imported, but its ROM is not kept: said beside it. */
+export function showNotKept(): void {
+  $('rom-not-kept').hidden = false;
+}
+
 /** The window's title tab: what the window is about now. */
 function tab(step: Step): HTMLElement {
-  const t = titleTab({ picker: S.rom.yourGame, importing: S.rom.settingUp, ready: S.rom.readyToPlay, choose: S.rom.chooseGame }[step], { icon: step === 'picker' || step === 'choose' ? 'file' : step === 'ready' ? 'check' : 'disk', tone: 'system' });
+  const t = titleTab({ picker: S.rom.yourGame, importing: converting ? S.rom[converting] : S.rom.settingUp, ready: S.rom.readyToPlay, choose: S.rom.chooseGame }[step], { icon: step === 'picker' || step === 'choose' ? 'file' : step === 'ready' ? 'check' : 'disk', tone: 'system' });
   t.id = 'rom-tab';
   return t;
 }
@@ -358,7 +384,7 @@ export function setJohto(s: JohtoState): void {
 }
 
 /** Whether Johto's place takes a file now. */
-export const johtoOpen = (): boolean => !$('johto-offer').hidden;
+export const johtoOpen = (): boolean => !$('johto').hidden && !$('johto-offer').hidden;
 
 /** Whether no control has the keyboard (the one that had it went away). */
 export const focusLost = (): boolean => {

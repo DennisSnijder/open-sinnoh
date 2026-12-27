@@ -1,16 +1,27 @@
 /**
- * Which ROMs the waiting version of OpenSinnoh will ask for again: its importer changed, so the import stored on this
- * device is not one it can play. Said before the restart (the update toast, Options › Data), as the ROM file can be on
- * another device. The waiting service worker knows its build's importer versions (public/sw.js).
+ * What the waiting version of OpenSinnoh does with the imports stored on this device: its importer changed, so it cannot
+ * play them. It converts Platinum again by itself from the kept ROM (kept-rom.ts), and asks for every other ROM once more.
+ * Said before the restart (the update toast, Options › Data), as the ROM file can be on another device. The waiting
+ * service worker knows its build's importer versions (public/sw.js).
  */
 import { kindOf, outdated, type ImporterVersions } from './import-kind.ts';
+import { findKeptRom, type KeptRom } from './kept-rom.ts';
 import { listImports, openDb, type ImportMeta } from './store.ts';
 import { S } from './strings/index.ts';
 
-/** The games to import again after an update to a build with importers `next`. What this version cannot play either is not the update's doing. */
-export function romsAgain(imports: readonly ImportMeta[], next: ImporterVersions): string[] {
-  const kinds = new Set(imports.filter((m) => !outdated(m) && m.importerVersion !== next[kindOf(m)]).map(kindOf));
-  return [...(kinds.has('platinum') ? [S.rom.platinum] : []), ...(kinds.has('heartgold') || kinds.has('addon') ? [S.rom.heartgold] : [])];
+export interface UpdateNeeds {
+  /** The games whose ROM the player must have ready. */
+  roms: readonly string[];
+  /** Platinum is converted again from the kept ROM. */
+  converts: boolean;
+}
+
+/** What an update to a build with importers `next` needs. What this version cannot play either is not the update's doing. */
+export function needsOf(imports: readonly ImportMeta[], next: ImporterVersions, kept: KeptRom | null): UpdateNeeds {
+  const changed = imports.filter((m) => !outdated(m) && m.importerVersion !== next[kindOf(m)]);
+  const platinum = changed.find((m) => kindOf(m) === 'platinum');
+  const converts = !!platinum && platinum.romSha1 === kept?.sha1;
+  return { roms: [...(platinum && !converts ? [S.rom.platinum] : []), ...(changed.some((m) => kindOf(m) !== 'platinum') ? [S.rom.heartgold] : [])], converts };
 }
 
 /** The waiting worker's importer versions; null when it does not say (a build from before it could, put back). */
@@ -23,18 +34,18 @@ function versionsOf(worker: ServiceWorker): Promise<ImporterVersions | null> {
   });
 }
 
-let again: readonly string[] = [];
+let needs: UpdateNeeds = { roms: [], converts: false };
 
-/** The ROMs the waiting version needs again (none until `findUpdateRoms` has looked). */
-export const updateRoms = (): readonly string[] => again;
+/** What the waiting version needs (nothing until `findUpdateNeeds` has looked). */
+export const updateNeeds = (): UpdateNeeds => needs;
 
-/** Looks up what `updateRoms` answers for the waiting version `worker`. */
-export async function findUpdateRoms(worker: ServiceWorker): Promise<void> {
+/** Looks up what `updateNeeds` answers for the waiting version `worker`. */
+export async function findUpdateNeeds(worker: ServiceWorker): Promise<void> {
   const next = await versionsOf(worker);
   if (!next) return;
   const db = await openDb();
   try {
-    again = romsAgain(await listImports(db), next);
+    needs = needsOf(await listImports(db), next, await findKeptRom());
   } finally {
     db.close();
   }

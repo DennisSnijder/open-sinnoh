@@ -2,14 +2,14 @@
  * "Restart to update": a new version of OpenSinnoh has installed and waits (platform.ts). It is offered at the
  * title and on the ROM page, never in the middle of play (the game keeps running the version it started with);
  * in the game Options › Data has the same action. An OpenSinnoh toast on the design system, with one action. It says
- * when the new version needs a ROM again (update-roms.ts). The player can put it away: it is back the next time the page
+ * when the new version needs a ROM again, or converts the game again by itself (update-roms.ts). The player can put it away: it is back the next time the page
  * opens, and Options › Data keeps the action.
  */
 import { button, h, icon, iconButton, snapPixels } from '@opensinnoh/ui';
 import { applyUpdate, onUpdateWaiting, waitingVersion } from './platform.ts';
 import { S } from './strings/index.ts';
 import { captureError } from './telemetry/index.ts';
-import { findUpdateRoms, updateRoms } from './update-roms.ts';
+import { findUpdateNeeds, updateNeeds } from './update-roms.ts';
 import './update-toast.css';
 
 let waiting = false;
@@ -30,9 +30,9 @@ function show(): void {
       });
     },
   });
-  const roms = updateRoms();
+  const { roms, converts } = updateNeeds();
   const message = h('span', '', S.update.ready);
-  const why = roms.length > 0 && h('p', 'update-why', S.update.needsRom(roms));
+  const why = (converts || roms.length > 0) && h('p', 'update-why', converts ? S.update.converts(roms) : S.update.needsRom(roms));
   const dismiss = iconButton('close', S.page.dismiss, {
     onClick: () => {
       dismissed = true;
@@ -67,10 +67,20 @@ export function watchForUpdate(): void {
       sync();
     };
     // Not knowing about the ROM must not hide the update.
-    findUpdateRoms(waitingVersion()!)
+    findUpdateNeeds(waitingVersion()!)
       .catch((e: Error) => console.warn(`could not tell whether the update needs a ROM: ${e.message}`))
       .then(show, show);
   });
+}
+
+/** The kept ROM was deleted: a version that waits needs the file after all, and says so. */
+export async function updateNeedsChanged(): Promise<void> {
+  const next = waitingVersion();
+  if (!next) return;
+  await findUpdateNeeds(next);
+  toast?.remove();
+  toast = null;
+  sync();
 }
 
 /** The game is being played (no toast now) or is at the title or the ROM page (the toast may show). */
