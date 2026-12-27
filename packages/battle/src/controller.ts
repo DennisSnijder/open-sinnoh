@@ -143,6 +143,8 @@ const MAX_BOOST = 6;
 const AI_BOOST_STATS = ['atk', 'def', 'spe', 'spa', 'spd', 'accuracy'] as const;
 /** What a trainer's cure says (decomp subscript_use_status_recovery), by the status's bit in the AI's condition. */
 const FOE_CURE_TEXT = ['PokemonsItemCuredItsParalysis', 'PokemonsItemDefrostedIt', 'PokemonsItemCuredItsBurn', 'PokemonsItemCuredItsPoison', 'PokemonsItemWokeItUp'] as const;
+/** The flutes a battle does not use up. */
+const FLUTES = new Set(['ITEM_BLUE_FLUTE', 'ITEM_RED_FLUTE', 'ITEM_YELLOW_FLUTE']);
 /** BattleParty_Text_* by core `MedicineMessage`. */
 const MEDICINE_TEXT: Record<string, PartyString> = {
   revived: 'ItemRevivedPokemon',
@@ -1020,7 +1022,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       .map((s) => this.item(s.item))
       .filter((rec) => rec.battlePocket & POCKET_BATTLE_ITEMS && !(rec.battlePocket & POCKET_BALLS) && rec.battleUse !== BATTLE_USE_ESCAPE && !this.battleItemWorks(rec))
       .map((rec) => rec.id);
-    return { app: 'bag-select', mode: 'battle', party, active, bag: copyPlain(this.bag), noRoomForBall: this.noRoomForBall(), noEffect, ...(this.twoWild() ? { twoWild: true } : {}), ...(this.setup.kind === 'tutorial' ? { lesson: true as const } : {}) };
+    const conditions = this.playerBattlers().flatMap((b) => {
+      const slot = this.teams[b]!.active;
+      const has = this.conditions(slot);
+      return has.length ? [{ slot, has }] : [];
+    });
+    return { app: 'bag-select', mode: 'battle', party, active, bag: copyPlain(this.bag), noRoomForBall: this.noRoomForBall(), noEffect, ...(this.twoWild() ? { twoWild: true } : {}), ...(this.setup.kind === 'tutorial' ? { lesson: true as const } : {}), ...(conditions.length ? { conditions } : {}) };
   }
 
   appDone(result: AppResult): void {
@@ -2111,7 +2118,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (!item) throw new Error(`battle: the trainer AI used item ${itemNumber}, which no pack has`);
     const sim = this.activeSim(this.teams[user.id]!);
     const cure = () => {
-      sim.setStatus('');
+      // With the sleep goes Nightmare (decomp BattleSystem_UseBagItem).
+      sim.clearStatus();
       user.view.status = 'none';
     };
     if (category === ITEM_AI_CATEGORY.FULL_RESTORE) {
@@ -2149,7 +2157,6 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         break;
       case ITEM_AI_CATEGORY.GUARD_SPEC:
         sim.side.addSideCondition('mist', sim);
-        this.logPos = this.sim.log.length;
         yield* this.say(this.text.get('TheFoesTeamBecameShroudedInMist'));
         break;
       default:
@@ -2157,6 +2164,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         // ROM has such a list; the DS runs whatever script number was left over).
         this.deps.log.stub(`battle:trainer-item:${category}`, `trainer item ${item.id}: the AI had no use for it`);
     }
+    // The sim's own lines for these (the end of the confusion, Mist's start) are not told again.
+    this.logPos = this.sim.log.length;
   }
 
   /** Plays the sim log written since the last call, in DS order, then answers the sim's requests for replacements. */
@@ -3096,7 +3105,14 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (one && (move === undefined || !Number.isInteger(move) || !mon.moves[move])) throw new Error(`battle: ${rec.name} restores one move's PP: which move of ${this.nameOf(mon)} (item <item> <slot> <move>)?`);
     if (!one && move !== undefined) throw new Error(`battle: ${rec.name} takes no move`);
     if (this.own.sims[target!]) this.pullSim(this.own, target!);
-    if (!medicineEffect(this.dex, mon, rec.partyUse, move)) throw new Error(`battle: ${rec.name} won't have any effect on ${this.nameOf(mon)}`);
+    if (!medicineEffect(this.dex, mon, rec.partyUse, move, this.conditions(target!))) throw new Error(`battle: ${rec.name} won't have any effect on ${this.nameOf(mon)}`);
+  }
+
+  /** The confusion and infatuation of a party slot in battle, which items cure (decomp BattleSystem_UseBagItem). */
+  private conditions(slot: number): BattleCondition[] {
+    if (slot < 0 || !this.inBattle(slot)) return [];
+    const { volatiles } = this.simMon(slot);
+    return (['confusion', 'attract'] as const).filter((c) => volatiles[c]);
   }
 
   /** Two wild Pokémon stand (type 74): the bag refuses balls until one is down (decomp BattleBag_Text_CantUseBallTwoPokemon). */
@@ -3115,14 +3131,14 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     return stage || crit || mist;
   }
 
-  /** The item choice's effect before the foe moves (decomp: items act before moves); one is taken from the bag. */
+  /** The item choice's effect before the foe moves (decomp: items act before moves); one is taken from the bag, but for a flute (decomp battle_party.c UseBagItem). */
   private *useItem(id: Id, target: number | null, move: number | undefined): Tick {
     const rec = this.item(id);
     if (rec.battlePocket & POCKET_BALLS && this.trainer) {
       yield* this.catching.blockedBall(rec);
       return;
     }
-    if (!removeItem(this.bag, id, 1)) throw new Error(`battle: no ${rec.name} in the bag`);
+    if (!FLUTES.has(bare(id)) && !removeItem(this.bag, id, 1)) throw new Error(`battle: no ${rec.name} in the bag`);
     if (rec.battlePocket & POCKET_BALLS) {
       this.ballsThrown++;
       yield* this.catching.throwBall(rec);
@@ -3149,7 +3165,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private *medicine(rec: Item, slot: number, move: number | undefined): Tick {
     const mon = this.party[slot]!;
     if (this.own.sims[slot]) this.pullSim(this.own, slot);
-    const effect = medicineEffect(this.dex, mon, rec.partyUse!, move);
+    const effect = medicineEffect(this.dex, mon, rec.partyUse!, move, this.conditions(slot));
     if (!effect) throw new Error(`battle: ${rec.name} has no effect on ${this.nameOf(mon)}`);
     mon.hp = effect.hp;
     mon.status = effect.status;
@@ -3169,11 +3185,15 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       sim.status = status as never;
       sim.statusState = this.sim.initEffectState({ id: status, target: sim } as never);
     }
+    if (status === '') sim.removeVolatile('nightmare');
+    for (const c of effect.cured) sim.removeVolatile(c);
+    // The sim's own lines for these are not told.
+    this.logPos = this.sim.log.length;
     sim.baseMoveSlots.forEach((m, i) => {
       if (effect.pp[i] !== undefined) m.pp = effect.pp[i]!;
     });
     const shown = this.playerBattlers().map((b) => this.battlers[b]!).find((x) => this.teams[x.id]!.active === slot);
-    if (!shown || !(effect.hp !== shown.view.hp || effect.status !== shown.view.status)) this.engineSe(SE.item, shown);
+    if (!shown || !(effect.hp !== shown.view.hp || effect.status !== shown.view.status || effect.cured.length)) this.engineSe(SE.item, shown);
     else {
       yield* this.usedItem(rec, shown);
       yield* this.animateCommon('restore_hp', shown);
