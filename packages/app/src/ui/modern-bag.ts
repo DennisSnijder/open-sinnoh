@@ -9,6 +9,7 @@ import { stop, type DrawContext } from './apps.ts';
 import { longList, plain, type LongRow } from './long-list.ts';
 import { actions, fields, footButton, frameOf, gameText, item, line, plate, promptLine, prompts, screen, scrolls, stageScale, tapButton, typeMark, type Frame } from './modern.ts';
 import { animCell } from './sprites.ts';
+import { swipeTabs } from './swipe.ts';
 import { S } from '../strings/index.ts';
 
 /** By the DS pocket type (`BagView.pocketTypes`). */
@@ -102,7 +103,7 @@ export function modernBag(d: DrawContext, v: BagView): HTMLElement {
   const rows = v.rows.map((_, i) => row(d, v, i, phone));
   const moving = v.moving !== undefined;
   const list = longList(scrolls(h('div', 'os-list mm-list')), rows.length ? rows : [{ key: '', make: () => h('p', 'mm-empty', S.modern.emptyPocket) }]);
-  return screen({
+  const root = screen({
     className: `mm-bag mm-${v.mode}`,
     title: v.title,
     tone: 'items',
@@ -120,4 +121,6 @@ export function modernBag(d: DrawContext, v: BagView): HTMLElement {
     stage: phone ? [h('p', 'mm-desc', ...gameText(v.description))] : stage(d, v, f),
     extras: [...(v.menu && phone ? actionSheet(d, v, v.menu) : []), ...prompts(d, moving ? { ...v, message: null } : v, v.quantity ? quantity(d, v.quantity.count) : undefined)],
   });
+  swipeTabs(root);
+  return root;
 }

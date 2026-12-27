@@ -17,6 +17,7 @@ import { DS_HEIGHT, DS_WIDTH, at, board, boardContext } from './board.ts';
 import { el } from './core.ts';
 import { longList, still, type LongRow } from './long-list.ts';
 import { animCell, bgPicture, sprite, tapButton } from './sprites.ts';
+import { swipeTabs } from './swipe.ts';
 import './bag.css';
 import { S } from '../strings/index.ts';
 
@@ -166,6 +167,7 @@ export function bag(wide: DrawContext, v: BagView): HTMLElement {
 
   if (moving === null && (v.menu || v.message || v.quantity || v.yesNo)) for (const e of [...root.children]) (e as HTMLElement).inert = true;
   root.append(...overlays(d, v, g));
+  swipeTabs(root);
   return root;
 }
 

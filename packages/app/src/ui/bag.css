@@ -28,8 +28,12 @@
 .ui-layer[data-mode] .bag-board .pocket-arrow:not(.rom) { display: grid; place-items: center; }
 .ui-layer[data-mode] .bag-board .pocket-name { display: grid; justify-items: center; }
 
+/* A finger's reach for the row: 44 px high over the icons' own columns, nothing drawn. */
+.ui-layer[data-mode] .bag-board .pocket-tabs { overflow: visible; }
+.ui-layer[data-mode] .bag-board :is(.pocket-tab, .pocket-arrow)::after { content: ''; position: absolute; inset: min(0px, (100% - 44px) / 2) 0; }
+
 /* The list: 16-px rows, the name at the list window's x, the count right-aligned, the ROM highlight on the cursor row. */
-.ui-layer[data-mode] .bag-board .item-list { display: block; overflow-y: auto; overflow-x: hidden; padding: calc(var(--unit) * 8) 0; background: none; box-shadow: none; scrollbar-width: none; scroll-padding-block: calc(var(--unit) * 8); }
+.ui-layer[data-mode] .bag-board .item-list { display: block; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; padding: calc(var(--unit) * 8) 0; background: none; box-shadow: none; scrollbar-width: none; scroll-padding-block: calc(var(--unit) * 8); }
 .ui-layer[data-mode] .bag-board .item-row { display: flex; align-items: center; height: calc(var(--unit) * var(--row-h)); padding: 0 0 0 calc(var(--unit) * 8); gap: 0; width: 100%; }
 .ui-layer[data-mode] .bag-board .item-row + .item-row { border-top: 0; }
 .ui-layer[data-mode] .bag-board .item-row .count { margin-left: auto; padding-right: calc(var(--unit) * var(--count-right)); }
