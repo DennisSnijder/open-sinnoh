@@ -128,7 +128,7 @@ Always beside a label; an icon-only button has an accessible name and a tooltip.
 |---|---|---|
 | `button` | one primary (teal) per window; verbs; `danger` (danger text) or `solid-danger` only for destructive actions, which confirm; disabled stays focusable and says why | two primaries; danger without a confirm |
 | `iconButton` | repeated, well-known actions, with a tooltip | unique actions; essential info in the tooltip |
-| `toggle` | on/off that applies at once; the value is written next to it. Every ON/OFF row in Options is one, the DS's too. The word keeps the longer one's width, so the switch stays put | settings that need a Save; ON and OFF as two words to pick from |
+| `toggle` | on/off that applies at once, or once its question is answered (a mod that comes with OpenSinnoh); the value is written next to it. Every ON/OFF row in Options is one, the DS's too. The word keeps the longer one's width, so the switch stays put | settings that need a Save; ON and OFF as two words to pick from |
 | `pick` | a few short values, all inline; the chosen one in gold with a 1-dot underline and the row's one focus stop, left and right choose the one beside it (`keyboard: false` where the screen steps values with its own keys, as Options does) | long lists |
 | `cycle` | ◀ value ▶ for 2 to 5 short values (the value in gold), as wide as the longest, so the arrows stay put | long names (use `select`) |
 | `slider` | levels of 10 steps or fewer, one cell a step, number shown; a tap picks a cell and a drag follows the finger | fine-grained values |
@@ -136,7 +136,7 @@ Always beside a label; an icon-only button has an accessible name and a tooltip.
 | `select` | long or unknown-length lists, ≤ 6 rows visible; a modal bottom sheet below a 480-px container, a popover above it | fewer than 3 options |
 | `rail` | more than five choices of one kind (the bag's pockets), upright beside a list; a strip with the chosen label on a phone; focus reveals its tab | up to five choices (use `tabs`) |
 | `tabs` | underline tabs on our screens, ≤ 5; edge fades and 44-px scroll arrows when they overflow; focus reveals its tab | nested tabs |
-| `row` | the ▶, label, description, one control; the cursor row (`is-cursor` or focus) | several focus stops in a row |
+| `row` | the ▶, label, description, one control; where that is a button its state may stand beside it as muted text (an installed mod: "ON" and MANAGE), never as the button's word; the cursor row (`is-cursor` or focus) | several focus stops in a row |
 | `.os-item` | a selectable row with parts of its own (a game list), the same selection model; its columns are the screen's | settings (use `row`) |
 | `hpBar` | HP as a bar in its band's colour with the numbers | anything but HP |
 | `statusChip` | a status colour with its word, on our own screens; the Modern party shows the ROM's status picture instead | status by colour alone; a game word typed into source |

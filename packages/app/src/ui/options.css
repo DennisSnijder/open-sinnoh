@@ -36,6 +36,9 @@
 /* An action's value can be data (a binding's keys and button, in the game's language): it wraps in its cell, never
  * wider than the row. */
 .os-options .options-row .ctl { min-width: 0; max-width: 100%; }
+/* What an action's row says of its subject, beside the button (an installed mod: ON or OFF). */
+.os-options .options-managed { display: flex; align-items: center; justify-content: end; gap: 12px; }
+.os-options .options-state { color: var(--os-muted); }
 .os-options .options-value.action { white-space: normal; overflow-wrap: anywhere; max-width: 100%; text-align: center; }
 /* ---------- A phone, upright or on its side (options-screen.ts phoneRoom) ----------
  * One face from edge to edge. A row is one line, the control beside its label (under it only where the two do not fit);

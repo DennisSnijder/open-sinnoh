@@ -636,6 +636,7 @@ export const EN = {
     /** A mod row's line: where it comes from (our words, before any of its author's), its version, who made it and what it adds. */
     modLine: (version: string, author: string | undefined, source: 'bundled' | 'installed' | 'dev', description: string | undefined) =>
       `${{ bundled: 'Comes with OpenSinnoh', installed: 'Installed by you', dev: 'From the dev server' }[source]}. Version ${version}${author ? ` by ${author}` : ''}.${description ? ` ${description}` : ''}`,
+    manage: 'MANAGE',
     turnOn: 'TURN ON',
     turnOff: 'TURN OFF',
     /** The value of a mod's row while several are on: its place in load order. */

@@ -467,8 +467,11 @@ describe('the data actions', () => {
     app.addon = null;
     expect(byId('addon').confirm!(env)).toBeNull();
     expect(byId('exportSave').confirm).toBeUndefined();
+    // A mod that comes with OpenSinnoh is a switch: a step of it does nothing on its own, its run asks first.
     const mod = byId('mod/demo');
-    expect(mod.values(env)).toEqual(['OFF']);
+    expect([mod.kind, mod.values(env), mod.get(env), mod.state]).toEqual(['toggle', ['ON', 'OFF'], 1, undefined]);
+    stepSetting(env, mod, 1);
+    expect(calls).toEqual([]);
     await mod.run!(env);
     expect(calls).toEqual([expect.stringMatching(/^ask: Turn this mod on\? The game restarts/), 'mod demo true']);
   });
@@ -482,7 +485,7 @@ describe('the data actions', () => {
     expect(byId('mod/demo').description(env)).toBe('Comes with OpenSinnoh. Version 0.1.0 by OpenSinnoh. A demo.');
     expect(byId('mod/folk').description(env)).toBe('Installed by you. Version 1.2.0.');
     const folk = byId('mod/folk');
-    expect([folk.label(env), folk.values(env)]).toEqual(['Lantern folk', ['OFF']]);
+    expect([folk.kind, folk.label(env), folk.state!(env), folk.values(env)]).toEqual(['action', 'Lantern folk', 'OFF', ['MANAGE']]);
     // TURN ON, after its question.
     await folk.run!(env);
     expect(calls.splice(0)).toEqual(['choose Lantern folk: TURN ON, REMOVE (danger)', expect.stringMatching(/^ask: Turn this mod on\?/), 'mod folk true']);
@@ -513,7 +516,7 @@ describe('the data actions', () => {
     const { choose } = env;
     env.choose = (title, t, ...rest) => ((text = t), choose(title, t, ...rest));
     const row = (id: string) => allSettings(env).find((s) => s.id === id)!;
-    expect([row('mod/demo').values(env), row('mod/folk').values(env)]).toEqual([['ON, 1 OF 2'], ['ON, 2 OF 2']]);
+    expect([row('mod/demo'), row('mod/folk')].map((r) => [r.kind, r.state!(env), r.values(env)])).toEqual([['action', 'ON, 1 OF 2', ['MANAGE']], ['action', 'ON, 2 OF 2', ['MANAGE']]]);
     answers.push(1);
     await row('mod/demo').run!(env);
     expect(text).toMatch(/ It loads 1 of 2: where mods change the same thing, the lower one in the list wins\. It changes some of the same things as Lantern folk: 1 map\.$/);

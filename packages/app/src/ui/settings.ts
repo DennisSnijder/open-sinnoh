@@ -218,7 +218,9 @@ export interface Setting {
    * that cannot be turned on yet, whose sheet still removes it.
    */
   muted?(env: SettingsEnv): string | null;
-  /** An action's work: its result line for the player (or a thrown Error's message). */
+  /** What an action's row says of its subject, beside the button (an installed mod: ON or OFF). */
+  state?(env: SettingsEnv): string;
+  /** An action's work: its result line for the player (or a thrown Error's message). A switch that asks before it turns has one too. */
   run?(env: SettingsEnv): Promise<string>;
   /** An action's question before it runs (the player can decline), or null. */
   confirm?(env: SettingsEnv): Question | null;
@@ -834,10 +836,10 @@ const askLoss =
 
 /**
  * The Mods rows, after the fixed ones: installing a mod from a .zip (and a folder, where the browser picks one), then
- * per mod its row (`mod/<id>`: a tap id splits on colons) with ON or OFF, its origin, version, author and what it adds.
- * A opens a sheet of what can be done with it (TURN ON/OFF; MOVE UP and MOVE DOWN while another mod is on, which stand
- * in load order; REMOVE for an installed one), which also says what it changes that another mod changes too; with only
- * turning it on or off to do, A does that. At the title the same rows change only which mods are on (`DataActions`); dev
+ * per mod its row (`mod/<id>`: a tap id splits on colons) with its origin, version, author and what it adds. One with only
+ * turning it on or off to do is a switch, which asks first. Any other says ON or OFF beside MANAGE, which opens a sheet of
+ * what can be done with it (TURN ON/OFF; MOVE UP and MOVE DOWN while another mod is on, which stand in load order; REMOVE
+ * for an installed one) and says what it changes that another mod changes too. At the title the same rows change only which mods are on (`DataActions`); dev
  * packs, whose mods the page's address names, are changed in a game only. A mod that needs an add-on this game lacks
  * is muted and says which and how to add it: a bundled or dev server one does nothing, an installed one's sheet only
  * removes it.
@@ -869,29 +871,31 @@ function modSettings(env: SettingsEnv): Setting[] {
   const fixed = (e: SettingsEnv) => (e.where === 'title' && !e.data.mods.atTitle ? S.options.modTitle : null);
   for (const mod of env.data.mods.list()) {
     const line = () => S.options.modLine(mod.version, mod.author, mod.source, mod.description);
-    const value = (e: SettingsEnv) => {
+    const state = (e: SettingsEnv) => {
       const { on, order } = now(e, mod.id);
       return !on ? S.options.off : order && order.of > 1 ? S.options.onAt(order.at, order.of) : S.options.on;
     };
     const needs = mod.needs[0] ? S.options.modNeeds(mod.needs[0]) : null;
     const installed = mod.source === 'installed';
-    const run = async (e: SettingsEnv) => {
+    const inOrder = !!mod.order && mod.order.of > 1 && !fixed(env);
+    const manage = async (e: SettingsEnv) => {
       const { on, order, also } = now(e, mod.id);
-      const inOrder = !!order && order.of > 1 && !fixed(e);
       const actions: { label: string; danger?: boolean; run(e: SettingsEnv, id: string): Promise<string> }[] = [
         ...(!needs && !fixed(e) ? [{ label: on ? S.options.turnOff : S.options.turnOn, run: toggle }] : []),
-        ...(inOrder && order.up ? [{ label: S.options.moveUp, run: move(true) }] : []),
-        ...(inOrder && order.down ? [{ label: S.options.moveDown, run: move(false) }] : []),
+        ...(inOrder && order!.up ? [{ label: S.options.moveUp, run: move(true) }] : []),
+        ...(inOrder && order!.down ? [{ label: S.options.moveDown, run: move(false) }] : []),
         ...(installed ? [{ label: S.options.remove, danger: true, run: remove }] : []),
       ];
-      if (!installed && !inOrder) return toggle(e, mod.id);
-      const text = [line(), ...(needs ? [needs.replace(/\s*\n\s*/g, ' ')] : []), ...(inOrder ? [S.options.modOrder(order.at, order.of, order.up || order.down), ...(also ?? [])] : [])].join(' ');
+      const text = [line(), ...(needs ? [needs.replace(/\s*\n\s*/g, ' ')] : []), ...(inOrder ? [S.options.modOrder(order!.at, order!.of, order!.up || order!.down), ...(also ?? [])] : [])].join(' ');
       const picked = await e.choose(mod.name, text, actions);
       return picked === null ? '' : actions[picked]!.run(e, mod.id);
     };
+    const switched: Partial<Setting> = { kind: 'toggle', values: () => [S.options.on, S.options.off], get: (e) => (now(e, mod.id).on ? 0 : 1) };
+    const managed = installed || inOrder;
     rows.push(
-      action(`mod/${mod.id}`, () => mod.name, value, line, run, {
+      action(`mod/${mod.id}`, () => mod.name, () => S.options.manage, line, managed ? manage : (e) => toggle(e, mod.id), {
         group: 'mods',
+        ...(managed ? { state } : switched),
         available: () => !mod.hidden || mod.on,
         // An installed one that is on is turned off before it is removed, so where the title cannot do that the row does nothing.
         disabled: (e) => (installed ? (now(e, mod.id).on ? fixed(e) : null) : (needs ?? fixed(e))),
@@ -928,7 +932,7 @@ export function grouped(settings: readonly Setting[]): { label: string; settings
 
 /** One step of a setting: choices wrap, a slider stops at its ends; an action only runs on A. */
 export function stepSetting(env: SettingsEnv, s: Setting, delta: 1 | -1): void {
-  if (s.kind === 'action') return;
+  if (s.run) return;
   if (s.disabled?.(env)) return;
   if (s.step) return s.step(env, delta);
   const v = s.get(env);

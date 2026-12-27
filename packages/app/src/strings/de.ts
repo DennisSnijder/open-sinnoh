@@ -621,6 +621,7 @@ export const DE: Strings = {
     installFolderText: 'Fügt eine Mod aus ihrem Ordner hinzu,\ndem mit der pack.json darin.',
     modLine: (version, author, source, description) =>
       `${{ bundled: 'Gehört zu OpenSinnoh', installed: 'Von dir installiert', dev: 'Vom Dev-Server' }[source]}. Version ${version}${author ? ` von ${author}` : ''}.${description ? ` ${description}` : ''}`,
+    manage: 'VERWALTEN',
     turnOn: 'EINSCHALTEN',
     turnOff: 'AUSSCHALTEN',
     onAt: (at, of) => `AN, ${at} VON ${of}`,

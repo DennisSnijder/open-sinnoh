@@ -180,7 +180,7 @@ export class OptionsScreen {
   /** The state that changes the drawing (with the app's view and the settings' values). */
   key(view: OptionsView): string {
     const env = this.env(view);
-    return JSON.stringify([this.page, this.cursor, this.status, controls.device, this.asking && [this.asking.question.title, this.asking.cursor], this.choosing && [this.choosing.title, this.choosing.cursor], pages(env).flatMap((p) => p.settings.map((s) => [s.get(env), s.values(env), s.disabled?.(env) ?? null]))]);
+    return JSON.stringify([this.page, this.cursor, this.status, controls.device, this.asking && [this.asking.question.title, this.asking.cursor], this.choosing && [this.choosing.title, this.choosing.cursor], pages(env).flatMap((p) => p.settings.map((s) => [s.get(env), s.values(env), s.state?.(env) ?? null, s.disabled?.(env) ?? null]))]);
   }
 
   /** A line for the description strip (a DATA action's result). */
@@ -194,7 +194,7 @@ export class OptionsScreen {
     this.row = null;
   }
 
-  /** A on an action: its question first (declining does nothing), then its work; the result is said. */
+  /** A on an action, or any step on a switch that asks: its question first (declining does nothing), then its work; the result is said. */
   private activate(env: SettingsEnv, s: Setting): void {
     if (s.disabled?.(env) || this.running.has(s.id)) return;
     this.running.add(s.id);
@@ -275,13 +275,15 @@ export class OptionsScreen {
     else if (b === 'left' || b === 'right') {
       if (slot.kind === 'tabs') this.turn(env, b === 'left' ? -1 : 1);
       else if (slot.kind === 'setting') {
-        if (slot.setting.kind !== 'action' && !slot.setting.disabled?.(env)) stepSetting(env, slot.setting, b === 'left' ? -1 : 1);
-        else if (!repeat) this.across(b);
+        if (slot.setting.kind === 'action' || slot.setting.disabled?.(env)) {
+          if (!repeat) this.across(b);
+        } else if (!slot.setting.run) stepSetting(env, slot.setting, b === 'left' ? -1 : 1);
+        else if (!repeat) this.activate(env, slot.setting);
       }
     } else if (b === 'a') {
       if (slot.kind === 'close') env.tap('close');
       else if (slot.kind === 'tabs') this.turn(env, 1);
-      else if (slot.setting.kind === 'action') this.activate(env, slot.setting);
+      else if (slot.setting.run) this.activate(env, slot.setting);
       else stepSetting(env, slot.setting, 1);
     }
   }
@@ -336,7 +338,7 @@ export class OptionsScreen {
     // Kept here: the change may take away a row above it.
     this.row = setting.id;
     if (what !== 'value' && what !== 'step') throw new Error(`ui: unknown options tap ${id}`);
-    if (setting.kind === 'action') this.activate(env, setting);
+    if (setting.run) this.activate(env, setting);
     else if (setting.disabled?.(env)) return;
     else if (what === 'value') setting.set(env, Number(b));
     else stepSetting(env, setting, Number(b) as 1 | -1);
@@ -370,7 +372,7 @@ export class OptionsScreen {
     const page = all[this.page]!;
     const slots = this.slots(env);
     const speed = view.rows.find((r) => r.key === 'textSpeed')!.value;
-    const still = this.asking || this.choosing ? '' : JSON.stringify([this.page, view, d.size, d.scale, d.unit, d.compact, d.frame, all.map((p) => p.section.label), page.settings.map((s) => [s.id, s.label(env), s.description(env), s.get(env), s.values(env), s.disabled?.(env), s.muted?.(env), s.kind === 'action' && s.danger?.(env)])]);
+    const still = this.asking || this.choosing ? '' : JSON.stringify([this.page, view, d.size, d.scale, d.unit, d.compact, d.frame, all.map((p) => p.section.label), page.settings.map((s) => [s.id, s.label(env), s.description(env), s.get(env), s.values(env), s.state?.(env), s.disabled?.(env), s.muted?.(env), s.kind === 'action' && s.danger?.(env)])]);
     if (still && still === this.still && this.drawn?.isConnected) {
       this.point(this.drawn, slots, speed);
       return this.drawn;
@@ -581,6 +583,7 @@ function settingRow(d: DrawContext, env: SettingsEnv, s: Setting, slot: number, 
     control.classList.add('options-value', 'action');
     if (off) control.setAttribute('aria-disabled', 'true');
     tapOn(d, control, `settings:value:${id}:0`);
+    if (s.state) control = h('div', 'options-managed', h('span', 'options-state os-px', s.state(env)), control);
   } else {
     control = osPick(values, v, { label, keyboard: false, disabled: !!off, onPick: pick });
     for (const [i, b] of [...control.querySelectorAll<HTMLElement>('button')].entries()) {

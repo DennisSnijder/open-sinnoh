@@ -76,6 +76,9 @@ test('installs a mod from a .zip, turns it on and removes it', async ({ page }) 
   if (test.info().project.name !== 'phone') await expect(data(page).locator('.options-desc')).toHaveText(/a new table\..*a new table\.$/, { timeout: 20_000 }); // typed at the Text speed; on a phone there at once
   await page.screenshot({ path: `${SHOTS}/data-installed-${test.info().project.name}.png` });
 
+  // It says whether it is on, and its button opens the rest.
+  await expect(row.locator('.options-state')).toHaveText('OFF');
+  await expect(row.locator('.options-value')).toHaveText('MANAGE');
   // The row's A opens its sheet: TURN ON and REMOVE, the cursor on the first. The d-pad moves it; B closes the sheet.
   await page.keyboard.press('z');
   await expect(sheet(page)).toBeVisible();

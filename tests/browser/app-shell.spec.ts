@@ -309,7 +309,16 @@ test('picker shows without an import; Options > DATA exports and toggles the dem
   const order = () => page.evaluate(() => window.openSinnohApp!.game.loadOrder.map((p) => p.id));
   const mod = data.locator('[data-setting="mod/demo-mod"] .options-value');
   await expect(mod).toHaveText('OFF');
+  // A switch, which turns once its question is answered.
+  await expect(mod).toHaveRole('switch');
+  await data.locator('[data-setting="mod/demo-mod"] .options-label').click();
+  await page.keyboard.press('ArrowRight');
+  await expect(data.locator('.options-question [aria-current="true"]')).toHaveText('Leave it off');
+  await page.keyboard.press('x');
+  await expect(data.locator('.options-question')).toHaveCount(0);
+  await expect(mod).toHaveText('OFF');
   await mod.click();
+  await expect(mod).toHaveAttribute('aria-checked', 'false');
   await page.locator('[data-tap="settings:answer:yes"]').click();
   await expect(page.locator('.ui-notice.is-info')).toContainText('Enabled Demo mod. Back at your last save.', { timeout: 60_000 });
   expect(await order()).toEqual(['fixture', 'demo-mod']);
