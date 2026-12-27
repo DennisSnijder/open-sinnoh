@@ -1,7 +1,7 @@
 /*
  * "Restart to update" (update-toast.ts): a toast over the title and the ROM page, inside the safe area. In the corner
- * beside the main menu's windows (title.css: 224 dots wide) where there is room; else at the foot of the screen, on a
- * phone at the top, off PRESS START and the touch controls, and away while the menu is open.
+ * beside the main menu's windows (title.css: 224 dots wide) where there is room; else at the foot of the screen, over a
+ * phone's title at the top, off PRESS START and the touch controls, and away while the menu is open.
  */
 .update-slot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: flex; justify-content: center; padding: 16px max(16px, var(--sar)) max(16px, var(--sab)) max(16px, var(--sal)); pointer-events: none; }
 /* No room beside the menu (the corner, below, has it). */
@@ -16,7 +16,7 @@
 /* The toast's green is for its own mark. */
 .update-toast .os-btn .os-ico { color: inherit; }
 @media (max-width: 640px) and (orientation: portrait), (max-height: 480px) {
-  .update-slot { top: 0; bottom: auto; padding-block: max(8px, var(--sat)) 0; }
+  :root:has(#title) .update-slot { top: 0; bottom: auto; padding-block: max(8px, var(--sat)) 0; }
 }
 @media (min-width: 1240px), (min-width: 1040px) and (max-height: 699px) {
   .update-slot { --menu: 672px; justify-content: start; }

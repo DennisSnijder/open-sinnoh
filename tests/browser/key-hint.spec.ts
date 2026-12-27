@@ -74,7 +74,7 @@ test('the naming screen: that the keyboard types, until it does', async ({ page 
   await screens.gender(flow, 'girl');
   await screens.menu(flow);
   await screens.choose(flow, 0);
-  const board = page.locator('[data-screen="naming"] .naming-board');
+  const board = page.locator('[data-screen="naming"]');
   await screens.advance(flow, () => board.isVisible());
   await page.evaluate(() => (window.titleSpeed = 1));
   if (touch) {
