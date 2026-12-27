@@ -214,6 +214,8 @@ const OPENS_MENU = ['x', 'start'] as const;
 const FIELD_APPS: ReadonlySet<string> = new Set(['start-menu', 'save', 'mart', 'ug-menu', 'ug-vendor', 'ug-trap', 'ug-base', 'ug-pc', 'item-wheel']);
 /** The blackout screen's fades (decomp sub_020529C4: StartScreenFade 8 steps of 1 frame each way; ExecScreenFade runs once a tick). */
 const BLACK_OUT_FADE = 8;
+/** The screen stays black this many ticks after a lost battle for its script to call the blackout; one that goes on instead (a mod's) gets the field back. */
+const BLACK_OUT_CALL = 10;
 /** FieldTask_BlackOutFromBattle: Sound_FadeOutBGM(0, 20). */
 const BLACK_OUT_BGM_FADE = 20;
 
@@ -485,6 +487,8 @@ export function createGame(options: GameOptions): Game {
   /** The battle started by `FieldHost.startBattle`: its setup and seed, and the engine's battle once created. */
   let battle: { setup: BattleSetup; seed: number; run: Battle | null; redHp: { flag: number; delay: number } } | null = null;
   let lastResult: BattleResult | null = null;
+  /** The tick a battle ended on whose loss its script answers with the blackout, or null. */
+  let lostAt: number | null = null;
   let wildBattles: WildBattleMode = 'battle';
   let evolutions: EvolutionMode = 'manual';
   /**
@@ -617,6 +621,7 @@ export function createGame(options: GameOptions): Game {
     const battleLog = (entry: Omit<BattleLogEntry, 'tick'>) => void battles.push({ tick: state.tick, ...entry });
     battle = null;
     lastResult = null;
+    lostAt = null;
     blackOut = null;
     // The sound system is not saved: a new game or a loaded save starts from silence (decomp: the field
     // map load plays the zone's BGM).
@@ -881,6 +886,7 @@ export function createGame(options: GameOptions): Game {
   };
   const afterBattle = (): 'evolution' | 'blackout' | null => {
     if (blackOut?.phase === 'pending') return 'blackout';
+    if (lostAt !== null && scripts.running() && state.tick - lostAt < BLACK_OUT_CALL) return 'blackout';
     if (app?.evolution) return 'evolution';
     const result = battle?.run?.ending();
     if (!result || battle!.setup.frontier) return null;
@@ -1046,6 +1052,7 @@ export function createGame(options: GameOptions): Game {
       battle = null;
     } else if (result) {
       const run = b.run;
+      lostAt = b.setup.kind !== 'wild' && afterBattle() === 'blackout' ? state.tick : null;
       // Before the field's return: the map's scripts may ask for it (VAR_BATTLE_RESULT, encounter.c).
       lastResult = result;
       applyBattleResult(state, registries, b.setup, result, { countDefeat, foe: () => run.view().battlers.find((x) => x.side === 'enemy') });

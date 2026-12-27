@@ -4,7 +4,7 @@
  * the other; nothing after a loss. A fake battle and a fake evolution app (the menus own the scene).
  */
 import { describe, expect, it } from 'vitest';
-import { setupPokemon, type AppRequest, type BattleKind, type BattleSetup, type BattleView, type CreateApp, type CreateBattle, type CreateWorld } from '@opensinnoh/contracts';
+import { setupPokemon, type AppRequest, type BattleKind, type BattleSetup, type BattleView, type CreateApp, type CreateBattle, type CreateScriptRunner, type CreateWorld } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { createGame } from './game.ts';
 import { CountingStubLog } from './stub-log.ts';
@@ -13,10 +13,12 @@ import { readPack } from '../test/packs.ts';
 
 const id = (s: string) => `fixture:${s}` as Id;
 
-function setup(outcome: 'won' | 'lost' | 'fled', levelled: number[], kind: BattleKind = 'wild') {
+function setup(outcome: 'won' | 'lost' | 'fled', levelled: number[], kind: BattleKind = 'wild', script?: 'blackout' | 'goes-on') {
   let start!: (s: BattleSetup) => void;
+  let blackOut!: () => void;
   const world: CreateWorld = (deps) => {
     start = deps.battles.start;
+    blackOut = deps.battles.blackOut;
     return createFakeWorld(deps);
   };
   const battle: CreateBattle = (_setup, deps) => {
@@ -36,6 +38,15 @@ function setup(outcome: 'won' | 'lost' | 'fled', levelled: number[], kind: Battl
       appDone: () => {},
     };
   };
+  // The battle's own script waits for it; four ticks after it, it calls the blackout and ends, or goes on.
+  let scripted = 0;
+  const createScriptRunner: CreateScriptRunner = (deps) => ({
+    ...createFakeScriptRunner(deps),
+    running: () => script === 'goes-on' || (script === 'blackout' && scripted < 4),
+    step: () => {
+      if (script === 'blackout' && ++scripted === 4) blackOut();
+    },
+  });
   const opened: AppRequest[] = [];
   const createApp: CreateApp = (request) => {
     opened.push(request);
@@ -44,7 +55,7 @@ function setup(outcome: 'won' | 'lost' | 'fled', levelled: number[], kind: Battl
     return { step: () => (++n >= 3 ? { app: 'evolution', evolved: true } : null), view: () => ({ app: 'evolution' }) as never };
   };
   const log = new CountingStubLog(() => {});
-  const game = createGame({ packs: [readPack('fixture')], createWorld: world, createScriptRunner: createFakeScriptRunner, createBattle: battle, createApp, seed: 1, log, now: () => '2026-10-14T00:00:00.000Z' });
+  const game = createGame({ packs: [readPack('fixture')], createWorld: world, createScriptRunner: script ? createScriptRunner : createFakeScriptRunner, createBattle: battle, createApp, seed: 1, log, now: () => '2026-10-14T00:00:00.000Z' });
   const s = game.state;
   // Slot 0: Mosslet at 16 (evolves by level), 1: Burrowbit (a stone only), 2: Mosslet at 15 (not yet), 3: Mosslet at 18.
   s.party = [setupPokemon(s, game.registries, 0, id('SPECIES_MOSSLET'), 16), setupPokemon(s, game.registries, 1, id('SPECIES_BURROWBIT'), 9), setupPokemon(s, game.registries, 2, id('SPECIES_MOSSLET'), 15), setupPokemon(s, game.registries, 3, id('SPECIES_MOSSLET'), 18)];
@@ -91,7 +102,8 @@ describe('evolutions after a battle', () => {
     // The first battle's and the lesson's scripts go on on the field, won or lost.
     expect(after('lost', [], 'first')).toEqual(['battle null', 'field null']);
     expect(after('lost', [], 'tutorial')).toEqual(['battle null', 'field null']);
-    // A trainer's script calls the blackout.
-    expect(after('lost', [], 'trainer')).toEqual(['battle null', 'battle blackout', 'field null']);
+    // A trainer's script calls the blackout a few ticks later: no field in between. One that goes on instead gets it back.
+    expect(after('lost', [], 'trainer', 'blackout')).toEqual(['battle null', 'battle blackout', 'field blackout', 'field null', 'black']);
+    expect(after('lost', [], 'trainer', 'goes-on')).toEqual(['battle null', 'battle blackout', 'field blackout', 'field null']);
   });
 });
