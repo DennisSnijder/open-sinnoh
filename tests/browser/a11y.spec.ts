@@ -46,7 +46,7 @@ async function optionsFromTitle(page: Page): Promise<void> {
   await settled(page);
 }
 
-/** Tab from the first control of `scope`: the order of `n` focus stops as (top, left) never goes backwards by more than a row. */
+/** Tab from the first control of `scope`: the order of `n` focus stops as (top in the list, left) never goes backwards by more than a row. */
 async function tabOrder(page: Page, scope: string, n: number): Promise<{ label: string; x: number; y: number }[]> {
   await page.evaluate((s) => document.querySelector<HTMLElement>(s)!.focus(), `${scope} [role="tab"]`);
   const stops: { label: string; x: number; y: number }[] = [];
@@ -56,7 +56,7 @@ async function tabOrder(page: Page, scope: string, n: number): Promise<{ label: 
         const e = document.activeElement as HTMLElement;
         const r = e.getBoundingClientRect();
         if (!e.closest('[data-screen="options"]')) return { label: 'outside', x: -1, y: -1 };
-        return { label: e.getAttribute('aria-label') ?? e.textContent!.trim().slice(0, 30), x: Math.round(r.left), y: Math.round(r.top) };
+        return { label: e.getAttribute('aria-label') ?? e.textContent!.trim().slice(0, 30), x: Math.round(r.left), y: Math.round(r.top + (e.closest('.options-rows')?.scrollTop ?? 0)) };
       }),
     );
     await page.keyboard.press(tabKey(page));
