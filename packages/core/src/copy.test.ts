@@ -14,3 +14,7 @@ it('copies nested plain data, sharing nothing', () => {
 it('refuses what is not plain data', () => {
   expect(() => copyPlain({ a: new Map() })).toThrow('not plain data');
 });
+
+it('refuses a __proto__ key instead of making it the prototype of the copy', () => {
+  expect(() => copyPlain(JSON.parse('{"a":{"__proto__":{"b":1}}}'))).toThrow('__proto__');
+});

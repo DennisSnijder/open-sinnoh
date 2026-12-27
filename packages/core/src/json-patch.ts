@@ -17,13 +17,30 @@ export type PatchOp =
 
 export class PatchError extends Error {}
 
+/** What one patch may do, far above any real mod: a few `copy` operations can double a list again and again. */
+export const PATCH_LIMITS = {
+  operations: 10_000,
+  /** The patched record once something is copied in it: its values and the characters of its texts and names, together. */
+  size: 2_000_000,
+} as const;
+
+/** How many values a value holds (itself included), and characters in its texts and names. */
+function sizeOf(value: JsonValue): number {
+  if (typeof value === 'string') return 1 + value.length;
+  if (typeof value !== 'object' || value === null) return 1;
+  if (Array.isArray(value)) return value.reduce<number>((n, v) => n + sizeOf(v), 1);
+  return Object.entries(value).reduce((n, [k, v]) => n + k.length + sizeOf(v), 1);
+}
+
 function parsePointer(pointer: string): string[] {
   if (pointer === '') return [];
   if (!pointer.startsWith('/')) throw new PatchError(`invalid JSON pointer "${pointer}"`);
-  return pointer
+  const tokens = pointer
     .slice(1)
     .split('/')
     .map((s) => s.replace(/~1/g, '/').replace(/~0/g, '~'));
+  if (tokens.includes('__proto__')) throw new PatchError(`"${pointer}" names __proto__, which no record has`);
+  return tokens;
 }
 
 export function deepEqual(a: JsonValue, b: JsonValue): boolean {
@@ -102,7 +119,10 @@ function remove(doc: JsonValue, pointer: string): { doc: JsonValue; removed: Jso
 }
 
 export function applyPatch(input: JsonValue, ops: readonly PatchOp[]): JsonValue {
+  if (ops.length > PATCH_LIMITS.operations) throw new PatchError(`a patch has ${ops.length} operations, and ${PATCH_LIMITS.operations} is the most`);
   let doc = clone(input);
+  /** At least the record's size: measured at the first copy, each copied value added (what is removed after it still counts). */
+  let size = 0;
   ops.forEach((op, index) => {
     if (typeof op !== 'object' || op === null || typeof op.op !== 'string' || typeof op.path !== 'string' || ((op.op === 'move' || op.op === 'copy') && typeof (op as { from?: unknown }).from !== 'string'))
       throw new PatchError(`patch op #${index} must be an object with a string op and path (and from for move and copy)`);
@@ -124,9 +144,13 @@ export function applyPatch(input: JsonValue, ops: readonly PatchOp[]): JsonValue
           doc = add(r.doc, op.path, r.removed);
           break;
         }
-        case 'copy':
-          doc = add(doc, op.path, clone(getAt(doc, parsePointer(op.from), op.from)));
+        case 'copy': {
+          const value = getAt(doc, parsePointer(op.from), op.from);
+          size = (size || sizeOf(doc)) + sizeOf(value);
+          if (size > PATCH_LIMITS.size) throw new PatchError('the record grows too large');
+          doc = add(doc, op.path, clone(value));
           break;
+        }
         case 'test': {
           const actual = getAt(doc, parsePointer(op.path), op.path);
           if (!deepEqual(actual, op.value)) throw new PatchError(`test failed at "${op.path}"`);

@@ -47,6 +47,19 @@ describe('save files from other places', () => {
     expect(() => game.load(damaged)).not.toThrow(NotASaveError);
   });
 
+  it('a __proto__ in the file is an unknown field, not a way past the checks', () => {
+    const text = JSON.stringify(newGame().save());
+    const load = (from: string, to: string) => () => {
+      expect(text).toContain(from);
+      newGame().load(JSON.parse(text.replace(from, to)));
+    };
+    expect(load('"state":{', '"state":{"__proto__":{"safari":{"balls":"many"}},')).toThrow(/invalid save: state\.__proto__: unknown field/);
+    expect(load('"state":{', '"state":{"toString":1,')).toThrow(/invalid save: state\.toString: unknown field/);
+    expect(load('"flags":{', '"flags":{"__proto__":true,')).toThrow(/invalid save: state\.flags\.__proto__: unknown field/);
+    // The kind of a tagged value.
+    expect(load('"mapFeatures":null', '"mapFeatures":{"kind":"toString"}')).toThrow(/invalid save: state\.mapFeatures\.kind: expected one of/);
+  });
+
   it('a pack mismatch lists what the save needs and what it lacks', () => {
     const game = newGame();
     const file = release();
