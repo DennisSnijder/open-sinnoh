@@ -212,10 +212,14 @@ export function cloneState(state: GameState): GameState {
 
 const sorted = <T>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 
+const inOrder = (state: GameState): GameState => ({ ...state, flags: sorted(state.flags), vars: sorted(state.vars) });
+
 /** A copy with flags and vars sorted by id, so equal states serialize to equal bytes (the bag keeps its order). */
 export function canonicalState(state: GameState): GameState {
-  const out = cloneState(state);
-  out.flags = sorted(out.flags);
-  out.vars = sorted(out.vars);
-  return out;
+  return inOrder(cloneState(state));
+}
+
+/** A save as it is written: its flags and vars sorted by id. It shares the rest with `save`. */
+export function canonicalSave(save: SaveEnvelope): SaveEnvelope {
+  return { ...save, state: inOrder(save.state) };
 }

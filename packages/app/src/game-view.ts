@@ -4,7 +4,7 @@
  */
 import { DEFAULT_CLOCK, PackError, type Button, type ClockTime } from '@opensinnoh/core';
 import { baseBadgeCount, baseNs, CONTRACTS_VERSION, DEFAULT_DEVICE_OPTIONS, HGSS_PLAYER_SPRITES, PANEL_HEIGHT, PANEL_WIDTH, type DeviceOptions, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
-import { checkSave, IndexedDbSaveStore, loadGamePacks, NewerSaveError, PackMismatchError, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, type Game, type NewGameOptions, type PackChange, type TextSpeedOption } from '@opensinnoh/game';
+import { canonicalSave, checkSave, IndexedDbSaveStore, loadGamePacks, NewerSaveError, PackMismatchError, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, type Game, type NewGameOptions, type PackChange, type TextSpeedOption } from '@opensinnoh/game';
 import { checkNewGame, randomSeed, readNewGame, storeNewGame } from './new-game.ts';
 import { scoped } from './game-scope.ts';
 import { readStored, store } from './device-store.ts';
@@ -201,7 +201,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   /** The save as CONTINUE would load it (`checkSave`, migrated) and what its mods lose; throws when it would not load. */
   const fits = (save: unknown) => checkSave(save, session.game.registries, session.game.loadOrder, session.game.labels);
   const loadable = (save: unknown) => fits(save).env;
-  const suspend = createSuspend({ game: () => session.game, store: saves, on: () => !opts.replay && !quitting && !resetKept && suspendOn(), slot: suspendSlot, check: (point) => void loadable(point), aside: (point) => copy.aside(point) });
+  const suspend = createSuspend({ game: () => session.game, store: saves, on: () => !opts.replay && !quitting && !resetKept && suspendOn(), slot: suspendSlot, check: (point) => void loadable(point), canonical: canonicalSave, aside: (point) => copy.aside(point) });
   /** Every mod's name, by id (`refreshKnownMods`). */
   let modNames: ReadonlyMap<string, string> = new Map();
   /** The mods that are on, for the crash screen, a failed start and the reports (mods-on.ts). */

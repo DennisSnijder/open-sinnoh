@@ -6,7 +6,7 @@
  */
 import { BUTTONS, Prng, type Button } from '@opensinnoh/core';
 import { loadedMatrix, type Facing, type GameState, type SaveEnvelope } from '@opensinnoh/contracts';
-import { canonicalState, type Game } from '@opensinnoh/game';
+import { canonicalSave, canonicalState, type Game } from '@opensinnoh/game';
 import { blocksMovement, onWater } from '../../packages/world/src/behaviours.ts';
 import { DELTA, OPPOSITE } from '../../packages/world/src/movement.ts';
 import { gridOffset, MapGrid } from '../../packages/world/src/tiles.ts';
@@ -175,7 +175,7 @@ export class CarelessPlayer {
     this.letGo();
     this.way = [];
     this.step = null;
-    const json = JSON.stringify(saved);
+    const json = JSON.stringify(canonicalSave(saved));
     this.game.load(JSON.parse(json));
     const before = kept((JSON.parse(json) as SaveEnvelope).state);
     const after = kept(JSON.parse(JSON.stringify(canonicalState(this.game.snapshot().state))) as GameState);

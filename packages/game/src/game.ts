@@ -80,7 +80,7 @@ import { fieldItemCheck, unregisterGoneItems, useFieldItem, useRegisteredItem, t
 import { MapPopupState } from './map-popup.ts';
 import { moments } from './moments.ts';
 import { loadGamePacks, savedPacks } from './packs.ts';
-import { canonicalState, checkSave, cloneState, type PackChange } from './save.ts';
+import { canonicalSave, checkSave, cloneState, type PackChange } from './save.ts';
 import { encounterSeed } from './save-migrations.ts';
 import { SoundSystem } from './sound.ts';
 import { applyBattleResult } from './battle-result.ts';
@@ -294,6 +294,7 @@ export interface Game {
   /**
    * A place to go on from while the player walks without a pause, so that `canSave` is never true after a tick: the state
    * now when it can be saved, else as it was between two steps since the last call, else null (ask again later).
+   * A plain copy, since it is asked for often and seldom written: `canonicalSave` before it is.
    */
   moment(): SaveEnvelope | null;
   /**
@@ -772,7 +773,8 @@ export function createGame(options: GameOptions): Game {
   /** `Game.moment`: asked for, and the state at the first moment since then that could be saved. */
   let momentAsked = false;
   let momentKept: SaveEnvelope | null = null;
-  const envelope = (): SaveEnvelope => ({ format: 'lantern-nds-save', version: 1, savedAt: now(), state: canonicalState(state) });
+  const copied = (): SaveEnvelope => ({ format: 'lantern-nds-save', version: 1, savedAt: now(), state: cloneState(state) });
+  const envelope = (): SaveEnvelope => canonicalSave(copied());
   /** A script or one of its boxes owns the screen: the start menu is unavailable (not just mid-step). */
   const scriptBusy = () => {
     if (scripts.running()) return true;
@@ -1401,7 +1403,7 @@ export function createGame(options: GameOptions): Game {
         }
         free = !took && fieldIdle();
         if (momentAsked && canSave()) {
-          momentKept = envelope();
+          momentKept = copied();
           momentAsked = false;
         }
       }
@@ -1442,7 +1444,7 @@ export function createGame(options: GameOptions): Game {
     }),
     canSave,
     moment() {
-      const moment = canSave() ? envelope() : momentKept;
+      const moment = canSave() ? copied() : momentKept;
       momentKept = null;
       momentAsked = !moment;
       return moment;
