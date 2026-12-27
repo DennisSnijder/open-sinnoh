@@ -8,6 +8,7 @@
 import type { SaveEnvelope } from '@opensinnoh/contracts';
 import { saveFromJson, saveToJson, SaveStorageFullError, type IndexedDbSaveStore, type PackChange } from '@opensinnoh/game';
 import { readStored, store as storeSetting } from './device-store.ts';
+import type { Question } from './question.ts';
 import { S } from './strings/index.ts';
 import { otherAdventure, pointWins, readSave } from './suspend.ts';
 
@@ -134,13 +135,19 @@ export function packNames(ids: readonly string[], names: ReadonlyMap<string, str
   return S.mods.list(ids.map((id) => (id === 'hgss' ? 'HeartGold' : (names.get(id) ?? id))));
 }
 
-/** The question before a save loses what mods kept in it: its title and what it says (`copied`: the save as it was is kept). */
-export function lossQuestion(change: PackChange, names: ReadonlyMap<string, string>, copied: boolean): { title: string; text: string } {
+/** The question before a save loses what mods kept in it (`copied`: the save as it was is kept). */
+export function lossQuestion(change: PackChange, names: ReadonlyMap<string, string>, copied: boolean): Question {
   const list = packNames(change.losing, names);
   // A mod that is on again lacks what an older version of it kept.
   const updated = [...change.updated, ...change.added].map(idOf);
   const off = change.losing.some((id) => !updated.includes(id));
-  return { title: S.modSaves.leave(list, off), text: [S.modSaves.leaveText(change.dropped), ...(copied ? [S.modSaves.copied] : []), off ? S.modSaves.keepIt(change.losing.includes('hgss')) : S.modSaves.keepOld].join(' ') };
+  return {
+    title: S.modSaves.leave(list, off),
+    text: [S.modSaves.leaveText(change.dropped), ...(copied ? [S.modSaves.copied] : []), off ? S.modSaves.keepIt(change.losing.includes('hgss')) : S.modSaves.keepOld].join(' '),
+    loss: S.modSaves.leaveLoss(change.dropped),
+    yes: S.modSaves.goOn,
+    no: S.modSaves.goBack,
+  };
 }
 
 /**
@@ -155,12 +162,12 @@ export async function agreeToLoss(o: {
   packs: readonly string[];
   copy: Pick<SaveCopy, 'keep'> | null;
   names: ReadonlyMap<string, string>;
-  ask(title: string, text: string): Promise<boolean>;
+  ask(q: Question): Promise<boolean>;
   asked?: string;
 }): Promise<boolean> {
   if (!o.change.dropped) return true;
   // A mod that is gone from here has the name the save gives it.
   const q = lossQuestion(o.change, new Map([...(readSave(o.json)?.names ?? []), ...o.names]), o.copy !== null);
-  if (o.change.losing.some((id) => id !== o.asked) && !(await o.ask(q.title, q.text))) return false;
-  return !o.copy || (await o.copy.keep(o.json, o.packs)) || (await o.ask(S.modSaves.noRoom, S.modSaves.noRoomText));
+  if (o.change.losing.some((id) => id !== o.asked) && !(await o.ask(q))) return false;
+  return !o.copy || (await o.copy.keep(o.json, o.packs)) || (await o.ask(S.modSaves.noRoom));
 }

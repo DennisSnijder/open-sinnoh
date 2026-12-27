@@ -5,6 +5,7 @@ import type { RenderScale } from '../layout.ts';
 import { DISCORD, ISSUES } from '../links.ts';
 import type { Visuals } from '../visuals.ts';
 import { controls } from '../input.ts';
+import type { Question } from '../question.ts';
 import { zoomChoices, type Zoom } from '../zoom.ts';
 import { DEFAULT_OPTIONS, OPENSINNOH_OPTIONS, playerDefaults } from './options.ts';
 import { savedOptions } from './options-store.ts';
@@ -15,6 +16,9 @@ controls.physical = true;
 
 /** What `savedWith` answers. */
 let saved: 'save' | 'earlier' | null = null;
+
+/** A question as it is read out: its title, its text and what is lost. */
+const said = (q: Question) => [q.title, q.text, q.loss].filter(Boolean).join(' ');
 
 /** An env over a fake OPTIONS view (rows in the app's order) and in-memory app settings; taps and data calls are recorded. */
 function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean; demo?: boolean } = {}) {
@@ -71,8 +75,8 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean;
     hasSave: true,
     view,
     tap: (id) => taps.push(id),
-    ask: async (question, danger) => {
-      calls.push(`ask${danger ? ' (danger)' : ''}: ${question}`);
+    ask: async (q, danger) => {
+      calls.push(`ask${danger ? ' (danger)' : ''}: ${said(q)}`);
       return (answers.shift() ?? true) as boolean;
     },
     choose: async (title, _text, actions, { facts } = {}) => {
@@ -326,7 +330,7 @@ describe('rows that depend on the device and what was used', () => {
     const row = byId('resetControls');
     expect(row.confirm!(env)).toBeNull();
     controls.setDeadZone(70);
-    expect(row.confirm!(env)).toMatch(/^Reset every key/);
+    expect(row.confirm!(env)).toMatchObject({ title: 'Reset the controls?', loss: 'Your own are lost.', yes: 'Reset', no: 'Keep mine' });
     await row.run!(env);
     expect(row.confirm!(env)).toBeNull();
   });
@@ -416,7 +420,7 @@ describe('the data actions', () => {
   it('Import save shows what a cartridge save holds and takes the answer', async () => {
     const { env, calls, answers } = fakeEnv();
     const facts = { rows: [['Name', 'Ari']] as [string, string][], listTitle: 'Not brought over', list: ['2 photos'] };
-    env.data.importSave = async (ask, review) => ((await review(facts)) && (await ask('Replace?')) ? 'Loaded.' : '');
+    env.data.importSave = async (ask, review) => ((await review(facts)) && (await ask({ title: 'Replace?', yes: 'Replace', no: 'Keep it' })) ? 'Loaded.' : '');
     answers.push(null);
     expect(await byId('importSave').run!(env)).toBe('');
     expect(await byId('importSave').run!(env)).toBe('Loaded.');
@@ -458,8 +462,8 @@ describe('the data actions', () => {
 
   it('the destructive ones ask first; a mod flips by what is on', async () => {
     const { env, calls, app } = fakeEnv();
-    expect(byId('deleteRom').confirm!(env)).toMatch(/Delete the imported game data/);
-    expect(byId('addon').confirm!(env)).toMatch(/Remove HeartGold .* Johto and the mods that need it turn off/);
+    expect(said(byId('deleteRom').confirm!(env)!)).toMatch(/^Delete the imported game\? .* Your saves are kept/);
+    expect(said(byId('addon').confirm!(env)!)).toMatch(/^Remove HeartGold\? .* Johto and the mods that need it turn off/);
     app.addon = null;
     expect(byId('addon').confirm!(env)).toBeNull();
     expect(byId('exportSave').confirm).toBeUndefined();
@@ -489,9 +493,9 @@ describe('the data actions', () => {
     await folk.run!(env);
     expect(calls.splice(0)).toEqual([
       'choose Lantern folk: TURN ON, REMOVE (danger)',
-      'ask (danger): Remove Lantern folk from this browser?',
+      'ask (danger): Remove Lantern folk? It leaves this browser.',
       'choose Lantern folk: TURN ON, REMOVE (danger)',
-      'ask (danger): Remove Lantern folk from this browser?',
+      'ask (danger): Remove Lantern folk? It leaves this browser.',
       'remove folk',
     ]);
     // The sheet closed: nothing.
@@ -528,7 +532,7 @@ describe('the data actions', () => {
       expect(await byId('mod/folk').run!(env)).toBe('');
     }
     saved = null;
-    expect(calls.filter((c) => c.startsWith('ask'))).toEqual([expect.stringMatching(/^ask \(danger\): Your save was made with Lantern folk\. Remove it anyway\?/), expect.stringMatching(/^ask \(danger\): Your earlier save was made/)]);
+    expect(calls.filter((c) => c.startsWith('ask'))).toEqual([expect.stringMatching(/^ask \(danger\): Remove Lantern folk\? Your save was made with it, .* What you did in it cannot be played without the mod\.$/), expect.stringMatching(/^ask \(danger\): Remove Lantern folk\? Your earlier save was made/)]);
   });
 
   it('at the title a mod is turned on, off or removed for the next start, and the question says the save stays; dev packs keep theirs', async () => {
@@ -547,7 +551,7 @@ describe('the data actions', () => {
       expect.stringMatching(/^ask: Turn this mod off\? .* Your save is not changed: CONTINUE asks you/),
       'mod folk false',
       'choose Lantern folk: TURN OFF, REMOVE (danger)',
-      expect.stringMatching(/^ask \(danger\): Remove Lantern folk from this browser\? It is on: .* CONTINUE asks you/),
+      expect.stringMatching(/^ask \(danger\): Remove Lantern folk\? .* as it is on, .* CONTINUE asks you/),
       'remove folk',
     ]);
     // Dev packs: the page's address names the mods. One that is off can still be removed.
@@ -558,14 +562,14 @@ describe('the data actions', () => {
     t.calls.length = 0;
     t.answers.push(0);
     await folk.run!(t.env);
-    expect(t.calls).toEqual(['choose Lantern folk: REMOVE (danger)', 'ask (danger): Remove Lantern folk from this browser?', 'remove folk']);
+    expect(t.calls).toEqual(['choose Lantern folk: REMOVE (danger)', 'ask (danger): Remove Lantern folk? It leaves this browser.', 'remove folk']);
   });
 
   it('EARLIER SAVE is listed once there is one, and asks before it puts it back', async () => {
     const { env, calls } = fakeEnv();
     const row = byId('earlierSave');
     expect(row.description(env)).toBe("Ari's save of 24 Dec 2026, 14:05, kept\nwhen another took its place. With Demo.");
-    expect(row.confirm!(env)).toMatch(/^Go back to Ari's save of 24 Dec 2026, 14:05, with Demo on\? The save you have now takes its place as the copy\./);
+    expect(said(row.confirm!(env)!)).toMatch(/^Go back to Ari's save\? It is of 24 Dec 2026, 14:05, with Demo on\. .* the save you have now takes its place as the copy\. Progress since your last save is lost\.$/);
     await row.run!(env);
     expect(calls).toEqual(['restore']);
     env.data.earlier = null;
@@ -584,7 +588,7 @@ describe('the data actions', () => {
     const folk = row('mod/folk');
     expect([folk.disabled!(env), folk.muted!(env)]).toEqual([null, needs]);
     await folk.run!(env);
-    expect(calls.splice(0)).toEqual(['choose Lantern folk: REMOVE (danger)', 'ask (danger): Remove Lantern folk from this browser?', 'remove folk']);
+    expect(calls.splice(0)).toEqual(['choose Lantern folk: REMOVE (danger)', 'ask (danger): Remove Lantern folk? It leaves this browser.', 'remove folk']);
     // At another version: which one it needs, and which this game has.
     env.data.mods.list()[0]!.needs = [{ id: 'hgss', range: '^2.0.0', have: '1.0.0' }];
     expect(row('mod/demo').disabled!(env)).toBe('Needs HeartGold ^2.0.0 (this one\nis 1.0.0): look for a newer mod version.');

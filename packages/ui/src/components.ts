@@ -684,19 +684,18 @@ export function banner(title: string, text: string | (Node | string)[], o: { act
   return b;
 }
 
-/** A confirm dialog over a scrim (an alertdialog: it opens on the safe answer). */
-export function dialog(title: string, text: string, actions: HTMLElement[]): HTMLElement {
+/** A confirm dialog over a scrim (an alertdialog: it opens on the safe answer). `loss`: what the player loses, a line of its own under the text. */
+export function dialog(title: string, text: string, actions: HTMLElement[], o: { loss?: string } = {}): HTMLElement {
   const tid = uid('dt');
-  const did = uid('dd');
   const t = h('h3', '', title);
   t.id = tid;
-  const p = h('p', '', text);
-  p.id = did;
-  const win = h('div', 'os-win os-dlg', t, text ? p : null, h('div', 'acts', ...actions));
+  const body = [text ? h('p', '', text) : null, o.loss ? h('p', 'loss', o.loss) : null].filter((p) => p !== null);
+  for (const p of body) p.id = uid('dd');
+  const win = h('div', 'os-win os-dlg', t, ...body, h('div', 'acts', ...actions));
   win.setAttribute('role', 'alertdialog');
   win.setAttribute('aria-modal', 'true');
   win.setAttribute('aria-labelledby', tid);
-  if (text) win.setAttribute('aria-describedby', did);
+  if (body.length) win.setAttribute('aria-describedby', body.map((p) => p.id).join(' '));
   return h('div', 'os-layer', win);
 }
 

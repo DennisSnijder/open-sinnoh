@@ -117,7 +117,7 @@ test('installs a mod from a .zip, turns it on and removes it', async ({ page }) 
   await expect(sheet(page).locator('.options-sheet-action')).toHaveText(['TURN OFF', 'REMOVE']);
   await sheetIn(page);
   await sheet(page).locator('[data-tap="settings:choose:1"]').click();
-  await expect(page.locator('.options-question')).toContainText('Remove Lantern folk from this browser? It is turned off first');
+  await expect(page.locator('.options-question')).toContainText('It is turned off first');
   await page.locator('[data-tap="settings:answer:yes"]').click();
   await expect(page.locator('.ui-notice').last()).toContainText('Removed Lantern folk. Back at your last save.', { timeout: 60_000 });
   expect(await page.evaluate(() => window.openSinnohApp!.game.loadOrder.map((p) => p.id))).toEqual(['fixture']);

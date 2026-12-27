@@ -189,7 +189,7 @@ test('a broken mod beside a good one: the good one stays on, what the other kept
   expect((await flags(page)).sort()).toEqual(['good-quest:FLAG_LIT', 'old-quest:FLAG_LIT']);
 });
 
-test('a version that lacks what the save has: CONTINUE asks, on No, and keeps the save as it was before it goes on', async ({ page }) => {
+test('a version that lacks what the save has: CONTINUE asks, on its safe answer, and keeps the save as it was before it goes on', async ({ page }) => {
   const old = flagMod('old-quest', 'Old quest');
   const save = withMods(SAVE, [old], ['old-quest:FLAG_LIT']);
   await open(page, { save, mods: [mod('old-quest', 'Old quest', {}, '1.1.0')], on: ['old-quest'] });
@@ -197,7 +197,7 @@ test('a version that lacks what the save has: CONTINUE asks, on No, and keeps th
   await press(page, 'Enter');
   await expect(question(page)).toContainText('Go on with this version of Old quest?');
   await expect(question(page)).toContainText('Your save holds 1 thing you did there');
-  await expect(question(page).getByRole('button', { name: 'No' })).toBeFocused();
+  await expect(question(page).getByRole('button', { name: 'Go back' })).toBeFocused();
   await shot(page, 'continue-question');
   await page.keyboard.press('Enter');
   await expect(question(page)).toHaveCount(0);
@@ -208,9 +208,9 @@ test('a version that lacks what the save has: CONTINUE asks, on No, and keeps th
   // Yes: the copy is there before the game goes on.
   await press(page, 'Enter');
   // The save is read before the question opens; an arrow pressed sooner reaches nothing.
-  await expect(question(page).getByRole('button', { name: 'No' })).toBeFocused();
+  await expect(question(page).getByRole('button', { name: 'Go back' })).toBeFocused();
   await page.keyboard.press('ArrowRight');
-  await expect(question(page).getByRole('button', { name: 'Yes' })).toBeFocused();
+  await expect(question(page).getByRole('button', { name: 'Go on' })).toBeFocused();
   await page.keyboard.press('Enter');
   await inField(page);
   expect(await slot(page, 'before-mods:demo')).toEqual(save);
@@ -346,7 +346,8 @@ test('two mods that change the same text: their rows say the order, the sheet wh
   // A new version of one that is on: no turning it off first.
   await openOptionsData(page);
   await install(texts('blue-words', 'Blue words', words('blue-words', 'Bluer'), '1.1.0'));
-  await expect(options(page).locator('.options-question')).toContainText('Update Blue words from 1.0.0 to 1.1.0? The game restarts from your last save');
+  await expect(options(page).locator('.options-question')).toContainText('Update Blue words from 1.0.0 to 1.1.0?');
+  await expect(options(page).locator('.options-question .loss')).toHaveText('Progress since your last save is lost.');
   await settled(page);
   await shot(page, 'mod-update');
   await options(page).locator('[data-tap="settings:answer:yes"]').click();
@@ -378,7 +379,7 @@ test('removing a mod that is off says when the save was made with it, and CONTIN
   await options(page).locator('[data-setting="mod/good-quest"] .options-value').click();
   await sheetIn(page);
   await options(page).locator('.options-sheet-action', { hasText: 'REMOVE' }).click();
-  await expect(options(page).locator('.options-question')).toContainText('Your save was made with Good quest. Remove it anyway?');
+  await expect(options(page).locator('.options-question')).toContainText('Your save was made with it');
   await settled(page);
   await shot(page, 'mod-remove-saved');
   await options(page).locator('[data-tap="settings:answer:no"]').click();

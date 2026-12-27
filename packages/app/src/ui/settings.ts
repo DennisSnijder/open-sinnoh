@@ -28,6 +28,7 @@ import { zoomLabel, type Zoom } from '../zoom.ts';
 import { VISUAL_STYLES, type Visuals, type VisualStyle } from '../visuals.ts';
 import { MENU_STYLES, readMenuStyle, storeMenuStyle } from '../menu-style.ts';
 import { JOHTO } from '../johto.ts';
+import type { Question } from '../question.ts';
 import { S, type Strings } from '../strings/index.ts';
 
 export type SectionId = 'game' | 'device' | 'controls' | 'data' | 'privacy';
@@ -51,10 +52,10 @@ export interface DataActions {
   /** Downloads the last save. */
   exportSave(): Promise<string>;
   /**
-   * Asks for a save file and puts it in the game (in a game) or in the save slot (at the title), once `ask` says YES. A
+   * Asks for a save file and puts it in the game (in a game) or in the save slot (at the title), once `ask` says yes. A
    * cartridge save is shown first: `review` says whether the player wants it.
    */
-  importSave(ask: (question: string) => Promise<boolean>, review: (facts: SheetFacts) => Promise<boolean>, askLoss: AskLoss): Promise<string>;
+  importSave(ask: (q: Question) => Promise<boolean>, review: (facts: SheetFacts) => Promise<boolean>, askLoss: AskLoss): Promise<string>;
   /** The demo's way to the ROM page (the player's own game); null when this is not the demo. */
   demo: { leave(): Promise<string> } | null;
   /** The imported game's actions; null when the run has no imported ROM (dev packs, the demo). */
@@ -74,7 +75,7 @@ export interface DataActions {
    * The mods for this game: turning one on or off (it rebuilds the game), installing one from a file (`folders`: the
    * browser can pick a folder) and removing an installed one (turned off first when it is on). At the title (`atTitle`:
    * where the mods that are on are remembered) a change is to that list alone: the page opens again with it, and the
-   * save is not touched. `ask`: a question it may have after all, a title and a text, before a save loses something.
+   * save is not touched. `ask`: a question it may have after all, before a save loses something.
    */
   mods: {
     list(): ModRow[];
@@ -92,8 +93,8 @@ export interface DataActions {
   earlier: { player: string; when: string; mods: string; restore(): Promise<string> } | null;
 }
 
-/** Asks whether a save may lose something: the question and what it means. */
-export type AskLoss = (question: string, text: string) => Promise<boolean>;
+/** Asks whether a save may lose something. */
+export type AskLoss = (q: Question) => Promise<boolean>;
 
 /** What a sheet lists under its line: named values (several lines for a list) and a titled list. */
 export interface SheetFacts {
@@ -166,8 +167,8 @@ export interface SettingsEnv extends AppSettings {
   view: OptionsView;
   /** A tap on the OPTIONS app (the next input frame's). */
   tap(id: string): void;
-  /** A YES/NO question in a dialog that opens on NO: true for YES. `danger`: YES is a destructive action's (the row's by default). */
-  ask(question: string, danger?: boolean): Promise<boolean>;
+  /** A question in a dialog that opens on its safe answer: true for `yes`. `danger`: that is a destructive action's (the row's by default). */
+  ask(q: Question, danger?: boolean): Promise<boolean>;
   /** A line in the description box until the cursor moves. */
   say(text: string): void;
   /**
@@ -220,8 +221,8 @@ export interface Setting {
   /** An action's work: its result line for the player (or a thrown Error's message). */
   run?(env: SettingsEnv): Promise<string>;
   /** An action's question before it runs (the player can decline), or null. */
-  confirm?(env: SettingsEnv): string | null;
-  /** A destructive action: a danger button, and its question's YES too. */
+  confirm?(env: SettingsEnv): Question | null;
+  /** A destructive action: a danger button, and its question's `yes` too. */
   danger?(env: SettingsEnv): boolean;
 }
 
@@ -828,8 +829,8 @@ export const SETTINGS: readonly Setting[] = [
 /** The question before a save loses something (`AskLoss`), in OPTIONS' own dialog. */
 const askLoss =
   (env: SettingsEnv): AskLoss =>
-  (question, text) =>
-    env.ask(`${question} ${text}`, true);
+  (q) =>
+    env.ask(q, true);
 
 /**
  * The Mods rows, after the fixed ones: installing a mod from a .zip (and a folder, where the browser picks one), then

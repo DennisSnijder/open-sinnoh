@@ -221,7 +221,7 @@ function themeColumn(theme: 'dark' | 'light'): HTMLElement {
     ),
   );
 
-  const dlgStage = h('div', 'gal-stage', dialog('Delete the imported game?', 'Your saves are kept.', [button('No'), button('Delete', { icon: 'trash', variant: 'solid-danger' })]));
+  const dlgStage = h('div', 'gal-stage', dialog('Restart to update?', 'The new version needs your Platinum ROM again.', [button('Not now'), button('Restart', { variant: 'solid-danger' })], { loss: 'Progress since your last save is lost.' }));
   const sheetStage = h('div', 'gal-stage tall', ...sheet('Import save', [h('p', '', 'Choose a save file exported from OpenSinnoh.'), progress('Checking the file', null)], [button('Cancel'), button('Import', { variant: 'primary', disabled: 'Choose a file first.' })], { icon: 'import', onClose: noop }));
   col.append(card('Dialog and sheet', dlgStage, sheetStage));
 

@@ -5,21 +5,22 @@
  */
 import { button, dialog, h, snapPixels } from '@opensinnoh/ui';
 import { controls } from './input.ts';
+import type { Question } from './question.ts';
 import { S } from './strings/index.ts';
 
 /**
- * A question over the title (OPTIONS asks its own): opens on NO, which Escape is too; a gamepad moves in it as in any of
+ * A question over the title (OPTIONS asks its own): opens on its safe answer, which Escape is too; a gamepad moves in it as in any of
  * our screens (pad-nav.ts). The keys stay with it: the menu behind does not see them.
  */
-export function askOver(title: string, message: string): Promise<boolean> {
+export function askOver(q: Question): Promise<boolean> {
   return new Promise((resolve) => {
     const answer = (yes: boolean) => () => {
       box.remove();
       resolve(yes);
     };
-    const no = button(S.options.no, { onClick: answer(false) });
-    const yes = button(S.options.yes, { variant: 'solid-danger', onClick: answer(true) });
-    const box = h('section', 'os os-screen save-retry', dialog(title, message, [no, yes]));
+    const no = button(q.no, { onClick: answer(false) });
+    const yes = button(q.yes, { variant: 'solid-danger', onClick: answer(true) });
+    const box = h('section', 'os os-screen save-retry', dialog(q.title, q.text ?? '', [no, yes], q));
     // Every key is the question's: Tab and the arrows go to the other answer, the player's own A and B answer as they do in OPTIONS.
     box.addEventListener('keydown', (e) => {
       e.preventDefault();

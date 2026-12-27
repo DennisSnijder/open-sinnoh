@@ -296,6 +296,7 @@
 .os-dlg { padding: 8px 8px 4px; max-width: 400px; width: 100%; display: grid; gap: 8px; }
 .os-dlg h3 { margin: 0; padding: 4px 8px 0; font: 500 20px/24px var(--os-font-px); }
 .os-dlg p { color: var(--os-muted); padding: 0 8px; }
+.os-dlg .loss { color: var(--os-ink); font-weight: 600; }
 .os-dlg .acts { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .os-sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 8; max-height: 75%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--os-face); border-top: 2px solid var(--os-rim); box-shadow: 0 -2px 0 var(--os-halo); padding-bottom: var(--sab); animation: os-sheet-in calc(var(--os-f) * 6) steps(6) both; }
 @keyframes os-sheet-in { from { transform: translateY(48px); opacity: 0; } }
