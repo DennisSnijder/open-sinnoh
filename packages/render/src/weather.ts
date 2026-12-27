@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LastMaterials } from './last-materials.ts';
 import { disposeTree } from './assets.ts';
 import { WEATHER_FOG_STEPS, WEATHER_LOAD_TICKS, weatherFadeTicks, type AssetRef, type FieldView, type Weather } from '@opensinnoh/contracts';
 import { FlashLimiter } from './flash.ts';
@@ -273,6 +274,8 @@ export class WeatherOverlay {
   private readonly flashLimit = new FlashLimiter();
   readonly fades = new WeatherFades();
   private readonly drawings = new Map<ShownWeather, WeatherDrawing>();
+  /** The last particles' material: the next snow or rain uses its program. */
+  private readonly retired = new LastMaterials<'particles'>();
   private loads: number | null = null;
   private tick = -1;
   private size = { width: 256, height: 192 };
@@ -323,6 +326,7 @@ export class WeatherOverlay {
     for (const d of this.drawings.values()) if (d.quads) this.scene.add(d.quads);
     this.underScene.remove(this.layerUnder);
     disposeTree(this.scene);
+    this.retired.clear();
   }
 
   /** The view in DS px (wide screens are wider than 256). */
@@ -453,16 +457,18 @@ export class WeatherOverlay {
     return this.fades.shown.map((s) => ({ id: s.weather.id, phase: s.phase, particles: particleCount(this.drawings.get(s)), fog }));
   }
 
+  private dropQuads(quads: THREE.Mesh): void {
+    this.scene.remove(quads);
+    quads.geometry.dispose();
+    this.retired.retire('particles', [quads.material as THREE.Material]);
+  }
+
   /** Drawings for the shown weathers: new ones built, gone ones dropped. */
   private sync(): void {
     const shown = new Set(this.fades.shown);
     for (const [s, d] of this.drawings)
       if (!shown.has(s)) {
-        if (d.quads) {
-          this.scene.remove(d.quads);
-          d.quads.geometry.dispose();
-          (d.quads.material as THREE.Material).dispose();
-        }
+        if (d.quads) this.dropQuads(d.quads);
         this.drawings.delete(s);
       }
     for (const s of this.fades.shown) {
@@ -514,11 +520,7 @@ export class WeatherOverlay {
     }
     const capacity = d.tiles.size * WEATHER_POOL;
     if (!d.quads || (d.quads.geometry.attributes.position as THREE.BufferAttribute).count < capacity * 4) {
-      if (d.quads) {
-        this.scene.remove(d.quads);
-        d.quads.geometry.dispose();
-        (d.quads.material as THREE.Material).dispose();
-      }
+      if (d.quads) this.dropQuads(d.quads);
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(capacity * 12), 3));
       geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(capacity * 8), 2));
