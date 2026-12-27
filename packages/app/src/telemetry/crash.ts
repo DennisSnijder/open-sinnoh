@@ -8,6 +8,7 @@
  * The first crash wins; later ones only report.
  */
 import { banner, button, h, snapPixels, titleTab } from '@opensinnoh/ui';
+import { forgetChecked } from '../checked-import.ts';
 import { isChunkError } from '../chunk.ts';
 import { unlessLeaving } from '../leaving.ts';
 import { DISCORD, ISSUES, linkButton } from '../links.ts';
@@ -54,6 +55,7 @@ function show(err: unknown, where: string, opts: CrashOptions): void {
   // fails the same way, and WebKit never fetches a module again in the page once it failed (chunk.ts).
   const graphics = error instanceof GraphicsLostError;
   const updated = graphics || causedBy(error, isChunkError);
+  if (!updated) forgetChecked();
   const head = titleTab(updated ? S.crash.updatedTitle : S.crash.title, { icon: updated ? 'reset' : 'warn', tone: updated ? 'system' : 'danger', id: 'crash-title' });
   // A file of the imported game is missing from the browser's storage: importing the ROM again repairs it.
   const damaged = causedBy(error, (e) => e instanceof ImportIncompleteError);

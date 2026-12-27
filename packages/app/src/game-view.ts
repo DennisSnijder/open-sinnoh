@@ -4,7 +4,7 @@
  */
 import { DEFAULT_CLOCK, PackError, type Button, type ClockTime } from '@opensinnoh/core';
 import { baseBadgeCount, baseNs, CONTRACTS_VERSION, DEFAULT_DEVICE_OPTIONS, HGSS_PLAYER_SPRITES, PANEL_HEIGHT, PANEL_WIDTH, type DeviceOptions, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
-import { canonicalSave, checkSave, IndexedDbSaveStore, loadGamePacks, NewerSaveError, PackMismatchError, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, type Game, type NewGameOptions, type PackChange, type TextSpeedOption } from '@opensinnoh/game';
+import { canonicalSave, checkSave, IndexedDbSaveStore, loadGamePacks, NewerSaveError, PackMismatchError, recordsPassed, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, trustPack, type Game, type NewGameOptions, type PackChange, type TextSpeedOption } from '@opensinnoh/game';
 import { checkNewGame, randomSeed, readNewGame, storeNewGame } from './new-game.ts';
 import { scoped } from './game-scope.ts';
 import { readStored, store } from './device-store.ts';
@@ -64,6 +64,7 @@ import { reportsAnswered } from './telemetry/settings.ts';
 import { Stayed } from './title/menu.ts';
 import { readAnswered, storeAnswered, type SetupQuestion } from './title/setup.ts';
 import { fieldScale, readZoom, stepZoom, storeZoom, zoomChoices, zoomLabel, type Zoom } from './zoom.ts';
+import { rememberChecked, wasChecked } from './checked-import.ts';
 import { CHECKED_KEY, modsThatMayFail } from './mod-recheck.ts';
 import { VERSIONS } from './import-kind.ts';
 import { S } from './strings/index.ts';
@@ -303,6 +304,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     }
   }
   await refreshKnownMods();
+  if (source.imported && wasChecked(source.imported.key, import.meta.url)) trustPack(source.imported.pack);
   let session: Session;
   try {
     session = await open(mods, opts.replay ? 1 : randomSeed());
@@ -317,6 +319,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     await refreshKnownMods();
     session = await open(mods, opts.replay ? 1 : randomSeed());
   }
+  if (source.imported && !wasChecked(source.imported.key, import.meta.url) && recordsPassed(source.imported.pack, session.game.registries)) rememberChecked(source.imported.key, import.meta.url);
   if (mods.length && source.remember) {
     const stamp = [CONTRACTS_VERSION, ...Object.values(VERSIONS), ...mods].join(' ');
     const key = scoped(CHECKED_KEY, source.scope);

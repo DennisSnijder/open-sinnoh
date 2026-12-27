@@ -69,6 +69,8 @@ export interface PackSource {
   scope: GameScope;
   /** Mods enabled when the app opens (dev: the mod packs named in the URL; imported and demo: the ones last turned on, mods-store.ts). */
   initialMods: readonly string[];
+  /** The imported base pack and its import's key (checked-import.ts); none for packs that come from a server. */
+  imported?: { pack: PackData; key: string };
   /** Keeps the mods that are on for the next visit (not for dev packs: the dev URL names its own). */
   remember?(mods: readonly string[]): string | null;
   /** The base pack(s) plus the given mods (and their dependencies). */
@@ -336,6 +338,7 @@ export async function importedSource(db: Connection, key: string, addonKey: stri
   return {
     label: `imported pack ${key}${addonKey ? ` with ${addonKey}` : ''}`,
     scope,
+    imported: { pack: base, key },
     initialMods: rememberedMods((await mods.mods()).map((m) => m.id), storedMods(scope)),
     remember: (list) => storeMods(list, scope),
     ...mods,
