@@ -250,27 +250,21 @@ async function waitForBridge(): Promise<void> {
 async function importThroughPicker(project: string): Promise<void> {
   await page.goto('/?replay');
   await expect(page.locator('#picker')).toBeVisible();
-  // Record every stage label the page shows: a stage can be shorter than a poll, so observe, don't sample.
+  // Record every step and every place of the bar the page shows: a step can be shorter than a poll, so observe, don't sample.
   await page.evaluate(() => {
-    const seen: string[] = [];
-    (window as unknown as { importStages: string[] }).importStages = seen;
-    const el = document.getElementById('import-stage')!;
+    const seen = { steps: [] as string[], values: [] as number[] };
+    (window as unknown as { importSeen: typeof seen }).importSeen = seen;
+    const step = document.getElementById('import-stage')!;
     new MutationObserver(() => {
-      const t = el.textContent ?? '';
-      if (seen[seen.length - 1] !== t) seen.push(t);
-    }).observe(el, { childList: true, characterData: true, subtree: true });
+      const t = step.textContent ?? '';
+      if (seen.steps.at(-1) !== t) seen.steps.push(t);
+      seen.values.push(Number(document.getElementById('import-progress')!.getAttribute('aria-valuenow')));
+    }).observe(document.getElementById('base-job')!, { childList: true, characterData: true, attributes: true, subtree: true });
   });
   await page.locator('#rom-input').setInputFiles(ROM!);
   await expect(page.locator('#importing')).toBeVisible();
-  // Verification (SHA-1) comes first, then the importer's own stages.
-  const stages = () => page.evaluate(() => (window as unknown as { importStages: string[] }).importStages);
-  await expect.poll(async () => (await stages()).some((t) => /SHA-1/.test(t)), { timeout: 60_000 }).toBe(true);
-  await expect.poll(async () => {
-    const s = await stages();
-    const sha = s.findIndex((t) => /SHA-1/.test(t));
-    return sha >= 0 && s.slice(sha + 1).some((t) => !/SHA-1|Reading/.test(t));
-  }, { timeout: 120_000 }).toBe(true);
-  await page.waitForFunction(() => Number(document.getElementById('import-progress')!.getAttribute('aria-valuenow') ?? 0) > 0 || document.getElementById('importing')!.hidden, undefined, { timeout: 120_000 });
+  const seen = () => page.evaluate(() => (window as unknown as { importSeen: { steps: string[]; values: number[] } }).importSeen);
+  await expect.poll(async () => (await seen()).values.at(-1), { timeout: 120_000 }).toBeGreaterThan(0);
   await page.screenshot({ path: `${SHOTS}/${project}-importing.png` });
   // The first-run setup runs during the import, and Start playing waits for the import (never pressed for the player).
   const wizard = page.locator('#wizard');
@@ -285,6 +279,11 @@ async function importThroughPicker(project: string): Promise<void> {
   await wizard.getByRole('button', { name: words.ask.textSpeed.entries[1]!.label }).click();
   await expect(start).not.toHaveAttribute('aria-disabled', { timeout: 240_000 });
   await expect(page.locator('#base-job')).toContainText(words.rom.imported);
+  // One bar: its five steps in order, each once, and it never went back.
+  const { steps, values } = await seen();
+  const known: string[] = Object.values(words.rom.steps);
+  expect(steps.filter((t) => known.includes(t))).toEqual(known);
+  expect(values.filter((v, i) => i > 0 && v < values[i - 1]!)).toEqual([]);
   await expect(page.locator('#importing')).toBeVisible();
   // Start playing → the title (the replay flag is dropped on the way).
   await start.click();
