@@ -97,6 +97,8 @@ const COMM_CLUB_RET_CANCEL = 1;
 const BH_LOBBY = { checkPartyEligible: 0, checkStreakActive: 1, currentStreakSpecies: 2, deleteActiveStreak: 3, selectPokemon: 4 } as const;
 /** Decomp BC_LOBBY_FUNC_* and BA_LOBBY_FUNC_* (constants/battle_castle_functions.h, battle_arcade_functions.h). */
 const CA_LOBBY = { checkPartyEligible: 0, checkStreakActive: 1, deleteActiveStreak: 3, selectPokemon: 4 } as const;
+/** Decomp CASTLE_PARTY_SIZE_MULTI, ARCADE_PARTY_SIZE_MULTI. */
+const MULTI_PARTY_SIZE = 2;
 /** Decomp PARTY_SLOT_NONE: no Pokémon picked. */
 const PARTY_SLOT_NONE = 0xff;
 /**
@@ -142,8 +144,8 @@ export function frontierFieldHandlers(r: Runner): Record<string, Handler> {
         deleteStreak(arg);
         break;
       case CA_LOBBY.selectPokemon:
-        if (arg > 1) throw new Error(`${name} SELECT_POKEMON: the multi challenge needs a link partner`);
-        return r.openApp(c, { app: 'party-order', count: CASTLE.partySize, castle: true }, (result) => {
+        // The multi challenge takes two each; its group is asked for next, and without a link that goes back to the menu.
+        return r.openApp(c, { app: 'party-order', count: arg > 1 ? MULTI_PARTY_SIZE : CASTLE.partySize, castle: true }, (result) => {
           if (result.app !== 'party-order') throw new Error(`${name} SELECT_POKEMON: got a ${result.app} result`);
           castlePicked = result.order;
         });
@@ -156,7 +158,7 @@ export function frontierFieldHandlers(r: Runner): Record<string, Handler> {
   const selectedSlots: Handler = (t, _c, a) => {
     if (castlePicked === undefined) throw new Error('get_battle_castle/arcade_selected_slots: no party menu has run');
     if (castlePicked === null) dest(t, a[0], PARTY_SLOT_NONE);
-    else castlePicked.forEach((slot, i) => dest(t, a[i], slot));
+    else for (const i of [0, 1, 2]) dest(t, a[i], castlePicked[i] ?? 0);
     castlePicked = undefined;
     return 'continue';
   };
@@ -362,13 +364,11 @@ export function frontierFieldHandlers(r: Runner): Record<string, Handler> {
           break;
         // Decomp SelectBattleHallChallengers: the party menu (PARTY_MENU_MODE_BATTLE_HALL, level 30, one or two of a
         // kind), its SUMMARY in the menu; the pick is read by GetBattleHallSelectedSlots.
-        case BH_LOBBY.selectPokemon: {
-          if (arg > 1) throw new Error('BH_LOBBY_FUNC_SELECT_POKEMON: the multi challenge needs a link partner');
+        case BH_LOBBY.selectPokemon:
           return r.openApp(c, { app: 'party-order', count: hallPartySize(arg), hall: true }, (result) => {
             if (result.app !== 'party-order') throw new Error(`BH_LOBBY_FUNC_SELECT_POKEMON: got a ${result.app} result`);
             hallPicked = result.order;
           });
-        }
         default:
           throw new Error(`call_battle_hall_lobby_function: no lobby function ${fn}`);
       }

@@ -1411,9 +1411,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   owns from its Init to its Free command, and their saved parts are `FrontierState.factory` and `.hall`. Their draws
   are the game's RNG (the decomp's LCRNG_Next), not a facility LCG. Their tables (pools, ranges, BP, the Hall's 477
   opponents and their types, ranks, milestones) are read from overlay 104 and arm9, checked against pl_btdpm,
-  pl_bsdpm and pl_btdtr. Link-only commands (the multi challenges) are left unimplemented; no single-player path
-  reaches them. The rental app and the type board are DS scenes from the ROM's art; the facilities' particle
-  effects are logged stand-ins.
+  pl_bsdpm and pl_btdtr. A multi challenge can be asked for alone: the attendants (these two's, the Castle's and
+  the Arcade's) take the party, and joining or leading a group answers cancel, so EXIT ends it. The link-only commands
+  after that are left unimplemented; no single-player path reaches them. The rental app and the type board are DS
+  scenes from the ROM's art; the facilities' particle effects are logged stand-ins.
 - **Battle Castle and Battle Arcade** follow the same pattern (`FrontierState.castle`, `.arcade`; tables from
   overlays 104, 107 and 108). The Castle's CP spends and rank-ups happen inside its app, as on the DS; a resumed
   challenge rebuilds the opponents from their trainer's IVs (the DS reads an uninitialised list there). The Arcade's
