@@ -202,7 +202,8 @@ test('the Modern menus fit every size: a full party, long names, the corner butt
     s.pokedex.seen.push('fixture:SPECIES_EMBERKIT' as never, 'fixture:SPECIES_SKYLET' as never);
     s.pokedex.caught.push('fixture:SPECIES_SKYLET' as never);
   });
-  const root = page.locator('.mm');
+  // Not the screen before, which stays a moment under the black.
+  const root = page.locator('.mm[data-screen]');
   const sizes = async (name: string, check?: (layout: string) => Promise<void>) => {
     for (const [layout, width, height] of SIZES[project]!) {
       await page.setViewportSize({ width, height });

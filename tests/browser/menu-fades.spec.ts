@@ -39,7 +39,9 @@ async function toField(page: Page): Promise<string[]> {
   await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 60_000 });
   await page.evaluate(() => {
     const g = window.openSinnohGame!;
-    for (let i = 0; i < 600 && !(window.openSinnohApp!.game.canSave() && !g.snapshot().scriptRunning); i++) {
+    // Idle for a while: the story's first words come a few ticks after the field.
+    for (let i = 0, idle = 0; i < 600 && idle < 30; i++) {
+      idle = window.openSinnohApp!.game.canSave() && !g.snapshot().scriptRunning ? idle + 1 : 0;
       if (g.snapshot().view.message?.waitingForInput) {
         g.press('a');
         g.advance(1);
@@ -56,14 +58,14 @@ async function toField(page: Page): Promise<string[]> {
 
 const drawn = (page: Page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
-/** One press, a tick long, and the 3 ticks the game wants between closing the menu and opening it again; the open app after it. The animations do not move meanwhile. */
+/** One press, a tick long; the open app after it. The animations do not move meanwhile. */
 async function press(page: Page, button: Button): Promise<string | null> {
   await page.evaluate((b) => {
     const g = window.openSinnohGame!;
     g.press(b);
     g.advance(1);
     g.release(b);
-    g.advance(3);
+    g.advance(1);
   }, button);
   await drawn(page);
   return page.evaluate(() => window.openSinnohApp!.game.app()?.app ?? null);
