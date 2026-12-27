@@ -706,11 +706,25 @@ export function sheet(title: string, body: Node[], actions: HTMLElement[], o: { 
   close.type = 'button';
   close.setAttribute('aria-label', words.close);
   if (o.onClose) close.addEventListener('click', () => o.onClose!());
-  const s = h('section', 'os-sheet', titleTab(title, { tone: 'system', ...(o.icon ? { icon: o.icon } : {}), id, end: [close], bar: true }), h('div', 'sb', ...body), h('div', 'sa', ...actions));
+  const s = h('section', 'os-sheet', titleTab(title, { tone: 'system', ...(o.icon ? { icon: o.icon } : {}), id, end: [close], bar: true }), scrolls(h('div', 'sb', ...body)), h('div', 'sa', ...actions));
   s.setAttribute('role', 'dialog');
   s.setAttribute('aria-modal', 'true');
   s.setAttribute('aria-labelledby', id);
   return [h('div', 'os-sheet-scrim'), s];
+}
+
+/** Marks where a scrolling region goes on (`more-up`, `more-down`: os.css fades that edge), and lets the app scroll it. */
+export function scrolls<T extends HTMLElement>(e: T, mode: '' | 'center' = ''): T {
+  e.dataset.scrolls = mode;
+  e.classList.add('os-scroll');
+  const edges = () => {
+    e.classList.toggle('more-up', e.scrollTop > 1);
+    e.classList.toggle('more-down', e.scrollTop + e.clientHeight < e.scrollHeight - 1);
+  };
+  e.addEventListener('scroll', edges, { passive: true });
+  // Its first call comes once the screen is laid out.
+  new ResizeObserver(edges).observe(e);
+  return e;
 }
 
 /** Progress in cells with a percentage, or a stepping block when the length is unknown (`value` null). Always in words. */

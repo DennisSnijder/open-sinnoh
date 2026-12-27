@@ -17,13 +17,6 @@
 .mm .os-item.is-cursor, .mm .os-item.is-selected[data-nav] { background: var(--os-sel); box-shadow: inset 0 0 0 2px var(--os-sel-line); }
 .mm .os-item.is-selected > .cur { visibility: visible; }
 
-/* A region that scrolls fades where it goes on (modern.ts scrolls); the cursor's row stays clear of the fade. */
-.mm-scroll { --fade: 32px; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; min-height: 0; scroll-padding-block: var(--fade); }
-.mm-scroll::-webkit-scrollbar { display: none; }
-.mm-scroll.more-down { mask-image: linear-gradient(to top, transparent, #000 var(--fade)); }
-.mm-scroll.more-up { mask-image: linear-gradient(to bottom, transparent, #000 var(--fade)); }
-.mm-scroll.more-up.more-down { mask-image: linear-gradient(to bottom, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent); }
-
 /* ---------- The frame of a screen ---------- */
 .mm-main { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); min-width: 0; min-height: 0; }
 .mm-left { display: grid; min-width: 0; min-height: 0; }
@@ -265,7 +258,7 @@
 .mm :is(.mm-pagestep, .mm-monsteps .os-btn) { width: 44px; min-height: 44px; }
 .mm-pagetitle { margin: 0; flex: 1 1 auto; min-width: 0; font: 500 20px/24px var(--os-font-px); color: var(--os-accent); text-shadow: var(--os-tsd); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
 .mm-pagecount { color: var(--os-muted); }
-.mm-page.mm-scroll { display: flex; flex-direction: column; gap: 12px; padding: 4px 4px 8px; }
+.mm-page.os-scroll { display: flex; flex-direction: column; gap: 12px; padding: 4px 4px 8px; }
 .mm .mm-page:focus-visible { outline: none; }
 .mm-pagebtn { align-self: start; justify-self: start; }
 .mm-sheetpages { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }

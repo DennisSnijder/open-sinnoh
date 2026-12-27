@@ -190,7 +190,7 @@ Always beside a label; an icon-only button has an accessible name and a tooltip.
   free. A phone has no veil and no frames: one `face` from edge to edge, the title as a bar.
 - **Photo mode** (`packages/app/src/photo/`): the picture is the page. One window of one row, 768 px at most, stands at its
   foot (a sheet without a frame on an upright phone) and goes away while the camera moves; how the camera moves is a sentence as a toast.
-- **A list that goes on fades** over 32 px at that edge (`scrolls()` in `modern.ts`), and the cursor's row stays clear of
+- **A list that goes on fades** over 32 px at that edge (`scrolls()`: the Modern menus, Options' pages and every sheet), and the cursor's row stays clear of
   the fade. Nothing is cut without an ellipsis.
 - **Motion** steps on the game's 30 Hz frame (`--os-f`, 33.3 ms): windows open in 4 frames (`.os-enter`), sheets
   in 6, toasts 6 in, 80 held, 4 out; a press drops a button one dot. Hover and cursor moves are instant. Reduced

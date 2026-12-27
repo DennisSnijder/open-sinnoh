@@ -6,7 +6,7 @@
 .ui-screen.os-options { position: absolute; inset: 0; background: none; box-shadow: none; clip-path: none; pointer-events: none; }
 .os-options .os-panel { pointer-events: auto; --cap-w: 720px; --cap-h: 720px; grid-template-columns: minmax(0, 1fr) auto; }
 .os-options .os-panel > * { grid-column: 1 / -1; }
-.os-options .options-rows { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; padding: 8px 0; min-height: 0; scroll-padding-block: 36px; }
+.os-options .options-rows { padding: 8px 0; scroll-padding-block: 36px; }
 /* A group stays whole in its column; the columns balance (a wide window, below). */
 .os-options .options-group { break-inside: avoid; padding-bottom: 12px; }
 .os-options .options-group:last-child { padding-bottom: 0; }
@@ -15,7 +15,6 @@
 .os-options .options-desc { margin-top: 8px; }
 /* A mod's name and texts, and the file a refusal names, can be one long word: it breaks inside the window. */
 .os-options :is(.options-row, .options-desc, .options-sheet, .options-question) { overflow-wrap: anywhere; }
-.os-options .options-rows::-webkit-scrollbar { display: none; }
 /* A button row stands as tall as the other rows, so a page of bindings shows as many. */
 :root:not([data-density="touch"]) .os-options .options-rows .kind-action { padding-block: 2px; }
 /* A wide window: two columns of rows, and the description box beside Back. */

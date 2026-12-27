@@ -28,7 +28,7 @@ import type { InputFrame, OptionsView } from '@opensinnoh/contracts';
 import { applyButtonMode } from '@opensinnoh/game';
 import { REPEAT_DELAY, REPEAT_EVERY, takeOne } from '@opensinnoh/menus';
 import type { Button } from '@opensinnoh/core';
-import { backButton, button, cycle, dialog, footer, h, pick as osPick, row as osRow, sheet, slider, tabs, titleTab, toggle, typeText, type IconName } from '@opensinnoh/ui';
+import { backButton, button, cycle, dialog, footer, h, pick as osPick, row as osRow, scrolls, sheet, slider, tabs, titleTab, toggle, typeText, type IconName } from '@opensinnoh/ui';
 import { controls } from '../input.ts';
 import type { DrawContext } from './apps.ts';
 import { nearest } from '../pad-nav.ts';
@@ -400,10 +400,9 @@ export class OptionsScreen {
     }
     panel.append(strip);
 
-    const list = h('div', 'options-rows');
+    const list = scrolls(h('div', 'options-rows'));
     list.setAttribute('role', 'tabpanel');
     list.setAttribute('aria-label', labelCase(page.section.label));
-    list.dataset.scrolls = '';
     // The list is a new element on every change: it stands where the last one was (focus.ts scrollToCursor).
     if (this.page === this.drawnPage) list.dataset.scrollTop = String(this.drawn!.querySelector('.options-rows')!.scrollTop);
     if (this.tapped) list.style.scrollPadding = '0';

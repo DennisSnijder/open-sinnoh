@@ -298,10 +298,16 @@
 .os-dlg p { color: var(--os-muted); padding: 0 8px; }
 .os-dlg .loss { color: var(--os-ink); font-weight: 600; }
 .os-dlg .acts { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+/* A region that scrolls fades where it goes on (components.ts scrolls); the cursor's row stays clear of the fade. */
+.os-scroll { --fade: 32px; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; min-height: 0; scroll-padding-block: var(--fade); }
+.os-scroll::-webkit-scrollbar { display: none; }
+.os-scroll.more-down { mask-image: linear-gradient(to top, transparent, #000 var(--fade)); }
+.os-scroll.more-up { mask-image: linear-gradient(to bottom, transparent, #000 var(--fade)); }
+.os-scroll.more-up.more-down { mask-image: linear-gradient(to bottom, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent); }
 .os-sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 8; max-height: 75%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--os-face); border-top: 2px solid var(--os-rim); box-shadow: 0 -2px 0 var(--os-halo); padding-bottom: var(--sab); animation: os-sheet-in calc(var(--os-f) * 6) steps(6) both; }
 @keyframes os-sheet-in { from { transform: translateY(48px); opacity: 0; } }
 .os-sheet-scrim { position: absolute; inset: 0; z-index: 7; background: var(--os-scrim); }
-.os-sheet .sb { padding: 16px; display: grid; gap: 12px; overflow: auto; min-height: 0; }
+.os-sheet .sb { padding: 16px; display: grid; gap: 12px; }
 /* The gold focus ring needs a contrasting backing on a coloured title bar. */
 .os-sheet .os-tab .os-btn:focus-visible { box-shadow: 0 0 0 4px var(--os-on-tone); }
 .os-sheet .sa { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; padding: 8px 16px 16px; }

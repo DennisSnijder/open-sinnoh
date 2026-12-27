@@ -162,7 +162,7 @@ export function inParts(root: HTMLElement, parts: readonly HTMLElement[], select
   return [...[root, ...around].filter((e) => e.matches(selector)), ...parts.flatMap((e) => [...(e.matches(selector) ? [e] : []), ...e.querySelectorAll<HTMLElement>(selector)])];
 }
 
-/** The list has its rows and stands where it should: what follows its scrolling (modern.ts `scrolls`: its faded edges) looks again. */
+/** The list has its rows and stands where it should: what follows its scrolling (`scrolls`: its faded edges) looks again. */
 export function longListPlaced(root: HTMLElement): void {
   listOf(root)?.dispatchEvent(new Event('scroll'));
 }
