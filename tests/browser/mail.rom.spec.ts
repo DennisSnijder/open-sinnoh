@@ -13,6 +13,7 @@ import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 import { screenProblems } from './fit.ts';
 import { runReplay } from './replay.ts';
 import { seedRomImport } from './seed.ts';
+import { settle } from './settle.ts';
 
 test.skip(!process.env.OPENSINNOH_NDS_ROM, 'OPENSINNOH_NDS_ROM is not set');
 
@@ -99,8 +100,8 @@ test('sys-mail in the app', async ({ page }, info) => {
         await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
         await checks[name]!();
         await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-        // The screen's slide in.
-        await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => (a as CSSAnimation).animationName?.startsWith('ui-in')).map((a) => a.finished)));
+        // The screen's way in.
+        await settle(page);
         expect(await screenProblems(page), name).toEqual([]);
         seen.push(name);
         return base.screenshot!(name);
