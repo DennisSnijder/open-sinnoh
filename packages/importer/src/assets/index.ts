@@ -45,11 +45,15 @@ import { FRAME_SEQ_NAMES, frameTableAnimations } from './poses.ts';
 import { giratinaAtlas } from '../distortion/giratina.ts';
 import { berryTreeAtlas } from './berry-trees.ts';
 
+export const ASSET_STEPS = 5;
+
 export interface ImportAssetsOptions {
   /** Limit to the v0.1 slice (areas 6, 20, 62 and their chunks); default: everything. */
   slice?: boolean;
   /** Progress/diagnostic sink. */
   log?: (message: string) => void;
+  /** Called as the parts are done, `done` of `ASSET_STEPS`: map models (in between, how much of them), map textures, build models, characters, the rest. */
+  onProgress?: (done: number) => void;
   /**
    * Platinum's overlay-5 object gfx tables: gfx → mmodel set, per-gfx animation tables (frame-table
    * billboards) and the 3D model objects. Absent = walk and static sets only, no model objects.
@@ -134,6 +138,7 @@ export function readAreaData(fs: NitroFs): { propSet: number; mapTex: number }[]
 
 export function importAssets(fs: NitroFs, opts: ImportAssetsOptions = {}): ImportAssetsResult {
   const log = opts.log ?? (() => {});
+  const onProgress = opts.onProgress ?? (() => {});
   const assets = new Map<string, Uint8Array>();
   const models: Model[] = [];
   const sprites: BillboardSprite[] = [];
@@ -187,9 +192,11 @@ export function importAssets(fs: NitroFs, opts: ImportAssetsOptions = {}): Impor
     sliceChunks: opts.slice ? (setId) => Object.entries(SLICE_AREAS).filter(([a]) => areaData[Number(a)]?.mapTex === setId).flatMap(([, c]) => c) : null,
     assets,
     warn,
+    onProgress,
   });
   models.push(...landResult.models);
   textureAnimations.push(...landResult.textureAnimations);
+  onProgress(2);
 
   const archive: BuildArchive = { kind: '', listIdsAt: 4, doors: doorModels, files: buildFiles, animeList: readNarc(fs.file(PATHS.bmAnimeList)), matShp: readMatShp(fs.file(PATHS.buildMatShp)) };
   const buildResult = importBuildAssets({
@@ -206,6 +213,7 @@ export function importAssets(fs: NitroFs, opts: ImportAssetsOptions = {}): Impor
   for (const [id, a] of buildResult.propAnimations) propAnimations.set(Number(id.slice('MODEL_BUILD_'.length)), a);
   log(`build models: ${buildIds.length}, prop sets: ${propSetIds.length}`);
   writeSetIndexes(assets);
+  onProgress(3);
 
   // ---- overworld characters ----
   const mm = readNarc(fs.file(PATHS.mmodel));
@@ -241,6 +249,7 @@ export function importAssets(fs: NitroFs, opts: ImportAssetsOptions = {}): Impor
     sprites.push({ id: `platinum:SPRITE_${i}`, sourceIndex: i, atlas: `platinum:sprites/${i}.png`, frameSize: atlas.frameSize, frameCount: atlas.frameCount, animations });
   }
   log(`sprites: ${sprites.length}`);
+  onProgress(4);
 
   // ---- 3D model objects (signposts, mailboxes …) and the trainer '!' from fldeff ----
   const fldeff = readNarc(fs.file(PATHS.fldeff));
@@ -340,13 +349,16 @@ export function importLandAssets(o: {
   unboundTextures?: ReadonlySet<number>;
   assets: Map<string, Uint8Array>;
   warn: (w: string) => void;
+  /** The models' part, 0 to 1 (the texture sets come after). */
+  onProgress: (share: number) => void;
 }): { models: Model[]; textureAnimations: TextureAnimation[] } {
   const { ns, land, mapSets, swaps, chunkIds, mapSetIds, assets, warn } = o;
   const models: Model[] = [];
   const textureAnimations: TextureAnimation[] = [];
   const landFormats = formatLookup(mapSetIds.map((i) => must(mapSets[i], `map_tex_set ${i}`)));
   const landModels = new Map<number, G3dModel>();
-  for (const i of chunkIds) {
+  for (const [n, i] of chunkIds.entries()) {
+    if (n % 100 === 0) o.onProgress(n / chunkIds.length);
     const [model, ...rest] = readModels(o.landModel(must(land[i], `land_data ${i}`)));
     if (!model || rest.length) throw new Error(`land_data ${i}: expected one model`);
     if (model.materials.some((m) => m.texture === null)) warn('land material without texture (drawn untextured)');
@@ -358,6 +370,8 @@ export function importLandAssets(o: {
     assets.set(`models/land/${i}.gltf`, enc.encode(JSON.stringify(res.gltf)));
     models.push({ id: `${ns}:MODEL_LAND_${i}`, gltf: `${ns}:models/land/${i}.gltf` });
   }
+
+  o.onProgress(1);
 
   // ---- map texture sets: every (texture, palette) pair used by a chunk that resolves in the set ----
   const swapTable = readFrameSwapTable(must(swaps[0], 'fldtanime table'));

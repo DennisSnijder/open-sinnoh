@@ -62,12 +62,6 @@ export function storageLine({ persistent, usage, quota }: StorageStatus): string
   return persistent ? S.storage.kept(used) : S.storage.mayClear(used);
 }
 
-export async function storageSummary(): Promise<string> {
-  if (!navigator.storage?.estimate) return S.storage.noEstimate;
-  const { persistent, usage, quota } = await storageStatus();
-  return S.storage.summary(formatBytes(Math.max(0, quota - usage)), MIN_FREE_BYTES / 1048576, persistent ? S.storage.persistent : S.storage.notPersistent);
-}
-
 /**
  * The service worker (public/sw.js; production builds, and the browser-test build when a spec asks with `?sw`): the
  * whole build is cached at install, so the game starts offline after one visit. A new version installs and then
@@ -75,6 +69,8 @@ export async function storageSummary(): Promise<string> {
  * (the "Restart to update" action) lets it take over and reloads.
  */
 let registration: ServiceWorkerRegistration | null = null;
+/** How often a page that stays in view looks for a new version. */
+export const UPDATE_EVERY_MS = 3 * 60 * 60 * 1000;
 const updateListeners = new Set<() => void>();
 
 export function registerServiceWorker(): void {
@@ -91,11 +87,14 @@ export function registerServiceWorker(): void {
         const next = reg.installing;
         next?.addEventListener('statechange', () => next.state === 'installed' && announce());
       });
-      // A phone keeps the page for days without navigating: look for a new version when it comes back.
-      document.addEventListener('visibilitychange', () => {
-        // Offline is not an error here: the check is tried again at the next visit.
+      // A phone keeps the page for days without navigating: look for a new version when it comes back, and now and then
+      // while it stays in view (a computer's tab).
+      const look = () => {
+        // Offline is not an error here: the check is tried again the next time.
         if (document.visibilityState === 'visible') reg.update().catch(() => {});
-      });
+      };
+      document.addEventListener('visibilitychange', look);
+      setInterval(look, UPDATE_EVERY_MS);
     },
     (e: Error) => console.error('service worker registration failed', e),
   );
@@ -199,19 +198,15 @@ export function warmAudioService(): void {
 const HINT_KEY = 'lantern-nds:ios-hint-dismissed'; // pre-rename name, kept: players' stored data uses it
 
 /**
- * The ROM page's hint, while no ROM is picked (`on`): the app on the Home Screen has storage of its own, so it comes before
- * the import, and over the game it would lie on the controls and the answers.
+ * Whether the ROM page says to add OpenSinnoh to the Home Screen first: on an iPhone or iPad the app there has storage of
+ * its own, so it comes before the import.
  */
-export function showIosHint(on: boolean): void {
-  const hint = document.getElementById('ios-hint')!;
-  hint.hidden = true;
-  if (!on) return;
+export function iosHintDue(): boolean {
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
   // With storage blocked it shows every time.
-  if (!ios || standalone() || readStored(HINT_KEY)) return;
-  hint.hidden = false;
-  document.getElementById('ios-hint-close')!.addEventListener('click', () => {
-    hint.hidden = true;
-    store(HINT_KEY, '1');
-  });
+  return ios && !standalone() && !readStored(HINT_KEY);
+}
+
+export function dismissIosHint(): void {
+  store(HINT_KEY, '1');
 }

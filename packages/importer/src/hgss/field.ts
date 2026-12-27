@@ -619,6 +619,7 @@ export async function importHgssField(ctx: HgssFieldContext): Promise<HgssField>
     sliceChunks: ctx.slice ? (setId) => chunkIds.filter((c) => usedAreas.some((a) => areaData[a]!.mapTextureSet === setId && headers.some((h, zi) => h.area === a && keep(zi) && chunksOfZone(zi).includes(c)))) : null,
     assets,
     warn,
+    onProgress: (share) => onProgress('models', share, 2),
   });
   onProgress('models', 1, 2);
   const listed = new Map<'outdoor' | 'room', Set<number>>([['outdoor', new Set()], ['room', new Set()]]);

@@ -95,8 +95,11 @@ export interface Ui2dImport {
   assets: Map<string, Uint8Array>;
 }
 
+/** The steps `onProgress` counts: Pokémon, trainers, battle, then the menus in four parts. */
+export const UI2D_STEPS = 7;
+
 /** `speciesIds`/`classIds`: species and trainer class ids by index (names.json order). */
-export async function importUi2d(fs: NitroFs, build: RomBuild, speciesIds: Id[], classIds: Id[], onProgress: (done: number, total: number) => void = () => {}): Promise<Ui2dImport> {
+export async function importUi2d(fs: NitroFs, build: RomBuild, speciesIds: Id[], classIds: Id[], onProgress: (done: number) => void = () => {}): Promise<Ui2dImport> {
   const tables = placeTables(TABLES, build.layout, 'ui2d');
   const table = async (key: keyof typeof TABLES): Promise<Uint8Array> => {
     const t = tables[key];
@@ -107,14 +110,14 @@ export async function importUi2d(fs: NitroFs, build: RomBuild, speciesIds: Id[],
     return bytes;
   };
   const sheets = new Sheets();
-  onProgress(0, 4);
+  onProgress(0);
   const pokemon = await importPokemon(fs, speciesIds, await table('iconPalettes'), sheets);
-  onProgress(1, 4);
+  onProgress(1);
   const trainerSprites = importTrainerSprites(fs, classIds, sheets);
-  onProgress(2, 4);
+  onProgress(2);
   const battle = importBattleArt(fs, sheets, pokemon.assets, await table('healthboxParts'));
   importBattleButtons(fs, sheets, await table('movePalettes'));
-  onProgress(3, 4);
+  onProgress(3);
   importWindowFrames(fs, sheets);
   const ribbons = importMenuArt(fs, sheets, await table('ribbons'));
   importPartyArt(fs, sheets);
@@ -124,6 +127,7 @@ export async function importUi2d(fs: NitroFs, build: RomBuild, speciesIds: Id[],
   importIconFrames(fs, sheets);
   importReturnIcon(fs, sheets);
   importPokedexArt(fs, sheets);
+  onProgress(4);
   importEvolutionArt(fs, sheets);
   importEggHatchArt(fs, sheets);
   importLibraryTvArt(fs, sheets);
@@ -132,6 +136,7 @@ export async function importUi2d(fs: NitroFs, build: RomBuild, speciesIds: Id[],
   importEasyChatArt(fs, sheets);
   importPoffinArt(fs, sheets);
   importContestArt(fs, sheets);
+  onProgress(5);
   importIntroArt(fs, sheets);
   importHallOfFameArt(fs, sheets);
   importShopArt(fs, sheets);
@@ -141,6 +146,7 @@ export async function importUi2d(fs: NitroFs, build: RomBuild, speciesIds: Id[],
   importBerryTagArt(fs, sheets);
   importBoxArt(fs, sheets);
   importSealArt(fs, sheets);
+  onProgress(6);
   importContestDanceArt(fs, sheets, await table('danceTimeline'), await table('dancePress'));
   const townMap = importTownMapArt(fs, sheets);
   importSignpostArt(fs, sheets);
@@ -151,7 +157,7 @@ export async function importUi2d(fs: NitroFs, build: RomBuild, speciesIds: Id[],
     importContestActingArt(fs, sheets, Array.from({ length: 5 }, (_, p) => Array.from({ length: 16 }, (_, c) => b[(p * 16 + c) * 2]! | (b[(p * 16 + c) * 2 + 1]! << 8))));
   }
   const items = importItemIcons(fs, await table('itemArchive'));
-  onProgress(4, 4);
+  onProgress(UI2D_STEPS);
   const assets = new Map([...pokemon.assets, ...sheets.assets, ...items.assets]);
   return { ui2d: sheets.records, pokemonSprites: pokemon.records, trainerSprites, battleBackgrounds: battle.backgrounds, battleTerrains: battle.terrains, ribbons, itemIcons: items.icons, townMap, assets };
 }

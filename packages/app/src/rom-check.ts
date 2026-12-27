@@ -1,46 +1,114 @@
-/** ROM file boundary: size bounds and whole-file SHA1 against the supported list. */
-import { readHeader, sha1Hex, SUPPORTED_ROMS, type SupportedRom } from '@opensinnoh/nds';
+/**
+ * The ROM file's boundary. The page looks at a picked file's first bytes (`identify`): which game it is, or why it is none
+ * of ours, told by content and never by its name. The worker then checks the whole file's SHA-1 against the supported list
+ * (`verifyRom`), which alone decides what is imported. A refusal says what to do next; what only a bug report needs (the
+ * code in the header, the SHA-1) goes in its details.
+ */
+import { romsOfBase, sha1Hex, SUPPORTED_ROMS, type RomBase } from '@opensinnoh/nds';
 import { S } from './strings/index.ts';
 
-const MIN_ROM_BYTES = 0x200;
+const HEADER_BYTES = 0x200;
 const MAX_ROM_BYTES = 512 * 1024 * 1024;
+
+export interface Refusal {
+  message: string;
+  details?: string;
+}
 
 /** Cheap check before reading the file into memory. Returns an error message or null. */
 export function checkRomSize(size: number): string | null {
-  if (size < MIN_ROM_BYTES) return S.rom.tooSmall(size);
+  if (size < HEADER_BYTES) return S.rom.tooSmall(size);
   if (size > MAX_ROM_BYTES) return S.rom.tooLarge(Math.round(size / 1048576));
   return null;
 }
 
+export type RomGame = 'platinum' | 'heartgold' | 'soulsilver';
 /** The games by their code's first three letters (the fourth is the region). */
-const GAMES: Readonly<Record<string, 'platinum' | 'heartgold' | 'soulsilver'>> = { CPU: 'platinum', IPK: 'heartgold', IPG: 'soulsilver' };
+const GAMES: Readonly<Record<string, RomGame>> = { CPU: 'platinum', IPK: 'heartgold', IPG: 'soulsilver' };
+/** The other Pokémon games of the DS, by name. */
+const OTHERS: Readonly<Record<string, string>> = { ADA: 'Diamond', APA: 'Pearl', IRB: 'Black', IRA: 'White', IRE: 'Black 2', IRD: 'White 2' };
+/** The code's last letter in the languages Platinum came out in and OpenSinnoh does not have: French, Italian, Spanish, Japanese, Korean. */
+const OTHER_LANGUAGES = 'FISJK';
 
-/**
- * Which game a file says it is (its header's game code), or null: only to send it to its place on the ROM page at once.
- * What is imported is still decided by the whole file's SHA-1, in the worker.
- */
-export async function romGame(file: Blob): Promise<'platinum' | 'heartgold' | 'soulsilver' | null> {
-  try {
-    return GAMES[String.fromCharCode(...new Uint8Array(await file.slice(0x0c, 0x0f).arrayBuffer()))] ?? null;
-  } catch {
-    return null; // The file cannot be read (moved, or not permitted): the import reads it too, and says so.
-  }
+const ARCHIVES = [
+  [0x50, 0x4b, 0x03, 0x04], // zip
+  [0x37, 0x7a, 0xbc, 0xaf], // 7z
+  [0x52, 0x61, 0x72, 0x21], // rar
+  [0x1f, 0x8b], // gzip
+];
+/** A DS cartridge's save memory (256 or 512 KB), alone or with what DeSmuME (.dsv) and Action Replay (.duc) put around it. */
+const SAVE_SIZES = [0x40000, 0x80000, 0x80000 + 122, 0x80000 + 500];
+/** The checksum of the Nintendo logo in every DS ROM's header (0x15c). */
+const LOGO_CHECKSUM = 0xcf56;
+
+interface Header {
+  /** The game code, and the ROM's revision. */
+  code: string;
+  revision: number;
+  /** The bytes in use, and the cartridge's size: what is between them is 0xff. */
+  used: number;
+  full: number;
 }
 
-export type RomCheck = { ok: true; sha1: string; rom: SupportedRom } | { ok: false; sha1: string; message: string };
+function readHeader(head: Uint8Array): Header {
+  const view = new DataView(head.buffer, head.byteOffset, head.byteLength);
+  return { code: String.fromCharCode(...head.subarray(0x0c, 0x10)), revision: view.getUint8(0x1e), used: view.getUint32(0x80, true), full: 0x20000 * 2 ** view.getUint8(0x14) };
+}
 
-/** `heartgold`: the HeartGold game is on (heartgold-preview.ts); off, it is no supported game. */
-export async function verifyRom(bytes: Uint8Array, heartgold: boolean): Promise<RomCheck> {
-  const sizeError = checkRomSize(bytes.byteLength);
-  const sha1 = await sha1Hex(bytes);
-  if (sizeError) return { ok: false, sha1, message: sizeError };
-  const rom = SUPPORTED_ROMS[sha1];
-  if (rom && (heartgold || rom.base !== 'heartgold')) return { ok: true, sha1, rom };
-  const header = readHeader(bytes);
-  const code = /^[A-Z0-9]{4}$/.test(header.gameCode) ? S.rom.gameCode(header.gameCode, header.version) : '';
-  const names = Object.values(SUPPORTED_ROMS)
-    .filter((r) => heartgold || r.base !== 'heartgold')
-    .map((r) => r.name)
-    .join(', ');
-  return { ok: false, sha1, message: S.rom.notSupported(code, names) };
+const supported = (h: Header): boolean => Object.values(SUPPORTED_ROMS).some((r) => r.gameCode === h.code && r.revision === h.revision);
+const namesOf = (base: RomBase): string => romsOfBase(base).map(([, r]) => r.name).join(', ');
+
+/** Which game a file says it is, and why it cannot be used when that is plain from its first bytes. */
+export async function identify(file: Blob): Promise<{ game: RomGame | null; refusal: Refusal | null }> {
+  let head: Uint8Array;
+  try {
+    head = new Uint8Array(await file.slice(0, HEADER_BYTES).arrayBuffer());
+  } catch (e) {
+    return { game: null, refusal: { message: S.rom.unreadable, details: (e as Error).message } };
+  }
+  const refuse = (message: string, details?: string) => ({ game: null, refusal: { message, ...(details ? { details } : {}) } });
+  if (ARCHIVES.some((magic) => magic.every((b, i) => head[i] === b))) return refuse(S.rom.isArchive);
+  if (new TextDecoder().decode(head).includes('"lantern-nds-save"')) return refuse(S.rom.isSave);
+  const size = checkRomSize(file.size);
+  if (size) return refuse(size);
+  const h = readHeader(head);
+  const game = GAMES[h.code.slice(0, 3)];
+  const details = S.rom.gameCode(h.code, h.revision);
+  if (game) {
+    if (game !== 'platinum' || supported(h)) return { game, refusal: null };
+    return refuse(OTHER_LANGUAGES.includes(h.code[3]!) ? S.rom.otherLanguage : S.rom.otherRelease(namesOf('platinum')), details);
+  }
+  const other = OTHERS[h.code.slice(0, 3)];
+  if (other) return refuse(S.rom.otherPokemon(other), details);
+  if (new DataView(head.buffer).getUint16(0x15c, true) === LOGO_CHECKSUM) return refuse(S.rom.otherGame, details);
+  return refuse(SAVE_SIZES.includes(file.size) ? S.rom.isSave : S.rom.notARom);
+}
+
+/**
+ * The cartridge's whole image. Many tools cut off its unused end, which is all 0xff: that is put back, beside the file and
+ * not in a second copy of it, so a trimmed ROM has the SHA-1 of the whole one.
+ */
+export async function wholeImage(file: Blob): Promise<Blob> {
+  const h = readHeader(new Uint8Array(await file.slice(0, HEADER_BYTES).arrayBuffer()));
+  if (!supported(h) || file.size >= h.full) return file;
+  return new Blob([file, new Uint8Array(h.full - file.size).fill(0xff)]);
+}
+
+export type RomCheck = { ok: true; sha1: string; name: string } | ({ ok: false; sha1: string } & Refusal);
+
+/**
+ * Checks a whole image of which the first `size` bytes are the player's file. `addon`: it must be the HeartGold ROM for
+ * Johto; else a base game: Platinum, and HeartGold with its preview on (`heartgold`, heartgold-preview.ts).
+ */
+export async function verifyRom(image: Uint8Array, size: number, { addon, heartgold }: { addon: boolean; heartgold: boolean }): Promise<RomCheck> {
+  const sha1 = await sha1Hex(image);
+  const base = SUPPORTED_ROMS[sha1];
+  if (base && (base.base === 'heartgold' ? addon || heartgold : !addon)) return { ok: true, sha1, name: base.name };
+  // The hash to report is the file's own.
+  const own = size === image.length ? sha1 : await sha1Hex(image.subarray(0, size));
+  const h = readHeader(image);
+  const game = GAMES[h.code.slice(0, 3)];
+  const known = supported(h) && game === (addon ? 'heartgold' : 'platinum');
+  const message = known ? (size < h.used ? S.rom.cutOff : S.rom.changed)(S.rom[game]) : addon ? S.rom.notHeartGold(namesOf('heartgold')) : S.rom.notARom;
+  return { ok: false, sha1: own, message, details: `${S.rom.gameCode(h.code, h.revision)} ${S.rom.sha1(own)}` };
 }

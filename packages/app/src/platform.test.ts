@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { applyUpdate, importSpaceProblem, MIN_FREE_BYTES, registerServiceWorker, storageLine } from './platform.ts';
+import { applyUpdate, importSpaceProblem, MIN_FREE_BYTES, registerServiceWorker, storageLine, UPDATE_EVERY_MS } from './platform.ts';
 
 const MB = 1024 * 1024;
 
@@ -29,6 +29,28 @@ describe('the storage line in Options › Data', () => {
     expect(storageLine({ persistent: true, usage: 120 * MB, quota: 4096 * MB })).toBe('The browser keeps your game.\n120.0 MB of 4.00 GB used.');
     expect(storageLine({ persistent: false, usage: 120 * MB, quota: 4096 * MB })).toMatch(/may clear this when space\nis low\. KEEP DATA asks it not to/);
     expect(storageLine({ persistent: null, usage: 0, quota: 0 })).toMatch(/cannot promise to keep\nyour data\. Export your save/);
+  });
+});
+
+describe('looking for a new version', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it('happens every few hours in a page that stays in view, not in one that is hidden', async () => {
+    vi.useFakeTimers();
+    vi.stubEnv('PROD', true);
+    const update = vi.fn(async () => {});
+    const page = { addEventListener: () => {}, visibilityState: 'visible' };
+    vi.stubGlobal('document', page);
+    vi.stubGlobal('navigator', { serviceWorker: { register: async () => ({ waiting: null, active: {}, addEventListener: () => {}, update }) } });
+    registerServiceWorker();
+    await vi.advanceTimersByTimeAsync(UPDATE_EVERY_MS * 2);
+    expect(update).toHaveBeenCalledTimes(2);
+    page.visibilityState = 'hidden';
+    await vi.advanceTimersByTimeAsync(UPDATE_EVERY_MS);
+    expect(update).toHaveBeenCalledTimes(2);
   });
 });
 

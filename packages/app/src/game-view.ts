@@ -48,7 +48,8 @@ import { MapPopupLayer, mapPopupScale } from './map-popup.ts';
 import { CardStrings } from './battle/strings.ts';
 import { mountBattle, type BattleSceneInfo } from './battle/index.ts';
 import { createDevice, OPENSINNOH_OPTIONS } from './ui/options.ts';
-import { createSuspend, otherAdventure, SUSPEND_SLOT, suspendOn } from './suspend.ts';
+import { SAVES_DB, SUSPEND_SLOT } from './saved-game.ts';
+import { createSuspend, otherAdventure, suspendOn } from './suspend.ts';
 import { showTitle, type ContinueInfo } from './title/index.ts';
 import { hasBriefcase, StarterScene } from './starter/index.ts';
 import { createWebAudio, type WebAudio } from './audio.ts';
@@ -96,7 +97,6 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 /** The save slot the start menu's SAVE writes (this game's: game-scope.ts). */
 const SAVE_SLOT = 'main';
 /** Its own database: the app's `lantern-nds` database holds the imported packs. */
-const SAVES_DB = 'lantern-nds-saves'; // pre-rename name, kept: players' stored data uses it
 /** The longest the loop holds the game for the battle's art before it stops with an error. */
 const HOLD_LIMIT_MS = 5000;
 /** How long the game waits for a lost WebGL context to come back (a browser that restores it does so in a second or two). */

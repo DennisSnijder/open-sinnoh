@@ -154,7 +154,14 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (checked with `estimate()` before the ROM is read); a quota error removes the partial pack.
 - **Re-import notice:** an import from an older `IMPORTER_VERSION` asks for a re-import with a calm
   notice. Saves live in their own database that no import touches, and the base pack's version is fixed,
-  so the save still loads.
+  so the save still loads. Once that old import is gone the page would be the stranger's: a save alone is enough for
+  "Welcome back" and "your save is safe" (`saved-game.ts`), and while a game is stored the page has a way back to it.
+- **A refused file is told by its content** (`rom-check.ts`): the page reads the first 512 bytes and says what the file is and
+  what to do next, before a worker starts. Only the whole file's SHA-1 decides what imports. A trimmed ROM is filled up
+  to the cartridge's size with 0xff first (a `Blob` of the file and its missing end, so no second copy in memory).
+- **One import bar** (`import-progress.ts`): the importers' stages weighed by their measured time, in five steps a player can
+  read. It gives no countdown: real imports took 25 seconds to 5 minutes. The browser asks before the page is left during one,
+  and a mark in `sessionStorage` tells the next page that it was cut off (iOS has no such question).
 - **Cosmetic packs** (`cosmetic: true`) may touch only `sprites` and `followers` and bind no scripts.
   Saves ignore them when checking the pack set, so adding or removing the HGSS add-on keeps progress.
 - **Engine text** our additions need (option labels, QoL prompts) lives in the base pack as `Lantern_*`

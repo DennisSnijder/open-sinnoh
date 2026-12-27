@@ -108,6 +108,8 @@ export function snapPixels(root: ParentNode = document, among?: Iterable<HTMLEle
   for (const e of els) e.style.translate = '';
   // All places are read before any is moved: a read after a write lays the page out again, once an element in a long list.
   const rects = els.map((e) => e.getBoundingClientRect());
+  // The places are on the screen; a translate inside a zoomed part (the ROM page on a very wide screen) counts in its own px.
+  const zooms = els.map((e) => e.currentCSSZoom ?? 1);
   /** How far each element goes, with what it stands in: a moved window takes its buttons along. */
   const moved = new Map<Element, readonly [number, number]>();
   els.forEach((e, i) => {
@@ -118,7 +120,7 @@ export function snapPixels(root: ParentNode = document, among?: Iterable<HTMLEle
     const dx = Math.round(left) - left;
     const dy = Math.round(top) - top;
     const moves = Math.abs(dx) > 0.001 || Math.abs(dy) > 0.001;
-    if (moves) e.style.translate = `${+dx.toFixed(3)}px ${+dy.toFixed(3)}px`;
+    if (moves) e.style.translate = `${+(dx / zooms[i]!).toFixed(3)}px ${+(dy / zooms[i]!).toFixed(3)}px`;
     moved.set(e, moves ? [x + dx, y + dy] : [x, y]);
   });
 }
