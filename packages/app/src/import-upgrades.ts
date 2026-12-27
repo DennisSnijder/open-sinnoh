@@ -14,7 +14,7 @@ export interface Upgrade {
   rom: boolean;
 }
 
-export const UPGRADES = [] as const satisfies readonly Upgrade[];
+export const UPGRADES = [{ from: 'platinum-124', to: 'platinum-125', rom: false }] as const satisfies readonly Upgrade[];
 
 /** The steps from version `from` to version `to`, in order; null when a step is missing. */
 export function upgradePath(from: string, to: string, steps: readonly Upgrade[] = UPGRADES): Upgrade[] | null {

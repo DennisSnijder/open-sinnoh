@@ -198,8 +198,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the imported base game, before any mod, so the browser, the command line and the tests all get them, mods patch them as
   any record of the game, and correcting one is a normal update that makes nobody import again. They replace what an older
   import has and are added to one without them. They are checked at every start, the new-game record they sit in too: some
-  ten milliseconds. The importer still writes them until its next version bump. Game UI strings always come from the
-  imported text banks.
+  ten milliseconds. Platinum's importer writes none of them since `platinum-125`, the first version with an upgrade step;
+  HeartGold's still does. Game UI strings always come from the imported text banks.
+- **The names a new game starts with are the game's own** (`platinum-125`): the boy's of the counterpart texts and the first
+  of Rowan's for the rival, so the German game has Lucius and Lutz where it had Lucas and Barry. The player's choice in the
+  intro replaces them; a game started without the intro has them.
 - **HeartGold is a base game of its own** (docs/research/heartgold-1.md; H1, New Bark): one base pack per edition
   (`heartgold`; SoulSilver later), its own importer (`importer/src/hgss/base.ts`, version `HEARTGOLD_VERSION`) beside
   Platinum's, reusing Platinum's readers where the formats match (matrices, events, BDHC, textures, text, SDAT, the land

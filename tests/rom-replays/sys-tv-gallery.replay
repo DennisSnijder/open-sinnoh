@@ -5,6 +5,7 @@
 # they stood, moved by (-64, +40)); the title (ChooseCustomMessageWord: EVERYONE), SetDressUpPhotoTitle and the record;
 # Frame0 shows the photo in the viewer (ScrCmd_ShowDressUpPhoto), an empty frame is only a frame, and the photo
 # survives a reload.
+set state names.player "Lucas"
 party 0 platinum:SPECIES_STARAVIA 20 platinum:MOVE_WING_ATTACK platinum:MOVE_QUICK_ATTACK
 set state fashionCase.accessories[0] 2
 set state fashionCase.accessories[30] 1
