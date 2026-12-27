@@ -181,7 +181,10 @@ export class CarelessPlayer {
     const after = kept(JSON.parse(JSON.stringify(canonicalState(this.game.snapshot().state))) as GameState);
     // The Pokémon that walks along comes and goes a tick after the party says so; a load has that done.
     if (!before.partyFollower || !after.partyFollower) before.partyFollower = after.partyFollower = null;
+    // A map with a resume script runs it on a load (decomp INIT_SCRIPT_ON_RESUME): it may show or hide someone.
+    const resumed = this.game.registries.zones.get(after.player.zone)!.mapScripts.onResume !== undefined;
     for (const part of new Set([...Object.keys(before), ...Object.keys(after)]) as Set<keyof GameState>) {
+      if (resumed && (part === 'flags' || part === 'vars' || part === 'objects')) continue;
       const [a, b] = [JSON.stringify(before[part]), JSON.stringify(after[part])];
       if (a !== b) throw new Error(`the save loads as another state: ${part}\n${a}\n${b}`);
     }
