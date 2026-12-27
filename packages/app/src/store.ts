@@ -8,6 +8,8 @@
  * Saves are not here: they live in packages/game's IndexedDbSaveStore, database `lantern-nds-saves`. (Version 1 of this
  * database had an unused `saves` store; version 2 drops it.)
  */
+import { S } from './strings/index.ts';
+
 const DB_NAME = 'lantern-nds'; // pre-rename name, kept: players' stored data uses it
 const DB_VERSION = 2;
 
@@ -105,7 +107,7 @@ export function openDb(): Promise<IDBDatabase> {
       resolve(req.result);
     };
     req.onerror = () => reject(req.error ?? new Error('IndexedDB open failed'));
-    req.onblocked = () => reject(new Error('OpenSinnoh is open in another tab and blocks a storage update. Close the other tabs and reload.'));
+    req.onblocked = () => reject(new Error(S.storage.blocked));
   });
 }
 

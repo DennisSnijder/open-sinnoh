@@ -124,6 +124,8 @@ export const EN = {
   },
 
   storage: {
+    /** Another tab holds an older version of the browser's database open. */
+    blocked: 'OpenSinnoh is open in another tab and blocks a storage update. Close the other tabs and reload.',
     saveFull: 'Your browser is out of storage space, so this save was not written. Your previous save is kept. Free some space on your device, then save again.',
     saveFailed: (message: string) => `This save could not be written (${message}). Your previous save is kept. Try again in a moment.`,
     importFull: 'Your browser is out of storage space, so this file was not imported. Nothing was changed. Free some space on your device, then try again.',

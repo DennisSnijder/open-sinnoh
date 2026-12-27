@@ -149,6 +149,7 @@ export const DE: Strings = {
   },
 
   storage: {
+    blocked: 'OpenSinnoh ist in einem anderen Tab offen und blockiert eine Aktualisierung des Speichers. Schließe die anderen Tabs und lade neu.',
     saveFull: 'Der Speicher deines Browsers ist voll, deshalb wurde dieser Spielstand nicht geschrieben. Dein vorheriger Spielstand bleibt erhalten. Schaffe etwas Platz auf deinem Gerät und speichere dann noch einmal.',
     saveFailed: (message) => `Dieser Spielstand konnte nicht geschrieben werden (${message}). Dein vorheriger Spielstand bleibt erhalten. Versuche es gleich noch einmal.`,
     importFull: 'Dein Browser hat keinen Speicherplatz mehr, deshalb wurde diese Datei nicht importiert. Es wurde nichts geändert. Schaffe Platz auf deinem Gerät und versuche es dann noch einmal.',
