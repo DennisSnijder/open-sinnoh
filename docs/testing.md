@@ -36,7 +36,7 @@ Packs: `packs/fixture` (original content, built by `pnpm fixtures`), `packs/demo
   `pnpm test:browser`. `test:rom` runs only the files that read a ROM (`*rom.test.ts`), as `check` ran the others.
   ROM `pnpm test` runs both kinds in one go.
 - **Soak, for what the gate no longer repeats:** ROM `pnpm test:soak`. Run it after a change to the PRNG, the tick
-  order, saves, the replay runner or the battle controller, and before a release. It takes about three minutes.
+  order, saves, the replay runner or the battle controller, and before a release. It takes about four minutes.
 
 What each run plays (`tests/soak.ts`, `tests/replay.ts`, `PHONE_ROM_SPECS` in `playwright.config.ts`):
 
@@ -45,6 +45,7 @@ What each run plays (`tests/soak.ts`, `tests/replay.ts`, `PHONE_ROM_SPECS` in `p
 | ROM replays | once, on seed 1, with the save round trip | seeds 2 and 3, and a second identical run on each |
 | Story, and Johto's replays | each from its saved start | seeds 2 and 3, starts 1, 2, 5 and 15 ticks late, and the whole story from a new game twice |
 | Battles over the ROM's trainers | a sample | three to six times as many |
+| A careless player (`careless-player.ts`) | – | random play from sixteen checkpoints and ten desks, two buttons in one tick too: an exception, a softlock or a save that loads as another state fails. `OPENSINNOH_CARELESS_SEED=1000` plays other seeds, `OPENSINNOH_CARELESS_TICKS` longer |
 | Imported data | one shared copy per worker | the same, frozen, so a test that writes to it fails |
 | ROM browser specs | desktop; the phone too for specs with their own touch input or phone layout | `OPENSINNOH_SOAK=1 pnpm test:browser`: every spec on the phone too, the frame-time measurements, and the first battle at 1x |
 
