@@ -5,11 +5,11 @@
  * player picks takes its room; a ROM that is not kept is said once; an error report carries none of its bytes. The import
  * worker is stood in for, except where the kept ROM itself is read. The real conversion: kept-rom.rom.spec.ts.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { IMPORTER_VERSION } from '../../packages/app/src/importer.ts';
 import { crashImport, fakeImports, fakeImportWorker, fakeRom, importDone, importProgress, sendImport } from './fake-import.ts';
 import { skipSetup } from './intro.ts';
-import { cartridge, keepInBrowser, keptInBrowser } from './kept.ts';
+import { cartridge, keepInBrowser, keptInBrowser, test } from './kept.ts';
 
 type Store = typeof import('../../packages/app/src/store.ts');
 const MB = 1024 * 1024;

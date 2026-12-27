@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { VERSIONS, type ImporterVersions } from '../../packages/app/src/import-kind.ts';
 import { fastOpening, skipSetup } from './intro.ts';
+import { inWebKit } from './engine.ts';
 import { cartridge, keepInBrowser } from './kept.ts';
 
 const OUT = join(process.env.OPENSINNOH_TEST_SHARD ? `test-artifacts/shard-${process.env.OPENSINNOH_TEST_SHARD}` : 'test-artifacts', 'browser-build');
@@ -159,6 +160,7 @@ test('an update whose importer changed says before the restart that the stored g
 });
 
 test('with the ROM kept, the update says that it converts the game by itself', async ({ page }) => {
+  test.skip(inWebKit(page), 'a private window in WebKit keeps no ROM (kept.ts)');
   await skipSetup(page);
   const { sha1 } = await keepInBrowser(page, cartridge('kept'));
   await page.goto('/?packs=fixture&title&sw');

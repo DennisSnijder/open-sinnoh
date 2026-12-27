@@ -3,10 +3,10 @@
  * update converts it by itself to the very same game, up to the title, with the save as it was; so does a start that finds
  * a file of the game gone; Options › Data says how large it is and deletes it; a browser without the room for it imports all the same. Prints times and sizes.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { inWebKit } from './engine.ts';
 import { fastTitle, skipSetup } from './intro.ts';
-import { keptInBrowser } from './kept.ts';
+import { keptInBrowser, test } from './kept.ts';
 import { romSha1 } from '../rom.ts';
 import { appStrings } from './words.ts';
 
@@ -152,6 +152,20 @@ test('an update, and a game with a file gone, convert the kept ROM to the same g
   await expect(row.locator('.options-value')).toHaveAttribute('aria-disabled', 'true');
   expect(await keptInBrowser(page)).toBeNull();
   expect(errors).toEqual([]);
+});
+
+test('a private window in Safari keeps no ROM: the import counts, and says it once', async ({ page, browser, baseURL }) => {
+  test.skip(!inWebKit(page), 'Chromium keeps it in a private window too');
+  test.setTimeout(420_000);
+  const own = await (await browser.newContext({ baseURL, locale: 'en-US' })).newPage();
+  await skipSetup(own);
+  await fastTitle(own);
+  await importFile(own);
+  await expect(own.locator('#rom-not-kept')).toHaveText(appStrings().rom.notKept);
+  expect(await keptInBrowser(own)).toBeNull();
+  await own.locator('#start-playing').click();
+  await own.waitForFunction(() => window.openSinnohTitle?.phase === 'title', undefined, { timeout: 60_000 });
+  await own.context().close();
 });
 
 test('without the room for the ROM the import counts, and says it once', async ({ page, baseURL }) => {

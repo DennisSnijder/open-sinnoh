@@ -18,7 +18,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { IMPORTER_VERSION } from '../../packages/app/src/importer.ts';
 import { romSha1 } from '../rom.ts';
 import type { ImportMeta } from '../../packages/app/src/store.ts';
-import { fileChooser } from './engine.ts';
+import { fileChooser, inWebKit } from './engine.ts';
 import { fakeImportWorker, fakeRom, importDoneAs, importStarted } from './fake-import.ts';
 import { fastTitle, skipSetup } from './intro.ts';
 import { cartridge, keptInBrowser, putKept } from './kept.ts';
@@ -231,7 +231,8 @@ test('an engine update re-imports the ROM: the notice, no setup again, and the s
 
   // Clearing the imported game in Options leaves the save, and the place it was left at.
   await page.waitForFunction(() => window.openSinnohApp!.game.canSave());
-  await putKept(page, cartridge('kept'), romSha1());
+  // A private window in WebKit keeps none (kept.ts).
+  if (!inWebKit(page)) await putKept(page, cartridge('kept'), romSha1());
   await openOptionsData(page);
   await board(page).locator('[data-setting="deleteRom"] .options-value').click();
   await board(page).locator('[data-tap="settings:answer:yes"]').click();
