@@ -15,7 +15,7 @@ import { dexInput } from './dex.ts';
 import { Art, runOn } from './art.ts';
 import { el } from './core.ts';
 import { focusKey, focusTarget, isolatePrompt, menuKey, promptIn, restoreMenuFocus, scrollToCursor, uncover } from './focus.ts';
-import { measureRowHits } from './hits.ts';
+import { widenRowHits } from './hits.ts';
 import { icon, showToast, snapPixels, PIXEL_SELECTOR, type IconName } from '@opensinnoh/ui';
 import { PixelFont } from './pixel-font.ts';
 import { readMenuStyle, type MenuStyle } from '../menu-style.ts';
@@ -410,22 +410,21 @@ export function mountUi(deps: UiDeps): InGameUi {
     if (scrim.dataset.painted === spec) return;
     scrim.dataset.painted = spec;
     if (!backdrop) return;
-    // Measured now, with the rest of the screen: once the colours are there the focus and the tap areas are set, and it would be laid out again.
-    const host = screens.host;
-    const y = (node: HTMLElement) => {
-      let at = 0;
-      for (let n: HTMLElement | null = node; n && n !== host; n = n.offsetParent as HTMLElement | null) at += n.offsetTop;
-      return at;
-    };
-    const [top, height] = [y(root), root.offsetHeight];
-    const beside = !root.dataset.backdropBottom && root.offsetWidth < host.offsetWidth && host.offsetWidth > host.offsetHeight;
-    const mark = root.querySelector<HTMLElement>('[data-backdrop-split]');
-    const split = `${mark ? y(mark) : top + height / 2}px`;
     void edges(root)!.then(([upper, { bottom }]) => {
       if (scrim.dataset.painted !== spec) return;
-      scrim.style.background = beside
-        ? runOn(upper, top, height, Number(root.style.getPropertyValue('--board-h')))
-        : `linear-gradient(${upper.top} 0 ${split}, ${bottom} ${split} 100%)`;
+      const host = screens.host;
+      const y = (node: HTMLElement) => {
+        let at = 0;
+        for (let n: HTMLElement | null = node; n && n !== host; n = n.offsetParent as HTMLElement | null) at += n.offsetTop;
+        return at;
+      };
+      if (!root.dataset.backdropBottom && root.offsetWidth < host.offsetWidth && host.offsetWidth > host.offsetHeight) {
+        scrim.style.background = runOn(upper, y(root), root.offsetHeight, Number(root.style.getPropertyValue('--board-h')));
+        return;
+      }
+      const mark = root.querySelector<HTMLElement>('[data-backdrop-split]');
+      const split = `${mark ? y(mark) : y(root) + root.offsetHeight / 2}px`;
+      scrim.style.background = `linear-gradient(${upper.top} 0 ${split}, ${bottom} ${split} 100%)`;
     });
   };
 
@@ -527,8 +526,7 @@ export function mountUi(deps: UiDeps): InGameUi {
       }
     }
     const root = built.root;
-    // What is measured comes before what is set: the browser lays the page out once.
-    const widen = measureRowHits(root);
+    widenRowHits(root);
     // A row that stays has its pixels in place.
     if (built.kind === 'os') snapPixels(root, newParts ? inParts(root, newParts, PIXEL_SELECTOR) : undefined);
     scrollToCursor(root);
@@ -536,7 +534,6 @@ export function mountUi(deps: UiDeps): InGameUi {
     const typing = root.querySelector<HTMLInputElement>('input[data-typing]');
     if (typing) wireTyping(typing, deps);
     else restoreMenuFocus(root, entering ? menuFocus.get(view.app) ?? null : oldFocus, !entering && followCursor && oldCursor !== focusKey(focusTarget(root)), !entering && !followCursor);
-    widen();
     followCursor = false;
   };
 

@@ -121,9 +121,8 @@ export function scrolls<T extends HTMLElement>(e: T, mode: '' | 'center' = ''): 
   e.dataset.scrolls = mode;
   e.classList.add('mm-scroll');
   const edges = () => {
-    const [up, down] = [e.scrollTop > 1, e.scrollTop + e.clientHeight < e.scrollHeight - 1];
-    e.classList.toggle('more-up', up);
-    e.classList.toggle('more-down', down);
+    e.classList.toggle('more-up', e.scrollTop > 1);
+    e.classList.toggle('more-down', e.scrollTop + e.clientHeight < e.scrollHeight - 1);
   };
   e.addEventListener('scroll', edges, { passive: true });
   // Its first call comes once the screen is laid out.

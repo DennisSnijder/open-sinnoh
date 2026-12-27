@@ -2139,8 +2139,6 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   localStorage (`opensinnoh:import-checked`; the build is the game chunk's hashed name), and the next ones take the records
   as they are. What a mod or an add-on adds or changes is checked at every start, and an update checks everything. A start
   that fails takes the stamp away, so the next one checks in full and says what is wrong.
-- **A menu screen is measured, then set.** The tap areas, the backdrop and the scroll edges are read before anything is
-  written, and the focus comes before what changes styles: each write between two reads had the page laid out again.
 - **A canvas whose pixels are read asks for `willReadFrequently` with its first `getContext`:** later the browser no longer
   listens, and each read then waits for the GPU.
 - **The import's files are stored as bytes, not Blobs.** Browsers keep each Blob in a file of its own on the disk, and
