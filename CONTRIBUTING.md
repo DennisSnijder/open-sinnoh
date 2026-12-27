@@ -7,9 +7,12 @@ they are. Questions and playtest reports are welcome on [Discord](https://discor
 ## The one rule that matters most
 
 **Never share, commit or attach a ROM or anything taken from one.** That means no `.nds` files, no
-extracted files, textures, models, sprites, music, text dumps or imported packs, and no screenshots of game
-content in the repository. Do not attach any of these to issues, pull requests or Discord either. A ROM is
-needed only for the ROM tests, and it stays on your machine.
+extracted files, textures, models, sprites, music, text dumps or imported packs, not in the repository and not
+attached to issues, pull requests or Discord either. A ROM is needed only for the ROM tests, and it stays on your
+machine.
+
+A screenshot or a short recording of the game running is fine in an issue, a pull request or on Discord. Never commit
+one.
 
 ## Parity with the DS
 
@@ -44,7 +47,8 @@ pnpm test:browser tests/browser/app-shell.spec.ts            # one Playwright sp
 OPENSINNOH_NDS_ROM="/path/to/platinum.nds" pnpm test:browser # the full browser suite
 ```
 
-ROM tests skip without `OPENSINNOH_NDS_ROM`. More in [docs/testing.md](docs/testing.md) and
+The HeartGold and Johto tests also need `OPENSINNOH_HGSS_ROM="/path/to/heartgold.nds"`; a full run sets both. Tests without
+their ROM skip, and the run's first line names what it skips. More in [docs/testing.md](docs/testing.md) and
 [docs/browser-tests.md](docs/browser-tests.md).
 
 ## Pull requests

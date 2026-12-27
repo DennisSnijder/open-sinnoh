@@ -21,8 +21,9 @@ OpenSinnoh is an engine, not an emulator. It reimplements the game's systems in 
 overworld, the script engine, battles, menus, audio) and runs them on the data of Pokémon Platinum. It plays
 in any modern browser on desktop and phone, with keyboard, gamepad or touch, and can be installed as an app.
 
-**Bring your own ROM.** This repository and the website ship no game code, graphics, text, music or data.
-You choose a dump of a cartridge you own; the importer converts it inside your browser, and the result and
+**Bring your own ROM.** This repository and the website hold no game files, and nothing extracted from one; the
+website shows pictures and a video of the game running. You choose a dump of a cartridge you own; the importer
+converts it inside your browser, and the result and
 your saves stay on your device.
 
 ## Status
@@ -64,6 +65,7 @@ Still to come: the rest of Johto. Wireless and Wi-Fi features are out of scope: 
 | Pokémon Platinum | Europe (English), rev 10 | `6b1bd310a0f7293b0d6b260cc6684183146270cc` | The game |
 | Pokémon Platin-Edition | Germany, rev 0 | `5d009a175c77d4387cde26d34efb71aee825a938` | The game, in German |
 | Pokémon HeartGold | US, rev 0 | `4fcded0e2713dc03929845de631d0932ea2b5a37` | Optional add-on: follower sprites and Johto |
+| Pokémon SoulSilver | US, rev 0 | `f8dc38ea20c17541a43b58c5e6d18c1732c7e582` | Optional add-on: follower sprites only |
 
 Other dumps are refused with a message. The list lives in `packages/nds/src/supported-roms.ts`.
 
@@ -111,11 +113,12 @@ scripts in TypeScript, static encounters, saves, models, and what of the game ma
 
 - **Unit and fixture tests** (`pnpm check`) use only original fixture data (`packs/fixture`) and bytes made by
   our own writers. They need no ROM.
-- **ROM tests** read the ROM path from `OPENSINNOH_NDS_ROM` and are skipped without it. They share one cached
-  import in `.opensinnoh-cache/` (gitignored, never committed).
+- **ROM tests** read the ROM path from `OPENSINNOH_NDS_ROM`, the HeartGold and Johto tests also from
+  `OPENSINNOH_HGSS_ROM`, and are skipped without it. They share one cached import in `.opensinnoh-cache/` (gitignored, never
+  committed).
 
   ```sh
-  OPENSINNOH_NDS_ROM="/path/to/platinum.nds" pnpm test
+  OPENSINNOH_NDS_ROM="/path/to/platinum.nds" OPENSINNOH_HGSS_ROM="/path/to/heartgold.nds" pnpm test
   ```
 
 - **Browser tests** (Playwright) run the real app on desktop and phone viewports:
@@ -142,6 +145,8 @@ More in [docs/testing.md](docs/testing.md) and [docs/browser-tests.md](docs/brow
 | `packages/g3d` | DS 3D models and animations (NSBMD, NSBTX, BCA and friends) to glTF |
 | `packages/text` | The game's fonts and text layout |
 | `packages/vm` | The script engine (Platinum's script commands and the Battle Frontier's) |
+| `packages/script` | Mods' scripts in TypeScript: the typed commands and the build to what the engine runs |
+| `packages/sandbox` | Runs a mod's own code apart from the page |
 | `packages/world` | The overworld simulation: movement, collision, NPCs, warps, terrain, weather |
 | `packages/render` | The three.js renderer for the field and the DS 3D pipeline's look |
 | `packages/battle` | Battles: the simulator adapter, the controller, trainer AI, move animations |
@@ -152,8 +157,8 @@ More in [docs/testing.md](docs/testing.md) and [docs/browser-tests.md](docs/brow
 | `packages/game` | The game: state, the loop, saves, packs and mods, the replay runner |
 | `packages/ui` | OpenSinnoh's own design system and brand (`docs/design-system.md`) |
 | `packages/app` | The browser app: the ROM page and import worker, screens, input, storage, telemetry |
-| `packages/cli` | The `opensinnoh` command: dev server, replays, sweeps, script coverage |
-| `packs/` | The original fixture pack, a demo mod and a Platinum demo mod |
+| `packages/cli` | The `opensinnoh` command: make, check, play and pack a mod, replays, sweeps, script coverage |
+| `packs/` | Original content: the `fixture` game and its `demo-mod`, the `demo` without a ROM, and the mods the app comes with: `platinum-demo`, `aurora-isle`, `fogbound-valley` and `johto` |
 | `site/` | The opensinnoh.com landing page |
 | `tests/` | Integration, ROM, replay and browser tests |
 | `tools/` | Scripts for fixtures, performance budgets, brand assets and test tooling |

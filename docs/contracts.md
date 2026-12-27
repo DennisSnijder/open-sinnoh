@@ -36,6 +36,7 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+A number that is not here was never used.
 - 0.114.0 (no save bump; no importer change): the field looks in the DS's order. `World.checkTriggers` is two: `checkStep()` (frame scripts,
   trainer sight, what the last step set off) before any button is read, then `checkInput(input)` (A, a direction held against a sign
   or a warp); each says whether it took the tick, and the registered item and the start menu come after both. `World.eventDue()`:
