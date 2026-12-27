@@ -268,21 +268,23 @@ test('a move with no PP is refused with the ROM message and the list comes back;
   });
   await page.locator('.bc-fight').click();
   await expect(page.locator('.battle-card')).toHaveAttribute('data-kind', 'fight');
-  // Ember (0 PP) can be pressed: the list closes while "There's no PP left for this move!" prints, then comes back on it.
+  // Ember (0 PP) can be pressed: the list closes while "There's no PP left for this move!" prints, then comes back on it over
+  // the commands' line.
   await expect(page.locator('.bc-move').nth(2)).toBeEnabled();
   await page.locator('.bc-move').nth(2).click();
   expect((await battleView())?.prompt).toBeNull();
   const shown = await page.evaluate(() => {
     const bridge = window.openSinnohGame!;
-    let text = '';
+    const said: string[] = [];
     for (let tick = 0; tick < 5000 && !bridge.battleView()?.prompt; tick++) {
       bridge.advance(1);
       const m = bridge.battleView()?.message;
-      if (m?.done) text = m.text;
+      if (m?.done && said.at(-1) !== m.text) said.push(m.text);
     }
-    return { text, prompt: bridge.battleView()?.prompt };
+    return { said, name: bridge.battleView()!.battlers.find((b) => b.side === 'player')!.name, prompt: bridge.battleView()?.prompt };
   });
-  expect(shown.text).toBe(pages(new BattleText(registries).get('TheresNoPPLeftForThisMove'), [])[0]);
+  const text = new BattleText(registries);
+  expect(shown.said).toEqual([pages(text.get('TheresNoPPLeftForThisMove'), [])[0], pages(text.get('WhatWillPokemonDo', [shown.name]), [])[0]]);
   expect(shown.prompt).toMatchObject({ kind: 'fight', cursor: 2 });
   await expect(page.locator('.battle-card')).toHaveAttribute('data-kind', 'fight');
   // Leer by mouse, then A (Space) before the next tick: one answer, no error (OPEN-SINNOH-8).
