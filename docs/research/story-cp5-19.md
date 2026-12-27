@@ -570,8 +570,11 @@ As for M5a (`STUBS` in tests/integration/checkpoints-m5a.ts):
   start fights the same battles. 2F 2 and 2F 3 meet the player together (type 19); Bibarel faints there, so on 3F
   the two grunts who both see (42, 4) fight one after the other (the two-alive check).
 - **Heal at the Veilstone Pokémon Center** before the HQ: Empoleon's Surf PP otherwise runs out before Cyrus. Empoleon
-  learns Hydro Pump over Rock Smash on the way (the `battle auto` move-learn policy): the chain after CP14 reteaches
-  Rock Smash (HM06 is in the bag) where it needs it.
+  does not learn Hydro Pump on the way: only Flash Cannon could make room for it (the rest are HM moves), and
+  Saturn's Toxicroak can have Dry Skin.
+- **X items for Cyrus and Saturn** (Department Store 2F): Empoleon fights both alone, and Supersonic or Confuse Ray and
+  Brick Break beat it in about one run of twelve. With X Speed, X Special and X Defense (and the Hyper Potion while
+  Saturn's Golbat is out) Saturn won one of 122 runs on different random streams, Cyrus none.
 
 ### Stub allowlist (M5c)
 
