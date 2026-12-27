@@ -132,31 +132,31 @@ describe('battle message speed (decomp RenderText, battle render flags)', () => 
   it('the {clear} after a line auto-scrolls after 100 render calls; a fresh A, B or tap ends it early, X does not', () => {
     // After char 24 (call 93): calls 94-96 are the {clear}'s own char delay, call 97 (gap tick 2) reads it,
     // calls 98-197 count the auto-scroll wait to 100, call 198 goes on, calls 199-201 are the next delay and
-    // call 202 (gap tick 54) ends the message. Then the post-message wait (MESSAGE_HOLD, 20 ticks) and the
-    // send-out line's first char on gap tick 75.
-    expect(gap(() => IDLE)).toBe(75);
+    // call 202 (gap tick 54) ends the message. Then the post-message wait (MESSAGE_HOLD, 30 ticks) and the
+    // send-out line's first char on gap tick 85.
+    expect(gap(() => IDLE)).toBe(85);
     // A fresh A, B or tap on gap tick 2 ends the wait on call 98: the message ends on call 102 (gap tick 4).
-    expect(gap(at(2, press('a')))).toBe(25);
-    expect(gap(at(2, press('b')))).toBe(25);
-    expect(gap(at(2, TOUCH))).toBe(25);
+    expect(gap(at(2, press('a')))).toBe(35);
+    expect(gap(at(2, press('b')))).toBe(35);
+    expect(gap(at(2, TOUCH))).toBe(35);
     // X and Y end only the post-message wait (WaitButtonABTime), not the printer's.
-    expect(gap(at(2, press('x')))).toBe(75);
+    expect(gap(at(2, press('x')))).toBe(85);
     // The catching tutorial auto-scrolls without an early end (AUTO_SCROLL_ENABLED, no touch flag).
-    expect(gap(at(2, press('a')), 'tutorial')).toBe(75);
-    expect(gap(at(2, TOUCH), 'tutorial')).toBe(75);
+    expect(gap(at(2, press('a')), 'tutorial')).toBe(85);
+    expect(gap(at(2, TOUCH), 'tutorial')).toBe(85);
   });
 
   it('the post-message wait ends at a fresh A, B, X or Y press or a tap, from its first tick (BtlCmd_WaitButtonABTime)', () => {
-    // The message ends on gap tick 54; the wait reads ticks 55-74. A press there ends it, and the send-out
+    // The message ends on gap tick 54; the wait reads ticks 55-84. A press there ends it, and the send-out
     // line prints on the same tick.
     for (const button of ['a', 'b', 'x', 'y'] as const) {
       expect(gap(at(55, press(button)))).toBe(55);
-      expect(gap(at(74, press(button)))).toBe(74);
+      expect(gap(at(84, press(button)))).toBe(84);
     }
     expect(gap(at(60, TOUCH))).toBe(60);
     // A touch already held when the wait began is not a tap; a held button is not a press.
-    expect(gap((n) => (n >= 54 ? TOUCH : IDLE))).toBe(75);
-    expect(gap((n) => (n >= 55 ? hold('a') : IDLE))).toBe(75);
+    expect(gap((n) => (n >= 54 ? TOUCH : IDLE))).toBe(85);
+    expect(gap((n) => (n >= 55 ? hold('a') : IDLE))).toBe(85);
   });
 
   it('a press that ends the {clear} early plays SE_CONFIRM once; the auto-scroll running out and the post-message wait are silent', () => {

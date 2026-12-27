@@ -222,13 +222,13 @@ describe('wild battle (fixture pack)', () => {
     press('a');
     expect(b.view().prompt).toBeNull();
     let shown = until(b);
-    expect(shown.messages).toEqual(['That move has\nrun dry!']);
+    expect(shown.messages).toEqual(['That move has\nrun dry!', 'What should Mosslet try?']);
     expect(shown.view.prompt).toMatchObject({ kind: 'fight', cursor: 1 });
     // The card (a click answers between ticks): the same, and a key press in the next tick is no second answer.
     b.choose({ kind: 'move', slot: 1 });
     press('a');
     shown = until(b);
-    expect(shown.messages).toEqual(['That move has\nrun dry!']);
+    expect(shown.messages).toEqual(['That move has\nrun dry!', 'What should Mosslet try?']);
     expect(shown.view.prompt).toMatchObject({ kind: 'fight', cursor: 1 });
     // B goes back to the commands, which ask again.
     press('b');

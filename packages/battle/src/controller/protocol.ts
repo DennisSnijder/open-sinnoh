@@ -105,6 +105,13 @@ const WHY_MESSAGES: Record<string, string> = {
 const UNSIDED = new Set(PROTOCOL_STRINGS.plain);
 /** Abilities that take a move in, with a line instead of its animation (decomp subscript_ability_restores_hp and others). */
 const ABSORBED = /^ability: (Water Absorb|Volt Absorb|Dry Skin|Flash Fire|Motor Drive)$/;
+/**
+ * Lines that come half a wait after "X used Y!": what took the move in, or kept it off, took it over or stole it (decomp
+ * subscript_blocked_by_soundproof, _lightning_rod_redirected, _snatch and those above).
+ */
+const soonTold = (l: string[]): boolean => l.some((x) => ABSORBED.test(x.replace('[from] ', '')) || /(ability: (Soundproof|Lightning Rod|Storm Drain)|move: Snatch)$/.test(x));
+/** Half the wait after a message: before what follows a hit, and the lines whose scripts begin with it (WaitButtonABTime 15). */
+const HALF_HOLD = 15;
 /** The stat a `-fail|unboost` line names, by its sim key. */
 const STAT_KEYS: Record<string, string> = { Attack: 'atk', accuracy: 'accuracy' };
 
@@ -276,7 +283,7 @@ export class ProtocolPlayback {
           else yield* this.host.print(this.text.moveUsed(this.packMove(parts, b), this.host.who(user), user.view.name));
           let held = !!bounced || turned;
           if (lines[i + 1]?.[1] === 'move' && lines[i + 1]!.some((x) => /^\[from\] .*Magic Coat$/.test(x))) {
-            yield* this.host.hold();
+            yield* this.host.hold(HALF_HOLD);
             break;
           }
           const at = i;
@@ -284,18 +291,19 @@ export class ProtocolPlayback {
           // So is Magnitude's number.
           const first = this.reaches(lines, at) && !parts.some((x) => x.startsWith('[spread]'));
           while (lines[i + 1] && ((!first && (isBlocked(lines[i + 1]!) || isStuck(lines[i + 1]!))) || lines[i + 1]![3] === 'move: Magnitude')) {
-            if (!held) yield* this.host.hold();
+            if (!held) yield* this.host.hold(soonTold(lines[i + 1]!) || this.lastMove!.move === 'captivate' ? HALF_HOLD : undefined);
             held = true;
             yield* this.blockedLine(lines[++i]!);
           }
           if (lines[i + 1] && this.absorbed(lines[i + 1]!)) {
-            if (!held) yield* this.host.hold();
+            if (!held) yield* this.host.hold(HALF_HOLD);
             waiting = { at, user };
             break;
           }
-          // The animation follows "X used Y!" at once (decomp subscript_attack_message_and_animation); without one it is held.
+          // The animation follows "X used Y!" at once, and with the battle scene off the hit does (decomp
+          // subscript_attack_message_and_animation); a move that comes to nothing is held.
           const animated = yield* this.moveAnimation(lines, at, user);
-          if (!animated && !held) yield* this.host.hold();
+          if (!animated && !held) yield* this.host.hold(lines[i + 1] && soonTold(lines[i + 1]!) ? HALF_HOLD : undefined);
           break;
         }
         case '-prepare':
@@ -337,7 +345,15 @@ export class ProtocolPlayback {
           if (cmd === '-heal' && !from && WEATHER_HEALS.has(this.lastMove?.move ?? '')) yield* this.host.animateCommon('restore_hp', target);
           yield* this.host.gauge(target, hp);
           if (!from) {
-            while (lines[i + 1]?.[2] === a && afterHit(lines[i + 1]!) !== null) yield* this.afterHitLine(lines[++i]!);
+            // Half a wait before the first of them, but for a critical hit (decomp subscript_critical_hit, _move_followup_message).
+            let waited = false;
+            while (lines[i + 1]?.[2] === a && afterHit(lines[i + 1]!) !== null) {
+              if (!waited && lines[i + 1]![1] !== '-crit') {
+                yield* this.host.hold(HALF_HOLD);
+                waited = true;
+              }
+              yield* this.afterHitLine(lines[++i]!);
+            }
             // A healing move (decomp subscript_recover_hp), and Rest's heal, which the sim logs as silent.
             if (cmd === '-heal' && (!parts.includes('[silent]') || resting === a)) yield* this.say(this.text.get('PokemonRegainedHealth', [target.view.name], this.host.who(target)));
             if (cmd === '-damage') yield* this.drainedNothing(lines, i, target);
@@ -437,6 +453,7 @@ export class ProtocolPlayback {
         case '-enditem': {
           // Gen 4 Frisk names no target (a random foe's item: the sim's gen4 mod logs `-item||<item>`): only its line.
           if (cmd === '-item' && from === 'ability: Frisk' && a === '') {
+            yield* this.host.hold(HALF_HOLD);
             yield* this.say(this.text.get('PokemonFriskedItsFoeAndFoundOneItem', [this.ofSide(parts).view.name, this.itemName(b)], this.host.who(this.ofSide(parts))));
             break;
           }
@@ -491,6 +508,7 @@ export class ProtocolPlayback {
           this.host.outcome = 'draw';
           break;
         case DISOBEY:
+          yield* this.host.hold(HALF_HOLD);
           yield* this.say(this.text.get(b as (typeof DISOBEY_STRINGS)[number], [this.sideOf(a).view.name]));
           break;
         case '-opensinnohescape': {
@@ -949,13 +967,17 @@ export class ProtocolPlayback {
     const name = side.view.name;
     if (from === 'ability: Trace') {
       const of = this.ofSide(parts);
+      yield* this.host.hold(HALF_HOLD);
       yield* this.say(this.text.get('PokemonTracedPokemonsAbility', [name, of.view.name, this.abilityName(ability)], this.pair(side, of)));
     } else if (from === 'move: Role Play') {
       const of = this.ofSide(parts);
       yield* this.say(this.text.get('PokemonCopiedPokemonsAbility', [name, of.view.name, this.abilityName(ability)], this.pair(side, of)));
     } else if (from === 'move: Worry Seed' || from === 'move: Skill Swap') yield* this.say(this.text.get(from === 'move: Worry Seed' ? 'PokemonAcquiredAbility' : 'PokemonSwappedAbilitiesWithItsTarget', [name, this.abilityName(ability)], this.host.who(side)));
     // An ability that changes a stat (Intimidate, Speed Boost, Download, Steadfast, Motor Drive): the change's line tells it.
-    else if (extra === 'boost') this.abilityStat = { user: side, ability };
+    else if (extra === 'boost') {
+      if (ability === 'Intimidate') yield* this.host.hold(HALF_HOLD);
+      this.abilityStat = { user: side, ability };
+    }
     else if (ability === 'Pressure') yield* this.say(this.text.get('PokemonIsExertingItsAbility', [name, this.abilityName(ability)], this.host.who(side)));
     else if (ability === 'Mold Breaker') yield* this.say(this.text.get('PokemonWasAbility', [name, this.abilityName(ability)], this.host.who(side)));
     else if (ability === 'Anticipation') yield* this.say(this.text.get('PokemonsAbilityMadeItShudder', [this.abilityName(ability), name], this.host.who(side)));
@@ -1298,12 +1320,14 @@ export class ProtocolPlayback {
         yield* plain('HitXTimes', [b]);
         return;
       case '-nothing':
+        yield* this.host.hold(HALF_HOLD);
         yield* plain('ButNothingHappened');
         return;
       case '-notarget':
         yield* plain('ButThereWasNoTarget');
         return;
       case '-ohko':
+        yield* this.host.hold(HALF_HOLD);
         yield* plain('ItsAOneHitKO');
         return;
       case '-clearallboost':
@@ -1451,7 +1475,7 @@ export class ProtocolPlayback {
    * A move's animation after its "X used Y!" (decomp subscript_attack_message_and_animation): not when it
    * missed, failed or was blocked (for every target of a spread move), nor on a hidden charge line. A two-turn move animates its charge turn
    * (effect chance 0) and its attack turn (1, decomp subscript_charge_move_cleanup). A multi-hit move plays
-   * it again before each later hit (`hitAnims`). True when it played.
+   * it again before each later hit (`hitAnims`). False when the move shows none; true with the battle scene off too.
    */
   private *moveAnimation(lines: string[][], at: number, user: Side): Generator<void, boolean, void> {
     const line = lines[at]!;
@@ -1487,7 +1511,7 @@ export class ProtocolPlayback {
     const magnitude = rest.find((l) => l[1] === '-activate' && l[3] === 'move: Magnitude');
     const power = magnitude ? [10, 30, 50, 70, 90, 110, 150][Number(magnitude[4]) - 4] : undefined;
     yield* this.host.animateMove(move, user, target, effectChance, power);
-    return this.host.deps.options?.scene !== false;
+    return true;
   }
 
   /** A substitute takes a hit, and may break (decomp subscript_hit_substitute). */

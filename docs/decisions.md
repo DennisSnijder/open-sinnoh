@@ -960,8 +960,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Entrances and party rows are headless steppers** (`PokemonAnimPlayer`, `PartyGauge` in packages/battle): a tick each a
   game frame, a plain view out. The player takes a record's `PokemonSpriteAnim` and nothing of the battle, so any screen
   that shows a Pokémon can run it. The importer writes the frame tables' loops out, so a player only walks rows.
-- **A battle waits for an entrance to end**, then shows the healthbox; the DS slides the box in after a fixed time, which is
-  almost always later. Party rows and entrances show with the battle scene option off too, as on the DS.
+- **A battle keeps the DS's time.** Every line stays as long as its script says (WaitButtonABTime: 30 ticks for most, 15, 60 or
+  none for the rest, which each have a named constant and a test), and a healthbox slides in beside the script after its fixed
+  WaitTime while the Pokémon moves; the next line waits for both. "What will X do?" and its card come at once, whatever the text
+  speed, the cursor on that battler's last button until another Pokémon comes in. Party rows and entrances show with the battle
+  scene option off too, as on the DS; a hit then follows "X used Y!" at once.
 - **A battle opens in the terrain's flash** (`controller/terrain-flash.ts`, decomp SysTask_SetupUI): 28 frames of the place's one
   colour, with the terrain's particles, before either side slides in. "Reduce flashing" caps the whole of it, the plain colour too, or
   it would jump. The message window is black until frame 50, as on the DS. On an upright phone the particles are spread over
