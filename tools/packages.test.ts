@@ -9,11 +9,23 @@ const packages = readdirSync(join(ROOT, 'packages')).map((name) => {
   const { dependencies = {} } = JSON.parse(readFileSync(join(ROOT, 'packages', name, 'package.json'), 'utf8')) as { dependencies?: Record<string, string> };
   const files = readdirSync(join(ROOT, 'packages', name, 'src'), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts') && !TESTS.test(f));
   const imports = files.flatMap((f) => [...readFileSync(join(ROOT, 'packages', name, 'src', f), 'utf8').matchAll(/(?:from|import\() ?'([^']+)'/g)].map((m) => ({ file: `packages/${name}/src/${f}`, of: m[1]! })));
-  return { name, uses: Object.keys(dependencies).filter((d) => d.startsWith('@opensinnoh/')).map((d) => d.slice(12)), imports };
+  return { name, dependencies, uses: Object.keys(dependencies).filter((d) => d.startsWith('@opensinnoh/')).map((d) => d.slice(12)), imports };
 });
 
 it('a package declares the packages it imports', () => {
   const undeclared = packages.flatMap((p) => p.imports.filter(({ of }) => of.startsWith('@opensinnoh/') && ![p.name, ...p.uses].includes(of.split('/')[1]!)));
+  expect(undeclared).toEqual([]);
+});
+
+/** The command line tool runs from the checkout only, with the repository's own tools. */
+const FROM_ROOT = ['cli'];
+it('a package declares the libraries it imports', () => {
+  const { devDependencies } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { devDependencies: Record<string, string> };
+  const library = (of: string) => of.split('/').slice(0, of.startsWith('@') ? 2 : 1).join('/');
+  const undeclared = packages.flatMap((p) => {
+    const declared = { ...(FROM_ROOT.includes(p.name) ? devDependencies : {}), ...p.dependencies };
+    return p.imports.filter(({ of }) => /^[@a-z]/.test(of) && !/^(@opensinnoh\/|node:)/.test(of) && !(library(of) in declared));
+  });
   expect(undeclared).toEqual([]);
 });
 
