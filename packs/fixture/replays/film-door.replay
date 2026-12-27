@@ -1,0 +1,16 @@
+# fixture: out of the room's door into the town, with the two marks `pnpm film` films between (docs/testing.md).
+until message
+advance text
+until idle
++0 press right
++4 release right
+until position 15 16
+until idle
++0 press down
+until position 15 19
++0 screenshot film-start
+until state player.zone "fixture:TOWN"
++0 release down
+until idle
++0 screenshot film-end
++0 assert position fixture:TOWN 10 14

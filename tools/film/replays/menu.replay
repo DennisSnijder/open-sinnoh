@@ -1,0 +1,12 @@
+# The start menu opening, then the bag: `pnpm film tools/film/replays/menu.replay` (docs/testing.md).
+party 0 platinum:SPECIES_TURTWIG 20
+give item platinum:ITEM_POTION 2
+warp platinum:MAP_HEADER_ROUTE_201 115 853 right
+until idle
++0 screenshot film-start
++1 press x
++1 release x
+until app start-menu
++10 tap entry:1
+until app bag
++30 screenshot film-end

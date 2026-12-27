@@ -1,0 +1,12 @@
+# Out of the player's house into Twinleaf Town: `pnpm film tools/film/replays/door.replay` (docs/testing.md).
+party 0 platinum:SPECIES_PIPLUP 10
+set var platinum:VAR_PLAYER_HOUSE_STATE 5
+set flag platinum:FLAG_FIRST_ARRIVAL_TWINLEAF_TOWN true
+warp platinum:MAP_HEADER_TWINLEAF_TOWN_PLAYER_HOUSE_1F 6 9 down
+until idle
++0 screenshot film-start
++0 press down
+until state player.zone "platinum:MAP_HEADER_TWINLEAF_TOWN" 300
++0 release down
+until idle 600
++0 screenshot film-end

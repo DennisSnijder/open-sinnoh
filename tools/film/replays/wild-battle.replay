@@ -1,0 +1,14 @@
+# A wild Pokémon in Route 201's grass, from the last step up to the command card (seed 1, which the film plays, meets
+# it on the way back): `pnpm film tools/film/replays/wild-battle.replay` (docs/testing.md).
+party 0 platinum:SPECIES_PIPLUP 5
+warp platinum:MAP_HEADER_ROUTE_201 115 853 right
+until idle
++0 press right
+until position 120 853
++0 release right
++0 press left
+until position 117 853
++0 screenshot film-start
+until battle 900
++0 release left
++0 screenshot film-end

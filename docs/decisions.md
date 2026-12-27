@@ -1959,6 +1959,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   so the audio specs stop depending on the machine's speakers. With a MacBook's lid closed, Chromium's output stalled
   and every sound spec heard silence. `waitForScene` also waits for running animations, so a card is measured at rest.
 - **The zone sweep** spawns at every warp arrival and every zone, with exemptions as exact lists.
+- **A film is recorded, then played back** (`tools/film/`): a replay's waits run in one go in the page, with no room for a
+  picture on each tick. So the replay runner plays it once while the input of every tick is kept, and each view plays that
+  back tick by tick on a clock the tool steps. A playback that ends in another game state than the replay fails. The marks
+  are the replay's own `screenshot` lines, so an older commit's parser reads them too (`--compare`). Replays keep the
+  original menus; the dev build's `window.openSinnohMenus` is the one way to film the modern ones.
 
 ## Performance
 
