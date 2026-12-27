@@ -229,7 +229,7 @@ describe('before a save loses what mods kept in it', () => {
     const said: string[] = [];
     const keep = vi.fn(async () => o.room ?? true);
     const answers = [...(o.answers ?? [])];
-    const yes = await agreeToLoss({ change: o.change, json: text(save(1, [])), packs: [], copy: o.copy === null ? null : { keep }, names: NAMES, ask: async (title) => (said.push(title), answers.shift()!), ...(o.asked ? { asked: o.asked } : {}) });
+    const yes = await agreeToLoss({ change: o.change, json: text(save(1, [])), packs: [], copy: o.copy === null ? null : { keep }, names: NAMES, ask: async (q) => (said.push(q.title), answers.shift()!), ...(o.asked ? { asked: o.asked } : {}) });
     return { yes, said, kept: keep.mock.calls.length };
   };
 
@@ -259,7 +259,10 @@ describe('before a save loses what mods kept in it', () => {
     expect(johto.text).toMatch(/^Your save holds 12 things you did there, .* add your HeartGold ROM again under Options › DATA\.$/);
     const updated = lossQuestion(change(['a'], { removed: [], updated: ['a@1.0.0→1.1.0'] }), NAMES, true);
     expect(updated.title).toBe('Go on with this version of Lantern folk?');
-    expect(updated.text).toMatch(/^Your save holds 1 thing .* it is left out\. .* install the older version again\.$/);
+    expect(updated.text).toMatch(/^Your save holds 1 thing .* install the older version again\.$/);
+    // What goes is its own sentence, and the answers say what they do.
+    expect([johto.loss, updated.loss, updated.yes, updated.no]).toEqual(['If you go on, what you did there is left out of your save.', 'If you go on, what you did there is left out of your save.', 'Go on', 'Go back']);
+    expect(updated.text).not.toContain('left out');
     expect(packNames(['a', 'b', 'gone'], NAMES)).toBe('Lantern folk, Old lantern and gone');
   });
 });

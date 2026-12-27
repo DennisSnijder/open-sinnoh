@@ -28,6 +28,7 @@ import { zoomLabel, type Zoom } from '../zoom.ts';
 import { VISUAL_STYLES, type Visuals, type VisualStyle } from '../visuals.ts';
 import { MENU_STYLES, readMenuStyle, storeMenuStyle } from '../menu-style.ts';
 import { JOHTO } from '../johto.ts';
+import type { Question } from '../question.ts';
 import { S, type Strings } from '../strings/index.ts';
 import type { UpdateNeeds } from '../update-roms.ts';
 
@@ -52,10 +53,10 @@ export interface DataActions {
   /** Downloads the last save. */
   exportSave(): Promise<string>;
   /**
-   * Asks for a save file and puts it in the game (in a game) or in the save slot (at the title), once `ask` says YES. A
+   * Asks for a save file and puts it in the game (in a game) or in the save slot (at the title), once `ask` says yes. A
    * cartridge save is shown first: `review` says whether the player wants it.
    */
-  importSave(ask: (question: string) => Promise<boolean>, review: (facts: SheetFacts) => Promise<boolean>, askLoss: AskLoss): Promise<string>;
+  importSave(ask: (q: Question) => Promise<boolean>, review: (facts: SheetFacts) => Promise<boolean>, askLoss: AskLoss): Promise<string>;
   /** The demo's way to the ROM page (the player's own game); null when this is not the demo. */
   demo: { leave(): Promise<string> } | null;
   /** The imported game's actions; null when the run has no imported ROM (dev packs, the demo). */
@@ -77,7 +78,7 @@ export interface DataActions {
    * The mods for this game: turning one on or off (it rebuilds the game), installing one from a file (`folders`: the
    * browser can pick a folder) and removing an installed one (turned off first when it is on). At the title (`atTitle`:
    * where the mods that are on are remembered) a change is to that list alone: the page opens again with it, and the
-   * save is not touched. `ask`: a question it may have after all, a title and a text, before a save loses something.
+   * save is not touched. `ask`: a question it may have after all, before a save loses something.
    */
   mods: {
     list(): ModRow[];
@@ -98,8 +99,8 @@ export interface DataActions {
   earlier: { save: { player: string; when: string; mods: string } | null; restore(): Promise<string> }[];
 }
 
-/** Asks whether a save may lose something: the question and what it means. */
-export type AskLoss = (question: string, text: string) => Promise<boolean>;
+/** Asks whether a save may lose something. */
+export type AskLoss = (q: Question) => Promise<boolean>;
 
 /** What a sheet lists under its line: named values (several lines for a list) and a titled list. */
 export interface SheetFacts {
@@ -172,8 +173,8 @@ export interface SettingsEnv extends AppSettings {
   view: OptionsView;
   /** A tap on the OPTIONS app (the next input frame's). */
   tap(id: string): void;
-  /** A YES/NO question in a dialog that opens on NO: true for YES. `danger`: YES is a destructive action's (the row's by default). */
-  ask(question: string, danger?: boolean): Promise<boolean>;
+  /** A question in a dialog that opens on its safe answer: true for `yes`. `danger`: that is a destructive action's (the row's by default). */
+  ask(q: Question, danger?: boolean): Promise<boolean>;
   /** A line in the description box until the cursor moves. */
   say(text: string): void;
   /**
@@ -223,11 +224,13 @@ export interface Setting {
    * that cannot be turned on yet, whose sheet still removes it.
    */
   muted?(env: SettingsEnv): string | null;
-  /** An action's work: its result line for the player (or a thrown Error's message). */
+  /** What an action's row says of its subject, beside the button (an installed mod: ON or OFF). */
+  state?(env: SettingsEnv): string;
+  /** An action's work: its result line for the player (or a thrown Error's message). A switch that asks before it turns has one too. */
   run?(env: SettingsEnv): Promise<string>;
   /** An action's question before it runs (the player can decline), or null. */
-  confirm?(env: SettingsEnv): string | null;
-  /** A destructive action: a danger button, and its question's YES too. */
+  confirm?(env: SettingsEnv): Question | null;
+  /** A destructive action: a danger button, and its question's `yes` too. */
   danger?(env: SettingsEnv): boolean;
 }
 
@@ -840,15 +843,15 @@ export const SETTINGS: readonly Setting[] = [
 /** The question before a save loses something (`AskLoss`), in OPTIONS' own dialog. */
 const askLoss =
   (env: SettingsEnv): AskLoss =>
-  (question, text) =>
-    env.ask(`${question} ${text}`, true);
+  (q) =>
+    env.ask(q, true);
 
 /**
  * The Mods rows, after the fixed ones: installing a mod from a .zip (and a folder, where the browser picks one), then
- * per mod its row (`mod/<id>`: a tap id splits on colons) with ON or OFF, its origin, version, author and what it adds.
- * A opens a sheet of what can be done with it (TURN ON/OFF; MOVE UP and MOVE DOWN while another mod is on, which stand
- * in load order; REMOVE for an installed one), which also says what it changes that another mod changes too; with only
- * turning it on or off to do, A does that. At the title the same rows change only which mods are on (`DataActions`); dev
+ * per mod its row (`mod/<id>`: a tap id splits on colons) with its origin, version, author and what it adds. One with only
+ * turning it on or off to do is a switch, which asks first. Any other says ON or OFF beside MANAGE, which opens a sheet of
+ * what can be done with it (TURN ON/OFF; MOVE UP and MOVE DOWN while another mod is on, which stand in load order; REMOVE
+ * for an installed one) and says what it changes that another mod changes too. At the title the same rows change only which mods are on (`DataActions`); dev
  * packs, whose mods the page's address names, are changed in a game only. A mod that needs an add-on this game lacks
  * is muted and says which and how to add it: a bundled or dev server one does nothing, an installed one's sheet only
  * removes it.
@@ -880,29 +883,31 @@ function modSettings(env: SettingsEnv): Setting[] {
   const fixed = (e: SettingsEnv) => (e.where === 'title' && !e.data.mods.atTitle ? S.options.modTitle : null);
   for (const mod of env.data.mods.list()) {
     const line = () => S.options.modLine(mod.version, mod.author, mod.source, mod.description);
-    const value = (e: SettingsEnv) => {
+    const state = (e: SettingsEnv) => {
       const { on, order } = now(e, mod.id);
       return !on ? S.options.off : order && order.of > 1 ? S.options.onAt(order.at, order.of) : S.options.on;
     };
     const needs = mod.needs[0] ? S.options.modNeeds(mod.needs[0]) : null;
     const installed = mod.source === 'installed';
-    const run = async (e: SettingsEnv) => {
+    const inOrder = !!mod.order && mod.order.of > 1 && !fixed(env);
+    const manage = async (e: SettingsEnv) => {
       const { on, order, also } = now(e, mod.id);
-      const inOrder = !!order && order.of > 1 && !fixed(e);
       const actions: { label: string; danger?: boolean; run(e: SettingsEnv, id: string): Promise<string> }[] = [
         ...(!needs && !fixed(e) ? [{ label: on ? S.options.turnOff : S.options.turnOn, run: toggle }] : []),
-        ...(inOrder && order.up ? [{ label: S.options.moveUp, run: move(true) }] : []),
-        ...(inOrder && order.down ? [{ label: S.options.moveDown, run: move(false) }] : []),
+        ...(inOrder && order!.up ? [{ label: S.options.moveUp, run: move(true) }] : []),
+        ...(inOrder && order!.down ? [{ label: S.options.moveDown, run: move(false) }] : []),
         ...(installed ? [{ label: S.options.remove, danger: true, run: remove }] : []),
       ];
-      if (!installed && !inOrder) return toggle(e, mod.id);
-      const text = [line(), ...(needs ? [needs.replace(/\s*\n\s*/g, ' ')] : []), ...(inOrder ? [S.options.modOrder(order.at, order.of, order.up || order.down), ...(also ?? [])] : [])].join(' ');
+      const text = [line(), ...(needs ? [needs.replace(/\s*\n\s*/g, ' ')] : []), ...(inOrder ? [S.options.modOrder(order!.at, order!.of, order!.up || order!.down), ...(also ?? [])] : [])].join(' ');
       const picked = await e.choose(mod.name, text, actions);
       return picked === null ? '' : actions[picked]!.run(e, mod.id);
     };
+    const switched: Partial<Setting> = { kind: 'toggle', values: () => [S.options.on, S.options.off], get: (e) => (now(e, mod.id).on ? 0 : 1) };
+    const managed = installed || inOrder;
     rows.push(
-      action(`mod/${mod.id}`, () => mod.name, value, line, run, {
+      action(`mod/${mod.id}`, () => mod.name, () => S.options.manage, line, managed ? manage : (e) => toggle(e, mod.id), {
         group: 'mods',
+        ...(managed ? { state } : switched),
         available: () => !mod.hidden || mod.on,
         // An installed one that is on is turned off before it is removed, so where the title cannot do that the row does nothing.
         disabled: (e) => (installed ? (now(e, mod.id).on ? fixed(e) : null) : (needs ?? fixed(e))),
@@ -954,7 +959,7 @@ export function grouped(settings: readonly Setting[]): { label: string; settings
 
 /** One step of a setting: choices wrap, a slider stops at its ends; an action only runs on A. */
 export function stepSetting(env: SettingsEnv, s: Setting, delta: 1 | -1): void {
-  if (s.kind === 'action') return;
+  if (s.run) return;
   if (s.disabled?.(env)) return;
   if (s.step) return s.step(env, delta);
   const v = s.get(env);

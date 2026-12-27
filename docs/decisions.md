@@ -1279,6 +1279,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   close; Escape is B outside text fields. A question, action menu, waiting message or count (the mart's) makes
   the rest of the screen inert, so focus and Space/Enter go to it, not to the row picked before it. Canvas-drawn
   messages are read once per finished page into a polite live region.
+- **OpenSinnoh's questions say what is lost apart from the rest** (`Question`, app `question.ts`): a title, what it means, the
+  loss as a line of its own, and answers that name what they do. They were one paragraph over No and Yes, and what a
+  player loses was a half sentence near its end. A mod with only on and off to it is a switch; one with more (installed,
+  or with an order to move in) shows its state beside MANAGE, as a button that said ON did not turn it off.
 - **Input:** physical key codes (arrows/WASD, Z/J/Space = A, X/K = B, …); gamepads follow their print (below).
   Options › Controls rebinds keys and pad buttons; replays use logical buttons only.
 - **One press is one step, whatever sends it.** Pads are read every display frame, so a press between two ticks counts; the

@@ -9,7 +9,7 @@
 /* The setup, OPTIONS and the intro take the whole title: it waits until they close. */
 :root:has(#title[data-covered]) .update-slot { display: none; }
 .update-toast { pointer-events: auto; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; justify-items: start; gap: 4px 8px; max-width: min(100%, 480px); padding: 4px 4px 8px 12px; }
-.update-why { margin: 0; font: 400 14px/20px var(--os-font-body); }
+.update-why { margin: 0; font: var(--os-type-body); }
 .update-why, .update-toast > .os-btn { grid-column: 2 / -1; }
 .update-toast > .os-btn { max-width: 100%; white-space: normal; }
 .update-toast > .os-tipw { grid-area: 1 / 3; }

@@ -17,7 +17,7 @@
 
 /* ---------- The brand, as on the landing page's hero ---------- */
 .rom-brand { display: grid; justify-items: center; text-align: center; container-type: inline-size; }
-.rom-kick { display: flex; align-items: center; gap: 8px; font: 400 16px/20px var(--os-font-num); color: var(--os-muted); text-transform: uppercase; }
+.rom-kick { display: flex; align-items: center; gap: 8px; font: var(--os-type-num); color: var(--os-muted); text-transform: uppercase; }
 /* The wordmark at whole scales (58 × 11 art px): ×5 here, ×7 beside the window, ×4 on the narrowest phones; 2 glyph px of clear space. */
 .rom-wordmark { margin: 12px 0 8px; padding: 10px; }
 @container (max-width: 309px) { .rom-wordmark { padding: 8px; } .rom-wordmark .os-wordmark { width: 232px; height: 44px; } }
@@ -31,7 +31,7 @@
 .rom-step { container: rom-step / inline-size; min-width: 0; }
 .rom-body { display: grid; gap: 16px; padding: 8px; }
 .rom-need { color: var(--os-muted); text-wrap: pretty; }
-.rom-need code { font: 12px/16px var(--os-font-mono); color: var(--os-ink); }
+.rom-need code { font: var(--os-type-mono); color: var(--os-ink); }
 .rom-win .os-file.drop { padding: 24px 16px; }
 /* No dragging with a finger. */
 @media (hover: none) { .rom-win .os-file.drop .fh { display: none; } }
@@ -50,9 +50,9 @@
 .rom-johto { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 0 12px; padding: 16px 12px; border-top: 2px solid var(--os-line); background: var(--os-face-alt); }
 .johto-offer, .johto-added { display: grid; gap: 8px; justify-items: start; }
 .johto-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
-.johto-title { display: flex; align-items: center; gap: 8px; margin: 0; font: 500 20px/24px var(--os-font-px); }
+.johto-title { display: flex; align-items: center; gap: 8px; margin: 0; font: var(--os-type-px); }
 .johto-title .os-ico { color: var(--os-ok); }
-.johto-tag { font: 400 16px/20px var(--os-font-num); color: var(--os-muted); text-transform: uppercase; }
+.johto-tag { font: var(--os-type-num); color: var(--os-muted); text-transform: uppercase; }
 .johto-text { text-wrap: pretty; }
 .johto-text strong { font-weight: 600; }
 .johto-facts { color: var(--os-muted); font-size: 12px; line-height: 16px; text-wrap: pretty; }

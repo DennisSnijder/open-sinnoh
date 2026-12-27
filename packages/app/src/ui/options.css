@@ -6,16 +6,15 @@
 .ui-screen.os-options { position: absolute; inset: 0; background: none; box-shadow: none; clip-path: none; pointer-events: none; }
 .os-options .os-panel { pointer-events: auto; --cap-w: 720px; --cap-h: 720px; grid-template-columns: minmax(0, 1fr) auto; }
 .os-options .os-panel > * { grid-column: 1 / -1; }
-.os-options .options-rows { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; padding: 8px 0; min-height: 0; scroll-padding-block: 36px; }
+.os-options .options-rows { padding: 8px 0; scroll-padding-block: 36px; }
 /* A group stays whole in its column; the columns balance (a wide window, below). */
 .os-options .options-group { break-inside: avoid; padding-bottom: 12px; }
 .os-options .options-group:last-child { padding-bottom: 0; }
 /* A heading lines up with the rows' labels; 2-px dividers, never nested frames. */
-.os-options .options-heading { margin: 0 0 4px; padding: 4px 12px 2px 36px; font: 500 20px/24px var(--os-font-px); color: var(--os-muted); box-shadow: inset 0 -2px 0 var(--os-line); }
+.os-options .options-heading { margin: 0 0 4px; padding: 4px 12px 2px 36px; font: var(--os-type-px); color: var(--os-muted); box-shadow: inset 0 -2px 0 var(--os-line); }
 .os-options .options-desc { margin-top: 8px; }
 /* A mod's name and texts, and the file a refusal names, can be one long word: it breaks inside the window. */
 .os-options :is(.options-row, .options-desc, .options-sheet, .options-question) { overflow-wrap: anywhere; }
-.os-options .options-rows::-webkit-scrollbar { display: none; }
 /* A button row stands as tall as the other rows, so a page of bindings shows as many. */
 :root:not([data-density="touch"]) .os-options .options-rows .kind-action { padding-block: 2px; }
 /* A wide window: two columns of rows, and the description box beside Back. */
@@ -31,12 +30,15 @@
   .os-options .options-rows .os-row { min-height: 48px; }
 }
 /* What a save keeps, while there is none. */
-.os-options .options-none { min-width: 32px; font: 500 20px/24px var(--os-font-px); color: var(--os-ink-off); text-align: center; }
+.os-options .options-none { min-width: 32px; font: var(--os-type-px); color: var(--os-ink-off); text-align: center; }
 /* The cursor moves with the game's keys, so the cursor row marks it even without browser focus. */
 .os-options .options-rows .os-row { scroll-margin: 8px; }
 /* An action's value can be data (a binding's keys and button, in the game's language): it wraps in its cell, never
  * wider than the row. */
 .os-options .options-row .ctl { min-width: 0; max-width: 100%; }
+/* What an action's row says of its subject, beside the button (an installed mod: ON or OFF). */
+.os-options .options-managed { display: flex; align-items: center; justify-content: end; gap: 12px; }
+.os-options .options-state { color: var(--os-muted); }
 .os-options .options-value.action { white-space: normal; overflow-wrap: anywhere; max-width: 100%; text-align: center; }
 /* ---------- A phone, upright or on its side (options-screen.ts phoneRoom) ----------
  * One face from edge to edge. A row is one line, the control beside its label (under it only where the two do not fit);
@@ -58,7 +60,7 @@
 .os-options[data-layout] .options-rows .kind-action { min-height: 48px; padding-block: 2px; }
 .os-options[data-layout] [data-setting^='bind/'] .options-value { padding: 0 8px; font-size: 16px; line-height: 20px; }
 .os-options[data-layout] .options-row .desc { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.ui-screen.os-options[data-layout] .options-desc { display: block; min-height: 52px; margin: 4px 8px 8px; font: 400 14px/20px var(--os-font-body); }
+.ui-screen.os-options[data-layout] .options-desc { display: block; min-height: 52px; margin: 4px 8px 8px; font: var(--os-type-body); }
 /* By touch the box comes with the first row picked. */
 [data-density="touch"] .ui-screen.os-options[data-layout] .options-desc.is-idle { display: none; }
 /* The header: the title bar with Back at its end, over the tabs. */
@@ -95,5 +97,5 @@
 .os-options .options-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0; }
 .os-options .options-facts dt { color: var(--os-muted); }
 .os-options .options-facts dd { margin: 0; overflow-wrap: anywhere; }
-.os-options .options-facts-title { margin: 4px 0 0; font: 500 20px/24px var(--os-font-px); }
+.os-options .options-facts-title { margin: 4px 0 0; font: var(--os-type-px); }
 .os-options .options-facts-list { margin: 0; padding: 0 0 0 20px; display: grid; gap: 4px; color: var(--os-muted); }

@@ -184,14 +184,14 @@ test('a save file imported at the title is what CONTINUE loads', async ({ page }
   // At the title: DATA > IMPORT SAVE opens the file dialog; the page restarts and CONTINUE shows the file's player.
   await fromTitle(page);
   await board(page).locator('[role="tab"][data-section="data"]').click();
-  // The question is the system's confirm dialog (it opens on NO), never a browser dialog.
+  // The question is the system's confirm dialog (it opens on the safe answer), never a browser dialog.
   page.on('dialog', (d) => {
     throw new Error(`a browser dialog: ${d.message()}`);
   });
   const [chooser] = await Promise.all([fileChooser(page), board(page).locator('[data-setting="importSave"] .options-value').click()]);
   await chooser.setFiles(file);
   await expect(board(page).locator('.options-question [role="alertdialog"]')).toContainText('Replace your saved game');
-  await expect(board(page).locator('.options-question [aria-current="true"]')).toContainText('No');
+  await expect(board(page).locator('.options-question [aria-current="true"]')).toHaveText('Keep it');
   await board(page).locator('[data-tap="settings:answer:yes"]').click();
   await toMenu(page);
   await expect(page.locator('.tm-continue')).toContainText('Zed');
@@ -259,7 +259,11 @@ test('Controls: keys are bound by pressing them, a taken key swaps, it persists 
   await openControls(page);
   await expect(bindButton(page, 'start')).toHaveText('G · Start');
   await row(page, 'resetControls').locator('.options-value').click();
-  await expect(board(page).locator('.options-question [aria-current="true"]')).toContainText('No');
+  await expect(board(page).locator('.options-question [aria-current="true"]')).toHaveText('Keep mine');
+  // What is lost is a line of its own, and part of what the dialog is described by.
+  const loss = board(page).locator('.options-question .loss');
+  await expect(loss).toHaveText('Your own are lost.');
+  expect((await board(page).locator('.options-question [role="alertdialog"]').getAttribute('aria-describedby'))!.split(' ')).toContain(await loss.getAttribute('id'));
   await board(page).locator('[data-tap="settings:answer:yes"]').click();
   await expect(bindButton(page, 'start')).toHaveText('Enter · Start');
   await expect(bindButton(page, 'a')).toHaveText('Z, J, Space · Bottom button');
@@ -401,7 +405,7 @@ test('Controls: the CONTROLLER row forces a layout, and it persists until DEFAUL
   await openControls(page);
   await expect(board(page).locator('[data-setting="padLayout"] .options-value')).toHaveText('NINTENDO');
   await row(page, 'resetControls').locator('.options-value').click();
-  await expect(board(page).locator('.options-question [aria-current="true"]')).toContainText('No');
+  await expect(board(page).locator('.options-question [aria-current="true"]')).toHaveText('Keep mine');
   await board(page).locator('[data-tap="settings:answer:yes"]').click();
   await expect(board(page).locator('[data-setting="padLayout"] .options-value')).toHaveText('AUTO');
 });

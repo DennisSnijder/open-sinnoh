@@ -6,11 +6,15 @@
  */
 
 import type { ModProblem } from '@opensinnoh/game';
+import type { Question } from '../question.ts';
 
 /** An add-on by its id, as a sentence names it (the pack of the player's HeartGold ROM, importer `HGSS_PACK`). */
 const addonName = (id: string) => (id === 'hgss' ? 'your HeartGold ROM' : `the add-on ${id}`);
 /** The same at a version of its data. */
 const addonAt = (id: string, range: string) => (id === 'hgss' ? `HeartGold ${range}` : `the add-on ${id} ${range}`);
+
+/** What a restart of the game costs. */
+const SINCE_SAVE = 'Progress since your last save is lost.';
 
 export const EN = {
   /** The decimal separator in sizes (1.5 MB). */
@@ -369,8 +373,8 @@ export const EN = {
     saveFirst: 'Save first; the exported file is your last save.',
     exported: 'Exported.',
     saveTooLarge: 'This file is too large to be a save.',
-    replaceSaved: 'Replace your saved game with this file? The saved game stays as EARLIER SAVE.',
-    replaceGame: 'Replace this game with the save file? Your last save stays as EARLIER SAVE; progress since then may be lost.',
+    replaceSaved: { title: 'Replace your saved game?', text: 'The file takes its place. The saved game stays as EARLIER SAVE.', yes: 'Replace', no: 'Keep it' },
+    replaceGame: { title: 'Replace this game?', text: 'The save file takes its place. Your last save stays as EARLIER SAVE.', loss: 'Progress since your last save may be lost.', yes: 'Replace', no: 'Keep it' },
     loadedSave: 'Loaded the save file. Save to keep it in this browser.',
     savedRestarting: 'Saved. Restarting…',
     restarting: 'Restarting…',
@@ -453,7 +457,7 @@ export const EN = {
       text: 'How should the Pokémon and Bag screens look? The game plays the same either way.',
       entries: [
         { label: 'Original', description: 'As the DS draws them, from your ROM.' },
-        { label: 'Modern', description: "OpenSinnoh's own style: bigger text and touch targets." },
+        { label: 'Modern', description: "OpenSinnoh's own style: more at a glance and bigger touch targets." },
       ],
     },
     introSkip: {
@@ -519,8 +523,6 @@ export const EN = {
   options: {
     tab: 'Options',
     sections: 'Options sections',
-    no: 'No',
-    yes: 'Yes',
     groups: { platinum: 'Platinum', additions: 'Additions', followers: 'Followers', display: 'Display', sound: 'Sound', play: 'Play', appearance: 'Appearance', touch: 'Touch', dpad: 'D-pad', face: 'Face buttons', other: 'Other buttons', setup: 'Setup', saves: 'Saves', app: 'App', gameData: 'Game data', mods: 'Mods' },
     section: { game: 'GAME', device: 'DEVICE', controls: 'CONTROLS', data: 'DATA', privacy: 'PRIVACY' },
     needsGame: 'Kept in your save: change it\nonce a game is open.',
@@ -593,7 +595,7 @@ export const EN = {
     resetControlsText: 'Puts every key and gamepad button back\nas the game ships.',
     reset: 'RESET',
     controlsReset: 'Controls reset.',
-    resetControlsConfirm: 'Reset every key, gamepad button and the stick setting? Your own are lost.',
+    resetControlsConfirm: { title: 'Reset the controls?', text: 'Every key, every gamepad button and the stick setting go back to how the game ships.', loss: 'Your own are lost.', yes: 'Reset', no: 'Keep mine' },
     bindings: 'KEYS AND GAMEPAD',
     bindingsShow: 'SHOW',
     bindingsText: 'Lists the keys and gamepad buttons. They\ncome by themselves once you use either.',
@@ -617,9 +619,9 @@ export const EN = {
     updateTextRom: 'A new version is ready. It needs your ROM\nagain: have the file ready first.',
     updateTextConverts: (games: readonly string[]) => (games.length ? `A new version is ready. It needs your\n${games.join(' and ')} ROM again: have it ready.` : 'A new version is ready. It prepares your\ngame again by itself: a few minutes.'),
     restarting: 'Restarting…',
-    updateConfirm: 'Restart to update? Progress since your last save is lost.',
-    updateConfirmRom: (games: readonly string[]) => `Restart to update? The new version needs your ${games.join(' and ')} ROM${games.length > 1 ? 's' : ''} again. Progress since your last save is lost.`,
-    updateConfirmConverts: 'Restart to update? The new version prepares your game again, which can take a few minutes. Progress since your last save is lost.',
+    updateConfirm: { title: 'Restart to update?', loss: SINCE_SAVE, yes: 'Restart', no: 'Not now' },
+    updateConfirmRom: (games: readonly string[]): Question => ({ title: 'Restart to update?', text: `The new version needs your ${games.join(' and ')} ROM${games.length > 1 ? 's' : ''} again.`, loss: SINCE_SAVE, yes: 'Restart', no: 'Not now' }),
+    updateConfirmConverts: { title: 'Restart to update?', text: 'The new version prepares your game again, which can take a few minutes.', loss: SINCE_SAVE, yes: 'Restart', no: 'Not now' },
     storage: 'STORAGE',
     keepData: 'KEEP DATA',
     ownGame: 'YOUR GAME',
@@ -627,7 +629,7 @@ export const EN = {
     ownGameText: 'This is the demo. Play your own\nPlatinum ROM: the demo save stays.',
     keptRom: 'KEPT ROM',
     keptRomText: (size: string | null) => (size ? `Your Platinum ROM (${size}), so updates\ndo not ask for it. It is never uploaded.` : 'No ROM is kept: an update can ask for it.\nROM IMPORT keeps it if there is room.'),
-    keptRomConfirm: 'Delete the ROM kept on this device? Your game and saves stay. An update can ask for your ROM file again.',
+    keptRomConfirm: { title: 'Delete the kept ROM?', text: 'It is deleted from this device. Your game and your saves stay. An update can ask for your ROM file again.', yes: 'Delete', no: 'Keep it' },
     reimport: 'ROM IMPORT',
     chooseRom: 'CHOOSE ROM',
     reimportText: 'Imports your Platinum ROM again.\nYour saves are kept.',
@@ -644,11 +646,11 @@ export const EN = {
     characters: ['PLATINUM', 'HEARTGOLD'] as [string, string],
     /** Why a row that only HeartGold makes work is off. */
     needsAddon: (hasRom: boolean): string => (hasRom ? 'Needs your HeartGold ROM.\nAdd it under Data › HeartGold ROM.' : 'Needs a HeartGold ROM, which\nthis game does not have.'),
-    addonConfirm: 'Remove HeartGold from this browser? Johto and the mods that need it turn off. Your saves are kept, but one that uses them needs HeartGold again.',
+    addonConfirm: { title: 'Remove HeartGold?', text: 'It is deleted from this browser, and Johto and the mods that need it turn off. Your saves are kept, but one that uses them needs HeartGold again.', yes: 'Remove', no: 'Keep it' },
     deleteRom: 'DELETE GAME',
     delete: 'DELETE',
     deleteRomText: 'Deletes the game and the kept ROM from\nthis browser. Your saves are kept.',
-    deleteRomConfirm: 'Delete the imported game and the kept ROM from this browser? Your saves are kept. You will need the ROM file again.',
+    deleteRomConfirm: { title: 'Delete the imported game?', text: 'Its data and the kept ROM are deleted from this browser. Your saves are kept. To play again you need the ROM file.', yes: 'Delete', no: 'Keep it' },
     reports: 'ERROR REPORTS',
     reportsText: 'Error reports and a speed summary, no names. Visits, play time and progress are counted without cookies either way, unless Do Not Track is on.',
     contact: 'Report a problem',
@@ -659,10 +661,10 @@ export const EN = {
     on: 'ON',
     off: 'OFF',
     modTitle: 'The page address picks the mods here:\nopen Options in a game.',
-    modConfirmOnTitle: 'Turn this mod on? OpenSinnoh opens again with it. Your save is not changed.',
-    modConfirmOffTitle: 'Turn this mod off? OpenSinnoh opens again without it. Your save is not changed: CONTINUE asks you before it leaves anything out.',
-    modConfirmOn: 'Turn this mod on? The game restarts from your last save, with the mod: progress since then is lost.',
-    modConfirmOff: 'Turn this mod off? The game restarts from your last save, without the mod: progress since then is lost. Your save keeps what you did in the mod for when you turn it on again. If the save still uses the mod, it stays on.',
+    modConfirmOnTitle: { title: 'Turn this mod on?', text: 'OpenSinnoh opens again with it. Your save is not changed.', yes: 'Turn on', no: 'Leave it off' },
+    modConfirmOffTitle: { title: 'Turn this mod off?', text: 'OpenSinnoh opens again without it. Your save is not changed: CONTINUE asks you before it leaves anything out.', yes: 'Turn off', no: 'Keep it on' },
+    modConfirmOn: { title: 'Turn this mod on?', text: 'The game restarts from your last save, with the mod.', loss: SINCE_SAVE, yes: 'Turn on', no: 'Leave it off' },
+    modConfirmOff: { title: 'Turn this mod off?', text: 'The game restarts from your last save, without the mod. What you did in the mod stays in your save for when you turn it on again. If the save still uses the mod, it stays on.', loss: SINCE_SAVE, yes: 'Turn off', no: 'Keep it on' },
     installMod: 'INSTALL A MOD',
     chooseZip: 'CHOOSE .ZIP',
     installModText: "Adds a mod from its .zip file. A mod can't\nreach your files or the internet.",
@@ -672,6 +674,7 @@ export const EN = {
     /** A mod row's line: where it comes from (our words, before any of its author's), its version, who made it and what it adds. */
     modLine: (version: string, author: string | undefined, source: 'bundled' | 'installed' | 'dev', description: string | undefined) =>
       `${{ bundled: 'Comes with OpenSinnoh', installed: 'Installed by you', dev: 'From the dev server' }[source]}. Version ${version}${author ? ` by ${author}` : ''}.${description ? ` ${description}` : ''}`,
+    manage: 'MANAGE',
     turnOn: 'TURN ON',
     turnOff: 'TURN OFF',
     /** The value of a mod's row while several are on: its place in load order. */
@@ -679,11 +682,11 @@ export const EN = {
     moveUp: 'MOVE UP',
     moveDown: 'MOVE DOWN',
     modOrder: (at: number, of: number, free: boolean) => `It loads ${at} of ${of}: where mods change the same thing, the lower one in the list wins.${free ? '' : ' Its place is set by the mods themselves.'}`,
-    modConfirmMove: 'Move this mod? The game restarts from your last save with the mods in the new order: progress since then is lost.',
-    modConfirmMoveTitle: 'Move this mod? OpenSinnoh opens again with the mods in the new order. Your save is not changed.',
-    removeModConfirmSaved: (name: string, earlier: boolean) => `${earlier ? 'Your earlier save' : 'Your save'} was made with ${name}. Remove it anyway? What you did in it cannot be played without the mod, and OpenSinnoh keeps no other copy of it.`,
-    removeModConfirm: (name: string, on: boolean) => `Remove ${name} from this browser?${on ? ' It is turned off first: the game restarts from your last save without it, and progress since then is lost.' : ''}`,
-    removeModConfirmTitle: (name: string) => `Remove ${name} from this browser? It is on: OpenSinnoh opens again without it. Your save is not changed: CONTINUE asks you before it leaves anything out.`,
+    modConfirmMove: { title: 'Move this mod?', text: 'The game restarts from your last save, with the mods in the new order.', loss: SINCE_SAVE, yes: 'Move', no: 'Leave it there' },
+    modConfirmMoveTitle: { title: 'Move this mod?', text: 'OpenSinnoh opens again with the mods in the new order. Your save is not changed.', yes: 'Move', no: 'Leave it there' },
+    removeModConfirmSaved: (name: string, earlier: boolean): Question => ({ title: `Remove ${name}?`, text: `${earlier ? 'Your earlier save' : 'Your save'} was made with it, and OpenSinnoh keeps no other copy of the mod.`, loss: 'What you did in it cannot be played without the mod.', yes: 'Remove', no: 'Keep it' }),
+    removeModConfirm: (name: string, on: boolean): Question => ({ title: `Remove ${name}?`, text: on ? 'It is turned off first: the game restarts from your last save without it. Then it is deleted from this browser.' : 'It is deleted from this browser.', ...(on ? { loss: SINCE_SAVE } : {}), yes: 'Remove', no: 'Keep it' }),
+    removeModConfirmTitle: (name: string): Question => ({ title: `Remove ${name}?`, text: 'It is deleted from this browser, and as it is on, OpenSinnoh opens again without it. Your save is not changed: CONTINUE asks you before it leaves anything out.', yes: 'Remove', no: 'Keep it' }),
     /** A mod row whose add-on is missing or at another version (`need`: core `AddonNeed`, the first it lacks). */
     modNeeds: (need: { id: string; range: string; have: string | null }) =>
       need.have !== null
@@ -698,13 +701,15 @@ export const EN = {
   modSaves: {
     /** `off`: at least one of them is not in the game now; else they are at another version. */
     leave: (list: string, off: boolean) => (off ? `Go on without ${list}?` : `Go on with this version of ${list}?`),
-    leaveText: (n: number) => (n === 1 ? 'Your save holds 1 thing you did there, and this game has no place for it now. If you go on, it is left out.' : `Your save holds ${n} things you did there, and this game has no place for them now. If you go on, they are left out.`),
+    leaveText: (n: number) => (n === 1 ? 'Your save holds 1 thing you did there, and this game has no place for it now.' : `Your save holds ${n} things you did there, and this game has no place for them now.`),
+    leaveLoss: 'If you go on, what you did there is left out of your save.',
+    goOn: 'Go on',
+    goBack: 'Go back',
     copied: 'A copy of your save as it is now stays under Options › DATA.',
-    keepIt: (heartgold: boolean): string => (heartgold ? 'To keep all of it, choose No and add your HeartGold ROM again under Options › DATA.' : 'To keep all of it, choose No and turn the mod on again under Options › DATA.'),
-    keepOld: 'To keep all of it, choose No and install the older version again.',
-    noRoom: 'Go on without a copy?',
-    noRoomText: 'The browser has no room for the copy of your save, so what is left out cannot be brought back. Choose No to free some space first, or to export your save under Options › DATA.',
-    /** No was the answer. */
+    keepIt: (heartgold: boolean): string => (heartgold ? 'To keep all of it, go back and add your HeartGold ROM again under Options › DATA.' : 'To keep all of it, go back and turn the mod on again under Options › DATA.'),
+    keepOld: 'To keep all of it, go back and install the older version again.',
+    noRoom: { title: 'Go on without a copy?', text: 'The browser has no room for the copy of your save. Go back to free some space first, or to export your save under Options › DATA.', loss: 'What is left out cannot be brought back.', yes: 'Go on', no: 'Go back' },
+    /** The safe answer was given. */
     stayed: 'Nothing was changed. Your save is as it was.',
     /** The game saved, but the copy of the save it replaced did not fit. */
     savedNoCopy: 'Saved. The browser had no room for a copy of the save that was here before.',
@@ -715,10 +720,10 @@ export const EN = {
     restore: 'RESTORE',
     /** A save that another took the place of. */
     rowText: (player: string, when: string, mods: string) => `${player}'s save of ${when}, kept\nwhen another took its place${mods ? `. With ${mods}.` : '.'}`,
-    confirm: (player: string, when: string, mods: string) => `Go back to ${player}'s save of ${when}, ${mods ? `with ${mods} on` : 'without mods'}? The save you have now is kept as an earlier save. The game restarts, and progress since your last save is lost.`,
+    confirm: (player: string, when: string, mods: string): Question => ({ title: `Go back to ${player}'s save?`, text: `It is of ${when}, ${mods ? `with ${mods} on` : 'without mods'}. The game restarts with it. The save you have now is kept as an earlier save.`, loss: SINCE_SAVE, yes: 'Restore', no: 'Stay here' }),
     /** One that this version of OpenSinnoh cannot read. */
     rowUnreadable: 'A save that could not be read, kept\nas it was.',
-    confirmUnreadable: 'Go back to the save that could not be read? It may load in a newer version of OpenSinnoh. The save you have now is kept as an earlier save. The game restarts, and progress since your last save is lost.',
+    confirmUnreadable: { title: 'Go back to the unreadable save?', text: 'This version could not read it; a newer version of OpenSinnoh may. The game restarts with it. The save you have now is kept as an earlier save.', loss: SINCE_SAVE, yes: 'Restore', no: 'Stay here' },
     /** At the title, with no save to continue: the last place kept the game from starting twice, and went out of the way. */
     waits: (player: string) => `${player}'s game is kept as EARLIER SAVE under Options › DATA.`,
   },
@@ -739,14 +744,12 @@ export const EN = {
     leftOffAddon: (names: string, addon: string) => `The game opened without ${names}: it needs ${addon}. Add it again under Options › DATA › HeartGold ROM, and turn the mod on there if it is still off.`,
     updated: (name: string, from: string, to: string) => `Updated ${name} from ${from} to ${to}.`,
     /** A new version of a mod that is on. */
-    updateAsk: (name: string, from: string, to: string) => `Update ${name} from ${from} to ${to}?`,
-    updateText: 'The game restarts from your last save with the new version: progress since then is lost.',
+    updateAsk: (name: string, from: string, to: string) => ({ title: `Update ${name} from ${from} to ${to}?`, text: 'The game restarts from your last save, with the new version.', loss: SINCE_SAVE, yes: 'Update', no: `Keep ${from}` }),
     updateKept: (name: string, version: string, why: string) => `${name} stays at ${version}. ${why}`,
     updateMajor: (saved: string, version: string) => `Your save was made with version ${saved} and cannot go on with ${version}.`,
     updateInUse: (where: string) => `Your save still uses something the new version does not have (${where}).`,
     /** Over a mod that is off and in the player's save, at another major version. */
-    newMajor: (name: string, saved: string) => `Your save was made with ${name} ${saved}. Install this version anyway?`,
-    newMajorText: (version: string) => `The save cannot go on with ${version}: it needs the version it was made with, which this one replaces.`,
+    newMajor: (name: string, saved: string, version: string): Question => ({ title: `Replace ${name} ${saved}?`, text: `Your save was made with this version, and ${version} takes its place.`, loss: `The save cannot go on with ${version}.`, yes: 'Replace', no: `Keep ${saved}` }),
     moved: (name: string, at: number, of: number) => `${name} now loads ${at} of ${of}.`,
     moveKept: (name: string, why: string) => `${name} stays where it is. ${why}`,
     /** Two mods that do not load together. */

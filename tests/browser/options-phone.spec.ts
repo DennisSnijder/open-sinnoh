@@ -61,6 +61,7 @@ const problems = (page: Page, notch: (typeof SIZES)[number]['notch']) =>
       if (r.left < own.left - 0.5 || r.right > own.right + 0.5 || r.top < own.top - 0.5 || r.bottom > own.bottom + 0.5) say(c, 'past its row');
     }
     if (list.scrollWidth > list.clientWidth) out.push('the list scrolls sideways');
+    if (list.scrollHeight > list.clientHeight + 1 !== (getComputedStyle(list).maskImage !== 'none')) out.push('the list goes on without a fade, or fades where it ends');
     const n = notch ?? { top: 0, right: 0, bottom: 0, left: 0 };
     for (const e of root.querySelectorAll('.os-tab, .options-tab[aria-selected="true"], .options-close, .options-rows, .options-desc')) {
       const r = rect(e);
