@@ -209,6 +209,15 @@ export class OptionsScreen {
       .finally(() => this.running.delete(s.id));
   }
 
+  /** To where the player left the screen, once it opens: the title draws it before its first tick. */
+  private enter(env: SettingsEnv): void {
+    if (this.open) return;
+    this.open = true;
+    this.page = Math.max(0, pages(env).findIndex((p) => p.section.id === left.section));
+    this.toRow(env);
+    this.status = '';
+  }
+
   /** One tick while the OPTIONS app is open (null view: it is not): returns the frame the game steps with. */
   input(frame: InputFrame, view: OptionsView | null): InputFrame {
     if (!view) {
@@ -221,12 +230,7 @@ export class OptionsScreen {
     // A tap elsewhere (a row, a tab, Back) ends a binding that waits for a key; the tap itself is handled below.
     if (frame.tap?.startsWith('settings:')) controls.cancelCapture();
     const env = this.env(view);
-    if (!this.open) {
-      this.open = true;
-      this.page = Math.max(0, pages(env).findIndex((p) => p.section.id === left.section));
-      this.toRow(env);
-      this.status = '';
-    }
+    this.enter(env);
     if (this.asking) {
       // The question takes every button (B is NO, not CLOSE) and the YES/NO taps; nothing goes on to the app.
       if (frame.tap === 'settings:answer:yes' || frame.tap === 'settings:answer:no') this.answer(frame.tap === 'settings:answer:yes' ? 'yes' : 'no');
@@ -359,6 +363,7 @@ export class OptionsScreen {
   /** The screen for the app's view: the root fills the room; its window places itself. The one on the page when only the cursor has moved. */
   draw(d: DrawContext, view: OptionsView): HTMLElement {
     const env = this.env(view);
+    this.enter(env);
     const all = pages(env);
     const page = all[this.page]!;
     const slots = this.slots(env);
