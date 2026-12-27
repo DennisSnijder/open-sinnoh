@@ -28,7 +28,8 @@ export function saveWriteMessage(e: Error): string {
  * rethrown. A mod is named as `known` names it, else as the save does, else by its id (an older save's).
  */
 export function saveImportMessage(e: unknown, known: ReadonlyMap<string, string> = new Map()): string {
-  if (e instanceof NotASaveError || e instanceof NewerSaveError) return e.message;
+  if (e instanceof NotASaveError) return S.saveErrors.notASave;
+  if (e instanceof NewerSaveError) return S.saveErrors.newer;
   if (e instanceof PackMismatchError) {
     const extraIds = new Set(e.extra.map(idOf));
     const neededIds = new Set(e.needed.map(idOf));

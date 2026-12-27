@@ -250,10 +250,15 @@ async function toData(page: Page): Promise<void> {
   await board(page).locator('[role="tab"][data-section="data"]').click();
 }
 
-/** DATA › IMPORT SAVE with this file, answering YES to the question. */
-async function importSave(page: Page, file: string): Promise<void> {
+/** DATA › IMPORT SAVE with this file. */
+async function chooseSave(page: Page, file: string): Promise<void> {
   const [chooser] = await Promise.all([fileChooser(page), board(page).locator('[data-setting="importSave"] .options-value').click()]);
   await chooser.setFiles(file);
+}
+
+/** The same, answering YES to the question. */
+async function importSave(page: Page, file: string): Promise<void> {
+  await chooseSave(page, file);
   await board(page).locator('[data-tap="settings:answer:yes"]').click();
 }
 
@@ -296,8 +301,8 @@ test('the previous release\'s save imports and CONTINUE loads it; files that are
 
   // Each file that cannot be used: its reason on a sheet, the stored save as it was.
   const cases: [string, string, string][] = [
-    ['notes.json', 'These are just my notes, not a save.', 'not an OpenSinnoh save'],
-    ['other.json', JSON.stringify({ hello: 'world' }), 'not an OpenSinnoh save'],
+    ['notes.json', 'These are just my notes, not a save.', 'This file is not a save: choose one exported from OpenSinnoh (.json)'],
+    ['other.json', JSON.stringify({ hello: 'world' }), 'This file is not a save'],
     ['newer.json', JSON.stringify({ ...release, state: { ...release.state, schemaVersion: 99 } }), 'newer version of OpenSinnoh'],
     // A save that stands in a mod's map needs the mod (one that only lists it loads without it).
     ['mod.json', JSON.stringify({ ...release, state: { ...release.state, packs: [{ id: 'fixture', version: '0.1.0' }, { id: 'demo-mod', version: '0.1.0' }], player: { ...(release.state.player as object), zone: 'demo-mod:HOLLOW' } } }), 'It still uses Demo mod 0.1.0 (where you are)'],
@@ -305,7 +310,8 @@ test('the previous release\'s save imports and CONTINUE loads it; files that are
   ];
   await toData(page);
   for (const [name, text, message] of cases) {
-    await importSave(page, write(name, text));
+    // Without a question first: the file is checked before the player is asked to give a game up for it.
+    await chooseSave(page, write(name, text));
     await expect(board(page).locator('.options-sheet-text'), name).toContainText(message);
     expect(await slot(page), name).toBe(stored);
     await sheetIn(page);

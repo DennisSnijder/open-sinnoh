@@ -45,7 +45,7 @@ for (const { width, height, touch } of SIZES) {
       await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
 
       const packs = 'platinum@0.1.0, fogbound-valley@0.1.0';
-      const reasons = [...Object.values(S.cartSave.refused), S.game.saveTooLarge, [S.saveErrors.otherPacks, S.saveErrors.inUse(packs, S.saveErrors.usePokemon), S.saveErrors.without(packs, true)].join(' ')];
+      const reasons = [...Object.values(S.cartSave.refused), S.game.saveTooLarge, S.saveErrors.notASave, S.saveErrors.newer, [S.saveErrors.otherPacks, S.saveErrors.inUse(packs, S.saveErrors.usePokemon), S.saveErrors.without(packs, true)].join(' ')];
       // Each reason in the open sheet's own line, as the screen writes it.
       const bad = await sheet.evaluate((win, reasons) => {
         const line = win.querySelector<HTMLElement>('.options-sheet-text')!;

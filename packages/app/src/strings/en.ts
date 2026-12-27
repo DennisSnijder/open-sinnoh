@@ -190,6 +190,8 @@ export const EN = {
   },
 
   saveErrors: {
+    notASave: 'This file is not a save: choose one exported from OpenSinnoh (.json) or a Pokémon Platinum cartridge save (.sav or .dsv).',
+    newer: 'This save was made by a newer version of OpenSinnoh. Update OpenSinnoh, then import it again.',
     otherPacks: 'This save was made with a different set of packs.',
     needs: (list: string, many: boolean) => `It needs ${list}, which ${many ? 'are' : 'is'} not on: turn ${many ? 'them' : 'it'} on under Options › DATA, or install ${many ? 'them' : 'it'} there first.`,
     /** The packs of the player's HeartGold ROM are among them. */

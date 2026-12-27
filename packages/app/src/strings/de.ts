@@ -208,6 +208,8 @@ export const DE: Strings = {
   },
 
   saveErrors: {
+    notASave: 'Diese Datei ist kein Spielstand: Wähle einen aus OpenSinnoh exportierten (.json) oder einen Modul-Spielstand von Pokémon Platin (.sav oder .dsv).',
+    newer: 'Dieser Spielstand stammt aus einer neueren Version von OpenSinnoh. Aktualisiere OpenSinnoh und importiere ihn dann noch einmal.',
     otherPacks: 'Dieser Spielstand wurde mit anderen Paketen erstellt.',
     needs: (list, many) => `Er braucht ${list}, und das ist nicht eingeschaltet: Schalte ${many ? 'die Mods' : 'die Mod'} unter Optionen › Daten ein oder installiere sie dort zuerst.`,
     needsRom: (list) => `Er braucht ${list}: Füge dein HeartGold-ROM unter Optionen › Daten hinzu.`,
