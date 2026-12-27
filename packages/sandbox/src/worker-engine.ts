@@ -40,9 +40,14 @@ export function callTimer(now: () => number = () => performance.now()): () => nu
   };
 }
 
-/** Starts a Worker with QuickJS in it; each engine is one Worker, stopped for good by a call past `timeoutMs`. */
+/** Starts a Worker with QuickJS in it; each engine is one Worker, stopped for good by a call past `timeoutMs`. One that does not start gets a second try: a dropped connection recovers. */
 export async function loadWorkerSandboxEngine(timeoutMs = CALL_TIMEOUT_MS): Promise<SandboxEngine> {
   if (!globalThis.crossOriginIsolated) throw new Error('mod code runs only on a cross-origin isolated page (COOP and COEP headers): there its calls can be stopped');
+  const start = () => startWorker(timeoutMs);
+  return start().catch(start);
+}
+
+async function startWorker(timeoutMs: number): Promise<WorkerEngine> {
   const buffer = new SharedArrayBuffer(HEADER_BYTES + BUFFER_BYTES);
   const worker = new Worker(new URL('./sandbox-worker.ts', import.meta.url), { type: 'module', name: 'opensinnoh-sandbox' });
   await new Promise<void>((resolve, reject) => {

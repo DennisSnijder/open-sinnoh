@@ -128,18 +128,18 @@ export function mountBattle(deps: {
 
   /** The DS screens a battle opens (bag, party, Pokédex, naming) lie on its window, frame on frame (ui.css `.ui-sheet`). */
   let sheets = '';
-  const placeSheets = (battle: boolean) => {
-    let next = '';
-    if (layout && battle && scene.windowed) {
+  const placeSheets = (battle: boolean, evolution: boolean) => {
+    let next: readonly string[] = ['', '', ''];
+    if (layout && (battle || evolution) && scene.windowed) {
       const { main } = layout;
-      const top = area(layout).y - main.y + scene.rect.y;
-      next = `${top}px ${main.height - top - scene.rect.height}px`;
+      const { rect } = scene;
+      const [left, top] = [area(layout).x - main.x + rect.x, area(layout).y - main.y + rect.y];
+      // The battle dims the field around its window itself; an evolution's black does not.
+      next = [`${top}px`, `${main.height - top - rect.height}px`, battle ? `${left}px ${top}px / ${rect.width}px ${rect.height}px` : ''];
     }
-    if (next === sheets) return;
-    sheets = next;
-    const [top = '', bottom = ''] = next.split(' ');
-    deps.root.style.setProperty('--window-top', top);
-    deps.root.style.setProperty('--window-bottom', bottom);
+    if (String(next) === sheets) return;
+    sheets = String(next);
+    for (const [i, name] of ['--window-top', '--window-bottom', '--window-scrim'].entries()) deps.root.style.setProperty(name, next[i]!);
   };
 
   /** After a battle that left black: the tick the field came back, which fades in from it. */
@@ -211,7 +211,7 @@ export function mountBattle(deps: {
       placeCard();
       const after = game.afterBattle();
       // The evolution scene and its move screens lie on the battle's window too.
-      placeSheets(v !== null || after === 'evolution');
+      placeSheets(v !== null, after === 'evolution');
       card.update(v, maxDot(), layout?.mode === 'portrait');
       placeHand(v);
       if (!v) {

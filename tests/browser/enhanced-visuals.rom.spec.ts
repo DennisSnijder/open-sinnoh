@@ -138,6 +138,32 @@ test('lamps and lit windows glow at night in SUBTLE and CINEMATIC', async () => 
   expect(errors).toEqual([]);
 });
 
+test('the lamplight on the ground is back after the browser gave the graphics back', async () => {
+  test.setTimeout(120_000);
+  await arrive('SANDGEM_TOWN', 177, 847, 'up', '22:00');
+  const mean = async (switches: string) => {
+    await look(switches);
+    const g = await lumaGrid();
+    return g.reduce((s, v) => s + v, 0) / g.length;
+  };
+  const dark = await mean('ao');
+  const lit = await mean('ao,pools');
+  expect(lit - dark, 'the pools light the ground').toBeGreaterThan(0.5);
+  await page.evaluate(async () => {
+    const canvas = document.getElementById('main-canvas') as HTMLCanvasElement;
+    const graphics = canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
+    const back = new Promise((r) => canvas.addEventListener('webglcontextrestored', r, { once: true }));
+    graphics.loseContext();
+    await new Promise((r) => setTimeout(r, 200));
+    graphics.restoreContext();
+    await back;
+  });
+  await frames(8);
+  const after = await lumaGrid();
+  expect(Math.abs(after.reduce((s, v) => s + v, 0) / after.length - lit), 'as light as before').toBeLessThan((lit - dark) / 4);
+  expect(errors).toEqual([]);
+});
+
 /** The main canvas's luma (0..255) on a 96×96 grid, read in the frame it is drawn. */
 const lumaGrid = () =>
   page.evaluate(async () => {

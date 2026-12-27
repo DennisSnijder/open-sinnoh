@@ -117,6 +117,10 @@ export const EN = {
     backToGameWhy: 'Your game is still here. You do not have to add your ROM again.',
     partMissing: (detail: string) => `Part of the imported game is missing (${detail}).`,
     couldNotStart: 'OpenSinnoh could not start',
+    /** The page was opened to import the ROM again, and the game is still there (Back to the game is beside it). */
+    reimportAsked: 'Import your ROM again.',
+    exportSave: 'Export save',
+    exportFailed: 'Your save could not be exported.',
     padNote: "The file dialog is your system's, so it can need a mouse, keyboard or touch screen. Your controller works for everything after it.",
     padRefused: 'Your controller cannot open the file dialog here.',
     padRefusedText: 'This browser opens it only for a key press, click or tap. Press Enter or Space, click the box, or drop your ROM anywhere on this page. Your controller works for everything after it.',
@@ -165,6 +169,10 @@ export const EN = {
   storage: {
     /** Another tab holds an older version of the browser's database open. */
     blocked: 'OpenSinnoh is open in another tab and blocks a storage update. Close the other tabs and reload.',
+    /** The browser gives no access to its storage at all: the title, what it means, what can help. */
+    unavailable: 'Your browser blocks its storage',
+    unavailableText: 'OpenSinnoh keeps your game and your save in this browser, and the browser does not let it in right now. OpenSinnoh has not deleted anything.',
+    unavailableTry: 'Reload first. If this stays, close the other tabs and restart your browser, leave the private window, allow cookies and site data for this page, or free some space on your device.',
     saveFull: 'Your browser is out of storage space, so this save was not written. Your previous save is kept. Free some space on your device, then save again.',
     saveFailed: (message: string) => `This save could not be written (${message}). Your previous save is kept. Try again in a moment.`,
     importFull: 'Your browser is out of storage space, so this file was not imported. Nothing was changed. Free some space on your device, then try again.',
@@ -235,7 +243,10 @@ export const EN = {
 
   saveErrors: {
     notASave: 'This file is not a save: choose one exported from OpenSinnoh (.json) or a Pokémon Platinum cartridge save (.sav or .dsv).',
-    newer: 'This save was made by a newer version of OpenSinnoh. Update OpenSinnoh, then import it again.',
+    newer: 'This save seems to be from a newer version of OpenSinnoh. Reload the page to update, then import it again.',
+    /** The player's own save, not a file: it is there, but this version does not load it. */
+    savedNewer: 'Your save seems to be from a newer version of OpenSinnoh, so it was not opened. It has not been changed. Reload the page to update, then continue.',
+    savedUnreadable: 'Your save could not be opened. It has not been changed. You can export it under Options › DATA and send it to us on Discord or GitHub, or go back to an earlier save there. If you start a new game, it is kept as an earlier save.',
     otherPacks: 'This save was made with a different set of packs.',
     needs: (list: string, many: boolean) => `It needs ${list}, which ${many ? 'are' : 'is'} not on: turn ${many ? 'them' : 'it'} on under Options › DATA, or install ${many ? 'them' : 'it'} there first.`,
     /** The packs of the player's HeartGold ROM are among them. */
@@ -338,6 +349,9 @@ export const EN = {
     auto: 'Auto',
     zoom: (label: string) => `Zoom ${label}`,
     speed: (n: number) => `Speed ${n}x`,
+    soundUnsupported: 'This browser cannot play the sound here: the game goes on without it.',
+    soundFailed: 'The sound did not load. Your next key or tap tries again.',
+    pictureFailed: 'A picture could not be loaded. Open the screen again to try once more.',
     fullscreenFailed: (message: string) => `Fullscreen did not start: ${message}`,
     optionsReset: (problem: string) => `Your stored options could not be read (${problem}) and were reset.`,
     gamepadGone: 'Gamepad disconnected',
@@ -371,7 +385,6 @@ export const EN = {
     packsReloaded: (names: string) => `Reloaded ${names}`,
     packsNotReloaded: (names: string, why: string) => `${names} was not reloaded: ${why}. The game goes on as it was.`,
     modsUnreadable: (message: string) => `The list of mods could not be read: ${message}`,
-    saveUnreadable: (message: string) => `Your save cannot be read: ${message}`,
     /** The card's back: `key` signs (signature-pen.ts); null: a tap on the box does. */
     signHint: (key: string | null) => (key ? `Press ${key} to sign` : 'Tap the box to sign'),
     /** The Pokétch: `key` (Y) turns the d-pad into a pointer on its screen. */
@@ -392,8 +405,9 @@ export const EN = {
     press: 'Press start',
     mysteryGift: 'Mystery Gift',
     /** CONTINUE is a new game's suspend point, over the save of `player`'s older adventure. */
+    /** CONTINUE goes on from later play with less time on it than the save (an older save file was imported and played on). */
+    laterPlay: 'Continue goes on from where you last played. Your save with more play time is kept until you save, and as an earlier save after that.',
     unsavedAdventure: (player: string) => `This new game is not saved yet. ${player}'s save is kept until you save over it: to go back to it, leave to the title from the start menu without saving.`,
-    giftNotSaved: (message: string) => `The gift could not be saved: ${message}`,
     mainMenu: 'Main menu',
     options: 'Options',
     setup: 'Setup',
@@ -696,11 +710,15 @@ export const EN = {
     savedNoCopy: 'Saved. The browser had no room for a copy of the save that was here before.',
     /** A mod was turned on again that the copy still has the things of. */
     copyHasIt: (name: string) => `Your earlier save still has what you did in ${name}: Options › DATA, EARLIER SAVE.`,
-    row: 'EARLIER SAVE',
+    /** `n`: its place in the list, the first without a number. */
+    row: (n: number) => (n === 1 ? 'EARLIER SAVE' : `EARLIER SAVE ${n}`),
     restore: 'RESTORE',
-    /** The last save that another took the place of. */
+    /** A save that another took the place of. */
     rowText: (player: string, when: string, mods: string) => `${player}'s save of ${when}, kept\nwhen another took its place${mods ? `. With ${mods}.` : '.'}`,
-    confirm: (player: string, when: string, mods: string) => `Go back to ${player}'s save of ${when}, ${mods ? `with ${mods} on` : 'without mods'}? The save you have now takes its place as the copy. The game restarts, and progress since your last save is lost.`,
+    confirm: (player: string, when: string, mods: string) => `Go back to ${player}'s save of ${when}, ${mods ? `with ${mods} on` : 'without mods'}? The save you have now is kept as an earlier save. The game restarts, and progress since your last save is lost.`,
+    /** One that this version of OpenSinnoh cannot read. */
+    rowUnreadable: 'A save that could not be read, kept\nas it was.',
+    confirmUnreadable: 'Go back to the save that could not be read? It may load in a newer version of OpenSinnoh. The save you have now is kept as an earlier save. The game restarts, and progress since your last save is lost.',
     /** At the title, with no save to continue: the last place kept the game from starting twice, and went out of the way. */
     waits: (player: string) => `${player}'s game is kept as EARLIER SAVE under Options › DATA.`,
   },
@@ -886,6 +904,18 @@ export const EN = {
     previousMon: 'Previous Pokémon',
     nextMon: 'Next Pokémon',
     battleCommands: 'Battle commands',
+    battleStatus: 'Battle status',
+    /** A healthbox in words: whose, its HP (a foe's as near as its bar shows it) and its condition. */
+    foe: (name: string) => `Foe ${name}`,
+    hpExact: (hp: number, max: number) => `${hp} of ${max} HP`,
+    hpAbout: (percent: number) => `about ${percent} percent HP`,
+    hpFull: 'full HP',
+    /** A condition the game draws as a picture. */
+    condition: { paralysis: 'Paralyzed', freeze: 'Frozen', sleep: 'Asleep', poison: 'Poisoned', toxic: 'Poisoned', burn: 'Burned', fainted: 'Fainted' },
+    battleMove: (name: string, type: string, pp: number, max: number) => `${name}, ${type}, PP ${pp} of ${max}`,
+    entryOf: (entry: string, n: number, count: number) => `${entry}, ${n} of ${count}`,
+    save: 'Save the game',
+    shop: 'Shop',
     flipCard: 'Flip the card',
     signCard: 'Sign the card',
     tenFewer: 'Ten fewer',

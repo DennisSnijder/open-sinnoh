@@ -1,9 +1,9 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { SaveEnvelope, StubLog } from '@opensinnoh/contracts';
+import type { SaveEnvelope, SaveWrite, StubLog } from '@opensinnoh/contracts';
 import { NewerSaveError, NotASaveError, PackMismatchError, SaveError, SaveStorageFullError } from '@opensinnoh/game';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { saveImportMessage } from './save-errors.ts';
+import { savedGameMessage, saveImportMessage } from './save-errors.ts';
 import { setLanguage, strings } from './strings/index.ts';
 import { createDevice } from './ui/options.ts';
 
@@ -45,6 +45,22 @@ describe('what the player reads when a save file cannot be used', () => {
     );
   });
 
+  it("the player's own save that does not open: as it was, and what to do; no parser words, and no file to import", () => {
+    for (const lang of ['en', 'de'] as const) {
+      setLanguage(lang);
+      const [unreadable, newer] = [savedGameMessage(new SaveError('invalid save: state.party: expected array')), savedGameMessage(new NewerSaveError('x'))];
+      for (const line of [unreadable, newer]) expect(line).toMatch(lang === 'en' ? /It has not been changed\./ : /Er wurde nicht verändert\./);
+      expect(unreadable).toMatch(/DATA|Daten/);
+      expect(unreadable).toMatch(/Discord/);
+      expect(unreadable).not.toMatch(/state\.party/);
+      expect(newer).toMatch(/Reload|Lade die Seite neu/);
+      expect(newer).not.toMatch(/import/);
+    }
+    setLanguage('en');
+    expect(savedGameMessage(new PackMismatchError('x', ['demo-mod@1.0.0'], []))).toMatch(/needs demo-mod 1\.0\.0/);
+    expect(() => savedGameMessage(new TypeError('boom'))).toThrow('boom');
+  });
+
   it('errors that are not about the file are not hidden', () => {
     expect(() => saveImportMessage(new TypeError('boom'))).toThrow('boom');
   });
@@ -52,9 +68,9 @@ describe('what the player reads when a save file cannot be used', () => {
 
 describe('a save that is not written', () => {
   const stubs = { stub() {} } as unknown as StubLog;
-  const setup = (fails?: Error) => {
+  const setup = (fails?: Error, waits = false) => {
     const told: string[] = [];
-    const device = createDevice({ log: () => stubs, write: async () => { if (fails) throw fails; }, failed: (m) => void told.push(m), touch: false });
+    const device = createDevice({ log: () => stubs, write: async () => { if (fails) throw fails; }, failed: (m) => void told.push(m), touch: false, waits: () => waits });
     return { told, device };
   };
   const save = {} as SaveEnvelope;
@@ -70,6 +86,21 @@ describe('a save that is not written', () => {
     const full = setup(new SaveStorageFullError('full'));
     full.device.persist(save, 'menu');
     await vi.waitFor(() => expect(full.told).toEqual([strings('de').storage.saveFull]));
+  });
+
+  it('the game waits for the write: written only then, and a failed one is for the SAVE screen to show, a script\'s for the notice too', async () => {
+    const f = setup(undefined, true);
+    const write = f.device.persist(save, 'menu') as SaveWrite;
+    expect(write.state).toBe('writing');
+    await vi.waitFor(() => expect(write.state).toBe('written'));
+    const full = setup(new SaveStorageFullError('full'), true);
+    const failed = full.device.persist(save, 'menu') as SaveWrite;
+    await vi.waitFor(() => expect(failed).toEqual({ state: 'failed', failure: { error: strings('en').storage.saveFull, again: 'Try again', back: 'Back to the game' } }));
+    expect(full.told).toEqual([]);
+    full.device.persist(save, 'script');
+    await vi.waitFor(() => expect(full.told).toEqual([strings('en').storage.saveFull]));
+    // A replay does not wait.
+    expect(setup().device.persist(save, 'menu')).toBeUndefined();
   });
 
   it("refused by the game's check: the SAVE screen shows the words itself, a script's and the clear's go to the notice", () => {

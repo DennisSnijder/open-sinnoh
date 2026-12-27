@@ -2,6 +2,74 @@
 
 Making mods (the `opensinnoh new`, `dev`, `check`, `eject` and `pack` commands): [modding.md](modding.md).
 
+## Where a change goes
+
+Three common changes, with the files in the order that works. Each ends with a test that fails without the change.
+
+### An option
+
+**One that only this device's app needs** (a look, a control): one entry in `SETTINGS` in `packages/app/src/ui/settings.ts`,
+where the file's own comment explains the fields, and its words in `packages/app/src/strings/en.ts` and `de.ts`
+(`options`). It reads and writes its value itself: `packages/app/src/menu-style.ts` is a small example. Test:
+`packages/app/src/ui/settings.test.ts`.
+
+**One that changes what the game does** follows `autoRun`:
+
+1. `packages/contracts/src/apps.ts`: the field in `DeviceOptions` with what 0 and 1 mean, its value in
+   `DEFAULT_DEVICE_OPTIONS` (always what the DS does: replays and tests run on it) and in `DEVICE_OPTION_COUNTS`. Raise
+   `CONTRACTS_VERSION` and give it a line in `docs/contracts.md`.
+2. `packages/app/src/ui/options-store.ts`: `OPENSINNOH_OPTIONS` and `ADDED_LATER` (without it, the options players have
+   stored are thrown away), and `DEFAULT_OPTIONS` when players should start with it on.
+3. The words: a key in `packages/menus/src/strings.ts` for a `Lantern_Options_…` text, the text itself in
+   `packages/importer/src/platinum.ts` (English and German) and `tools/fixtures/menus.ts`, then `pnpm fixtures`. This
+   changes what the importer writes, so `IMPORTER_VERSION` goes up and every player imports again: put it together with
+   other importer changes.
+4. `packages/menus/src/start-menu.ts` (`optionsScreen`): the row. `packages/app/src/ui/settings.ts`: a `dsOption(...)` line
+   that says on which page it stands.
+5. Where the game reads it: `device.options()` in `packages/game/src/game.ts`, passed on as a function (`autoRun: () => …`)
+   to the package that needs it, here `packages/world`. A package never reads the stored options itself.
+6. Tests: the rule in the package that has it (`packages/world/src/world.test.ts`), the row in
+   `tests/browser/options.spec.ts`. A bullet under "Quality-of-life options" in `docs/decisions.md`.
+
+### A script command
+
+**One of the game's**, which the engine does not do yet or does only in part:
+
+1. Read what it does in the decompilation (`ScrCmd_…`): what it writes, and whether the script waits. Its name and operands
+   are in `packages/vm/src/data/commands.json` already.
+2. Write its handler in the `packages/vm/src/*-ops.ts` file of its subject. A handler returns `'continue'` where the DS
+   goes on at once, `'yield'` where it goes on in the next tick, and `r.pause(...)` where it waits. A new file is added to
+   the list in `packages/vm/src/runner.ts`.
+3. Something it needs from the map is a method of `FieldHost` (`packages/contracts/src/field.ts`), done in
+   `packages/world`.
+4. Take it out of `STUBBED` in `packages/vm/src/coverage.ts` when it was there, and run
+   `pnpm tsx packages/vm/tools/gen-classification.ts`.
+5. Test it beside the handler (`*-ops.test.ts`: a few lines of IR on the fixture), and with a replay when the story uses it.
+
+**One of our own, for mods** (`opensinnoh_…`): its name, operands and one line of text in `ENGINE_COMMANDS` and its handler in
+`engineHandlers`, both in `packages/vm/src/engine-ops.ts`; then `pnpm tsx packages/script/tools/gen-ops.ts`, which gives
+the script builder its method. It is part of the mod API: raise the minor of `ENGINE_VERSION`
+(`packages/game/src/packs.ts`), and add it to the table in [modding.md](modding.md#engine-owned-ops). A command that is
+released stays as it is.
+
+### A menu screen
+
+A screen is two halves: what it is and does (`packages/menus`, with no browser, so replays play it), and how it looks
+(`packages/app/src/ui`). The move reminder is a whole one of modest size.
+
+1. `packages/contracts/src/apps.ts`: the view, everything the drawing needs as plain data (`MoveReminderView`), in the
+   `AppView` union; and, when a script or the field opens it, its `AppRequest` and `AppResult`. Raise `CONTRACTS_VERSION`.
+2. `packages/menus/src/move-reminder.ts`: a function that returns a `Screen` (`stack.ts`): `view()`, and `input()` for a
+   button or a tap. Its words are message names of the game, listed in `context.ts` so that a pack without them is told at
+   once.
+3. Who opens it: another screen (`{ push: … }`), or `createApp` in `packages/menus/src/index.ts` for a request. A script
+   command opens it with `r.openApp(...)` (`packages/vm/src/side-ops.ts`).
+4. `packages/app/src/ui/move-reminder.ts` and its `.css`: the drawing, and its `case` in `drawApp` in `apps.ts`. A screen
+   of the DS is drawn from the game's own pictures (`packages/importer/src/ui2d` imports them). A screen of our own
+   follows the [design system](design-system.md).
+5. Tests: the screen without a browser (`packages/menus/src/*.test.ts`), and a browser spec that opens it on a wide and a
+   phone view, by keys and by touch.
+
 ## Developer tools overlay
 
 On the dev server, add `?debug=1` (or `&debug=1` after other URL options) to show the plain **Developer
@@ -54,7 +122,4 @@ registration removed. The plan is rechecked just before removal. Fetch first if 
 
 ## Other tools
 
-`package.json` lists the rest: `pnpm perf` (performance budgets, `tools/perf-budgets.json`), `pnpm fixtures`
-(rebuilds the original fixture pack), `pnpm brand:assets` (favicons, app icons, link cards and the README
-wordmark from `packages/ui/src/brand.ts`), `pnpm viewer` (a model viewer), `pnpm sweep:browser` (renders every
-zone of an imported pack).
+[tools/README.md](../tools/README.md) has a line for every tool.

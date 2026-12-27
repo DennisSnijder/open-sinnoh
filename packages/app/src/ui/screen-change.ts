@@ -3,7 +3,7 @@
  * here is only seen, over it, and never waited for:
  * - a full screen (any menu app in the map's place) comes and goes through black, `HALF` each way: the screen before stays
  *   until the black is whole, then the new one shows. The DS fades its screens the same way, in 6 steps where this has 3;
- * - a window over the field (the start menu, SAVE, a mart's menu) comes and goes with its dimming in `STEPS` steps
+ * - a window over the field (the start menu, SAVE, a mart's menu and, at a desk, its list) comes and goes with its dimming in `STEPS` steps
  *   (`--ui-shown`, ui.css).
  * A change during another starts from what is on screen, so there is one black and at most one screen under it, however
  * fast the presses come. Reduced motion has none of it: the screen before stays until the new one can be drawn whole.

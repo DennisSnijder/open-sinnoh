@@ -3,6 +3,7 @@
  * (contracts v0.4). The app is a composition root and may import packages/game directly. Implementations: packages/world and packages/render, packages/vm, packages/text.
  */
 import type { ClockTime, DayPeriod, Id } from '@opensinnoh/core';
+import type { SaveWrite } from './apps.ts';
 import type { AudioHost } from './audio.ts';
 import type { BattleResult, BattleSetup } from './battle.ts';
 import type { BattleLogEntry } from './bridge.ts';
@@ -496,7 +497,7 @@ export type CreateScriptRunner = (deps: {
   /**
    * 0.34.0. The save as scripts reach it (decomp SaveData, FieldSystem_Save; `check_save_type`, `try_save_game`, the
    * frontier's FrontierScrCmd_72): whether this adventure has a save to overwrite (it was loaded or saved), writing
-   * the save now (also mid-script; true when written), and the soft reset after it (decomp OS_ResetSystem, the Battle
+   * the save now (also mid-script), and the soft reset after it (decomp OS_ResetSystem, the Battle
    * Tower's REST: the game stops, the title's CONTINUE loads the save). Absent in hosts without saves (tests): those ops throw.
    */
   saves?: ScriptSaves;
@@ -505,7 +506,8 @@ export type CreateScriptRunner = (deps: {
 /** 0.34.0. `CreateScriptRunner` deps `saves`. */
 export interface ScriptSaves {
   exists(): boolean;
-  write(): boolean;
+  /** False: refused. 0.115.0: the write to wait for (`failed`: not saved), or true when it is written at once. */
+  write(): boolean | SaveWrite;
   reset(): void;
 }
 

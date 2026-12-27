@@ -72,15 +72,21 @@ class OpenSinnohSynth extends AudioWorkletProcessor {
       },
     );
     this.engine = new SoundEngine(source, sampleRate);
+    this.engine.broken = (e) => this.report(e);
+    // A song whose data is bad does not start; what sounds already is not its business.
     this.port.onmessage = (e) => this.guard(() => this.message(e.data));
   }
 
-  private guard(f: () => void): void {
+  private report(e: Error): void {
+    this.port.postMessage({ type: 'error', message: e.message } satisfies WorkletReply);
+  }
+
+  private guard(f: () => void, failed?: () => void): void {
     try {
       f();
     } catch (e) {
-      this.port.postMessage({ type: 'error', message: (e as Error).message } satisfies WorkletReply);
-      this.engine.stopAll();
+      this.report(e as Error);
+      failed?.();
     }
   }
 
@@ -175,7 +181,7 @@ class OpenSinnohSynth extends AudioWorkletProcessor {
           const m = (left[i]! + right[i]!) / 2;
           left[i] = right[i] = m;
         }
-    });
+    }, () => this.engine.stopAll());
     const spent = clock() - t0;
     const made = (left.length / sampleRate) * 1000;
     this.renderMs += spent;

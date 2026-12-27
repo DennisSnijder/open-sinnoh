@@ -224,7 +224,7 @@ test('a turned phone or a resized window drops what was laid out for the last si
   expect(errors).toEqual([]);
 });
 
-test("the mart's message stands while its menu comes and goes", async ({ page }) => {
+test("the mart's message stands while its menu comes and goes; the list follows by a fade", async ({ page }, info) => {
   const errors = await toField(page);
   await page.evaluate(async () => {
     const g = window.openSinnohGame!;
@@ -253,6 +253,19 @@ test("the mart's message stands while its menu comes and goes", async ({ page })
   await step(page, 4);
   expect(await parts()).toEqual({ '.msg-box': 1, 'section.mart-menu': 1 });
   await atRest(page);
+
+  // BUY and back: at a desk one window goes as the other comes, on a phone (the list is its whole screen) through black.
+  const phone = info.project.name === 'phone';
+  const mode = () => page.evaluate(() => (window.openSinnohApp!.game.app() as { mode?: string } | null)?.mode);
+  for (const [button, to] of [['a', 'buy'], ['b', 'menu']] as const) {
+    await press(page, button);
+    expect(await mode()).toBe(to);
+    expect(await seen(page)).toEqual({ black: 0, screen: 'mart', shown: phone ? 1 : 0.25, leaving: ['mart'] });
+    await step(page, 1);
+    expect(await seen(page)).toEqual({ black: phone ? 0.33 : 0, screen: 'mart', shown: phone ? 1 : 0.5, leaving: ['mart'] });
+    await step(page, 6);
+    await atRest(page);
+  }
   expect(errors).toEqual([]);
 });
 

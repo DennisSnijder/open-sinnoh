@@ -332,23 +332,30 @@ function modernPokegear(d: DrawContext, v: PokegearView): HTMLElement {
   return screen({ className: 'mm-pokegear', title: v.title, tone: 'system', icon: 'clock', frame: frameOf(d), main: [el('p', 'mm-empty', S.modern.pokegearSoon)], foot: [footButton(d, 'back', S.ui.back, true)] });
 }
 
+const saveChoices = (d: DrawContext, v: SaveView) =>
+  el('div', 'choices', stop(d, 'yes', [d.text(v.yes)], 'choice', v.cursor === 0), stop(d, 'no', [d.text(v.no)], 'choice', v.cursor === 1));
+
 function save(d: DrawContext, v: SaveView): HTMLElement {
   const info = el('dl', 'save-info');
   for (const f of v.info) info.append(el('dt', '', d.text(f.label)), el('dd', '', d.text(f.value)));
   const box = el('div', 'save-box');
   if (v.phase === 'ask') {
     // One line where the window can be that wide; a phone's wraps it into the two lines the box always has.
-    const choices = el('div', 'choices', stop(d, 'yes', [d.text(v.yes)], 'choice', v.cursor === 0), stop(d, 'no', [d.text(v.no)], 'choice', v.cursor === 1));
+    const choices = saveChoices(d, v);
     // YES and NO have their room while the question prints.
     if (v.message.asks) choices.classList.add('to-come');
     box.append(el('p', 'message', says(d.flow(v.message.text, true), v.message.text)), choices);
+  } else if (v.retry) {
+    box.append(el('p', 'message', el('span', 'ui-error', v.message.text)), saveChoices(d, v));
   } else {
     const msg = v.phase === 'error' ? el('span', 'ui-error', v.message.text) : says(d.flow(v.message.text, true), v.message.text);
     box.append(v.phase === 'saving' ? el('p', 'message', msg) : stop(d, 'ok', [msg], 'message message-button', true));
     if (v.message.dial) box.append(...waitDial(d));
   }
   box.setAttribute('aria-live', 'polite');
-  return framed(d, 'save-window', framed(d, 'save-info-window', info), box);
+  const root = framed(d, 'save-window', framed(d, 'save-info-window', info), box);
+  root.setAttribute('aria-label', S.aria.save);
+  return root;
 }
 
 /**
@@ -388,6 +395,7 @@ function mart(wide: DrawContext, v: MartView): HTMLElement {
   const place = (node: HTMLElement, at: keyof typeof MART_TILES) => atTiles(node, MART_TILES[at][0], MART_TILES[at][1], MART_TILES[at][2], MART_TILES[at][3]);
   const listing = v.mode !== 'menu' && v.mode !== 'exit';
   const root = board(`mart mart-${v.mode} mart-board${listing ? ' mart-screen' : ''}`);
+  root.setAttribute('aria-label', S.aria.shop);
   const message = v.message ? place(messageBox(d, v.message), 'message') : null;
   if (!listing) {
     // The clerk's text prints before the menu is there (Shop_ReinitContextMenu).

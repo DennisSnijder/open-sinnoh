@@ -125,6 +125,12 @@ const BG_EVENT_WALL_SIGN = 1;
 /** MAP_HEADER_POKEMON_LEAGUE and MAP_HEADER_VISTA_LIGHTHOUSE (the Vista Lighthouse binoculars' map changes). */
 const MAP_HEADER_POKEMON_LEAGUE = 172;
 const MAP_HEADER_VISTA_LIGHTHOUSE = 164;
+/**
+ * The Elite Four's rooms: coming back down a lift (possible until warps fired by their tile) the opening scene walked the
+ * player from the far door into the wall behind it, and a save made there is stuck. The tile, and the floor before the door.
+ */
+const ELITE_FOUR_ROOM = /:MAP_HEADER_POKEMON_LEAGUE_(AARON|BERTHA|FLINT|LUCIAN)_ROOM$/;
+const ELITE_FOUR_WALL = { x: 8, z: 0, floorZ: 3 };
 /** Decomp ITEM_USE_FUNC_POKE_RADAR. */
 const FIELD_USE_POKE_RADAR = 11;
 
@@ -1311,6 +1317,7 @@ export class FieldWorld implements OpenSinnohWorld {
     // An arrival runs FieldMapChange_UpdateGameData(0) (a new game, the clear's continue): its FieldSystem_InitFlagsWarp
     // unlocks the fly location. A loaded save does not.
     if (!load) unlockFlyLocation(this.state, this.get('zones', p.zone));
+    else if (p.x === ELITE_FOUR_WALL.x && p.z === ELITE_FOUR_WALL.z && ELITE_FOUR_ROOM.test(p.zone)) p.z = ELITE_FOUR_WALL.floorZ;
     this.loadMap(p.zone, p.x, p.z, p.y, p.facing, saved, pet);
     // A state from before yearly weathers were resolved (a v3 save) carries the header's yearly value.
     this.state.weather = this.dayWeather(this.state.weather);

@@ -48,7 +48,8 @@
 /* Nothing in a screen stands over the black; the corner buttons and notices do, as over the game's own fades. */
 .ui-was, .ui-host:has(~ .ui-curtain:not([hidden])) { isolation: isolate; }
 .ui-host.is-unseen { opacity: 0; }
-.ui-scrim { position: absolute; inset: 0; background: var(--scrim); opacity: var(--ui-shown); }
+/* `--window-scrim`: a battle's window, all the screen has to dim there: the battle has dimmed the field around it (battle/index.ts). */
+.ui-scrim { position: absolute; inset: 0; background: linear-gradient(var(--scrim) 0 0) var(--window-scrim, 0 0) no-repeat; opacity: var(--ui-shown); }
 .ui-window { opacity: var(--ui-shown); translate: calc((1 - var(--ui-shown)) * var(--dot) * 16) 0; }
 .ui-layer[data-mode='compact'] .ui-window { translate: 0 calc((1 - var(--ui-shown)) * var(--dot) * 12); }
 .ui-wheel { opacity: var(--ui-shown); }
@@ -125,7 +126,7 @@
 }
 .start-entry .ui-icon { grid-column: 2; }
 .start-entry .px { grid-column: 3; }
-.ui-layer[data-mode='compact'] .ui-window { top: auto; bottom: 8px; left: 8px; right: 8px; }
+.ui-layer[data-mode='compact'] .ui-window { top: auto; bottom: 8px; left: 8px; right: 8px; max-height: calc(100% - var(--room-top, 0px) - 12px); }
 .ui-layer[data-mode='compact'] .start-entry { min-width: 0; }
 /* With the ROM art (start_menu.c): 88 px wide, 24-px rows, the label at x 28; the icon centred at (14, 12) of the
    row and the cursor at (44, 12), both running a little into the frame as on the DS. */
@@ -174,6 +175,8 @@
 .choices.to-come { visibility: hidden; }
 .message { margin: 0; min-height: calc(var(--dot) * 32); }
 .message-button { display: block; padding: calc(var(--dot) * 2) calc(var(--dot) * 2) calc(var(--dot) * 2) calc(var(--dot) * 9); }
+/* The two answers to a failed save are longer than YES and NO: under each other where they do not fit. */
+.save-box .choices { flex-wrap: wrap; }
 .choices { display: flex; gap: calc(var(--dot) * 2); justify-content: flex-end; }
 .choice { height: var(--row); padding: 0 calc(var(--dot) * 6) 0 calc(var(--dot) * 9); display: inline-flex; align-items: center; background: var(--paper-2); }
 .ui-error { color: #b42318; font-weight: 600; }

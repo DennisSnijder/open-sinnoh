@@ -1,6 +1,6 @@
 /**
  * The browser's audio output (contracts `AudioOutput`): an AudioContext with the DS synth in an
- * AudioWorklet (packages/audio worklet.ts). Commands go through one queue: before a `start`, the
+ * AudioWorklet (packages/audio worklet.ts). Commands go through a queue per handle: before a `start`, the
  * sequence bytecode, its bank, the bank's wave archives and its player are sent to the worklet (once).
  * iOS and the autoplay policies keep the context suspended until a user gesture: the first pointer, key
  * or touch resumes it. The volume and mute settings are the app's own (this device, localStorage); the
@@ -12,7 +12,7 @@ import { readStored, store } from './device-store.ts';
 import { unlessLeaving } from './leaving.ts';
 import { captureError } from './telemetry/index.ts';
 import type { AssetSource, AudioCommand, AudioOutput, Registries, StubLog } from '@opensinnoh/contracts';
-import type { Id } from '@opensinnoh/core';
+import { loadOnce, type Id } from '@opensinnoh/core';
 
 export const AUDIO_SETTINGS_KEY = 'lantern-nds:audio'; // pre-rename name, kept: players' stored data uses it
 
@@ -37,10 +37,13 @@ export function readAudioSettings(): AudioSettings {
 
 export type SynthStatus = Omit<Extract<WorkletReply, { type: 'status' }>, 'type'>;
 
-export interface WebAudio extends AudioOutput {
+export interface WebAudio extends GameAudio {
   readonly context: AudioContext;
   /** After the synth's output gain: tests measure the RMS here. */
   readonly analyser: AnalyserNode;
+}
+
+export interface GameAudio extends AudioOutput {
   settings(): AudioSettings;
   setSettings(s: AudioSettings): void;
   /** The DS STEREO (0) / MONO (1) option. */
@@ -61,8 +64,49 @@ export interface WebAudio extends AudioOutput {
   readonly errors: string[];
 }
 
-export function createWebAudio(assets: AssetSource): WebAudio {
-  const context = new AudioContext({ latencyHint: 'interactive' });
+export interface AudioEvents {
+  /** There is no sound: this browser has none (`unsupported`), or the synth did not load (`failed`, the next gesture tries again). Told once. */
+  silent(why: 'unsupported' | 'failed'): void;
+  /** The synth loaded after it had failed: the music that should sound is wanted again. */
+  back(): void;
+}
+
+/** The game's sound, or its silence where the browser has none: the game plays on either way. */
+export function openAudio(assets: AssetSource, events: AudioEvents): GameAudio {
+  let context: AudioContext;
+  try {
+    context = new AudioContext({ latencyHint: 'interactive' });
+    if (!(context.audioWorklet as AudioWorklet | undefined)) throw new Error('no AudioWorklet');
+  } catch (e) {
+    console.warn(`audio: this browser plays no sound here (${(e as Error).message})`);
+    events.silent('unsupported');
+    return silentAudio();
+  }
+  return createWebAudio(context, assets, events);
+}
+
+function silentAudio(): GameAudio {
+  let settings = readAudioSettings();
+  const nothing = () => {};
+  return {
+    errors: [],
+    send: nothing,
+    unlock: nothing,
+    suspend: nothing,
+    resume: nothing,
+    setSpeed: nothing,
+    setMono: nothing,
+    bind: nothing,
+    settings: () => ({ ...settings }),
+    setSettings(s) {
+      settings = { ...s };
+      store(AUDIO_SETTINGS_KEY, JSON.stringify(settings));
+    },
+    status: () => Promise.reject(new Error('audio: this browser plays no sound')),
+  };
+}
+
+function createWebAudio(context: AudioContext, assets: AssetSource, events: AudioEvents): WebAudio {
   const gain = context.createGain();
   const analyser = context.createAnalyser();
   analyser.fftSize = 2048;
@@ -73,12 +117,13 @@ export function createWebAudio(assets: AssetSource): WebAudio {
   let registries: Registries | null = null;
   let log: StubLog | null = null;
   const errors: string[] = [];
-  const loaded = new Set<string>();
+  /** What the synth has or is being sent, by id. */
+  const loads = new Map<string, Promise<void>>();
   let statusWaiter: ((s: SynthStatus) => void) | null = null;
 
   // Asked for once more when the connection dropped: without it the whole session is silent.
   const addWorklet = () => context.audioWorklet.addModule(workletUrl).catch(() => context.audioWorklet.addModule(workletUrl));
-  const ready: Promise<AudioWorkletNode> = addWorklet().then(() => {
+  const connect = (): Promise<AudioWorkletNode> => addWorklet().then(() => {
     const node = new AudioWorkletNode(context, 'opensinnoh-synth', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
     node.connect(gain);
     // The processor threw out of process(): it is silent from now on.
@@ -94,13 +139,66 @@ export function createWebAudio(assets: AssetSource): WebAudio {
     };
     return node;
   });
-  let queue: Promise<unknown> = ready;
+  const gestures = ['pointerdown', 'keydown', 'touchend'] as const;
+  /** The synth did not load: nothing is sent, until a gesture has it load after all. */
+  let failed = false;
+  let trying = false;
+  const lost = (e: Error): null => {
+    if (!failed) {
+      failed = true;
+      console.error(`audio: the synth did not load: ${e.message}`);
+      unlessLeaving(() => captureError(e, 'audio.worklet'));
+      events.silent('failed');
+    }
+    trying = false;
+    for (const type of gestures) addEventListener(type, again, { capture: true, passive: true });
+    return null;
+  };
+  const again = () => {
+    if (trying) return;
+    trying = true;
+    for (const type of gestures) removeEventListener(type, again, { capture: true });
+    ready = connect().catch(lost);
+    void ready.then((node) => {
+      if (!node) return;
+      failed = trying = false;
+      apply();
+      post(node, { type: 'speed', speed });
+      events.back();
+    });
+  };
+  let ready: Promise<AudioWorkletNode | null> = connect().catch(lost);
+  /**
+   * The commands of one handle keep their order, and wait for no other handle's: a sound effect does not wait for a song
+   * that still loads. One for the whole output (`stop-all`, an effect, a player's volume) waits for all before it, and all after for it.
+   */
+  const queues = new Map<string, Promise<void>>();
+  let all: Promise<void> = Promise.resolve();
+  const enqueue = (handle: string | null, run: (node: AudioWorkletNode) => void | Promise<void>) => {
+    const before = handle === null ? Promise.all([all, ...queues.values()]) : queues.get(handle) ?? all;
+    const done = before
+      .then(async () => {
+        const node = await ready;
+        if (node) await run(node);
+      })
+      .catch((e: Error) => {
+        errors.push(e.message);
+        console.error(`audio: ${e.message}`);
+        unlessLeaving(() => captureError(e, 'audio.output'));
+        log?.stub('audio:output-error', e.message);
+      });
+    if (handle !== null) queues.set(handle, done);
+    else {
+      all = done;
+      queues.clear();
+    }
+  };
   const post = (node: AudioWorkletNode, m: WorkletMessage, transfer: Transferable[] = []) => node.port.postMessage(m, transfer);
   const apply = () => {
     const volume = settings.muted ? 0 : (settings.volume / 100) ** 2;
     gain.gain.value = volume;
     // Nothing to hear: the synth keeps its place without mixing.
-    void ready.then((node) => post(node, { type: 'output', silent: volume === 0, mono }));
+    void ready.then((node) => node && post(node, { type: 'output', silent: volume === 0, mono }));
   };
   apply();
 
@@ -113,34 +211,32 @@ export function createWebAudio(assets: AssetSource): WebAudio {
     if (!seq) throw new Error(`audio: unknown sequence ${seqId}`);
     const player = r.soundPlayers.get(seq.player);
     if (!player) throw new Error(`audio: ${seqId} has no player ${seq.player}`);
-    if (!loaded.has(player.id)) {
-      post(node, { type: 'player', record: player });
-      loaded.add(player.id);
-    }
-    for (const bankId of [seq.bank, ...(bankOverride ? [bankOverride] : [])]) {
-      if (loaded.has(bankId)) continue;
-      const bank = r.soundBanks.get(bankId);
-      if (!bank) throw new Error(`audio: unknown bank ${bankId}`);
-      for (const w of bank.waveArchives) {
-        if (w === null || loaded.has(w)) continue;
-        const archive = r.waveArchives.get(w);
-        if (!archive) throw new Error(`audio: unknown wave archive ${w}`);
-        const data = await bytes(archive.data);
-        post(node, { type: 'waves', id: w, data }, [data]);
-        loaded.add(w);
-      }
-      post(node, { type: 'bank', record: bank });
-      loaded.add(bankId);
-    }
-    if (!loaded.has(seqId)) {
+    await loadOnce(loads, player.id, async () => post(node, { type: 'player', record: player }));
+    for (const bankId of [seq.bank, ...(bankOverride ? [bankOverride] : [])])
+      await loadOnce(loads, bankId, async () => {
+        const bank = r.soundBanks.get(bankId);
+        if (!bank) throw new Error(`audio: unknown bank ${bankId}`);
+        for (const w of bank.waveArchives) {
+          if (w === null) continue;
+          await loadOnce(loads, w, async () => {
+            const archive = r.waveArchives.get(w);
+            if (!archive) throw new Error(`audio: unknown wave archive ${w}`);
+            const data = await bytes(archive.data);
+            post(node, { type: 'waves', id: w, data }, [data]);
+          });
+        }
+        post(node, { type: 'bank', record: bank });
+      });
+    await loadOnce(loads, seqId, async () => {
       const data = await bytes(seq.data);
       post(node, { type: 'sequence', record: seq, data }, [data]);
-      loaded.add(seqId);
-    }
+    });
   };
 
   // iOS Safari and autoplay policies: resume on the first gesture (and keep trying until it runs).
   const unlock = () => {
+    // A pad's press is a gesture the listeners do not see.
+    if (failed) again();
     if (context.state === 'running') return;
     void context.resume().catch(() => {});
     // iOS needs a sound started inside the gesture.
@@ -149,7 +245,6 @@ export function createWebAudio(assets: AssetSource): WebAudio {
     silent.connect(context.destination);
     silent.start();
   };
-  const gestures = ['pointerdown', 'keydown', 'touchend'] as const;
   const listen = () => {
     for (const type of gestures) addEventListener(type, unlock, { capture: true, passive: true });
   };
@@ -166,18 +261,12 @@ export function createWebAudio(assets: AssetSource): WebAudio {
     analyser,
     errors,
     send(command: AudioCommand) {
-      queue = queue
-        .then(async () => {
-          const node = await ready;
-          if (command.op === 'start') await load(node, command.seq, command.bank);
-          post(node, { type: 'command', command });
-        })
-        .catch((e: Error) => {
-          errors.push(e.message);
-          console.error(`audio: ${e.message}`);
-          unlessLeaving(() => captureError(e, 'audio.output'));
-          log?.stub('audio:output-error', e.message);
-        });
+      // Nothing is kept for later: `events.back` has the music sent again, and old sounds stay unheard.
+      if (failed) return;
+      enqueue('handle' in command ? command.handle : null, async (node) => {
+        if (command.op === 'start') await load(node, command.seq, command.bank);
+        post(node, { type: 'command', command });
+      });
     },
     unlock,
     settings: () => ({ ...settings }),
@@ -200,7 +289,7 @@ export function createWebAudio(assets: AssetSource): WebAudio {
     setSpeed(next) {
       if (next === speed) return;
       speed = next;
-      void ready.then((node) => post(node, { type: 'speed', speed }));
+      void ready.then((node) => node && post(node, { type: 'speed', speed }));
     },
     setMono(m) {
       if (m === mono) return;
@@ -210,12 +299,15 @@ export function createWebAudio(assets: AssetSource): WebAudio {
     bind(next, nextLog) {
       registries = next;
       log = nextLog;
-      loaded.clear();
-      queue = queue.then(async () => post(await ready, { type: 'command', command: { op: 'stop-all' } }));
+      enqueue(null, (node) => {
+        loads.clear();
+        post(node, { type: 'command', command: { op: 'stop-all' } });
+      });
     },
     async status() {
       const node = await ready;
-      await queue;
+      if (!node) throw new Error('audio: the synth did not load');
+      await Promise.all([all, ...queues.values()]);
       return new Promise((resolve) => {
         statusWaiter = resolve;
         post(node, { type: 'status' });

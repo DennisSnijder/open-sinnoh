@@ -5,7 +5,13 @@
  * packages/app/src/ui/announce.ts.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { skipSetup } from './intro.ts';
+import type { Id } from '@opensinnoh/core';
+import { setupPokemon, type GameState } from '@opensinnoh/contracts';
+import { loadGamePacks } from '@opensinnoh/game';
+import { readPack } from '../../packages/game/test/packs.ts';
+import { fastOpening, skipSetup } from './intro.ts';
+
+const registries = loadGamePacks([readPack('fixture')]).registries;
 
 const region = '.ui-layer .sr-only[aria-relevant="additions"]';
 
@@ -50,4 +56,37 @@ test('a message page is announced once, whole, when it has finished typing', asy
   }
   // Every announcement is a whole page the game showed, never a prefix of one.
   for (const s of await said(page)) expect(s.trim()).toBe(s);
+});
+
+test("a battle's first prompt reads out both sides' HP, which stay beside the picture to read again", async ({ page }) => {
+  test.setTimeout(120_000);
+  await skipSetup(page);
+  await fastOpening(page);
+  await record(page);
+  await page.goto('/?packs=fixture');
+  await page.waitForFunction(() => window.openSinnohApp?.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 20_000 });
+  await page.keyboard.press('KeyZ');
+  await page.waitForFunction(() => window.openSinnohApp!.game.canSave() && !window.openSinnohApp!.game.scripts.running());
+  const state = await page.evaluate(() => window.openSinnohApp!.game.state);
+  const mon = setupPokemon(state as GameState, registries, 0, 'fixture:SPECIES_EMBERKIT' as Id, 7);
+  await page.evaluate(async (mon) => {
+    const { game } = window.openSinnohApp!;
+    game.state.party.splice(0, game.state.party.length, mon);
+    await game.loadBattleEngine();
+    game.world.startBattle({ kind: 'wild', trainers: [], wild: [{ species: 'fixture:SPECIES_BURROWBIT' as Id, level: 3 }] });
+  }, mon);
+  await page.waitForFunction(() => window.openSinnohApp!.game.battle?.view().prompt?.kind === 'command', undefined, { timeout: 60_000 });
+  const status = page.getByRole('group', { name: 'Battle status' });
+  await expect(status).toContainText(/\d+ of \d+ HP/);
+  await expect(status).toContainText(/Foe .*full HP/);
+  const lines = async () => (await said(page)).filter((s) => / HP\b/.test(s));
+  await expect.poll(async () => (await lines()).length).toBeGreaterThan(0);
+  const once = await lines();
+  // Into the moves and back: the same turn, not said again.
+  await page.keyboard.press('KeyZ');
+  await page.waitForFunction(() => window.openSinnohApp!.game.battle?.view().prompt?.kind === 'fight');
+  await expect.poll(async () => (await said(page)).at(-1)).toMatch(/PP \d+ of \d+$/);
+  await page.keyboard.press('KeyX');
+  await page.waitForFunction(() => window.openSinnohApp!.game.battle?.view().prompt?.kind === 'command');
+  expect(await lines()).toEqual(once);
 });

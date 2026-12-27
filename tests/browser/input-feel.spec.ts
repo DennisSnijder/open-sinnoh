@@ -97,6 +97,30 @@ test('Escape is B in the title’s OPTIONS: out of a question first, then of the
   expect(await page.evaluate(() => window.openSinnohTitle?.phase)).toBe('menu');
 });
 
+test('Escape is B in the title’s setup questions and on its menu', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'keyboard');
+  await page.goto('/?packs=fixture&title');
+  await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title');
+  await expect(async () => {
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => window.openSinnohTitle?.phase === 'setup', undefined, { timeout: 2000 });
+  }).toPass({ timeout: 30_000 });
+  const question = (q: string) => page.waitForFunction((q) => window.openSinnohTitle?.question === q, q);
+  await question('reports');
+  await run(page, 500);
+  await page.keyboard.press('KeyZ');
+  await question('textSpeed');
+  await page.keyboard.press('Escape');
+  await question('reports');
+  await page.keyboard.press('KeyZ');
+  await question('textSpeed');
+  await page.keyboard.press('KeyZ');
+  await page.waitForFunction(() => window.openSinnohTitle?.phase === 'menu');
+  await run(page, 500);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title');
+});
+
 test('fast-forward: a press is one step in a menu, a held direction repeats as at normal speed', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'keyboard');
   await page.addInitScript(() => localStorage.setItem('lantern-nds:speed', '8'));
@@ -113,6 +137,49 @@ test('fast-forward: a press is one step in a menu, a held direction repeats as a
   await expect(menu(page).locator('.is-cursor')).toHaveText('Ari');
   await run(page, 100);
   expect(await page.evaluate(() => window.openSinnohApp!.loop.speed)).toBe(8);
+});
+
+test('fast-forward: a press of Y uses the registered item, only Y held opens the item wheel', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'keyboard');
+  await page.addInitScript(() => localStorage.setItem('lantern-nds:speed', '8'));
+  await field(page);
+  await page.evaluate(() => {
+    const { game } = window.openSinnohApp!;
+    const [item] = game.registries.items.keys();
+    Object.assign(game.state, { registeredWheel: [item], registeredItem: item });
+  });
+  await page.keyboard.press('Backquote');
+  await run(page, 200);
+  expect(await page.evaluate(() => window.openSinnohApp!.loop.speed)).toBe(8);
+  // 130 ms at 8x would be 31 ticks, the wheel's 8 long past; at normal speed 4.
+  await page.keyboard.down('KeyV');
+  await run(page, 130);
+  expect(await page.evaluate(() => [window.openSinnohApp!.loop.speed, window.openSinnohApp!.game.app()?.app])).toEqual([1, undefined]);
+  await run(page, 400);
+  await expect(page.locator('[data-screen="item-wheel"]')).toBeVisible();
+  await page.keyboard.up('KeyV');
+});
+
+test('a turned screen lays out before the next frame is drawn, not after it', async ({ page }) => {
+  await field(page);
+  // As the event comes on a phone (inside a frame, before its callbacks): the canvas is not left cleared for that frame.
+  const drawn = await page.evaluate(
+    () =>
+      new Promise<number>((done) => {
+        const canvas = document.querySelector<HTMLCanvasElement>('#main-canvas')!;
+        requestAnimationFrame(() => {
+          screen.orientation.dispatchEvent(new Event('change'));
+          // The game's own callback of the next frame comes first, then any the event asked for, then this one: what the frame shows.
+          requestAnimationFrame(() => {
+            const copy = Object.assign(document.createElement('canvas'), { width: 8, height: 8 });
+            const ctx = copy.getContext('2d')!;
+            ctx.drawImage(canvas, 0, 0, 8, 8);
+            done(ctx.getImageData(0, 0, 8, 8).data.filter((v, i) => i % 4 === 3 && v > 0).length);
+          });
+        });
+      }),
+  );
+  expect(drawn).toBe(64);
 });
 
 test('the touch controls leave for a pad or a key and come back when the pad goes and at the next touch', async ({ page }, info) => {

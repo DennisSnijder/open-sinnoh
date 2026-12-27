@@ -44,9 +44,10 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  // The page itself: the cached shell, whatever the query (`?replay`, `?continue`, ...).
+  // The page itself: the cached shell, whatever the query (`?replay`, `?continue`, ...). A file of the build opened as a page
+  // (the licences, linked from Options) is that file.
   if (req.mode === 'navigate') {
-    event.respondWith(caches.open(CACHE).then((c) => c.match('/', { ignoreSearch: true })).then((hit) => hit ?? fetch(req)));
+    event.respondWith(caches.open(CACHE).then((c) => c.match(FILES.has(url.pathname) ? url.pathname : '/', { ignoreSearch: true })).then((hit) => hit ?? fetch(req)));
     return;
   }
   // The demo's files, cache first (their folder is a hash of them); playing it caches all of them, for offline play.

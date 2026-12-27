@@ -1,0 +1,11 @@
+/** What `load` gives for `key`, loaded once and kept in `cache`; a load that failed is not kept, so the next one who needs it tries again. */
+export function loadOnce<K, T>(cache: Map<K, Promise<T>>, key: K, load: () => Promise<T>): Promise<T> {
+  let p = cache.get(key);
+  if (!p) {
+    cache.set(key, (p = load()));
+    p.catch(() => {
+      if (cache.get(key) === p) cache.delete(key);
+    });
+  }
+  return p;
+}

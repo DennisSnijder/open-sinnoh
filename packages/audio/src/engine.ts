@@ -228,6 +228,9 @@ export class SoundEngine {
    */
   speed = 1;
 
+  /** Told of a sequence that broke as it ran: that one has stopped and the others play on. Null: its error is thrown (the importer's check). */
+  broken: ((error: Error) => void) | null = null;
+
   /** `sampleRate` null: no mixing (lengths only). */
   constructor(
     private readonly source: EngineData,
@@ -346,7 +349,14 @@ export class SoundEngine {
           this.stop(p.handle, 0);
           continue;
         }
-        if (!p.paused) this.sequencerFrame(p);
+        if (p.paused) continue;
+        try {
+          this.sequencerFrame(p);
+        } catch (e) {
+          if (!this.broken) throw e;
+          this.stop(p.handle, 0);
+          this.broken(e as Error);
+        }
       }
     for (const p of this.players.values()) for (const t of p.tracks) if (t) this.updateTrackChannels(p, t);
     for (const ch of this.channels) if (ch.active) this.updateChannel(ch);

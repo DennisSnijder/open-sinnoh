@@ -341,13 +341,20 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A save names its mods** (0.88.0, an optional field, no schema bump: a bump would lock every save out of an older build,
   the field only those with a mod). A refusal says the mod's name, the Pokémon by name and box, and for HeartGold's
   content which ROM to add.
-- **What takes a save's place leaves it as the earlier save** (app `save-copy.ts`, one copy, slot `before-mods`, scoped as
-  the others): made at that yes, and by any write of a save with another mod set, of another adventure or with less play
-  (an older file). An imported file keeps what CONTINUE would have gone on from, in the same transaction as the file;
-  the file itself, not played yet, is never what is kept (the wrong file, then the right one). It stays while a mod that
-  only the copy has comes back. Options › DATA puts it back (it and what CONTINUE goes on from change places) with its
-  mods on, and the title says so when it is newer and further on than the save. No room for it is said, and never stops a
-  save of the game; an import stops there, with nothing changed.
+- **What takes a save's place leaves it as an earlier save** (app `save-copy.ts`, slots `before-mods`, `before-mods-2` to
+  `-5`, scoped as the others): made at that yes, and by any write of a save with another mod set, of another adventure or
+  with less play (an older file). One for each adventure, and a second only when neither goes on from the other (an older
+  file played on: which one the player wants is theirs to say). Five at most: then the least played goes, a second one of an
+  adventure before it, never the most played. An imported file keeps the save and the place CONTINUE would have gone on
+  from, in the same transaction as the file; the file itself, not played yet, is never what is kept (the wrong file, then
+  the right one). A copy stays while a mod that only it has comes back. One that cannot be read is kept as it is: a newer
+  version may. Options › DATA has a row for each and puts it back (it and the save change places) with its mods on, and
+  the title says so when it is newer and further on than the save. No room for it is said, and never stops a save of the
+  game; an import stops there, with nothing changed.
+- **"Saved" means written.** SAVE holds "Saving..." until the write has settled, and shows a failure in its own window:
+  try again, or back to the game. EXIT leaves only after "saved" or a NO, so the suspend point is never cleared for a save
+  that is not there. A script's save waits too and takes its own "could not save" branch. Replays do not wait: their ticks
+  must not hang on a disk.
 - **Loading a save is not a map change** (FieldTask_LoadSavedGameMap): no flag clearing, weather reset,
   onTransition or blackout spawn; the saved objects return. `World.enter('load' | 'arrival')` is told
   which it is, never guesses. Arrivals (warps, new game) set first-arrival and fly flags.
@@ -357,6 +364,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   envelope has a format id and version; export and import are plain JSON files. Errors are typed
   (`NotASaveError`, `NewerSaveError`, `PackMismatchError`, `SaveStorageFullError`); a failed write keeps
   the previous save (one transaction).
+- **A save that does not load is never called lost:** the player reads that it has not been changed and what to do (export
+  it, an earlier save, or an update). A field this version does not know means a newer version: optional fields come
+  without a new schema number, and a tab open since before an update is the usual way to meet one.
 - **A save is checked before it replaces the last one:** the game runs its own load check (`checkSave`) on what it is
   about to write, the suspend point too. One that would not load again is refused: the last save stays, the player reads
   why, and it goes to the error reports.
@@ -369,16 +379,20 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   that is closed or reloaded gets `pagehide` before `visibilitychange`, and may be gone after it: the point is put and
   its transaction committed there, before the save database closes. A crash keeps the place only while that cannot
   stand between the player and the save: it never replaces the last minute's point with the moment just before the
-  crash, and a second crash before a minute of play makes the point the earlier save, so CONTINUE is the save. A game
+  crash, and a second crash before a minute of play makes the point an earlier save, so CONTINUE is the save. A game
   that crashes before its first idle moment keeps the place CONTINUE took it from, by the same rule.
 - **CONTINUE leaves the point in its slot** until the run writes its own: a phone short of memory kills the tab while the
   map loads, and says nothing. A mark in localStorage from the load to the first idle moment tells the next start, which
   counts it as a crash. A new game puts the older game's point in the save slot first (or, beside another adventure's
-  save, makes it the earlier save): it may be all there is of a game never saved.
+  save, makes it an earlier save): it may be all there is of a game never saved.
+- **In one adventure the point wins with more play, or when it was written later:** an older file imported in play and
+  played on is where the player is. The save it does not go on from stays, and becomes an earlier save at the next SAVE.
+  A losing point of another adventure is moved to the earlier saves at once, for the next point writes over it.
 - **Saves are written with strict durability:** "saved" means on the disk, not in a cache a power cut empties.
 - **Safari drops a write begun as its page goes away**, committed or not (Chromium keeps it), and keeps localStorage. So on
   `pagehide` the point is also left in localStorage (`opensinnoh:suspend-left:<slot>`), and the next start moves it to the
-  suspend slot before the title reads the save, unless the slot holds a newer one.
+  suspend slot before the title reads the save, unless the slot holds a newer one. A full disk takes no write: then it
+  stays in localStorage and CONTINUE reads it there.
 - **Safari cancels a page's loads at `beforeunload`,** and the page runs on until the next one answers. What fails then is
   held back for five seconds (`leaving.ts`): no crash screen, no report, and no crash counted against the kept place.
 - **Installed mods are stored as bytes, not Blobs,** which Safari's private windows refuse; older installs' Blobs are read.
@@ -410,6 +424,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A dropped database connection is opened again once** (`store.ts` `connect`): a phone can close the connection of a
   page that was long in the background, and the next map load then crashed. The operation runs again on a new connection,
   so only repeatable ones go through it; a second failure is the error. The imports and the installed mods use it.
+- **An import that was killed halfway** (a tab closed, a phone) leaves files without a meta row. They go at the next start
+  and before the space check of the next import, which would count them as used; never while an import runs, which looks
+  the same (a Web Lock held while one writes; a browser without locks cleans up nothing).
+- **A browser that blocks its storage** (or a tab that holds an old version of it) gets a plain screen with what to try and
+  Reload, not a file picker that cannot work. An error nobody foresaw while a file is taken is always shown.
+- **The ROM page exports the save** whenever there is one: after an update or a cleared import no game is there to do it.
 - **One tab plays at a time** (`one-tab.ts`): two on one save overwrite each other's, and an import in one takes the other's
   files away. The page holds a Web Lock while it lives, which the browser frees when it closes, reloads or crashes.
   Another tab or window shows a plain screen with Play here, which takes the lock whatever the first is doing; the first
@@ -541,6 +561,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   Four's lifts, and the room below then walked them through its open door into the wall for good; three tiles of Hearthome's
   leader room led to Diamond and Pearl's unused rooms. A blocked tile that is no door still fires when pushed, which the DS
   does not do: our own packs' ways out are such tiles, and none of the ROM's can be reached.
+- **A save made in that wall is repaired** (`FieldWorld.enter`): only a player on the one tile behind the far door of one of the
+  four rooms, which nothing else leads to, loads on the floor before the door.
 - **A load puts the player at the saved height**, among the floors there once the map's features stand. Pastoria Gym's
   water is such a floor: the player used to be put on the ground first and came back under it, stuck in its corners.
 - **Trainer sight** runs after frame scripts on idle ticks; map objects collide and see only within two
@@ -841,8 +863,15 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A clear rear plane** (the Distortion World, Spear Pillar's and the League's weathers) keeps the field's pixels as the
   DS blends them: a see-through part over nothing keeps its own colour and alpha over the backdrop, instead of the black
   the buffer was cleared to.
-- **Reduce flashing** caps white overlays at 25 % and eases them; black fades are untouched. It follows
-  reduced motion until chosen.
+- **Reduce flashing** caps white and saturated red overlays at 25 % and eases them. A single fade to black is untouched;
+  in a battle, from the third turn between light and dark within a second of each other, any colour is held at the cap (WCAG's
+  limit is three flashes a second). It follows reduced motion until chosen.
+- **A shader patch must find its text.** three's shaders are changed by replacing lines of theirs, and `replace` leaves the
+  shader as it was when an update renames one. `patch()` throws instead, and one test runs every patch we have.
+- **An effect that comes and goes keeps one material** (footprints, cast shadows): three drops a program with its last
+  material, and the next footprint would compile it again in the middle of a step.
+- **Textures drawn once are drawn again after a lost context** (the lamplight on the ground). What is drawn each frame needs
+  nothing.
 - **Reduce motion** (Options › Device: SYSTEM, ON) asks for what the system's setting does where the system has none or
   the player wants it only here. There is no OFF: a system that asks for less motion is always heard. Code asks
   `reducedMotion()` (render `motion.ts`), the style sheets `:root[data-motion="reduce"]` beside the media query; never
@@ -905,6 +934,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   to half a second while the audio service starts, so the service is started while the game loads (`warmAudioService`):
   a phone-speed start is 0.2 s shorter. Opening the device after the title's first frame instead would freeze the title's
   fade for as long.
+- **The game does not need its sound to start.** Without Web Audio or an AudioWorklet it plays in silence and says so once. A
+  synth that did not load is asked for again at the next key or tap; meanwhile nothing is queued, and the song
+  that should be playing starts when it is there.
+- **Commands wait per handle,** not in one line: an effect does not wait for a song that still loads. What
+  concerns the whole output (volume, stop all) waits for all that came before it. A sequence the synth cannot play
+  stops only its own handle, and is reported; the importer still fails on it.
 
 ## Battles
 
@@ -978,7 +1013,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   once (the card answers between ticks) ignores the keys until the script takes the answer, and the card's buttons
   answer once per card shown.
 - **Layout:** a framed window over the dimmed field on big landscape views, full screen on phones; scene
-  and card composed at the largest whole-pixel scale.
+  and card composed at the largest whole-pixel scale. A screen the battle opens dims the window only: the field is dimmed already.
 - **A battle in its window fades to what comes next** (`Game.afterBattle`): it dissolves only into the field. Before an
   evolution the window alone goes black, and the scene opens in that window; before a blackout the whole view does. On the
   DS the screen stays black there.
@@ -1019,7 +1054,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   none for the rest, which each have a named constant and a test), and a healthbox slides in beside the script after its fixed
   WaitTime while the Pokémon moves; the next line waits for both. "What will X do?" and its card come at once, whatever the text
   speed, the cursor on that battler's last button until another Pokémon comes in. Party rows and entrances show with the battle
-  scene option off too, as on the DS; a hit then follows "X used Y!" at once.
+  scene option off too, as on the DS; a hit then follows "X used Y!" at once. A hit blinks for 17 ticks with no side shake, and
+  a foe trainer who comes back to speak, either of two, comes and goes at 5 px a tick to one place (Task_FlickerBattler, Task_SlideTrainerIn).
 - **A battle opens in the terrain's flash** (`controller/terrain-flash.ts`, decomp SysTask_SetupUI): 28 frames of the place's one
   colour, with the terrain's particles, before either side slides in. "Reduce flashing" caps the whole of it, the plain colour too, or
   it would jump. The message window is black until frame 50, as on the DS. On an upright phone the particles are spread over
@@ -1242,9 +1278,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   system's key repeat never does (menus have the DS's own, `core/src/repeat.ts`: 8 ticks, then every 4, the bag's 3). Space
   and Enter are A on what the app keeps focused under the game's cursor, as the key goes down, and the browser's own
   activation where the player moved the focus. While a direction is held in a menu or a script's list the game runs at
-  normal speed: the repeat counts ticks, and at 8x a tap was several rows. The field's extra tiles are what fast-forward means.
+  normal speed: the repeat counts ticks, and at 8x a tap was several rows. So it does while Y is held on the field and the item
+  wheel has items. The field's extra tiles are what fast-forward means.
 - **Escape is the browser's only on the bare field** (it leaves full screen there); wherever B answers it is B,
-  the title's OPTIONS too.
+  on every screen behind the title too.
 - **A controller reaches everything but, sometimes, the file dialog.** The DOM screens with no game behind them (the
   ROM page, the crash screen) run on `pad-nav.ts`: focus by position, clicks, and they own the pad while they show. A
   browser opens a file dialog only with user activation, which HTML gives to keys, clicks and taps; Chromium also
@@ -1327,6 +1364,19 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   neither. The items that only wireless uses (Pal Pad, Vs. Recorder) are refused in the Bag instead of opening nothing.
 - **The battle party's SUMMARY and CHECK MOVES** open the ordinary summary, read-only, where the DS has a lower-screen
   version of its own: one summary to keep, and it says more. The DS's order of checks decides what SHIFT refuses.
+- **What a screen reader hears is the game's own words,** and no more than the picture tells: HP and conditions once a turn, as
+  the first prompt opens, a foe's HP to the nearest 5 % its bar shows. They stay beside the canvas to read again.
+  The objective is said when it changes, not at every opening of the menu.
+- **Menus are lists of buttons, not `role="menu"`:** that role promises arrow keys the reader handles itself, and takes
+  away the reader's own ways through buttons.
+- **YES/NO boxes take a tap** as scripted menus do (`hitYesNo`, contracts); a tap beside the box does nothing.
+- **Tab is fast-forward until the player goes to a button:** Shift+Tab goes there from the field, and from then on Tab moves the
+  focus, until a direction key or a click gives the keys back. Over an open menu Ctrl and +/- zoom the page, not the field.
+- **A hidden page releases everything held:** its key-up and finger-up go to whatever is in front.
+- **A short phone's start menu shrinks before it scrolls,** and the objective goes when even the smaller step leaves it no
+  room: the rows are what the menu is for.
+- **A picture that did not load leaves the cache,** so the next screen that shows it asks again; the player is told once a
+  visit.
 
 ## OpenSinnoh UI and brand
 
@@ -1846,6 +1896,15 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   `warp` line does, from a mod's `dev.json`; the dev server's pack edits rebuild the game from the current state as a
   save, at the next moment it could be saved, through the same save rules as turning a mod on or off (a refusal keeps
   the old game). `check` shows the mod's own findings by default; the base game's ~900 unreachable labels drowned them.
+- **An edit is checked before it reaches the running game.** The page asks the dev server for `check`'s errors on the mod
+  (under a second with a Platinum base) and keeps the old game when there are any: what `createGame` lets through, such as a
+  missing text, would otherwise stop the game at the next talk. Warnings stay in the terminal.
+- **`check --no-build` reads a mod and runs none of it.** A mod's `scripts/*.ts` run in Node with the user's rights, by
+  design: a modder needs their own helpers and files. Putting Node in a sandbox would be a second product; the game itself
+  is already the safe place for a stranger's mod, so the guide and the help send people there.
+- **What `check` measures of a text** is the box alone: lines in the message font, a name slot at seven of the widest
+  letter, only for texts a script or a Trainer says (other texts have windows of their own). Of Platinum's own
+  7,400 such texts it names about 60, so it warns and never refuses.
 - **The first expansion reuses whole ROM chunks by id.** `packs/fogbound-valley` builds its zone from a ROM chunk
   (no tiles or terrain copied into git) and patches its entrance into a ROM zone's objects. The ROM's unused maps are
   empty placeholders (blank chunks, unused rooms), so the valley borrows a used one (Fullmoon Island's glade) until

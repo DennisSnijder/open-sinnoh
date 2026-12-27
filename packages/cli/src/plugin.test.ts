@@ -41,4 +41,14 @@ describe.each(['configureServer', 'configurePreviewServer'] as const)('opensinno
     // packs.json still reads the folder each time, so pack edits show on reload.
     expect(get('/__opensinnoh/packs.json').statusCode).toBe(500);
   });
+
+  it('says what check finds wrong with the packs asked for, as they are now (the game asks before it takes an edit)', () => {
+    const dir = join(mkdtempSync(join(tmpdir(), 'opensinnoh-plugin-')), 'demo-mod');
+    cpSync(join(import.meta.dirname, '../../../packs/demo-mod'), dir, { recursive: true });
+    const get = middleware(dir, hook);
+    // Pack ids it does not serve (a mod installed in the browser) are not its business.
+    expect(get('/__opensinnoh/check?packs=demo-mod,installed-mod')).toMatchObject({ statusCode: 200, body: '' });
+    writeFileSync(join(dir, 'scripts.ir'), readFileSync(join(dir, 'scripts.ir'), 'utf8').replace('Text_GuideRemix', 'Text_GuideRemicks'));
+    expect(get('/__opensinnoh/check?packs=demo-mod').body).toMatch(/^label fixture:Town_Guide #2 message: unknown texts demo-mod:Text_GuideRemicks$/);
+  });
 });

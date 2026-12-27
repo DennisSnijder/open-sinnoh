@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BUTTONS, DEFAULT_CLOCK, emptyDaycare, loadPacks, nsOf, readPackFolder, type Button, type ClockTime, type Id, type Numbered, type Pokemon } from '@opensinnoh/core';
 import { newMapHistory, newPoketchState, newRoamerState, REGISTRIES, SHARED_NUMBERS, setupPokemon, newFashionCase, newSealCase, newTvState, DRESS_UP_PHOTOS } from '@opensinnoh/contracts';
-import type { AudioHost, BattleLogEntry, BattleRequest, BattleResult, Facing, FieldHost, GameState, InputFrame, Labels, PlayerPosition, Registries, ScriptRunner, StubLog } from '@opensinnoh/contracts';
+import type { AudioHost, BattleLogEntry, BattleRequest, BattleResult, Facing, FieldHost, GameState, InputFrame, Labels, PlayerPosition, Registries, ScriptRunner, ScriptSaves, StubLog } from '@opensinnoh/contracts';
 import { createScriptRunner } from './runner.ts';
 import { TEXT_SPEED } from '@opensinnoh/text';
 
@@ -503,10 +503,11 @@ export class Driver {
     readonly registries: Registries,
     labels: Labels,
     readonly state: GameState,
+    saves?: ScriptSaves,
   ) {
     this.field = new FakeField(state);
     let seed = 7;
-    this.vm = createScriptRunner({ registries, labels, state, field: () => this.field, rng: () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0), textSpeed: () => this.textSpeed, log: this.log, battleLog: (e) => void this.battles.push(e), clock: () => this.clock, audio: this.audio });
+    this.vm = createScriptRunner({ registries, labels, state, field: () => this.field, rng: () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0), textSpeed: () => this.textSpeed, log: this.log, battleLog: (e) => void this.battles.push(e), clock: () => this.clock, audio: this.audio, ...(saves ? { saves } : {}) });
   }
   tick(input: Partial<InputFrame> = {}): void {
     this.vm.step({ held: input.held ?? [], pressed: input.pressed ?? [], touch: input.touch ?? null });

@@ -114,7 +114,14 @@ export class EnhancedPipeline {
     this.grade = new ShaderPass(GRADE_SHADER);
     for (const p of [this.light, this.bloom, this.sun, this.dofH, this.dofV, this.grade]) this.composer.addPass(p);
     this.setConfig(config);
+    renderer.domElement.addEventListener('webglcontextrestored', this.restored);
   }
+
+  /** The browser gave the graphics back, its pictures empty: the lamps' light is one that is kept from frame to frame. */
+  private readonly restored = () => {
+    this.pools?.dispose();
+    this.pools = null;
+  };
 
   setConfig(config: EnhancedConfig): void {
     if (config.camera !== this.config.camera) this.follow = null;
@@ -379,6 +386,7 @@ export class EnhancedPipeline {
   }
 
   dispose(): void {
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.restored);
     this.composer.renderTarget1.dispose();
     this.composer.renderTarget2.dispose();
     this.composer.dispose();

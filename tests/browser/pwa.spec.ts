@@ -90,6 +90,15 @@ test('the install caches the whole build: every file the worker lists, none of t
   expect(cached.sort()).toEqual([...BUILD.urls].sort());
 });
 
+test('the licences open as their own page once the worker runs, not as the game', async ({ page }) => {
+  await skipSetup(page);
+  await page.goto('/?sw');
+  await controlled(page);
+  await page.goto('/third-party-notices.txt');
+  await expect(page.locator('body')).toContainText('three');
+  await expect(page.locator('#main-canvas')).toHaveCount(0);
+});
+
 test('the demo is cached apart, once played: all of its files, for offline play; the ROM page alone caches none', async ({ page }) => {
   await page.goto('/?sw');
   await controlled(page);

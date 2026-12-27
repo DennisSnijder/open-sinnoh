@@ -264,15 +264,9 @@ export function frontierHandlers(): Record<string, FrontierHandler> {
       c.data[0] = id;
       const box = (f.r.ui.yesNo = { cursor: (int(f, a[1]) === MENU_NO ? 1 : 0) as 0 | 1 });
       return f.pause(c, (input) => {
-        const before = box.cursor;
-        let result: number | null = null;
-        if (has(input, 'a')) result = box.cursor === 0 ? MENU_YES : MENU_NO;
-        else if (has(input, 'b')) result = MENU_NO;
-        else if (has(input, 'up')) box.cursor = 0;
-        else if (has(input, 'down')) box.cursor = 1;
-        if (result !== null || box.cursor !== before) f.r.playFieldSe(SE_CONFIRM);
-        if (result === null) return false;
-        f.setVar(c, id, result);
+        const yes = f.r.stepYesNo(box, input);
+        if (yes === null) return false;
+        f.setVar(c, id, yes ? MENU_YES : MENU_NO);
         f.r.ui.yesNo = null;
         return true;
       });
@@ -392,7 +386,7 @@ export function frontierHandlers(): Record<string, FrontierHandler> {
     fr_show_saving_icon: (f) => ((f.r.ui.savingIcon = 0), 'continue'),
     fr_hide_saving_icon: (f) => ((f.r.ui.savingIcon = null), 'continue'),
     // Decomp FrontierScrCmd_72: SaveData_Save (REST); the dest var is unused.
-    fr_cmd_72: (f, c) => (f.r.saves().write(), f.pause(c, savingWait())),
+    fr_cmd_72: (f, c) => f.pause(c, savingWait(f.r.saves().write())),
     // Decomp BattleRecording_New / BattleRecording_Free: the Vs. Recorder's buffer (no battle videos: see fr_cmd_70).
     fr_init_new_battle_recording: () => 'continue',
     fr_free_battle_recording: () => 'continue',

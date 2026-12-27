@@ -4,7 +4,7 @@
  */
 import { DEFAULT_CLOCK, PackError, type Button, type ClockTime } from '@opensinnoh/core';
 import { baseBadgeCount, baseNs, CONTRACTS_VERSION, DEFAULT_DEVICE_OPTIONS, HGSS_PLAYER_SPRITES, PANEL_HEIGHT, PANEL_WIDTH, type DeviceOptions, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
-import { checkSave, IndexedDbSaveStore, loadGamePacks, PackMismatchError, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, type Game, type NewGameOptions, type PackChange, type TextSpeedOption } from '@opensinnoh/game';
+import { checkSave, IndexedDbSaveStore, loadGamePacks, NewerSaveError, PackMismatchError, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, type Game, type NewGameOptions, type PackChange, type TextSpeedOption } from '@opensinnoh/game';
 import { checkNewGame, randomSeed, readNewGame, storeNewGame } from './new-game.ts';
 import { scoped } from './game-scope.ts';
 import { readStored, store } from './device-store.ts';
@@ -25,8 +25,8 @@ import { applyUpdate, canInstall, persistQuietly, promptInstall, updateWaiting }
 import { updateNeeds } from './update-roms.ts';
 import { isChunkError, loadChunk } from './chunk.ts';
 import { packProblem } from './mod-words.ts';
-import { saveImportMessage, saveWriteMessage } from './save-errors.ts';
-import { agreeToLoss, COPY_SLOT, createSaveCopy } from './save-copy.ts';
+import { savedGameMessage, saveWriteMessage } from './save-errors.ts';
+import { agreeToLoss, COPY_SLOTS, createSaveCopy } from './save-copy.ts';
 import { askOver, askRetry } from './save-retry.ts';
 import { setKnownMods } from './mods-on.ts';
 import { beforeTaken } from './one-tab.ts';
@@ -34,7 +34,7 @@ import { setPlaying } from './update-toast.ts';
 import { icon } from '@opensinnoh/ui';
 import { splashDone, splashPhase } from './splash.ts';
 import { FAST_SPEEDS, FastForward, readFastSpeed, storeFastSpeed, type FastSpeed } from './speed.ts';
-import type { PackSource } from './pack-source.ts';
+import { devProblems, type PackSource } from './pack-source.ts';
 import { parseAt, startAtSave } from './dev-start.ts';
 import { AutoQuality, DS_SLOW_MS, qualityOf, readQuality, storedStage, storeQuality } from './auto-quality.ts';
 import { clearsWhenWritten } from './canvas-writes.ts';
@@ -49,11 +49,11 @@ import { CardStrings } from './battle/strings.ts';
 import { mountBattle, type BattleSceneInfo } from './battle/index.ts';
 import { createDevice, OPENSINNOH_OPTIONS } from './ui/options.ts';
 import { savedOptions } from './ui/options-store.ts';
-import { SAVES_DB, SUSPEND_SLOT } from './saved-game.ts';
-import { createSuspend, otherAdventure, suspendOn } from './suspend.ts';
+import { otherAdventure, readPoint, readSave, SAVE_SLOT, SAVES_DB, SUSPEND_SLOT } from './saved-game.ts';
+import { createSuspend, suspendOn } from './suspend.ts';
 import { showTitle, type ContinueInfo } from './title/index.ts';
 import { hasBriefcase, StarterScene } from './starter/index.ts';
-import { createWebAudio, type WebAudio } from './audio.ts';
+import { openAudio, type WebAudio } from './audio.ts';
 import { crash, GraphicsLostError } from './telemetry/crash.ts';
 import { watchGame } from './telemetry/game.ts';
 import { watchPerf } from './telemetry/perf.ts';
@@ -96,9 +96,6 @@ export interface GameOptions {
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-/** The save slot the start menu's SAVE writes (this game's: game-scope.ts). */
-const SAVE_SLOT = 'main';
-/** Its own database: the app's `lantern-nds` database holds the imported packs. */
 /** The longest the loop holds the game for the battle's art before it stops with an error. */
 const HOLD_LIMIT_MS = 5000;
 /** How long the game waits for a lost WebGL context to come back (a browser that restores it does so in a second or two). */
@@ -201,7 +198,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   const saves = new IndexedDbSaveStore(SAVES_DB);
   // The suspend point (suspend.ts): kept when the page hides, outside the title; never in replays.
   const suspendSlot = scoped(SUSPEND_SLOT, source.scope);
-  const copy = createSaveCopy({ store: saves, slot: scoped(COPY_SLOT, source.scope), saveSlot, suspendSlot });
+  const copy = createSaveCopy({ store: saves, slots: COPY_SLOTS.map((slot) => scoped(slot, source.scope)), saveSlot, suspendSlot });
   /** The save as CONTINUE would load it (`checkSave`, migrated) and what its mods lose; throws when it would not load. */
   const fits = (save: unknown) => checkSave(save, session.game.registries, session.game.loadOrder, session.game.labels);
   const loadable = (save: unknown) => fits(save).env;
@@ -217,14 +214,20 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     setTag('mods', mods.length ? 'yes' : 'no');
     setTag('mods.bundled', all.filter((m) => m.source === 'bundled' && mods.includes(m.id)).map((m) => m.id).join(',') || 'none');
   };
+  /** The player's line for their save that did not open; the reason goes to the console, and one that is no mod's or newer version's to the error reports. */
+  const unopened = (e: unknown): string => {
+    const line = savedGameMessage(e, modNames);
+    console.error(`the save did not open: ${(e as Error).message}`);
+    if (!(e instanceof PackMismatchError || e instanceof NewerSaveError)) captureError(e, 'load');
+    return line;
+  };
   /** Whether the title goes on with the save `json`, asked when what mods kept in it would be left out; throws the player's line when these mods cannot take it. */
   const agreed = (json: string) => {
     let change: PackChange;
     try {
       ({ change } = fits(saveFromJson(json)));
     } catch (e) {
-      if (e instanceof PackMismatchError) throw new Error(saveImportMessage(e, modNames), { cause: e });
-      throw e;
+      throw new Error(unopened(e), { cause: e });
     }
     return agreeToLoss({ change, json, packs: session.game.loadOrder.map((p) => `${p.id}@${p.version}`), copy, names: modNames, ask: askOver });
   };
@@ -242,6 +245,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     if (before !== undefined && otherAdventure(before, saveToJson(save))) await saves.put(suspendSlot, save);
     // A save this one does not go on from is kept first; with no room for it the game is saved all the same, and it is said.
     else if (!(await copy.replace(save))) ui!.notice(S.modSaves.savedNoCopy);
+    refreshCopies().catch((e: Error) => console.error(`the earlier saves were not read again: ${e.message}`));
     if (session.game.resetSave() === save) resetKept = true;
     if (asked) void persistQuietly();
   };
@@ -254,11 +258,20 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     write: (save, from) => writeSave(save, from !== 'clear'),
     failed: (message) => (ui ? ui.notice(message) : console.error(message)),
     touch: matchMedia('(pointer: coarse)').matches,
+    // A replay, and the game it is recorded from, saves in the same number of ticks whatever the disk does.
+    waits: () => !opts.replay && !(import.meta.env.DEV && recorder),
   });
   // Replays play as the DS does: the OpenSinnoh additions (some on for players) take the contract default, in memory only.
   if (opts.replay) for (const key of OPENSINNOH_OPTIONS) device.options()[key] = DEFAULT_DEVICE_OPTIONS[key];
+  /** Notices from before the UI is up (no sound, a mod app's sandbox that did not load while the game opened). */
+  const earlyNotices: string[] = [];
+  const tell = (text: string) => (ui ? ui.notice(text) : void earlyNotices.push(text));
   // The synth: the game sends it what to play (output only). The device clock picks day or night music.
-  const audio = createWebAudio(source.assets);
+  const audio = openAudio(source.assets, {
+    silent: (why) => tell(why === 'failed' ? S.game.soundFailed : S.game.soundUnsupported),
+    // The music that is on is sent again.
+    back: () => (session.game.audioOutput = audio),
+  });
   const attachAudio = (s: Session) => {
     audio.bind(s.game.registries, s.game.log);
     s.game.audioOutput = audio;
@@ -268,8 +281,6 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   let startingRecording = false;
   // A recording runs on the replay's frozen clock, set before the reset creates the new state (its startDate).
   const sessionClock = import.meta.env.DEV && opts.clock ? () => (startingRecording || (recorder && !recorder.stopped) ? DEFAULT_CLOCK : opts.clock!()) : opts.clock;
-  /** Mod app notices from before the UI is up (a sandbox that did not load while the game opened). */
-  const earlyNotices: string[] = [];
   const open = async (withMods: readonly string[], seed: number) => {
     const s = await createSession(await source.load(withMods), source.assets, mainCanvas, seed, storedNewGame, device, sessionClock, (app, e, saved) => {
       console.error(`mod Pokétch app ${app.id} is off:`, e);
@@ -408,14 +419,17 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   let fastWas = false;
   /**
    * The loop's speed for this frame: the pad is polled here; holding (not the latch) toasts as it starts. Normal while a
-   * direction is held in a menu or a script's list: its repeat counts ticks, and one press must be one step at any speed.
+   * held button is told from a press by its ticks: a direction in a menu or a script's list repeats, Y on the field opens
+   * the item wheel.
    */
   const loopSpeed = () => {
     pollGamepads(input);
     fastForward.hold('gamepad', gamepadFastForward());
     if (fastForward.active && !fastWas && !fastForward.latched) ui!.toast(S.game.speed(fastForward.fast));
     fastWas = fastForward.active;
-    if (input.steering() && (session.game.app() || session.game.scripts.view().menu)) return 1;
+    const { game } = session;
+    if (input.steering() && (game.app() || game.scripts.view().menu)) return 1;
+    if (input.holds('y') && !game.app() && !game.inBattle() && game.state.registeredWheel?.length && device.options().itemWheel === 0) return 1;
     return fastForward.speed();
   };
 
@@ -715,7 +729,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   let popupScale = 1;
   /** The pixel ratio of the last layout (see `render`). */
   let layoutDpr = 1;
-  /** The quality step changed the field's resolution: the next frame lays out before it draws (a resized canvas is empty). */
+  /** The next frame lays out before it draws (a resized canvas is empty): the quality step changed the field's resolution, or the screen turned. */
   let relayoutNext = false;
   /** The quality step of the visuals now is the field's resolution: the DS look, its RENDER SCALE not set to FULL. */
   const easesField = () => !opts.replay && visuals.style === 'ds' && renderScale === 'auto';
@@ -769,10 +783,12 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     return frontierFrame(overlay, { top: Math.round(r.top * dpr), right: Math.round(r.right * dpr), bottom: Math.round(r.bottom * dpr), left: Math.round(r.left * dpr) }, overlayScale);
   };
   addEventListener('resize', relayout);
-  // Rotation: a browser may report the old size at the change itself (iOS), so lay out again at the next frame too.
+  // Rotation: a browser may report the old size at the change itself (iOS), so lay out again at the next frame too: in the
+  // game before that frame is drawn, as a layout after it would leave its cleared canvases on screen.
   screen.orientation?.addEventListener('change', () => {
     relayout();
-    requestAnimationFrame(relayout);
+    if (titleActive) requestAnimationFrame(relayout);
+    else relayoutNext = true;
   });
   coarse.addEventListener('change', relayout);
   const sawPhysical = () => {
@@ -966,7 +982,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     layout,
     overlayFrame,
     ui,
-    audio,
+    audio: audio as WebAudio,
     zoom: () => ({ setting: zoom, scale: zoomScale }),
     renderScale: () => ({ setting: renderScale, pixelRatio: fieldDpr }),
     loop: loopStats,
@@ -1131,8 +1147,9 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   /**
    * The dev server's pack edits (packages/cli plugin.ts `opensinnoh:packs-changed`): the packs are read again and the
    * game is rebuilt where the player stands, the next time it could be saved (no script, menu or battle). The current
-   * state goes over as a save, so the save rules for mods apply; when it does not fit the edited packs, the old game
-   * goes on and a notice says why. Replays never reload.
+   * state goes over as a save, so the save rules for mods apply; when it does not fit the edited packs, or `opensinnoh
+   * check` finds an error in them (a script that names a text that is not there would stop the game when it runs), the old
+   * game goes on and a notice says why. Replays never reload.
    */
   const changedPacks = new Set<string>();
   let reloading = false;
@@ -1141,10 +1158,14 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     if (titleActive || !session.game.canSave()) return void setTimeout(() => void reloadPacks(), 250);
     reloading = true;
     const names = [...changedPacks].join(', ');
+    // The other mods too: one whose last edit was refused is read again with this one.
+    const read = new Set([...mods, ...changedPacks]);
     changedPacks.clear();
     let fresh: Session | null = null;
     try {
       fresh = await open(mods, randomSeed());
+      const problems = await devProblems([...read]);
+      if (problems) throw new Error(problems);
       // The packs were read while the game ran on: the state goes over once the game can be saved again.
       while (!session.game.canSave()) await new Promise((r) => setTimeout(r, 100));
       holdForReload = true;
@@ -1169,7 +1190,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     void reloadPacks();
   };
   if (import.meta.hot && !opts.replay) import.meta.hot.on('opensinnoh:packs-changed', (data: { pack: string }) => packsChanged(data.pack));
-  const { actions: dataActions, refresh: refreshData } = createDataActions({
+  const { actions: dataActions, refresh: refreshData, refreshCopies } = createDataActions({
     source,
     saves,
     saveSlot,
@@ -1178,7 +1199,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     openAgain,
     imported: opts.imported,
     demo: opts.demo,
-    stored: async () => [await saves.get(saveSlot), titleActive ? await saves.get(suspendSlot) : undefined].filter((json) => json !== undefined),
+    stored: async () => [await saves.get(saveSlot), titleActive ? await readPoint(saves, suspendSlot) : undefined].filter((json) => json !== undefined),
     session: () => session,
     mods: () => mods,
     atTitle: () => titleActive,
@@ -1266,18 +1287,18 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         // An early save has no list of species seen yet (Continue migrates it).
         const s = (saveFromJson(saved) as { state?: Partial<GameState> } | null)?.state;
         if (typeof s?.names?.player !== 'string' || (s.gender !== 'male' && s.gender !== 'female') || typeof s.tick !== 'number' || !Array.isArray(s.badges) || typeof s.pokedex?.obtained !== 'boolean')
-          throw new Error('it has no player data');
+          throw new SaveError('it has no player data');
         // MYSTERY GIFT edits the real save (never the suspend point), so it shows by that save's state.
         saveOptions = savedOptions(s.options);
         save = { player: s.names.player, gender: s.gender, ticks: s.tick, badges: baseBadgeCount(s.badges, session.game.registries), pokedex: s.pokedex.obtained ? ((s.pokedex.seen as readonly unknown[] | undefined)?.length ?? 0) : null, mysteryGift: s.mysteryGift?.unlocked === true && real !== undefined && saved === real };
       } catch (e) {
-        saveProblem = S.game.saveUnreadable((e as Error).message);
+        saveProblem = unopened(e);
       }
       // A new game's suspend point over an older adventure's save: the card shows the new one, the line says where the other is.
       if (save && real !== undefined && otherAdventure(saved, real)) {
         const name = (JSON.parse(real) as { state: { names?: { player?: unknown } } }).state.names?.player;
         if (typeof name === 'string') titleNote = S.title.unsavedAdventure(name);
-      }
+      } else if (save && real !== undefined && readSave(saved)!.ticks < (readSave(real)?.ticks ?? 0)) titleNote = S.title.laterPlay;
     }
     const ahead = await copy.ahead(saved);
     if (ahead !== null) titleNote ||= S.modSaves.waits(ahead);
@@ -1312,7 +1333,12 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         if (!(await agreed(json))) throw new Stayed(S.modSaves.stayed);
         const env = loadable(saveFromJson(json));
         // The screen edits `env.state`: checked again before it replaces the save.
-        return { state: env.state, write: async () => void (await copy.replace(loadable({ ...env, savedAt: new Date().toISOString() }))) };
+        return { state: env.state, write: () => copy.replace(loadable({ ...env, savedAt: new Date().toISOString() })).then(
+            () => {},
+            (e: Error) => {
+              throw new Error(saveWriteMessage(e), { cause: e });
+            },
+          ) };
       },
       today: () => session.game.clock().date,
       newGame: async (form) => {
