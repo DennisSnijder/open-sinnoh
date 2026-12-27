@@ -164,7 +164,8 @@ the details.
 
 **Chain anchors.** The save each replay starts from is kept under `.opensinnoh-cache/story`, by the text of the replays
 before it, the seed, the ROM and `IMPORTER_VERSION` (`tests/integration/anchor-key.ts`). It outlives engine changes: the
-replay before it plays in the same run and must still pass, and if its end moved it replaces the save. With the same
+replay before it plays in the same run and must still pass. If its end moved, it replaces the save and the run fails: run
+the tests again, so the next replay is played from the new save. With the same
 engine its end must equal the stored save. Only a new save schema, pack version or replay text plays the way there
 again. The soak plays the whole chain from a new game and checks the saves against it, so an anchor cannot hide
 nondeterminism or a gap in the save. Browser specs load anchors through `tests/browser/story-seed.ts`.

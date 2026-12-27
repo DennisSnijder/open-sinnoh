@@ -1975,7 +1975,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   result), so they moved to `pnpm test:soak`. The fixture replays still run twice in the gate, and lint refuses
   `Math.random` and the machine's clock in the game's packages. `docs/testing.md` lists what each run plays.
 - **Story anchors outlive engine changes.** Keyed by the engine's sources, every engine change replayed the whole
-  story before the first test. Each replay's own end now checks and renews the next one's start.
+  story before the first test. Each replay's own end now checks and renews the next one's start;
+  a renewed one asks for a second run.
 - **Each test once per gate.** `pnpm check` runs what needs no ROM, `pnpm test:rom` only the files that read one.
 - **An import is tested once per importer.** What a test measures on a whole import (every land chunk, every sprite's size) is
   kept beside the import cache (`keptImport`), keyed by the ROM, the importer's sources and the test's own file.
