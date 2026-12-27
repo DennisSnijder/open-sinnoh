@@ -77,6 +77,7 @@ const stateV4Fields = {
 export const GAME_STATE_V4_SCHEMA: Schema = obj(stateV4Fields);
 
 const stats = (max: number) => obj(Object.fromEntries(STATS.map((s) => [s, int(0, max)])));
+const statusSchema = lit('none', 'sleep', 'poison', 'toxic', 'burn', 'freeze', 'paralysis');
 const pokemonV5Fields: Record<string, Schema> = {
     species: ref('species'),
     form: int(0, 63),
@@ -97,7 +98,7 @@ const pokemonV5Fields: Record<string, Schema> = {
     heldItem: nullable(ref('items')),
     stats: stats(0xffff),
     hp: int(0, 0xffff),
-    status: lit('none', 'sleep', 'poison', 'toxic', 'burn', 'freeze', 'paralysis'),
+    status: statusSchema,
     friendship: int(0, 255),
     pokerus: int(0, 255),
     ball: ref('items'),
@@ -116,10 +117,9 @@ const RIBBONS = 80;
  * core `Pokemon` (contracts 0.20: markings and ribbons; 0.28: the fateful-encounter bit, written by v17 and
  * never present before it). Moves, PP and PP Ups are parallel; caught ⊆ seen is not checked (data, not structure).
  */
-const pokemonV11Fields: Record<string, Schema> = { ...pokemonV5Fields, language: opt(lit(1, 2, 3, 4, 5, 7, 8)), markings: int(0, 63), ribbons: arr(int(0, RIBBONS - 1)), fatefulEncounter: opt(bool) };
+const pokemonV11Fields: Record<string, Schema> = { ...pokemonV5Fields, language: opt(lit(1, 2, 3, 4, 5, 7, 8)), markings: int(0, 63), ribbons: arr(int(0, RIBBONS - 1)), fatefulEncounter: opt(lit(true)) };
 const pokemonV11Check = (v: Record<string, unknown>) => {
   const ribbons = v.ribbons as number[];
-  if (v.fatefulEncounter === false) return 'fatefulEncounter is true or absent';
   return pokemonCheck(v) ?? (ribbons.some((r, i) => i > 0 && r <= ribbons[i - 1]!) ? 'ribbons must be ascending and unique' : undefined);
 };
 /** core `Pokemon` of schemas v11–v18 (no condition). Only read to migrate. */
@@ -355,7 +355,7 @@ const stateV14Fields: Record<string, Schema> = { ...stateV13Fields, schemaVersio
 export const GAME_STATE_V14_SCHEMA: Schema = obj(stateV14Fields, stateV7Check);
 
 /** contracts `RoamerState` (v15; decomp SpecialEncounter roamers, roamerRouteIndexes, recentRoutes; RI_MAX = 29 routes). */
-const roamerSlot = nullable(obj({ species: ref('species'), level: int(1, 100), pid: int(0, 0xffffffff), ivs: stats(31), hp: int(0, 0xffff), status: pokemonV5Fields.status! }));
+const roamerSlot = nullable(obj({ species: ref('species'), level: int(1, 100), pid: int(0, 0xffffffff), ivs: stats(31), hp: int(0, 0xffff), status: statusSchema }));
 const roamerSchema: Schema = obj(
   {
     slots: arr(roamerSlot),
@@ -495,7 +495,6 @@ const hallSchema: Schema = obj(
 );
 
 /** contracts `CastleState` (0.39.0): decomp BattleCastleSave, BattleCastlePersistentSave, the castle's stats. */
-const statusSchema = str(/^(none|sleep|poison|toxic|burn|freeze|paralysis)$/);
 const castleSchema: Schema = obj(
   {
     active: arr(bool),
