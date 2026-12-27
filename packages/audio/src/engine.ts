@@ -147,9 +147,6 @@ interface Track {
   noteWait: boolean;
   cmp: boolean;
   channels: Set<Channel>;
-  /** NNS_SndPlayerSetTrackPitch / Pan. */
-  extPitch: number;
-  extPan: number;
 }
 
 interface Player {
@@ -167,6 +164,9 @@ interface Player {
   vars: Int16Array;
   paused: boolean;
   initialVolume: number;
+  /** NNS_SndPlayerSetTrackPitch / Pan, over every track: the DS has them all before the sequence opens them (0xFE). */
+  extPitch: number;
+  extPan: number;
   fade: { from: number; to: number; ticks: number; elapsed: number };
   stopAfterFade: boolean;
   /** Sequence ticks run (NNS_SndPlayerGetTick). */
@@ -201,8 +201,6 @@ function newTrack(data: Uint8Array, pc: number): Track {
     noteWait: true,
     cmp: true,
     channels: new Set(),
-    extPitch: 0,
-    extPan: 0,
   };
 }
 
@@ -263,6 +261,8 @@ export class SoundEngine {
       vars: new Int16Array(16).fill(-1),
       paused: false,
       initialVolume: 127,
+      extPitch: 0,
+      extPan: 0,
       fade: { from: 127, to: 127, ticks: 0, elapsed: 0 },
       stopAfterFade: false,
       tickCounter: 0,
@@ -313,12 +313,12 @@ export class SoundEngine {
 
   setPitch(handle: string, pitch: number): void {
     const p = this.players.get(handle);
-    if (p) for (const t of p.tracks) if (t) t.extPitch = pitch;
+    if (p) p.extPitch = pitch;
   }
 
   setPan(handle: string, pan: number): void {
     const p = this.players.get(handle);
-    if (p) for (const t of p.tracks) if (t) t.extPan = pan;
+    if (p) p.extPan = pan;
   }
 
   playing(handle: string): boolean {
@@ -709,8 +709,8 @@ export class SoundEngine {
   private updateTrackChannels(p: Player, t: Track): void {
     const volume =
       decibelSquare(t.volume) + decibelSquare(t.expression) + decibelSquare(p.volume) + decibelSquare(p.initialVolume) + decibelSquare(this.playerVolumes.get(p.data.player) ?? 127) + decibelSquare(Math.round(this.fadeVolume(p)));
-    const pitch = ((t.pitchBend * t.bendRange) >> 1) + t.extPitch;
-    const pan = t.pan + t.extPan;
+    const pitch = ((t.pitchBend * t.bendRange) >> 1) + p.extPitch;
+    const pan = t.pan + p.extPan;
     for (const ch of t.channels) {
       ch.userVolume = volume;
       ch.userPitch = pitch;

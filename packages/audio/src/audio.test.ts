@@ -204,6 +204,34 @@ describe('synth', () => {
     expect(crossings / 0.25).toBeLessThan(444);
   });
 
+  it('pan and pitch sent right after the start reach the tracks the sequence opens later', () => {
+    // Two tracks, A4 on both: the second opens on the first tick, after the game's pan and pitch have come.
+    const seq = new Seq().allocateTracks(3).openTrack(1, 't1').noteWait(false).note(69, 127, 0).wait(200).end().label('t1').noteWait(false).note(69, 127, 0).wait(200).end().build();
+    const rate = 48000;
+    const play = (send: (e: SoundEngine) => void) => {
+      const engine = new SoundEngine(source({ s: seq }, [[square(3)]]), rate);
+      engine.start('h', 's');
+      send(engine);
+      const [l, r] = [new Float32Array(rate / 2), new Float32Array(rate / 2)];
+      engine.render(l, r);
+      return { l, r };
+    };
+    const power = (x: Float32Array) => x.reduce((n, v) => n + v * v, 0) / x.length;
+    const left = play((e) => e.setPan('h', -128));
+    expect(power(left.l)).toBeGreaterThan(0.001);
+    expect(power(left.r)).toBe(0);
+    const right = play((e) => e.setPan('h', 127));
+    expect(power(right.r)).toBeGreaterThan(0.001);
+    expect(power(right.l)).toBe(0);
+    // An octave up (12 semitones of 64) on both tracks: the same wave as the sequence's notes 12 keys higher.
+    const crossings = ({ l }: { l: Float32Array }) => l.reduce((n, v, i) => n + (i > rate / 4 && l[i - 1]! < 0 && v >= 0 ? 1 : 0), 0) * 4;
+    expect(crossings(play(() => {}))).toBeCloseTo(440, -1);
+    const up = play((e) => e.setPitch('h', 12 * 64));
+    expect(crossings(up)).toBeCloseTo(880, -1);
+    // Both at one pitch: the sum keeps the loudness of the plain one (two pitches would beat).
+    expect(power(up.l)).toBeCloseTo(power(play(() => {}).l), 2);
+  });
+
   it('a PCM wave plays at its rate at the base key and an octave up 12 keys higher', () => {
     const wave = (rate: number): Wave => {
       const samples = new Int16Array(64).map((_, i) => (i < 32 ? 16000 : -16000));
