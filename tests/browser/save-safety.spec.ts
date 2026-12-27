@@ -270,12 +270,10 @@ test('a full disk at the start: the game opens, and CONTINUE goes on from the pl
   expect(await page.evaluate(() => localStorage.getItem('opensinnoh:suspend-left:suspend'))).not.toBeNull();
 });
 
-test('a save that does not open: the title says that it has not been changed and what to do', async ({ page }, info) => {
-  test.setTimeout(120_000);
-  await toField(page);
-  await saveGame(page);
-  await page.evaluate(
-    () =>
+/** Damages the stored save: `state[field]` is no longer what it was. */
+const damageSave = (page: Page, field: 'party' | 'names') =>
+  page.evaluate(
+    (field) =>
       new Promise<void>((resolve) => {
         const open = indexedDB.open('lantern-nds-saves');
         open.onsuccess = () => {
@@ -284,25 +282,35 @@ test('a save that does not open: the title says that it has not been changed and
           const get = store.get('main');
           get.onsuccess = () => {
             const env = JSON.parse(get.result as string);
-            env.state.party = 'gone';
-            store.clear();
+            env.state[field] = 'gone';
             store.put(JSON.stringify(env), 'main');
           };
           tx.oncomplete = () => (open.result.close(), resolve());
         };
       }),
+    field,
   );
-  const damaged = await slot(page, 'main');
-  // Leaving writes this page's own place: without it, CONTINUE is the save.
-  await page.addInitScript(() => localStorage.removeItem('opensinnoh:suspend-left:suspend'));
-  await toMenu(page);
+
+test('a save that does not open: it has not been changed and what to do, at the title or at CONTINUE', async ({ page }, info) => {
+  test.setTimeout(120_000);
+  // Leaving the page would keep its place, which still opens: without it, CONTINUE is the save.
+  await page.addInitScript(() => localStorage.setItem('lantern-nds:suspend', 'off'));
+  await toField(page);
+  await saveGame(page);
   const status = page.locator('.tm-status');
-  await expect(status).toContainText('Your save could not be opened. It has not been changed.');
-  await expect(status).not.toContainText('state.party');
-  const box = (await status.boundingBox())!;
-  expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
-  await page.screenshot({ path: `test-artifacts/save-safety/unreadable-${info.project.name}.png` });
-  expect(await slot(page, 'main')).toBe(damaged);
+  // What the title's card shows is whole, the rest is not: CONTINUE finds it. Then the card's own data: the title does.
+  for (const field of ['party', 'names'] as const) {
+    await damageSave(page, field);
+    const damaged = await slot(page, 'main');
+    await toMenu(page);
+    if (field === 'party') await page.locator('.tm-continue').click();
+    await expect(status, field).toContainText('Your save could not be opened. It has not been changed.');
+    await expect(status, field).not.toContainText('state.');
+    const box = (await status.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+    await page.screenshot({ path: `test-artifacts/save-safety/unreadable-${field}-${info.project.name}.png` });
+    expect(await slot(page, 'main'), field).toBe(damaged);
+  }
 });
 
 test('a save that would not load again is refused, reported, and the last one stays', async ({ page }, info) => {

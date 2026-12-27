@@ -1,7 +1,8 @@
 /**
  * The camera of every shop (decomp overlay007/shop_menu.c, SHOP_STATE_INIT_CAMERA to MOVE_CAMERA_BACK): after BUY the field's
  * camera slides right, 8 units a tick, so the counter stays beside the list, which opens once it is there; leaving the list
- * slides it back before the shop goes on. Input waits meanwhile. SELL (the bag) moves nothing.
+ * slides it back before the shop goes on. No window stands meanwhile (Shop_InitCamera closes the menu), and input waits.
+ * SELL (the bag) moves nothing.
  */
 import type { MartView } from '@opensinnoh/contracts';
 import type { MenuContext } from './context.ts';
@@ -20,7 +21,7 @@ export function withShopCamera(ctx: MenuContext, shop: Screen): Screen {
   return {
     view() {
       const v = shop.view() as MartView;
-      return slide.length ? { ...v, mode: 'exit', message: null, rows: [], item: null } : v;
+      return slide.length ? { ...v, mode: 'exit', menu: [], message: null, rows: [], item: null } : v;
     },
     tick() {
       const x = slide.shift();
