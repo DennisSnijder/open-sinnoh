@@ -472,6 +472,7 @@ export function createGame(options: GameOptions): Game {
   const ns = nsOf(record.id);
   const log = options.log ?? new CountingStubLog();
   const modApps = new ModApps([...registries.poketchApps.values()], options.modFiles, options.modSandbox, options.modAppFailed ?? ((app, e) => console.error(`mod Pokétch app ${app.id} is off: ${e.message}`)), options.modClock);
+  // eslint-disable-next-line no-restricted-syntax -- a save's `savedAt`: the machine's clock, which the game never reads.
   const now = options.now ?? (() => new Date().toISOString());
   const input = new InputState();
   let seed = options.seed;
