@@ -99,6 +99,7 @@ names below are relative to `tests/browser/`; `*` is a filename wildcard.
 
 - `packages/app/src/debug/`: `debug.spec.ts` (the panel mounts only with `?debug=1`).
 - `site/` (the landing page; it does not ship in the app): `site.spec.ts`.
+- `tools/film/` (`pnpm film`): `film.spec.ts`.
 
 The title, starter, battle, telemetry and audio code is not mapped: every ROM spec that loads a save goes
 through the title, and story and system specs play battles, so those changes run the full suite.
