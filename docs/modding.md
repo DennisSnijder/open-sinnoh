@@ -99,7 +99,8 @@ pnpm 10, `pnpm install`) and your Platinum ROM. All commands run from the checko
    serves `my-mod`, its copy is the one listed and played.
 
 No ROM at hand? `pnpm opensinnoh new my-mod --base fixture` makes the same mod on the fixture game. The person then
-stands beside the door you come out of in the fixture town, and everything above works the same, the import aside.
+stands beside the door you come out of in the fixture town, and steps 2 to 5 work the same. Its `.zip` can only be
+installed on the fixture game, not on Platinum.
 
 ## The mod folder
 
@@ -917,6 +918,7 @@ What a player can install. `opensinnoh check` and `pack` apply the same limits f
 | A picture (a record's PNG, a model's texture) | a PNG (a model's may be a JPEG) of at most 4096×4096 pixels that decodes |
 | A model | glTF 2.0 as `.gltf` with its JSON. Its buffers and textures are files of the mod or `data:` URIs, never web addresses, and as long as the model says |
 | `data.json`, `patches.json` and a model's JSON | lists and objects nested at most 64 deep |
+| A patch | 10,000 operations, and a record that something is copied into holds at most 2,000,000 values and characters together |
 | Pokétch apps | 16 in a mod; what one may use is in [Pokétch apps](#pokétch-apps-and-camera-regions) |
 
 Only pictures and models that a record or a model names are looked at: a screenshot in your folder may be any size (and

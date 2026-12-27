@@ -42,6 +42,7 @@ top of each file says what it takes. The mod commands (`pnpm opensinnoh …`) ar
 
 | Tool | What it does |
 |---|---|
+| `local-server.ts` | The HTTP server `session.ts` answers on: this machine's command line only |
 | `session.ts` | Keeps a game open so that a story replay is written leg by leg |
 | `explore.ts` | Plays a replay once and says where it ended |
 | `map.ts`, `path.ts` | Print a zone's tiles as text; find the walk to a tile, as replay lines |
