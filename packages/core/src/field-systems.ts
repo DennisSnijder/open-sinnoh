@@ -45,7 +45,7 @@ export interface FieldSystemRegistries {
   vars: ReadonlyMap<Id, { id: Id; sourceIndex?: number; initial: number }>;
   flags: ReadonlyMap<Id, { id: Id; sourceIndex?: number; initial: boolean }>;
   items: ReadonlyMap<Id, { id: Id; fieldUse: number }>;
-  zones: ReadonlyMap<Id, { matrix: Id }>;
+  zones: ReadonlyMap<Id, { matrix: Id; mapType?: string }>;
   matrices: ReadonlyMap<Id, { id: Id; sourceIndex?: number }>;
   trainers: ReadonlyMap<Id, { id: Id; sourceIndex?: number; rematches?: (Id | null)[] }>;
   newGame: ReadonlyMap<Id, { id: Id }>;
@@ -163,6 +163,19 @@ export function onMainMatrix(reg: Pick<FieldSystemRegistries, 'zones' | 'matrice
   const matrix = reg.matrices.get(z.matrix);
   if (!matrix) throw new Error(`field systems: unknown matrix ${z.matrix}`);
   return matrix === bySource(reg.matrices, 0, baseOf(reg));
+}
+
+const OUTDOOR_MAPS = ['town', 'city', 'route', 'outdoors'];
+/**
+ * MapHeader_IsOnMainMatrix for the way back out of a cave (Field_TrySetMapConnection), in every game: matrix 0 of the
+ * zone's own. A mod's matrix has no number; its zone counts by its map type (MapHeader_IsOutdoors, and a route).
+ */
+export function isOverworld(reg: Pick<FieldSystemRegistries, 'zones' | 'matrices'>, zone: Id): boolean {
+  const z = reg.zones.get(zone);
+  if (!z) throw new Error(`field systems: unknown zone ${zone}`);
+  const matrix = reg.matrices.get(z.matrix);
+  if (!matrix) throw new Error(`field systems: unknown matrix ${z.matrix}`);
+  return matrix.sourceIndex === undefined ? OUTDOOR_MAPS.includes(z.mapType ?? '') : matrix.sourceIndex === 0;
 }
 
 /** FieldMapChange_UpdateGameData / UpdateGameDataDistortionWorld reset the active timer, not the battery. */

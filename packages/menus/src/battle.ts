@@ -81,7 +81,7 @@ export function battleBagScreen(ctx: MenuContext, req: BagRequest): Screen {
     if (rec.battlePocket & BATTLE_ITEMS) {
       return req.noEffect.includes(rec.id) ? dialog.say(ctx.text.print('battleBagNoUse')) : done;
     }
-    return { push: battlePartyScreen(ctx, { app: 'party-select', mode: 'battle', party: req.party, active: req.active, forced: false }, rec) };
+    return { push: battlePartyScreen(ctx, { app: 'party-select', mode: 'battle', party: req.party, active: req.active, forced: false }, rec, req.conditions) };
   };
   return {
     view(): BagView {
@@ -168,7 +168,7 @@ export function lessonBagScreen(ctx: MenuContext, req: BagRequest): Screen {
  * The battle party: a Pokémon's menu, SHIFT sending it in (`party-select`), or with `medicine` choose who gets it ("Use on
  * which Pokémon?"; B goes back to the bag).
  */
-export function battlePartyScreen(ctx: MenuContext, req: PartyRequest, medicine?: Item): Screen {
+export function battlePartyScreen(ctx: MenuContext, req: PartyRequest, medicine?: Item, conditions: BagRequest['conditions'] = []): Screen {
   let cursor = Math.min(req.active, req.party.length - 1);
   const dialog = menuDialog(ctx, { anyTap: true });
   /** The menu of the Pokémon picked (TASK_STATE_SELECT_POKEMON_SCREEN), its cursor. */
@@ -190,7 +190,7 @@ export function battlePartyScreen(ctx: MenuContext, req: PartyRequest, medicine?
         moves = { slot, cursor: 0 };
         return;
       }
-      if (!use || !medicineEffect(dexOf(ctx.registries), mon, use)) return refuse();
+      if (!use || !medicineEffect(dexOf(ctx.registries), mon, use, undefined, conditions.find((c) => c.slot === slot)?.has)) return refuse();
       return { close: { app: 'bag-select', item: medicine.id, target: slot } };
     }
     picked = { slot, cursor: 0 };

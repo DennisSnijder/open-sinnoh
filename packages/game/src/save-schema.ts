@@ -17,7 +17,7 @@ const objectStateV1 = {
 const objectState = {
   ...objectStateV1,
   zone: ref('zones'),
-  wander: opt(obj({ originX: int(), originZ: int(), rng: prng })),
+  wander: opt(obj({ originX: int(), originZ: int(), rng: prng, returning: opt(lit(true)), loop: opt(int(0, 3)) })),
   cloneOf: opt(ref('zones')),
   passThrough: opt(bool),
 };
@@ -209,7 +209,7 @@ const stateV7Check = (v: Record<string, unknown>) =>
 export const GAME_STATE_V7_SCHEMA: Schema = obj(stateV7Fields, stateV7Check);
 
 /** core `ClockTime`. */
-const clockTime: Schema = obj({ date, hour: int(0, 23), minute: int(0, 59), second: int(0, 59) }, (v) => (isDate(v.date as string) ? undefined : 'not a calendar date'));
+const clockTime: Schema = obj({ date, hour: int(0, 23), minute: int(0, 59), second: int(0, 59), utc: opt(int()) }, (v) => (isDate(v.date as string) ? undefined : 'not a calendar date'));
 
 const stateV8Fields: Record<string, Schema> = { ...stateV7Fields, schemaVersion: lit(8), gameTime: obj({ now: clockTime, penaltyMinutes: int(0, 24 * 60), dailyRandom: opt(int(0, 0xffffffff)), marshDaily: opt(int(0, 0xffffffff)), swarmDaily: opt(int(0, 0xffffffff)) }) };
 

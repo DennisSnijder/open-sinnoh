@@ -14,6 +14,7 @@
  */
 import { baseNs, DISTRIBUTION_EVENT_MAGIC, DISTRIBUTION_EVENT_VAR, itemCount, newGameRecord, takeItem, type AppHost, type GameState, type Item, type Registries, type ScriptRunner, type StubLog, type World } from '@opensinnoh/contracts';
 import { bySource, hasNumber, onMainMatrix, type Id } from '@opensinnoh/core';
+import { exitLocation } from './field-moves.ts';
 import { battlePoints, facingSoil, totalAccessories, totalBackdrops, totalSeals } from '@opensinnoh/services';
 import type { SoundSystem } from './sound.ts';
 
@@ -96,7 +97,7 @@ export function fieldItemCheck(d: Pick<FieldItemDeps, 'registries' | 'state' | '
       if (s.hasPartner) return 'partner';
       const zone = d.registries.zones.get(s.player.zone);
       if (!zone) throw new Error(`field item ${item}: unknown zone ${s.player.zone}`);
-      return zone.mapType === 'cave' && zone.flags.escapeRope ? null : 'generic';
+      return zone.mapType === 'cave' && zone.flags.escapeRope && exitLocation(s) ? null : 'generic';
     }
     case USE.azureFlute: {
       // Decomp CanUseAzureFlute: the game completed, the Arceus distribution, the National Pokédex, Spear Pillar.
@@ -165,7 +166,7 @@ export function useFieldItem(d: FieldItemDeps, item: Id): void {
   }
   if (use >= USE.oldRod && use <= USE.superRod) return d.world.fish((use - USE.oldRod) as 0 | 1 | 2);
   if (use === USE.escapeRope) {
-    const exit = d.state.escapeLocation;
+    const exit = exitLocation(d.state);
     if (!exit) throw new Error('Escape Rope: no exit location recorded');
     if (!takeItem(d.state, item, 1)) throw new Error(`Escape Rope: missing ${item} in bag`);
     // UseEscapeRopeFromMenu: FieldWarp_EscapeRopeFadeOut.

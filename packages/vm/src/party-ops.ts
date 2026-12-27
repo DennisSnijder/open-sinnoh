@@ -46,12 +46,7 @@ export function partyHandlers(r: Runner): Record<string, Handler> {
   };
   const species = (n: number) => r.source('species', n)!;
   const item = (n: number) => r.itemRecord(n).id;
-  const native = (registry: 'species' | 'moves' | 'types' | 'items', id: Id | null) => {
-    if (!id) return 0;
-    const rec = r.registries[registry].get(id);
-    if (rec?.sourceIndex === undefined) throw new Error(`${registry} ${id} has no sourceIndex`);
-    return rec.sourceIndex;
-  };
+  const native = (registry: 'species' | 'moves' | 'types' | 'items', id: Id | null) => (id ? r.numberOf(registry, id) : 0);
   const alive = (m: Pokemon) => !m.isEgg && m.hp > 0;
   const regional = (s: Id) => r.registries.species.get(s)?.regionalDex !== undefined;
   const money = (delta: number) => (r.state.money = Math.max(0, Math.min(MONEY_MAX, r.state.money + delta)));

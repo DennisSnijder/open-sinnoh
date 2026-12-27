@@ -74,7 +74,7 @@ import {
 import { countBattle, elapseBerryMinutes, newBerryPatches, recordBattle, shayminClockRevert, shayminToLand, tarnishBadges } from '@opensinnoh/services';
 import { repelPrompt } from './repel-prompt.ts';
 import { followerTalk } from './follower-talk.ts';
-import { digDestination, fieldMoveError, fieldMoveStart, flyDestination, isTaskMove, systemFlag, teleportDestination, usableFieldMoves } from './field-moves.ts';
+import { exitLocation, fieldMoveError, fieldMoveStart, flyDestination, isTaskMove, systemFlag, teleportDestination, usableFieldMoves } from './field-moves.ts';
 import { applyButtonMode, InputState } from './input.ts';
 import { fieldItemCheck, unregisterGoneItems, useFieldItem, useRegisteredItem, type FieldItemDeps } from './field-items.ts';
 import { MapPopupState } from './map-popup.ts';
@@ -807,7 +807,7 @@ export function createGame(options: GameOptions): Game {
       world.fly(slot, dest);
     } else if (move.endsWith(':MOVE_DIG')) {
       journalEvent(registries, state, JOURNAL_EVENT.dig, mapOf(state.player.zone));
-      world.teleport(slot, digDestination(state), 'dig');
+      world.teleport(slot, exitLocation(state)!, 'dig');
     } else {
       const dest = teleportDestination(registries, state);
       journalEvent(registries, state, JOURNAL_EVENT.teleport, mapOf(dest.zone));

@@ -3,7 +3,7 @@
  * next to the VM. The start menu and script ops open them; the app draws their `AppView` and nothing
  * else, so a replay runs the same headless and in the browser.
  */
-import type { Bag, ClockTime, Gender, Id, Pokemon } from '@opensinnoh/core';
+import type { Bag, BattleCondition, ClockTime, Gender, Id, Pokemon } from '@opensinnoh/core';
 import type { AudioHost } from './audio.ts';
 import type { AnimParticle, PokemonEntranceView } from './battle.ts';
 import type { AssetRef, TownMap } from './records.ts';
@@ -169,8 +169,9 @@ export type AppRequest =
    * (decomp BattleBag_Text_CantUseBallTwoPokemon).
    * 0.84.0: `lesson`, the catching tutorial's bag (decomp BattleBagTask_CatchTutorial): it takes no input, a hand
    * (`BagView.hand`) presses the Poké Balls' pocket, the first ball and USE.
+   * 0.116.0: `conditions`, the party slots in battle that are confused or infatuated, which a Full Heal or a flute cures.
    */
-  | { app: 'bag-select'; mode: 'battle'; party: Pokemon[]; active: number; bag: Bag; noRoomForBall: boolean; noEffect: Id[]; twoWild?: boolean; lesson?: true }
+  | { app: 'bag-select'; mode: 'battle'; party: Pokemon[]; active: number; bag: Bag; noRoomForBall: boolean; noEffect: Id[]; twoWild?: boolean; lesson?: true; conditions?: { slot: number; has: BattleCondition[] }[] }
   /**
    * 0.12.0. The battle party (decomp battle_party.c): pick a Pokémon to send in. Refused: the one in battle,
    * a fainted one, an Egg. `forced` (after a faint): no cancel.

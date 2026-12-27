@@ -77,8 +77,49 @@ describe('walk loops 21–44 (decomp sub_02064EEC, sub_020651A4)', () => {
     expect(obj(g, 20)).toMatchObject({ x: 45, z: 20 });
   });
 
+  it('a loaded patrol goes on along its leg (MapObject_Save keeps it), one of an older save goes home by its route', () => {
+    // N, W, S, E: the leg cannot be told from the position alone.
+    const regs = withObjects([{ movementType: 37, range: { x: 3, z: 3 } }]);
+    const g = route(regs);
+    const whole = path(g, 20, 12 * 8);
+    for (let steps = 1; steps < 12; steps++) {
+      const at = route(regs);
+      while (path(at, 20, 0)[0] !== whole[steps]) at.tick();
+      for (let i = 0; i < 8; i++) at.tick();
+      const state = structuredClone(at.state);
+      const next = setup(state, { regs, entry: 'load' });
+      const on = path(next, 20, 3 * 8);
+      const from = whole.indexOf(on[0]!);
+      expect([...whole, ...whole.slice(1)].slice(from, from + on.length), `leg after step ${steps}`).toEqual(on);
+      // Without the leg: every tile it takes is one of its route's, and it comes home.
+      const old = structuredClone(at.state);
+      delete old.objects.find((o) => o.localId === 20)!.wander!.loop;
+      const home = path(setup(old, { regs, entry: 'load' }), 20, 12 * 8);
+      expect(home.every((t) => whole.includes(t))).toBe(true);
+      expect(home).toContain('44,20');
+    }
+  });
+
+  it('back and forth keeps its way back over a load', () => {
+    const regs = withObjects([{ movementType: 20, facing: 'right', range: { x: 3, z: 0 } }]);
+    const g = route(regs);
+    while (obj(g, 20).x !== 47) g.tick();
+    while (obj(g, 20).x !== 46) g.tick();
+    expect(obj(g, 20).wander!.returning).toBe(true);
+    expect(path(setup(structuredClone(g.state), { regs, entry: 'load' }), 20, 24).slice(0, 3)).toEqual(['45,20', '44,20', '45,20']);
+  });
+
+  it('a route that never comes home starts over instead of stopping the game', () => {
+    for (const type of [22, 23, 25, 26, 27, 30, 31, 32, 33, 34, 35]) {
+      const g = route(withObjects([{ movementType: type, range: { x: 2, z: 3 } }]));
+      for (let i = 0; i < 600; i++) {
+        g.tick();
+        expect(Math.abs(obj(g, 20).x - 44) <= 2 && Math.abs(obj(g, 20).z - 20) <= 3).toBe(true);
+      }
+    }
+  });
+
   it('every type Platinum places (21, 24, 28, 29, 36, 37–44) stays within its range and comes back to its origin', () => {
-    // The other route lists (22, 23, 25–27, 30–35) walk off their last leg (the DS reads past the list).
     for (const type of [21, 24, 28, 29, 36, 37, 38, 39, 40, 41, 42, 43, 44]) {
       const g = route(withObjects([{ movementType: type, range: { x: 2, z: 3 } }]));
       let home = 0;

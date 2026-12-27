@@ -1,5 +1,5 @@
 import { ContainmentUnits } from './containment.ts';
-import { bySource, hasNumber, nsOf, undergroundStep, underground as undergroundState, battleTime, createPokemon, dailyRandomOf, daycareStep, dayOfWeek, dayPeriod, eggCycleLength, hasFieldSystems, FIELD_VARS, FRIENDSHIP_STEPS, isFeebasTile, isShiny, leadAbility, monGender, nextFieldRandom, onMainMatrix, POISON_STEPS, poisonDamage, Prng, readSpecialEncounters, readSystemVar, RECORD_CAUGHT_FISH, RECORD_EGGS_HATCHED, RECORD_FISH_GOT_AWAY, RECORD_STEPS, secondsSinceMidnight, seekerStep, SEEKER_SPIN, swarmDailyOf, swarmIndex, walkFriendship, writeSystemVar, type ClockTime, type Id, type Pokemon } from '@opensinnoh/core';
+import { bySource, hasNumber, nsOf, undergroundStep, underground as undergroundState, battleTime, createPokemon, dailyRandomOf, daycareStep, dayOfWeek, dayPeriod, eggCycleLength, hasFieldSystems, FIELD_VARS, FRIENDSHIP_STEPS, isFeebasTile, isShiny, leadAbility, monGender, nextFieldRandom, isOverworld, onMainMatrix, POISON_STEPS, poisonDamage, Prng, readSpecialEncounters, readSystemVar, scriptNumber, RECORD_CAUGHT_FISH, RECORD_EGGS_HATCHED, RECORD_FISH_GOT_AWAY, RECORD_STEPS, secondsSinceMidnight, seekerStep, SEEKER_SPIN, swarmDailyOf, swarmIndex, walkFriendship, writeSystemVar, type ClockTime, type Id, type Pokemon } from '@opensinnoh/core';
 import {
   LOCALID_CAMERA,
   LOCALID_FOLLOWER,
@@ -84,7 +84,7 @@ const BRIDGE_CLIP = 'bridge';
 const SNOWBALL_BREAK = 'SNOWPOINT_GYM_SNOWBALL_BREAK';
 export { MOVEMENT_TYPE_FOLLOW_PLAYER } from './movement-types.ts';
 import { LOOK_TYPES, MOVEMENT_TYPE_FOLLOW_PLAYER, hasTypeState, isKnownType, updateType, type TypeHost } from './movement-types.ts';
-import { DISGUISE_COVERS, DISGUISE_DEPTH, DISGUISE_TYPES, disguised } from './npc-types.ts';
+import { DISGUISE_COVERS, DISGUISE_DEPTH, DISGUISE_TYPES, disguised, isWalkLoop } from './npc-types.ts';
 import { mapChangeWeather, yearlyWeather } from './weather.ts';
 import { WeatherTasks } from './weather-tasks.ts';
 import { entrance, specialDestination, type Location } from './special-location.ts';
@@ -650,8 +650,8 @@ export class FieldWorld implements OpenSinnohWorld {
         initial: a.facing,
         phase: 'start',
         timer: 0,
-        returning: false,
-        loop: 0,
+        returning: saved?.returning ?? false,
+        loop: saved ? (saved.loop ?? null) : 0,
       };
     }
     if (DISGUISE_TYPES.has(a.movementType)) a.lift = DISGUISE_DEPTH;
@@ -1265,7 +1265,11 @@ export class FieldWorld implements OpenSinnohWorld {
     for (const a of this.actors.values()) {
       if (this.featureActors.has(a) || a.localId >= DAYCARE_LOCALID) continue;
       const o = { zone: a.zone } as GameState['objects'][number];
-      if (a.type) o.wander = { originX: a.type.originX, originZ: a.type.originZ, rng: { ...a.type.rng } };
+      if (a.type) {
+        o.wander = { originX: a.type.originX, originZ: a.type.originZ, rng: { ...a.type.rng } };
+        if (a.type.returning) o.wander.returning = true;
+        if (a.type.loop !== null && isWalkLoop(a.movementType)) o.wander.loop = a.type.loop;
+      }
       o.localId = a.localId;
       if (a.cloneOf) o.cloneOf = a.cloneOf;
       o.x = a.x;
@@ -1663,8 +1667,8 @@ export class FieldWorld implements OpenSinnohWorld {
   }
 
   /** CreateWildSingleBattle: a wild single (in a Safari Game, FieldBattleDTO_NewSafari with the balls left). */
-  private startWildSingle(behaviour: string, roll: WildRoll & { shiny?: true }): void {
-    const setup = wildBattleSetup(this.reg, this.zone, behaviour, this.state.playerState === 'surf', roll, this.battleTime());
+  private startWildSingle(behaviour: string, roll: WildRoll & { shiny?: true }, more: { fishing?: true } = {}): void {
+    const setup = { ...wildBattleSetup(this.reg, this.zone, behaviour, this.state.playerState === 'surf', roll, this.battleTime()), ...more };
     this.startWild(safariActive(this.reg, this.state) ? { ...setup, kind: 'safari', safariBalls: this.state.safari!.balls } : setup);
   }
 
@@ -1918,7 +1922,7 @@ export class FieldWorld implements OpenSinnohWorld {
     this.entrance = entrance(this.zone.id, at, x, z, this.hero.facing);
     // Field_TrySetMapConnection / Field_SetMapConnection, before door/stair movement: the warp tile (the
     // player's, or the one pushed into), one south of it when facing north.
-    if (onMainMatrix(this.reg, this.zone.id) && !onMainMatrix(this.reg, dest.zone)) {
+    if (isOverworld(this.reg, this.zone.id) && !isOverworld(this.reg, dest.zone)) {
       const facing = this.hero.facing;
       this.state.escapeLocation = { zone: this.zone.id, x, z: z + (facing === 'up' ? 1 : 0), facing };
     }
@@ -2004,7 +2008,7 @@ export class FieldWorld implements OpenSinnohWorld {
           this.addGameRecord(RECORD_CAUGHT_FISH);
           // FieldSystem_SaveTVSegment_WhatsFishing: the rod and the hooked Pokémon.
           saveTvSegment(this.state, { kind: 'fishing', rod: this.rodItem(task.rod), species: roll.species });
-          this.startWild({ ...wildBattleSetup(this.reg, this.zone, 'WATER_RIVER', this.state.playerState === 'surf', roll, battleTime(dayPeriod(this.state.gameTime.now.hour))), fishing: true });
+          this.startWildSingle('WATER_RIVER', roll, { fishing: true });
         }
       }
       return;
@@ -2261,6 +2265,7 @@ export class FieldWorld implements OpenSinnohWorld {
     this.radar?.clear();
     onZoneConnection(this.reg, this.state, next);
     this.zone = zone;
+    p.zone = next;
     this.state.weather = this.mapChangeWeather(zone);
     this.events = structuredClone(zone.events) as ZoneEvents;
     this.syncState();
@@ -2304,6 +2309,7 @@ export class FieldWorld implements OpenSinnohWorld {
     this.encounterAttempts.count = 0;
     onZoneConnection(this.reg, this.state, zoneId);
     this.zone = this.get('zones', zoneId);
+    this.hero.zone = zoneId;
     this.grid = new MapGrid(this.reg, loadedMatrix(this.reg.matrices, this.get('matrices', this.zone.matrix), (id) => this.varValue(id), secondsSinceMidnight(this.clock())), gridOffset(this.reg, zoneId));
     this.events = structuredClone(this.zone.events) as ZoneEvents;
     for (const [id, a] of this.actors) if (a.zone !== zoneId && !a.persistent) this.actors.delete(id);
@@ -2853,8 +2859,7 @@ export class FieldWorld implements OpenSinnohWorld {
       saveTvSegment(this.state, { kind: 'fishing', rod: this.rodItem(rod), species: null });
     };
     this.fishing = new FishingTask(rod, encounter?.roll ?? null, next, (name) => {
-      const ns = nsOf(this.zone.id);
-      this.scripts.notice(`${ns}:${name}` as Id, []);
+      this.scripts.notice(`${baseNs(this.reg)}:${name}` as Id, []);
     }, gotAway, () => this.sound.play(1616)); // SEQ_SE_DP_FW104
   }
 
@@ -2874,9 +2879,9 @@ export class FieldWorld implements OpenSinnohWorld {
     this.poketchTouched = on;
   }
 
-  /** ConvertRodTypeToRodItem. */
+  /** ConvertRodTypeToRodItem: the base game's, wherever it is cast. */
   private rodItem(rod: 0 | 1 | 2): Id {
-    const id = `${nsOf(this.zone.id)}:${['ITEM_OLD_ROD', 'ITEM_GOOD_ROD', 'ITEM_SUPER_ROD'][rod]}` as Id;
+    const id = `${baseNs(this.reg)}:${['ITEM_OLD_ROD', 'ITEM_GOOD_ROD', 'ITEM_SUPER_ROD'][rod]}` as Id;
     if (!this.reg.items.has(id)) throw new Error(`world: the pack has no ${id}`);
     return id;
   }
@@ -3059,8 +3064,7 @@ export class FieldWorld implements OpenSinnohWorld {
 
   /** FLAG_POKETCH_HIDDEN (SystemFlag_SetPoketchHidden / ClearPoketchHidden). */
   private hidePoketch(hidden: boolean): void {
-    const ns = nsOf(this.zone.id);
-    const id = `${ns}:FLAG_POKETCH_HIDDEN` as Id;
+    const id = `${baseNs(this.reg)}:FLAG_POKETCH_HIDDEN` as Id;
     if (!this.reg.flags.has(id)) throw new Error(`world: no ${id}`);
     if (hidden === this.reg.flags.get(id)!.initial) delete this.state.flags[id];
     else this.state.flags[id] = hidden;
@@ -3507,7 +3511,7 @@ export class FieldWorld implements OpenSinnohWorld {
     this.hero.motion = null;
     const host = {
       cry: () => this.sound.audio.playCry(mon.species, mon.form),
-      se: (name: string) => this.playSeNamed(name),
+      se: (name: string) => this.sound.playNamed(name),
       fadeOut: () => this.fade('out', FLY_FADE_TICKS, 'white', undefined, true),
       fadeIn: () => this.fade('in', FLY_FADE_TICKS, 'white', undefined, true),
       fadeMusic: () => this.sound.audio.fadeOutForMap(dest.zone),
@@ -3555,7 +3559,7 @@ export class FieldWorld implements OpenSinnohWorld {
     this.teleportTask = new TeleportTask({
       cutIn: mon && this.newCutIn(mon),
       sound: kind === 'dig' ? 'SEQ_SE_DP_KAIDAN2' : 'SEQ_SE_DP_TELE',
-      se: (name) => this.playSeNamed(name),
+      se: (name) => this.sound.playNamed(name),
       fade: (kind) => this.fade(kind, TELEPORT_FADE_TICKS, color, undefined, true),
       fadeMusic: () => this.sound.audio.fadeOutForMap(dest.zone),
       arriving: () => this.arriving(),
@@ -3713,17 +3717,6 @@ export class FieldWorld implements OpenSinnohWorld {
 
   followerBubble(bubble: { sprite: Id; frame: number; rise: number } | null): void {
     this.pet.bubble = bubble;
-  }
-
-  /** A sound effect by its SDAT name (`SEQ_SE_DP_FW019`), from the base pack. */
-  private playSeNamed(name: string): void {
-    const ns = nsOf(this.zone.id);
-    const id = `${ns}:${name}` as Id;
-    if (!this.reg.sequences.has(id)) {
-      this.log.stub('audio:sequence-missing', `no sequence ${id} in the packs: not played`);
-      return;
-    }
-    this.audio.playSe(id);
   }
 
   destroyObstacleDone(): boolean {
@@ -4297,10 +4290,7 @@ export class FieldWorld implements OpenSinnohWorld {
 
   /** Decomp ScriptManager_SetHiddenItem: the script's parameters 0–2 are the item, its quantity and its flag. */
   private hiddenItemParams(h: NonNullable<BgEvent['hiddenItem']>): number[] {
-    const item = this.get('items', h.item).sourceIndex;
-    const flag = this.get('flags', h.flag).sourceIndex;
-    if (item === undefined || flag === undefined) throw new Error(`world: hidden item ${h.item} / ${h.flag} has no source index`);
-    return [item, h.quantity, flag];
+    return [scriptNumber(this.reg.items, h.item), h.quantity, scriptNumber(this.reg.flags, h.flag)];
   }
 
   /** TerrainCollisionHitbox_CollidesWithMapProp on the door hitbox: the placement within tiles [x-1, x+2]×[z, z+1], edges included. */

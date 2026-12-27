@@ -13,6 +13,8 @@ describe('zone connections (decomp FieldMap_ChangeZone)', () => {
     g.state.flags[f('FLAG_MAP_LOCAL_0')] = true;
     g.tick(['right']);
     expect(g.state.player).toMatchObject({ zone: f('ROUTE_E'), x: 32 });
+    // The player's object is the new zone's too (a script that moves it looks it up there).
+    expect((g.world as unknown as { hero: { zone: string } }).hero.zone).toBe(f('ROUTE_E'));
     expect(g.world.fadeState()).toBe(null);
     expect(g.state.flags[f('FLAG_MAP_LOCAL_0')]).toBeUndefined();
     expect(g.state.objects.map((o) => [o.zone, o.localId])).toEqual([0, 1, 2, 3, 4, 5, 6, 7].map((id) => [f('ROUTE_E'), id]));

@@ -112,33 +112,31 @@ export function deposit(state: GameState, registries: Registries, partySlot: num
 }
 
 /**
- * MOVE (decomp box move mode): picks `from` up and puts it at `to`, swapping with what is there. A party
- * slot past the end means "the end of the party". Refused when the last Pokémon able to battle would
- * leave the party.
+ * MOVE (decomp box move mode): picks `from` up and puts it at `to`, swapping with what is there. A party slot past the
+ * end is the party's end: the others close up (decomp BoxAppMan_PutDownCursorMon, Party_AddPokemon). Refused when the
+ * party would be left without a Pokémon able to battle, whichever side the swap starts from (decomp
+ * BoxAppMan_CheckLastAliveMonReason: an Egg in hand over the last one).
  */
 export function moveMon(state: GameState, registries: Registries, from: MonPlace, to: MonPlace): StorageRefusal | null {
   const mon = monAt(state, from);
   if (!mon) throw new Error(`storage: nothing to move at ${JSON.stringify(from)}`);
   const other = to.area === 'party' && to.slot >= state.party.length ? null : monAt(state, to);
-  if (from.area === 'party' && to.area === 'box') {
-    const kept = boxRefusal(registries, mon);
-    if (kept) return kept;
-    // The party loses `mon` and gains `other` (if any).
-    const stays = state.party.filter((m, i) => i !== from.slot);
-    if (!(other && !other.isEgg) && !stays.some(canBattle)) return 'last-mon';
-  }
-  if (from.area === 'box' && to.area === 'party' && !other && state.party.length >= PARTY_SIZE) return 'party-full';
-  if (from.area === 'box' && to.area === 'party' && other) {
-    // The party Pokémon swapped out goes into the box.
-    const kept = boxRefusal(registries, other);
-    if (kept) return kept;
-  }
   if (from.area === 'party' && to.area === 'party') {
-    const target = Math.min(to.slot, state.party.length - 1);
-    const a = state.party[from.slot]!;
-    state.party[from.slot] = state.party[target]!;
-    state.party[target] = a;
+    if (other) [state.party[from.slot], state.party[to.slot]] = [other, mon];
+    else state.party.push(...state.party.splice(from.slot, 1));
     return null;
+  }
+  if (from.area !== to.area) {
+    // Between the party and a box: who leaves the party (if anyone), and who joins it.
+    const [leaves, joins, slot] = from.area === 'party' ? [mon, other, from.slot] : [other, mon, to.slot];
+    if (!leaves) {
+      if (state.party.length >= PARTY_SIZE) return 'party-full';
+    } else {
+      const kept = boxRefusal(registries, leaves);
+      if (kept) return kept;
+      // Out of a box a Pokémon has full HP.
+      if (!(joins && !joins.isEgg) && !state.party.some((m, i) => i !== slot && canBattle(m))) return 'last-mon';
+    }
   }
   if (from.area === 'party' && !other) {
     setAt(state, registries, to, mon);

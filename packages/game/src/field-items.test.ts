@@ -106,6 +106,9 @@ describe('field items (decomp sItemUseFuncs): the bag USE and Y share the check 
     // Escape Rope: only in a cave whose header allows it (CanUseEscapeRope).
     expect(check('ITEM_ESCAPE_ROPE')).toBe('generic');
     game.state.player.zone = 'fixture:CAVE' as Id;
+    // Not before a way in is recorded (the DS always has one).
+    expect(check('ITEM_ESCAPE_ROPE')).toBe('generic');
+    game.state.escapeLocation = { zone: 'fixture:TOWN' as Id, x: 12, z: 17, facing: 'up' };
     expect(check('ITEM_ESCAPE_ROPE')).toBeNull();
     // Rods: the Distortion World refuses with "no fishing" (CanUseFishingRod).
     game.state.player.zone = 'fixture:NO_FISHING' as Id;

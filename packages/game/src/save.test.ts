@@ -819,6 +819,11 @@ describe('game clock (decomp GameTime)', () => {
     const t = newGameTime({ date: '2026-10-14', hour: 12, minute: 0, second: 0 });
     clockChanged(t, { date: '2026-10-14', hour: 12, minute: 30, second: 0 });
     expect(t.penaltyMinutes).toBe(0); // later: time away, not a change
+    // Summer time ended, or a flight west: local time went back, the device's clock did not.
+    const flown = { now: { date: '2026-10-25', hour: 2, minute: 50, second: 0, utc: 1_000_000 }, penaltyMinutes: 0 };
+    expect(clockChanged(flown, { date: '2026-10-25', hour: 2, minute: 10, second: 0, utc: 1_001_200 })).toBe(false);
+    expect(clockChanged(flown, { date: '2026-10-25', hour: 1, minute: 10, second: 0, utc: 994_000 })).toBe(true);
+    expect(flown.penaltyMinutes).toBe(1440);
     const behind = { date: '2026-10-14', hour: 11, minute: 0, second: 0 };
     clockChanged(t, behind);
     expect(t).toMatchObject({ now: behind, penaltyMinutes: 1440 });

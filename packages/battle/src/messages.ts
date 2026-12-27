@@ -372,6 +372,11 @@ export class BattleText {
     return fill(this.text(`${this.ns}:BattleParty_Text_${name}` as Id), vars);
   }
 
+  /** "HM moves can't be forgotten now." (decomp BattleParty_Text_HMMovesCantBeForgotten; HeartGold's import names the summary's, the same words). */
+  hmMove(): string {
+    return this.text(`${this.ns}:PokemonSummary_Text_HmMovesCantBeForgotten` as Id);
+  }
+
   /** "X used Y!": the ROM has the whole line for each of its moves; a mod's own or renamed one takes another's, with its name. */
   moveUsed(move: Move, who: Who, user: string): string {
     const bank = this.bank('TEXT_BANK_MOVES_USED_IN_BATTLE');

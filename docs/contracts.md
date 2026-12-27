@@ -39,6 +39,11 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 A number that is not here was never used.
 - 0.117.0 (no save bump; no importer change): a tap answers the yes/no box, as the `InputFrame` note has said all along: `YES_NO_BOX` and
   `hitYesNo(point)` beside `hitMenu`, for touches with `screen: 'main'`.
+- 0.116.0 (no save bump; no importer change): the battle's `bag-select` request has `conditions`, the party slots in battle that are
+  confused or infatuated, for the items that cure it. `isHmItem` and `isHmMove` moved here from the services.
+  A patrol's leg and way back are saved (`ObjectState.wander.loop`, `.returning`, both optional), and so is the clock's UTC time
+  (`ClockTime.utc`, optional). Core `scriptNumber` and `unnumberedRecord`: the number a game's script has for a mod's species, move,
+  item or flag during this run. Core `isOverworld`: a zone whose exits are a cave's way back out.
 - 0.115.0 (no save bump; no importer change): "saved" means written. `AppHost.save()` and `ScriptSaves.write()` may return a
   `SaveWrite` (`writing`, `written` or `failed` with the host's words), read each tick: the SAVE screen and `try_save_game` hold
   "Saving..." until it settles. Nothing returned (replays, headless runs) is written at once, as before. `SaveView.retry`: an

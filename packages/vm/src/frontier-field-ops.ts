@@ -162,12 +162,6 @@ export function frontierFieldHandlers(r: Runner): Record<string, Handler> {
     castlePicked = undefined;
     return 'continue';
   };
-  /** A species' number (the scripts' species operands). */
-  const speciesNumber = (id: Id) => {
-    const n = r.registries.species.get(id)?.sourceIndex;
-    if (n === undefined) throw new Error(`frontier: species ${id} has no number`);
-    return n;
-  };
 
   const bpText = () => {
     const text = r.textOf(BP_WINDOW.text);
@@ -356,7 +350,7 @@ export function frontierFieldHandlers(r: Runner): Record<string, Handler> {
           break;
         case BH_LOBBY.currentStreakSpecies: {
           const species = hallStreakSpecies(r.state, arg);
-          out(species ? speciesNumber(species) : 0);
+          out(species ? r.numberOf('species', species) : 0);
           break;
         }
         case BH_LOBBY.deleteActiveStreak:
