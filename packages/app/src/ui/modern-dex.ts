@@ -65,6 +65,7 @@ function list(d: DrawContext, v: PokedexListView): HTMLElement {
   const rows = v.rows.map((r, i): LongRow => ({ key: JSON.stringify(r), mark: String(i === v.cursor), make: () => row(r, i) }));
   // The DS's wheel keeps the cursor's row in the middle (focus.ts scrollToCursor).
   const l = longList(scrolls(h('div', 'os-list mm-list mm-dexlist'), 'center'), rows);
+  l.setAttribute('role', 'group');
   l.setAttribute('aria-label', v.title);
   return l;
 }

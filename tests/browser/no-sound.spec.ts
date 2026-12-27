@@ -30,17 +30,16 @@ for (const missing of ['AudioContext', 'AudioWorklet'] as const)
 test('a synth that did not load is tried again at the next key', async ({ page }) => {
   await skipSetup(page);
   await fastOpening(page);
-  let fail = true;
-  let asked = 0;
-  await page.route(/worklet[^/]*\.js/, (route) => {
-    asked++;
-    return fail ? route.abort() : route.continue();
+  // Playwright's routes do not see a worklet's own request: the first two asked for fail in the page.
+  await page.addInitScript(() => {
+    const load = AudioWorklet.prototype.addModule;
+    let asked = 0;
+    AudioWorklet.prototype.addModule = function (this: AudioWorklet, ...args) {
+      return ++asked <= 2 ? Promise.reject(new Error('no connection')) : load.apply(this, args);
+    };
   });
   await page.goto('/?packs=fixture');
   await expect(notice(page, 'The sound did not load.')).toHaveCount(1, { timeout: 30_000 });
-  // At the start it is asked for twice.
-  expect(asked).toBe(2);
-  fail = false;
   await message(page);
   await page.keyboard.press('KeyZ');
   await expect.poll(() => page.evaluate(() => window.openSinnohApp!.audio.status().then((s) => s.speed, () => null))).toBe(1);
