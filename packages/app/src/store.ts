@@ -8,8 +8,6 @@
  * Saves are not here: they live in packages/game's IndexedDbSaveStore, database `lantern-nds-saves`. (Version 1 of this
  * database had an unused `saves` store; version 2 drops it.)
  */
-import { S } from './strings/index.ts';
-
 const DB_NAME = 'lantern-nds'; // pre-rename name, kept: players' stored data uses it
 const DB_VERSION = 2;
 
@@ -91,25 +89,58 @@ export function committed(tx: IDBTransaction): Promise<void> {
   });
 }
 
-export function openDb(): Promise<IDBDatabase> {
-  const req = indexedDB.open(DB_NAME, DB_VERSION);
-  req.onupgradeneeded = (e) => {
-    const db = req.result;
-    if (e.oldVersion < 1) {
-      db.createObjectStore('imports', { keyPath: 'key' });
-      db.createObjectStore('files');
-    } else if (e.oldVersion < 2) db.deleteObjectStore('saves');
-  };
+/** The browser gives no access to a database (blocked site data, a broken profile), or another tab is in its way (`blocked`). */
+export class StorageUnavailableError extends Error {
+  override readonly name = 'StorageUnavailableError';
+  constructor(
+    cause: unknown,
+    readonly blocked = false,
+  ) {
+    super((cause as Error).message, { cause });
+  }
+}
+
+/** The database that could not be opened behind `e`, by its name: the saves' is the game package's (SaveStorageUnavailableError). */
+export function storageUnavailable(e: unknown): { blocked: boolean } | null {
+  for (let c = e; c instanceof Error; c = c.cause) if (c.name === 'StorageUnavailableError') return c as StorageUnavailableError;
+  return null;
+}
+
+/** Opens a database, made or upgraded by `upgrade`; rejects with StorageUnavailableError. */
+export function openDatabase(name: string, version: number, upgrade: (db: IDBDatabase, from: number) => void): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
+    let gaveUp = false;
+    const unavailable = (cause: unknown, blocked = false) => {
+      gaveUp = true;
+      reject(new StorageUnavailableError(cause, blocked));
+    };
+    let req: IDBOpenDBRequest;
+    try {
+      req = indexedDB.open(name, version);
+    } catch (e) {
+      // Blocked site data: some browsers throw at once.
+      return unavailable(e);
+    }
+    req.onupgradeneeded = (e) => upgrade(req.result, e.oldVersion);
     req.onsuccess = () => {
+      // The other tab let go after all: nobody waits for this one any more.
+      if (gaveUp) return req.result.close();
       // A newer version of the app upgrading the database asks this connection to step aside.
       req.result.onversionchange = () => req.result.close();
       resolve(req.result);
     };
-    req.onerror = () => reject(req.error ?? new Error('IndexedDB open failed'));
-    req.onblocked = () => reject(new Error(S.storage.blocked));
+    req.onerror = () => unavailable(req.error ?? new Error('IndexedDB open failed'));
+    req.onblocked = () => unavailable(new Error('another tab holds the database'), true);
   });
 }
+
+export const openDb = (): Promise<IDBDatabase> =>
+  openDatabase(DB_NAME, DB_VERSION, (db, from) => {
+    if (from < 1) {
+      db.createObjectStore('imports', { keyPath: 'key' });
+      db.createObjectStore('files');
+    } else if (from < 2) db.deleteObjectStore('saves');
+  });
 
 /** A database for a whole session: `use` runs an operation on its connection, on a new one when the browser dropped it. */
 export interface Connection {
@@ -239,6 +270,26 @@ export async function deleteImport(db: IDBDatabase, key: string): Promise<void> 
   tx.objectStore('imports').delete(key);
   tx.objectStore('files').delete(IDBKeyRange.bound([key, ''], [key, '￿']));
   await committed(tx);
+}
+
+/**
+ * Removes the files of an import that never finished: it was killed halfway (the tab closed, the phone took it), so no
+ * meta row names them. Only while no import runs (import-lock.ts): one that does looks the same. Reads a key for each
+ * import there is, and no file.
+ */
+export async function removeOrphans(db: IDBDatabase): Promise<void> {
+  const known = new Set((await listImports(db)).map((m) => m.key));
+  const orphans: string[] = [];
+  const files = db.transaction('files').objectStore('files');
+  let after: IDBKeyRange | null = null;
+  for (;;) {
+    const cursor: IDBCursor | null = await done(files.openKeyCursor(after));
+    if (!cursor) break;
+    const [key] = cursor.key as [string, string];
+    if (!known.has(key)) orphans.push(key);
+    after = IDBKeyRange.lowerBound([key, '\uffff'], true);
+  }
+  for (const key of orphans) await deleteImport(db, key);
 }
 
 /**

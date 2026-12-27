@@ -1,6 +1,6 @@
 # Deploying
 
-The production build is a static site: `pnpm build` writes `dist/` (about 2 MB), and `pnpm preview` serves
+The production build is a static site: `pnpm build` writes `dist/`, and `pnpm preview` serves
 it locally. It contains no ROM content; players import their own ROM in the browser. What it ships:
 
 - the app (`index.html`, `assets/` with content-hashed names, cached for a year) and `sw.js`, the service

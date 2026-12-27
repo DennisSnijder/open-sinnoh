@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SaveEnvelope } from '@opensinnoh/contracts';
 import type { Game } from '@opensinnoh/game';
-import { SUSPEND_SLOT } from './saved-game.ts';
-import { createSuspend, otherAdventure } from './suspend.ts';
+import { LEFT_KEY, otherAdventure, SUSPEND_SLOT } from './saved-game.ts';
+import { createSuspend } from './suspend.ts';
 
 /** A game whose state is its tick, saveable when `idle`; `walking`, only between two of its steps. */
 function fake(slots = new Map<string, string>(), from = 0) {
@@ -15,11 +15,15 @@ function fake(slots = new Map<string, string>(), from = 0) {
     remove: async (slot: string) => void slots.delete(slot),
   };
   let on = true;
+  /** What the point goes through, in order. */
+  const did: string[] = [];
   const check = () => {
+    did.push(`check@${g.tick}`);
     if (!g.sound) throw new Error('would not load');
   };
+  const canonical = (point: SaveEnvelope) => (did.push(`sort@${g.tick}`), point);
   const aside = async (point: string) => void (slots.set('aside', point), slots.delete(SUSPEND_SLOT));
-  const suspend = createSuspend({ game: () => game, store, on: () => on, slot: SUSPEND_SLOT, check, aside });
+  const suspend = createSuspend({ game: () => game, store, on: () => on, slot: SUSPEND_SLOT, check, canonical, aside });
   const tick = (n: number) => {
     for (let i = 0; i < n; i++) {
       g.tick++;
@@ -27,7 +31,7 @@ function fake(slots = new Map<string, string>(), from = 0) {
     }
   };
   const stored = () => (slots.has(SUSPEND_SLOT) ? (JSON.parse(slots.get(SUSPEND_SLOT)!) as { state: { tick: number } }).state.tick : null);
-  return { g, suspend, tick, stored, slots, off: () => (on = false) };
+  return { g, did, suspend, tick, stored, slots, store, off: () => (on = false) };
 }
 const save = (tick: number) => JSON.stringify({ state: { tick } });
 const f500 = (slots: Map<string, string>) => (JSON.parse(slots.get(SUSPEND_SLOT)!) as SaveEnvelope).state.tick;
@@ -51,12 +55,68 @@ describe('the suspend point (OpenSinnoh)', () => {
     f.tick(4000);
     expect(f.stored()).toBe(1801);
     f.g.idle = true;
-    f.tick(1);
+    f.tick(3);
     expect(f.stored()).toBe(5901);
     const off = fake();
     off.off();
     off.tick(4000);
     expect(off.stored()).toBeNull();
+  });
+
+  it('copies, checks and writes in three ticks, the moment it copied; sorts only what is written', () => {
+    const f = fake();
+    f.tick(1801);
+    expect([f.did, f.stored()]).toEqual([[], null]);
+    // Whatever the game does in between.
+    f.g.idle = false;
+    f.tick(1);
+    expect([f.did, f.stored()]).toEqual([['check@1802'], null]);
+    f.tick(1);
+    expect([f.did, f.stored()]).toEqual([['check@1802', 'sort@1803'], 1801]);
+    f.tick(1000);
+    expect(f.did).toHaveLength(2);
+  });
+
+  it('a minute\'s point that would not load is not written, and the next minute\'s is', async () => {
+    const f = fake();
+    f.tick(100);
+    await f.suspend.hide();
+    f.tick(1701);
+    f.g.sound = false;
+    f.g.tick++;
+    await expect(f.suspend.tick()).rejects.toThrow('would not load');
+    f.g.sound = true;
+    f.tick(100);
+    expect(f.stored()).toBe(100);
+    f.tick(1800);
+    expect(f.stored()).toBe(3601);
+  });
+
+  it("a page that hides, goes away or starts another game between them has its own point, and the one on its way goes", async () => {
+    for (const steps of [0, 1]) {
+      const at = async () => {
+        const f = fake();
+        f.tick(1801 + steps);
+        return f;
+      };
+      const hidden = await at();
+      await hidden.suspend.hide();
+      expect(hidden.stored()).toBe(1801 + steps);
+      hidden.tick(50);
+      expect(hidden.stored()).toBe(1801 + steps);
+      const left = await at();
+      left.suspend.leave();
+      left.tick(50);
+      expect(left.stored()).toBeNull();
+      expect(JSON.parse(localStorage.getItem(LEFT_KEY + SUSPEND_SLOT)!)).toMatchObject({ state: { tick: 1801 + steps } });
+      const loaded = await at();
+      await loaded.suspend.loaded();
+      loaded.tick(50);
+      expect(loaded.stored()).toBeNull();
+      const crashed = await at();
+      expect(await crashed.suspend.crashed()).toBe(true);
+      expect(crashed.stored()).toBe(1801);
+    }
   });
 
   it('a player who walks without a pause is kept too: the moment between two steps', async () => {
@@ -249,6 +309,30 @@ describe('the suspend point (OpenSinnoh)', () => {
     }
   });
 
+  it('a full disk at the start: the game opens, CONTINUE takes the place from localStorage, and it stays until this run writes one', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const f = fake();
+    f.tick(100);
+    f.suspend.leave();
+    const next = fake(f.slots, 100);
+    const put = next.store.put;
+    next.store.put = () => Promise.reject(new Error('full'));
+    await next.suspend.arrive();
+    expect(next.stored()).toBeNull();
+    const json = (await next.suspend.pick(save(40)))!;
+    expect(JSON.parse(json)).toMatchObject({ state: { tick: 100 } });
+    await next.suspend.loaded(JSON.parse(json) as SaveEnvelope, true);
+    // The tab is killed before it wrote: the next start still has it.
+    const again = fake(f.slots, 100);
+    expect(await again.suspend.pick(save(40))).toBe(json);
+    await again.suspend.loaded(JSON.parse(json) as SaveEnvelope, true);
+    next.store.put = put;
+    next.tick(1900);
+    await vi.waitFor(() => expect(next.stored()).toBe(1901));
+    f.slots.delete(SUSPEND_SLOT);
+    expect(await next.suspend.pick(save(40))).toBe(save(40));
+  });
+
   it('a page that goes away with the point off, or after a crash, leaves nothing', async () => {
     const f = fake();
     f.tick(100);
@@ -277,13 +361,20 @@ describe('the suspend point (OpenSinnoh)', () => {
     expect(await pick(env(18_000, 2, '2026-12-19T10:00:00.000Z', 22), old)).toBe(old);
     // No time to go by: the point (the save stays in its slot).
     expect(await pick(env(18_000, 2), old)).toBe(env(18_000, 2));
-    // One adventure: play ticks decide, whatever the clock said, and a save from before trainer IDs is the same one.
+    // It takes the slot's next point with it, so it is kept.
+    expect(f.slots.get('aside')).toBe(env(18_000, 2, '2026-12-19T10:00:00.000Z', 22));
+    // One adventure: more play, or play from after the save (an older file imported in play, and played on) is where the
+    // player is. A save from before trainer IDs is the same adventure's.
     const earlier = env(500_000, 1, '2026-12-24T10:00:00.000Z', 11);
-    expect(await pick(earlier, old)).toBe(old);
+    expect(await pick(earlier, old)).toBe(earlier);
+    f.slots.delete('aside');
+    expect(await pick(env(500_000, 1, '2026-12-19T10:00:00.000Z', 11), old)).toBe(old);
+    expect(f.slots.has('aside')).toBe(false);
     const longer = env(600_000, 1, '2026-12-01T10:00:00.000Z', 11);
     expect(await pick(longer, env(540_000, 1, '2026-12-20T10:00:00.000Z'))).toBe(longer);
-    // An unreadable one loses.
+    // An unreadable one loses, and is kept.
     expect(await pick('{', old)).toBe(old);
+    expect(f.slots.get('aside')).toBe('{');
     expect(await pick(fresh, '{')).toBe(fresh);
     expect(otherAdventure(fresh, old)).toBe(true);
     expect(otherAdventure(longer, old)).toBe(false);

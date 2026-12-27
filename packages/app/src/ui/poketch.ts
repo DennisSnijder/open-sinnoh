@@ -83,7 +83,6 @@ export class PoketchCard {
   private drawn = '';
   shown = false;
   private palettes: Palettes | null = null;
-  private loading = false;
   private readonly images = new Map<string, HTMLImageElement | 'loading'>();
   private readonly icons = new Map<string, HTMLCanvasElement>();
   /** Touches the card makes (pointer on the card, L/R, touch mode), in DS px; null = none. */
@@ -265,7 +264,7 @@ export class PoketchCard {
     const c = document.createElement('canvas');
     c.width = 16;
     c.height = 16;
-    const g = c.getContext('2d')!;
+    const g = c.getContext('2d', { willReadFrequently: true })!;
     g.drawImage(img, 0, 0);
     const px = g.getImageData(0, 0, 16, 16).data;
     this.palettes = new Palettes(Array.from({ length: 16 }, (_, r) => Array.from({ length: 16 }, (_, i) => [px[(r * 16 + i) * 4]!, px[(r * 16 + i) * 4 + 1]!, px[(r * 16 + i) * 4 + 2]!] as Rgb)));

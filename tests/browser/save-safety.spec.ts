@@ -1,7 +1,11 @@
 /**
  * What must never cost a player their progress, on the fixture pack at desktop and phone:
  * - a new game not saved yet, its tab killed, over an older adventure's save: CONTINUE is the new game, the menu says the
- *   old save is kept, and it is, until the new game's own SAVE;
+ *   old save is kept, and it is, until the new game's own SAVE; the earlier save of a third adventure stays beside it;
+ * - EXIT with a save the browser refuses does not leave: try again, or back to the game, the suspend point kept;
+ * - an older save of the same adventure played on is what CONTINUE goes on from, and the one with more play is kept;
+ * - a full disk at the start does not stop it: CONTINUE takes the place the page left;
+ * - the player's save that does not open: it has not been changed, and what to do;
  * - a save that would not load again is refused in the SAVE window's words, reported, and the last one stays;
  * - a reset (the credits', the Battle Tower's REST) whose save the browser refuses waits in a dialog and tries again;
  *   over another adventure's save it goes to the suspend slot;
@@ -43,7 +47,7 @@ async function toField(page: Page): Promise<void> {
   await page.waitForFunction(() => window.openSinnohApp!.game.canSave() && !window.openSinnohApp!.game.scripts.running());
 }
 
-const slot = (page: Page, key: 'main' | 'suspend' | 'before-mods') =>
+const slot = (page: Page, key: 'main' | 'suspend' | 'before-mods' | 'before-mods-2') =>
   page.evaluate(
     (key) =>
       new Promise<string | null>((resolve, reject) => {
@@ -62,10 +66,10 @@ const slot = (page: Page, key: 'main' | 'suspend' | 'before-mods') =>
 const seedOf = (json: string | null) => (json === null ? null : (JSON.parse(json) as { state: { seed: number } }).state.seed);
 const ticksOf = (json: string | null) => (json === null ? null : (JSON.parse(json) as { state: { tick: number } }).state.tick);
 
-/** The stored save becomes an older, much longer adventure's, by a player called Olda. */
-const storeOldAdventure = (page: Page) =>
+/** The stored save becomes an older, much longer one, by a player called Olda: of another adventure, unless `same`. */
+const storeOldAdventure = (page: Page, { same = false, key = 'main', other = 1 }: { same?: boolean; key?: 'main' | 'before-mods'; other?: number } = {}) =>
   page.evaluate(
-    () =>
+    ({ same, key, other }) =>
       new Promise<void>((resolve, reject) => {
         const open = indexedDB.open('lantern-nds-saves');
         open.onerror = () => reject(open.error);
@@ -76,9 +80,9 @@ const storeOldAdventure = (page: Page) =>
           get.onsuccess = () => {
             const env = JSON.parse(get.result as string);
             env.savedAt = '2020-01-01T00:00:00.000Z';
-            Object.assign(env.state, { seed: env.state.seed ^ 1, trainerId: env.state.trainerId ^ 1, tick: 540_000 });
+            Object.assign(env.state, { tick: 540_000 }, same ? {} : { seed: env.state.seed ^ other, trainerId: env.state.trainerId ^ other });
             env.state.names.player = 'Olda';
-            store.put(JSON.stringify(env), 'main');
+            store.put(JSON.stringify(env), key);
           };
           tx.oncomplete = () => {
             open.result.close();
@@ -87,11 +91,34 @@ const storeOldAdventure = (page: Page) =>
           tx.onerror = () => reject(tx.error);
         };
       }),
+    { same, key, other },
   );
+
+/** The title's main menu, from a page load. */
+async function toMenu(page: Page): Promise<void> {
+  await page.goto('/?packs=fixture&title');
+  await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title');
+  await expect(page.locator('.title-fade')).toHaveCSS('opacity', '0', { timeout: 30_000 });
+  await page.locator('#title').click();
+  await page.waitForFunction(() => window.openSinnohTitle?.phase === 'menu');
+}
+
+/** CONTINUE on the main menu, to the field; the game's tick there. */
+async function continueGame(page: Page): Promise<number> {
+  await page.locator('.tm-continue').click();
+  await page.waitForFunction(() => (window.openSinnohApp?.ticks ?? 0) > 5 && !document.querySelector('.at-title'));
+  return page.evaluate(() => window.openSinnohApp!.game.state.tick);
+}
 
 const hidePage = (page: Page) =>
   page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+
+const showPage = (page: Page) =>
+  page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
     document.dispatchEvent(new Event('visibilitychange'));
   });
 
@@ -124,14 +151,13 @@ test("a new game not saved yet is what CONTINUE offers, beside an older adventur
   const fresh = seedOf(await slot(page, 'main'))!;
   await storeOldAdventure(page);
   const old = await slot(page, 'main');
+  // A third adventure is the earlier save already.
+  await storeOldAdventure(page, { key: 'before-mods', other: 2 });
+  const third = await slot(page, 'before-mods');
   await hidePage(page);
   await expect.poll(() => slot(page, 'suspend').then(seedOf)).toBe(fresh);
 
-  await page.goto('/?packs=fixture&title');
-  await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title');
-  await expect(page.locator('.title-fade')).toHaveCSS('opacity', '0', { timeout: 30_000 });
-  await page.locator('#title').click();
-  await page.waitForFunction(() => window.openSinnohTitle?.phase === 'menu');
+  await toMenu(page);
   await expect(page.locator('.tm-status')).toContainText("This new game is not saved yet. Olda's save is kept until you save over it");
   // Worth knowing, not wrong: the calm banner.
   await expect(page.locator('.tm-status .os-banner.info')).toHaveCount(1);
@@ -139,18 +165,152 @@ test("a new game not saved yet is what CONTINUE offers, beside an older adventur
   expect(status.y + status.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   await expect(page.locator('.tm-continue')).not.toContainText('Olda');
   await page.screenshot({ path: `test-artifacts/save-safety/title-${info.project.name}.png` });
-  await page.locator('.tm-continue').click();
-  await page.waitForFunction(() => (window.openSinnohApp?.ticks ?? 0) > 5 && !document.querySelector('.at-title'));
+  await continueGame(page);
   expect(await page.evaluate(() => window.openSinnohApp!.game.state.seed)).toBe(fresh);
   expect(await slot(page, 'main')).toBe(old);
   // Until this run writes its own, the place stays: a phone can kill the tab while it loads.
   expect(seedOf(await slot(page, 'suspend'))).toBe(fresh);
 
-  // The new game's own SAVE replaces it, and it is the earlier save.
+  // The new game's own SAVE replaces it, and it is an earlier save, beside the one that was there.
   await page.waitForFunction(() => window.openSinnohApp!.game.canSave());
   await saveGame(page);
   await expect.poll(() => slot(page, 'main').then(seedOf)).toBe(fresh);
-  expect(await slot(page, 'before-mods')).toBe(old);
+  expect(await slot(page, 'before-mods')).toBe(third);
+  expect(await slot(page, 'before-mods-2')).toBe(old);
+});
+
+test('EXIT with a save the browser refuses: it does not leave, tries again or goes back to the game, and the suspend point stays', async ({ page }, info) => {
+  test.setTimeout(120_000);
+  await toField(page);
+  await playPastSave(page);
+  const before = await slot(page, 'main');
+  await hidePage(page);
+  await expect.poll(() => slot(page, 'suspend')).not.toBeNull();
+  const point = await slot(page, 'suspend');
+  await showPage(page);
+  await fillDisk(page);
+  await page.evaluate(() => void ((window as { old?: true }).old = true));
+
+  const window_ = page.locator('[data-screen="save"]');
+  const phase = () => page.evaluate(() => (window.openSinnohApp!.game.app() as { phase?: string } | null)?.phase);
+  await page.getByRole('button', { name: 'Start menu', exact: true }).click();
+  await page.locator('[data-screen="start-menu"] [data-entry="exit"]').click();
+  // Leave: yes. Save first: yes (the same buttons, on the next question).
+  await expect(async () => {
+    if ((await phase()) === 'ask') await window_.locator('[data-tap="yes"]').click({ timeout: 1000 });
+    expect(await phase()).toBe('error');
+  }).toPass({ timeout: 30_000 });
+  await expect(window_.locator('.ui-error')).toContainText('out of storage space');
+  await expect(window_.getByRole('button', { name: 'Try again' })).toBeVisible();
+  for (const b of [window_.locator('.ui-error'), window_.locator('[data-tap="yes"]'), window_.locator('[data-tap="no"]')]) {
+    const box = (await b.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  }
+  await page.screenshot({ path: `test-artifacts/save-safety/exit-refused-${info.project.name}.png` });
+
+  // Still full: the same window again. Nothing was lost.
+  await window_.getByRole('button', { name: 'Try again' }).click();
+  await expect.poll(phase).toBe('saving');
+  await expect.poll(phase, { timeout: 15_000 }).toBe('error');
+  expect(await slot(page, 'main')).toBe(before);
+  expect(await slot(page, 'suspend')).toBe(point);
+
+  // Back to the game: it goes on, on the same page.
+  await window_.getByRole('button', { name: 'Back to the game' }).click();
+  await expect(page.locator('[data-screen]')).toHaveCount(0);
+  await page.waitForFunction(() => window.openSinnohApp!.game.canSave());
+  expect(await page.evaluate(() => (window as { old?: true }).old)).toBe(true);
+
+  // Room again: SAVE says so, once it is written.
+  await page.evaluate(() => (window as { room?: () => void }).room!());
+  await saveGame(page);
+  await expect.poll(() => slot(page, 'main').then(ticksOf)).toBeGreaterThan(ticksOf(before)!);
+});
+
+test('an older save played on is what CONTINUE goes on from; the one with more play is kept', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'the slots do not depend on the viewport');
+  test.setTimeout(120_000);
+  await toField(page);
+  await saveGame(page);
+  // The save is the same adventure's, much further on but saved earlier: this run goes on from an older file.
+  await storeOldAdventure(page, { same: true });
+  const longer = await slot(page, 'main');
+  await hidePage(page);
+  await expect.poll(() => slot(page, 'suspend')).not.toBeNull();
+
+  await toMenu(page);
+  await expect(page.locator('.tm-status')).toContainText('Your save with more play time is kept');
+  expect(await continueGame(page)).toBeLessThan(500_000);
+  expect(await slot(page, 'main')).toBe(longer);
+  await page.waitForFunction(() => window.openSinnohApp!.game.canSave());
+  await saveGame(page);
+  await expect.poll(() => slot(page, 'main').then(ticksOf)).toBeLessThan(500_000);
+  expect(await slot(page, 'before-mods')).toBe(longer);
+});
+
+test('a full disk at the start: the game opens, and CONTINUE goes on from the place the page left', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'the slots do not depend on the viewport');
+  test.setTimeout(120_000);
+  await page.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore['put']>) {
+      if (this.name === 'saves' && localStorage.getItem('test:full')) throw new DOMException('full', 'QuotaExceededError');
+      return put.apply(this, args);
+    };
+  });
+  await toField(page);
+  const saved = await playPastSave(page);
+  await page.evaluate(() => localStorage.setItem('test:full', '1'));
+  await toMenu(page);
+  expect(await continueGame(page)).toBeGreaterThan(saved + 30);
+  expect(await slot(page, 'suspend')).toBeNull();
+  // Not in its slot, so it stays where the page left it.
+  expect(await page.evaluate(() => localStorage.getItem('opensinnoh:suspend-left:suspend'))).not.toBeNull();
+});
+
+/** Damages the stored save: `state[field]` is no longer what it was. */
+const damageSave = (page: Page, field: 'party' | 'names') =>
+  page.evaluate(
+    (field) =>
+      new Promise<void>((resolve) => {
+        const open = indexedDB.open('lantern-nds-saves');
+        open.onsuccess = () => {
+          const tx = open.result.transaction('saves', 'readwrite');
+          const store = tx.objectStore('saves');
+          const get = store.get('main');
+          get.onsuccess = () => {
+            const env = JSON.parse(get.result as string);
+            env.state[field] = 'gone';
+            store.put(JSON.stringify(env), 'main');
+          };
+          tx.oncomplete = () => (open.result.close(), resolve());
+        };
+      }),
+    field,
+  );
+
+test('a save that does not open: it has not been changed and what to do, at the title or at CONTINUE', async ({ page }, info) => {
+  test.setTimeout(120_000);
+  // Leaving the page would keep its place, which still opens: without it, CONTINUE is the save.
+  await page.addInitScript(() => localStorage.setItem('lantern-nds:suspend', 'off'));
+  await toField(page);
+  await saveGame(page);
+  const status = page.locator('.tm-status');
+  // What the title's card shows is whole, the rest is not: CONTINUE finds it. Then the card's own data: the title does.
+  for (const field of ['party', 'names'] as const) {
+    await damageSave(page, field);
+    const damaged = await slot(page, 'main');
+    await toMenu(page);
+    if (field === 'party') await page.locator('.tm-continue').click();
+    await expect(status, field).toContainText('Your save could not be opened. It has not been changed.');
+    await expect(status, field).not.toContainText('state.');
+    const box = (await status.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+    await page.screenshot({ path: `test-artifacts/save-safety/unreadable-${field}-${info.project.name}.png` });
+    expect(await slot(page, 'main'), field).toBe(damaged);
+  }
 });
 
 test('a save that would not load again is refused, reported, and the last one stays', async ({ page }, info) => {

@@ -6,7 +6,7 @@
  *   an engine change the story tests (story.ts) still play every replay at once, each from the save it has, and compare
  *   each end with the next anchor. When every end is its anchor, the chain from a new game is proved for this engine
  *   (each replay starts exactly where the one before it ends) without playing it in order. An end that moved replaces
- *   its anchor.
+ *   its anchor and fails the run: the replay after it may have started from the old one, so a second run proves it.
  * - An anchor this game cannot take as its own (another save schema or pack version) is played again.
  * - A chunk replay's first line is `from <prefix>`, then `+0 reload` (save → load) before any input:
  *   played from scratch it is the prefix, a save and a load; played from the anchor it is a load of the

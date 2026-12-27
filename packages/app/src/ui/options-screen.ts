@@ -20,19 +20,20 @@
  * and the row it was left on, and each page to its own row (`left`). The title opens the same screen
  * over `createOptions` (title/options-flow.ts). A setting that does not work where it is open (`where`) is
  * drawn muted and says why; a DATA action's result (or error) replaces the description until the cursor
- * moves. A destructive action asks first in a dialog that opens on NO (up/down/left/right and A, B is NO, or
- * a tap), never a browser dialog. A row with more than one action (an installed mod: on or off, and remove) opens a
+ * moves. A destructive action asks first in a dialog that opens on the safe answer (up/down/left/right and A, B is
+ * the safe one, or a tap), never a browser dialog. A row with more than one action (an installed mod: on or off, and remove) opens a
  * small sheet of them over the screen (the d-pad moves between them, A picks, B or its close button closes it).
  */
 import type { InputFrame, OptionsView } from '@opensinnoh/contracts';
 import { applyButtonMode } from '@opensinnoh/game';
 import { REPEAT_DELAY, REPEAT_EVERY, takeOne } from '@opensinnoh/menus';
 import type { Button } from '@opensinnoh/core';
-import { backButton, button, cycle, dialog, footer, h, pick as osPick, row as osRow, sheet, slider, tabs, titleTab, toggle, typeText, type IconName } from '@opensinnoh/ui';
+import { backButton, button, cycle, dialog, footer, h, pick as osPick, row as osRow, scrolls, sheet, slider, tabs, titleTab, toggle, typeText, type IconName } from '@opensinnoh/ui';
 import { controls } from '../input.ts';
 import type { DrawContext } from './apps.ts';
 import { nearest } from '../pad-nav.ts';
 import { grouped, pages, stepSetting, type AppSettings, type Setting, type SettingsEnv, type SheetFacts, type SectionId } from './settings.ts';
+import type { Question } from '../question.ts';
 import { language, S } from '../strings/index.ts';
 import './options.css';
 
@@ -64,15 +65,15 @@ export class OptionsScreen {
   private status = '';
   /** The actions running (a second press on one does nothing). */
   private readonly running = new Set<string>();
-  /** An action's open question: its YES/NO cursor (0 YES) and the answer's promise. */
-  private asking: { question: string; cursor: number; danger: boolean; answer(yes: boolean): void } | null = null;
+  /** An action's open question: its cursor (0 `yes`) and the answer's promise. */
+  private asking: { question: Question; cursor: number; danger: boolean; answer(yes: boolean): void } | null = null;
   /** The question last drawn (its dialog opens once). */
   private drawnQuestion: object | null = null;
   /** A row's open sheet of actions: its cursor and the answer's promise (null: closed). */
   private choosing: { title: string; text: string; actions: readonly { label: string; danger?: boolean }[]; icon?: IconName; facts?: SheetFacts; cursor: number; answer(i: number | null): void } | null = null;
   /** The sheet last drawn (it slides in once). */
   private drawnSheet: object | null = null;
-  /** Whether the running action is destructive (its question's YES is a danger button). */
+  /** Whether the running action is destructive (its question's `yes` is a danger button). */
   private danger = false;
   /** The description last typed (a redraw with the same text shows it whole). */
   private typed = '';
@@ -109,8 +110,8 @@ export class OptionsScreen {
     return { ...this.deps.settings(), where: this.deps.where, hasSave: this.deps.hasSave ?? true, view, tap: this.deps.tap, ask: (question, danger) => this.ask(question, danger), say: (text) => this.say(text), choose: (title, text, actions, o) => this.choose(title, text, actions, o) };
   }
 
-  /** The question in a dialog with NO and YES, the cursor on NO; resolves with the answer (B and leaving the screen are NO). */
-  private ask(question: string, danger = this.danger): Promise<boolean> {
+  /** The question in a dialog, the cursor on its safe answer; resolves with the answer (B and leaving the screen are the safe one). */
+  private ask(question: Question, danger = this.danger): Promise<boolean> {
     if (this.asking || this.choosing) throw new Error('ui: options asked a second question while one is open');
     return new Promise((resolve) => {
       this.asking = {
@@ -154,7 +155,7 @@ export class OptionsScreen {
     else if (DIRS.includes(b)) c.cursor = Math.max(0, Math.min(c.actions.length - 1, c.cursor + (b === 'left' || b === 'up' ? -1 : 1)));
   }
 
-  /** The open question's input: up/down (swap), left (NO), right (YES), A, B (NO), or a tap on YES or NO. */
+  /** The open question's input: up/down (swap), left (`no`), right (`yes`), A, B (`no`), or a tap on either. */
   private answer(b: Button | 'yes' | 'no'): void {
     const q = this.asking!;
     if (b === 'up' || b === 'down') q.cursor = 1 - q.cursor;
@@ -179,7 +180,7 @@ export class OptionsScreen {
   /** The state that changes the drawing (with the app's view and the settings' values). */
   key(view: OptionsView): string {
     const env = this.env(view);
-    return JSON.stringify([this.page, this.cursor, this.status, controls.device, this.asking && [this.asking.question, this.asking.cursor], this.choosing && [this.choosing.title, this.choosing.cursor], pages(env).flatMap((p) => p.settings.map((s) => [s.get(env), s.values(env), s.disabled?.(env) ?? null]))]);
+    return JSON.stringify([this.page, this.cursor, this.status, controls.device, this.asking && [this.asking.question.title, this.asking.cursor], this.choosing && [this.choosing.title, this.choosing.cursor], pages(env).flatMap((p) => p.settings.map((s) => [s.get(env), s.values(env), s.state?.(env) ?? null, s.disabled?.(env) ?? null]))]);
   }
 
   /** A line for the description strip (a DATA action's result). */
@@ -193,7 +194,7 @@ export class OptionsScreen {
     this.row = null;
   }
 
-  /** A on an action: its question first (declining does nothing), then its work; the result is said. */
+  /** A on an action, or any step on a switch that asks: its question first (declining does nothing), then its work; the result is said. */
   private activate(env: SettingsEnv, s: Setting): void {
     if (s.disabled?.(env) || this.running.has(s.id)) return;
     this.running.add(s.id);
@@ -232,7 +233,7 @@ export class OptionsScreen {
     const env = this.env(view);
     this.enter(env);
     if (this.asking) {
-      // The question takes every button (B is NO, not CLOSE) and the YES/NO taps; nothing goes on to the app.
+      // The question takes every button (B is its safe answer, not CLOSE) and its taps; nothing goes on to the app.
       if (frame.tap === 'settings:answer:yes' || frame.tap === 'settings:answer:no') this.answer(frame.tap === 'settings:answer:yes' ? 'yes' : 'no');
       else takeOne(applyButtonMode(frame, this.deps.buttonMode()).pressed, (b) => this.answer(b), () => this.asking?.cursor);
       return { held: [], pressed: [], touch: frame.touch };
@@ -274,13 +275,15 @@ export class OptionsScreen {
     else if (b === 'left' || b === 'right') {
       if (slot.kind === 'tabs') this.turn(env, b === 'left' ? -1 : 1);
       else if (slot.kind === 'setting') {
-        if (slot.setting.kind !== 'action' && !slot.setting.disabled?.(env)) stepSetting(env, slot.setting, b === 'left' ? -1 : 1);
-        else if (!repeat) this.across(b);
+        if (slot.setting.kind === 'action' || slot.setting.disabled?.(env)) {
+          if (!repeat) this.across(b);
+        } else if (!slot.setting.run) stepSetting(env, slot.setting, b === 'left' ? -1 : 1);
+        else if (!repeat) this.activate(env, slot.setting);
       }
     } else if (b === 'a') {
       if (slot.kind === 'close') env.tap('close');
       else if (slot.kind === 'tabs') this.turn(env, 1);
-      else if (slot.setting.kind === 'action') this.activate(env, slot.setting);
+      else if (slot.setting.run) this.activate(env, slot.setting);
       else stepSetting(env, slot.setting, 1);
     }
   }
@@ -335,7 +338,7 @@ export class OptionsScreen {
     // Kept here: the change may take away a row above it.
     this.row = setting.id;
     if (what !== 'value' && what !== 'step') throw new Error(`ui: unknown options tap ${id}`);
-    if (setting.kind === 'action') this.activate(env, setting);
+    if (setting.run) this.activate(env, setting);
     else if (setting.disabled?.(env)) return;
     else if (what === 'value') setting.set(env, Number(b));
     else stepSetting(env, setting, Number(b) as 1 | -1);
@@ -369,7 +372,7 @@ export class OptionsScreen {
     const page = all[this.page]!;
     const slots = this.slots(env);
     const speed = view.rows.find((r) => r.key === 'textSpeed')!.value;
-    const still = this.asking || this.choosing ? '' : JSON.stringify([this.page, view, d.size, d.scale, d.unit, d.compact, d.frame, all.map((p) => p.section.label), page.settings.map((s) => [s.id, s.label(env), s.description(env), s.get(env), s.values(env), s.disabled?.(env), s.muted?.(env), s.kind === 'action' && s.danger?.(env)])]);
+    const still = this.asking || this.choosing ? '' : JSON.stringify([this.page, view, d.size, d.scale, d.unit, d.compact, d.frame, all.map((p) => p.section.label), page.settings.map((s) => [s.id, s.label(env), s.description(env), s.get(env), s.values(env), s.state?.(env), s.disabled?.(env), s.muted?.(env), s.kind === 'action' && s.danger?.(env)])]);
     if (still && still === this.still && this.drawn?.isConnected) {
       this.point(this.drawn, slots, speed);
       return this.drawn;
@@ -399,10 +402,9 @@ export class OptionsScreen {
     }
     panel.append(strip);
 
-    const list = h('div', 'options-rows');
+    const list = scrolls(h('div', 'options-rows'));
     list.setAttribute('role', 'tabpanel');
     list.setAttribute('aria-label', labelCase(page.section.label));
-    list.dataset.scrolls = '';
     // The list is a new element on every change: it stands where the last one was (focus.ts scrollToCursor).
     if (this.page === this.drawnPage) list.dataset.scrollTop = String(this.drawn!.querySelector('.options-rows')!.scrollTop);
     if (this.tapped) list.style.scrollPadding = '0';
@@ -477,7 +479,8 @@ export class OptionsScreen {
         }
         return b;
       };
-      const layer = dialog(oneLine(q.question), '', [answer(1, S.options.no), answer(0, S.options.yes)]);
+      const { title, text = '', yes, no } = q.question;
+      const layer = dialog(title, text, [answer(1, no), answer(0, yes)], q.question);
       layer.classList.add('options-question');
       // It opens once; later draws (the cursor moving) do not open it again.
       if (this.drawnQuestion !== q) layer.firstElementChild!.classList.add('os-enter');
@@ -580,6 +583,7 @@ function settingRow(d: DrawContext, env: SettingsEnv, s: Setting, slot: number, 
     control.classList.add('options-value', 'action');
     if (off) control.setAttribute('aria-disabled', 'true');
     tapOn(d, control, `settings:value:${id}:0`);
+    if (s.state) control = h('div', 'options-managed', h('span', 'options-state os-px', s.state(env)), control);
   } else {
     control = osPick(values, v, { label, keyboard: false, disabled: !!off, onPick: pick });
     for (const [i, b] of [...control.querySelectorAll<HTMLElement>('button')].entries()) {

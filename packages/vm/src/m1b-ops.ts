@@ -7,7 +7,6 @@
 import { bySource, secondsSinceMidnight, type Arg, type Id } from '@opensinnoh/core';
 import { baseNs, BOX_SIZE, weatherAt } from '@opensinnoh/contracts';
 import { plainMarkup, toPrintOps } from '@opensinnoh/text';
-import { MOVES } from './commands.ts';
 import { bikeMusic } from './audio-ops.ts';
 import type { Handler, Result, Runner, Thread } from './runner.ts';
 
@@ -114,13 +113,6 @@ const FLOORS_ABOVE: Record<string, number> = {
 };
 
 
-/** The move number of a move id (`platinum:MOVE_SURF` → 57). */
-export function moveNumber(id: Id): number {
-  const n = MOVES.indexOf(id.slice(id.indexOf(':') + 1).replace(/^MOVE_/, ''));
-  if (n < 0) throw new Error(`unknown move ${id}`);
-  return n;
-}
-
 /** Decomp StringTemplate_SetNumber: right-justified to `digits` with spaces or zeroes, or plain. */
 export function formatNumber(value: number, mode: number, digits: number): string {
   const s = String(value);
@@ -140,6 +132,10 @@ export function m1bHandlers(r: Runner): Record<string, Handler> {
   const bankBuffer =
     (b: number, index: (v: number) => number = (v) => v): Handler =>
     (t, _c, a) => (slot(t, a[0], bank(b, index(val(t, a[1])))), 'continue');
+  type Named = Parameters<Runner['bankName']>[0];
+  const recordName = (registry: Named, b: number, n: number) => r.bankName(registry, r.baseBank(b), n);
+  /** The same for a bank of records' names, which has none for a mod's. */
+  const nameBuffer = (registry: Named, b: number): Handler => (t, _c, a) => (slot(t, a[0], recordName(registry, b, val(t, a[1]))), 'continue');
   const mon = (t: Thread, a: Arg | undefined) => {
     const i = val(t, a);
     const m = r.state.party[i];
@@ -196,7 +192,7 @@ export function m1bHandlers(r: Runner): Record<string, Handler> {
     find_party_slot_with_move: (t, _c, a) => {
       const move = val(t, a[1]);
       // Eggs are skipped (decomp ScrCmd_FindPartySlotWithMove).
-      const i = r.state.party.findIndex((m) => !m.isEgg && m.moves.some((id) => moveNumber(id) === move));
+      const i = r.state.party.findIndex((m) => !m.isEgg && m.moves.some((id) => r.numberOf('moves', id) === move));
       dest(t, a[0], i < 0 ? NO_SLOT : i);
       return 'continue';
     },
@@ -323,10 +319,10 @@ export function m1bHandlers(r: Runner): Record<string, Handler> {
 
     // ---------------------------------------------------------------- stand-ins (STUBBED)
     // ---------------------------------------------------------------- text buffers
-    buffer_move_name: bankBuffer(M1B_BANKS.moveNames),
+    buffer_move_name: nameBuffer('moves', M1B_BANKS.moveNames),
     buffer_party_move_name: (t, _c, a) => {
       const id = mon(t, a[1]).moves[val(t, a[2])];
-      slot(t, a[0], bank(M1B_BANKS.moveNames, id ? moveNumber(id) : 0));
+      slot(t, a[0], id ? recordName('moves', M1B_BANKS.moveNames, r.numberOf('moves', id)) : bank(M1B_BANKS.moveNames, 0));
       return 'continue';
     },
     // No nickname = the species name, as on the DS.
@@ -344,15 +340,15 @@ export function m1bHandlers(r: Runner): Record<string, Handler> {
       return 'continue';
     },
     buffer_nature_name: bankBuffer(M1B_BANKS.natureNames),
-    buffer_type_name: bankBuffer(M1B_BANKS.typeNames),
+    buffer_type_name: nameBuffer('types', M1B_BANKS.typeNames),
     buffer_accessory_name: bankBuffer(M1B_BANKS.accessoryNames),
     buffer_accessory_name_with_article: bankBuffer(M1B_BANKS.accessoryNamesWithArticles),
     buffer_ball_seal_name: bankBuffer(M1B_BANKS.ballSealNames, (v) => v - 1),
     buffer_ball_seal_name_plural: bankBuffer(M1B_BANKS.ballSealNamesPlural, (v) => v - 1),
     buffer_contest_backdrop_name: bankBuffer(M1B_BANKS.backdropNames),
-    buffer_item_name_plural: bankBuffer(M1B_BANKS.itemNamesPlural),
-    buffer_item_name_with_article: bankBuffer(M1B_BANKS.itemNamesWithArticles),
-    buffer_species_name_with_article: bankBuffer(M1B_BANKS.speciesNameWithArticles),
+    buffer_item_name_plural: nameBuffer('items', M1B_BANKS.itemNamesPlural),
+    buffer_item_name_with_article: nameBuffer('items', M1B_BANKS.itemNamesWithArticles),
+    buffer_species_name_with_article: nameBuffer('species', M1B_BANKS.speciesNameWithArticles),
     buffer_trainer_class_name: bankBuffer(M1B_BANKS.trainerClassNames),
     buffer_trainer_class_name_with_article: bankBuffer(M1B_BANKS.trainerClassNamesWithArticles),
     buffer_trainer_name: bankBuffer(M1B_BANKS.npcTrainerNames),

@@ -69,7 +69,6 @@ export class StarterScene3d {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(FOV_Y, 4 / 3, 10, 2000);
-  private size = { width: 1, height: 1, k: 1, ds: { x: 0, y: 0, width: 256, height: 192 } as Rect };
 
   private constructor(
     private readonly bag: Part,
@@ -116,7 +115,6 @@ export class StarterScene3d {
 
   /** Canvas of `width`×`height` CSS px at `k` CSS px per 3D pixel; the DS view maps onto `ds` (CSS px, scene-relative). */
   resize(width: number, height: number, k: number, ds: Rect): void {
-    this.size = { width, height, k, ds };
     const w = Math.max(1, Math.round(width / k));
     const h = Math.max(1, Math.round(height / k));
     this.renderer.setPixelRatio(1);

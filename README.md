@@ -21,8 +21,9 @@ OpenSinnoh is an engine, not an emulator. It reimplements the game's systems in 
 overworld, the script engine, battles, menus, audio) and runs them on the data of Pokémon Platinum. It plays
 in any modern browser on desktop and phone, with keyboard, gamepad or touch, and can be installed as an app.
 
-**Bring your own ROM.** This repository and the website ship no game code, graphics, text, music or data.
-You choose a dump of a cartridge you own; the importer converts it inside your browser, and the result and
+**Bring your own ROM.** This repository and the website hold no game files, and nothing extracted from one; the
+website shows pictures and a video of the game running. You choose a dump of a cartridge you own; the importer
+converts it inside your browser, and the result and
 your saves stay on your device.
 
 ## Status
@@ -64,6 +65,7 @@ Still to come: the rest of Johto. Wireless and Wi-Fi features are out of scope: 
 | Pokémon Platinum | Europe (English), rev 10 | `6b1bd310a0f7293b0d6b260cc6684183146270cc` | The game |
 | Pokémon Platin-Edition | Germany, rev 0 | `5d009a175c77d4387cde26d34efb71aee825a938` | The game, in German |
 | Pokémon HeartGold | US, rev 0 | `4fcded0e2713dc03929845de631d0932ea2b5a37` | Optional add-on: follower sprites and Johto |
+| Pokémon SoulSilver | US, rev 0 | `f8dc38ea20c17541a43b58c5e6d18c1732c7e582` | Optional add-on: follower sprites only |
 
 Other dumps are refused with a message. The list lives in `packages/nds/src/supported-roms.ts`.
 
@@ -72,8 +74,8 @@ Other dumps are refused with a message. The list lives in `packages/nds/src/supp
 Johto is an optional expansion for after the story, for players who also own Pokémon HeartGold:
 
 1. Add your HeartGold ROM under **Sail on to Johto** on the ROM page, before, while or after Platinum imports, or later
-   in **Options › DATA › HeartGold ROM**. Nothing from it is uploaded; it stays in your browser like the Platinum import
-   (about 85 MB more). It also gives every Pokémon its HeartGold sprite to follow you with.
+   in **Options › DATA › HeartGold ROM**. Nothing from it is uploaded; what is imported stays in your browser like
+   Platinum's (about 85 MB more), the ROM file itself is not kept. It also gives every Pokémon its HeartGold sprite to follow you with.
 2. That turns Johto on. **Options › DATA** has the switch (if you added HeartGold in an earlier version, turn it on there).
 3. After you have entered the Hall of Fame, a sailor waits on Canalave City's dock, beside Eldritch. He sails to
    New Bark Town, and the sailor on New Bark's shore takes you home at any time.
@@ -111,11 +113,12 @@ scripts in TypeScript, static encounters, saves, models, and what of the game ma
 
 - **Unit and fixture tests** (`pnpm check`) use only original fixture data (`packs/fixture`) and bytes made by
   our own writers. They need no ROM.
-- **ROM tests** read the ROM path from `OPENSINNOH_NDS_ROM` and are skipped without it. They share one cached
-  import in `.opensinnoh-cache/` (gitignored, never committed).
+- **ROM tests** read the ROM path from `OPENSINNOH_NDS_ROM`, the HeartGold and Johto tests also from
+  `OPENSINNOH_HGSS_ROM`, and are skipped without it. They share one cached import in `.opensinnoh-cache/` (gitignored, never
+  committed).
 
   ```sh
-  OPENSINNOH_NDS_ROM="/path/to/platinum.nds" pnpm test
+  OPENSINNOH_NDS_ROM="/path/to/platinum.nds" OPENSINNOH_HGSS_ROM="/path/to/heartgold.nds" pnpm test
   ```
 
 - **Browser tests** (Playwright) run the real app on desktop and phone viewports:
@@ -142,6 +145,8 @@ More in [docs/testing.md](docs/testing.md) and [docs/browser-tests.md](docs/brow
 | `packages/g3d` | DS 3D models and animations (NSBMD, NSBTX, BCA and friends) to glTF |
 | `packages/text` | The game's fonts and text layout |
 | `packages/vm` | The script engine (Platinum's script commands and the Battle Frontier's) |
+| `packages/script` | Mods' scripts in TypeScript: the typed commands and the build to what the engine runs |
+| `packages/sandbox` | Runs a mod's own code apart from the page |
 | `packages/world` | The overworld simulation: movement, collision, NPCs, warps, terrain, weather |
 | `packages/render` | The three.js renderer for the field and the DS 3D pipeline's look |
 | `packages/battle` | Battles: the simulator adapter, the controller, trainer AI, move animations |
@@ -152,8 +157,8 @@ More in [docs/testing.md](docs/testing.md) and [docs/browser-tests.md](docs/brow
 | `packages/game` | The game: state, the loop, saves, packs and mods, the replay runner |
 | `packages/ui` | OpenSinnoh's own design system and brand (`docs/design-system.md`) |
 | `packages/app` | The browser app: the ROM page and import worker, screens, input, storage, telemetry |
-| `packages/cli` | The `opensinnoh` command: dev server, replays, sweeps, script coverage |
-| `packs/` | The original fixture pack, a demo mod and a Platinum demo mod |
+| `packages/cli` | The `opensinnoh` command: make, check, play and pack a mod, replays, sweeps, script coverage |
+| `packs/` | Original content: the `fixture` game and its `demo-mod`, the `demo` without a ROM, and the mods the app comes with: `platinum-demo`, `aurora-isle`, `fogbound-valley` and `johto` |
 | `site/` | The opensinnoh.com landing page |
 | `tests/` | Integration, ROM, replay and browser tests |
 | `tools/` | Scripts for fixtures, performance budgets, brand assets and test tooling |
@@ -172,7 +177,8 @@ reports are welcome on [Discord](https://discord.gg/DHKCWq9WkF). Report security
 
 ## Privacy
 
-Your ROM, the imported data and your saves never leave your device. The deployed game can send anonymous
+Your ROM, the imported data and your saves never leave your device. The game keeps a copy of your Platinum ROM in your
+browser, so updates do not ask for the file again; you can delete it in Options › Data. The deployed game can send anonymous
 error reports and a speed summary (you choose during setup and can change it in Options). Visits, play time and
 progress are counted anonymously whatever you choose, without cookies; Do Not Track and Global Privacy Control
 turn that off. What is and isn't sent is described in [docs/privacy.md](docs/privacy.md).

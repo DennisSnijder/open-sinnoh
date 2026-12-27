@@ -41,10 +41,29 @@ describe('save files from other places', () => {
     newer.state.schemaVersion = SAVE_SCHEMA_VERSION + 1;
     expect(() => game.load(newer)).toThrow(NewerSaveError);
     expect(() => game.load(newer)).toThrow(/newer version of OpenSinnoh/);
+    // A field this version does not know: most likely a newer one's, which adds them without a new schema number.
+    const field = release();
+    (field.state as Record<string, unknown>).tomorrow = 1;
+    expect(() => game.load(field)).toThrow(NewerSaveError);
+    expect(() => game.load(field)).toThrow('state.tomorrow: unknown field');
     const damaged = release();
     delete damaged.state.names;
     expect(() => game.load(damaged)).toThrow(SaveError);
     expect(() => game.load(damaged)).not.toThrow(NotASaveError);
+    expect(() => game.load(damaged)).not.toThrow(NewerSaveError);
+  });
+
+  it('a __proto__ in the file is an unknown field, not a way past the checks', () => {
+    const text = JSON.stringify(newGame().save());
+    const load = (from: string, to: string) => () => {
+      expect(text).toContain(from);
+      newGame().load(JSON.parse(text.replace(from, to)));
+    };
+    expect(load('"state":{', '"state":{"__proto__":{"safari":{"balls":"many"}},')).toThrow(/invalid save: state\.__proto__: unknown field/);
+    expect(load('"state":{', '"state":{"toString":1,')).toThrow(/invalid save: state\.toString: unknown field/);
+    expect(load('"flags":{', '"flags":{"__proto__":true,')).toThrow(/invalid save: state\.flags\.__proto__: unknown field/);
+    // The kind of a tagged value.
+    expect(load('"mapFeatures":null', '"mapFeatures":{"kind":"toString"}')).toThrow(/invalid save: state\.mapFeatures\.kind: expected one of/);
   });
 
   it('a pack mismatch lists what the save needs and what it lacks', () => {
@@ -183,15 +202,17 @@ describe('saves and mods (the pack-set rule)', () => {
     expect(boxed.pokemon).toEqual([{ name: 'Bolt', in: 'party' }, { name: species, in: { box: 2, name: withMod(() => {}).state.boxes[1]!.name } }]);
   });
 
-  it("a save just out of the mod's zone loads without it: the previous zone becomes the player's, the roamers' recent zones none", () => {
+  it("a save just out of the mod's zone loads without it: the previous zone becomes the player's, the roamers' recent zones and the way back out none", () => {
     const env = withMod((s) => {
       s.previousZone = 'demo-mod:HOLLOW' as Id;
+      s.escapeLocation = { zone: 'demo-mod:HOLLOW' as Id, x: 3, z: 4, facing: 'down' };
       s.roamers.previous = 'demo-mod:HOLLOW' as Id;
       s.roamers.current = s.player.zone;
     });
     const base = loadGamePacks([FIXTURE]);
     const state = checkSave(env, base.registries, base.loaded.order, base.labels).env.state;
     expect([state.previousZone, state.roamers.previous, state.roamers.current]).toEqual([state.player.zone, null, state.player.zone]);
+    expect(state.escapeLocation).toBeUndefined();
     expect(game(false).load(env)).toMatchObject({ removed: ['demo-mod@0.1.0'] });
   });
 

@@ -58,17 +58,20 @@ describe('Vs. Seeker', () => {
 });
 
 describe('Escape Rope', () => {
-  it('checks partner/cave/permission, consumes exactly one and warps to the saved exit; missing exits throw', () => {
+  it('checks partner/cave/permission, consumes exactly one and warps to the saved exit; without a recorded exit it cannot be used', () => {
     const { d, s, reg, warps } = setup();
     expect(fieldItemCheck(d, f('ROPE'))).toBe('generic');
     s.player.zone = f('ORIGINAL_CAVE');
+    expect(fieldItemCheck(d, f('ROPE'))).toBe('generic');
+    // A way in of another game is none of this cave's.
+    s.escapeLocation = { zone: 'platinum:MAP_HEADER_ROUTE_203' as Id, x: 1, z: 1, facing: 'up' };
+    expect(fieldItemCheck(d, f('ROPE'))).toBe('generic');
+    s.escapeLocation = { zone: f('TOWN'), x: 12, z: 17, facing: 'up' };
     expect(fieldItemCheck(d, f('ROPE'))).toBeNull();
     s.hasPartner = true;
     expect(fieldItemCheck(d, f('ROPE'))).toBe('partner');
     s.hasPartner = false;
     giveItem(s, reg, f('ROPE'), 2);
-    expect(() => useFieldItem(d, f('ROPE'))).toThrow(/no exit location/);
-    s.escapeLocation = { zone: f('TOWN'), x: 12, z: 17, facing: 'up' };
     useFieldItem(d, f('ROPE'));
     expect(warps).toEqual([[null, { zone: f('TOWN'), x: 12, z: 17, facing: 'up' }, 'dig']]);
     expect(s.bag.items!.find((i) => i.item === f('ROPE'))!.count).toBe(1);

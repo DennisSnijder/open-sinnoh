@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it, vi } from 'vitest';
 import type { SaveEnvelope } from '@opensinnoh/contracts';
 import { NotASaveError } from './save-errors.ts';
-import { IndexedDbSaveStore, SaveStorageFullError, saveFileName, saveFromJson, saveToJson } from './storage.ts';
+import { IndexedDbSaveStore, SaveStorageFullError, SaveStorageUnavailableError, saveFileName, saveFromJson, saveToJson } from './storage.ts';
 
 const save = { format: 'lantern-nds-save', version: 1, savedAt: '2026-10-14T08:00:00.000Z', state: { names: { player: 'Ari', rival: 'Bo' } } } as unknown as SaveEnvelope;
 
@@ -55,6 +55,66 @@ describe('save storage', () => {
     await expect(store.get('main')).rejects.toThrow('no');
     await store.put('main', save);
     expect(saveFromJson((await store.get('main'))!)).toEqual(save);
+  });
+
+  it('a change of nothing is done at once', async () => {
+    const store = new IndexedDbSaveStore('opensinnoh-test-nothing');
+    await store.change({});
+    await store.put('main', save);
+    await store.change({});
+    expect(saveFromJson((await store.get('main'))!)).toEqual(save);
+  });
+
+  it('steps aside when another tab upgrades the database, and says so when it is the one that waits', async () => {
+    const name = 'opensinnoh-test-aside';
+    const store = new IndexedDbSaveStore(name);
+    await store.put('main', save);
+    // Another tab's newer version: without the handler its open stays blocked for as long as this page lives.
+    const newer = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open(name, 2);
+      req.onsuccess = () => resolve(req.result);
+      req.onblocked = () => reject(new Error('blocked'));
+    });
+    newer.close();
+    // The other way round: the browser says the open waits for another tab.
+    const late = { close: vi.fn() };
+    const req = { result: late } as unknown as IDBOpenDBRequest;
+    const waiting = new IndexedDbSaveStore(name, { open: () => (queueMicrotask(() => req.onblocked!(new Event('blocked') as IDBVersionChangeEvent)), req) } as unknown as IDBFactory);
+    const error = await waiting.get('main').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(SaveStorageUnavailableError);
+    expect((error as SaveStorageUnavailableError).blocked).toBe(true);
+    // It opens after all: nobody waits any more, so it is not left open in the way of others.
+    req.onsuccess!(new Event('success'));
+    expect(late.close).toHaveBeenCalled();
+  });
+
+  it('saves again after it stepped aside for one that asked and changed nothing', async () => {
+    const name = 'opensinnoh-test-back';
+    const store = new IndexedDbSaveStore(name);
+    await store.put('main', save);
+    await new Promise<void>((resolve) => {
+      const req = indexedDB.open(name, 2);
+      // The upgrade is given up: the database stays as it was.
+      req.onupgradeneeded = () => req.transaction!.abort();
+      req.onerror = (e) => (e.preventDefault(), resolve());
+    });
+    await store.put('second', save);
+    expect((await store.list()).map((s) => s.slot)).toEqual(['main', 'second']);
+  });
+
+  it('a browser that gives no access says so by name, at once or by an error; one with no room is still the full disk', async () => {
+    const refusing = (error: DOMException, throws: boolean) =>
+      new IndexedDbSaveStore('x', {
+        open: () => {
+          if (throws) throw error;
+          const req = { error } as unknown as IDBOpenDBRequest;
+          queueMicrotask(() => req.onerror?.(new Event('error')));
+          return req;
+        },
+      } as unknown as IDBFactory);
+    for (const throws of [true, false])
+      await expect(refusing(new DOMException('denied', 'SecurityError'), throws).get('main')).rejects.toMatchObject({ name: 'StorageUnavailableError', message: 'denied', blocked: false });
+    await expect(refusing(new DOMException('no room', 'QuotaExceededError'), false).put('main', save)).rejects.toThrow(SaveStorageFullError);
   });
 
   it('exports and imports JSON files', () => {

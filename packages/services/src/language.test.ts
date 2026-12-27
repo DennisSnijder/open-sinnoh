@@ -6,10 +6,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ENGLISH, GERMAN, readPackFolder, type Id } from '@opensinnoh/core';
-import type { Item, NewGame, Registries, Species } from '@opensinnoh/contracts';
+import { isHmItem, type Item, type NewGame, type Registries, type Species } from '@opensinnoh/contracts';
 import { loadGamePacks } from '@opensinnoh/game';
 import { nameGroupSpecies } from './dex.ts';
-import { isHmItem } from './items.ts';
 import { dexNameOrder, gameLanguage, nameInitial, wordOrder } from './language.ts';
 import { keyboardPages, typedChars } from './naming.ts';
 

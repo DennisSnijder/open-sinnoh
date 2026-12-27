@@ -1535,7 +1535,7 @@ export class ProtocolPlayback {
 
   /**
    * The DS's generic hit: its sound by how effective the move was (told after the hits: `at` is the hit's line), and
-   * the target blinks and shakes (the move animations play separately).
+   * the target blinks (Task_FlickerBattler: gone and back three times, 3 frames each; the move animations play separately).
    */
   private *hit(target: Side, lines: string[][] = [], at = 0): Tick {
     let sound: number = SE.hit;
@@ -1544,13 +1544,11 @@ export class ProtocolPlayback {
       if ((cmd === '-supereffective' || cmd === '-resisted') && this.sideOf(who) === target) sound = cmd === '-resisted' ? SE.hitWeak : SE.hitStrong;
     }
     this.host.engineSe(sound, target);
-    for (let t = 0; t < 12; t++) {
-      target.view.visible = t % 4 >= 2;
-      target.view.dx = t % 4 < 2 ? (t % 2 ? 2 : -2) : 0;
+    for (let t = 0; t < 17; t++) {
+      target.view.visible = t % 6 >= 3;
       yield;
     }
     target.view.visible = true;
-    target.view.dx = 0;
   }
 
   /** The battler a protocol ident (`p1a: X`, multi `p3b: X`) names. */

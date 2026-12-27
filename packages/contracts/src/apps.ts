@@ -3,7 +3,7 @@
  * next to the VM. The start menu and script ops open them; the app draws their `AppView` and nothing
  * else, so a replay runs the same headless and in the browser.
  */
-import type { Bag, ClockTime, Gender, Id, Pokemon } from '@opensinnoh/core';
+import type { Bag, BattleCondition, ClockTime, Gender, Id, Pokemon } from '@opensinnoh/core';
 import type { AudioHost } from './audio.ts';
 import type { AnimParticle, PokemonEntranceView } from './battle.ts';
 import type { AssetRef, TownMap } from './records.ts';
@@ -169,8 +169,9 @@ export type AppRequest =
    * (decomp BattleBag_Text_CantUseBallTwoPokemon).
    * 0.84.0: `lesson`, the catching tutorial's bag (decomp BattleBagTask_CatchTutorial): it takes no input, a hand
    * (`BagView.hand`) presses the Poké Balls' pocket, the first ball and USE.
+   * 0.116.0: `conditions`, the party slots in battle that are confused or infatuated, which a Full Heal or a flute cures.
    */
-  | { app: 'bag-select'; mode: 'battle'; party: Pokemon[]; active: number; bag: Bag; noRoomForBall: boolean; noEffect: Id[]; twoWild?: boolean; lesson?: true }
+  | { app: 'bag-select'; mode: 'battle'; party: Pokemon[]; active: number; bag: Bag; noRoomForBall: boolean; noEffect: Id[]; twoWild?: boolean; lesson?: true; conditions?: { slot: number; has: BattleCondition[] }[] }
   /**
    * 0.12.0. The battle party (decomp battle_party.c): pick a Pokémon to send in. Refused: the one in battle,
    * a fainted one, an Egg. `forced` (after a faint): no cancel.
@@ -441,8 +442,11 @@ export type AppResult =
   | { app: 'trade' }
   /** 0.30.0. The chosen words (EasyChatWord ids), or null (quit). */
   | { app: 'easy-chat'; words: number[] | null }
-  /** 0.30.0. Mystery Gift closed (EXIT, or after a gift was received: the DS returns to the title). */
-  | { app: 'mystery-gift'; received: boolean }
+  /**
+   * 0.30.0. Mystery Gift closed (EXIT, or after a gift was received: the DS returns to the title). 0.115.0 `changed`
+   * (was `received`): a gift was received or a card trashed, so the save is to be written.
+   */
+  | { app: 'mystery-gift'; changed: boolean }
   /** 0.31.0. The cooking ended (the Poffins made are in the case). */
   | { app: 'poffin-cooking' }
   /** 0.31.0. The Poffin Case closed. */
@@ -484,14 +488,26 @@ export type AppResult =
   /** 0.59.0. Oak's intro (packages/menus `createOakIntro`): the player's name and gender; the rival's name is the default. */
   | { app: 'oak-intro'; names: { player: string; rival: string }; gender: 'male' | 'female' };
 
+/**
+ * 0.115.0. A save on its way to the disk, read each tick until it is `written` or `failed`. The host words a failure:
+ * why, and the two ways on from it.
+ */
+export interface SaveWrite {
+  state: 'writing' | 'written' | 'failed';
+  failure?: { error: string; again: string; back: string };
+}
+
 /** The game's services an app uses besides the state: device options, the save and field moves. */
 export interface AppHost {
   /** Text speed from the device, the others from `GameState.options`. */
   options(): DeviceOptions;
   /** Stores an option; text speed applies to the game at once. */
   setOption(key: keyof DeviceOptions, value: number): void;
-  /** Writes the game save (start menu SAVE). Throws a player-facing Error when it cannot. */
-  save(): void;
+  /**
+   * Writes the game save (start menu SAVE). Throws a player-facing Error when the game cannot be saved. 0.115.0: the
+   * write to wait for; nothing when it is written at once (replays, headless runs).
+   */
+  save(): SaveWrite | void;
   /**
    * The game's sound system (0.18.0): menu sounds and cries (the Pokédex: `playCry(species, form,
    * 'pokedex')`). Absent in hosts without sound (menu tests).
@@ -714,12 +730,14 @@ export interface StartMenuView {
   objective?: { title: string; text: string };
 }
 
-/** Taps: `yes`, `no`, `ok` (closes after "saved" or an error). */
+/** Taps: `yes`, `no`, `ok` (closes after "saved" or an error without `retry`). */
 export interface SaveView {
   app: 'save';
   info: AppField[];
-  /** 0.83.0 `saving`: "Saving...", then the dial for `SAVING_TICKS`. */
+  /** 0.83.0 `saving`: "Saving...", then the dial for `SAVING_TICKS`, and on until the save is written. */
   phase: 'ask' | 'saving' | 'done' | 'error';
+  /** 0.115.0. An `error` that can be tried again: `yes` tries, `no` goes back to the game. */
+  retry?: true;
   /** 0.76.0 an `AppMessage` (it prints); YES/NO shows once `ask` is printed. */
   message: AppMessage;
   yes: string;

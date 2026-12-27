@@ -2,7 +2,7 @@
 export class SaveError extends Error {}
 /** The file is not an OpenSinnoh save at all (not JSON, or JSON of another kind). The message is for the player. */
 export class NotASaveError extends SaveError {}
-/** A save written by a newer version of the game than this one. The message is for the player. */
+/** A save written by a newer version of the game than this one: a newer schema, or a field this one does not know. */
 export class NewerSaveError extends SaveError {}
 /** A Pokémon the save keeps that is of a mod: its name (nickname, else species) and where it is. */
 export interface UsedPokemon {

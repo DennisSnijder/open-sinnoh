@@ -106,7 +106,7 @@ describe('the options', () => {
     ['', 'which replay file?'],
     ['a.replay b.replay', 'one replay file at a time'],
     ['a.replay --view watch', '--view watch: expected desktop, phone, phone-side, tablet, tablet-side'],
-    ['a.replay --look 3d', '--look 3d: expected ds, cinematic'],
+    ['a.replay --look 3d', '--look 3d: expected ds, subtle, cinematic'],
     ['a.replay --menus new', '--menus new: expected original, modern'],
     ['a.replay --port high', '--port high: expected a port'],
     ['a.replay --shot --video', '--video needs a film'],

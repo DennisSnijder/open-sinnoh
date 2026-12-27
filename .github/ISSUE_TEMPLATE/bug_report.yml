@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Thanks for the report. **Never attach a ROM, a ROM dump, extracted game files or exported game data**, not even zipped. Issues that do are deleted.
-        Saves, short screen recordings and the crash screen's details are welcome.
+        Saves, screenshots or a short recording of the game running, and the crash screen's details are welcome.
   - type: textarea
     id: what
     attributes:
@@ -55,14 +55,26 @@ body:
     attributes:
       label: Controls
       placeholder: keyboard / gamepad (which one) / touch
-  - type: checkboxes
+  - type: dropdown
     id: rom
     attributes:
       label: ROM
-      description: OpenSinnoh supports Pokémon Platinum US rev 0 (SHA-1 `ce81046eda7d232513069519cb2085349896dec7`), and HeartGold US rev 0 for the follower add-on. The ROM page refuses other dumps.
+      description: The ROMs you play with, as the ROM page names them. It refuses any other dump (the SHA-1s are in the README).
+      multiple: true
       options:
-        - label: My ROM was accepted by the ROM page (Platinum US rev 0), dumped from a cartridge I own.
-          required: true
+        - Platinum (US, rev 0)
+        - Platinum (Europe, rev 10)
+        - Platin-Edition (German, rev 0)
+        - HeartGold (US, rev 0)
+        - SoulSilver (US, rev 0)
+        - None (the website, or the fixture game)
+    validations:
+      required: true
+  - type: checkboxes
+    id: no-rom
+    attributes:
+      label: Files
+      options:
         - label: I have not attached a ROM, ROM dump or extracted game files to this issue.
           required: true
   - type: textarea

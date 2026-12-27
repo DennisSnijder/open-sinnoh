@@ -26,6 +26,7 @@ export default mergeConfig(app, defineConfig({
         '__test/billboard': 'packages/render/src/billboard.ts',
         '__test/ceilings': 'packages/render/src/ceilings.ts',
         '__test/store': 'packages/app/src/store.ts',
+        '__test/kept-rom': 'packages/app/src/kept-rom.ts',
         '__test/pack-source': 'packages/app/src/pack-source.ts',
         '__test/renderer': 'packages/render/src/renderer.ts',
         '__test/distortion': 'packages/render/src/distortion/index.ts',

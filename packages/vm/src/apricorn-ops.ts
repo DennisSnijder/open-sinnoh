@@ -112,13 +112,7 @@ export function apricornHandlers(r: Runner): Record<string, Handler> {
             asked = r.ui.yesNo = { cursor: 0 };
             return null;
           }
-          const before = asked.cursor;
-          let yes: boolean | null = null;
-          if (input.pressed.includes('a')) yes = asked.cursor === 0;
-          else if (input.pressed.includes('b')) yes = false;
-          else if (input.pressed.includes('up')) asked.cursor = 0;
-          else if (input.pressed.includes('down')) asked.cursor = 1;
-          if (yes !== null || asked.cursor !== before) r.playFieldSe(SE_CONFIRM);
+          const yes = r.stepYesNo(asked, input);
           if (yes === null) return null;
           r.ui.yesNo = null;
           if (!yes) return howMany(type);

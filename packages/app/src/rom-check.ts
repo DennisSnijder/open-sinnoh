@@ -7,7 +7,7 @@
 import { romsOfBase, sha1Hex, SUPPORTED_ROMS, type RomBase } from '@opensinnoh/nds';
 import { S } from './strings/index.ts';
 
-const HEADER_BYTES = 0x200;
+export const HEADER_BYTES = 0x200;
 const MAX_ROM_BYTES = 512 * 1024 * 1024;
 
 export interface Refusal {
@@ -54,6 +54,9 @@ function readHeader(head: Uint8Array): Header {
   const view = new DataView(head.buffer, head.byteOffset, head.byteLength);
   return { code: String.fromCharCode(...head.subarray(0x0c, 0x10)), revision: view.getUint8(0x1e), used: view.getUint32(0x80, true), full: 0x20000 * 2 ** view.getUint8(0x14) };
 }
+
+/** The size of the cartridge a ROM's first bytes tell of (a damaged header's too: never more than a ROM can be). */
+export const cartridgeSize = (head: Uint8Array): number => Math.min(readHeader(head).full, MAX_ROM_BYTES);
 
 const supported = (h: Header): boolean => Object.values(SUPPORTED_ROMS).some((r) => r.gameCode === h.code && r.revision === h.revision);
 const namesOf = (base: RomBase): string => romsOfBase(base).map(([, r]) => r.name).join(', ');

@@ -180,7 +180,7 @@ function themeColumn(theme: 'dark' | 'light'): HTMLElement {
     row('Windows', 'The frame of OpenSinnoh windows.', pick(['Distortion', 'Slim', 'Drop'], 0, { label: 'Windows' })),
     row('Battle style', 'Kept in your save: change it once a game is open.', pick(['Shift', 'Set'], 0, { label: 'Battle style', disabled: true }), { disabled: true }),
     row('Export save', 'Downloads your last save as a file.', button('Export', { icon: 'export' })),
-    row('The Fogbound Valley', 'Needs your HeartGold ROM. Add it under Game data › HeartGold ROM.', button('Off'), { muted: true }),
+    row('The Fogbound Valley', 'Needs your HeartGold ROM. Add it under Game data › HeartGold ROM.', button('Manage'), { muted: true }),
   );
   col.append(card('List rows on a window (rest, the cursor row, disabled)', tabbed(titleTab('Options', { icon: 'gear' }), list)));
 
@@ -221,7 +221,7 @@ function themeColumn(theme: 'dark' | 'light'): HTMLElement {
     ),
   );
 
-  const dlgStage = h('div', 'gal-stage', dialog('Delete the imported game?', 'Your saves are kept.', [button('No'), button('Delete', { icon: 'trash', variant: 'solid-danger' })]));
+  const dlgStage = h('div', 'gal-stage', dialog('Restart to update?', 'The new version needs your Platinum ROM again.', [button('Not now'), button('Restart', { variant: 'solid-danger' })], { loss: 'Progress since your last save is lost.' }));
   const sheetStage = h('div', 'gal-stage tall', ...sheet('Import save', [h('p', '', 'Choose a save file exported from OpenSinnoh.'), progress('Checking the file', null)], [button('Cancel'), button('Import', { variant: 'primary', disabled: 'Choose a file first.' })], { icon: 'import', onClose: noop }));
   col.append(card('Dialog and sheet', dlgStage, sheetStage));
 

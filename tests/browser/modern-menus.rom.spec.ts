@@ -109,9 +109,9 @@ test('the party: ROM icons and the front picture, status, HP, held item, ♂ as 
   await expect(root.locator('.mm-slot')).toHaveCount(5);
   await expect.poll(() => root.locator('.mm-slot .mon-icon-sprite').evaluateAll((e) => e.filter((n) => (n as HTMLElement).style.backgroundImage.startsWith('url(')).length)).toBe(5);
   await expect(root.locator('.mm-slot').nth(1).locator('.lab .os-ico[data-icon="male"]')).toHaveCount(1);
-  // Status: the ROM's picture, named by the ROM's word; two statuses, two pictures.
+  // Status: the ROM's picture, named in words; two statuses, two pictures.
   const status = (i: number) => root.locator('.mm-slot').nth(i).locator('.mm-status');
-  await expect(status(1)).toHaveAttribute('aria-label', romText('MenuEntries_Text_Status_Poisoned'));
+  await expect(status(1)).toHaveAttribute('aria-label', 'Poisoned');
   const picture = (i: number) => status(i).locator('canvas').evaluate((c: HTMLCanvasElement) => [c.width, c.height, c.toDataURL()]);
   const [poison, fainted] = [await picture(1), await picture(2)];
   expect(poison[0]).toBeGreaterThan(0);

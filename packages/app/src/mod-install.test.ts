@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { strFromU8, strToU8, zipSync } from 'fflate';
+import { deflateSync, strFromU8, strToU8, zipSync } from 'fflate';
 import { loadGamePacks, ENGINE_VERSION } from '@opensinnoh/game';
 import type { PackData, RegistryRecord } from '@opensinnoh/core';
 import { PACKS_DIR, readPack } from '../../game/test/packs.ts';
@@ -104,6 +104,51 @@ describe('installing a mod from a file', () => {
     expect(refusal(() => zipFiles(zip))).toBe(S.mods.tooLarge(MAX_MOD_MB));
     const many = Object.fromEntries(Array.from({ length: MAX_MOD_FILES + 1 }, (_, i) => [`f/${i}.png`, new Uint8Array(0)]));
     expect(refusal(() => zipFiles(modZip({ ...modFiles(), ...many })))).toBe(S.mods.tooManyFiles(MAX_MOD_FILES));
+  });
+
+  /** A .zip of `count` files that are all the same `packed` bytes and say they unpack to `declared` (their checksum that of no bytes). */
+  function sharing(packed: Uint8Array, method: 0 | 8, count: number, declared = 0): Uint8Array {
+    const [local, entry] = [30 + 1, 46 + 4];
+    const zip = new Uint8Array(local + packed.length + entry * count + 22);
+    const v = new DataView(zip.buffer);
+    v.setUint32(0, 0x04034b50, true);
+    v.setUint16(26, 1, true);
+    zip.set(packed, local);
+    const directory = local + packed.length;
+    for (let i = 0; i < count; i++) {
+      const at = directory + entry * i;
+      v.setUint32(at, 0x02014b50, true);
+      v.setUint16(at + 10, method, true);
+      v.setUint32(at + 20, packed.length, true);
+      v.setUint32(at + 24, declared, true);
+      v.setUint16(at + 28, 4, true);
+      zip.set(strToU8(String(1000 + i)), at + 46);
+    }
+    const end = directory + entry * count;
+    v.setUint32(end, 0x06054b50, true);
+    v.setUint16(end + 8, count, true);
+    v.setUint16(end + 10, count, true);
+    v.setUint32(end + 16, directory, true);
+    return zip;
+  }
+
+  it('refuses files that share bytes of the .zip, or hold more than they say', () => {
+    const damaged = (name: string) => S.modFiles.damaged(name);
+    // 5 MB that would become 1.5 GB: 300 files of the same bytes, which say they are empty.
+    expect(refusal(() => zipFiles(sharing(new Uint8Array(5_000_000), 0, 300)))).toBe(damaged('1001'));
+    // 50 kB that would inflate to 1 GB: 20 files of the same bytes.
+    const zeros = deflateSync(new Uint8Array(50_000_000));
+    expect(zeros.length).toBeLessThan(60_000);
+    expect(refusal(() => zipFiles(sharing(zeros, 8, 20)))).toBe(damaged('1001'));
+    // One file alone.
+    expect(refusal(() => zipFiles(sharing(new Uint8Array(1000), 0, 1)))).toBe(damaged('1000'));
+    expect(refusal(() => zipFiles(sharing(zeros, 8, 1)))).toBe(damaged('1000'));
+    expect(refusal(() => zipFiles(sharing(zeros, 8, 1, 49_999_999)))).toBe(damaged('1000'));
+  });
+
+  it('unpacks a file longer than one step of the inflater whole', () => {
+    const noise = Uint8Array.from({ length: 300_000 }, (_, i) => (Math.imul(i, 2654435761) >>> 24) ^ (i >> 7));
+    expect(zipFiles(modZip({ ...modFiles(), 'noise.png': noise })).get('noise.png')).toEqual(noise);
   });
 
   it('refuses a .zip with a damaged file in it, naming the file', () => {

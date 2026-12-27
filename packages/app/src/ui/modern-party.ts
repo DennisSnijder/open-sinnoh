@@ -6,26 +6,16 @@
  * The game's cursor walks a 2-column grid; this list is one column, so `partyListInput` turns up and down into the
  * presses that reach the next stop. What reaches the game is ordinary presses.
  */
-import { genderMark, h, hpBar, icon } from '@opensinnoh/ui';
+import { genderMark, h, hpBar, icon, scrolls } from '@opensinnoh/ui';
 import type { InputFrame, PartySlotView, PartyView } from '@opensinnoh/contracts';
 import type { Button } from '@opensinnoh/core';
 import { ICON_ANIM, MARK_COUNT, hpColor, markCell, marksLabel } from './art.ts';
 import type { DrawContext } from './apps.ts';
-import { actions, footButton, frameOf, heldMark, item, line, plate, promptLine, prompts, screen, scrolls, sheetFacts, stageScale, typeMark, type Frame } from './modern.ts';
+import { actions, footButton, frameOf, heldMark, item, line, plate, promptLine, prompts, screen, sheetFacts, stageScale, typeMark, type Frame } from './modern.ts';
 import { burstCanvas } from './particles.ts';
 import { STATUS_CELLS } from './party.ts';
-import { baseText } from './strings.ts';
 import { S } from '../strings/index.ts';
 
-/** The status picture's name for a screen reader: the ROM's word. It has none for fainted; HP 0 says that. */
-const STATUS_WORD: Partial<Record<PartySlotView['status'], string>> = {
-  paralysis: 'MenuEntries_Text_Status_Paralyzed',
-  freeze: 'MenuEntries_Text_Status_Frozen',
-  sleep: 'MenuEntries_Text_Status_Asleep',
-  poison: 'MenuEntries_Text_Status_Poisoned',
-  toxic: 'MenuEntries_Text_Status_Poisoned',
-  burn: 'MenuEntries_Text_Status_Burned',
-};
 const BAND = { max: 'high', green: 'high', yellow: 'mid', red: 'low' } as const;
 
 /** The small pictures' scale (the status, a ball, the marks): a DS px is 2 CSS px, one dot. */
@@ -39,11 +29,8 @@ export function statusMark(d: DrawContext, status: PartySlotView['status'], egg:
   const picture = d.art.cells('summary/status', [STATUS_CELLS[status]], DOT_SCALE);
   if (!picture) return null;
   const s = h('span', 'mm-status', picture);
-  const word = STATUS_WORD[status];
-  if (word) {
-    s.setAttribute('role', 'img');
-    s.setAttribute('aria-label', baseText(d.registries, word));
-  } else s.setAttribute('aria-hidden', 'true');
+  s.setAttribute('role', 'img');
+  s.setAttribute('aria-label', S.aria.condition[status]);
   return s;
 }
 

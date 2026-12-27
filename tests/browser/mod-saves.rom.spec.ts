@@ -48,7 +48,7 @@ async function toggle(from: 'on' | 'off'): Promise<void> {
   await expect(row()).toHaveText(from === 'on' ? words.options.on : words.options.off, { timeout: 60_000 });
   await row().click();
   await page.evaluate(() => window.openSinnohGame!.advance(2));
-  await expect(page.locator('[data-screen="options"]')).toContainText(from === 'on' ? words.options.modConfirmOff.slice(0, 20) : words.options.modConfirmOn.slice(0, 20));
+  await expect(page.locator('[data-screen="options"]')).toContainText((from === 'on' ? words.options.modConfirmOff : words.options.modConfirmOn).title);
   await page.locator('[data-tap="settings:answer:yes"]').click();
   await page.evaluate(() => window.openSinnohGame!.advance(2));
 }

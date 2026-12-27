@@ -8,7 +8,10 @@
  * - a save file from the previous release (git tag v0.8) imports at the title and CONTINUE loads it; a file that is
  *   not a save, a newer save, a save made with a mod that is off and a damaged save each say what is wrong and leave
  *   the stored save as it was;
- * - a save write that hits the browser's quota says so, and the previous save stays in its slot.
+ * - a save write that hits the browser's quota says so in the SAVE window, and the previous save stays in its slot;
+ * - a browser that blocks its storage gets a screen that says so in place of a file picker, at the start or when a file is
+ *   chosen, and an error nobody foresaw there is shown;
+ * - the files of an import that was killed go at the next start and before the next import, never while another tab imports.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -183,7 +186,7 @@ test('an engine update on a full device: the old import the browser will not rem
   const error = page.locator('#picker-error');
   await expect(error).toContainText('The old game data is still stored');
   await expect(error).toContainText('Your save is stored apart and stays safe.');
-  await expect(error).toContainText('Free some space on your device, then choose the file again.');
+  await expect(error).toContainText('Free some space on your device, then try again.');
   await expect(page.locator('#importing')).toBeHidden();
   expect(await fakeImports(page)).toEqual([]);
   // Space freed: the same file again removes the old import and imports.
@@ -225,7 +228,7 @@ test("an import that replaces another ROM's on a full device: the browser refuse
   await importDone(page, 0);
   const error = page.locator('#picker-error');
   await expect(error).toContainText('The old game data is still stored');
-  await expect(error).toContainText('Free some space on your device, then choose the file again.');
+  await expect(error).toContainText('Free some space on your device, then try again.');
   await expect(page.locator('#importing')).toBeHidden();
   expect(errors).toEqual([]);
 });
@@ -357,7 +360,105 @@ test('a save the browser has no room for says so and keeps the old save', async 
   await page.locator('[data-screen="start-menu"] [data-entry="save"]').click();
   // A save already exists: the game asks before replacing it.
   await page.locator('[data-screen="save"]').getByRole('button', { name: 'YES' }).click();
-  await expect(page.locator('.ui-notice')).toContainText('out of storage space');
-  await expect(page.locator('.ui-notice')).toContainText('previous save is kept');
+  const error = page.locator('[data-screen="save"] .ui-error');
+  await expect(error).toContainText('out of storage space');
+  await expect(error).toContainText('previous save is kept');
+  // Said once, where the player looks.
+  await expect(page.locator('.ui-notice')).toHaveCount(0);
   expect(await slot(page)).toBe(before);
+});
+
+/** From now on the browser gives no database. */
+const blockStorage = () => {
+  IDBFactory.prototype.open = () => {
+    throw new DOMException('The operation is insecure.', 'SecurityError');
+  };
+};
+
+test('a browser that blocks its storage: what it is and what to try, no file picker', async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(blockStorage);
+  await page.goto('/');
+  const screen = page.getByRole('alertdialog', { name: 'Your browser blocks its storage' });
+  await expect(screen).toContainText('OpenSinnoh has not deleted anything.');
+  await expect(screen.getByRole('button', { name: 'Reload' })).toBeFocused();
+  await expect(page.locator('#rom-input')).toBeHidden();
+  await expect(screen.locator('details')).toContainText('The operation is insecure.');
+  const box = (await screen.locator('.crash-card').boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await page.screenshot({ path: `test-artifacts/storage/blocked-${info.project.name}.png` });
+  expect(errors).toEqual([]);
+});
+
+test('choosing a file never does nothing: an error nobody foresaw is shown, storage that stopped has its screen', async ({ page }) => {
+  await fakeImportWorker(page);
+  await page.goto('/');
+  await expect(page.locator('#picker')).toBeVisible();
+  await page.evaluate(() => {
+    const getAll = IDBObjectStore.prototype.getAll;
+    IDBObjectStore.prototype.getAll = function () {
+      IDBObjectStore.prototype.getAll = getAll;
+      throw new TypeError('nobody foresaw this');
+    };
+  });
+  await page.locator('#rom-input').setInputFiles(fakeRom());
+  await expect(page.locator('#picker-error')).toContainText('nobody foresaw this');
+  await expect(page.locator('#picker')).toBeVisible();
+  await page.evaluate(blockStorage);
+  await page.locator('#rom-input').setInputFiles(fakeRom());
+  await expect(page.getByRole('alertdialog', { name: 'Your browser blocks its storage' })).toBeVisible();
+  expect(await fakeImports(page)).toEqual([]);
+});
+
+/** Files of an import that was killed: no meta row. */
+const leaveFiles = (page: Page, sha1: string) =>
+  page.evaluate(
+    async ({ sha1, version }) => {
+      const store = (await new Function('u', 'return import(u)')('/__test/store.js')) as Store;
+      const db = await store.openDb();
+      await store.putFiles(db, store.importKey(sha1, version), [['a.png', new Uint8Array(1000)], ['b.png', new Uint8Array(1000)]]);
+      db.close();
+    },
+    { sha1, version: IMPORTER_VERSION },
+  );
+const storedFiles = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const open = indexedDB.open('lantern-nds');
+        open.onsuccess = () => {
+          const count = open.result.transaction('files').objectStore('files').count();
+          count.onsuccess = () => (open.result.close(), resolve(count.result));
+        };
+      }),
+  );
+
+test('what a killed import left goes at the next start and before the next import, not while another tab imports', async ({ page, context }) => {
+  await fakeImportWorker(page);
+  await skipSetup(page);
+  await page.goto('/__opensinnoh/packs.json');
+  await leaveFiles(page, 'a'.repeat(40));
+  await page.goto('/');
+  await expect(page.locator('#picker')).toBeVisible();
+  await expect.poll(() => storedFiles(page)).toBe(0);
+
+  // Another tab writes its import: its files look the same.
+  const other = await context.newPage();
+  await other.goto('/robots.txt');
+  await other.evaluate(() => new Promise<void>((held) => void navigator.locks.request('opensinnoh:import', { mode: 'shared' }, () => (held(), new Promise(() => {})))));
+  await leaveFiles(page, 'b'.repeat(40));
+  await page.locator('#rom-input').setInputFiles(fakeRom());
+  await expect(page.locator('#importing')).toBeVisible();
+  expect(await storedFiles(page)).toBe(2);
+
+  // The tab was killed too: the next import starts with its files gone.
+  await other.close();
+  await page.reload();
+  await expect.poll(() => storedFiles(page)).toBe(0);
+  await leaveFiles(page, 'c'.repeat(40));
+  await page.locator('#rom-input').setInputFiles(fakeRom());
+  await expect(page.locator('#importing')).toBeVisible();
+  expect(await storedFiles(page)).toBe(0);
 });

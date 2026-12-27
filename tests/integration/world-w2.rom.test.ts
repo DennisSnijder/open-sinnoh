@@ -99,6 +99,30 @@ describe.skipIf(!romPath)('World W2 on Platinum data (OPENSINNOH_NDS_ROM)', () =
     for (const l of loops) expect(object(again.state, 'ROUTE_205_SOUTH', l.id)).toEqual(object(g.state, 'ROUTE_205_SOUTH', l.id));
   });
 
+  it('a Route 205 South patrol saved on any leg goes on along it when loaded', () => {
+    const at = (s: GameState, id: number) => { const o = object(s, 'ROUTE_205_SOUTH', id); return `${o.x},${o.z}`; };
+    const load = (state: GameState) => {
+      const audio = fixtureAudio(reg, state);
+      const scripts = { running: () => false, start: () => {}, runImmediate: () => {}, step: () => {}, fieldReturn: () => {}, clearMessage: () => {}, view: () => ({ message: null, yesNo: null, menu: null, panel: { kind: 'idle', title: '' }, app: null }) } as unknown as ScriptRunner;
+      const world = createWorld({ audio, registries: reg, state, scripts, log: { stub: () => {} }, battleLog: () => {}, battles: { start: () => {}, done: () => null, blackOut: () => {} }, clock: () => DEFAULT_CLOCK });
+      world.enter('load');
+      return () => { audio.tick(); world.step({ held: [], pressed: [], touch: null }); state.tick++; };
+    };
+    const path = (state: GameState, tick: () => void, id: number, n: number) => {
+      const tiles = [at(state, id)];
+      while (tiles.length < n) { tick(); if (at(state, id) !== tiles.at(-1)) tiles.push(at(state, id)); }
+      return tiles;
+    };
+    for (const id of [5, 21]) {
+      const g = run('ROUTE_205_SOUTH', 214, 595, 'down');
+      for (let save = 0; save < 12; save++) {
+        const saved = structuredClone(g.state);
+        const on = path(saved, load(saved), id, 8);
+        expect(on, `object ${id}, save ${save}`).toEqual(path(g.state, g.tick, id, 8));
+      }
+    }
+  });
+
   it('Route 210 North: a disguised ninja boy hides 32 units down, reveals himself when the player steps next to him', () => {
     const g = run('ROUTE_210_NORTH', 564, 533, 'up');
     const ninja = () => g.world.view().actors.find((a) => a.localId === 2)!;

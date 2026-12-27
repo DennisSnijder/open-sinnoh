@@ -1,5 +1,5 @@
 /** Pack boundary: core loadPacks + strict record validation, then typed registries and labels. */
-import { loadPacks, nsOf, PackError, type Id, type LoadedPacks, type PackData, type RefKind } from '@opensinnoh/core';
+import { loadPacks, nsOf, PackError, type Id, type LoadedPacks, type PackData, type RefKind, type RegistryRecord } from '@opensinnoh/core';
 import { checkNumbers, REGISTRIES, SCRIPT_GAMES, type GameState, type Labels, type Registries, type RegistryName, type SpeciesSprite, type Sprite } from '@opensinnoh/contracts';
 import { recordRefs, validateRecord } from './record-schemas.ts';
 import { cannotPlay } from './sound.ts';
@@ -53,6 +53,24 @@ export function loadGamePacks(packs: readonly PackData[]): GamePacks {
   return game;
 }
 
+/** Packs whose own records are known to pass `validateRecord` (`trustPack`). */
+const trusted = new WeakSet<PackData>();
+
+/** Says that this pack's own records have all passed the checks of this very build (`recordsPassed`): they are not checked one by one again. What another pack adds to them or changes is. */
+export function trustPack(pack: PackData): void {
+  trusted.add(pack);
+}
+
+/** Whether all of a loaded pack's own records pass: those in the game did as it loaded, so only the ones another pack replaced or patched are looked at. */
+export function recordsPassed(pack: PackData, registries: Registries): boolean {
+  try {
+    for (const [name, records] of Object.entries(pack.registries)) for (const r of records) if (registries[name as RegistryName].get(r.id) !== r) validateRecord(name, r);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function checkGamePacks(packs: readonly PackData[]): GamePacks {
   for (const p of packs) {
     const where = p.manifest.id;
@@ -65,7 +83,9 @@ function checkGamePacks(packs: readonly PackData[]): GamePacks {
       if (Object.keys(p.scripts.labels).length > 0) throw new PackError(`${where}: a cosmetic pack may not bind script labels`);
     }
   }
-  const loaded = loadPacks(packs, ENGINE_VERSION, validateRecord);
+  // By the record, not its id: one that another pack replaced or patched is another object.
+  const passed = new Set<RegistryRecord>(packs.filter((p) => trusted.has(p)).flatMap((p) => Object.values(p.registries).flat()));
+  const loaded = loadPacks(packs, ENGINE_VERSION, (name, r) => passed.has(r) || validateRecord(name, r));
   const registries = Object.fromEntries(REGISTRIES.map((name) => [name, loaded.registries[name] ?? new Map()])) as unknown as Registries;
   const labels: Labels = new Map([...loaded.labels].map(([label, { pack, binding }]) => [label, { pack, commands: binding.commands }]));
   resolveSpeciesSprites(registries);

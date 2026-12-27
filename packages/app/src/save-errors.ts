@@ -24,6 +24,17 @@ export function saveWriteMessage(e: Error): string {
 }
 
 /**
+ * The message for the player's own stored save that does not load: that it is as it was, and what to do. Errors that are
+ * not about the save are rethrown.
+ */
+export function savedGameMessage(e: unknown, known?: ReadonlyMap<string, string>): string {
+  if (e instanceof PackMismatchError) return saveImportMessage(e, known);
+  if (e instanceof NewerSaveError) return S.saveErrors.savedNewer;
+  if (e instanceof SaveError) return S.saveErrors.savedUnreadable;
+  throw e;
+}
+
+/**
  * The message for an error `game.load` or `saveFromJson` threw for a save file. Errors that are not about the file are
  * rethrown. A mod is named as `known` names it, else as the save does, else by its id (an older save's).
  */

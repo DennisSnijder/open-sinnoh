@@ -4,12 +4,12 @@
  * the action window or the markings in the plate's place. Compare mode's table takes both. On a phone the preview is
  * under the box. The same `StorageView`, modes and taps as storage.ts; the d-pad reaches the game as is.
  */
-import { genderMark, h, icon } from '@opensinnoh/ui';
+import { genderMark, h, icon, scrolls } from '@opensinnoh/ui';
 import type { BoxListView, BoxMonView, StorageCompare, StorageView } from '@opensinnoh/contracts';
 import { ICON_ANIM, MARK_COUNT, markCell } from './art.ts';
 import { stop, type DrawContext } from './apps.ts';
 import { dragFrom } from './box-drag.ts';
-import { actions, fields, footButton, frameOf, heldMark, gameText, item, line, menuLayout, plate, promptLine, prompts, promptSheet, promptWindow, roomOf, screen, scrolls, sheetFacts, stageScale, tapButton, typeMark, type Frame } from './modern.ts';
+import { actions, fields, footButton, frameOf, heldMark, gameText, item, line, menuLayout, plate, promptLine, prompts, promptSheet, promptWindow, roomOf, screen, sheetFacts, stageScale, tapButton, typeMark, type Frame } from './modern.ts';
 import { DOT_SCALE, FRONT_PX, marks } from './modern-party.ts';
 import { baseText } from './strings.ts';
 import { S } from '../strings/index.ts';

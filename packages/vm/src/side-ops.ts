@@ -5,7 +5,7 @@
  * The rules are services' (berries.ts, tutors.ts, trades.ts); 'yield' where the decomp handler returns TRUE.
  */
 import { addPoketchHistory, dexOf, giveItem, markCaught, saveTvSegment, type BerryTables } from '@opensinnoh/contracts';
-import { bySharedSource, dayPeriod, setMoveSlot, type Arg, type Id, type Pokemon } from '@opensinnoh/core';
+import { dayPeriod, setMoveSlot, type Arg, type Id, type Pokemon } from '@opensinnoh/core';
 import {
   addToGameRecord, berryPatch, berryStageIndex, canAffordTutorMove, createTradeMon, harvestBerryPatch, incrementTrainerScore, mulchBerryPatch, npcTrade, patchMoisture,
   payShardCost, plantBerry, reminderMoves, scoreCatch, shardCost, tutorMovesAt,
@@ -34,22 +34,8 @@ export function sideHandlers(r: Runner): Record<string, Handler> {
   const val = (t: Thread, a: Arg | undefined) => r.val(t, a);
   const dest = (t: Thread, a: Arg | undefined, v: number) => r.setVar(t, r.ref(a, 'var'), v);
   const item = (n: number): Id => r.source('items', n)!;
-  const itemIndex = (id: Id | null): number => {
-    if (id === null) return 0;
-    const rec = r.registries.items.get(id);
-    if (rec?.sourceIndex === undefined) throw new Error(`item ${id} has no sourceIndex`);
-    return rec.sourceIndex;
-  };
-  const moveId = (n: number): Id => {
-    const id = bySharedSource(r.registries.moves, n)?.id;
-    if (!id) throw new Error(`no move with sourceIndex ${n}`);
-    return id;
-  };
-  const moveIndex = (id: Id): number => {
-    const n = r.registries.moves.get(id)?.sourceIndex;
-    if (n === undefined) throw new Error(`move ${id} has no sourceIndex`);
-    return n;
-  };
+  const itemIndex = (id: Id | null): number => (id === null ? 0 : r.numberOf('items', id));
+  const moveId = (n: number): Id => r.source('moves', n)!;
   const partyMon = (op: string, slot: number): Pokemon => {
     const m = r.state.party[slot];
     if (!m) throw new Error(`${op}: no Pokémon in party slot ${slot}`);
@@ -153,7 +139,7 @@ export function sideHandlers(r: Runner): Record<string, Handler> {
       const slot = val(t, a[0]);
       const mon = slot === PARTY_SLOT_NONE ? null : partyMon('show_move_tutor_move_selection_menu', slot);
       const menu = new ScriptMenu(TUTOR_LIST, 0, true, BANKS.menuEntries);
-      for (const move of tutorMovesAt(r.registries, mon, val(t, a[1]))) menu.add({ text: r.registries.moves.get(move)!.name, index: moveIndex(move) });
+      for (const move of tutorMovesAt(r.registries, mon, val(t, a[1]))) menu.add({ text: r.registries.moves.get(move)!.name, index: r.numberOf('moves', move) });
       menu.add({ text: r.plainText(exitText()), index: MENU_RESULT.cancel });
       r.ui.menu = menu;
       t.menuVar = r.ref(a[2], 'var');

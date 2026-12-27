@@ -79,7 +79,7 @@ export interface MysteryGiftOptions {
   log: StubLog;
 }
 
-export function mysteryGiftScreen(o: MysteryGiftOptions, done: (received: boolean) => Step): Screen {
+export function mysteryGiftScreen(o: MysteryGiftOptions, close: (changed: boolean) => Step): Screen {
   const t = new MenuText(o.registries, MYSTERY_GIFT_MESSAGES);
   const ctx = { registries: o.registries, text: t, host: o.host, log: o.log };
   const se = (n: number) => menuSe(ctx, n);
@@ -102,6 +102,8 @@ export function mysteryGiftScreen(o: MysteryGiftOptions, done: (received: boolea
   type Mode = { kind: 'menu' } | { kind: 'wait'; text: string; ticks: number; card: Card | null; then: () => Step } | { kind: 'offer'; gift: MysteryGiftId } | Card;
   let mode: Mode = { kind: 'menu' };
   let cursor = 0;
+  /** A gift was received or a card trashed: the save is written on the way out. */
+  let changed = false;
 
   const mainEntries = () => [TEXT.receiveGift, ...(cards().length ? [TEXT.checkCard] : []), TEXT.exit];
   const cardEntries = [TEXT.info, TEXT.trash, TEXT.exitCards];
@@ -133,6 +135,7 @@ export function mysteryGiftScreen(o: MysteryGiftOptions, done: (received: boolea
         if (!yes) return toMenu();
         return wait(t.message(TEXT.receiving), RECEIVE_TICKS, () => {
           receiveGift(o.state, gift, o.date());
+          changed = true;
           se(SE_RECEIVED);
           return dialog.say(
             t.printMessage(TEXT.received),
@@ -155,7 +158,7 @@ export function mysteryGiftScreen(o: MysteryGiftOptions, done: (received: boolea
   const choose = (): Step => {
     se(SE_CONFIRM);
     const entry = mainEntries()[cursor]!;
-    if (entry === TEXT.exit) return done(false);
+    if (entry === TEXT.exit) return close(changed);
     if (entry === TEXT.checkCard) {
       mode = card(0);
       return;
@@ -177,7 +180,7 @@ export function mysteryGiftScreen(o: MysteryGiftOptions, done: (received: boolea
   const cardInput = (m: Card, b: Button): Step => {
     const press = b === 'a' || b === 'b';
     if (m.turn !== null) return;
-    if (m.received) return press ? done(true) : undefined;
+    if (m.received) return press ? close(changed) : undefined;
     if (m.face === 'back') return press ? turnOver(m) : undefined;
     if (!m.list) {
       if (press) {
@@ -209,6 +212,7 @@ export function mysteryGiftScreen(o: MysteryGiftOptions, done: (received: boolea
         if (!yes) return;
         return wait(t.message(TEXT.discarding), DISCARD_TICKS, () => {
           trashCard(o.state, slot);
+          changed = true;
           se(SE_SAVE);
           if (!cards().length) return toMenu();
           mode = { ...card(Math.min(m.index, cards().length - 1)), list: true };
@@ -297,7 +301,7 @@ export function mysteryGiftScreen(o: MysteryGiftOptions, done: (received: boolea
       else if (b === 'a') return choose();
       else if (b === 'b') {
         se(SE_CONFIRM);
-        return done(false);
+        return close(changed);
       }
       return;
     },

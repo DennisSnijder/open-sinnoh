@@ -16,9 +16,9 @@ import type { BattleTower } from '@opensinnoh/services';
  * - The message printer runs after the scripts, 2 sub-steps per tick (DS print task runs twice per loop).
  * - Flags/vars live in the shared GameState; only values that differ from the registry `initial` are stored.
  */
-import { bySharedSource, bySource, DAY_PERIODS, dayPeriod, type Arg, type Command, type Id, type Numbered, type Rng } from '@opensinnoh/core';
+import { bySharedSource, bySource, DAY_PERIODS, dayPeriod, scriptNumber, unnumberedRecord, type Arg, type Command, type Id, type Numbered, type Rng } from '@opensinnoh/core';
 import type { Button } from '@opensinnoh/core';
-import { baseNs, engineSequence, gameTables, LOCALID_FOLLOWER, newGameRecord, scriptGame, scriptGameOf, SHARED_NUMBERS, WAIT_DIAL, type AppRequest, type AppResult, type CreateScriptRunner, type Facing, type FadeShape, type FieldHost, type GameState, type InputFrame, type Labels, type PanelView, type Registries, type ScriptGame, type ScriptRunner, type ScriptSaves, type ScriptStart, type ScriptView, type SignpostKind, type StarterSceneView, type StubLog } from '@opensinnoh/contracts';
+import { baseNs, engineSequence, gameTables, LOCALID_FOLLOWER, hitYesNo, newGameRecord, scriptGame, scriptGameOf, SHARED_NUMBERS, WAIT_DIAL, type AppRequest, type AppResult, type CreateScriptRunner, type Facing, type FadeShape, type FieldHost, type GameState, type InputFrame, type Labels, type PanelView, type Registries, type ScriptGame, type ScriptRunner, type ScriptSaves, type ScriptStart, type ScriptView, type SignpostKind, type StarterSceneView, type StubLog } from '@opensinnoh/contracts';
 import { TEXT_SPEED, TextPrinter, hitChoice, plainMarkup, toPrintOps } from '@opensinnoh/text';
 import { classifyOp, stubDefault } from './classify.ts';
 import { COMMAND_BY_NAME, CONDITIONS } from './commands.ts';
@@ -71,6 +71,8 @@ const FADE_SHAPES: Record<number, FadeShape> = { 3: 'top', 5: 'bottom', 7: 'left
 /** The message box's waiting arrow: its pictures in turn, each for this many render calls (decomp TextPrinter_DrawScrollArrow). */
 const ARROW_FRAMES = [0, 1, 2, 1] as const;
 const ARROW_CALLS = 9;
+/** Registries whose records a mod's may lack a number in, and which a var hands on by number (`Runner.numberOf`). */
+const OWN_RECORDS: ReadonlySet<string> = new Set(['species', 'moves', 'items', 'flags']);
 /** Commands per context per tick before we call it an infinite loop. */
 const MAX_COMMANDS_PER_RUN = 100_000;
 /** Iterations allowed for a runImmediate script (they must not block). */
@@ -345,16 +347,23 @@ export class Runner implements ScriptRunner {
     this.noticeOpen = false;
   }
 
-  /** The YES/NO box of `ask`, as `show_yes_no_menu` takes it. */
-  private stepQuestion(input: InputFrame): void {
-    const box = (this.ui.yesNo ??= { cursor: 0 });
+  /** One tick of the YES/NO box: the answer (a tap on a row gives it at once), or null. */
+  stepYesNo(box: { cursor: 0 | 1 }, input: InputFrame): boolean | null {
     const before = box.cursor;
+    const tapped = input.touch?.screen === 'main' && !this.lastTouch ? hitYesNo(input.touch) : -1;
     let yes: boolean | null = null;
-    if (has(input.pressed, 'a')) yes = box.cursor === 0;
+    if (tapped >= 0) yes = tapped === 0;
+    else if (has(input.pressed, 'a')) yes = box.cursor === 0;
     else if (has(input.pressed, 'b')) yes = false;
     else if (has(input.pressed, 'up')) box.cursor = 0;
     else if (has(input.pressed, 'down')) box.cursor = 1;
     if (yes !== null || box.cursor !== before) this.playFieldSe(SE_CONFIRM);
+    return yes;
+  }
+
+  /** The YES/NO box of `ask`, as `show_yes_no_menu` takes it. */
+  private stepQuestion(input: InputFrame): void {
+    const yes = this.stepYesNo((this.ui.yesNo ??= { cursor: 0 }), input);
     if (yes === null) return;
     const answer = this.question!;
     this.question = null;
@@ -726,13 +735,26 @@ export class Runner implements ScriptRunner {
 
   /**
    * The record a script names by number: in the running game's namespace (contracts `ScriptGame`), or in the numbering
-   * all games share (species, items).
+   * all games share (species, moves, items). A mod's species, move, item or flag has no number of its own; the one
+   * `numberOf` gave a var leads back to it.
    */
-  source(registry: 'vars' | 'flags' | 'species' | 'items' | 'zones' | 'trainers' | 'textBanks' | 'weathers' | 'sequences' | 'marts', sourceIndex: number, required = true): Id | undefined {
+  source(registry: 'vars' | 'flags' | 'species' | 'moves' | 'items' | 'zones' | 'trainers' | 'textBanks' | 'weathers' | 'sequences' | 'marts', sourceIndex: number, required = true): Id | undefined {
     const records: ReadonlyMap<Id, Numbered> = this.registries[registry];
-    const id = (SHARED_NUMBERS.includes(registry) ? bySharedSource(records, sourceIndex) : bySource(records, sourceIndex, this.game.ns))?.id;
+    const own = SHARED_NUMBERS.includes(registry) ? bySharedSource(records, sourceIndex) : bySource(records, sourceIndex, this.game.ns);
+    const id = (own ?? (OWN_RECORDS.has(registry) ? unnumberedRecord(records, sourceIndex) : undefined))?.id;
     if (!id && required) throw new Error(`no ${registry} record with sourceIndex ${sourceIndex}${SHARED_NUMBERS.includes(registry) ? '' : ` in ${this.game.ns}`}`);
     return id;
+  }
+
+  /** The number a script reads for a record (a party Pokémon's species, its move): `source` finds it again. */
+  numberOf(registry: 'species' | 'moves' | 'items' | 'types', id: Id): number {
+    return scriptNumber<Numbered>(this.registries[registry], id);
+  }
+
+  /** A record's name from the ROM's bank of names (plural, with an article), or a mod's record's plain name (no bank has it). */
+  bankName(registry: 'species' | 'moves' | 'items' | 'types', bank: number, n: number): string {
+    const own = unnumberedRecord<Numbered & { name: string }>(this.registries[registry], n);
+    return own ? plainMarkup(own.name) : this.textOf(this.bankText(bank, n));
   }
 
   varRecord(id: Id) {
@@ -965,15 +987,9 @@ export class Runner implements ScriptRunner {
         const dest = this.ref(a[0], 'var');
         const box = (this.ui.yesNo = { cursor: 0 as 0 | 1 });
         return this.pause(c, (input) => {
-          const before = box.cursor;
-          let result: number | null = null;
-          if (has(input.pressed, 'a')) result = box.cursor;
-          else if (has(input.pressed, 'b')) result = 1;
-          else if (has(input.pressed, 'up')) box.cursor = 0;
-          else if (has(input.pressed, 'down')) box.cursor = 1;
-          if (result !== null || box.cursor !== before) this.playFieldSe(SE_CONFIRM);
-          if (result === null) return false;
-          this.setVar(t, dest, result);
+          const yes = this.stepYesNo(box, input);
+          if (yes === null) return false;
+          this.setVar(t, dest, yes ? 0 : 1);
           this.ui.yesNo = null;
           return true;
         });

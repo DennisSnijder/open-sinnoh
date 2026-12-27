@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ICONS, iconBitmap, type IconName } from './icons.ts';
 import { contrast, nineSlice, themeVars, tokensCss, TONES, TOKENS, WINDOW_FRAMES } from './tokens.ts';
@@ -63,6 +65,20 @@ describe('OpenSinnoh UI tokens', () => {
         [c('edge'), face, 3],
       ];
       for (const [fg, bg, min] of pairs) expect(contrast(fg, bg), `${theme} ${fg} on ${bg}`).toBeGreaterThanOrEqual(min);
+    }
+  });
+
+  it("sets each face's own size once, in os.css, and every sheet of ours uses that", () => {
+    const { pixel, num, body, mono } = TOKENS.type as Record<string, { weight?: number; size: number; line: number }>;
+    const packages = join(import.meta.dirname, '../..');
+    const os = readFileSync(join(packages, 'ui/src/os.css'), 'utf8');
+    const sizes = Object.entries({ px: pixel!, num: num!, body: body!, mono: mono! }).map(([face, t]) => ({ token: `--os-type-${face}: `, value: `${t.weight ?? 400} ${t.size}px/${t.line}px var(--os-font-${face})` }));
+    for (const s of sizes) expect(os).toContain(`${s.token}${s.value};`);
+    const app = readdirSync(join(packages, 'app/src'), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.css'));
+    expect(app.length).toBeGreaterThan(20);
+    for (const [file, css] of [['os.css', os.replace(/^ {2}--os-type-.*$/gm, '')], ...app.map((f) => [f, readFileSync(join(packages, 'app/src', f), 'utf8')])] as [string, string][]) {
+      const literals = [...css.matchAll(/font: (?:(\d+) )?([^;}]+)/g)].filter(([, weight = '400', rest]) => sizes.some((s) => s.value === `${weight} ${rest!.trim()}`));
+      expect(literals.map((l) => l[0]), file).toEqual([]);
     }
   });
 

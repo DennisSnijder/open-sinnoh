@@ -30,10 +30,22 @@ export function hpBarWidth(hp: number, max: number): number {
   return 2 * Math.min(31, Math.max(1, seg));
 }
 
+/** The HP bars as LCD pixels: 30,720 digits, so they are written when the party is read, not for every view. */
+function hpBars(party: readonly { mon: Pokemon }[]): string {
+  const px = new Uint8Array(192 * 160);
+  party.forEach(({ mon }, i) => {
+    const [wx, wy] = BAR_AT[i]!;
+    const w = hpBarWidth(mon.hp, mon.stats.hp);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 64; x++) px[(wy * 8 - 16 + y) * 192 + wx * 8 - 16 + x] = x < w ? 15 : 4;
+  });
+  return Array.from(px, (v) => v.toString(16)).join('');
+}
+
 export function partyStatus(ctx: AppCtx): PoketchApp {
   type Entry = { mon: Pokemon; mail: boolean };
   const read = (): Entry[] => ctx.deps.state.party.map((mon) => ({ mon: structuredClone(mon), mail: mon.heldItem !== null && ctx.deps.registries.items.get(mon.heldItem)?.pocket === 'mail' }));
   let party = read();
+  let bars = hpBars(party);
   let bounce: { slot: number; since: number; wait: number; min: number } | null = null;
   let t = 0;
   const hit = (p: Point) => party.findIndex((_, i) => p.x >= PARTY_AT[i]!.x - 16 && p.x < PARTY_AT[i]!.x + 16 && p.y >= PARTY_AT[i]!.y - 8 && p.y < PARTY_AT[i]!.y + 24);
@@ -49,6 +61,7 @@ export function partyStatus(ctx: AppCtx): PoketchApp {
       const slot = hit(tick.touch.held);
       if (slot < 0) {
         party = read();
+        bars = hpBars(party);
         ctx.se(SE.POKETCH_010);
         return;
       }
@@ -62,7 +75,6 @@ export function partyStatus(ctx: AppCtx): PoketchApp {
     view() {
       const l = layers();
       l.fill = 4;
-      const bitmap = new Uint8Array(192 * 160);
       party.forEach(({ mon, mail }, i) => {
         const [wx, wy] = BAR_AT[i]!;
         const T = (n: number, x: number, y: number, h = false, v = false) => l.blits.push(tile('poketch/party_status_tiles', 5, n, x, y, { h, v }));
@@ -76,8 +88,6 @@ export function partyStatus(ctx: AppCtx): PoketchApp {
         }
         T(6, wx - 1, wy);
         T(6, wx + 8, wy, true);
-        const w = hpBarWidth(mon.hp, mon.stats.hp);
-        for (let y = 0; y < 8; y++) for (let x = 0; x < 64; x++) bitmap[(wy * 8 - 16 + y) * 192 + wx * 8 - 16 + x] = x < w ? 15 : 4;
         let dy = 0;
         if (bounce?.slot === i) {
           const n = Math.floor((t - bounce.since) / (bounce.wait + 1));
@@ -87,7 +97,7 @@ export function partyStatus(ctx: AppCtx): PoketchApp {
         l.icons.push(icon(mon, at.x, at.y + dy, { silhouette: mon.hp === 0 || mon.status !== 'none' }));
         if (mon.heldItem !== null) l.sprites.push({ sheet: 'poketch/party_status', anim: { seq: mail ? 1 : 0, t: 0 }, x: at.x + 28, y: at.y + 21 });
       });
-      l.bitmap = { x: 16, y: 16, width: 192, height: 160, scale: 1, data: Array.from(bitmap, (v) => v.toString(16)).join('') };
+      l.bitmap = { x: 16, y: 16, width: 192, height: 160, scale: 1, data: bars };
       // The icons, and the empty strip under them (a tap beside the icons reads the party again).
       l.targets = [...party.map((_, i) => rect(PARTY_AT[i]!.x - 16, PARTY_AT[i]!.y - 8, PARTY_AT[i]!.x + 16, PARTY_AT[i]!.y + 24)), rect(88, 156, 136, 172)];
       l.info = { hp: party.map(({ mon }) => `${mon.hp}/${mon.stats.hp}`), items: party.map(({ mon }) => mon.heldItem) };

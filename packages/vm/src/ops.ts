@@ -6,7 +6,7 @@
  * The battle commands are in m2a-ops.ts.
  */
 import { dayOfWeek, type Arg, type Id } from '@opensinnoh/core';
-import { MENU_TEXT_X, PLATINUM_BADGES, SAVING_TICKS, type Facing, type InputFrame } from '@opensinnoh/contracts';
+import { MENU_TEXT_X, PLATINUM_BADGES, SAVING_TICKS, type Facing, type InputFrame, type SaveWrite } from '@opensinnoh/contracts';
 import { TEXT_SPEED, TextPrinter, columnOf, opText, plainMarkup, toPrintOps } from '@opensinnoh/text';
 import { LIST_HEADER, MENU_RESULT, NO_ALT_TEXT, ScriptMenu, type MenuKind } from './menu.ts';
 import type { Context, Handler, Result, Runner, Thread } from './runner.ts';
@@ -342,10 +342,10 @@ function badge(r: Runner, n: number): Id {
   return b;
 }
 
-/** The wait of a save's op (contracts SAVING_TICKS). */
-export function savingWait(): () => boolean {
+/** The wait of a save's op (contracts SAVING_TICKS), and on until the save is written, or not. */
+export function savingWait(write: boolean | SaveWrite): () => boolean {
   let left: number = SAVING_TICKS;
-  return () => --left <= 0;
+  return () => --left <= 0 && !(typeof write === 'object' && write.state === 'writing');
 }
 
 const measures = new WeakMap<Runner, (s: string) => number>();

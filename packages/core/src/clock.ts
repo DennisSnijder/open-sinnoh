@@ -11,6 +11,8 @@ export interface ClockTime {
   hour: number;
   minute: number;
   second: number;
+  /** The device's clock in seconds since 1970 (UTC): a clock set back moves it, summer time and a time zone do not. Absent from a frozen clock. */
+  utc?: number;
 }
 
 /** The frozen clock of headless games, tests and replays unless they set one (`date`/`time` lines): midday, so the day period. */
@@ -107,7 +109,7 @@ export function dayOfWeek(date: string): number {
 /** The device's local date and time (the app's clock source in normal play). */
 export function localClock(d: Date): ClockTime {
   const pad = (n: number) => String(n).padStart(2, '0');
-  return { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, hour: d.getHours(), minute: d.getMinutes(), second: d.getSeconds() };
+  return { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, hour: d.getHours(), minute: d.getMinutes(), second: d.getSeconds(), utc: Math.floor(d.getTime() / 1000) };
 }
 
 /** `yyyy-mm-dd hh:mm:ss` */

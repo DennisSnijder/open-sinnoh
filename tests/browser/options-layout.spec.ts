@@ -47,6 +47,7 @@ const measure = (page: Page) =>
       whole: [b.left, b.top, b.width, b.height].every((v) => Number.isInteger(v)),
       columns: new Set(rows.map((r) => Math.round(r.left))).size,
       scrolls: list.scrollHeight > list.clientHeight,
+      fades: getComputedStyle(list).maskImage !== 'none',
       pageScrolls: document.scrollingElement!.scrollHeight > innerHeight || document.scrollingElement!.scrollWidth > innerWidth,
       sideways: list.scrollWidth > list.clientWidth,
     };
@@ -67,6 +68,8 @@ for (const [width, height, wide, columns, fits] of [
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
     const m = await measure(page);
     expect(m, JSON.stringify(m)).toMatchObject({ width: wide, inView: true, whole: true, columns, pageScrolls: false, sideways: false });
+    // A page that goes on past the window fades at that edge; one that does not stays clear.
+    expect(m.fades).toBe(m.scrolls);
     // The longest page shows whole where the screen is tall enough.
     if (fits) expect(m.scrolls).toBe(false);
     // Every page keeps the order of its slots and a heading over each group.

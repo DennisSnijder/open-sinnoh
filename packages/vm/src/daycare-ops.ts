@@ -27,11 +27,7 @@ export function daycareHandlers(r: Runner): Record<string, Handler> {
   const daycare = () => r.state.daycare;
   const trainer = () => ({ otId: r.state.trainerId, otName: r.state.names.player, otGender: r.state.gender });
   const ball = () => pokeBallOf(r.registries);
-  const native = (species: Id) => {
-    const n = r.registries.species.get(species)?.sourceIndex;
-    if (n === undefined) throw new Error(`species ${species} has no sourceIndex`);
-    return n;
-  };
+  const native = (species: Id) => r.numberOf('species', species);
   // HeartGold's base has no record tables yet.
   const count = (record: number) => newGameRecord(r.registries).gameRecords && addToGameRecord(r.state, r.registries, record, 1);
   /** Decomp StringTemplate_SetNickname: the nickname, an egg's name, or the species name. */

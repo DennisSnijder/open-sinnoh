@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { SUPPORTED_ROMS } from '@opensinnoh/nds';
 import { keyLabel, reservedKey } from '../controls.ts';
 import { ASK } from '../title/setup-questions.ts';
+import type { Question } from '../question.ts';
 import { labelCase } from '../ui/options-screen.ts';
 import { SECTIONS, SETTINGS } from '../ui/settings.ts';
 import { chooseLanguage, S, setLanguage, strings } from './index.ts';
@@ -55,6 +56,31 @@ describe('the German table', () => {
     setLanguage('en');
     expect(SECTIONS[0]!.label).toBe('GAME');
     expect(reservedKey('Backquote')).toBe('the backtick toggles fast-forward');
+  });
+});
+
+describe('the questions', () => {
+  it.each(['en', 'de'] as const)('in %s: a short title, answers that say what they do, and what is lost apart from the text', (language) => {
+    const { game, options: o, mods, modSaves } = strings(language);
+    const asked: Question[] = [
+      game.replaceSaved, game.replaceGame, o.resetControlsConfirm, o.updateConfirm, o.updateConfirmRom(['Platinum']), o.updateConfirmConverts, o.keptRomConfirm, o.addonConfirm, o.deleteRomConfirm,
+      o.modConfirmOn, o.modConfirmOff, o.modConfirmOnTitle, o.modConfirmOffTitle, o.modConfirmMove, o.modConfirmMoveTitle,
+      o.removeModConfirm('A mod', true), o.removeModConfirm('A mod', false), o.removeModConfirmSaved('A mod', false), o.removeModConfirmTitle('A mod'),
+      mods.updateAsk('A mod', '1.0.0', '1.1.0'), mods.newMajor('A mod', '1.0.0', '2.0.0'), modSaves.noRoom, modSaves.confirm('Ari', '24 Dec', ''), modSaves.confirmUnreadable,
+    ];
+    for (const q of asked) {
+      expect(q.title).toMatch(/^[^.?!]*(\d\.\d\.\d[^.?!]*)*\?$/);
+      expect(q.title.length, q.title).toBeLessThan(48);
+      expect([q.yes, q.no].filter((a) => /^(yes|no|ja|nein)$/i.test(a) || a.length > 16)).toEqual([]);
+      expect(q.text ?? '', q.title).not.toMatch(/\blost\b|verloren/);
+    }
+  });
+});
+
+describe('the menus choice', () => {
+  it('does not promise bigger text for Modern: on a desktop it is not', () => {
+    expect(strings('en').ask.menuStyle.entries[1]!.description).toMatch(/more at a glance and bigger touch targets\.$/);
+    expect(strings('de').ask.menuStyle.entries[1]!.description).not.toMatch(/größerer Text/);
   });
 });
 

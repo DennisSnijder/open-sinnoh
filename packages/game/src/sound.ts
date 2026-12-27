@@ -95,7 +95,6 @@ export class SoundSystem implements AudioHost {
   private state: State = 'idle';
   private current: Id | null = null;
   private next: Id | null = null;
-  private fieldBgmId: Id | null = null;
   private fadeCounter = 0;
   private followUpWait = 0;
   private followUpFade = 0;
@@ -104,7 +103,6 @@ export class SoundSystem implements AudioHost {
   private fadedForMap = false;
   private fixed = false;
   private fieldPaused = false;
-  private bgmPaused = false;
   private scene: 'none' | 'field' | 'battle' | 'cutscene' = 'none';
   /** The song's own reverb (playCutsceneBgm), or 0: it ends with the song. */
   private reverb = 0;
@@ -423,7 +421,6 @@ export class SoundSystem implements AudioHost {
     if (h) h.paused = paused;
     this.send({ op: 'pause', handle, paused });
     if (player === 'field') this.fieldPaused = paused;
-    else this.bgmPaused = paused;
   }
 
   swapBgm(seq: Id): void {
@@ -455,7 +452,7 @@ export class SoundSystem implements AudioHost {
     this.send({ op: 'stop-all' });
     this.current = null;
     this.next = null;
-    this.fieldPaused = this.bgmPaused = false;
+    this.fieldPaused = false;
     this.state = 'idle';
     this.reverb = 0;
   }
@@ -488,7 +485,6 @@ export class SoundSystem implements AudioHost {
 
   /** FieldBGM_PlayEffectiveForMapHeader, as the field map comes back (after a battle or a screen of its own). */
   playEffectiveForZone(zone: Id): void {
-    this.fieldBgmId = this.fieldBgm(zone);
     this.playFieldBgm(this.effectiveBgm(zone));
   }
 
@@ -528,7 +524,7 @@ export class SoundSystem implements AudioHost {
 
   fadeToBgm(bgm: Id | null): void {
     if (this.fixed || bgm === this.current) return;
-    this.fieldPaused = this.bgmPaused = false;
+    this.fieldPaused = false;
     // Sound_Impl_FadeToBGM.
     this.fadeOutBgm(0, 60);
     this.current = null;

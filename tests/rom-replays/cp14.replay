@@ -488,11 +488,130 @@ until state player.zone "platinum:MAP_HEADER_VEILSTONE_CITY" 3000
 +0 release down
 until idle
 +8 release select
+# X items at the Department Store (2F) for Cyrus and Saturn, who both confuse Empoleon: with two X Speeds and an X Special
+# it moves before Cyrus's Crobat (whose Bite flinches) and takes each of his team in one hit. For Saturn an X Speed and an
+# X Special do that against Toxicroak; three X Defenses and then the Hyper Potion, used while his weak Golbat is out, let it
+# take Brick Breaks (one critical hit too) and its own hits until it is no longer confused
 +0 press left
-until position 712 612 6000
+until position 710 612 6000
++0 release left
++0 press up
+until position 710 604 6000
++0 release up
++0 press left
+until position 701 604 6000
++0 release left
++0 press up
+until state player.zone "platinum:MAP_HEADER_VEILSTONE_STORE_1F" 3000
++0 release up
+until idle
++8 release select
++0 press up
+until position 10 10 6000
++0 release up
++0 press right
+until position 13 10 6000
++0 release right
++0 press up
+until position 13 8 6000
++0 release up
++0 press left
+until state player.zone "platinum:MAP_HEADER_VEILSTONE_STORE_2F" 3000
++0 release left
+until idle
++8 release select
++0 press left
+until position 4 8 6000
++0 release left
++0 press up
+until position 4 4 6000
++0 release up
+until idle
++1 press left
++1 release left
+until idle
++0 assert facing player left
++1 press a
++1 release a
+until app mart
++1 tap menu:0
++12 tap row:0
+until printed
++1 tap qty:+1
++1 tap qty:+1
++1 tap ok
+until printed
++1 tap yes
+until printed
++1 press a
++1 release a
+until printed
++1 press a
++1 release a
++1 tap row:6
+until printed
++1 tap qty:+1
++1 tap ok
+until printed
++1 tap yes
+until printed
++1 press a
++1 release a
+until printed
++1 press a
++1 release a
++1 tap row:2
+until printed
++1 tap qty:+1
++1 tap qty:+1
++1 tap ok
+until printed
++1 tap yes
+until printed
++1 press a
++1 release a
+until printed
++1 assert state bag.battle_items [{"item":"platinum:ITEM_X_SPEED","count":3},{"item":"platinum:ITEM_X_SPECIAL","count":2},{"item":"platinum:ITEM_X_DEFENSE","count":3}]
++1 press a
++1 release a
++1 press b
++1 release b
++12 until printed
++0 press b
++1 release b
+until printed
++1 press a
++1 release a
+until app none 5
+until idle
++8 release select
++0 press down
+until position 4 8 6000
++0 release down
++0 press right
+until state player.zone "platinum:MAP_HEADER_VEILSTONE_STORE_1F" 3000
++0 release right
+until idle
++8 release select
++0 press down
+until position 13 10 6000
++0 release down
++0 press left
+until position 10 10 6000
 +0 release left
 +0 press down
-until position 712 617 6000
+until state player.zone "platinum:MAP_HEADER_VEILSTONE_CITY" 3000
++0 release down
+until idle
++8 release select
++0 press down
+until position 701 606 6000
++0 release down
++0 press right
+until position 710 606 6000
++0 release right
++0 press down
+until position 710 617 6000
 +0 release down
 +0 press left
 until position 702 617 6000
@@ -1007,6 +1126,12 @@ until idle
 until message 600
 +0 release up
 advance text 12000
++0 battle item platinum:ITEM_X_SPEED
+until battle 3000
++0 battle item platinum:ITEM_X_SPEED
+until battle 3000
++0 battle item platinum:ITEM_X_SPECIAL
+until battle 3000
 battle auto 30000
 advance text 12000
 until idle 3000
@@ -1040,7 +1165,7 @@ until position 1 9 6000
 +0 press right
 until position 6 9 6000
 +0 release right
-# the Full Restore on the floor, for Saturn
+# the Full Restore on the floor
 until idle
 +1 press up
 +1 release up
@@ -1069,28 +1194,8 @@ until state player.zone "platinum:MAP_HEADER_GALACTIC_HQ_CONTROL_ROOM" 600
 +0 release up
 until idle
 +8 release select
-# the Hyper Potion to Empoleon before Saturn
 until idle
-+1 press x
-+1 release x
-until app start-menu
-+1 tap entry:2
-+1 assert app bag
-+1 tap pocket:1
-+1 tap row:0
-+1 tap menu:0
-+1 assert app party
-+1 tap slot:0
-advance message 1200
-+1 assert app bag
-+1 press b
-+1 release b
-until app start-menu
-+1 press b
-+1 release b
-until idle
-+0 assert state bag.medicine [{"item":"platinum:ITEM_FULL_RESTORE","count":1}]
-# Saturn (GalacticHQControlRoom_Saturn): his battle (409)
+# Saturn (GalacticHQControlRoom_Saturn): his battle (409), with Flash Cannon: Toxicroak's Dry Skin takes water in
 +0 press up
 until position 8 12 6000
 +0 release up
@@ -1111,10 +1216,23 @@ until idle
 +1 release a
 until message 600
 advance text 12000
++0 battle item platinum:ITEM_X_SPEED
+until battle 3000
++0 battle item platinum:ITEM_X_SPECIAL
+until battle 3000
++0 battle item platinum:ITEM_X_DEFENSE
+until battle 3000
++0 battle item platinum:ITEM_X_DEFENSE
+until battle 3000
++0 battle item platinum:ITEM_X_DEFENSE
+until battle 3000
++0 battle item platinum:ITEM_HYPER_POTION 1
+until battle 3000
 battle auto move 2 30000
 advance text 12000
 until idle 3000
 +0 assert battle trainer platinum:TRAINER_COMMANDER_SATURN_GALACTIC_HQ won single
++0 assert state bag.medicine [{"item":"platinum:ITEM_FULL_RESTORE","count":1}]
 +0 assert flag platinum:FLAG_DEFEATED_GALACTIC_HQ_CONTROL_ROOM_SATURN true
 # the release button (GalacticHQControlRoom_Button, behind Saturn's spot)
 +0 press up

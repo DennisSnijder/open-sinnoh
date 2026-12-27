@@ -107,6 +107,11 @@ const lerp = (a: Vec3, b: Vec3, t: number) => new THREE.Vector3(a[0] + (b[0] - a
 export class FieldEffects {
   private readonly live = new Map<number, Instance | null>();
   private generation = 0;
+  /**
+   * The materials of each effect's last instance, kept until the next `clear`: three.js frees a program with its last
+   * material, and the next footprint uses the same one.
+   */
+  private readonly retired = new Map<Id, THREE.Material[]>();
   /** Effects that could not be drawn, reported once. */
   private readonly reported = new Set<string>();
 
@@ -129,6 +134,8 @@ export class FieldEffects {
 
   clear(): void {
     this.generation++;
+    for (const materials of this.retired.values()) for (const m of materials) m.dispose();
+    this.retired.clear();
     for (const i of this.live.values()) if (i) this.remove(i);
     this.live.clear();
   }
@@ -138,7 +145,10 @@ export class FieldEffects {
     i.sprite?.texture.dispose();
     // A billboard's quad is every sprite's (three.js).
     if (!i.sprite) disposeGeometries(i.object);
-    for (const m of i.materials) m.dispose();
+    if (i.materials.length) {
+      for (const m of this.retired.get(i.effect.id) ?? []) m.dispose();
+      this.retired.set(i.effect.id, i.materials);
+    }
     for (const s of i.scrolls) s.map.dispose();
   }
 

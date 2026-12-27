@@ -280,7 +280,8 @@ function ballMark(d: DrawContext): HTMLElement {
 
 function showcase(d: DrawContext, v: PokedexListView): HTMLElement[] {
   const r = v.rows[v.cursor];
-  const pic = at(button(d, 'open', 'dex-showcase-pic', [], r?.name), ...LIST.window);
+  // Nothing seen yet: a picture, no button to nowhere.
+  const pic = at(r ? button(d, 'open', 'dex-showcase-pic', [], r.name) : el('div', 'dex-showcase-pic'), ...LIST.window);
   if (r?.species) pic.append(frontCanvas(d, r.species, r.form, false, kOf(d)));
   else pic.append(cellCanvas(d, 'pokedex/unseen_icon', () => 0, kOf(d)));
   const name = at(el('div', 'dex-showcase-name', ...(r ? [d.text(r.number, 'light'), d.text(r.name, 'light')] : [])), ...LIST.name);

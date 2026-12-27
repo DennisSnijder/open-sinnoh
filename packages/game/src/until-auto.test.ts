@@ -106,3 +106,23 @@ describe('battle auto by power × STAB × type effectiveness', () => {
     expect(autoChoice(view('t:TANGROWTH', undefined, [move('WATER', 120), move('STEEL', 80)]), reg)).toEqual({ kind: 'move', slot: 1 });
   });
 });
+
+describe('battle auto on the forget screen', () => {
+  const hm = (name: string, type: string, power: number) => ({ ...move(type, power), move: `t:${name}` as Id });
+  const hmReg = { ...reg, items: new Map(['ROCK_SMASH', 'SURF', 'CUT'].map((n, i) => [`t:ITEM_HM0${i + 1}`, { id: `t:ITEM_HM0${i + 1}`, tm: `t:${n}` }])) } as unknown as Registries;
+  const learn = (moves: ReturnType<typeof move>[], next: ReturnType<typeof move>) =>
+    autoChoice({ ...view('t:QUAGSIRE', undefined, []), prompt: { kind: 'learn', cursor: 0, move: next, moves } } as unknown as BattleView, hmReg);
+
+  it('forgets the weakest move, never an HM’s', () => {
+    expect(learn([hm('ROCK_SMASH', 'NORMAL', 40), move('FIRE', 60), move('STEEL', 50), hm('CUT', 'NORMAL', 50)], move('WATER', 95))).toEqual({ kind: 'forget', slot: 2 });
+  });
+
+  it('keeps the only attack of a type when the new move’s type is there already', () => {
+    const own = [hm('ROCK_SMASH', 'NORMAL', 40), move('STEEL', 80), hm('SURF', 'WATER', 95), hm('CUT', 'NORMAL', 50)];
+    expect(learn(own, move('WATER', 120))).toEqual({ kind: 'keep' });
+    expect(learn(own, move('FIRE', 90))).toEqual({ kind: 'forget', slot: 1 });
+    // One of the same type, or one that does no damage, still makes room.
+    expect(learn([move('WATER', 40), move('STEEL', 30), move('FIRE', 60), move('NORMAL', 50)], move('WATER', 65))).toEqual({ kind: 'forget', slot: 0 });
+    expect(learn([hm('SURF', 'WATER', 95), move('STEEL', 80), move('FIRE', 0), move('NORMAL', 50)], move('WATER', 120))).toEqual({ kind: 'forget', slot: 2 });
+  });
+});

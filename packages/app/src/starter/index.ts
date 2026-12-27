@@ -87,17 +87,18 @@ async function image(assets: AssetSource, ref: string): Promise<ImageBitmap> {
   return createImageBitmap(await assets.get(ref as never));
 }
 
-function crop(src: CanvasImageSource, x: number, y: number, w: number, h: number): HTMLCanvasElement {
+/** `read`: its pixels are read back. */
+function crop(src: CanvasImageSource, x: number, y: number, w: number, h: number, read = false): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  c.getContext('2d')!.drawImage(src, x, y, w, h, 0, 0, w, h);
+  c.getContext('2d', { willReadFrequently: read })!.drawImage(src, x, y, w, h, 0, 0, w, h);
   return c;
 }
 
 /** Offset of the opaque pixels' centre from the frame's centre (the disc shows the Pokémon centred). */
 function opaqueCentre(c: HTMLCanvasElement): { x: number; y: number } {
-  const px = c.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, c.width, c.height).data;
+  const px = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
   let [x0, y0, x1, y1] = [c.width, c.height, -1, -1];
   for (let y = 0; y < c.height; y++)
     for (let x = 0; x < c.width; x++)
@@ -239,7 +240,7 @@ export class StarterScene {
           return {
             frames: [0, 80].map((x) => crop(atlas, x, form.front.y, 80, 80)),
             anim: sprites.front.frames.map((f) => ({ frame: f.frame, ticks: f.ticks })),
-            centre: opaqueCentre(crop(atlas, 0, form.front.y, 80, 80)),
+            centre: opaqueCentre(crop(atlas, 0, form.front.y, 80, 80, true)),
           };
         }),
       ),
@@ -248,7 +249,7 @@ export class StarterScene {
       scene3d.dispose();
       return;
     }
-    const px = crop(colorsImg, 0, 0, 16, 1).getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, 16, 1).data;
+    const px = crop(colorsImg, 0, 0, 16, 1, true).getContext('2d')!.getImageData(0, 0, 16, 1).data;
     const colour = (i: number) => [px[i * 4]!, px[i * 4 + 1]!, px[i * 4 + 2]!];
     this.art = {
       cursor: { img: cursorImg, sheet: cursorSheet },

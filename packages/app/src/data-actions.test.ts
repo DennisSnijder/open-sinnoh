@@ -9,9 +9,12 @@ import { readPack } from '../../game/test/packs.ts';
 import type { Session } from './boot.ts';
 import { openModsDb } from './mods-db.ts';
 import { installedMods, modSource } from './pack-source.ts';
-import { COPY_SLOT, createSaveCopy } from './save-copy.ts';
+import type { Question } from './question.ts';
+import { COPY_SLOTS, createSaveCopy } from './save-copy.ts';
+import { readSave } from './saved-game.ts';
 import { connect } from './store.ts';
-import { readSave } from './suspend.ts';
+
+const COPY_SLOT = COPY_SLOTS[0]!;
 
 const FIXTURE = readPack('fixture');
 const json = (v: unknown) => strToU8(JSON.stringify(v));
@@ -63,7 +66,7 @@ async function setup(o: { atTitle?: boolean } = {}) {
     return { game, load: async (save: string) => void game.load(saveFromJson(save)), dispose: () => t.disposed++ } as unknown as Session;
   };
   let session = await open([]);
-  const copy = createSaveCopy({ store, slot: COPY_SLOT, saveSlot: 'main', suspendSlot: 'suspend' });
+  const copy = createSaveCopy({ store, slots: COPY_SLOTS, saveSlot: 'main', suspendSlot: 'suspend' });
   const { actions, refresh } = createDataActions({
     source, saves: store, saveSlot: 'main', copy, open, atTitle: () => t.atTitle, session: () => session, mods: () => mods,
     imported: null as never, demo: null as never,
@@ -76,7 +79,7 @@ async function setup(o: { atTitle?: boolean } = {}) {
     swapIn: async (fresh, next) => void ((session = fresh), (mods = next)),
   });
   await refresh();
-  const ask = async (title: string, body: string) => (says.push(`${title} ${body}`), t.answers.shift() ?? true);
+  const ask = async (q: Question) => (says.push([q.title, q.text, q.loss].filter(Boolean).join(' ')), t.answers.shift() ?? true);
   const install = async (bytes: Uint8Array) => ((file = bytes), actions.mods.install('zip', ask));
   /** The running game saved, with these flags set. */
   const save = async (...flags: string[]) => {
@@ -94,7 +97,7 @@ describe('a new version of a mod that is on', () => {
     await s.mods.set('quest', true, s.ask);
     await s.save('quest:FLAG_LIT');
     expect(await s.install(zip('quest', 'Old quest', { version: '1.1.0', flags: ['FLAG_LIT', 'FLAG_NEW'] }))).toBe('Updated Old quest from 1.0.0 to 1.1.0. Back at your last save.');
-    expect(s.says).toEqual(['Update Old quest from 1.0.0 to 1.1.0? The game restarts from your last save with the new version: progress since then is lost.']);
+    expect(s.says).toEqual(['Update Old quest from 1.0.0 to 1.1.0? The game restarts from your last save, with the new version. Progress since your last save is lost.']);
     expect([await s.versions(), s.on(), s.session().game.state.flags['quest:FLAG_LIT' as Id]]).toEqual([['quest@1.1.0'], ['quest'], true]);
     // No: nothing changes.
     s.t.answers.push(false);
@@ -166,7 +169,7 @@ describe('a mod that is off and in the save', () => {
     await s.refresh();
     s.t.answers.push(false);
     expect(await s.install(zip('quest', 'Old quest', { version: '2.0.0' }))).toBe('Nothing was changed. Your save is as it was.');
-    expect(s.says).toEqual(['Your save was made with Old quest 1.0.0. Install this version anyway? The save cannot go on with 2.0.0: it needs the version it was made with, which this one replaces.']);
+    expect(s.says).toEqual(['Replace Old quest 1.0.0? Your save was made with this version, and 2.0.0 takes its place. The save cannot go on with 2.0.0.']);
     expect(await s.versions()).toEqual(['quest@1.0.0']);
     // The same major is what the save can take: no question.
     await s.install(zip('quest', 'Old quest', { version: '1.0.1' }));
@@ -283,6 +286,8 @@ describe('a save file and the player\'s own game', () => {
     await s.actions.importSave(yes, yes, yes);
     expect(s.session().game.state.tick).toBe(100);
     expect(await ticks(s)).toMatchObject({ main: 5000, [COPY_SLOT]: 6000 });
+    // Options has its row at once.
+    expect(s.actions.earlier).toMatchObject([{ save: { mods: '' } }]);
   });
 
   it('exported at the title is the place, when that is newer than the save', async () => {

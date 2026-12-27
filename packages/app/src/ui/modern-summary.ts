@@ -4,12 +4,12 @@
  * there is one page at a time under a pager. The same `SummaryView`, modes and taps as summary.ts: left and right go to
  * the next page, up and down change the Pokémon, A picks a move or ribbon of the open page.
  */
-import { cursorMark, genderMark, h, hpBar, icon } from '@opensinnoh/ui';
+import { cursorMark, genderMark, h, hpBar, icon, scrolls } from '@opensinnoh/ui';
 import type { SummaryPageId, SummaryView } from '@opensinnoh/contracts';
 import { ICON_ANIM, hpColor } from './art.ts';
 import { stop, type DrawContext } from './apps.ts';
 import { summaryPicture } from './front-picture.ts';
-import { bandScale, fields, footButton, frameOf, gameText, item, line, moveParts, plate, prompts, screen, scrolls, stageScale, statRows, tapButton, typeMark, type Frame } from './modern.ts';
+import { bandScale, fields, footButton, frameOf, gameText, item, line, moveParts, plate, prompts, screen, stageScale, statRows, tapButton, typeMark, type Frame } from './modern.ts';
 import { DOT_SCALE, FRONT_PX, marks, statusMark } from './modern-party.ts';
 import { baseText, levelMark } from './strings.ts';
 import { S } from '../strings/index.ts';

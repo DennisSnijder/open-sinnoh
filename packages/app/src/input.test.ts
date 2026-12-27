@@ -1,6 +1,6 @@
 /** The keyboard and the pads, from the browser's events and polls to the frames the game samples (the menus' real buttons: input-feel.spec.ts). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { attachKeyboard, InputState, pollGamepads, stickDirection, type StickDir } from './input.ts';
+import { attachKeyboard, InputState, movesFocus, pollGamepads, stickDirection, type StickDir } from './input.ts';
 
 /** A focused button of an open menu: under the game's cursor (`app`), or where the player's Tab went. */
 class MenuButton {
@@ -10,6 +10,20 @@ class MenuButton {
   }
   matches(): boolean {
     return this.app;
+  }
+}
+
+/** A corner button of the game screen: no menu around it. */
+class CornerButton extends MenuButton {
+  blurred = false;
+  constructor() {
+    super(false);
+  }
+  override closest(): null {
+    return null;
+  }
+  blur(): void {
+    this.blurred = true;
   }
 }
 
@@ -73,6 +87,37 @@ describe('the keyboard', () => {
     expect(input.frame().pressed).toEqual([]);
   });
 
+  it('Tab from a corner button goes on, and Space and Enter press it, once Tab has reached it; a click or a direction gives them back', () => {
+    const button = new CornerButton();
+    const tab = (target: MenuButton | null, shiftKey = false) => movesFocus({ code: 'Tab', shiftKey, target } as unknown as KeyboardEvent);
+    const reach = () => {
+      key('keydown', 'Tab');
+      const e = new Event('focusin');
+      Object.defineProperty(e, 'target', { value: button });
+      page.dispatchEvent(e);
+    };
+    // Fast-forward's key, but back through the page always.
+    expect(tab(null)).toBe(false);
+    expect(tab(null, true)).toBe(true);
+    // A button clicked has the focus too, and the keys stay the game's.
+    expect(tab(button)).toBe(false);
+    expect(key('keydown', 'Space', { target: button })).toBe(true);
+    expect(input.frame().pressed).toEqual(['a']);
+    key('keyup', 'Space');
+    input.frame();
+    reach();
+    expect(tab(button)).toBe(true);
+    for (const code of ['Space', 'Enter']) expect(key('keydown', code, { target: button })).toBe(false);
+    expect(input.frame().pressed).toEqual([]);
+    key('keydown', 'ArrowUp', { target: button });
+    expect(input.frame().pressed).toEqual(['up']);
+    expect(button.blurred).toBe(true);
+    expect(tab(button)).toBe(false);
+    reach();
+    page.dispatchEvent(new Event('pointerdown'));
+    expect(tab(button)).toBe(false);
+  });
+
   it('a key held as a menu opens lets go as the button it was', () => {
     key('keydown', 'Enter');
     expect(input.frame().held).toEqual(['start']);
@@ -81,6 +126,24 @@ describe('the keyboard', () => {
     expect(input.frame().pressed).toEqual([]);
     key('keyup', 'Enter', { target });
     expect(input.frame().held).toEqual([]);
+  });
+});
+
+describe('what is held', () => {
+  it('is all let go at once: buttons, fingers and touches', () => {
+    const input = new InputState();
+    input.set('screen-a', 'a', true);
+    input.setAll('dpad-7', ['up']);
+    input.setTouch('panel', { x: 1, y: 2 });
+    input.frame();
+    input.release();
+    expect(input.frame()).toEqual({ held: [], pressed: [], touch: null });
+  });
+
+  it("a touch on a script's box keeps the screen it is on, or the script does not take it", () => {
+    const input = new InputState();
+    input.setTouch('overlay', { x: 210, y: 110, screen: 'main' });
+    expect(input.frame().touch).toEqual({ x: 210, y: 110, screen: 'main' });
   });
 });
 

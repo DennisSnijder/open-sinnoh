@@ -40,6 +40,7 @@ describe('clock', () => {
     expect(dayOfWeek('2009-03-22')).toBe(0); // a Sunday
     expect(dayOfWeek('2026-10-14')).toBe(3);
     expect(dayOfWeek('1969-12-31')).toBe(3);
-    expect(localClock(new Date(2026, 9, 14, 21, 5, 9))).toEqual({ date: '2026-10-14', hour: 21, minute: 5, second: 9 });
+    const d = new Date(2026, 9, 14, 21, 5, 9);
+    expect(localClock(d)).toEqual({ date: '2026-10-14', hour: 21, minute: 5, second: 9, utc: d.getTime() / 1000 });
   });
 });

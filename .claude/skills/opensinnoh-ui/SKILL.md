@@ -51,7 +51,8 @@ Spec: `docs/design-system.md`. Code: `packages/ui` (`@opensinnoh/ui`).
 - **Dark follows the system, with an override** (`setThemeMode`). Check both themes.
 - **Real controls.** Buttons, switches, tabs and sliders with accessible names; the cursor is focus or
   `is-cursor`; disabled stays focusable (`aria-disabled`) and says why. Errors are banners, never toasts.
-  Destructive actions confirm in a dialog that opens on the safe answer.
+  Destructive actions confirm in a dialog that opens on the safe answer. Its title is short, what is lost is a line of
+  its own (`loss`), and its buttons name what they do, never Yes and No (`Question` in `packages/app/src/question.ts`).
 - **No key hints.** No key caps or key lists anywhere; the footer is Back with a line (or nothing). The one exception is a sentence as a toast to a player stuck without a key (`packages/app/src/key-hint.ts`).
 - **One focus mark.** Focus that follows the cursor draws no ring on top of the cursor's mark; tabs show focus with the
   gold label, the cursor fill and a 2-dot underline, never a box ring; other rings have an offset and never clip.

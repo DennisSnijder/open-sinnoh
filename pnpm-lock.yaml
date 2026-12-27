@@ -161,6 +161,9 @@ importers:
       fflate:
         specifier: ^0.8.2
         version: 0.8.3
+      three:
+        specifier: 0.186.1
+        version: 0.186.1
 
   packages/audio:
     dependencies:
@@ -230,6 +233,9 @@ importers:
       '@opensinnoh/script':
         specifier: workspace:*
         version: link:../script
+      '@opensinnoh/text':
+        specifier: workspace:*
+        version: link:../text
       '@opensinnoh/vm':
         specifier: workspace:*
         version: link:../vm

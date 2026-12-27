@@ -1,7 +1,8 @@
 /**
  * Where packs come from:
  * - dev/replay (`?packs=a,b`): the opensinnoh dev server (`pnpm opensinnoh dev <pack>...`, packages/cli plugin.ts)
- *     GET /__opensinnoh/packs.json[?packs=a,b] → { packs: PackData[] }, GET /__opensinnoh/assets/<pack>/<path>
+ *     GET /__opensinnoh/packs.json[?packs=a,b] → { packs: PackData[] }, GET /__opensinnoh/assets/<pack>/<path>,
+ *     GET /__opensinnoh/check?packs=a,b → what is wrong with them, as text
  * - ROM: the imported base pack in IndexedDB (PackData JSON plus asset blobs, store.ts).
  * - the demo (`?demo`): an original base pack built into the app as static files (tools/demo-pack.ts), its folder:
  *     GET /demo/<hash>/files.json → { files: string[] }, GET /demo/<hash>/<path> → a file of the pack (pack.json, …)
@@ -68,6 +69,8 @@ export interface PackSource {
   scope: GameScope;
   /** Mods enabled when the app opens (dev: the mod packs named in the URL; imported and demo: the ones last turned on, mods-store.ts). */
   initialMods: readonly string[];
+  /** The imported base pack and its import's key (checked-import.ts); none for packs that come from a server. */
+  imported?: { pack: PackData; key: string };
   /** Keeps the mods that are on for the next visit (not for dev packs: the dev URL names its own). */
   remember?(mods: readonly string[]): string | null;
   /** The base pack(s) plus the given mods (and their dependencies). */
@@ -110,6 +113,11 @@ async function devPacks(ids?: readonly string[]): Promise<PackData[]> {
   // Not served while a mod does not build: the answer says which file and why, which the game shows as it is.
   if (!res.ok) throw new Error((await res.text()) || `GET ${res.url}: ${res.status}`);
   return ((await res.json()) as { packs: PackData[] }).packs;
+}
+
+/** What is wrong with packs the dev server serves, as `opensinnoh check` finds it on them; empty when nothing is. */
+export async function devProblems(ids: readonly string[]): Promise<string> {
+  return (await fetchOk(`${DEV}/check?packs=${ids.map(encodeURIComponent).join(',')}`)).text();
 }
 
 /**
@@ -330,6 +338,7 @@ export async function importedSource(db: Connection, key: string, addonKey: stri
   return {
     label: `imported pack ${key}${addonKey ? ` with ${addonKey}` : ''}`,
     scope,
+    imported: { pack: base, key },
     initialMods: rememberedMods((await mods.mods()).map((m) => m.id), storedMods(scope)),
     remember: (list) => storeMods(list, scope),
     ...mods,

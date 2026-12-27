@@ -226,7 +226,8 @@ wrong with it. You can ask for the full list at any time:
 pnpm opensinnoh check mods/my-mod
 ```
 
-It ends with `my-mod: ok (0 errors, 0 warnings, …)`, or lists what to fix, each with its record and field.
+It ends with `my-mod: ok (0 errors, 0 warnings, …)`, or lists what to fix, each with its record and field. It also
+tells you when a text is too long for the message box, and when the same list is in `data.json` twice.
 
 **To start in the clubhouse** while you work on it, change `mods/my-mod/dev.json` and run `dev` again:
 

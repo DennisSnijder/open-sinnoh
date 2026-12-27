@@ -73,6 +73,22 @@ describe('battle bag (bag-select)', () => {
     expect((open().view() as BagView).pocket).toBe(0);
   });
 
+  it('a healthy Pokémon that is confused in battle takes a cure for it; the others and an unconfused one do not', () => {
+    const drops = { ...registries.items.get(id('ITEM_CALM_LEAF'))!, partyUse: { ...registries.items.get(id('ITEM_CALM_LEAF'))!.partyUse!, flags: ['healPoison', 'healConfusion'] } };
+    const reg = { ...registries, items: new Map([...registries.items, [drops.id, drops]]) } as typeof registries;
+    const pick = (slot: number, conditions?: { slot: number; has: ('confusion' | 'attract')[] }[]) => {
+      const app = createApp({ app: 'bag-select', mode: 'battle', party: party(), active: 0, bag: { medicine: [{ item: drops.id, count: 1 }] }, noRoomForBall: false, noEffect: [], ...(conditions ? { conditions } : {}) }, { registries: reg, state, log: { stub: () => {} }, host });
+      tap(app, 'pocket:1');
+      tap(app, 'row:0');
+      tap(app, 'menu:0');
+      return tap(app, `slot:${slot}`);
+    };
+    expect(pick(0, [{ slot: 0, has: ['confusion'] }])).toEqual({ app: 'bag-select', item: drops.id, target: 0 });
+    expect(pick(1, [{ slot: 0, has: ['confusion'] }])).toBeNull();
+    expect(pick(0, [{ slot: 0, has: ['attract'] }])).toBeNull();
+    expect(pick(0)).toBeNull();
+  });
+
   it('a one-move PP item asks "Restore which move?" over the Pokémon\'s moves; a full move is refused; the pick closes with the move', () => {
     const p = party();
     p[0]!.pp = p[0]!.pp.map((x, i) => (i === 0 ? x : 0));

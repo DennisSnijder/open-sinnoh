@@ -8,7 +8,7 @@
  * The party and bag a battle opens follow the setting too. The battle screen itself, the field and message boxes outside
  * these screens stay ROM-drawn.
  */
-import { cursorMark, h, icon, titleTab, type IconName, type Tone } from '@opensinnoh/ui';
+import { cursorMark, h, icon, scrolls, titleTab, type IconName, type Tone } from '@opensinnoh/ui';
 import type { AppMenu, AppMessage, AppYesNo, MonSheetView } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { stop, type DrawContext } from './apps.ts';
@@ -116,20 +116,6 @@ export function tapButton(d: DrawContext, id: string, content: Node[], className
   return b;
 }
 
-/** Marks where a scrolling region goes on (`more-up`, `more-down`: modern.css fades that edge), and lets the app scroll it. */
-export function scrolls<T extends HTMLElement>(e: T, mode: '' | 'center' = ''): T {
-  e.dataset.scrolls = mode;
-  e.classList.add('mm-scroll');
-  const edges = () => {
-    e.classList.toggle('more-up', e.scrollTop > 1);
-    e.classList.toggle('more-down', e.scrollTop + e.clientHeight < e.scrollHeight - 1);
-  };
-  e.addEventListener('scroll', edges, { passive: true });
-  // Its first call comes once the screen is laid out.
-  new ResizeObserver(edges).observe(e);
-  return e;
-}
-
 /** The parts of a screen; `stage` and `info` are what stands under the cursor, none on a phone whose list says it all. */
 export interface ScreenParts {
   className: string;
@@ -210,9 +196,7 @@ function actionRows(d: DrawContext, menu: AppMenu): HTMLElement[] {
 /** The action window: `rows` under their line, on the stage in the plate's place (a phone's: a bottom sheet, `promptSheet`). */
 export function promptWindow(rows: HTMLElement[], prompt: string | null): HTMLElement {
   const list = scrolls(h('div', 'os-list mm-actions', ...rows));
-  const win = h('div', 'os-win mm-win mm-prompt', prompt ? promptLine(prompt) : null, list);
-  win.setAttribute('role', 'menu');
-  return win;
+  return h('div', 'os-win mm-win mm-prompt', prompt ? promptLine(prompt) : null, list);
 }
 
 /** The game's action window (USE, GIVE, …), on the stage or as a sheet. */
@@ -226,7 +210,6 @@ export function promptSheet(d: DrawContext, rows: HTMLElement[], prompt: string 
   const scrim = h('div', 'os-sheet-scrim');
   scrim.addEventListener('click', () => d.tap('back'));
   const sheet = h('div', 'os-sheet mm-sheet mm-prompt', prompt ? promptLine(prompt) : null, scrolls(h('div', 'os-list mm-actions', ...rows)));
-  sheet.setAttribute('role', 'menu');
   return [scrim, sheet];
 }
 

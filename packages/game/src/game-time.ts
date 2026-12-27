@@ -45,9 +45,11 @@ export function updateGameTime(t: GameTime, clock: ClockTime, onDaily?: (days: n
  * Decomp GameStartLoadSave_Main starts the penalty when the save's RTC offset differs from the DS's (the
  * player changed the clock). A browser has no RTC offset; here a save whose clock is ahead of the device's
  * (the clock was set back) starts it: 24 hours, and `now` becomes the clock (GameTime_StartPenalty). Returns whether it did.
+ * Local time also goes back when summer time ends or the player travels west; the device's clock itself (`utc`) does not.
  */
 export function clockChanged(t: GameTime, clock: ClockTime): boolean {
   if (clockSeconds(clock) >= clockSeconds(t.now)) return false;
+  if (clock.utc !== undefined && t.now.utc !== undefined && clock.utc >= t.now.utc) return false;
   t.penaltyMinutes = PENALTY_MINUTES;
   t.now = { ...clock };
   return true;

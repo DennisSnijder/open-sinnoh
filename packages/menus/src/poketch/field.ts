@@ -2,8 +2,8 @@
  * The field apps (decomp src/applications/poketch/{pedometer,dowsing_machine,marking_map,berry_searcher,
  * link_searcher}, poketch_map.c): they read the player's position, the zone's hidden items and the steps.
  */
-import { baseNs, POKETCH_DEFAULT_MARKERS } from '@opensinnoh/contracts';
-import { hasNumber, type Id } from '@opensinnoh/core';
+import { POKETCH_DEFAULT_MARKERS } from '@opensinnoh/contracts';
+import { onMainMatrix, type Id } from '@opensinnoh/core';
 import { Buttons, digit, digitsOf, insideLcd, layers, rect, SE, type AppCtx, type PoketchApp, type Point } from './common.ts';
 
 /** Decomp pedometer: five digits with leading zeros; the button resets the count on release inside it. */
@@ -119,11 +119,10 @@ const HIDDEN = [
   { overlay: 'map_seabreak_path', x: 194, y: 58 },
 ];
 
-/** Decomp PoketchMap_GetPlayerLocation: the player's chunk on the main matrix; inside, where they went in (nowhere yet: null). */
+/** Decomp PoketchMap_GetPlayerLocation: the player's chunk on the main matrix; inside, where they went in (nowhere on this map yet: null). */
 function playerSpot(ctx: AppCtx): Point | null {
   const { state, registries } = ctx.deps;
-  const zone = registries.zones.get(state.player.zone)!;
-  const at = hasNumber(registries.matrices.get(zone.matrix), 0, baseNs(registries)) ? state.player : state.escapeLocation;
+  const at = [state.player, state.escapeLocation].find((p) => p && onMainMatrix(registries, p.zone));
   return at ? mapPosition(Math.floor(at.x / 32), Math.floor(at.z / 32)) : null;
 }
 
