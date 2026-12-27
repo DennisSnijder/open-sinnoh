@@ -441,8 +441,11 @@ export type AppResult =
   | { app: 'trade' }
   /** 0.30.0. The chosen words (EasyChatWord ids), or null (quit). */
   | { app: 'easy-chat'; words: number[] | null }
-  /** 0.30.0. Mystery Gift closed (EXIT, or after a gift was received: the DS returns to the title). */
-  | { app: 'mystery-gift'; received: boolean }
+  /**
+   * 0.30.0. Mystery Gift closed (EXIT, or after a gift was received: the DS returns to the title). 0.115.0 `changed`
+   * (was `received`): a gift was received or a card trashed, so the save is to be written.
+   */
+  | { app: 'mystery-gift'; changed: boolean }
   /** 0.31.0. The cooking ended (the Poffins made are in the case). */
   | { app: 'poffin-cooking' }
   /** 0.31.0. The Poffin Case closed. */

@@ -386,7 +386,6 @@ export const EN = {
     /** CONTINUE goes on from later play with less time on it than the save (an older save file was imported and played on). */
     laterPlay: 'Continue goes on from where you last played. Your save with more play time is kept until you save, and as an earlier save after that.',
     unsavedAdventure: (player: string) => `This new game is not saved yet. ${player}'s save is kept until you save over it: to go back to it, leave to the title from the start menu without saving.`,
-    giftNotSaved: (message: string) => `The gift could not be saved: ${message}`,
     mainMenu: 'Main menu',
     options: 'Options',
     setup: 'Setup',

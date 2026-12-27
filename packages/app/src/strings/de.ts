@@ -377,7 +377,6 @@ export const DE: Strings = {
     mysteryGift: 'Geheimgeschehen',
     laterPlay: 'Es geht dort weiter, wo du zuletzt gespielt hast. Dein Spielstand mit mehr Spielzeit bleibt erhalten, bis du sicherst, und danach als früherer Stand.',
     unsavedAdventure: (player) => `Dieses neue Spiel ist noch nicht gesichert. Der Spielstand von ${player} bleibt erhalten, bis du ihn überschreibst: Um zu ihm zurückzukehren, geh im Startmenü zum Titel, ohne zu sichern.`,
-    giftNotSaved: (message) => `Das Geschenk konnte nicht gesichert werden: ${message}`,
     mainMenu: 'Hauptmenü',
     options: 'Optionen',
     setup: 'Einrichtung',

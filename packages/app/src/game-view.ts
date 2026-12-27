@@ -1317,7 +1317,12 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         if (!(await agreed(json))) throw new Stayed(S.modSaves.stayed);
         const env = loadable(saveFromJson(json));
         // The screen edits `env.state`: checked again before it replaces the save.
-        return { state: env.state, write: async () => void (await copy.replace(loadable({ ...env, savedAt: new Date().toISOString() }))) };
+        return { state: env.state, write: () => copy.replace(loadable({ ...env, savedAt: new Date().toISOString() })).then(
+            () => {},
+            (e: Error) => {
+              throw new Error(saveWriteMessage(e), { cause: e });
+            },
+          ) };
       },
       today: () => session.game.clock().date,
       newGame: async (form) => {
