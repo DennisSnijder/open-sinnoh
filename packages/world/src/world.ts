@@ -2262,6 +2262,7 @@ export class FieldWorld implements OpenSinnohWorld {
     this.radar?.clear();
     onZoneConnection(this.reg, this.state, next);
     this.zone = zone;
+    p.zone = next;
     this.state.weather = this.mapChangeWeather(zone);
     this.events = structuredClone(zone.events) as ZoneEvents;
     this.syncState();
@@ -2305,6 +2306,7 @@ export class FieldWorld implements OpenSinnohWorld {
     this.encounterAttempts.count = 0;
     onZoneConnection(this.reg, this.state, zoneId);
     this.zone = this.get('zones', zoneId);
+    this.hero.zone = zoneId;
     this.grid = new MapGrid(this.reg, loadedMatrix(this.reg.matrices, this.get('matrices', this.zone.matrix), (id) => this.varValue(id), secondsSinceMidnight(this.clock())), gridOffset(this.reg, zoneId));
     this.events = structuredClone(this.zone.events) as ZoneEvents;
     for (const [id, a] of this.actors) if (a.zone !== zoneId && !a.persistent) this.actors.delete(id);
