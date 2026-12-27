@@ -613,13 +613,17 @@ export class FieldWorld implements OpenSinnohWorld {
       if (!this.camera) throw new Error('world: LOCALID_CAMERA used without addFreeCamera');
       return this.camera;
     }
-    let a = target === LOCALID_FOLLOWER ? this.follower() : this.actors.get(target);
-    // A border stand-in remains addressable, but must yield its id to a native script actor (Looker).
-    if (a?.cloneOf) {
-      for (const native of this.actors.values()) if (!native.cloneOf && native.localId === target) { a = native; break; }
-    }
+    const a = this.present(target);
     if (!a) throw new Error(`world: object ${target} is not present in ${this.zone.id}`);
     return a;
+  }
+
+  /** The object with a local id, when it is there. */
+  private present(target: number): Actor | null {
+    const a = target === LOCALID_FOLLOWER ? this.follower() : this.actors.get(target);
+    // A border stand-in remains addressable, but must yield its id to a native script actor (Looker).
+    if (a?.cloneOf) for (const native of this.actors.values()) if (!native.cloneOf && native.localId === target) return native;
+    return a ?? null;
   }
 
   private eventObject(localId: number): ObjectEvent | undefined {
@@ -3920,7 +3924,9 @@ export class FieldWorld implements OpenSinnohWorld {
 
   /** Decomp ScrCmd_RemoveObject → MapObject_SetFlagAndDeleteObject: sets the object's hide flag, then deletes it. */
   removeObject(localId: number): void {
-    const a = this.resolve(localId);
+    // One that is not there is no error on the DS (ScrCmd_RemoveObject): Amity Square's way out without a partner.
+    const a = this.present(localId);
+    if (!a) return this.log.stub(`remove-object:${this.zone.id}:${localId}`, 'not in the zone: nothing to remove');
     if (a.hideFlag) {
       if (this.get('flags', a.hideFlag).initial) delete this.state.flags[a.hideFlag];
       else this.state.flags[a.hideFlag] = true;

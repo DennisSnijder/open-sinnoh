@@ -501,6 +501,14 @@ describe('map load', () => {
     expect(g.state.objects.map((o) => [o.localId, o.x, o.z])).toEqual([[0, 44, 16]]);
   });
 
+  it('removing an object that is not there is logged and does nothing, as on the DS', () => {
+    const g = setup(newState('TOWN', 20, 16));
+    const before = structuredClone(g.state);
+    g.world.removeObject(99);
+    expect(g.state).toEqual(before);
+    expect(g.stubs.filter((s) => s.startsWith('remove-object:'))).toEqual([`remove-object:${f('TOWN')}:99`]);
+  });
+
   it('spawns both objects of a duplicated local id; the id names the first', () => {
     const room = registries.zones.get(f('ROOM'))!;
     const helper = room.events.objects[0]!;
