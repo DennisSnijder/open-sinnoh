@@ -311,13 +311,15 @@ test('with reduced motion one screen follows the other at once', async ({ page }
 
 test('a new screen is measured, then set: nothing asks for the layout again once its tap areas are set', async ({ page }) => {
   await page.addInitScript(() => {
-    const again: string[] = ((window as { measuredAgain?: string[] }).measuredAgain = []);
+    const again: string[] = [];
+    const seen = ((window as { measured?: { screens: number; again: string[] } }).measured = { screens: 0, again });
     let set = false;
     const { setProperty } = CSSStyleDeclaration.prototype;
     CSSStyleDeclaration.prototype.setProperty = function (name, ...rest) {
       // Until the frame is drawn: what the frame's promises do counts too.
       if (name === '--hit-l' && !set) {
         set = true;
+        seen.screens++;
         setTimeout(() => (set = false));
       }
       setProperty.call(this, name, ...rest);
@@ -342,7 +344,8 @@ test('a new screen is measured, then set: nothing asks for the layout again once
   await press(page, 'down');
   await press(page, 'a');
   await step(page, 6);
-  expect(await page.evaluate(() => document.querySelectorAll('.ui-host [style*="--hit-l"]').length)).toBeGreaterThan(0);
-  expect(await page.evaluate(() => (window as { measuredAgain?: string[] }).measuredAgain)).toEqual([]);
+  const { screens, again } = await page.evaluate(() => (window as { measured?: { screens: number; again: string[] } }).measured!);
+  expect(screens).toBeGreaterThan(0);
+  expect(again).toEqual([]);
   expect(errors).toEqual([]);
 });
