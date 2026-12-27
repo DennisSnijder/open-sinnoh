@@ -1,3 +1,4 @@
+import { reducedMotion } from '../motion.ts';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
@@ -91,7 +92,7 @@ export class EnhancedPipeline {
   /** How much lamps lit the last frame, 0..1. */
   private lampLevel = 0;
   private readonly casts = new CastShadows();
-  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly calm = reducedMotion();
   /** Seconds of what moves and what twinkles, and the clouds' and a cave's dark's share (null: a new map). */
   private readonly clock = { last: performance.now(), moves: 0, twinkles: 0, clouds: 1, cave: null as number | null };
   private readonly size = new THREE.Vector2(1, 1);

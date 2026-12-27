@@ -680,7 +680,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Sprite frames follow the DS frame counter** (one update per tick, two on a step's last tick).
 - **Zoom widens the view, not the camera:** the DS framing and target stay; the projection widens to the
   view. The minimum zoom keeps the view within 3.5 × 2.5 DS screens, because further out the view passes
-  the DS far plane and objects beyond 32 tiles would pop in. Chunk loading follows the view's corners.
+  the DS far plane and objects beyond 32 tiles would pop in. Chunk loading follows the view's corners. The closest
+  shows the whole DS view, but an upright phone, where that is a small field, has one step more, which cuts its sides.
+  Options lists the steps by size, with AUTO at its own place among them.
 - **One-tick pattern frames** (TV screens) are blended with the previous frame: a hard 15 Hz flicker on a
   modern display is not what the DS's LCD showed. Ties between translucent and coplanar opaque polygons
   go to the translucent one.
@@ -817,7 +819,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   DS blends them: a see-through part over nothing keeps its own colour and alpha over the backdrop, instead of the black
   the buffer was cleared to.
 - **Reduce flashing** caps white overlays at 25 % and eases them; black fades are untouched. It follows
-  `prefers-reduced-motion` until chosen.
+  reduced motion until chosen.
+- **Reduce motion** (Options › Device: SYSTEM, ON) asks for what the system's setting does where the system has none or
+  the player wants it only here. There is no OFF: a system that asks for less motion is always heard. Code asks
+  `reducedMotion()` (render `motion.ts`), the style sheets `:root[data-motion="reduce"]` beside the media query; never
+  `matchMedia` alone.
 
 ## Audio
 
@@ -1259,8 +1265,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   as on the DS; they move across only on a row with no value to change.
   On a phone every row is one line with all its values, and the help is only in the box under the list: Device went from
   seven screens of rows to two and a half, and a change is still one tap. Pages per group would add a level and a tap to
-  every change, and a row that opens under the finger moves the rows below it. The key bindings stay listed on a touch
-  screen (a gamepad can come later), but the touch controls' own rows come first in Device there.
+  every change, and a row that opens under the finger moves the rows below it. The touch controls' own rows come first in
+  Device there, and one row stands for the key and gamepad bindings until a key or a pad is used or the player opens it.
+  The screen comes back to the page and the row it was left on for as long as the page is loaded. At the title the rows
+  kept in the save show that save's values, and none without a save. A row that has no effect on this device is not
+  listed (Render scale, Haptics); one that would work with a HeartGold ROM is, muted, with where to add it. Restoring
+  the default controls asks first, when something differs from them.
 - **First run** on the ROM page: one window with a place for each game. Platinum's has the window's one primary; Johto's
   (HeartGold) stands under it, optional and quieter, and stays there through the import, so a visitor sees it before,
   while and after adding Platinum. The setup runs meanwhile in two stages: error reports (a question with no default,
@@ -1571,6 +1581,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 
 - **Original mods only** ship in the app build (`packs/platinum-demo`, `packs/fogbound-valley`, `packs/aurora-isle`: JSON Patches, new
   records and their own original assets, no ROM content). Dev-served mods replace bundled ones with the same id.
+  `platinum-demo` is for development and tests: a production build lists it only where a player had it on.
 - **Mods patch records and override script labels;** load order base, add-ons, mods. Follow rules, starter
   slots and zone data are records so a mod can change them.
 - **A mod's battle records borrow, they do not program.** A move does as the game's move with its `effect` that is most like
@@ -2082,8 +2093,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   first, the colour and the particles never. It is a trial: if the median does not fall by 15 % the next stage follows,
   and if none is left the trial's stages are taken back, silently and unstored (a browser capped at 30 fps in low power mode, a busy main thread), and the session stops watching. If it
   helps it is stored and a toast says so. It lives in its own key, so the stored style stays the player's and Options
-  keeps showing it, with a line that says it is eased; picking a style by hand stores `off`: the full look, not watched
-  again. The DS look's one stage is the field at half the resolution
+  keeps showing it, with a line that says it is eased. Each style has its own answer; picking an eased style by hand, also the
+  one chosen now, stores `off` for it: its full look, not watched again. The DS look's one stage is the field at half the resolution
   (whole buffer px per DS px; RENDER SCALE on FULL refuses it) and starts at 36 ms, so a browser capped at 30 fps is left alone.
 - **Measured, `pnpm perf --lab`** (M1 Max at about 100 Hz, medians of three runs, Jubilife with its people and a wild
   battle on Route 201; base → after). Calls per display frame, DS look: standing 105 → 64 GL, the start menu 105 → 26, a

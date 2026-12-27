@@ -104,7 +104,7 @@ test.describe('desktop', () => {
     await options.locator('[data-section="device"]').click();
     await page.evaluate(() => window.openSinnohGame!.advance(1));
     const value = options.locator('[data-setting="zoom"] .options-value');
-    // The arrows step through Auto and the window's whole scales (and wrap).
+    // The arrows step through the window's whole scales by size, Auto at its own place (and wrap).
     await expect(value).toHaveText('AUTO');
     for (const next of ['3x', '4x', '5x', '6x', 'AUTO']) {
       await options.getByRole('button', { name: 'Next ZOOM' }).click();
@@ -141,13 +141,14 @@ test('phones keep Auto and offer the setting in OPTIONS', async ({ page }, info)
   await options.locator('[data-section="device"]').tap();
   await page.evaluate(() => window.openSinnohGame!.advance(1));
   const value = options.locator('[data-setting="zoom"] .options-value');
+  // By size: Auto between 1x and the closer 2x, which cuts the DS view's sides.
   await expect(value).toHaveText('AUTO');
-  await options.getByRole('button', { name: 'Next ZOOM' }).tap();
-  await page.evaluate(() => window.openSinnohGame!.advance(1));
-  await expect(value).toHaveText('1x');
-  await options.getByRole('button', { name: 'Next ZOOM' }).tap();
-  await page.evaluate(() => window.openSinnohGame!.advance(1));
-  await expect(value).toHaveText('AUTO');
+  for (const next of ['2x', '1x', 'AUTO']) {
+    await options.getByRole('button', { name: 'Next ZOOM' }).tap();
+    await page.evaluate(() => window.openSinnohGame!.advance(1));
+    await expect(value).toHaveText(next);
+    if (next === '2x') expect(await zoom(page)).toEqual({ setting: 2, scale: 2 });
+  }
   expect(errors).toEqual([]);
 });
 

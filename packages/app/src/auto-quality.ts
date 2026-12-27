@@ -7,12 +7,15 @@
  * Stages are a trial: frames that do not get faster go on to the next stage, and when the last does not help either,
  * something else limits them (a browser capped at 30 fps in low power mode, a busy main thread): the trial's stages are
  * taken back, nothing is said or stored, and the session stops watching. Stages that help are stored, announced once, and
- * watched on. A hand-picked style after that is final: the look is the player's, and this device is not watched again.
+ * watched on. Each style has its own answer. One picked by hand after it was eased, also the one shown now, is final: the
+ * look is the player's, and that style is not watched again on this device.
  */
 import { readStored, store } from './device-store.ts';
+import { VISUAL_STYLES, type VisualStyle } from './visuals.ts';
+
 export const AUTO_QUALITY_KEY = 'lantern-nds:auto-quality'; // the stored names keep the pre-rename prefix
 
-/** Stored: how many stages helped and stay (`eased`: all of them); `off`, the player chose the full look after it. Absent: watching. */
+/** A style's: how many stages helped and stay (`eased`: all of them); `off`, the player chose the full look after it. Absent: watching. */
 export type StoredQuality = 'eased' | 'eased-1' | 'eased-2' | 'off' | null;
 
 /** Display frames in one measure (about 2 s at 60 Hz, 4 s at 30). */
@@ -90,9 +93,29 @@ export class AutoQuality {
   }
 }
 
-export function readStoredQuality(): StoredQuality {
-  const v = readStored(AUTO_QUALITY_KEY);
-  return v === 'eased' || v === 'eased-1' || v === 'eased-2' || v === 'off' ? v : null;
+/** The stored answers by style. */
+export type StyleQuality = Partial<Record<VisualStyle, Exclude<StoredQuality, null>>>;
+
+const ANSWERS: readonly unknown[] = ['eased', 'eased-1', 'eased-2', 'off'] satisfies StoredQuality[];
+
+/** Parses the stored answers (device data: what is unreadable is watched). One word, from before each style had its own, was about `style`, the one in use. */
+export function parseQuality(raw: string | null, style: VisualStyle): StyleQuality {
+  if (raw === null) return {};
+  if (ANSWERS.includes(raw)) return { [style]: raw };
+  try {
+    const v = JSON.parse(raw) as Record<string, unknown> | null;
+    return Object.fromEntries(VISUAL_STYLES.filter((s) => ANSWERS.includes(v?.[s])).map((s) => [s, v![s]]));
+  } catch {
+    return {};
+  }
+}
+
+/** The stored answers. An older one is stored again by style at once: the style in use may change before the next answer. */
+export function readQuality(style: VisualStyle): StyleQuality {
+  const raw = readStored(AUTO_QUALITY_KEY);
+  const quality = parseQuality(raw, style);
+  if (ANSWERS.includes(raw)) storeQuality(quality);
+  return quality;
 }
 
 /** The stages of `steps` a stored answer stands for. */
@@ -107,6 +130,6 @@ export function qualityOf(stage: number, steps: number): Exclude<StoredQuality, 
 }
 
 /** Blocked storage keeps it for this visit. */
-export function storeQuality(v: Exclude<StoredQuality, null>): void {
-  store(AUTO_QUALITY_KEY, v);
+export function storeQuality(quality: StyleQuality): void {
+  store(AUTO_QUALITY_KEY, JSON.stringify(quality));
 }

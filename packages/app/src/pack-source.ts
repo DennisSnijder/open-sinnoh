@@ -36,7 +36,8 @@ export interface ModInfo {
   needs: AddonNeed[];
   /**
    * A bundled expansion of an add-on's own content (`ADDON_EXPANSIONS`: Johto, from the player's HeartGold ROM) while
-   * that add-on is not imported: Options lists it only once it is, so a player without the ROM never sees it.
+   * that add-on is not imported: Options lists it only once it is, so a player without the ROM never sees it. Or the
+   * demo mod (`DEMO_MOD`) outside development.
    */
   hidden?: true;
 }
@@ -46,6 +47,9 @@ export interface ModInfo {
  * Valley (muted, with how to add the add-on), they are not listed without the add-on.
  */
 export const ADDON_EXPANSIONS: ReadonlySet<string> = new Set(['johto']);
+
+/** The bundled mod that shows what one is and that the tests use: players are not offered it. */
+export const DEMO_MOD = 'platinum-demo';
 
 /** The mods installed on this device for this game (mods-db.ts). */
 export interface ModInstalls {
@@ -142,7 +146,7 @@ export async function devPacksIfServed(get: typeof fetch = fetch): Promise<PackD
 const info = (p: PackData, source: ModOrigin, packs: readonly PackData[]): ModInfo => {
   const { id, name, version, author, description } = p.manifest;
   const needs = unmetAddons(p.manifest, packs.map((q) => q.manifest));
-  const hidden = source === 'bundled' && ADDON_EXPANSIONS.has(id) && needs.some((n) => n.have === null);
+  const hidden = source === 'bundled' && ((ADDON_EXPANSIONS.has(id) && needs.some((n) => n.have === null)) || (id === DEMO_MOD && !import.meta.env.DEV));
   return { id, name, version, ...(author !== undefined ? { author } : {}), ...(description !== undefined ? { description } : {}), source, needs, ...(hidden ? { hidden: true as const } : {}) };
 };
 

@@ -2,7 +2,7 @@
  * The stored OPTIONS values (`lantern-nds:options`), read and written without the engine: the ROM page's first-run
  * setup writes the text speed before the game chunk loads (options.ts builds the game's device on these).
  */
-import { DEFAULT_DEVICE_OPTIONS, DEVICE_OPTION_COUNTS, type DeviceOptions } from '@opensinnoh/contracts';
+import { DEFAULT_DEVICE_OPTIONS, DEVICE_OPTION_COUNTS, SAVED_OPTIONS, type DeviceOptions } from '@opensinnoh/contracts';
 import { store } from '../device-store.ts';
 
 export type Options = DeviceOptions;
@@ -46,6 +46,12 @@ export function parseOptions(raw: string | null, touch = false): { options: Opti
   const extra = Object.keys(v).filter((k) => !(k in DEVICE_OPTION_COUNTS));
   if (extra.length) return { options: { ...defaults }, problem: `unknown keys ${extra.join(', ')}` };
   return { options, problem: null };
+}
+
+/** The options a save holds, read before it is loaded (the title's Options page): those it lacks or that are not valid are left out, as loading it says. */
+export function savedOptions(raw: unknown): Partial<Options> {
+  const v = (raw ?? {}) as Record<string, unknown>;
+  return Object.fromEntries(SAVED_OPTIONS.filter((key) => Number.isInteger(v[key]) && (v[key] as number) >= 0 && (v[key] as number) < DEVICE_OPTION_COUNTS[key]).map((key) => [key, v[key]]));
 }
 
 /** Writes the options; returns the error message when storage refuses (private mode, quota). */

@@ -4,9 +4,14 @@ import { DialogRefused } from '../file-dialog.ts';
 import type { RenderScale } from '../layout.ts';
 import { DISCORD, ISSUES } from '../links.ts';
 import type { Visuals } from '../visuals.ts';
-import type { Zoom } from '../zoom.ts';
+import { controls } from '../input.ts';
+import { zoomChoices, type Zoom } from '../zoom.ts';
 import { DEFAULT_OPTIONS, OPENSINNOH_OPTIONS, playerDefaults } from './options.ts';
+import { savedOptions } from './options-store.ts';
 import { allSettings, grouped, pages, SECTIONS, SETTINGS, stepSetting, type DataActions, type ModRow, type SettingsEnv } from './settings.ts';
+
+// The bindings are listed (a touch screen folds them until then: tested below with its own modules).
+controls.physical = true;
 
 /** What `savedWith` answers. */
 let saved: 'save' | 'earlier' | null = null;
@@ -28,7 +33,7 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean;
   const calls: string[] = [];
   /** The answers to the questions and sheets, in turn (YES and the first action when none is left); each is recorded in `calls`. */
   const answers: (boolean | number | null)[] = [];
-  const app = { audio: { volume: 80, muted: false }, zoom: 'auto' as Zoom, renderScale: 'auto' as RenderScale, visuals: { style: 'ds', angledCamera: false } as Visuals, speed: 2, reports: true, addon: 'HeartGold (US, rev 0)' as string | null, phone: { size: 1, opacity: 100, haptics: true, keepAwake: true } };
+  const app = { audio: { volume: 80, muted: false }, zoom: 'auto' as Zoom, renderScale: 'auto' as RenderScale, visuals: { style: 'ds', angledCamera: false } as Visuals, speed: 2, sharper: true, heartGold: true, reports: true, addon: 'HeartGold (US, rev 0)' as string | null, phone: { size: 1, opacity: 100, haptics: true, keepAwake: true } };
   const mods: ModRow[] = [
     { id: 'demo', name: 'Demo', version: '0.1.0', author: 'OpenSinnoh', description: 'A demo.', source: 'bundled', on: false, needs: [] },
     { id: 'folk', name: 'Lantern folk', version: '1.2.0', source: 'installed', on: false, needs: [] },
@@ -63,6 +68,7 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean;
   };
   const env: SettingsEnv = {
     where,
+    hasSave: true,
     view,
     tap: (id) => taps.push(id),
     ask: async (question, danger) => {
@@ -76,9 +82,10 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean;
     },
     say: (text) => void calls.push(`say: ${text}`),
     audio: withApp ? { get: () => ({ volume: app.audio.volume, muted: app.audio.muted }), set: (s) => (app.audio = s) } : null,
-    zoom: withApp ? { get: () => app.zoom, choices: () => ['auto', 3, 4, 5], set: (z) => (app.zoom = z) } : null,
-    renderScale: withApp ? { get: () => app.renderScale, set: (s) => (app.renderScale = s) } : null,
-    visuals: withApp ? { get: () => app.visuals, set: (v) => (app.visuals = v), phone: true, eased: () => false } : null,
+    zoom: withApp ? { get: () => app.zoom, choices: () => zoomChoices(1280, 960, app.zoom), set: (z) => (app.zoom = z) } : null,
+    renderScale: withApp ? { get: () => app.renderScale, set: (s) => (app.renderScale = s), matters: () => app.sharper } : null,
+    visuals: withApp ? { get: () => app.visuals, pick: (style) => (app.visuals = { ...app.visuals, style }), setAngled: (angledCamera) => (app.visuals = { ...app.visuals, angledCamera }), phone: true, eased: () => false } : null,
+    heartGold: () => app.heartGold,
     speed: withApp ? { get: () => app.speed, choices: () => [2, 3, 4, 8], set: (n) => (app.speed = n) } : null,
     data,
     reports: withApp ? { get: () => app.reports, set: (on) => (app.reports = on) } : null,
@@ -100,8 +107,8 @@ describe('the settings registry', () => {
     expect(new Set(ids).size).toBe(ids.length);
     for (const s of SETTINGS) expect(SECTIONS.map((x) => x.id)).toContain(s.section);
     for (const key of Object.keys(DEVICE_OPTION_COUNTS)) expect(ids).toContain(key);
-    // GAME is the DS's six options in its order, then the QoL additions that change what the game offers.
-    expect(SETTINGS.filter((s) => s.section === 'game').map((s) => s.id)).toEqual(['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'repelPrompt', 'followerTalk', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'introSkip']);
+    // GAME is the DS's six options in its order, then the followers and the QoL additions that change what the game offers.
+    expect(SETTINGS.filter((s) => s.section === 'game').map((s) => s.id)).toEqual(['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'followers', 'followerStyle', 'followerTalk', 'repelPrompt', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'tradeEvolution', 'autoLowercase', 'introSkip']);
   });
 
   it('keeps where each setting is stored', () => {
@@ -109,7 +116,7 @@ describe('the settings registry', () => {
     expect(storage).toEqual({
       textSpeed: 'device', sound: 'save', battleScene: 'save', battleStyle: 'save', buttonMode: 'save', frame: 'save',
       introSkip: 'device', suspend: 'device', repelPrompt: 'device', followerTalk: 'device', statView: 'device', summaryRename: 'device', dexNameSearch: 'device', spiritombVendors: 'device', objective: 'device', character: 'device', autoRun: 'device', itemWheel: 'device', padLayout: 'device',
-      zoom: 'device', renderScale: 'device', visualStyle: 'device', menuStyle: 'device', angledCamera: 'device', speed: 'device', followers: 'device', followerStyle: 'device', autoLowercase: 'device', volume: 'device', mute: 'device', tradeEvolution: 'device', theme: 'device', uiFrame: 'device', reduceFlashing: 'device',
+      zoom: 'device', renderScale: 'device', visualStyle: 'device', menuStyle: 'device', angledCamera: 'device', speed: 'device', followers: 'device', followerStyle: 'device', autoLowercase: 'device', volume: 'device', mute: 'device', tradeEvolution: 'device', theme: 'device', uiFrame: 'device', reduceFlashing: 'device', reduceMotion: 'device', bindings: 'none',
       controlSize: 'device', controlOpacity: 'device', haptics: 'device', keepAwake: 'device', fullscreen: 'none', photo: 'none',
       ...Object.fromEntries(['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => [`bind/${a}`, 'device'])), deadZone: 'device', resetControls: 'none',
       exportSave: 'none', importSave: 'none', earlierSave: 'none', install: 'none', update: 'none', ownGame: 'none', storage: 'none', reimport: 'none', addon: 'none', deleteRom: 'none',
@@ -120,7 +127,7 @@ describe('the settings registry', () => {
   it('grouped: each page in page order under its headings; a row without a group stays under the row before it', () => {
     const { env } = fakeEnv();
     const p = pages(env);
-    expect(p.map((x) => grouped(x.settings).map((g) => g.label))).toEqual([['Platinum', 'Additions'], ['Touch', 'Display', 'Sound', 'Play', 'Appearance'], ['Play', 'D-pad', 'Face buttons', 'Other buttons', 'Setup'], ['Saves', 'Game data', 'Mods'], ['']]);
+    expect(p.map((x) => grouped(x.settings).map((g) => g.label))).toEqual([['Platinum', 'Followers', 'Additions'], ['Touch', 'Display', 'Sound', 'Play', 'Appearance'], ['Play', 'D-pad', 'Face buttons', 'Other buttons', 'Setup'], ['Saves', 'Game data', 'Mods'], ['']]);
     for (const x of p) expect(grouped(x.settings).flatMap((g) => g.settings)).toEqual(x.settings);
     const rows = pages(env)[2]!.settings;
     expect(grouped(rows).find((g) => g.label === 'Other buttons')!.settings.map((s) => s.id)).toEqual(['l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => `bind/${a}`));
@@ -131,19 +138,19 @@ describe('the settings registry', () => {
     const p = pages(env);
     expect(p.map((x) => x.section.id)).toEqual(['game', 'device', 'controls', 'data', 'privacy']);
     expect(p.map((x) => x.settings.map((s) => s.id))).toEqual([
-      ['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'repelPrompt', 'followerTalk', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'introSkip'],
-      ['controlSize', 'controlOpacity', 'haptics', 'keepAwake', 'zoom', 'renderScale', 'visualStyle', 'menuStyle', 'angledCamera', 'reduceFlashing', 'photo', 'volume', 'mute', 'speed', 'followers', 'followerStyle', 'character', 'autoLowercase', 'tradeEvolution', 'theme', 'uiFrame'],
+      ['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'followers', 'followerStyle', 'followerTalk', 'repelPrompt', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'tradeEvolution', 'autoLowercase', 'introSkip'],
+      ['controlSize', 'controlOpacity', 'haptics', 'zoom', 'renderScale', 'visualStyle', 'menuStyle', 'angledCamera', 'reduceMotion', 'reduceFlashing', 'keepAwake', 'photo', 'volume', 'mute', 'speed', 'character', 'theme', 'uiFrame'],
       ['autoRun', 'itemWheel', ...['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => `bind/${a}`), 'padLayout', 'deadZone', 'resetControls'],
       ['exportSave', 'importSave', 'earlierSave', 'suspend', 'storage', 'reimport', 'addon', 'deleteRom', ...MOD_ROWS],
       ['reports', 'contact'],
     ]);
-    // The touch controls come first on a touch screen only; elsewhere what is left of their group ends the page.
+    // The touch group is a touch screen's only, a desktop browser that says it can vibrate or not.
     const mouse = { ...env, phone: { ...env.phone!, touch: false } };
-    expect(pages(mouse)[1]!.settings.map((s) => s.id).filter((id, i, all) => i === 0 || i >= all.length - 2)).toEqual(['zoom', 'haptics', 'keepAwake']);
+    expect(grouped(pages(mouse)[1]!.settings).map((g) => g.label)).toEqual(['Display', 'Sound', 'Play', 'Appearance']);
     // Without the app's hooks and the imported ROM only what does not need them is left, and the sections stay.
     expect(pages(fakeEnv({ app: false, rom: false }).env).map((x) => [x.section.id, x.settings.map((s) => s.id)])).toEqual([
-      ['game', ['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'repelPrompt', 'followerTalk', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'introSkip']],
-      ['device', ['menuStyle', 'reduceFlashing', 'followers', 'followerStyle', 'character', 'autoLowercase', 'tradeEvolution', 'theme', 'uiFrame']],
+      ['game', ['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'followers', 'followerStyle', 'followerTalk', 'repelPrompt', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'tradeEvolution', 'autoLowercase', 'introSkip']],
+      ['device', ['menuStyle', 'reduceMotion', 'reduceFlashing', 'character', 'theme', 'uiFrame']],
       ['controls', ['autoRun', 'itemWheel', ...['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => `bind/${a}`), 'padLayout', 'deadZone', 'resetControls']],
       ['data', ['exportSave', 'importSave', 'earlierSave', 'suspend', ...MOD_ROWS]],
     ]);
@@ -159,10 +166,10 @@ describe('the settings registry', () => {
     expect(taps).toEqual(['value:5:7', 'step:5:-1', 'step:0:1']);
   });
 
-  it('Auto lowercase is a device row in DEVICE, taps a DS-model value, and defaults on for players only', () => {
+  it('Auto lowercase is a device row among the additions, taps a DS-model value, and defaults on for players only', () => {
     const { env, taps } = fakeEnv();
     const row = byId('autoLowercase');
-    expect([row.section, row.storage, row.kind]).toEqual(['device', 'device', 'toggle']);
+    expect([row.section, row.group, row.storage, row.kind]).toEqual(['game', 'additions', 'device', 'toggle']);
     expect(row.label(env)).toBe('AUTOLOWERCASE');
     expect(row.values(env)).toHaveLength(2);
     stepSetting(env, row, 1);
@@ -250,13 +257,13 @@ describe('the settings registry', () => {
     stepSetting(env, mute, 1);
     expect(app.audio.muted).toBe(true);
     const zoom = byId('zoom');
-    expect(zoom.values(env)).toEqual(['AUTO', '3x', '4x', '5x']);
+    expect(zoom.values(env)).toEqual(['2x', '3x', '4x', '5x', 'AUTO']);
     stepSetting(env, zoom, -1);
     expect(app.zoom).toBe(5);
     // A stored scale this window cannot show is listed as it is.
     app.zoom = 9;
-    expect(zoom.values(env)).toEqual(['AUTO', '3x', '4x', '5x', '9x']);
-    expect(zoom.get(env)).toBe(4);
+    expect(zoom.values(env)).toEqual(['2x', '3x', '4x', '5x', 'AUTO', '9x']);
+    expect(zoom.get(env)).toBe(5);
     const speed = byId('speed');
     stepSetting(env, speed, -1);
     expect(app.speed).toBe(8);
@@ -277,6 +284,104 @@ describe('the settings registry', () => {
   });
 });
 
+describe('rows that depend on the device and what was used', () => {
+  it('what only HeartGold makes work is off without it, and says where to add it; Following says what it does without', () => {
+    const { env, app } = fakeEnv();
+    expect([byId('followerTalk').disabled!(env), byId('character').disabled!(env)]).toEqual([null, null]);
+    expect(byId('character').values(env)).toEqual(['PLATINUM', 'HEARTGOLD']);
+    expect(byId('followers').description(env)).toBe('The first Pokémon in your party\nwalks behind you.');
+    app.heartGold = false;
+    for (const id of ['followerTalk', 'character']) expect(byId(id).disabled!(env)).toBe('Needs your HeartGold ROM.\nAdd it under Data › HeartGold ROM.');
+    expect(byId('followers').disabled!(env)).toBeNull();
+    expect(byId('followers').description(env)).toMatch(/if\nPlatinum can draw it\. HeartGold adds the rest\.$/);
+    // The demo has no place to add one.
+    const demo = fakeEnv({ rom: false, demo: true });
+    demo.app.heartGold = false;
+    expect(byId('character').disabled!(demo.env)).not.toContain('Add it');
+    // No row names the add-on by an older name.
+    for (const s of allSettings(env)) expect(`${s.description(env)} ${s.disabled?.(env)} ${s.values(env).join()}`, s.id).not.toMatch(/HGSS|asset pack/);
+  });
+
+  it('Render scale is listed only where it changes something', () => {
+    const { env, app } = fakeEnv();
+    const listed = () => pages(env)[1]!.settings.some((s) => s.id === 'renderScale');
+    expect(listed()).toBe(true);
+    app.sharper = false;
+    expect(listed()).toBe(false);
+  });
+
+  it('Fast-forward says what turns it on in the controls used last', () => {
+    const { env } = fakeEnv();
+    const text = () => byId('speed').description(env).replace('\n', ' ');
+    controls.device = 'keys';
+    expect(text()).toBe('The speed of fast-forward: hold Tab, or press the backtick to keep it on.');
+    controls.device = 'pad';
+    expect(text()).toBe('The speed of fast-forward: hold Right trigger.');
+    controls.device = 'touch';
+    expect(text()).toBe('The speed of fast-forward. Its button on the screen turns it on and off.');
+  });
+
+  it('Default controls asks only when something would be lost', async () => {
+    const { env } = fakeEnv();
+    const row = byId('resetControls');
+    expect(row.confirm!(env)).toBeNull();
+    controls.setDeadZone(70);
+    expect(row.confirm!(env)).toMatch(/^Reset every key/);
+    await row.run!(env);
+    expect(row.confirm!(env)).toBeNull();
+  });
+
+  it('the dead zone goes from end to end of what a stick may have', () => {
+    const { env } = fakeEnv();
+    const row = byId('deadZone');
+    expect(row.range).toEqual({ min: 10, max: 90, step: 10 });
+    for (let i = 0; i < 12; i++) stepSetting(env, row, -1);
+    expect(row.get(env)).toBe(10);
+    controls.reset();
+  });
+
+  it('a touch screen lists the bindings once a key or pad was used, one is changed or the player asks', async () => {
+    const fresh = async () => {
+      vi.resetModules();
+      const [s, input] = [await import('./settings.ts'), await import('../input.ts')];
+      input.controls.physical = false;
+      const { env } = fakeEnv();
+      const mouse = { ...env, phone: { ...env.phone!, touch: false } };
+      return { controls: input.controls, env, mouse, ids: (e = env) => s.pages(e)[2]!.settings.map((x) => x.id), row: s.SETTINGS.find((x) => x.id === 'bindings')! };
+    };
+    const all = expect.arrayContaining(['bind/a', 'padLayout', 'deadZone', 'resetControls']);
+    const folded = ['autoRun', 'itemWheel', 'bindings'];
+    let page = await fresh();
+    expect(page.ids()).toEqual(folded);
+    expect(page.ids(page.mouse)).toEqual(all);
+    expect(page.ids(page.mouse)).not.toContain('bindings');
+    await page.row.run!(page.env);
+    expect(page.ids()).toEqual(all);
+    page = await fresh();
+    page.controls.device = 'touch';
+    expect(page.ids()).toEqual(folded);
+    page.controls.device = 'pad';
+    page.controls.device = 'touch';
+    expect(page.ids()).toEqual(all);
+    page = await fresh();
+    page.controls.setDeadZone(70);
+    expect(page.ids()).toEqual(all);
+    // Back at the defaults they stay listed: the row pressed for it is among them.
+    page.controls.reset();
+    expect(page.ids()).toEqual(all);
+  });
+
+  it('a hidden mod has no row, unless it is on: then it can be turned off', () => {
+    const { env } = fakeEnv();
+    const demo = env.data.mods.list()[0]!;
+    demo.hidden = true;
+    const listed = () => pages(env).flatMap((p) => p.settings).some((s) => s.id === 'mod/demo');
+    expect(listed()).toBe(false);
+    demo.on = true;
+    expect(listed()).toBe(true);
+  });
+});
+
 describe('the title and the game share the screen', () => {
   it('the title lists every setting; what is kept in the save is muted there with a reason', () => {
     const game = fakeEnv({ where: 'game' }).env;
@@ -291,6 +396,12 @@ describe('the title and the game share the screen', () => {
     stepSetting(env, byId('textSpeed'), 1);
     expect(taps).toEqual(['step:0:1']);
   });
+});
+
+it("the options a save holds: its own, and nothing it lacks or that is not valid", () => {
+  expect(savedOptions({ sound: 1, battleScene: 0, battleStyle: 1, buttonMode: 2, frame: 6 })).toEqual({ sound: 1, battleScene: 0, battleStyle: 1, buttonMode: 2, frame: 6 });
+  expect(savedOptions({ sound: 7, frame: '3', battleStyle: 1, textSpeed: 2 })).toEqual({ battleStyle: 1 });
+  expect(savedOptions(undefined)).toEqual({});
 });
 
 describe('the data actions', () => {
@@ -466,7 +577,7 @@ describe('the data actions', () => {
     const hgss = { id: 'hgss', range: '^1.0.0', have: null };
     for (const m of env.data.mods.list()) m.needs = [hgss];
     const row = (id: string) => allSettings(env).find((s) => s.id === id)!;
-    const needs = 'Needs the HeartGold asset pack.\nAdd it under Game data › HeartGold ROM.';
+    const needs = 'Needs your HeartGold ROM.\nAdd it under Game data › HeartGold ROM.';
     // A bundled one does nothing: the row is off, with the reason.
     expect(row('mod/demo').disabled!(env)).toBe(needs);
     // An installed one looks muted with the reason, and its sheet only removes it.
@@ -476,7 +587,7 @@ describe('the data actions', () => {
     expect(calls.splice(0)).toEqual(['choose Lantern folk: REMOVE (danger)', 'ask (danger): Remove Lantern folk from this browser?', 'remove folk']);
     // At another version: which one it needs, and which this game has.
     env.data.mods.list()[0]!.needs = [{ id: 'hgss', range: '^2.0.0', have: '1.0.0' }];
-    expect(row('mod/demo').disabled!(env)).toBe('Needs the HeartGold asset pack ^2.0.0 (this one\nis 1.0.0): look for a newer mod version.');
+    expect(row('mod/demo').disabled!(env)).toBe('Needs HeartGold ^2.0.0 (this one\nis 1.0.0): look for a newer mod version.');
     // Without needs, as before.
     for (const m of env.data.mods.list()) m.needs = [];
     expect([row('mod/demo').disabled!(env), row('mod/folk').muted!(env)]).toEqual([null, null]);

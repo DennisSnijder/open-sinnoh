@@ -3,6 +3,7 @@
  * (`BattleView.hand`) or the bag's (`BagView.hand`), whichever drawing of the bag the player has. It is the starter
  * choice's hand; a base without the picture shows none, and the button still moves as it is pressed.
  */
+import { reducedMotion } from '@opensinnoh/render/motion';
 import { HAND_TICKS, handDy } from '@opensinnoh/contracts';
 import { el } from '../ui/core.ts';
 import type { Art } from '../ui/art.ts';
@@ -13,7 +14,7 @@ const SHEET = 'choose_starter/cursor';
 
 export class LessonHand {
   readonly el = el('div', 'lesson-hand');
-  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly calm = reducedMotion();
   private drawn = '';
   private pressed: Element | null = null;
 

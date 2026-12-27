@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeLayout, CONTROL_SPACE, controlMetrics, controlsStrip, HUD_BAND, HUD_ROW, rightCorner, uiScales, watchCorner, type Insets, type Rect } from './layout.ts';
+import { computeLayout, CONTROL_SPACE, controlMetrics, controlsStrip, HUD_BAND, rightCorner, uiScales, watchCorner, type Insets, type Rect } from './layout.ts';
 import { DEFAULT_PHONE, dpadDirection, parsePhone, type Direction } from './phone.ts';
 
 describe('phone settings (device data, validated)', () => {
@@ -136,7 +136,8 @@ describe('a phone held sideways', () => {
     for (const [w, h, dpr, insets] of [[844, 390, 3, NONE], [844, 390, 3, notched(47)], [1180, 820, 2, NONE]] as const) {
       const l = at(w, h, dpr, insets);
       const { right, height } = rightCorner(l)!;
-      expect(w - right - 256).toBeGreaterThan(l.safe.x + HUD_ROW);
+      // Five buttons at most (camera, fast-forward, full screen, the watch, the menu), 52 px each.
+      expect(w - right - 256).toBeGreaterThan(l.safe.x + 5 * 52);
       // The ticker's 48 rows and the map over it, at two device px a DS px at least.
       expect(height).toBeGreaterThan(48 + 144 * 2 / dpr);
     }

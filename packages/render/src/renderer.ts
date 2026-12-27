@@ -1,3 +1,4 @@
+import { reducedMotion } from './motion.ts';
 import { StoryScenes } from './story-scenes.ts';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { Ships, shipFade } from './ships.ts';
@@ -170,7 +171,7 @@ class Field implements FieldRenderer {
    */
   fieldCamera: CameraRecord | null = null;
   private readonly cameraRegions = new CameraRegions();
-  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly calm = reducedMotion();
   private readonly cameraRise = new CameraRise();
   private readonly cameraHold = new CameraHold();
   private aspect = DS_ASPECT;

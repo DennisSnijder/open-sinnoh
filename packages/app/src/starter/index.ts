@@ -8,6 +8,7 @@
  * its middle, the pointing hand bobs over a ball, and the Pokémon taken out pops up on its white disc in front of the lid.
  * See docs/research/starter-choice.md.
  */
+import { reducedMotion } from '@opensinnoh/render/motion';
 import type { Id } from '@opensinnoh/core';
 import { baseNs, choiceRects, type AssetSource, type LoadedFont, type NineSliceArt, type OverlayFrames, type Registries, type ScriptView, type StarterSceneView, type Ui2dSheet } from '@opensinnoh/contracts';
 import { drawNineSlice, drawText, textWidth } from '@opensinnoh/text';
@@ -134,7 +135,7 @@ export class StarterScene {
   private layout: StarterLayout = starterLayout(1, 1, 1);
   private box: Rect = { x: 0, y: 0, width: 1, height: 1 };
   private view: StarterSceneView;
-  private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  private readonly reduced = reducedMotion().matches;
   /** A load failure, thrown from the next frame (the loop shows it). */
   private failed: Error | null = null;
   private disposed = false;

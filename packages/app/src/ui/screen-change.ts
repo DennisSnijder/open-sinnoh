@@ -8,6 +8,7 @@
  * A change during another starts from what is on screen, so there is one black and at most one screen under it, however
  * fast the presses come. Reduced motion has none of it: the screen before stays until the new one can be drawn whole.
  */
+import { reducedMotion } from '@opensinnoh/render/motion';
 import { el } from './core.ts';
 import { TICK } from './transition.ts';
 
@@ -15,7 +16,7 @@ import { TICK } from './transition.ts';
 export const HALF = 3 * TICK;
 const STEPS = 4;
 
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const calm = () => reducedMotion().matches;
 
 /** How far in a window stands now, 0 (gone) to 1. */
 const shownOf = (node: HTMLElement): number => Number(getComputedStyle(node).getPropertyValue('--ui-shown'));

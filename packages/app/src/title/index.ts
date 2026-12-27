@@ -7,6 +7,7 @@
  * the same scene. Before the first main menu on a device, the setup asks its questions (setup.ts); NEW GAME runs
  * Rowan's intro (new-game-flow.ts). See docs/research/title-screen.md.
  */
+import { reducedMotion } from '@opensinnoh/render/motion';
 import { newGameRecord, type AppHost, type AssetSource, type GameState, type InputFrame, type LoadedFont, type Registries, type StubLog, type TitleModel, type TitleScreen } from '@opensinnoh/contracts';
 import { createMysteryGift } from '@opensinnoh/menus';
 import { allowTestGiftCodes } from '@opensinnoh/services';
@@ -130,7 +131,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 
 export async function showTitle(deps: TitleDeps): Promise<void> {
   const { record } = deps;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const calm = reducedMotion();
   const touch = matchMedia('(pointer: coarse)').matches;
   const strings = new TitleStrings(deps.registries.texts, deps.ns);
   const pixelFont = new PixelFont(deps.font);
@@ -215,7 +216,7 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
       if (!scene3d) return 0;
       const r = root.getBoundingClientRect();
       const m = mark.getBoundingClientRect();
-      return scene3d.modelCover({ x: m.left - r.left, y: m.top - r.top, w: m.width, h: m.height }, reduced ? 0 : sceneFrame);
+      return scene3d.modelCover({ x: m.left - r.left, y: m.top - r.top, w: m.width, h: m.height }, calm.matches ? 0 : sceneFrame);
     },
   };
   const go = (next: Phase) => {
@@ -290,7 +291,9 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
       problem: deps.saveProblem,
       note: deps.saveNote,
       newGameDefaults: deps.newGameDefaults,
-      reducedMotion: reduced,
+      get reducedMotion() {
+        return calm.matches;
+      },
       se: (n) => deps.sound?.playSeBySource(n),
       ...(newGameRecord(deps.registries).intro === 'none' ? { newGameNow: () => ({ names: { ...deps.newGameDefaults.names }, gender: deps.newGameDefaults.gender }) } : {}),
       newGameFlow: (done) =>
@@ -312,6 +315,7 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
           assets: deps.assets,
           font: pixelFont,
           host: deps.options.host,
+          hasSave: deps.save !== null,
           log: deps.log,
           settings: deps.options.settings,
           tap: flowDeps.tap,
@@ -378,7 +382,7 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
       else if (input.pressed.some((b) => START.includes(b)) || tap) pressed();
     } else if (phase === 'exit') {
       // The DS leaves once the fade is done and Giratina's cry has ended.
-      if (reduced || (frame >= EXIT_DELAY + EXIT_FADE && !deps.sound?.cryPlaying())) {
+      if (calm.matches || (frame >= EXIT_DELAY + EXIT_FADE && !deps.sound?.cryPlaying())) {
         deps.sound?.stopBgm();
         if (deps.setup.questions.length && !setupDone) {
           setupDone = true;
@@ -391,7 +395,7 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
       }
     } else if (phase === 'setup') setup?.flow.tick(input);
     else if (phase === 'menu') menu?.tick(input.pressed, input.held, input);
-    else if (phase === 'leaving' && (reduced || frame >= MENU_FADE)) {
+    else if (phase === 'leaving' && (calm.matches || frame >= MENU_FADE)) {
       go('done');
       finished();
     }
@@ -400,7 +404,7 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
   const draw = () => {
     const inMenu = phase === 'setup' || phase === 'menu' || phase === 'leaving' || phase === 'done';
     brand.hidden = legal.hidden = inMenu;
-    prompt.style.visibility = phase === 'title' && inputDelay === 0 && (reduced || promptOn(frame)) ? '' : 'hidden';
+    prompt.style.visibility = phase === 'title' && inputDelay === 0 && (calm.matches || promptOn(frame)) ? '' : 'hidden';
     // In from black when the title opens, to white on exit, the menu in from black, out to black when leaving.
     const f =
       phase === 'title' ? { c: '#000', o: Math.max(0, 1 - sceneFrame / FADE_IN) }
@@ -411,9 +415,9 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
     // The update toast (update-toast.css) waits while a screen of ours is over all of it.
     root.toggleAttribute('data-covered', phase === 'setup' || !!menu?.covered);
     fade.style.background = f.c;
-    fade.style.opacity = String(reduced && phase !== 'leaving' && phase !== 'done' ? 0 : f.o);
+    fade.style.opacity = String(calm.matches && phase !== 'leaving' && phase !== 'done' ? 0 : f.o);
     // The setup and the intro cover the whole screen: the scene behind them is not drawn.
-    if (phase !== 'setup' && !menu?.covered) scene3d?.render(reduced ? 0 : sceneFrame, reduced ? 0 : hoverY(sceneFrame));
+    if (phase !== 'setup' && !menu?.covered) scene3d?.render(calm.matches ? 0 : sceneFrame, calm.matches ? 0 : hoverY(sceneFrame));
   };
 
   if (deps.autoContinue && deps.save && !deps.setup.questions.length) {

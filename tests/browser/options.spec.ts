@@ -7,23 +7,38 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { ACTIONS } from '../../packages/app/src/controls.ts';
 import { fileChooser, inWebKit } from './engine.ts';
 import { fastOpening, fastTitle, skipSetup } from './intro.ts';
 import { saveGame } from './save.ts';
 
 const SECTIONS = ['game', 'device', 'controls', 'data', 'privacy'];
 const board = (page: Page) => page.locator('[data-screen="options"]');
+const row = (page: Page, id: string) => board(page).locator(`[data-setting="${id}"]`);
+
+/** A page of the screen; the screen is drawn again after each change, so a click that lands mid-redraw is taken again. */
+async function openSection(page: Page, id: string): Promise<void> {
+  const tab = board(page).locator(`[role="tab"][data-section="${id}"]`);
+  await expect(async () => {
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true', { timeout: 1500 });
+  }).toPass();
+}
+
+/** CONTROLS with its bindings listed: on a touch screen without a key or a pad one row stands for them. */
+async function openControls(page: Page): Promise<void> {
+  await openSection(page, 'controls');
+  const show = row(page, 'bindings').locator('.options-value');
+  if (await show.count()) await show.click();
+  await expect(row(page, 'bind/a')).toBeVisible();
+}
 
 /** Each page's rows (setting id, muted), reading the pages in tab order. */
 async function pages(page: Page): Promise<{ tabs: (string | null)[]; rows: Record<string, [string, boolean][]> }> {
   const tabs = await board(page).locator('[role="tab"]').evaluateAll((t) => t.map((e) => e.getAttribute('data-section')));
   const rows: Record<string, [string, boolean][]> = {};
   for (const id of tabs) {
-    // The screen is drawn again after each change: a click that lands mid-redraw is taken again.
-    await expect(async () => {
-      await board(page).locator(`[role="tab"][data-section="${id}"]`).click();
-      await expect(board(page).locator(`[role="tab"][data-section="${id}"]`)).toHaveAttribute('aria-selected', 'true', { timeout: 1500 });
-    }).toPass();
+    await openSection(page, id!);
     rows[id!] = await board(page).locator('[data-setting]').evaluateAll((r) => r.map((e) => [e.getAttribute('data-setting')!, e.getAttribute('aria-disabled') === 'true'] as [string, boolean]));
   }
   return { tabs, rows };
@@ -96,12 +111,17 @@ test('the title and the game open the same Options screen: five sections, the sa
   expect(title.tabs).toEqual(SECTIONS);
   // Kept-in-the-save options and the mods are listed, muted, with the reason as the description.
   const muted = (p: typeof title) => Object.values(p.rows).flatMap((r) => r.filter(([, off]) => off).map(([id]) => id));
-  expect(muted(title)).toEqual(['sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'photo', 'mod/demo-mod']);
+  expect(muted(title)).toEqual(['sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'followerTalk', 'photo', 'character', 'mod/demo-mod']);
   await board(page).locator('[role="tab"][data-section="game"]').click();
   await expect(board(page).locator('[data-setting="textSpeed"] .options-label')).toHaveText('Text pace');
   await expect(board(page).locator('[data-setting="battleScene"] .options-label')).toHaveText('Effects');
   await board(page).locator('[data-setting="frame"] .options-label').click();
   await expect(board(page).locator('.options-desc')).toContainText('Kept in your save');
+  // No save: there is no value to show.
+  await expect(row(page, 'frame').locator('.options-none')).toHaveText('–');
+  // What needs HeartGold says so.
+  await row(page, 'followerTalk').locator('.options-label').click();
+  await expect(board(page).locator('.options-desc')).toContainText('HeartGold ROM');
   // Text speed is a device option: it works at the title (and is kept for the game).
   await board(page).locator('[data-setting="textSpeed"] .options-value').nth(2).click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('lantern-nds:options') ?? '{}').textSpeed)).toBe(2);
@@ -118,17 +138,21 @@ test('the title and the game open the same Options screen: five sections, the sa
   await openOptions(page);
   const game = await pages(page);
   expect(game.tabs).toEqual(SECTIONS);
-  expect(Object.fromEntries(Object.entries(game.rows).map(([k, v]) => [k, v.map(([id]) => id)]))).toEqual(Object.fromEntries(Object.entries(title.rows).map(([k, v]) => [k, v.map(([id]) => id)])));
-  expect(muted(game)).toEqual([]);
-  // The phone rows are listed where the device has the feature: haptics (not in Safari), fullscreen (not on an iPhone) and keep-screen-on, the touch controls' size and opacity on a touch screen, where the group comes first.
   const phone = info.project.name === 'phone';
+  const listed = (p: typeof title, id: string) => p.rows[id]!.map(([row]) => row);
+  for (const id of SECTIONS.filter((id) => id !== 'controls' || !phone)) expect(listed(game, id), id).toEqual(listed(title, id));
+  // A phone's bindings are one row until a key is pressed, as `toField` did.
+  if (phone) expect(listed(title, 'controls')).toEqual(['autoRun', 'itemWheel', 'bindings']);
+  expect(listed(game, 'controls')).toEqual(['autoRun', 'itemWheel', ...ACTIONS.map((a) => `bind/${a.id}`), 'padLayout', 'deadZone', 'resetControls']);
+  expect(muted(game)).toEqual(['followerTalk', 'character']);
+  // The phone rows are listed where the device has the feature: haptics (not in Safari), fullscreen (not on an iPhone) and keep-screen-on, haptics and the touch controls' size and opacity on a touch screen, where the group comes first.
   const touch = ['controlSize', 'controlOpacity'];
   const missing = inWebKit(page) ? ['haptics', ...(phone ? ['fullscreen'] : [])] : [];
-  expect(title.rows.device!.map(([id]) => id)).toEqual([...(phone ? [...touch, 'haptics', 'keepAwake'] : []), 'zoom', 'renderScale', 'visualStyle', 'menuStyle', 'angledCamera', 'reduceFlashing', 'fullscreen', 'photo', 'volume', 'mute', 'speed', 'followers', 'followerStyle', 'character', 'autoLowercase', 'tradeEvolution', 'theme', 'uiFrame', ...(phone ? [] : ['haptics', 'keepAwake'])].filter((id) => !missing.includes(id)));
+  expect(title.rows.device!.map(([id]) => id)).toEqual([...(phone ? [...touch, 'haptics'] : []), 'zoom', ...(phone ? ['renderScale'] : []), 'visualStyle', 'menuStyle', 'angledCamera', 'reduceMotion', 'reduceFlashing', 'fullscreen', 'keepAwake', 'photo', 'volume', 'mute', 'speed', 'character', 'theme', 'uiFrame'].filter((id) => !missing.includes(id)));
   // Installing a mod from a folder is offered where the browser picks folders (not on a phone).
   expect(title.rows.data!.map(([id]) => id)).toEqual(['exportSave', 'importSave', 'suspend', 'installMod', ...(info.project.name === 'phone' ? [] : ['installModFolder']), 'mod/demo-mod']);
   // The QoL additions (OpenSinnoh): GAME after the DS's six, CONTROLS before the bindings.
-  expect(title.rows.game!.map(([id]) => id)).toEqual(['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'repelPrompt', 'followerTalk', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'introSkip']);
+  expect(title.rows.game!.map(([id]) => id)).toEqual(['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'followers', 'followerStyle', 'followerTalk', 'repelPrompt', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'tradeEvolution', 'autoLowercase', 'introSkip']);
   expect(title.rows.controls!.slice(0, 2).map(([id]) => id)).toEqual(['autoRun', 'itemWheel']);
   await board(page).locator('[role="tab"][data-section="game"]').click();
   await rowsFitTheList(page);
@@ -198,7 +222,7 @@ test('Controls: keys are bound by pressing them, a taken key swaps, it persists 
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await fromTitle(page);
-  await board(page).locator('[role="tab"][data-section="controls"]').click();
+  await openControls(page);
   await expect(bindButton(page, 'a')).toHaveText('Z, J, Space · Bottom button');
   await expect(bindButton(page, 'fast')).toHaveText('Tab · Right trigger');
 
@@ -232,9 +256,11 @@ test('Controls: keys are bound by pressing them, a taken key swaps, it persists 
   await page.reload();
   await toMenu(page);
   await page.locator('.tm-options').click();
-  await board(page).locator('[role="tab"][data-section="controls"]').click();
+  await openControls(page);
   await expect(bindButton(page, 'start')).toHaveText('G · Start');
-  await board(page).locator('[data-setting="resetControls"] .options-value').click();
+  await row(page, 'resetControls').locator('.options-value').click();
+  await expect(board(page).locator('.options-question [aria-current="true"]')).toContainText('No');
+  await board(page).locator('[data-tap="settings:answer:yes"]').click();
   await expect(bindButton(page, 'start')).toHaveText('Enter · Start');
   await expect(bindButton(page, 'a')).toHaveText('Z, J, Space · Bottom button');
   expect((await stored(page))!.keys.start).toEqual(['Enter']);
@@ -259,12 +285,94 @@ test('Reduce flashing follows the system until chosen, then keeps the choice on 
   await expect(board(page).locator('[data-setting="reduceFlashing"] [role="switch"]')).toHaveAttribute('aria-checked', 'false');
 });
 
+test('Reduce motion: the player can ask for it where the system does not, kept on this device', async ({ page }) => {
+  await fromTitle(page);
+  await openSection(page, 'device');
+  const asked = () => page.evaluate(() => document.documentElement.dataset.motion ?? null);
+  expect(await asked()).toBeNull();
+  await row(page, 'reduceMotion').locator('.options-value').nth(1).click();
+  await expect.poll(asked).toBe('reduce');
+  // The menu's pointer rests, as it does when the system asks.
+  await page.reload();
+  await toMenu(page);
+  expect(await asked()).toBe('reduce');
+  await page.locator('.tm-options').click();
+  await openSection(page, 'device');
+  await expect(row(page, 'reduceMotion').locator('.options-value').nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await row(page, 'reduceMotion').locator('.options-value').nth(0).click();
+  await expect.poll(asked).toBeNull();
+});
+
+test('Options comes back to the page and row it was left on, and each page to its own row', async ({ page }) => {
+  await fromTitle(page);
+  await openSection(page, 'device');
+  await row(page, 'theme').locator('.options-label').click();
+  await expect(row(page, 'theme')).toHaveClass(/is-cursor/);
+  await openSection(page, 'game');
+  await row(page, 'objective').locator('.options-label').click();
+  await page.keyboard.press('KeyE');
+  await expect(row(page, 'theme')).toHaveClass(/is-cursor/);
+  await expect(row(page, 'theme')).toBeInViewport({ ratio: 1 });
+  await board(page).locator('.options-close').click();
+  await expect(board(page)).toHaveCount(0);
+  await page.locator('.tm-options').click();
+  await expect(row(page, 'theme')).toHaveClass(/is-cursor/);
+  await expect(row(page, 'theme')).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('KeyQ');
+  await expect(row(page, 'objective')).toHaveClass(/is-cursor/);
+});
+
+test('the title shows the options kept in the save behind CONTINUE', async ({ page }) => {
+  test.setTimeout(120_000);
+  await toField(page);
+  await page.evaluate(() => Object.assign(window.openSinnohApp!.game.state.options, { battleStyle: 1, frame: 2 }));
+  await saveGame(page);
+  await fromTitle(page);
+  await openSection(page, 'game');
+  await expect(row(page, 'battleStyle').locator('[aria-pressed="true"]')).toHaveText(await row(page, 'battleStyle').locator('.options-value').nth(1).innerText());
+  await expect(row(page, 'frame').locator('.options-value')).toHaveText(/3$/);
+  await expect(row(page, 'frame')).toHaveAttribute('aria-disabled', 'true');
+});
+
+test('a slider follows the finger or the mouse along its cells', async ({ page }, info) => {
+  await fromTitle(page);
+  await openSection(page, 'device');
+  const cells = row(page, 'volume').locator('.os-sld .cells');
+  await cells.scrollIntoViewIfNeeded();
+  const volume = () => row(page, 'volume').getByRole('slider').getAttribute('aria-valuenow');
+  const at = (await cells.boundingBox())!;
+  const y = at.y + at.height / 2;
+  const x = (share: number) => at.x + at.width * share;
+  if (info.project.name === 'phone' && !inWebKit(page)) {
+    const touch = await page.context().newCDPSession(page);
+    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', share?: number) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: share === undefined ? [] : [{ x: x(share), y }] });
+    await send('touchStart', 0.75);
+    for (const share of [0.65, 0.5, 0.35]) await send('touchMove', share);
+    await expect.poll(volume).toBe('40');
+    await send('touchMove', 0.95);
+    await expect.poll(volume).toBe('100');
+    await send('touchEnd');
+  } else {
+    await page.mouse.move(x(0.75), y);
+    await page.mouse.down();
+    await page.mouse.move(x(0.35), y, { steps: 6 });
+    await expect.poll(volume).toBe('40');
+    await page.mouse.move(x(0.95), y, { steps: 6 });
+    await expect.poll(volume).toBe('100');
+    await page.mouse.up();
+  }
+  // Let go: it stays, and the pointer moves nothing more.
+  await page.mouse.move(x(0.2), y);
+  await page.waitForTimeout(200);
+  expect(await volume()).toBe('100');
+});
+
 test('Controls: a bad stored entry falls back to its default with a warning', async ({ page }) => {
   const warnings: string[] = [];
   page.on('console', (m) => m.type() === 'warning' && warnings.push(m.text()));
   await page.addInitScript(() => localStorage.setItem('lantern-nds:controls', JSON.stringify({ keys: { a: ['KeyG'], b: 'nope' }, deadZone: 3 })));
   await fromTitle(page);
-  await board(page).locator('[role="tab"][data-section="controls"]').click();
+  await openControls(page);
   await expect(bindButton(page, 'a')).toHaveText('G · Bottom button');
   await expect(bindButton(page, 'b')).toHaveText('X, K · Right button');
   expect(warnings.filter((w) => w.startsWith('controls:')).length).toBe(2);
@@ -274,25 +382,27 @@ test('Controls: the CONTROLLER row forces a layout, and it persists until DEFAUL
   test.setTimeout(120_000);
   await fakePad(page, 'standard', 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)');
   await fromTitle(page);
-  await board(page).locator('[role="tab"][data-section="controls"]').click();
+  await openControls(page);
   await expect(bindButton(page, 'a')).toHaveText('Z, J, Space · A');
-  const row = board(page).locator('[data-setting="padLayout"]');
-  await expect(row.locator('.options-value')).toHaveText('AUTO');
-  await row.locator('.options-step').last().click(); // XBOX
-  await row.locator('.options-step').last().click(); // PLAYSTATION
-  await expect(row.locator('.options-value')).toHaveText('PLAYSTATION');
+  const layout = board(page).locator('[data-setting="padLayout"]');
+  await expect(layout.locator('.options-value')).toHaveText('AUTO');
+  await layout.locator('.options-step').last().click(); // XBOX
+  await layout.locator('.options-step').last().click(); // PLAYSTATION
+  await expect(layout.locator('.options-value')).toHaveText('PLAYSTATION');
   await expect(bindButton(page, 'a')).toHaveText('Z, J, Space · Cross');
-  await row.locator('.options-step').last().click(); // NINTENDO
-  await expect(row.locator('.options-value')).toHaveText('NINTENDO');
+  await layout.locator('.options-step').last().click(); // NINTENDO
+  await expect(layout.locator('.options-value')).toHaveText('NINTENDO');
   await expect(bindButton(page, 'b')).toHaveText('X, K · B');
   await expect.poll(async () => (await stored(page))?.layout).toBe('nintendo');
   expect((await stored(page))!.pad.a).toBeNull();
 
   await page.reload();
   await fromTitle(page);
-  await board(page).locator('[role="tab"][data-section="controls"]').click();
+  await openControls(page);
   await expect(board(page).locator('[data-setting="padLayout"] .options-value')).toHaveText('NINTENDO');
-  await board(page).locator('[data-setting="resetControls"] .options-value').click();
+  await row(page, 'resetControls').locator('.options-value').click();
+  await expect(board(page).locator('.options-question [aria-current="true"]')).toContainText('No');
+  await board(page).locator('[data-tap="settings:answer:yes"]').click();
   await expect(board(page).locator('[data-setting="padLayout"] .options-value')).toHaveText('AUTO');
 });
 
@@ -300,7 +410,7 @@ test('Controls: a stored positional table from before layouts is the pad\'s own 
   await page.addInitScript(() => localStorage.setItem('lantern-nds:controls', JSON.stringify({ pad: { up: 'b12', down: 'b13', left: 'b14', right: 'b15', a: 'b1', b: 'b0', x: 'b3', y: 'b2', l: 'b4', r: 'b5', start: 'b9', select: 'b8', fast: 'b7', poketch: 'b6' } })));
   await fakePad(page, 'standard');
   await fromTitle(page);
-  await board(page).locator('[role="tab"][data-section="controls"]').click();
+  await openControls(page);
   await expect(bindButton(page, 'a')).toHaveText('Z, J, Space · Bottom button');
 });
 
@@ -308,7 +418,7 @@ test('Controls: a pad without a standard layout is bound by its raw buttons, and
   test.setTimeout(120_000);
   await fakePad(page);
   await fromTitle(page);
-  await board(page).locator('[role="tab"][data-section="controls"]').click();
+  await openControls(page);
   // Such a pad runs on a guess, shown as its raw buttons, so a player with only the pad gets this far.
   await expect(bindButton(page, 'a')).toHaveText('Z, J, Space · Button 0');
   await arm(page, 'a');
@@ -341,7 +451,7 @@ test('Controls: a pad without a standard layout is bound by its raw buttons, and
 test('Controls: a pad with a layout binds by standard index, and the stick dead zone is a setting', async ({ page }) => {
   await fakePad(page, 'standard');
   await fromTitle(page);
-  await board(page).locator('[role="tab"][data-section="controls"]').click();
+  await openControls(page);
   await arm(page, 'a');
   await padButton(page, 3, true);
   await expect(bindButton(page, 'a')).toHaveText('Z, J, Space · Top button');
@@ -349,7 +459,9 @@ test('Controls: a pad with a layout binds by standard index, and the stick dead 
   // Y had the top button: they swapped.
   await expect(bindButton(page, 'y')).toHaveText('V · Bottom button');
   expect((await stored(page))!.pad.a).toBe('b3');
-  await board(page).locator('[data-setting="deadZone"] .os-sld .cell').nth(7).click();
+  // Eight cells for the steps from 10 to 90: the seventh is 80.
+  await expect(row(page, 'deadZone').locator('.cell')).toHaveCount(8);
+  await row(page, 'deadZone').locator('.cell').nth(6).click();
   await expect.poll(async () => (await stored(page))?.deadZone).toBe(80);
 });
 

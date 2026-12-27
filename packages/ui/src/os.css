@@ -127,6 +127,8 @@
 .os-tgl[aria-checked="true"] .tr { background: var(--os-accent); box-shadow: none; }
 .os-tgl[aria-checked="true"] .kn { transform: translateX(16px); background: var(--os-on-accent); }
 .os-tgl .tv { font: 500 20px/24px var(--os-font-px); min-width: 32px; text-align: left; }
+/* A value's cell is as wide as the longest value it can show (components.ts `widest`). */
+:is(.os-tgl .tv, .os-cyc .cv)::after { content: attr(data-values); display: block; height: 0; overflow: hidden; visibility: hidden; white-space: pre; }
 .os-tgl[aria-checked="true"] .tv { color: var(--os-accent); }
 .os-tgl[aria-disabled="true"] { color: var(--os-ink-off); cursor: not-allowed; }
 .os-tgl[aria-disabled="true"] .tv { color: var(--os-ink-off); }
@@ -144,13 +146,13 @@
 /* ---------- Cycle: ◀ value ▶ (the value in the accent) ---------- */
 .os-cyc { display: inline-flex; align-items: center; }
 .os-cyc .arr { border: 0; background: none; width: 32px; height: 36px; display: grid; place-items: center; color: var(--os-ink); padding: 0; cursor: pointer; }
-.os-cyc .cv { border: 0; background: none; min-width: 88px; height: 36px; padding: 0 4px; display: inline-grid; place-items: center; font: 500 20px/24px var(--os-font-px); color: var(--os-accent); cursor: pointer; }
+.os-cyc .cv { border: 0; background: none; min-width: 88px; height: 36px; padding: 0 4px; display: inline-grid; place-items: center; align-content: center; font: 500 20px/24px var(--os-font-px); color: var(--os-accent); cursor: pointer; }
 .os-cyc[aria-disabled="true"] :is(.arr, .cv) { color: var(--os-ink-off); cursor: not-allowed; }
 [data-density="touch"] .os-cyc .arr { width: 44px; height: 44px; }
 [data-density="touch"] .os-cyc .cv { height: 44px; }
 
 /* ---------- Slider: cells and the number; the whole strip is the pointer target ---------- */
-.os-sld { display: inline-flex; align-items: center; gap: 12px; min-height: 36px; cursor: pointer; }
+.os-sld { display: inline-flex; align-items: center; gap: 12px; min-height: 36px; cursor: pointer; touch-action: pan-y; }
 .os-sld .cells { display: inline-flex; gap: 2px; }
 .os-sld .cell { width: 8px; height: 20px; background: var(--os-face-alt); box-shadow: inset 0 0 0 2px var(--os-edge); }
 .os-sld .cell.on { background: var(--os-accent); box-shadow: none; }
@@ -372,6 +374,8 @@
 @media (prefers-reduced-motion: reduce) {
   .os *, .os *::before, .os *::after, .os, .os-brand * { animation: none !important; transition: none !important; }
 }
+/* The player's own "reduce motion" (Options, Device), whatever the system says. */
+:root[data-motion="reduce"] :is(.os, .os *, .os *::before, .os *::after, .os-brand *) { animation: none !important; transition: none !important; }
 /* Forced colours: 9-slice images vanish, so windows, tabs and controls get plain system borders. Shadows and
    background colours are dropped too, so every state that they drew gets an edge, an outline or an underline. */
 @media (forced-colors: active) {

@@ -18,12 +18,12 @@ describe('bindings', () => {
 
   it('a key moves to the action it is bound to and swaps with the action that had it', () => {
     const b = defaultBindings();
-    expect(bindKey(b, 'a', 'KeyQ')).toEqual({ holder: 'l' });
+    expect(bindKey(b, 'a', 'KeyQ')).toEqual({ holder: 'l', swapped: false });
     expect(b.keys.a).toEqual(['KeyQ']);
     // L had only Q and Page Up: it keeps Page Up and takes A's first old key.
     expect(b.keys.l).toEqual(['PageUp']);
     const only = defaultBindings();
-    expect(bindKey(only, 'start', 'KeyC')).toEqual({ holder: 'x' });
+    expect(bindKey(only, 'start', 'KeyC')).toEqual({ holder: 'x', swapped: true });
     expect(only.keys.x).toEqual(['Enter']);
     expect(only.keys.start).toEqual(['KeyC']);
   });
@@ -36,11 +36,33 @@ describe('bindings', () => {
 
   it('pad bindings swap exactly', () => {
     const b = defaultBindings();
-    expect(bindPad(b, false, 'xbox', 'a', 'b1')).toEqual({ holder: 'b' });
+    expect(bindPad(b, false, 'xbox', 'a', 'b1')).toEqual({ holder: 'b', swapped: true });
     expect(b.pad.a).toBe('b1');
     expect(b.pad.b).toBe('b0');
-    expect(bindPad(b, true, 'xbox', 'a', 'b13')).toEqual({ holder: null });
+    expect(bindPad(b, true, 'xbox', 'a', 'b13')).toEqual({ holder: null, swapped: false });
     expect(b.raw.a).toBe('b13');
+    // Nothing was on the action: the holder loses the button and gets none back.
+    const none = defaultBindings();
+    none.pad = { ...padTable(none, false, 'xbox'), poketch: null };
+    expect(bindPad(none, false, 'xbox', 'poketch', 'b0')).toEqual({ holder: 'a', swapped: false });
+    expect(none.pad.a).toBeNull();
+  });
+
+  it('knows the shipped controls, and that a key or a pad was there', () => {
+    const c = new Controls(null, () => {});
+    expect([c.atDefaults, c.physical]).toEqual([true, false]);
+    c.device = 'touch';
+    expect(c.physical).toBe(false);
+    c.device = 'keys';
+    c.device = 'touch';
+    expect(c.physical).toBe(true);
+    c.setDeadZone(60);
+    expect(c.atDefaults).toBe(false);
+    c.reset();
+    expect(c.atDefaults).toBe(true);
+    const pad = new Controls(null, () => {});
+    pad.pad = { mapping: 'standard', buttons: [], axes: [] };
+    expect(pad.physical).toBe(true);
   });
 
   it('names keys and pad buttons', () => {
@@ -199,12 +221,12 @@ describe('layouts', () => {
 
   it('the first binding copies the table in use; from then on it is the one every standard pad reads', () => {
     const xbox = defaultBindings();
-    expect(bindPad(xbox, false, 'xbox', 'start', 'b0')).toEqual({ holder: 'a' });
+    expect(bindPad(xbox, false, 'xbox', 'start', 'b0')).toEqual({ holder: 'a', swapped: true });
     expect([xbox.pad.start, xbox.pad.a, xbox.pad.b]).toEqual(['b0', 'b9', 'b1']);
     expect(gamepadButtons(pad('standard', [1], [], PRO), xbox)).toEqual(['b']);
 
     const pro = defaultBindings();
-    expect(bindPad(pro, false, 'nintendo', 'start', 'b1')).toEqual({ holder: 'a' });
+    expect(bindPad(pro, false, 'nintendo', 'start', 'b1')).toEqual({ holder: 'a', swapped: true });
     expect([pro.pad.start, pro.pad.a, pro.pad.b]).toEqual(['b1', 'b9', 'b0']);
 
     const forced = defaultBindings();

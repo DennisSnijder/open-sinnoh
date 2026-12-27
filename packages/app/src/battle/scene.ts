@@ -16,6 +16,7 @@
  * battle's art during the encounter cut-in (the app holds the game on the black screen until it is in,
  * as the DS loads during the encounter flash), and until it is in the scene stays black.
  */
+import { reducedMotion } from '@opensinnoh/render/motion';
 import type { Id } from '@opensinnoh/core';
 import { deskScale, type Rect } from '../layout.ts';
 import { type Frame, portraitStage, type Stage, type StageInsets } from './stage.ts';
@@ -176,7 +177,7 @@ export class BattleScene {
   /** The battlers of the view being drawn (a swapped picture takes its gender and shininess from its battler). */
   private battlers: BattlerView[] = [];
   /** The system asks for less motion: nothing bobs while the player picks a command. */
-  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly calm = reducedMotion();
   /** The moves' backgrounds made to cover the view on screen (wide.ts), by sheet and cell. */
   private readonly moveBgs = new Map<string, WideArt>();
   /** A second scratch canvas: BG2's picture. */
