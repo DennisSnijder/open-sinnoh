@@ -58,16 +58,21 @@ import { TARGET_CANCEL, targetCursor } from './controller/target-screen.ts';
 import { SCENE_BACK, TerrainFlash } from './controller/terrain-flash.ts';
 import { AnimVm, animSupport, commonAnimation, moveAnimation, type AnimSound } from './anim/index.ts';
 import { chooseCutIn, cutInTicks } from './cut-in.ts';
-import { TextPrinter, toPrintOps } from '@opensinnoh/text';
+import { TEXT_SPEED, TextPrinter, toPrintOps } from '@opensinnoh/text';
 
 /** The player's trainer class by base (male, female); other namespaces name Platinum's TRAINER_CLASS_PLAYER_*. */
 const PLAYER_CLASSES: Record<string, [string, string]> = { heartgold: ['TRAINERCLASS_PKMN_TRAINER_ETHAN', 'TRAINERCLASS_PKMN_TRAINER_LYRA'] };
 /**
- * Ticks a printed message stays before the next (A, B, X, Y or a tap ends it: `waitButtonAB`). Shortened: the
- * battle scripts wait WaitButtonABTime 30 after most messages, 15 or 60 after some; per-message waits are not
- * ported, but for "X used Y!", which its animation follows at once.
+ * Ticks a printed message stays before the next (A, B, X, Y or a tap ends it: `hold`): the battle scripts'
+ * WaitButtonABTime 30, but for the lines whose script gives them more, less or nothing.
  */
-const MESSAGE_HOLD = 20;
+const MESSAGE_HOLD = 30;
+/** "Player defeated {Tr}!", before the trainer comes back (subscript_battle_won). */
+const DEFEATED_HOLD = 15;
+/** What ends a trainer battle: the trainer's own line, the prize and Pay Day's coins (subscript_battle_won). */
+const LAST_WORDS_HOLD = 60;
+/** From an experience message to its gauge; no button ends it (SEQ_GET_EXP_WAIT_MESSAGE_DELAY: 30 / 4). */
+const EXP_DELAY = 7;
 /** Ticks a refused move's message stays before the move list comes back (decomp Task_WaitForAlertMessagePrint: 40 frames, no button ends it). */
 const ALERT_HOLD = 40;
 /** Decomp PAYDAY_MAX. */
@@ -85,7 +90,18 @@ const FADE_IN = 8;
 /** Both sides slide in, 8 px a frame, once the terrain's flash has gone white. */
 const SLIDE_IN = 34;
 const HEALTHBOX_SLIDE = 160;
-const HEALTHBOX_STEP = 48;
+const HEALTHBOX_STEP = 24;
+/**
+ * Ticks before the healthboxes slide in (the battle scripts' WaitTime; no button ends it): from the scene's first tick
+ * for a wild Pokémon's, from the throw for the leads, from the ball for any later one.
+ */
+const BOX_AFTER = { wild: 122, foeLead: 112, ownLead: 96, later: 72 };
+/** From the scene's first tick to "You are challenged by …!" (subscript_start_encounter's WaitTime 96). */
+const CHALLENGE_AT = 96;
+/** The second healthbox of a double follows this many ticks after the first (BtlCmd_HealthBoxSlideInDelay). */
+const SECOND_BOX = 4;
+/** The second lead of a double leaves its ball this many ticks after the first (Task_ShowEncounter, Task_ThrowTrainerBall). */
+const SECOND_LEAD = 12;
 const FADE_OUT = 12;
 /** The player's throw (trainer back sprite animation 1): the send-out happens here, the slide-out starts here. */
 const THROW_SEND_OUT = 28;
@@ -105,7 +121,7 @@ const FRONTIER_AI = 0b111;
 /** Decomp BATTLE_TYPE_ROAMER: a roaming Pokémon (contracts `WildSpec.roamer`). */
 const BATTLE_TYPE_ROAMER = 1 << 8;
 /** The catching tutorial's wait before the hand goes to BAG (decomp GetCatchTutorialLowHPInput: 60 frames). */
-const TUTORIAL_WAIT = 30;
+const TUTORIAL_WAIT = 60;
 /** The Poké Balls in the counterpart's bag (decomp FieldBattleDTO_NewCatchingTutorial). */
 const TUTORIAL_BALLS = 20;
 
@@ -285,6 +301,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   prompt: BattlePrompt | null = null;
   /** Move selection belongs to the Pokémon, so switching and doubles keep independent cursors. */
   private readonly moveCursor = new Map<Pokemon, number>();
+  /** The healthboxes on their way in or out beside the script (decomp Healthbox_Task_Scroll), each after its `wait`. */
+  private readonly sliding = new Map<Side, { wait: number; out: boolean }>();
+  /** Each battler's last command button (decomp SaveActionMenuCursorPos), where its card's cursor starts; until another Pokémon comes in. */
+  private readonly commandCursor = new Map<number, number>();
   private fade = 0;
   /** The open bag or party sheet was cancelled (back to the commands). */
   private cancelled = false;
@@ -662,6 +682,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.sendOuts.tick();
     if (this.terrainFlash && !this.transition && !this.terrainFlash.tick()) this.terrainFlash = null;
     this.gauges.tick();
+    this.slideTick();
     this.entrances.tick();
     this.cries = this.cries.filter((c) => {
       if (c.left-- > 0) return true;
@@ -673,11 +694,20 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   }
 
   choose(choice: BattleChoice): void {
+    const { prompt } = this;
     // The bag and the party, screens of their own, press their own buttons.
     const card = this.prompt && !['bag', 'party', 'pokedex', 'naming'].includes(this.prompt.kind);
     if (card && this.setup.kind === 'tutorial') throw new Error(`battle: the catching tutorial's card is not the player's (${JSON.stringify(choice)})`);
     this.take(choice);
+    if (prompt?.kind === 'command') this.saveCommand(choice, prompt.canRewind === true);
     if (card) this.engineSe(SE.decide);
+  }
+
+  /** The button pressed on the command card is where its cursor starts next time (decomp SaveActionMenuCursorPos), but for CANCEL. */
+  private saveCommand(choice: BattleChoice, canRewind: boolean): void {
+    if (canRewind && (choice.kind === 'cancel' || choice.kind === 'run')) return;
+    const button = choice.kind === 'safari' ? ['ball', 'bait', 'mud'].indexOf(choice.action) : choice.kind === 'run' ? 3 : choice.kind === 'party' || choice.kind === 'switch' ? 2 : choice.kind === 'bag' || choice.kind === 'item' ? 1 : 0;
+    this.commandCursor.set(this.actor, button);
   }
 
   private take(choice: BattleChoice): void {
@@ -1010,6 +1040,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       else if (p.forced) throw new Error('battle: the party after a faint cannot be cancelled');
       else this.cancelled = true;
     } else throw new Error(`battle: ${result.app} result while the prompt is ${p?.kind ?? 'none'}`);
+    // The sheet's last tick is not the battle's (`Game.step`): what follows it stands in that tick already, or the scene
+    // would show for a frame with neither the sheet nor the card.
+    this.input = { held: [], pressed: [], touch: null };
+    this.script.next();
   }
 
   // ---------- the timeline ----------
@@ -1080,6 +1114,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (!this.trainer) for (const f of foes) Object.assign(f.view, { visible: true, tint: WILD_SHADE });
     // The view's tick at the slide's last step, from which the enemy trainers' pictures move.
     const introAt = this.tick + SCENE_BACK + SLIDE_IN;
+    if (!this.trainer) this.slideBoxes(foes, BOX_AFTER.wild);
     if (this.setup.giratina) yield* this.giratinaEntrance();
     else for (let t = 0; t < SCENE_BACK + SLIDE_IN; t++) {
       this.slide(t);
@@ -1096,7 +1131,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       for (const f of foes) this.enter(f, WILD_SHADE);
       while (this.entrances.playing(foes)) yield;
       yield* this.shinySparkle(foes);
-    }
+      while (this.boxesMoving(foes)) yield;
+    } else for (let t = SCENE_BACK + SLIDE_IN; t < CHALLENGE_AT; t++) yield;
     if (this.twoTrainers) {
       // Decomp LoadEncounterMessage / LoadLeadMonMessage for two enemy trainers (TAG or 2vs2): "You are challenged
       // by {Tr1} and {Tr2}!", then both leads with one message.
@@ -1111,12 +1147,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     } else if (this.safari) {
       // Decomp subscript_start_encounter's Safari branch: "A wild X appeared!", the Safari healthbox slides in (no
       // send-out: the trainer stays), a short wait.
-      yield* this.slideHealthboxes(foes, -1);
-      this.startMessage(this.text.get('AWildPokemonAppeared', [this.enemy.view.name]));
-      while (!this.printer!.done) {
-        this.printStep();
-        yield;
-      }
+      yield* this.print(this.text.get('AWildPokemonAppeared', [this.enemy.view.name]));
       const box = this.safari.healthbox;
       box.visible = true;
       box.dx = HEALTHBOX_SLIDE;
@@ -1124,11 +1155,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         box.dx = Math.max(0, box.dx - HEALTHBOX_STEP);
         yield;
       }
-      yield* this.waitButtonAB(7);
+      yield* this.hold(7);
       this.foeHpAtSwitch = this.enemy.mon.hp;
       return;
     } else {
-      yield* this.slideHealthboxes(foes, -1);
       // Two wild Pokémon (74): "A wild X and Y appeared!".
       const appeared = this.setup.giratina ? 'TheDistortionWorldsPokemonAppeared' : this.setup.honeyTree ? 'AWildPokemonAppearedFromTheTreeYouSlatheredWithHoney' : foes.length === 2 ? 'AWildPokemonAndPokemonAppeared' : 'AWildPokemonAppeared';
       yield* this.say(this.text.get(appeared, foes.map((f) => f.view.name)));
@@ -1210,6 +1240,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (first) {
       this.startMessage(message);
       this.gauges.hide(1);
+      this.slideBoxes(sides, BOX_AFTER.foeLead);
     } else yield* this.announce(sides[0]!, message);
     // Two enemy trainers leave together, each from its own spot.
     const leaving = first ? [this.enemyTrainer, this.enemyTrainer2].filter((t) => t !== null) : [];
@@ -1221,30 +1252,47 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.enemyTrainer = null;
     this.enemyTrainer2 = null;
     for (const s of sides) this.revealFoe(s);
-    yield* this.comeOut(sides);
-    yield* this.slideHealthboxes(sides, -1);
-    if (first) yield* this.finishMessage();
+    if (!first) this.slideBoxes(sides, BOX_AFTER.later);
+    yield* this.comeOut(sides, { apart: first ? SECOND_LEAD : 0 });
+    yield* this.sentOut(sides);
+  }
+
+  /** A send-out is over once its healthboxes stand and its line is printed: the next line follows at once. */
+  private *sentOut(sides: Side[]): Tick {
+    while (this.boxesMoving(sides)) {
+      this.printStep();
+      yield;
+    }
+    yield* this.printed();
   }
 
   /**
    * Out of the ball (decomp Task_ShowEncounter, Task_ShowPokemon): the Pokémon grow in their ball's colour, cry and
    * move at full size as it lifts (at half the pace while the ball's burst or the capsule's seals still play), and with
-   * both over a shiny one sparkles. `ball`: a ball thrown at it instead of its own; `each` runs every tick beside it.
+   * both over a shiny one sparkles. `ball`: a ball thrown at it instead of its own; `each` runs every tick beside it;
+   * `apart`: ticks between the two of a double.
    */
-  *comeOut(sides: Side[], each: () => void = () => {}, ball?: Id): Tick {
+  *comeOut(sides: Side[], { each = () => {}, ball, apart = 0 }: { each?: () => void; ball?: Id; apart?: number } = {}): Tick {
     const tint = (side: Side) => ({ color: this.colorOf(ball ?? side.mon.ball), amount: FULL_TINT });
     const step = () => {
       each();
       this.printStep();
     };
-    for (const side of sides) Object.assign(side.view, { visible: true, dx: 0, dy: 0, clip: 0, tint: tint(side) });
-    this.sendOuts.open(sides, ball);
-    for (let t = 1; t <= 8; t++) {
-      for (const side of sides) side.view.scale = t / 8;
+    const last = apart * (sides.length - 1) + 8;
+    for (let t = 0; t <= last; t++) {
+      for (const [i, side] of sides.entries()) {
+        const out = t - apart * i;
+        if (out === 0) {
+          Object.assign(side.view, { visible: true, dx: 0, dy: 0, clip: 0, tint: tint(side) });
+          this.sendOuts.open([side], ball);
+        }
+        if (out >= 0 && out < 8) side.view.scale = (out + 1) / 8;
+        else if (out === 8) this.enter(side, tint(side), this.sendOuts.playing([side]) ? 2 : 1);
+      }
+      if (t === last) break;
       step();
       yield;
     }
-    for (const side of sides) this.enter(side, tint(side), this.sendOuts.playing([side]) ? 2 : 1);
     while (this.entrances.playing(sides) || this.sendOuts.playing(sides)) {
       step();
       yield;
@@ -1275,7 +1323,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private *sendOut(sides: Side[], throwing: boolean, message: string): Tick {
     if (throwing) {
       this.startMessage(message);
+      // A wild battle's throw waits for the line, a trainer battle's goes beside it (subscript_start_encounter).
+      if (!this.trainer) yield* this.printed();
       this.gauges.hide(0);
+      this.slideBoxes(sides, BOX_AFTER.ownLead);
     } else yield* this.announce(sides[0]!, message);
     // The trainers on screen throw: the player alone (one throw sends out both of a double), or in a 2vs2 the AI
     // partner beside the player, each its own ball (decomp: the paired release is skipped for 2vs2).
@@ -1297,7 +1348,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         trainer.throwTick = (trainer.throwTick ?? 0) + 1;
       }
     };
-    yield* this.comeOut(sides, slideOff);
+    if (!throwing) this.slideBoxes(sides, BOX_AFTER.later);
+    yield* this.comeOut(sides, { each: slideOff, apart: throwing && this.format === 'doubles' ? SECOND_LEAD : 0 });
     while (throwers.some((t) => t.dx > -160)) {
       slideOff();
       this.printStep();
@@ -1306,29 +1358,36 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.playerTrainer = null;
     this.partnerTrainer = null;
     for (const side of sides) this.onSwitchIn(side.id);
-    yield* this.slideHealthboxes(sides, 1);
-    if (throwing) yield* this.finishMessage();
+    yield* this.sentOut(sides);
   }
 
-  private *slideHealthboxes(sides: Side[], from: -1 | 1): Tick {
-    for (const side of sides) side.view.healthbox = { visible: true, dx: from * HEALTHBOX_SLIDE };
-    while (sides.some((side) => side.view.healthbox.dx !== 0)) {
-      for (const side of sides) {
-        const dx = side.view.healthbox.dx;
-        side.view.healthbox.dx = from < 0 ? Math.min(0, dx + HEALTHBOX_STEP) : Math.max(0, dx - HEALTHBOX_STEP);
-      }
-      yield;
+  private slideBoxes(sides: Side[], wait = 0, out = false): void {
+    for (const [i, side] of sides.entries()) this.sliding.set(side, { wait: wait + i * SECOND_BOX, out });
+  }
+
+  private boxesMoving(sides: Side[]): boolean {
+    return sides.some((side) => this.sliding.has(side));
+  }
+
+  private slideTick(): void {
+    for (const [side, slide] of this.sliding) {
+      if (slide.wait-- > 0) continue;
+      const box = side.view.healthbox;
+      const off = side.id & 1 ? -HEALTHBOX_SLIDE : HEALTHBOX_SLIDE;
+      if (!slide.out && !box.visible) Object.assign(box, { visible: true, dx: off });
+      const left = (slide.out ? off : 0) - box.dx;
+      box.dx += Math.sign(left) * Math.min(HEALTHBOX_STEP, Math.abs(left));
+      if (Math.abs(left) > HEALTHBOX_STEP) continue;
+      if (slide.out) box.visible = false;
+      this.sliding.delete(side);
     }
   }
 
   /** Shows the prompt with its message and waits for `choose` (or the cursor's A). */
   *ask(prompt: BattlePrompt, message: string): Generator<void, BattleChoice, void> {
-    if (prompt.kind === 'command') yield* this.commandCard(prompt, message);
-    else {
-      yield* this.say(message);
-      this.answer = null;
-      this.prompt = prompt;
-    }
+    // A question's buttons come in as soon as it is printed (decomp Task_PlayerShowYesNoMenu).
+    if (prompt.kind !== 'command') yield* this.print(message);
+    this.show(prompt, message);
     while (!this.answer) yield;
     const answer = this.answer;
     this.answer = null;
@@ -1336,15 +1395,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     return answer;
   }
 
-  /** The command card comes in once its message is printed. */
-  private *commandCard(prompt: BattlePrompt, message: string): Tick {
-    this.startMessage(message);
-    while (!this.printer!.done) {
-      this.printStep();
-      yield;
-    }
+  /** Shows a card; the command card comes in with its whole line (decomp Task_PlayerSetCommandSelection prints it at text speed 0). */
+  private show(prompt: BattlePrompt, message: string): void {
     this.answer = null;
     this.prompt = prompt;
+    if (prompt.kind !== 'command') return;
+    this.startMessage(message, TEXT_SPEED.instant);
     this.engineSe(SE.cardIn);
   }
 
@@ -1405,17 +1461,14 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
 
   /** The message of a refused command: 40 ticks once printed, no button skips them (decomp Task_WaitForAlertMessagePrint). */
   private *alert(message: string): Tick {
-    this.startMessage(message);
-    while (!this.printer!.done) {
-      this.printStep();
-      yield;
-    }
+    yield* this.print(message);
     for (let t = 0; t < ALERT_HOLD; t++) yield;
   }
 
   /**
    * After the move list refused a move (`refused`): its message (`alert`), then the move list again
-   * on that move (decomp COMMAND_SELECTION_ALERT_MESSAGE_WAIT, back to MOVE_SELECT_INIT). The next answer, or null
+   * on that move, over the commands' line (decomp COMMAND_SELECTION_ALERT_MESSAGE_WAIT, back to MOVE_SELECT_INIT:
+   * Task_PlayerShowMoveSelectMenu prints "What will X do?" again). The next answer, or null
    * when B went back to the commands.
    */
   private *refusals(choice: BattleChoice): Generator<void, BattleChoice | null, void> {
@@ -1424,6 +1477,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       this.refused = null;
       yield* this.alert(message);
       this.answer = null;
+      this.startMessage(this.commandLine(), TEXT_SPEED.instant);
       this.prompt = { kind: 'fight', cursor: slot, moves: this.moveViews(this.acting.mon, this.acting), actor: this.actor };
       // B (the keys, the card's back button) opens the command prompt instead.
       while (!this.answer && (this.prompt as BattlePrompt | null)?.kind !== 'command') yield;
@@ -1436,6 +1490,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     return choice;
   }
 
+  private commandLine(): string {
+    return this.text.get('WhatWillPokemonDo', [this.acting.view.name]);
+  }
+
   /**
    * The command card for the acting battler; BAG and POKéMON open their sheet, whose pick is the turn's choice
    * (cancel: back to the card). Run in a trainer battle, or of a trapped Pokémon, is refused at once and the card
@@ -1444,7 +1502,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private *command(canRewind = false): Generator<void, BattleChoice, void> {
     this.canRewind = canRewind;
     for (;;) {
-      const choice = yield* this.refusals(yield* this.ask(this.commandPrompt(), this.text.get('WhatWillPokemonDo', [this.acting.view.name])));
+      const choice = yield* this.refusals(yield* this.ask(this.commandPrompt(), this.commandLine()));
       if (!choice) continue;
       if (choice.kind === 'run' && this.frontier) {
         // Decomp COMMAND_SELECTION_RUN_SELECT_INIT with BATTLE_TYPE_FRONTIER: "Would you like to forfeit the match and
@@ -1602,7 +1660,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    */
   private *tutorialTurn(): Tick {
     if (this.turns === 1) {
-      yield* this.commandCard(this.commandPrompt(), this.text.get('WhatWillPokemonDo', [this.player.view.name]));
+      this.show(this.commandPrompt(), this.commandLine());
       yield* this.handPress('fight');
       this.prompt = { kind: 'fight', cursor: 0, moves: this.moveViews(this.player.mon, this.player), actor: 0 };
       yield* this.handPress('move');
@@ -1613,13 +1671,16 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       return;
     }
     const gender = this.setup.counterpart!.gender === 'male' ? 0 : 1;
-    yield* this.commandCard({ ...this.commandPrompt(), cursor: 1 }, this.text.get(gender ? 'OKTheGotIsHPDownTimeItsReadyForAPokeBall' : 'AllRightIGotItsHPDownTimeToThrowAPokeBall'));
+    // The one line of the card's that the player's text speed prints (decomp BattleSystem_GetCatchingTutorialLowHP).
+    yield* this.print(this.text.get(gender ? 'OKTheGotIsHPDownTimeItsReadyForAPokeBall' : 'AllRightIGotItsHPDownTimeToThrowAPokeBall'));
+    this.prompt = { ...this.commandPrompt(), cursor: 1 };
+    this.engineSe(SE.cardIn);
     for (let t = 0; t < TUTORIAL_WAIT; t++) yield;
     yield* this.handPress('bag');
     const picked = yield* this.sheet({ kind: 'bag' });
     if (picked?.kind !== 'item') throw new Error(`battle: the catching tutorial's bag gave ${JSON.stringify(picked)}`);
     const ball = this.item(picked.item);
-    yield* this.say(this.text.get('PlayerUsedOneItem', [this.setup.counterpart!.name, ball.name]));
+    yield* this.print(this.text.get('PlayerUsedOneItem', [this.setup.counterpart!.name, ball.name]));
     // The capture sequence of any ball (decomp BattleScript_CatchMonTask): ALWAYS_CATCH, so three shakes and caught.
     this.catching.side = this.enemy;
     yield* this.catching.ballThrow(ball, () => CAUGHT);
@@ -1690,7 +1751,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const rec = this.safariBallItem();
     s.balls--;
     this.catching.side = this.enemy;
-    yield* this.say(this.text.get('PlayerUsedOneItem', [this.deps.player.name, rec.name]));
+    yield* this.print(this.text.get('PlayerUsedOneItem', [this.deps.player.name, rec.name]));
     this.ballsThrown++;
     const shakes = yield* this.catching.ballThrow(rec, () => this.catching.catchShakes(rec));
     if (shakes === CAUGHT) {
@@ -2047,6 +2108,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       cure();
       sim.removeVolatile('confusion');
     }
+    // Its script begins with WaitButtonABTime 15.
+    yield* this.hold(15);
     this.engineSe(SE.item, user);
     yield* this.say(this.text.get('TrUsedOneItem', [...this.trainerVars(this.trainers[user.id]!), item.name]));
     const told = (name: string, ...more: string[]) => this.say(this.text.get(name, [user.view.name, item.name, ...more], this.who(user)));
@@ -2357,7 +2420,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       yield;
     }
     side.view.visible = false;
-    side.view.healthbox.visible = false;
+    // Its healthbox slides out beside the line (subscript_faint_mon).
+    this.slideBoxes([side], 0, true);
     yield* this.say(this.text.get('PokemonFainted', [side.view.name], this.who(side)));
     if (side.id & 1) {
       this.defeated++;
@@ -2425,8 +2489,9 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         this.foeTimesDamaged = 0;
         this.foeMessageFlags.clear();
       }
+      this.slideBoxes([side], BOX_AFTER.later);
       yield* this.comeOut([side]);
-      yield* this.slideHealthboxes([side], ours ? 1 : -1);
+      yield* this.sentOut([side]);
       if (ours) this.onSwitchIn(b);
       return;
     }
@@ -2460,9 +2525,13 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     mon.status = STATUS_FROM_SIM[status]!;
   }
 
-  /** A battler came in: the AI forgets what it knew (decomp BattleAI_ClearKnown*), Amulet Coin doubles the prize. */
+  /**
+   * A battler came in: the AI forgets what it knew (decomp BattleAI_ClearKnown*), its card's cursor is on FIGHT again
+   * (BattlerData_ClearSavedCursorPosition), Amulet Coin doubles the prize.
+   */
   private onSwitchIn(battler: number): void {
     aiForgetBattler(this.memory, battler);
+    this.commandCursor.delete(battler);
     const team = this.teams[battler]!;
     const mon = team.party[team.active]!;
     if (this.dex.holdEffect(mon.heldItem).holdEffect === 'MONEY_UP') this.prizeMul = 2;
@@ -2516,7 +2585,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       const exp = expGain(base, { luckyEgg: this.dex.holdEffect(mon.heldItem).holdEffect === 'EXP_UP', trainerBattle: (this.battleType & BATTLE_TYPE.TRAINER) !== 0, outsider: outsider ? (mon.language ?? ENGLISH) === (player.language ?? this.dex.language) ? 'same-language' : 'other-language' : false });
       gainEvs(this.dex, mon, foeData.evYield);
       const name = this.nameOf(mon);
-      yield* this.say(this.text.get(outsider ? 'PokemonGainedABoostedExpPoints' : 'PokemonGainedExpPoints', [name, String(exp)]));
+      yield* this.print(this.text.get(outsider ? 'PokemonGainedABoostedExpPoints' : 'PokemonGainedExpPoints', [name, String(exp)]));
+      for (let t = 0; t < EXP_DELAY; t++) yield;
       const before = { level: mon.level, maxHp: mon.stats.hp };
       let stats = mon.stats;
       const levels = addExp(this.dex, mon, exp);
@@ -2558,7 +2628,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         yield* this.levelUpWindow(mon, level, old, stats, onScreen === null);
         for (const learned of up.moves) {
           const move = this.move(learned.move);
-          if (learned.result === 'learned') yield* this.say(this.text.get('PokemonLearnedMove', [name, move.name]));
+          if (learned.result === 'learned') yield* this.print(this.text.get('PokemonLearnedMove', [name, move.name]));
           else if (learned.result === 'full') yield* this.learnPrompt(i, move);
         }
       }
@@ -2611,31 +2681,31 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    * learn the move Y.", "But X can't learn more than four moves.", "Make it forget another move?" YES: "Which move
    * should be forgotten?" and the forget screen; a pick: "1, 2, and… … Poof!", "X forgot how to use Z.", "And…",
    * "X learned Y!". NO, or cancelling the forget screen: "Well, then…" and "Should this Pokémon give up on learning
-   * this new move?" YES: "X did not learn Y."; NO: it starts over.
+   * this new move?" YES: "X did not learn Y."; NO: it starts over. Each line follows the one before it at once.
    */
   private *learnPrompt(index: number, move: Move): Tick {
     const mon = this.own.party[index]!;
     const name = this.nameOf(mon);
     for (;;) {
-      yield* this.say(this.text.get('PokemonWantsToLearnMove', [name, move.name]));
-      yield* this.say(this.text.get('ButPokemonCantLearnMoreThanFourMoves2', [name]));
+      yield* this.print(this.text.get('PokemonWantsToLearnMove', [name, move.name]));
+      yield* this.print(this.text.get('ButPokemonCantLearnMoreThanFourMoves2', [name]));
       const forget = yield* this.ask({ kind: 'learn-ask', cursor: 0, ask: 'forget' }, this.text.get('MakeItForgetAnotherMoveYesNo'));
       if (forget.kind === 'answer' && forget.yes) {
         const pick = yield* this.ask({ kind: 'learn', cursor: 0, move: this.moveView(move, move.pp, move.pp), moves: this.moveViews(mon) }, this.text.get('WhichMoveShouldBeForgotten2'));
         if (pick.kind === 'forget') {
           const old = this.move(mon.moves[pick.slot]!);
-          yield* this.say(this.text.get('BattleOneTwoAndPoof'));
-          yield* this.say(this.text.get('BattlePokemonForgotHowToUseMove', [name, old.name]));
-          yield* this.say(this.text.get('BattleAndDotDotDot'));
+          yield* this.print(this.text.get('BattleOneTwoAndPoof'));
+          yield* this.print(this.text.get('BattlePokemonForgotHowToUseMove', [name, old.name]));
+          yield* this.print(this.text.get('BattleAndDotDotDot'));
           setMoveSlot(this.dex, mon, pick.slot, move.id);
-          yield* this.say(this.text.get('BattlePokemonLearnedMove', [name, move.name]));
+          yield* this.print(this.text.get('BattlePokemonLearnedMove', [name, move.name]));
           return;
         }
       }
-      yield* this.say(this.text.get('WellThen'));
+      yield* this.print(this.text.get('WellThen'));
       const giveUp = yield* this.ask({ kind: 'learn-ask', cursor: 0, ask: 'give-up' }, this.text.get('ShouldPokemonGiveUpOnLearningMove', [name, move.name]));
       if (giveUp.kind === 'answer' && giveUp.yes) {
-        yield* this.say(this.text.get('PokemonDidNotLearnMove2', [name, move.name]));
+        yield* this.print(this.text.get('PokemonDidNotLearnMove2', [name, move.name]));
         return;
       }
     }
@@ -2656,7 +2726,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     }
     if (this.outcome === 'won' && this.trainer) {
       const beaten = this.twoTrainers ? [this.trainers[1]!, this.trainers[3]!] : [this.trainer];
-      yield* this.say(this.twoTrainers ? this.text.get('PlayerBeatTr1AndTr2', [...this.trainerVars(beaten[0]), ...this.trainerVars(beaten[1])]) : this.text.get('PlayerDefeatedTr', this.trainerVars()));
+      yield* this.say(this.twoTrainers ? this.text.get('PlayerBeatTr1AndTr2', [...this.trainerVars(beaten[0]), ...this.trainerVars(beaten[1])]) : this.text.get('PlayerDefeatedTr', this.trainerVars()), DEFEATED_HOLD);
       let prize = 0;
       for (const [i, trainer] of beaten.entries()) {
         // The first slides off before the second slides in, each at its own battler's spot (enemyTrainer2).
@@ -2684,14 +2754,14 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
           if (defeat) {
             const text = this.deps.registries.texts.get(defeat);
             if (!text) throw new Error(`battle: missing text ${defeat}`);
-            yield* this.say(this.text.markup(text.text, [player]));
+            yield* this.say(this.text.markup(text.text, [player]), i + 1 < beaten.length ? MESSAGE_HOLD : LAST_WORDS_HOLD);
           } else this.deps.log.stub(`battle:trainer-defeat-text:${trainer.id}`, `the trainer has no ${key} message`);
         }
         // Decomp BattleScript_CalcPrizeMoney: a double trainer pays twice; two trainers each their own.
         prize += prizeMoney(trainer.party.map((m) => m.level), trainer.classPrize, this.prizeMul) * (this.topology === 'double' ? 2 : 1);
       }
       this.money = Math.min(MONEY_MAX, this.money + prize);
-      yield* this.say(this.text.get('PlayerGotMoneyForWinning', [player, String(prize)]));
+      yield* this.say(this.text.get('PlayerGotMoneyForWinning', [player, String(prize)]), LAST_WORDS_HOLD);
     }
     if (this.outcome === 'won') yield* this.spoils();
     else if (this.outcome === 'lost' || this.outcome === 'draw') {
@@ -2724,7 +2794,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const coins = Math.min(PAY_DAY_MAX, this.payDay * this.prizeMul);
     if (!coins) return;
     this.money = Math.min(MONEY_MAX, this.money + coins);
-    yield* this.say(this.text.get('PlayerPickedUpMoney', [this.deps.player.name, String(coins)]));
+    yield* this.say(this.text.get('PlayerPickedUpMoney', [this.deps.player.name, String(coins)]), LAST_WORDS_HOLD);
   }
 
   /** Decomp PrintForfeitMessage: "{player} forfeited the match." and the battle ends lost. */
@@ -2743,7 +2813,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (this.forfeited || (this.outcome !== 'won' && this.outcome !== 'lost' && this.outcome !== 'draw')) return;
     const beaten = this.twoTrainers ? [this.trainers[1]!, this.trainers[3]!] : [this.trainer!];
     const won = this.outcome === 'won';
-    if (won) yield* this.say(this.twoTrainers ? this.text.get('PlayerBeatTr1AndTr2', [...this.trainerVars(beaten[0]), ...this.trainerVars(beaten[1])]) : this.text.get('PlayerDefeatedTr', this.trainerVars()));
+    if (won) yield* this.say(this.twoTrainers ? this.text.get('PlayerBeatTr1AndTr2', [...this.trainerVars(beaten[0]), ...this.trainerVars(beaten[1])]) : this.text.get('PlayerDefeatedTr', this.trainerVars()), DEFEATED_HOLD);
     else for (const f of this.foes()) f.view.visible = false;
     for (const [i, trainer] of beaten.entries()) {
       if (i > 0 && this.enemyTrainer) {
@@ -2763,7 +2833,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
           yield;
         }
       }
-      yield* this.say(this.frontierMessage(trainer, won ? 2 : 1));
+      yield* this.say(this.frontierMessage(trainer, won ? 2 : 1), i + 1 < beaten.length ? MESSAGE_HOLD : LAST_WORDS_HOLD);
     }
   }
 
@@ -2880,12 +2950,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         yield;
       }
     }
-    this.startMessage(this.text.markup(text.text, [this.deps.player.name]));
-    while (!this.printer!.done) {
-      this.printStep();
-      yield;
-    }
-    yield* this.waitButtonAB(TRAINER_MESSAGE_WAIT);
+    yield* this.say(this.text.markup(text.text, [this.deps.player.name]), TRAINER_MESSAGE_WAIT);
     if (this.enemyTrainer) {
       while (this.enemyTrainer.dx < TRAINER_OFF) {
         this.enemyTrainer.dx += TRAINER_SLIDE_STEP;
@@ -2949,14 +3014,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   }
 
   /** The place is empty: the healthbox slides out. */
-  private *gone({ id, view }: Side): Tick {
-    view.visible = false;
-    const out = id & 1 ? -1 : 1;
-    while (Math.abs(view.healthbox.dx) < HEALTHBOX_SLIDE) {
-      view.healthbox.dx += out * HEALTHBOX_STEP;
-      yield;
-    }
-    view.healthbox.visible = false;
+  private *gone(side: Side): Tick {
+    side.view.visible = false;
+    this.slideBoxes([side], 0, true);
+    while (this.boxesMoving([side])) yield;
   }
 
   /** Decomp LoadSendOutMessage: in singles by the foe's HP ×1000 (a fainted foe counts as full), in doubles always "Go!". */
@@ -3048,7 +3109,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       yield* this.catching.throwBall(rec);
     } else if (rec.battleUse === BATTLE_USE_ESCAPE) {
       // Decomp subscript_escape_item.
-      yield* this.say(this.text.get('UsedTheItem', [rec.name]));
+      yield* this.print(this.text.get('UsedTheItem', [rec.name]));
       yield* this.animateCommon('escape_item', this.player);
       this.engineSe(SE.escape, this.player);
       yield* this.say(this.text.get('GotAwaySafely'));
@@ -3175,12 +3236,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    * Decomp BattleMessage_Print: a text printer at the battle's text speed with the battle's render flags
    * (BattleSys_SetRenderControlFlags): A/B speed-up, auto-scroll at {clear}/{scroll}; outside the catching
    * tutorial a fresh A/B or touch ends that wait early and touch speeds up printing too. Link and recorded
-   * battles (fixed FAST speed, no early end) do not exist here.
+   * battles (fixed FAST speed, no early end) do not exist here. The commands' line has its own speed (`show`).
    */
-  private startMessage(message: string): void {
+  private startMessage(message: string, speed = this.deps.textSpeed): void {
     const tutorial = this.setup.kind === 'tutorial';
-    this.printer = new TextPrinter(toPrintOps(message), { speed: this.deps.textSpeed, canSpeedUp: true, speedUpOnTouch: !tutorial, autoScroll: { skip: !tutorial }, callback: (cue) => this.textCue(cue) });
-    this.message = { text: this.printer.text(), done: false };
+    this.printer = new TextPrinter(toPrintOps(message), { speed, canSpeedUp: true, speedUpOnTouch: !tutorial, autoScroll: { skip: !tutorial }, callback: (cue) => this.textCue(cue) });
+    this.message = { text: this.printer.text(), done: this.printer.done };
   }
 
   /**
@@ -3220,33 +3281,25 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     return this.input.touch !== null && !this.touchedBefore;
   }
 
-  private *finishMessage(): Tick {
-    while (!this.printer!.done) {
-      this.printStep();
-      yield;
-    }
-    yield* this.hold();
-  }
-
-  /** The wait after a message: a shortened WaitButtonABTime (see MESSAGE_HOLD). */
-  hold(): Tick {
-    return this.waitButtonAB(MESSAGE_HOLD);
+  /**
+   * The wait after a message (decomp BtlCmd_WaitButtonABTime): `frames` ticks; outside link battles a fresh A, B, X or Y
+   * press or a tap on the touch screen ends it, read from its first tick on (the caller has yielded since the message ended).
+   */
+  *hold(frames = MESSAGE_HOLD): Tick {
+    for (let t = 0; t < frames && !this.buttonPressed(); t++) yield;
   }
 
   *print(message: string): Tick {
     this.startMessage(message);
+    yield* this.printed();
+  }
+
+  /** Until the message is printed. */
+  private *printed(): Tick {
     while (!this.printer!.done) {
       this.printStep();
       yield;
     }
-  }
-
-  /**
-   * Decomp BtlCmd_WaitButtonABTime: `frames` ticks; outside link battles a fresh A, B, X or Y press or a tap on
-   * the touch screen ends it, read from its first tick on (the caller has yielded since the message ended).
-   */
-  private *waitButtonAB(frames: number): Tick {
-    for (let t = 0; t < frames && !this.buttonPressed(); t++) yield;
   }
 
   private buttonPressed(): boolean {
@@ -3255,9 +3308,9 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   }
 
   /** Prints the message and holds it. */
-  *say(message: string): Tick {
-    this.startMessage(message);
-    yield* this.finishMessage();
+  *say(message: string, frames = MESSAGE_HOLD): Tick {
+    yield* this.print(message);
+    yield* this.hold(frames);
   }
 
   // ---------- prompt input (d-pad cursor; touch and replays use `choose`) ----------
@@ -3476,7 +3529,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const encore = this.safari ? null : this.encoreSlot(this.actor);
     return {
       kind: 'command',
-      cursor: 0,
+      cursor: this.commandCursor.get(this.actor) ?? 0,
       enabled: [true, all && !this.frontier, all, all],
       moves: this.safari ? [] : this.moveViews(this.acting.mon, this.acting),
       actor: this.actor,

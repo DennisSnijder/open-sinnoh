@@ -84,7 +84,7 @@ export interface CatchingHost extends BattleHost {
   /** The enemy battlers. */
   foes(): Side[];
   /** Out of the ball: grows, cries and moves. */
-  comeOut(sides: Side[], each: () => void, ball: Id): Tick;
+  comeOut(sides: Side[], how: { each: () => void; ball: Id }): Tick;
   /** The battlers, healthboxes, trainers and the message leave the scene. */
   clearScene(): void;
   /** Sim → party: HP, status, PP, the held item. */
@@ -125,7 +125,7 @@ export class Catching {
     // The wild Pokémon left standing: the first enemy, else the second (decomp BattleScript_CatchMonTask).
     this.side = this.host.foes().find((f) => this.host.activeSim(this.host.teams[f.id]!).hp > 0) ?? null;
     if (!this.side) throw new Error('battle: a ball thrown with no wild Pokémon standing');
-    yield* this.say(this.text.get('PlayerUsedOneItem', [this.host.deps.player.name, rec.name]));
+    yield* this.host.print(this.text.get('PlayerUsedOneItem', [this.host.deps.player.name, rec.name]));
     const shakes = yield* this.ballThrow(rec, () => this.catchShakes(rec));
     if (shakes === CAUGHT) yield* this.caughtMon(rec);
     else yield* this.say(this.text.get(BROKE_FREE[shakes]!));
@@ -208,7 +208,7 @@ export class Catching {
       if (++open <= 8) ball(at.x, restY, 1, open);
       else this.ball = null;
     };
-    yield* this.host.comeOut([target], show, rec.id);
+    yield* this.host.comeOut([target], { each: show, ball: rec.id });
     return shakes;
   }
 
@@ -226,7 +226,7 @@ export class Catching {
    * (BattleController_UseBagItem removes balls only outside trainer battles); the turn is spent.
    */
   *blockedBall(rec: Item): Tick {
-    yield* this.say(this.text.get('PlayerUsedOneItem', [this.host.deps.player.name, rec.name]));
+    yield* this.host.print(this.text.get('PlayerUsedOneItem', [this.host.deps.player.name, rec.name]));
     this.host.engineSe(SE.throw);
     for (let t = 1; t <= BALL_FLIGHT; t++) {
       this.ball = ballInFlight(rec.id, t);

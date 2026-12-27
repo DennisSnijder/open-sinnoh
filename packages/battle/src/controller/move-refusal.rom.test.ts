@@ -62,15 +62,16 @@ describe.skipIf(!ROM)('the move list refuses a move that cannot be used now (OPE
     for (const slot of me.moveSlots) slot.disabled = false;
     b.sim.runEvent('DisableMove', me);
   };
-  /** Picks `slot` in the move list (the card): the list closes, the message prints, the list comes back on it. */
+  const lucario = () => name('species', 'SPECIES_LUCARIO');
+  const asks = () => page('WhatWillPokemonDo', [lucario()], false);
+  /** Picks `slot` in the move list (the card): the list closes, the message prints, the list comes back on it over the commands' line. */
   const refused = (b: Harness, slot: number, expected: string[]) => {
     b.choose({ kind: 'fight' });
     b.choose({ kind: 'move', slot });
     expect(b.view().prompt).toBeNull();
-    expect(untilPrompt(b)).toEqual(expected);
+    expect(untilPrompt(b)).toEqual([...expected, ...asks()]);
     expect(b.view().prompt).toMatchObject({ kind: 'fight', cursor: slot });
   };
-  const lucario = () => name('species', 'SPECIES_LUCARIO');
   const move = (i: number) => name('moves', `MOVE_${MOVES[i]}`);
 
   it('a Choice item: "The Choice Band allows the use of only Swords Dance!", then the locked move is taken', () => {
@@ -81,7 +82,7 @@ describe.skipIf(!ROM)('the move list refuses a move that cannot be used now (OPE
     const press = (button: InputFrame['pressed'][number]) => b.step({ held: [button], pressed: [button], touch: null });
     press('a');
     expect(b.view().prompt).toBeNull();
-    expect(untilPrompt(b)).toEqual(page('TheItemAllowsTheUseOfOnlyMove', [name('items', 'ITEM_CHOICE_BAND'), move(0)], false));
+    expect(untilPrompt(b)).toEqual([...page('TheItemAllowsTheUseOfOnlyMove', [name('items', 'ITEM_CHOICE_BAND'), move(0)], false), ...asks()]);
     press('up');
     press('left');
     expect(b.view().prompt).toMatchObject({ kind: 'fight', cursor: 0 });

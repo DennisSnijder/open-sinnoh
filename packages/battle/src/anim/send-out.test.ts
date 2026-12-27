@@ -125,7 +125,7 @@ describe('the send-out effect in a battle (fixture pack)', () => {
   const f = (n: string) => `fixture:${n}` as Id;
   const IDLE: InputFrame = { held: [], pressed: [], touch: null };
 
-  /** A wild battle to its first command prompt: the ticks, the messages and the frames with send-out particles. */
+  /** A wild battle to its first command prompt: the messages, the frames with send-out particles and the last tick with some. */
   function intro(capsule: Pokemon['capsule']) {
     const lead = createPokemon(dex, { species: f('SPECIES_MOSSLET'), level: 8, pid: 0x1234, ivs: 15, otId: 77, otName: 'Ash', otGender: 'male', ball: f('ITEM_CAPTURE_ORB') });
     if (capsule) lead.capsule = capsule;
@@ -148,12 +148,16 @@ describe('the send-out effect in a battle (fixture pack)', () => {
     });
     const messages: string[] = [];
     let particles = 0;
+    let end = 0;
     for (let tick = 0; tick < 5000; tick++) {
       b.step(IDLE);
       const v = b.view();
-      if (v.sendOut?.length) particles++;
+      if (v.sendOut?.length) {
+        particles++;
+        end = tick;
+      }
       if (v.message?.done && messages.at(-1) !== v.message.text) messages.push(v.message.text);
-      if (v.prompt) return { tick, messages, particles, se };
+      if (v.prompt) return { end, tick, messages, particles, se };
     }
     throw new Error('no prompt');
   }
@@ -167,8 +171,10 @@ describe('the send-out effect in a battle (fixture pack)', () => {
     expect(sealed.particles).toBeGreaterThan(plain.particles);
     expect(sealed.messages).toEqual(plain.messages);
     // The last seal starts 20 frames after the burst would.
-    expect(sealed.tick - plain.tick).toBe(20);
+    expect(sealed.end - plain.end).toBe(20);
+    // They outlast the healthbox, and the commands wait for them.
+    expect(sealed.tick).toBeGreaterThan(plain.tick);
     const empty = intro({ id: 1, seals: [] });
-    expect(empty.tick).toBeLessThan(plain.tick);
+    expect(empty.particles).toBe(0);
   });
 });

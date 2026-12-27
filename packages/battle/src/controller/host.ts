@@ -44,12 +44,12 @@ export interface BattleHost {
   /** Set when the battle is over. */
   outcome: BattleOutcome | null;
   activeSim(team: Team): SimMon;
-  /** Prints the message and holds it. */
-  say(message: string): Tick;
+  /** Prints the message and holds it, `frames` ticks if not the usual ones. */
+  say(message: string, frames?: number): Tick;
   /** Prints the message; the next thing follows it at once. */
   print(message: string): Tick;
-  /** The wait after a message. */
-  hold(): Tick;
+  /** The wait after a message, or another the scripts let a button end. */
+  hold(frames?: number): Tick;
   /** One of the battle's own sounds (`SE`), from a battler's side. */
   engineSe(n: number, side?: Side): void;
   /** The victory music, once. */
