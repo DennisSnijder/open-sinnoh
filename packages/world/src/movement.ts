@@ -1,4 +1,4 @@
-import type { Facing } from '@opensinnoh/contracts';
+import type { Facing, InputFrame } from '@opensinnoh/contracts';
 import { DW_JUMP, DW_STEPS } from './distortion/actions.ts';
 
 /**
@@ -41,6 +41,26 @@ export const REVEAL_TICKS = 8;
 export const DIRS: Record<string, Facing> = { north: 'up', south: 'down', west: 'left', east: 'right' };
 export const DELTA: Record<Facing, readonly [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 export const OPPOSITE: Record<Facing, Facing> = { up: 'down', down: 'up', left: 'right', right: 'left' };
+
+/** Pressed within one tick, the later of these counts (decomp Movement_FaceUpDownFromInput before Movement_FaceLeftRightFromInput). */
+const DIR_ORDER: readonly Facing[] = ['right', 'left', 'down', 'up'];
+
+/**
+ * Which way the d-pad points: of the directions held, the one pressed last. The DS does so for two axes, with the faces
+ * remembered at a step's start (decomp PlayerAvatar_CalcFaceDirectionInternal, PlayerAvatar_StartMoveInit); a keyboard
+ * can hold opposite ways too. Not saved, as the avatar's speed: a loaded game starts from what is held then.
+ */
+export class HeldDirs {
+  /** Held, the one pressed last at the end. */
+  private order: readonly Facing[] = [];
+
+  /** The direction of this tick's frame, or null (a tick may ask twice). */
+  read(input: InputFrame): Facing | null {
+    const kept = this.order.filter((d) => input.held.includes(d) && !input.pressed.includes(d));
+    this.order = [...kept, ...DIR_ORDER.filter((d) => input.held.includes(d) && !kept.includes(d))];
+    return this.order.at(-1) ?? null;
+  }
+}
 
 /** WALK_<speed>: slower 0.5 u/frame (32), slow 1 (16), normal 2 (8), fast 4 (4), faster 8 (2), fastest 16 (1). */
 const WALK_TICKS: Record<string, number> = { slower: 32, slow: 16, normal: 8, fast: 4, faster: 2, fastest: 1 };
