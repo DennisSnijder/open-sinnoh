@@ -18,7 +18,7 @@ import { focusKey, focusTarget, isolatePrompt, menuKey, promptIn, restoreMenuFoc
 import { widenRowHits } from './hits.ts';
 import { icon, showToast, snapPixels, PIXEL_SELECTOR, type IconName } from '@opensinnoh/ui';
 import { PixelFont } from './pixel-font.ts';
-import { readMenuStyle } from '../menu-style.ts';
+import { readMenuStyle, type MenuStyle } from '../menu-style.ts';
 import { partyListInput } from './modern-party.ts';
 import { moveSummaryPicture } from './front-picture.ts';
 import { summaryDrawn } from './modern-summary.ts';
@@ -169,8 +169,10 @@ export function mountUi(deps: UiDeps): InGameUi {
   /** The part of the view menu screens use (Layout.room): the view less the landscape controls' columns and the portrait HUD row. */
   let roomInsets = { top: 0, right: 0, bottom: 0, left: 0 };
 
-  /** The MENUS setting; replays keep the original drawing. */
-  const modern = () => !deps.replay && readMenuStyle() === 'modern';
+  /** The MENUS setting; replays keep the original drawing, unless a dev or test build asks for the modern one (`pnpm film --menus modern`). */
+  let replayMenus: MenuStyle = 'original';
+  if (import.meta.env.DEV) (window as { openSinnohMenus?: (style: MenuStyle) => void }).openSinnohMenus = (style) => (replayMenus = style);
+  const modern = () => (deps.replay ? replayMenus : readMenuStyle()) === 'modern';
   const stringsCache = new WeakMap<Game, UiStrings>();
   const fontCache = new WeakMap<LoadedFont, PixelFont>();
   const strings = () => {

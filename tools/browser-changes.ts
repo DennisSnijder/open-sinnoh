@@ -6,6 +6,8 @@ const FOLDERS: readonly [string, readonly string[]][] = [
   ['packages/app/src/debug/', ['debug.spec.ts']],
   // The landing page is its own build; the app never imports site/.
   ['site/', ['site.spec.ts']],
+  // `pnpm film`: no other spec imports it.
+  ['tools/film/', ['film.spec.ts']],
 ];
 
 export interface BrowserSelection {

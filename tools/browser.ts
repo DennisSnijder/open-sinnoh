@@ -6,7 +6,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { chromium, type Browser } from '@playwright/test';
+import { chromium, type Browser, type LaunchOptions } from '@playwright/test';
 
 const CANDIDATES = [
   'chrome-headless-shell-mac-arm64/chrome-headless-shell',
@@ -43,8 +43,8 @@ export function browserExecutable(): string {
   throw new Error('no installed Chromium found: set OPENSINNOH_BROWSER_EXECUTABLE or PLAYWRIGHT_BROWSERS_PATH (opensinnoh does not download browsers)');
 }
 
-export async function launchReplayBrowser(): Promise<{ browser: Browser; close(): Promise<void> }> {
-  const server = await chromium.launchServer({ executablePath: browserExecutable(), headless: true, host: '127.0.0.1', port: 0 });
+export async function launchReplayBrowser(options: Pick<LaunchOptions, 'args' | 'handleSIGINT' | 'handleSIGTERM'> = {}): Promise<{ browser: Browser; close(): Promise<void> }> {
+  const server = await chromium.launchServer({ executablePath: browserExecutable(), headless: true, host: '127.0.0.1', port: 0, ...options });
   let browser: Browser;
   try {
     browser = await chromium.connect(server.wsEndpoint());

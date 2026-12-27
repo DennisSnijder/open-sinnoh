@@ -92,6 +92,31 @@ The grammar is documented at the top of `packages/core/src/replay.ts`. Ticks are
 - `battle auto` picks the highest-damage legal move. Story replays use it for grinding, and explicit moves elsewhere.
 - The dev build's replay recorder writes replay lines from play.
 
+## Filming a moment
+
+`pnpm film <replay>` plays a replay, takes a picture on every game tick between two marks and lays them side by side, to
+judge a transition or find a frame that flashes. It needs no running app and writes to `test-artifacts/film/<replay>`
+(gitignored: with the ROM the pictures show its content).
+
+The marks are two ordinary lines in the replay, `+0 screenshot film-start` and `+0 screenshot film-end`. Setup lines (`party`,
+`warp`) get to most places at once; `--from cp4` starts at a story checkpoint instead. A replay inside a pack's folder plays that
+pack and needs no ROM, any other needs `OPENSINNOH_NDS_ROM`.
+
+```sh
+pnpm film packs/fixture/replays/film-door.replay                          # no ROM: a door in the fixture pack
+pnpm film tools/film/replays/menu.replay --view desktop --view phone      # the start menu and the bag, on two screens
+pnpm film tools/film/replays/wild-battle.replay --video --compare main    # against main, and as an mp4
+```
+
+- Each view gets `frames/`, `sheet.png` (identical frames in a row are one, with a count) and `film.json`. The summary printed
+  names page and console errors, and single frames that are unlike both neighbours or fully black or white. A door's one
+  black tick is named too: the list says where to look, not what is wrong.
+- The film steps the page's clock itself and waits for what a tick loads, so a slow computer gives the same frames, and
+  filming twice gives identical files. Frames of two computers, or of two GL backends, are not comparable.
+- `--compare <ref>` films the same replay on that commit in a temporary worktree and marks the frames that differ. It pairs
+  them by their number from the first mark. Commits from before 23 December 2026 lack the replay runner it needs.
+- `pnpm film --help` lists the other options: tablet and sideways views, `--look`, `--menus`, `--shot`, `--port`, `--out`.
+
 ## Story checkpoints
 
 `tests/rom-replays/cp*.replay` chain from a new game. Each checkpoint replay starts with `from <previous>`.
