@@ -12,16 +12,17 @@
  * - `POST /commit`: the same, and when it passes the body is appended to the replay file; the checkpoint
  *   moves to the end when the game can save there.
  * - `POST /to?x=…&z=…`: walk lines from the checkpoint's end (path.ts), not played.
+ * Only this machine's command line is answered (local-server.ts): `/js` runs what it is sent.
  * A draft tool: run the finished replay with the checkpoint tests (a load can differ from a played-through
  * state: wanderers and timers restart).
  */
 import { appendFileSync } from 'node:fs';
-import { createServer } from 'node:http';
 import { basename } from 'node:path';
 import type { BattleLogEntry, EvolutionMode, GameState, Matrix, WildBattleMode } from '@opensinnoh/contracts';
 import { parseReplay } from '@opensinnoh/core';
 import { gameDriver, runReplay, type Game, type ReplayDriver } from '@opensinnoh/game';
 import { MapGrid } from '../../packages/world/src/tiles.ts';
+import { localServer } from './local-server.ts';
 import { walkLines } from './path.ts';
 import { prepareRomCache } from '../../tests/rom.ts';
 import { anchoredDriver, anchoredText, chainAnchor, readReplay, REPLAYS, storyGame } from '../../tests/integration/checkpoints-anchors.ts';
@@ -168,7 +169,7 @@ function moveCheckpoint(lines: string): string {
   console.log(report());
 }
 
-createServer((req, res) => {
+localServer(port, (req, res) => {
   let body = '';
   req.on('data', (c) => (body += c));
   req.on('end', () => {
@@ -198,4 +199,4 @@ createServer((req, res) => {
       }
     })();
   });
-}).listen(port, () => console.log(`session on http://localhost:${port}`));
+}, () => console.log(`session on http://localhost:${port}`));
