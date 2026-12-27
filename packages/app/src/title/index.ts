@@ -18,6 +18,7 @@ import { stepClock } from '../loop.ts';
 import { PixelFont } from '../ui/pixel-font.ts';
 import type { AppSettings } from '../ui/settings.ts';
 import { titleLayout, wordmarkScale } from './layout.ts';
+import { startsTitle } from './any-key.ts';
 import { MainMenu, type ContinueInfo, type MenuChoice } from './menu.ts';
 import { newGameFlow, setupFlow, TitleFlow, type FlowDeps } from './new-game-flow.ts';
 import { OptionsFlow } from './options-flow.ts';
@@ -239,6 +240,12 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
       tapped = true;
     }
   });
+  const anyKey = (e: KeyboardEvent) => {
+    if (phase !== 'title' || !startsTitle(e) || (e.target instanceof Element && e.target.closest('input, textarea, select, dialog'))) return;
+    e.preventDefault();
+    tapped = true;
+  };
+  addEventListener('keydown', anyKey);
 
   // The DS screens before a game exists: the scene's scale on the naming sheet (title.css --dot), the input.
   const scale = () => (width() >= 900 && height() >= 700 ? 3 : 2);
@@ -439,6 +446,7 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
   };
   document.addEventListener('visibilitychange', resumed);
   await done;
+  removeEventListener('keydown', anyKey);
   document.removeEventListener('visibilitychange', resumed);
   resized.disconnect();
   scene3d?.dispose();
