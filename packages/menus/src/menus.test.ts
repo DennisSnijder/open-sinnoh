@@ -146,7 +146,7 @@ describe('mart app (headless model)', () => {
         for (let i = 0; i < n; i++) app.step({ held: [], pressed: [], touch: null });
       };
       tap(app, 'menu:0');
-      expect(view(app)).toMatchObject({ rows: [], message: null });
+      expect(view(app)).toMatchObject({ menu: [], rows: [], message: null });
       tap(app, 'row:0');
       idle(facing === 'left' ? 8 : 10);
       expect(view(app).rows).toEqual([]);
