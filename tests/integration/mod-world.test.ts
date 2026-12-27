@@ -149,7 +149,7 @@ describe('the checks', () => {
     const game = loadGamePacks([base, skyMod(edit)]);
     return checkReferences(game).filter((d) => d.severity === 'error').map((d) => `${d.location}: ${d.message}`);
   };
-  const hints = (edit: (mod: PackData) => void) => modHints({} as never, loadGamePacks([base, skyMod(edit)]).registries).filter((d) => d.location.startsWith('matrices')).map((d) => `${d.location}: ${d.message}`);
+  const hints = (edit: (mod: PackData) => void) => modHints({} as never, loadGamePacks([base, skyMod(edit)])).filter((d) => d.location.startsWith('matrices')).map((d) => `${d.location}: ${d.message}`);
   const weathers = (mod: PackData) => mod.registries.weathers as unknown as { id: Id; schedule: { until: number; weather: Id }[]; light?: Id }[];
 
   it('a weather by the clock names plain weathers, ends at midnight and has nothing else of its own', () => {

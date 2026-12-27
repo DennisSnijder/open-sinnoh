@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { parseIR } from '@opensinnoh/core';
+import { parseIR, printIR } from '@opensinnoh/core';
 import { compileScripts, GENERATED_HEADER, writeScripts } from './build-command.ts';
 import { main } from './index.ts';
 import { openSinnohPacksPlugin } from './plugin.ts';
@@ -86,6 +86,11 @@ describe('opensinnoh build', () => {
     writeFileSync(file, good);
     await onChange(file);
     expect(logs).toEqual([`opensinnoh: rebuilt ${join(dir, 'scripts.ir')} (1 labels)`, changed]);
+  });
+
+  it.each(['demo-mod', 'platinum-demo', 'aurora-isle', 'fogbound-valley', 'johto'])('the scripts.ir of packs/%s is what its scripts/*.ts build', async (pack) => {
+    const dir = join(ROOT, 'packs', pack);
+    expect(readFileSync(join(dir, 'scripts.ir'), 'utf8')).toBe(GENERATED_HEADER + printIR(await compileScripts(dir)));
   });
 
   it('builds a Pokétch app to the .js beside it (types stripped), and refuses one that imports at run time', async () => {
