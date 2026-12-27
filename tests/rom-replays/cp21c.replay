@@ -3,6 +3,7 @@ from cp21b.replay
 # CP21c (docs/research/story-cp20-24.md §CP21): the dex sweep, part 3. From Veilstone
 # back down Route 214 to Valor Lakefront; Route 222's fishermen and Beauty Nicola; Sunyshore, Route 223's swimmers
 # and Victory Road's trainers. Wild Pokémon are fought by the auto policy (seen, and out of the way).
+# A step waits up to 3000 ticks: a wild battle on it is fought first.
 +0 wild auto
 +0 evolve auto
 until idle
@@ -533,207 +534,207 @@ until position 15 78 6000
 until idle
 # Victory Road 1F: west and north (Ace Trainer Mariah looks south), Rock Climb, the stairs to 2F (a search over the engine's steps)
 +0 press up
-until state player.z 77 400
+until state player.z 77 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 76 400
+until state player.z 76 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 75 400
+until state player.z 75 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 74 400
+until state player.z 74 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 73 400
+until state player.z 73 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 72 400
+until state player.z 72 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 71 400
+until state player.z 71 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 70 400
+until state player.z 70 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 69 400
+until state player.z 69 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 68 400
+until state player.z 68 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 67 400
+until state player.z 67 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 66 400
+until state player.z 66 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 65 400
+until state player.z 65 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 64 400
+until state player.z 64 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 63 400
+until state player.z 63 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 62 400
+until state player.z 62 3000
 +0 release up
 until idle 6000
 +0 press right
-until state player.x 16 400
+until state player.x 16 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 17 400
+until state player.x 17 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 18 400
+until state player.x 18 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 19 400
+until state player.x 19 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 20 400
+until state player.x 20 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 21 400
+until state player.x 21 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 22 400
+until state player.x 22 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 23 400
+until state player.x 23 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 24 400
+until state player.x 24 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 25 400
+until state player.x 25 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 26 400
+until state player.x 26 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 27 400
+until state player.x 27 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 28 400
+until state player.x 28 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 29 400
+until state player.x 29 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 30 400
+until state player.x 30 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 31 400
-+0 release right
-until idle 6000
-+0 press up
-until state player.z 61 400
-+0 release up
-until idle 6000
-+0 press right
-until state player.x 32 400
-+0 release right
-until idle 6000
-+0 press right
-until state player.x 33 400
+until state player.x 31 3000
 +0 release right
 until idle 6000
 +0 press up
-until state player.z 60 400
-+0 release up
-until idle 6000
-+0 press up
-until state player.z 59 400
-+0 release up
-until idle 6000
-+0 press up
-until state player.z 58 400
-+0 release up
-until idle 6000
-+0 press up
-until state player.z 57 400
-+0 release up
-until idle 6000
-+0 press up
-until state player.z 56 400
-+0 release up
-until idle 6000
-+0 press up
-until state player.z 55 400
-+0 release up
-until idle 6000
-+0 press up
-until state player.z 54 400
-+0 release up
-until idle 6000
-+0 press up
-until state player.z 53 400
-+0 release up
-until idle 6000
-+0 press up
-until state player.z 52 400
-+0 release up
-until idle 6000
-+0 press up
-until state player.z 51 400
-+0 release up
-until idle 6000
-+0 press up
-until state player.z 50 400
-+0 release up
-until idle 6000
-+0 press up
-until state player.z 49 400
-+0 release up
-until idle 6000
-+0 press up
-until state player.z 48 400
+until state player.z 61 3000
 +0 release up
 until idle 6000
 +0 press right
-until state player.x 34 400
+until state player.x 32 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 35 400
+until state player.x 33 3000
++0 release right
+until idle 6000
++0 press up
+until state player.z 60 3000
++0 release up
+until idle 6000
++0 press up
+until state player.z 59 3000
++0 release up
+until idle 6000
++0 press up
+until state player.z 58 3000
++0 release up
+until idle 6000
++0 press up
+until state player.z 57 3000
++0 release up
+until idle 6000
++0 press up
+until state player.z 56 3000
++0 release up
+until idle 6000
++0 press up
+until state player.z 55 3000
++0 release up
+until idle 6000
++0 press up
+until state player.z 54 3000
++0 release up
+until idle 6000
++0 press up
+until state player.z 53 3000
++0 release up
+until idle 6000
++0 press up
+until state player.z 52 3000
++0 release up
+until idle 6000
++0 press up
+until state player.z 51 3000
++0 release up
+until idle 6000
++0 press up
+until state player.z 50 3000
++0 release up
+until idle 6000
++0 press up
+until state player.z 49 3000
++0 release up
+until idle 6000
++0 press up
+until state player.z 48 3000
++0 release up
+until idle 6000
++0 press right
+until state player.x 34 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 36 400
+until state player.x 35 3000
++0 release right
+until idle 6000
++0 press right
+until state player.x 36 3000
 +0 release right
 until idle 6000
 +1 press down
@@ -743,248 +744,248 @@ until idle
 advance text 6000
 until idle 6000
 +0 press down
-until state player.z 54 400
+until state player.z 54 3000
 +0 release down
 until idle 6000
 +0 press left
-until state player.x 35 400
+until state player.x 35 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 34 400
+until state player.x 34 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 33 400
+until state player.x 33 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 32 400
+until state player.x 32 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 31 400
+until state player.x 31 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 30 400
+until state player.x 30 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 29 400
+until state player.x 29 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 28 400
+until state player.x 28 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 27 400
+until state player.x 27 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 26 400
+until state player.x 26 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 25 400
+until state player.x 25 3000
 +0 release left
 until idle 6000
 +0 press down
-until state player.z 55 400
+until state player.z 55 3000
 +0 release down
 until idle 6000
 +0 press down
-until state player.z 56 400
+until state player.z 56 3000
 +0 release down
 until idle 6000
 +0 press left
-until state player.x 24 400
+until state player.x 24 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 23 400
+until state player.x 23 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 22 400
+until state player.x 22 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 21 400
+until state player.x 21 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 20 400
+until state player.x 20 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 19 400
+until state player.x 19 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 18 400
+until state player.x 18 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 17 400
+until state player.x 17 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 16 400
+until state player.x 16 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 15 400
+until state player.x 15 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 14 400
+until state player.x 14 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 13 400
-+0 release left
-until idle 6000
-+0 press up
-until state player.z 55 400
-+0 release up
-until idle 6000
-+0 press up
-until state player.z 54 400
-+0 release up
-until idle 6000
-+0 press up
-until state player.z 53 400
-+0 release up
-until idle 6000
-+0 press up
-until state player.z 52 400
-+0 release up
-until idle 6000
-+0 press up
-until state player.z 51 400
-+0 release up
-until idle 6000
-+0 press up
-until state player.z 50 400
-+0 release up
-until idle 6000
-+0 press up
-until state player.z 49 400
-+0 release up
-until idle 6000
-+0 press up
-until state player.z 48 400
-+0 release up
-until idle 6000
-+0 press up
-until state player.z 47 400
-+0 release up
-until idle 6000
-+0 press up
-until state player.z 46 400
-+0 release up
-until idle 6000
-+0 press up
-until state player.z 45 400
-+0 release up
-until idle 6000
-+0 press up
-until state player.z 44 400
-+0 release up
-until idle 6000
-+0 press up
-until state player.z 43 400
-+0 release up
-until idle 6000
-+0 press left
-until state player.x 12 400
-+0 release left
-until idle 6000
-+0 press left
-until state player.x 11 400
-+0 release left
-until idle 6000
-+0 press left
-until state player.x 10 400
-+0 release left
-+0 press left
-until state player.x 9 400
+until state player.x 13 3000
 +0 release left
 until idle 6000
 +0 press up
-until state player.z 42 400
+until state player.z 55 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 41 400
+until state player.z 54 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 40 400
+until state player.z 53 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 39 400
+until state player.z 52 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 38 400
+until state player.z 51 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 37 400
+until state player.z 50 3000
++0 release up
+until idle 6000
++0 press up
+until state player.z 49 3000
++0 release up
+until idle 6000
++0 press up
+until state player.z 48 3000
++0 release up
+until idle 6000
++0 press up
+until state player.z 47 3000
++0 release up
+until idle 6000
++0 press up
+until state player.z 46 3000
++0 release up
+until idle 6000
++0 press up
+until state player.z 45 3000
++0 release up
+until idle 6000
++0 press up
+until state player.z 44 3000
++0 release up
+until idle 6000
++0 press up
+until state player.z 43 3000
 +0 release up
 until idle 6000
 +0 press left
-until state player.x 8 400
+until state player.x 12 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 7 400
+until state player.x 11 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 6 400
+until state player.x 10 3000
++0 release left
++0 press left
+until state player.x 9 3000
++0 release left
+until idle 6000
++0 press up
+until state player.z 42 3000
++0 release up
+until idle 6000
++0 press up
+until state player.z 41 3000
++0 release up
+until idle 6000
++0 press up
+until state player.z 40 3000
++0 release up
+until idle 6000
++0 press up
+until state player.z 39 3000
++0 release up
+until idle 6000
++0 press up
+until state player.z 38 3000
++0 release up
+until idle 6000
++0 press up
+until state player.z 37 3000
++0 release up
+until idle 6000
++0 press left
+until state player.x 8 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 5 400
+until state player.x 7 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 4 400
+until state player.x 6 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 3 400
+until state player.x 5 3000
++0 release left
+until idle 6000
++0 press left
+until state player.x 4 3000
++0 release left
+until idle 6000
++0 press left
+until state player.x 3 3000
 +0 release left
 until idle 6000
 +8 release select
 # 2F: smash the rocks south of the stairs, Strength on the boulders by Veteran Clayton's room, west to (6, 31)
 +0 press down
-until state player.z 17 400
+until state player.z 17 3000
 +0 release down
 until idle 6000
 +0 press left
-until state player.x 19 400
+until state player.x 19 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 18 400
+until state player.x 18 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 17 400
+until state player.x 17 3000
 +0 release left
 until idle 6000
 +0 press down
-until state player.z 18 400
+until state player.z 18 3000
 +0 release down
 until idle 6000
 +0 press left
-until state player.x 16 400
+until state player.x 16 3000
 +0 release left
 until idle 6000
 +1 press down
@@ -999,43 +1000,43 @@ until yesno 600
 advance text 6000
 until idle 6000
 +0 press down
-until state player.z 19 400
+until state player.z 19 3000
 +0 release down
 until idle 6000
 +0 press down
-until state player.z 20 400
+until state player.z 20 3000
 +0 release down
 until idle 6000
 +0 press down
-until state player.z 21 400
+until state player.z 21 3000
 +0 release down
 until idle 6000
 +0 press right
-until state player.x 17 400
+until state player.x 17 3000
 +0 release right
 until idle 6000
 +0 press down
-until state player.z 22 400
+until state player.z 22 3000
 +0 release down
 until idle 6000
 +0 press down
-until state player.z 23 400
+until state player.z 23 3000
 +0 release down
 until idle 6000
 +0 press down
-until state player.z 24 400
+until state player.z 24 3000
 +0 release down
 until idle 6000
 +0 press down
-until state player.z 25 400
+until state player.z 25 3000
 +0 release down
 until idle 6000
 +0 press down
-until state player.z 26 400
+until state player.z 26 3000
 +0 release down
 until idle 6000
 +0 press down
-until state player.z 27 400
+until state player.z 27 3000
 +0 release down
 until idle 6000
 +1 press down
@@ -1045,75 +1046,75 @@ until idle
 advance text 6000
 until idle 6000
 +0 press down
-until state objects[localId=16].z 29 400
+until state objects[localId=16].z 29 3000
 +0 release down
 until idle 6000
 +0 press down
-until state player.z 28 400
+until state player.z 28 3000
 +0 release down
 until idle 6000
 +0 press left
-until state objects[localId=15].x 15 400
+until state objects[localId=15].x 15 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 16 400
+until state player.x 16 3000
 +0 release left
 until idle 6000
 +0 press down
-until state objects[localId=17].z 30 400
+until state objects[localId=17].z 30 3000
 +0 release down
 until idle 6000
 +0 press down
-until state player.z 29 400
+until state player.z 29 3000
 +0 release down
 until idle 6000
 +0 press left
-until state player.x 15 400
+until state player.x 15 3000
 +0 release left
 until idle 6000
 +0 press down
-until state player.z 30 400
+until state player.z 30 3000
 +0 release down
 until idle 6000
 +0 press down
-until state player.z 31 400
+until state player.z 31 3000
 +0 release down
 until idle 6000
 +0 press left
-until state player.x 14 400
+until state player.x 14 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 13 400
+until state player.x 13 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 12 400
+until state player.x 12 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 11 400
+until state player.x 11 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 10 400
+until state player.x 10 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 9 400
+until state player.x 9 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 8 400
+until state player.x 8 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 7 400
+until state player.x 7 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 6 400
+until state player.x 6 3000
 +0 release left
 until idle 6000
 +8 release select
@@ -1181,34 +1182,34 @@ until app none 300
 until idle
 # south past Ace Trainer Omar: a boulder pushed, the rocks smashed, down x 9
 +0 press left
-until state player.x 5 400
+until state player.x 5 3000
 +0 release left
 +0 press down
-until state objects[localId=19].z 33 400
+until state objects[localId=19].z 33 3000
 +0 release down
 until idle 6000
 +0 press down
-until state player.z 32 400
+until state player.z 32 3000
 +0 release down
 until idle 6000
 +0 press left
-until state player.x 4 400
+until state player.x 4 3000
 +0 release left
 until idle 6000
 +0 press left
-until state player.x 3 400
+until state player.x 3 3000
 +0 release left
 until idle 6000
 +0 press down
-until state player.z 33 400
+until state player.z 33 3000
 +0 release down
 until idle 6000
 +0 press down
-until state player.z 34 400
+until state player.z 34 3000
 +0 release down
 until idle 6000
 +0 press right
-until state player.x 4 400
+until state player.x 4 3000
 +0 release right
 until idle 6000
 +1 press right
@@ -1223,39 +1224,39 @@ until yesno 600
 advance text 6000
 until idle 6000
 +0 press right
-until state player.x 5 400
+until state player.x 5 3000
 +0 release right
 until idle 6000
 +0 press up
-until state objects[localId=19].z 32 400
+until state objects[localId=19].z 32 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 33 400
+until state player.z 33 3000
 +0 release up
 until idle 6000
 +0 press right
-until state player.x 6 400
+until state player.x 6 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 7 400
+until state player.x 7 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 8 400
+until state player.x 8 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 9 400
+until state player.x 9 3000
 +0 release right
 until idle 6000
 +0 press down
-until state player.z 34 400
+until state player.z 34 3000
 +0 release down
 until idle 6000
 +0 press down
-until state player.z 35 400
+until state player.z 35 3000
 +0 release down
 until idle 6000
 +1 press down
@@ -1270,139 +1271,139 @@ until yesno 600
 advance text 6000
 until idle 6000
 +0 press down
-until state player.z 36 400
+until state player.z 36 3000
 +0 release down
 until idle 6000
 +0 press down
-until state player.z 37 400
+until state player.z 37 3000
 +0 release down
 until idle 6000
 +8 release select
 # east past Ace Trainer Sydney and Veteran Clayton, a boulder pushed, the stairs down to 1F
 +0 press right
-until state player.x 10 400
+until state player.x 10 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 11 400
+until state player.x 11 3000
 +0 release right
 +0 press up
-until state player.z 36 400
+until state player.z 36 3000
 +0 release up
 until idle 6000
 +0 press right
-until state player.x 12 400
+until state player.x 12 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 13 400
+until state player.x 13 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 14 400
+until state player.x 14 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 15 400
+until state player.x 15 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 16 400
+until state player.x 16 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 17 400
+until state player.x 17 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 18 400
+until state player.x 18 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 19 400
+until state player.x 19 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 20 400
+until state player.x 20 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 21 400
+until state player.x 21 3000
 +0 release right
 until idle 6000
 +0 press down
-until state player.z 37 400
+until state player.z 37 3000
 +0 release down
 until idle 6000
 +0 press right
-until state player.x 22 400
+until state player.x 22 3000
 +0 release right
 until idle 6000
 +0 press right
-until state objects[localId=21].x 24 400
+until state objects[localId=21].x 24 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 23 400
+until state player.x 23 3000
 +0 release right
 until idle 6000
 +0 press up
-until state player.z 36 400
+until state player.z 36 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 35 400
+until state player.z 35 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 34 400
+until state player.z 34 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 33 400
+until state player.z 33 3000
 +0 release up
 +0 press left
-until state player.x 22 400
+until state player.x 22 3000
 +0 release left
 until idle 6000
 +0 press up
-until state player.z 32 400
+until state player.z 32 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 31 400
+until state player.z 31 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 30 400
+until state player.z 30 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 29 400
+until state player.z 29 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 28 400
+until state player.z 28 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 27 400
+until state player.z 27 3000
 +0 release up
 until idle 6000
 +0 press up
-until state player.z 26 400
+until state player.z 26 3000
 +0 release up
 until idle 6000
 +0 press right
-until state player.x 23 400
+until state player.x 23 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 24 400
+until state player.x 24 3000
 +0 release right
 until idle 6000
 +0 press down
-until state player.z 48 400
+until state player.z 48 3000
 +0 release down
 until idle 6000
 +8 release select
@@ -1472,63 +1473,63 @@ until idle
 # east along row 48 and Rock Climb (Bibarel) down to the low corridor (CP17's way)
 # 1F: down the climb to the low corridor and B1F; Psychic Valencia
 +0 press right
-until state player.x 8 400
+until state player.x 8 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 9 400
+until state player.x 9 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 10 400
+until state player.x 10 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 11 400
+until state player.x 11 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 12 400
+until state player.x 12 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 13 400
+until state player.x 13 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 14 400
+until state player.x 14 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 15 400
+until state player.x 15 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 16 400
+until state player.x 16 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 17 400
+until state player.x 17 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 18 400
+until state player.x 18 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 19 400
+until state player.x 19 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 20 400
+until state player.x 20 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 21 400
+until state player.x 21 3000
 +0 release right
 until idle 6000
 +0 press right
-until state player.x 22 400
+until state player.x 22 3000
 +0 release right
 until idle 6000
 +1 press down
