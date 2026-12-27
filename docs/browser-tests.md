@@ -23,7 +23,8 @@ Without `OPENSINNOH_NDS_ROM`, ROM specs skip. `tools/browser-server.ts` builds o
 with `vite.browser.config.ts`, then serves static Vite preview files and fixture
 pack endpoints. It already did this before the runner tuning. The browser-only
 config keeps the existing `import.meta.env.DEV` test switch, debug/recorder/report
-hooks, `window.openSinnohApp`, and `/__test/*.js` module entries. The regular
+hooks, `window.openSinnohApp`, and `/__test/*.js` module entries. It adds the specs' own import upgrade steps
+(`tests/browser/upgrade-steps.ts`) to the app's. The regular
 `pnpm build` remains a production build without those dev-only entries.
 
 `OPENSINNOH_TEST_WORKERS` is a positive integer override (Playwright's `--workers`

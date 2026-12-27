@@ -67,7 +67,8 @@ Rules:
   Call `importPlatinum` directly only to test the importer.
 - Vitest runs files in parallel and the tests in a file in order, so spread long ROM work over files.
 - Any change to what the importer writes bumps `IMPORTER_VERSION` in `packages/app/src/importer.ts`, or browsers keep
-  a stale cached import.
+  a stale cached import. A small one can have an upgrade step, tested against the old importer
+  ([development.md](development.md#a-change-of-what-the-importer-writes)).
 - Look at screenshots. A test can pass on a black screen.
 - ROM tests and specs hold on every supported ROM: name the words they expect by text or record id, or take them
   from the app's string tables for the game's language (`tests/browser/words.ts`), never as English literals.

@@ -4,7 +4,7 @@ Making mods (the `opensinnoh new`, `dev`, `check`, `eject` and `pack` commands):
 
 ## Where a change goes
 
-Three common changes, with the files in the order that works. Each ends with a test that fails without the change.
+Four common changes, with the files in the order that works. Each ends with a test that fails without the change.
 
 ### An option
 
@@ -68,6 +68,38 @@ A screen is two halves: what it is and does (`packages/menus`, with no browser, 
    follows the [design system](design-system.md).
 5. Tests: the screen without a browser (`packages/menus/src/*.test.ts`), and a browser spec that opens it on a wide and a
    phone view, by keys and by touch.
+
+### A change of what the importer writes
+
+1. The importer (`packages/importer`), and one up on `IMPORTER_VERSION` in `packages/app/src/importer.ts`. That alone is
+   correct: at the next start the stored import is converted again from the kept ROM, or the page asks for the file.
+2. Spare the players that with an **upgrade step** when the change is small: a field added, records dropped or put right,
+   one asset replaced. The entry goes in `UPGRADES` in `packages/app/src/import-upgrades.ts` (`from` the old version, `to` the
+   new one, `rom`: whether it reads the ROM), and what it does in `STEPS` in `packages/app/src/import-steps.ts`, under the
+   old version:
+
+   ```ts
+   'platinum-900': ({ pack, put }, rom) => {
+     for (const zone of pack.registries.zones!) delete (zone as { old?: unknown }).old;
+     put('fonts/new.png', newFont(new NitroFs(rom!)));
+   },
+   ```
+
+   It changes `pack` in place, and `read`s, `put`s and `remove`s assets. With `rom: true` it gets the kept ROM, to be read
+   with the importer's own functions; it then helps only the players whose ROM is kept, so take what you need from the
+   stored records when it is there. It has to leave exactly what the new importer writes: a new field in the same place
+   among the others, a new record at the same place in its list.
+3. Run its test with the ROM of each language (US, European, German):
+   `OPENSINNOH_NDS_ROM=… pnpm vitest run tests/integration/import-upgrades.rom.test.ts`. It needs no new code: for every step
+   in the list it takes the old importer out of git, imports with it, upgrades, and compares every byte with a fresh import.
+   What the old importer made is kept in `.opensinnoh-cache/old-imports`.
+
+**When not to write one.** The steps are a chain, one version to the next, so a bump without a step ends it: delete the steps
+before it. That is right for a change that remakes many pictures or records (all that a step puts is in memory at once), one
+that repeats much of the importer, and a version that no player has had. A step that players have had is not edited
+afterwards: a mistake in it is the next version's change. `pnpm merge:main` can raise the version past the step's `to`: make
+the step end where the version now is (a unit test says so). HeartGold's imports go through the same list, but their ROM is
+never kept, and the test above is Platinum's: a first step for them needs its own.
 
 ## Developer tools overlay
 
