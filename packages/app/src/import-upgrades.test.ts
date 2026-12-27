@@ -1,6 +1,7 @@
 /** The plan of the upgrades: which steps, and what a build tells the versions before it. */
 import { describe, expect, it } from 'vitest';
 import { STEPS } from './import-steps.ts';
+import { VERSIONS } from './import-kind.ts';
 import { announce, UPGRADES, upgradePath, type Upgrade } from './import-upgrades.ts';
 
 const steps: Upgrade[] = [
@@ -10,9 +11,11 @@ const steps: Upgrade[] = [
   { from: 'h-1', to: 'h-2', rom: false },
 ];
 
-it('the list is a chain: a version is the start of one step and the end of one, and each has its code', () => {
+it('the list is a chain to what the importers make now, and each step has its code', () => {
   const list: readonly Upgrade[] = UPGRADES;
   for (const end of ['from', 'to'] as const) expect(new Set(list.map((s) => s[end])).size, end).toBe(list.length);
+  // A bump without a step leaves the ones before it with nowhere to go: they are deleted then.
+  expect(list.filter(({ from }) => !Object.values(VERSIONS).some((to) => upgradePath(from, to)))).toEqual([]);
   expect(Object.keys(STEPS).sort()).toEqual(list.map((s) => s.from).sort());
 });
 
