@@ -122,9 +122,13 @@ export class InputState {
     this.touches.delete(source);
   }
 
+  holds(button: Button): boolean {
+    return [...this.sources.values()].some((s) => s.has(button));
+  }
+
   /** Whether a direction is held. */
   steering(): boolean {
-    return [...this.sources.values()].some((s) => DIRS.some((d) => s.has(d)));
+    return DIRS.some((d) => this.holds(d));
   }
 
   setTouch(source: string, point: Point | null): void {

@@ -532,6 +532,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   Four's lifts, and the room below then walked them through its open door into the wall for good; three tiles of Hearthome's
   leader room led to Diamond and Pearl's unused rooms. A blocked tile that is no door still fires when pushed, which the DS
   does not do: our own packs' ways out are such tiles, and none of the ROM's can be reached.
+- **A save made in that wall is repaired** (`FieldWorld.enter`): only a player on the one tile behind the far door of one of the
+  four rooms, which nothing else leads to, loads on the floor before the door.
 - **A load puts the player at the saved height**, among the floors there once the map's features stand. Pastoria Gym's
   water is such a floor: the player used to be put on the ground first and came back under it, stuck in its corners.
 - **Trainer sight** runs after frame scripts on idle ticks; map objects collide and see only within two
@@ -969,7 +971,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   once (the card answers between ticks) ignores the keys until the script takes the answer, and the card's buttons
   answer once per card shown.
 - **Layout:** a framed window over the dimmed field on big landscape views, full screen on phones; scene
-  and card composed at the largest whole-pixel scale.
+  and card composed at the largest whole-pixel scale. A screen the battle opens dims the window only: the field is dimmed already.
 - **A battle in its window fades to what comes next** (`Game.afterBattle`): it dissolves only into the field. Before an
   evolution the window alone goes black, and the scene opens in that window; before a blackout the whole view does. On the
   DS the screen stays black there.
@@ -1010,7 +1012,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   none for the rest, which each have a named constant and a test), and a healthbox slides in beside the script after its fixed
   WaitTime while the Pokémon moves; the next line waits for both. "What will X do?" and its card come at once, whatever the text
   speed, the cursor on that battler's last button until another Pokémon comes in. Party rows and entrances show with the battle
-  scene option off too, as on the DS; a hit then follows "X used Y!" at once.
+  scene option off too, as on the DS; a hit then follows "X used Y!" at once. A hit blinks for 17 ticks with no side shake, and
+  a foe trainer who comes back to speak, either of two, comes and goes at 5 px a tick to one place (Task_FlickerBattler, Task_SlideTrainerIn).
 - **A battle opens in the terrain's flash** (`controller/terrain-flash.ts`, decomp SysTask_SetupUI): 28 frames of the place's one
   colour, with the terrain's particles, before either side slides in. "Reduce flashing" caps the whole of it, the plain colour too, or
   it would jump. The message window is black until frame 50, as on the DS. On an upright phone the particles are spread over
@@ -1233,9 +1236,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   system's key repeat never does (menus have the DS's own, `core/src/repeat.ts`: 8 ticks, then every 4, the bag's 3). Space
   and Enter are A on what the app keeps focused under the game's cursor, as the key goes down, and the browser's own
   activation where the player moved the focus. While a direction is held in a menu or a script's list the game runs at
-  normal speed: the repeat counts ticks, and at 8x a tap was several rows. The field's extra tiles are what fast-forward means.
+  normal speed: the repeat counts ticks, and at 8x a tap was several rows. So it does while Y is held on the field and the item
+  wheel has items. The field's extra tiles are what fast-forward means.
 - **Escape is the browser's only on the bare field** (it leaves full screen there); wherever B answers it is B,
-  the title's OPTIONS too.
+  on every screen behind the title too.
 - **A controller reaches everything but, sometimes, the file dialog.** The DOM screens with no game behind them (the
   ROM page, the crash screen) run on `pad-nav.ts`: focus by position, clicks, and they own the pad while they show. A
   browser opens a file dialog only with user activation, which HTML gives to keys, clicks and taps; Chromium also

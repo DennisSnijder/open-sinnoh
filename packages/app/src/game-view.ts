@@ -407,14 +407,17 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   let fastWas = false;
   /**
    * The loop's speed for this frame: the pad is polled here; holding (not the latch) toasts as it starts. Normal while a
-   * direction is held in a menu or a script's list: its repeat counts ticks, and one press must be one step at any speed.
+   * held button is told from a press by its ticks: a direction in a menu or a script's list repeats, Y on the field opens
+   * the item wheel.
    */
   const loopSpeed = () => {
     pollGamepads(input);
     fastForward.hold('gamepad', gamepadFastForward());
     if (fastForward.active && !fastWas && !fastForward.latched) ui!.toast(S.game.speed(fastForward.fast));
     fastWas = fastForward.active;
-    if (input.steering() && (session.game.app() || session.game.scripts.view().menu)) return 1;
+    const { game } = session;
+    if (input.steering() && (game.app() || game.scripts.view().menu)) return 1;
+    if (input.holds('y') && !game.app() && !game.inBattle() && game.state.registeredWheel?.length && device.options().itemWheel === 0) return 1;
     return fastForward.speed();
   };
 
@@ -714,7 +717,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   let popupScale = 1;
   /** The pixel ratio of the last layout (see `render`). */
   let layoutDpr = 1;
-  /** The quality step changed the field's resolution: the next frame lays out before it draws (a resized canvas is empty). */
+  /** The next frame lays out before it draws (a resized canvas is empty): the quality step changed the field's resolution, or the screen turned. */
   let relayoutNext = false;
   /** The quality step of the visuals now is the field's resolution: the DS look, its RENDER SCALE not set to FULL. */
   const easesField = () => !opts.replay && visuals.style === 'ds' && renderScale === 'auto';
@@ -768,10 +771,12 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     return frontierFrame(overlay, { top: Math.round(r.top * dpr), right: Math.round(r.right * dpr), bottom: Math.round(r.bottom * dpr), left: Math.round(r.left * dpr) }, overlayScale);
   };
   addEventListener('resize', relayout);
-  // Rotation: a browser may report the old size at the change itself (iOS), so lay out again at the next frame too.
+  // Rotation: a browser may report the old size at the change itself (iOS), so lay out again at the next frame too: in the
+  // game before that frame is drawn, as a layout after it would leave its cleared canvases on screen.
   screen.orientation?.addEventListener('change', () => {
     relayout();
-    requestAnimationFrame(relayout);
+    if (titleActive) requestAnimationFrame(relayout);
+    else relayoutNext = true;
   });
   coarse.addEventListener('change', relayout);
   const sawPhysical = () => {

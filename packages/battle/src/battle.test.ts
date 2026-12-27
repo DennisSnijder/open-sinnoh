@@ -373,7 +373,9 @@ describe("the enemy trainer's picture", () => {
     expect(start.every((t) => (t.tick < arrived ? t.dx < 0 : t.dx >= 0))).toBe(true);
     const back = seen.slice(start.length);
     expect(back[0]!.tick).toBeGreaterThan(start.at(-1)!.tick + 1);
-    expect(back.at(-1)).toMatchObject({ dx: 0 });
+    // From DS x 336 to 224, 5 px a tick (Task_SlideTrainerIn); it stood at 192.
+    expect(back.slice(0, 24).map((t) => t.dx)).toEqual([...Array.from({ length: 22 }, (_, i) => 139 - 5 * i), 32, 32]);
+    expect(back.at(-1)).toMatchObject({ dx: 32 });
     expect(back.every((t) => t.introAt === undefined)).toBe(true);
   });
 });

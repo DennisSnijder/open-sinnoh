@@ -48,7 +48,8 @@
 /* Nothing in a screen stands over the black; the corner buttons and notices do, as over the game's own fades. */
 .ui-was, .ui-host:has(~ .ui-curtain:not([hidden])) { isolation: isolate; }
 .ui-host.is-unseen { opacity: 0; }
-.ui-scrim { position: absolute; inset: 0; background: var(--scrim); opacity: var(--ui-shown); }
+/* `--window-scrim`: a battle's window, all the screen has to dim there: the battle has dimmed the field around it (battle/index.ts). */
+.ui-scrim { position: absolute; inset: 0; background: linear-gradient(var(--scrim) 0 0) var(--window-scrim, 0 0) no-repeat; opacity: var(--ui-shown); }
 .ui-window { opacity: var(--ui-shown); translate: calc((1 - var(--ui-shown)) * var(--dot) * 16) 0; }
 .ui-layer[data-mode='compact'] .ui-window { translate: 0 calc((1 - var(--ui-shown)) * var(--dot) * 12); }
 .ui-wheel { opacity: var(--ui-shown); }
