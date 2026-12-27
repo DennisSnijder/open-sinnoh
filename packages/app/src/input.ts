@@ -24,14 +24,27 @@ export { KEY_MAP, FAST_FORWARD_HOLD, FAST_FORWARD_TOGGLE, type PadLike } from '.
 /** This device's bindings (no storage in tests without a browser). */
 export const controls = new Controls(typeof localStorage === 'undefined' ? null : localStorage, (m) => console.warn(m));
 
-/** Held DS buttons for one gamepad under the given bindings (default: the factory ones). */
-export function gamepadButtons(pad: PadLike, bindings: Bindings = defaultBindings()): Button[] {
+export type StickDir = 'up' | 'down' | 'left' | 'right';
+const DIRS: readonly StickDir[] = ['up', 'down', 'left', 'right'];
+/** The other axis takes over 10 degrees past the diagonal: tan 55°. */
+const TURN = 1.43;
+
+/** The direction of a stick (`deadZone` in percent). `held`, the one it has, stays about the diagonals and just under the dead zone, so a hand's tremble is no new press. */
+export function stickDirection(x: number, y: number, deadZone: number, held: StickDir | null = null): StickDir | null {
+  if (Math.hypot(x, y) * 100 < (held ? deadZone - Math.min(10, deadZone / 2) : deadZone)) return null;
+  const [ax, ay] = [Math.abs(x), Math.abs(y)];
+  const across = held === 'left' || held === 'right' ? ax * TURN >= ay : ax > ay * (held ? TURN : 1);
+  return across ? (x < 0 ? 'left' : 'right') : y < 0 ? 'up' : 'down';
+}
+
+/** Held DS buttons for one gamepad under the given bindings (default: the factory ones); `stick`: the direction its stick had. */
+export function gamepadButtons(pad: PadLike, bindings: Bindings = defaultBindings(), stick: StickDir | null = null): Button[] {
   const t = padTableOf(bindings, pad);
   const out = new Set<Button>();
   for (const b of BUTTONS) if (padHolds(pad, t[b], bindings.deadZone)) out.add(b);
   if (pad.mapping === 'standard') {
-    const [x = 0, y = 0] = pad.axes;
-    if (Math.hypot(x, y) >= bindings.deadZone / 100) out.add(Math.abs(x) > Math.abs(y) ? (x < 0 ? 'left' : 'right') : y < 0 ? 'up' : 'down');
+    const dir = stickDirection(pad.axes[0] ?? 0, pad.axes[1] ?? 0, bindings.deadZone, stick);
+    if (dir) out.add(dir);
   }
   return BUTTONS.filter((b) => out.has(b));
 }
@@ -109,6 +122,11 @@ export class InputState {
     this.touches.delete(source);
   }
 
+  /** Whether a direction is held. */
+  steering(): boolean {
+    return [...this.sources.values()].some((s) => DIRS.some((d) => s.has(d)));
+  }
+
   setTouch(source: string, point: Point | null): void {
     if (point) {
       this.touches.set(source, point);
@@ -147,25 +165,47 @@ export class InputState {
   }
 }
 
+/**
+ * What Space and Enter do on a button of an open menu: the game's own press while the app keeps the focus under its cursor
+ * (Enter, the game's Start, is A there), the browser's once the player has moved the focus (Tab, a click).
+ */
+const MENU_BUTTON = '[data-screen] :is(button:not([data-button]), [role="button"], [role="slider"])';
+const APP_FOCUS = '.is-cursor, [data-placed]';
+
 /** Keyboard → InputState. Returns a detach function. Keys with modifiers (shortcuts) are left alone. */
 export function attachKeyboard(target: Window, input: InputState): () => void {
-  const onKey = (down: boolean) => (e: KeyboardEvent) => {
-    const button = controls.keyMap()[e.code];
+  /** The keys down that the game took, and the button each pressed: a release goes to the game whatever has the focus or a modifier by then. */
+  const taken = new Map<string, Button>();
+  const keydown = (e: KeyboardEvent) => {
+    let button = controls.keyMap()[e.code];
     if (!button || e.metaKey || e.ctrlKey || e.altKey) return;
-    // Focus may move into a control while a game key is held; its release must still reach the game.
-    if (!down) input.set('keyboard', button, false);
     const form = e.target instanceof HTMLElement ? e.target.closest('input, textarea, select, dialog') : null;
     if (form && !(form.matches('input[type="range"]') && !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter', 'PageUp', 'PageDown'].includes(e.code))) return;
-    // In an open menu, native activation belongs to the focused control, not the game's separate cursor.
-    // Elsewhere (a HUD button left focused by a click) Space and Enter stay the game's A and Start.
-    if ((e.code === 'Space' || e.code === 'Enter') && e.target instanceof HTMLElement && e.target.closest('[data-screen] :is(button:not([data-button]), [role="button"], [role="slider"])')) return;
+    // The system's repeat of a key held down is no press: not after the focus came back, nor on what a menu has just focused.
+    if (e.repeat) return e.preventDefault();
+    const on = (e.code === 'Space' || e.code === 'Enter') && e.target instanceof HTMLElement ? e.target.closest(MENU_BUTTON) : null;
+    if (on) {
+      if (!on.matches(APP_FOCUS)) return;
+      if (button === 'start') button = 'a';
+    }
     e.preventDefault();
-    if (down) controls.device = 'keys';
-    input.set('keyboard', button, down);
+    controls.device = 'keys';
+    taken.set(e.code, button);
+    input.set('keyboard', button, true);
   };
-  const keydown = onKey(true);
-  const keyup = onKey(false);
-  const blur = () => input.clear('keyboard');
+  const keyup = (e: KeyboardEvent) => {
+    // macOS sends no release of a key let go while Cmd is down.
+    if (e.key === 'Meta') return blur();
+    const button = taken.get(e.code);
+    if (!button) return;
+    taken.delete(e.code);
+    e.preventDefault();
+    input.set('keyboard', button, false);
+  };
+  const blur = () => {
+    taken.clear();
+    input.clear('keyboard');
+  };
   target.addEventListener('keydown', keydown);
   target.addEventListener('keyup', keyup);
   target.addEventListener('blur', blur);
@@ -197,12 +237,12 @@ export function gamepadFastForward(): boolean {
   return padHolds(pad, padTableOf(controls.bindings, pad).fast, controls.bindings.deadZone);
 }
 
-/** An unplugged gamepad is dropped at once (its held buttons let go). */
-export function attachGamepadEvents(target: Window, input: InputState, gone: () => void): void {
+/** An unplugged gamepad is dropped at once (its held buttons let go); `gone(last)`: no other is connected. */
+export function attachGamepadEvents(target: Window, input: InputState, gone: (last: boolean) => void): void {
   target.addEventListener('gamepaddisconnected', (e) => {
     activePad.gone(e.gamepad.index);
     input.clear('gamepad');
-    gone();
+    gone(!connectedPads().some((p, i) => p && i !== e.gamepad.index));
   });
 }
 
@@ -222,7 +262,16 @@ export function gamepadPoketch(): boolean {
   return press;
 }
 
-/** Polls the active gamepad into the 'gamepad' source; call once per tick. A waiting binding or a DOM screen takes the press instead. */
+/** The direction the stick in use had at the last read. */
+let stickHeld: StickDir | null = null;
+
+/** The buttons a pad holds under the player's bindings (`gamepadButtons`), its stick steadied from one read to the next. */
+export function heldButtons(pad: PadLike): Button[] {
+  stickHeld = stickDirection(pad.axes[0] ?? 0, pad.axes[1] ?? 0, controls.bindings.deadZone, stickHeld);
+  return gamepadButtons(pad, controls.bindings, stickHeld);
+}
+
+/** Polls the active gamepad into the 'gamepad' source; call every display frame, so a press between two ticks is seen. A waiting binding or a DOM screen takes the press instead. */
 export function pollGamepads(input: InputState): void {
   const pads = connectedPads();
   const down = pads.some((p) => p?.buttons.some((b) => b.pressed));
@@ -235,7 +284,7 @@ export function pollGamepads(input: InputState): void {
     return;
   }
   const pad = currentPad();
-  const buttons = pad ? gamepadButtons(pad, controls.bindings) : [];
+  const buttons = pad ? heldButtons(pad) : [];
   if (buttons.length) controls.device = 'pad';
   input.setAll('gamepad', buttons);
   const poketch = !!pad && padHolds(pad, padTableOf(controls.bindings, pad).poketch, controls.bindings.deadZone);

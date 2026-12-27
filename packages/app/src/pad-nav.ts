@@ -11,7 +11,7 @@
  * down when the screen goes does nothing in the game (`holdPads`).
  */
 import type { Button } from '@opensinnoh/core';
-import { controls, currentPad, gamepadButtons } from './input.ts';
+import { controls, currentPad, heldButtons } from './input.ts';
 
 /** Held direction: the first repeat, then every (ms). The game's own menus repeat at 8 and 4 ticks of 30 Hz. */
 const REPEAT_DELAY = 267;
@@ -141,7 +141,7 @@ export function startPadNav(deps: PadNavDeps): void {
     const pad = currentPad();
     // Photo mode's sticks are its camera's.
     const sticks = !screens[0]!.matches('.photo');
-    const now = pad ? gamepadButtons(sticks ? pad : { mapping: pad.mapping, buttons: pad.buttons, axes: [] }, controls.bindings) : [];
+    const now = pad ? heldButtons(sticks ? pad : { mapping: pad.mapping, buttons: pad.buttons, axes: [] }) : [];
     const held = new Set(now);
     // A screen that has just appeared: what is down now was pressed for the screen before it.
     const fresh = seeded ? now.filter((b) => !was.has(b)) : [];

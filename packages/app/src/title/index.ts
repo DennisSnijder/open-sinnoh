@@ -350,7 +350,6 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
   };
 
   const tick = () => {
-    deps.poll();
     const input = deps.input.frame();
     const tap = tapped;
     tapped = false;
@@ -418,6 +417,7 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
     last = now;
     acc = step.accumulator;
     try {
+      deps.poll();
       for (let i = 0; i < step.ticks && phase !== 'done'; i++) tick();
       draw();
     } catch (e) {

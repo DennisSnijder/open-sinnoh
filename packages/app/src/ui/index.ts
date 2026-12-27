@@ -103,6 +103,12 @@ export interface InGameUi {
   readonly state: { readonly menu: string | null; readonly poketch: boolean; readonly fractionalFits: number };
 }
 
+/** Whether B answers something now: a menu, a battle, a script's message or choices. */
+function escapes(game: Game): boolean {
+  if (game.app() || game.inBattle()) return true;
+  const { message, yesNo, menu } = game.scripts.view();
+  return !!(message || yesNo || menu);
+}
 
 /** A script or one of its boxes owns the screen: menus are unavailable (not just mid-step). */
 export function scriptBusy(game: Game): boolean {
@@ -231,12 +237,13 @@ export function mountUi(deps: UiDeps): InGameUi {
     }
   });
 
-  // The Pokétch's key toggles it; Escape is B in menus (web habit), also from a focused range or button.
+  // The Pokétch's key toggles it; Escape is B wherever B can answer (web habit), also from a focused range or button: a
+  // menu, a battle, a script's message or choices. On the bare field it stays the browser's.
   // Text fields keep Escape (an IME cancels its composition with it) and P.
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || e.isComposing) return;
     const typing = e.target instanceof HTMLElement && e.target.closest('textarea, select, input:not([type="range"])');
-    if (e.code === 'Escape' && deps.game().app() && !typing && !(e.target instanceof HTMLElement && e.target.closest('dialog'))) {
+    if (e.code === 'Escape' && escapes(deps.game()) && !typing && !(e.target instanceof HTMLElement && e.target.closest('dialog'))) {
       e.preventDefault();
       deps.pulse('b');
       return;
