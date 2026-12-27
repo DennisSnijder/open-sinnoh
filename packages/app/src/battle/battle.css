@@ -6,6 +6,9 @@
  * one line (two for a move), centred on the button's face, inside its padding. It takes the message box's place at once:
  * moving or fading in, it would bare the black behind the box.
  */
+/* The evolution after a battle stays in the battle's window (index.ts `placeSheets`). */
+.ui-scene > .ds-scene.is-window { padding-top: var(--window-top, var(--room-top, 0px)); padding-bottom: var(--window-bottom, var(--room-bottom, 0px)); }
+
 #battle-canvas { position: absolute; display: block; z-index: 1; image-rendering: pixelated; image-rendering: crisp-edges; }
 
 .battle-card {

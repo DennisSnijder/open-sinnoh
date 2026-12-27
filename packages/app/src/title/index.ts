@@ -189,6 +189,8 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
   let setupDone = false;
   let finished: () => void = () => {};
   const done = new Promise<void>((resolve) => (finished = resolve));
+  /** What the menu's fade to black ('leaving') ends in: the game, or NEW GAME's intro. */
+  let faded: () => void = () => {};
   const frameMs: number[] = [];
   window.openSinnohTitle = {
     frameMs,
@@ -222,6 +224,10 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
   const go = (next: Phase) => {
     phase = next;
     frame = 0;
+  };
+  const fadeOut = (then: () => void) => {
+    faded = then;
+    go('leaving');
   };
   /**
    * The title's sound (decomp title_screen.c): opening, it plays SEQ_TITLE01 as a cutscene BGM, which stops
@@ -296,6 +302,11 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
       },
       se: (n) => deps.sound?.playSeBySource(n),
       ...(newGameRecord(deps.registries).intro === 'none' ? { newGameNow: () => ({ names: { ...deps.newGameDefaults.names }, gender: deps.newGameDefaults.gender }) } : {}),
+      fadeOut: (then) =>
+        fadeOut(() => {
+          go('menu');
+          then();
+        }),
       newGameFlow: (done) =>
         newGameFlow({
           ...flowDeps,
@@ -360,7 +371,10 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
         }
         // Run the choice first (errors stay in the menu), then fade out.
         await (choice.kind === 'continue' ? deps.continueGame() : deps.newGame(choice.form));
-        go('leaving');
+        fadeOut(() => {
+          go('done');
+          finished();
+        });
       },
     });
     root.append(menu.root);
@@ -395,10 +409,7 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
       }
     } else if (phase === 'setup') setup?.flow.tick(input);
     else if (phase === 'menu') menu?.tick(input.pressed, input.held, input);
-    else if (phase === 'leaving' && (calm.matches || frame >= MENU_FADE)) {
-      go('done');
-      finished();
-    }
+    else if (phase === 'leaving' && (calm.matches || frame >= MENU_FADE)) faded();
   };
 
   const draw = () => {

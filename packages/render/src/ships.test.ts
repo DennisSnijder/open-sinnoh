@@ -29,6 +29,45 @@ it("lights a boat with the area's material colours, and Spear Pillar's models wi
   expect(drawn({ lights: SUMMONING_LIGHTS })).toEqual({ diffuse: own.diffuse, ambient: own.ambient, light1: [23 / 31, 23 / 31, 25 / 31] });
 });
 
+it('hides a joint with all of its shapes, one material or several, and not the joints under it', async () => {
+  const source = new THREE.MeshStandardMaterial();
+  source.userData.lantern = { alpha: 31, lights: 1, lit: true, polygonId: 0, cull: 'back', diffuse: [1, 1, 1], ambient: [1, 1, 1], specular: [0, 0, 0], emission: [0, 0, 0] };
+  const shape = (name: string) => Object.assign(new THREE.Mesh(new THREE.PlaneGeometry(), source), { name });
+  const joint = <T extends THREE.Object3D>(o: T, visibilityNode: number) => ((o.userData.lantern = { visibilityNode }), o);
+  // As three.js loads them: a joint of two materials is a group of two meshes with no node of their own.
+  const scene = new THREE.Group().add(joint(new THREE.Group().add(shape('two a'), shape('two b'), joint(shape('under two'), 1)), 0), joint(shape('one'), 2).add(joint(shape('under one'), 1)));
+  const record = { model: 'x', clip: '', frames: 2, camera: { position: [0, 0, 1], target: [0, 0, 0], fovY: 30, near: 1, far: 10 }, srt: [], colors: [], patterns: [], visibility: [[false, true, false], [true, false, true]] } as unknown as ShipScene;
+  const ships = new Ships({ models: new Map([['x', {}]]) } as unknown as Registries, { model: async () => ({ scene, animations: [] }) } as unknown as AssetCache, (e) => { throw e; }, [record]);
+  await expect.poll(() => ships.ready()).toBe(true);
+  // What the renderer draws: visible, with every object over it, in a visible material.
+  const drawn = (tick: number) => {
+    const names: string[] = [];
+    ships.pose({ direction: 0, tick, frames: 2 }, 1, { lights: SUMMONING_LIGHTS })!.root.traverseVisible((o) => {
+      if ((o as THREE.Mesh).isMesh && ((o as THREE.Mesh).material as THREE.Material).visible) names.push(o.name);
+    });
+    return names;
+  };
+  expect(drawn(0)).toEqual(['under two', 'under one']);
+  expect(drawn(1)).toEqual(['two a', 'two b', 'one']);
+});
+
+it('turns a texture about its middle and scales it from its corner', async () => {
+  const source = new THREE.MeshStandardMaterial({ name: 'm' });
+  source.userData.lantern = { alpha: 31, lights: 1, lit: true, polygonId: 0, cull: 'back', diffuse: [1, 1, 1], ambient: [1, 1, 1], specular: [0, 0, 0], emission: [0, 0, 0] };
+  const scene = new THREE.Group().add(new THREE.Mesh(new THREE.PlaneGeometry(), source));
+  const still = { material: 'm', translateS: 0, translateT: 0, scaleS: 1, scaleT: 1, rotation: [0, 1] };
+  const moved = async (srt: object, u: number, v: number) => {
+    const record = { model: 'x', clip: '', frames: 1, camera: { position: [0, 0, 1], target: [0, 0, 0], fovY: 30, near: 1, far: 10 }, srt: [{ name: 'a', frames: 1, materials: [{ ...still, ...srt }] }], colors: [], patterns: [] } as unknown as ShipScene;
+    const ships = new Ships({ models: new Map([['x', {}]]) } as unknown as Registries, { model: async () => ({ scene, animations: [] }) } as unknown as AssetCache, (e) => { throw e; }, [record]);
+    await expect.poll(() => ships.ready()).toBe(true);
+    const at = new THREE.Vector3(u, v, 1).applyMatrix3(ships.pose({ direction: 0, tick: 0, frames: 1 }, 1, { lights: SUMMONING_LIGHTS })!.materials[0]!.uniforms.uvMatrix!.value as THREE.Matrix3);
+    return [at.x, at.y].map((x) => Math.round(x * 1000) / 1000 + 0);
+  };
+  expect(await moved({ rotation: [1, 0] }, 0.5, 0.5)).toEqual([0.5, 0.5]);
+  expect(await moved({ rotation: [1, 0] }, 0, 0)).toEqual([0, 1]);
+  expect(await moved({ scaleS: 1, scaleT: 4, translateS: -0.25 }, 0.5, 0.5)).toEqual([0.25, 2]);
+});
+
 it("turns a story model's cards to the scene's own camera", async () => {
   const source = new THREE.MeshStandardMaterial();
   source.userData.lantern = { alpha: 31, lights: 1, lit: true, polygonId: 0, cull: 'back', diffuse: [1, 1, 1], ambient: [1, 1, 1], specular: [0, 0, 0], emission: [0, 0, 0] };

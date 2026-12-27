@@ -36,6 +36,7 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.113.0 (no save bump; no importer change): `Battle.ending()`, the battle's result from the first tick of its exit's fade.
 - 0.109.0 (no save bump; no importer change): the DS's sound scenes on `AudioHost`: `playCutsceneBgm(seq, reverb?)` (a scene's song alone), `playBattleBgm`, `playFieldBgm` (goes on, fades back or starts, by what was on) and `playEffectiveForZone`; `replaceBgm` (a song in place of the one that sounds, whichever music player either is on). The battle's `sound.cry` takes `beside?`: another cry goes on beside it.
 - 0.105.0 (no save bump; no importer change): `AnimParticle.at?`, the middle of a particle's burst, by which a view that draws the two sides further apart than the DS moves it (a portrait phone). `EncounterCutIn` loses `frontier`: a Battle Frontier battle has no cut-in, its `BattleView.transition` is null from the start.
 - 0.101.0 (no save bump): the PC preview's number, `StorageView.preview.dexNumber?`.

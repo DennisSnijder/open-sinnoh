@@ -13,6 +13,12 @@ import { fastTitle, press, skipSetup, TitleScreens } from './intro.ts';
 
 const SHOTS = 'test-artifacts/title';
 
+declare global {
+  interface Window {
+    titleJoints?: { menuBlack?: number; gameBlack?: number };
+  }
+}
+
 const phase = (page: Page) => page.evaluate(() => window.openSinnohTitle?.phase ?? null);
 
 async function toMenu(page: Page, touch: boolean, project: string, name: string): Promise<void> {
@@ -44,6 +50,18 @@ test('title → main menu → new game → field; save, reload, continue', async
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await skipSetup(page);
   await fastTitle(page);
+  // What stands on the page as NEW GAME's intro opens, and as the title leaves the game's page.
+  await page.addInitScript(() => {
+    const joints = (window.titleJoints = {} as NonNullable<Window['titleJoints']>);
+    new MutationObserver((changes) => {
+      for (const { type, target, addedNodes } of changes) {
+        if ([...addedNodes].some((n) => n instanceof HTMLElement && n.matches('.title-menu [aria-label="New game"]'))) joints.menuBlack = Number(document.querySelector<HTMLElement>('.title-fade')!.style.opacity);
+        if (type !== 'attributes' || !(target instanceof HTMLElement) || target.id !== 'game' || target.classList.contains('at-title') || !window.openSinnohApp) continue;
+        const c = document.querySelector<HTMLCanvasElement>('#overlay-canvas')!;
+        joints.gameBlack = c.getContext('2d')!.getImageData(c.width >> 1, c.height >> 1, 1, 1).data[3]! / 255;
+      }
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  });
   await page.goto('/?packs=fixture&title');
   // The field is not shown under the title (on phones only the touch controls are, over it).
   await expect(page.locator('#main-canvas')).toBeHidden();
@@ -80,6 +98,10 @@ test('title → main menu → new game → field; save, reload, continue', async
 
   await expect(page.locator('#title')).toHaveCount(0, { timeout: 10_000 });
   await expect(page.locator('#game')).toBeVisible();
+  // The menu faded to black before the intro, and the game's own black stood as the title went: no bare page between.
+  const joints = await page.evaluate(() => window.titleJoints!);
+  expect(joints.menuBlack).toBeGreaterThan(0.8);
+  expect(joints.gameBlack).toBe(1);
   expect(await page.evaluate(() => ({ names: window.openSinnohApp!.game.state.names, gender: window.openSinnohApp!.game.state.gender }))).toEqual({ names: { player: 'Kai', rival: 'Mo' }, gender: 'female' });
   // The field runs: the intro message comes up; dismiss it and save from the start menu.
   await page.waitForFunction(() => window.openSinnohApp!.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 20_000 });

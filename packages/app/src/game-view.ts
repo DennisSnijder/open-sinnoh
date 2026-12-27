@@ -1361,6 +1361,12 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     input.clear('keyboard');
     root.classList.remove('at-title');
     relayout();
+    // The game's first picture (black still) stands where the title was: the loop draws only at the next display frame.
+    try {
+      render(1);
+    } catch (e) {
+      return fatal(e as Error);
+    }
     startLoop(playHooks, true, loopStats);
     setPlayingNow(true);
   }
