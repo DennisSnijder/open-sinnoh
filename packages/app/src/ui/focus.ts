@@ -77,8 +77,9 @@ export function restoreMenuFocus(root: HTMLElement, key: string | null, followCu
   const same = within.flatMap(e => [e, ...e.querySelectorAll<HTMLElement>(which)]).find(e => focusKey(e) === key && e.matches(which) && usable(e));
   const target = same ?? focusTarget(root);
   if (!same) placed = focusKey(target);
-  if (placed !== null && focusKey(target) === placed) target.dataset.placed = '';
   target.focus({ preventScroll: true });
+  // After the focus, which asks for the page's styles.
+  if (placed !== null && focusKey(target) === placed) target.dataset.placed = '';
 }
 
 /** Focuses the stop the player's key moved to. */
