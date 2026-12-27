@@ -6,7 +6,6 @@
  * question, stored here beforehand); before an answer none; with "Error reports" off in OPTIONS none.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { DISCORD, ISSUES } from '../../packages/app/src/links.ts';
 import { inWebKit } from './engine.ts';
 
 const ENVELOPE = /\/api\/1\/envelope\//;
@@ -72,7 +71,7 @@ test('a crash shows the crash screen with copyable, scrubbed details; nothing is
   await crash.getByText('Show details').click();
   await expect(crash.locator('.crash-report')).toHaveText(copied);
   // And where to paste it.
-  for (const [name, url] of [['Discord', DISCORD], ['GitHub', ISSUES]] as const) {
+  for (const [name, url] of [['Discord', 'https://discord.gg/DHKCWq9WkF'], ['GitHub', 'https://github.com/DennisSnijder/open-sinnoh/issues']] as const) {
     const link = crash.getByRole('link', { name });
     await expect(link).toHaveAttribute('href', url);
     await expect(link).toHaveAttribute('target', '_blank');
