@@ -157,7 +157,7 @@ describe('the send-out effect in a battle (fixture pack)', () => {
         end = tick;
       }
       if (v.message?.done && messages.at(-1) !== v.message.text) messages.push(v.message.text);
-      if (v.prompt) return { end, messages, particles, se };
+      if (v.prompt) return { end, tick, messages, particles, se };
     }
     throw new Error('no prompt');
   }
@@ -172,6 +172,8 @@ describe('the send-out effect in a battle (fixture pack)', () => {
     expect(sealed.messages).toEqual(plain.messages);
     // The last seal starts 20 frames after the burst would.
     expect(sealed.end - plain.end).toBe(20);
+    // They outlast the healthbox, and the commands wait for them.
+    expect(sealed.tick).toBeGreaterThan(plain.tick);
     const empty = intro({ id: 1, seals: [] });
     expect(empty.particles).toBe(0);
   });
