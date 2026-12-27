@@ -121,7 +121,8 @@ export async function* piecesOf(file: Blob): AsyncGenerator<Uint8Array> {
   const reader = file.stream().getReader();
   for (let next = await reader.read(); !next.done; next = await reader.read()) {
     yield next.value;
-    release([next.value.buffer]);
+    // Not when a browser hands out parts of one buffer: the next piece would go with it.
+    if (next.value.length === next.value.buffer.byteLength) release([next.value.buffer]);
   }
 }
 
