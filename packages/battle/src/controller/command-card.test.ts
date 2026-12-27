@@ -80,6 +80,18 @@ describe('the command card', () => {
     expect(cursor(b)).toBe(0);
   });
 
+  it('is back, whole, in the tick the bag or the party closes', () => {
+    const b = battle();
+    toCard(b);
+    for (const app of ['bag', 'party'] as const) {
+      b.choose({ kind: app });
+      b.step(IDLE);
+      expect(b.view().prompt?.kind).toBe(app);
+      b.appDone(app === 'bag' ? { app: 'bag-select', item: null, target: null } : { app: 'party-select', slot: null });
+      expect(b.view()).toMatchObject({ prompt: { kind: 'command' }, message: { text: 'What should Mossgrove try?', done: true } });
+    }
+  });
+
   it('starts on FIGHT again for a Pokémon that comes in, and in a new battle', () => {
     const b = battle();
     toCard(b);

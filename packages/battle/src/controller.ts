@@ -1040,6 +1040,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       else if (p.forced) throw new Error('battle: the party after a faint cannot be cancelled');
       else this.cancelled = true;
     } else throw new Error(`battle: ${result.app} result while the prompt is ${p?.kind ?? 'none'}`);
+    // The sheet's last tick is not the battle's (`Game.step`): what follows it stands in that tick already, or the scene
+    // would show for a frame with neither the sheet nor the card.
+    this.input = { held: [], pressed: [], touch: null };
+    this.script.next();
   }
 
   // ---------- the timeline ----------
