@@ -72,8 +72,8 @@ Other dumps are refused with a message. The list lives in `packages/nds/src/supp
 Johto is an optional expansion for after the story, for players who also own Pokémon HeartGold:
 
 1. Add your HeartGold ROM under **Sail on to Johto** on the ROM page, before, while or after Platinum imports, or later
-   in **Options › DATA › HeartGold ROM**. Nothing from it is uploaded; it stays in your browser like the Platinum import
-   (about 85 MB more). It also gives every Pokémon its HeartGold sprite to follow you with.
+   in **Options › DATA › HeartGold ROM**. Nothing from it is uploaded; what is imported stays in your browser like
+   Platinum's (about 85 MB more), the ROM file itself is not kept. It also gives every Pokémon its HeartGold sprite to follow you with.
 2. That turns Johto on. **Options › DATA** has the switch (if you added HeartGold in an earlier version, turn it on there).
 3. After you have entered the Hall of Fame, a sailor waits on Canalave City's dock, beside Eldritch. He sails to
    New Bark Town, and the sailor on New Bark's shore takes you home at any time.
@@ -172,7 +172,8 @@ reports are welcome on [Discord](https://discord.gg/DHKCWq9WkF). Report security
 
 ## Privacy
 
-Your ROM, the imported data and your saves never leave your device. The deployed game can send anonymous
+Your ROM, the imported data and your saves never leave your device. The game keeps a copy of your Platinum ROM in your
+browser, so updates do not ask for the file again; you can delete it in Options › Data. The deployed game can send anonymous
 error reports and a speed summary (you choose during setup and can change it in Options). Visits, play time and
 progress are counted anonymously whatever you choose, without cookies; Do Not Track and Global Privacy Control
 turn that off. What is and isn't sent is described in [docs/privacy.md](docs/privacy.md).

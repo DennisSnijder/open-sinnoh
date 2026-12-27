@@ -65,7 +65,7 @@ Format names here are the community's common names. Each one is verified against
 - **Other tools:** read code closely only from permissively licensed tools (apicula, NitroPaint, nitrogfx, VGMTrans),
   and copy from none. Never copy code from GPL or unlicensed sources.
 - **Storage budget:** convert only what the game needs, compress sensibly, and measure. The base pack stays well under
-  150 MB of IndexedDB (`docs/performance.md`).
+  150 MB of IndexedDB (`docs/performance.md`). The player's Platinum ROM, kept for updates where there is room, adds about 105 MB.
 - **Gift codes** are checked locally against salted hashes.
 - **Wireless and online features** (GTS, Wi-Fi, the Union Room, link contests and trades, the Pokéwalker in HGSS) are
   out of scope. Scripts that reach them get a logged "no connection" answer, the decomp's own decline branch, never a
