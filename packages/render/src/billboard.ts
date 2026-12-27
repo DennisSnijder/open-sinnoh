@@ -285,7 +285,10 @@ export function faceCameraNodes(root: THREE.Object3D): void {
 /** The feet stand this many rows deep in the ground taken for theirs, so that no light shows between them and their shadow. */
 const OVERLAP = 1;
 
-/** What a sprite's frame stands on: the empty rows under its feet, and how far they reach from its middle (pixels). */
+/**
+ * What a sprite's frame stands on: the empty rows under its feet, and how far feet reach from the middle (pixels) in the
+ * widest frame of its picture. That is one number for a character: its shadow does not change its slant with each step.
+ */
 export interface Footing {
   empty: number;
   reach: number;
@@ -301,7 +304,8 @@ export function footings(rgba: ArrayLike<number>, width: number, height: number,
       while (empty < size && !reach(empty)) empty++;
       out.push(empty === size ? { empty: 0, reach: 0 } : { empty, reach: Math.max(reach(empty), reach(Math.min(size - 1, empty + 1)), reach(Math.min(size - 1, empty + 2))) });
     }
-  return out;
+  const reach = Math.max(0, ...out.map((f) => f.reach));
+  return out.map(({ empty }) => ({ empty, reach }));
 }
 
 /**
