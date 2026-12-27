@@ -139,6 +139,27 @@ test('fast-forward: a press is one step in a menu, a held direction repeats as a
   expect(await page.evaluate(() => window.openSinnohApp!.loop.speed)).toBe(8);
 });
 
+test('fast-forward: a press of Y uses the registered item, only Y held opens the item wheel', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'keyboard');
+  await page.addInitScript(() => localStorage.setItem('lantern-nds:speed', '8'));
+  await field(page);
+  await page.evaluate(() => {
+    const { game } = window.openSinnohApp!;
+    const [item] = game.registries.items.keys();
+    Object.assign(game.state, { registeredWheel: [item], registeredItem: item });
+  });
+  await page.keyboard.press('Backquote');
+  await run(page, 200);
+  expect(await page.evaluate(() => window.openSinnohApp!.loop.speed)).toBe(8);
+  // 130 ms at 8x would be 31 ticks, the wheel's 8 long past; at normal speed 4.
+  await page.keyboard.down('KeyV');
+  await run(page, 130);
+  expect(await page.evaluate(() => [window.openSinnohApp!.loop.speed, window.openSinnohApp!.game.app()?.app])).toEqual([1, undefined]);
+  await run(page, 400);
+  await expect(page.locator('[data-screen="item-wheel"]')).toBeVisible();
+  await page.keyboard.up('KeyV');
+});
+
 test('the touch controls leave for a pad or a key and come back when the pad goes and at the next touch', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'touch controls');
   await installPads(page);
