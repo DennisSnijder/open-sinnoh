@@ -15,15 +15,13 @@
 import type { SaveEnvelope } from '@opensinnoh/contracts';
 import { NewerSaveError, PackMismatchError, saveFromJson, type Game } from '@opensinnoh/game';
 import { readStored, store } from './device-store.ts';
+import { LEFT_KEY } from './saved-game.ts';
 
-export const SUSPEND_SLOT = 'suspend';
 const KEY = 'lantern-nds:suspend'; // pre-rename name, kept: players' stored data uses it
 /** How often (ticks) the last idle moment is kept: about every three seconds. */
 const IDLE_EVERY = 90;
 /** Ticks between two points written while playing, and how long a game must run after a crash to count as sound: a minute. */
 const MINUTE = 1800;
-/** With the slot after it: the point of a page that went away while it showed (`leave`), until the next start. */
-const LEFT_KEY = 'opensinnoh:suspend-left:';
 /** Set by a crash, cleared once the game has run for a MINUTE. */
 const CRASHED_KEY = 'lantern-nds:suspend-crashed';
 /** Set while the point loads: still there at the next start, the tab was gone before the game's first idle moment. */
@@ -60,7 +58,7 @@ export interface SuspendDeps {
   game: () => Game;
   store: SuspendStore;
   on(): boolean;
-  /** This game's suspend slot (`SUSPEND_SLOT`, scoped to the game: game-scope.ts). */
+  /** This game's suspend slot (saved-game.ts `SUSPEND_SLOT`, scoped to the game: game-scope.ts). */
   slot: string;
   /** Throws when a point would not load (`checkSave`): it is not written, nor picked. */
   check(point: unknown): void;

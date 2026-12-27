@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SaveEnvelope } from '@opensinnoh/contracts';
 import type { Game } from '@opensinnoh/game';
-import { createSuspend, otherAdventure, SUSPEND_SLOT } from './suspend.ts';
+import { SUSPEND_SLOT } from './saved-game.ts';
+import { createSuspend, otherAdventure } from './suspend.ts';
 
 /** A game whose state is its tick, saveable when `idle`. */
 function fake(slots = new Map<string, string>(), from = 0) {

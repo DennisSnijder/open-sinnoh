@@ -116,7 +116,6 @@ dialog h3 { margin: 16px 0 8px; font-size: 14px; color: var(--muted); text-trans
 .menu-head { display: flex; justify-content: space-between; align-items: center; }
 .menu-head h2 { margin: 0; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; }
-.banner { position: fixed; left: 12px; right: 12px; bottom: max(12px, var(--sab)); display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 12px; background: #2e3850; font-size: 14px; z-index: 10; }
 
 /* "Restart to update" (update-toast.ts): a toast at the bottom of the title and the ROM page, above both and inside the safe area. */
 /* A save that must be written before the title (save-retry.ts): the dialog over the stopped game. */

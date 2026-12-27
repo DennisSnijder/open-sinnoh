@@ -29,16 +29,17 @@ import { gameParam, importedScope, storedGame, storeGame, type ImportedGame } fr
 import { heartgoldPreview } from './heartgold-preview.ts';
 import { kindOf, outdated } from './import-kind.ts';
 import type { ImportMessage, ImportRequest } from './import-worker.ts';
-import { captureInstallPrompt, formatBytes, importSpaceProblem, installSafeAreaHook, registerServiceWorker, requestPersistence, showIosHint, storageSummary, warmAudioService } from './platform.ts';
+import { captureInstallPrompt, formatBytes, importSpaceProblem, installSafeAreaHook, registerServiceWorker, requestPersistence, warmAudioService } from './platform.ts';
 import { unlessLeaving } from './leaving.ts';
 import { ScreenAwake } from './phone.ts';
 import { isChunkError, loadChunk } from './chunk.ts';
-import { checkRomSize, romGame } from './rom-check.ts';
+import { identify, type Refusal } from './rom-check.ts';
+import { hasSavedGame } from './saved-game.ts';
 import { checkImport, connect, deleteImport, ImportIncompleteError, listImports, openDb, storageRefused, type Connection, type ImportMeta } from './store.ts';
 import { crash } from './telemetry/crash.ts';
 import { IMPORT_SECONDS_KEY } from './telemetry/perf.ts';
 import { durationBucket, initAnalytics, track } from './telemetry/analytics.ts';
-import { buildRomScreen, clearRomError, focusLost, johtoOpen, mountWizard, openRomDialog, setImportDone, setImportProgress, setJohto, setStart, showGameChoice, showPadNote, showRomError, showRomNote, showRomNotice, showRomStep, type JohtoState, type RomPlace } from './rom-screen.ts';
+import { buildRomScreen, clearRomError, focusLost, johtoOpen, mountWizard, openRomDialog, setBackToGame, setImportDone, setImportProgress, setJohto, setStart, showGameChoice, showPadNote, showRomError, showRomNote, showRomNotice, showRomStep, type JohtoState, type RomError, type RomPlace } from './rom-screen.ts';
 import { answered, FirstRun, pendingQuestions } from './first-run.ts';
 import { johtoAdded, johtoOn, keepJohto, turnOnJohto } from './johto.ts';
 import { expectMods, modsLine, startWithoutMods } from './mods-on.ts';
@@ -72,8 +73,6 @@ function applyLanguage(lang: Language): void {
   label('#battle-canvas', S.page.battle);
   label('#panel-canvas', S.page.touchPanel);
   for (const d of ['up', 'down', 'left', 'right'] as const) label(`#dpad [data-button="${d}"]`, S.page[d]);
-  label('#ios-hint-close', S.page.dismiss);
-  document.querySelector('#ios-hint span')!.textContent = S.page.iosHint;
   // The splash is gone once the first screen is up (a later call finds no Reload).
   const reload = document.querySelector('#splash-hint button');
   if (reload) reload.textContent = S.page.reload;
@@ -114,9 +113,11 @@ initAnalytics({
 function show(screen: 'picker' | 'importing'): void {
   romScreen();
   showRomStep(screen);
-  showIosHint(screen === 'picker');
   splashDone();
 }
+
+/** The player has a game or a save in this browser: the ROM page leaves out what is for a stranger (set before it is built). */
+let returning = false;
 
 /** Builds the ROM screen (once). A game started from the stored import has not built it yet. */
 function romScreen(): void {
@@ -134,16 +135,29 @@ function romScreen(): void {
       setJohto({ is: 'added', on: true });
       placeFocus();
     },
+    onBack: goHome,
     onDemo: DEMO === null ? null : () => location.assign(`${location.pathname}?demo`),
-  });
+  }, returning);
   setJohto(johtoStart);
   takeDrops();
 }
 
-/** Shows an error on the picker: a file's (with a retry hint) unless `heading` names another failure. */
-function fail(message: string, sha1?: string, heading?: string): void {
+/** Shows an error on the picker, and the way back to the game when one is still stored. */
+async function fail(e: RomError): Promise<void> {
+  const stored = await gameStored();
   show('picker');
-  showRomError(message, sha1, heading);
+  setBackToGame(stored);
+  showRomError(e);
+}
+
+/** Whether a game this version plays is stored: an import that fails late has taken the place of the one before it. */
+async function gameStored(): Promise<boolean> {
+  const db = await openDb();
+  try {
+    return (await listImports(db)).some((m) => !outdated(m) && (kindOf(m) === 'platinum' || (kindOf(m) === 'heartgold' && heartgoldPreview())));
+  } finally {
+    db.close();
+  }
 }
 
 /** A failed start with mods on: the button that starts without them, for its notice (none otherwise). */
@@ -156,28 +170,22 @@ function goHome(): void {
   location.replace(location.pathname);
 }
 
-/** An import that did not happen: the message is the player's (a wrong file, no room); `heading` names a failure that is not the file's. */
+/** An import that did not happen, in the player's words (a wrong file, no room). */
 class ImportFailure extends Error {
-  constructor(
-    message: string,
-    readonly sha1?: string,
-    readonly heading?: string,
-  ) {
-    super(message);
+  constructor(readonly shown: RomError) {
+    super(shown.message);
   }
 }
 
-/** The checks before an import starts (before the file is read): its size, and room for it. */
-async function preflight(file: File, addon: boolean): Promise<ImportFailure | null> {
-  const sizeError = checkRomSize(file.size);
-  if (sizeError) return new ImportFailure(sizeError);
+/** The check before an import starts (before the file is read): room for it. */
+async function preflight(addon: boolean): Promise<ImportFailure | null> {
   // The old imports go first: the space they free counts, and the new import does not write over their removal.
   await staleRemoved;
   const left = await removeOutdated();
   if (left) return left;
   // Room first: a full disk should not be found out 100 MB into the import. An import this one replaces gives its space back.
   const space = await importSpaceProblem(await replacedBytes(addon));
-  return space ? new ImportFailure(space, undefined, S.rom.notEnoughStorage) : null;
+  return space ? new ImportFailure({ heading: S.rom.notEnoughStorage, message: space }) : null;
 }
 
 /**
@@ -185,25 +193,28 @@ async function preflight(file: File, addon: boolean): Promise<ImportFailure | nu
  * from the game's picker a Platinum or HeartGold ROM imports as that base game (the result's `base` says which).
  * Resolves with the stored import, once the older one of its kind is gone; rejects with an ImportFailure.
  */
-function runImport(file: File, addon: boolean, onProgress: (stage: string, value: number | null) => void): Promise<ImportMeta> {
+function runImport(file: File, addon: boolean, onProgress: (stage: string, value: number) => void): Promise<ImportMeta> {
   breadcrumb('import', 'start');
   track('rom_import_start', { addon });
-  onProgress(S.rom.readingFile, null);
+  onProgress(S.rom.steps.check, 0);
   const worker = new Worker(new URL('./import-worker.ts', import.meta.url), { type: 'module' });
+  /** The worker has said something, so its script is there. */
+  let runs = false;
   return new Promise<ImportMeta>((resolve, reject) => {
     worker.onerror = (e) => {
       worker.terminate();
-      captureError(new Error(`import worker: ${e.message || 'crashed'}`), 'import');
-      reject(new ImportFailure(e.message || S.rom.workerCrashed, undefined, S.rom.importFailedHeading));
+      captureError(new Error(`import worker: ${e.message || (runs ? 'crashed' : 'not loaded')}`), 'import');
+      reject(new ImportFailure({ heading: S.rom.importStopped, message: runs ? S.rom.workerCrashed : S.rom.workerNotLoaded, ...(e.message ? { details: e.message } : {}) }));
     };
     worker.onmessage = (e: MessageEvent<ImportMessage>) => {
       const m = e.data;
-      if (m.type === 'progress') return onProgress(m.stage, m.total > 0 && m.done > 0 ? m.done / m.total : null);
+      runs = true;
+      if (m.type === 'progress') return onProgress(S.rom.steps[m.step], m.value);
       worker.terminate();
       if (m.type === 'error') {
         // A rejected file (wrong ROM, too small) is the player's to fix; a thrown importer error is a bug.
-        if (m.thrown !== undefined) captureError(Object.assign(new Error(m.message), { stack: m.thrown }), 'import', { extra: m.sha1 ? { rom: m.sha1 } : {} });
-        return reject(new ImportFailure(m.message, m.sha1));
+        if (m.thrown !== undefined) captureError(Object.assign(new Error(m.details), { stack: m.thrown }), 'import', { extra: m.sha1 ? { rom: m.sha1 } : {} });
+        return reject(new ImportFailure({ message: m.message, ...(m.heading ? { heading: m.heading } : {}), ...(m.details ? { details: m.details } : {}) }));
       }
       resolve(finishImport(m.meta, m.ms));
     };
@@ -234,7 +245,7 @@ async function finishImport(meta: ImportMeta, ms: number): Promise<ImportMeta> {
     // The browser refused the removal (a full device): not a bug. The new import is stored; the player frees space and chooses the file again.
     if (!storageRefused(e)) throw e;
     breadcrumb('import', `replaced import not removed: ${(e as Error).name}`);
-    throw new ImportFailure(S.rom.oldDataStuck, undefined, S.rom.oldDataHeading);
+    throw new ImportFailure({ heading: S.rom.oldDataHeading, message: S.rom.oldDataStuck });
   } finally {
     db.close();
   }
@@ -274,7 +285,7 @@ async function removeOutdated(): Promise<ImportFailure | null> {
   } catch (e) {
     if (!storageRefused(e)) throw e;
     breadcrumb('import', `old import not removed: ${(e as Error).name}`);
-    return new ImportFailure(S.rom.oldDataStuck, undefined, S.rom.oldDataHeading);
+    return new ImportFailure({ heading: S.rom.oldDataHeading, message: S.rom.oldDataStuck });
   } finally {
     db.close();
   }
@@ -332,9 +343,9 @@ function placeFocus(): void {
 }
 
 /** The page cannot use what was given to `place`: said there. */
-function refuse(place: RomPlace, message: string): void {
-  if (place === 'game') return fail(message);
-  setJohto({ is: 'offer', error: { message } });
+async function refuse(place: RomPlace, why: Refusal): Promise<void> {
+  if (place === 'game') return fail(why);
+  setJohto({ is: 'offer', error: why });
   placeFocus();
   // On a phone the place can be half below the fold.
   $('addon-error').scrollIntoView({ block: 'nearest' });
@@ -345,17 +356,19 @@ function refuse(place: RomPlace, message: string): void {
  * the two can come in either order, together, or to the wrong place; one that does not say is tried where it was given.
  */
 async function takeFiles(files: readonly File[], place: RomPlace): Promise<void> {
-  const games = await Promise.all(files.map(romGame));
+  const found = await Promise.all(files.map(identify));
+  const games = found.map((f) => f.game);
   clearRomError();
   if (files.length === 2 && games.includes('platinum') && games.includes('heartgold') && !session.gameReady && !busy('game')) {
     await addGame(files[games.indexOf('platinum')]!);
     return addHeartGold(files[games.indexOf('heartgold')]!);
   }
-  if (files.length !== 1) return refuse(place, S.rom.dropOne);
-  const [file, game] = [files[0]!, games[0]!];
-  if (game === 'soulsilver') return refuse(place, S.rom.soulSilver);
+  if (files.length !== 1) return refuse(place, { message: S.rom.dropOne });
+  const [file, { game, refusal }] = [files[0]!, found[0]!];
+  if (refusal) return refuse(place, refusal);
+  if (game === 'soulsilver') return refuse(place, { message: S.rom.soulSilver });
   if (game === 'platinum' && place === 'johto') {
-    if (session.gameReady || busy('game')) return refuse(place, S.rom.platinumForJohto);
+    if (session.gameReady || busy('game')) return refuse(place, { message: S.rom.platinumForJohto });
     setJohto({ is: 'offer', note: S.rom.wentToGame });
     return addGame(file);
   }
@@ -370,10 +383,10 @@ async function takeFiles(files: readonly File[], place: RomPlace): Promise<void>
 /** The game's ROM: the session, the first-run setup, the import. */
 async function addGame(file: File): Promise<void> {
   if (busy('game')) return;
-  const problem = await preflight(file, false);
-  if (problem) return fail(problem.message, problem.sha1, problem.heading);
+  const problem = await preflight(false);
+  if (problem) return fail(problem.shown);
   session.waiting.game = file;
-  setImportProgress(session.running ? S.rom.waitingForHeartGold : S.rom.readingFile, session.running ? 0 : null);
+  setImportProgress(session.running ? S.rom.waitingForHeartGold : S.rom.steps.check, 0);
   show('importing');
   if (!session.wizard && setupQuestions.length) {
     session.wizard = new FirstRun(setupQuestions, updateStart);
@@ -388,7 +401,7 @@ async function addGame(file: File): Promise<void> {
 function addHeartGold(file: File): void {
   if (busy('johto')) return;
   session.waiting.johto = file;
-  setJohto({ is: 'job', stage: session.running ? S.rom.waitingForPlatinum : S.rom.readingFile, value: session.running ? 0 : null });
+  setJohto({ is: 'job', stage: session.running ? S.rom.waitingForPlatinum : S.rom.steps.check, value: 0 });
   if (!$('importing').hidden) updateStart();
   placeFocus();
   void importNext();
@@ -398,6 +411,33 @@ function addHeartGold(file: File): void {
 const importAwake = new ScreenAwake((message) => console.warn(message));
 document.addEventListener('visibilitychange', () => (document.visibilityState === 'hidden' ? importAwake.hide() : importAwake.show()));
 
+/** sessionStorage: an import runs. Still there at the start of a page, that import was cut off (a reload, a tab the phone ended). */
+const IMPORTING_KEY = 'opensinnoh:importing';
+/** The browser asks before the page goes away. */
+const askToLeave = (e: BeforeUnloadEvent) => e.preventDefault();
+
+function guardImport(on: boolean): void {
+  if (on) addEventListener('beforeunload', askToLeave);
+  else removeEventListener('beforeunload', askToLeave);
+  try {
+    if (on) sessionStorage.setItem(IMPORTING_KEY, '1');
+    else sessionStorage.removeItem(IMPORTING_KEY);
+  } catch {
+    // Blocked storage: a cut-off import goes without its notice.
+  }
+}
+
+/** Whether this tab's last page went away in the middle of an import. Asked once. */
+function wasInterrupted(): boolean {
+  try {
+    const was = sessionStorage.getItem(IMPORTING_KEY) !== null;
+    sessionStorage.removeItem(IMPORTING_KEY);
+    return was;
+  } catch {
+    return false;
+  }
+}
+
 /** Imports what waits, one at a time. */
 async function importNext(): Promise<void> {
   const place = session.waiting.game ? 'game' : 'johto';
@@ -406,10 +446,12 @@ async function importNext(): Promise<void> {
   session.waiting[place] = null;
   session.running = place;
   importAwake.hold(true);
+  guardImport(true);
   try {
     await (place === 'game' ? importGame(file) : importHeartGold(file));
   } finally {
     importAwake.hold(false);
+    guardImport(false);
     session.running = null;
     if (!$('importing').hidden) updateStart();
   }
@@ -424,20 +466,20 @@ async function importGame(file: File): Promise<void> {
   } catch (e) {
     if (!(e instanceof ImportFailure)) throw e;
     // Back to the picker; the setup's answers so far are kept (each is stored at once).
-    fail(e.message, e.sha1, e.heading);
+    await fail(e.shown);
   }
 }
 
 async function importHeartGold(file: File): Promise<void> {
   try {
-    const problem = await preflight(file, true);
+    const problem = await preflight(true);
     if (problem) throw problem;
     await runImport(file, true, (stage, value) => setJohto({ is: 'job', stage, value }));
     // The player added it for Johto: Johto is on (johto.ts says when it is not).
     setJohto({ is: 'added', on: johtoAdded() });
   } catch (e) {
     if (!(e instanceof ImportFailure)) throw e;
-    setJohto({ is: 'offer', error: { message: e.heading ? `${e.heading}. ${e.message}` : e.message, ...(e.sha1 ? { sha1: e.sha1 } : {}) } });
+    setJohto({ is: 'offer', error: e.shown });
   }
 }
 
@@ -478,18 +520,21 @@ function takeDrops(): void {
 function showPicker(notice?: { title: string; text: string }, action?: HTMLElement): void {
   show('picker');
   if (notice) showRomNotice(notice.title, notice.text, action);
-  void storageSummary().then((s) => ($('picker-storage').textContent = s));
 }
 
 /** The re-import notice. Saves live in their own database (`lantern-nds-saves`, game-view.ts), which an import never touches. */
 const updatedNotice = () => ({ title: S.rom.reimportUpdated, text: S.rom.saveSafe });
 const incompleteNotice = (e: ImportIncompleteError) => ({ title: S.rom.reimport, text: `${S.rom.partMissing(e.detail)} ${S.rom.saveSafe}` });
 
+const interruptedNotice = () => ({ title: S.rom.interrupted, text: returning ? `${S.rom.interruptedText} ${S.rom.saveSafe}` : S.rom.interruptedText });
+const welcomeBack = () => ({ title: S.rom.welcomeBack, text: S.rom.welcomeBackText });
+
 /** OPTIONS > DATA and the title's setup: the game gives way to the session (no setup), which imports and then offers Start playing. */
 async function importFromGame(file: File, addon: boolean): Promise<void> {
   for (const id of ['game', 'title']) document.getElementById(id)?.setAttribute('hidden', '');
+  returning = true;
   romScreen();
-  if (addon || ((await romGame(file)) === 'heartgold' && !heartgoldPreview())) {
+  if (addon || ((await identify(file)).game === 'heartgold' && !heartgoldPreview())) {
     // The game is here already: only HeartGold is added.
     session.gameReady = true;
     setImportDone('platinum');
@@ -599,7 +644,10 @@ async function start(): Promise<void> {
   if (!current || params.has('reimport')) {
     // The first-run setup asks what this device has not answered (a returning player's re-import: usually nothing).
     setupQuestions = pendingQuestions();
-    showPicker(!current && (stale.some((m) => !m.addon) || broken) ? (broken ?? updatedNotice()) : undefined);
+    const interrupted = wasInterrupted();
+    returning = !!current || (await hasSavedGame().catch((e: Error) => (console.warn(`could not look for a save: ${e.message}`), false)));
+    showPicker(current ? undefined : (broken ?? (stale.some((m) => !m.addon) ? updatedNotice() : interrupted ? interruptedNotice() : returning ? welcomeBack() : undefined)));
+    setBackToGame(!!current);
     return removeStale(db, stale);
   }
   expectMods(importedScope(game ?? 'platinum'));
@@ -648,10 +696,11 @@ function startFailed(e: Error): void {
     // Not a bug in the game: the stored import is damaged (a file went missing while the game was loading). Import again.
     captureError(e, 'start', { fatal: true });
     setupQuestions = pendingQuestions();
+    returning = true;
     showPicker(incompleteNotice(e), withoutModsButton());
     return;
   }
   captureError(e, 'start', { fatal: true });
   show('picker');
-  showRomError([e.message, modsLine(e)].filter(Boolean).join(' '), undefined, S.rom.couldNotStart, withoutModsButton());
+  showRomError({ heading: S.rom.couldNotStart, message: [e.message, modsLine(e)].filter(Boolean).join(' ') }, withoutModsButton());
 }

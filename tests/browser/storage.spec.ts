@@ -34,14 +34,12 @@ const stubEstimate = (page: Page, usage: number, quota: number) =>
     { usage, quota },
   );
 
-const notAROM = { name: 'rom.nds', mimeType: 'application/octet-stream', buffer: Buffer.alloc(4096) };
-
 test('the import refuses to start with too little free space, and says how much it needs', async ({ page }) => {
   await stubEstimate(page, 200 * MB, 300 * MB);
   await page.goto('/');
   await expect(page.locator('#picker')).toBeVisible();
-  // The space check comes before the file is read: this one is no ROM at all.
-  await page.locator('#rom-input').setInputFiles(notAROM);
+  // The space check comes before the whole file is read: this one is a header and nothing else.
+  await page.locator('#rom-input').setInputFiles(fakeRom());
   const error = page.locator('#picker-error');
   await expect(error).toContainText('Not enough storage');
   await expect(error).toContainText('about 250 MB free');
@@ -55,9 +53,10 @@ test('with enough free space the same file is checked as a ROM', async ({ page }
   await page.goto('/');
   // The import's own worker reads the file and is ended with its answer: on a busy machine that took longer than an `expect` waits.
   const answered = page.waitForEvent('worker').then((w) => w.waitForEvent('close'));
-  await page.locator('#rom-input').setInputFiles(notAROM);
+  await page.locator('#rom-input').setInputFiles(fakeRom());
   await answered;
-  await expect(page.locator('#picker-error')).toContainText('not supported');
+  await expect(page.locator('#picker-error')).toContainText('not an exact copy of the cartridge');
+  await expect(page.locator('#picker-error .rom-details')).toContainText(/[0-9a-f]{40}/);
   await expect(page.locator('#picker-error')).not.toContainText('Not enough storage');
 });
 

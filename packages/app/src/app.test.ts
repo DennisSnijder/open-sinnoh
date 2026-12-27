@@ -3,7 +3,6 @@ import { computeLayout, controlMetrics, CONTROLS_STRIP, panelScale, SHEET, start
 import { gamepadButtons, InputState, KEY_MAP } from './input.ts';
 import { bottomFrame, choiceRects, hitChoice, toOverlayPoint, toPanelPoint } from './panel.ts';
 import { MAX_CATCH_UP, stepClock, TICK_MS } from './loop.ts';
-import { checkRomSize, verifyRom } from './rom-check.ts';
 import { mapPopupScale, mapPopupTextX } from './map-popup.ts';
 
 describe('map popup layout', () => {
@@ -272,27 +271,6 @@ describe('loop clock', () => {
     expect(stepClock(0, 10_000).ticks).toBe(MAX_CATCH_UP);
     expect(stepClock(0, 10_000).capped).toBe(300 - MAX_CATCH_UP);
     expect(stepClock(5, -100)).toEqual({ ticks: 0, capped: 0, accumulator: 5, alpha: 5 / TICK_MS });
-  });
-});
-
-describe('ROM boundary', () => {
-  it('rejects implausible sizes before reading', () => {
-    expect(checkRomSize(100)).toMatch(/too small/);
-    expect(checkRomSize(600 * 1024 * 1024)).toMatch(/too large/);
-    expect(checkRomSize(128 * 1024 * 1024)).toBeNull();
-  });
-
-  it('rejects an unsupported ROM and reports its hash and game code', async () => {
-    const bytes = new Uint8Array(0x4000);
-    bytes.set(new TextEncoder().encode('TESTGAME\0\0\0\0ABCD'), 0);
-    const r = await verifyRom(bytes, false);
-    expect(r.ok).toBe(false);
-    expect(r.sha1).toMatch(/^[0-9a-f]{40}$/);
-    if (!r.ok) expect(r.message).toMatch(/not supported \(game code ABCD/);
-    // HeartGold is named as a supported game only with its preview on (heartgold-preview.ts).
-    if (!r.ok) expect(r.message).not.toMatch(/HeartGold/);
-    const on = await verifyRom(bytes, true);
-    if (!on.ok) expect(on.message).toMatch(/HeartGold \(US, rev 0\)/);
   });
 });
 

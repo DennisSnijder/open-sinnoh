@@ -35,6 +35,9 @@
 .rom-win .os-file.drop { padding: 24px 16px; }
 /* No dragging with a finger. */
 @media (hover: none) { .rom-win .os-file.drop .fh { display: none; } }
+/* What only a bug report needs of a refused file. */
+.rom-details summary { display: flex; align-items: center; min-height: 32px; width: fit-content; cursor: pointer; color: var(--os-muted); }
+[data-density="touch"] .rom-details summary { min-height: 44px; }
 /* Under the picker: which file, and that it stays here. */
 .rom-needs { display: grid; gap: 8px; padding: 0 4px 8px; }
 .rom-private { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; gap: 8px; }
@@ -58,6 +61,9 @@
 /* While the game imports the offer is a line, so the setup stays in view. */
 .johto-text .short, #importing .johto-text .long, #importing .johto-facts, #importing .johto-tag { display: none; }
 #importing .johto-text .short { display: inline; }
+/* A player who has a save here knows what this is: no pitch, and Johto in a line. */
+.returning :is(.rom-pitch, .rom-runs, .johto-facts, .johto-text .long) { display: none; }
+.returning .johto-text .short { display: inline; }
 #importing .johto-offer { gap: 4px 12px; }
 @container rom-step (min-width: 441px) {
   #importing .johto-offer { grid-template-columns: minmax(0, 1fr) auto; }
@@ -70,6 +76,8 @@
 .rom-jobline { display: grid; gap: 4px; }
 .rom-win .os-prog .cells { width: auto; }
 .rom-win .os-prog .cells i { flex: 1 1 0; }
+.rom-keep { color: var(--os-muted); font-size: 12px; line-height: 16px; text-wrap: pretty; }
+.rom-job.done .rom-keep { display: none; }
 .rom-stage { display: flex; align-items: center; gap: 8px; min-height: 16px; color: var(--os-muted); font-size: 12px; line-height: 16px; }
 /* Done: the name and its check are the news, not a full bar. */
 .rom-job.done .cells, .rom-job.done .lt span { display: none; }
@@ -125,6 +133,8 @@
   .rom-install { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 16px; justify-items: start; }
 }
 @media (min-width: 1200px) and (min-height: 600px) { .rom-wordmark .os-wordmark { width: 464px; height: 88px; } }
+/* A very wide screen without the system's own scaling: the page at one and a half (a dot is 3 px). */
+@media (min-width: 2200px) and (min-height: 1200px) { .rom-panel { zoom: 1.5; } }
 
 /* ---------- Phone: the window full bleed in the page's padding, without its frame; the brand shrinks once a file is picked ---------- */
 /* The page itself (a container query reaches only what is inside it): from the top, and what the keyboard moves to

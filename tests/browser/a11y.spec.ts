@@ -199,7 +199,7 @@ test('the setup, the ROM page, the crash screen and the gallery are clean', asyn
     await fakeImportWorker(p);
     await p.goto('/');
     await p.locator('#rom-input').setInputFiles(fakeRom());
-    await importProgress(p, 0, 'Converting maps', 3, 8);
+    await importProgress(p, 0, 'world', 3 / 8);
     await expect(p.locator('#wizard')).toBeVisible();
     await settled(p);
     await expectClean(p, undefined, `rom page setup (${colorScheme})`);

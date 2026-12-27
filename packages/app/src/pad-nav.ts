@@ -38,8 +38,6 @@ function owners(): HTMLElement[] | null {
   if (retry) return [retry];
   const photo = document.querySelector<HTMLElement>('.photo');
   if (photo) return [photo];
-  const hint = document.getElementById('ios-hint');
-  if (hint && !hint.hidden) return [hint];
   const rom = document.getElementById('rom');
   if (!rom || rom.hidden) return null;
   const update = document.getElementById('update-toast');
@@ -169,7 +167,7 @@ export function startPadNav(deps: PadNavDeps): void {
       move(screens, d);
     }
     if (fresh.includes('a')) press();
-    if (fresh.includes('b')) (screens[0]!.querySelector<HTMLElement>('[data-pad-back]') ?? document.getElementById('ios-hint-close'))?.click();
+    if (fresh.includes('b')) screens[0]!.querySelector<HTMLElement>('[data-pad-back]')?.click();
   };
   requestAnimationFrame(loop);
 }
