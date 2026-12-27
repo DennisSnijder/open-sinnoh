@@ -94,7 +94,8 @@ export const EN = {
     reimport: 'We need to re-import your ROM.',
     /** No game is stored any more, but a save is. */
     welcomeBack: 'Welcome back!',
-    welcomeBackText: 'Your save is safe. Add your ROM again to go on. It takes from half a minute to five minutes.',
+    welcomeBackText: 'Your save is safe. Add your ROM again to go on.',
+    takes: 'It takes from half a minute to five minutes.',
     interrupted: 'The import was interrupted.',
     interruptedText: 'Choose the file again, and keep this page open until it is done.',
     backToGame: 'Back to the game',

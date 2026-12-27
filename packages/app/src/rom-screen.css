@@ -62,7 +62,7 @@
 .johto-text .short, #importing .johto-text .long, #importing .johto-facts, #importing .johto-tag { display: none; }
 #importing .johto-text .short { display: inline; }
 /* A player who has a save here knows what this is: no pitch, and Johto in a line. */
-.returning :is(.rom-pitch, .rom-runs, .johto-facts, .johto-text .long) { display: none; }
+.returning :is(.rom-pitch, .rom-runs, .johto-tag, .johto-facts, .johto-text .long) { display: none; }
 .returning .johto-text .short { display: inline; }
 #importing .johto-offer { gap: 4px 12px; }
 @container rom-step (min-width: 441px) {

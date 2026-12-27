@@ -523,11 +523,11 @@ function showPicker(notice?: { title: string; text: string }, action?: HTMLEleme
 }
 
 /** The re-import notice. Saves live in their own database (`lantern-nds-saves`, game-view.ts), which an import never touches. */
-const updatedNotice = () => ({ title: S.rom.reimportUpdated, text: S.rom.saveSafe });
+const updatedNotice = () => ({ title: S.rom.reimportUpdated, text: `${S.rom.saveSafe} ${S.rom.takes}` });
 const incompleteNotice = (e: ImportIncompleteError) => ({ title: S.rom.reimport, text: `${S.rom.partMissing(e.detail)} ${S.rom.saveSafe}` });
 
 const interruptedNotice = () => ({ title: S.rom.interrupted, text: returning ? `${S.rom.interruptedText} ${S.rom.saveSafe}` : S.rom.interruptedText });
-const welcomeBack = () => ({ title: S.rom.welcomeBack, text: S.rom.welcomeBackText });
+const welcomeBack = () => ({ title: S.rom.welcomeBack, text: `${S.rom.welcomeBackText} ${S.rom.takes}` });
 
 /** OPTIONS > DATA and the title's setup: the game gives way to the session (no setup), which imports and then offers Start playing. */
 async function importFromGame(file: File, addon: boolean): Promise<void> {
