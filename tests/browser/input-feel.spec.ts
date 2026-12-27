@@ -162,26 +162,31 @@ test('fast-forward: a press of Y uses the registered item, only Y held opens the
   await page.keyboard.up('KeyV');
 });
 
-test('a turned screen lays out before the next frame is drawn, not after it', async ({ page }) => {
+test('a turned screen lays out before the next frame is drawn, not after it', async ({ page }, info) => {
   await field(page);
-  // As the event comes on a phone (inside a frame, before its callbacks): the canvas is not left cleared for that frame.
+  // As an iPhone turns: the event comes while the page still has its old size, the new one is there by the next frame.
   const drawn = await page.evaluate(
     () =>
-      new Promise<number>((done) => {
+      new Promise<{ wide: boolean; lit: number }>((done) => {
         const canvas = document.querySelector<HTMLCanvasElement>('#main-canvas')!;
+        const [width, height] = [innerHeight, innerWidth];
         requestAnimationFrame(() => {
           screen.orientation.dispatchEvent(new Event('change'));
+          Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+          Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
           // The game's own callback of the next frame comes first, then any the event asked for, then this one: what the frame shows.
           requestAnimationFrame(() => {
             const copy = Object.assign(document.createElement('canvas'), { width: 8, height: 8 });
             const ctx = copy.getContext('2d')!;
             ctx.drawImage(canvas, 0, 0, 8, 8);
-            done(ctx.getImageData(0, 0, 8, 8).data.filter((v, i) => i % 4 === 3 && v > 0).length);
+            // A cleared canvas reads as black: it has no alpha.
+            done({ wide: canvas.clientWidth > canvas.clientHeight, lit: ctx.getImageData(0, 0, 8, 8).data.filter((v, i) => i % 4 === 1 && v > 0).length });
           });
         });
       }),
   );
-  expect(drawn).toBe(64);
+  expect(drawn.wide).toBe(info.project.name === 'phone');
+  expect(drawn.lit).toBeGreaterThan(0);
 });
 
 test('the touch controls leave for a pad or a key and come back when the pad goes and at the next touch', async ({ page }, info) => {
