@@ -2108,6 +2108,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       cure();
       sim.removeVolatile('confusion');
     }
+    // Its script begins with WaitButtonABTime 15.
     yield* this.hold(15);
     this.engineSe(SE.item, user);
     yield* this.say(this.text.get('TrUsedOneItem', [...this.trainerVars(this.trainers[user.id]!), item.name]));
