@@ -644,7 +644,7 @@ export const DE: Strings = {
   modSaves: {
     leave: (list, off) => (off ? `Ohne ${list} weiterspielen?` : `Mit dieser Version von ${list} weiterspielen?`),
     leaveText: (n) => (n === 1 ? 'Dein Spielstand enthält eine Sache, die du dort getan hast, und dieses Spiel hat dafür jetzt keinen Platz.' : `Dein Spielstand enthält ${n} Sachen, die du dort getan hast, und dieses Spiel hat dafür jetzt keinen Platz.`),
-    leaveLoss: (n) => (n === 1 ? 'Wenn du weiterspielst, fällt sie aus deinem Spielstand weg.' : 'Wenn du weiterspielst, fallen sie aus deinem Spielstand weg.'),
+    leaveLoss: 'Wenn du weiterspielst, fällt aus deinem Spielstand weg, was du dort getan hast.',
     goOn: 'Weiterspielen',
     goBack: 'Zurück',
     copied: 'Eine Kopie deines Spielstands, wie er jetzt ist, bleibt unter Optionen › Daten.',

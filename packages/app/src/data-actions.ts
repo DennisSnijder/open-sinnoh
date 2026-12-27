@@ -210,7 +210,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
     }
     // At the title the save is not touched: CONTINUE asks.
     const q = S.mods.updateAsk(name, was, version);
-    if (!host.atTitle() && !(await ask(dropped ? { ...q, text: `${q.text} ${S.modSaves.leaveText(dropped)} ${S.modSaves.copied}`, loss: `${q.loss} ${S.modSaves.leaveLoss(dropped)}` } : q))) return null;
+    if (!host.atTitle() && !(await ask(dropped ? { ...q, text: `${q.text} ${S.modSaves.leaveText(dropped)} ${S.modSaves.copied}`, loss: `${q.loss} ${S.modSaves.leaveLoss}` } : q))) return null;
     const old = (await source.installs.read(id))!;
     await source.installs.put(mod);
     let result: string | null = null;

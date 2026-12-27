@@ -179,7 +179,7 @@ describe('before a save loses what mods kept in it', () => {
     expect(updated.title).toBe('Go on with this version of Lantern folk?');
     expect(updated.text).toMatch(/^Your save holds 1 thing .* install the older version again\.$/);
     // What goes is its own sentence, and the answers say what they do.
-    expect([johto.loss, updated.loss, updated.yes, updated.no]).toEqual(['If you go on, they are left out of your save.', 'If you go on, it is left out of your save.', 'Go on', 'Go back']);
+    expect([johto.loss, updated.loss, updated.yes, updated.no]).toEqual(['If you go on, what you did there is left out of your save.', 'If you go on, what you did there is left out of your save.', 'Go on', 'Go back']);
     expect(updated.text).not.toContain('left out');
     expect(packNames(['a', 'b', 'gone'], NAMES)).toBe('Lantern folk, Old lantern and gone');
   });

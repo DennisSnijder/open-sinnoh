@@ -664,7 +664,7 @@ export const EN = {
     /** `off`: at least one of them is not in the game now; else they are at another version. */
     leave: (list: string, off: boolean) => (off ? `Go on without ${list}?` : `Go on with this version of ${list}?`),
     leaveText: (n: number) => (n === 1 ? 'Your save holds 1 thing you did there, and this game has no place for it now.' : `Your save holds ${n} things you did there, and this game has no place for them now.`),
-    leaveLoss: (n: number): string => (n === 1 ? 'If you go on, it is left out of your save.' : 'If you go on, they are left out of your save.'),
+    leaveLoss: 'If you go on, what you did there is left out of your save.',
     goOn: 'Go on',
     goBack: 'Go back',
     copied: 'A copy of your save as it is now stays under Options › DATA.',

@@ -144,7 +144,7 @@ export function lossQuestion(change: PackChange, names: ReadonlyMap<string, stri
   return {
     title: S.modSaves.leave(list, off),
     text: [S.modSaves.leaveText(change.dropped), ...(copied ? [S.modSaves.copied] : []), off ? S.modSaves.keepIt(change.losing.includes('hgss')) : S.modSaves.keepOld].join(' '),
-    loss: S.modSaves.leaveLoss(change.dropped),
+    loss: S.modSaves.leaveLoss,
     yes: S.modSaves.goOn,
     no: S.modSaves.goBack,
   };
