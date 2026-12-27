@@ -308,3 +308,41 @@ test('with reduced motion one screen follows the other at once', async ({ page }
   await atRest(page);
   expect(errors).toEqual([]);
 });
+
+test('a new screen is measured, then set: nothing asks for the layout again once its tap areas are set', async ({ page }) => {
+  await page.addInitScript(() => {
+    const again: string[] = ((window as { measuredAgain?: string[] }).measuredAgain = []);
+    let set = false;
+    const { setProperty } = CSSStyleDeclaration.prototype;
+    CSSStyleDeclaration.prototype.setProperty = function (name, ...rest) {
+      // Until the frame is drawn: what the frame's promises do counts too.
+      if (name === '--hit-l' && !set) {
+        set = true;
+        setTimeout(() => (set = false));
+      }
+      setProperty.call(this, name, ...rest);
+    };
+    const note = (what: string) => set && again.push(`${what} ${new Error().stack!.split('\n')[3]!.trim()}`);
+    for (const [proto, names] of [[HTMLElement.prototype, ['offsetWidth', 'offsetHeight', 'offsetTop', 'offsetLeft']], [Element.prototype, ['clientWidth', 'clientHeight', 'scrollTop', 'scrollHeight']]] as const)
+      for (const name of names) {
+        const { get, set: put } = Object.getOwnPropertyDescriptor(proto, name)!;
+        Object.defineProperty(proto, name, { configurable: true, get() { note(name); return get!.call(this); }, ...(put ? { set(v) { put.call(this, v); } } : {}) });
+      }
+    for (const [proto, name] of [[Element.prototype, 'getBoundingClientRect'], [Element.prototype, 'getClientRects'], [HTMLElement.prototype, 'focus']] as const) {
+      const was = (proto as unknown as Record<string, (...a: unknown[]) => unknown>)[name]!;
+      (proto as unknown as Record<string, unknown>)[name] = function (...args: unknown[]) {
+        note(name);
+        return was.apply(this, args);
+      };
+    }
+  });
+  const errors = await toField(page);
+  expect(await press(page, 'x')).toBe('start-menu');
+  await step(page, 4);
+  await press(page, 'down');
+  await press(page, 'a');
+  await step(page, 6);
+  expect(await page.evaluate(() => document.querySelectorAll('.ui-host [style*="--hit-l"]').length)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => (window as { measuredAgain?: string[] }).measuredAgain)).toEqual([]);
+  expect(errors).toEqual([]);
+});
