@@ -1,11 +1,12 @@
 /**
- * The page around the game on the fixture pack: a tap on the field's YES/NO box answers it, a page that hides lets go of all
- * that is held, Tab and the browser's zoom keep their own meaning where the game does not need them, and the start menu of a
+ * The page around the game on the fixture pack: a tap on a row of the field's YES/NO box or a script's menu answers with
+ * it, a press that slides off the field is let go, a page that hides lets go of all that is held, Tab and the browser's zoom keep their own meaning where the game does not need them, and the start menu of a
  * short phone stays between the HUD and the touch controls.
  */
 import { expect, test, type Page } from '@playwright/test';
-import type { Id } from '@opensinnoh/core';
-import { YES_NO_BOX, setupPokemon, type GameState } from '@opensinnoh/contracts';
+import { parseIR, type Id, type PackData } from '@opensinnoh/core';
+import { BANKS } from '../../packages/vm/src/ops.ts';
+import { menuRects, YES_NO_BOX, setupPokemon, type GameState } from '@opensinnoh/contracts';
 import { loadGamePacks } from '@opensinnoh/game';
 import { readPack } from '../../packages/game/test/packs.ts';
 import { inWebKit } from './engine.ts';
@@ -34,28 +35,84 @@ const onPage = (page: Page, x: number, y: number) =>
     return { x: r.left + ((f.x + x! * f.scale) * r.width) / canvas.width, y: r.top + ((f.y + y! * f.scale) * r.height) / canvas.height };
   }, [x, y]);
 
-test('a tap on YES or NO answers the question', async ({ page }, info) => {
+/** Two questions the fixture does not ask: a YES/NO box and a script's own menu, their answer in VAR_SCENE. */
+const QUESTIONS = parseIR(`
+fixture:Test_YesNo::
+  message text(fixture:Text_HealerAsk)
+  show_yes_no_menu var(fixture:VAR_SCENE)
+  close_message
+  end
+
+fixture:Test_Menu::
+  init_global_text_menu 1, 1, 0, 0, var(fixture:VAR_SCENE)
+  add_menu_entry_imm 0, 10
+  add_menu_entry_imm 1, 11
+  add_menu_entry_imm 2, 12
+  show_menu
+  end
+`).labels;
+const MENU_WORDS = { id: 'fixture:MENU_ENTRIES' as Id, sourceIndex: BANKS.menuEntries, messages: ['fixture:MenuEntries_Text_Yes', 'fixture:MenuEntries_Text_No', 'fixture:MenuEntries_Text_PC_MovePokemon'] as Id[] };
+
+async function withQuestions(page: Page): Promise<void> {
+  await page.route('**/__opensinnoh/packs.json*', async (route) => {
+    const response = await route.fetch();
+    const { packs } = (await response.json()) as { packs: PackData[] };
+    const base = packs.find((p) => p.manifest.id === 'fixture')!;
+    Object.assign(base.scripts.labels, QUESTIONS);
+    (base.registries.textBanks ??= []).push(MENU_WORDS);
+    await route.fulfill({ response, json: { packs } });
+  });
+}
+
+const ask = (page: Page, label: 'Test_YesNo' | 'Test_Menu') =>
+  page.evaluate((label) => {
+    const g = window.openSinnohApp!.game;
+    g.scripts.start({ label: `fixture:${label}` as never, zone: g.state.player.zone, source: 'test' });
+  }, label);
+const answered = async (page: Page): Promise<number> => {
+  await page.waitForFunction(() => !window.openSinnohApp!.game.scripts.running());
+  return page.evaluate(() => window.openSinnohApp!.game.state.vars['fixture:VAR_SCENE' as never] ?? 0); // the state keeps no zeroes
+};
+
+test("a tap on a row of a YES/NO box or a script's menu answers with it", async ({ page }, info) => {
+  await withQuestions(page);
   await field(page);
-  const words = () => page.evaluate(() => window.openSinnohApp!.game.scripts.view().message?.text ?? null);
-  for (const [row, answer] of [[1, 'Come back any time.'], [0, 'All rested. Safe travels!']] as const) {
-    await page.evaluate(() => {
-      const g = window.openSinnohApp!.game;
-      g.scripts.start({ label: 'fixture:Shop_Healer' as never, zone: g.state.player.zone, source: 'test' });
-    });
+  const tap = (p: { x: number; y: number }) => (info.project.name === 'phone' ? page.touchscreen.tap(p.x, p.y) : page.mouse.click(p.x, p.y));
+  for (const row of [1, 0]) {
+    await ask(page, 'Test_YesNo');
     await page.waitForFunction(() => window.openSinnohApp!.game.scripts.view().yesNo);
     // Beside the box: nothing.
-    const beside = await onPage(page, YES_NO_BOX.x - 40, YES_NO_BOX.y + 8);
-    const at = await onPage(page, YES_NO_BOX.x + 24, YES_NO_BOX.y + 8 + 16 * row);
-    const press = (p: { x: number; y: number }) => (info.project.name === 'phone' ? page.touchscreen.tap(p.x, p.y) : page.mouse.click(p.x, p.y, { delay: 80 }));
-    await press(beside);
+    await tap(await onPage(page, YES_NO_BOX.x - 40, YES_NO_BOX.y + 8));
     await run(page, 200);
     expect(await page.evaluate(() => !!window.openSinnohApp!.game.scripts.view().yesNo)).toBe(true);
-    await press(at);
-    await expect.poll(words, { timeout: 20_000 }).toBe(answer);
-    await message(page);
-    await page.keyboard.press('KeyZ');
-    await page.waitForFunction(() => !window.openSinnohApp!.game.scripts.running());
+    await tap(await onPage(page, YES_NO_BOX.x + 24, YES_NO_BOX.y + 8 + 16 * row));
+    expect(await answered(page)).toBe(row);
   }
+  for (const row of [2, 0]) {
+    await ask(page, 'Test_Menu');
+    await page.waitForFunction(() => window.openSinnohApp!.game.scripts.view().menu);
+    // The menu takes input three ticks after it opens, as the DS's.
+    await run(page, 200);
+    const r = menuRects((await page.evaluate(() => window.openSinnohApp!.game.scripts.view().menu))!)[row]!;
+    await tap(await onPage(page, r.x + r.width / 2, r.y + r.height / 2));
+    expect(await answered(page)).toBe(10 + row);
+  }
+});
+
+test('a press on the field that slides onto a button and lifts there is let go', async ({ page }) => {
+  await withQuestions(page);
+  await field(page);
+  await ask(page, 'Test_YesNo');
+  await page.waitForFunction(() => window.openSinnohApp!.game.scripts.view().yesNo);
+  const touch = () => page.evaluate(() => window.openSinnohApp!.lastInput?.touch ?? null);
+  const at = await onPage(page, YES_NO_BOX.x - 40, YES_NO_BOX.y + 8);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await expect.poll(touch).toMatchObject({ screen: 'main' });
+  const over = (await page.locator('.ui-hud button:visible').first().boundingBox())!;
+  await page.mouse.move(over.x + over.width / 2, over.y + over.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(touch).toBeNull();
 });
 
 test('a page that hides lets go of the keys and fingers that are down', async ({ page }) => {

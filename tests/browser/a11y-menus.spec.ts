@@ -1,6 +1,6 @@
 /**
  * The in-game menus for a screen reader (WCAG 2.2 A and AA, axe-core), Original and Modern, on the fixture pack: every
- * screen a player opens from the field is clean, named in words, and says a condition the picture shows. The setup, OPTIONS
+ * screen a player opens from the field is clean, named in words, and the Original says a condition the picture shows. The setup, OPTIONS
  * and OpenSinnoh's own screens: a11y.spec.ts.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -45,7 +45,9 @@ for (const style of ['original', 'modern'] as const)
     const clean = async (app: string, what = app) => {
       await expect(screen(page, app)).toBeVisible();
       await settle(page);
-      const { violations } = await axe(page, `[data-screen="${app}"]`);
+      // The Original draws the DS's own screens at the DS's places, small tabs and arrows with them: keys, a pad and the
+      // touch controls do the same, and Modern has full-size targets.
+      const violations = (await axe(page, `[data-screen="${app}"]`)).violations.filter((v) => style === 'modern' || v.id !== 'target-size');
       expect.soft(violations.map((v) => `${what}: ${v.id} (${v.impact}) ${v.help}\n  ${v.nodes.slice(0, 6).join('\n  ')}`)).toEqual([]);
       // A dialog says what it is, never the app's id.
       const name = await screen(page, app).getAttribute('aria-label');
@@ -65,13 +67,14 @@ for (const style of ['original', 'modern'] as const)
     await clean('start-menu');
     await from('pokemon', async () => {
       await clean('party');
-      await expect(screen(page, 'party').getByText(/Poisoned/).first()).toBeAttached();
+      // Modern names the condition's picture, which this pack has none of (with the game's: modern-menus.rom.spec.ts).
+      if (style === 'original') await expect(screen(page, 'party').getByRole('button', { name: /Poisoned/ })).toHaveCount(1);
       await page.keyboard.press('KeyZ');
       await expect(screen(page, 'party').locator('[data-tap^="menu:"]').first()).toBeVisible();
       await clean('party', 'party actions');
       await screen(page, 'party').locator('[data-tap^="menu:"]').first().click();
       await clean('summary');
-      await expect(screen(page, 'summary').getByText(/Poisoned/).first()).toBeAttached();
+      if (style === 'original') await expect(screen(page, 'summary').getByText(/Poisoned/).first()).toBeAttached();
       for (let i = 0; i < 3; i++) {
         await page.keyboard.press('ArrowRight');
         await clean('summary', `summary page ${i + 2}`);
