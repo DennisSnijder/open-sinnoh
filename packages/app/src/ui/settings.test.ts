@@ -64,7 +64,7 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean;
       folders: true,
       remove: async (id) => (calls.push(`remove ${id}`), 'Removed.'),
     },
-    earlier: { player: 'Ari', when: '24 Dec 2026, 14:05', mods: 'Demo', restore: async () => (calls.push('restore'), 'Restarting…') },
+    earlier: [{ save: { player: 'Ari', when: '24 Dec 2026, 14:05', mods: 'Demo' }, restore: async () => (calls.push('restore'), 'Restarting…') }],
   };
   const env: SettingsEnv = {
     where,
@@ -119,7 +119,7 @@ describe('the settings registry', () => {
       zoom: 'device', renderScale: 'device', visualStyle: 'device', menuStyle: 'device', angledCamera: 'device', speed: 'device', followers: 'device', followerStyle: 'device', autoLowercase: 'device', volume: 'device', mute: 'device', tradeEvolution: 'device', theme: 'device', uiFrame: 'device', reduceFlashing: 'device', reduceMotion: 'device', bindings: 'none',
       controlSize: 'device', controlOpacity: 'device', haptics: 'device', keepAwake: 'device', fullscreen: 'none', photo: 'none',
       ...Object.fromEntries(['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => [`bind/${a}`, 'device'])), deadZone: 'device', resetControls: 'none',
-      exportSave: 'none', importSave: 'none', earlierSave: 'none', install: 'none', update: 'none', ownGame: 'none', storage: 'none', reimport: 'none', addon: 'none', deleteRom: 'none',
+      exportSave: 'none', importSave: 'none', install: 'none', update: 'none', ownGame: 'none', storage: 'none', reimport: 'none', addon: 'none', deleteRom: 'none',
       reports: 'device', contact: 'none',
     });
   });
@@ -563,13 +563,20 @@ describe('the data actions', () => {
 
   it('EARLIER SAVE is listed once there is one, and asks before it puts it back', async () => {
     const { env, calls } = fakeEnv();
-    const row = byId('earlierSave');
+    const row = allSettings(env).find((s) => s.id === 'earlierSave')!;
     expect(row.description(env)).toBe("Ari's save of 24 Dec 2026, 14:05, kept\nwhen another took its place. With Demo.");
-    expect(row.confirm!(env)).toMatch(/^Go back to Ari's save of 24 Dec 2026, 14:05, with Demo on\? The save you have now takes its place as the copy\./);
+    expect(row.confirm!(env)).toMatch(/^Go back to Ari's save of 24 Dec 2026, 14:05, with Demo on\? The save you have now is kept as an earlier save\./);
     await row.run!(env);
     expect(calls).toEqual(['restore']);
-    env.data.earlier = null;
-    expect(row.available(env)).toBe(false);
+    // A row for each, in the list's order; one that cannot be read has its own words.
+    env.data.earlier = [...env.data.earlier, { save: null, restore: async () => (calls.push('restore 2'), 'Restarting…') }];
+    const rows = () => allSettings(env).filter((s) => s.id.startsWith('earlierSave'));
+    expect(rows().map((s) => [s.id, s.label(env)])).toEqual([['earlierSave', 'EARLIER SAVE'], ['earlierSave/2', 'EARLIER SAVE 2']]);
+    expect(rows()[1]!.description(env)).toBe('A save that could not be read, kept\nas it was.');
+    await rows()[1]!.run!(env);
+    expect(calls).toEqual(['restore', 'restore 2']);
+    env.data.earlier = [];
+    expect(rows()).toEqual([]);
   });
 
   it('a mod that needs an add-on this game lacks is muted and says how to add it; an installed one can only be removed', async () => {

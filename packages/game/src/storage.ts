@@ -101,6 +101,8 @@ export class IndexedDbSaveStore {
 
   /** Writes several slots' JSON (null: empties the slot) in one transaction: all of them or, on a failure, none. */
   async change(slots: Readonly<Record<string, string | null>>): Promise<void> {
+    // A transaction without a request has nothing to answer with.
+    if (!Object.keys(slots).length) return;
     try {
       await this.run('readwrite', (s) => Object.entries(slots).map(([slot, json]): IDBRequest => (json === null ? s.delete(slot) : s.put(json, slot))).at(-1)!);
     } catch (e) {

@@ -562,7 +562,7 @@ describe('try_save_game', () => {
       const d = run(write);
       expect(d.vm.running()).toBe(true);
       write.state = state;
-      d.until(() => !d.vm.running(), 2);
+      d.until(() => !d.vm.running(), 5);
       expect(result(d)).toBe(value);
     }
   });

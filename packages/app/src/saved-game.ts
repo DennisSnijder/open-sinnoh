@@ -1,6 +1,6 @@
 /**
- * The saves' names in the browser, and whether there is one: for the ROM page, which greets a player whose game is no longer
- * stored (an update, DELETE GAME, a browser that cleared it) and loads no engine to look.
+ * The saves' names in the browser, what tells two apart, and whether there is one: for the ROM page too, which greets a
+ * player whose game is no longer stored (an update, DELETE GAME, a browser that cleared it) and loads no engine to look.
  */
 import { readStored } from './device-store.ts';
 
@@ -8,6 +8,55 @@ export const SAVES_DB = 'lantern-nds-saves'; // pre-rename name, kept: players' 
 export const SUSPEND_SLOT = 'suspend';
 /** localStorage, with the slot after it: the place of a page that went away while it showed (suspend.ts `leave`), until the next start. */
 export const LEFT_KEY = 'opensinnoh:suspend-left:';
+
+/** What tells two saves apart, whatever their schema version, and the packs in it; null when unreadable. */
+export function readSave(json: string): { ticks: number; /** The player's name, when it has one. */ player: string; seed: unknown; trainer: unknown; savedAt: number; /** `id@version`. */ packs: string[]; /** Its mods' names by id, those it knows. */ names: Map<string, string> } | null {
+  try {
+    const { state, savedAt } = JSON.parse(json) as { state?: { tick?: unknown; names?: { player?: unknown }; seed?: unknown; trainerId?: unknown; packs?: { id: string; version: string; name?: string }[] }; savedAt?: unknown };
+    if (typeof state?.tick !== 'number') return null;
+    const packs = Array.isArray(state.packs) ? state.packs : [];
+    return { ticks: state.tick, player: typeof state.names?.player === 'string' ? state.names.player : '', seed: state.seed, trainer: state.trainerId, savedAt: typeof savedAt === 'string' ? Date.parse(savedAt) : NaN, packs: packs.map((p) => `${p.id}@${p.version}`), names: new Map(packs.flatMap((p) => (typeof p.name === 'string' ? [[p.id, p.name]] : []))) };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether two saves are of different adventures: each new game draws its seed, which never changes, and its trainer ID
+ * (the oldest saves have neither). False when either is unreadable.
+ */
+export function otherAdventure(a: string, b: string): boolean {
+  const x = readSave(a);
+  const y = readSave(b);
+  if (!x || !y) return false;
+  const differ = (p: unknown, q: unknown) => p !== undefined && q !== undefined && p !== q;
+  return differ(x.seed, y.seed) || differ(x.trainer, y.trainer);
+}
+
+/**
+ * Whether the player's place (`point`) is what to go on from rather than `save`. In one adventure: with more play, or
+ * written later (an older file imported and played on; the save it does not go on from is kept, save-copy.ts). Between two
+ * (a new game not saved yet, over an older save) ticks say nothing: the one written last, and the point when that cannot
+ * be told, since the save stays in its slot either way. An unreadable one loses (its load would report the problem).
+ */
+export function pointWins(point: string, save: string): boolean {
+  const p = readSave(point);
+  const s = readSave(save);
+  if (!p || !s) return p !== null;
+  return otherAdventure(point, save) ? !(s.savedAt > p.savedAt) : p.ticks > s.ticks || p.savedAt > s.savedAt;
+}
+
+/** The place stored in the suspend slot `slot`, or the one a page left in localStorage that could not go in there yet, when that is newer. */
+export async function readPoint(store: { get(slot: string): Promise<string | undefined> }, slot: string): Promise<string | undefined> {
+  const [left, there] = [readStored(LEFT_KEY + slot), await store.get(slot)];
+  return left !== null && (there === undefined || pointWins(left, there)) ? left : there;
+}
+
+/** The place in localStorage is in its slot now, or not wanted any more. */
+export function forgetLeft(slot: string): void {
+  // A storage that refuses has nothing left in it.
+  if (readStored(LEFT_KEY + slot) !== null) localStorage.removeItem(LEFT_KEY + slot);
+}
 
 /** Whether this browser keeps a save of the imported Platinum, or the place it was left at. (Another game's slots have a colon: game-scope.ts.) */
 export async function hasSavedGame(): Promise<boolean> {

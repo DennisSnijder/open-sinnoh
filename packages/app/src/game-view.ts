@@ -26,7 +26,7 @@ import { updateRoms } from './update-roms.ts';
 import { isChunkError, loadChunk } from './chunk.ts';
 import { packProblem } from './mod-words.ts';
 import { saveImportMessage, saveWriteMessage } from './save-errors.ts';
-import { agreeToLoss, COPY_SLOT, createSaveCopy } from './save-copy.ts';
+import { agreeToLoss, COPY_SLOTS, createSaveCopy } from './save-copy.ts';
 import { askOver, askRetry } from './save-retry.ts';
 import { setKnownMods } from './mods-on.ts';
 import { beforeTaken } from './one-tab.ts';
@@ -49,8 +49,8 @@ import { CardStrings } from './battle/strings.ts';
 import { mountBattle, type BattleSceneInfo } from './battle/index.ts';
 import { createDevice, OPENSINNOH_OPTIONS } from './ui/options.ts';
 import { savedOptions } from './ui/options-store.ts';
-import { SAVES_DB, SUSPEND_SLOT } from './saved-game.ts';
-import { createSuspend, otherAdventure, suspendOn } from './suspend.ts';
+import { otherAdventure, readPoint, readSave, SAVES_DB, SUSPEND_SLOT } from './saved-game.ts';
+import { createSuspend, suspendOn } from './suspend.ts';
 import { showTitle, type ContinueInfo } from './title/index.ts';
 import { hasBriefcase, StarterScene } from './starter/index.ts';
 import { createWebAudio, type WebAudio } from './audio.ts';
@@ -200,7 +200,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   const saves = new IndexedDbSaveStore(SAVES_DB);
   // The suspend point (suspend.ts): kept when the page hides, outside the title; never in replays.
   const suspendSlot = scoped(SUSPEND_SLOT, source.scope);
-  const copy = createSaveCopy({ store: saves, slot: scoped(COPY_SLOT, source.scope), saveSlot, suspendSlot });
+  const copy = createSaveCopy({ store: saves, slots: COPY_SLOTS.map((slot) => scoped(slot, source.scope)), saveSlot, suspendSlot });
   /** The save as CONTINUE would load it (`checkSave`, migrated) and what its mods lose; throws when it would not load. */
   const fits = (save: unknown) => checkSave(save, session.game.registries, session.game.loadOrder, session.game.labels);
   const loadable = (save: unknown) => fits(save).env;
@@ -241,6 +241,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     if (before !== undefined && otherAdventure(before, saveToJson(save))) await saves.put(suspendSlot, save);
     // A save this one does not go on from is kept first; with no room for it the game is saved all the same, and it is said.
     else if (!(await copy.replace(save))) ui!.notice(S.modSaves.savedNoCopy);
+    refreshCopies().catch((e: Error) => console.error(`the earlier saves were not read again: ${e.message}`));
     if (session.game.resetSave() === save) resetKept = true;
     if (asked) void persistQuietly();
   };
@@ -1170,7 +1171,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     void reloadPacks();
   };
   if (import.meta.hot && !opts.replay) import.meta.hot.on('opensinnoh:packs-changed', (data: { pack: string }) => packsChanged(data.pack));
-  const { actions: dataActions, refresh: refreshData } = createDataActions({
+  const { actions: dataActions, refresh: refreshData, refreshCopies } = createDataActions({
     source,
     saves,
     saveSlot,
@@ -1179,7 +1180,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     openAgain,
     imported: opts.imported,
     demo: opts.demo,
-    stored: async () => [await saves.get(saveSlot), titleActive ? await saves.get(suspendSlot) : undefined].filter((json) => json !== undefined),
+    stored: async () => [await saves.get(saveSlot), titleActive ? await readPoint(saves, suspendSlot) : undefined].filter((json) => json !== undefined),
     session: () => session,
     mods: () => mods,
     atTitle: () => titleActive,
@@ -1278,7 +1279,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       if (save && real !== undefined && otherAdventure(saved, real)) {
         const name = (JSON.parse(real) as { state: { names?: { player?: unknown } } }).state.names?.player;
         if (typeof name === 'string') titleNote = S.title.unsavedAdventure(name);
-      }
+      } else if (save && real !== undefined && readSave(saved)!.ticks < (readSave(real)?.ticks ?? 0)) titleNote = S.title.laterPlay;
     }
     const ahead = await copy.ahead(saved);
     if (ahead !== null) titleNote ||= S.modSaves.waits(ahead);

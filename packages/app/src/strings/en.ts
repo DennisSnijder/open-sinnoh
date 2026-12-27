@@ -373,6 +373,8 @@ export const EN = {
     press: 'Press start',
     mysteryGift: 'Mystery Gift',
     /** CONTINUE is a new game's suspend point, over the save of `player`'s older adventure. */
+    /** CONTINUE goes on from later play with less time on it than the save (an older save file was imported and played on). */
+    laterPlay: 'Continue goes on from where you last played. Your save with more play time is kept until you save, and as an earlier save after that.',
     unsavedAdventure: (player: string) => `This new game is not saved yet. ${player}'s save is kept until you save over it: to go back to it, leave to the title from the start menu without saving.`,
     giftNotSaved: (message: string) => `The gift could not be saved: ${message}`,
     mainMenu: 'Main menu',
@@ -672,11 +674,15 @@ export const EN = {
     savedNoCopy: 'Saved. The browser had no room for a copy of the save that was here before.',
     /** A mod was turned on again that the copy still has the things of. */
     copyHasIt: (name: string) => `Your earlier save still has what you did in ${name}: Options › DATA, EARLIER SAVE.`,
-    row: 'EARLIER SAVE',
+    /** `n`: its place in the list, the first without a number. */
+    row: (n: number) => (n === 1 ? 'EARLIER SAVE' : `EARLIER SAVE ${n}`),
     restore: 'RESTORE',
-    /** The last save that another took the place of. */
+    /** A save that another took the place of. */
     rowText: (player: string, when: string, mods: string) => `${player}'s save of ${when}, kept\nwhen another took its place${mods ? `. With ${mods}.` : '.'}`,
-    confirm: (player: string, when: string, mods: string) => `Go back to ${player}'s save of ${when}, ${mods ? `with ${mods} on` : 'without mods'}? The save you have now takes its place as the copy. The game restarts, and progress since your last save is lost.`,
+    confirm: (player: string, when: string, mods: string) => `Go back to ${player}'s save of ${when}, ${mods ? `with ${mods} on` : 'without mods'}? The save you have now is kept as an earlier save. The game restarts, and progress since your last save is lost.`,
+    /** One that this version of OpenSinnoh cannot read. */
+    rowUnreadable: 'A save that could not be read, kept\nas it was.',
+    confirmUnreadable: 'Go back to the save that could not be read? It may load in a newer version of OpenSinnoh. The save you have now is kept as an earlier save. The game restarts, and progress since your last save is lost.',
     /** At the title, with no save to continue: the last place kept the game from starting twice, and went out of the way. */
     waits: (player: string) => `${player}'s game is kept as EARLIER SAVE under Options › DATA.`,
   },

@@ -2,7 +2,7 @@
  * The suspend point (OpenSinnoh, a Switch-style suspend; docs/decisions.md): phones kill hidden tabs, so when
  * the page hides or goes away the game is kept in its own save slot, next to the real save the in-game SAVE writes, and
  * about once a minute while it is played (a killed tab says nothing). The next CONTINUE loads it when it is newer than
- * the save (more play ticks; a new game's beside an older adventure's save: the one written last), and it stays in its
+ * the save (more play, or written later; a new game's beside an older adventure's save: the one written last), and it stays in its
  * slot until this run writes its own: a phone can kill the tab while the place loads. It is the game's state at the
  * hide when the field can be saved then (idle, no menu, no battle), else the last idle moment (`Game.moment`: between two
  * steps for a player who never stops), which is asked for every IDLE_EVERY ticks. Changeable in Options (DATA): `lantern-nds:suspend`, on by default. Never in replays.
@@ -15,7 +15,7 @@
 import type { SaveEnvelope } from '@opensinnoh/contracts';
 import { NewerSaveError, PackMismatchError, saveFromJson, type Game } from '@opensinnoh/game';
 import { readStored, store } from './device-store.ts';
-import { LEFT_KEY } from './saved-game.ts';
+import { forgetLeft, LEFT_KEY, otherAdventure, pointWins, readPoint, readSave } from './saved-game.ts';
 
 const KEY = 'lantern-nds:suspend'; // pre-rename name, kept: players' stored data uses it
 /** How often (ticks) the last idle moment is kept: about every three seconds. */
@@ -62,7 +62,7 @@ export interface SuspendDeps {
   slot: string;
   /** Throws when a point would not load (`checkSave`): it is not written, nor picked. */
   check(point: unknown): void;
-  /** Takes the stored point out of its slot and keeps it as the earlier save (save-copy.ts `aside`). */
+  /** Takes the stored point out of its slot and keeps it as an earlier save (save-copy.ts `aside`). */
   aside(point: string): Promise<void>;
 }
 
@@ -79,26 +79,25 @@ export function createSuspend(deps: SuspendDeps) {
   let loading = false;
   /** The game crashed: its state is not to be kept any more. */
   let over = false;
+  /** The place in localStorage did not fit in the slot: it stays there until this run has a point of its own in the slot. */
+  let onlyLeft = false;
   const write = async (point: SaveEnvelope): Promise<void> => {
     deps.check(point);
     await deps.store.put(deps.slot, point);
     stored = point;
+    if (onlyLeft) forgetLeft(deps.slot);
+    onlyLeft = false;
   };
   const doneLoading = (): void => {
     if (loading) mark(LOADING_KEY, false);
     loading = false;
   };
   const aside = async (): Promise<void> => {
-    const point = await deps.store.get(deps.slot);
+    const point = await readPoint(deps.store, deps.slot);
     if (point !== undefined) await deps.aside(point);
   };
   /** The game now when the field can be saved, else the last idle moment, or null. */
   const moment = (): SaveEnvelope | null => (deps.game().canSave() ? deps.game().save() : idle);
-  const leftKey = LEFT_KEY + deps.slot;
-  const forgetLeft = (): void => {
-    // A storage that refuses has nothing left in it.
-    if (readStored(leftKey) !== null) localStorage.removeItem(leftKey);
-  };
   return {
     /** Once a field tick, after it: keeps the last idle moment fresh. Resolves once a due point is written (most ticks: null). */
     tick(): Promise<void> | null {
@@ -126,7 +125,7 @@ export function createSuspend(deps: SuspendDeps) {
      * put there. A tab the phone had frozen hears of it only when it is shown again, hours of play later.
      */
     async handOver(): Promise<void> {
-      const there = await deps.store.get(deps.slot);
+      const there = await readPoint(deps.store, deps.slot);
       const own = there === undefined ? stored === null : stored !== null && sameMoment(there, stored);
       const point = own && deps.on() && !over ? moment() : null;
       over = true;
@@ -141,16 +140,27 @@ export function createSuspend(deps: SuspendDeps) {
       const point = deps.on() && !over ? moment() : null;
       if (!point) return;
       deps.check(point);
-      const refused = store(leftKey, JSON.stringify(point));
+      const refused = store(LEFT_KEY + deps.slot, JSON.stringify(point));
       if (refused) throw new Error(refused);
+      onlyLeft = false;
     },
-    /** At a start, before the slot is read: the point a page left goes in, unless the one there is newer (another tab's). */
+    /**
+     * At a start, before the slot is read: the point a page left goes in, unless the one there is newer (another tab's).
+     * One the browser will not take (a full disk) stays in localStorage, where `pick` finds it: the game opens all the same.
+     */
     async arrive(): Promise<void> {
-      const left = readStored(leftKey);
+      const left = readStored(LEFT_KEY + deps.slot);
       if (left === null) return;
-      const point = await deps.store.get(deps.slot);
-      if (point === undefined || pointWins(left, point)) await deps.store.put(deps.slot, JSON.parse(left) as SaveEnvelope);
-      forgetLeft();
+      if ((await readPoint(deps.store, deps.slot)) === left) {
+        try {
+          await deps.store.put(deps.slot, JSON.parse(left) as SaveEnvelope);
+        } catch (e) {
+          console.warn(`suspend: the place the page left stays in localStorage (${(e as Error).message})`);
+          onlyLeft = true;
+          return;
+        }
+      }
+      forgetLeft(deps.slot);
     },
     /**
      * The game is sound but the player must reload to go on (a stale build, lost graphics): the point is written whatever
@@ -187,19 +197,24 @@ export function createSuspend(deps: SuspendDeps) {
       idle = from;
       since = IDLE_EVERY;
       played = wroteAt = 0;
-      forgetLeft();
       stored = point ? from : null;
       loading = point;
-      if (point) mark(LOADING_KEY, true);
-      else await deps.store.remove(deps.slot);
+      if (point) {
+        mark(LOADING_KEY, true);
+        return;
+      }
+      onlyLeft = false;
+      forgetLeft(deps.slot);
+      await deps.store.remove(deps.slot);
     },
     /**
      * What CONTINUE loads: the suspend point's JSON when it is newer than the save (`pointWins`), else the save's;
-     * undefined when there is neither. A point the tab did not survive loading twice, or a damaged one, goes aside; one
-     * the player can still use (a mod to turn on, a newer version) stays picked, and its load says so.
+     * undefined when there is neither. A point the tab did not survive loading twice, a damaged one, or one of another
+     * adventure that loses goes aside (the next point would write over it); one the player can still use (a mod to turn
+     * on, a newer version) stays picked, and its load says so.
      */
     async pick(save: string | undefined): Promise<string | undefined> {
-      const point = await deps.store.get(deps.slot);
+      const point = await readPoint(deps.store, deps.slot);
       if (marked(LOADING_KEY)) {
         mark(LOADING_KEY, false);
         const again = marked(CRASHED_KEY);
@@ -210,7 +225,10 @@ export function createSuspend(deps: SuspendDeps) {
         }
       }
       if (point === undefined || save === undefined) return point ?? save;
-      if (!pointWins(point, save)) return save;
+      if (!pointWins(point, save)) {
+        if (readSave(point) === null || otherAdventure(point, save)) await deps.aside(point);
+        return save;
+      }
       try {
         deps.check(saveFromJson(point));
       } catch (e) {
@@ -228,40 +246,4 @@ export function createSuspend(deps: SuspendDeps) {
 function sameMoment(json: string, point: SaveEnvelope): boolean {
   const { savedAt, state } = JSON.parse(json) as SaveEnvelope;
   return savedAt === point.savedAt && state.tick === point.state.tick;
-}
-
-/** What tells two saves apart, whatever their schema version, and the packs in it; null when unreadable. */
-export function readSave(json: string): { ticks: number; /** The player's name, when it has one. */ player: string; seed: unknown; trainer: unknown; savedAt: number; /** `id@version`. */ packs: string[]; /** Its mods' names by id, those it knows. */ names: Map<string, string> } | null {
-  try {
-    const { state, savedAt } = JSON.parse(json) as { state?: { tick?: unknown; names?: { player?: unknown }; seed?: unknown; trainerId?: unknown; packs?: { id: string; version: string; name?: string }[] }; savedAt?: unknown };
-    if (typeof state?.tick !== 'number') return null;
-    const packs = Array.isArray(state.packs) ? state.packs : [];
-    return { ticks: state.tick, player: typeof state.names?.player === 'string' ? state.names.player : '', seed: state.seed, trainer: state.trainerId, savedAt: typeof savedAt === 'string' ? Date.parse(savedAt) : NaN, packs: packs.map((p) => `${p.id}@${p.version}`), names: new Map(packs.flatMap((p) => (typeof p.name === 'string' ? [[p.id, p.name]] : []))) };
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Whether two saves are of different adventures: each new game draws its seed, which never changes, and its trainer ID
- * (the oldest saves have neither). False when either is unreadable.
- */
-export function otherAdventure(a: string, b: string): boolean {
-  const x = readSave(a);
-  const y = readSave(b);
-  if (!x || !y) return false;
-  const differ = (p: unknown, q: unknown) => p !== undefined && q !== undefined && p !== q;
-  return differ(x.seed, y.seed) || differ(x.trainer, y.trainer);
-}
-
-/**
- * In one adventure the one with more play ticks is newer. Between two (a new game not saved yet, over an older save)
- * ticks say nothing: the one written last wins, and the point when that cannot be told, since the save stays in its slot
- * either way. An unreadable one loses (its load would report the problem).
- */
-export function pointWins(point: string, save: string): boolean {
-  const p = readSave(point);
-  const s = readSave(save);
-  if (!p || !s) return p !== null;
-  return otherAdventure(point, save) ? !(s.savedAt > p.savedAt) : p.ticks > s.ticks;
 }
