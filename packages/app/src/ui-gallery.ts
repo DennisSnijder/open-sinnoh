@@ -192,7 +192,7 @@ function themeColumn(theme: 'dark' | 'light'): HTMLElement {
       choices(
         [
           { label: 'Allow', description: 'Sends the error only, never names or saves.' },
-          { label: "Don't allow", description: 'Nothing is sent.' },
+          { label: "Don't allow", description: 'No error reports and no speed summary are sent.' },
         ],
         0,
         { label: 'Send error reports?' },

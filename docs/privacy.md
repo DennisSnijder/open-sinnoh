@@ -3,11 +3,20 @@
 Your ROM, its files and your saves never leave your device. The ROM is read once by the importer in your
 browser; the imported data and your saves live in the browser's storage (IndexedDB).
 
+Two things can be sent, both anonymous and without cookies. The game asks about the first; the second goes on
+whatever you answer, and only your browser's Do Not Track or Global Privacy Control turns it off.
+
+| | What | When |
+|---|---|---|
+| Error reports and a speed summary | what broke, and how fast the game ran | only after you allow them |
+| Counts | visits, play time and progress | always, except with Do Not Track or Global Privacy Control on |
+
 ## Error reports
 
 The deployed game can send an anonymous report to Sentry when an uncaught error happens. You choose during
-the setup before the first main menu; nothing is sent before you answer, and you can change it at any time
-in Options › Privacy (it applies at once).
+the setup before the first main menu; no report is sent before you answer, and you can change it at any time
+in Options › Privacy (it applies at once). "Don't allow" stops the reports and the speed summary below, not the
+counts.
 
 A report holds the error, where in our code it happened, the app release, the importer and contracts
 versions, the ROM's SHA-1 (the public hash of the supported dump), the zone id, the game mode, the script and
@@ -24,12 +33,27 @@ page URL keeps only debug flags, and only our own breadcrumbs are kept. No cooki
 tracing. When the game stops on an error, the crash screen can copy the same scrubbed report for you to send
 yourself.
 
-## Visit counting
+## Counts
 
-Visits are counted anonymously, without cookies (PostHog EU Cloud in cookieless mode,
-`packages/app/src/telemetry/analytics.ts` and `site/src/analytics.ts`): a few events (the game opened, a ROM
-import started and finished with a coarse duration, new game or continue, the HeartGold add-on
-added, a heartbeat per 5 minutes of play, badge and Hall of Fame counts) with the site, the app version, the
-device class, whether the app is installed and a coarse viewport size. Nothing is stored in your browser for
-it, nothing about your ROM or save is sent, and nothing at all with Do Not Track or Global Privacy Control on.
-Error reports are separate and follow their own setting.
+Visits, play time and progress are counted anonymously, without cookies (PostHog EU Cloud in cookieless mode,
+`packages/app/src/telemetry/analytics.ts` and `site/src/analytics.ts`). The deployed game sends these events and no others:
+
+| Event | When | With it |
+|---|---|---|
+| `app_open` | the game is opened | |
+| `rom_import_start`, `rom_import_done` | a ROM import starts, and finishes | whether it is the HeartGold add-on (`addon`); how long it took, in five steps (`duration`) |
+| `hgss_addon_enabled` | the HeartGold add-on is added | |
+| `game_new`, `game_continue` | a new game, or CONTINUE | |
+| `play_heartbeat` | every 5 minutes of play | |
+| `milestone` | the number of badges or of Hall of Fame entries changes | both numbers (`badges`, `hall_of_fame`) |
+| `demo_start` | the demo starts (the deployed game has no demo) | |
+
+Every event also carries the `site` (game or landing page), the app `version`, the kind of `device` (phone, tablet
+or desktop), whether the app is `installed`, the window's size in three steps (`viewport`), the site's address
+(`$host`), the browser's own name for itself (`$raw_user_agent`) and its time zone (`$timezone`). From these and your
+IP address PostHog makes a code that changes every day, to count visitors; it keeps no IP address and makes no
+profile (`$cookieless_mode`, `$process_person_profile`). opensinnoh.com counts its page views and clicks on Play and
+Discord in the same way.
+
+Nothing is stored in your browser for it, and it holds no name, no save and nothing from your ROM. With Do Not Track or
+Global Privacy Control on, nothing at all is counted.

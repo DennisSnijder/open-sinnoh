@@ -362,10 +362,10 @@ export const EN = {
   ask: {
     reports: {
       title: 'Send error reports?',
-      text: 'If something breaks, OpenSinnoh can send a report so it gets fixed. Visits are counted anonymously, without cookies.',
+      text: 'If something breaks, OpenSinnoh can send a report so it gets fixed. Visits, play time and progress are counted anonymously either way, without cookies.',
       entries: [
         { label: 'Allow', description: 'Sends errors and a speed summary, never names or saves.' },
-        { label: "Don't allow", description: 'Nothing is sent.' },
+        { label: "Don't allow", description: 'No error reports and no speed summary are sent.' },
       ],
     },
     addon: {
@@ -566,7 +566,7 @@ export const EN = {
     deleteRomText: 'Deletes the imported game from this\nbrowser. Your saves are kept.',
     deleteRomConfirm: 'Delete the imported game data from this browser? Your saves are kept. You will need the ROM file again.',
     reports: 'ERROR REPORTS',
-    reportsText: 'Error reports and a speed summary, no\nnames. Visits counted without cookies.',
+    reportsText: 'Error reports and a speed summary, no names. Visits, play time and progress are counted without cookies either way, unless Do Not Track is on.',
     on: 'ON',
     off: 'OFF',
     modTitle: 'The page address picks the mods here:\nopen Options in a game.',

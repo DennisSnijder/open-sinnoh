@@ -361,10 +361,10 @@ export const DE: Strings = {
   ask: {
     reports: {
       title: 'Fehlerberichte senden?',
-      text: 'Wenn etwas kaputtgeht, kann OpenSinnoh einen Bericht senden, damit es behoben wird. Besuche werden anonym gezählt, ohne Cookies.',
+      text: 'Wenn etwas kaputtgeht, kann OpenSinnoh einen Bericht senden, damit es behoben wird. Besuche, Spielzeit und Fortschritt werden so oder so anonym gezählt, ohne Cookies.',
       entries: [
         { label: 'Erlauben', description: 'Sendet Fehler und eine Leistungsübersicht, nie Namen oder Spielstände.' },
-        { label: 'Nicht erlauben', description: 'Es wird nichts gesendet.' },
+        { label: 'Nicht erlauben', description: 'Fehlerberichte und Leistungsübersicht werden nicht gesendet.' },
       ],
     },
     addon: {
@@ -563,7 +563,7 @@ export const DE: Strings = {
     deleteRomText: 'Löscht das importierte Spiel aus diesem\nBrowser. Deine Spielstände bleiben erhalten.',
     deleteRomConfirm: 'Die importierten Spieldaten aus diesem Browser löschen? Deine Spielstände bleiben erhalten. Du brauchst die ROM-Datei dann noch einmal.',
     reports: 'Fehlerberichte',
-    reportsText: 'Fehlerberichte und eine Leistungsübersicht,\nkeine Namen. Besuche ohne Cookies gezählt.',
+    reportsText: 'Fehlerberichte und eine Leistungsübersicht, keine Namen. Besuche, Spielzeit und Fortschritt werden so oder so ohne Cookies gezählt, außer mit „Do Not Track“.',
     on: 'EIN',
     off: 'AUS',
     modTitle: 'Hier bestimmt die Adresse der Seite die Mods:\nÖffne die Optionen in einem Spiel.',

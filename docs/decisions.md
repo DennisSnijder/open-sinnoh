@@ -2049,7 +2049,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 
 - **Error reports say whether mods are on, and which of OpenSinnoh's own.** Any other mod is the player's: its name, id
   and the ids and files of it become `[mod]` (scrub.ts), in the copied text too.
-- **Error reports are opt-in** (asked at setup; nothing is sent before the answer). Sentry loads as a
+- **Error reports are opt-in** (asked at setup; no report before the answer). The answer covers the reports and the speed
+  summary only, not the anonymous counts below, and every text that names one says so (`docs/privacy.md` lists what each sends). Sentry loads as a
   lazy chunk only when allowed and only in builds with a DSN; no default integrations, tracing, replay
   or PII. A scrubber replaces names, quoted text, file names and local paths, and keeps only allowed URL
   parameters. A crash screen shows the scrubbed report text to copy.
@@ -2059,7 +2060,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Anonymous analytics:** PostHog EU in cookieless mode, one `fetch` per event (no SDK), nothing stored
   in the browser, no IP kept, daily-rotating server hash. A fixed property list (site, version, device,
   viewport bucket, event fields); unknown properties are dropped. Do Not Track and GPC are honoured; sent
-  only from production deployments. The landing FAQ, the setup and Options › Privacy say so.
+  only from production deployments, whatever the answer about error reports. The landing FAQ, the setup and Options › Privacy say so.
 - **The app holds no host name;** the manifest, worker and DSN are origin-relative or come from the build.
 
 ## Deployment

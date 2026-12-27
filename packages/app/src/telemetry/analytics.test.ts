@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { COOKIELESS_ID, durationBucket, HEARTBEAT_S, initAnalytics, playWatcher, POSTHOG_ENDPOINT, POSTHOG_KEY, track, viewportClass } from './analytics.ts';
+import { strings } from '../strings/index.ts';
+import { COOKIELESS_ID, durationBucket, EVENTS, HEARTBEAT_S, initAnalytics, playWatcher, POSTHOG_ENDPOINT, POSTHOG_KEY, track, viewportClass } from './analytics.ts';
 
 const COMMON = ['site', 'version', 'device', 'installed', 'viewport', '$cookieless_mode', '$process_person_profile', '$host', '$raw_user_agent', '$timezone'];
 
@@ -129,5 +132,24 @@ describe('playWatcher', () => {
       ['milestone', 2, 0],
       ['milestone', 2, 1],
     ]);
+  });
+});
+
+describe('what the player reads about it', () => {
+  it('names every event and property in docs/privacy.md', () => {
+    const page = readFileSync(join(import.meta.dirname, '../../../../docs/privacy.md'), 'utf8');
+    const names = [...Object.entries(EVENTS).flatMap(([event, props]) => [event, ...props]), ...COMMON];
+    expect(names.filter((n) => !page.includes(`\`${n}\``))).toEqual([]);
+  });
+
+  it('says in the setup and in Options that the counts go on whatever the answer', () => {
+    const counts = { en: /[Vv]isits, play time and progress .*either way/, de: /Besuche, Spielzeit und Fortschritt .*so oder so/ };
+    for (const lang of ['en', 'de'] as const) {
+      const t = strings(lang);
+      expect(t.ask.reports.text).toMatch(counts[lang]);
+      expect(t.options.reportsText).toMatch(counts[lang]);
+      // "Don't allow" stops the reports and the speed summary, not everything.
+      expect(t.ask.reports.entries[1]!.description).not.toMatch(/^(Nothing is|Es wird nichts)/);
+    }
   });
 });

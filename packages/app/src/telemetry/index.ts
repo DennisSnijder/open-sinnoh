@@ -4,7 +4,7 @@
  * adapter only receives what this module hands it, and every report is scrubbed (scrub.ts) before it leaves.
  *
  * Reports are sent only when the build has a DSN (`VITE_SENTRY_DSN`, set on Vercel) and the player allowed them
- * (the setup's question, or "Error reports" in Options; settings.ts). Until the player answers, nothing is sent. Local dev, tests and forks have no DSN and send
+ * (the setup's question, or "Error reports" in Options; settings.ts). Until the player answers, no report is sent. Local dev, tests and forks have no DSN and send
  * nothing; the crash screen's report text works without one.
  */
 import { unlessLeaving, watchLeaving } from '../leaving.ts';
