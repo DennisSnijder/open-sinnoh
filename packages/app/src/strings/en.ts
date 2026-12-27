@@ -335,6 +335,7 @@ export const EN = {
     radarHint: (key: string | null) => (key ? `Press ${key} for the radar` : 'Tap the ground for the radar'),
     /** A new player on the keyboard (key-hint.ts): `key` (A) turns the intro's first message, the arrow keys walk, `key` (Start) opens the menu. */
     goOnHint: (key: string) => `Press ${key} to go on`,
+    typeHint: 'Type the name, then press Enter',
     walkHint: 'Walk with the arrow keys',
     menuHint: (key: string) => `Press ${key} for the menu. Its Options list every key.`,
   },

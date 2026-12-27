@@ -337,6 +337,7 @@ export const DE: Strings = {
     watchHint: (key) => `Drück ${key}, um den Bildschirm zu berühren`,
     radarHint: (key) => (key ? `Drück ${key} für das Radar` : 'Tippe auf den Boden für das Radar'),
     goOnHint: (key) => `Drück ${key}, um fortzufahren`,
+    typeHint: 'Tipp den Namen ein und drück dann Enter',
     walkHint: 'Geh mit den Pfeiltasten',
     menuHint: (key) => `Drück ${key} für das Menü. In den Optionen stehen alle Tasten.`,
   },

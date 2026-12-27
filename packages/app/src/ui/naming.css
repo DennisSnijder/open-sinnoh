@@ -48,3 +48,5 @@
 /* Phones: the board centred in the full-screen sheet. */
 .ui-layer[data-mode='compact'] .ui-sheet:has(> .board) { display: grid; place-items: center; }
 /* The rival's icon: his picture fitted to the 32-px icon box. */
+/* The keyboard's hint (key-hint.ts) under the board, off the name's box at its top. */
+.ui-layer:has(.naming-board) .ui-toast { top: auto; bottom: max(8px, var(--sab)); }
