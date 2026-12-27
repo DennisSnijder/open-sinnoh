@@ -422,6 +422,11 @@ until message 900
 advance text 3000
 battle auto 20000
 until idle 3000
+# Yoshi paces: he may have met us further along.
++0 press right
+until position 7 9 600
++0 release right
+until idle
 +0 press down
 until position 7 11 600
 +0 release down
