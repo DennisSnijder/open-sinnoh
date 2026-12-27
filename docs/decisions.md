@@ -1201,7 +1201,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Any key goes on at PRESS START** (`title/any-key.ts`), as a new player tries; not Tab, the F keys, media keys or a
   shortcut, which are the browser's.
 - **The update toast can be put away** until the page opens again (Options › Data keeps the action). It stands beside the
-  main menu's windows, at the top on an upright phone, and waits while OPTIONS or the intro is over the title.
+  main menu's windows, or waits while they are open where there is no room, as it does under OPTIONS and the intro. On a
+  phone it is at the top, off PRESS START and the touch controls.
 - **A save file is checked before the question** whether it may take the game's place, so nobody weighs a loss for a file
   that cannot be used; why it cannot is said in the app's words, never the parser's (`save-errors.ts`).
 - **Tablets get larger controls,** up to 1.4 times, where that costs the game nothing: upright Select and Start stand

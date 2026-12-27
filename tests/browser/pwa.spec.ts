@@ -148,7 +148,7 @@ test('an update whose importer changed says before the restart that the stored g
   await page.screenshot({ path: 'test-artifacts/pwa/update-needs-rom-phone.png' });
 });
 
-test('the update toast stands clear of the main menu, waits behind OPTIONS, and stays away once dismissed until the page opens again', async ({ page }) => {
+test('the update toast stands clear of PRESS START and the main menu, waits behind OPTIONS, and stays away once dismissed until the page opens again', async ({ page }) => {
   await skipSetup(page);
   await page.goto('/?packs=fixture&title&sw');
   await controlled(page);
@@ -157,18 +157,25 @@ test('the update toast stands clear of the main menu, waits behind OPTIONS, and 
   await page.evaluate(async () => void (await navigator.serviceWorker.getRegistration('/'))!.update());
   const toast = page.locator('#update-toast .update-toast');
   await expect(toast).toBeVisible({ timeout: 20_000 });
+  const apart = (from: string) => page.evaluate((from) => {
+    const [a, b] = ['.update-toast', from].map((s) => document.querySelector(s)!.getBoundingClientRect()) as [DOMRect, DOMRect];
+    return (a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom) && a.left >= 0 && a.top >= 0 && a.right <= innerWidth && a.bottom <= innerHeight;
+  }, from);
+  for (const [width, height] of [[390, 844], [844, 390], [1280, 720]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => apart('.title-prompt'), `PRESS START, ${width}×${height}`).toBe(true);
+  }
   await page.locator('#title').click({ position: { x: 640, y: 100 } });
   await page.waitForFunction(() => window.openSinnohTitle?.phase === 'menu');
-  const apart = () => page.evaluate(() => {
-    const [a, b] = ['.update-toast', '.tm-list'].map((s) => document.querySelector(s)!.getBoundingClientRect()) as [DOMRect, DOMRect];
-    return (a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom) && a.left >= 0 && a.top >= 0 && a.right <= innerWidth && a.bottom <= innerHeight;
-  });
-  // The corner; and a phone held upright: at the top.
-  for (const [width, height] of [[1280, 720], [1100, 640], [390, 844]] as const) {
+  // Beside the menu's windows, or away while they are open.
+  for (const [width, height] of [[390, 844], [844, 390]] as const) {
     await page.setViewportSize({ width, height });
-    await expect.poll(apart, `${width}×${height}`).toBe(true);
+    await expect(toast).toBeHidden();
   }
-  await page.setViewportSize({ width: 1280, height: 720 });
+  for (const [width, height] of [[1100, 640], [1280, 720]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => apart('.tm-list'), `the menu, ${width}×${height}`).toBe(true);
+  }
   await page.locator('.tm-options').click();
   await expect(page.locator('[data-screen="options"]')).toBeVisible();
   await expect(toast).toBeHidden();
