@@ -124,9 +124,7 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
       const m = [...(r.state.daycare?.mons ?? [])].reverse().find((d) => d)?.mon;
       if (!m) throw new Error('get_tail_daycare_mon_species_and_nick: the Day Care holds no Pokémon');
       t.slots[0] = plainMarkup(m.nickname ?? r.registries.species.get(m.species)!.name);
-      const n = r.registries.species.get(m.species)?.sourceIndex;
-      if (n === undefined) throw new Error(`species ${m.species} has no sourceIndex`);
-      r.setVar(t, r.ref(a[0], 'var'), n);
+      r.setVar(t, r.ref(a[0], 'var'), r.numberOf('species', m.species));
       return 'continue';
     },
     // scrcmd_c.c ScrCmd_ChooseStarter → choose_starter.c: the three Poké Balls on Elm's table (an app on the DS), drawn
@@ -166,9 +164,7 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
       const slot = r.val(t, a[0]);
       if (slot >= PARTY_SIZE) throw new Error(`hg_get_party_mon_species: no party slot ${slot}`);
       const m = r.state.party[slot];
-      const n = !m || m.isEgg ? 0 : r.registries.species.get(m.species)?.sourceIndex;
-      if (n === undefined) throw new Error(`hg_get_party_mon_species: ${m!.species} has no source index`);
-      r.setVar(t, r.ref(a[1], 'var'), n);
+      r.setVar(t, r.ref(a[1], 'var'), !m || m.isEgg ? 0 : r.numberOf('species', m.species));
       return 'continue';
     },
     // scrcmd_strbuf.c ScrCmd_BufferPartyMonSpeciesNameIndef → BufferBoxMonSpeciesNameWithArticle: the party Pokémon's
@@ -177,9 +173,7 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
       const slot = r.val(t, a[1]);
       const m = r.state.party[slot];
       if (!m) throw new Error(`buffer_party_mon_species_name_indef: no party slot ${slot}`);
-      const n = r.registries.species.get(m.species)?.sourceIndex;
-      if (n === undefined) throw new Error(`buffer_party_mon_species_name_indef: ${m.species} has no source index`);
-      t.slots[r.int(a[0])] = r.textOf(r.bankText(r.baseBank(SPECIES_WITH_ARTICLE), n));
+      t.slots[r.int(a[0])] = r.bankName('species', r.baseBank(SPECIES_WITH_ARTICLE), r.numberOf('species', m.species));
       return 'continue';
     },
     // The Pokégear's registrations (scrcmd_c.c → save_pokegear.c): its cards and its phone book. The Pokégear itself
@@ -401,7 +395,7 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
       const found = r.field.smashedRock();
       const item = found && 'item' in found ? found.item : null;
       r.setVar(t, r.ref(a[1], 'var'), item ? 1 : 0);
-      r.setVar(t, r.ref(a[2], 'var'), item ? r.registries.items.get(item)!.sourceIndex! : 0);
+      r.setVar(t, r.ref(a[2], 'var'), item ? r.numberOf('items', item) : 0);
       return found && 'wild' in found ? scriptBattle(r, t, c, { kind: 'wild', trainers: [], wild: [found.wild] }) : 'yield';
     },
     // scrcmd_pokemon_misc.c ScrCmd_ScreenShake (x, y, times, ticks): the camera swings along a sine, in world units.

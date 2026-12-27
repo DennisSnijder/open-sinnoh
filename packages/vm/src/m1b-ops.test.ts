@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { parseIR, type Id } from '@opensinnoh/core';
 import { SCRIPT_GAMES, type Registries, type RegistryTypes } from '@opensinnoh/contracts';
 import { CUT_IN_TICKS, Driver, loadFixture, newState, replaceByNumber, testMon } from './test-support.ts';
-import { FIELD_MOVE_FLAGS, M1B_BANKS, formatNumber, moveNumber } from './m1b-ops.ts';
+import { FIELD_MOVE_FLAGS, M1B_BANKS, formatNumber } from './m1b-ops.ts';
 
 const fixture = loadFixture();
 type Recs = { [K in keyof RegistryTypes]?: RegistryTypes[K][] };
@@ -78,16 +78,14 @@ describe('HM commands', () => {
   it('find_party_slot_with_move finds the first slot that knows the move, else 6', () => {
     const d = drive(`
 fixture:Find::
-  find_party_slot_with_move var(fixture:VAR_X), 57
+  find_party_slot_with_move var(fixture:VAR_X), 10
   set_var_from_var var(fixture:VAR_Y), var(fixture:VAR_X)
-  find_party_slot_with_move var(fixture:VAR_X), 70
+  find_party_slot_with_move var(fixture:VAR_X), 13
   end
 `);
     run(d, 'fixture:Find');
     expect(d.state.vars['fixture:VAR_Y' as Id]).toBe(1);
     expect(d.state.vars['fixture:VAR_X' as Id]).toBe(6);
-    expect(moveNumber('platinum:MOVE_STRENGTH' as Id)).toBe(70);
-    expect(() => moveNumber('platinum:MOVE_NOPE' as Id)).toThrow('unknown move');
   });
 
   it('use_surf / use_waterfall / use_rock_climb start the world task with the slot and wait for it', () => {
@@ -302,7 +300,7 @@ fixture:Buffers::
     const reg = d.registries as unknown as { texts: Map<Id, { id: Id; text: string }> };
     reg.texts.set('fixture:Out' as Id, { id: 'fixture:Out' as Id, text: '{var 0}|{var 1}|{var 2}|{var 3}|{var 4}|{var 5}|{var 6}|{var 7}' });
     d.vm.start({ label: 'fixture:Buffers' as Id, zone: 'fixture:TOWN' as Id, source: 'test' });
-    d.readMessage('Surf|Surf|Mosslet|Lonely|Heart Seal B|Master Balls|Chesto|Roark');
+    d.readMessage('Surf|Move 10|Mosslet|Lonely|Heart Seal B|Master Balls|Chesto|Roark');
     d.readMessage('B1F|2F|Veilstone Store|Dripling|007|  42|Bronze Flag|Barry');
     d.until(() => !d.vm.running());
   });

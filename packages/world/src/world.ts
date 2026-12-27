@@ -1,5 +1,5 @@
 import { ContainmentUnits } from './containment.ts';
-import { bySource, hasNumber, nsOf, undergroundStep, underground as undergroundState, battleTime, createPokemon, dailyRandomOf, daycareStep, dayOfWeek, dayPeriod, eggCycleLength, hasFieldSystems, FIELD_VARS, FRIENDSHIP_STEPS, isFeebasTile, isShiny, leadAbility, monGender, nextFieldRandom, isOverworld, onMainMatrix, POISON_STEPS, poisonDamage, Prng, readSpecialEncounters, readSystemVar, RECORD_CAUGHT_FISH, RECORD_EGGS_HATCHED, RECORD_FISH_GOT_AWAY, RECORD_STEPS, secondsSinceMidnight, seekerStep, SEEKER_SPIN, swarmDailyOf, swarmIndex, walkFriendship, writeSystemVar, type ClockTime, type Id, type Pokemon } from '@opensinnoh/core';
+import { bySource, hasNumber, nsOf, undergroundStep, underground as undergroundState, battleTime, createPokemon, dailyRandomOf, daycareStep, dayOfWeek, dayPeriod, eggCycleLength, hasFieldSystems, FIELD_VARS, FRIENDSHIP_STEPS, isFeebasTile, isShiny, leadAbility, monGender, nextFieldRandom, isOverworld, onMainMatrix, POISON_STEPS, poisonDamage, Prng, readSpecialEncounters, readSystemVar, scriptNumber, RECORD_CAUGHT_FISH, RECORD_EGGS_HATCHED, RECORD_FISH_GOT_AWAY, RECORD_STEPS, secondsSinceMidnight, seekerStep, SEEKER_SPIN, swarmDailyOf, swarmIndex, walkFriendship, writeSystemVar, type ClockTime, type Id, type Pokemon } from '@opensinnoh/core';
 import {
   LOCALID_CAMERA,
   LOCALID_FOLLOWER,
@@ -2880,7 +2880,7 @@ export class FieldWorld implements OpenSinnohWorld {
     this.poketchTouched = on;
   }
 
-  /** ConvertRodTypeToRodItem. */
+  /** ConvertRodTypeToRodItem: the base game's, wherever it is cast. */
   private rodItem(rod: 0 | 1 | 2): Id {
     const id = `${baseNs(this.reg)}:${['ITEM_OLD_ROD', 'ITEM_GOOD_ROD', 'ITEM_SUPER_ROD'][rod]}` as Id;
     if (!this.reg.items.has(id)) throw new Error(`world: the pack has no ${id}`);
@@ -4295,10 +4295,7 @@ export class FieldWorld implements OpenSinnohWorld {
 
   /** Decomp ScriptManager_SetHiddenItem: the script's parameters 0–2 are the item, its quantity and its flag. */
   private hiddenItemParams(h: NonNullable<BgEvent['hiddenItem']>): number[] {
-    const item = this.get('items', h.item).sourceIndex;
-    const flag = this.get('flags', h.flag).sourceIndex;
-    if (item === undefined || flag === undefined) throw new Error(`world: hidden item ${h.item} / ${h.flag} has no source index`);
-    return [item, h.quantity, flag];
+    return [scriptNumber(this.reg.items, h.item), h.quantity, scriptNumber(this.reg.flags, h.flag)];
   }
 
   /** TerrainCollisionHitbox_CollidesWithMapProp on the door hitbox: the placement within tiles [x-1, x+2]×[z, z+1], edges included. */

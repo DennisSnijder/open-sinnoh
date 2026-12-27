@@ -220,9 +220,9 @@ export function frontierHandlers(): Record<string, FrontierHandler> {
     fr_buffer_number: (f, c, a) => ((f.slots[int(f, a[0])] = String(val(f, c, a[1]))), 'continue'),
     fr_buffer_player_name: (f, _c, a) => ((f.slots[int(f, a[0])] = plainMarkup(f.r.state.names.player)), 'continue'),
     fr_buffer_rival_name: (f, _c, a) => ((f.slots[int(f, a[0])] = plainMarkup(f.r.state.names.rival)), 'continue'),
-    fr_buffer_move_name: (f, c, a) => ((f.slots[int(f, a[0])] = f.r.textOf(f.r.bankText(M1B_BANKS.moveNames, val(f, c, a[1])))), 'continue'),
+    fr_buffer_move_name: (f, c, a) => ((f.slots[int(f, a[0])] = f.r.bankName('moves', M1B_BANKS.moveNames, val(f, c, a[1]))), 'continue'),
     fr_buffer_species_name: (f, c, a) => ((f.slots[int(f, a[0])] = plainMarkup(f.r.speciesName(val(f, c, a[1])))), 'continue'),
-    fr_buffer_type_name: (f, c, a) => ((f.slots[int(f, a[0])] = f.r.textOf(f.r.bankText(M1B_BANKS.typeNames, val(f, c, a[1])))), 'continue'),
+    fr_buffer_type_name: (f, c, a) => ((f.slots[int(f, a[0])] = f.r.bankName('types', M1B_BANKS.typeNames, val(f, c, a[1]))), 'continue'),
 
     // ---------------------------------------------------------------- menus and yes/no
     fr_init_global_text_menu: initMenu(false),
