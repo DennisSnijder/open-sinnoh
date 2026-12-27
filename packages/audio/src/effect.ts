@@ -10,7 +10,7 @@ const REVERB_SECONDS = 0x1000 / 2 / 2 / 16000;
 const FILTER_RATE = 22000;
 
 export class EffectUnit {
-  private effect: OutputEffect | null = null;
+  private on: OutputEffect | null = null;
   /** The last samples of each side, a ring: the output for the reverb, the input for the filter. */
   private readonly rings: [Float32Array, Float32Array];
   private at = 0;
@@ -21,12 +21,16 @@ export class EffectUnit {
   }
 
   set(effect: OutputEffect | null): void {
-    if (effect?.kind !== this.effect?.kind) for (const ring of this.rings) ring.fill(0);
-    this.effect = effect;
+    if (effect?.kind !== this.on?.kind) for (const ring of this.rings) ring.fill(0);
+    this.on = effect;
+  }
+
+  get effect(): OutputEffect | null {
+    return this.on;
   }
 
   process(left: Float32Array, right: Float32Array): void {
-    const effect = this.effect;
+    const effect = this.on;
     if (!effect) return;
     const length = this.rings[0].length;
     const size = effect.kind === 'filter' ? Math.max(1, Math.round((effect.size * this.rate) / FILTER_RATE)) : 0;

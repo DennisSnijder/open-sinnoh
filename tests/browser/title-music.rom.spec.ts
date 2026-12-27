@@ -37,16 +37,17 @@ test.afterAll(async () => {
   await context?.close();
 });
 
-/** The music the sound system plays, and the music handles the worklet sounds. */
+/** The music the sound system plays, the music handles the worklet sounds, and its effect: the title's reverb, with its song only. */
 const music = () =>
   page.evaluate(async () => {
     const app = window.openSinnohApp!;
     const status = await app.audio.status();
-    return { system: app.game.sound.bgmHandles(), worklet: status.handles.filter((h) => h === 'bgm' || h === 'field-bgm') };
+    return { system: app.game.sound.bgmHandles(), worklet: status.handles.filter((h) => h === 'bgm' || h === 'field-bgm'), effect: status.effect };
   });
 
 async function expectMusic(handle: 'bgm' | 'field-bgm' | null, seq?: string): Promise<void> {
-  const want = handle ? { system: [{ handle, seq }], worklet: [handle] } : { system: [], worklet: [] };
+  const effect = seq?.endsWith('SEQ_TITLE01') ? { kind: 'reverb', volume: 30 } : null;
+  const want = handle ? { system: [{ handle, seq }], worklet: [handle], effect } : { system: [], worklet: [], effect };
   await expect.poll(music, { timeout: 10_000 }).toEqual(want);
 }
 
