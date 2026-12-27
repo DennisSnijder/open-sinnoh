@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseIR, type Id } from '@opensinnoh/core';
+import { SAVING_TICKS, type SaveWrite } from '@opensinnoh/contracts';
 import { hitChoice, choiceRects } from '@opensinnoh/text';
 import { Driver, loadFixture, newState, testMon } from './test-support.ts';
 import { coverage, implementedOps } from './coverage.ts';
@@ -542,6 +543,28 @@ ${ns}:Beaten::
   it("a mod's label runs with the game of the zone its thread started in", () => {
     expect(run('mod:Check', 'heartgold:MAP_NEW_BARK')).toEqual([7, 1]);
     expect(run('mod:Check', 'fixture:TOWN')).toEqual([12, 0]);
+  });
+});
+
+describe('try_save_game', () => {
+  it('goes on once the save is written, with 1, or 0 for one that was refused or could not be written', () => {
+    const run = (write: boolean | SaveWrite) => {
+      const labels = new Map([['fixture:Save' as Id, { pack: 'test', commands: parseIR('fixture:Save::\n  try_save_game var(fixture:VAR_SCENE)\n  end\n').labels['fixture:Save' as Id]! }]]);
+      const d = new Driver(fixture.registries, labels, newState(), { exists: () => true, write: () => write, reset: () => {} });
+      d.vm.start({ label: 'fixture:Save' as Id, zone: 'fixture:TOWN' as Id, source: 'test' });
+      for (let i = 0; i < SAVING_TICKS * 2; i++) d.tick();
+      return d;
+    };
+    const result = (d: Driver) => d.state.vars['fixture:VAR_SCENE' as Id] ?? 0;
+    expect([run(true), run(false)].map((d) => [d.vm.running(), result(d)])).toEqual([[false, 1], [false, 0]]);
+    for (const [state, value] of [['written', 1], ['failed', 0]] as const) {
+      const write: SaveWrite = { state: 'writing' };
+      const d = run(write);
+      expect(d.vm.running()).toBe(true);
+      write.state = state;
+      d.until(() => !d.vm.running(), 2);
+      expect(result(d)).toBe(value);
+    }
   });
 });
 

@@ -7,7 +7,7 @@
  * then offers the DS's save question, and either answer goes to the title.
  */
 import type { Button } from '@opensinnoh/core';
-import { baseBadgeCount, newGameRecord, SAVING_TICKS, type DeviceOptions, type OptionsView, type SaveView, type StartMenuView } from '@opensinnoh/contracts';
+import { baseBadgeCount, newGameRecord, SAVING_TICKS, type DeviceOptions, type OptionsView, type SaveView, type SaveWrite, type StartMenuView } from '@opensinnoh/contracts';
 import { bagScreen } from './bag.ts';
 import { trainerCardScreen } from './card-dex.ts';
 import { menuDialog, menuSe, playTime, type MenuContext } from './context.ts';
@@ -191,8 +191,9 @@ function quitScreen(ctx: MenuContext): Screen {
 
 /**
  * SAVE: the save-info window and the DS question, YES/NO, "saving" while the player writes in the notebook and the waiting
- * dial turns (`SAVING_TICKS`), then "saved" (closes the menu on A/B). `quit` (EXIT): both answers go to the title, YES
- * after the save; a save that fails goes back.
+ * dial turns (`SAVING_TICKS`, and on until the save is written), then "saved" (closes the menu on A/B). One that is not
+ * written says why and asks whether to try again or to go back to the game. `quit` (EXIT): both answers go to the title,
+ * YES after the save.
  */
 export function saveScreen(ctx: MenuContext, quit = false): Screen {
   let phase: SaveView['phase'] = 'ask';
@@ -200,9 +201,13 @@ export function saveScreen(ctx: MenuContext, quit = false): Screen {
   let failed = '';
   /** The ticks left of the save, once "saving" is printed. */
   let saving: number | null = null;
+  let write: SaveWrite | void;
+  /** The write that failed, and the cursor on its two answers. */
+  let failure: SaveWrite['failure'];
+  let retry: 0 | 1 = 0;
   const start = (): Step => {
     try {
-      ctx.host.save();
+      write = ctx.host.save();
     } catch (e) {
       phase = 'error';
       failed = (e as Error).message;
@@ -219,10 +224,36 @@ export function saveScreen(ctx: MenuContext, quit = false): Screen {
     dialog.tell(ctx.text.print('saveDone', ctx.state.names.player));
     menuSe(ctx, 1563);
   };
+  const notWritten = (why: NonNullable<SaveWrite['failure']>): void => {
+    saving = null;
+    ctx.host.savePose?.(false);
+    phase = 'error';
+    failed = why.error;
+    failure = why;
+    retry = 0;
+  };
+  const save = (): void => {
+    phase = 'saving';
+    failure = undefined;
+    dialog.tell(ctx.text.print('saveSaving'), start);
+  };
   const answer = (yes: boolean): Step => {
     if (!yes) return quit ? QUIT : 'pop';
-    phase = 'saving';
-    dialog.tell(ctx.text.print('saveSaving'), start);
+    save();
+    return;
+  };
+  const answerFailure = (i: Input): Step => {
+    if ('button' in i && (i.button === 'up' || i.button === 'down' || i.button === 'left' || i.button === 'right')) {
+      retry = retry === 0 ? 1 : 0;
+      menuSe(ctx, 1500);
+      return;
+    }
+    const again = 'tap' in i ? i.tap === 'yes' : i.button === 'a' && retry === 0;
+    const back = 'tap' in i ? i.tap === 'no' || i.tap === 'back' : i.button === 'b' || i.button === 'a';
+    if (!again && !back) return;
+    menuSe(ctx, 1500);
+    if (!again) return CLOSE;
+    save();
     return;
   };
   dialog.confirm(ctx.text.print('saveAsk'), answer);
@@ -239,15 +270,18 @@ export function saveScreen(ctx: MenuContext, quit = false): Screen {
         ...(s.pokedex.obtained ? [{ label: ctx.text.t('savePokedex'), value: String(s.pokedex.seen.length) }] : []),
         { label: ctx.text.t('saveTime'), value: playTime(ctx) },
       ];
-      return { app: 'save', info, phase, message: phase === 'error' ? { text: failed, waiting: false } : { ...dialog.message()!, ...(saving === null ? {} : { dial: true as const }) }, yes: ctx.text.t('yes'), no: ctx.text.t('no'), cursor: dialog.yesNo()?.cursor ?? 0 };
+      return { app: 'save', info, phase, message: phase === 'error' ? { text: failed, waiting: false } : { ...dialog.message()!, ...(saving === null ? {} : { dial: true as const }) }, ...(failure ? { retry: true as const, yes: failure.again, no: failure.back, cursor: retry } : { yes: ctx.text.t('yes'), no: ctx.text.t('no'), cursor: dialog.yesNo()?.cursor ?? 0 }) };
     },
     dialog,
     tick() {
-      if (saving !== null && --saving <= 0) saved();
+      if (saving === null || --saving > 0 || write?.state === 'writing') return;
+      if (write?.state === 'failed') notWritten(write.failure!);
+      else saved();
     },
     input(i: Input): Step {
       if (dialog.active) return dialog.input(i);
       if (phase === 'saving') return;
+      if (failure) return answerFailure(i);
       return ('tap' in i ? i.tap === 'ok' || i.tap === 'next' || i.tap === 'back' : i.button === 'a' || i.button === 'b') ? finish() : undefined;
     },
   };

@@ -253,6 +253,8 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     write: (save, from) => writeSave(save, from !== 'clear'),
     failed: (message) => (ui ? ui.notice(message) : console.error(message)),
     touch: matchMedia('(pointer: coarse)').matches,
+    // A replay, and the game it is recorded from, saves in the same number of ticks whatever the disk does.
+    waits: () => !opts.replay && !(import.meta.env.DEV && recorder),
   });
   // Replays play as the DS does: the OpenSinnoh additions (some on for players) take the contract default, in memory only.
   if (opts.replay) for (const key of OPENSINNOH_OPTIONS) device.options()[key] = DEFAULT_DEVICE_OPTIONS[key];
