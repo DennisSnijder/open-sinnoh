@@ -186,7 +186,7 @@ test('an engine update on a full device: the old import the browser will not rem
   const error = page.locator('#picker-error');
   await expect(error).toContainText('The old game data is still stored');
   await expect(error).toContainText('Your save is stored apart and stays safe.');
-  await expect(error).toContainText('Free some space on your device, then choose the file again.');
+  await expect(error).toContainText('Free some space on your device, then try again.');
   await expect(page.locator('#importing')).toBeHidden();
   expect(await fakeImports(page)).toEqual([]);
   // Space freed: the same file again removes the old import and imports.
@@ -228,7 +228,7 @@ test("an import that replaces another ROM's on a full device: the browser refuse
   await importDone(page, 0);
   const error = page.locator('#picker-error');
   await expect(error).toContainText('The old game data is still stored');
-  await expect(error).toContainText('Free some space on your device, then choose the file again.');
+  await expect(error).toContainText('Free some space on your device, then try again.');
   await expect(page.locator('#importing')).toBeHidden();
   expect(errors).toEqual([]);
 });

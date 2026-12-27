@@ -13,7 +13,7 @@ import { addonRefErrors, folderFiles, MAX_MOD_MB, ModRefused, zipFiles, type Che
 import { alsoChanged, packProblem } from './mod-words.ts';
 import { randomSeed } from './new-game.ts';
 import { moveMod, toggleMod, type PackSource } from './pack-source.ts';
-import { requestPersistence, storageLine, storageStatus, type StorageStatus } from './platform.ts';
+import { formatBytes, requestPersistence, storageLine, storageStatus, type StorageStatus } from './platform.ts';
 import { agreeToLoss, packNames, type CopyInfo, type SaveCopy } from './save-copy.ts';
 import { saveImportMessage, whereUsed } from './save-errors.ts';
 import { downloadSave, readSave } from './saved-game.ts';
@@ -238,6 +238,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
     storage = await storageStatus();
   };
   if (imported) void refreshStorage();
+  let keptRom = imported?.keptRom ?? null;
   const actions: DataActions = {
     async exportSave() {
       // At the title nothing is played: what CONTINUE goes on from, a place never saved too.
@@ -319,6 +320,15 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
       async removeAddon() {
         await imported.removeAddon();
         return '';
+      },
+      kept: {
+        size: () => (keptRom === null ? null : formatBytes(keptRom)),
+        async remove() {
+          await imported.forgetRom();
+          keptRom = null;
+          await refreshStorage();
+          return S.game.romForgotten;
+        },
       },
       async remove() {
         await imported.remove();

@@ -29,6 +29,7 @@ import { VISUAL_STYLES, type Visuals, type VisualStyle } from '../visuals.ts';
 import { MENU_STYLES, readMenuStyle, storeMenuStyle } from '../menu-style.ts';
 import { JOHTO } from '../johto.ts';
 import { S, type Strings } from '../strings/index.ts';
+import type { UpdateNeeds } from '../update-roms.ts';
 
 export type SectionId = 'game' | 'device' | 'controls' | 'data' | 'privacy';
 /** A row's heading on its page (`S.options.groups`). */
@@ -67,7 +68,9 @@ export interface DataActions {
     addon: string | null;
     addAddon(): Promise<string>;
     removeAddon(): Promise<string>;
-    /** Deletes the imported game data (the saves stay). */
+    /** The Platinum ROM kept on this device, for updates: its size (null: none is kept), and its deletion. */
+    kept: { size(): string | null; remove(): Promise<string> };
+    /** Deletes the imported game data and the kept ROM (the saves stay). */
     remove(): Promise<string>;
   } | null;
   /**
@@ -157,7 +160,7 @@ export interface AppSettings {
   /** The browser's install prompt, when it has offered one (platform.ts). */
   install: { available(): boolean; run(): Promise<string> } | null;
   /** A new version waits for the restart (platform.ts). */
-  update: { waiting(): boolean; roms(): readonly string[]; apply(): Promise<void> } | null;
+  update: { waiting(): boolean; needs(): UpdateNeeds; apply(): Promise<void> } | null;
 }
 
 export interface SettingsEnv extends AppSettings {
@@ -772,15 +775,30 @@ export const SETTINGS: readonly Setting[] = [
     'update',
     () => S.options.update,
     () => S.options.restart,
-    (env) => (env.update?.roms().length ? S.options.updateTextRom : S.options.updateText),
+    (env) => {
+      const needs = env.update?.needs();
+      return needs?.converts ? S.options.updateTextConverts(needs.roms) : needs?.roms.length ? S.options.updateTextRom : S.options.updateText;
+    },
     async (env) => {
       await env.update!.apply();
       return S.options.restarting;
     },
-    { group: 'app', available: (env) => !!env.update?.waiting(), confirm: (env) => (env.where !== 'game' ? null : env.update!.roms().length ? S.options.updateConfirmRom(env.update!.roms()) : S.options.updateConfirm) },
+    { group: 'app', available: (env) => !!env.update?.waiting(), confirm: (env) => {
+      if (env.where !== 'game') return null;
+      const { roms, converts } = env.update!.needs();
+      return roms.length ? S.options.updateConfirmRom(roms) : converts ? S.options.updateConfirmConverts : S.options.updateConfirm;
+    } },
   ),
   action('ownGame', () => S.options.ownGame, () => S.options.romPage, () => S.options.ownGameText, (env) => env.data.demo!.leave(), { group: 'gameData', available: (env) => !!env.data.demo }),
   action('storage', () => S.options.storage, () => S.options.keepData, (env) => env.data.rom!.storage.line(), (env) => env.data.rom!.storage.keep(), { group: 'gameData', available: hasRom }),
+  action(
+    'keptRom',
+    () => S.options.keptRom,
+    () => S.options.delete,
+    (env) => S.options.keptRomText(env.data.rom!.kept.size()),
+    (env) => env.data.rom!.kept.remove(),
+    { group: 'gameData', available: hasRom, disabled: (env) => (env.data.rom!.kept.size() ? null : S.options.keptRomText(null)), danger: () => true, confirm: () => S.options.keptRomConfirm },
+  ),
   action('reimport', () => S.options.reimport, () => S.options.chooseRom, () => S.options.reimportText, (env) => env.data.rom!.reimport(), { group: 'gameData', available: hasRom }),
   action(
     'addon',
