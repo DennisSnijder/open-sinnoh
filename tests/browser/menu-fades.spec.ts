@@ -256,16 +256,29 @@ test("the mart's message stands while its menu comes and goes; the list follows 
 
   // BUY and back: at a desk one window goes as the other comes, on a phone (the list is its whole screen) through black.
   const phone = info.project.name === 'phone';
-  const mode = () => page.evaluate(() => (window.openSinnohApp!.game.app() as { mode?: string } | null)?.mode);
-  for (const [button, to] of [['a', 'buy'], ['b', 'menu']] as const) {
-    await press(page, button);
-    expect(await mode()).toBe(to);
+  // The camera slides to the counter before the list opens and as it goes (menus shop-camera.ts); no window stands in it.
+  const until = async (mode: string) => {
+    await page.evaluate((mode) => {
+      const g = window.openSinnohGame!;
+      for (let i = 0; i < 200 && (window.openSinnohApp!.game.app() as { mode?: string } | null)?.mode !== mode; i++) g.advance(1);
+    }, mode);
+    await drawn(page);
+    expect(await page.evaluate(() => (window.openSinnohApp!.game.app() as { mode?: string } | null)?.mode)).toBe(mode);
+  };
+  const changes = async () => {
     expect(await seen(page)).toEqual({ black: 0, screen: 'mart', shown: phone ? 1 : 0.25, leaving: ['mart'] });
     await step(page, 1);
     expect(await seen(page)).toEqual({ black: phone ? 0.33 : 0, screen: 'mart', shown: phone ? 1 : 0.5, leaving: ['mart'] });
     await step(page, 6);
     await atRest(page);
-  }
+  };
+  await press(page, 'a');
+  await step(page, 6);
+  await until('buy');
+  await changes();
+  await press(page, 'b');
+  await changes();
+  await until('menu');
   expect(errors).toEqual([]);
 });
 

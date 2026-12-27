@@ -113,8 +113,10 @@ test('Escape is B in the title’s setup questions and on its menu', async ({ pa
   await page.keyboard.press('Escape');
   await question('reports');
   await page.keyboard.press('KeyZ');
-  await question('textSpeed');
-  await page.keyboard.press('KeyZ');
+  for (const q of ['textSpeed', 'visualStyle', 'menuStyle']) {
+    await question(q);
+    await page.keyboard.press('KeyZ');
+  }
   await page.waitForFunction(() => window.openSinnohTitle?.phase === 'menu');
   await run(page, 500);
   await page.keyboard.press('Escape');
