@@ -1,7 +1,7 @@
 /**
  * The kept ROM with the real import (OPENSINNOH_NDS_ROM; skipped without it): a ROM imported from its file is kept, and an
- * update converts it by itself to the very same game, up to the title, with the save as it was; Options › Data says how
- * large it is and deletes it; a browser without the room for it imports all the same. Prints times and sizes.
+ * update converts it by itself to the very same game, up to the title, with the save as it was; so does a start that finds
+ * a file of the game gone; Options › Data says how large it is and deletes it; a browser without the room for it imports all the same. Prints times and sizes.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { inWebKit } from './engine.ts';
@@ -64,8 +64,8 @@ const storedSave = (page: Page) =>
 
 const usage = (page: Page) => page.evaluate(async () => (await navigator.storage.estimate()).usage ?? 0);
 
-test('an update converts the kept ROM to the same game by itself; Options › Data deletes it', async ({ page }, info) => {
-  test.setTimeout(600_000);
+test('an update, and a game with a file gone, convert the kept ROM to the same game by themselves; Options › Data deletes it', async ({ page }, info) => {
+  test.setTimeout(900_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await skipSetup(page);
@@ -117,6 +117,25 @@ test('an update converts the kept ROM to the same game by itself; Options › Da
   expect({ files: second.files, digest: second.digest }).toEqual({ files: first.files, digest: first.digest });
   expect(second.meta.importedAt).not.toBe(first.meta.importedAt);
   expect(await keptInBrowser(page)).toEqual(kept);
+  expect(await storedSave(page)).toBe(SAVE);
+
+  // The browser lost a file of the game: the next start makes it whole again, the same way.
+  await page.goto('/__opensinnoh/packs.json');
+  await page.evaluate(async (key) => {
+    const store = (await new Function('u', 'return import(u)')('/__test/store.js')) as Store;
+    const db = await store.openDb();
+    const files = db.transaction('files', 'readwrite').objectStore('files');
+    const [lost] = (await store.done(files.getAllKeys(IDBKeyRange.bound([key], [key, []]), 100))).slice(-1);
+    await store.done(files.delete(lost!));
+    db.close();
+  }, second.meta.key);
+  await page.goto('/');
+  await expect(page.locator('#importing')).toBeVisible();
+  await expect(page.locator('#rom')).toContainText(appStrings().rom.repairing);
+  await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title', undefined, { timeout: 300_000 });
+  expect(await page.evaluate(() => sessionStorage.getItem('picker-shown'))).toBeNull();
+  const repaired = await stored(page);
+  expect({ files: repaired.files, digest: repaired.digest }).toEqual({ files: first.files, digest: first.digest });
   expect(await storedSave(page)).toBe(SAVE);
 
   await expect(page.locator('.title-fade')).toHaveCSS('opacity', '0', { timeout: 60_000 });
