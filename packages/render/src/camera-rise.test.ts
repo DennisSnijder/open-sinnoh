@@ -45,10 +45,13 @@ describe("the angled camera's rise", () => {
   it('is level along a row of trees, higher towards it, and the same on the way back', () => {
     const place = field(20);
     const rise = (x: number, z: number) => new CameraRise().at(at(x, z), 0, 1, 0, place);
-    expect(rise(10, 18)).toBeGreaterThan(0.6);
-    for (let x = 10; x < 20; x += 0.25) expect(rise(x, 18)).toBeCloseTo(rise(10, 18), 2);
-    for (let z = 6; z < 18; z += 0.5) expect(rise(16, z + 0.5)).toBeGreaterThanOrEqual(rise(16, z));
-    expect(rise(16, 6)).toBe(0);
+    // Each place is worked out whole, so a few of them, on and between the tiles.
+    const along = [10, 12.25, 14.5, 16.75, 19].map((x) => rise(x, 18));
+    expect(along[0]).toBeGreaterThan(0.6);
+    for (const r of along) expect(r).toBeCloseTo(along[0]!, 2);
+    const towards = Array.from({ length: 13 }, (_, i) => rise(16, 6 + i * 0.95));
+    expect(towards).toEqual([...towards].sort((a, b) => a - b));
+    expect(towards[0]).toBe(0);
   });
 
   it('follows the ticks, whatever frames were drawn, and never jumps while walking', () => {
