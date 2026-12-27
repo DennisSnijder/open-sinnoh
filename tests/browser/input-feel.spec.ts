@@ -97,6 +97,30 @@ test('Escape is B in the title’s OPTIONS: out of a question first, then of the
   expect(await page.evaluate(() => window.openSinnohTitle?.phase)).toBe('menu');
 });
 
+test('Escape is B in the title’s setup questions and on its menu', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'keyboard');
+  await page.goto('/?packs=fixture&title');
+  await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title');
+  await expect(async () => {
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => window.openSinnohTitle?.phase === 'setup', undefined, { timeout: 2000 });
+  }).toPass({ timeout: 30_000 });
+  const question = (q: string) => page.waitForFunction((q) => window.openSinnohTitle?.question === q, q);
+  await question('reports');
+  await run(page, 500);
+  await page.keyboard.press('KeyZ');
+  await question('textSpeed');
+  await page.keyboard.press('Escape');
+  await question('reports');
+  await page.keyboard.press('KeyZ');
+  await question('textSpeed');
+  await page.keyboard.press('KeyZ');
+  await page.waitForFunction(() => window.openSinnohTitle?.phase === 'menu');
+  await run(page, 500);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title');
+});
+
 test('fast-forward: a press is one step in a menu, a held direction repeats as at normal speed', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'keyboard');
   await page.addInitScript(() => localStorage.setItem('lantern-nds:speed', '8'));
