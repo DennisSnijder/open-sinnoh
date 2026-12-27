@@ -416,7 +416,7 @@ export const DE: Strings = {
       text: 'Wie sollen die Pokémon- und Beutel-Bildschirme aussehen? Das Spiel spielt sich gleich.',
       entries: [
         { label: 'Original', description: 'Wie auf dem DS, aus deinem ROM.' },
-        { label: 'Modern', description: 'Der eigene Stil von OpenSinnoh: größerer Text und größere Schaltflächen.' },
+        { label: 'Modern', description: 'Der eigene Stil von OpenSinnoh: mehr auf einen Blick und größere Schaltflächen.' },
       ],
     },
     introSkip: {

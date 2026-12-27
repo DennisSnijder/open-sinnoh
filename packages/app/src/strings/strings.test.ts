@@ -77,6 +77,13 @@ describe('the questions', () => {
   });
 });
 
+describe('the menus choice', () => {
+  it('does not promise bigger text for Modern: on a desktop it is not', () => {
+    expect(strings('en').ask.menuStyle.entries[1]!.description).toMatch(/more at a glance and bigger touch targets\.$/);
+    expect(strings('de').ask.menuStyle.entries[1]!.description).not.toMatch(/größerer Text/);
+  });
+});
+
 describe('Options labels in capitals', () => {
   it('are sentence case in English, ROM and HGSS kept', () => {
     expect(labelCase('BATTLE STYLE')).toBe('Battle style');

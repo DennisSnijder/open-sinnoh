@@ -424,7 +424,7 @@ export const EN = {
       text: 'How should the Pokémon and Bag screens look? The game plays the same either way.',
       entries: [
         { label: 'Original', description: 'As the DS draws them, from your ROM.' },
-        { label: 'Modern', description: "OpenSinnoh's own style: bigger text and touch targets." },
+        { label: 'Modern', description: "OpenSinnoh's own style: more at a glance and bigger touch targets." },
       ],
     },
     introSkip: {
