@@ -1,6 +1,8 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it, vi } from 'vitest';
-import { batchedReader, checkImport, connect, deleteImport, done, ImportIncompleteError, importKey, listImports, openDb, PACK_DATA_PATH, putFiles, putMeta, readFile, StorageAbortedError, storageRefused, storageWriteFailed, type ImportMeta } from './store.ts';
+import { IndexedDbSaveStore } from '@opensinnoh/game';
+import { unlessImporting, whileImporting } from './import-lock.ts';
+import { batchedReader, checkImport, connect, deleteImport, done, ImportIncompleteError, importKey, listImports, openDb, PACK_DATA_PATH, putFiles, putMeta, readFile, removeOrphans, StorageAbortedError, storageRefused, storageUnavailable, storageWriteFailed, type ImportMeta } from './store.ts';
 
 const bytes = (n: number) => new Uint8Array(n).fill(7);
 const metaFor = (key: string, files: number, size: number): ImportMeta => ({ key, romSha1: 'abc', romName: 'Test ROM', importerVersion: 'v', files, bytes: size, importedAt: 'now' });
@@ -136,6 +138,67 @@ describe('import integrity', () => {
     expect(storageWriteFailed(new StorageAbortedError())).toBe(false);
     expect(storageWriteFailed(new Error('IndexedDB transaction failed'))).toBe(false);
     db.close();
+  });
+});
+
+describe('what a killed import left', () => {
+  it('its files go, those of every import with a meta row stay, and no file is read', async () => {
+    const db = await openDb();
+    const kept = [await importPack(db, importKey('k1', 'v'), [['a.png', bytes(3)]]), await importPack(db, importKey('k3', 'v'), [['z.png', bytes(3)]])];
+    for (const sha of ['k0', 'k2', 'k4']) await putFiles(db, importKey(sha, 'v'), [['a.png', bytes(5)], ['models/1.gltf', bytes(5)]]);
+    const get = vi.spyOn(IDBObjectStore.prototype, 'get');
+    await removeOrphans(db);
+    expect(get).not.toHaveBeenCalled();
+    get.mockRestore();
+    for (const sha of ['k0', 'k2', 'k4']) expect(await readFile(db, importKey(sha, 'v'), 'a.png'), sha).toBeUndefined();
+    for (const meta of kept) await checkImport(db, meta);
+    db.close();
+  });
+
+  it('waits while an import writes, in this tab or another, and is not run at all by a browser that cannot tell', async () => {
+    const run = vi.fn(async () => {});
+    vi.stubGlobal('navigator', {});
+    await unlessImporting(run);
+    expect(await whileImporting(async () => 5)).toBe(5);
+    expect(run).not.toHaveBeenCalled();
+    // The browser's locks, as far as these two use them.
+    let shared = 0;
+    const locks = {
+      async request(_name: string, o: { mode?: string; ifAvailable?: boolean }, body: (lock: object | null) => Promise<unknown>) {
+        if (o.ifAvailable) return body(shared ? null : {});
+        shared++;
+        try {
+          return await body({});
+        } finally {
+          shared--;
+        }
+      },
+    };
+    vi.stubGlobal('navigator', { locks });
+    await whileImporting(() => unlessImporting(run));
+    expect(run).not.toHaveBeenCalled();
+    await unlessImporting(run);
+    expect(run).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('a browser that gives no access to its storage', () => {
+  it('is told from every other error, whatever wraps it, and by the save database too', async () => {
+    const open = vi.spyOn(indexedDB, 'open').mockImplementation(() => {
+      throw new DOMException('The operation is insecure.', 'SecurityError');
+    });
+    const e = await openDb().catch((err: unknown) => err);
+    const saves = await new IndexedDbSaveStore('x').get('main').catch((err: unknown) => err);
+    open.mockRestore();
+    expect(storageUnavailable(e)).toMatchObject({ blocked: false, message: 'The operation is insecure.' });
+    expect(storageUnavailable(new Error('the start failed', { cause: saves }))).toMatchObject({ blocked: false });
+    expect(storageUnavailable(new Error('no'))).toBeNull();
+    // Another tab in the way.
+    const req = {} as IDBOpenDBRequest;
+    const blocked = vi.spyOn(indexedDB, 'open').mockImplementation(() => (queueMicrotask(() => req.onblocked!(new Event('blocked') as IDBVersionChangeEvent)), req));
+    expect(storageUnavailable(await openDb().catch((err: unknown) => err))).toMatchObject({ blocked: true });
+    blocked.mockRestore();
   });
 });
 

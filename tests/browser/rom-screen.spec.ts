@@ -8,6 +8,7 @@
  * both themes, nothing spills sideways and Start playing stays in view. Screenshots go to test-artifacts/rom-screen
  * (original art only: this screen shows before any ROM exists).
  */
+import { readFileSync } from 'node:fs';
 import { devices, expect, test, type Page } from '@playwright/test';
 import { tabKey } from './engine.ts';
 import { crashImport, fakeImports, fakeImportWorker, fakeRom, importDone, importProgress, sendImport } from './fake-import.ts';
@@ -425,6 +426,20 @@ test('a player with a save and no game any more is welcomed back, at every visit
   }
 });
 
+test('a save without its game can be exported from the page', async ({ page }) => {
+  await fakeImportWorker(page);
+  await page.goto('/');
+  const exportSave = page.locator('#rom-notice').getByRole('button', { name: 'Export save' });
+  await expect(page.locator('#picker')).toBeVisible();
+  await expect(exportSave).toHaveCount(0);
+  await keep(page, { save: true });
+  await page.reload();
+  await expectFits(page, false);
+  const [download] = await Promise.all([page.waitForEvent('download'), exportSave.click()]);
+  expect(download.suggestedFilename()).toMatch(/\.json$/);
+  expect(readFileSync(await download.path(), 'utf8')).toBe('{"a save":1}');
+});
+
 test('Back to the game: while one is stored, and gone when an import that failed took it', async ({ page }) => {
   await fakeImportWorker(page);
   await page.goto('/');
@@ -434,7 +449,8 @@ test('Back to the game: while one is stored, and gone when an import that failed
   await keep(page, { game: true });
   await page.goto('/?reimport');
   await expect(back).toBeVisible();
-  await expect(page.locator('#rom-notice')).toBeHidden();
+  await expect(page.locator('#rom-notice .os-banner.info')).toContainText('Import your ROM again.');
+  await expect(page.locator('#rom-notice .os-banner.info')).toContainText('your save is safe');
   await page.locator('#rom-input').setInputFiles(file('504b0304', 4096));
   await expect(page.locator('#picker-error')).toContainText('Unpack it first');
   await expect(back).toBeVisible();

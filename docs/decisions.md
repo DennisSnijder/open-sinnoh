@@ -332,13 +332,20 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A save names its mods** (0.88.0, an optional field, no schema bump: a bump would lock every save out of an older build,
   the field only those with a mod). A refusal says the mod's name, the Pokémon by name and box, and for HeartGold's
   content which ROM to add.
-- **What takes a save's place leaves it as the earlier save** (app `save-copy.ts`, one copy, slot `before-mods`, scoped as
-  the others): made at that yes, and by any write of a save with another mod set, of another adventure or with less play
-  (an older file). An imported file keeps what CONTINUE would have gone on from, in the same transaction as the file;
-  the file itself, not played yet, is never what is kept (the wrong file, then the right one). It stays while a mod that
-  only the copy has comes back. Options › DATA puts it back (it and what CONTINUE goes on from change places) with its
-  mods on, and the title says so when it is newer and further on than the save. No room for it is said, and never stops a
-  save of the game; an import stops there, with nothing changed.
+- **What takes a save's place leaves it as an earlier save** (app `save-copy.ts`, slots `before-mods`, `before-mods-2` to
+  `-5`, scoped as the others): made at that yes, and by any write of a save with another mod set, of another adventure or
+  with less play (an older file). One for each adventure, and a second only when neither goes on from the other (an older
+  file played on: which one the player wants is theirs to say). Five at most: then the least played goes, a second one of an
+  adventure before it, never the most played. An imported file keeps the save and the place CONTINUE would have gone on
+  from, in the same transaction as the file; the file itself, not played yet, is never what is kept (the wrong file, then
+  the right one). A copy stays while a mod that only it has comes back. One that cannot be read is kept as it is: a newer
+  version may. Options › DATA has a row for each and puts it back (it and the save change places) with its mods on, and
+  the title says so when it is newer and further on than the save. No room for it is said, and never stops a save of the
+  game; an import stops there, with nothing changed.
+- **"Saved" means written.** SAVE holds "Saving..." until the write has settled, and shows a failure in its own window:
+  try again, or back to the game. EXIT leaves only after "saved" or a NO, so the suspend point is never cleared for a save
+  that is not there. A script's save waits too and takes its own "could not save" branch. Replays do not wait: their ticks
+  must not hang on a disk.
 - **Loading a save is not a map change** (FieldTask_LoadSavedGameMap): no flag clearing, weather reset,
   onTransition or blackout spawn; the saved objects return. `World.enter('load' | 'arrival')` is told
   which it is, never guesses. Arrivals (warps, new game) set first-arrival and fly flags.
@@ -348,6 +355,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   envelope has a format id and version; export and import are plain JSON files. Errors are typed
   (`NotASaveError`, `NewerSaveError`, `PackMismatchError`, `SaveStorageFullError`); a failed write keeps
   the previous save (one transaction).
+- **A save that does not load is never called lost:** the player reads that it has not been changed and what to do (export
+  it, an earlier save, or an update). A field this version does not know means a newer version: optional fields come
+  without a new schema number, and a tab open since before an update is the usual way to meet one.
 - **A save is checked before it replaces the last one:** the game runs its own load check (`checkSave`) on what it is
   about to write, the suspend point too. One that would not load again is refused: the last save stays, the player reads
   why, and it goes to the error reports.
@@ -360,16 +370,20 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   that is closed or reloaded gets `pagehide` before `visibilitychange`, and may be gone after it: the point is put and
   its transaction committed there, before the save database closes. A crash keeps the place only while that cannot
   stand between the player and the save: it never replaces the last minute's point with the moment just before the
-  crash, and a second crash before a minute of play makes the point the earlier save, so CONTINUE is the save. A game
+  crash, and a second crash before a minute of play makes the point an earlier save, so CONTINUE is the save. A game
   that crashes before its first idle moment keeps the place CONTINUE took it from, by the same rule.
 - **CONTINUE leaves the point in its slot** until the run writes its own: a phone short of memory kills the tab while the
   map loads, and says nothing. A mark in localStorage from the load to the first idle moment tells the next start, which
   counts it as a crash. A new game puts the older game's point in the save slot first (or, beside another adventure's
-  save, makes it the earlier save): it may be all there is of a game never saved.
+  save, makes it an earlier save): it may be all there is of a game never saved.
+- **In one adventure the point wins with more play, or when it was written later:** an older file imported in play and
+  played on is where the player is. The save it does not go on from stays, and becomes an earlier save at the next SAVE.
+  A losing point of another adventure is moved to the earlier saves at once, for the next point writes over it.
 - **Saves are written with strict durability:** "saved" means on the disk, not in a cache a power cut empties.
 - **Safari drops a write begun as its page goes away**, committed or not (Chromium keeps it), and keeps localStorage. So on
   `pagehide` the point is also left in localStorage (`opensinnoh:suspend-left:<slot>`), and the next start moves it to the
-  suspend slot before the title reads the save, unless the slot holds a newer one.
+  suspend slot before the title reads the save, unless the slot holds a newer one. A full disk takes no write: then it
+  stays in localStorage and CONTINUE reads it there.
 - **Safari cancels a page's loads at `beforeunload`,** and the page runs on until the next one answers. What fails then is
   held back for five seconds (`leaving.ts`): no crash screen, no report, and no crash counted against the kept place.
 - **Installed mods are stored as bytes, not Blobs,** which Safari's private windows refuse; older installs' Blobs are read.
@@ -401,6 +415,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A dropped database connection is opened again once** (`store.ts` `connect`): a phone can close the connection of a
   page that was long in the background, and the next map load then crashed. The operation runs again on a new connection,
   so only repeatable ones go through it; a second failure is the error. The imports and the installed mods use it.
+- **An import that was killed halfway** (a tab closed, a phone) leaves files without a meta row. They go at the next start
+  and before the space check of the next import, which would count them as used; never while an import runs, which looks
+  the same (a Web Lock held while one writes; a browser without locks cleans up nothing).
+- **A browser that blocks its storage** (or a tab that holds an old version of it) gets a plain screen with what to try and
+  Reload, not a file picker that cannot work. An error nobody foresaw while a file is taken is always shown.
+- **The ROM page exports the save** whenever there is one: after an update or a cleared import no game is there to do it.
 - **One tab plays at a time** (`one-tab.ts`): two on one save overwrite each other's, and an import in one takes the other's
   files away. The page holds a Web Lock while it lives, which the browser frees when it closes, reloads or crashes.
   Another tab or window shows a plain screen with Play here, which takes the lock whatever the first is doing; the first

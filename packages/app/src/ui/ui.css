@@ -175,6 +175,8 @@
 .choices.to-come { visibility: hidden; }
 .message { margin: 0; min-height: calc(var(--dot) * 32); }
 .message-button { display: block; padding: calc(var(--dot) * 2) calc(var(--dot) * 2) calc(var(--dot) * 2) calc(var(--dot) * 9); }
+/* The two answers to a failed save are longer than YES and NO: under each other where they do not fit. */
+.save-box .choices { flex-wrap: wrap; }
 .choices { display: flex; gap: calc(var(--dot) * 2); justify-content: flex-end; }
 .choice { height: var(--row); padding: 0 calc(var(--dot) * 6) 0 calc(var(--dot) * 9); display: inline-flex; align-items: center; background: var(--paper-2); }
 .ui-error { color: #b42318; font-weight: 600; }

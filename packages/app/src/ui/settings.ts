@@ -82,14 +82,17 @@ export interface DataActions {
     set(id: string, on: boolean, ask: AskLoss): Promise<string>;
     /** Moves a mod that is on one place earlier (`up`) or later in the load order, which rebuilds the game as `set` does. */
     move(id: string, up: boolean, ask: AskLoss): Promise<string>;
-    /** Whether the player's save was made with the mod, or only the earlier save; null when neither was. */
+    /** Whether the player's save was made with the mod, or only an earlier save; null when neither was. */
     savedWith(id: string): Promise<'save' | 'earlier' | null>;
     install(from: 'zip' | 'folder', ask: AskLoss): Promise<string>;
     folders: boolean;
     remove(id: string, ask: AskLoss): Promise<string>;
   };
-  /** The earlier save (save-copy.ts), or null: whose it is, when it was saved and its mods by name; `restore` puts it back in the save slot and restarts. */
-  earlier: { player: string; when: string; mods: string; restore(): Promise<string> } | null;
+  /**
+   * The earlier saves (save-copy.ts), the last one first: whose each is, when it was saved and its mods by name (null:
+   * it cannot be read); `restore` puts it back in the save slot and restarts.
+   */
+  earlier: { save: { player: string; when: string; mods: string } | null; restore(): Promise<string> }[];
 }
 
 /** Asks whether a save may lose something: the question and what it means. */
@@ -747,15 +750,6 @@ export const SETTINGS: readonly Setting[] = [
     },
     { group: 'saves' },
   ),
-  // The last save that something took the place of (save-copy.ts), once there is one.
-  action(
-    'earlierSave',
-    () => S.modSaves.row,
-    () => S.modSaves.restore,
-    (env) => S.modSaves.rowText(env.data.earlier!.player, env.data.earlier!.when, env.data.earlier!.mods),
-    (env) => env.data.earlier!.restore(),
-    { group: 'saves', available: (env) => !!env.data.earlier, confirm: (env) => S.modSaves.confirm(env.data.earlier!.player, env.data.earlier!.when, env.data.earlier!.mods) },
-  ),
   // The suspend point (suspend.ts): the game is kept when the app is hidden; CONTINUE picks up there once.
   {
     id: 'suspend',
@@ -901,10 +895,25 @@ function modSettings(env: SettingsEnv): Setting[] {
   return rows;
 }
 
-/** Every setting this run has, the mods last in DATA (they change with the packs). */
+/** A row for each save that something took the place of (save-copy.ts), the last one first. */
+function earlierSettings(env: SettingsEnv): Setting[] {
+  return env.data.earlier.map(({ save, restore }, i) =>
+    action(
+      i === 0 ? 'earlierSave' : `earlierSave/${i + 1}`,
+      () => S.modSaves.row(i + 1),
+      () => S.modSaves.restore,
+      () => (save ? S.modSaves.rowText(save.player, save.when, save.mods) : S.modSaves.rowUnreadable),
+      () => restore(),
+      { group: 'saves', confirm: () => (save ? S.modSaves.confirm(save.player, save.when, save.mods) : S.modSaves.confirmUnreadable) },
+    ),
+  );
+}
+
+/** Every setting this run has: the earlier saves under the save's rows, the mods last in DATA (both change as the game is played). */
 export function allSettings(env: SettingsEnv): Setting[] {
+  const saves = SETTINGS.findIndex((s) => s.id === 'suspend');
   const after = SETTINGS.findIndex((s) => s.section === 'privacy');
-  return [...SETTINGS.slice(0, after), ...modSettings(env), ...SETTINGS.slice(after)];
+  return [...SETTINGS.slice(0, saves), ...earlierSettings(env), ...SETTINGS.slice(saves, after), ...modSettings(env), ...SETTINGS.slice(after)];
 }
 
 /** The sections this run has settings for, each with its settings in order; on a touch screen DEVICE starts with the touch controls. */

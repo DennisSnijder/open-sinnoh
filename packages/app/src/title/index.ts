@@ -338,7 +338,7 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
           tap: flowDeps.tap,
           close,
         }),
-      // MYSTERY GIFT over the save's state; a received gift is saved before the DS returns to the title. Its music is
+      // MYSTERY GIFT over the save's state; a received gift or a trashed card is saved before the DS returns to the title. Its music is
       // SEQ_PRESENT (MysteryGiftApp_Init); the title's theme replaces it on the way out, or the menu is silent again.
       mysteryGiftFlow: async (close) => {
         const save = await deps.mysteryGiftSave();
@@ -353,12 +353,12 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
             const r = app.step(f);
             if (r?.app !== 'mystery-gift') return;
             finished = true;
-            if (r.received)
+            if (r.changed)
               void save.write().then(
                 () => close(null),
                 (e: Error) => {
                   deps.sound?.stopBgm();
-                  close(S.title.giftNotSaved(e.message));
+                  close(e.message);
                 },
               );
             else close(null);

@@ -3,7 +3,7 @@ import { isBasePoketchApp, JOURNAL_EVENT, type GameState, type Labels, type Regi
 import { copyPlain, nsOf, type Id, type LoadedPacks, type Pokemon } from '@opensinnoh/core';
 import { putAway, putBack } from './mods-off.ts';
 import { savedPacks } from './packs.ts';
-import { collectRefs, validate, ValidationError } from './schema.ts';
+import { collectRefs, UnknownFieldError, validate, ValidationError } from './schema.ts';
 import { NewerSaveError, NotASaveError, PackMismatchError, SaveError, type UsedPokemon } from './save-errors.ts';
 import { migrateState } from './save-migrations.ts';
 import { GAME_STATE_SCHEMA, OLD_SAVE_SCHEMAS, SAVE_SCHEMA, SAVE_SCHEMA_VERSION } from './save-schema.ts';
@@ -184,6 +184,8 @@ export function checkSave(input: unknown, registries: Registries, packs: readonl
   try {
     validate(old ?? SAVE_SCHEMA, input);
   } catch (e) {
+    // An optional field is added without a new schema number, so an older build (a tab open since before an update) meets it here.
+    if (e instanceof UnknownFieldError) throw new NewerSaveError(`invalid save: ${e.message}`);
     if (e instanceof ValidationError) throw new SaveError(`invalid save: ${e.message}`);
     throw e;
   }

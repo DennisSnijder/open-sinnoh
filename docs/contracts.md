@@ -36,6 +36,11 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.115.0 (no save bump; no importer change): "saved" means written. `AppHost.save()` and `ScriptSaves.write()` may return a
+  `SaveWrite` (`writing`, `written` or `failed` with the host's words), read each tick: the SAVE screen and `try_save_game` hold
+  "Saving..." until it settles. Nothing returned (replays, headless runs) is written at once, as before. `SaveView.retry`: an
+  `error` with two answers, try again (`yes`) or back to the game (`no`). The `mystery-gift` result says `changed` in place of
+  `received`: a trashed card is saved too.
 - 0.114.0 (no save bump; no importer change): the field looks in the DS's order. `World.checkTriggers` is two: `checkStep()` (frame scripts,
   trainer sight, what the last step set off) before any button is read, then `checkInput(input)` (A, a direction held against a sign
   or a warp); each says whether it took the tick, and the registered item and the start menu come after both. `World.eventDue()`:

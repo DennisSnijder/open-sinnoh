@@ -392,7 +392,7 @@ export function frontierHandlers(): Record<string, FrontierHandler> {
     fr_show_saving_icon: (f) => ((f.r.ui.savingIcon = 0), 'continue'),
     fr_hide_saving_icon: (f) => ((f.r.ui.savingIcon = null), 'continue'),
     // Decomp FrontierScrCmd_72: SaveData_Save (REST); the dest var is unused.
-    fr_cmd_72: (f, c) => (f.r.saves().write(), f.pause(c, savingWait())),
+    fr_cmd_72: (f, c) => f.pause(c, savingWait(f.r.saves().write())),
     // Decomp BattleRecording_New / BattleRecording_Free: the Vs. Recorder's buffer (no battle videos: see fr_cmd_70).
     fr_init_new_battle_recording: () => 'continue',
     fr_free_battle_recording: () => 'continue',

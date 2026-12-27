@@ -46,6 +46,8 @@ export const union = (...of: Schema[]): Schema => ({ t: 'union', of });
 export const tagged = (tag: string, cases: Record<string, Schema & { t: 'obj' }>): Schema => ({ t: 'tagged', tag, cases });
 
 export class ValidationError extends Error {}
+/** Data with a field this version does not know: a newer version may have written it. */
+export class UnknownFieldError extends ValidationError {}
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const show = (v: unknown) => (v === undefined ? 'nothing' : JSON.stringify(v)?.slice(0, 60));
@@ -196,7 +198,7 @@ function explain(s: Schema, v: unknown, path: string): void {
     case 'obj': {
       if (!isObj(v)) fail();
       const o = v as Record<string, unknown>;
-      for (const k of Object.keys(o)) if (!(k in s.fields)) throw new ValidationError(`${join(path, k)}: unknown field`);
+      for (const k of Object.keys(o)) if (!(k in s.fields)) throw new UnknownFieldError(`${join(path, k)}: unknown field`);
       for (const [k, f] of Object.entries(s.fields)) {
         if (f.t === 'opt') {
           if (o[k] !== undefined) explain(f.of, o[k], join(path, k));

@@ -104,7 +104,7 @@ export const createApp: CreateApp = (request, deps) => {
     case 'easy-chat':
       return new AppStack(easyChatScreen(ctx, request.words, (words) => ({ close: { app: 'easy-chat', words } })), { app: 'easy-chat', words: null });
     case 'mystery-gift':
-      return new AppStack(mysteryGiftScreen({ registries: deps.registries, state: deps.state, date: () => deps.host.clock().date, host: deps.host, log: deps.log }, (received) => ({ close: { app: 'mystery-gift', received } })), { app: 'mystery-gift', received: false });
+      return new AppStack(mysteryGiftScreen({ registries: deps.registries, state: deps.state, date: () => deps.host.clock().date, host: deps.host, log: deps.log }, (changed) => ({ close: { app: 'mystery-gift', changed } })), { app: 'mystery-gift', changed: false });
     case 'item-wheel':
       return new AppStack(itemWheelScreen(ctx), { app: 'item-wheel', item: null });
     case 'poffin-cooking':
@@ -161,7 +161,7 @@ export const createApp: CreateApp = (request, deps) => {
  * opens for replays (`mystery-gift`). It closes after a gift is received or on EXIT; the title writes the save.
  */
 export function createMysteryGift(options: MysteryGiftOptions): AppModel {
-  return new AppStack(mysteryGiftScreen(options, (received) => ({ close: { app: 'mystery-gift', received } })), { app: 'mystery-gift', received: false });
+  return new AppStack(mysteryGiftScreen(options, (changed) => ({ close: { app: 'mystery-gift', changed } })), { app: 'mystery-gift', changed: false });
 }
 
 /**
