@@ -1,10 +1,11 @@
 /**
  * What a report says about the running game: the zone id, the mode (title, field, script, menu, battle,
  * battle-hold), the loop's speed and whether it falls behind; breadcrumbs when the zone or mode changes.
- * Ids only, never game text. The player's, rival's, Pokémon's and boxes' names are the reports' secrets.
+ * Ids only, never game text. The names the player's save holds are the reports' secrets.
  */
 import type { Game } from '@opensinnoh/game';
 import type { LoopStats } from '../loop.ts';
+import { setSavedMods } from '../mods-on.ts';
 import { addContextSource, breadcrumb, setSecretsSource } from './index.ts';
 
 export interface GameWatchDeps {
@@ -23,11 +24,24 @@ export function gameMode(game: Game, title: boolean, holding: boolean): string {
   return game.scripts.running() ? 'script' : 'field';
 }
 
-/** The strings of a game's state that name the player's things (reports must not contain them). */
+/** The fields of a state that hold a name someone gave: a Pokémon's, its trainer's, a mail's writer's (`name`, as a box's). */
+const NAMES = new Set(['nickname', 'otName', 'trainerName', 'tabletName', 'name']);
+
+/**
+ * Every name in a game's state, wherever it is kept (the party, boxes, Day-Care, Hall of Fame, mail, photos, TV, what a
+ * mod that is off left): reports must not contain them. `packs` names the game and its mods, which scrub.ts knows.
+ */
 export function gameSecrets(game: Game): string[] {
-  const s = game.state;
-  const mons = [...s.party, ...s.boxes.flatMap((b) => b.slots)];
-  return [s.names.player, s.names.rival, ...Object.values(s.names.extra ?? {}), ...s.boxes.map((b) => b.name), ...mons.flatMap((m) => (m ? [m.nickname ?? '', m.otName] : []))].filter(Boolean);
+  const names = new Set<string>();
+  const walk = (value: unknown, all = false): void => {
+    if (typeof value !== 'object' || value === null) return;
+    for (const [key, v] of Object.entries(value)) {
+      if (typeof v !== 'string') walk(v, all || key === 'names');
+      else if (v && (all || NAMES.has(key))) names.add(v);
+    }
+  };
+  walk({ ...game.state, packs: null });
+  return [...names];
 }
 
 /** Registers the game's context and secrets; `tick` (once a loop tick) leaves breadcrumbs on zone and mode changes. */
@@ -35,6 +49,7 @@ export function watchGame(deps: GameWatchDeps): { tick(): void } {
   const now = () => ({ zone: deps.game().state.player.zone, mode: gameMode(deps.game(), deps.title(), deps.holding()) });
   addContextSource(() => ({ ...now(), speed: deps.loop.speed, effective: Math.round(deps.loop.effective * 100) / 100, behind: deps.loop.behind, ticks: deps.loop.ticks, dropped: deps.loop.dropped }));
   setSecretsSource(() => gameSecrets(deps.game()));
+  setSavedMods(() => (deps.game().state.modsOff ?? []).map((m) => m.id));
   let last = { zone: '', mode: '' };
   return {
     tick() {
