@@ -1197,6 +1197,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (Start, which the title takes, does nothing there), the arrow keys when they stand still in the field, then the menu's
   key. Each is a sentence as a toast, off the DS's art, gone once used, and only in a game's first ten minutes. Touch
   shows its controls and a pad its buttons, so neither gets one. Not the DS's CONTROL INFO, which names DS buttons.
+  The naming screen says in the same way that the keyboard types, once, while no letter is in it.
+- **Any key goes on at PRESS START** (`title/any-key.ts`), as a new player tries; not Tab, the F keys, media keys or a
+  shortcut, which are the browser's.
+- **The update toast can be put away** until the page opens again (Options › Data keeps the action). It stands beside the
+  main menu's windows, at the top on an upright phone, and waits while OPTIONS or the intro is over the title.
+- **A save file is checked before the question** whether it may take the game's place, so nobody weighs a loss for a file
+  that cannot be used; why it cannot is said in the app's words, never the parser's (`save-errors.ts`).
 - **Tablets get larger controls,** up to 1.4 times, where that costs the game nothing: upright Select and Start stand
   between the d-pad and the diamond instead of under them, so the strip grows by 21 px only; on its side the controls
   grow until the menus between them would be drawn at a smaller scale (1.2 on an 1180 px iPad, hardly at all on an iPad

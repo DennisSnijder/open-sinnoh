@@ -396,6 +396,8 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
       : phase === 'menu' ? { c: '#000', o: Math.max(0, 1 - frame / MENU_FADE) }
       : phase === 'setup' ? { c: '#000', o: 0 }
       : { c: '#000', o: Math.min(1, frame / MENU_FADE) };
+    // The update toast (update-toast.css) waits while a screen of ours is over all of it.
+    root.toggleAttribute('data-covered', phase === 'setup' || !!menu?.covered);
     fade.style.background = f.c;
     fade.style.opacity = String(reduced && phase !== 'leaving' && phase !== 'done' ? 0 : f.o);
     // The setup and the intro cover the whole screen: the scene behind them is not drawn.
