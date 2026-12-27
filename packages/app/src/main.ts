@@ -238,9 +238,10 @@ function runImport(rom: File | KeptRom, addon: boolean, onProgress: (stage: stri
   return whileImporting(() => importInWorker(rom, addon, onProgress));
 }
 
-function importInWorker(rom: File | KeptRom, addon: boolean, onProgress: (stage: string, value: number) => void): Promise<ImportMeta> {
-  breadcrumb('import', 'start');
-  track('rom_import_start', { addon });
+/** `again`: the worker did not start before, and this is its second try (a dropped request, a busy phone). */
+function importInWorker(rom: File | KeptRom, addon: boolean, onProgress: (stage: string, value: number) => void, again = false): Promise<ImportMeta> {
+  breadcrumb('import', again ? 'worker not started, second try' : 'start');
+  if (!again) track('rom_import_start', { addon });
   onProgress(S.rom.steps.check, 0);
   const worker = new Worker(new URL('./import-worker.ts', import.meta.url), { type: 'module' });
   /** The worker has said something, so its script is there. */
@@ -248,6 +249,7 @@ function importInWorker(rom: File | KeptRom, addon: boolean, onProgress: (stage:
   return new Promise<ImportMeta>((resolve, reject) => {
     worker.onerror = (e) => {
       worker.terminate();
+      if (!runs && !again) return resolve(importInWorker(rom, addon, onProgress, true));
       captureError(new Error(`import worker: ${e.message || (runs ? 'crashed' : 'not loaded')}`), 'import');
       reject(new ImportFailure({ heading: S.rom.importStopped, message: runs ? S.rom.workerCrashed : S.rom.workerNotLoaded, ...(e.message ? { details: e.message } : {}) }));
     };

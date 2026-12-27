@@ -355,8 +355,18 @@ test('an import that fails says what failed: a full device, a worker that stoppe
   await importProgress(page, 1, 'world', 0.4);
   await crashImport(page, 1, '');
   await expect(error).toContainText('The import stopped. Your device may have run out of memory. Close other tabs and apps');
+  // One that never came gets a second try, with the same file; it may come then.
   await pick();
   await crashImport(page, 2);
+  await importProgress(page, 3, 'world', 0.4);
+  await expect(page.locator('#importing')).toBeVisible();
+  expect((await fakeImports(page)).slice(2)).toEqual([{ name: 'platinum.nds', addon: false }, { name: 'platinum.nds', addon: false }]);
+  // It ran, so its end is no reason for another.
+  await crashImport(page, 3, '');
+  await expect(error).toContainText('Your device may have run out of memory');
+  await pick();
+  await crashImport(page, 4);
+  await crashImport(page, 5);
   await expect(error).toContainText('The import stopped. Part of OpenSinnoh could not be loaded. Check your connection, reload the page');
 });
 
