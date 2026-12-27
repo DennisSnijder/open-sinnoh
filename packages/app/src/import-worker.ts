@@ -72,6 +72,8 @@ const STORED = new Uint8Array(0);
 class Saved {
   files = 0;
   bytes = 0;
+  /** An import of the same ROM stays until the first file of this one. */
+  private begun = false;
   constructor(
     private readonly db: IDBDatabase,
     private readonly key: string,
@@ -79,8 +81,11 @@ class Saved {
 
   /** Stores the assets that are not yet, and gives each one's memory back once its batch is written. */
   async add(assets: Map<string, Uint8Array>, onWritten: (files: number) => void = () => {}): Promise<void> {
-    // Never leave a half-overwritten pack marked complete: an import of the same ROM goes before the first file.
-    if (!this.files) await deleteImport(this.db, this.key);
+    // Never leave a half-overwritten pack marked complete.
+    if (!this.begun) {
+      this.begun = true;
+      await deleteImport(this.db, this.key);
+    }
     let batch: [string, Uint8Array][] = [];
     function* files(): Generator<[string, Uint8Array]> {
       for (const entry of assets) {
@@ -100,13 +105,18 @@ class Saved {
     this.files += count;
     this.bytes += bytes;
   }
+
+  /** After a failure. A half-written pack has no meta row, so it is never offered, but it still takes room. */
+  async remove(): Promise<void> {
+    if (this.begun) await deleteImport(this.db, this.key).catch((e: Error) => console.error(`could not remove the partial import: ${e.message}`));
+  }
 }
 
 self.onmessage = async (e: MessageEvent<ImportRequest>) => {
   const started = performance.now();
   let sha1: string | undefined;
   let db: IDBDatabase | undefined;
-  let key: string | undefined;
+  let saved: Saved | undefined;
   let image: RomImage | null = null;
   setLanguage(e.data.language);
   try {
@@ -134,21 +144,21 @@ self.onmessage = async (e: MessageEvent<ImportRequest>) => {
     const rom = romFile(image, sha1, reads);
     const version = addon ? ADDON_VERSION : heartgold ? HEARTGOLD_VERSION : IMPORTER_VERSION;
     db = await openDb();
-    key = importKey(sha1, version);
-    const saved = new Saved(db, key);
+    const key = importKey(sha1, version);
+    const store = (saved = new Saved(db, key));
     // Platinum's finished files are stored as they come. Not over the same import: a new one that is killed must not cost a
     // game that is whole, so it is held until it is, as before.
     const again = (await listImports(db)).some((m) => m.key === key);
-    const { pack, assets, romName } = addon ? await runAddonImporter(rom, progress) : { ...(await (heartgold ? runHeartGoldImporter(rom, progress) : runImporter(rom, progress, again ? undefined : (done) => saved.add(done)))), romName: SUPPORTED_ROMS[sha1]!.name };
+    const { pack, assets, romName } = addon ? await runAddonImporter(rom, progress) : { ...(await (heartgold ? runHeartGoldImporter(rom, progress) : runImporter(rom, progress, again ? undefined : (done) => store.add(done)))), romName: SUPPORTED_ROMS[sha1]!.name };
     // The ROM's bytes go first, then the assets left, and the pack's JSON is made last, in the room they leave.
     release([...reads.values()].flatMap((r) => r.deref() ?? []));
     image.close();
-    const total = assets.size + 1 - saved.files;
+    const total = assets.size + 1 - store.files;
     const saving = (done: number) => progress({ stage: 'save', done, total });
     saving(0);
-    await saved.add(assets, saving);
-    await saved.add(new Map([[PACK_DATA_PATH, jsonBytes(pack)]]), () => saving(total));
-    const stored = { files: saved.files, bytes: saved.bytes };
+    await store.add(assets, saving);
+    await store.add(new Map([[PACK_DATA_PATH, jsonBytes(pack)]]), () => saving(total));
+    const stored = { files: store.files, bytes: store.bytes };
     const meta: ImportMeta = { key, romSha1: sha1, romName, importerVersion: version, ...stored, importedAt: new Date().toISOString(), ...(addon ? { addon: 'hgss-followers' as const } : {}), ...(heartgold ? { base: 'heartgold' as const } : {}) };
     await putMeta(db, meta);
     // The check every start makes. A failure here is a bug, reported as one.
@@ -157,8 +167,7 @@ self.onmessage = async (e: MessageEvent<ImportRequest>) => {
     const notKept = given instanceof File && !addon && !heartgold ? await keepRom(given, { sha1, bytes: used }) : null;
     post({ type: 'done', meta, ms: Math.round(performance.now() - started), ...(notKept ? { notKept } : {}) });
   } catch (err) {
-    // A half-written pack has no meta row, so it is never offered, but it still takes room: remove it.
-    if (db && key) await deleteImport(db, key).catch((e: Error) => console.error(`could not remove the partial import: ${e.message}`));
+    await saved?.remove();
     db?.close();
     image?.close();
     const { name, message, stack } = err as Error;
