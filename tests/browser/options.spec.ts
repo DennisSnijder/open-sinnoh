@@ -459,7 +459,9 @@ test('Controls: a pad with a layout binds by standard index, and the stick dead 
   // Y had the top button: they swapped.
   await expect(bindButton(page, 'y')).toHaveText('V · Bottom button');
   expect((await stored(page))!.pad.a).toBe('b3');
-  await board(page).locator('[data-setting="deadZone"] .os-sld .cell').nth(7).click();
+  // Eight cells for the steps from 10 to 90: the seventh is 80.
+  await expect(row(page, 'deadZone').locator('.cell')).toHaveCount(8);
+  await row(page, 'deadZone').locator('.cell').nth(6).click();
   await expect.poll(async () => (await stored(page))?.deadZone).toBe(80);
 });
 

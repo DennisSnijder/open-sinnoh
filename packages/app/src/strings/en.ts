@@ -533,7 +533,7 @@ export const EN = {
     resetControlsText: 'Puts every key and gamepad button back\nas the game ships.',
     reset: 'RESET',
     controlsReset: 'Controls reset.',
-    resetControlsConfirm: 'Put every key, gamepad button and stick setting back as the game ships? Your own are gone then.',
+    resetControlsConfirm: 'Reset every key, gamepad button and the stick setting? Your own are lost.',
     bindings: 'KEYS AND GAMEPAD',
     bindingsShow: 'SHOW',
     bindingsText: 'Lists the keys and gamepad buttons. They\ncome by themselves once you use either.',
