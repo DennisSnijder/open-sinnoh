@@ -54,6 +54,8 @@ export interface ImportAssetsOptions {
   log?: (message: string) => void;
   /** Called as the parts are done, `done` of `ASSET_STEPS`: map models (in between, how much of them), map textures, build models, characters, the rest. */
   onProgress?: (done: number) => void;
+  /** `ImportOptions.save` (platinum.ts). */
+  save?: (assets: Map<string, Uint8Array>) => Promise<void>;
   /**
    * Platinum's overlay-5 object gfx tables: gfx → mmodel set, per-gfx animation tables (frame-table
    * billboards) and the 3D model objects. Absent = walk and static sets only, no model objects.
@@ -136,7 +138,7 @@ export function readAreaData(fs: NitroFs): { propSet: number; mapTex: number }[]
   });
 }
 
-export function importAssets(fs: NitroFs, opts: ImportAssetsOptions = {}): ImportAssetsResult {
+export async function importAssets(fs: NitroFs, opts: ImportAssetsOptions = {}): Promise<ImportAssetsResult> {
   const log = opts.log ?? (() => {});
   const onProgress = opts.onProgress ?? (() => {});
   const assets = new Map<string, Uint8Array>();
@@ -181,7 +183,7 @@ export function importAssets(fs: NitroFs, opts: ImportAssetsOptions = {}): Impor
   if (opts.slice) for (const id of [...doorModels, ...PC_MODELS, ELEVATOR_LIGHTS_MODEL, ...(opts.sliceModels ?? [])]) if (areaBuild.some((list) => list.includes(id))) listed.add(id);
   const buildIds = [...listed].sort((a, b) => a - b);
 
-  const landResult = importLandAssets({
+  const landResult = await importLandAssets({
     ns: 'platinum',
     land,
     landModel: landDataModel,
@@ -193,13 +195,14 @@ export function importAssets(fs: NitroFs, opts: ImportAssetsOptions = {}): Impor
     assets,
     warn,
     onProgress,
+    save: opts.save,
   });
   models.push(...landResult.models);
   textureAnimations.push(...landResult.textureAnimations);
   onProgress(2);
 
   const archive: BuildArchive = { kind: '', listIdsAt: 4, doors: doorModels, files: buildFiles, animeList: readNarc(fs.file(PATHS.bmAnimeList)), matShp: readMatShp(fs.file(PATHS.buildMatShp)) };
-  const buildResult = importBuildAssets({
+  const buildResult = await importBuildAssets({
     ns: 'platinum',
     anime: readNarc(fs.file(PATHS.bmAnime)),
     archives: [{ archive, ids: buildIds }],
@@ -207,6 +210,7 @@ export function importAssets(fs: NitroFs, opts: ImportAssetsOptions = {}): Impor
     platinumSpecials: true,
     assets,
     warn,
+    save: opts.save,
   });
   models.push(...buildResult.models);
   textureAnimations.push(...buildResult.textureAnimations);
@@ -334,7 +338,7 @@ function formatLookup(sets: (Tex0 | null)[]) {
  * fldtanime frame swaps their textures use (`<ns>:TEXANIM_MAP_<n>`). `landModel` takes a land member's NSBMD (the
  * wrapper differs per game); `sliceChunks(set)`, in a slice, the chunks drawn from that set (the others skipped).
  */
-export function importLandAssets(o: {
+export async function importLandAssets(o: {
   ns: string;
   land: Uint8Array[];
   landModel: (member: Uint8Array) => Uint8Array;
@@ -351,14 +355,19 @@ export function importLandAssets(o: {
   warn: (w: string) => void;
   /** The models' part, 0 to 1 (the texture sets come after). */
   onProgress: (share: number) => void;
-}): { models: Model[]; textureAnimations: TextureAnimation[] } {
+  save?: ImportAssetsOptions['save'];
+}): Promise<{ models: Model[]; textureAnimations: TextureAnimation[] }> {
   const { ns, land, mapSets, swaps, chunkIds, mapSetIds, assets, warn } = o;
   const models: Model[] = [];
   const textureAnimations: TextureAnimation[] = [];
   const landFormats = formatLookup(mapSetIds.map((i) => must(mapSets[i], `map_tex_set ${i}`)));
-  const landModels = new Map<number, G3dModel>();
+  /** The materials alone: the models' shapes are most of what they take in memory. */
+  const landMaterials = new Map<number, G3dModel['materials']>();
   for (const [n, i] of chunkIds.entries()) {
-    if (n % 100 === 0) o.onProgress(n / chunkIds.length);
+    if (n % 100 === 0) {
+      await o.save?.(assets);
+      o.onProgress(n / chunkIds.length);
+    }
     const [model, ...rest] = readModels(o.landModel(must(land[i], `land_data ${i}`)));
     if (!model || rest.length) throw new Error(`land_data ${i}: expected one model`);
     if (model.materials.some((m) => m.texture === null)) warn('land material without texture (drawn untextured)');
@@ -366,7 +375,7 @@ export function importLandAssets(o: {
     // A model's header vertex count guards the decoder; `staleVertexCounts` lists the chunks whose header is measured wrong.
     if ((res.vertexCount !== model.numVertex) !== !!o.staleVertexCounts?.has(i)) throw new Error(`land_data ${i}: decoded ${res.vertexCount} vertices, header says ${model.numVertex}${o.staleVertexCounts?.has(i) ? ' (listed as stale)' : ''}`);
     res.warnings.forEach(warn);
-    landModels.set(i, model);
+    landMaterials.set(i, model.materials);
     assets.set(`models/land/${i}.gltf`, enc.encode(JSON.stringify(res.gltf)));
     models.push({ id: `${ns}:MODEL_LAND_${i}`, gltf: `${ns}:models/land/${i}.gltf` });
   }
@@ -382,17 +391,17 @@ export function importLandAssets(o: {
     const set = must(mapSets[setId], `map_tex_set ${setId}`);
     const pairs = new Map<string, [string, string]>();
     const sliceChunks = o.sliceChunks ? o.sliceChunks(setId) : null;
-    for (const [i, model] of landModels) {
-      const fits = model.materials.every((m) => !m.texture || (has(set, 'textures', m.texture) && has(set, 'palettes', m.palette)));
+    for (const [i, materials] of landMaterials) {
+      const fits = materials.every((m) => !m.texture || (has(set, 'textures', m.texture) && has(set, 'palettes', m.palette)));
       if (sliceChunks?.includes(i) && !fits && !o.unboundTextures?.has(i)) {
-        const missing = model.materials.filter((m) => m.texture && !(has(set, 'textures', m.texture) && has(set, 'palettes', m.palette)));
+        const missing = materials.filter((m) => m.texture && !(has(set, 'textures', m.texture) && has(set, 'palettes', m.palette)));
         throw new Error(`land_data ${i}: ${missing.map((m) => `${m.texture}/${m.palette}`).join(', ')} missing from map_tex_set ${setId}`);
       }
       if (sliceChunks && !sliceChunks.includes(i)) continue;
       if (fits) resolved.add(i);
       // Pairs the set holds, also for chunks that only partly resolve in it: the DS binds each name it
       // finds and leaves the others unbound (drawn untextured), and the renderer does the same.
-      for (const m of model.materials) if (m.texture && m.palette && has(set, 'textures', m.texture) && has(set, 'palettes', m.palette)) pairs.set(pairKey(m.texture, m.palette), [m.texture, m.palette]);
+      for (const m of materials) if (m.texture && m.palette && has(set, 'textures', m.texture) && has(set, 'palettes', m.palette)) pairs.set(pairKey(m.texture, m.palette), [m.texture, m.palette]);
     }
     for (const [key, [tex, pal]] of pairs) {
       const t = set.textures.find((x) => x.name === tex)!;
@@ -411,7 +420,7 @@ export function importLandAssets(o: {
       }
     }
   }
-  const unresolved = [...landModels.keys()].filter((i) => !resolved.has(i));
+  const unresolved = [...landMaterials.keys()].filter((i) => !resolved.has(i));
   if (unresolved.length) warn(`land chunks whose names resolve in no map texture set: ${unresolved.length}`);
   for (const index of [...usedSwaps].sort((a, b) => a - b)) {
     const { swap } = [...swapsByTexture.values()].find((s) => s.index === index)!;
@@ -467,7 +476,7 @@ export function buildName(kind: BuildArchive['kind'], i: number): { id: string; 
  * build models with their own clips (PCs, the elevator lights, the healing machine, …, by index); doors are each archive's
  * `doors`. `propAnimations` are by model record id (without the namespace).
  */
-export function importBuildAssets(o: {
+export async function importBuildAssets(o: {
   ns: string;
   anime: Uint8Array[];
   archives: { archive: BuildArchive; ids: readonly number[] }[];
@@ -475,13 +484,14 @@ export function importBuildAssets(o: {
   platinumSpecials: boolean;
   assets: Map<string, Uint8Array>;
   warn: (w: string) => void;
-}): { models: Model[]; textureAnimations: TextureAnimation[]; propAnimations: Map<string, NonNullable<Prop['animations']>> } {
+  save?: ImportAssetsOptions['save'];
+}): Promise<{ models: Model[]; textureAnimations: TextureAnimation[]; propAnimations: Map<string, NonNullable<Prop['animations']>> }> {
   const { ns, anime, assets, warn } = o;
   const models: Model[] = [];
   const textureAnimations: TextureAnimation[] = [];
   const propAnimations = new Map<string, NonNullable<Prop['animations']>>();
   const buildFormats = formatLookup(o.propSets.map((p) => p.tex0));
-  const buildModels = new Map<string, { model: G3dModel; embedded: Tex0 | null; patterns: PatternFrames[] }>();
+  const buildModels = new Map<string, { materials: G3dModel['materials']; embedded: Tex0 | null; patterns: PatternFrames[] }>();
   for (const { archive, ids } of o.archives) for (const i of ids) {
     const name = buildName(archive.kind, i);
     const bytes = must(archive.files[i], `build_model ${archive.kind}${i}`);
@@ -503,7 +513,7 @@ export function importBuildAssets(o: {
     const res = modelToGltf(pairs.length ? drawnByMatShp(model, pairs) : model, { textureFormat: buildFormats, animations: clips });
     if (res.vertexCount !== model.numVertex) throw new Error(`build_model ${i}: decoded ${res.vertexCount} vertices, header says ${model.numVertex}`);
     res.warnings.forEach(warn);
-    buildModels.set(name.id, { model, embedded: readTex0(bytes), patterns });
+    buildModels.set(name.id, { materials: model.materials, embedded: readTex0(bytes), patterns });
     assets.set(name.path, enc.encode(JSON.stringify(res.gltf)));
     const record: Model = { id: `${ns}:${name.id}`, gltf: `${ns}:${name.path}` };
     if (door) {
@@ -529,17 +539,18 @@ export function importBuildAssets(o: {
     }
     models.push(record);
   }
+  await o.save?.(assets);
   for (const { set: setId, tex0: set, archive, models: listed } of o.propSets) {
     const pairs = new Map<string, { source: Tex0; tex: string; pal: string }>();
     for (const id of listed) {
-      const { model, embedded, patterns } = must(buildModels.get(buildName(archive.kind, id).id), `build model ${archive.kind}${id}`);
+      const { materials, embedded, patterns } = must(buildModels.get(buildName(archive.kind, id).id), `build model ${archive.kind}${id}`);
       const sourceOf = (tex: string, pal: string) => {
         const source = set && has(set, 'textures', tex) && has(set, 'palettes', pal) ? set : embedded && has(embedded, 'textures', tex) && has(embedded, 'palettes', pal) ? embedded : null;
         if (!source) throw new Error(`build_model ${id}: ${tex}/${pal} is in neither areabm_texset ${setId} nor its embedded TEX0`);
         if (source !== set) warn('prop texture taken from the model’s embedded TEX0 (missing from the area prop set)');
         return source;
       };
-      for (const m of model.materials) {
+      for (const m of materials) {
         if (!m.texture || !m.palette) continue;
         pairs.set(pairKey(m.texture, m.palette), { source: sourceOf(m.texture, m.palette), tex: m.texture, pal: m.palette });
       }

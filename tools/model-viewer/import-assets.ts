@@ -16,7 +16,7 @@ const out = args.find((a) => !a.startsWith('--')) ?? join(import.meta.dirname, '
 
 const fs = new NitroFs(new Uint8Array(readFileSync(romPath)));
 const t0 = performance.now();
-const result = importAssets(fs, { slice, log: (m) => console.log(m) });
+const result = await importAssets(fs, { slice, log: (m) => console.log(m) });
 const ms = performance.now() - t0;
 
 const sizes = new Map<string, { files: number; bytes: number }>();

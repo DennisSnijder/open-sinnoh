@@ -2,8 +2,9 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bytesInUse, findKeptRom, keepRom, KeptRomError, openKeptRom, removeKeptRom, type KeptRom } from './kept-rom.ts';
+import { findKeptRom, keepRom, KeptRomError, openKeptRom, removeKeptRom, type KeptRom } from './kept-rom.ts';
 import { MIN_FREE_BYTES } from './platform.ts';
+import { bytesInUse } from './rom-check.ts';
 
 const error = (name: string, message = name) => Object.assign(new Error(message), { name });
 const sha1 = (b: Uint8Array) => createHash('sha1').update(b).digest('hex');
@@ -12,8 +13,6 @@ const sha1 = (b: Uint8Array) => createHash('sha1').update(b).digest('hex');
 let files: Map<string, Uint8Array> | null;
 /** A write past this many bytes fails, as a full disk does. */
 let disk: number;
-/** The longest range read from the picked file at once. */
-let longest: number;
 
 const folder = {
   entries: async function* () {
@@ -59,8 +58,8 @@ const root = {
 };
 const browser = (storage: object) => vi.stubGlobal('navigator', { storage });
 
-/** A picked file, as FileReaderSync reads it. */
-const picked = (bytes: Uint8Array) => ({ slice: (a: number, b: number) => bytes.subarray(a, b) }) as unknown as Blob;
+/** A picked file. */
+const picked = (bytes: Uint8Array) => new Blob([bytes as Uint8Array<ArrayBuffer>]);
 
 /** A 128 KB cartridge (its header says so), `used` bytes of it in use. */
 function cartridge(fill = 0x11, used = 90_000): Uint8Array {
@@ -73,17 +72,7 @@ const named = (image: Uint8Array): KeptRom => ({ sha1: sha1(image), bytes: bytes
 beforeEach(() => {
   files = null;
   disk = Infinity;
-  longest = 0;
   browser({ getDirectory: async () => root, estimate: async () => ({ usage: 0, quota: 1e10 }) });
-  vi.stubGlobal(
-    'FileReaderSync',
-    class {
-      readAsArrayBuffer(part: Uint8Array) {
-        longest = Math.max(longest, part.length);
-        return part.slice().buffer;
-      }
-    },
-  );
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -141,12 +130,11 @@ describe('the kept ROM', () => {
     expect(await keepRom(picked(image), rom)).toBeNull();
   });
 
-  it('leaves nothing behind when the disk fills up on the way, and is read a part at a time', async () => {
+  it('leaves nothing behind when the disk fills up on the way', async () => {
     const image = new Uint8Array(20 * 1024 * 1024).fill(7);
     disk = 10 * 1024 * 1024;
     expect(await keepRom(picked(image), { sha1: 'a'.repeat(40), bytes: image.length })).toBe('QuotaExceededError: full');
     expect(files).toBeNull();
-    expect(longest).toBe(8 * 1024 * 1024);
   });
 
   it('that was cut off counts as none, and its room is given back', async () => {

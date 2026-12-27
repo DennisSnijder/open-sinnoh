@@ -89,7 +89,7 @@ describe('what a picked file is', () => {
 /** The worker's check of a file (import-worker.ts). */
 async function check(f: Blob, addon = false, heartgold = false) {
   const image = await wholeImage(f);
-  return { image, result: await verifyRom(new Uint8Array(await image.arrayBuffer()), f.size, { addon, heartgold }) };
+  return { image, result: await verifyRom(image, f, { addon, heartgold }) };
 }
 
 describe('the check of the whole file', () => {
@@ -99,7 +99,7 @@ describe('the check of the whole file', () => {
     const whole = sha1(part, new Uint8Array(full - part.length).fill(0xff));
     undo = add(whole, 'CPUE');
     const { image, result } = await check(file(part));
-    expect(result).toEqual({ ok: true, sha1: whole, name: 'Test' });
+    expect(result).toEqual({ ok: true, sha1: whole, name: 'Test', used: part.length });
     expect(image.size).toBe(full);
     // One changed byte: refused, with the hash of the file as it is.
     const patched = part.slice();

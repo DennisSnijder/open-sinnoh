@@ -4,7 +4,7 @@
  * (`verifyRom`), which alone decides what is imported. A refusal says what to do next; what only a bug report needs (the
  * code in the header, the SHA-1) goes in its details.
  */
-import { romsOfBase, sha1Hex, SUPPORTED_ROMS, type RomBase } from '@opensinnoh/nds';
+import { release, romsOfBase, sha1OfPieces, SUPPORTED_ROMS, type RomBase } from '@opensinnoh/nds';
 import { S } from './strings/index.ts';
 
 export const HEADER_BYTES = 0x200;
@@ -97,21 +97,66 @@ export async function wholeImage(file: Blob): Promise<Blob> {
   return new Blob([file, new Uint8Array(h.full - file.size).fill(0xff)]);
 }
 
-export type RomCheck = { ok: true; sha1: string; name: string } | ({ ok: false; sha1: string } & Refusal);
+/** A cartridge's whole image, read a range at a time (synchronously: the importers are). */
+export interface RomImage {
+  size: number;
+  read(start: number, end: number): ArrayBuffer;
+  close(): void;
+}
+
+/** How much of an image is in use: all but the 0xff at its end. */
+export function bytesInUse(image: Uint8Array): number {
+  let end = image.length;
+  while (end > 0 && image[end - 1] === 0xff) end--;
+  return end;
+}
+
+type Pieces = Iterable<Uint8Array> | AsyncIterable<Uint8Array>;
 
 /**
- * Checks a whole image of which the first `size` bytes are the player's file. `addon`: it must be the HeartGold ROM for
+ * A file from its start to its end; each piece is gone once the next is asked for. As a stream: Safari keeps what every
+ * other way of reading a file read.
+ */
+export async function* piecesOf(file: Blob): AsyncGenerator<Uint8Array> {
+  const reader = file.stream().getReader();
+  for (let next = await reader.read(); !next.done; next = await reader.read()) {
+    yield next.value;
+    release([next.value.buffer]);
+  }
+}
+
+/** The SHA-1 of an image that comes in pieces, and how many of its bytes are in use. */
+export async function hashImage(pieces: Pieces): Promise<{ sha1: string; used: number }> {
+  let used = 0;
+  async function* counted(): AsyncGenerator<Uint8Array> {
+    let at = 0;
+    for await (const piece of pieces) {
+      const inPiece = bytesInUse(piece);
+      if (inPiece) used = at + inPiece;
+      at += piece.length;
+      yield piece;
+    }
+  }
+  const sha1 = await sha1OfPieces(counted());
+  return { sha1, used };
+}
+
+/** `used`: the image's bytes in use (kept-rom.ts). */
+export type RomCheck = { ok: true; sha1: string; name: string; used: number } | ({ ok: false; sha1: string } & Refusal);
+
+/**
+ * Checks the whole image (`wholeImage`) of the player's file. `addon`: it must be the HeartGold ROM for
  * Johto; else a base game: Platinum, and HeartGold with its preview on (`heartgold`, heartgold-preview.ts).
  */
-export async function verifyRom(image: Uint8Array, size: number, { addon, heartgold }: { addon: boolean; heartgold: boolean }): Promise<RomCheck> {
-  const sha1 = await sha1Hex(image);
+export async function verifyRom(image: Blob, file: Blob, { addon, heartgold }: { addon: boolean; heartgold: boolean }): Promise<RomCheck> {
+  const { sha1, used } = await hashImage(piecesOf(image));
   const base = SUPPORTED_ROMS[sha1];
-  if (base && (base.base === 'heartgold' ? addon || heartgold : !addon)) return { ok: true, sha1, name: base.name };
+  if (base && (base.base === 'heartgold' ? addon || heartgold : !addon)) return { ok: true, sha1, name: base.name, used };
   // The hash to report is the file's own.
-  const own = size === image.length ? sha1 : await sha1Hex(image.subarray(0, size));
-  const h = readHeader(image);
+  const own = image === file ? sha1 : (await hashImage(piecesOf(file))).sha1;
+  const h = readHeader(new Uint8Array(await image.slice(0, HEADER_BYTES).arrayBuffer()));
   const game = GAMES[h.code.slice(0, 3)];
   const known = supported(h) && game === (addon ? 'heartgold' : 'platinum');
-  const message = known ? (size < h.used ? S.rom.cutOff : S.rom.changed)(S.rom[game]) : addon ? S.rom.notHeartGold(namesOf('heartgold')) : S.rom.notARom;
+  const message = known ? (file.size < h.used ? S.rom.cutOff : S.rom.changed)(S.rom[game]) : addon ? S.rom.notHeartGold(namesOf('heartgold')) : S.rom.notARom;
   return { ok: false, sha1: own, message, details: `${S.rom.gameCode(h.code, h.revision)} ${S.rom.sha1(own)}` };
 }

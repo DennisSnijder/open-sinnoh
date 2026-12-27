@@ -112,11 +112,16 @@ export function importSound(fs: NitroFs, speciesIds: readonly Id[], onProgress: 
     soundPlayers,
     cries,
     assets,
-    music(index, where) {
-      if (index === 0) return null;
-      const seq = sequenceIds.get(index);
-      if (!seq) throw new Error(`${where}: music ${index} is not a sequence of ${SDAT_PATH}`);
-      return seq;
-    },
+    music: musicOf(sequenceIds, SDAT_PATH),
   };
 }
+
+/** `SoundImport.music`. Apart from `importSound`: made in there, it would keep the whole sound archive in memory. */
+const musicOf =
+  (sequenceIds: ReadonlyMap<number, Id>, path: string): SoundImport['music'] =>
+  (index, where) => {
+    if (index === 0) return null;
+    const seq = sequenceIds.get(index);
+    if (!seq) throw new Error(`${where}: music ${index} is not a sequence of ${path}`);
+    return seq;
+  };
