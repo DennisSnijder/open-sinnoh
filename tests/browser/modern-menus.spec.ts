@@ -372,6 +372,16 @@ for (const style of ['original', 'modern'] as const) {
     await open(page, 'bag', touch);
     const rows = bag(page).locator('[data-item]');
     await expect(rows).toHaveCount(40);
+    // A tap brings the touch controls back and a key puts them away, each with the screen laid out anew: a key that does
+    // nothing here first, so the steps are on one layout.
+    const keysOnly = async () => {
+      if (!touch) return;
+      await expect(page.locator('#dpad')).toBeVisible();
+      await page.keyboard.press('KeyQ');
+      await expect(page.locator('#dpad')).toBeHidden();
+      await settle(page);
+    };
+    await keysOnly();
     // Each row that is put on the page, or has what is in it drawn again.
     await page.evaluate(() => {
       const list = document.querySelector<HTMLElement>('[data-long-list]')!;
@@ -398,6 +408,7 @@ for (const style of ['original', 'modern'] as const) {
     await expect(menu(page)).toBeVisible();
     await press(page, menu(page).locator('[data-entry="bag"]'), touch);
     await expect(rows.nth(steps)).toHaveClass(/is-cursor/);
+    await keysOnly();
     await settle(page);
     expect(await shown(page)).toEqual(stepped);
 

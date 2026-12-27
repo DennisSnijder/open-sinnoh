@@ -30,6 +30,7 @@
 
 /* A finger's reach for the row: 44 px high over the icons' own columns, nothing drawn. */
 .ui-layer[data-mode] .bag-board .pocket-tabs { overflow: visible; }
+.bag-board .pocket-name { pointer-events: none; }
 .ui-layer[data-mode] .bag-board :is(.pocket-tab, .pocket-arrow)::after { content: ''; position: absolute; inset: min(0px, (100% - 44px) / 2) 0; }
 
 /* The list: 16-px rows, the name at the list window's x, the count right-aligned, the ROM highlight on the cursor row. */
