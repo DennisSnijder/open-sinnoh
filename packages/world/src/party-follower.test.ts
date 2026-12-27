@@ -126,7 +126,7 @@ describe('party follower', () => {
     const regs = regsWith(large);
     const world = createWorld({ audio: fixtureAudio(regs, state), registries: regs, state, scripts, log: { stub: () => {} }, battleLog: () => {}, battles: { start: () => {}, done: () => null, blackOut: () => {} }, clock: () => state.gameTime.now, followers: () => on });
     const tick = () => {
-      world.checkTriggers({ held: [], pressed: [], touch: null });
+      world.checkStep();
       world.step({ held: [], pressed: [], touch: null });
     };
     world.enter('arrival');

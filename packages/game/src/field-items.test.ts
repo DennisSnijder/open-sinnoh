@@ -46,6 +46,7 @@ function setup(bicycle: ReturnType<World['bicycleCheck']> = null) {
   const notices: [Id, string[]][] = [];
   const createScriptRunner: typeof createFakeScriptRunner = (deps) => ({ ...createFakeScriptRunner(deps), notice: (text, slots) => void notices.push([text as Id, slots]) });
   const game = createGame({ packs: [pack], createWorld, createScriptRunner, createApp, seed: 1, log, now: () => '2026-10-16T00:00:00.000Z' });
+  game.state.vars['fixture:VAR_ROOM_INTRO' as Id] = 1;
   while (!game.canSave()) game.tick();
   /** Opens the start menu (X), USEs the item and lets the field run it. */
   const bagUse = (item: Id) => {

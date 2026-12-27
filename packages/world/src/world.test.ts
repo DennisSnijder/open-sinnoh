@@ -597,6 +597,19 @@ describe('map load', () => {
 });
 
 describe('triggers', () => {
+  it('an event is due after a step and while a frame script is about to start, until it is looked at', () => {
+    const g = setup(newState('ROOM', 15, 15, 'up'));
+    expect(g.world.eventDue()).toBe(false);
+    for (let i = 0; i < 20 && !g.world.eventDue(); i++) g.tick(['down']);
+    expect(g.world.idle()).toBe(true);
+    g.tick();
+    expect(g.world.eventDue()).toBe(false);
+    g.state.vars[f('VAR_ROOM_INTRO')] = 0;
+    expect([g.world.idle(), g.world.eventDue()]).toEqual([true, true]);
+    g.tick();
+    expect(g.world.eventDue()).toBe(false);
+  });
+
   it('onFrame fires first, once its var matches, and only when idle', () => {
     const g = setup(newState(), { introDone: false });
     expect(g.scripts.starts).toEqual([]);

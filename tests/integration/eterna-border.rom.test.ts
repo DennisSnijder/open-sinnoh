@@ -56,7 +56,7 @@ describe.skipIf(!romPath)('Route 205 north / Eterna City border (OPENSINNOH_NDS_
     const tick = (held: Button[] = []) => {
       const input: InputFrame = { held, pressed: held.filter((b) => !last.includes(b)), touch: null };
       last = held;
-      if (world.idle()) world.checkTriggers(input);
+      if (world.idle() && !world.checkStep()) world.checkInput(input);
       world.step(input);
       state.tick++;
     };

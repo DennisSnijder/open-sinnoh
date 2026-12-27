@@ -63,6 +63,38 @@ function tiles(game: Game, zone: string, want: (grid: MapGrid, x: number, z: num
 const free = (grid: MapGrid, x: number, z: number) => !grid.blocked(x, z);
 
 describe.skipIf(!ROM)('steps on the field (OPENSINNOH_NDS_ROM)', () => {
+  it('a scene on the tile stepped on comes before any button (decomp FieldInput_Process), and before any save', async () => {
+    // The rival's scene at Route 201: X opened the menu first, and a save there went on without it.
+    for (const button of ['x', 'start', 'y', 'a'] as const) {
+      for (const early of [true, false]) {
+        const { game } = await at('ROUTE_201', 111, 859, 'up', ['set state repel 250']);
+        game.press('up');
+        until(game, () => game.state.player.z === 857 && (early || game.world.eventDue()));
+        game.press(button);
+        for (let i = 0; i < 12 && !game.scripts.running(); i++) {
+          expect([game.canSave(), game.app()], button).toEqual([false, null]);
+          game.tick();
+        }
+        wait(game, 20);
+        expect([game.scripts.running(), game.app()], button).toEqual([true, null]);
+      }
+    }
+  });
+
+  it('a moment to go on from comes while the player walks without a pause, never one with the last step still unchecked', async () => {
+    const { game } = await at('ROUTE_201', 111, 861, 'up', ['set state repel 250']);
+    game.press('up');
+    const kept: number[] = [];
+    while (!game.scripts.running()) {
+      game.tick();
+      const moment = game.moment();
+      if (moment) kept.push(moment.state.player.z);
+    }
+    // One between every two steps but the last, which starts the scene.
+    expect([...new Set(kept)]).toEqual([860, 859, 858]);
+    expect(game.moment()).toBeNull();
+  });
+
   it('poison: 1 HP every fourth step with its sound; the last one is kept and CommonScript_FieldEffectPoisonFainted cures it', async () => {
     const { game, heard } = await at('TWINLEAF_TOWN', 111, 880, 'left', ['set state repel 250']);
     const mon = game.state.party[0]!;

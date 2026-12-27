@@ -513,6 +513,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   walking without a gap. Running needs the shoes and B (Platinum never reads the header's running flag).
 - **Movement types** follow the decomp per type (look-around, wander, rotate, walk loops by route list).
   Phases are not saved; a loaded object restarts its cycle.
+- **What a step set off comes before any button** (decomp FieldInput_Process, one thing a tick): frame scripts, trainers, the
+  step's own events (`World.checkStep`), then A and the directions (`checkInput`), Y, X. X or Y on the step onto a scene's
+  tile used to open the menu first, and a SAVE there skipped the scene. For the same reason nothing is saved while a step is
+  unchecked: `canSave` waits a tick, and a player who walks without a pause is kept between two steps (`Game.moment`, which
+  the suspend point asks). A save that did skip a scene is not repaired: the scene's variable is as it was, so stepping on
+  the tile again starts it, as on the DS. Nor is a tick saved on which a frame script is about to start: off the first ride
+  down in the Distortion World, Cynthia stood where no event puts her, and that save did not load.
 - **Trainer sight** runs after frame scripts on idle ticks; map objects collide and see only within two
   grid units of height.
 - **Wild encounters** roll on `encounterRng`: grace period, flat gate, rate, slot; time of day replaces

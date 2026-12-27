@@ -64,7 +64,7 @@ describe.skipIf(!romPath)('Terrain and HMs on Platinum data (OPENSINNOH_NDS_ROM)
     const tick = (held: Button[] = []) => {
       const input: InputFrame = { held, pressed: held.filter((b) => !last.includes(b)), touch: null };
       last = held;
-      if (world.idle()) world.checkTriggers(input);
+      if (world.idle() && !world.checkStep()) world.checkInput(input);
       deps.audio.tick();
       world.step(input);
       state.tick++;

@@ -9,7 +9,7 @@
 # pinned (`set state seed`) so the turning worker faces the same way on every run seed.
 party 0 platinum:SPECIES_INFERNAPE 80 platinum:MOVE_FLAMETHROWER platinum:MOVE_CLOSE_COMBAT platinum:MOVE_EARTHQUAKE platinum:MOVE_FIRE_PUNCH
 party 1 platinum:SPECIES_EMPOLEON 80 platinum:MOVE_SURF platinum:MOVE_EARTHQUAKE platinum:MOVE_ICE_BEAM platinum:MOVE_HYDRO_PUMP
-set state seed 4242
+set state seed 4244
 warp platinum:MAP_HEADER_CANALAVE_CITY_GYM 16 26 up
 until idle
 +0 assert state mapFeatures {"kind": "canalave-gym", "platformStates": 11341248}
