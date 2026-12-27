@@ -260,6 +260,21 @@ describe('wild battle (fixture pack)', () => {
     expect(until(b).messages[0]).toMatch(/^Mosslet tries\nBop!|^The wild Skylet tries\n/);
   });
 
+  it('several buttons in one tick are one: the first that moves the cursor or answers', () => {
+    const b = battle([mon('SPECIES_MOSSLET', 8, { moves: ['MOVE_BOP', 'MOVE_STARE', 'MOVE_LEAF_TAP', 'MOVE_DIG_PAW'] })], { species: 'SPECIES_SKYLET', level: 3 }, 1);
+    until(b);
+    const press = (...pressed: InputFrame['pressed'][number][]) => b.step({ held: pressed, pressed, touch: null });
+    press('down', 'a');
+    expect(b.view().prompt).toMatchObject({ kind: 'command', cursor: 3 });
+    press('up');
+    press('a', 'b');
+    expect(b.view().prompt).toMatchObject({ kind: 'fight', cursor: 0 });
+    press('right', 'a', 'b');
+    expect(b.view().prompt).toMatchObject({ kind: 'fight', cursor: 1 });
+    press('left', 'b');
+    expect(b.view().prompt).toMatchObject({ kind: 'fight', cursor: 0 });
+  });
+
   it('a key press in the tick after the card answered is not a second answer', () => {
     const b = battle([mon('SPECIES_MOSSLET', 8, { moves: ['MOVE_BOP', 'MOVE_STARE', 'MOVE_LEAF_TAP', 'MOVE_DIG_PAW'] })], { species: 'SPECIES_SKYLET', level: 3 }, 1);
     until(b);

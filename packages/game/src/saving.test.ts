@@ -28,6 +28,7 @@ function setup(extra: Partial<GameOptions> = {}) {
   const game = createGame({ packs: [readPack('fixture')], createWorld: createFakeWorld, createScriptRunner, createApp, device, seed: 7, log: new CountingStubLog(() => {}), now: () => 'now', ...extra });
   const mon = () => setupPokemon(game.state, game.registries, 0, 'fixture:SPECIES_EMBERKIT' as Id, 5);
   game.state.party = [mon()];
+  game.state.vars['fixture:VAR_ROOM_INTRO' as Id] = 1;
   const openMenu = () => {
     game.press('x');
     game.tick();

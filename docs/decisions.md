@@ -520,6 +520,20 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   walking without a gap. Running needs the shoes and B (Platinum never reads the header's running flag).
 - **Movement types** follow the decomp per type (look-around, wander, rotate, walk loops by route list).
   Phases are not saved; a loaded object restarts its cycle.
+- **What a step set off comes before any button** (decomp FieldInput_Process, one thing a tick): frame scripts, trainers, the
+  step's own events (`World.checkStep`), then A and the directions (`checkInput`), Y, X. X or Y on the step onto a scene's
+  tile used to open the menu first, and a SAVE there skipped the scene. For the same reason nothing is saved while a step is
+  unchecked: `canSave` waits a tick, and a player who walks without a pause is kept between two steps (`Game.moment`, which
+  the suspend point asks). A save that did skip a scene is not repaired: the scene's variable is as it was, so stepping on
+  the tile again starts it, as on the DS. Nor is a tick saved on which a frame script is about to start: off the first ride
+  down in the Distortion World, Cynthia stood where no event puts her, and that save did not load.
+- **A warp event fires by its tile's behaviour** (decomp Field_CheckTransition): stepping on one does nothing on plain
+  ground, where it is only the place to arrive at. We fired every one, so a player could walk back down out of the Elite
+  Four's lifts, and the room below then walked them through its open door into the wall for good; three tiles of Hearthome's
+  leader room led to Diamond and Pearl's unused rooms. A blocked tile that is no door still fires when pushed, which the DS
+  does not do: our own packs' ways out are such tiles, and none of the ROM's can be reached.
+- **A load puts the player at the saved height**, among the floors there once the map's features stand. Pastoria Gym's
+  water is such a floor: the player used to be put on the ground first and came back under it, stuck in its corners.
 - **Trainer sight** runs after frame scripts on idle ticks; map objects collide and see only within two
   grid units of height.
 - **Wild encounters** roll on `encounterRng`: grace period, flat gate, rate, slot; time of day replaces
@@ -1103,6 +1117,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   than holding A. The app draws the finished page once and uncovers it in place (`ui/letters.ts`): nothing wraps anew,
   focus and a finger's target stay, and a screen reader hears the message once. A purchase changes hands as the clerk's
   thanks end, as on the DS, so a replay reads the money after that press.
+- **One input a tick changes a screen.** Two buttons can fall in one tick (33 ms: two fingers, A and B mashed), or a tap and
+  a button. They are taken in turn, and the first one that changes what is shown ends the tick (menus `takeOne`; the same
+  in the battle's prompts, Options and the title): the next one was aimed at what is gone. It used to go to whatever came
+  up, so A and B on SAVE answered a question that was still printing and stopped the game. The DS reads all of a frame's
+  keys too, but each of its screens looks at one of them. Two directions still go together (the Modern party sends the two
+  that reach its next row), and a key on a focused Options row comes with the tap that puts the cursor there. A free cursor (mining, dress-up, a trap's screen) still moves and
+  acts in one tick.
 - **The player may pick.** MENUS (Options › Device, a setup question on a new device, `lantern-nds:menu-style`, Original
   by default) swaps a recreated screen for a second drawing of the same app view in the design system, for the party,
   bag, summary, PC and Pokédex. Same model, taps and sounds, no new state; not in the save, and replays keep the original
@@ -1454,9 +1475,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   owns from its Init to its Free command, and their saved parts are `FrontierState.factory` and `.hall`. Their draws
   are the game's RNG (the decomp's LCRNG_Next), not a facility LCG. Their tables (pools, ranges, BP, the Hall's 477
   opponents and their types, ranks, milestones) are read from overlay 104 and arm9, checked against pl_btdpm,
-  pl_bsdpm and pl_btdtr. Link-only commands (the multi challenges) are left unimplemented; no single-player path
-  reaches them. The rental app and the type board are DS scenes from the ROM's art; the facilities' particle
-  effects are logged stand-ins.
+  pl_bsdpm and pl_btdtr. A multi challenge can be asked for alone: the attendants (these two's, the Castle's and
+  the Arcade's) take the party, and joining or leading a group answers cancel, so EXIT ends it. The link-only commands
+  after that are left unimplemented; no single-player path reaches them. The rental app and the type board are DS
+  scenes from the ROM's art; the facilities' particle effects are logged stand-ins.
 - **Battle Castle and Battle Arcade** follow the same pattern (`FrontierState.castle`, `.arcade`; tables from
   overlays 104, 107 and 108). The Castle's CP spends and rank-ups happen inside its app, as on the DS; a resumed
   challenge rebuilds the opponents from their trainer's IVs (the DS reads an uninitialised list there). The Arcade's

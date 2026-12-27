@@ -26,7 +26,7 @@
  */
 import type { InputFrame, OptionsView } from '@opensinnoh/contracts';
 import { applyButtonMode } from '@opensinnoh/game';
-import { REPEAT_DELAY, REPEAT_EVERY } from '@opensinnoh/menus';
+import { REPEAT_DELAY, REPEAT_EVERY, takeOne } from '@opensinnoh/menus';
 import type { Button } from '@opensinnoh/core';
 import { backButton, button, cycle, dialog, footer, h, pick as osPick, row as osRow, sheet, slider, tabs, titleTab, toggle, typeText, type IconName } from '@opensinnoh/ui';
 import { controls } from '../input.ts';
@@ -234,32 +234,33 @@ export class OptionsScreen {
     if (this.asking) {
       // The question takes every button (B is NO, not CLOSE) and the YES/NO taps; nothing goes on to the app.
       if (frame.tap === 'settings:answer:yes' || frame.tap === 'settings:answer:no') this.answer(frame.tap === 'settings:answer:yes' ? 'yes' : 'no');
-      else for (const b of applyButtonMode(frame, this.deps.buttonMode()).pressed) if (this.asking) this.answer(b);
+      else takeOne(applyButtonMode(frame, this.deps.buttonMode()).pressed, (b) => this.answer(b), () => this.asking?.cursor);
       return { held: [], pressed: [], touch: frame.touch };
     }
     if (this.choosing) {
       // The sheet takes every button (B closes it, not the screen) and its taps.
       const picked = /^settings:choose:(close|\d)$/.exec(frame.tap ?? '')?.[1];
       if (picked !== undefined) this.pickAction(picked === 'close' ? 'close' : Number(picked));
-      else for (const b of applyButtonMode(frame, this.deps.buttonMode()).pressed) if (this.choosing) this.pickAction(b);
+      else takeOne(applyButtonMode(frame, this.deps.buttonMode()).pressed, (b) => this.pickAction(b), () => this.choosing?.cursor);
       return { held: [], pressed: [], touch: frame.touch };
     }
-    let tap = frame.tap;
-    if (tap?.startsWith('settings:')) {
-      this.tap(env, tap.slice('settings:'.length));
-      tap = undefined;
-    }
     const mode = applyButtonMode(frame, this.deps.buttonMode());
-    for (const b of mode.pressed) if (TAKEN.includes(b)) this.button(env, b);
+    // One tap or button a tick, as the app's own stack takes (takeOne): the rest of the tick's are dropped, the app's too.
+    const own = frame.tap?.startsWith('settings:') ? frame.tap.slice('settings:'.length) : null;
+    // A row's tap only moves the cursor there: a key pressed on a focused row comes with one, and is for that row (index.ts).
+    const button = own === null || own.startsWith('row:') ? mode.pressed.find((b) => TAKEN.includes(b)) : undefined;
+    const taken = own !== null || button !== undefined;
+    if (own !== null) this.tap(env, own);
+    if (button) this.button(env, button);
     const dir = DIRS.find((d) => mode.held.includes(d)) ?? null;
     if (dir !== this.held || (dir && mode.pressed.includes(dir))) {
       this.held = dir;
       this.heldFor = 0;
-    } else if (dir && ++this.heldFor >= REPEAT_DELAY && (this.heldFor - REPEAT_DELAY) % REPEAT_EVERY === 0) this.button(env, dir, true);
-    // The frame without what the screen took (B, and the app's own taps, go on).
+    } else if (dir && ++this.heldFor >= REPEAT_DELAY && (this.heldFor - REPEAT_DELAY) % REPEAT_EVERY === 0 && !taken) this.button(env, dir, true);
+    // The frame without what the screen takes (B, and the app's own taps, go on).
     const keep = (list: Button[]) => list.filter((b) => !TAKEN.includes(b));
-    const out: InputFrame = { held: keep(frame.held), pressed: keep(frame.pressed), touch: frame.touch };
-    if (tap !== undefined) out.tap = tap;
+    const out: InputFrame = { held: keep(frame.held), pressed: taken ? [] : keep(frame.pressed), touch: frame.touch };
+    if (!taken && frame.tap !== undefined) out.tap = frame.tap;
     return out;
   }
 

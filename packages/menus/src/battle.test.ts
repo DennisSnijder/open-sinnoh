@@ -193,6 +193,14 @@ describe('battle party (party-select)', () => {
     expect(press(open(false), 'b')).toEqual({ app: 'party-select', slot: null });
   });
 
+  it('two directions in one tick both move, as the Modern party sends its next row; a button after them is dropped', () => {
+    const app = open(false);
+    press(app, 'right');
+    expect(app.view()).toMatchObject({ cursor: 1 });
+    app.step({ held: [], pressed: ['down', 'left', 'a'], touch: null });
+    expect(app.view()).toMatchObject({ cursor: 2, menu: null });
+  });
+
   it('SUMMARY and CHECK MOVES read any Pokémon, changing nothing; an Egg has neither', () => {
     const p = party();
     p.push({ ...setupPokemon(state, registries, 3, id('SPECIES_MOSSLET'), 5), isEgg: true });

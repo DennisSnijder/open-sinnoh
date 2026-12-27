@@ -1,6 +1,6 @@
 /** The TV (decomp unk_0202E2CC.c, ov6_022465FC.c, tv_segment.c, tv_commercials.c, scrcmd_tv_broadcast.c) on original data. */
 import { describe, expect, it } from 'vitest';
-import type { Id } from '@opensinnoh/core';
+import { STATS, type Id } from '@opensinnoh/core';
 import { newTvState, saveTvSegment, tvCatch, tvDaily, tvBattlePoints, tvRibbon, tvTimeSlot, TV, type GameState, type Registries, type TvTables } from '@opensinnoh/contracts';
 import {
   TV_FRAMING, TV_STATUS, tvCommercial, tvFinish, tvFraming, tvInterviewEligible, tvInterviewMessage, tvLoadSegment, tvNextSegment, tvProgram, tvSaveInterview, tvStatus,
@@ -33,12 +33,22 @@ const BANKS = [
     4: 'TVProgramTrainerSightings_Text_WhatsFishing_Success',
     5: 'TVProgramTrainerSightings_Text_WhatsFishing_Failure',
   }),
-  bank('TEXT_BANK_TV_PROGRAMS_SINNOH_NOW', 56),
+  bank('TEXT_BANK_TV_PROGRAMS_SINNOH_NOW', 56, {
+    20: 'TVProgramSinnohNow_Text_RichBoyNatureCorner_NeutralNature',
+    21: 'TVProgramSinnohNow_Text_RichBoyNatureCorner_FlavorAffinity',
+    22: 'TVProgramSinnohNow_Text_RichBoyNatureCorner_StatAffinity',
+  }),
   bank('TEXT_BANK_TV_PROGRAMS_VARIETY_HOUR', 29),
   bank('TEXT_BANK_CONTEST_TEXT', 60, { 42: 'Contest_Text_BeautyContest', 47: 'Contest_Text_GreatRank' }),
 ];
 const FLAGS = ['FLAG_GAME_COMPLETED', 'FLAG_FIRST_ARRIVAL_JUBILIFE_CITY', 'FLAG_FIRST_ARRIVAL_FLOAROMA_TOWN', 'FLAG_FIRST_ARRIVAL_OREBURGH_CITY', 'FLAG_FIRST_ARRIVAL_ETERNA_CITY', 'FLAG_FIRST_ARRIVAL_HEARTHOME_CITY', 'FLAG_FIRST_ARRIVAL_FIGHT_AREA', 'FLAG_FIRST_ARRIVAL_OREBURGH_MINE'];
+/** The 25 natures by number: each stat after HP raised in turn, over each lowered in turn (Hardy, Lonely, Brave …). */
+const NATURES = Array.from({ length: 25 }, (_, n) => {
+  const [up, down] = [STATS[1 + Math.floor(n / 5)]!, STATS[1 + (n % 5)]!];
+  return { id: id(`NATURE_${n}`), sourceIndex: n, name: `NATURE_${n}`, up: up === down ? null : up, down: up === down ? null : down };
+});
 const registries = {
+  natures: new Map(NATURES.map((n) => [n.id, n])),
   newGame: new Map([[id('NEW_GAME'), { id: id('NEW_GAME'), tv: TABLES }]]),
   textBanks: new Map(BANKS.map((b) => [b.id, b])),
   flags: new Map(FLAGS.map((f) => [id(f), { id: id(f), initial: false }])),
@@ -228,6 +238,21 @@ describe('choosing a segment (TVBroadcast_GetNextSegmentID)', () => {
     expect(s.tv.sightings[0]!.plays).toBe(3);
     tvLoadSegment(ctx(s), 1);
     expect(s.tv.sightings[0]!.plays).toBe(3);
+  });
+
+  it('the Rich Boy Nature Corner has both its sentences for every nature: what it likes to eat, and its strong stat', () => {
+    // FLAVOR_* (spicy, dry, sweet, bitter, sour) and the stat names (HP first) by the raised stat.
+    const flavor = { attack: 0, defense: 4, speed: 2, spAttack: 1, spDefense: 3 };
+    for (const [n, { up }] of NATURES.entries()) {
+      for (const value of [n, n + 25]) {
+        const m = tvLoadSegment(ctx(state(2), [value]), 12);
+        const nature = { 0: { bank: 'TEXT_BANK_NATURE_NAMES', entry: n } };
+        const says = !up || up === 'hp' ? { message: 20, slots: nature } : value % 2 === 0
+          ? { message: 21, slots: { ...nature, 2: { bank: 'TEXT_BANK_FLAVOR_NAMES', entry: flavor[up] } } }
+          : { message: 22, slots: { ...nature, 1: { bank: 'TEXT_BANK_POKEMON_STAT_NAMES', entry: STATS.indexOf(up) } } };
+        expect(m).toEqual({ bank: 'TEXT_BANK_TV_PROGRAMS_SINNOH_NOW', ...says });
+      }
+    }
   });
 
   it('Sinnoh Now and the Variety Hour make their segments up: each once a slot, on the unplayed pass', () => {

@@ -101,7 +101,9 @@ describe('createGame', () => {
     const world: CreateWorld = (deps) => ({
       ...createFakeWorld(deps),
       enter: () => {},
-      checkTriggers: (f) => order.push(`triggers ${f.pressed.join()}`),
+      checkStep: () => (order.push('step'), false),
+      checkInput: (f) => (order.push(`input ${f.pressed.join()}`), false),
+      eventDue: () => false,
       step: (f) => order.push(`world ${f.held.join()}`),
       idle: () => true,
     });
@@ -110,8 +112,33 @@ describe('createGame', () => {
     game.tick();
     running = true;
     game.tick();
-    expect(order).toEqual(['triggers a', 'vm a', 'world a', 'vm ', 'world a']);
+    expect(order).toEqual(['step', 'input a', 'vm a', 'world a', 'vm ', 'world a']);
     expect(game.state.tick).toBe(2);
+  });
+
+  it('what the last step set off takes the tick: A, Y and X do nothing beside it, and nothing is saved before it', () => {
+    let took = true;
+    let unchecked = true;
+    const inputs: string[] = [];
+    const world: CreateWorld = (deps) => ({
+      ...createFakeWorld(deps),
+      enter: () => {},
+      idle: () => true,
+      eventDue: () => unchecked,
+      checkStep: () => ((unchecked = false), took),
+      checkInput: (f) => (inputs.push(f.pressed.join()), false),
+      step: () => {},
+    });
+    const createApp: CreateApp = () => ({ view: () => ({ app: 'start-menu' }) as never, step: () => null });
+    const game = createGame(options({ createWorld: world, createApp }));
+    expect([game.canSave(), game.moment()]).toEqual([false, null]);
+    for (const b of ['a', 'y', 'x'] as const) game.press(b);
+    game.tick();
+    expect([game.app(), inputs]).toEqual([null, []]);
+    took = false;
+    game.press('start');
+    game.tick();
+    expect([game.app()?.app, inputs]).toEqual(['start-menu', ['start']]);
   });
 
   it("hands over the start menu's EXIT once", () => {

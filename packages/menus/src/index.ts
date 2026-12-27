@@ -196,7 +196,7 @@ export * as actingRules from './contest/acting-rules.ts';
 export { contestPicture } from './contest/picture.ts';
 export { MENU_TEXT, MenuText, plainPages, plainText, type MenuKey } from './strings.ts';
 export { REPEAT_DELAY, REPEAT_EVERY } from '@opensinnoh/core';
-export { moveCursor } from './stack.ts';
+export { moveCursor, takeOne } from './stack.ts';
 export { BODY_SHAPES, dexLists, numericalRows, searchDex, NO_QUERY, TYPED_NAME, type DexEntry, type DexQuery } from './pokedex.ts';
 export { areaLayers, PAINTED } from './pokedex-area.ts';
 export { EVOLUTION_STRINGS } from './evolution.ts';

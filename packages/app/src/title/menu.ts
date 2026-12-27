@@ -11,6 +11,7 @@
 import { DpadRepeat, type Button } from '@opensinnoh/core';
 import type { InputFrame } from '@opensinnoh/contracts';
 import { banner } from '@opensinnoh/ui';
+import { takeOne } from '@opensinnoh/menus';
 import type { NewGameOptions } from '@opensinnoh/game';
 import type { PixelFont, Palette } from '../ui/pixel-font.ts';
 import type { Sheet, TitleFlow } from './new-game-flow.ts';
@@ -239,7 +240,8 @@ export class MainMenu {
       return;
     }
     if (this.busy) return;
-    for (const p of pressed) this.press(p);
+    takeOne(pressed, (p) => this.press(p), () => [this.cursor, this.busy, !!this.sheet]);
+    if (this.busy || this.sheet) return;
     const again = this.repeat.step({ held, pressed });
     if (again) this.press(again);
   }

@@ -291,6 +291,11 @@ export interface Game {
   /** Throws while a script runs, the world is busy or a menu app is open. */
   save(): SaveEnvelope;
   /**
+   * A place to go on from while the player walks without a pause, so that `canSave` is never true after a tick: the state
+   * now when it can be saved, else as it was between two steps since the last call, else null (ask again later).
+   */
+  moment(): SaveEnvelope | null;
+  /**
    * Validates strictly (shape, pack set, ids) and re-enters the saved map as a loaded save (decomp
    * FieldTask_LoadSavedGameMap). `arrival` enters it as a map change instead (the replay `warp` setup). Says which mods
    * the save took on or left behind (save.ts `savePackChange`).
@@ -614,6 +619,8 @@ export function createGame(options: GameOptions): Game {
     evolving = [];
     afterLoss = false;
     pendingMenu = false;
+    momentAsked = false;
+    momentKept = null;
     poketch = null;
     // Fresh sandboxes for the mod apps' code: nothing of a module's own variables carries into a new game or a save.
     modApps.reset();
@@ -747,7 +754,8 @@ export function createGame(options: GameOptions): Game {
     return { text: blackOut.text, alpha: blackOut.out ? 1 - k : k, waiting: !blackOut.out && blackOut.t > BLACK_OUT_FADE };
   };
 
-  const fieldIdle = () => !scripts.running() && world.idle() && !blackOut;
+  /** The player stands, and what the last step set off has been looked at. */
+  const fieldIdle = () => !scripts.running() && world.idle() && !world.eventDue() && !blackOut;
   /** Why the game cannot be saved now, or null: a battle, an app, a talk and the held Y (the item wheel) live outside the state. */
   const saveBlock = (): string | null => {
     if (battle) return 'during a battle';
@@ -760,6 +768,9 @@ export function createGame(options: GameOptions): Game {
     return null;
   };
   const canSave = () => saveBlock() === null;
+  /** `Game.moment`: asked for, and the state at the first moment since then that could be saved. */
+  let momentAsked = false;
+  let momentKept: SaveEnvelope | null = null;
   const envelope = (): SaveEnvelope => ({ format: 'lantern-nds-save', version: 1, savedAt: now(), state: canonicalState(state) });
   /** A script or one of its boxes owns the screen: the start menu is unavailable (not just mid-step). */
   const scriptBusy = () => {
@@ -1328,18 +1339,9 @@ export function createGame(options: GameOptions): Game {
         countTick();
         return;
       }
-      // Mods' scripts wait for their turn on the idle field: the player is held there until they have run (not on a bike
-      // slope or ice, which they may have to leave themselves).
-      const held = modMoments.waiting() && fieldIdle();
-      if (held) frame = NO_INPUT;
-      // Decomp FieldInput_Process: the registered item (Y) before the start menu.
-      if (!held && registeredItem(frame)) {
-        popup.hide();
-        countTick();
-        return;
-      }
-      if (!held && startMenu(frame)) {
-        popup.hide();
+      // Y is held for the item wheel: the field waits.
+      if (yHeld !== null) {
+        registeredItem(frame);
         countTick();
         return;
       }
@@ -1360,22 +1362,26 @@ export function createGame(options: GameOptions): Game {
       blackOutStep(frame);
       // Decomp sub_020559DC: the saved clock follows the RTC while no field task (script) runs.
       if (!scripts.running()) updateGameTime(state.gameTime, clock(), onDaily, onMinutes);
-      let idle = false;
-      // The world gates its own triggers: frame scripts and trainer sight also run between forced steps.
-      if (!scripts.running() && !blackOut) {
-        // Decomp HandleFieldInput: A, or an event the field input starts (a script, a warp, a slide, a
-        // battle), hides the popup at once.
+      let free = false;
+      // Decomp FieldInput_Process: one thing a tick. What the last step set off comes before any button, so nothing the
+      // player presses skips a scene; then A and the directions, the registered item (Y), the start menu (X).
+      if (scripts.running() || blackOut) pendingMenu = false;
+      else {
+        const stepped = world.checkStep();
+        // Mods' scripts wait for their turn on the idle field: the player is held there until they have run (not on a bike
+        // slope or ice, which they may have to leave themselves).
+        const held = modMoments.waiting() && fieldIdle();
+        if (held) frame = NO_INPUT;
+        // Decomp HandleFieldInput: A, or an event the field input starts (a script, a warp, a slide, a battle), hides the
+        // popup at once.
         if (frame.pressed.includes('a')) popup.hide();
-        if (!blackOut && talk.tryStart(frame)) {
-          popup.hide();
+        if (!stepped && talk.tryStart(frame)) {
           scripts.step(frame);
           world.step(NO_INPUT);
           countTick();
           return;
         }
-        idle = world.idle();
-        world.checkTriggers(frame);
-        if (scripts.running() || battle || (idle && !world.idle())) popup.hide();
+        const took = stepped || world.checkInput(frame);
         // The Underground's A opens its apps (a mining spot, a vendor): the field waits for them.
         const ug = world.undergroundRequest();
         if (ug) {
@@ -1384,11 +1390,24 @@ export function createGame(options: GameOptions): Game {
           countTick();
           return;
         }
+        if (took) {
+          pendingMenu = false;
+          popup.hide();
+        } else if (!held && (registeredItem(frame) || startMenu(frame))) {
+          popup.hide();
+          countTick();
+          return;
+        }
+        free = !took && fieldIdle();
+        if (momentAsked && canSave()) {
+          momentKept = envelope();
+          momentAsked = false;
+        }
       }
       scripts.step(frame);
       world.step(frame);
       repel.after(repelBefore);
-      modMoments.after(idle && fieldIdle() && !battle);
+      modMoments.after(free && fieldIdle() && !battle);
       talk.stepMood();
       stepPoketch(frame);
       // Both observers need the same load count, not two complete actor/feature views per tick. A new map's name and song
@@ -1421,6 +1440,12 @@ export function createGame(options: GameOptions): Game {
       reset: clear?.phase === 'reset',
     }),
     canSave,
+    moment() {
+      const moment = canSave() ? envelope() : momentKept;
+      momentKept = null;
+      momentAsked = !moment;
+      return moment;
+    },
     save() {
       const block = saveBlock();
       if (block) throw new Error(`cannot save ${block}`);

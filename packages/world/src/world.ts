@@ -33,6 +33,7 @@ import {
   type Prop,
   type Registries,
   type ScriptRunner,
+  type ScriptStart,
   type StubLog,
   type World,
   type Weather,
@@ -70,7 +71,7 @@ import { VsSeekerTask } from './vs-seeker.ts';
 import { GreatMarshTram } from './gyms/great-marsh.ts';
 import { activateRoamer, roamersAfterBattle, roamersOnContinue, roamerWildSpec, rollRoamerEncounter } from './roamers.ts';
 import { battleWeather, partnerWildBattleSetup, VAR_PARTNER_TRAINER_ID, wildBattleSetup, zoneBattleScene } from './battle-setup.ts';
-import { BEHAVIOUR_EXIT_ARROW, BEHAVIOUR_PUSH_WARP, BEHAVIOUR_STAIRS, BEHAVIOUR_WARP_NORTH, CHUNK_SIZE, CHUNK_TILES, gridOffset, MapGrid, TILE, tileCentre } from './tiles.ts';
+import { BEHAVIOUR_EXIT_ARROW, BEHAVIOUR_PUSH_WARP, BEHAVIOUR_STAIRS, BEHAVIOUR_STEP_WARP, BEHAVIOUR_WARP_NORTH, CHUNK_SIZE, CHUNK_TILES, gridOffset, MapGrid, TILE, tileCentre } from './tiles.ts';
 
 export { TILE, CHUNK_TILES, CHUNK_SIZE } from './tiles.ts';
 
@@ -253,7 +254,7 @@ export class FieldWorld implements OpenSinnohWorld {
   private cameraTracks = true;
   private locked = false;
   private lockedObjects = new Set<number>();
-  /** Player completed a step this tick (read by the next checkTriggers). */
+  /** Player completed a step this tick (read by the next checkStep). */
   private stepCompleted = false;
   /** Player completed a turn in place this tick. */
   private turnCompleted = false;
@@ -938,8 +939,8 @@ export class FieldWorld implements OpenSinnohWorld {
     // The player stands at the terrain height nearest `y`: a loaded save's saved height (the DS restores the
     // player's position, y included), which picks the floor where terrain is layered (Canalave Gym, a path under
     // a bridge, the Hall of Origin's upper floor); a warp (y 0) arrives on the lowest.
-    // A Distortion World save may stand on a wall or ceiling above other land: it keeps its height.
-    this.hero.y = saved && this.reg.distortionRooms.has(zoneId) ? y : this.heightAt(tileCentre(x), tileCentre(z), y);
+    // A save keeps its height until the map's features stand: Pastoria Gym's water, a lift, a wall of the Distortion World.
+    this.hero.y = saved ? y : this.heightAt(tileCentre(x), tileCentre(z), y);
     this.moving = false;
     this.shake = null;
     this.elevatorRide = null;
@@ -1339,8 +1340,12 @@ export class FieldWorld implements OpenSinnohWorld {
     return true;
   }
 
-  checkTriggers(input: InputFrame): void {
-    if (this.scripts.running() || !this.settled()) return;
+  eventDue(): boolean {
+    return this.stepCompleted || this.turnCompleted || !!this.frameScript();
+  }
+
+  checkStep(): boolean {
+    if (this.scripts.running() || !this.settled()) return false;
     const stepped = this.stepCompleted;
     // PLAYER_MOVE_STATE_END: a step or a turn in place ended (not a bump).
     const moved = stepped || this.turnCompleted;
@@ -1348,83 +1353,98 @@ export class FieldWorld implements OpenSinnohWorld {
     const zone = this.zone.id;
     const p = this.hero;
 
-    for (const row of this.zone.mapScripts.onFrame) {
-      if (this.varValue(row.var) === row.value) return this.scripts.start({ label: row.label, zone, source: 'frame' });
-    }
+    const frame = this.frameScript();
+    if (frame) return this.start({ label: frame.label, zone, source: 'frame' });
 
     // Trainer sight comes right after the frame scripts (decomp FieldInput_Process).
-    if (this.checkTrainerSight()) return;
+    if (this.checkTrainerSight()) return true;
 
     // On a forcing tile the player move state is MOVING: FieldInput_Update sets no A, sign, map
     // transition or step-event input (the step that ends on ice fires no coord event or warp).
-    if (this.avatar.onForcingTile()) return;
-
-    const [dx, dz] = DELTA[p.facing];
-    const fx = p.x + dx;
-    const fz = p.z + dz;
-    if (input.pressed.includes('a')) {
-      // The Underground's own A (UndergroundMan_ProcessInteract): traps, mining spots, the base's PC and goods, vendors,
-      // buried spheres.
-      if (this.ug?.interact()) return;
-      const dw = this.distortion();
-      const obj = this.facedObject();
-      if (obj?.label) return this.scripts.start({ label: obj.label, zone, lastTalked: obj.localId, source: 'object' });
-      // Off the land (a support), no background events; the facing tile's behaviour is the support's cell's.
-      if (dw && dw.surface() !== 'land') {
-        const fieldMove = this.avatar.fieldMoveScript(fx, fz, dw.facingBehaviour());
-        if (fieldMove) return this.scripts.start({ label: fieldMove, zone, source: 'bg' });
-        return;
-      }
-      // A found hidden item is no event any more (decomp BgEvent_IsHiddenItemAvailable).
-      const bg = this.events.bgs.find((b) => b.x === fx && b.z === fz && bgFacingMatches(b.facing, p.facing) && !(b.hiddenItem && this.flag(b.hiddenItem.flag)));
-      if (bg?.hiddenItem) return this.scripts.start({ label: bg.label, zone, source: 'bg', params: this.hiddenItemParams(bg.hiddenItem) });
-      if (bg) return this.scripts.start({ label: bg.label, zone, source: 'bg' });
-      // HoneyTree_TryInteract: facing north, a honey tree prop on the tile ahead (COMMON_SCRIPTS 8).
-      const honey = newGameRecord(this.reg).specialEncounters?.honeyTrees;
-      if (honey && p.facing === 'up' && this.propsAt(p.x, p.z - 1).includes(honey.prop)) return this.scripts.start({ label: honey.label, zone, source: 'bg' });
-      // The facing tile's behaviour (TV, PC, bookshelves, trash cans, town map; decomp Field_TileBehaviorToScript).
-      const use = this.grid.interaction(fx, fz);
-      if (use && (use.facing === 'any' || use.facing === p.facing)) return this.scripts.start({ label: use.label, zone, source: 'bg' });
-      // Water, waterfalls and rock walls start their FIELD_MOVES script (Field_TileBehaviorToScript).
-      const fieldMove = this.avatar.fieldMoveScript(fx, fz);
-      if (fieldMove) return this.scripts.start({ label: fieldMove, zone, source: 'bg' });
-      // FieldSystem_TrySetVillaFurnitureScript: the map feature's own A (the Villa's furniture), last.
-      const featureScript = this.feature?.interact?.(fx, fz, p.facing);
-      if (featureScript) return this.scripts.start({ label: featureScript, zone, source: 'bg' });
-    }
+    if (this.avatar.onForcingTile()) return false;
 
     if (stepped) {
       // The Underground's buried traps and the base's tools (CommPlayer_Move, before the player's next move).
-      if (this.ug?.stepped()) return;
+      if (this.ug?.stepped()) return true;
       // Canalave Gym's platforms come first (Field_ProcessStep → CanalaveGym_CheckIfPlayerOnPlatform).
-      if (this.feature?.stepped?.()) return;
+      if (this.feature?.stepped?.()) return true;
       // Spin tiles take over before the step events (Field_ProcessStep → ov5_021E1154).
-      if (this.avatar.startSlide()) return;
+      if (this.avatar.startSlide()) return true;
       for (const c of this.events.coords) {
         if (p.x >= c.x && p.x < c.x + c.width && p.z >= c.z && p.z < c.z + c.length && this.varValue(c.var) === c.value) {
-          return this.scripts.start({ label: c.label, zone, source: 'coord' });
+          return this.start({ label: c.label, zone, source: 'coord' });
         }
       }
       const w = this.warpAt(p.x, p.z);
-      if (w && BEHAVIOUR_PUSH_WARP[this.behaviour(p.x, p.z)] === undefined) return this.warpToEvent(w.toZone, w.toWarp, p.x, p.z);
+      if (w && BEHAVIOUR_STEP_WARP.has(this.behaviour(p.x, p.z))) return this.warpToEvent(w.toZone, w.toWarp, p.x, p.z);
       // The Underground's field has none of these (FieldInput_Process_Underground).
-      if (!this.ug && this.stepEvents()) return;
+      if (!this.ug && this.stepEvents()) return true;
     }
-    if (moved && (this.checkWildEncounter() || this.checkSign())) return;
+    return moved && (this.checkWildEncounter() || this.checkSign());
+  }
 
-    // Pushing into a warp: a blocked warp tile ahead (doors), or a directional warp tile underfoot (mats).
+  checkInput(input: InputFrame): boolean {
+    // On a forcing tile the player move state is MOVING: no A, sign or map transition either.
+    if (this.scripts.running() || !this.idle()) return false;
+    const zone = this.zone.id;
+    const p = this.hero;
+    const [dx, dz] = DELTA[p.facing];
+    const fx = p.x + dx;
+    const fz = p.z + dz;
     const held = this.dirs.read(input);
-    if (held && held === p.facing && !(p.motion && turned(p.motion)) && this.checkSign()) return;
+    if (held && held === p.facing && !(p.motion && turned(p.motion)) && this.checkSign()) return true;
+    if (input.pressed.includes('a')) {
+      // The Underground's own A (UndergroundMan_ProcessInteract): traps, mining spots, the base's PC and goods, vendors,
+      // buried spheres.
+      if (this.ug?.interact()) return true;
+      const dw = this.distortion();
+      const obj = this.facedObject();
+      if (obj?.label) return this.start({ label: obj.label, zone, lastTalked: obj.localId, source: 'object' });
+      // Off the land (a support), no background events; the facing tile's behaviour is the support's cell's.
+      if (dw && dw.surface() !== 'land') {
+        const fieldMove = this.avatar.fieldMoveScript(fx, fz, dw.facingBehaviour());
+        return !!fieldMove && this.start({ label: fieldMove, zone, source: 'bg' });
+      }
+      // A found hidden item is no event any more (decomp BgEvent_IsHiddenItemAvailable).
+      const bg = this.events.bgs.find((b) => b.x === fx && b.z === fz && bgFacingMatches(b.facing, p.facing) && !(b.hiddenItem && this.flag(b.hiddenItem.flag)));
+      if (bg?.hiddenItem) return this.start({ label: bg.label, zone, source: 'bg', params: this.hiddenItemParams(bg.hiddenItem) });
+      if (bg) return this.start({ label: bg.label, zone, source: 'bg' });
+      // HoneyTree_TryInteract: facing north, a honey tree prop on the tile ahead (COMMON_SCRIPTS 8).
+      const honey = newGameRecord(this.reg).specialEncounters?.honeyTrees;
+      if (honey && p.facing === 'up' && this.propsAt(p.x, p.z - 1).includes(honey.prop)) return this.start({ label: honey.label, zone, source: 'bg' });
+      // The facing tile's behaviour (TV, PC, bookshelves, trash cans, town map; decomp Field_TileBehaviorToScript).
+      const use = this.grid.interaction(fx, fz);
+      if (use && (use.facing === 'any' || use.facing === p.facing)) return this.start({ label: use.label, zone, source: 'bg' });
+      // Water, waterfalls and rock walls start their FIELD_MOVES script (Field_TileBehaviorToScript).
+      const fieldMove = this.avatar.fieldMoveScript(fx, fz);
+      if (fieldMove) return this.start({ label: fieldMove, zone, source: 'bg' });
+      // FieldSystem_TrySetVillaFurnitureScript: the map feature's own A (the Villa's furniture), last.
+      const featureScript = this.feature?.interact?.(fx, fz, p.facing);
+      if (featureScript) return this.start({ label: featureScript, zone, source: 'bg' });
+    }
+
     // SecretBases_CheckForEnterExit: pushing into the base's entrance, or onto its exit.
-    if (held && held === p.facing && this.ug?.push(fx, fz)) return;
+    if (held && held === p.facing && this.ug?.push(fx, fz)) return true;
+    // Pushing into a warp: a blocked warp tile ahead (doors), or a directional warp tile underfoot (mats).
     if (held && held === p.facing) {
       // Field_CheckMapTransition: a map feature's push (Veilstone's bags) comes before the warps.
-      if (this.feature?.push?.(held)) return;
+      if (this.feature?.push?.(held)) return true;
       const ahead = this.warpAt(fx, fz);
       if (ahead && this.tileBlocked(fx, fz)) return this.behaviour(fx, fz) === 'DOOR' ? this.enterDoor(ahead.toZone, ahead.toWarp, fx, fz) : this.warpToEvent(ahead.toZone, ahead.toWarp, fx, fz);
       const here = this.warpAt(p.x, p.z);
       if (here && BEHAVIOUR_PUSH_WARP[this.behaviour(p.x, p.z)] === held) return this.warpToEvent(here.toZone, here.toWarp, p.x, p.z);
     }
+    return false;
+  }
+
+  /** The zone's frame script whose variable is set, if any. */
+  private frameScript(): { label: Id } | undefined {
+    return this.zone.mapScripts.onFrame.find((row) => this.varValue(row.var) === row.value);
+  }
+
+  private start(start: ScriptStart): true {
+    this.scripts.start(start);
+    return true;
   }
 
   /**
@@ -1910,7 +1930,7 @@ export class FieldWorld implements OpenSinnohWorld {
   }
 
   /** Fires the warp event at x/z (the player's tile, or the blocked warp tile pushed into). */
-  private warpToEvent(zoneId: Id | 'dynamic', warpIndex: number, x: number, z: number): void {
+  private warpToEvent(zoneId: Id | 'dynamic', warpIndex: number, x: number, z: number): true {
     const p = this.hero;
     const dest = this.warpDest(zoneId, warpIndex, x, z);
     const behaviour = this.behaviour(p.x, p.z);
@@ -1925,21 +1945,28 @@ export class FieldWorld implements OpenSinnohWorld {
       this.sound.play(1557);
       walk(p, p.facing, WALK_SLOW_TICKS, 'walk', 'auto');
       this.fade('out', WARP_FADE_TICKS, 'black');
-      return;
+      return true;
     }
     // The arrival facing is the pushed or walked direction (decomp sub_02056BDC, sub_02056C18), except north warps.
     if (behaviour === 'WARP_PANEL') {
       this.warpState = { phase: 'panel-depart', stairs: false, event: true, zone: dest.zone, x: dest.x, z: dest.z, facing: p.facing, arrivalWarp: dest.warp, panel: { count: 0, height: 0 } };
       this.sound.playNamed('SEQ_SE_DP_TELE2');
-      return;
+      return true;
     }
-    if (BEHAVIOUR_WARP_NORTH.has(behaviour)) return this.startWarp(dest.zone, dest.x, dest.z, 'up', true, dest.warp);
-    if (BEHAVIOUR_STAIRS[behaviour] === undefined) return this.startWarp(dest.zone, dest.x, dest.z, p.facing, true, dest.warp);
+    if (BEHAVIOUR_WARP_NORTH.has(behaviour)) {
+      this.startWarp(dest.zone, dest.x, dest.z, 'up', true, dest.warp);
+      return true;
+    }
+    if (BEHAVIOUR_STAIRS[behaviour] === undefined) {
+      this.startWarp(dest.zone, dest.x, dest.z, p.facing, true, dest.warp);
+      return true;
+    }
     // Stairs (decomp sub_02056F1C): walk slowly into the stairs, then fade out.
     this.moving = false;
     this.warpState = { phase: 'exit', stairs: true, event: true, zone: dest.zone, x: dest.x, z: dest.z, facing: p.facing, arrivalWarp: dest.warp };
     this.sound.audio.fadeOutForMap(dest.zone);
     walk(p, p.facing, WALK_SLOW_TICKS, 'walk', 'auto');
+    return true;
   }
 
   /**
@@ -1947,7 +1974,7 @@ export class FieldWorld implements OpenSinnohWorld {
    * north into it and disappears, the door closes, then the screen fades out. From the first frame the camera stays
    * where it is and closes in, but at an elevator's door.
    */
-  private enterDoor(zoneId: Id | 'dynamic', warpIndex: number, x: number, z: number): void {
+  private enterDoor(zoneId: Id | 'dynamic', warpIndex: number, x: number, z: number): true {
     const dest = this.warpDest(zoneId, warpIndex, x, z);
     const p = this.hero;
     p.motion = null;
@@ -1957,6 +1984,7 @@ export class FieldWorld implements OpenSinnohWorld {
     this.sound.audio.fadeOutForMap(dest.zone);
     this.playDoor(x, z, 'open');
     if (!this.elevatorDoor(x, z)) this.entranceZoom = new EntranceZoom('in');
+    return true;
   }
 
   step(input: InputFrame): void {

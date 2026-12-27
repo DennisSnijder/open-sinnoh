@@ -119,6 +119,8 @@ describe.skipIf(!romPath)('svc-dex (OPENSINNOH_NDS_ROM)', () => {
 
   it('a save made past the Route 218 gate before formDetection was kept gets the FORMS page on load', async () => {
     const game = createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createApp, seed: 1, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
+    // Past the room's opening scene.
+    game.state.vars['platinum:VAR_PLAYER_HOUSE_SPECIAL_PROGRAM_STATE' as Id] = 1;
     for (let i = 0; i < 600 && !game.canSave(); i++) game.advance(1);
     const save = structuredClone(game.save());
     expect(save.state.pokedex.formDetection).toBeUndefined();

@@ -63,6 +63,38 @@ function tiles(game: Game, zone: string, want: (grid: MapGrid, x: number, z: num
 const free = (grid: MapGrid, x: number, z: number) => !grid.blocked(x, z);
 
 describe.skipIf(!ROM)('steps on the field (OPENSINNOH_NDS_ROM)', () => {
+  it('a scene on the tile stepped on comes before any button (decomp FieldInput_Process), and before any save', async () => {
+    // The rival's scene at Route 201: X opened the menu first, and a save there went on without it.
+    for (const button of ['x', 'start', 'y', 'a'] as const) {
+      for (const early of [true, false]) {
+        const { game } = await at('ROUTE_201', 111, 859, 'up', ['set state repel 250']);
+        game.press('up');
+        until(game, () => game.state.player.z === 857 && (early || game.world.eventDue()));
+        game.press(button);
+        for (let i = 0; i < 12 && !game.scripts.running(); i++) {
+          expect([game.canSave(), game.app()], button).toEqual([false, null]);
+          game.tick();
+        }
+        wait(game, 20);
+        expect([game.scripts.running(), game.app()], button).toEqual([true, null]);
+      }
+    }
+  });
+
+  it('a moment to go on from comes while the player walks without a pause, never one with the last step still unchecked', async () => {
+    const { game } = await at('ROUTE_201', 111, 861, 'up', ['set state repel 250']);
+    game.press('up');
+    const kept: number[] = [];
+    while (!game.scripts.running()) {
+      game.tick();
+      const moment = game.moment();
+      if (moment) kept.push(moment.state.player.z);
+    }
+    // One between every two steps but the last, which starts the scene.
+    expect([...new Set(kept)]).toEqual([860, 859, 858]);
+    expect(game.moment()).toBeNull();
+  });
+
   it('poison: 1 HP every fourth step with its sound; the last one is kept and CommonScript_FieldEffectPoisonFainted cures it', async () => {
     const { game, heard } = await at('TWINLEAF_TOWN', 111, 880, 'left', ['set state repel 250']);
     const mon = game.state.party[0]!;
@@ -248,6 +280,41 @@ describe.skipIf(!ROM)('steps on the field (OPENSINNOH_NDS_ROM)', () => {
     expect([...colors]).toEqual(['white']);
     expect(heard()).toContain(1539);
     expect(game.state.player).toMatchObject({ x: 246, z: 749 });
+  });
+
+  it('Pastoria Gym: a load keeps the player on the water or on the ground under it, on every tile and water level', async () => {
+    const { game } = await at('PASTORIA_CITY_GYM', 13, 38, 'up');
+    const { state, world } = game;
+    const grid = new MapGrid(game.registries, game.registries.matrices.get(game.registries.zones.get(state.player.zone)!.matrix) as Matrix);
+    let onWater = 0;
+    for (const [pressedButton, water] of [[0, 0], [1, 32], [2, 64]] as const) {
+      for (let z = 2; z < 40; z++) {
+        for (let x = 1; x < 26; x++) {
+          if (grid.blocked(x, z)) continue;
+          const ground = grid.terrainHeight(x * 16 + 8, z * 16 + 8, 0) ?? water;
+          for (const y of water > ground ? [ground, water] : [ground]) {
+            if (y === water) onWater++;
+            state.mapFeatures = { kind: 'pastoria-gym', pressedButton };
+            Object.assign(state.player, { x, z, y });
+            world.enter('load');
+            expect([x, z, state.player.y], `water ${water}`).toEqual([x, z, y]);
+          }
+        }
+      }
+    }
+    expect(onWater).toBeGreaterThan(200);
+  });
+
+  it('a warp event on plain ground is only a place to arrive at: no way back down the League, none out of the leader\'s room', async () => {
+    // Back in Bertha's room, its opening scene walked the player two tiles up through the open door, into the wall for good.
+    for (const [zone, x, z] of [['POKEMON_LEAGUE_ELEVATOR_TO_FLINT_ROOM', 5, 15], ['POKEMON_LEAGUE_ELEVATOR_TO_AARON_ROOM', 5, 15], ['HEARTHOME_CITY_GYM_LEADER_ROOM', 4, 17]] as const) {
+      const { game } = await at(zone, x, z, 'left');
+      game.press('left');
+      wait(game, 6);
+      game.release('left');
+      wait(game, 60);
+      expect([game.state.player.zone, game.state.player.x]).toEqual([p(`MAP_HEADER_${zone}`), x - 1]);
+    }
   });
 
   it('Canalave Gym draws with its own planes, 100 to 1700', async () => {

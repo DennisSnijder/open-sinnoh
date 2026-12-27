@@ -279,8 +279,18 @@ export interface World extends FieldHost {
   readonly loads: number;
   /** Map load for state.player, following the load order in field.ts for an arrival or a loaded save. */
   enter(entry: MapEntry): void;
-  /** Tick step 2 (called when no script runs): between steps, fires at most one trigger via the ScriptRunner. */
-  checkTriggers(input: InputFrame): void;
+  /**
+   * 0.114.0. Tick step 2 (called when no script runs), before any button is read: the zone's frame scripts, trainer sight and
+   * what the step that just ended sets off (field.ts). True when one of them took the tick: nothing else is to start.
+   */
+  checkStep(): boolean;
+  /** 0.114.0. Tick step 2, when `checkStep` was false: what A or a held direction starts. True when something did. */
+  checkInput(input: InputFrame): boolean;
+  /**
+   * 0.114.0. The next `checkStep` has something to look at: a step or a turn that ended, or a frame script whose variable is
+   * set. A save made now would lose the step's events, or stand in the middle of a scene.
+   */
+  eventDue(): boolean;
   /** Tick step 4. */
   step(input: InputFrame): void;
   /** 0.83.0. A tick of the player's saving pose under the start menu, while the field waits. */

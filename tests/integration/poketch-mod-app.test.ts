@@ -33,6 +33,8 @@ async function game(override: Record<string, string> = {}, failed: string[] = []
 /** A game with the Digital Watch and Tally given, Tally shown, standing in the town. */
 async function withTally(override: Record<string, string> = {}, failed: string[] = [], modClock?: () => number): Promise<Game> {
   const g = await game(override, failed, modClock);
+  // Past the room's opening scene.
+  g.state.vars['fixture:VAR_ROOM_INTRO' as Id] = 1;
   for (let i = 0; i < 600 && !g.canSave(); i++) g.advance(1);
   const s = g.save();
   Object.assign(s.state.poketch, { enabled: true, apps: [WATCH, TALLY], current: TALLY });

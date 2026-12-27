@@ -4,8 +4,8 @@
  * about once a minute while it is played (a killed tab says nothing). The next CONTINUE loads it when it is newer than
  * the save (more play ticks; a new game's beside an older adventure's save: the one written last), and it stays in its
  * slot until this run writes its own: a phone can kill the tab while the place loads. It is the game's state at the
- * hide when the field can be saved then (idle, no menu, no battle), else the last idle moment, which is checked every
- * IDLE_EVERY ticks. Changeable in Options (DATA): `lantern-nds:suspend`, on by default. Never in replays.
+ * hide when the field can be saved then (idle, no menu, no battle), else the last idle moment (`Game.moment`: between two
+ * steps for a player who never stops), which is asked for every IDLE_EVERY ticks. Changeable in Options (DATA): `lantern-nds:suspend`, on by default. Never in replays.
  *
  * A crash keeps the place too, but a place that crashes again must not come between the player and the save. So a crash
  * never replaces a point this run already wrote (it is up to a minute old, a moment the game got past), and when the
@@ -103,10 +103,11 @@ export function createSuspend(deps: SuspendDeps) {
     /** Once a field tick, after it: keeps the last idle moment fresh. Resolves once a due point is written (most ticks: null). */
     tick(): Promise<void> | null {
       played++;
-      if (++since < IDLE_EVERY || !deps.game().canSave()) return null;
+      const point = ++since < IDLE_EVERY ? null : deps.game().moment();
+      if (!point) return null;
       since = 0;
       doneLoading();
-      idle = deps.game().save();
+      idle = point;
       if (played - wroteAt < MINUTE) return null;
       wroteAt = played;
       mark(CRASHED_KEY, false);
