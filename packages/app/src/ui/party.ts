@@ -19,6 +19,7 @@ import { at, atTiles, board, boardContext, smallText } from './board.ts';
 import { el } from './core.ts';
 import { burstCanvas } from './particles.ts';
 import type { Palette } from './pixel-font.ts';
+import { S } from '../strings/index.ts';
 import './party.css';
 
 /** sMemberPanelTemplates[0] (basic type): panel tile positions. */
@@ -134,8 +135,11 @@ function slot(d: DrawContext, v: PartyView, i: number, m: PartySlotView, x: numb
   if (!m.egg) {
     const status = m.status === 'none' ? null : (sprite(d, 'summary/status', STATUS_CELLS[m.status], STATUS.x, STATUS.y, 'status-icon') ?? at(el('span', `status-chip ${m.status}`, m.status.slice(0, 3).toUpperCase()), STATUS.x - 16, STATUS.y - 8, 24, 8));
     const smallLevel = smallText(d, m.level, ink, m.levelLabel);
-    if (status) parts.push(status);
-    else parts.push(atTiles(el('span', 'party-level', ...(smallLevel ? [at(smallLevel, LEVEL.x, SMALL_Y)] : [at(el('span', 'party-level-mark', d.text(m.levelLabel, ink)), LEVEL.mark, 0), at(el('span', 'party-level-number', d.text(m.level, ink)), LEVEL.number, 0)])), ...WIN.level));
+    if (status) {
+      // The picture stands where the level is: a screen reader gets its word, and the level all the same.
+      status.setAttribute('aria-hidden', 'true');
+      parts.push(status, el('span', 'sr-only', `${S.aria.condition[m.status as keyof typeof S.aria.condition]}, ${m.levelLabel}${m.level}`));
+    } else parts.push(atTiles(el('span', 'party-level', ...(smallLevel ? [at(smallLevel, LEVEL.x, SMALL_Y)] : [at(el('span', 'party-level-mark', d.text(m.levelLabel, ink)), LEVEL.mark, 0), at(el('span', 'party-level-number', d.text(m.level, ink)), LEVEL.number, 0)])), ...WIN.level));
     const note = v.notes[i];
     if (note) parts.push(atTiles(el('span', 'party-note', d.text(note, ink)), ...WIN.comment));
     else {
@@ -165,9 +169,7 @@ function emptySlot(d: DrawContext, x: number, y: number): HTMLElement {
 /** The context window: 16-px entries in the standard frame (the cursor's 8 px at the left); on the DS at (19, 23 − 2n), 12 tiles wide. */
 function contextMenu(d: DrawContext, menu: AppMenu): HTMLElement {
   const list = el('div', 'party-menu-list', ...menu.entries.map((e, i) => stop(d, `menu:${i}`, [d.text(e.label), ...(e.right ? [el('span', 'menu-right', d.text(e.right))] : [])], 'menu-entry', i === menu.cursor)));
-  const w = framed(d, 'party-menu', list);
-  w.setAttribute('role', 'menu');
-  return w;
+  return framed(d, 'party-menu', list);
 }
 
 /** CANCEL: the tall button cell (selected: the next one) with its text window. */

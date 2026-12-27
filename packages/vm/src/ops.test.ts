@@ -1,7 +1,7 @@
 /** The commands on synthetic IR, synthetic records and a fake field (no ROM). */
 import { describe, expect, it } from 'vitest';
 import { parseIR, type Id } from '@opensinnoh/core';
-import { menuRects, type Registries, type RegistryTypes } from '@opensinnoh/contracts';
+import { menuRects, YES_NO_BOX, type Registries, type RegistryTypes } from '@opensinnoh/contracts';
 import { Driver, loadFixture, newState, replaceByNumber, testMon } from './test-support.ts';
 import { BANKS, BADGES } from './ops.ts';
 
@@ -388,6 +388,32 @@ fixture:Menu::
     d.press('b');
     d.until(() => !d.vm.running());
     expect(vars(d)).toMatchObject({ 'fixture:VAR_SCENE': 1, 'fixture:VAR_ROOM_INTRO': MENU_RESULT.cancel });
+  });
+
+  it('a tap answers YES or NO, a held finger only once and one beside the box not at all', () => {
+    const d = drive(`
+fixture:Menu::
+  show_yes_no_menu var(fixture:VAR_SCENE)
+  show_yes_no_menu var(fixture:VAR_ROOM_INTRO)
+  end
+`);
+    d.state.vars['fixture:VAR_ROOM_INTRO' as Id] = 7;
+    d.vm.start({ label: 'fixture:Menu', zone: 'fixture:TOWN', source: 'test' });
+    d.until(() => d.vm.view().yesNo !== null);
+    const at = (dx: number, dy: number, screen: 'main' | 'panel' = 'main') => ({ touch: { x: YES_NO_BOX.x + dx, y: YES_NO_BOX.y + dy, screen } });
+    d.tick(at(-20, 4));
+    d.tick();
+    d.tick(at(4, 4, 'panel'));
+    d.tick();
+    expect(d.vm.view().yesNo).toMatchObject({ cursor: 0 });
+    // The finger that answers NO stays down over the next question's YES.
+    d.tick(at(4, 20));
+    for (let i = 0; i < 4; i++) d.tick(at(4, 4));
+    expect(vars(d)).toMatchObject({ 'fixture:VAR_SCENE': 1, 'fixture:VAR_ROOM_INTRO': 7 });
+    d.tick();
+    d.tick(at(4, 4));
+    d.until(() => !d.vm.running());
+    expect(vars(d)['fixture:VAR_ROOM_INTRO' as Id] ?? 0).toBe(0);
   });
 
   it('multi-column menus are column-major and do not wrap', () => {

@@ -77,7 +77,8 @@ export class ActivePad {
   }
 }
 
-type Point = { x: number; y: number };
+/** `screen: 'main'`: a touch on the script's boxes over the field, in the main screen's px (`InputFrame.touch`). */
+type Point = { x: number; y: number; screen?: 'main' };
 
 /**
  * Accumulates input between ticks. A button that went down and up again between two samples
@@ -115,6 +116,12 @@ export class InputState {
     const before = this.sources.get(source) ?? new Set<Button>();
     for (const b of buttons) if (!before.has(b)) this.downSinceSample.add(b);
     this.sources.set(source, new Set(buttons));
+  }
+
+  /** Everything held is let go (the page hides, and may never hear of the release). */
+  release(): void {
+    this.sources.clear();
+    this.touches.clear();
   }
 
   clear(source: string): void {
@@ -176,11 +183,26 @@ export class InputState {
 const MENU_BUTTON = '[data-screen] :is(button:not([data-button]), [role="button"], [role="slider"])';
 const APP_FOCUS = '.is-cursor, [data-placed]';
 
+/**
+ * The controls on the game screen that the player's Tab has reached (the corner buttons, the battle's): Space and Enter press
+ * them there and Tab goes on, as on any page. A click or a direction gives the keys back to the game.
+ */
+const tabbed = new Set<EventTarget>();
+
+/** Whether this key moves the page's focus, not the game's: Shift+Tab, and Tab from a control it has reached. */
+export const movesFocus = (e: KeyboardEvent): boolean => e.code === 'Tab' && (e.shiftKey || tabbed.has(e.target!));
+
 /** Keyboard → InputState. Returns a detach function. Keys with modifiers (shortcuts) are left alone. */
 export function attachKeyboard(target: Window, input: InputState): () => void {
+  let tabbing = false;
+  const focusin = (e: FocusEvent) => {
+    if (tabbing && e.target instanceof HTMLElement && !e.target.closest('[data-screen]')) tabbed.add(e.target);
+  };
+  const pointerdown = () => tabbed.clear();
   /** The keys down that the game took, and the button each pressed: a release goes to the game whatever has the focus or a modifier by then. */
   const taken = new Map<string, Button>();
   const keydown = (e: KeyboardEvent) => {
+    tabbing = e.code === 'Tab';
     let button = controls.keyMap()[e.code];
     if (!button || e.metaKey || e.ctrlKey || e.altKey) return;
     const form = e.target instanceof HTMLElement ? e.target.closest('input, textarea, select, dialog') : null;
@@ -191,6 +213,13 @@ export function attachKeyboard(target: Window, input: InputState): () => void {
     if (on) {
       if (!on.matches(APP_FOCUS)) return;
       if (button === 'start') button = 'a';
+    }
+    if (tabbed.has(e.target!)) {
+      if (e.code === 'Space' || e.code === 'Enter') return;
+      if (DIRS.includes(button as StickDir)) {
+        (e.target as HTMLElement).blur();
+        tabbed.clear();
+      }
     }
     e.preventDefault();
     controls.device = 'keys';
@@ -213,10 +242,14 @@ export function attachKeyboard(target: Window, input: InputState): () => void {
   target.addEventListener('keydown', keydown);
   target.addEventListener('keyup', keyup);
   target.addEventListener('blur', blur);
+  target.addEventListener('focusin', focusin);
+  target.addEventListener('pointerdown', pointerdown);
   return () => {
     target.removeEventListener('keydown', keydown);
     target.removeEventListener('keyup', keyup);
     target.removeEventListener('blur', blur);
+    target.removeEventListener('focusin', focusin);
+    target.removeEventListener('pointerdown', pointerdown);
   };
 }
 

@@ -4,7 +4,7 @@
  */
 import { BUTTONS, type Button } from '@opensinnoh/core';
 import type { Session } from './boot.ts';
-import { attachGamepadEvents, attachKeyboard, controls, FAST_FORWARD_TOGGLE, type InputState } from './input.ts';
+import { attachGamepadEvents, attachKeyboard, controls, FAST_FORWARD_TOGGLE, movesFocus, type InputState } from './input.ts';
 import { toOverlayPoint, toPanelPoint, type DsFrame } from './panel.ts';
 import { dpadDirection, HAPTIC_MS, hapticsSupported, type Direction } from './phone.ts';
 import type { FastForward } from './speed.ts';
@@ -70,7 +70,7 @@ export function wireInputs(host: InputHost): WiredInputs {
   panel.addEventListener('pointercancel', panelUp);
   // A touch anywhere: hints name the touch controls (a mouse leaves the keys' names).
   window.addEventListener('pointerdown', (e) => e.pointerType === 'touch' && (controls.device = 'touch'), true);
-  // A scripted menu (ScriptView.menu) is a box over the field: touches on it go to the VM in the overlay's DS frame.
+  // A script's menu or YES/NO is a box over the field: touches on it go to the VM in the overlay's DS frame.
   mainCanvas.addEventListener('pointerdown', (e) => {
     // The Underground's field: a touch is the touch radar on the tile under it (UndergroundMan_CheckForTouchInput).
     if (host.session().game.world.undergroundView()) {
@@ -78,8 +78,11 @@ export function wireInputs(host: InputHost): WiredInputs {
       const tile = host.session().renderer.tileAt?.(e.clientX - r.left, e.clientY - r.top);
       if (tile) input.tap(`tile:${tile.x},${tile.z}`);
     }
-    if (!host.session().game.scripts.view().menu) return;
-    input.setTouch('overlay', toOverlayPoint(e.clientX, e.clientY, mainCanvas.getBoundingClientRect(), overlay, host.overlayFrame()));
+    const { menu, yesNo } = host.session().game.scripts.view();
+    if (!menu && !yesNo) return;
+    mainCanvas.setPointerCapture(e.pointerId);
+    const at = toOverlayPoint(e.clientX, e.clientY, mainCanvas.getBoundingClientRect(), overlay, host.overlayFrame());
+    input.setTouch('overlay', at && { ...at, screen: 'main' });
   });
   const overlayUp = () => input.setTouch('overlay', null);
   mainCanvas.addEventListener('pointerup', overlayUp);
@@ -165,18 +168,20 @@ export function wireInputs(host: InputHost): WiredInputs {
   );
   addEventListener('keydown', (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || root.hidden || host.atTitle()) return;
+    // Over an open menu they are the browser's: its text grows with the page.
+    if (host.session().game.app()) return;
     if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, dialog')) return;
     const dir = ZOOM_KEYS[e.code];
     if (dir === undefined) return;
     e.preventDefault();
     host.stepZoom(dir);
   });
-  // Fast-forward (desktop): Tab held, backtick toggles. Not while typing; Tab not in a menu app (it moves focus there).
+  // Fast-forward (desktop): Tab held, backtick toggles. Not while typing; Tab not where it moves the focus (a menu app, `movesFocus`).
   if (fastForward) {
     addEventListener('keydown', (e) => {
       if (root.hidden || host.atTitle() || e.ctrlKey || e.metaKey || e.altKey) return;
       const fastKey = controls.isFastKey(e.code);
-      if (fastKey && host.session().game.app()) return;
+      if (fastKey && (movesFocus(e) || host.session().game.app())) return;
       if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, dialog')) return;
       if (fastKey) {
         e.preventDefault();
@@ -189,6 +194,16 @@ export function wireInputs(host: InputHost): WiredInputs {
     addEventListener('keyup', (e) => controls.isFastKey(e.code) && fastForward.speed.hold('keyboard', false));
     addEventListener('blur', () => fastForward.speed.hold('keyboard', false));
   }
+  // A hidden page may never hear that a finger or key was lifted: nothing stays held behind it.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'hidden') return;
+    input.release();
+    panelTouch = null;
+    dpadFingers.clear();
+    drawDpad();
+    for (const el of root.querySelectorAll('.controls button.active')) el.classList.remove('active');
+    fastForward?.speed.hold('keyboard', false);
+  });
   // No long-press menu (iOS callout, Android/desktop context menu) anywhere on the game screen.
   root.addEventListener('contextmenu', (e) => e.preventDefault());
   return { panelTouch: () => panelTouch, releasePanel: panelUp, touchedAt: () => touchedAt };

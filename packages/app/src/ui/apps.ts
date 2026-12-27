@@ -353,7 +353,9 @@ function save(d: DrawContext, v: SaveView): HTMLElement {
     if (v.message.dial) box.append(...waitDial(d));
   }
   box.setAttribute('aria-live', 'polite');
-  return framed(d, 'save-window', framed(d, 'save-info-window', info), box);
+  const root = framed(d, 'save-window', framed(d, 'save-info-window', info), box);
+  root.setAttribute('aria-label', S.aria.save);
+  return root;
 }
 
 /**
@@ -393,6 +395,7 @@ function mart(wide: DrawContext, v: MartView): HTMLElement {
   const place = (node: HTMLElement, at: keyof typeof MART_TILES) => atTiles(node, MART_TILES[at][0], MART_TILES[at][1], MART_TILES[at][2], MART_TILES[at][3]);
   const listing = v.mode !== 'menu' && v.mode !== 'exit';
   const root = board(`mart mart-${v.mode} mart-board${listing ? ' mart-screen' : ''}`);
+  root.setAttribute('aria-label', S.aria.shop);
   const message = v.message ? place(messageBox(d, v.message), 'message') : null;
   if (!listing) {
     // The clerk's text prints before the menu is there (Shop_ReinitContextMenu).

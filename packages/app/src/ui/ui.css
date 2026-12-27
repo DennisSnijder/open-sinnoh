@@ -126,7 +126,7 @@
 }
 .start-entry .ui-icon { grid-column: 2; }
 .start-entry .px { grid-column: 3; }
-.ui-layer[data-mode='compact'] .ui-window { top: auto; bottom: 8px; left: 8px; right: 8px; }
+.ui-layer[data-mode='compact'] .ui-window { top: auto; bottom: 8px; left: 8px; right: 8px; max-height: calc(100% - var(--room-top, 0px) - 12px); }
 .ui-layer[data-mode='compact'] .start-entry { min-width: 0; }
 /* With the ROM art (start_menu.c): 88 px wide, 24-px rows, the label at x 28; the icon centred at (14, 12) of the
    row and the cursor at (44, 12), both running a little into the frame as on the DS. */

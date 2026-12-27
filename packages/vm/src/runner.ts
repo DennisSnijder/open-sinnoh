@@ -18,7 +18,7 @@ import type { BattleTower } from '@opensinnoh/services';
  */
 import { bySharedSource, bySource, DAY_PERIODS, dayPeriod, type Arg, type Command, type Id, type Numbered, type Rng } from '@opensinnoh/core';
 import type { Button } from '@opensinnoh/core';
-import { baseNs, engineSequence, gameTables, LOCALID_FOLLOWER, newGameRecord, scriptGame, scriptGameOf, SHARED_NUMBERS, WAIT_DIAL, type AppRequest, type AppResult, type CreateScriptRunner, type Facing, type FadeShape, type FieldHost, type GameState, type InputFrame, type Labels, type PanelView, type Registries, type ScriptGame, type ScriptRunner, type ScriptSaves, type ScriptStart, type ScriptView, type SignpostKind, type StarterSceneView, type StubLog } from '@opensinnoh/contracts';
+import { baseNs, engineSequence, gameTables, LOCALID_FOLLOWER, hitYesNo, newGameRecord, scriptGame, scriptGameOf, SHARED_NUMBERS, WAIT_DIAL, type AppRequest, type AppResult, type CreateScriptRunner, type Facing, type FadeShape, type FieldHost, type GameState, type InputFrame, type Labels, type PanelView, type Registries, type ScriptGame, type ScriptRunner, type ScriptSaves, type ScriptStart, type ScriptView, type SignpostKind, type StarterSceneView, type StubLog } from '@opensinnoh/contracts';
 import { TEXT_SPEED, TextPrinter, hitChoice, plainMarkup, toPrintOps } from '@opensinnoh/text';
 import { classifyOp, stubDefault } from './classify.ts';
 import { COMMAND_BY_NAME, CONDITIONS } from './commands.ts';
@@ -345,16 +345,23 @@ export class Runner implements ScriptRunner {
     this.noticeOpen = false;
   }
 
-  /** The YES/NO box of `ask`, as `show_yes_no_menu` takes it. */
-  private stepQuestion(input: InputFrame): void {
-    const box = (this.ui.yesNo ??= { cursor: 0 });
+  /** One tick of the YES/NO box: the answer (a tap on a row gives it at once), or null. */
+  stepYesNo(box: { cursor: 0 | 1 }, input: InputFrame): boolean | null {
     const before = box.cursor;
+    const tapped = input.touch?.screen === 'main' && !this.lastTouch ? hitYesNo(input.touch) : -1;
     let yes: boolean | null = null;
-    if (has(input.pressed, 'a')) yes = box.cursor === 0;
+    if (tapped >= 0) yes = tapped === 0;
+    else if (has(input.pressed, 'a')) yes = box.cursor === 0;
     else if (has(input.pressed, 'b')) yes = false;
     else if (has(input.pressed, 'up')) box.cursor = 0;
     else if (has(input.pressed, 'down')) box.cursor = 1;
     if (yes !== null || box.cursor !== before) this.playFieldSe(SE_CONFIRM);
+    return yes;
+  }
+
+  /** The YES/NO box of `ask`, as `show_yes_no_menu` takes it. */
+  private stepQuestion(input: InputFrame): void {
+    const yes = this.stepYesNo((this.ui.yesNo ??= { cursor: 0 }), input);
     if (yes === null) return;
     const answer = this.question!;
     this.question = null;
@@ -965,15 +972,9 @@ export class Runner implements ScriptRunner {
         const dest = this.ref(a[0], 'var');
         const box = (this.ui.yesNo = { cursor: 0 as 0 | 1 });
         return this.pause(c, (input) => {
-          const before = box.cursor;
-          let result: number | null = null;
-          if (has(input.pressed, 'a')) result = box.cursor;
-          else if (has(input.pressed, 'b')) result = 1;
-          else if (has(input.pressed, 'up')) box.cursor = 0;
-          else if (has(input.pressed, 'down')) box.cursor = 1;
-          if (result !== null || box.cursor !== before) this.playFieldSe(SE_CONFIRM);
-          if (result === null) return false;
-          this.setVar(t, dest, result);
+          const yes = this.stepYesNo(box, input);
+          if (yes === null) return false;
+          this.setVar(t, dest, yes ? 0 : 1);
           this.ui.yesNo = null;
           return true;
         });

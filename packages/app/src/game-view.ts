@@ -53,7 +53,7 @@ import { otherAdventure, readPoint, readSave, SAVE_SLOT, SAVES_DB, SUSPEND_SLOT 
 import { createSuspend, suspendOn } from './suspend.ts';
 import { showTitle, type ContinueInfo } from './title/index.ts';
 import { hasBriefcase, StarterScene } from './starter/index.ts';
-import { createWebAudio, type WebAudio } from './audio.ts';
+import { openAudio, type WebAudio } from './audio.ts';
 import { crash, GraphicsLostError } from './telemetry/crash.ts';
 import { watchGame } from './telemetry/game.ts';
 import { watchPerf } from './telemetry/perf.ts';
@@ -262,8 +262,15 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   });
   // Replays play as the DS does: the OpenSinnoh additions (some on for players) take the contract default, in memory only.
   if (opts.replay) for (const key of OPENSINNOH_OPTIONS) device.options()[key] = DEFAULT_DEVICE_OPTIONS[key];
+  /** Notices from before the UI is up (no sound, a mod app's sandbox that did not load while the game opened). */
+  const earlyNotices: string[] = [];
+  const tell = (text: string) => (ui ? ui.notice(text) : void earlyNotices.push(text));
   // The synth: the game sends it what to play (output only). The device clock picks day or night music.
-  const audio = createWebAudio(source.assets);
+  const audio = openAudio(source.assets, {
+    silent: (why) => tell(why === 'failed' ? S.game.soundFailed : S.game.soundUnsupported),
+    // The music that is on is sent again.
+    back: () => (session.game.audioOutput = audio),
+  });
   const attachAudio = (s: Session) => {
     audio.bind(s.game.registries, s.game.log);
     s.game.audioOutput = audio;
@@ -273,8 +280,6 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   let startingRecording = false;
   // A recording runs on the replay's frozen clock, set before the reset creates the new state (its startDate).
   const sessionClock = import.meta.env.DEV && opts.clock ? () => (startingRecording || (recorder && !recorder.stopped) ? DEFAULT_CLOCK : opts.clock!()) : opts.clock;
-  /** Mod app notices from before the UI is up (a sandbox that did not load while the game opened). */
-  const earlyNotices: string[] = [];
   const open = async (withMods: readonly string[], seed: number) => {
     const s = await createSession(await source.load(withMods), source.assets, mainCanvas, seed, storedNewGame, device, sessionClock, (app, e, saved) => {
       console.error(`mod Pokétch app ${app.id} is off:`, e);
@@ -976,7 +981,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     layout,
     overlayFrame,
     ui,
-    audio,
+    audio: audio as WebAudio,
     zoom: () => ({ setting: zoom, scale: zoomScale }),
     renderScale: () => ({ setting: renderScale, pixelRatio: fieldDpr }),
     loop: loopStats,

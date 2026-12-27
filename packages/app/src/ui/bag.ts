@@ -289,9 +289,7 @@ function overlays(d: DrawContext, v: BagView, g: Grown): HTMLElement[] {
     const list = el('div', 'app-menu-list');
     v.menu.entries.forEach((e, i) => list.append(stop(d, `menu:${i}`, [d.text(e.label)], 'menu-entry', i === v.menu!.cursor)));
     const x = v.pocketTypes[v.pocket] === POCKET_BERRIES ? 22 : 23;
-    const w = tiles(framed(d, 'app-menu', list), x, 22 - 2 * n, DS_WIDTH / 8 - x, 2 * n + 2);
-    w.setAttribute('role', 'menu');
-    out.push(w);
+    out.push(tiles(framed(d, 'app-menu', list), x, 22 - 2 * n, DS_WIDTH / 8 - x, 2 * n + 2));
   }
   if (v.message) {
     // The message box over the description (the narrow one beside the toss count).

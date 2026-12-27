@@ -338,7 +338,7 @@ export class BattleCard {
     const b = this.button(`bc-move${extra ? ` ${extra}` : ''}`, `move_${drawn ? type : 'normal'}`, cursor, el('span', 'bc-name', this.label(m.name, 'ink')), el('span', 'bc-info', icon, pp));
     // Every move can be pressed (decomp: the move list draws 0 PP in red only): the battle refuses one that can't be
     // used now with its message.
-    b.setAttribute('aria-label', `${m.name}, ${type}, PP ${m.pp} of ${m.maxPp}`);
+    b.setAttribute('aria-label', S.aria.battleMove(m.name, this.deps.game().registries.types.get(m.type)!.name, m.pp, m.maxPp));
     b.addEventListener('click', onClick);
     return b;
   }

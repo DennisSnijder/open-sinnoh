@@ -27,7 +27,7 @@ import { drawText, textWidth } from '@opensinnoh/text';
 import { plainText } from '@opensinnoh/menus';
 import { PALETTES } from '../ui/pixel-font.ts';
 import { levelMark } from '../ui/strings.ts';
-import { capFlash } from '@opensinnoh/render/flash';
+import { capFade, capFlash, FadeLimiter } from '@opensinnoh/render/flash';
 import { frameAt, trainerFlash, trainerFrame } from './frames.ts';
 import { litGround, litPicture, shadeImage, type BattleLight } from './light.ts';
 import { cutInDrawsArt, cutInEnded, CutIns, cutInSheets } from './cut-ins.ts';
@@ -36,8 +36,6 @@ import { applyBattlerTransform, applyEntrance, battlerTransform, css555, drawBgM
 
 export const SCENE = { width: 256, height: 192 } as const;
 
-/** A BGR555 colour closer to white than to a colour (its mean channel above 70 %): fading toward it is a flash. */
-const isBright555 = (c: number): boolean => ((c & 31) + ((c >> 5) & 31) + ((c >> 10) & 31)) / 93 > 0.7;
 /**
  * Landscape (a window or a scene filling the view): the command card's band in DS px, under the player's
  * healthboxes so they stay in view (the DS keeps them on the main screen while the touch screen shows the
@@ -146,6 +144,10 @@ export class BattleScene {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly images = new Map<AssetRef, Img | null>();
   private pending = 0;
+  /** Reduce flashing, over a move's fades of the backdrop, of the picture in its place and of each battler. */
+  private readonly backdropFade = new FadeLimiter();
+  private readonly switchedFade = new FadeLimiter();
+  private readonly battlerFades = new Map<number, FadeLimiter>();
   private scale = 1;
   private origin = { x: 0, y: 0 };
   /** The scene's rect in CSS px within the canvas (for the command card's placement). */
@@ -618,8 +620,9 @@ export class BattleScene {
     this.drawBackdropLayer(view, bgFx?.dx ?? 0, bgFx?.dy ?? 0);
     if (this.light) this.drawShade(this.light);
     ctx.restore();
-    // A move animation's flash of the backdrop toward a bright colour is capped by Reduce flashing.
-    if (bgFx?.fade) this.layer('source-over', css555(bgFx.fade.color), isBright555(bgFx.fade.color) ? capFlash(bgFx.fade.amount / 16) : bgFx.fade.amount / 16);
+    // A move animation's flashes of the backdrop are limited by Reduce flashing.
+    const fade = this.backdropFade.apply(bgFx?.fade ?? null);
+    if (fade) this.layer('source-over', css555(fade.color), fade.amount / 16);
     if (bgFx?.effect) this.drawSwitchedBg(bgFx.effect);
     if (bgFx?.custom) this.drawCustomBg(bgFx.custom);
   }
@@ -710,16 +713,17 @@ export class BattleScene {
    * row when an HBlank wave moves it, with its palette fade.
    */
   private drawSwitchedBg(e: NonNullable<NonNullable<BattleView['anim']>['bg']['effect']>): void {
+    const fade = this.switchedFade.apply(e.fade);
     const s = this.sheet(e.sheet);
     const cell = s?.sheet.cells[e.cell];
     if (!s || !cell || e.alpha <= 0) return;
     const art = this.moveBg(e.sheet, e.cell, s.img, cell);
     let { img } = art;
-    if (e.fade) {
+    if (fade) {
       const { width, height } = img as HTMLCanvasElement;
       const g = this.scratchCtx(width, height);
       g.drawImage(img, 0, 0);
-      fadeImage(g, width, height, e.fade);
+      fadeImage(g, width, height, fade);
       img = this.scratch;
     }
     this.ctx.save();
@@ -1088,9 +1092,9 @@ export class BattleScene {
       const s = b.scale;
       const x = cx - 40 * s;
       const y = top + 80 - 80 * s + b.dy;
-      // Reduce flashing: a bright ball's colour never covers it whole.
-      const tint = b.tint && isBright555(b.tint.color) ? { ...b.tint, amount: 16 * capFlash(b.tint.amount / 16) } : b.tint;
-      const fade = t?.fade ?? entrance?.fade ?? tint ?? null;
+      // Reduce flashing: a bright ball's colour never covers it whole, and a move's flashes on it are limited.
+      const wanted = t?.fade ?? entrance?.fade ?? b.tint ?? null;
+      const fade = copy ? capFade(wanted) : this.battlerFade(b.battler).apply(wanted);
       if (fade || mosaic > 1) {
         const c = this.scratch;
         c.width = 80;
@@ -1104,6 +1108,12 @@ export class BattleScene {
       } else this.blit(pic.img, pic.x + frameX, pic.y, 80, 80, x, y, s);
     }
     ctx.restore();
+  }
+
+  private battlerFade(battler: number): FadeLimiter {
+    let f = this.battlerFades.get(battler);
+    if (!f) this.battlerFades.set(battler, (f = new FadeLimiter()));
+    return f;
   }
 
   /** Generic OAM cell with the NCER origin and NANR/callback transform resolved by the VM. */

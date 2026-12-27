@@ -5,9 +5,9 @@
  * `layout` on resize and `frame` once per rendered frame that follows a tick.
  */
 import type { Button } from '@opensinnoh/core';
-import { baseNs, type AppView, type AssetSource, type InputFrame, type LoadedFont } from '@opensinnoh/contracts';
+import { baseNs, type AppView, type AssetSource, type StartMenuView, type InputFrame, type LoadedFont } from '@opensinnoh/contracts';
 import type { Game } from '@opensinnoh/game';
-import { startMenuScale, watchCorner, type Layout, type Rect } from '../layout.ts';
+import { smallerStartMenu, startMenuScale, watchCorner, type Layout, type Rect } from '../layout.ts';
 import { controls } from '../input.ts';
 import { KeyHint, nameTyped, TYPE_AFTER, typeHint } from '../key-hint.ts';
 import { drawApp, type DrawContext } from './apps.ts';
@@ -34,7 +34,7 @@ import type { AppSettings } from './settings.ts';
 import { UiStrings } from './strings.ts';
 import { Letters, settle } from './letters.ts';
 import { fillLongList, inParts, keepLongList, longListPlaced } from './long-list.ts';
-import { Announcer, announceFrame, liveRegion } from './announce.ts';
+import { Announcer, announceFrame, liveRegion, spokenName } from './announce.ts';
 import './ui.css';
 import './apps.css';
 import './apps-m3a.css';
@@ -187,14 +187,29 @@ export function mountUi(deps: UiDeps): InGameUi {
     if (!p) fontCache.set(f, (p = new PixelFont(f)));
     return p;
   };
-  const art = new Art(deps.assets, () => deps.game().registries);
+  let pictureMissed = false;
+  // One notice a visit: storage that is gone fails every picture.
+  const art = new Art(deps.assets, () => deps.game().registries, () => {
+    if (!pictureMissed) api.notice(S.game.pictureFailed);
+    pictureMissed = true;
+  });
   const options = new OptionsScreen({ where: 'game', settings: deps.settings, tap: deps.tap, buttonMode: () => deps.game().state.options.buttonMode });
   const poketch = new PoketchCard({ game: deps.game, strings, font, art, close: () => poketch.show(false) });
   const pen = new SignaturePen(deps.tap);
   /** Screen readers: the canvas-drawn message pages and cursor rows, as text (announce.ts). */
   const letters = new Letters((s) => font().measure(s));
   const live = liveRegion();
-  const announcer = new Announcer(live.say);
+  /** The battle's healthboxes as text beside its canvas, to read again. */
+  const health = el('div', 'sr-only');
+  health.setAttribute('role', 'group');
+  health.setAttribute('aria-label', S.aria.battleStatus);
+  health.hidden = true;
+  let healthShown = '';
+  const announcer = new Announcer(live.say, (lines) => {
+    if (healthShown === (healthShown = lines.join('\n'))) return;
+    health.hidden = !lines.length;
+    health.replaceChildren(...lines.map((l) => el('p', '', l)));
+  });
 
   const hudButton = (name: IconName, label: string, onClick: () => void) => {
     const b = el('button', `hud-button hud-${name}`, icon(name, 32));
@@ -247,7 +262,7 @@ export function mountUi(deps: UiDeps): InGameUi {
       }
     });
   });
-  layer.append(hud, poketch.el, ...screens.nodes, notices, toast, live.el);
+  layer.append(health, hud, poketch.el, ...screens.nodes, notices, toast, live.el);
   deps.root.append(layer);
 
   // The Pokétch's key toggles it; Escape is B wherever B can answer (web habit), also from a focused range or button: a
@@ -294,8 +309,16 @@ export function mountUi(deps: UiDeps): InGameUi {
 
   /** The save window's height in start-menu rows. */
   const SAVE_ROWS = 6;
-  /** The start menu's margins above and below (ui.css `.ui-window`): under the HUD's row, or beside it with the side controls. */
-  const menuMargins = () => (layer.dataset.controls === 'side' ? 16 : 72);
+  /** The start menu's margins above and below (ui.css `.ui-window`): under the HUD's row, beside it with the side controls, or on a phone in the room, which starts under it. */
+  const menuMargins = () => (layer.dataset.controls === 'side' ? 16 : layer.dataset.mode === 'compact' ? 12 : 72);
+  /** The start menu's scale with the objective above it (a phone's), and whether that stays, for what it was last fitted to. */
+  let objectiveFit: { for: string; menu: { dot: number; row: number }; stays: boolean } | null = null;
+
+  const withoutObjective = (view: AppView): AppView => {
+    const v = { ...(view as StartMenuView) };
+    delete v.objective;
+    return v;
+  };
 
   /** Phones (portrait, or landscape with the side controls) show a DS screen full screen. */
   const phone = () => layer.dataset.mode === 'compact' || layer.dataset.controls === 'side';
@@ -419,28 +442,49 @@ export function mountUi(deps: UiDeps): InGameUi {
     if (view && !drawnApp) {
       // Opened from the field's keys (nothing focused): closing leaves focus nowhere, so Space/Enter stay the game's.
       returnFocus = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
-      for (const e of [...background, hud, poketch.el]) e.inert = true;
+      for (const e of [...background, health, hud, poketch.el]) e.inert = true;
     }
     drawn = key;
     drawnApp = view?.app ?? null;
-    // The start menu's objective (drawn beside the menu, not focusable) is read out once as the menu opens.
-    if (entering && view.app === 'start-menu' && view.objective) live.say(`${view.objective.title}: ${view.objective.text}`);
+    // The start menu's objective (drawn beside the menu, not focusable) is read out as the menu opens with a new one.
+    if (entering && view.app === 'start-menu' && view.objective) announcer.line('objective', `${view.objective.title}: ${view.objective.text}`);
     if (!view) {
       if (!screens.is(null, false)) screens.change(null, false, { cut: isRegistered(drawnView) });
       drawnView = null;
       fitted = null;
-      for (const e of [...background, hud, poketch.el]) e.inert = false;
+      for (const e of [...background, health, hud, poketch.el]) e.inert = false;
       returnFocus?.focus({ preventScroll: true });
       return;
     }
     // The field's windows with choices are a finger's size on a phone in landscape, where the sheets' dot is small.
     const rows = view.app === 'start-menu' ? view.entries.length : view.app === 'save' ? SAVE_ROWS : 0;
-    const menu = rows ? startMenuScale(scale, rows, roomSize().height - menuMargins(), devicePixelRatio || 1) : null;
+    const free = roomSize().height - menuMargins();
+    let menu = rows ? startMenuScale(scale, rows, free, devicePixelRatio || 1) : null;
+    const objective = menu && view.app === 'start-menu' && view.objective && layer.dataset.mode === 'compact' ? view.objective : null;
+    const fitFor = JSON.stringify([objective, rows, size.width, free, menu, devicePixelRatio]);
+    let shown: AppView = view;
+    if (objective && objectiveFit?.for === fitFor) {
+      menu = objectiveFit.menu;
+      if (!objectiveFit.stays) shown = withoutObjective(view);
+    }
     fitted = { app: view.app, dot: menu?.dot ?? scale, unit };
     if (entering) screens.comesBack(view.app);
-    let built = build(view, fitted.dot, fitted.unit, resized);
-    drawnView = view;
+    let built = build(shown, fitted.dot, fitted.unit, resized);
     if (menu) built?.root.style.setProperty('--start-row', `${menu.row}px`);
+    if (objective && objectiveFit?.for !== fitFor) {
+      // Above the rows on a phone: both a step smaller until they fit, else the rows alone (it has been read out).
+      const whole = menu!;
+      const over = () => built!.root.offsetHeight + 8 + built!.root.querySelector<HTMLElement>('.start-objective')!.offsetHeight > free;
+      while (menu && over()) {
+        menu = smallerStartMenu(menu.dot, devicePixelRatio || 1);
+        if (!menu) shown = withoutObjective(view);
+        fitted.dot = (menu ?? whole).dot;
+        built = build(shown, fitted.dot, unit, resized)!;
+        built.root.style.setProperty('--start-row', `${(menu ?? whole).row}px`);
+      }
+      objectiveFit = { for: fitFor, menu: menu ?? whole, stays: !!menu };
+    }
+    drawnView = view;
     if (!built) {
       const root = screens.host.querySelector<HTMLElement>('[data-screen]')!;
       const scrim = screens.host.querySelector<HTMLElement>('.ui-scrim.opaque');
@@ -645,7 +689,7 @@ export function mountUi(deps: UiDeps): InGameUi {
       draw(still?.view ?? null);
       moveRegistered(screens.host, view, deps.caughtAt);
       letters.show(screens.host, still?.printing ?? null);
-      announceFrame(announcer, game, deps.root.querySelector('.battle-card:not([hidden]) .bc-button.is-cursor')?.textContent?.trim() || null, performance.now());
+      announceFrame(announcer, game, spokenName(deps.root.querySelector('.battle-card:not([hidden]) .bc-button.is-cursor')), performance.now());
       // Only a script makes the menus unavailable; walking does not (presses are queued), so the HUD doesn't flicker per step.
       const busy = scriptBusy(game);
       hud.classList.toggle('busy', busy || !!view);
