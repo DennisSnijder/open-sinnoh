@@ -50,7 +50,6 @@
 .mm[data-layout='desk'] { grid-template-columns: var(--main) minmax(0, 1fr); padding: 60px 24px 24px; }
 .mm[data-layout='desk'] > .mm-right { grid-template-columns: minmax(0, 1fr) var(--info); }
 .mm[data-layout='desk'] > .mm-right:not(:has(> .mm-info)) { grid-template-columns: minmax(0, 1fr); }
-.mm[data-layout='desk'] .mm-facts { align-content: stretch; }
 .mm[data-layout='desk'] .mm-info .mm-kv { row-gap: 8px; }
 .mm[data-layout='desk'] .mm-factmove { min-height: 44px; }
 /* The stage: the picture on its plate, with the room under it that an action window takes. */
@@ -426,9 +425,11 @@ span.mm-sectname { cursor: default; }
 .mm-dex .os-foot { gap: 8px; flex-wrap: wrap; }
 .mm-dexsize { justify-content: space-between; }
 .mm-dexcounts { grid-column: 1 / -1; }
-/* The list's facts stand on the plate: the stage has the rest of the view. */
-.mm-dex-list:is([data-layout='desk'], [data-layout='tall']) .mm-plate { min-height: 200px; }
-.mm-dex-list[data-layout='desk'] .mm-stage { grid-template-rows: minmax(0, 1fr) auto 40px; }
+/* The list's facts stand on the plate: the stage has the rest of the view. Its place is as tall for a species not seen, so
+   the picture stays put, but the plate is only as tall as its words. */
+.mm-dex-list[data-layout='desk'] .mm-stage { grid-template-rows: minmax(0, 1fr) minmax(200px, auto) 40px; }
+.mm-dex-list[data-layout='tall'] .mm-stage { grid-template-rows: minmax(min-content, 1fr) minmax(200px, auto); }
+.mm-dex-list:is([data-layout='desk'], [data-layout='tall']) .mm-plate { align-self: start; }
 .mm-dex-list[data-layout='tall'] > .mm-right { grid-template-rows: minmax(0, 1fr); }
 /* The ROM's footprint is black, for the DS's light page: here its shape (modern-dex.ts, the mask) in the theme's ink. */
 .mm-foot { flex: none; width: 32px; height: 32px; background: var(--os-ink); mask: 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }

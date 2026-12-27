@@ -310,6 +310,9 @@ test('the Modern party: the list, the detail that follows the cursor, actions, k
     await expect(root.locator('.mm-stage .mm-plate')).toContainText('Skylet');
     await expect(root.locator('.mm-info .mm-stats dd')).toHaveCount(5);
     await expect(root.locator('.mm-info .mm-factmove')).toHaveCount(await page.evaluate(() => window.openSinnohApp!.game.state.party[1]!.moves.length));
+    // The facts stand together at the top: a tall window leaves its room under them, not between them.
+    const facts = await root.locator('.mm-facts').evaluate((f) => [...f.children].map((e) => ({ own: e.getBoundingClientRect().height, needs: [...e.children].reduce((n, c) => Math.max(n, c.getBoundingClientRect().bottom), 0) - e.getBoundingClientRect().top })));
+    for (const f of facts) expect(f.own - f.needs, JSON.stringify(facts)).toBeLessThan(16);
   } else await expect(root.locator('.mm-right')).toHaveCount(0);
   await expect(root.locator('.os-item.is-cursor')).toContainText('Skylet');
 
@@ -697,6 +700,20 @@ test('the Modern Pokédex: the list beside the species, an entry and its pages, 
   await expect.poll(async () => (await view()).cursor).toBe(start + 1);
   const name = (await root.locator('.mm-dexrow.is-cursor .lab').textContent())!;
   await expect(root.locator('.mm-right')).toContainText(name);
+  // A species not seen yet: its plate holds the number and the dashes, no taller, and the picture stays where it was.
+  if (!touch) {
+    const place = () => root.locator('.mm-stage').evaluate((s) => ({ plate: s.querySelector('.mm-plate')!.getBoundingClientRect().height, top: s.querySelector('.mm-plate')!.getBoundingClientRect().top }));
+    const known = await place();
+    while (await root.locator('.mm-dexrow.is-cursor[data-species]').count()) {
+      const at = (await view()).cursor;
+      expect(at).toBeGreaterThan(0);
+      await page.keyboard.press('ArrowUp');
+      await expect.poll(async () => (await view()).cursor).toBe(at - 1);
+    }
+    const unknown = await place();
+    expect(unknown.top).toBe(known.top);
+    expect(unknown.plate).toBeLessThan(80);
+  }
   const seen = root.locator('.mm-dexrow[data-species]').first();
   await press(page, seen, touch);
   await expect(seen).toHaveClass(/is-cursor/);
