@@ -148,8 +148,11 @@ export interface AnimImport {
   battleAnimData: BattleAnimData[];
 }
 
+/** The steps `importBattleAnims` reports: the sprites, the particles (in between, how much of the moves'), the tables. */
+export const ANIM_STEPS = 3;
+
 /** `moveIds[n]`: the id of move n (from the move records' `sourceIndex`). */
-export async function importBattleAnims(fs: NitroFs, layout: Layout, moveIds: Map<number, Id>, sheets: Sheets): Promise<AnimImport> {
+export async function importBattleAnims(fs: NitroFs, layout: Layout, moveIds: Map<number, Id>, sheets: Sheets, onProgress: (done: number) => void = () => {}): Promise<AnimImport> {
   const tables = placeTables(TABLES, layout, 'anim');
   const moves = readNarc(fs.file(MOVE_ANIMS));
   if (moves.length < MOVE_SCRIPTS) throw new Error(`${MOVE_ANIMS}: ${moves.length} members, expected at least ${MOVE_SCRIPTS}`);
@@ -159,9 +162,13 @@ export async function importBattleAnims(fs: NitroFs, layout: Layout, moveIds: Ma
     ['wechar', 'wepltt', 'wecell', 'wecellanm'].map((name) => readNarc(fs.file(`/wazaeffect/effectclact/${name}.narc`))),
     sheets,
   );
+  onProgress(1);
   const ballNarc = readNarc(fs.file(BALL_PARTICLES));
   const particleSystems = [
-    ...readNarc(fs.file(PARTICLES)).map((bytes, n) => particleSystem('platinum', PARTICLES, bytes, n, sheets)),
+    ...readNarc(fs.file(PARTICLES)).map((bytes, n, { length }) => {
+      if (n % 100 === 0) onProgress(1 + n / length);
+      return particleSystem('platinum', PARTICLES, bytes, n, sheets);
+    }),
     ...SEND_OUT_PARTICLES.map((n) => {
       const bytes = ballNarc[n];
       if (!bytes) throw new Error(`${BALL_PARTICLES}: no member ${n}`);
@@ -172,6 +179,7 @@ export async function importBattleAnims(fs: NitroFs, layout: Layout, moveIds: Ma
     ...readNarc(fs.file(EGG_PARTICLES)).map((bytes, n) => particleSystem('platinum', EGG_PARTICLES, bytes, n, sheets, 'egg')),
     ...readNarc(fs.file(PARTY_PARTICLES)).map((bytes, n) => particleSystem('platinum', PARTY_PARTICLES, bytes, n, sheets, 'party')),
   ];
+  onProgress(2);
   const table = (key: keyof typeof TABLES) => {
     const t = tables[key];
     return animTable(key, fs.overlay(t.overlay), t.overlay, t.offset, t.size, t.sha1);

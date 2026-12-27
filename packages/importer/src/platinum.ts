@@ -10,7 +10,7 @@ import { importFont } from '@opensinnoh/text';
 import { decodeScripts, MOVEMENT_ACTIONS, SCRIPT_FILES } from '@opensinnoh/vm';
 import { ASSET_STEPS, importAssets } from './assets/index.ts';
 import { GYM_REGION, importGymEffects, LIGHT_REGION, readGymTables, readHearthomeLight } from './gyms/index.ts';
-import { importBattleAnims } from './battle/anim.ts';
+import { ANIM_STEPS, importBattleAnims } from './battle/anim.ts';
 import { isRenderDetails, readBillboardModels, readModelObjects, readObjectGfxAnims, readRenderDetails } from './assets/object-gfx.ts';
 import { importChooseStarter } from './choose-starter.ts';
 import { ARCHIVES, importDistortionWorld, type DistortionAudit, type Overlay9Layout } from './distortion/index.ts';
@@ -22,7 +22,7 @@ import { resolveUnscriptedClones } from './object-clones.ts';
 import { importShips } from './ships.ts';
 import { importTitle } from './title/index.ts';
 import { importCreditsRide } from './credits.ts';
-import { accessoryPictures, BACKGROUNDS, importMailArt, importMysteryGiftArt, importScratchOffArt, importSlotArt, importTradeBall, importTrapArt, importUi2d, importUndergroundArt, mapPopupSheet, MAIL_PATH, MAP_POPUP_STYLES, MYSTERY_GIFT_PATH, Sheets } from './ui2d/index.ts';
+import { accessoryPictures, BACKGROUNDS, importMailArt, importMysteryGiftArt, importScratchOffArt, importSlotArt, importTradeBall, importTrapArt, importUi2d, importUndergroundArt, mapPopupSheet, MAIL_PATH, MAP_POPUP_STYLES, MYSTERY_GIFT_PATH, Sheets, UI2D_STEPS } from './ui2d/index.ts';
 import { HIDDEN_LOCATIONS, importPokedex } from './pokedex.ts';
 import { matrixVariants } from './matrix-variants.ts';
 import { flyDestinations, readTownMap } from './town-map.ts';
@@ -95,8 +95,8 @@ const AMITY_FINDERS = [
 const AMITY_ITEM_GIFTS = 9;
 /** The Villa's furniture build models (sVillaFurnitureModelIDs: 559–578), converted in a slice import too. */
 const VILLA_FURNITURE_MODELS = Array.from({ length: 20 }, (_, i) => 559 + i);
-/** What the `pictures` stage reports: the four steps of `importUi2d`, then the battle animations, the Frontier, the Underground and the Game Corner, and the rest. */
-const PICTURE_STEPS = 8;
+/** What the `pictures` stage reports: the steps of `importUi2d` and the battle animations, then the Frontier, the Underground and the Game Corner, and the rest. */
+const PICTURE_STEPS = UI2D_STEPS + ANIM_STEPS + 3;
 /** MAP_HEADER_UNDERGROUND. */
 const UNDERGROUND_ZONE = 2;
 /** Decomp ITEM_NUGGET: every scratch card's one non-berry prize (SelectItemsWinnableOnCard). */
@@ -1388,9 +1388,9 @@ export async function importPlatinum(
   for (const [path, bytes] of sound.assets) assets.set(path, bytes);
   // Battle animations: the scripts, the particle files (textures as ui2d sheets) and the VM's tables.
   const animSheets = new Sheets();
-  const anims = await importBattleAnims(fs, build.layout, new Map(mon.moves.map((m) => [m.sourceIndex!, m.id])), animSheets);
+  const anims = await importBattleAnims(fs, build.layout, new Map(mon.moves.map((m) => [m.sourceIndex!, m.id])), animSheets, (done) => onProgress('pictures', UI2D_STEPS + done, PICTURE_STEPS));
   for (const [path, bytes] of animSheets.assets) assets.set(path, bytes);
-  onProgress('pictures', 5, PICTURE_STEPS);
+  onProgress('pictures', PICTURE_STEPS - 3, PICTURE_STEPS);
   const starterSheets = new Sheets();
   const undergroundSheets = new Sheets();
   const undergroundModels: Model[] = [];
@@ -1410,7 +1410,7 @@ export async function importPlatinum(
   newGame.frontier = frontier.tables;
   const judge = new Reader(await table('judgeStatsMessages'));
   newGame.frontier.judgeMessages = Array.from({ length: T.judgeStatsMessages.count }, (_, i) => names.text(bankIndex('TEXT_BANK_BATTLE_TOWER'), judge.u16(i * 2)));
-  onProgress('pictures', 6, PICTURE_STEPS);
+  onProgress('pictures', PICTURE_STEPS - 2, PICTURE_STEPS);
   // The Pokédex: entries on the species, the area map on the new-game record, footprints as assets.
   const dex = importPokedex(fs, (bank, msg) => names.text(bank, msg));
   for (const [path, bytes] of dex.assets) assets.set(path, bytes);
@@ -1773,7 +1773,7 @@ export async function importPlatinum(
     readFile(MYSTERY_GIFT_PATH, 'Mystery Gift is drawn in plain colours', (file) => importMysteryGiftArt(file, slotSheets));
     for (const [path, bytes] of slotSheets.assets) assets.set(path, bytes);
   }
-  onProgress('pictures', 7, PICTURE_STEPS);
+  onProgress('pictures', PICTURE_STEPS - 1, PICTURE_STEPS);
   // The gym puzzles (gyms/index.ts): overlay 8 tables, the clock hand props, the gym field effects.
   const hands = { hour: names.prop(CLOCK_HAND_PROPS.hour), minute: names.prop(CLOCK_HAND_PROPS.minute) };
   const handsKept = keptProps.has(hands.hour) && keptProps.has(hands.minute);
