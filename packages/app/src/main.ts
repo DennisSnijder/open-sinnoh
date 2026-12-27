@@ -22,6 +22,7 @@
 import './style.css';
 import { CONTRACTS_VERSION } from '@opensinnoh/contracts';
 import { button, installUi, setUiWords } from '@opensinnoh/ui';
+import { forgetChecked } from './checked-import.ts';
 import { clockOverride, deviceClock } from './clock.ts';
 import { startFlashing } from './flashing.ts';
 import { startMotion } from './reduce-motion.ts';
@@ -787,6 +788,7 @@ start().catch((e: Error) => unlessLeaving(() => void startFailed(e)));
 async function startFailed(e: Error): Promise<void> {
   // A stale chunk after a deploy: the crash screen says so and offers a reload.
   if (isChunkError(e)) return crash(e, 'start');
+  forgetChecked();
   console.error(e);
   const storage = storageUnavailable(e);
   if (storage) {

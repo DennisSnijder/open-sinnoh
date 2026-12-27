@@ -153,6 +153,8 @@ export class BattleScene {
   /** The scene's rect in CSS px within the canvas (for the command card's placement). */
   rect = { x: 0, y: 0, width: 0, height: 0 };
   private readonly scratch = document.createElement('canvas');
+  /** The same for a picture under the mosaic, which is read back. */
+  private readonly blocks = document.createElement('canvas');
   /** Portrait: the stage and the deck under it (stage.ts); null in landscape, which keeps the DS's one frame. */
   private stage: Stage | null = null;
   /** Window mode: the scene's CSS px per DS px (0: the scene fills the view). */
@@ -1096,10 +1098,10 @@ export class BattleScene {
       const wanted = t?.fade ?? entrance?.fade ?? b.tint ?? null;
       const fade = copy ? capFade(wanted) : this.battlerFade(b.battler).apply(wanted);
       if (fade || mosaic > 1) {
-        const c = this.scratch;
+        const c = mosaic > 1 ? this.blocks : this.scratch;
         c.width = 80;
         c.height = 80;
-        const g = c.getContext('2d')!;
+        const g = c.getContext('2d', { willReadFrequently: mosaic > 1 })!;
         g.clearRect(0, 0, 80, 80);
         g.drawImage(pic.img, pic.x + frameX, pic.y, 80, 80, 0, 0, 80, 80);
         fadeImage(g, 80, 80, fade);

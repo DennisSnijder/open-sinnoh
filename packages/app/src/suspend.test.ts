@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SaveEnvelope } from '@opensinnoh/contracts';
 import type { Game } from '@opensinnoh/game';
-import { otherAdventure, SUSPEND_SLOT } from './saved-game.ts';
+import { LEFT_KEY, otherAdventure, SUSPEND_SLOT } from './saved-game.ts';
 import { createSuspend } from './suspend.ts';
 
 /** A game whose state is its tick, saveable when `idle`; `walking`, only between two of its steps. */
@@ -15,11 +15,15 @@ function fake(slots = new Map<string, string>(), from = 0) {
     remove: async (slot: string) => void slots.delete(slot),
   };
   let on = true;
+  /** What the point goes through, in order. */
+  const did: string[] = [];
   const check = () => {
+    did.push(`check@${g.tick}`);
     if (!g.sound) throw new Error('would not load');
   };
+  const canonical = (point: SaveEnvelope) => (did.push(`sort@${g.tick}`), point);
   const aside = async (point: string) => void (slots.set('aside', point), slots.delete(SUSPEND_SLOT));
-  const suspend = createSuspend({ game: () => game, store, on: () => on, slot: SUSPEND_SLOT, check, aside });
+  const suspend = createSuspend({ game: () => game, store, on: () => on, slot: SUSPEND_SLOT, check, canonical, aside });
   const tick = (n: number) => {
     for (let i = 0; i < n; i++) {
       g.tick++;
@@ -27,7 +31,7 @@ function fake(slots = new Map<string, string>(), from = 0) {
     }
   };
   const stored = () => (slots.has(SUSPEND_SLOT) ? (JSON.parse(slots.get(SUSPEND_SLOT)!) as { state: { tick: number } }).state.tick : null);
-  return { g, suspend, tick, stored, slots, store, off: () => (on = false) };
+  return { g, did, suspend, tick, stored, slots, store, off: () => (on = false) };
 }
 const save = (tick: number) => JSON.stringify({ state: { tick } });
 const f500 = (slots: Map<string, string>) => (JSON.parse(slots.get(SUSPEND_SLOT)!) as SaveEnvelope).state.tick;
@@ -51,12 +55,68 @@ describe('the suspend point (OpenSinnoh)', () => {
     f.tick(4000);
     expect(f.stored()).toBe(1801);
     f.g.idle = true;
-    f.tick(1);
+    f.tick(3);
     expect(f.stored()).toBe(5901);
     const off = fake();
     off.off();
     off.tick(4000);
     expect(off.stored()).toBeNull();
+  });
+
+  it('copies, checks and writes in three ticks, the moment it copied; sorts only what is written', () => {
+    const f = fake();
+    f.tick(1801);
+    expect([f.did, f.stored()]).toEqual([[], null]);
+    // Whatever the game does in between.
+    f.g.idle = false;
+    f.tick(1);
+    expect([f.did, f.stored()]).toEqual([['check@1802'], null]);
+    f.tick(1);
+    expect([f.did, f.stored()]).toEqual([['check@1802', 'sort@1803'], 1801]);
+    f.tick(1000);
+    expect(f.did).toHaveLength(2);
+  });
+
+  it('a minute\'s point that would not load is not written, and the next minute\'s is', async () => {
+    const f = fake();
+    f.tick(100);
+    await f.suspend.hide();
+    f.tick(1701);
+    f.g.sound = false;
+    f.g.tick++;
+    await expect(f.suspend.tick()).rejects.toThrow('would not load');
+    f.g.sound = true;
+    f.tick(100);
+    expect(f.stored()).toBe(100);
+    f.tick(1800);
+    expect(f.stored()).toBe(3601);
+  });
+
+  it("a page that hides, goes away or starts another game between them has its own point, and the one on its way goes", async () => {
+    for (const steps of [0, 1]) {
+      const at = async () => {
+        const f = fake();
+        f.tick(1801 + steps);
+        return f;
+      };
+      const hidden = await at();
+      await hidden.suspend.hide();
+      expect(hidden.stored()).toBe(1801 + steps);
+      hidden.tick(50);
+      expect(hidden.stored()).toBe(1801 + steps);
+      const left = await at();
+      left.suspend.leave();
+      left.tick(50);
+      expect(left.stored()).toBeNull();
+      expect(JSON.parse(localStorage.getItem(LEFT_KEY + SUSPEND_SLOT)!)).toMatchObject({ state: { tick: 1801 + steps } });
+      const loaded = await at();
+      await loaded.suspend.loaded();
+      loaded.tick(50);
+      expect(loaded.stored()).toBeNull();
+      const crashed = await at();
+      expect(await crashed.suspend.crashed()).toBe(true);
+      expect(crashed.stored()).toBe(1801);
+    }
   });
 
   it('a player who walks without a pause is kept too: the moment between two steps', async () => {

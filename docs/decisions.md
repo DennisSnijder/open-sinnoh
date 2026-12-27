@@ -381,6 +381,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   stand between the player and the save: it never replaces the last minute's point with the moment just before the
   crash, and a second crash before a minute of play makes the point an earlier save, so CONTINUE is the save. A game
   that crashes before its first idle moment keeps the place CONTINUE took it from, by the same rule.
+- **The minute's point is spread over three ticks:** copied, checked, then sorted and written, each from the one copy. The
+  copy taken every three seconds is not sorted. A page that hides writes at once and whole, and drops the one on its way.
 - **CONTINUE leaves the point in its slot** until the run writes its own: a phone short of memory kills the tab while the
   map loads, and says nothing. A mark in localStorage from the load to the first idle moment tells the next start, which
   counts it as a crash. A new game puts the older game's point in the save slot first (or, beside another adventure's
@@ -2160,6 +2162,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   read pixels through a `willReadFrequently` canvas: a GPU canvas read each texture back.
 - **The import check is cheap at start:** every start counts the import's files (no file is read) and looks for the
   pack data. The sizes need no check: a file is one value in the database, there whole or not at all.
+- **A build checks an import's records once.** The first start that gets through leaves the import's key and the build in
+  localStorage (`opensinnoh:import-checked`; the build is the game chunk's hashed name), and the next ones take the records
+  as they are. What a mod or an add-on adds or changes is checked at every start, and an update checks everything. A start
+  that fails takes the stamp away, so the next one checks in full and says what is wrong.
+- **A canvas whose pixels are read asks for `willReadFrequently` with its first `getContext`:** later the browser no longer
+  listens, and each read then waits for the GPU.
 - **The import's files are stored as bytes, not Blobs.** Browsers keep each Blob in a file of its own on the disk, and
   there are 16,000: writing them took 4.3 s, their bytes take 1.2 s. PNGs are packed at level 4: twice as fast as level 9 and 9 % larger.
 - **An engine update's old import is removed after the ROM page shows;** the next import's space check waits for it.

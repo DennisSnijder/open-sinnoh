@@ -49,3 +49,26 @@ it('is decoded again after a decode that failed', async () => {
   await expect(a.image('p:card.png')).resolves.toBeDefined();
   expect(told).toEqual(['ui: cannot decode p:card.png']);
 });
+
+it('asks for a canvas it can read back when the cells take an ink, with its first context: later the browser no longer listens', async () => {
+  const contexts: [string, CanvasRenderingContext2DSettings | undefined][] = [];
+  vi.stubGlobal('devicePixelRatio', 1);
+  vi.stubGlobal('document', {
+    createElement: (tag: string) => ({
+      style: {},
+      setAttribute() {},
+      getContext: (_: string, settings?: CanvasRenderingContext2DSettings) => {
+        contexts.push([tag, settings]);
+        return { drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray(4) }), putImageData() {} };
+      },
+    }),
+  });
+  const ui2d = new Map([['p:ui2d/n', { id: 'p:ui2d/n', atlas: 'p:n.png', cells: [{ x: 0, y: 0, w: 1, h: 1 }] }]]);
+  const a = new Art(() => ({ get: () => Promise.resolve(new Blob()) }) as unknown as AssetSource, () => ({ ui2d, newGame: new Map([['p:g', { id: 'p:g' }]]) }) as unknown as Registries, () => {});
+  for (const ink of ['muted', undefined] as const) {
+    contexts.length = 0;
+    a.cells('n', [0], 1, ink);
+    await vi.waitFor(() => expect(contexts.length).toBeGreaterThan(0));
+    expect(contexts[0]![1]!.willReadFrequently).toBe(ink !== undefined);
+  }
+});

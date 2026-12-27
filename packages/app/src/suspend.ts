@@ -5,7 +5,9 @@
  * the save (more play, or written later; a new game's beside an older adventure's save: the one written last), and it stays in its
  * slot until this run writes its own: a phone can kill the tab while the place loads. It is the game's state at the
  * hide when the field can be saved then (idle, no menu, no battle), else the last idle moment (`Game.moment`: between two
- * steps for a player who never stops), which is asked for every IDLE_EVERY ticks. Changeable in Options (DATA): `lantern-nds:suspend`, on by default. Never in replays.
+ * steps for a player who never stops), which is asked for every IDLE_EVERY ticks. While the game is played, a point is
+ * copied, checked and written in three ticks, so that no frame has all of it; a page that hides does it at once.
+ * Changeable in Options (DATA): `lantern-nds:suspend`, on by default. Never in replays.
  *
  * A crash keeps the place too, but a place that crashes again must not come between the player and the save. So a crash
  * never replaces a point this run already wrote (it is up to a minute old, a moment the game got past), and when the
@@ -62,6 +64,8 @@ export interface SuspendDeps {
   slot: string;
   /** Throws when a point would not load (`checkSave`): it is not written, nor picked. */
   check(point: unknown): void;
+  /** A point as it is written (game `canonicalSave`): `Game.moment` leaves it unsorted. */
+  canonical(point: SaveEnvelope): SaveEnvelope;
   /** Takes the stored point out of its slot and keeps it as an earlier save (save-copy.ts `aside`). */
   aside(point: string): Promise<void>;
 }
@@ -81,12 +85,27 @@ export function createSuspend(deps: SuspendDeps) {
   let over = false;
   /** The place in localStorage did not fit in the slot: it stays there until this run has a point of its own in the slot. */
   let onlyLeft = false;
-  const write = async (point: SaveEnvelope): Promise<void> => {
-    deps.check(point);
-    await deps.store.put(deps.slot, point);
+  /** The minute's point on its way to the slot, copied in the tick it came due: checked in the next one, written in the one after. */
+  let due: { point: SaveEnvelope; checked: boolean } | null = null;
+  /** Writes a checked point; one still on its way is an older moment, and goes. */
+  const put = async (point: SaveEnvelope): Promise<void> => {
+    due = null;
+    await deps.store.put(deps.slot, deps.canonical(point));
     stored = point;
     if (onlyLeft) forgetLeft(deps.slot);
     onlyLeft = false;
+  };
+  const write = async (point: SaveEnvelope): Promise<void> => {
+    deps.check(point);
+    await put(point);
+  };
+  /** The next step of the minute's point, a tick each. */
+  const goOn = async ({ point, checked }: { point: SaveEnvelope; checked: boolean }): Promise<void> => {
+    due = null;
+    if (over || !deps.on()) return;
+    if (checked) return put(point);
+    deps.check(point);
+    due = { point, checked: true };
   };
   const doneLoading = (): void => {
     if (loading) mark(LOADING_KEY, false);
@@ -99,9 +118,13 @@ export function createSuspend(deps: SuspendDeps) {
   /** The game now when the field can be saved, else the last idle moment, or null. */
   const moment = (): SaveEnvelope | null => (deps.game().canSave() ? deps.game().save() : idle);
   return {
-    /** Once a field tick, after it: keeps the last idle moment fresh. Resolves once a due point is written (most ticks: null). */
+    /** Once a field tick, after it: keeps the last idle moment fresh. Resolves once a due point is a step further (most ticks: null). */
     tick(): Promise<void> | null {
       played++;
+      if (due) {
+        since++;
+        return goOn(due);
+      }
       const point = ++since < IDLE_EVERY ? null : deps.game().moment();
       if (!point) return null;
       since = 0;
@@ -110,10 +133,11 @@ export function createSuspend(deps: SuspendDeps) {
       if (played - wroteAt < MINUTE) return null;
       wroteAt = played;
       mark(CRASHED_KEY, false);
-      return deps.on() ? write(idle) : null;
+      due = { point, checked: false };
+      return null;
     },
     /** The last idle moment as JSON, or null. */
-    place: (): string | null => idle && JSON.stringify(idle),
+    place: (): string | null => idle && JSON.stringify(deps.canonical(idle)),
     /** The page hides: the suspend point is written, when it is on in Options. */
     async hide(): Promise<void> {
       doneLoading();
@@ -140,8 +164,9 @@ export function createSuspend(deps: SuspendDeps) {
       const point = deps.on() && !over ? moment() : null;
       if (!point) return;
       deps.check(point);
-      const refused = store(LEFT_KEY + deps.slot, JSON.stringify(point));
+      const refused = store(LEFT_KEY + deps.slot, JSON.stringify(deps.canonical(point)));
       if (refused) throw new Error(refused);
+      due = null;
       onlyLeft = false;
     },
     /**
@@ -195,6 +220,7 @@ export function createSuspend(deps: SuspendDeps) {
      */
     async loaded(from: SaveEnvelope | null = null, point = false): Promise<void> {
       idle = from;
+      due = null;
       since = IDLE_EVERY;
       played = wroteAt = 0;
       stored = point ? from : null;
