@@ -345,7 +345,7 @@ test('an import that fails says what failed: a full device, a worker that stoppe
   const error = page.locator('#picker-error');
   const pick = () => page.locator('#rom-input').setInputFiles(fakeRom());
   await pick();
-  await sendImport(page, 0, { type: 'error', heading: 'Not enough storage.', message: 'Free some space on your device, then choose the file again.' });
+  await sendImport(page, 0, { type: 'error', heading: 'Not enough storage.', message: 'Free some space on your device, then try again.' });
   await expect(error).toContainText('Not enough storage. Free some space');
   // The file was fine.
   await expect(error).not.toContainText('That file could not be used');

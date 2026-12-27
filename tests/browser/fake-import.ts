@@ -5,7 +5,7 @@
  * specs (platinum.rom.spec.ts, storage.rom.spec.ts, followers.rom.spec.ts).
  */
 import type { Page } from '@playwright/test';
-import type { ImportMessage } from '../../packages/app/src/import-worker.ts';
+import type { ImportMessage, ImportRequest } from '../../packages/app/src/import-worker.ts';
 import type { ImportStep } from '../../packages/app/src/import-progress.ts';
 import type { ImportMeta } from '../../packages/app/src/store.ts';
 
@@ -28,8 +28,8 @@ export async function fakeImportWorker(page: Page): Promise<void> {
       constructor() {
         w.fakeImports.push(this);
       }
-      postMessage(m: { rom: File; addon?: boolean }): void {
-        this.request = { name: m.rom.name, addon: !!m.addon };
+      postMessage(m: ImportRequest): void {
+        this.request = { name: m.rom instanceof File ? m.rom.name : 'the kept ROM', addon: !!m.addon };
       }
       terminate(): void {}
     }
