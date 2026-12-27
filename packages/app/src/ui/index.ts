@@ -27,6 +27,7 @@ import { dexDrawn } from './modern-dex.ts';
 import { isRegistered, moveRegistered, registeredDrawn } from './dex-registered.ts';
 import { OptionsScreen } from './options-screen.ts';
 import { PoketchCard } from './poketch.ts';
+import { Screens } from './screen-change.ts';
 import { SignaturePen } from './signature-pen.ts';
 import { turned, turnInput } from './turn.ts';
 import type { AppSettings } from './settings.ts';
@@ -157,8 +158,6 @@ export function wireTyping(input: HTMLInputElement, deps: Pick<UiDeps, 'tap' | '
 
 export function mountUi(deps: UiDeps): InGameUi {
   const layer = el('div', 'ui-layer');
-  const host = el('div', 'ui-host');
-  host.hidden = true;
   let scale = 2;
   let unit = 3;
   let size = { width: 0, height: 0 };
@@ -221,30 +220,33 @@ export function mountUi(deps: UiDeps): InGameUi {
   const toast = el('div', 'os ui-toast');
   toast.setAttribute('role', 'status');
   let hudCount = 0;
-  layer.append(hud, poketch.el, host, notices, toast, live.el);
+  /** What the open screen is drawn in, and how one gives way to the next (screen-change.ts). */
+  const screens = new Screens((host) => {
+    // A tap anywhere on a screen whose message still prints finishes it.
+    host.addEventListener('click', (e) => {
+      if (!letters.printing) return;
+      e.preventDefault();
+      e.stopPropagation();
+      deps.tap('next');
+    }, true);
+    host.addEventListener('focusin', e => {
+      const row = e.target instanceof HTMLElement ? e.target.closest<HTMLElement>('.options-row[data-setting]') : null;
+      focusedSetting = row && !row.classList.contains('is-cursor') ? row.dataset.tap! : null;
+    });
+    host.addEventListener('keydown', e => {
+      const screen = host.querySelector<HTMLElement>('[data-screen]');
+      if (screen) menuKey(e, screen);
+      const row = e.target instanceof HTMLElement && !e.target.matches('input, select, textarea') ? e.target.closest<HTMLElement>('.options-row[data-setting]') : null;
+      // Consume an explicit browser focus change once. Later rapid game presses must not reselect
+      // an old DOM row while the next animation frame is still waiting to draw the new cursor.
+      if (!e.defaultPrevented && row && focusedSetting === row.dataset.tap && controls.keyMap()[e.code] && e.code !== 'Space' && e.code !== 'Enter') {
+        deps.tap(focusedSetting);
+        focusedSetting = null;
+      }
+    });
+  });
+  layer.append(hud, poketch.el, ...screens.nodes, notices, toast, live.el);
   deps.root.append(layer);
-  // A tap anywhere on a screen whose message still prints finishes it.
-  host.addEventListener('click', (e) => {
-    if (!letters.printing) return;
-    e.preventDefault();
-    e.stopPropagation();
-    deps.tap('next');
-  }, true);
-  host.addEventListener('focusin', e => {
-    const row = e.target instanceof HTMLElement ? e.target.closest<HTMLElement>('.options-row[data-setting]') : null;
-    focusedSetting = row && !row.classList.contains('is-cursor') ? row.dataset.tap! : null;
-  });
-  host.addEventListener('keydown', e => {
-    const screen = host.querySelector<HTMLElement>('[data-screen]');
-    if (screen) menuKey(e, screen);
-    const row = e.target instanceof HTMLElement && !e.target.matches('input, select, textarea') ? e.target.closest<HTMLElement>('.options-row[data-setting]') : null;
-    // Consume an explicit browser focus change once. Later rapid game presses must not reselect
-    // an old DOM row while the next animation frame is still waiting to draw the new cursor.
-    if (!e.defaultPrevented && row && focusedSetting === row.dataset.tap && controls.keyMap()[e.code] && e.code !== 'Space' && e.code !== 'Enter') {
-      deps.tap(focusedSetting);
-      focusedSetting = null;
-    }
-  });
 
   // The Pokétch's key toggles it; Escape is B wherever B can answer (web habit), also from a focused range or button: a
   // menu, a battle, a script's message or choices. On the bare field it stays the browser's.
@@ -266,6 +268,7 @@ export function mountUi(deps: UiDeps): InGameUi {
   /** The drawn view (JSON) and its kind; the DOM is rebuilt only when the view changes. */
   let drawn: string | null = '';
   let drawnApp: string | null = null;
+  let drawnView: AppView | null = null;
   /**
    * The dot and DS unit the open app is drawn at: the layout's, or smaller when its sheet does not fit the
    * view (a sheet never scrolls or clips; it drops to the next whole-device-pixel scale, and as a last
@@ -299,7 +302,7 @@ export function mountUi(deps: UiDeps): InGameUi {
   let drawnFor: Game | null = null;
   /** What the last draw put on the page beside what stayed (a long list; Options, all of it), or null when the whole screen is new. */
   let newParts: readonly HTMLElement[] | null = null;
-  const build = (view: AppView, dot: number, u: number, entering: boolean) => {
+  const build = (view: AppView, dot: number, u: number, resized: boolean) => {
     const ctx: DrawContext = { text: (s, palette = 'ink', className, k = dot) => font().label(s, palette, k, className), flow: (s, lines, palette = 'ink', k = dot) => font().flow(s, palette, k, lines), measure: (s) => font().measure(s), paint: (g, s, palette, x, y) => font().draw(g, s, palette, x, y), tap: deps.tap, ...(deps.fieldTile ? { fieldTile: deps.fieldTile } : {}), art, registries: deps.game().registries, frame: deps.frame(), scale: dot, unit: u, modern: modern(), compact: layer.dataset.mode === 'compact', options, size: roomSize(), gender: deps.game().state.gender, sound: () => ({ tick: deps.game().state.tick, cryTicks: deps.game().sound.cryTicks() }) };
     const { kind, root } = drawApp(ctx, view);
     // A view that patches itself in place (the Pokédex list keeps its rows and scroll position).
@@ -317,7 +320,7 @@ export function mountUi(deps: UiDeps): InGameUi {
     root.setAttribute('aria-modal', 'true');
     root.tabIndex = -1;
     if (!root.hasAttribute('aria-label')) root.setAttribute('aria-label', root.querySelector('h2')?.textContent ?? ('title' in view ? view.title : view.app));
-    const shown = host.querySelector<HTMLElement>('[data-screen]');
+    const shown = screens.host.querySelector<HTMLElement>('[data-screen]');
     const how = JSON.stringify([view.app, kind, dot, u, ctx.size, ctx.modern, ctx.compact, layer.dataset.controls, ctx.frame, devicePixelRatio]);
     // Looked for while the rows are not there yet: none of them is a prompt.
     const prompt = promptIn(root);
@@ -326,29 +329,45 @@ export function mountUi(deps: UiDeps): InGameUi {
     drawnWith = how;
     drawnFor = deps.game();
     if (shown && newParts) {
-      shown.parentElement!.classList.remove('ui-enter');
       isolatePrompt(shown, prompt);
       return { kind, root: shown };
     }
     fillLongList(root);
     isolatePrompt(root, prompt);
-    const frame = el('div', `ui-frame ui-${kind}${entering && !isRegistered(view) ? ' ui-enter' : ''}`, root);
+    const frame = el('div', `ui-frame ui-${kind}`, root);
     frame.style.setProperty('--dot', `${dot}px`);
     frame.style.setProperty('--unit', `${u}px`);
     // The mart's menu is over the field; its buy screen, like the scenes, is a DS screen of its own.
-    if (kind === 'scene' || (kind === 'mart' && !(phone() && root.matches('.mart-screen')))) host.replaceChildren(frame);
+    const overField = kind === 'mart' && !(phone() && root.matches('.mart-screen'));
+    // Phones (portrait, or landscape with the side controls) show a DS screen full screen: an opaque backdrop in
+    // the colours of the screen's edges, no field around it.
+    const opaque = kind !== 'scene' && !overField && phone() && root.matches('.board, .ds-screen');
+    const full = kind !== 'window' && kind !== 'wheel' && !overField;
+    if (!screens.is(view.app, full)) {
+      // A new catch's Pokédex entry has a move of its own, from the battle and back (dex-registered.ts).
+      const cut = isRegistered(view) || isRegistered(drawnView) || (resized && view.app === screens.app);
+      screens.change(view.app, full, { ready: edges(root), dark: dark(), cut });
+    }
+    if (kind === 'scene' || overField) screens.host.replaceChildren(frame);
     else {
       const scrim = el('div', 'ui-scrim');
       scrim.addEventListener('click', () => deps.tap('back'));
-      // Phones (portrait, or landscape with the side controls) show a DS screen full screen: an opaque backdrop in
-      // the colours of the screen's edges, no field around it.
-      if (phone() && root.matches('.board, .ds-screen')) {
+      screens.host.replaceChildren(scrim, frame);
+      if (opaque) {
         scrim.classList.add('opaque');
         paintBackdrop(scrim, root);
       }
-      host.replaceChildren(scrim, frame);
     }
     return { kind, root };
+  };
+
+  /** The colours of a screen's edges, once its picture has loaded; null for a screen without one. `data-backdrop-bottom`: a screen whose bottom is another picture (a stacked pair's touch screen). */
+  const edges = ({ dataset: { backdrop, backdropBottom } }: HTMLElement) => (backdrop ? Promise.all([art.edgeColors(backdrop), art.edgeColors(backdropBottom ?? backdrop)]) : null);
+
+  /** The view is black already: a script has faded the field, and no screen lies over that. */
+  const dark = () => {
+    const fade = deps.game().world.fadeState();
+    return !drawnView && fade?.color === 'black' && fade.alpha >= 1;
   };
 
   /**
@@ -360,14 +379,13 @@ export function mountUi(deps: UiDeps): InGameUi {
    */
   const paintBackdrop = (scrim: HTMLElement, root: HTMLElement) => {
     const backdrop = root.dataset.backdrop;
-    // `data-backdrop-bottom`: a screen whose bottom is another picture (a stacked pair's touch screen).
-    const spec = backdrop ? `${backdrop}|${root.dataset.backdropBottom ?? backdrop}|${host.offsetWidth}x${host.offsetHeight}` : '';
+    const spec = backdrop ? `${backdrop}|${root.dataset.backdropBottom ?? backdrop}|${screens.host.offsetWidth}x${screens.host.offsetHeight}` : '';
     if (scrim.dataset.painted === spec) return;
     scrim.dataset.painted = spec;
     if (!backdrop) return;
-    void Promise.all([art.edgeColors(backdrop), art.edgeColors(root.dataset.backdropBottom ?? backdrop)]).then(([upper, { bottom }]) => {
+    void edges(root)!.then(([upper, { bottom }]) => {
       if (scrim.dataset.painted !== spec) return;
-      // Layout positions in the host (offsets ignore the entry animation's transform).
+      const host = screens.host;
       const y = (node: HTMLElement) => {
         let at = 0;
         for (let n: HTMLElement | null = node; n && n !== host; n = n.offsetParent as HTMLElement | null) at += n.offsetTop;
@@ -389,7 +407,8 @@ export function mountUi(deps: UiDeps): InGameUi {
     if (view?.app === 'pokedex') moveCry(view);
     if (key === drawn) return view?.app === 'summary' ? moveSummaryPicture(view) : undefined;
     const entering = view !== null && view.app !== drawnApp;
-    const oldRoot = host.querySelector<HTMLElement>('[data-screen]');
+    const resized = drawn === null;
+    const oldRoot = screens.host.querySelector<HTMLElement>('[data-screen]');
     const oldFocus = oldRoot?.contains(document.activeElement) ? focusKey(document.activeElement) : null;
     const oldCursor = focusKey(oldRoot ? focusTarget(oldRoot) : null);
     if (drawnApp) menuFocus.set(drawnApp, oldFocus);
@@ -402,9 +421,9 @@ export function mountUi(deps: UiDeps): InGameUi {
     drawnApp = view?.app ?? null;
     // The start menu's objective (drawn beside the menu, not focusable) is read out once as the menu opens.
     if (entering && view.app === 'start-menu' && view.objective) live.say(`${view.objective.title}: ${view.objective.text}`);
-    host.hidden = !view;
     if (!view) {
-      host.replaceChildren();
+      if (!screens.is(null, false)) screens.change(null, false, { cut: isRegistered(drawnView) });
+      drawnView = null;
       fitted = null;
       for (const e of [...background, hud, poketch.el]) e.inert = false;
       returnFocus?.focus({ preventScroll: true });
@@ -414,11 +433,13 @@ export function mountUi(deps: UiDeps): InGameUi {
     const rows = view.app === 'start-menu' ? view.entries.length : view.app === 'save' ? SAVE_ROWS : 0;
     const menu = rows ? startMenuScale(scale, rows, roomSize().height - menuMargins(), devicePixelRatio || 1) : null;
     fitted = { app: view.app, dot: menu?.dot ?? scale, unit };
-    let built = build(view, fitted.dot, fitted.unit, entering);
+    if (entering) screens.comesBack(view.app);
+    let built = build(view, fitted.dot, fitted.unit, resized);
+    drawnView = view;
     if (menu) built?.root.style.setProperty('--start-row', `${menu.row}px`);
     if (!built) {
-      const root = host.querySelector<HTMLElement>('[data-screen]')!;
-      const scrim = host.querySelector<HTMLElement>('.ui-scrim.opaque');
+      const root = screens.host.querySelector<HTMLElement>('[data-screen]')!;
+      const scrim = screens.host.querySelector<HTMLElement>('.ui-scrim.opaque');
       if (scrim) paintBackdrop(scrim, root);
       if (followCursor && oldCursor !== focusKey(focusTarget(root))) restoreMenuFocus(root, oldFocus, true);
       followCursor = false;
@@ -453,7 +474,7 @@ export function mountUi(deps: UiDeps): InGameUi {
         }
         if (ds) fitted.unit = next;
         else fitted.dot = next;
-        built = build(view, fitted.dot, fitted.unit, entering)!;
+        built = build(view, fitted.dot, fitted.unit, resized)!;
       }
     }
     const root = built.root;
@@ -476,17 +497,27 @@ export function mountUi(deps: UiDeps): InGameUi {
   let radarHinted = false;
   let radarFree = 0;
   let radarToast: Element | null = null;
+  /** The hints that go with the screen they speak of. */
+  let signToast: Element | null = null;
+  let watchToast: Element | null = null;
   let watchHinted = false;
+  const hint = (message: string) => {
+    api.toast(message, HINT_MS);
+    return toast.firstElementChild;
+  };
   const hints = (game: Game, view: AppView | null, frame: InputFrame) => {
     const back = view?.app === 'trainer-card' && view.side === 'back';
     if (back && !view.signing && !signHinted) {
       signHinted = true;
-      api.toast(S.game.signHint(controls.buttonName('y')), HINT_MS);
+      signToast = hint(S.game.signHint(controls.buttonName('y')));
     }
     // Signing has its own prompt there.
     if (view?.app === 'trainer-card' && view.signing && !signing) toast.replaceChildren();
     signing = view?.app === 'trainer-card' && !!view.signing;
-    if (!back) signHinted = false;
+    if (!back) {
+      signHinted = false;
+      signToast?.remove();
+    }
     const underground = !!game.world.undergroundView();
     // Only while the player can use it: not over the way down, a message, the menu or the digging. Cut short there, it comes back.
     radarFree = underground && !view && !scriptBusy(game) && !game.world.undergroundTransition() ? radarFree + 1 : 0;
@@ -496,8 +527,7 @@ export function mountUi(deps: UiDeps): InGameUi {
       radarHinted = pinged;
     } else if (radarFree >= RADAR_AFTER && !radarHinted) {
       radarHinted = true;
-      api.toast(S.game.radarHint(controls.buttonName('r')), HINT_MS);
-      radarToast = toast.firstElementChild;
+      radarToast = hint(S.game.radarHint(controls.buttonName('r')));
     }
     // In portrait it would lie over the radar's card: there it stands at the field's bottom (apps.css).
     toast.classList.toggle('for-radar', !!radarToast?.isConnected);
@@ -506,8 +536,9 @@ export function mountUi(deps: UiDeps): InGameUi {
     const y = controls.device === 'touch' ? null : controls.buttonName('y');
     if (poketch.shown && !watchHinted && y) {
       watchHinted = true;
-      api.toast(S.game.watchHint(y), HINT_MS);
+      watchToast = hint(S.game.watchHint(y));
     }
+    if (!poketch.shown) watchToast?.remove();
   };
 
   // A new player on the keyboard: the arrow keys, if the player stands still without them, then once the menu's key.
@@ -601,14 +632,15 @@ export function mountUi(deps: UiDeps): InGameUi {
       poketch.el.toggleAttribute('data-corner', !!corner);
       drawn = null;
       fitted = null;
+      screens.resized();
     },
     frame() {
       const game = deps.game();
       const view = game.app();
       const still = view ? settle(view) : null;
       draw(still?.view ?? null);
-      moveRegistered(host, view, deps.caughtAt);
-      letters.show(host, still?.printing ?? null);
+      moveRegistered(screens.host, view, deps.caughtAt);
+      letters.show(screens.host, still?.printing ?? null);
       announceFrame(announcer, game, deps.root.querySelector('.battle-card:not([hidden]) .bc-button.is-cursor')?.textContent?.trim() || null, performance.now());
       // Only a script makes the menus unavailable; walking does not (presses are queued), so the HUD doesn't flicker per step.
       const busy = scriptBusy(game);

@@ -19,6 +19,7 @@ import { romSlice } from '../rom.ts';
 import { finger } from './engine.ts';
 import { runReplay } from './replay.ts';
 import { seedRomImport } from './seed.ts';
+import { settle } from './settle.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 
 const ROM = process.env.OPENSINNOH_NDS_ROM;
@@ -62,8 +63,8 @@ const ticks = (n: number) => page.evaluate((t) => window.openSinnohGame!.advance
 
 /** The board is 256 DS px wide at a whole number of device pixels per DS pixel, lies inside the viewport, and has the ROM's frames and font. */
 async function board(name: string, heading = true, frames: boolean | 'none' = true) {
-  // The screen's slide-in (ui.css ui-in, 160 ms) ends first.
-  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => (a as CSSAnimation).animationName?.startsWith('ui-in')).map((a) => a.finished)));
+  // The screen's way in ends first.
+  await settle(page);
   const s = await page.evaluate(() => {
     const el = document.querySelector<HTMLElement>('.contest-board')!;
     const [r, room] = [el.getBoundingClientRect(), el.offsetParent!.getBoundingClientRect()];

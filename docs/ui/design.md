@@ -17,7 +17,7 @@ font. The layout reflows: it does not scale a 256×192 bitmap.
   each label an accessible name. Chrome-only strings (hints, aria labels) use the system font.
 - **Colour.** Paper `#f8f8f0`; slate frames and title bars; a pale blue band for the selected row; the
   red pixel arrow cursor from the DS menus; amber for pressed controls (the app's accent).
-- **Motion.** Windows enter in 4 stepped frames (160 ms, `steps(4)`): pixel-like, never smooth easing.
+- **Motion.** Windows over the field come and go in 4 stepped frames of 1/30 s, their dimming with them; a full screen comes and goes through black, 3 ticks each way (`ui/screen-change.ts`). Nothing waits for either.
   None with `prefers-reduced-motion`.
 - **Labels from the ROM.** `strings.ts` maps UI keys to Platinum message names
   (`StartMenu_Text_Bag`, `pl_msg_00000395_*` pockets, `pl_msg_00000457_*` Pokétch apps). The UI

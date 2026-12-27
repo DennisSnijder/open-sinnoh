@@ -407,6 +407,14 @@ test('the trainer card is signed by pad: Y signs, the d-pad and A draw, X is don
   await press(page, PAD.a); // Flip to the back, where the signature is.
   // Nothing on the card says Y signs: the hint does, in the pad's names.
   await expect(page.locator('.ui-toast')).toHaveText('Press Top button to sign');
+  // It goes with the card's back, long before its time, and is there again with it.
+  await press(page, PAD.b);
+  await expect(card).toHaveCount(0);
+  await expect(page.locator('.ui-toast')).toBeEmpty({ timeout: 1_000 });
+  await press(page, PAD.a);
+  await expect(card).toBeVisible();
+  await press(page, PAD.a);
+  await expect(page.locator('.ui-toast')).toHaveText('Press Top button to sign');
   await press(page, PAD.y);
   await expect(card.locator('.signature-pad')).toBeVisible();
 

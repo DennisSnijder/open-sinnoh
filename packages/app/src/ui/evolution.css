@@ -4,7 +4,6 @@
  * elsewhere full screen over black (no field around it).
  */
 .ui-frame.ui-scene { inset: 0; filter: none; }
-.ui-scene.ui-enter { animation: none; }
 .ds-scene.ui-screen {
   position: absolute; inset: 0; box-sizing: border-box; display: grid; place-items: center;
   padding: var(--room-top, 0px) var(--room-right, 0px) var(--room-bottom, 0px) var(--room-left, 0px);

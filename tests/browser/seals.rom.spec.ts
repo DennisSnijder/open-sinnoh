@@ -18,6 +18,7 @@ import { runReplay } from './replay.ts';
 import { seedRomImport } from './seed.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 import { screenProblems } from './fit.ts';
+import { settle } from './settle.ts';
 
 const ROM = process.env.OPENSINNOH_NDS_ROM;
 const SHOTS = 'test-artifacts/seals';
@@ -63,7 +64,7 @@ const ticks = (n: number) => page.evaluate((t) => window.openSinnohGame!.advance
 /** The board is a whole number of device pixels per DS pixel, inside the viewport, with the ROM font in its windows. */
 async function board(name: string, phase: CapsuleEditorView['screen'], font = '.msg-box') {
   await page.waitForSelector(`.capsule-board[data-phase="${phase}"]`, { timeout: 20_000 });
-  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => (a as CSSAnimation).animationName?.startsWith('ui-in')).map((a) => a.finished)));
+  await settle(page);
   const s = await page.evaluate(() => {
     const r = document.querySelector('.capsule-board')!.getBoundingClientRect();
     return { x: r.x, y: r.y, w: r.width, h: r.height, vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio };
