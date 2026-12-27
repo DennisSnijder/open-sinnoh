@@ -832,8 +832,15 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A clear rear plane** (the Distortion World, Spear Pillar's and the League's weathers) keeps the field's pixels as the
   DS blends them: a see-through part over nothing keeps its own colour and alpha over the backdrop, instead of the black
   the buffer was cleared to.
-- **Reduce flashing** caps white overlays at 25 % and eases them; black fades are untouched. It follows
-  reduced motion until chosen.
+- **Reduce flashing** caps white and saturated red overlays at 25 % and eases them. A single fade to black is untouched;
+  in a battle, from the third turn between light and dark within a second of each other, any colour is held at the cap (WCAG's
+  limit is three flashes a second). It follows reduced motion until chosen.
+- **A shader patch must find its text.** three's shaders are changed by replacing lines of theirs, and `replace` leaves the
+  shader as it was when an update renames one. `patch()` throws instead, and one test runs every patch we have.
+- **An effect that comes and goes keeps one material** (footprints, cast shadows): three drops a program with its last
+  material, and the next footprint would compile it again in the middle of a step.
+- **Textures drawn once are drawn again after a lost context** (the lamplight on the ground). What is drawn each frame needs
+  nothing.
 - **Reduce motion** (Options › Device: SYSTEM, ON) asks for what the system's setting does where the system has none or
   the player wants it only here. There is no OFF: a system that asks for less motion is always heard. Code asks
   `reducedMotion()` (render `motion.ts`), the style sheets `:root[data-motion="reduce"]` beside the media query; never
@@ -896,6 +903,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   to half a second while the audio service starts, so the service is started while the game loads (`warmAudioService`):
   a phone-speed start is 0.2 s shorter. Opening the device after the title's first frame instead would freeze the title's
   fade for as long.
+- **The game does not need its sound to start.** Without Web Audio or an AudioWorklet it plays in silence and says so once. A
+  synth that did not load is asked for again at the next key or tap; meanwhile nothing is queued, and the song
+  that should be playing starts when it is there.
+- **Commands wait per handle,** not in one line: an effect does not wait for a song that still loads. What
+  concerns the whole output (volume, stop all) waits for all that came before it. A sequence the synth cannot play
+  stops only its own handle, and is reported; the importer still fails on it.
 
 ## Battles
 
@@ -1318,6 +1331,19 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   neither. The items that only wireless uses (Pal Pad, Vs. Recorder) are refused in the Bag instead of opening nothing.
 - **The battle party's SUMMARY and CHECK MOVES** open the ordinary summary, read-only, where the DS has a lower-screen
   version of its own: one summary to keep, and it says more. The DS's order of checks decides what SHIFT refuses.
+- **What a screen reader hears is the game's own words,** and no more than the picture tells: HP and conditions once a turn, as
+  the first prompt opens, a foe's HP to the nearest 5 % its bar shows. They stay beside the canvas to read again.
+  The objective is said when it changes, not at every opening of the menu.
+- **Menus are lists of buttons, not `role="menu"`:** that role promises arrow keys the reader handles itself, and takes
+  away the reader's own ways through buttons.
+- **YES/NO boxes take a tap** as scripted menus do (`hitYesNo`, contracts); a tap beside the box does nothing.
+- **Tab is fast-forward until the player goes to a button:** Shift+Tab goes there from the field, and from then on Tab moves the
+  focus, until a direction key or a click gives the keys back. Over an open menu Ctrl and +/- zoom the page, not the field.
+- **A hidden page releases everything held:** its key-up and finger-up go to whatever is in front.
+- **A short phone's start menu shrinks before it scrolls,** and the objective goes when even the smaller step leaves it no
+  room: the rows are what the menu is for.
+- **A picture that did not load leaves the cache,** so the next screen that shows it asks again; the player is told once a
+  visit.
 
 ## OpenSinnoh UI and brand
 
