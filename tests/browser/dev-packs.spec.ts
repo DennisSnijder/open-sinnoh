@@ -96,7 +96,7 @@ test('an edit that names a text that is not there is refused with the reason; me
   writeFileSync(ir, good.replace('text(demo-mod:Text_KeeperNotYet)', 'text(demo-mod:Text_KeeperNotYte)'));
   await page.evaluate(() => window.openSinnohApp!.packsChanged('demo-mod'));
   await expect(page.locator('.ui-notice')).toHaveText(/demo-mod was not reloaded: label demo-mod:Town_Keeper\S* #\d+ message: unknown texts demo-mod:Text_KeeperNotYte\. The game goes on as it was\./);
-  await expect(page.locator('.ui-toast')).toHaveCount(0);
+  await expect(page.locator('.ui-toast', { hasText: 'Reloaded' })).toHaveCount(0);
 
   // The keeper still says his line: the game kept the script it had.
   await page.keyboard.press('z', { delay: 100 });
@@ -106,6 +106,6 @@ test('an edit that names a text that is not there is refused with the reason; me
 
   writeFileSync(ir, good);
   await page.evaluate(() => window.openSinnohApp!.packsChanged('demo-mod'));
-  await expect(page.locator('.ui-toast')).toHaveText('Reloaded demo-mod');
+  await expect(page.locator('.ui-toast', { hasText: 'Reloaded demo-mod' })).toBeVisible();
   expect(errors).toEqual([]);
 });

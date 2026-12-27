@@ -254,44 +254,39 @@ test('no page fullscreen (iPhone Safari) or installed as an app: no fullscreen b
   }
 });
 
-for (const closed of [true, false]) {
-  test(`the save database ${closed ? 'is closed when the page goes away' : 'stays open while the page lives (control)'}`, async ({ page }) => {
-    await play(page);
-    await saveGame(page);
-    if (closed) await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false })));
-    // A newer database version cannot be opened while the page holds a connection: the request is blocked.
-    const blocked = await page.evaluate(
-      () =>
-        new Promise<boolean>((resolve) => {
-          const req = indexedDB.open('lantern-nds-saves', 2);
-          req.onblocked = () => resolve(true);
-          req.onsuccess = () => {
-            req.result.close();
-            resolve(false);
-          };
-          req.onerror = () => resolve(false);
-        }),
-    );
-    expect(blocked).toBe(!closed);
+/**
+ * Whether the page closes its connection to the save database at `event`. A second connection cannot tell: the game's own
+ * steps aside for one that asks (storage.ts), open or not.
+ */
+async function closesSaves(page: Page, event: { persisted: boolean } | null): Promise<boolean> {
+  await page.addInitScript(() => {
+    const closed: string[] = ((window as unknown as { __closed: string[] }).__closed = []);
+    const close = IDBDatabase.prototype.close;
+    IDBDatabase.prototype.close = function () {
+      closed.push(this.name);
+      close.call(this);
+    };
   });
-}
-
-test('the page back from the back/forward cache keeps its save connection (pagehide persisted)', async ({ page }) => {
   await play(page);
   await saveGame(page);
-  await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
-  const blocked = await page.evaluate(
-    () =>
-      new Promise<boolean>((resolve) => {
-        const req = indexedDB.open('lantern-nds-saves', 2);
-        req.onblocked = () => resolve(true);
-        req.onsuccess = () => {
-          req.result.close();
-          resolve(false);
-        };
-      }),
-  );
-  expect(blocked).toBe(true);
+  return page.evaluate((event) => {
+    const closed = (window as unknown as { __closed: string[] }).__closed;
+    closed.length = 0;
+    if (event) dispatchEvent(new PageTransitionEvent('pagehide', event));
+    return closed.includes('lantern-nds-saves');
+  }, event);
+}
+
+test('the save database is closed when the page goes away', async ({ page }) => {
+  expect(await closesSaves(page, { persisted: false })).toBe(true);
+});
+
+test('the save database stays open while the page lives (control)', async ({ page }) => {
+  expect(await closesSaves(page, null)).toBe(false);
+});
+
+test('the page back from the back/forward cache keeps its save connection (pagehide persisted)', async ({ page }) => {
+  expect(await closesSaves(page, { persisted: true })).toBe(false);
 });
 
 /** The viewport meta's contents as they change (touch.ts zooms a zoomed game back out with a moment of maximum-scale=1). */

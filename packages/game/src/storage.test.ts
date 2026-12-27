@@ -88,6 +88,20 @@ describe('save storage', () => {
     expect(late.close).toHaveBeenCalled();
   });
 
+  it('saves again after it stepped aside for one that asked and changed nothing', async () => {
+    const name = 'opensinnoh-test-back';
+    const store = new IndexedDbSaveStore(name);
+    await store.put('main', save);
+    await new Promise<void>((resolve) => {
+      const req = indexedDB.open(name, 2);
+      // The upgrade is given up: the database stays as it was.
+      req.onupgradeneeded = () => req.transaction!.abort();
+      req.onerror = (e) => (e.preventDefault(), resolve());
+    });
+    await store.put('second', save);
+    expect((await store.list()).map((s) => s.slot)).toEqual(['main', 'second']);
+  });
+
   it('a browser that gives no access says so by name, at once or by an error; one with no room is still the full disk', async () => {
     const refusing = (error: DOMException, throws: boolean) =>
       new IndexedDbSaveStore('x', {
