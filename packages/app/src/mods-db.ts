@@ -7,8 +7,7 @@
  * A mod is written and removed in one transaction over both stores, so a half-installed mod is never listed.
  */
 import type { PackData } from '@opensinnoh/core';
-import { committed, done, mimeOf, whole } from './store.ts';
-import { S } from './strings/index.ts';
+import { committed, done, mimeOf, openDatabase, whole } from './store.ts';
 
 const DB_NAME = 'lantern-nds-mods';
 const DB_VERSION = 1;
@@ -23,21 +22,11 @@ export interface InstalledMod {
 
 type Stored = Uint8Array<ArrayBuffer> | Blob;
 
-export function openModsDb(): Promise<IDBDatabase> {
-  const req = indexedDB.open(DB_NAME, DB_VERSION);
-  req.onupgradeneeded = () => {
-    req.result.createObjectStore('mods', { keyPath: 'id' });
-    req.result.createObjectStore('files');
-  };
-  return new Promise((resolve, reject) => {
-    req.onsuccess = () => {
-      req.result.onversionchange = () => req.result.close();
-      resolve(req.result);
-    };
-    req.onerror = () => reject(req.error ?? new Error('IndexedDB open failed'));
-    req.onblocked = () => reject(new Error(S.storage.blocked));
+export const openModsDb = (): Promise<IDBDatabase> =>
+  openDatabase(DB_NAME, DB_VERSION, (db) => {
+    db.createObjectStore('mods', { keyPath: 'id' });
+    db.createObjectStore('files');
   });
-}
 
 /** The keys of one mod's files: `<id>/` and everything after it. */
 const filesOf = (id: string) => IDBKeyRange.bound(`${id}/`, `${id}/￿`);

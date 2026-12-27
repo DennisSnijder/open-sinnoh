@@ -16,7 +16,7 @@ import { moveMod, toggleMod, type PackSource } from './pack-source.ts';
 import { requestPersistence, storageLine, storageStatus, type StorageStatus } from './platform.ts';
 import { agreeToLoss, packNames, type CopyInfo, type SaveCopy } from './save-copy.ts';
 import { saveImportMessage, whereUsed } from './save-errors.ts';
-import { readSave } from './saved-game.ts';
+import { downloadSave, readSave } from './saved-game.ts';
 import type { Session } from './boot.ts';
 import { storageRefused } from './store.ts';
 import { language, S } from './strings/index.ts';
@@ -108,12 +108,6 @@ async function addonProblem(source: Pick<PackSource, 'load' | 'mods'>, on: reado
     throw e;
   }
   return broken.length ? S.mods.brokenRefs(mod.name, broken.slice(0, 3).join('; ')) : null;
-}
-
-function download(name: string, text: string, type: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  Object.assign(document.createElement('a'), { href: url, download: name }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function createDataActions(host: DataHost): { actions: DataActions; refresh(): Promise<void>; refreshCopies(): Promise<void> } {
@@ -249,7 +243,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
       // At the title nothing is played: what CONTINUE goes on from, a place never saved too.
       const json = host.atTitle() ? await copy.latest() : await saves.get(saveSlot);
       if (json === undefined) throw new Error(S.game.saveFirst);
-      download(`opensinnoh-${source.scope === null ? '' : `${source.scope}-`}save-${new Date().toISOString().slice(0, 10)}.json`, json, 'application/json');
+      downloadSave(json, source.scope);
       return S.game.exported;
     },
     async importSave(ask, review, askLoss) {

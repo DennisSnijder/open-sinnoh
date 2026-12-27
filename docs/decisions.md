@@ -412,6 +412,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A dropped database connection is opened again once** (`store.ts` `connect`): a phone can close the connection of a
   page that was long in the background, and the next map load then crashed. The operation runs again on a new connection,
   so only repeatable ones go through it; a second failure is the error. The imports and the installed mods use it.
+- **An import that was killed halfway** (a tab closed, a phone) leaves files without a meta row. They go at the next start
+  and before the space check of the next import, which would count them as used; never while an import runs, which looks
+  the same (a Web Lock held while one writes; a browser without locks cleans up nothing).
+- **A browser that blocks its storage** (or a tab that holds an old version of it) gets a plain screen with what to try and
+  Reload, not a file picker that cannot work. An error nobody foresaw while a file is taken is always shown.
+- **The ROM page exports the save** whenever there is one: after an update or a cleared import no game is there to do it.
 - **One tab plays at a time** (`one-tab.ts`): two on one save overwrite each other's, and an import in one takes the other's
   files away. The page holds a Web Lock while it lives, which the browser frees when it closes, reloads or crashes.
   Another tab or window shows a plain screen with Play here, which takes the lock whatever the first is doing; the first

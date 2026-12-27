@@ -129,6 +129,9 @@ export const DE: Strings = {
     backToGameWhy: 'Dein Spiel ist noch da. Du musst dein ROM nicht noch einmal hinzufügen.',
     partMissing: (detail) => `Ein Teil des importierten Spiels fehlt (${detail}).`,
     couldNotStart: 'OpenSinnoh konnte nicht starten',
+    reimportAsked: 'Importiere dein ROM noch einmal.',
+    exportSave: 'Spielstand exportieren',
+    exportFailed: 'Dein Spielstand konnte nicht exportiert werden.',
     padNote: 'Das Dateifenster gehört zu deinem System und braucht vielleicht Maus, Tastatur oder Touchscreen. Danach geht alles mit dem Controller.',
     padRefused: 'Dein Controller kann das Dateifenster hier nicht öffnen.',
     padRefusedText: 'Dieser Browser öffnet es nur mit Tastendruck, Klick oder Tippen. Drück Enter oder die Leertaste, klick auf das Feld oder zieh dein ROM irgendwo auf diese Seite. Danach geht alles mit dem Controller.',
@@ -172,6 +175,9 @@ export const DE: Strings = {
 
   storage: {
     blocked: 'OpenSinnoh ist in einem anderen Tab offen und blockiert eine Aktualisierung des Speichers. Schließe die anderen Tabs und lade neu.',
+    unavailable: 'Dein Browser sperrt seinen Speicher',
+    unavailableText: 'OpenSinnoh bewahrt dein Spiel und deinen Spielstand in diesem Browser auf, und der Browser lässt es gerade nicht heran. OpenSinnoh hat nichts gelöscht.',
+    unavailableTry: 'Lade zuerst neu. Hilft das nicht, schließe die anderen Tabs und starte den Browser neu, verlasse das private Fenster, erlaube Cookies und Websitedaten für diese Seite oder schaffe etwas Platz auf deinem Gerät.',
     saveFull: 'Der Speicher deines Browsers ist voll, deshalb wurde dieser Spielstand nicht geschrieben. Dein vorheriger Spielstand bleibt erhalten. Schaffe etwas Platz auf deinem Gerät und speichere dann noch einmal.',
     saveFailed: (message) => `Dieser Spielstand konnte nicht geschrieben werden (${message}). Dein vorheriger Spielstand bleibt erhalten. Versuche es gleich noch einmal.`,
     importFull: 'Dein Browser hat keinen Speicherplatz mehr, deshalb wurde diese Datei nicht importiert. Es wurde nichts geändert. Schaffe Platz auf deinem Gerät und versuche es dann noch einmal.',

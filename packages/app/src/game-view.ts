@@ -49,7 +49,7 @@ import { CardStrings } from './battle/strings.ts';
 import { mountBattle, type BattleSceneInfo } from './battle/index.ts';
 import { createDevice, OPENSINNOH_OPTIONS } from './ui/options.ts';
 import { savedOptions } from './ui/options-store.ts';
-import { otherAdventure, readPoint, readSave, SAVES_DB, SUSPEND_SLOT } from './saved-game.ts';
+import { otherAdventure, readPoint, readSave, SAVE_SLOT, SAVES_DB, SUSPEND_SLOT } from './saved-game.ts';
 import { createSuspend, suspendOn } from './suspend.ts';
 import { showTitle, type ContinueInfo } from './title/index.ts';
 import { hasBriefcase, StarterScene } from './starter/index.ts';
@@ -95,9 +95,6 @@ export interface GameOptions {
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-/** The save slot the start menu's SAVE writes (this game's: game-scope.ts). */
-const SAVE_SLOT = 'main';
-/** Its own database: the app's `lantern-nds` database holds the imported packs. */
 /** The longest the loop holds the game for the battle's art before it stops with an error. */
 const HOLD_LIMIT_MS = 5000;
 /** How long the game waits for a lost WebGL context to come back (a browser that restores it does so in a second or two). */

@@ -14,7 +14,7 @@ import { importProgress, type ImportStep } from './import-progress.ts';
 import { jsonBytes } from './json-bytes.ts';
 import { verifyRom, wholeImage, type RomCheck } from './rom-check.ts';
 import { S, setLanguage, type Language } from './strings/index.ts';
-import { checkImport, deleteImport, importKey, openDb, PACK_DATA_PATH, putFiles, putMeta, StorageAbortedError, storageWriteFailed, type ImportMeta } from './store.ts';
+import { checkImport, deleteImport, importKey, openDb, PACK_DATA_PATH, putFiles, putMeta, StorageAbortedError, storageUnavailable, storageWriteFailed, type ImportMeta } from './store.ts';
 
 /**
  * `addon`: the file was given as the HeartGold ROM for Johto (anything else is refused then); `language`: the
@@ -137,6 +137,7 @@ self.onmessage = async (e: MessageEvent<ImportRequest>) => {
     // The file was picked but is not there to read any more (moved, or its drive went away).
     if (name === 'NotReadableError' || name === 'NotFoundError') return post({ type: 'error', message: S.rom.unreadable, details: message });
     const reported = { type: 'error', heading: S.rom.importStopped, details: message, thrown: stack ?? '', ...(sha1 ? { sha1 } : {}) } as const;
+    if (storageUnavailable(err)) return post({ ...reported, heading: S.storage.unavailable, message: `${S.storage.unavailableText} ${S.storage.unavailableTry}` });
     // Still reported: the cause (the page suspended, or a full device) is not known for sure.
     if (err instanceof StorageAbortedError) return post({ ...reported, message: S.rom.storageAborted });
     if (storageWriteFailed(err)) return post({ ...reported, message: S.rom.storageWriteFailed });

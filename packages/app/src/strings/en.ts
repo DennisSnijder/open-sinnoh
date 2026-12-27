@@ -104,6 +104,10 @@ export const EN = {
     backToGameWhy: 'Your game is still here. You do not have to add your ROM again.',
     partMissing: (detail: string) => `Part of the imported game is missing (${detail}).`,
     couldNotStart: 'OpenSinnoh could not start',
+    /** The page was opened to import the ROM again, and the game is still there (Back to the game is beside it). */
+    reimportAsked: 'Import your ROM again.',
+    exportSave: 'Export save',
+    exportFailed: 'Your save could not be exported.',
     padNote: "The file dialog is your system's, so it can need a mouse, keyboard or touch screen. Your controller works for everything after it.",
     padRefused: 'Your controller cannot open the file dialog here.',
     padRefusedText: 'This browser opens it only for a key press, click or tap. Press Enter or Space, click the box, or drop your ROM anywhere on this page. Your controller works for everything after it.',
@@ -152,6 +156,10 @@ export const EN = {
   storage: {
     /** Another tab holds an older version of the browser's database open. */
     blocked: 'OpenSinnoh is open in another tab and blocks a storage update. Close the other tabs and reload.',
+    /** The browser gives no access to its storage at all: the title, what it means, what can help. */
+    unavailable: 'Your browser blocks its storage',
+    unavailableText: 'OpenSinnoh keeps your game and your save in this browser, and the browser does not let it in right now. OpenSinnoh has not deleted anything.',
+    unavailableTry: 'Reload first. If this stays, close the other tabs and restart your browser, leave the private window, allow cookies and site data for this page, or free some space on your device.',
     saveFull: 'Your browser is out of storage space, so this save was not written. Your previous save is kept. Free some space on your device, then save again.',
     saveFailed: (message: string) => `This save could not be written (${message}). Your previous save is kept. Try again in a moment.`,
     importFull: 'Your browser is out of storage space, so this file was not imported. Nothing was changed. Free some space on your device, then try again.',

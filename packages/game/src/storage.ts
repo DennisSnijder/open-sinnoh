@@ -20,6 +20,20 @@ export class SaveStorageFullError extends Error {
   }
 }
 
+/**
+ * The browser gives no access to the save database (blocked site data, a broken profile, `blocked`: another tab is in the
+ * way). `name` is the app's (its store.ts), which looks for it in whatever stopped a start.
+ */
+export class SaveStorageUnavailableError extends Error {
+  override readonly name = 'StorageUnavailableError';
+  constructor(
+    cause: unknown,
+    readonly blocked = false,
+  ) {
+    super((cause as Error).message, { cause });
+  }
+}
+
 /** A transaction the browser aborted with no failed request to blame (Safari does this on a full device). */
 class TransactionAbortedError extends Error {
   constructor() {
@@ -29,6 +43,7 @@ class TransactionAbortedError extends Error {
 
 /** The device has no room: a QuotaExceededError, or Safari's abort without one (a bare abort, or an AbortError). */
 function deviceRefused(e: unknown): boolean {
+  if (e instanceof SaveStorageUnavailableError) return deviceRefused(e.cause);
   return e instanceof TransactionAbortedError || (e instanceof DOMException && (e.name === 'QuotaExceededError' || e.name === 'AbortError'));
 }
 
@@ -44,15 +59,31 @@ export class IndexedDbSaveStore {
 
   private open(): Promise<IDBDatabase> {
     return (this.db ??= new Promise((resolve, reject) => {
-      const req = this.factory.open(this.name, 1);
+      let gaveUp = false;
+      const unavailable = (cause: unknown, blocked = false) => {
+        gaveUp = true;
+        reject(new SaveStorageUnavailableError(cause, blocked));
+      };
+      let req: IDBOpenDBRequest;
+      try {
+        req = this.factory.open(this.name, 1);
+      } catch (e) {
+        // Blocked site data: some browsers throw at once.
+        return unavailable(e);
+      }
       req.onupgradeneeded = () => req.result.createObjectStore(STORE);
       req.onsuccess = () => {
+        // The other tab let go after all: nobody waits for this one any more.
+        if (gaveUp) return req.result.close();
         this.handle = req.result;
         // The browser ended the connection (its database process died, the site's data was cleared): the next call opens a new one.
         this.handle.onclose = () => this.close();
+        // A newer version of the app, or a removal of the database, asks this connection to step aside.
+        this.handle.onversionchange = () => this.close();
         resolve(this.handle);
       };
-      req.onerror = () => reject(req.error ?? new Error('IndexedDB open failed'));
+      req.onerror = () => unavailable(req.error ?? new Error('IndexedDB open failed'));
+      req.onblocked = () => unavailable(new Error('another tab holds the save database'), true);
     }));
   }
 
