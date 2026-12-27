@@ -50,6 +50,17 @@ describe("HeartGold's own ops", () => {
     expect(none.state.vars['fixture:VAR_SCENE' as Id] ?? 0).toBe(0);
   });
 
+  it("daycare_sanitize_mon takes a Pokémon in any form: only Giratina, Rotom and Shaymin change back", () => {
+    const { registries } = loadFixture();
+    const d = run(['daycare_sanitize_mon 0, var(fixture:VAR_SCENE)'], (s) => {
+      s.party = [{ ...testMon(registries, 'fixture:SPECIES_MOSSLET', 5), form: 2 }];
+      s.vars['fixture:VAR_SCENE' as Id] = 7;
+    });
+    d.until(() => !d.vm.running(), 5);
+    expect(d.state.vars['fixture:VAR_SCENE' as Id] ?? 0).toBe(0);
+    expect(d.state.party[0]!.form).toBe(2);
+  });
+
   it('gender_msg_box shows the male or the female message', () => {
     const male = run(['gender_msg_box text(fixture:Text_HelperAgain), text(fixture:Text_RoomIntro)', 'wait_button']);
     male.readMessage('Go on, the guide is east of here.');

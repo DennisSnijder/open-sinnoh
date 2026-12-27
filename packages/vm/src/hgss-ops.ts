@@ -6,7 +6,7 @@
 import { baseNs, dexOf, giveItem, levelledWild, markCaught, newGameRecord, pokeBallOf } from '@opensinnoh/contracts';
 import { plainMarkup } from '@opensinnoh/text';
 import { createEgg, createRandomPokemon, jsonEqual, PARTY_SIZE, setMoveSlot, type Id, type Mail } from '@opensinnoh/core';
-import { bySource, cardStars, createTradeMon, giveOrTakeSeal, isMail, npcTrade, scoreCatch, sealsOwned } from '@opensinnoh/services';
+import { bySource, cardStars, createTradeMon, giveOrTakeSeal, isMail, npcTrade, revertForm, scoreCatch, sealsOwned } from '@opensinnoh/services';
 import movementActions from './data/hgss-movements.json' with { type: 'json' };
 import { floorEntry, showFloorWindow } from './m1b-ops.ts';
 import { battleOutcome, scriptBattle } from './m2a-ops.ts';
@@ -115,7 +115,7 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
         if (!giveItem(r.state, r.registries, m.heldItem, 1)) return result(0xff);
         m.heldItem = null;
       }
-      if (m.form > 0) throw new Error(`daycare_sanitize_mon: ${m.species} form ${m.form}: the form reverts are not read yet`);
+      revertForm(r.registries, m);
       return result(0);
     },
     // scrcmd_daycare.c ScrCmd_GetTailDaycareMonSpeciesAndNick (Save_Daycare_BufferTailMonNick): the last Pokémon stored,
