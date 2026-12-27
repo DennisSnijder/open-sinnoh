@@ -30,6 +30,7 @@ import {
   type Battle,
   type BattleChoice,
   type BattleLogEntry,
+  type BattleOutcome,
   type BattleResult,
   type BattleSetup,
   type CreateApp,
@@ -216,6 +217,9 @@ const BLACK_OUT_FADE = 8;
 /** FieldTask_BlackOutFromBattle: Sound_FadeOutBGM(0, 20). */
 const BLACK_OUT_BGM_FADE = 20;
 
+/** Decomp: after a win, a catch or a flight, the Pokémon that levelled may evolve before the field returns. */
+const evolves = (outcome: BattleOutcome): boolean => outcome === 'won' || outcome === 'caught' || outcome === 'fled';
+
 export interface Game {
   readonly registries: Registries;
   readonly labels: Labels;
@@ -266,6 +270,12 @@ export interface Game {
   mapPopup(): MapPopupView | null;
   /** The blackout screen (0.19.0), or null. */
   blackOutScreen(): BlackOutView | null;
+  /**
+   * What stands between a battle and the field, from the first tick of the battle's exit until it is on the screen (the
+   * evolution: until its scene is over): the screen stays black for it. Null when the field comes back, and for the
+   * Battle Frontier's battles, whose own scene goes on.
+   */
+  afterBattle(): 'evolution' | 'blackout' | null;
   /** What the Pokétch shows, or null while it does not run (not enabled, no app, hidden) or the game has none. */
   poketch(): PoketchView | null;
   /** One 30 Hz tick: input → triggers → vm.step → world.step. */
@@ -869,6 +879,16 @@ export function createGame(options: GameOptions): Game {
     }
     return false;
   };
+  const afterBattle = (): 'evolution' | 'blackout' | null => {
+    if (blackOut?.phase === 'pending') return 'blackout';
+    if (app?.evolution) return 'evolution';
+    const result = battle?.run?.ending();
+    if (!result || battle!.setup.frontier) return null;
+    const { kind } = battle!.setup;
+    if (result.outcome === 'lost' || result.outcome === 'draw') return kind === 'tutorial' || kind === 'first' ? null : 'blackout';
+    const trigger = levelEvolutionTrigger(registries, state, clock(), device.options().tradeEvolution === 0);
+    return options.createApp && evolves(result.outcome) && result.levelled.some((slot) => evolutionTarget(dexOf(registries), result.party[slot]!, trigger)) ? 'evolution' : null;
+  };
   /**
    * The start menu (decomp FieldSystem_ShowStartMenu, FieldInput): X or Start, or a script's request once
    * it has ended, opens it when the field is idle; a press during a step waits for the step's end. Returns
@@ -1046,8 +1066,7 @@ export function createGame(options: GameOptions): Game {
       if (b.redHp.flag & 1) sound.stopSeBySource(SEQ_SE_DP_HINSI);
       battle = null;
       fieldReplaced = true;
-      // Decomp: after a win, a catch or a flight, the Pokémon that levelled may evolve before the field returns.
-      evolving = result.outcome === 'won' || result.outcome === 'caught' || result.outcome === 'fled' ? [...result.levelled] : [];
+      evolving = evolves(result.outcome) ? [...result.levelled] : [];
       // Back on the field (FieldBGM_PlayEffectiveForMapHeader): the paused field BGM fades back in.
       if (!nextEvolution()) sound.playEffectiveForZone(state.player.zone);
     }
@@ -1219,6 +1238,7 @@ export function createGame(options: GameOptions): Game {
     },
     mapPopup: () => popup.view(),
     blackOutScreen: () => blackOutView(),
+    afterBattle,
     poketch: () => poketchModel()?.view() ?? null,
     step(raw) {
       appView = null;

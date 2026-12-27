@@ -24,7 +24,7 @@ import './battle.css';
  * composition, so the healthboxes stay in view while a choice is open. Portrait: the card fills the deck under the
  * stage (stage.ts). Either way it covers the textbox and carries its prompt.
  */
-/** Ticks the field takes to come back out of black after a battle that filled the view. */
+/** Ticks the field takes to come back out of black after a battle that filled the view, or an evolution in its window. */
 const RETURN_TICKS = 8;
 
 /** The light where and when the player stands. */
@@ -142,8 +142,10 @@ export function mountBattle(deps: {
     deps.root.style.setProperty('--window-bottom', bottom);
   };
 
-  /** After a battle that filled the view: the tick the field came back, which fades in from black. */
+  /** After a battle that left black: the tick the field came back, which fades in from it. */
   let ended: number | null = null;
+  /** What the battle on screen, or just over, leads to (`Game.afterBattle`). */
+  let next: ReturnType<Game['afterBattle']> = null;
   const view = (): BattleView | null => deps.game().battle?.view() ?? null;
   /** The battle whose art `scene.preload` is loading. */
   let preloaded: BattleSetup | null = null;
@@ -207,15 +209,24 @@ export function mountBattle(deps: {
       }
       // The card is placed first: it fits its text to its box.
       placeCard();
-      placeSheets(v !== null);
+      const after = game.afterBattle();
+      // The evolution scene and its move screens lie on the battle's window too.
+      placeSheets(v !== null || after === 'evolution');
       card.update(v, maxDot(), layout?.mode === 'portrait');
       placeHand(v);
       if (!v) {
-        // An evolution follows the battle: black waits under its scene, and the field fades in after it.
-        if (shown && !scene.windowed && game.app()?.app === 'evolution') return scene.blackout(1);
-        if (shown && !scene.windowed && ended === null) ended = game.state.tick;
+        if (!shown) return;
+        const window = scene.windowed && next !== 'blackout';
+        // Black waits for what follows: under an evolution's scene, until the blackout's screen stands.
+        if (after) {
+          next = after;
+          ended = null;
+          return scene.black(1, scene.windowed && after === 'evolution', false);
+        }
+        // Then the field fades in from it. A window that led to the field has faded out by itself.
+        if (!game.blackOutScreen() && (!window || next === 'evolution')) ended ??= game.state.tick;
         const left = ended === null ? 0 : RETURN_TICKS - (game.state.tick - ended);
-        if (left > 0) scene.blackout(left / RETURN_TICKS);
+        if (left > 0) scene.black(left / RETURN_TICKS, window);
         else {
           ended = null;
           show(false);
@@ -223,9 +234,10 @@ export function mountBattle(deps: {
         return;
       }
       ended = null;
+      next = after;
       show(true);
       preload(v);
-      scene.draw(v, deps.field);
+      scene.draw(v, deps.field, next);
     },
     layout(next) {
       layout = next;

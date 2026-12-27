@@ -927,6 +927,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   answer once per card shown.
 - **Layout:** a framed window over the dimmed field on big landscape views, full screen on phones; scene
   and card composed at the largest whole-pixel scale.
+- **A battle in its window fades to what comes next** (`Game.afterBattle`): it dissolves only into the field. Before an
+  evolution the window alone goes black, and the scene opens in that window; before a blackout the whole view does. On the
+  DS the screen stays black there.
 - **Past the DS's screen a battle's pictures go on by a few rules** (`battle/wide.ts`), not one per move; the DS-sized middle
   and the window stay as on the DS. Rows go on to and fro (the sky above, the ground beside and under the textbox), columns
   repeat or go on mirrored, rays go on in the colour each has at the picture's edge, a veil (sand, haze) repeats on every

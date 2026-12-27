@@ -136,6 +136,25 @@ describe('wild battle (fixture pack)', () => {
     expect(failed).toBe(true);
   });
 
+  it('tells its result from the first tick of the exit\'s fade, and is over once the fade has played', () => {
+    const b = battle([mon('SPECIES_MOSSLET', 60)], { species: 'SPECIES_SKYLET', level: 2 }, 1);
+    until(b);
+    b.choose({ kind: 'run' });
+    while (!b.ending()) {
+      expect(b.view().fade).toBe(0);
+      b.step(idle(b));
+    }
+    const ending = b.ending()!;
+    const fades: number[] = [];
+    while (!b.done()) {
+      fades.push(b.view().fade);
+      b.step(idle(b));
+    }
+    expect(ending.outcome).toBe('fled');
+    expect(fades).toEqual(Array.from({ length: 12 }, (_, i) => (i + 1) / 12));
+    expect(b.done()).toBe(ending);
+  });
+
   it('asks before forgetting a move at a level-up with four moves known', () => {
     const table = dex.expTable(dex.species(f('SPECIES_MOSSLET')).growthRate);
     const lead = mon('SPECIES_MOSSLET', 12, { moves: ['MOVE_BOP', 'MOVE_STARE', 'MOVE_LEAF_TAP', 'MOVE_DIG_PAW'] });

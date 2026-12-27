@@ -4,7 +4,7 @@
  * the other; nothing after a loss. A fake battle and a fake evolution app (the menus own the scene).
  */
 import { describe, expect, it } from 'vitest';
-import { setupPokemon, type AppRequest, type BattleSetup, type BattleView, type CreateApp, type CreateBattle, type CreateWorld } from '@opensinnoh/contracts';
+import { setupPokemon, type AppRequest, type BattleKind, type BattleSetup, type BattleView, type CreateApp, type CreateBattle, type CreateWorld } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { createGame } from './game.ts';
 import { CountingStubLog } from './stub-log.ts';
@@ -13,7 +13,7 @@ import { readPack } from '../test/packs.ts';
 
 const id = (s: string) => `fixture:${s}` as Id;
 
-function setup(outcome: 'won' | 'lost' | 'fled', levelled: number[]) {
+function setup(outcome: 'won' | 'lost' | 'fled', levelled: number[], kind: BattleKind = 'wild') {
   let start!: (s: BattleSetup) => void;
   const world: CreateWorld = (deps) => {
     start = deps.battles.start;
@@ -21,6 +21,7 @@ function setup(outcome: 'won' | 'lost' | 'fled', levelled: number[]) {
   };
   const battle: CreateBattle = (_setup, deps) => {
     let ticks = 0;
+    const result = { outcome, turns: 1, ballsThrown: 0, defeated: 0, party: deps.party, money: deps.money, bag: deps.bag, caught: null, seen: [], levelled };
     return {
       step: () => void ticks++,
       choose: () => {},
@@ -28,7 +29,9 @@ function setup(outcome: 'won' | 'lost' | 'fled', levelled: number[]) {
       prompting: () => false,
       waitsForButton: () => false,
       onScreen: () => [],
-      done: () => (ticks >= 2 ? { outcome, turns: 1, ballsThrown: 0, defeated: 0, party: deps.party, money: deps.money, bag: deps.bag, caught: null, seen: [], levelled } : null),
+      // Its exit fades for two ticks.
+      ending: () => (ticks >= 2 ? result : null),
+      done: () => (ticks >= 4 ? result : null),
       app: () => null,
       appDone: () => {},
     };
@@ -45,7 +48,7 @@ function setup(outcome: 'won' | 'lost' | 'fled', levelled: number[]) {
   const s = game.state;
   // Slot 0: Mosslet at 16 (evolves by level), 1: Burrowbit (a stone only), 2: Mosslet at 15 (not yet), 3: Mosslet at 18.
   s.party = [setupPokemon(s, game.registries, 0, id('SPECIES_MOSSLET'), 16), setupPokemon(s, game.registries, 1, id('SPECIES_BURROWBIT'), 9), setupPokemon(s, game.registries, 2, id('SPECIES_MOSSLET'), 15), setupPokemon(s, game.registries, 3, id('SPECIES_MOSSLET'), 18)];
-  start({ kind: 'wild', trainers: [], wild: [{ species: id('SPECIES_SKYLET'), level: 3 }], background: null, terrain: null, time: 'day' } as BattleSetup);
+  start({ kind, trainers: [], wild: [{ species: id('SPECIES_SKYLET'), level: 3 }], background: null, terrain: null, time: 'day' } as BattleSetup);
   return { game, opened, log };
 }
 
@@ -67,5 +70,28 @@ describe('evolutions after a battle', () => {
     const lost = setup('lost', [0, 3]);
     for (let i = 0; i < 10; i++) lost.game.tick();
     expect(lost.opened).toEqual([]);
+  });
+
+  it('tells from the first tick of the exit what the screen stays black for', () => {
+    /** `afterBattle` of each tick, the same ones in a row once. */
+    const after = (...args: Parameters<typeof setup>) => {
+      const { game } = setup(...args);
+      const seen: string[] = [];
+      for (let i = 0; i < 40; i++) {
+        game.tick();
+        const now = `${game.inBattle() ? 'battle' : game.app() ? 'app' : 'field'} ${game.afterBattle()}`;
+        if (seen.at(-1) !== now) seen.push(now);
+        if (game.blackOutScreen()) return [...seen, 'black'];
+      }
+      return seen;
+    };
+    expect(after('won', [0, 1, 2])).toEqual(['battle null', 'battle evolution', 'app evolution', 'field null']);
+    expect(after('won', [1, 2])).toEqual(['battle null', 'field null']);
+    expect(after('lost', [0])).toEqual(['battle null', 'battle blackout', 'field blackout', 'field null', 'black']);
+    // The first battle's and the lesson's scripts go on on the field, won or lost.
+    expect(after('lost', [], 'first')).toEqual(['battle null', 'field null']);
+    expect(after('lost', [], 'tutorial')).toEqual(['battle null', 'field null']);
+    // A trainer's script calls the blackout.
+    expect(after('lost', [], 'trainer')).toEqual(['battle null', 'battle blackout', 'field null']);
   });
 });

@@ -263,6 +263,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private answer: BattleChoice | null = null;
   outcome: BattleOutcome | null = null;
   private result: BattleResult | null = null;
+  /** The result while the exit fades (`ending`). */
+  private leaving: BattleResult | null = null;
   private logPos = 0;
   /**
    * HP a level-up added (decomp: curHP += the new max HP − the old) to a Pokémon whose later lines in the batch being
@@ -939,6 +941,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
 
   done(): BattleResult | null {
     return this.result;
+  }
+
+  ending(): BattleResult | null {
+    return this.leaving;
   }
 
   app(): AppRequest | null {
@@ -2780,10 +2786,6 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   }
 
   private *exit(): Tick {
-    for (let t = 1; t <= FADE_OUT; t++) {
-      this.fade = t / FADE_OUT;
-      yield;
-    }
     this.own.sims.forEach((s, i) => s && this.pullSim(this.own, i));
     // The tutorial's party and bag are the counterpart's: the player's come back untouched.
     const [party, bag] = this.setup.kind === 'tutorial' ? [this.deps.party, this.deps.bag] : [this.own.party, this.bag];
@@ -2792,7 +2794,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const levelled = this.setup.kind === 'tutorial' ? [] : [...this.levelled].sort((a, b) => a - b);
     // A roamer's HP and status go back to the field (decomp RoamerAfterBattle_UpdateRoamers reads the enemy party).
     const roamer = this.battleType === BATTLE_TYPE_ROAMER ? this.roamerAfter() : {};
-    this.result = { outcome: this.outcome!, turns: this.turns, ballsThrown: this.ballsThrown, defeated: this.defeated, party, money: this.money, bag, caught: this.catching.caught, seen: this.seen, levelled, ...roamer, ...(this.safari ? { safariBalls: this.safari.balls } : {}), ...(this.frontier ? { enemyParty: this.foe.party } : {}) };
+    this.leaving = { outcome: this.outcome!, turns: this.turns, ballsThrown: this.ballsThrown, defeated: this.defeated, party, money: this.money, bag, caught: this.catching.caught, seen: this.seen, levelled, ...roamer, ...(this.safari ? { safariBalls: this.safari.balls } : {}), ...(this.frontier ? { enemyParty: this.foe.party } : {}) };
+    for (let t = 1; t <= FADE_OUT; t++) {
+      this.fade = t / FADE_OUT;
+      yield;
+    }
+    this.result = this.leaving;
     for (;;) yield;
   }
 
