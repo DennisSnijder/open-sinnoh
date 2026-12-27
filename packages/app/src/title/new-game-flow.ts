@@ -18,7 +18,7 @@ import { SetupFlow, SetupScreen, type SetupDeps } from './setup.ts';
 import type { GameScope } from '../game-scope.ts';
 import { introSeen, markIntroSeen } from './intro-skip.ts';
 import { controls } from '../input.ts';
-import { KeyHint } from '../key-hint.ts';
+import { KeyHint, TYPE_AFTER, typeHint } from '../key-hint.ts';
 import '../ui/ui.css';
 import '../ui/apps.css';
 import '../ui/apps-m3a.css';
@@ -122,7 +122,9 @@ export class TitleFlow {
     // The keyboard is a DS screen of its own: centred, on an opaque backdrop that runs the screen on to the viewport's
     // edges: its top row's colour above, each row's edge colour beside it (the stripes go on), its bottom row's below.
     this.root.style.background = '#000';
-    this.root.replaceChildren(root);
+    // The hint stays where it is: put in again, it would come in again with every key.
+    if (this.toasts.isConnected) this.toasts.previousElementSibling!.replaceWith(root);
+    else this.root.replaceChildren(root, this.toasts);
     const backdrop = root.dataset.backdrop;
     if (backdrop)
       void this.art.edgeColors(backdrop).then((colors) => {
@@ -220,9 +222,11 @@ function introFlow(deps: IntroDeps, skip: boolean, done: IntroDeps['done']): Tit
       waited = waits;
       const key = controls.buttonName('a');
       hint.tick(hinting && waits && key ? S.game.goOnHint(key) : null);
+      nameHint.tick(typeHint(view));
     },
   });
   const hint = new KeyHint(flow.toasts, GO_ON_AFTER);
+  const nameHint = new KeyHint(flow.toasts, TYPE_AFTER);
   return flow;
 }
 

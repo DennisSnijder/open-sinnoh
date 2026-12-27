@@ -18,6 +18,7 @@ import { stepClock } from '../loop.ts';
 import { PixelFont } from '../ui/pixel-font.ts';
 import type { AppSettings } from '../ui/settings.ts';
 import { titleLayout, wordmarkScale } from './layout.ts';
+import { startsTitle } from './any-key.ts';
 import { MainMenu, type ContinueInfo, type MenuChoice } from './menu.ts';
 import { newGameFlow, setupFlow, TitleFlow, type FlowDeps } from './new-game-flow.ts';
 import { OptionsFlow } from './options-flow.ts';
@@ -47,6 +48,8 @@ export interface TitleDeps {
   save: ContinueInfo | null;
   /** Why an existing save cannot be continued, or that CONTINUE is a new game beside another save ('' for neither): shown in the menu. */
   saveProblem: string;
+  /** Said under it when nothing is wrong (where another adventure's save is), or ''. */
+  saveNote: string;
   newGameDefaults: NewGameOptions;
   /** Load the save / start a new game; a rejection's message is shown in the menu. */
   continueGame(): Promise<void>;
@@ -239,6 +242,12 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
       tapped = true;
     }
   });
+  const anyKey = (e: KeyboardEvent) => {
+    if (phase !== 'title' || !startsTitle(e) || (e.target instanceof Element && e.target.closest('input, textarea, select, dialog'))) return;
+    e.preventDefault();
+    tapped = true;
+  };
+  addEventListener('keydown', anyKey);
 
   // The DS screens before a game exists: the scene's scale on the naming sheet (title.css --dot), the input.
   const scale = () => (width() >= 900 && height() >= 700 ? 3 : 2);
@@ -276,7 +285,8 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
       // The menu's dot grid (title.css --dot): 2 CSS px per font pixel, 3 on large screens.
       scale,
       save: deps.save,
-      notice: deps.saveProblem,
+      problem: deps.saveProblem,
+      note: deps.saveNote,
       newGameDefaults: deps.newGameDefaults,
       reducedMotion: reduced,
       se: (n) => deps.sound?.playSeBySource(n),
@@ -396,6 +406,8 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
       : phase === 'menu' ? { c: '#000', o: Math.max(0, 1 - frame / MENU_FADE) }
       : phase === 'setup' ? { c: '#000', o: 0 }
       : { c: '#000', o: Math.min(1, frame / MENU_FADE) };
+    // The update toast (update-toast.css) waits while a screen of ours is over all of it.
+    root.toggleAttribute('data-covered', phase === 'setup' || !!menu?.covered);
     fade.style.background = f.c;
     fade.style.opacity = String(reduced && phase !== 'leaving' && phase !== 'done' ? 0 : f.o);
     // The setup and the intro cover the whole screen: the scene behind them is not drawn.
@@ -438,6 +450,7 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
   };
   document.addEventListener('visibilitychange', resumed);
   await done;
+  removeEventListener('keydown', anyKey);
   document.removeEventListener('visibilitychange', resumed);
   resized.disconnect();
   scene3d?.dispose();

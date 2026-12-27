@@ -1,6 +1,6 @@
 /**
  * The keys a new keyboard player is told (packages/app/src/key-hint.ts), on the fixture pack in normal play: A on the
- * intro's first message, the arrow keys on a player who stands still, then the menu's key; each gone once used, and
+ * intro's first message, typing on an empty naming screen, the arrow keys on a player who stands still, then the menu's key; each gone once used, and
  * none of them by touch or on a pad.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -50,6 +50,46 @@ test('the intro: the first message names A until it is pressed', async ({ page }
   await expect(toast(page)).toHaveText('');
   // Once is enough: the next message does not say it again.
   await expect(flow.locator('.msg-box.waiting')).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(3000);
+  await expect(toast(page)).toHaveText('');
+});
+
+test('the naming screen: that the keyboard types, until it does', async ({ page }, info) => {
+  const touch = info.project.name === 'phone';
+  await skipSetup(page);
+  await fastTitle(page);
+  await page.goto('/?packs=fixture&title');
+  await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title' && !window.openSinnohTitle.inputBlocked);
+  await expect(page.locator('.title-fade')).toHaveCSS('opacity', '0', { timeout: 30_000 });
+  if (touch) await page.locator('#title').tap();
+  else await page.keyboard.press('Enter');
+  const newGame = page.locator('.tm-new-game');
+  if (touch) await newGame.tap();
+  else await newGame.click();
+  const screens = new TitleScreens(page, touch);
+  const flow = screens.flow('New game');
+  await screens.menu(flow);
+  await screens.choose(flow, 1);
+  await screens.openBall(flow);
+  await screens.gender(flow, 'girl');
+  await screens.menu(flow);
+  await screens.choose(flow, 0);
+  const board = page.locator('[data-screen="naming"]');
+  await screens.advance(flow, () => board.isVisible());
+  await page.evaluate(() => (window.titleSpeed = 1));
+  if (touch) {
+    await page.waitForTimeout(3000);
+    await expect(toast(page)).toHaveText('');
+    return;
+  }
+  await expect(toast(page)).toHaveText('Type the name, then press Enter');
+  // Under the board's keys, not over the name.
+  const hint = (await toast(page).locator('> *').boundingBox())!;
+  expect(hint.y).toBeGreaterThan((await page.locator('.naming-entry').boundingBox())!.y + 100);
+  await page.keyboard.type('K');
+  await expect(toast(page)).toHaveText('');
+  // Once is enough: an empty name again does not bring it back.
+  await page.keyboard.press('Backspace');
   await page.waitForTimeout(3000);
   await expect(toast(page)).toHaveText('');
 });

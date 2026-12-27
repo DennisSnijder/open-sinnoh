@@ -10,6 +10,7 @@
  */
 import { DpadRepeat, type Button } from '@opensinnoh/core';
 import type { InputFrame } from '@opensinnoh/contracts';
+import { banner } from '@opensinnoh/ui';
 import type { NewGameOptions } from '@opensinnoh/game';
 import type { PixelFont, Palette } from '../ui/pixel-font.ts';
 import type { Sheet, TitleFlow } from './new-game-flow.ts';
@@ -42,14 +43,18 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', ...ch
   return e;
 }
 
+/** A choice that ended where the player wanted it to (they said no): told as a note, not as something wrong. */
+export class Stayed extends Error {}
+
 export interface MenuDeps {
   strings: TitleStrings;
   font: PixelFont;
   /** CSS px per font pixel. */
   scale(): number;
   save: ContinueInfo | null;
-  /** Shown under the windows when the menu opens (e.g. an unreadable save). */
-  notice: string;
+  /** Said under the windows when the menu opens, or '': what is wrong (e.g. an unreadable save), and what is only worth knowing. */
+  problem: string;
+  note: string;
   newGameDefaults: NewGameOptions;
   reducedMotion: boolean;
   /** Sound_PlayEffect of a sequence number. */
@@ -81,7 +86,7 @@ export class MainMenu {
     this.root = el('div', 'title-menu');
     this.root.setAttribute('role', 'dialog');
     this.root.setAttribute('aria-label', S.title.mainMenu);
-    this.status = el('p', 'tm-status');
+    this.status = el('div', 'tm-status os');
     this.status.setAttribute('role', 'status');
     this.build();
   }
@@ -109,10 +114,26 @@ export class MainMenu {
     // RenderMysteryGiftOption: unlocked (the Jubilife TV questionnaire) and the Pokédex obtained.
     if (save?.mysteryGift && save.pokedex !== null) list.append(this.window('mystery-gift', [this.label(strings.t('mysteryGift'))], () => this.openMysteryGift()));
     list.append(this.window('options', [this.label(strings.t('options'))], () => this.openOptions()));
-    this.status.textContent = this.deps.notice;
+    this.say(this.deps.problem, this.deps.note);
     this.root.replaceChildren(list, this.status);
     this.stops = [...list.querySelectorAll<HTMLElement>('[data-nav]')];
     this.setCursor(0, false);
+  }
+
+  /** The app's own words under the windows, as its banners. */
+  private say(problem: string, note = ''): void {
+    const line = (text: string, tone: 'error' | 'info') => {
+      const b = banner('', text, { tone });
+      // The place is the live region.
+      b.removeAttribute('role');
+      return b;
+    };
+    this.status.replaceChildren(...(problem ? [line(problem, 'error')] : []), ...(note ? [line(note, 'info')] : []));
+  }
+
+  private failed(e: Error): void {
+    if (e instanceof Stayed) this.say('', e.message);
+    else this.say(e.message);
   }
 
   private window(name: string, content: Node[], activate: () => void): HTMLButtonElement {
@@ -145,11 +166,11 @@ export class MainMenu {
   private async choose(choice: MenuChoice): Promise<void> {
     if (this.busy) return;
     this.busy = true;
-    this.status.textContent = '';
+    this.say('');
     try {
       await this.deps.choose(choice);
     } catch (e) {
-      this.status.textContent = (e as Error).message;
+      this.failed(e as Error);
       if (this.sheet) this.closeSheet();
     } finally {
       this.busy = false;
@@ -175,12 +196,12 @@ export class MainMenu {
     this.deps
       .mysteryGiftFlow((problem) => {
         this.closeSheet();
-        if (problem) this.status.textContent = problem;
+        if (problem) this.say(problem);
         else void this.choose({ kind: 'title' });
       })
       .then(
         (flow) => this.showSheet(flow),
-        (e: Error) => (this.status.textContent = e.message),
+        (e: Error) => this.failed(e),
       )
       .finally(() => (this.busy = false));
   }

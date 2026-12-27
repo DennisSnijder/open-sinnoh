@@ -460,7 +460,10 @@ class Field implements FieldRenderer {
     if (this.enhanced) return this.enhanced.setConfig(config);
     if (this.enhancedLoading) return;
     this.enhancedLoading = true;
-    void import('./enhanced/pipeline.ts')
+    // A dropped connection gets a second try (as app chunk.ts).
+    const load = () => import('./enhanced/pipeline.ts');
+    void load()
+      .catch(load)
       .then(({ EnhancedPipeline }) => {
         this.enhancedLoading = false;
         const now = enhancedVisuals();

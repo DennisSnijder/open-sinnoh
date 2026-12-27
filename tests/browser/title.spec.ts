@@ -126,3 +126,22 @@ test('replay mode and dev packs skip the title', async ({ page }) => {
   await expect(page.locator('#title')).toHaveCount(0);
   await expect(page.locator('#game')).toBeVisible();
 });
+
+test('any key goes on at PRESS START, except the browser\'s own', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'keyboard');
+  await skipSetup(page);
+  await fastTitle(page);
+  await page.goto('/?packs=fixture&title');
+  await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title' && !window.openSinnohTitle.inputBlocked);
+  for (const key of ['Tab', 'F2', 'Shift', 'Control+KeyG', 'AudioVolumeMute']) await page.keyboard.press(key);
+  await page.waitForTimeout(300);
+  expect(await phase(page)).toBe('title');
+  // A key the game has no use for.
+  await page.keyboard.press('KeyG');
+  await expect.poll(() => phase(page)).toBe('menu');
+  // Only there: the menu does not take it.
+  await page.keyboard.press('KeyG');
+  await page.waitForTimeout(300);
+  await expect(page.locator('.title-menu')).toBeVisible();
+  await expect(page.locator('.tm-flow')).toHaveCount(0);
+});

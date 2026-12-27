@@ -162,7 +162,7 @@ for (const mode of ['opt-in', 'Do Not Track', 'no opt-in'] as const) {
     if (mode === 'Do Not Track') await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'doNotTrack', { get: () => '1' }));
     const page = await context.newPage();
     await page.goto(SITE);
-    await expect(page.locator('#faq')).toContainText('We count visits anonymously, without cookies.');
+    await expect(page.locator('#faq')).toContainText('Visits, play time and progress are counted anonymously, without cookies.');
     await page.locator('a[data-play]').click();
     await page.waitForURL('https://play.opensinnoh.com/');
     await page.goto(SITE);

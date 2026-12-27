@@ -257,19 +257,26 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
       const bytes = new Uint8Array(await file.arrayBuffer());
       // A cartridge's save (told by its content) is turned into one of ours, shown, and then goes the same way.
       const cart = isCartFile(bytes) ? await readCartSave(bytes, session().game, randomSeed()) : null;
-      if (cart && !(await review(cart.facts))) return '';
-      if (!(await ask(host.atTitle() ? S.game.replaceSaved : S.game.replaceGame))) return '';
       const text = cart ? JSON.stringify(cart.save) : new TextDecoder().decode(bytes);
-      // Validated (strictly: shape, packs, ids) before anything is kept; then the player's game is, as the earlier save.
+      const refused = (e: unknown) => new Error(e instanceof SaveStorageFullError ? S.storage.importFull : saveImportMessage(e, host.modNames()), { cause: e });
+      // Validated (strictly: shape, packs, ids) before the player is asked to give anything up for it.
+      let change: PackChange;
       try {
         const { game } = session();
-        // At the title the file is stored as it is: CONTINUE asks.
+        change = checkSave(saveFromJson(text), game.registries, game.loadOrder, game.labels).change;
+      } catch (e) {
+        throw refused(e);
+      }
+      if (cart && !(await review(cart.facts))) return '';
+      if (!(await ask(host.atTitle() ? S.game.replaceSaved : S.game.replaceGame))) return '';
+      try {
+        // At the title the file is stored as it is: CONTINUE asks. Then the player's game is kept, as the earlier save.
         if (host.atTitle()) await session().load(text);
-        else if (!(await agree(text, checkSave(saveFromJson(text), game.registries, game.loadOrder, game.labels).change, session(), askLoss, { copied: false }))) return '';
+        else if (!(await agree(text, change, session(), askLoss, { copied: false }))) return '';
         await copy.importing(saveToJson(saveFromJson(text) as SaveEnvelope), host.atTitle());
         if (!host.atTitle()) await session().load(text);
       } catch (e) {
-        throw new Error(e instanceof SaveStorageFullError ? S.storage.importFull : saveImportMessage(e, host.modNames()), { cause: e });
+        throw refused(e);
       }
       if (!host.atTitle()) {
         await host.loadedSave();

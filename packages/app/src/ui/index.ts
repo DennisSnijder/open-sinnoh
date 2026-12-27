@@ -9,7 +9,7 @@ import { baseNs, type AppView, type AssetSource, type InputFrame, type LoadedFon
 import type { Game } from '@opensinnoh/game';
 import { startMenuScale, watchCorner, type Layout, type Rect } from '../layout.ts';
 import { controls } from '../input.ts';
-import { KeyHint } from '../key-hint.ts';
+import { KeyHint, nameTyped, TYPE_AFTER, typeHint } from '../key-hint.ts';
 import { drawApp, type DrawContext } from './apps.ts';
 import { dexInput } from './dex.ts';
 import { Art, runOn } from './art.ts';
@@ -138,7 +138,10 @@ const WALK = Object.values(TYPING_KEYS);
 export function wireTyping(input: HTMLInputElement, deps: Pick<UiDeps, 'tap' | 'pulse'>): void {
   input.addEventListener('beforeinput', (e) => {
     e.preventDefault();
-    if (e.inputType.startsWith('insert') && e.data) deps.tap(`type:${e.data}`);
+    if (e.inputType.startsWith('insert') && e.data) {
+      nameTyped();
+      deps.tap(`type:${e.data}`);
+    }
   });
   input.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -509,6 +512,7 @@ export function mountUi(deps: UiDeps): InGameUi {
 
   // A new player on the keyboard: the arrow keys, if the player stands still without them, then once the menu's key.
   const walkHint = new KeyHint(toast, WALK_AFTER);
+  const nameHint = new KeyHint(toast, TYPE_AFTER);
   let walked = false;
   let menuOpened = false;
   let sinceWalked = 0;
@@ -518,6 +522,7 @@ export function mountUi(deps: UiDeps): InGameUi {
     const free = !deps.replay && !hours && minutes < FIRST_MINUTES && !view && !scriptBusy(game) && !game.inBattle();
     if (free && WALK.some((b) => frame.held.includes(b))) walked = true;
     const arrows = Object.entries(TYPING_KEYS).every(([code, b]) => controls.keyMap()[code] === b);
+    nameHint.tick(deps.replay ? null : typeHint(view));
     walkHint.tick(free && !walked && arrows ? S.game.walkHint : null);
     if (!free || !walked || menuOpened || ++sinceWalked !== MENU_AFTER) return;
     const key = controls.buttonName('start');

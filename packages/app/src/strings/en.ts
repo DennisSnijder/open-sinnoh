@@ -124,6 +124,8 @@ export const EN = {
   },
 
   storage: {
+    /** Another tab holds an older version of the browser's database open. */
+    blocked: 'OpenSinnoh is open in another tab and blocks a storage update. Close the other tabs and reload.',
     saveFull: 'Your browser is out of storage space, so this save was not written. Your previous save is kept. Free some space on your device, then save again.',
     saveFailed: (message: string) => `This save could not be written (${message}). Your previous save is kept. Try again in a moment.`,
     importFull: 'Your browser is out of storage space, so this file was not imported. Nothing was changed. Free some space on your device, then try again.',
@@ -169,12 +171,12 @@ export const EN = {
     /** The browser took the WebGL context away for good (the graphics driver or process went). */
     graphicsText: (kept: boolean) =>
       `The browser lost the game's graphics and did not bring them back. ${kept ? 'Your place is kept: reload, and CONTINUE goes on from there.' : 'Reload to continue; progress since your last save may be lost.'}`,
-    reportSent: 'An anonymous error report goes to the developer. To add your own words, copy the details.',
-    copyToTell: 'Copy the details to tell the developer what happened.',
+    reportSent: 'An anonymous error report goes to the developer. To add your own words, copy the details and paste them on Discord or GitHub.',
+    copyToTell: 'Copy the details and paste them on Discord or GitHub, so this gets fixed.',
     showDetails: 'Show details',
     copyDetails: 'Copy details',
-    copied: 'Copied. Paste it in your message to the developer.',
-    selectToCopy: 'Select the details above and copy them.',
+    copied: 'Copied. Now paste it on Discord or GitHub.',
+    selectToCopy: 'The details are marked below: copy them.',
     reload: 'Reload',
     reimportRom: 'Re-import the ROM',
     /** Under the message while mods are on: which, and the one the error names (`blamed`) or null. */
@@ -185,11 +187,15 @@ export const EN = {
   /** Another tab or window has the game open (one-tab.ts). */
   otherTab: {
     title: 'OpenSinnoh is already open',
-    text: 'Another tab or window has the game open. Two at once would overwrite each other\'s saves. If you play here, the other one stops: save there first if you can.',
+    /** `follows`: the suspend point is on, so the other tab hands its place over. */
+    text: (follows: boolean): string =>
+      `Another tab or window has the game open. ${follows ? 'If you play here, the other one stops and your place comes along.' : "Two at once would overwrite each other's saves. If you play here, the other one stops: save there first if you can."}`,
     play: 'Play here',
   },
 
   saveErrors: {
+    notASave: 'This file is not a save: choose one exported from OpenSinnoh (.json) or a Pokémon Platinum cartridge save (.sav or .dsv).',
+    newer: 'This save was made by a newer version of OpenSinnoh. Update OpenSinnoh, then import it again.',
     otherPacks: 'This save was made with a different set of packs.',
     needs: (list: string, many: boolean) => `It needs ${list}, which ${many ? 'are' : 'is'} not on: turn ${many ? 'them' : 'it'} on under Options › DATA, or install ${many ? 'them' : 'it'} there first.`,
     /** The packs of the player's HeartGold ROM are among them. */
@@ -333,6 +339,7 @@ export const EN = {
     radarHint: (key: string | null) => (key ? `Press ${key} for the radar` : 'Tap the ground for the radar'),
     /** A new player on the keyboard (key-hint.ts): `key` (A) turns the intro's first message, the arrow keys walk, `key` (Start) opens the menu. */
     goOnHint: (key: string) => `Press ${key} to go on`,
+    typeHint: 'Type the name, then press Enter',
     walkHint: 'Walk with the arrow keys',
     menuHint: (key: string) => `Press ${key} for the menu. Its Options list every key.`,
   },
@@ -362,10 +369,10 @@ export const EN = {
   ask: {
     reports: {
       title: 'Send error reports?',
-      text: 'If something breaks, OpenSinnoh can send a report so it gets fixed. Visits are counted anonymously, without cookies.',
+      text: 'If something breaks, OpenSinnoh can send a report so it gets fixed. Visits, play time and progress are counted anonymously either way, without cookies.',
       entries: [
         { label: 'Allow', description: 'Sends errors and a speed summary, never names or saves.' },
-        { label: "Don't allow", description: 'Nothing is sent.' },
+        { label: "Don't allow", description: 'No error reports and no speed summary are sent.' },
       ],
     },
     addon: {
@@ -566,7 +573,12 @@ export const EN = {
     deleteRomText: 'Deletes the imported game from this\nbrowser. Your saves are kept.',
     deleteRomConfirm: 'Delete the imported game data from this browser? Your saves are kept. You will need the ROM file again.',
     reports: 'ERROR REPORTS',
-    reportsText: 'Error reports and a speed summary, no\nnames. Visits counted without cookies.',
+    reportsText: 'Error reports and a speed summary, no names. Visits, play time and progress are counted without cookies either way, unless Do Not Track is on.',
+    contact: 'Report a problem',
+    contactText: 'Something wrong, or an idea? Tell us on Discord or GitHub.',
+    contactOpen: 'OPEN',
+    /** `opened`: the browser opened the page; else its address, to type. */
+    contactDone: (opened: boolean, address: string): string => (opened ? 'Opened in a new tab.' : `Go to ${address}`),
     on: 'ON',
     off: 'OFF',
     modTitle: 'The page address picks the mods here:\nopen Options in a game.',

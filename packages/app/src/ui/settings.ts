@@ -18,6 +18,7 @@ import { actionLabel, ACTIONS, bindKey, bindingText, bindPad, keyLabel, PAD_LAYO
 import { DialogRefused } from '../file-dialog.ts';
 import { chooseFlashing, flashingOn } from '../flashing.ts';
 import { setSuspendOn, suspendOn } from '../suspend.ts';
+import { DISCORD, ISSUES, openPage } from '../links.ts';
 import { introSkipOn, setIntroSkip } from '../title/intro-skip.ts';
 import { controls } from '../input.ts';
 import { CONTROL_SIZES, OPACITY_MIN, OPACITY_RANGE, type PhoneSettings } from '../phone.ts';
@@ -752,6 +753,12 @@ export const SETTINGS: readonly Setting[] = [
     get: (env) => (env.reports!.get() ? 0 : 1),
     set: (env, v) => env.reports!.set(v === 0),
   },
+  // Where to tell the developer what went wrong (links.ts), as on the crash screen.
+  action('contact', () => S.options.contact, () => S.options.contactOpen, () => S.options.contactText, async (env) => {
+    const places = [['Discord', DISCORD], ['GitHub', ISSUES]] as const;
+    const picked = await env.choose(S.options.contact, S.options.contactText, places.map(([label]) => ({ label })), { icon: 'shield' });
+    return picked === null ? '' : S.options.contactDone(openPage(places[picked]![1]), places[picked]![1]);
+  }, { section: 'privacy', available: (env) => !!env.reports }),
 ];
 
 /** The question before a save loses something (`AskLoss`), in OPTIONS' own dialog. */

@@ -149,6 +149,7 @@ export const DE: Strings = {
   },
 
   storage: {
+    blocked: 'OpenSinnoh ist in einem anderen Tab offen und blockiert eine Aktualisierung des Speichers. Schließe die anderen Tabs und lade neu.',
     saveFull: 'Der Speicher deines Browsers ist voll, deshalb wurde dieser Spielstand nicht geschrieben. Dein vorheriger Spielstand bleibt erhalten. Schaffe etwas Platz auf deinem Gerät und speichere dann noch einmal.',
     saveFailed: (message) => `Dieser Spielstand konnte nicht geschrieben werden (${message}). Dein vorheriger Spielstand bleibt erhalten. Versuche es gleich noch einmal.`,
     importFull: 'Dein Browser hat keinen Speicherplatz mehr, deshalb wurde diese Datei nicht importiert. Es wurde nichts geändert. Schaffe Platz auf deinem Gerät und versuche es dann noch einmal.',
@@ -189,12 +190,12 @@ export const DE: Strings = {
     stoppedAtTitle: 'Dein Spielstand wurde nicht verändert.',
     graphicsText: (kept) =>
       `Der Browser hat die Grafik des Spiels verloren und nicht wiederhergestellt. ${kept ? 'Deine Stelle ist gemerkt: Lade neu, und WEITER macht dort weiter.' : 'Lade neu, um weiterzuspielen; Fortschritt seit dem letzten Sichern geht vielleicht verloren.'}`,
-    reportSent: 'Ein anonymer Fehlerbericht geht an den Entwickler. Wenn du eigene Worte ergänzen möchtest, kopiere die Details.',
-    copyToTell: 'Kopiere die Details, um dem Entwickler zu schreiben, was passiert ist.',
+    reportSent: 'Ein anonymer Fehlerbericht geht an den Entwickler. Wenn du eigene Worte ergänzen möchtest, kopiere die Details und füge sie auf Discord oder GitHub ein.',
+    copyToTell: 'Kopiere die Details und füge sie auf Discord oder GitHub ein, damit der Fehler behoben wird.',
     showDetails: 'Details anzeigen',
     copyDetails: 'Details kopieren',
-    copied: 'Kopiert. Füge es in deine Nachricht an den Entwickler ein.',
-    selectToCopy: 'Markiere die Details oben und kopiere sie.',
+    copied: 'Kopiert. Füge es jetzt auf Discord oder GitHub ein.',
+    selectToCopy: 'Die Details sind unten markiert: Kopiere sie.',
     reload: 'Neu laden',
     reimportRom: 'ROM neu importieren',
     modsOn: (list, many, blamed) => (blamed ? `Der Fehler kam aus der Mod ${blamed}.${many ? ` Eingeschaltete Mods: ${list}.` : ''}` : many ? `Mods sind an: ${list}. Vielleicht liegt es an einer davon.` : `Die Mod ${list} ist an. Vielleicht liegt es an ihr.`),
@@ -203,11 +204,14 @@ export const DE: Strings = {
 
   otherTab: {
     title: 'OpenSinnoh ist schon offen',
-    text: 'Das Spiel ist in einem anderen Tab oder Fenster offen. Zwei gleichzeitig würden sich gegenseitig die Spielstände überschreiben. Wenn du hier spielst, hält das andere an: Sichere dort vorher, wenn du kannst.',
+    text: (follows) =>
+      `Das Spiel ist in einem anderen Tab oder Fenster offen. ${follows ? 'Wenn du hier spielst, hält das andere an, und du machst hier an derselben Stelle weiter.' : 'Zwei gleichzeitig würden sich gegenseitig die Spielstände überschreiben. Wenn du hier spielst, hält das andere an: Sichere dort vorher, wenn du kannst.'}`,
     play: 'Hier spielen',
   },
 
   saveErrors: {
+    notASave: 'Diese Datei ist kein Spielstand: Wähle einen aus OpenSinnoh exportierten (.json) oder einen Modul-Spielstand von Pokémon Platin (.sav oder .dsv).',
+    newer: 'Dieser Spielstand stammt aus einer neueren Version von OpenSinnoh. Aktualisiere OpenSinnoh und importiere ihn dann noch einmal.',
     otherPacks: 'Dieser Spielstand wurde mit anderen Paketen erstellt.',
     needs: (list, many) => `Er braucht ${list}, und das ist nicht eingeschaltet: Schalte ${many ? 'die Mods' : 'die Mod'} unter Optionen › Daten ein oder installiere sie dort zuerst.`,
     needsRom: (list) => `Er braucht ${list}: Füge dein HeartGold-ROM unter Optionen › Daten hinzu.`,
@@ -335,6 +339,7 @@ export const DE: Strings = {
     watchHint: (key) => `Drück ${key}, um den Bildschirm zu berühren`,
     radarHint: (key) => (key ? `Drück ${key} für das Radar` : 'Tippe auf den Boden für das Radar'),
     goOnHint: (key) => `Drück ${key}, um fortzufahren`,
+    typeHint: 'Tipp den Namen ein und drück dann Enter',
     walkHint: 'Geh mit den Pfeiltasten',
     menuHint: (key) => `Drück ${key} für das Menü. In den Optionen stehen alle Tasten.`,
   },
@@ -361,10 +366,10 @@ export const DE: Strings = {
   ask: {
     reports: {
       title: 'Fehlerberichte senden?',
-      text: 'Wenn etwas kaputtgeht, kann OpenSinnoh einen Bericht senden, damit es behoben wird. Besuche werden anonym gezählt, ohne Cookies.',
+      text: 'Wenn etwas kaputtgeht, kann OpenSinnoh einen Bericht senden, damit es behoben wird. Besuche, Spielzeit und Fortschritt werden so oder so anonym gezählt, ohne Cookies.',
       entries: [
         { label: 'Erlauben', description: 'Sendet Fehler und eine Leistungsübersicht, nie Namen oder Spielstände.' },
-        { label: 'Nicht erlauben', description: 'Es wird nichts gesendet.' },
+        { label: 'Nicht erlauben', description: 'Fehlerberichte und Leistungsübersicht werden nicht gesendet.' },
       ],
     },
     addon: {
@@ -563,7 +568,11 @@ export const DE: Strings = {
     deleteRomText: 'Löscht das importierte Spiel aus diesem\nBrowser. Deine Spielstände bleiben erhalten.',
     deleteRomConfirm: 'Die importierten Spieldaten aus diesem Browser löschen? Deine Spielstände bleiben erhalten. Du brauchst die ROM-Datei dann noch einmal.',
     reports: 'Fehlerberichte',
-    reportsText: 'Fehlerberichte und eine Leistungsübersicht,\nkeine Namen. Besuche ohne Cookies gezählt.',
+    reportsText: 'Fehlerberichte und eine Leistungsübersicht, keine Namen. Besuche, Spielzeit und Fortschritt werden so oder so ohne Cookies gezählt, außer mit „Do Not Track“.',
+    contact: 'Problem melden',
+    contactText: 'Stimmt etwas nicht, oder hast du eine Idee? Schreib uns auf Discord oder GitHub.',
+    contactOpen: 'ÖFFNEN',
+    contactDone: (opened, address) => (opened ? 'In einem neuen Tab geöffnet.' : `Gehe zu ${address}`),
     on: 'EIN',
     off: 'AUS',
     modTitle: 'Hier bestimmt die Adresse der Seite die Mods:\nÖffne die Optionen in einem Spiel.',

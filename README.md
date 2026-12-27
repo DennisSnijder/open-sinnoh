@@ -173,8 +173,9 @@ reports are welcome on [Discord](https://discord.gg/DHKCWq9WkF). Report security
 ## Privacy
 
 Your ROM, the imported data and your saves never leave your device. The deployed game can send anonymous
-error reports (you choose during setup and can change it in Options) and counts visits without cookies. What
-is and isn't sent is described in [docs/privacy.md](docs/privacy.md).
+error reports and a speed summary (you choose during setup and can change it in Options). Visits, play time and
+progress are counted anonymously whatever you choose, without cookies; Do Not Track and Global Privacy Control
+turn that off. What is and isn't sent is described in [docs/privacy.md](docs/privacy.md).
 
 ## Credits and legal
 

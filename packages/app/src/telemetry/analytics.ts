@@ -4,7 +4,8 @@
  * sentinel as the distinct id, so PostHog counts daily visitors with its own rotating server-side hash. Nothing is
  * stored in the browser (no cookie, no storage, no id of ours), nothing is queued: an event offline or a failed
  * request is dropped. Do Not Track and Global Privacy Control send nothing. Error reports (index.ts) are separate
- * and opt-in.
+ * and opt-in: their answer does not change what is counted here, and the setup, Options and docs/privacy.md say so.
+ * docs/privacy.md names every event and property (analytics.test.ts checks it).
  *
  * Only in the production deployment (`initAnalytics`' `enabled`: Vercel's production environment, main.ts): dev,
  * tests, replays and previews send nothing, unless a dev build sets `window.openSinnohTestAnalytics` (the browser spec).
@@ -18,7 +19,7 @@ export const POSTHOG_KEY = 'phc_nt86bScPDMTWrGxzRg6TirzTKa6CHprPKNnU2sCo4Yqt';
 export const COOKIELESS_ID = '$posthog_cookieless';
 
 /** Every game event and the only properties it may carry (besides the common ones); any other property is dropped. */
-const EVENTS = {
+export const EVENTS = {
   app_open: [],
   demo_start: [],
   rom_import_start: ['addon'],

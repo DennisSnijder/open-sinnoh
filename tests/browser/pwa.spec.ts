@@ -148,6 +148,53 @@ test('an update whose importer changed says before the restart that the stored g
   await page.screenshot({ path: 'test-artifacts/pwa/update-needs-rom-phone.png' });
 });
 
+test('the update toast stands clear of PRESS START and the main menu, waits behind OPTIONS, and stays away once dismissed until the page opens again', async ({ page }) => {
+  await skipSetup(page);
+  await page.goto('/?packs=fixture&title&sw');
+  await controlled(page);
+  await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title' && !window.openSinnohTitle.inputBlocked);
+  deployNewVersion();
+  await page.evaluate(async () => void (await navigator.serviceWorker.getRegistration('/'))!.update());
+  const toast = page.locator('#update-toast .update-toast');
+  await expect(toast).toBeVisible({ timeout: 20_000 });
+  const apart = (from: string) => page.evaluate((from) => {
+    const [a, b] = ['.update-toast', from].map((s) => document.querySelector(s)!.getBoundingClientRect()) as [DOMRect, DOMRect];
+    return (a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom) && a.left >= 0 && a.top >= 0 && a.right <= innerWidth && a.bottom <= innerHeight;
+  }, from);
+  for (const [width, height] of [[390, 844], [844, 390], [1280, 720]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => apart('.title-prompt'), `PRESS START, ${width}×${height}`).toBe(true);
+  }
+  await page.locator('#title').click({ position: { x: 640, y: 100 } });
+  await page.waitForFunction(() => window.openSinnohTitle?.phase === 'menu');
+  // Beside the menu's windows, or away while they are open.
+  for (const [width, height] of [[390, 844], [844, 390]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(toast).toBeHidden();
+  }
+  for (const [width, height] of [[1100, 640], [1280, 720]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => apart('.tm-list'), `the menu, ${width}×${height}`).toBe(true);
+  }
+  await page.locator('.tm-options').click();
+  await expect(page.locator('[data-screen="options"]')).toBeVisible();
+  await expect(toast).toBeHidden();
+  await page.locator('[data-screen="options"] .options-close').click();
+  await expect(toast).toBeVisible();
+  // Its buttons take the keyboard, and the menu under it does not.
+  await toast.getByRole('button', { name: 'Dismiss' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(toast).toHaveCount(0);
+  await expect(page.locator('.tm-list')).toBeVisible();
+  expect(await page.evaluate(() => window.openSinnohTitle!.phase)).toBe('menu');
+  await page.keyboard.press('KeyX');
+  await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title');
+  await page.waitForTimeout(500);
+  await expect(toast).toHaveCount(0);
+  await page.reload();
+  await expect(toast).toBeVisible({ timeout: 20_000 });
+});
+
 test('in a game there is no update toast; Options › Data offers the restart, which asks first', async ({ page }) => {
   await fastOpening(page);
   await page.goto('/?packs=fixture&sw');

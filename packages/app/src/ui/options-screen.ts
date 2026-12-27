@@ -457,7 +457,7 @@ export class OptionsScreen {
     if (this.choosing) {
       const c = this.choosing;
       const actions = c.actions.map((a, i) => {
-        const b = button(a.label, a.danger ? { variant: 'danger' } : { variant: 'primary' });
+        const b = button(a.label, a.danger ? { variant: 'danger' } : i === 0 ? { variant: 'primary' } : {});
         b.classList.add('options-sheet-action');
         tapOn(d, b, `settings:choose:${i}`);
         if (c.cursor === i) {

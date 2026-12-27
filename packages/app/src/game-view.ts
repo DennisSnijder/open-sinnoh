@@ -23,7 +23,7 @@ import { newLoopStats, startLoop, type LoopStats } from './loop.ts';
 import { CONTROL_SIZES, fullscreenSupported, hapticsSupported, readPhone, ScreenAwake, standalone, storePhone, wakeLockSupported, type PhoneSettings } from './phone.ts';
 import { applyUpdate, canInstall, persistQuietly, promptInstall, updateWaiting } from './platform.ts';
 import { updateRoms } from './update-roms.ts';
-import { isChunkError } from './chunk.ts';
+import { isChunkError, loadChunk } from './chunk.ts';
 import { packProblem } from './mod-words.ts';
 import { saveImportMessage, saveWriteMessage } from './save-errors.ts';
 import { agreeToLoss, COPY_SLOT, createSaveCopy } from './save-copy.ts';
@@ -59,6 +59,7 @@ import { playWatcher, track } from './telemetry/analytics.ts';
 import { mountPerfHud } from './debug/perf.ts';
 import { captureError, reportsEnabled, setReportsEnabled, setTag } from './telemetry/index.ts';
 import { reportsAnswered } from './telemetry/settings.ts';
+import { Stayed } from './title/menu.ts';
 import { readAnswered, storeAnswered, type SetupQuestion } from './title/setup.ts';
 import { fieldScale, readZoom, stepZoom, storeZoom, zoomChoices, zoomLabel, type Zoom } from './zoom.ts';
 import { CHECKED_KEY, modsThatMayFail } from './mod-recheck.ts';
@@ -560,7 +561,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     if (why) return ui!.toast(why, 3000);
     let screen: typeof PhotoScreen;
     try {
-      screen = (await import('./photo/photo-screen.ts')).PhotoScreen;
+      screen = (await loadChunk(() => import('./photo/photo-screen.ts'))).PhotoScreen;
     } catch (e) {
       return ui!.notice(S.photo.failed((e as Error).message));
     }
@@ -1266,14 +1267,15 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       input,
       poll: () => pollGamepads(input),
       save,
-      saveProblem: [modsProblem, saveProblem || titleNote].filter(Boolean).join(' '),
+      saveProblem: [modsProblem, saveProblem].filter(Boolean).join(' '),
+      saveNote: saveProblem ? '' : titleNote,
       newGameDefaults: { names: { ...session.game.state.names }, gender: session.game.state.gender },
       continueGame: async () => {
         // Read again: MYSTERY GIFT may have written the save since the title opened. A newer suspend point wins, once.
         const save = await saves.get(saveSlot);
         const json = (await suspend.pick(save))!;
         // One that will not load (a mod that is off) throws here and the point stays.
-        if (!(await agreed(json))) throw new Error(S.modSaves.stayed);
+        if (!(await agreed(json))) throw new Stayed(S.modSaves.stayed);
         await suspend.loaded(loadable(saveFromJson(json)), json !== save);
         await session.load(json);
         // The title's CONTINUE (not a plain load): the roamers scatter, as on the DS.
@@ -1283,7 +1285,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       },
       mysteryGiftSave: async () => {
         const json = (await saves.get(saveSlot))!;
-        if (!(await agreed(json))) throw new Error(S.modSaves.stayed);
+        if (!(await agreed(json))) throw new Stayed(S.modSaves.stayed);
         const env = loadable(saveFromJson(json));
         // The screen edits `env.state`: checked again before it replaces the save.
         return { state: env.state, write: async () => void (await copy.replace(loadable({ ...env, savedAt: new Date().toISOString() }))) };

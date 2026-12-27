@@ -76,8 +76,26 @@ export interface PackSource {
 
 const DEV = '/__opensinnoh';
 
-async function fetchOk(url: string): Promise<Response> {
-  const res = await fetch(url);
+/**
+ * A fetch that asks once more, a second later, when the connection failed (fetch's TypeError): the files of the demo
+ * and of the bundled mods come over the network as they are needed until sw.js has them all, so one drop on a phone
+ * stopped the game (OPEN-SINNOH-H).
+ */
+const retried =
+  (request: typeof fetch): typeof fetch =>
+  async (...args) => {
+    try {
+      return await request(...args);
+    } catch (e) {
+      if (!(e instanceof TypeError)) throw e;
+      console.warn(`GET ${String(args[0])} failed, retrying once:`, e.message);
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      return request(...args);
+    }
+  };
+
+async function fetchOk(url: string, request: typeof fetch = fetch): Promise<Response> {
+  const res = await request(url);
   if (!res.ok) throw new Error(`GET ${url}: ${res.status} ${await res.text()}`);
   return res;
 }
@@ -220,10 +238,10 @@ export async function installedMods(packs: () => Promise<readonly PackData[]>, b
   };
 }
 
-/** A bundled mod's file (bundled-mods.ts), fetched from the build; undefined when the ref names none. */
+/** A bundled mod's file (bundled-mods.ts), fetched from the build (asked twice when the connection drops); undefined when the ref names none. */
 export async function bundledAsset(ref: AssetRef, assets: ReadonlyMap<AssetRef, string> = BUNDLED_ASSETS): Promise<Blob | undefined> {
   const url = assets.get(ref);
-  return url === undefined ? undefined : (await fetchOk(url)).blob();
+  return url === undefined ? undefined : (await fetchOk(url, retried(fetch))).blob();
 }
 
 function splitRef(ref: AssetRef): { pack: string; path: string } {
@@ -324,23 +342,6 @@ export async function importedSource(db: Connection, key: string, addonKey: stri
     },
   };
 }
-
-/**
- * A fetch that asks once more, a second later, when the connection failed (fetch's TypeError): the demo's files come
- * over the network as they are needed until sw.js has them all, so one drop on a phone stopped the game (OPEN-SINNOH-H).
- */
-const retried =
-  (request: typeof fetch): typeof fetch =>
-  async (...args) => {
-    try {
-      return await request(...args);
-    } catch (e) {
-      if (!(e instanceof TypeError)) throw e;
-      console.warn(`GET ${String(args[0])} failed, retrying once:`, e.message);
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      return request(...args);
-    }
-  };
 
 /** The files a pack folder holds the pack in (core readPackFolder); the others are its assets. */
 const PACK_FILES = ['pack.json', 'data.json', 'patches.json', 'remove.json', 'scripts.ir'];

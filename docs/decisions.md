@@ -1210,6 +1210,14 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (Start, which the title takes, does nothing there), the arrow keys when they stand still in the field, then the menu's
   key. Each is a sentence as a toast, off the DS's art, gone once used, and only in a game's first ten minutes. Touch
   shows its controls and a pad its buttons, so neither gets one. Not the DS's CONTROL INFO, which names DS buttons.
+  The naming screen says in the same way that the keyboard types, once, while no letter is in it.
+- **Any key goes on at PRESS START** (`title/any-key.ts`), as a new player tries; not Tab, the F keys, media keys or a
+  shortcut, which are the browser's.
+- **The update toast can be put away** until the page opens again (Options › Data keeps the action). It stands beside the
+  main menu's windows, or waits while they are open where there is no room, as it does under OPTIONS and the intro. Over a
+  phone's title it is at the top, off PRESS START and the touch controls.
+- **A save file is checked before the question** whether it may take the game's place, so nobody weighs a loss for a file
+  that cannot be used; why it cannot is said in the app's words, never the parser's (`save-errors.ts`).
 - **Tablets get larger controls,** up to 1.4 times, where that costs the game nothing: upright Select and Start stand
   between the d-pad and the diamond instead of under them, so the strip grows by 21 px only; on its side the controls
   grow until the menus between them would be drawn at a smaller scale (1.2 on an 1180 px iPad, hardly at all on an iPad
@@ -2062,17 +2070,19 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 
 - **Error reports say whether mods are on, and which of OpenSinnoh's own.** Any other mod is the player's: its name, id
   and the ids and files of it become `[mod]` (scrub.ts), in the copied text too.
-- **Error reports are opt-in** (asked at setup; nothing is sent before the answer). Sentry loads as a
+- **Error reports are opt-in** (asked at setup; no report before the answer). The answer covers the reports and the speed
+  summary only, not the anonymous counts below, and every text that names one says so (`docs/privacy.md` lists what each sends). Sentry loads as a
   lazy chunk only when allowed and only in builds with a DSN; no default integrations, tracing, replay
   or PII. A scrubber replaces names, quoted text, file names and local paths, and keeps only allowed URL
-  parameters. A crash screen shows the scrubbed report text to copy.
+  parameters. A crash screen shows the scrubbed report text to copy, with Discord and
+  GitHub to paste it on (`links.ts`; Options › Privacy has them too).
 - **Performance summary:** once per session, after 2 minutes of play, anonymous, no game state, only when
   error reports are on. The graphics chip goes as its maker, not its model, and the window's size to 100 px: together with
   the frame interval they tell a slow GPU from a slow script, and point at nobody.
 - **Anonymous analytics:** PostHog EU in cookieless mode, one `fetch` per event (no SDK), nothing stored
   in the browser, no IP kept, daily-rotating server hash. A fixed property list (site, version, device,
   viewport bucket, event fields); unknown properties are dropped. Do Not Track and GPC are honoured; sent
-  only from production deployments. The landing FAQ, the setup and Options › Privacy say so.
+  only from production deployments, whatever the answer about error reports. The landing FAQ, the setup and Options › Privacy say so.
 - **The app holds no host name;** the manifest, worker and DSN are origin-relative or come from the build.
 
 ## Deployment
