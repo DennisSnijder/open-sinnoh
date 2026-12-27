@@ -55,7 +55,7 @@ export const DE: Strings = {
     chooseAgain: 'Füge dein Pokémon-Platin-ROM noch einmal hinzu',
     chooseFile: 'Datei wählen',
     need: (code) => ['Die deutsche, US- oder europäisch-englische Version als ', code('.nds'), '-Datei, ausgelesen von deinem eigenen Spielmodul.'],
-    private: 'OpenSinnoh behält dein Platin-ROM auf diesem Gerät, damit Updates nicht noch einmal danach fragen. Es wird nie hochgeladen, und du kannst es unter Optionen › Daten löschen.',
+    private: 'OpenSinnoh behält dein Platin-ROM auf diesem Gerät, damit Updates nicht noch einmal danach fragen. Es wird nie hochgeladen, und du kannst es unter Optionen\u00a0›\u00a0Daten löschen.',
     dropHint: 'oder zieh es irgendwo auf diese Seite',
     install: 'App installieren',
     installWhy: 'Installiere OpenSinnoh, um im Vollbild und offline zu spielen.',

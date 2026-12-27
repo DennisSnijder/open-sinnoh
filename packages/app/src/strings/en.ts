@@ -27,7 +27,7 @@ export const EN = {
     /** Which file, under the picker: `code` marks the file type. */
     need: <T>(code: (s: string) => T): (T | string)[] => ['The US, European English or German version, as an ', code('.nds'), ' file made from your own cartridge.'],
     /** Under the picker, the whole of it: kept, never sent, and where it can be deleted (kept-rom.ts). */
-    private: 'OpenSinnoh keeps your Platinum ROM on this device, so updates do not ask for it again. It is never uploaded, and you can delete it in Options › Data.',
+    private: 'OpenSinnoh keeps your Platinum ROM on this device, so updates do not ask for it again. It is never uploaded, and you can delete it in Options\u00a0›\u00a0Data.',
     dropHint: 'or drop it anywhere on this page',
     install: 'Install the app',
     installWhy: 'Install OpenSinnoh to play full screen and offline.',
