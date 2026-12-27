@@ -2,6 +2,9 @@
  * Vite plugin that serves pack folders to the app:
  *   GET /__opensinnoh/packs.json[?packs=a,b]  → { packs: PackData[] } (the named packs plus their dependencies; default all)
  *   GET /__opensinnoh/assets/<pack>/<path>    → a file inside that pack (AssetRef `<pack>:<path>`)
+ *   GET /__opensinnoh/check?packs=a,b         → what `opensinnoh check` says is wrong with these packs (`problemsOf`), empty when
+ *                                               nothing is: the game asks before it takes an edit, so a name that is
+ *                                               not there is told at once and does not stop the game later
  * and sends the HMR custom event `opensinnoh:packs-changed` (`{ pack, file }`) when a pack file changes: the app
  * reloads the packs in place, where the player stands, at the next moment the game could be saved. The dev server
  * builds every pack's TypeScript scripts and Pokétch apps (`opensinnoh build`) when it starts, before it serves
@@ -14,11 +17,22 @@ import { extname, join, resolve, sep } from 'node:path';
 import type { Plugin, ViteDevServer } from 'vite';
 import type { PackData } from '@opensinnoh/core';
 import { hasScripts, writeScripts } from './build-command.ts';
+import { checkPack } from './check.ts';
 import { writePoketchApps } from './poketch-build.ts';
 import { loadWorkspace } from './workspace.ts';
 
 export const PACKS_CHANGED_EVENT = 'opensinnoh:packs-changed';
 const TYPES: Record<string, string> = { '.json': 'application/json', '.gltf': 'model/gltf+json', '.png': 'image/png', '.ir': 'text/plain', '.bin': 'application/octet-stream' };
+
+/** How many errors the game's notice names. */
+const NAMED = 3;
+
+/** The errors of `opensinnoh check` on a pack folder, in one line for the game's notice; empty when there are none. The pack is built already. */
+export function problemsOf(dir: string, dependencies: Record<string, string> = {}): string {
+  const errors = checkPack(dir, dependencies).diagnostics.filter((d) => d.severity === 'error').map((d) => `${d.location}: ${d.message}`);
+  const more = errors.length - NAMED;
+  return errors.slice(0, NAMED).join('; ') + (more > 0 ? `; and ${more} more (pnpm opensinnoh check lists them)` : '');
+}
 
 export function openSinnohPacksPlugin(packDirs: readonly string[], dependencies: Record<string, string> = {}): Plugin {
   const workspaces = () => packDirs.map((d) => loadWorkspace(d, dependencies));
@@ -68,6 +82,12 @@ export function openSinnohPacksPlugin(packDirs: readonly string[], dependencies:
           const pending = builds?.startup();
           if (pending) pending.then(respond, next);
           else respond();
+          return;
+        }
+        if (url.pathname === '/__opensinnoh/check') {
+          const ids = (url.searchParams.get('packs') ?? '').split(',');
+          res.setHeader('content-type', 'text/plain; charset=utf-8');
+          res.end(ids.flatMap((id) => (dirs().has(id) ? [problemsOf(dirs().get(id)!, dependencies)] : [])).filter(Boolean).join('; '));
           return;
         }
         const m = /^\/__opensinnoh\/assets\/([a-z][a-z0-9-]*)\/(.+)$/.exec(url.pathname);

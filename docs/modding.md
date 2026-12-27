@@ -9,13 +9,24 @@ nothing but what the game hands it. Scripts are written in TypeScript and compil
 battle and a Pokémon of your own, step by step. This page is the reference behind it.
 
 A mod is made for a **base** game: `platinum` (the player's own Platinum, imported from their ROM) or `fixture` (the
-small original test game in `packs/fixture`, playable with no ROM). The worked example throughout this guide is the Fogbound
-Valley (`packs/fogbound-valley`), a quest through five foggy areas north of Route 210 that ends in a battle with a
-Dragonite.
+small original test game in `packs/fixture`, playable with no ROM).
 
-For a place built from nothing, see Aurora Isle (`packs/aurora-isle`): its land, models, pictures, light and weather are
-its own, made by the code in its `source/` folder from two text maps you can edit (`pnpm tsx packs/aurora-isle/source/build.ts`,
-then `opensinnoh build`), and `replays/quest.replay` plays the whole trip.
+Mods to look into, from small to large. `pnpm opensinnoh dev packs/<name>` plays one:
+
+| Mod | Needs | What it shows |
+|---|---|---|
+| `packs/demo-mod` | no ROM | One person, a small place with a Pokémon to battle, other starters and a Pokétch app, on the fixture game |
+| `packs/platinum-demo` | Platinum | One person's talk replaced, in one script |
+| `packs/aurora-isle` | Platinum | A place built from nothing. Its land, models, pictures, light and weather are its own, made by the code in its `source/` folder from two text maps you can edit (`pnpm tsx packs/aurora-isle/source/build.ts`, then `opensinnoh build`); `replays/quest.replay` plays the whole trip |
+| `packs/fogbound-valley` | Platinum and HeartGold or SoulSilver | A quest through five foggy areas north of Route 210 that ends in a battle with a Dragonite, made from the game's own maps |
+
+Most examples in this guide are from the Fogbound Valley. You can read them without HeartGold; to play or check that mod,
+import the [HGSS asset pack](#mods-that-need-an-add-on) too.
+
+**A mod somebody else made:** `check`, `build`, `test`, `pack` and `dev` run the TypeScript in the mod's `scripts/` on your
+computer, with all that you can do there. That is fine for your own mod. To look at a stranger's, install its `.zip` in the
+game (Options › DATA): the game never runs a mod's TypeScript, and keeps its Pokétch apps in a sandbox. `pnpm opensinnoh
+check <mod> --no-build` is safe too: it reads the mod and runs none of it.
 
 Contents: [Quick start](#quick-start) · [The mod folder](#the-mod-folder) · [Ids and namespaces](#ids-and-namespaces) ·
 [Records](#records) · [Patches](#patches) · [Scripts in TypeScript](#scripts-in-typescript) ·
@@ -66,7 +77,8 @@ pnpm 10, `pnpm install`) and your Platinum ROM. All commands run from the checko
 4. **Change it.** Edit the line in `mods/my-mod/data.json`, or the script in `mods/my-mod/scripts/greeter.ts`, and
    save. The dev server rebuilds the scripts, and the game reloads the mod where you stand ("Reloaded my-mod"), as
    soon as no script, menu or battle is running. Talk to him again to see the change. An edit your game cannot take
-   (it removes a flag the game has set, say) is refused with the reason, and the game goes on as it was.
+   (it removes a flag the game has set, say), or in which `check` finds an error (a script that names a text you
+   have not written), is refused with the reason, and the game goes on as it was.
 
 5. **Check and pack it.**
 
@@ -78,7 +90,8 @@ pnpm 10, `pnpm install`) and your Platinum ROM. All commands run from the checko
    `check` builds the scripts, prints `my-mod: ok (0 errors, 0 warnings, …)` and lists what it found, each with its
    record and field. It leaves out the base game's own findings (on Platinum, about 900 warnings about its unreachable
    labels) and says how many; `--all` shows them. An error keeps players from installing the mod. A warning is something
-   that loads but will not do what you may expect: a move without an animation, a held item a battle does not know.
+   that loads but will not do what you may expect: a text too long for the message box, a person who stands outside the
+   map, a list that is in `data.json` twice (only the last one counts), a move without an animation.
 
 6. **Install it.** In OpenSinnoh with your game imported, open Options › DATA › INSTALL A MOD and pick
    `my-mod-0.1.0.zip`. The mod is listed below: choose its row and TURN ON. Use opensinnoh.com, or the plain URL of a
@@ -913,9 +926,15 @@ Only pictures and models that a record or a model names are looked at: a screens
 
 - `pnpm opensinnoh check mods/my-mod` builds the mod, loads it with its base as the game does, and checks every
   reference, every script command and the [limits](#limits). It shows the mod's own findings: those naming its namespace, or in a record or label its files add, replace or patch.
-  `--all` shows the base game's too.
+  `--all` shows the base game's too. Among its warnings:
+  - a text that a script or a Trainer says and that does not fit the message box, which shows two lines. A name put in by the
+    game (`{var 0}`) is measured at its widest;
+  - people, signs, ways out and trigger tiles you added outside their map;
+  - a `pack.json` without `base`: nobody could install it;
+  - a name that is twice in the same part of a JSON file, with the lines: only the last one counts.
 - `pnpm opensinnoh dev mods/my-mod` reloads the mod in the running game as you save, keeping your place; reload the
-  page for a new game. An edit that does not build or load is named on the screen, and the game goes on as it was.
+  page for a new game. An edit that does not build or load, or in which `check` finds an error, is named on the screen, and
+  the game goes on as it was. Warnings are not shown there: run `check` for them.
 - `pnpm opensinnoh test mods/my-mod` runs the replays in the mod's `replays/` folder headless: scripted input with
   assertions on the game state. The demo mod's are short examples (`packs/demo-mod/replays/`), and the replay
   grammar is in [contracts.md](contracts.md) (Replays). A replay to talk to the new mod's youngster:
@@ -935,7 +954,9 @@ Only pictures and models that a record or a model names are looked at: a screens
 
 ## Commands
 
-Run as `pnpm opensinnoh <command>` from the checkout. A command that needs the base game finds it next to the mod,
+Run as `pnpm opensinnoh <command>` from the checkout; `pnpm opensinnoh <command> --help` lists what it takes. `check`, `build`,
+`test`, `pack` and `dev` run the mod's own TypeScript on your computer
+(for a mod you did not write, see [the start of this page](#modding-opensinnoh)). A command that needs the base game finds it next to the mod,
 in `packs/`, or in `.opensinnoh-cache/` (where `import` puts it); `--dependency <id>=<folder>` names another folder.
 
 | Command | What it does |
@@ -944,7 +965,7 @@ in `packs/`, or in `.opensinnoh-cache/` (where `import` puts it); `--dependency 
 | `new <mod-id> [--base platinum\|fixture] [--output <dir>]` | Makes a mod that runs as it is, in `mods/<mod-id>` by default |
 | `dev <mod>...` | Serves the game with the mods and prints a link per mod with a `dev.json`; builds their scripts at start and on every save, and the game reloads the mods in place |
 | `build <mod>` | Compiles `scripts/*.ts` to `scripts.ir` and the Pokétch apps' `poketch/*.ts` to `.js` |
-| `check <mod> [--all]` | Builds the mod, loads it with its base and checks every record, reference, script command, picture and model and the [limits](#limits), and what a battle will not do; shows the mod's findings (`--all`: every one) |
+| `check <mod> [--all] [--no-build]` | Builds the mod, loads it with its base and checks every record, reference, script command, picture and model and the [limits](#limits), and what a battle will not do; shows the mod's findings (`--all`: every one). `--no-build` checks `scripts.ir` as it is and runs nothing of the mod |
 | `eject <label> --pack <mod>` | Writes a base game label as TypeScript into the mod's `scripts/` |
 | `test <mod> [--browser] [--replay <file>]` | Builds the mod and runs its replays headless (`--browser`: in the game too, with screenshots) |
 | `pack <mod> [--output <file.zip>]` | Builds, checks as `check` and as the game's installer do, and writes `<id>-<version>.zip` next to the mod folder; warns when the mod replaces base labels or whole records; refuses records naming a folder, scripts eject wrote, and files and scripts that are the game's own |

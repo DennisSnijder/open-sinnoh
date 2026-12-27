@@ -1837,6 +1837,15 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   `warp` line does, from a mod's `dev.json`; the dev server's pack edits rebuild the game from the current state as a
   save, at the next moment it could be saved, through the same save rules as turning a mod on or off (a refusal keeps
   the old game). `check` shows the mod's own findings by default; the base game's ~900 unreachable labels drowned them.
+- **An edit is checked before it reaches the running game.** The page asks the dev server for `check`'s errors on the mod
+  (under a second with a Platinum base) and keeps the old game when there are any: what `createGame` lets through, such as a
+  missing text, would otherwise stop the game at the next talk. Warnings stay in the terminal.
+- **`check --no-build` reads a mod and runs none of it.** A mod's `scripts/*.ts` run in Node with the user's rights, by
+  design: a modder needs their own helpers and files. Putting Node in a sandbox would be a second product; the game itself
+  is already the safe place for a stranger's mod, so the guide and the help send people there.
+- **What `check` measures of a text** is the box alone: lines in the message font, a name slot at seven of the widest
+  letter, only for texts a script or a Trainer says (other texts have windows of their own). Of Platinum's own
+  7,400 such texts it names about 60, so it warns and never refuses.
 - **The first expansion reuses whole ROM chunks by id.** `packs/fogbound-valley` builds its zone from a ROM chunk
   (no tiles or terrain copied into git) and patches its entrance into a ROM zone's objects. The ROM's unused maps are
   empty placeholders (blank chunks, unused rooms), so the valley borrows a used one (Fullmoon Island's glade) until

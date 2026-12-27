@@ -230,6 +230,9 @@ importers:
       '@opensinnoh/script':
         specifier: workspace:*
         version: link:../script
+      '@opensinnoh/text':
+        specifier: workspace:*
+        version: link:../text
       '@opensinnoh/vm':
         specifier: workspace:*
         version: link:../vm

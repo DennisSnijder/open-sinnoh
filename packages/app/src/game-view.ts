@@ -34,7 +34,7 @@ import { setPlaying } from './update-toast.ts';
 import { icon } from '@opensinnoh/ui';
 import { splashDone, splashPhase } from './splash.ts';
 import { FAST_SPEEDS, FastForward, readFastSpeed, storeFastSpeed, type FastSpeed } from './speed.ts';
-import type { PackSource } from './pack-source.ts';
+import { devProblems, type PackSource } from './pack-source.ts';
 import { parseAt, startAtSave } from './dev-start.ts';
 import { AutoQuality, DS_SLOW_MS, qualityOf, readQuality, storedStage, storeQuality } from './auto-quality.ts';
 import { clearsWhenWritten } from './canvas-writes.ts';
@@ -1130,8 +1130,9 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   /**
    * The dev server's pack edits (packages/cli plugin.ts `opensinnoh:packs-changed`): the packs are read again and the
    * game is rebuilt where the player stands, the next time it could be saved (no script, menu or battle). The current
-   * state goes over as a save, so the save rules for mods apply; when it does not fit the edited packs, the old game
-   * goes on and a notice says why. Replays never reload.
+   * state goes over as a save, so the save rules for mods apply; when it does not fit the edited packs, or `opensinnoh
+   * check` finds an error in them (a script that names a text that is not there would stop the game when it runs), the old
+   * game goes on and a notice says why. Replays never reload.
    */
   const changedPacks = new Set<string>();
   let reloading = false;
@@ -1140,10 +1141,14 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     if (titleActive || !session.game.canSave()) return void setTimeout(() => void reloadPacks(), 250);
     reloading = true;
     const names = [...changedPacks].join(', ');
+    // The other mods too: one whose last edit was refused is read again with this one.
+    const read = new Set([...mods, ...changedPacks]);
     changedPacks.clear();
     let fresh: Session | null = null;
     try {
       fresh = await open(mods, randomSeed());
+      const problems = await devProblems([...read]);
+      if (problems) throw new Error(problems);
       // The packs were read while the game ran on: the state goes over once the game can be saved again.
       while (!session.game.canSave()) await new Promise((r) => setTimeout(r, 100));
       holdForReload = true;
