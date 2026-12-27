@@ -90,8 +90,11 @@ function isJson(v: unknown): boolean {
   if (v === null || typeof v === 'string' || typeof v === 'boolean') return true;
   if (typeof v === 'number') return Number.isFinite(v);
   if (Array.isArray(v)) return v.every(isJson);
-  return typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype && Object.values(v).every(isJson);
+  return typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype && !Object.hasOwn(v, '__proto__') && Object.values(v).every(isJson);
 }
+
+/** Checks and copies read own properties only: `__proto__` in a file is a name like another, and no schema has it. */
+const has = Object.hasOwn;
 
 /**
  * Throws ValidationError naming the field path (e.g. `events.objects[0].sprite`). A value that passes (nearly always:
@@ -132,12 +135,12 @@ function valid(s: Schema, v: unknown): boolean {
       return true;
     case 'obj': {
       if (!isObj(v)) return false;
-      for (const k in v) if (!(k in s.fields)) return false;
+      for (const k in v) if (!has(s.fields, k)) return false;
       for (const k in s.fields) {
         const f = s.fields[k]!;
         if (f.t === 'opt') {
           if (v[k] !== undefined && !valid(f.of, v[k])) return false;
-        } else if (!(k in v) || !valid(f, v[k])) return false;
+        } else if (!has(v, k) || !valid(f, v[k])) return false;
       }
       return !s.check?.(v);
     }
@@ -147,14 +150,14 @@ function valid(s: Schema, v: unknown): boolean {
       return v === null || valid(s.of, v);
     case 'dict':
       if (!isObj(v)) return false;
-      for (const k in v) if (!valid(s.key, k) || !valid(s.of, v[k])) return false;
+      for (const k in v) if (k === '__proto__' || !valid(s.key, k) || !valid(s.of, v[k])) return false;
       return true;
     case 'union':
       return s.of.some((u) => valid(u, v));
     case 'tagged': {
       if (!isObj(v)) return false;
-      const c = s.cases[v[s.tag] as string];
-      return !!c && valid(c, v);
+      const tag = v[s.tag] as string;
+      return has(s.cases, tag) && valid(s.cases[tag]!, v);
     }
   }
 }
@@ -198,11 +201,11 @@ function explain(s: Schema, v: unknown, path: string): void {
     case 'obj': {
       if (!isObj(v)) fail();
       const o = v as Record<string, unknown>;
-      for (const k of Object.keys(o)) if (!(k in s.fields)) throw new UnknownFieldError(`${join(path, k)}: unknown field`);
+      for (const k of Object.keys(o)) if (!has(s.fields, k)) throw new UnknownFieldError(`${join(path, k)}: unknown field`);
       for (const [k, f] of Object.entries(s.fields)) {
         if (f.t === 'opt') {
           if (o[k] !== undefined) explain(f.of, o[k], join(path, k));
-        } else if (!(k in o)) throw new ValidationError(`${join(path, k)}: missing (expected ${describe(f)})`);
+        } else if (!has(o, k)) throw new ValidationError(`${join(path, k)}: missing (expected ${describe(f)})`);
         else explain(f, o[k], join(path, k));
       }
       const msg = s.check?.(o);
@@ -218,6 +221,7 @@ function explain(s: Schema, v: unknown, path: string): void {
     case 'dict':
       if (!isObj(v)) fail();
       for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+        if (k === '__proto__') throw new ValidationError(`${join(path, k)}: unknown field`);
         explain(s.key, k, `${join(path, k)} (key)`);
         explain(s.of, x, join(path, k));
       }
@@ -227,9 +231,9 @@ function explain(s: Schema, v: unknown, path: string): void {
       return;
     case 'tagged': {
       if (!isObj(v)) fail();
-      const c = s.cases[(v as Record<string, unknown>)[s.tag] as string];
-      if (!c) throw new ValidationError(`${join(path, s.tag)}: expected one of ${Object.keys(s.cases).map((k) => JSON.stringify(k)).join(', ')}`);
-      explain(c, v, path);
+      const tag = (v as Record<string, unknown>)[s.tag] as string;
+      if (!has(s.cases, tag)) throw new ValidationError(`${join(path, s.tag)}: expected one of ${Object.keys(s.cases).map((k) => JSON.stringify(k)).join(', ')}`);
+      explain(s.cases[tag]!, v, path);
       return;
     }
   }

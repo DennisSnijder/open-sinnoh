@@ -1,5 +1,5 @@
 import { availableParallelism } from 'node:os';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 // `vitest run --mode soak` (pnpm test:soak): the ROM tests on more seeds, and the *.soak.test.ts files (tests/soak.ts).
 // `vitest run --mode rom` (pnpm test:rom): only the files that read a ROM, for the full gate, where `pnpm check` runs the rest.
 const TESTS = ['packages/**/*.test.ts', 'tests/integration/**/*.test.ts', 'tools/*.test.ts'];
@@ -25,6 +25,9 @@ export default defineConfig(({ mode }) => {
       // ROM tests decode whole archives in one test (all species sprites, every build model): 5 s is too tight.
       // Heavily contended local runs can raise the deadline without changing the normal gate.
       testTimeout: Number(process.env.OPENSINNOH_TEST_TIMEOUT_MS ?? (process.env.OPENSINNOH_NDS_ROM ? 60_000 : 5_000)),
+      // `pnpm test:changed`: tests read these with `readFileSync`, which no import shows.
+      forceRerunTriggers: [...configDefaults.forceRerunTriggers, '**/packs/**', '**/tests/rom-replays/**'],
+      allowOnly: false,
       include: mode === 'rom' ? ROM_TESTS : TESTS,
       exclude: ['reference-projects/**', '**/node_modules/**', ...(mode === 'soak' ? [] : ['**/*.soak.test.ts'])],
       env: mode === 'soak' ? { OPENSINNOH_SOAK: '1' } : {},

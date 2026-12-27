@@ -1,8 +1,9 @@
 import type { Event } from '@sentry/browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Game } from '@opensinnoh/game';
-import { gameSecrets } from './game.ts';
-import { addContextSource, breadcrumb, captureError, initTelemetry, reportText, reportsSending, resetTelemetryForTests, sendSummary, setReportsEnabled, setSecretsSource, setTag, vmFrame, type AdapterConfig, type Report, type TelemetryAdapter } from './index.ts';
+import { setSavedMods } from '../mods-on.ts';
+import { gameSecrets, watchGame } from './game.ts';
+import { addContextSource, breadcrumb, captureError, initTelemetry, reportText, reportsSending, resetTelemetryForTests, secrets, sendSummary, setReportsEnabled, setSecretsSource, setTag, vmFrame, type AdapterConfig, type Report, type TelemetryAdapter } from './index.ts';
 import { MAX_TEXT, scrubEvent, scrubText, scrubUrl } from './scrub.ts';
 import { REPORTS_KEY } from './settings.ts';
 
@@ -208,9 +209,34 @@ describe('error reports', () => {
 });
 
 describe('gameSecrets', () => {
-  it('lists the names, nicknames, OT names and box names', () => {
-    const mon = (nickname: string | null, otName: string) => ({ nickname, otName });
-    const game = { state: { names: { player: PLAYER, rival: RIVAL }, party: [mon(NICK, PLAYER), mon(null, 'Other')], boxes: [{ name: 'Box Uno', slots: [mon('Boxy', PLAYER), null] }] } } as unknown as Game;
-    expect(gameSecrets(game)).toEqual([PLAYER, RIVAL, 'Box Uno', NICK, PLAYER, 'Other', 'Boxy', PLAYER]);
+  const mon = (nickname: string | null, otName: string) => ({ species: 'fixture:SPECIES_EMBERKIT', nickname, otName });
+  const state = {
+    packs: [{ id: 'platinum', version: '1.0.0', name: 'Pokémon Platinum' }],
+    names: { player: PLAYER, rival: RIVAL, extra: { 'hgss:rival': 'Silvan' } },
+    party: [mon(NICK, PLAYER), mon(null, 'Other')],
+    boxes: [{ name: 'Box Uno', slots: [mon('Boxy', PLAYER), null] }],
+    daycare: { mons: [{ mon: mon('Eggbert', 'Dayle'), steps: 3 }, null] },
+    hallOfFame: { total: 1, entries: [{ date: '2009-01-01', party: [mon('Champo', 'Hallie')] }] },
+    mailbox: [{ item: 'fixture:ITEM_LEAF_LETTER', writer: { name: 'Wryter', id: 7, gender: 'female' } }],
+    contestPhotos: [{ mon: { nickname: 'Posy' }, trainerName: 'Phota' }],
+    tv: { sightings: [{ data: { kind: 'name-change', nickname: 'Telly' }, plays: 0 }], pending: { hall: { nickname: 'Hallo' } } },
+    tabletName: 'Gratia',
+    modsOff: [{ id: 'gone-mod', version: '1.0.0', names: { 'gone-mod:guide': 'Guidon' }, apps: ['gone-mod:APP'] }],
+  };
+  const NAMED = [PLAYER, RIVAL, 'Silvan', NICK, 'Other', 'Box Uno', 'Boxy', 'Eggbert', 'Dayle', 'Champo', 'Hallie', 'Wryter', 'Posy', 'Phota', 'Telly', 'Hallo', 'Gratia', 'Guidon'];
+
+  it('lists every name the save holds, and nothing else', () => {
+    expect(gameSecrets({ state } as unknown as Game).sort()).toEqual([...NAMED].sort());
+  });
+
+  it('no name of the save, and no mod it remembers, is in what a report says', () => {
+    watchGame({ game: () => ({ state }) as unknown as Game, loop: {} as never, title: () => true, holding: () => false });
+    try {
+      const said = scrubText(`no sprite for ${NAMED.join(', ')} at platinum:ROUTE of gone-mod:ZONE in gone-mod@1.0.0`, secrets());
+      expect(said).toBe(`no sprite for ${NAMED.map(() => '[name]').join(', ')} at platinum:ROUTE of [mod] in [mod]`);
+    } finally {
+      setSavedMods(() => []);
+      resetTelemetryForTests();
+    }
   });
 });

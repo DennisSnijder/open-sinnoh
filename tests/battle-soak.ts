@@ -408,7 +408,7 @@ const REFUSALS = /can't be used now|can't be switched out|is already in battle|i
 export class SoakFailure extends Error {
   constructor(
     readonly c: Pick<SoakCase, 'facility' | 'seed' | 'label'>,
-    readonly cause: unknown,
+    override readonly cause: unknown,
     readonly ticks: number,
     readonly turn: number,
     readonly recent: string[],

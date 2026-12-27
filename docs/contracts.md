@@ -36,6 +36,7 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+A number that is not here was never used.
 - 0.117.0 (no save bump; no importer change): a tap answers the yes/no box, as the `InputFrame` note has said all along: `YES_NO_BOX` and
   `hitYesNo(point)` beside `hitMenu`, for touches with `screen: 'main'`.
 - 0.115.0 (no save bump; no importer change): "saved" means written. `AppHost.save()` and `ScriptSaves.write()` may return a

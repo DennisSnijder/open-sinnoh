@@ -27,9 +27,18 @@ export function expectMods(scope: GameScope): void {
   setKnownMods(parseMods(storedMods(scope)).mods.map((id) => ({ id, name: id, bundled: false, on: true })), scope);
 }
 
+let saved: () => readonly string[] = () => [];
+/** The ids of mods the running game's save still holds, on this device or not. */
+export function setSavedMods(source: () => readonly string[]): void {
+  saved = source;
+}
+
 export const modsOn = (): KnownMod[] => known.mods.filter((m) => m.on);
 /** The mods a report must not name. */
-export const foreignMods = (): KnownMod[] => known.mods.filter((m) => !m.bundled);
+export const foreignMods = (): KnownMod[] => [
+  ...known.mods.filter((m) => !m.bundled),
+  ...saved().filter((id) => !known.mods.some((m) => m.id === id)).map((id) => ({ id, name: id, bundled: false, on: false })),
+];
 
 /** The mod that is on whose thing `error` (or one it wraps) names, as every id in a message is written (`<mod>:NAME`), or null. */
 export function blamedMod(error: unknown): KnownMod | null {

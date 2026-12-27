@@ -91,7 +91,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   An added optional field or union member needs no migration; a bump still lets an older build refuse a
   newer save cleanly.
 - **Parallel branches** merge with `pnpm merge:main`: it resolves both-sides version bumps (one past the
-  larger) and both-sides decision-log additions, and leaves every other conflict to git. A script, not a
+  larger) and leaves every other conflict to git. A script, not a
   git merge driver: drivers need per-clone config, and git never runs one when both sides bumped to the
   same value.
 
@@ -493,7 +493,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **One op vocabulary, one decode table per base** (HeartGold, H2): `CommandTable` (vm `commands.ts`) holds a base's
   opcodes, operand layouts, movement actions, script files, script id ranges and id stems; decoding takes one (default
   Platinum's, whose output is unchanged byte for byte). HeartGold's 853 opcodes (`hgss-commands.json`, generated from
-  pokeheartgold) put 522 on a Platinum op name: an alias in `tools/hgss-aliases.ts` exists only where both decomp
+  pokeheartgold) put 522 on a Platinum op name: an alias in `packages/vm/tools/hgss-aliases.ts` exists only where both decomp
   handlers were read and do the same thing, and the generator then decodes with the Platinum op's operands and fails
   when the layouts differ. The other 331 get their handler's name (`menu_item_add`), `hg_cmd_NNN` when unnamed, or
   `hg_<name>` when that name is a Platinum op that does something else (`hg_play_cry` reads a cry pattern). A wrong
@@ -1654,7 +1654,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 
 ## Mods
 
-- **Original mods only** ship in the app build (`packs/platinum-demo`, `packs/fogbound-valley`, `packs/aurora-isle`: JSON Patches, new
+- **Original mods only** ship in the app build (`packs/platinum-demo`, `packs/fogbound-valley`, `packs/aurora-isle`, `packs/johto`: JSON Patches, new
   records and their own original assets, no ROM content). Dev-served mods replace bundled ones with the same id.
   `platinum-demo` is for development and tests: a production build lists it only where a player had it on.
 - **Mods patch records and override script labels;** load order base, add-ons, mods. Follow rules, starter
@@ -1810,7 +1810,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Installing checks references as `check` does**: what the mod adds names nothing the game lacks (the errors the mod
   brings over the base game's own), a static encounter's form is one its species has, and a file of another pack is
   one the game's own records name. A zip's declared sizes and its entry count are checked before anything is
-  inflated (a zip bomb), and a malformed pack file is a PackError naming it.
+  inflated (a zip bomb), files that share bytes of the zip are refused, and one that holds more than it declares stops
+  there. A malformed pack file is a PackError naming it.
+- **A patch is limited too** (core `PATCH_LIMITS`): 10,000 operations, and a record that something is copied in at most
+  2,000,000 values and characters, since a few `copy` operations can double a list again and again.
+- **`__proto__` is never a field.** Saves, records, patches and copies look at an object's own fields only and refuse it:
+  JSON can hold it, and setting it would change what the object is instead of what it holds.
 - **A mod's limits are one list, checked by one piece of code** (game `mod-files.ts`) in the installer and in `check` and
   `pack`, so an author hears first. A picture's kind and size are read from its header before anything decodes it (a file
   of 100 bytes can declare 60,000×60,000 pixels), then it is decoded once, so a damaged one is refused at install and not
@@ -2032,9 +2037,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A small gate and a soak.** The gate plays each ROM replay once, on one seed: more seeds, late starts and second
   runs were most of its time and look for one kind of bug (a random stream or a tick order that leaks into the
   result), so they moved to `pnpm test:soak`. The fixture replays still run twice in the gate, and lint refuses
-  `Math.random` and the machine's clock in the game's packages. `docs/testing.md` lists what each run plays.
+  `Math.random`, the machine's clock and the browser in the game's packages. `docs/testing.md` lists what each run plays.
 - **Story anchors outlive engine changes.** Keyed by the engine's sources, every engine change replayed the whole
-  story before the first test. Each replay's own end now checks and renews the next one's start.
+  story before the first test. Each replay's own end now checks and renews the next one's start;
+  a renewed one asks for a second run.
 - **Each test once per gate.** `pnpm check` runs what needs no ROM, `pnpm test:rom` only the files that read one.
 - **An import is tested once per importer.** What a test measures on a whole import (every land chunk, every sprite's size) is
   kept beside the import cache (`keptImport`), keyed by the ROM, the importer's sources and the test's own file.
@@ -2245,4 +2251,4 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   shortcut and screenshots of the ROM page (no ROM content).
 - **Phone features** are feature-detected with no fallback: wake lock while playing, haptics on control
   presses, fullscreen where supported.
-- **CI** runs on demand; it has no ROM, so ROM tests skip there.
+- **CI** runs on demand: it is too slow to run on every change. It has no ROM, so ROM tests skip there.

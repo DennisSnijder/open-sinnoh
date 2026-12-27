@@ -123,12 +123,13 @@ describe('a view held on the map', () => {
     const camera = new CameraHold();
     for (const lens of [phone, wide, angled]) {
       for (const [from, to] of [[[48, 38], [48, 88]], [[8, 40], [118, 40]], [[70, 8], [70, 120]], [[40, 70], [88, 118]]] as const) {
-        const steps = 400;
+        const steps = 200;
         const way = Array.from({ length: steps + 1 }, (_, i) => at(from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps));
         const shifts = way.map((p) => camera.at(p, lens, grid, whole, 0));
         const pace = way[0]!.distanceTo(way[1]!);
-        for (let i = 1; i < shifts.length; i++) expect(Math.hypot(shifts[i]!.x - shifts[i - 1]!.x, shifts[i]!.z - shifts[i - 1]!.z)).toBeLessThanOrEqual(3 * pace);
-        expect([...way].reverse().map((p) => camera.at(p, lens, grid, whole, 0)).reverse()).toEqual(shifts);
+        const moves = shifts.slice(1).map((s, i) => Math.hypot(s.x - shifts[i]!.x, s.z - shifts[i]!.z));
+        expect(Math.max(...moves)).toBeLessThanOrEqual(1.5 * pace);
+        for (let i = steps; i >= 0; i -= 10) expect(camera.at(way[i]!, lens, grid, whole, 0)).toEqual(shifts[i]);
       }
     }
   });

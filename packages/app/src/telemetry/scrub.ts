@@ -4,8 +4,8 @@
  * text alike. Never sent: ROM bytes, saves, the names of the player's files and their paths, screenshots,
  * the player's, rival's and Pokémon's names, game text from the ROM. Errors we throw carry ids and codes;
  * whatever else reaches a message is cut down here:
- *   - `secrets` (the player, rival, nickname and box name strings of the running game) become `[name]`;
- *   - a mod that does not come with OpenSinnoh becomes `[mod]`: its name, its id, and an id or file of it (`x:ZONE`, `x/a.js`);
+ *   - `secrets` (every name in the running game's save, telemetry/game.ts) become `[name]`;
+ *   - a mod that does not come with OpenSinnoh, one the save only remembers too, becomes `[mod]`: its name, its id, and an id or file of it (`x:ZONE`, `x/a.js`);
  *   - quoted literals (the way game text gets into a message) become `"[text]"`;
  *   - file names with a user file's extension become `[file]`, local paths and file/content URLs `[path]`;
  *   - every string is cut to `MAX_TEXT` characters.

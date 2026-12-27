@@ -4,7 +4,8 @@
 
 - The ROM is never in git. Keep your own dump of Pokémon Platinum (US, rev0, SHA-1 `ce81046e…`) outside version
   control, for example as `./Pokemon - Platinum Version (USA).nds` (gitignored). ROM tests read its path from
-  `OPENSINNOH_NDS_ROM` and skip without it.
+  `OPENSINNOH_NDS_ROM`, the HeartGold and Johto tests also HeartGold's (US, rev 0) from `OPENSINNOH_HGSS_ROM`. They skip
+  without it, and Vitest's first line names what it skips.
 - `reference-projects/pokeplatinum` is an optional, gitignored local checkout of
   [pret/pokeplatinum](https://github.com/pret/pokeplatinum). It has no licence: use it for names, offsets and
   understanding only, and copy no code or assets.
@@ -16,24 +17,28 @@
 - `core`: game-agnostic packs, patches, IR, replays, PRNG.
 - `contracts`: the cross-package types (`docs/contracts.md` has the changelog).
 - `nds`: ROM containers. `importer`: ROM to the `platinum` pack. `g3d`: NSBMD/NSBTX to glTF.
-- `vm`: the field script decoder and interpreter.
+- `vm`: the field script decoder and interpreter. `script`: mods' scripts in TypeScript, built to what it runs.
+- `sandbox`: a mod's own code, kept from the page.
 - `battle`: `@pkmn/sim` gen 4 behind our controller, and the ROM trainer AI.
 - `menus` and `services`: headless menu models and service rules (marts, PC, Pokédex, daycare…).
 - `audio`: the SDAT sequencer and DS synth. `text`: font and message box.
 - `world`: the field simulation. `render`: three.js.
-- `game`: composition, saves and replays. `cli`: `opensinnoh dev|check|test|import|coverage|sweep`.
+- `game`: composition, saves and replays. `cart-save`: a cartridge's save into ours.
+- `cli`: `opensinnoh dev|new|build|check|test|eject|pack|import|coverage|sweep`.
 - `ui`: OpenSinnoh UI, the design system for our own screens and the website (`docs/design-system.md`).
 - `app`: the web app.
 
-Packs: `packs/fixture` (original content, built by `pnpm fixtures`), `packs/demo-mod`, `packs/platinum-demo`.
+Packs: `packs/fixture` (original content, built by `pnpm fixtures`) and the others README's layout lists.
 
 ## Test tiers
 
-- **Fast, while working:** `pnpm test:changed` (tests touched by the diff against `main`), or
-  `pnpm vitest run <file>`. Run only the browser specs a change touches: `pnpm test:browser tests/browser/<spec>`.
+- **Fast, while working:** `pnpm test:changed` (tests touched by the diff against `main`; all of them for a pack or a ROM
+  replay, which tests read as files), or `pnpm vitest run <file>`.
+  Run only the browser specs a change touches: `pnpm test:browser tests/browser/<spec>`.
 - **Full:** `pnpm check` (lint, typecheck, unit tests and pack replays, in parallel), then the ROM tests:
-  `OPENSINNOH_NDS_ROM="$PWD/Pokemon - Platinum Version (USA).nds" pnpm test:rom`, then the full ROM
-  `pnpm test:browser`. `test:rom` runs only the files that read a ROM (`*rom.test.ts`), as `check` ran the others.
+  `OPENSINNOH_NDS_ROM="$PWD/Pokemon - Platinum Version (USA).nds" OPENSINNOH_HGSS_ROM="/path/to/heartgold.nds" pnpm test:rom`,
+  then `pnpm test:browser` with both.
+  `test:rom` runs only the files that read a ROM (`*rom.test.ts`), as `check` ran the others.
   ROM `pnpm test` runs both kinds in one go.
 - **Soak, for what the gate no longer repeats:** ROM `pnpm test:soak`. Run it after a change to the PRNG, the tick
   order, saves, the replay runner or the battle controller, and before a release. It takes about four minutes.
@@ -164,7 +169,8 @@ the details.
 
 **Chain anchors.** The save each replay starts from is kept under `.opensinnoh-cache/story`, by the text of the replays
 before it, the seed, the ROM and `IMPORTER_VERSION` (`tests/integration/anchor-key.ts`). It outlives engine changes: the
-replay before it plays in the same run and must still pass, and if its end moved it replaces the save. With the same
+replay before it plays in the same run and must still pass. If its end moved, it replaces the save and the run fails: run
+the tests again, so the next replay is played from the new save. With the same
 engine its end must equal the stored save. Only a new save schema, pack version or replay text plays the way there
 again. The soak plays the whole chain from a new game and checks the saves against it, so an anchor cannot hide
 nondeterminism or a gap in the save. Browser specs load anchors through `tests/browser/story-seed.ts`.

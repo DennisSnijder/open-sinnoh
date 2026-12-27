@@ -268,8 +268,6 @@ export class FieldWorld implements OpenSinnohWorld {
   private poisonTicks = 0;
   /** Steps that moved the actors' previous positions on (`steps()`). */
   private stepCount = 0;
-  /** DS "moving" state: a held direction keeps walking without a turn-in-place. */
-  private moving = false;
   private storyScene: FieldView['storyScene'] | null = null;
   private containment: ContainmentUnits | null = null;
   private warpState: Warp | null = null;
@@ -947,7 +945,6 @@ export class FieldWorld implements OpenSinnohWorld {
     // a bridge, the Hall of Origin's upper floor); a warp (y 0) arrives on the lowest.
     // A save keeps its height until the map's features stand: Pastoria Gym's water, a lift, a wall of the Distortion World.
     this.hero.y = saved ? y : this.heightAt(tileCentre(x), tileCentre(z), y);
-    this.moving = false;
     this.shake = null;
     this.elevatorRide = null;
     this.healMachine = null;
@@ -1809,7 +1806,6 @@ export class FieldWorld implements OpenSinnohWorld {
   private startApproach(label: Id, slots: Omit<Approach, 'phase' | 'walked'>[], sightType: number): true {
     this.sighting = slots;
     this.approaches = [];
-    this.moving = false;
     for (const a of this.actors.values()) a.paused = true;
     const ids = slots.map((s) => this.actors.get(s.localId)!.trainer!.id);
     this.scripts.start({ label, zone: this.zone.id, source: 'trainer', trainer: { localIds: slots.map((s) => s.localId), trainers: ids, sightType } });
@@ -1826,7 +1822,6 @@ export class FieldWorld implements OpenSinnohWorld {
     const label = this.trainerApproachLabel();
     this.sighting = [{ localId: seen.trainer.localId, dir: seen.dir, distance: seen.distance, turnPlayer: true }];
     this.approaches = [];
-    this.moving = false;
     for (const a of this.actors.values()) a.paused = true;
     this.scripts.start({ label, zone: this.zone.id, source: 'trainer', trainer: { localIds: [seen.trainer.localId], trainers: [seen.trainer.trainer!.id], sightType: APPROACH_SINGLES } });
     return true;
@@ -1946,7 +1941,6 @@ export class FieldWorld implements OpenSinnohWorld {
     if (behaviour === 'ESCALATOR' || behaviour === 'ESCALATOR_FLIP_FACE') {
       if (p.facing !== 'left' && p.facing !== 'right') throw new Error(`world: escalator entered facing ${p.facing}`);
       const facing = behaviour === 'ESCALATOR_FLIP_FACE' ? OPPOSITE[p.facing] : p.facing;
-      this.moving = false;
       this.warpState = { phase: 'exit', stairs: false, escalator: true, event: true, zone: dest.zone, x: dest.x, z: dest.z, facing, arrivalWarp: dest.warp };
       this.sound.audio.fadeOutForMap(dest.zone);
       this.sound.play(1557);
@@ -1969,7 +1963,6 @@ export class FieldWorld implements OpenSinnohWorld {
       return true;
     }
     // Stairs (decomp sub_02056F1C): walk slowly into the stairs, then fade out.
-    this.moving = false;
     this.warpState = { phase: 'exit', stairs: true, event: true, zone: dest.zone, x: dest.x, z: dest.z, facing: p.facing, arrivalWarp: dest.warp };
     this.sound.audio.fadeOutForMap(dest.zone);
     walk(p, p.facing, WALK_SLOW_TICKS, 'walk', 'auto');
@@ -1985,7 +1978,6 @@ export class FieldWorld implements OpenSinnohWorld {
     const dest = this.warpDest(zoneId, warpIndex, x, z);
     const p = this.hero;
     p.motion = null;
-    this.moving = false;
     const facing = this.feature?.doorFacing?.(x, z, p.facing) ?? p.facing;
     this.warpState = { phase: 'door-open', stairs: false, event: true, zone: dest.zone, x: dest.x, z: dest.z, facing, door: { x, z }, arrivalWarp: dest.warp };
     this.sound.audio.fadeOutForMap(dest.zone);
@@ -3513,7 +3505,6 @@ export class FieldWorld implements OpenSinnohWorld {
     if (!mon) throw new Error(`world: no party Pokémon in slot ${slot}`);
     this.get('zones', dest.zone);
     this.hero.motion = null;
-    this.moving = false;
     const host = {
       cry: () => this.sound.audio.playCry(mon.species, mon.form),
       se: (name: string) => this.playSeNamed(name),
@@ -3560,7 +3551,6 @@ export class FieldWorld implements OpenSinnohWorld {
     if (mon === undefined) throw new Error(`world: no party Pokémon in slot ${slot}`);
     this.get('zones', dest.zone);
     this.hero.motion = null;
-    this.moving = false;
     const color = kind === 'dig' ? 'white' : 'black';
     this.teleportTask = new TeleportTask({
       cutIn: mon && this.newCutIn(mon),
@@ -4108,7 +4098,6 @@ export class FieldWorld implements OpenSinnohWorld {
     if (this.warpState || this.ugTransit.busy()) throw new Error('world: a map change is already under way');
     this.get('zones', zone);
     this.hero.motion = null;
-    this.moving = false;
     this.ugTransit.start(zone, x, z, down, base);
   }
 
@@ -4165,7 +4154,6 @@ export class FieldWorld implements OpenSinnohWorld {
     if (this.warpState) throw new Error('world: warp already in progress');
     const way = event ? passage(this.zone, this.get('zones', zone)) : 'plain';
     this.hero.motion = null;
-    this.moving = false;
     this.warpState = { phase: 'out', stairs: false, event, passage: way, zone, x, z, facing, ...(arrivalWarp !== undefined ? { arrivalWarp } : {}) };
     this.sound.audio.fadeOutForMap(zone);
     // FieldTask_ChangeMapFull: a script's warp under the screen it has closed.

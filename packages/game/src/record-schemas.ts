@@ -272,7 +272,6 @@ const zone = obj({
         trainerType: int(0),
         hideFlag: opt(ref('flags')),
         label: opt(label),
-        script: opt(int(1, 0xffff)),
         facing,
         data: tuple(int(), int(), int()),
         range: obj({ x: int(-1), z: int(-1) }),
@@ -366,7 +365,8 @@ const speciesSprite = obj({ id, sourceIndex, species: ref('species'), fallback: 
 
 /** Billboard sprites have an atlas, species sprites a species; anything else is a model object (contracts `Sprite`). */
 const schemaFor = (registry: RegistryName, record: RegistryRecord): Schema =>
-  registry !== 'sprites' || 'atlas' in record ? RECORD_SCHEMAS[registry] : 'species' in record ? speciesSprite : modelSprite;
+  registry !== 'sprites' ? RECORD_SCHEMAS[registry] : SPRITE_SCHEMAS['atlas' in record ? 'billboard' : 'species' in record ? 'species' : 'model'];
+export const SPRITE_SCHEMAS = { billboard: sprite, species: speciesSprite, model: modelSprite };
 
 const rgb = tuple(num, num, num);
 const templateFields = {
@@ -993,6 +993,9 @@ const distortionRoom = obj(
   },
 );
 
+/** contracts `ContestActingMessage`. */
+const actingMessage = obj({ text: ref('texts'), args: int(0, 28), instant: opt(bool) });
+
 export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
   zones: zone,
   matrices: matrix,
@@ -1199,20 +1202,20 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
       // 0.36.2: the acting round's tables (contracts ContestActingTables).
       acting: opt(obj({
         effects: arr(obj({
-          description: arr(ref('texts')),
+          description: tuple(ref('texts'), ref('texts')),
           appeal: int(-128, 127),
           class: int(3, 6),
           announce: bool,
-          messages: arr(nullable(obj({ text: ref('texts'), args: int(0, 28) }))),
+          messages: arr(nullable(actingMessage)),
         })),
         typeMatch: arr(arr(int(-10, 10))),
-        messages: arr(obj({ text: ref('texts'), args: int(0, 28), instant: opt(bool) })),
+        messages: arr(actingMessage),
         rules: arr(obj({ slot: int(1, 4), condition: int(1, 28), target: int(0, 255), judges: int(0, 3), weights: arr(int(-0x8000, 0x7fff)) })),
         buttonPalettes: arr(arr(int(0, 0xffff))),
       }, (v) => ((v.effects as unknown[]).length !== 24 ? 'contests.acting.effects must have the 24 effects' : (v.typeMatch as unknown[]).length !== 5 ? 'contests.acting.typeMatch must be 5 × 5' : undefined))),
       // 0.35.2: the Dance Competition's tables (contracts ContestDanceTables).
       dance: obj({
-        songs: arr(obj({ sequence: ref('sequences'), bpm: int(1, 0xffff), measures: int(1, 255), moves: int(1, 8), leadIn: int(0, 255), gap: int(0, 255), windows: arr(int(0, 255)) }, (v) => ((v.windows as unknown[]).length !== 4 ? 'a dance song has 4 grading windows' : undefined))),
+        songs: arr(obj({ sequence: ref('sequences'), bpm: int(1, 0xffff), measures: int(1, 255), moves: int(1, 8), leadIn: int(0, 255), gap: int(0, 255), windows: tuple(int(0, 255), int(0, 255), int(0, 255), int(0, 255)) })),
         choice: arr(arr(obj({ song: int(0), variant: int(0) }))),
         variants: arr(obj({ tilemap: int(0, 0xffff), beats: int(1, 255), tiles: int(1, 32) })),
         aiJitter: arr(int(0, 255)),
@@ -1309,7 +1312,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     background: opt(titleModel),
     effects: opt(arr(titleModel)),
     music: opt(ref('sequences')),
-    cry: opt(str()),
+    cry: opt(id),
   }),
   ui2d: obj(
     {
@@ -1449,7 +1452,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
       noDamageCalcEffects: arr(int(0)),
       altPowerEffects: arr(int(0)),
       weightToPower: arr(tuple(int(0), int(0))),
-      battleEffects: arr(str()),
+      battleEffects: arr(id),
       holdEffects: arr(str()),
       itemAi: opt(lit('heartgold')),
     },

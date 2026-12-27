@@ -381,7 +381,7 @@ export class Controls {
 
   constructor(
     private readonly storage: Pick<Storage, 'getItem' | 'setItem'> | null,
-    private readonly warn: (message: string) => void,
+    warn: (message: string) => void,
   ) {
     let raw: string | null = null;
     try {
