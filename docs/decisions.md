@@ -825,7 +825,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   contests, the Hall of Fame and the credits ask for a cutscene scene (everything stops, `playCutsceneBgm`), the
   Frontier's Brain for the battle scene. The game brings the field's music back in one place, as an app closes (the DS:
   FieldMap_Init), so no way out of a screen can forget it: nothing when the field scene is still on, the paused song faded
-  back in after a battle, else the song from the top. A lost battle's music goes on into the blackout and fades there.
+  back in after a battle, else the song from the top. A lost battle's music
+  goes on into the blackout and fades there, unless its script goes on (`return_to_field`, or its end).
 - **Where the DS starts a song directly, ours takes the place of the one that sounds** (`replaceBgm`: scripts' `play_music`,
   the victory music, SEQ_SHINKA). Platinum's own scripts silence the map first, so nothing changes for them; a mod's song
   may use either player, and would play over the map's. Every replay stops where two songs sound at once

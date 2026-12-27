@@ -1144,8 +1144,9 @@ export class Runner implements ScriptRunner {
         return 'continue';
       },
       get_player_starter_species: (t, _c, a) => (setDest(t, a[0], this.getVar(t, this.source('vars', this.game.vars.playerStarter)!)), 'continue'),
-      // Decomp ScrCmd_ReturnToField → FieldTransition_StartMap: the field map starts again after the script's app.
-      return_to_field: () => (this.fieldReturn(), 'yield'),
+      // Decomp ScrCmd_ReturnToField → FieldTransition_StartMap: the field map starts again after the script's app, and with it
+      // its music (FieldBGM_PlayEffectiveForMapHeader), where a lost battle's still plays.
+      return_to_field: () => (this.fieldReturn(), this.audio.playEffectiveForZone(this.state.player.zone), 'yield'),
 
       // player and system
       get_player_gender: (t, _c, a) => (setDest(t, a[0], this.state.gender === 'male' ? 0 : 1), 'continue'),

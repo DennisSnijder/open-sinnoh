@@ -510,7 +510,7 @@ export function createGame(options: GameOptions): Game {
   };
   /** After a battle: the party slots still to check for a level-up evolution (decomp leveledUpMonsMask). */
   let evolving: number[] = [];
-  /** A battle was lost: its script says next tick whether the field goes on. */
+  /** A battle was lost, and its script has not blacked out yet, nor ended. */
   let afterLoss = false;
   /** X/Start arrived mid-step: the start menu opens once the field is idle (as on the DS). */
   let pendingMenu = false;
@@ -1052,7 +1052,8 @@ export function createGame(options: GameOptions): Game {
       // Decomp: after a win, a catch or a flight, the Pokémon that levelled may evolve before the field returns.
       evolving = result.outcome === 'won' || result.outcome === 'caught' || result.outcome === 'fled' ? [...result.levelled] : [];
       // Back on the field (FieldBGM_PlayEffectiveForMapHeader): the paused field BGM fades back in. A lost battle's music
-      // goes on into the blackout (FieldTask_Encounter starts no map); a script that does not black out brings the field's back.
+      // goes on into the blackout (FieldTask_Encounter starts no map); a script that goes on brings the field's back with
+      // `return_to_field`, or by its end.
       if (result.outcome === 'lost' || result.outcome === 'draw') afterLoss = true;
       else if (!nextEvolution()) sound.playEffectiveForZone(state.player.zone);
     }
@@ -1325,6 +1326,10 @@ export function createGame(options: GameOptions): Game {
         countTick();
         return;
       }
+      if (afterLoss && (blackOut || !scripts.running())) {
+        afterLoss = false;
+        if (!blackOut) sound.playEffectiveForZone(state.player.zone);
+      }
       blackOutStep(frame);
       // Decomp sub_020559DC: the saved clock follows the RTC while no field task (script) runs.
       if (!scripts.running()) updateGameTime(state.gameTime, clock(), onDaily, onMinutes);
@@ -1354,10 +1359,6 @@ export function createGame(options: GameOptions): Game {
         }
       }
       scripts.step(frame);
-      if (afterLoss) {
-        afterLoss = false;
-        if (!blackOut) sound.playEffectiveForZone(state.player.zone);
-      }
       world.step(frame);
       repel.after(repelBefore);
       modMoments.after(idle && fieldIdle() && !battle);
