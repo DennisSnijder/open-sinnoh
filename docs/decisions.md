@@ -1177,7 +1177,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   and Enter are A on what the app keeps focused under the game's cursor, as the key goes down, and the browser's own
   activation where the player moved the focus. While a direction is held in a menu or a script's list the game runs at
   normal speed: the repeat counts ticks, and at 8x a tap was several rows. The field's extra tiles are what fast-forward means.
-- **Escape is the browser's only on the bare field** (it leaves full screen there); wherever B answers it is B.
+- **Escape is the browser's only on the bare field** (it leaves full screen there); wherever B answers it is B,
+  the title's OPTIONS too.
 - **A controller reaches everything but, sometimes, the file dialog.** The DOM screens with no game behind them (the
   ROM page, the crash screen) run on `pad-nav.ts`: focus by position, clicks, and they own the pad while they show. A
   browser opens a file dialog only with user activation, which HTML gives to keys, clicks and taps; Chromium also

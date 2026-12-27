@@ -302,7 +302,8 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
           host: deps.options.host,
           log: deps.log,
           settings: deps.options.settings,
-          tap: (id) => deps.input.tap(id),
+          tap: flowDeps.tap,
+          pulse: flowDeps.pulse,
           close,
         }),
       // MYSTERY GIFT over the save's state; a received gift is saved before the DS returns to the title. Its music is

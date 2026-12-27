@@ -103,6 +103,12 @@ export interface InGameUi {
   readonly state: { readonly menu: string | null; readonly poketch: boolean; readonly fractionalFits: number };
 }
 
+/** Whether a key is Escape as B: not a text field's own (an IME cancels its composition with it), nor a dialog's. */
+export function escapeIsB(e: KeyboardEvent): boolean {
+  if (e.code !== 'Escape' || e.metaKey || e.ctrlKey || e.altKey || e.repeat || e.isComposing) return false;
+  return !(e.target instanceof HTMLElement && e.target.closest('textarea, select, input:not([type="range"]), dialog'));
+}
+
 /** Whether B answers something now: a menu, a battle, a script's message or choices. */
 function escapes(game: Game): boolean {
   if (game.app() || game.inBattle()) return true;
@@ -239,15 +245,14 @@ export function mountUi(deps: UiDeps): InGameUi {
 
   // The Pokétch's key toggles it; Escape is B wherever B can answer (web habit), also from a focused range or button: a
   // menu, a battle, a script's message or choices. On the bare field it stays the browser's.
-  // Text fields keep Escape (an IME cancels its composition with it) and P.
+  // Text fields keep P.
   addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || e.isComposing) return;
-    const typing = e.target instanceof HTMLElement && e.target.closest('textarea, select, input:not([type="range"])');
-    if (e.code === 'Escape' && escapes(deps.game()) && !typing && !(e.target instanceof HTMLElement && e.target.closest('dialog'))) {
+    if (escapeIsB(e) && escapes(deps.game())) {
       e.preventDefault();
       deps.pulse('b');
       return;
     }
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || e.isComposing) return;
     if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, dialog')) return;
     if (controls.bindings.keys.poketch.includes(e.code)) {
       e.preventDefault();

@@ -4,7 +4,8 @@
  * The rules without a page: packages/app/src/input.test.ts.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { fastOpening } from './intro.ts';
+import { fileChooser } from './engine.ts';
+import { fastOpening, skipSetup } from './intro.ts';
 import { hold, installPads, PAD, press, run } from './pad.ts';
 import { settle } from './settle.ts';
 
@@ -67,6 +68,33 @@ test('Escape is B in a message and stays the browser’s on the bare field', asy
   await idle(page);
   await page.keyboard.press('Escape');
   await expect(page).toHaveTitle('false');
+});
+
+test('Escape is B in the title’s OPTIONS: out of a question first, then of the screen', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'keyboard');
+  await skipSetup(page);
+  await page.goto('/?packs=fixture&title');
+  await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title');
+  await expect(async () => {
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => window.openSinnohTitle?.phase === 'menu', undefined, { timeout: 2000 });
+  }).toPass({ timeout: 30_000 });
+  await run(page, 500);
+  await page.locator('[data-option="options"]').click();
+  const options = page.locator('[data-screen="options"]');
+  await expect(options).toBeVisible();
+  await options.getByRole('tab', { name: 'Data', exact: true }).click();
+  // A chosen save asks first, in a window over the screen.
+  const [chooser] = await Promise.all([fileChooser(page), options.locator('[data-setting="importSave"] .options-value').click()]);
+  await chooser.setFiles({ name: 'save.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+  const over = options.locator('[role="alertdialog"], .options-sheet');
+  await expect(over).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(over).toHaveCount(0);
+  await expect(options).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(options).toHaveCount(0);
+  expect(await page.evaluate(() => window.openSinnohTitle?.phase)).toBe('menu');
 });
 
 test('fast-forward: a press is one step in a menu, a held direction repeats as at normal speed', async ({ page }, info) => {
