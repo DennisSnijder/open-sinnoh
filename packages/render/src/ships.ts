@@ -135,6 +135,9 @@ export class Ships {
       }), { polygonId: ex.polygonId, fog: false });
       material.name = src.name;
       material.userData.own = ex;
+      // A joint of several materials is a group of meshes, which carry no node of their own.
+      const joint = (node: THREE.Object3D | null) => (node?.userData.lantern as { visibilityNode?: number } | undefined)?.visibilityNode;
+      material.userData.node = joint(mesh) ?? joint(mesh.parent);
       mesh.material = material;
       // Authored joints move beyond the rest-pose bounds.
       mesh.frustumCulled = false;
@@ -168,13 +171,8 @@ export class Ships {
     p.action.enabled = true;
     p.mixer.setTime(tick / 30);
     const visibility = p.record.visibility?.[Math.floor(tick)];
-    if (visibility) p.root.traverse(o => {
-      const index = (o.userData.lantern as { visibilityNode?: number } | undefined)?.visibilityNode;
-      if (index !== undefined) {
-        // A hidden joint's own mesh is hidden; child joint transforms still evaluate independently.
-        if ((o as THREE.Mesh).isMesh) o.visible = visibility[index]!;
-      }
-    });
+    // A hidden joint's own shapes are not drawn; the joints under it follow their own tracks (so not `Object3D.visible`).
+    if (visibility) for (const material of p.materials) if (material.userData.node !== undefined) material.visible = visibility[material.userData.node as number]!;
     p.camera.aspect = aspect;
     // Preserve the complete DS frame on phones and wide screens, independent of field zoom.
     p.camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(p.record.camera.fovY / 2)) * Math.max(1, (4 / 3) / aspect)));
@@ -199,7 +197,9 @@ export class Ships {
         if (!m) continue;
         const t = frame(a.frames);
         const rotation = m.rotationFrames?.[t] ?? m.rotation;
-        (u.uvMatrix!.value as THREE.Matrix3).setUvTransform(at(m.translateS, t), at(m.translateT, t), at(m.scaleS, t), at(m.scaleT, t), Math.atan2(rotation[0], rotation[1]), 0, 0);
+        const [scaleS, scaleT] = [at(m.scaleS, t), at(m.scaleT, t)];
+        // The DS (NNS, Maya's texture matrix) turns a texture about its middle and scales it from its corner.
+        (u.uvMatrix!.value as THREE.Matrix3).setUvTransform(at(m.translateS, t) + (scaleS - 1) / 2, at(m.translateT, t) + (scaleT - 1) / 2, scaleS, scaleT, Math.atan2(rotation[0], rotation[1]), 0.5, 0.5);
       }
       for (const a of p.record.patterns) {
         const m = a.materials.find(m => m.material === material.name);
