@@ -5,9 +5,9 @@
  * `layout` on resize and `frame` once per rendered frame that follows a tick.
  */
 import type { Button } from '@opensinnoh/core';
-import { baseNs, type AppView, type AssetSource, type InputFrame, type LoadedFont } from '@opensinnoh/contracts';
+import { baseNs, type AppView, type AssetSource, type StartMenuView, type InputFrame, type LoadedFont } from '@opensinnoh/contracts';
 import type { Game } from '@opensinnoh/game';
-import { startMenuScale, watchCorner, type Layout, type Rect } from '../layout.ts';
+import { smallerStartMenu, startMenuScale, watchCorner, type Layout, type Rect } from '../layout.ts';
 import { controls } from '../input.ts';
 import { KeyHint, nameTyped, TYPE_AFTER, typeHint } from '../key-hint.ts';
 import { drawApp, type DrawContext } from './apps.ts';
@@ -304,8 +304,16 @@ export function mountUi(deps: UiDeps): InGameUi {
 
   /** The save window's height in start-menu rows. */
   const SAVE_ROWS = 6;
-  /** The start menu's margins above and below (ui.css `.ui-window`): under the HUD's row, or beside it with the side controls. */
-  const menuMargins = () => (layer.dataset.controls === 'side' ? 16 : 72);
+  /** The start menu's margins above and below (ui.css `.ui-window`): under the HUD's row, beside it with the side controls, or on a phone in the room, which starts under it. */
+  const menuMargins = () => (layer.dataset.controls === 'side' ? 16 : layer.dataset.mode === 'compact' ? 12 : 72);
+  /** The start menu's scale with the objective above it (a phone's), and whether that stays, for what it was last fitted to. */
+  let objectiveFit: { for: string; menu: { dot: number; row: number }; stays: boolean } | null = null;
+
+  const withoutObjective = (view: AppView): AppView => {
+    const v = { ...(view as StartMenuView) };
+    delete v.objective;
+    return v;
+  };
 
   /** Phones (portrait, or landscape with the side controls) show a DS screen full screen. */
   const phone = () => layer.dataset.mode === 'compact' || layer.dataset.controls === 'side';
@@ -443,12 +451,33 @@ export function mountUi(deps: UiDeps): InGameUi {
     }
     // The field's windows with choices are a finger's size on a phone in landscape, where the sheets' dot is small.
     const rows = view.app === 'start-menu' ? view.entries.length : view.app === 'save' ? SAVE_ROWS : 0;
-    const menu = rows ? startMenuScale(scale, rows, roomSize().height - menuMargins(), devicePixelRatio || 1) : null;
+    const free = roomSize().height - menuMargins();
+    let menu = rows ? startMenuScale(scale, rows, free, devicePixelRatio || 1) : null;
+    const objective = menu && view.app === 'start-menu' && view.objective && layer.dataset.mode === 'compact' ? view.objective : null;
+    const fitFor = JSON.stringify([objective, rows, size.width, free, menu, devicePixelRatio]);
+    let shown: AppView = view;
+    if (objective && objectiveFit?.for === fitFor) {
+      menu = objectiveFit.menu;
+      if (!objectiveFit.stays) shown = withoutObjective(view);
+    }
     fitted = { app: view.app, dot: menu?.dot ?? scale, unit };
     if (entering) screens.comesBack(view.app);
-    let built = build(view, fitted.dot, fitted.unit, resized);
-    drawnView = view;
+    let built = build(shown, fitted.dot, fitted.unit, resized);
     if (menu) built?.root.style.setProperty('--start-row', `${menu.row}px`);
+    if (objective && objectiveFit?.for !== fitFor) {
+      // Above the rows on a phone: both a step smaller until they fit, else the rows alone (it has been read out).
+      const whole = menu!;
+      const over = () => built!.root.offsetHeight + 8 + built!.root.querySelector<HTMLElement>('.start-objective')!.offsetHeight > free;
+      while (menu && over()) {
+        menu = smallerStartMenu(menu.dot, devicePixelRatio || 1);
+        if (!menu) shown = withoutObjective(view);
+        fitted.dot = (menu ?? whole).dot;
+        built = build(shown, fitted.dot, unit, resized)!;
+        built.root.style.setProperty('--start-row', `${(menu ?? whole).row}px`);
+      }
+      objectiveFit = { for: fitFor, menu: menu ?? whole, stays: !!menu };
+    }
+    drawnView = view;
     if (!built) {
       const root = screens.host.querySelector<HTMLElement>('[data-screen]')!;
       const scrim = screens.host.querySelector<HTMLElement>('.ui-scrim.opaque');

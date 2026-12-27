@@ -101,13 +101,7 @@ export function accessoryShopHandlers(r: Runner): Record<string, Handler> {
             box = r.ui.yesNo = { cursor: 0 };
             return null;
           }
-          const before = box.cursor;
-          let yes: boolean | null = null;
-          if (input.pressed.includes('a')) yes = box.cursor === 0;
-          else if (input.pressed.includes('b')) yes = false;
-          else if (input.pressed.includes('up')) box.cursor = 0;
-          else if (input.pressed.includes('down')) box.cursor = 1;
-          if (yes !== null || box.cursor !== before) r.playFieldSe(SE_CONFIRM);
+          const yes = r.stepYesNo(box, input);
           if (yes === null) return null;
           r.ui.yesNo = null;
           return yes ? trade(g, slots) : browse();

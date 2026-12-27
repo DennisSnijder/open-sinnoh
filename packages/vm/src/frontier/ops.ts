@@ -264,15 +264,9 @@ export function frontierHandlers(): Record<string, FrontierHandler> {
       c.data[0] = id;
       const box = (f.r.ui.yesNo = { cursor: (int(f, a[1]) === MENU_NO ? 1 : 0) as 0 | 1 });
       return f.pause(c, (input) => {
-        const before = box.cursor;
-        let result: number | null = null;
-        if (has(input, 'a')) result = box.cursor === 0 ? MENU_YES : MENU_NO;
-        else if (has(input, 'b')) result = MENU_NO;
-        else if (has(input, 'up')) box.cursor = 0;
-        else if (has(input, 'down')) box.cursor = 1;
-        if (result !== null || box.cursor !== before) f.r.playFieldSe(SE_CONFIRM);
-        if (result === null) return false;
-        f.setVar(c, id, result);
+        const yes = f.r.stepYesNo(box, input);
+        if (yes === null) return false;
+        f.setVar(c, id, yes ? MENU_YES : MENU_NO);
         f.r.ui.yesNo = null;
         return true;
       });

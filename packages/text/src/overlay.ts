@@ -6,13 +6,11 @@
  * Signposts are the ROM's boards with their pictures (`OverlayFrames.signs`); without one, original drawn ones. The waiting
  * arrow and dial are the ROM's too (`OverlayFrames.arrow`, `dial`), and the menus' cursor is the message font's.
  */
-import { menuRects, type DrawScriptOverlay, type LoadedFont, type MenuView, type NineSliceArt, type SignpostKind } from '@opensinnoh/contracts';
+import { menuRects, YES_NO_BOX, type DrawScriptOverlay, type LoadedFont, type MenuView, type NineSliceArt, type SignpostKind } from '@opensinnoh/contracts';
 import { columnOf, LINE_HEIGHT } from './printer.ts';
 import { measureWith, MESSAGE_BOX } from './layout.ts';
 
 export const SCREEN = { width: 256, height: 192 } as const;
-/** Yes/no window interior (decomp: tiles 25,13, 6×4). */
-export const YES_NO_BOX = { x: 200, y: 104, width: 48, height: 32 } as const;
 /** YES and NO beside their cursor (Menu_MakeYesNoChoice). */
 const YES_NO_TEXT = 8;
 /** The waiting arrow and dial, from the message box's interior: on the frame's right, two characters down (TextPrinter_DrawScrollArrow). */
