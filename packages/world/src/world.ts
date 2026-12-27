@@ -1,5 +1,5 @@
 import { ContainmentUnits } from './containment.ts';
-import { bySource, hasNumber, nsOf, undergroundStep, underground as undergroundState, battleTime, createPokemon, dailyRandomOf, daycareStep, dayOfWeek, dayPeriod, eggCycleLength, hasFieldSystems, FIELD_VARS, FRIENDSHIP_STEPS, isFeebasTile, isShiny, leadAbility, monGender, nextFieldRandom, onMainMatrix, POISON_STEPS, poisonDamage, Prng, readSpecialEncounters, readSystemVar, RECORD_CAUGHT_FISH, RECORD_EGGS_HATCHED, RECORD_FISH_GOT_AWAY, RECORD_STEPS, secondsSinceMidnight, seekerStep, SEEKER_SPIN, swarmDailyOf, swarmIndex, walkFriendship, writeSystemVar, type ClockTime, type Id, type Pokemon } from '@opensinnoh/core';
+import { bySource, hasNumber, nsOf, undergroundStep, underground as undergroundState, battleTime, createPokemon, dailyRandomOf, daycareStep, dayOfWeek, dayPeriod, eggCycleLength, hasFieldSystems, FIELD_VARS, FRIENDSHIP_STEPS, isFeebasTile, isShiny, leadAbility, monGender, nextFieldRandom, isOverworld, onMainMatrix, POISON_STEPS, poisonDamage, Prng, readSpecialEncounters, readSystemVar, RECORD_CAUGHT_FISH, RECORD_EGGS_HATCHED, RECORD_FISH_GOT_AWAY, RECORD_STEPS, secondsSinceMidnight, seekerStep, SEEKER_SPIN, swarmDailyOf, swarmIndex, walkFriendship, writeSystemVar, type ClockTime, type Id, type Pokemon } from '@opensinnoh/core';
 import {
   LOCALID_CAMERA,
   LOCALID_FOLLOWER,
@@ -1916,7 +1916,7 @@ export class FieldWorld implements OpenSinnohWorld {
     this.entrance = entrance(this.zone.id, at, x, z, this.hero.facing);
     // Field_TrySetMapConnection / Field_SetMapConnection, before door/stair movement: the warp tile (the
     // player's, or the one pushed into), one south of it when facing north.
-    if (onMainMatrix(this.reg, this.zone.id) && !onMainMatrix(this.reg, dest.zone)) {
+    if (isOverworld(this.reg, this.zone.id) && !isOverworld(this.reg, dest.zone)) {
       const facing = this.hero.facing;
       this.state.escapeLocation = { zone: this.zone.id, x, z: z + (facing === 'up' ? 1 : 0), facing };
     }

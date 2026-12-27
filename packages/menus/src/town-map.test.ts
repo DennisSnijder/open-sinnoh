@@ -56,7 +56,9 @@ const map: TownMap = {
   ],
 };
 const record = [...loaded.registries.newGame.values()][0]!;
-const registries: Registries = { ...loaded.registries, matrices: new Map([...loaded.registries.matrices, [matrix.id, matrix]]), newGame: new Map([[record.id, { ...record, townMap: map }]]) };
+/** Route West lies on the main matrix (a way in recorded there counts). */
+const zones = new Map([...loaded.registries.zones].map(([zone, z]) => [zone, zone === ROUTE ? { ...z, matrix: matrix.id } : z]));
+const registries: Registries = { ...loaded.registries, zones, matrices: new Map([...loaded.registries.matrices, [matrix.id, matrix]]), newGame: new Map([[record.id, { ...record, townMap: map }]]) };
 
 function fresh(): GameState {
   const s = newGameState(record, registries, loaded.loaded.order, 1);
@@ -96,8 +98,11 @@ describe('the fly targets (sFlyLocations, sTownMapFlyLocationUnlockFlags)', () =
   it("the cursor starts on the player's cell on the main matrix, else the exit location, else (3, 27)", () => {
     const s = fresh();
     expect(startCell(registries, s, map)).toEqual([3, 27]);
-    s.escapeLocation = { zone: TOWN, x: 6 * 32 + 5, z: 22 * 32 + 31, facing: 'down' };
+    s.escapeLocation = { zone: ROUTE, x: 6 * 32 + 5, z: 22 * 32 + 31, facing: 'down' };
     expect(startCell(registries, s, map)).toEqual([6, 22]);
+    // Inside from another map (Johto's, a mod's own): its tiles are none of this map's.
+    s.escapeLocation = { ...s.escapeLocation, zone: TOWN };
+    expect(startCell(registries, s, map)).toEqual([3, 27]);
     expect(cellPosition(6, 22)).toEqual({ x: 67, y: 120 });
   });
 });
@@ -123,7 +128,7 @@ describe('the Town Map screen (TOWN_MAP_MODE_FLY)', () => {
   /** The player on Terrain's cell (9, 23). */
   const atTerrain = () => {
     const s = fresh();
-    s.escapeLocation = { zone: TERRAIN, x: 9 * 32 + 16, z: 23 * 32 + 16, facing: 'down' };
+    s.escapeLocation = { zone: ROUTE, x: 9 * 32 + 16, z: 23 * 32 + 16, facing: 'down' };
     s.flags[FLAG_TOWN!] = true;
     return s;
   };

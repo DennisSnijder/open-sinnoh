@@ -183,15 +183,17 @@ describe('saves and mods (the pack-set rule)', () => {
     expect(boxed.pokemon).toEqual([{ name: 'Bolt', in: 'party' }, { name: species, in: { box: 2, name: withMod(() => {}).state.boxes[1]!.name } }]);
   });
 
-  it("a save just out of the mod's zone loads without it: the previous zone becomes the player's, the roamers' recent zones none", () => {
+  it("a save just out of the mod's zone loads without it: the previous zone becomes the player's, the roamers' recent zones and the way back out none", () => {
     const env = withMod((s) => {
       s.previousZone = 'demo-mod:HOLLOW' as Id;
+      s.escapeLocation = { zone: 'demo-mod:HOLLOW' as Id, x: 3, z: 4, facing: 'down' };
       s.roamers.previous = 'demo-mod:HOLLOW' as Id;
       s.roamers.current = s.player.zone;
     });
     const base = loadGamePacks([FIXTURE]);
     const state = checkSave(env, base.registries, base.loaded.order, base.labels).env.state;
     expect([state.previousZone, state.roamers.previous, state.roamers.current]).toEqual([state.player.zone, null, state.player.zone]);
+    expect(state.escapeLocation).toBeUndefined();
     expect(game(false).load(env)).toMatchObject({ removed: ['demo-mod@0.1.0'] });
   });
 

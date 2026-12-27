@@ -120,6 +120,8 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
     // FieldOverworldState previous, which only get_previous_map_id and Route 206's Cycling Road gate check read, and
     // the next map change overwrites) becomes the zone the player stands in, as the clear's continue sets it; the
     // roamers' recent zones none (a roamer avoids the player's previous route, and no mod zone is a roaming route).
+    // The way out of a cave goes with its zone.
+    if (state.escapeLocation && lacks('zones', state.escapeLocation.zone)) delete state.escapeLocation;
     if (lacks('zones', state.previousZone as Id)) state.previousZone = state.player.zone;
     if (state.roamers.previous !== null && lacks('zones', state.roamers.previous)) state.roamers.previous = null;
     if (state.roamers.current !== null && lacks('zones', state.roamers.current)) state.roamers.current = null;

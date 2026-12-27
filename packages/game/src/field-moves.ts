@@ -7,14 +7,14 @@
  * for the object moves, the object as VAR_LAST_TALKED.
  *
  * Fly, Teleport, Dig and Sweet Scent (FieldMoves_CheckFly, _CheckTeleport, _CheckDig, _CheckSweetScent) are field
- * tasks, not scripts: `taskMoveCheck`, `flyDestination`, `teleportDestination` and `digDestination` below; the game
+ * tasks, not scripts: `taskMoveCheck`, `flyDestination`, `teleportDestination` and `exitLocation` below; the game
  * hands them to the world (Sweet Scent's task is the world's: the cut-in, then the scent). Chatter runs SCRIPT_ID(RECORD_CHATOT_CRY, 0) with the slot, like the FIELD_MOVES scripts.
  * Softboiled and Milk Drink never leave the party menu (PartyMenu_StartFieldMoveHPTransfer, packages/menus). Not
  * checked yet: Surf from an elevated bridge (PlayerAvatar_CanUseSurf; the world has no bridge layer yet) and
  * the link rooms.
  */
 import { bySource, nsOf, secondsSinceMidnight, type Id } from '@opensinnoh/core';
-import { baseNs, blackOutZone, gameOf, johtoHmBadge, loadedMatrix, newGameRecord, weatherAt, type Facing, type GameState, type Registries } from '@opensinnoh/contracts';
+import { baseNs, blackOutZone, gameOf, johtoHmBadge, loadedMatrix, newGameRecord, SCRIPT_GAMES, weatherAt, type Facing, type GameState, type Registries } from '@opensinnoh/contracts';
 
 /** Why a move cannot be used now (decomp enum FieldMoveError). */
 export type FieldMoveError = 'location' | 'badge' | 'partner' | 'state';
@@ -175,11 +175,11 @@ export function flyCheck(registries: Registries, state: GameState, move: 'MOVE_F
 
 /**
  * FieldMoves_CheckDig: a cave whose map header allows an Escape Rope (MapHeader_IsCave, MapHeader_IsEscapeRopeAllowed),
- * and no partner. FieldMoves_CheckSweetScent: anywhere but Pal Park.
+ * a way out (`exitLocation`) and no partner. FieldMoves_CheckSweetScent: anywhere but Pal Park.
  */
 function digCheck(registries: Registries, state: GameState): FieldMoveError | null {
   const zone = registries.zones.get(state.player.zone)!;
-  if (zone.mapType !== 'cave' || !zone.flags.escapeRope) return 'location';
+  if (zone.mapType !== 'cave' || !zone.flags.escapeRope || !exitLocation(state)) return 'location';
   return state.hasPartner ? 'partner' : null;
 }
 
@@ -193,11 +193,16 @@ export function taskMoveCheck(registries: Registries, state: GameState, move: Id
   throw new Error(`${move} is not a field task move`);
 }
 
-/** Where Dig lands (FieldWarp ChangeMap: the exit location, FieldOverworldState_GetExitLocation), as the Escape Rope. */
-export function digDestination(state: GameState): { zone: Id; x: number; z: number; facing: Facing } {
+/**
+ * Where Dig and the Escape Rope lead (FieldWarp ChangeMap: the exit location, FieldOverworldState_GetExitLocation): where
+ * the player went in. Null when that was not recorded, or is in another game than the cave (saves from before Johto's ways
+ * in were recorded have Sinnoh's there); both are refused then. On the DS there is always one.
+ */
+export function exitLocation(state: GameState): NonNullable<GameState['escapeLocation']> | null {
   const exit = state.escapeLocation;
-  if (!exit) throw new Error('Dig: no exit location recorded');
-  return exit;
+  if (!exit) return null;
+  const [here, there] = [SCRIPT_GAMES[nsOf(state.player.zone)], SCRIPT_GAMES[nsOf(exit.zone)]];
+  return here && there && here !== there ? null : exit;
 }
 
 /** Where Fly to the Town Map's location `location` lands (its spawn's fly position, Location_InitFly). */

@@ -643,11 +643,13 @@ describe('as on the DS (decomp applications/poketch)', () => {
   it('the marking map: the player stands in front of the resting markers, a dragged marker over all; indoors both maps show where the player went in', () => {
     const s = fresh(['MARKINGMAP']);
     const order = (d: ReturnType<typeof device>) => d.view().sprites.filter((x) => x.anim!.seq <= 13).map((x) => x.anim!.seq);
-    s.escapeLocation = { zone: s.player.zone, x: 32 * 5 + 3, z: 32 * 20 + 4, facing: 'up' };
+    s.escapeLocation = { zone: 'fixture:ROUTE_W' as Id, x: 32 * 5 + 3, z: 32 * 20 + 4, facing: 'up' };
     const zones = new Map(registries.zones);
     const z = zones.get(s.player.zone)!;
     const matrices = new Map(registries.matrices);
     matrices.set(z.matrix, { ...matrices.get(z.matrix)!, sourceIndex: 5 });
+    const main = zones.get('fixture:ROUTE_W' as Id)!.matrix;
+    matrices.set(main, { ...matrices.get(main)!, sourceIndex: 0 });
     const inside = { ...registries, matrices } as Registries;
     const d = device(s, { reg: inside }).ready();
     expect(d.view().info.player).toBe('56,114');
