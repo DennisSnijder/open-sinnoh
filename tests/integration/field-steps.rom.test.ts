@@ -282,6 +282,29 @@ describe.skipIf(!ROM)('steps on the field (OPENSINNOH_NDS_ROM)', () => {
     expect(game.state.player).toMatchObject({ x: 246, z: 749 });
   });
 
+  it('Pastoria Gym: a load keeps the player on the water or on the ground under it, on every tile and water level', async () => {
+    const { game } = await at('PASTORIA_CITY_GYM', 13, 38, 'up');
+    const { state, world } = game;
+    const grid = new MapGrid(game.registries, game.registries.matrices.get(game.registries.zones.get(state.player.zone)!.matrix) as Matrix);
+    let onWater = 0;
+    for (const [pressedButton, water] of [[0, 0], [1, 32], [2, 64]] as const) {
+      for (let z = 2; z < 40; z++) {
+        for (let x = 1; x < 26; x++) {
+          if (grid.blocked(x, z)) continue;
+          const ground = grid.terrainHeight(x * 16 + 8, z * 16 + 8, 0) ?? water;
+          for (const y of water > ground ? [ground, water] : [ground]) {
+            if (y === water) onWater++;
+            state.mapFeatures = { kind: 'pastoria-gym', pressedButton };
+            Object.assign(state.player, { x, z, y });
+            world.enter('load');
+            expect([x, z, state.player.y], `water ${water}`).toEqual([x, z, y]);
+          }
+        }
+      }
+    }
+    expect(onWater).toBeGreaterThan(200);
+  });
+
   it('Canalave Gym draws with its own planes, 100 to 1700', async () => {
     const { game } = await at('CANALAVE_CITY_GYM', 16, 28, 'up');
     expect(game.world.view().features?.clip).toEqual({ near: 100, far: 1700 });

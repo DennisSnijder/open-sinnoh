@@ -942,8 +942,8 @@ export class FieldWorld implements OpenSinnohWorld {
     // The player stands at the terrain height nearest `y`: a loaded save's saved height (the DS restores the
     // player's position, y included), which picks the floor where terrain is layered (Canalave Gym, a path under
     // a bridge, the Hall of Origin's upper floor); a warp (y 0) arrives on the lowest.
-    // A Distortion World save may stand on a wall or ceiling above other land: it keeps its height.
-    this.hero.y = saved && this.reg.distortionRooms.has(zoneId) ? y : this.heightAt(tileCentre(x), tileCentre(z), y);
+    // A save keeps its height until the map's features stand: Pastoria Gym's water, a lift, a wall of the Distortion World.
+    this.hero.y = saved ? y : this.heightAt(tileCentre(x), tileCentre(z), y);
     this.moving = false;
     this.shake = null;
     this.elevatorRide = null;

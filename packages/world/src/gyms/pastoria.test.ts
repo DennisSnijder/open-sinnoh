@@ -54,6 +54,17 @@ function gym(x = 15, z = 16, pressed = 1): Harness {
 const water = (g: Harness) => ((g.world as unknown as { feature: PastoriaGym }).feature as PastoriaGym).probe();
 
 describe('Pastoria Gym water and buttons (decomp gym_features.c PastoriaGym_*)', () => {
+  it('a load puts the player back on the water or under it, whichever the saved height says', () => {
+    for (const [pressed, water] of [[0, 0], [1, 32], [2, 64]] as const) {
+      const g = gym(15, 16, pressed);
+      for (const y of [0, water]) {
+        g.state.player.y = y;
+        g.world.enter('load');
+        expect(g.state.player.y, `button ${pressed}`).toBe(y);
+      }
+    }
+  });
+
   it('builds from the saved button: the water, the plate and the paused button poses', () => {
     const g = gym();
     expect(g.state.mapFeatures).toEqual({ kind: 'pastoria-gym', pressedButton: 1 });

@@ -520,6 +520,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the suspend point asks). A save that did skip a scene is not repaired: the scene's variable is as it was, so stepping on
   the tile again starts it, as on the DS. Nor is a tick saved on which a frame script is about to start: off the first ride
   down in the Distortion World, Cynthia stood where no event puts her, and that save did not load.
+- **A load puts the player at the saved height**, among the floors there once the map's features stand. Pastoria Gym's
+  water is such a floor: the player used to be put on the ground first and came back under it, stuck in its corners.
 - **Trainer sight** runs after frame scripts on idle ticks; map objects collide and see only within two
   grid units of height.
 - **Wild encounters** roll on `encounterRng`: grace period, flat gate, rate, slot; time of day replaces
