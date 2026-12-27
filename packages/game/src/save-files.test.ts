@@ -41,10 +41,16 @@ describe('save files from other places', () => {
     newer.state.schemaVersion = SAVE_SCHEMA_VERSION + 1;
     expect(() => game.load(newer)).toThrow(NewerSaveError);
     expect(() => game.load(newer)).toThrow(/newer version of OpenSinnoh/);
+    // A field this version does not know: most likely a newer one's, which adds them without a new schema number.
+    const field = release();
+    (field.state as Record<string, unknown>).tomorrow = 1;
+    expect(() => game.load(field)).toThrow(NewerSaveError);
+    expect(() => game.load(field)).toThrow('state.tomorrow: unknown field');
     const damaged = release();
     delete damaged.state.names;
     expect(() => game.load(damaged)).toThrow(SaveError);
     expect(() => game.load(damaged)).not.toThrow(NotASaveError);
+    expect(() => game.load(damaged)).not.toThrow(NewerSaveError);
   });
 
   it('a pack mismatch lists what the save needs and what it lacks', () => {

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { SaveEnvelope, SaveWrite, StubLog } from '@opensinnoh/contracts';
 import { NewerSaveError, NotASaveError, PackMismatchError, SaveError, SaveStorageFullError } from '@opensinnoh/game';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { saveImportMessage } from './save-errors.ts';
+import { savedGameMessage, saveImportMessage } from './save-errors.ts';
 import { setLanguage, strings } from './strings/index.ts';
 import { createDevice } from './ui/options.ts';
 
@@ -43,6 +43,22 @@ describe('what the player reads when a save file cannot be used', () => {
     expect(saveImportMessage(new PackMismatchError('x', ['hgss@1.1.0', 'johto@0.8.0'], [], ['state.player.zone (hgss:T20)'], [], johto))).toBe(
       'This save was made with a different set of packs. It still uses HeartGold and Johto 0.8.0 (where you are): add your HeartGold ROM under Options › DATA to go on.',
     );
+  });
+
+  it("the player's own save that does not open: as it was, and what to do; no parser words, and no file to import", () => {
+    for (const lang of ['en', 'de'] as const) {
+      setLanguage(lang);
+      const [unreadable, newer] = [savedGameMessage(new SaveError('invalid save: state.party: expected array')), savedGameMessage(new NewerSaveError('x'))];
+      for (const line of [unreadable, newer]) expect(line).toMatch(lang === 'en' ? /It has not been changed\./ : /Er wurde nicht verändert\./);
+      expect(unreadable).toMatch(/DATA|Daten/);
+      expect(unreadable).toMatch(/Discord/);
+      expect(unreadable).not.toMatch(/state\.party/);
+      expect(newer).toMatch(/Reload|Lade die Seite neu/);
+      expect(newer).not.toMatch(/import/);
+    }
+    setLanguage('en');
+    expect(savedGameMessage(new PackMismatchError('x', ['demo-mod@1.0.0'], []))).toMatch(/needs demo-mod 1\.0\.0/);
+    expect(() => savedGameMessage(new TypeError('boom'))).toThrow('boom');
   });
 
   it('errors that are not about the file are not hidden', () => {

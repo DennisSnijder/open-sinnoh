@@ -4,7 +4,7 @@
  */
 import { DEFAULT_CLOCK, PackError, type Button, type ClockTime } from '@opensinnoh/core';
 import { baseBadgeCount, baseNs, CONTRACTS_VERSION, DEFAULT_DEVICE_OPTIONS, HGSS_PLAYER_SPRITES, PANEL_HEIGHT, PANEL_WIDTH, type DeviceOptions, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
-import { checkSave, IndexedDbSaveStore, loadGamePacks, PackMismatchError, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, type Game, type NewGameOptions, type PackChange, type TextSpeedOption } from '@opensinnoh/game';
+import { checkSave, IndexedDbSaveStore, loadGamePacks, NewerSaveError, PackMismatchError, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, type Game, type NewGameOptions, type PackChange, type TextSpeedOption } from '@opensinnoh/game';
 import { checkNewGame, randomSeed, readNewGame, storeNewGame } from './new-game.ts';
 import { scoped } from './game-scope.ts';
 import { readStored, store } from './device-store.ts';
@@ -25,7 +25,7 @@ import { applyUpdate, canInstall, persistQuietly, promptInstall, updateWaiting }
 import { updateRoms } from './update-roms.ts';
 import { isChunkError, loadChunk } from './chunk.ts';
 import { packProblem } from './mod-words.ts';
-import { saveImportMessage, saveWriteMessage } from './save-errors.ts';
+import { savedGameMessage, saveWriteMessage } from './save-errors.ts';
 import { agreeToLoss, COPY_SLOTS, createSaveCopy } from './save-copy.ts';
 import { askOver, askRetry } from './save-retry.ts';
 import { setKnownMods } from './mods-on.ts';
@@ -213,14 +213,20 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     setTag('mods', mods.length ? 'yes' : 'no');
     setTag('mods.bundled', all.filter((m) => m.source === 'bundled' && mods.includes(m.id)).map((m) => m.id).join(',') || 'none');
   };
+  /** The player's line for their save that did not open; the reason goes to the console, and one that is no mod's or newer version's to the error reports. */
+  const unopened = (e: unknown): string => {
+    const line = savedGameMessage(e, modNames);
+    console.error(`the save did not open: ${(e as Error).message}`);
+    if (!(e instanceof PackMismatchError || e instanceof NewerSaveError)) captureError(e, 'load');
+    return line;
+  };
   /** Whether the title goes on with the save `json`, asked when what mods kept in it would be left out; throws the player's line when these mods cannot take it. */
   const agreed = (json: string) => {
     let change: PackChange;
     try {
       ({ change } = fits(saveFromJson(json)));
     } catch (e) {
-      if (e instanceof PackMismatchError) throw new Error(saveImportMessage(e, modNames), { cause: e });
-      throw e;
+      throw new Error(unopened(e), { cause: e });
     }
     return agreeToLoss({ change, json, packs: session.game.loadOrder.map((p) => `${p.id}@${p.version}`), copy, names: modNames, ask: askOver });
   };
@@ -1265,12 +1271,12 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         // An early save has no list of species seen yet (Continue migrates it).
         const s = (saveFromJson(saved) as { state?: Partial<GameState> } | null)?.state;
         if (typeof s?.names?.player !== 'string' || (s.gender !== 'male' && s.gender !== 'female') || typeof s.tick !== 'number' || !Array.isArray(s.badges) || typeof s.pokedex?.obtained !== 'boolean')
-          throw new Error('it has no player data');
+          throw new SaveError('it has no player data');
         // MYSTERY GIFT edits the real save (never the suspend point), so it shows by that save's state.
         saveOptions = savedOptions(s.options);
         save = { player: s.names.player, gender: s.gender, ticks: s.tick, badges: baseBadgeCount(s.badges, session.game.registries), pokedex: s.pokedex.obtained ? ((s.pokedex.seen as readonly unknown[] | undefined)?.length ?? 0) : null, mysteryGift: s.mysteryGift?.unlocked === true && real !== undefined && saved === real };
       } catch (e) {
-        saveProblem = S.game.saveUnreadable((e as Error).message);
+        saveProblem = unopened(e);
       }
       // A new game's suspend point over an older adventure's save: the card shows the new one, the line says where the other is.
       if (save && real !== undefined && otherAdventure(saved, real)) {

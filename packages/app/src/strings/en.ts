@@ -225,7 +225,10 @@ export const EN = {
 
   saveErrors: {
     notASave: 'This file is not a save: choose one exported from OpenSinnoh (.json) or a Pokémon Platinum cartridge save (.sav or .dsv).',
-    newer: 'This save was made by a newer version of OpenSinnoh. Update OpenSinnoh, then import it again.',
+    newer: 'This save seems to be from a newer version of OpenSinnoh. Reload the page to update, then import it again.',
+    /** The player's own save, not a file: it is there, but this version does not load it. */
+    savedNewer: 'Your save seems to be from a newer version of OpenSinnoh, so it was not opened. It has not been changed. Reload the page to update, then continue.',
+    savedUnreadable: 'Your save could not be opened. It has not been changed. You can export it under Options › DATA and send it to us on Discord or GitHub, or go back to an earlier save there. If you start a new game, it is kept as an earlier save.',
     otherPacks: 'This save was made with a different set of packs.',
     needs: (list: string, many: boolean) => `It needs ${list}, which ${many ? 'are' : 'is'} not on: turn ${many ? 'them' : 'it'} on under Options › DATA, or install ${many ? 'them' : 'it'} there first.`,
     /** The packs of the player's HeartGold ROM are among them. */
@@ -360,7 +363,6 @@ export const EN = {
     packsReloaded: (names: string) => `Reloaded ${names}`,
     packsNotReloaded: (names: string, why: string) => `${names} was not reloaded: ${why}. The game goes on as it was.`,
     modsUnreadable: (message: string) => `The list of mods could not be read: ${message}`,
-    saveUnreadable: (message: string) => `Your save cannot be read: ${message}`,
     /** The card's back: `key` signs (signature-pen.ts); null: a tap on the box does. */
     signHint: (key: string | null) => (key ? `Press ${key} to sign` : 'Tap the box to sign'),
     /** The Pokétch: `key` (Y) turns the d-pad into a pointer on its screen. */

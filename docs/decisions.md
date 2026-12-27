@@ -355,6 +355,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   envelope has a format id and version; export and import are plain JSON files. Errors are typed
   (`NotASaveError`, `NewerSaveError`, `PackMismatchError`, `SaveStorageFullError`); a failed write keeps
   the previous save (one transaction).
+- **A save that does not load is never called lost:** the player reads that it has not been changed and what to do (export
+  it, an earlier save, or an update). A field this version does not know means a newer version: optional fields come
+  without a new schema number, and a tab open since before an update is the usual way to meet one.
 - **A save is checked before it replaces the last one:** the game runs its own load check (`checkSave`) on what it is
   about to write, the suspend point too. One that would not load again is refused: the last save stays, the player reads
   why, and it goes to the error reports.

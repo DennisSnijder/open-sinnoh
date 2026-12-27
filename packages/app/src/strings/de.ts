@@ -235,7 +235,9 @@ export const DE: Strings = {
 
   saveErrors: {
     notASave: 'Diese Datei ist kein Spielstand: Wähle einen aus OpenSinnoh exportierten (.json) oder einen Modul-Spielstand von Pokémon Platin (.sav oder .dsv).',
-    newer: 'Dieser Spielstand stammt aus einer neueren Version von OpenSinnoh. Aktualisiere OpenSinnoh und importiere ihn dann noch einmal.',
+    newer: 'Dieser Spielstand stammt anscheinend aus einer neueren Version von OpenSinnoh. Lade die Seite neu, um zu aktualisieren, und importiere ihn dann noch einmal.',
+    savedNewer: 'Dein Spielstand stammt anscheinend aus einer neueren Version von OpenSinnoh und wurde deshalb nicht geöffnet. Er wurde nicht verändert. Lade die Seite neu, um zu aktualisieren, und spiele dann weiter.',
+    savedUnreadable: 'Dein Spielstand konnte nicht geöffnet werden. Er wurde nicht verändert. Du kannst ihn unter Optionen › Daten exportieren und uns auf Discord oder GitHub schicken, oder dort zu einem früheren Stand zurückkehren. Beginnst du ein neues Spiel, bleibt er als früherer Stand erhalten.',
     otherPacks: 'Dieser Spielstand wurde mit anderen Paketen erstellt.',
     needs: (list, many) => `Er braucht ${list}, und das ist nicht eingeschaltet: Schalte ${many ? 'die Mods' : 'die Mod'} unter Optionen › Daten ein oder installiere sie dort zuerst.`,
     needsRom: (list) => `Er braucht ${list}: Füge dein HeartGold-ROM unter Optionen › Daten hinzu.`,
@@ -358,7 +360,6 @@ export const DE: Strings = {
     packsReloaded: (names) => `${names} neu geladen`,
     packsNotReloaded: (names, why) => `${names} wurde nicht neu geladen: ${why}. Das Spiel läuft weiter wie bisher.`,
     modsUnreadable: (message) => `Die Liste der Mods konnte nicht gelesen werden: ${message}`,
-    saveUnreadable: (message) => `Dein Spielstand kann nicht gelesen werden: ${message}`,
     signHint: (key) => (key ? `Drück ${key}, um zu unterschreiben` : 'Tippe auf das Feld, um zu unterschreiben'),
     watchHint: (key) => `Drück ${key}, um den Bildschirm zu berühren`,
     radarHint: (key) => (key ? `Drück ${key} für das Radar` : 'Tippe auf den Boden für das Radar'),
