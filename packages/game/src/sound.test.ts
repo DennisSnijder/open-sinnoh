@@ -501,6 +501,17 @@ describe('SoundSystem', () => {
     expect(sent).toContainEqual({ op: 'start', handle: 'cry', seq: F('SEQ_SE_BLIP'), bank: F('BANK_CHIPTUNE') });
   });
 
+  it('two Pokémon that come in cry together; any other cry stops them', () => {
+    const cries = new Map([[F('SPECIES_MOSSLET'), { id: F('SPECIES_MOSSLET'), sequence: F('SEQ_SE_BLIP'), bank: F('BANK_CHIPTUNE'), frames: 192 }]]);
+    const { sound, sent } = system({ cries } as Partial<Registries>);
+    sound.playCry(F('SPECIES_MOSSLET'), 0, 'normal', 117, 127, true);
+    sound.playCry(F('SPECIES_MOSSLET'), 0, 'normal', 117, 127, true);
+    expect(sent.filter((c) => c.op === 'start' || c.op === 'stop').map((c) => `${c.op} ${c.handle}`)).toEqual(['start cry', 'start cry-2']);
+    sent.length = 0;
+    sound.playCry(F('SPECIES_MOSSLET'), 0, 'faint');
+    expect(sent.filter((c) => c.op === 'start' || c.op === 'stop').map((c) => `${c.op} ${c.handle}`)).toEqual(['stop cry', 'stop cry-2', 'start cry']);
+  });
+
   it('the game plays the zone BGM on a new game and when a save loads, and sends nothing without an output', () => {
     const sent: AudioCommand[] = [];
     const game = createGame({ packs: [readPack('fixture')], createWorld: createFakeWorld, createScriptRunner: createFakeScriptRunner, seed: 1, log: new CountingStubLog(() => {}), audio: { send: (c) => void sent.push(c) } });

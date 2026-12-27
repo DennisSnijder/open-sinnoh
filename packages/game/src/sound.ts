@@ -620,7 +620,8 @@ export class SoundSystem implements AudioHost {
     this.nextCry = 0;
   }
 
-  playCry(species: Id, form = 0, mod: CryMod = 'normal', pan = 0, volume = 127): void {
+  /** `beside`: a cry that plays goes on beside this one (two at most: a third takes the second's place). */
+  playCry(species: Id, form = 0, mod: CryMod = 'normal', pan = 0, volume = 127, beside = false): void {
     const cry = this.o.registries.cries.get(species);
     if (!cry) {
       this.o.log.stub('audio:cry-missing', `${species} has no cry record`);
@@ -628,8 +629,8 @@ export class SoundSystem implements AudioHost {
     }
     const variant = cry.forms?.[String(form)] ?? cry;
     const m = CRY_MODS[mod];
-    if (!this.dualCry) this.stopCries();
-    const primary = this.dualCry && this.nextCry++ % 2 ? 'cry-2' : 'cry';
+    if (!this.dualCry && !beside) this.stopCries();
+    const primary = (this.dualCry ? this.nextCry++ % 2 : beside && this.handles.has('cry')) ? 'cry-2' : 'cry';
     const scale = (pitch: number) => Math.ceil(variant.frames * Math.pow(2, -pitch / 768));
     // Both handles count as the cry player (Sound_IsPokemonCryPlaying counts PLAYER_PV).
     const reversed = m.reversed && Math.round(WAVE_OUT_RATE * m.reversed);

@@ -767,7 +767,8 @@ export interface BattleDeps {
     stopSe?(seq: number): void;
     /** A sound effect plays: `seq`, or any when undefined. */
     sePlaying?(seq?: number): boolean;
-    cry?(species: Id, form: number, mod: CryMod, pan: number, volume: number): void;
+    /** `beside` (0.109.0; decomp Sound_Set2PokemonCriesAllowed, while Pokémon come in): another cry goes on beside it. */
+    cry?(species: Id, form: number, mod: CryMod, pan: number, volume: number, beside?: boolean): void;
     cryPlaying?(): boolean;
     stopCries?(): void;
   };

@@ -665,7 +665,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.entrances.tick();
     this.cries = this.cries.filter((c) => {
       if (c.left-- > 0) return true;
-      this.cry(c.side, c.mod);
+      this.cry(c.side, c.mod, true);
       return false;
     });
     this.touchedBefore = input.touch !== null;
@@ -2323,10 +2323,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     return side.id & 1 ? SOUND_PAN : -SOUND_PAN;
   }
 
-  /** A battler's cry as it is now (decomp PlayCryWithParams), from its own side. */
-  private cry(side: Side, mod: CryMod): void {
+  /** A battler's cry as it is now (decomp PlayCryWithParams), from its own side; `beside`: with another one's, as Pokémon come in. */
+  private cry(side: Side, mod: CryMod, beside = false): void {
     const { species, form } = side.view.look ?? side.mon;
-    this.deps.sound?.cry?.(species, form, mod, this.pan(side), 127);
+    this.deps.sound?.cry?.(species, form, mod, this.pan(side), 127, beside);
   }
 
   /**

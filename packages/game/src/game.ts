@@ -994,7 +994,7 @@ export function createGame(options: GameOptions): Game {
             if (seq) sound.playFanfare(seq);
           },
           waitFanfare: () => sound.waitFanfare(),
-          cry: (species, form, mod, pan, volume) => sound.playCry(species, form, mod, pan, volume),
+          cry: (species, form, mod, pan, volume, beside) => sound.playCry(species, form, mod, pan, volume, beside),
           cryPlaying: () => sound.cryPlaying(),
           stopCries: () => sound.stopCries(),
         },
