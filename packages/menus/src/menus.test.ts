@@ -1,12 +1,12 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CLOCK, readPackFolder, type Button, type Id } from '@opensinnoh/core';
+import { DEFAULT_CLOCK, readPackFolder, REPEAT_DELAY, type Button, type Id } from '@opensinnoh/core';
 import { DEFAULT_DEVICE_OPTIONS, SAVING_TICKS, setupPokemon, type AppHost, type AppModel, type BagView, type GameState, type MartView, type SaveView, type StartMenuView } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
 import { buy, martStock, maxBuy, maxSell, sell, sellPrice } from '@opensinnoh/services';
 import { createApp } from '../../../tests/fixtures/settled.ts';
-import { MenuText, moveCursor, plainPages, REPEAT_DELAY } from './index.ts';
+import { MenuText, moveCursor, plainPages } from './index.ts';
 
 const root = join(import.meta.dirname, '../../../packs/fixture');
 const pack = readPackFolder((p) => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : undefined), 'packs/fixture');
@@ -264,12 +264,20 @@ describe('start menu app', () => {
     expect(saves).toHaveLength(1);
   });
 
-  it('auto-repeats a held d-pad (8 ticks, then every 3)', () => {
+  it('auto-repeats a held d-pad (8 ticks, then every 4)', () => {
     const s = fresh();
     const app = createApp({ app: 'start-menu' }, { registries, state: s, log: { stub: () => {} }, host: host() });
     app.step({ held: ['down'], pressed: ['down'], touch: null });
     for (let i = 0; i < REPEAT_DELAY; i++) app.step({ held: ['down'], pressed: [], touch: null });
     expect((app.view() as StartMenuView).cursor).toBe(2);
+  });
+
+  it("repeats every 3 ticks in the bag (main.c's SetAutorepeat)", () => {
+    const s = fresh();
+    s.bag.items = Array.from({ length: 12 }, () => ({ item: id('ITEM_LAMP_OIL'), count: 1 }));
+    const app = createApp({ app: 'bag-pick', pocket: 'items' }, { registries, state: s, log: { stub: () => {} }, host: host() });
+    for (let t = 0; t <= 14; t++) app.step({ held: ['down'], pressed: t ? [] : ['down'], touch: null });
+    expect((app.view() as BagView).cursor).toBe(4);
   });
 
   it('moves one stop for each quick press, let go and pressed again between two ticks', () => {

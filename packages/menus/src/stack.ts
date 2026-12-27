@@ -4,14 +4,9 @@
  * Each tick at most the frame's own presses (plus one repeat) reach the top screen, in BUTTONS order.
  * While the top screen's dialog prints, the tick's input is the printer's (dialog.ts).
  */
-import type { Button } from '@opensinnoh/core';
+import { DpadRepeat, type Button } from '@opensinnoh/core';
 import type { AppModel, AppResult, AppView, InputFrame } from '@opensinnoh/contracts';
 import type { Dialog } from './dialog.ts';
-
-/** Held d-pad auto-repeat, in 30 Hz ticks: the first repeat, then every (decomp SetAutorepeat(4, 8), counted by ReadKeypadAndTouchpad once a tick). */
-export const REPEAT_DELAY = 8;
-export const REPEAT_EVERY = 4;
-const DIRS: readonly Button[] = ['up', 'down', 'left', 'right'];
 
 /** What a screen asks of the stack after an input. */
 export type Step = { push: Screen } | 'pop' | { close: AppResult } | undefined;
@@ -25,6 +20,8 @@ export interface Screen {
    * evolution scenes). The evolution scene reads its presses and taps here and ignores `input`.
    */
   tick?(f: InputFrame): Step;
+  /** Ticks between a held direction's repeats, where they are not REPEAT_EVERY (decomp SetAutorepeat's rate). */
+  readonly repeatEvery?: number;
   /** The screen's messages: the stack prints them. `input` gets what a printed one takes (`dialog.active`). */
   readonly dialog?: Dialog | undefined;
   /** Called when the screen above it has popped: what to do now (the party closes after an evolution). */
@@ -33,8 +30,7 @@ export interface Screen {
 
 export class AppStack implements AppModel {
   private readonly screens: Screen[];
-  private held: Button | null = null;
-  private heldFor = 0;
+  private readonly repeat = new DpadRepeat();
 
   constructor(
     root: Screen,
@@ -56,15 +52,8 @@ export class AppStack implements AppModel {
       return printed ? printed.result : null;
     }
     const inputs: ({ button: Button } | { tap: string })[] = frame.pressed.map((button) => ({ button }));
-    const dir = DIRS.find((d) => frame.held.includes(d)) ?? null;
-    // Let go and pressed again between two ticks is a new press: its count starts over.
-    if (dir !== this.held || (dir && frame.pressed.includes(dir))) {
-      this.held = dir;
-      this.heldFor = 0;
-    } else if (dir) {
-      this.heldFor++;
-      if (this.heldFor >= REPEAT_DELAY && (this.heldFor - REPEAT_DELAY) % REPEAT_EVERY === 0) inputs.push({ button: dir });
-    }
+    const again = this.repeat.step(frame, this.screens.at(-1)!.repeatEvery);
+    if (again) inputs.push({ button: again });
     if (frame.tap !== undefined) inputs.push({ tap: frame.tap });
     for (const i of inputs) {
       const done = this.apply(this.screens.at(-1)!.input(i));

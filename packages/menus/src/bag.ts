@@ -272,6 +272,8 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
       };
     },
     dialog,
+    // main.c: SetAutorepeat(3, 8).
+    repeatEvery: 3,
     input(i: Input): Step {
       if (dialog.active) return dialog.input(i);
       if (toss) {
