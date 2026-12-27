@@ -327,6 +327,7 @@ export const DE: Strings = {
     speed: (n) => `Tempo ${n}x`,
     soundUnsupported: 'Dieser Browser kann den Ton hier nicht abspielen: Das Spiel läuft ohne ihn weiter.',
     soundFailed: 'Der Ton wurde nicht geladen. Deine nächste Taste oder Berührung versucht es noch einmal.',
+    pictureFailed: 'Ein Bild konnte nicht geladen werden. Öffne den Bildschirm noch einmal, um es erneut zu versuchen.',
     fullscreenFailed: (message) => `Vollbild konnte nicht starten: ${message}`,
     optionsReset: (problem) => `Deine gespeicherten Optionen konnten nicht gelesen werden (${problem}) und wurden zurückgesetzt.`,
     gamepadGone: 'Controller getrennt',

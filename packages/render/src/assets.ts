@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { resolvePackPath } from '@opensinnoh/core';
+import { loadOnce, resolvePackPath } from '@opensinnoh/core';
 import type { AssetRef, AssetSource } from '@opensinnoh/contracts';
 
 /** Splits `<pack>:<path>`. */
@@ -76,48 +76,28 @@ export class AssetCache {
   constructor(private readonly source: AssetSource) {}
 
   texture(ref: AssetRef): Promise<THREE.Texture> {
-    let p = this.textures.get(ref);
-    if (!p) {
-      p = this.source
-        .get(ref)
-        .then((blob) => createImageBitmap(blob, { premultiplyAlpha: 'none' }))
-        .then((bmp) => {
-          const t = pixelTexture(new THREE.Texture(bmp));
-          t.wrapS = THREE.RepeatWrapping;
-          t.wrapT = THREE.RepeatWrapping;
-          t.name = ref;
-          return t;
-        });
-      this.textures.set(ref, p);
-    }
-    return p;
+    return loadOnce(this.textures, ref, async () => {
+      const blob = await this.source.get(ref);
+      const t = pixelTexture(new THREE.Texture(await createImageBitmap(blob, { premultiplyAlpha: 'none' })));
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.RepeatWrapping;
+      t.name = ref;
+      return t;
+    });
   }
 
   /** glTF scene and clips; external buffers and images are read through the AssetSource as blob URLs. */
   model(ref: AssetRef): Promise<LoadedModel> {
-    let p = this.models.get(ref);
-    if (!p) {
-      p = this.loadGltf(ref);
-      this.models.set(ref, p);
-    }
-    return p;
+    return loadOnce(this.models, ref, () => this.loadGltf(ref));
   }
 
   /** The `<texture>__<palette>` names a texture set lists (`<set dir>/index.json`). */
   textureSet(set: AssetRef): Promise<ReadonlySet<string>> {
-    let p = this.sets.get(set);
-    if (!p) {
-      p = this.source
-        .get(`${set}/index.json`)
-        .then((b) => b.text())
-        .then((text) => {
-          const list = JSON.parse(text) as unknown;
-          if (!Array.isArray(list) || !list.every((x) => typeof x === 'string')) throw new Error(`texture set ${set}: index.json is not a list of names`);
-          return new Set(list as string[]);
-        });
-      this.sets.set(set, p);
-    }
-    return p;
+    return loadOnce(this.sets, set, async () => {
+      const list = JSON.parse(await (await this.source.get(`${set}/index.json`)).text()) as unknown;
+      if (!Array.isArray(list) || !list.every((x) => typeof x === 'string')) throw new Error(`texture set ${set}: index.json is not a list of names`);
+      return new Set(list as string[]);
+    });
   }
 
   /** Frees every cached texture and model on the GPU (the Field that owns the cache is going away). */

@@ -792,3 +792,14 @@ it('no wall or ceiling of the Distortion World hides the sprite that stands on i
     if (roll !== 180) expect(behind, `${roll}`).toBeGreaterThan(0);
   }
 });
+
+it('asks again for a texture, a model or a texture set that did not load', async () => {
+  let asked = 0;
+  const cache = new AssetCache({ get: () => Promise.reject(new Error(`no answer ${++asked}`)) });
+  await expect(cache.texture('p:a.png')).rejects.toThrow('no answer 1');
+  await expect(cache.texture('p:a.png')).rejects.toThrow('no answer 2');
+  await expect(cache.model('p:a.gltf')).rejects.toThrow('no answer 3');
+  await expect(cache.model('p:a.gltf')).rejects.toThrow('no answer 4');
+  await expect(cache.textureSet('p:set')).rejects.toThrow('no answer 5');
+  await expect(cache.textureSet('p:set')).rejects.toThrow('no answer 6');
+});

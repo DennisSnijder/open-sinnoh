@@ -12,7 +12,7 @@ import { readStored, store } from './device-store.ts';
 import { unlessLeaving } from './leaving.ts';
 import { captureError } from './telemetry/index.ts';
 import type { AssetSource, AudioCommand, AudioOutput, Registries, StubLog } from '@opensinnoh/contracts';
-import type { Id } from '@opensinnoh/core';
+import { loadOnce, type Id } from '@opensinnoh/core';
 
 export const AUDIO_SETTINGS_KEY = 'lantern-nds:audio'; // pre-rename name, kept: players' stored data uses it
 
@@ -202,15 +202,6 @@ function createWebAudio(context: AudioContext, assets: AssetSource, events: Audi
   };
   apply();
 
-  /** Sends something once; what could not be read is asked for again by the next command that needs it. */
-  const once = (id: string, sendIt: () => Promise<void>): Promise<void> => {
-    let load = loads.get(id);
-    if (!load) {
-      loads.set(id, (load = sendIt()));
-      load.catch(() => loads.delete(id));
-    }
-    return load;
-  };
   const bytes = async (ref: Id) => (await assets.get(ref)).arrayBuffer();
   /** Sends a sequence and everything it plays with (bank override for cries) to the worklet. */
   const load = async (node: AudioWorkletNode, seqId: Id, bankOverride?: Id) => {
@@ -220,14 +211,14 @@ function createWebAudio(context: AudioContext, assets: AssetSource, events: Audi
     if (!seq) throw new Error(`audio: unknown sequence ${seqId}`);
     const player = r.soundPlayers.get(seq.player);
     if (!player) throw new Error(`audio: ${seqId} has no player ${seq.player}`);
-    await once(player.id, async () => post(node, { type: 'player', record: player }));
+    await loadOnce(loads, player.id, async () => post(node, { type: 'player', record: player }));
     for (const bankId of [seq.bank, ...(bankOverride ? [bankOverride] : [])])
-      await once(bankId, async () => {
+      await loadOnce(loads, bankId, async () => {
         const bank = r.soundBanks.get(bankId);
         if (!bank) throw new Error(`audio: unknown bank ${bankId}`);
         for (const w of bank.waveArchives) {
           if (w === null) continue;
-          await once(w, async () => {
+          await loadOnce(loads, w, async () => {
             const archive = r.waveArchives.get(w);
             if (!archive) throw new Error(`audio: unknown wave archive ${w}`);
             const data = await bytes(archive.data);
@@ -236,7 +227,7 @@ function createWebAudio(context: AudioContext, assets: AssetSource, events: Audi
         }
         post(node, { type: 'bank', record: bank });
       });
-    await once(seqId, async () => {
+    await loadOnce(loads, seqId, async () => {
       const data = await bytes(seq.data);
       post(node, { type: 'sequence', record: seq, data }, [data]);
     });

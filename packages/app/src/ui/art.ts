@@ -4,7 +4,7 @@
  * picture (the fixture has no Pokémon icons or healthbox parts) gets our own placeholder, drawn the same size.
  */
 import { baseNs, type AssetRef, type AssetSource, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
-import { nsOf, type Id } from '@opensinnoh/core';
+import { loadOnce, nsOf, type Id } from '@opensinnoh/core';
 import { S } from '../strings/index.ts';
 import { speciesPlaceholder } from './icons.ts';
 import { recolour, type Palette } from './pixel-font.ts';
@@ -71,11 +71,23 @@ export class Art {
   private readonly urls = new Map<string, Promise<string>>();
   private readonly images = new Map<string, Promise<HTMLImageElement>>();
   private readonly edges = new Map<string, Promise<EdgeColors>>();
+  private readonly failed = new Set<string>();
 
+  /** `tell`: told of each picture that did not load, once; the next screen that shows it asks for it again. */
   constructor(
     private readonly assets: () => AssetSource,
     private readonly registries: () => Registries,
+    private readonly tell: (error: Error) => void = () => {},
   ) {}
+
+  private readonly report = (ref: AssetRef) => (e: Error): never => {
+    if (!this.failed.has(ref)) {
+      this.failed.add(ref);
+      console.error(`ui: the picture ${ref} did not load: ${e.message}`);
+      this.tell(e);
+    }
+    throw e;
+  };
 
   /** The pack's files, for what draws them itself (3D models). */
   get source(): AssetSource {
@@ -88,27 +100,19 @@ export class Art {
   }
 
   url(ref: AssetRef): Promise<string> {
-    let u = this.urls.get(ref);
-    if (!u) this.urls.set(ref, (u = this.assets().get(ref).then((blob) => URL.createObjectURL(blob))));
-    return u;
+    return loadOnce(this.urls, ref, () => this.assets().get(ref).then((blob) => URL.createObjectURL(blob)).catch(this.report(ref)));
   }
 
   image(ref: AssetRef): Promise<HTMLImageElement> {
-    let p = this.images.get(ref);
-    if (!p)
-      this.images.set(
-        ref,
-        (p = this.url(ref).then(
-          (src) =>
-            new Promise((resolve, reject) => {
-              const img = new Image();
-              img.onload = () => resolve(img);
-              img.onerror = () => reject(new Error(`ui: cannot decode ${ref}`));
-              img.src = src;
-            }),
-        )),
-      );
-    return p;
+    return loadOnce(this.images, ref, async () => {
+      const src = await this.url(ref);
+      return new Promise<HTMLImageElement>((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error(`ui: cannot decode ${ref}`));
+        img.src = src;
+      }).catch(this.report(ref));
+    });
   }
 
   /** An element whose background is the asset (set once it loads); sized by CSS. */
@@ -245,8 +249,8 @@ export class Art {
    * each row's colour in the edge column (null where it is not opaque).
    */
   edgeColors(spec: string): Promise<EdgeColors> {
-    let p = this.edges.get(spec);
-    if (p) return p;
+    const have = this.edges.get(spec);
+    if (have) return have;
     const layers = spec.split(' ').map((layer) => {
       const [, path, name, y] = /^([^#@]+)(?:#([^@]+))?(?:@(\d+))?$/.exec(layer) ?? [];
       const sheet = path ? this.sheet(path) : undefined;
@@ -256,7 +260,8 @@ export class Art {
       return { atlas: sheet.atlas, cell, y: Number(y ?? 0) };
     });
     const { w, h } = layers[0]!.cell;
-    p = Promise.all(layers.map((l) => this.image(l.atlas))).then((images) => {
+    return loadOnce(this.edges, spec, async () => {
+      const images = await Promise.all(layers.map((l) => this.image(l.atlas)));
       const canvas = document.createElement('canvas');
       canvas.width = w;
       canvas.height = h;
@@ -289,8 +294,6 @@ export class Art {
       };
       return { top: first(ys), bottom: first([...ys].reverse()), left: ys.map((y) => at(0, y)), right: ys.map((y) => at(w - 1, y)) };
     });
-    this.edges.set(spec, p);
-    return p;
   }
 
   /** Where a front picture is: its atlas and its row's y there (80×80, the two frames side by side); null without one. */

@@ -187,7 +187,12 @@ export function mountUi(deps: UiDeps): InGameUi {
     if (!p) fontCache.set(f, (p = new PixelFont(f)));
     return p;
   };
-  const art = new Art(deps.assets, () => deps.game().registries);
+  let pictureMissed = false;
+  // One notice a visit: storage that is gone fails every picture.
+  const art = new Art(deps.assets, () => deps.game().registries, () => {
+    if (!pictureMissed) api.notice(S.game.pictureFailed);
+    pictureMissed = true;
+  });
   const options = new OptionsScreen({ where: 'game', settings: deps.settings, tap: deps.tap, buttonMode: () => deps.game().state.options.buttonMode });
   const poketch = new PoketchCard({ game: deps.game, strings, font, art, close: () => poketch.show(false) });
   const pen = new SignaturePen(deps.tap);

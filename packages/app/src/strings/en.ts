@@ -322,6 +322,7 @@ export const EN = {
     speed: (n: number) => `Speed ${n}x`,
     soundUnsupported: 'This browser cannot play the sound here: the game goes on without it.',
     soundFailed: 'The sound did not load. Your next key or tap tries again.',
+    pictureFailed: 'A picture could not be loaded. Open the screen again to try once more.',
     fullscreenFailed: (message: string) => `Fullscreen did not start: ${message}`,
     optionsReset: (problem: string) => `Your stored options could not be read (${problem}) and were reset.`,
     gamepadGone: 'Gamepad disconnected',
