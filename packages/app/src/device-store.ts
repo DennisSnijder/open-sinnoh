@@ -18,3 +18,12 @@ export function store(key: string, value: string): string | null {
     return (e as Error).message;
   }
 }
+
+/** Takes the text away; blocked storage has none either. */
+export function forget(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Nothing is stored.
+  }
+}

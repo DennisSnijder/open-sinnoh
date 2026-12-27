@@ -1,6 +1,6 @@
 /**
  * Our own texts and objectives over a real import (OPENSINNOH_NDS_ROM; game own-records.ts): the same game whether the
- * import has this version's, an older version's or none, and an objective table that names only what the game has.
+ * import has none, as this version's, or what an older version wrote, and an objective table that names only what the game has.
  */
 import { describe, expect, it } from 'vitest';
 import type { PackData } from '@opensinnoh/core';
@@ -12,16 +12,17 @@ const content = ({ registries }: GamePacks) => Object.fromEntries(Object.entries
 
 describe.skipIf(!ROM)('our own records over the import (OPENSINNOH_NDS_ROM)', () => {
   const { pack } = ROM ? romSlice() : ({} as { pack: PackData });
-  const ours = (id: string) => id.replace('platinum:', '') in ownTexts('platinum', pack.registries.newGame![0]!.language as number);
   /** The import with its texts and new game changed. */
   const as = (texts: PackData['registries'][string], objectives: object): PackData => ({ ...pack, registries: { ...pack.registries, texts, newGame: pack.registries.newGame!.map(({ objectives: _, ...n }) => ({ ...n, ...objectives }) as typeof n) } });
 
-  it('make the same game of an import with these, older ones or none', () => {
-    const { texts } = pack.registries as { texts: { id: `${string}:${string}`; text: string }[] };
-    const game = content(loadGamePacks([pack]));
-    expect(texts.filter((t) => ours(t.id))).toHaveLength(109);
-    expect(content(loadGamePacks([as(texts.map((t) => (ours(t.id) ? { ...t, text: 'old' } : t)), { objectives: { ...OBJECTIVES, steps: [] } })]))).toEqual(game);
-    expect(content(loadGamePacks([as(texts.filter((t) => !ours(t.id)), {})]))).toEqual(game);
+  it('make the same game of an import with none and one with older ones', () => {
+    const { texts, newGame } = pack.registries as unknown as { texts: { id: `${string}:${string}`; text: string }[]; newGame: { language: number; objectives?: object }[] };
+    const names = Object.keys(ownTexts('platinum', newGame[0]!.language));
+    expect(names).toHaveLength(109);
+    expect(texts.filter((t) => names.includes(t.id.replace('platinum:', '')))).toEqual([]);
+    expect(newGame[0]!.objectives).toBeUndefined();
+    const older = names.map((name) => ({ id: `platinum:${name}` as const, text: 'old' }));
+    expect(content(loadGamePacks([as([...texts, ...older], { objectives: { ...OBJECTIVES, steps: [] } })]))).toEqual(content(loadGamePacks([pack])));
   });
 
   it("the objectives name the game's flags, vars, zones and texts, and towns of the Town Map", () => {

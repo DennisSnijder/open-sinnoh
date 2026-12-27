@@ -167,7 +167,21 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   player imports. A conversion starts by itself once per importer version (marked before it starts); one that was cut off
   waits for the player's button, so a phone short of memory cannot loop. HeartGold's ROM is not kept: it is optional, and
   would double the room. There is no way to save the ROM back to a file.
-- **Re-import notice:** without a kept ROM, an import from an older `IMPORTER_VERSION` asks for a re-import with a calm
+- **A small change of the importer upgrades the stored import** (`import-upgrades.ts`, `import-steps.ts`, `upgrade-import.ts`) with
+  steps from one version to the next, so it costs the player neither the ROM nor the minutes of a conversion. A list and no
+  more: not every bump has a step, and without a whole chain the bullets before and after this one hold.
+  - *Whole at every moment.* The import is changed where it is, in one transaction of the browser's database that holds the
+    records, the changed assets and the row that says its version. Closed tab, killed page, full disk: the browser applies
+    all of it or none, so what is stored is the old import or the new one, and the next start sees which. Only what changes is
+    written (the records are 28 MB), never a second copy of the 120 MB. A second tab that did the same first is found inside
+    the transaction, by the row. Saves are in another database, which it does not open.
+  - *The key stays* `romSha1:` and the version that first made the import, as a new key would mean a copy of every file. The
+    row's `importerVersion` is what counts. The "checked by this build" stamp goes by the key, so it is dropped first.
+  - *When it fails.* A step that throws is a bug: it is reported, and the start goes on as if there were no step. Storage that
+    refuses (a full disk) is not: the old import stays, and the page asks to try again, since removing it would cost the
+    ROM. An upgrade that never came to an end three times (the page dies of it) is not tried a fourth.
+  - *Proof.* A test runs the old importer out of git and compares every byte with a fresh import (`docs/development.md`).
+- **Re-import notice:** without a kept ROM or steps, an import from an older `IMPORTER_VERSION` asks for a re-import with a calm
   notice. Saves live in their own database that no import touches, and the base pack's version is fixed,
   so the save still loads. Once that old import is gone the page would be the stranger's: a save alone is enough for
   "Welcome back" and "your save is safe" (`saved-game.ts`), and while a game is stored the page has a way back to it.
@@ -184,8 +198,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the imported base game, before any mod, so the browser, the command line and the tests all get them, mods patch them as
   any record of the game, and correcting one is a normal update that makes nobody import again. They replace what an older
   import has and are added to one without them. They are checked at every start, the new-game record they sit in too: some
-  ten milliseconds. The importer still writes them until its next version bump. Game UI strings always come from the
-  imported text banks.
+  ten milliseconds. Platinum's importer writes none of them since `platinum-125`, the first version with an upgrade step;
+  HeartGold's still does. Game UI strings always come from the imported text banks.
+- **The names a new game starts with are the game's own** (`platinum-125`): the boy's of the counterpart texts and the first
+  of Rowan's for the rival, so the German game has Lucius and Lutz where it had Lucas and Barry. The player's choice in the
+  intro replaces them; a game started without the intro has them.
 - **HeartGold is a base game of its own** (docs/research/heartgold-1.md; H1, New Bark): one base pack per edition
   (`heartgold`; SoulSilver later), its own importer (`importer/src/hgss/base.ts`, version `HEARTGOLD_VERSION`) beside
   Platinum's, reusing Platinum's readers where the formats match (matrices, events, BDHC, textures, text, SDAT, the land
@@ -2272,7 +2289,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A start never waits on the network** once the build is cached: only dev builds ask for a dev server's packs
   (`opensinnoh dev` always serves one). A request that never answered held the splash, and a proxy's error page stopped it.
 - **An update says before the restart when it needs a ROM again**, or that it converts the kept one: each build's service worker carries its importer
-  versions, the running page asks the waiting one and compares them with the stored imports (`update-roms.ts`).
+  versions, the running page asks the waiting one and compares them with the stored imports (`update-roms.ts`). It also lists
+  the older versions it upgrades, for which nothing is said. Pages up to v0.33.0 only compare one version for each game, so
+  they are told the oldest one that is upgraded without a ROM (`announce`): theirs, and they say nothing either.
 - **The demo is for development and tests, not production** (owner): the dev server and the browser-test build have
   it, `pnpm build` does not (no files, no button, `?demo` opens the app as usual), and the production service worker
   deletes a demo an earlier version cached. A demo player's save stays in the browser, unused.

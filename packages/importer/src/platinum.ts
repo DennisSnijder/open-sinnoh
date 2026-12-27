@@ -5,7 +5,6 @@ import { readSunyshoreTables, SUNYSHORE_REGION } from './gyms/sunyshore.ts';
 import type { Area, BgEvent, Model, Light, Camera, MapPopup, Chunk, CoordEvent, EncounterSlot, EncounterTable, Facing, Flag, Item, Matrix, NewGame, ObjectEvent, Prop, Sprite, SpriteGround, Text, TextBank, TileBehavior, Var, WarpEvent, Weather, WeatherSprites, Zone } from '@opensinnoh/contracts';
 import { EASY_CHAT_BANKS, GAME_RECORDS } from '@opensinnoh/contracts';
 import { asId, ENGLISH, GERMAN, type Id, type PackData, type RegistryRecord } from '@opensinnoh/core';
-import { OBJECTIVES, ownTexts } from '@opensinnoh/game/own-records';
 import { importFont } from '@opensinnoh/text';
 import { decodeScripts, MOVEMENT_ACTIONS, SCRIPT_FILES } from '@opensinnoh/vm';
 import { ASSET_STEPS, importAssets } from './assets/index.ts';
@@ -517,7 +516,8 @@ const SPECIAL_ENCOUNTERS = {
   scripts: { honeyTree: 'CommonScript_HoneyTree', faded: 'CommonScript_SweetScentFaded', nothing: 'CommonScript_SweetScentNothingHere', noCharge: 'PokeRadar_BatteryHasRunDry', quiet: 'PokeRadar_GrassyPatchRemainedQUiet' },
   sounds: { radar: 'SEQ_KUSAGASA', sweetScent: 'SEQ_SE_DP_FW230' },
 };
-const DEFAULT_NAMES = { player: 'Lucas', rival: 'Barry' };
+/** The texts with the names a new game has before the player chooses: the boy's (TEXT_BANK_COUNTERPART_NAMES), and the first of Rowan's for the rival. */
+const DEFAULT_NAMES = { player: 'platinum:pl_msg_00000553_00000', rival: 'platinum:RowanIntro_Text_RivalChoiceBarry' };
 /** The keys of a keyboard row (naming_screen.c). */
 const KEYBOARD_COLUMNS = 13;
 /** Decomp LANGUAGE_ENGLISH, LANGUAGE_GERMAN: the game's language id by ROM language. */
@@ -653,13 +653,15 @@ export async function importPlatinum(
     if (b % 50 === 0) onProgress('text', b, bankMembers.length);
   });
   for (const [c, n] of textStats.unknownChars) unknown('char', `0x${c.toString(16)} ×${n}`);
-  // Our own words. The game lays its own over them at every start (game own-records.ts), with or without them here: at
-  // the next bump of IMPORTER_VERSION leave them out, with `newGame.objectives` below and HeartGold's in hgss/base.ts.
-  for (const [name, text] of Object.entries(ownTexts('platinum', GAME_LANGUAGES[supported.language]))) texts.push({ id: asId(`platinum:${name}`), text });
   const bankText = (bank: number, msg: number) => {
     const t = bankTexts[bank]?.[msg];
     if (t === undefined) throw new ImportError(`text bank ${bank} has no message ${msg}`);
     return t;
+  };
+  const textOf = (id: string) => {
+    const t = texts.find((t) => t.id === id);
+    if (!t) throw new ImportError(`names: no text ${id}`);
+    return t.text;
   };
   onProgress('text', bankMembers.length, bankMembers.length);
 
@@ -1148,7 +1150,7 @@ export async function importPlatinum(
     facing: NEW_GAME.facing,
     money: NEW_GAME.money,
     ...(newGameLabel ? { label: newGameLabel } : {}),
-    names: options.names ?? DEFAULT_NAMES,
+    names: options.names ?? { player: textOf(DEFAULT_NAMES.player), rival: textOf(DEFAULT_NAMES.rival) },
     gender: options.gender ?? 'male',
     language: GAME_LANGUAGES[supported.language],
     keyboard: await readKeyboard(),
@@ -1459,7 +1461,6 @@ export async function importPlatinum(
     const visited = [...names.flagNames].find(([, n]) => n === 'FLAG_CONTEST_HALL_VISITED');
     if (!visited) throw new ImportError('names: no FLAG_CONTEST_HALL_VISITED');
     newGame.contestHallFlag = names.flag(visited[0]);
-    newGame.objectives = OBJECTIVES;
     const gfxNumber = (name: string) => {
       const gfx = [...names.gfxNames].find(([, n]) => n === name)?.[0];
       if (gfx === undefined) throw new ImportError(`names: no ${name}`);

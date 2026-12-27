@@ -9,21 +9,32 @@
  * gives the bytes back itself.
  *
  * The Platinum ROM is then kept for the next importer (kept-rom.ts), which this worker reads in the file's place.
+ *
+ * It also upgrades the imports of older versions (upgrade-import.ts), which needs no ROM or the kept one.
  */
 import { release, SUPPORTED_ROMS, type HashedRom } from '@opensinnoh/nds';
 import { ADDON_VERSION, HEARTGOLD_VERSION, IMPORTER_VERSION, runAddonImporter, runHeartGoldImporter, runImporter } from './importer.ts';
+import { upgradable } from './convert-again.ts';
 import { importProgress, type ImportStep } from './import-progress.ts';
 import { jsonBytes } from './json-bytes.ts';
 import { keepRom, KeptRomError, openKeptRom, type KeptRom } from './kept-rom.ts';
 import { verifyRom, wholeImage, type RomImage } from './rom-check.ts';
 import { S, setLanguage, type Language } from './strings/index.ts';
-import { checkImport, deleteImport, importKey, listImports, openDb, PACK_DATA_PATH, putFiles, putMeta, StorageAbortedError, storageUnavailable, storageWriteFailed, type ImportMeta } from './store.ts';
+import { checkImport, deleteImport, importKey, listImports, openDb, PACK_DATA_PATH, putFiles, putMeta, StorageAbortedError, storageRefused, storageUnavailable, storageWriteFailed, type ImportMeta } from './store.ts';
+import { upgradeImport } from './upgrade-import.ts';
 
 /**
  * `rom`: the player's file, or the kept Platinum ROM (kept-rom.ts); `addon`: the file was given as the HeartGold ROM for
  * Johto (anything else is refused then); `language`: the page's, for the messages; `heartgold`: the HeartGold game is on (heartgold-preview.ts; the worker has no storage).
  */
 export type ImportRequest = { rom: File | KeptRom; addon?: boolean; language: Language; heartgold: boolean };
+/** Upgrade the stored imports that this version has steps for; `kept`: the kept Platinum ROM. */
+export type UpgradeRequest = { upgrade: true; kept: KeptRom | null; language: Language };
+export type UpgradeMessage =
+  | { type: 'progress'; value: number }
+  | { type: 'upgraded' }
+  /** `stopped`: the browser's storage said no, and another try can work. Else a step failed, or what it reads is damaged. The import is as it was. `report`: it may be a bug. */
+  | { type: 'failed'; stopped: boolean; message: string; stack: string; report: boolean };
 export type ImportMessage =
   /** The first one says that the worker runs. `value`: how far the whole import is, 0 to 1. */
   | { type: 'progress'; step: ImportStep; value: number }
@@ -32,7 +43,7 @@ export type ImportMessage =
   /** `notKept`: why the ROM is not kept for the next update, when it should have been. */
   | { type: 'done'; meta: ImportMeta; ms: number; notKept?: string };
 
-const post = (m: ImportMessage) => (self as unknown as Worker).postMessage(m);
+const post = (m: ImportMessage | UpgradeMessage) => (self as unknown as Worker).postMessage(m);
 
 /** Workers only (not in the DOM lib). */
 declare const FileReaderSync: new () => { readAsArrayBuffer(blob: Blob): ArrayBuffer };
@@ -112,7 +123,40 @@ class Saved {
   }
 }
 
-self.onmessage = async (e: MessageEvent<ImportRequest>) => {
+/** One import that cannot be upgraded does not hold up the others; the first failure is told. */
+async function upgradeAll(kept: KeptRom | null): Promise<void> {
+  let db: IDBDatabase | undefined;
+  let image: RomImage | undefined;
+  let failure: unknown;
+  try {
+    db = await openDb();
+    const due = upgradable(await listImports(db), kept);
+    for (const [i, { meta, path }] of due.entries()) {
+      try {
+        const rom = path.some((s) => s.rom) ? romFile((image ??= await openKeptRom(kept!)), meta.romSha1, new Map()) : null;
+        await upgradeImport(db, meta, path, rom, (share) => post({ type: 'progress', value: (i + share) / due.length }));
+      } catch (e) {
+        failure ??= e;
+      }
+    }
+  } catch (e) {
+    failure = e;
+  }
+  image?.close();
+  db?.close();
+  if (failure === undefined) return post({ type: 'upgraded' });
+  const { message, stack } = failure as Error;
+  // The steps throw plain errors: a DOMException is the browser's, whatever its name.
+  const stopped = failure instanceof DOMException || storageRefused(failure) || !!storageUnavailable(failure);
+  // A damaged copy of the ROM and a full device are no bugs.
+  post({ type: 'failed', stopped, message, stack: stack ?? '', report: !storageRefused(failure) && !(failure instanceof KeptRomError) });
+}
+
+self.onmessage = async (e: MessageEvent<ImportRequest | UpgradeRequest>) => {
+  if ('upgrade' in e.data) {
+    setLanguage(e.data.language);
+    return upgradeAll(e.data.kept);
+  }
   const started = performance.now();
   let sha1: string | undefined;
   let db: IDBDatabase | undefined;
@@ -144,11 +188,13 @@ self.onmessage = async (e: MessageEvent<ImportRequest>) => {
     const rom = romFile(image, sha1, reads);
     const version = addon ? ADDON_VERSION : heartgold ? HEARTGOLD_VERSION : IMPORTER_VERSION;
     db = await openDb();
-    const key = importKey(sha1, version);
+    // In the place of the same import when there is one: an upgraded one has the key it was first stored with.
+    const imports = await listImports(db);
+    const key = imports.find((m) => m.romSha1 === sha1 && m.importerVersion === version)?.key ?? importKey(sha1, version);
     const store = (saved = new Saved(db, key));
     // Platinum's finished files are stored as they come. Not over the same import: a new one that is killed must not cost a
     // game that is whole, so it is held until it is, as before.
-    const again = (await listImports(db)).some((m) => m.key === key);
+    const again = imports.some((m) => m.key === key);
     const { pack, assets, romName } = addon ? await runAddonImporter(rom, progress) : { ...(await (heartgold ? runHeartGoldImporter(rom, progress) : runImporter(rom, progress, again ? undefined : (done) => store.add(done)))), romName: SUPPORTED_ROMS[sha1]!.name };
     // The ROM's bytes go first, then the assets left, and the pack's JSON is made last, in the room they leave.
     release([...reads.values()].flatMap((r) => r.deref() ?? []));

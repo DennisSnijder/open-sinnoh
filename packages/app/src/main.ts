@@ -28,11 +28,11 @@ import { startFlashing } from './flashing.ts';
 import { startMotion } from './reduce-motion.ts';
 import { IMPORTER_VERSION } from './importer.ts';
 import { gameParam, importedScope, storedGame, storeGame, type ImportedGame } from './game-scope.ts';
-import { giveTryBack, romToConvert, takeTry } from './convert-again.ts';
+import { giveTryBack, romToConvert, takeTry, takeUpgrade, upgradable, upgradeEnded } from './convert-again.ts';
 import { heartgoldPreview } from './heartgold-preview.ts';
 import { kindOf, outdated } from './import-kind.ts';
 import { findKeptRom, removeKeptRom, type KeptRom } from './kept-rom.ts';
-import type { ImportMessage, ImportRequest } from './import-worker.ts';
+import type { ImportMessage, ImportRequest, UpgradeMessage, UpgradeRequest } from './import-worker.ts';
 import { captureInstallPrompt, formatBytes, importSpaceProblem, installSafeAreaHook, registerServiceWorker, requestPersistence, warmAudioService } from './platform.ts';
 import { unlessLeaving } from './leaving.ts';
 import { ScreenAwake } from './phone.ts';
@@ -274,6 +274,66 @@ function importInWorker(rom: File | KeptRom, addon: boolean, onProgress: (stage:
     };
     // The File, not its bytes: the worker reads it (once whole for the SHA-1, then a range at a time).
     worker.postMessage({ rom, addon, language: language(), heartgold: heartgoldPreview() } satisfies ImportRequest);
+  });
+}
+
+/** An upgrade that takes longer than this is shown; the splash stands until then. */
+const UPGRADE_SHOWN_MS = 700;
+
+/**
+ * Brings the stored imports to this version with the steps there are (import-upgrades.ts), in the import worker. `shown`: the
+ * ROM page came up for it. `stopped`: the device did not let it, in the player's words. Not `ok` and not stopped: a step
+ * failed, which is reported, and the game is converted again or asks for its ROM, as without steps.
+ */
+async function upgradeImports(kept: KeptRom | null): Promise<{ ok: boolean; stopped?: string; shown: boolean }> {
+  breadcrumb('import', 'upgrade');
+  // An upgraded import keeps its key, and is checked in full once.
+  forgetChecked();
+  const started = performance.now();
+  let value = 0;
+  const shown = setTimeout(() => {
+    romScreen();
+    setConverting('updating', true, S.rom.upgradingKeepOpen);
+    setImportProgress(S.rom.upgrading, value);
+    show('importing');
+  }, UPGRADE_SHOWN_MS);
+  const m = await upgradeInWorker(kept, (v) => {
+    value = v;
+    if ($('rom').firstChild) setImportProgress(S.rom.upgrading, value);
+  });
+  clearTimeout(shown);
+  // A stop that nobody can explain counts as cut off, or an import that cannot be read would never get to its ROM.
+  if (m.type === 'upgraded' || !m.stopped || !m.report) upgradeEnded();
+  const page = !!$('rom').firstChild;
+  if (page) setConverting(null, false);
+  if (m.type === 'upgraded') {
+    console.info(`stored game upgraded in ${Math.round(performance.now() - started)} ms`);
+    return { ok: true, shown: page };
+  }
+  console.error(`the stored game was not upgraded: ${m.message}`);
+  if (m.report) captureError(Object.assign(new Error(m.message), m.stack ? { stack: m.stack } : {}), 'import.upgrade');
+  return { ok: false, shown: page, ...(m.stopped ? { stopped: m.words ?? S.rom.upgradeRefused } : {}) };
+}
+
+type UpgradeEnd = Exclude<UpgradeMessage, { type: 'progress' }> & { words?: string };
+
+/** `again`: as `importInWorker`'s. A worker that does not start, or that the browser ends, has changed nothing. */
+function upgradeInWorker(kept: KeptRom | null, onProgress: (value: number) => void, again = false): Promise<UpgradeEnd> {
+  const worker = new Worker(new URL('./import-worker.ts', import.meta.url), { type: 'module' });
+  let runs = false;
+  return new Promise((resolve) => {
+    worker.onerror = (e) => {
+      worker.terminate();
+      if (!runs && !again) return resolve(upgradeInWorker(kept, onProgress, true));
+      resolve({ type: 'failed', stopped: true, message: `import worker: ${e.message || (runs ? 'crashed' : 'not loaded')}`, stack: '', report: runs, words: runs ? S.rom.workerCrashed : S.rom.workerNotLoaded });
+    };
+    worker.onmessage = (e: MessageEvent<UpgradeMessage>) => {
+      runs = true;
+      if (e.data.type === 'progress') return onProgress(e.data.value);
+      worker.terminate();
+      resolve(e.data);
+    };
+    worker.postMessage({ upgrade: true, kept, language: language() } satisfies UpgradeRequest);
   });
 }
 
@@ -661,7 +721,23 @@ async function start(): Promise<void> {
     await showOtherTab();
     splashPhase('data');
   }
-  const [imports, kept] = await Promise.all([db.use(listImports), findKeptRom()]);
+  let [imports, kept] = await Promise.all([db.use(listImports), findKeptRom()]);
+  // The stored game's language (an older import's too: its re-import notice speaks it), else the browser's.
+  applyLanguage(chooseLanguage(imports.find((m) => !m.addon)?.romSha1 ?? kept?.sha1, navigator.languages));
+  if (upgradable(imports, kept).length && takeUpgrade()) {
+    returning = true;
+    const { ok, stopped, shown } = await upgradeImports(kept);
+    // Everything is as it was: nothing is removed, and the next start tries again.
+    if (stopped !== undefined) {
+      setupQuestions = pendingQuestions();
+      show('picker');
+      return showRomError({ heading: S.rom.upgradeStopped, message: stopped }, button(S.storage.tryAgain, { icon: 'reset', onClick: () => location.reload() }));
+    }
+    // The page that showed it gives way to the game, which starts as any other time.
+    if (ok && shown) return location.reload();
+    $('rom').hidden = true;
+    [imports, kept] = await Promise.all([db.use(listImports), findKeptRom()]);
+  }
   const stale = imports.filter(outdated);
   // Before the game can open without the HeartGold import and drop Johto from its mods.
   if (imports.some((m) => m.addon)) keepJohto();
@@ -686,8 +762,6 @@ async function start(): Promise<void> {
   let current: ImportMeta | undefined = games.find((g) => g.game === game)?.meta;
   // The follower add-on is Platinum's (docs/research/heartgold-1.md decision 3): HeartGold imports its own art.
   let addon: ImportMeta | undefined = game === 'heartgold' ? undefined : imports.find((m) => m.addon && !outdated(m));
-  // The stored game's language (an older import's too: its re-import notice speaks it), else the browser's.
-  applyLanguage(chooseLanguage(imports.find((m) => !m.addon)?.romSha1 ?? kept?.sha1, navigator.languages));
   // A stored game: its chunk (three.js and the engine, its own chunk so the ROM page never loads it) downloads while
   // the import is checked and read. Handled here too, so a failure seen only by a start that went to the picker is quiet.
   let viewLoaded = false;
@@ -721,6 +795,7 @@ async function start(): Promise<void> {
     }
   }
   johtoStart = addon ? { is: 'added', on: johtoOn() } : { is: 'offer', again: stale.some((m) => m.addon) };
+  if ($('rom').firstChild) setJohto(johtoStart);
   const again = current || params.has('reimport') ? null : romToConvert(imports, kept);
   if (again) {
     wasInterrupted();

@@ -22,7 +22,7 @@ import { fileChooser, inWebKit } from './engine.ts';
 import { fakeImportWorker, fakeRom, importDoneAs, importStarted } from './fake-import.ts';
 import { fastTitle, skipSetup } from './intro.ts';
 import { cartridge, keptInBrowser, putKept } from './kept.ts';
-import { openOptionsData, saveSlot } from './save.ts';
+import { makeSave, openOptionsData } from './save.ts';
 import { seedRomImport } from './seed.ts';
 import { appStrings } from './words.ts';
 
@@ -175,29 +175,6 @@ const storedSave = (page: Page) =>
         };
       }),
   );
-
-/** A save in the slot, made in the game; the page is left on the replay bridge. */
-async function makeSave(page: Page): Promise<void> {
-  await page.goto('/?replay');
-  await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 60_000 });
-  // The replay page does not tick on its own: tick to the idle field after the opening message, which waits for A (the
-  // field is idle for a moment before it too).
-  const idle = await page.evaluate(() => {
-    const g = window.openSinnohGame!;
-    let read = false;
-    for (let i = 0; i < 3000 && !(read && window.openSinnohApp!.game.canSave()); i++) {
-      if (g.snapshot().view.message?.waitingForInput) {
-        g.press('a');
-        read = true;
-      }
-      g.advance(1);
-      g.release('a');
-    }
-    return read && window.openSinnohApp!.game.canSave();
-  });
-  expect(idle).toBe(true);
-  await saveSlot(page);
-}
 
 test('an engine update re-imports the ROM: the notice, no setup again, and the save is still there to CONTINUE', async ({ page }) => {
   test.setTimeout(420_000);

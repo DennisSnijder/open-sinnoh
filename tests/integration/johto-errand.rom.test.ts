@@ -45,7 +45,8 @@ describe.skipIf(!JOHTO_ROMS)("Johto J2: Elm's errand, to Violet City (OPENSINNOH
       expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
       expectJohtoStubs(game, STUBS, ['battle:wild-flee', 'cmd:hg_cmd_599']);
       expect(game.state.player.zone).toBe('hgss:MAP_SPROUT_TOWER_3F');
-      expect(game.state.names).toMatchObject({ rival: 'Barry', extra: { 'hgss:rival': 'Soren' } });
+      const rival = game.registries.texts.get('platinum:RowanIntro_Text_RivalChoiceBarry' as Id)!.text;
+      expect(game.state.names).toMatchObject({ rival, extra: { 'hgss:rival': 'Soren' } });
       expect(Object.values(game.state.bag).flat().map((i) => i!.item)).not.toContain('hgss:ITEM_MYSTERY_EGG');
       for (const seq of ['hgss:SEQ_GS_OHKIDO', 'hgss:SEQ_GS_VS_RIVAL', 'hgss:SEQ_GS_C_KIKYOU']) expect(started, seq).toContain(seq);
       // Barry keeps his name in Platinum's text (Oreburgh's passer-by, who names him), the Johto rival in his own.
@@ -58,7 +59,7 @@ describe.skipIf(!JOHTO_ROMS)("Johto J2: Elm's errand, to Violet City (OPENSINNOH
         if (i % 8 === 1) game.release('a');
         game.tick();
       }
-      expect(said).toContain('Barry');
+      expect(said).toContain(rival);
       expect(said).not.toContain('Soren');
     }, 600_000);
 
