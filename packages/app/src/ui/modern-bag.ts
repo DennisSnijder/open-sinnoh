@@ -3,11 +3,11 @@
  * stage by the player's open bag (the ROM's), over its name and description, with its action window below (a sheet on
  * phones, where the dock is the description). The same `BagView`, modes and taps as bag.ts.
  */
-import { h, icon, rail, type IconName } from '@opensinnoh/ui';
+import { h, icon, rail, scrolls, type IconName } from '@opensinnoh/ui';
 import type { AppMenu, BagMove, BagView } from '@opensinnoh/contracts';
 import { stop, type DrawContext } from './apps.ts';
 import { longList, plain, type LongRow } from './long-list.ts';
-import { actions, fields, footButton, frameOf, gameText, item, line, plate, promptLine, prompts, screen, scrolls, stageScale, tapButton, typeMark, type Frame } from './modern.ts';
+import { actions, fields, footButton, frameOf, gameText, item, line, plate, promptLine, prompts, screen, stageScale, tapButton, typeMark, type Frame } from './modern.ts';
 import { animCell } from './sprites.ts';
 import { swipeTabs } from './swipe.ts';
 import { S } from '../strings/index.ts';

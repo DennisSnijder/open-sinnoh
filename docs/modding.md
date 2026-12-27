@@ -94,7 +94,7 @@ pnpm 10, `pnpm install`) and your Platinum ROM. All commands run from the checko
    map, a list that is in `data.json` twice (only the last one counts), a move without an animation.
 
 6. **Install it.** In OpenSinnoh with your game imported, open Options › DATA › INSTALL A MOD and pick
-   `my-mod-0.1.0.zip`. The mod is listed below: choose its row and TURN ON. Use opensinnoh.com, or the plain URL of a
+   `my-mod-0.1.0.zip`. The mod is listed below: choose MANAGE in its row, then TURN ON. Use opensinnoh.com, or the plain URL of a
    dev server that does not serve the mod (stop `opensinnoh dev mods/my-mod` and run `pnpm dev`): while a dev server
    serves `my-mod`, its copy is the one listed and played.
 

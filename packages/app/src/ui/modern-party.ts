@@ -6,12 +6,12 @@
  * The game's cursor walks a 2-column grid; this list is one column, so `partyListInput` turns up and down into the
  * presses that reach the next stop. What reaches the game is ordinary presses.
  */
-import { genderMark, h, hpBar, icon } from '@opensinnoh/ui';
+import { genderMark, h, hpBar, icon, scrolls } from '@opensinnoh/ui';
 import type { InputFrame, PartySlotView, PartyView } from '@opensinnoh/contracts';
 import type { Button } from '@opensinnoh/core';
 import { ICON_ANIM, MARK_COUNT, hpColor, markCell, marksLabel } from './art.ts';
 import type { DrawContext } from './apps.ts';
-import { actions, footButton, frameOf, heldMark, item, line, plate, promptLine, prompts, screen, scrolls, sheetFacts, stageScale, typeMark, type Frame } from './modern.ts';
+import { actions, footButton, frameOf, heldMark, item, line, plate, promptLine, prompts, screen, sheetFacts, stageScale, typeMark, type Frame } from './modern.ts';
 import { burstCanvas } from './particles.ts';
 import { STATUS_CELLS } from './party.ts';
 import { S } from '../strings/index.ts';

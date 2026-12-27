@@ -260,7 +260,15 @@ describe('shadows in their own shape', () => {
     // Two frames of 4×4: feet on row 2 (one empty row under them), and nothing drawn at all.
     const rgba = new Uint8Array(8 * 4 * 4);
     rgba[(2 * 8 + 1) * 4 + 3] = 255;
-    expect(footings(rgba, 8, 4, 4)).toEqual([{ empty: 1, reach: 0.5 }, { empty: 0, reach: 0 }]);
+    expect(footings(rgba, 8, 4, 4)).toEqual([{ empty: 1, reach: 0.5 }, { empty: 0, reach: 0.5 }]);
+  });
+
+  it('keep their slant from step to step: a stride and a stand count the same reach', () => {
+    const rgba = new Uint8Array(8 * 4 * 4);
+    const feet = (...at: number[]) => at.forEach((x) => (rgba[(3 * 8 + x) * 4 + 3] = 255));
+    feet(1, 2); // standing: feet together
+    feet(4, 7); // striding: feet apart
+    expect(footings(rgba, 8, 4, 4).map((f) => f.reach)).toEqual([1.5, 1.5]);
   });
 
   // The DS camera looks down more steeply than the angled one; big Pokémon have frames of 64.

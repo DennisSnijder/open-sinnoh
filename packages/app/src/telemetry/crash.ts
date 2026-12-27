@@ -8,6 +8,7 @@
  * The first crash wins; later ones only report.
  */
 import { banner, button, h, snapPixels, titleTab } from '@opensinnoh/ui';
+import { forgetChecked } from '../checked-import.ts';
 import { isChunkError } from '../chunk.ts';
 import { unlessLeaving } from '../leaving.ts';
 import { DISCORD, ISSUES, linkButton } from '../links.ts';
@@ -54,8 +55,9 @@ function show(err: unknown, where: string, opts: CrashOptions): void {
   // fails the same way, and WebKit never fetches a module again in the page once it failed (chunk.ts).
   const graphics = error instanceof GraphicsLostError;
   const updated = graphics || causedBy(error, isChunkError);
+  if (!updated) forgetChecked();
   const head = titleTab(updated ? S.crash.updatedTitle : S.crash.title, { icon: updated ? 'reset' : 'warn', tone: updated ? 'system' : 'danger', id: 'crash-title' });
-  // A file of the imported game is missing from the browser's storage: importing the ROM again repairs it.
+  // A file of the imported game is missing from the browser's storage: the next start finds that, and converts the kept ROM or asks for it.
   const damaged = causedBy(error, (e) => e instanceof ImportIncompleteError);
   const bodyText = (kept: boolean) => {
     const body = updated
@@ -97,7 +99,7 @@ function show(err: unknown, where: string, opts: CrashOptions): void {
       ),
   });
   copy.classList.add('crash-copy');
-  const reload = button(S.crash.reload, { icon: 'reset', ...(damaged && opts.secondary ? {} : { variant: 'primary' as const }), onClick: () => location.reload() });
+  const reload = button(S.crash.reload, { icon: 'reset', variant: 'primary', onClick: () => location.reload() });
   reload.classList.add('crash-reload');
   const actions = h('div', 'crash-actions', reload);
   if (withoutMods) {
@@ -106,7 +108,7 @@ function show(err: unknown, where: string, opts: CrashOptions): void {
     actions.append(b);
   }
   if (opts.secondary) {
-    const s = button(opts.secondary.label, { icon: 'import', ...(damaged ? { variant: 'primary' as const } : {}), onClick: () => opts.secondary!.run() });
+    const s = button(opts.secondary.label, { icon: 'import', onClick: () => opts.secondary!.run() });
     s.classList.add('crash-secondary');
     actions.append(s);
   }

@@ -265,7 +265,7 @@ function footingOf(texture: THREE.Texture, { frameSize }: BillboardSprite, frame
   const img = texture.image as ImageBitmap;
   let all = footingsByAtlas.get(img);
   if (!all) {
-    const g = new OffscreenCanvas(img.width, img.height).getContext('2d')!;
+    const g = new OffscreenCanvas(img.width, img.height).getContext('2d', { willReadFrequently: true })!;
     g.drawImage(img, 0, 0);
     footingsByAtlas.set(img, (all = footings(g.getImageData(0, 0, img.width, img.height).data, img.width, img.height, frameSize)));
   }

@@ -82,6 +82,7 @@ cries, battle music by encounter, the title and app music.
 - Touch, keyboard and gamepad, with remapping.
 - A PWA that works offline after the first import.
 - Storage checks and save export and import.
+- The Platinum ROM kept on the device, so an update prepares the game again by itself.
 - WCAG 2.2 AA on OpenSinnoh's own screens, announcements for canvas text, a reduce-flashing option.
 - Performance, memory, storage and bundle budgets ([docs/performance.md](docs/performance.md)).
 - Frames a tick did not change are not drawn again, and an automatic quality step eases the enhanced visuals on a slow

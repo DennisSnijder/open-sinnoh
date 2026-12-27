@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PackData, RegistryRecord } from '@opensinnoh/core';
-import { checkReferences, loadGamePacks } from './packs.ts';
+import { checkReferences, loadGamePacks, recordsPassed, trustPack } from './packs.ts';
 import { readPack } from '../test/packs.ts';
 
 /** Fixture pack with one record replaced by `edit(record)`. */
@@ -20,6 +20,36 @@ describe('record validators', () => {
     expect(game.registries.species.get('fixture:SPECIES_DRIPLING')).toMatchObject({ name: 'Rainlet', starterSlot: 0 });
     expect(game.labels.get('fixture:Town_Guide')!.pack).toBe('demo-mod');
     expect(game.loaded.overrides).toEqual([{ label: 'fixture:Town_Guide', previousPack: 'fixture', pack: 'demo-mod' }]);
+  });
+
+  it('of a trusted pack are not looked at again, but what a mod or an add-on adds or changes is', () => {
+    const mod = readPack('demo-mod');
+    const bad = () => withRecord('zones', 'fixture:ROOM', (r) => delete r.camera);
+    const damaged = bad();
+    trustPack(damaged);
+    expect(() => loadGamePacks([damaged])).not.toThrow();
+    expect(() => loadGamePacks([damaged, mod])).not.toThrow();
+    // Another copy of the same pack is not that pack.
+    expect(() => loadGamePacks([bad()])).toThrow('zones fixture:ROOM: camera: missing');
+    const good = structuredClone(readPack('fixture'));
+    trustPack(good);
+    const patched = { ...mod, patches: [...mod.patches, { registry: 'zones', id: 'fixture:ROOM', operations: [{ op: 'remove', path: '/camera' }] }] } as PackData;
+    expect(() => loadGamePacks([good, patched])).toThrow('zones fixture:ROOM: camera: missing');
+    const own = structuredClone(mod);
+    const [name, records] = Object.entries(own.registries).find(([, rs]) => rs.length)!;
+    (records[0] as unknown as Record<string, unknown>).colour = 'red';
+    expect(() => loadGamePacks([good, own])).toThrow(`${name} ${records[0]!.id}: colour: unknown field`);
+  });
+
+  it('of a pack have passed once it loaded alone; the ones a mod covered are looked at then', () => {
+    const good = readPack('fixture');
+    expect(recordsPassed(good, loadGamePacks([good]).registries)).toBe(true);
+    const mod = readPack('demo-mod');
+    expect(recordsPassed(good, loadGamePacks([good, mod]).registries)).toBe(true);
+    // A damaged record the mod puts right: the game loads with the mod, and must not be trusted without it.
+    const damaged = withRecord('zones', 'fixture:ROOM', (r) => (r.colour = 'red'));
+    const heals = { ...mod, patches: [...mod.patches, { registry: 'zones', id: 'fixture:ROOM', operations: [{ op: 'remove', path: '/colour' }] }] } as PackData;
+    expect(recordsPassed(damaged, loadGamePacks([damaged, heals]).registries)).toBe(false);
   });
 
   it('a number is unique within a namespace (and in the shared numberings): a duplicate fails at load, naming both', () => {

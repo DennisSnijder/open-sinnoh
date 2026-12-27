@@ -12,7 +12,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   packs are optional extras on top of a Platinum save, for players who want more after the story. HeartGold as a
   second standalone game was paused after its fourth milestone (it stays behind `?heartgold`, unextended); its
   readers feed the Johto expansion (docs/research/johto-expansion.md).
-- **Bring your own ROM.** The engine reimplements Platinum's systems and reads the player's own ROM once,
+- **Bring your own ROM.** The engine reimplements Platinum's systems and reads the player's own ROM
   to import it. We never ship or commit a ROM, anything extracted or derived from one, or screenshots of
   ROM content. ROM-derived output stays in local caches and ignored test artifacts.
 - **The one exception:** the landing page (`site/shots/`, the site's link card) shows a small, curated set
@@ -150,9 +150,18 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   transfer list does not free them in Chromium): the whole-file read after its SHA-1, the ROM's ranges before saving, each
   asset once stored. A range asked for again is not read again, and the pack's JSON is made last. Peak 680 → 575 MB.
 - **Import integrity:** at boot each import's file count and pack data are checked against its meta row. A partial base import returns to the ROM page and keeps the saves; a file lost later
-  throws `ImportIncompleteError` and the crash screen offers the re-import. An import needs 250 MB free
+  throws `ImportIncompleteError`; the next start repairs it from the kept ROM, or asks for the file. An import needs 250 MB free
   (checked with `estimate()` before the ROM is read); a quota error removes the partial pack.
-- **Re-import notice:** an import from an older `IMPORTER_VERSION` asks for a re-import with a calm
+- **The Platinum ROM is kept on the device** (`kept-rom.ts`, `convert-again.ts`), so an update with a new importer converts it
+  again by itself: updates come often, and the file may be on another device. One file in the browser's private file storage
+  (OPFS), apart from the imports' database, without the cartridge's empty end (about 105 of 128 MB). Read through a sync
+  access handle: as a `File`, Safari took 250 MB more at the peak. Its SHA-1 is checked before every conversion, and a
+  damaged copy is deleted. It is a convenience: with too little room for it and the next conversion after it, or in a
+  browser that refuses, the import counts all the same and an update asks for the file; and it gives way to a ROM the
+  player imports. A conversion starts by itself once per importer version (marked before it starts); one that was cut off
+  waits for the player's button, so a phone short of memory cannot loop. HeartGold's ROM is not kept: it is optional, and
+  would double the room. There is no way to save the ROM back to a file.
+- **Re-import notice:** without a kept ROM, an import from an older `IMPORTER_VERSION` asks for a re-import with a calm
   notice. Saves live in their own database that no import touches, and the base pack's version is fixed,
   so the save still loads. Once that old import is gone the page would be the stranger's: a save alone is enough for
   "Welcome back" and "your save is safe" (`saved-game.ts`), and while a game is stored the page has a way back to it.
@@ -372,6 +381,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   stand between the player and the save: it never replaces the last minute's point with the moment just before the
   crash, and a second crash before a minute of play makes the point an earlier save, so CONTINUE is the save. A game
   that crashes before its first idle moment keeps the place CONTINUE took it from, by the same rule.
+- **The minute's point is spread over three ticks:** copied, checked, then sorted and written, each from the one copy. The
+  copy taken every three seconds is not sorted. A page that hides writes at once and whole, and drops the one on its way.
 - **CONTINUE leaves the point in its slot** until the run writes its own: a phone short of memory kills the tab while the
   map loads, and says nothing. A mark in localStorage from the load to the first idle moment tells the next start, which
   counts it as a crash. A new game puts the older game's point in the save slot first (or, beside another adventure's
@@ -394,7 +405,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   call repeated; every call is one whole put, get or delete, so twice is the same as once.
 - **A save the game must have before it goes on** (the credits' reset, the Battle Tower's REST) waits in a dialog with
   "Try again" when the browser does not write it: a reload would lose it.
-- **Storage:** imports in IndexedDB `lantern-nds`, saves in `lantern-nds-saves`, device settings in
+- **Storage:** imports in IndexedDB `lantern-nds`, saves in `lantern-nds-saves`, the kept ROM in OPFS `kept-rom/`, device settings in
   localStorage under `lantern-nds:*`, each validated per entry on read.
 - **Saves and game settings are per base pack** (`game-scope.ts`): the imported game (and the dev packs) keep
   the stored names they always had (`main`, `suspend`, `lantern-nds:mods`, `lantern-nds:new-game`,
@@ -1270,6 +1281,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   close; Escape is B outside text fields. A question, action menu, waiting message or count (the mart's) makes
   the rest of the screen inert, so focus and Space/Enter go to it, not to the row picked before it. Canvas-drawn
   messages are read once per finished page into a polite live region.
+- **OpenSinnoh's questions say what is lost apart from the rest** (`Question`, app `question.ts`): a title, what it means, the
+  loss as a line of its own, and answers that name what they do. They were one paragraph over No and Yes, and what a
+  player loses was a half sentence near its end. A mod with only on and off to it is a switch; one with more (installed,
+  or with an order to move in) shows its state beside MANAGE, as a button that said ON did not turn it off.
 - **Input:** physical key codes (arrows/WASD, Z/J/Space = A, X/K = B, …); gamepads follow their print (below).
   Options › Controls rebinds keys and pad buttons; replays use logical buttons only.
 - **One press is one step, whatever sends it.** Pads are read every display frame, so a press between two ticks counts; the
@@ -2147,6 +2162,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   read pixels through a `willReadFrequently` canvas: a GPU canvas read each texture back.
 - **The import check is cheap at start:** every start counts the import's files (no file is read) and looks for the
   pack data. The sizes need no check: a file is one value in the database, there whole or not at all.
+- **A build checks an import's records once.** The first start that gets through leaves the import's key and the build in
+  localStorage (`opensinnoh:import-checked`; the build is the game chunk's hashed name), and the next ones take the records
+  as they are. What a mod or an add-on adds or changes is checked at every start, and an update checks everything. A start
+  that fails takes the stamp away, so the next one checks in full and says what is wrong.
+- **A canvas whose pixels are read asks for `willReadFrequently` with its first `getContext`:** later the browser no longer
+  listens, and each read then waits for the GPU.
 - **The import's files are stored as bytes, not Blobs.** Browsers keep each Blob in a file of its own on the disk, and
   there are 16,000: writing them took 4.3 s, their bytes take 1.2 s. PNGs are packed at level 4: twice as fast as level 9 and 9 % larger.
 - **An engine update's old import is removed after the ROM page shows;** the next import's space check waits for it.
@@ -2239,7 +2260,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   With no address to report to it would only write to players' consoles.
 - **A start never waits on the network** once the build is cached: only dev builds ask for a dev server's packs
   (`opensinnoh dev` always serves one). A request that never answered held the splash, and a proxy's error page stopped it.
-- **An update says before the restart when it needs a ROM again:** each build's service worker carries its importer
+- **An update says before the restart when it needs a ROM again**, or that it converts the kept one: each build's service worker carries its importer
   versions, the running page asks the waiting one and compares them with the stored imports (`update-roms.ts`).
 - **The demo is for development and tests, not production** (owner): the dev server and the browser-test build have
   it, `pnpm build` does not (no files, no button, `?demo` opens the app as usual), and the production service worker

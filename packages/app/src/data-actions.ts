@@ -13,7 +13,7 @@ import { addonRefErrors, folderFiles, MAX_MOD_MB, ModRefused, zipFiles, type Che
 import { alsoChanged, packProblem } from './mod-words.ts';
 import { randomSeed } from './new-game.ts';
 import { moveMod, toggleMod, type PackSource } from './pack-source.ts';
-import { requestPersistence, storageLine, storageStatus, type StorageStatus } from './platform.ts';
+import { formatBytes, requestPersistence, storageLine, storageStatus, type StorageStatus } from './platform.ts';
 import { agreeToLoss, packNames, type CopyInfo, type SaveCopy } from './save-copy.ts';
 import { saveImportMessage, whereUsed } from './save-errors.ts';
 import { downloadSave, readSave } from './saved-game.ts';
@@ -205,7 +205,8 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
       throw e;
     }
     // At the title the save is not touched: CONTINUE asks.
-    if (!host.atTitle() && !(await ask(S.mods.updateAsk(name, was, version), dropped ? `${S.mods.updateText} ${S.modSaves.leaveText(dropped)} ${S.modSaves.copied}` : S.mods.updateText))) return null;
+    const q = S.mods.updateAsk(name, was, version);
+    if (!host.atTitle() && !(await ask(dropped ? { ...q, text: `${q.text} ${S.modSaves.leaveText(dropped)} ${S.modSaves.copied}`, loss: `${q.loss} ${S.modSaves.leaveLoss}` } : q))) return null;
     const old = (await source.installs.read(id))!;
     await source.installs.put(mod);
     let result: string | null = null;
@@ -238,6 +239,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
     storage = await storageStatus();
   };
   if (imported) void refreshStorage();
+  let keptRom = imported?.keptRom ?? null;
   const actions: DataActions = {
     async exportSave() {
       // At the title nothing is played: what CONTINUE goes on from, a place never saved too.
@@ -319,6 +321,15 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
       async removeAddon() {
         await imported.removeAddon();
         return '';
+      },
+      kept: {
+        size: () => (keptRom === null ? null : formatBytes(keptRom)),
+        async remove() {
+          await imported.forgetRom();
+          keptRom = null;
+          await refreshStorage();
+          return S.game.romForgotten;
+        },
       },
       async remove() {
         await imported.remove();
@@ -420,7 +431,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
           // Another major than the save's: the save takes the old one only, and this is where it goes.
           const saved = before && !before.on ? (await host.stored()).flatMap((json) => readSave(json)?.packs ?? []).find((p) => p.startsWith(`${id}@`)) : undefined;
           const savedVersion = saved?.slice(id.length + 1);
-          if (savedVersion && savedVersion.split('.')[0] !== version.split('.')[0] && !(await ask(S.mods.newMajor(name, savedVersion), S.mods.newMajorText(version)))) return S.modSaves.stayed;
+          if (savedVersion && savedVersion.split('.')[0] !== version.split('.')[0] && !(await ask(S.mods.newMajor(name, savedVersion, version)))) return S.modSaves.stayed;
           const was = await source.installs.put(mod);
           await refreshMods();
           const row = modList.find((m) => m.id === id)!;

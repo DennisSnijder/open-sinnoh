@@ -10,7 +10,7 @@ export const VIEWS = {
   'tablet-side': { width: 1180, height: 820, dpr: 2, touch: true },
 } as const;
 export type ViewName = keyof typeof VIEWS;
-const LOOKS = ['ds', 'cinematic'] as const;
+const LOOKS = ['ds', 'subtle', 'cinematic'] as const;
 const MENUS = ['original', 'modern'] as const;
 
 export interface FilmOptions {

@@ -190,7 +190,8 @@ export class Art {
     canvas.style.height = `${(height * k) / dpr}px`;
     canvas.setAttribute('aria-hidden', 'true');
     void this.image(sheet.atlas).then((img) => {
-      const g = canvas.getContext('2d')!;
+      // `recolour` reads it back: asked for with the first context, or the read waits for the GPU.
+      const g = canvas.getContext('2d', { willReadFrequently: !!ink })!;
       g.imageSmoothingEnabled = false;
       let x = 0;
       for (const c of cells) {

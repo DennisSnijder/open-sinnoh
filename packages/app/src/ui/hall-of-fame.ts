@@ -110,7 +110,7 @@ class Scene {
         colored = document.createElement('canvas');
         colored.width = loaded.width;
         colored.height = loaded.height;
-        const g = colored.getContext('2d')!;
+        const g = colored.getContext('2d', { willReadFrequently: true })!;
         g.drawImage(image, 0, 0);
         const pixels = g.getImageData(0, 0, colored.width, colored.height);
         // The rider's palette blend is 4/16 in RGB555, with integer channel truncation.

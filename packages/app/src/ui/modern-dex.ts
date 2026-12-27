@@ -5,13 +5,13 @@
  * a phone); AREA, CRY and SIZE are the DS's own screens (dex.ts `dexPageBoard`) in the window, as large as fits. The
  * search: a row per filter, ◀ value ▶. The same `PokedexView`, taps and keys as dex.ts.
  */
-import { h, icon } from '@opensinnoh/ui';
+import { h, icon, scrolls } from '@opensinnoh/ui';
 import type { PokedexEntryView, PokedexFacts, PokedexListView, PokedexSearchView, PokedexView } from '@opensinnoh/contracts';
 import { ICON_ANIM } from './art.ts';
 import { stop, type DrawContext } from './apps.ts';
 import { longList, type LongRow } from './long-list.ts';
 import { CRY_SHORT, dexPageBoard, pageSize, tapAnywhere, type PageSize } from './dex.ts';
-import { bandScale, fields, footButton, frameOf, gameText, item, line, plate, roomOf, screen, scrolls, stageScale, tapButton, typeMark, type Frame } from './modern.ts';
+import { bandScale, fields, footButton, frameOf, gameText, item, line, plate, roomOf, screen, stageScale, tapButton, typeMark, type Frame } from './modern.ts';
 import { DOT_SCALE, FRONT_PX } from './modern-party.ts';
 import { animCell } from './sprites.ts';
 import { S } from '../strings/index.ts';

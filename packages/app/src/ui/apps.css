@@ -117,7 +117,7 @@
 
 /* Notices (a failed save write). */
 .ui-notices { position: absolute; left: 12px; right: 12px; bottom: 12px; display: grid; gap: 8px; pointer-events: none; }
-.ui-notice { margin: 0; padding: 8px 12px; background: var(--os-banner); color: var(--os-ink); box-shadow: inset 2px 0 0 var(--os-danger); font: 400 14px/20px var(--os-font-body); }
+.ui-notice { margin: 0; padding: 8px 12px; background: var(--os-banner); color: var(--os-ink); box-shadow: inset 2px 0 0 var(--os-danger); font: var(--os-type-body); }
 /* A result, not an error: the design system's info banner (its fill, the ring's line, ink). */
 .ui-notice.is-info { background: var(--os-banner-info); box-shadow: inset 2px 0 0 var(--os-ring); }
 /* A brief neutral note (the zoom after a shortcut), top centre. */

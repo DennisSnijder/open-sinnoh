@@ -684,19 +684,18 @@ export function banner(title: string, text: string | (Node | string)[], o: { act
   return b;
 }
 
-/** A confirm dialog over a scrim (an alertdialog: it opens on the safe answer). */
-export function dialog(title: string, text: string, actions: HTMLElement[]): HTMLElement {
+/** A confirm dialog over a scrim (an alertdialog: it opens on the safe answer). `loss`: what the player loses, a line of its own under the text. */
+export function dialog(title: string, text: string, actions: HTMLElement[], o: { loss?: string } = {}): HTMLElement {
   const tid = uid('dt');
-  const did = uid('dd');
   const t = h('h3', '', title);
   t.id = tid;
-  const p = h('p', '', text);
-  p.id = did;
-  const win = h('div', 'os-win os-dlg', t, text ? p : null, h('div', 'acts', ...actions));
+  const body = [text ? h('p', '', text) : null, o.loss ? h('p', 'loss', o.loss) : null].filter((p) => p !== null);
+  for (const p of body) p.id = uid('dd');
+  const win = h('div', 'os-win os-dlg', t, ...body, h('div', 'acts', ...actions));
   win.setAttribute('role', 'alertdialog');
   win.setAttribute('aria-modal', 'true');
   win.setAttribute('aria-labelledby', tid);
-  if (text) win.setAttribute('aria-describedby', did);
+  if (body.length) win.setAttribute('aria-describedby', body.map((p) => p.id).join(' '));
   return h('div', 'os-layer', win);
 }
 
@@ -707,11 +706,25 @@ export function sheet(title: string, body: Node[], actions: HTMLElement[], o: { 
   close.type = 'button';
   close.setAttribute('aria-label', words.close);
   if (o.onClose) close.addEventListener('click', () => o.onClose!());
-  const s = h('section', 'os-sheet', titleTab(title, { tone: 'system', ...(o.icon ? { icon: o.icon } : {}), id, end: [close], bar: true }), h('div', 'sb', ...body), h('div', 'sa', ...actions));
+  const s = h('section', 'os-sheet', titleTab(title, { tone: 'system', ...(o.icon ? { icon: o.icon } : {}), id, end: [close], bar: true }), scrolls(h('div', 'sb', ...body)), h('div', 'sa', ...actions));
   s.setAttribute('role', 'dialog');
   s.setAttribute('aria-modal', 'true');
   s.setAttribute('aria-labelledby', id);
   return [h('div', 'os-sheet-scrim'), s];
+}
+
+/** Marks where a scrolling region goes on (`more-up`, `more-down`: os.css fades that edge), and lets the app scroll it. */
+export function scrolls<T extends HTMLElement>(e: T, mode: '' | 'center' = ''): T {
+  e.dataset.scrolls = mode;
+  e.classList.add('os-scroll');
+  const edges = () => {
+    e.classList.toggle('more-up', e.scrollTop > 1);
+    e.classList.toggle('more-down', e.scrollTop + e.clientHeight < e.scrollHeight - 1);
+  };
+  e.addEventListener('scroll', edges, { passive: true });
+  // Its first call comes once the screen is laid out.
+  new ResizeObserver(edges).observe(e);
+  return e;
 }
 
 /** Progress in cells with a percentage, or a stepping block when the length is unknown (`value` null). Always in words. */

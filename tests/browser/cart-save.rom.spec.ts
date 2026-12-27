@@ -87,11 +87,11 @@ test('a cartridge save is shown, asked about and continued; a file that cannot b
   await expect(sheet).toHaveCount(0);
   expect(await hasSave(page)).toBe(false);
 
-  // Taken, then the question every import asks, which opens on NO.
+  // Taken, then the question every import asks, which opens on its safe answer.
   await pick(page, 'platinum.dsv', dsv(writer.file()));
   await sheetIn(page);
   await sheet.locator('.options-sheet-action').click();
-  await expect(board(page).locator('.options-question [role="alertdialog"]')).toContainText(S.game.replaceSaved);
+  await expect(board(page).locator('.options-question [role="alertdialog"]')).toContainText(S.game.replaceSaved.title);
   await board(page).locator('[data-tap="settings:answer:yes"]').click();
   await page.waitForFunction(() => window.openSinnohTitle?.phase !== 'menu', undefined, { timeout: 60_000 });
   await toMenu(page);

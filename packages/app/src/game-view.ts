@@ -4,7 +4,7 @@
  */
 import { DEFAULT_CLOCK, PackError, type Button, type ClockTime } from '@opensinnoh/core';
 import { baseBadgeCount, baseNs, CONTRACTS_VERSION, DEFAULT_DEVICE_OPTIONS, HGSS_PLAYER_SPRITES, PANEL_HEIGHT, PANEL_WIDTH, type DeviceOptions, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
-import { checkSave, IndexedDbSaveStore, loadGamePacks, NewerSaveError, PackMismatchError, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, type Game, type NewGameOptions, type PackChange, type TextSpeedOption } from '@opensinnoh/game';
+import { canonicalSave, checkSave, IndexedDbSaveStore, loadGamePacks, NewerSaveError, PackMismatchError, recordsPassed, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, trustPack, type Game, type NewGameOptions, type PackChange, type TextSpeedOption } from '@opensinnoh/game';
 import { checkNewGame, randomSeed, readNewGame, storeNewGame } from './new-game.ts';
 import { scoped } from './game-scope.ts';
 import { readStored, store } from './device-store.ts';
@@ -22,7 +22,7 @@ import { wireInputs } from './input-wiring.ts';
 import { newLoopStats, startLoop, type LoopStats } from './loop.ts';
 import { CONTROL_SIZES, fullscreenSupported, hapticsSupported, readPhone, ScreenAwake, standalone, storePhone, wakeLockSupported, type PhoneSettings } from './phone.ts';
 import { applyUpdate, canInstall, persistQuietly, promptInstall, updateWaiting } from './platform.ts';
-import { updateRoms } from './update-roms.ts';
+import { updateNeeds } from './update-roms.ts';
 import { isChunkError, loadChunk } from './chunk.ts';
 import { packProblem } from './mod-words.ts';
 import { savedGameMessage, saveWriteMessage } from './save-errors.ts';
@@ -64,6 +64,7 @@ import { reportsAnswered } from './telemetry/settings.ts';
 import { Stayed } from './title/menu.ts';
 import { readAnswered, storeAnswered, type SetupQuestion } from './title/setup.ts';
 import { fieldScale, readZoom, stepZoom, storeZoom, zoomChoices, zoomLabel, type Zoom } from './zoom.ts';
+import { rememberChecked, wasChecked } from './checked-import.ts';
 import { CHECKED_KEY, modsThatMayFail } from './mod-recheck.ts';
 import { VERSIONS } from './import-kind.ts';
 import { S } from './strings/index.ts';
@@ -85,9 +86,10 @@ export interface GameOptions {
   /**
    * OPTIONS > DATA's imported-game actions; null in fixture mode (no re-import/delete). `reimport` goes to the ROM
    * page (the crash screen's button); `importRom` imports the chosen file (`addon`: the HGSS follower add-on) and
-   * offers Start playing when it is done (the ROM page's session); `addAddon` is the setup's ADD HEARTGOLD; `addon` is the add-on's ROM name, or null when none.
+   * offers Start playing when it is done (the ROM page's session); `addAddon` is the setup's ADD HEARTGOLD; `addon` is the add-on's ROM name, or null when none;
+   * `keptRom`: the size of the Platinum ROM kept on this device (kept-rom.ts), or null, which `forgetRom` deletes.
    */
-  imported: { reimport(): void; importRom(file: File, addon: boolean): void; remove(): Promise<void>; addon: string | null; removeAddon(): Promise<void>; addAddon(file: File): void } | null;
+  imported: { keptRom: number | null; forgetRom(): Promise<void>; reimport(): void; importRom(file: File, addon: boolean): void; remove(): Promise<void>; addon: string | null; removeAddon(): Promise<void>; addAddon(file: File): void } | null;
   /** The demo (main.ts `?demo`): OPTIONS > DATA's way to the ROM page, for the player's own game. */
   demo?: { leave(): void };
   /** Dev packs' `?at=` (`zone,x,z[,facing]`): the new game starts at this tile (dev-start.ts); never with the title or a replay. */
@@ -201,7 +203,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   /** The save as CONTINUE would load it (`checkSave`, migrated) and what its mods lose; throws when it would not load. */
   const fits = (save: unknown) => checkSave(save, session.game.registries, session.game.loadOrder, session.game.labels);
   const loadable = (save: unknown) => fits(save).env;
-  const suspend = createSuspend({ game: () => session.game, store: saves, on: () => !opts.replay && !quitting && !resetKept && suspendOn(), slot: suspendSlot, check: (point) => void loadable(point), aside: (point) => copy.aside(point) });
+  const suspend = createSuspend({ game: () => session.game, store: saves, on: () => !opts.replay && !quitting && !resetKept && suspendOn(), slot: suspendSlot, check: (point) => void loadable(point), canonical: canonicalSave, aside: (point) => copy.aside(point) });
   /** Every mod's name, by id (`refreshKnownMods`). */
   let modNames: ReadonlyMap<string, string> = new Map();
   /** The mods that are on, for the crash screen, a failed start and the reports (mods-on.ts). */
@@ -303,6 +305,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     }
   }
   await refreshKnownMods();
+  if (source.imported && wasChecked(source.imported.key, import.meta.url)) trustPack(source.imported.pack);
   let session: Session;
   try {
     session = await open(mods, opts.replay ? 1 : randomSeed());
@@ -317,6 +320,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     await refreshKnownMods();
     session = await open(mods, opts.replay ? 1 : randomSeed());
   }
+  if (source.imported && !wasChecked(source.imported.key, import.meta.url) && recordsPassed(source.imported.pack, session.game.registries)) rememberChecked(source.imported.key, import.meta.url);
   if (mods.length && source.remember) {
     const stamp = [CONTRACTS_VERSION, ...Object.values(VERSIONS), ...mods].join(' ');
     const key = scoped(CHECKED_KEY, source.scope);
@@ -500,7 +504,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     },
     phone: { get: () => phone, set: setPhone, touch: coarse.matches, haptics: hapticsSupported(), wakeLock: wakeLockSupported() },
     install: { available: canInstall, run: promptInstall },
-    update: { waiting: updateWaiting, roms: updateRoms, apply: applyUpdate },
+    update: { waiting: updateWaiting, needs: updateNeeds, apply: applyUpdate },
   });
 
   // In-game UI: draws the open menu app (run by the game) and the Pokétch; taps go into the same input frame.

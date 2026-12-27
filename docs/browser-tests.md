@@ -65,6 +65,9 @@ What Playwright's WebKit cannot do, and `tests/browser/engine.ts` stands in for:
   without changing its pixel ratio. A two-finger pinch cannot be made: those checks run in Chromium only.
 - `fileChooser(page)`, not `page.waitForEvent('filechooser')`: it does not report the dialog of `showPicker()`.
 - A page closed by Playwright gets no `pagehide`.
+- Its contexts are private windows, which have no private file storage: a spec that keeps a ROM takes `test` from
+  `tests/browser/kept.ts`, whose context has a profile on disk, and runs with `--workers=1`: all profiles share that
+  storage (`~/Library/WebKit/org.webkit.Playwright`; a run that is killed can leave its ROM there).
 
 Safari's own habit: `tabKey(page)`, not `'Tab'`, goes to the next control (its Tab stops at text fields alone).
 

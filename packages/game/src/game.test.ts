@@ -4,6 +4,7 @@ import type { Id, PackData } from '@opensinnoh/core';
 import { applyButtonMode, BUTTON_MODE, computePressed, InputState } from './input.ts';
 import { createGame, reloadGame, type GameOptions } from './game.ts';
 import { CountingStubLog } from './stub-log.ts';
+import { canonicalSave } from './save.ts';
 import { PackMismatchError } from './save-errors.ts';
 import { createFakeScriptRunner, createFakeWorld } from '../test/fakes.ts';
 import { readPack } from '../test/packs.ts';
@@ -114,6 +115,16 @@ describe('createGame', () => {
     game.tick();
     expect(order).toEqual(['step', 'input a', 'vm a', 'world a', 'vm ', 'world a']);
     expect(game.state.tick).toBe(2);
+  });
+
+  it('a moment is a plain copy: written in order (`canonicalSave`) it is the save, byte for byte', () => {
+    const game = createGame(options({ createScriptRunner: (deps) => ({ ...createFakeScriptRunner(deps), start() {}, runImmediate() {} }) }));
+    game.advance(30);
+    for (const id of ['fixture:FLAG_Z', 'fixture:FLAG_A'] as Id[]) game.state.flags[id] = true;
+    const moment = game.moment()!;
+    expect(JSON.stringify(canonicalSave(moment))).toBe(JSON.stringify(game.save()));
+    game.state.flags['fixture:FLAG_Z' as Id] = false;
+    expect(moment.state.flags['fixture:FLAG_Z' as Id]).toBe(true);
   });
 
   it('what the last step set off takes the tick: A, Y and X do nothing beside it, and nothing is saved before it', () => {
