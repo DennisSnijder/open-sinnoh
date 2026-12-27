@@ -372,6 +372,16 @@ test('nine ROM plates follow the DS curve through d-pad and touch scrolling', as
   await ticks(15);
   await expect(page.locator('.dex-list-sheet')).toHaveAttribute('data-cursor', '12');
   await curvedRows();
+  // A mouse's wheel goes the way it turns, and stops at the end.
+  if (!phone) {
+    await page.locator('.dex-row.is-cursor').hover();
+    await page.mouse.wheel(0, -400);
+    await ticks(15);
+    await expect.poll(async () => Number(await page.locator('.dex-list-sheet').getAttribute('data-cursor'))).toBeLessThan(12);
+    await page.mouse.wheel(0, 4000);
+    await ticks(15);
+    await expect(page.locator('.dex-list-sheet')).toHaveAttribute('data-cursor', '12');
+  }
   // Tap a seen current entry to open it, then return to its centred list position.
   await page.locator('.dex-row.is-cursor').click();
   await ticks(1);

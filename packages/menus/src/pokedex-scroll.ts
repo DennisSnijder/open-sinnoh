@@ -34,6 +34,11 @@ export class DexScroll {
     this.destination = target === this.cursor ? null : target;
   }
 
+  /** So many rows on from where it is going (a mouse's wheel). */
+  by(rows: number): void {
+    this.seek((this.destination ?? this.cursor) + rows);
+  }
+
   touch(speed: number | null): void {
     this.touching = speed !== null;
     if (speed !== null) {

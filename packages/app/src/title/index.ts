@@ -302,7 +302,8 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
           host: deps.options.host,
           log: deps.log,
           settings: deps.options.settings,
-          tap: (id) => deps.input.tap(id),
+          tap: flowDeps.tap,
+          pulse: flowDeps.pulse,
           close,
         }),
       // MYSTERY GIFT over the save's state; a received gift is saved before the DS returns to the title. Its music is
@@ -350,7 +351,6 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
   };
 
   const tick = () => {
-    deps.poll();
     const input = deps.input.frame();
     const tap = tapped;
     tapped = false;
@@ -418,6 +418,7 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
     last = now;
     acc = step.accumulator;
     try {
+      deps.poll();
       for (let i = 0; i < step.ticks && phase !== 'done'; i++) tick();
       draw();
     } catch (e) {

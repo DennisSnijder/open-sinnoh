@@ -181,6 +181,7 @@
 .mm-pp { display: inline-flex; align-items: center; gap: 8px; color: var(--os-muted); }
 .mm-pplab { font: 500 20px/24px var(--os-font-px); }
 
+.mm-bag .mm-list { touch-action: pan-y; }
 .mm-bag .mm-left { grid-template-columns: 216px minmax(0, 1fr); gap: 8px; }
 .mm[data-layout='tall'].mm-bag .mm-left { grid-template-columns: 152px minmax(0, 1fr); }
 .mm[data-layout='side'].mm-bag .mm-left { grid-template-columns: 44px minmax(0, 1fr); gap: 0; }

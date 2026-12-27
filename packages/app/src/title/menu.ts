@@ -8,9 +8,8 @@
  * FocusNextOption and MAIN_MENU_STATE_SELECT_OPTION); a move at either end is silent.
  * NEW GAME runs Rowan's intro from the ROM, with the naming keyboard (new-game-flow.ts).
  */
-import type { Button } from '@opensinnoh/core';
+import { DpadRepeat, type Button } from '@opensinnoh/core';
 import type { InputFrame } from '@opensinnoh/contracts';
-import { REPEAT_DELAY, REPEAT_EVERY } from '@opensinnoh/menus';
 import type { NewGameOptions } from '@opensinnoh/game';
 import type { PixelFont, Palette } from '../ui/pixel-font.ts';
 import type { Sheet, TitleFlow } from './new-game-flow.ts';
@@ -71,8 +70,7 @@ export class MainMenu {
   readonly root: HTMLElement;
   private stops: HTMLElement[] = [];
   private cursor = 0;
-  private held: Button | null = null;
-  private heldFor = 0;
+  private readonly repeat = new DpadRepeat(['up', 'down']);
   private frame = 0;
   private busy = false;
   /** NEW GAME's or OPTIONS' screen over the windows; it takes the title's input while it is open. */
@@ -216,11 +214,8 @@ export class MainMenu {
     }
     if (this.busy) return;
     for (const p of pressed) this.press(p);
-    const dir = held.includes('up') ? 'up' : held.includes('down') ? 'down' : null;
-    if (dir !== this.held || (dir && pressed.includes(dir))) {
-      this.held = dir;
-      this.heldFor = 0;
-    } else if (dir && ++this.heldFor >= REPEAT_DELAY && (this.heldFor - REPEAT_DELAY) % REPEAT_EVERY === 0) this.press(dir);
+    const again = this.repeat.step({ held, pressed });
+    if (again) this.press(again);
   }
 
   private press(b: Button): void {

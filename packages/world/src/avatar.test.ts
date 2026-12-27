@@ -29,6 +29,32 @@ function until(g: Harness, done: () => boolean, max = 400, held: Button[] = []):
 
 const effects = (g: Harness) => g.world.view().effects.map((e) => ({ effect: e.effect, anim: e.anim }));
 
+describe('two directions held (PlayerAvatar_CalcFaceDirectionInternal)', () => {
+  const DIRS: Facing[] = ['up', 'down', 'left', 'right'];
+  const DELTA = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] } as const;
+
+  it.each(DIRS.flatMap((a) => DIRS.filter((b) => b !== a).map((b) => [a, b] as const)))('holding %s, then %s too: that way, and back when it is let go', (a, b) => {
+    // The second key comes at every place in a tile.
+    for (let k = 9; k <= 17; k++) {
+      const g = terrain(15, 22, a);
+      g.hold([a], k);
+      g.hold([a, b], 10);
+      expect(g.state.player.facing).toBe(b);
+      const from = [g.state.player.x, g.state.player.z];
+      g.hold([a, b], 16);
+      expect([g.state.player.x, g.state.player.z]).toEqual([from[0]! + 2 * DELTA[b][0], from[1]! + 2 * DELTA[b][1]]);
+      g.hold([a], 10);
+      expect(g.state.player.facing).toBe(a);
+    }
+  });
+
+  it('pressed within one tick, up and down come before left and right, as on the DS', () => {
+    const g = terrain(15, 22, 'down');
+    g.hold(['up', 'right'], 20);
+    expect(pos(g.state).slice(1)).toEqual([15, 19, 'up']);
+  });
+});
+
 describe('surfing (FieldTask_StartUseSurf, PlayerAvatar_SetMovement_Normal)', () => {
   it('A facing water starts the Surf script only with the Fen Badge and a party Pokémon that knows Surf', () => {
     const g = terrain(10, 5, 'left');

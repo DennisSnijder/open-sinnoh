@@ -41,7 +41,7 @@ import {
   loadedMatrix,
   weatherAt,
 } from '@opensinnoh/contracts';
-import { DELTA, OPPOSITE, WALK_NORMAL_TICKS, WALK_SLOW_TICKS, parseAction } from './movement.ts';
+import { DELTA, HeldDirs, OPPOSITE, WALK_NORMAL_TICKS, WALK_SLOW_TICKS, parseAction } from './movement.ts';
 import { HmCutIn } from './hm-cut-in.ts';
 import { FlyTask } from './fly.ts';
 import { TELEPORT_FADE_TICKS, TeleportTask } from './teleport.ts';
@@ -213,11 +213,6 @@ export function bgFacingMatches(required: BgEvent['facing'], facing: Facing): bo
   return required === facing;
 }
 
-function inputDir(input: InputFrame): Facing | null {
-  const dirs: Facing[] = ['up', 'down', 'left', 'right'];
-  return dirs.find((d) => input.pressed.includes(d)) ?? dirs.find((d) => input.held.includes(d)) ?? null;
-}
-
 export type WorldDeps = Parameters<CreateWorld>[0];
 
 export const createWorld: CreateWorld = (deps) => new FieldWorld(deps.registries, deps.state, deps.scripts, deps.log, deps.battles, deps.clock, deps.audio, deps.mapLoaded, deps.followers ?? (() => true), deps.followerWalkInPlace ?? (() => false), deps.autoRun ?? (() => false), deps.hgssCharacter ?? (() => false), deps.stepMoment ?? (() => false));
@@ -240,6 +235,8 @@ export class FieldWorld implements OpenSinnohWorld {
   private sighting: Omit<Approach, 'phase' | 'walked'>[] = [];
   private approaches: Approach[] = [];
   private obstacleTicks = 0;
+  /** The held directions, as pushing into a warp or a sign reads them. */
+  private readonly dirs = new HeldDirs();
   /** Decomp wildBattleMetadata.encounterAttempts: reset on battles and on map and zone changes (not saved). */
   private encounterAttempts = { count: 0 };
   /** The first foe of the wild battle the field started (decomp WildEncounter task), until it ends (roamersAfterBattle). */
@@ -1416,7 +1413,7 @@ export class FieldWorld implements OpenSinnohWorld {
     if (moved && (this.checkWildEncounter() || this.checkSign())) return;
 
     // Pushing into a warp: a blocked warp tile ahead (doors), or a directional warp tile underfoot (mats).
-    const held = inputDir(input);
+    const held = this.dirs.read(input);
     if (held && held === p.facing && !(p.motion && turned(p.motion)) && this.checkSign()) return;
     // SecretBases_CheckForEnterExit: pushing into the base's entrance, or onto its exit.
     if (held && held === p.facing && this.ug?.push(fx, fz)) return;
@@ -1963,6 +1960,7 @@ export class FieldWorld implements OpenSinnohWorld {
   }
 
   step(input: InputFrame): void {
+    this.dirs.read(input);
     this.afterWildBattle();
     if (this.fishing) {
       const task = this.fishing;

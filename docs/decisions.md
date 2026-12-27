@@ -593,6 +593,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   hides them (the Canalave boat, a contest's stage), and while a lift or a gym's platform carries them: there is no
   trail to follow. Follow rules per map type are written by the importer so mods can patch a zone. A stopped follower
   holds its stand frame by default (Options: Still or Walk in place). Large followers use HGSS's facing offset.
+- **Two directions held:** the one pressed last wins while it is held, then the other again (`world/src/movement.ts`
+  `HeldDirs`). The DS looks at which axis is new since the last step began, which comes to the same but for opposite keys,
+  which its d-pad cannot send. The order is not saved: it is input, read again from the first tick after a load.
 - **Nurse turn-away** after healing is a labelled departure: mashing A at fast-forward would otherwise
   re-talk and heal again.
 - **Galactic HQ haze** is drawn at 40 % of its density for readability, a named non-DS constant.
@@ -1169,6 +1172,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   messages are read once per finished page into a polite live region.
 - **Input:** physical key codes (arrows/WASD, Z/J/Space = A, X/K = B, …); gamepads follow their print (below).
   Options › Controls rebinds keys and pad buttons; replays use logical buttons only.
+- **One press is one step, whatever sends it.** Pads are read every display frame, so a press between two ticks counts; the
+  system's key repeat never does (menus have the DS's own, `core/src/repeat.ts`: 8 ticks, then every 4, the bag's 3). Space
+  and Enter are A on what the app keeps focused under the game's cursor, as the key goes down, and the browser's own
+  activation where the player moved the focus. While a direction is held in a menu or a script's list the game runs at
+  normal speed: the repeat counts ticks, and at 8x a tap was several rows. The field's extra tiles are what fast-forward means.
+- **Escape is the browser's only on the bare field** (it leaves full screen there); wherever B answers it is B,
+  the title's OPTIONS too.
 - **A controller reaches everything but, sometimes, the file dialog.** The DOM screens with no game behind them (the
   ROM page, the crash screen) run on `pad-nav.ts`: focus by position, clicks, and they own the pad while they show. A
   browser opens a file dialog only with user activation, which HTML gives to keys, clicks and taps; Chromium also

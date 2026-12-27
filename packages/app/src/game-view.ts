@@ -111,6 +111,8 @@ const PHOTO_LONG_SIDE = 2560;
 const TILE = 16;
 /** A touch on the controls keeps them solid this long, even in a cut-scene that takes no input. */
 const CONTROLS_WAKE_MS = 2000;
+/** The touch controls hidden for a keyboard or a pad come back this long after a finger lifts: its tap's click comes first. */
+const TOUCH_BACK_MS = 100;
 
 function place(el: HTMLElement, r: Rect): void {
   el.style.left = `${r.x}px`;
@@ -398,11 +400,16 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     ui!.toast(S.game.speed(fastForward.speed()));
   };
   let fastWas = false;
-  /** The loop's speed for this frame: the pad's trigger is polled here; holding (not the latch) toasts as it starts. */
+  /**
+   * The loop's speed for this frame: the pad is polled here; holding (not the latch) toasts as it starts. Normal while a
+   * direction is held in a menu or a script's list: its repeat counts ticks, and one press must be one step at any speed.
+   */
   const loopSpeed = () => {
+    pollGamepads(input);
     fastForward.hold('gamepad', gamepadFastForward());
     if (fastForward.active && !fastWas && !fastForward.latched) ui!.toast(S.game.speed(fastForward.fast));
     fastWas = fastForward.active;
+    if (input.steering() && (session.game.app() || session.game.scripts.view().menu)) return 1;
     return fastForward.speed();
   };
 
@@ -621,10 +628,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
 
   const recorderModule = import.meta.env.DEV ? await import('./recorder.ts') : null;
   const tick = () => {
-    if (!opts.replay) {
-      pollGamepads(input);
-      if (gamepadPoketch()) ui!.togglePoketch();
-    }
+    if (!opts.replay && gamepadPoketch()) ui!.togglePoketch();
     // The Pokétch card adds its touches (and L/R, touch mode) to the frame; the recorder records what the game gets.
     lastInput = ui!.input(input.frame());
     // Dev builds only: production folds these away.
@@ -676,7 +680,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   let resetting = false;
   let quitting = false;
 
-  // Layout. On-screen controls show on touch devices until a keyboard or gamepad is used.
+  // Layout. On-screen controls show on touch devices, but while a keyboard or gamepad is used (until the next touch).
   let physicalInput = false;
   let controlsQuiet = false;
   // A hidden or not-yet-laid-out window can report 0×0; lay out at 1×1 until the next resize.
@@ -753,6 +757,13 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     physicalInput = true;
     relayout();
   };
+  const backToTouch = () => {
+    if (!physicalInput) return;
+    physicalInput = false;
+    relayout();
+  };
+  // Once the finger has lifted and its tap is done: laid out again under it, the button it is on would be gone.
+  addEventListener('pointerup', (e) => e.pointerType === 'touch' && setTimeout(backToTouch, TOUCH_BACK_MS), true);
   addEventListener('keydown', (e) => {
     if (!controls.keyMap()[e.code]) return;
     // Native control activation must not replace its button between keydown and keyup.
@@ -763,7 +774,10 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     sawPhysical();
     ui!.toast(S.game.gamepadHere);
   });
-  onPadGesture(() => audio.unlock());
+  onPadGesture(() => {
+    audio.unlock();
+    sawPhysical();
+  });
 
   const wired = wireInputs({
     input,
@@ -778,7 +792,10 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     battleScene: () => battle.scene(),
     atTitle: () => titleActive,
     haptics: () => phone.haptics,
-    gamepadGone: () => ui!.toast(S.game.gamepadGone),
+    gamepadGone: (last) => {
+      ui!.toast(S.game.gamepadGone);
+      if (last) backToTouch();
+    },
     stepZoom: (dir) => setZoom(dir === 0 ? 'auto' : stepZoom(zoom, dir, layout.main.width, layout.main.height), true),
     fastForward: opts.replay ? null : { speed: fastForward, toggle: toggleFast },
   });
@@ -840,8 +857,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     // The DS STEREO/MONO option (saved with the game; decomp Sound_SetPlaybackMode).
     audio.setMono(session.game.state.options.sound === 1);
     // The synth's sequencer follows the game: the speed asked for, or what the machine manages when behind.
-    const speed = loopStats.speed;
-    audio.setSpeed(loopStats.behind ? Math.max(1, Math.round(loopStats.effective * 4) / 4) : speed);
+    audio.setSpeed(loopStats.behind ? Math.max(1, Math.round(loopStats.effective * 4) / 4) : fastForward.speed());
     battleCovers = battle.covers();
     // The field stands under a windowed battle and under a screen in the map's place (it shows around a DS screen): held
     // once its scene is drawn whole, and drawn again after a layout (which clears the canvas) or a new look.

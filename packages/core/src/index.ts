@@ -6,6 +6,7 @@ export * from './versions.ts';
 export * from './ir.ts';
 export * from './clock.ts';
 export * from './replay.ts';
+export * from './repeat.ts';
 export * from './packs.ts';
 export * from './pack-folder.ts';
 export * from './pokemon.ts';

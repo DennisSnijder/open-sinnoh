@@ -137,6 +137,8 @@ function textAt(d: DrawContext, s: string, x: number, y: number, w: number, h: n
  * Measurements from ov21_021D5AEC.c; interpolated only by the model's 30 Hz scroll position.
  */
 const ARC = [[189, 12], [185, 22], [181, 26], [177, 42], [175, 58], [170, 82], [175, 106], [177, 122], [181, 138], [185, 142], [180 + 9 / 4096, 152]] as const;
+/** Between two rows' centres near the middle. */
+const ROW_PITCH = 24;
 const LIST = { window: [16, 40, 80, 80], name: [8, 128, 96, 14], counts: [8, 142, 96, 28], list: [104, 4, 152, 154], actions: [8, 172, 240, 16] } as const;
 
 interface ListDom {
@@ -159,15 +161,23 @@ let listDom: ListDom | null = null;
  * A stationary tap selects a row; tapping the current row (or its picture) opens it.
  */
 const wheelGesture = { travel: 0, released: false };
+/** Rows a mouse's wheel (or a trackpad) has turned since the last tick, the parts of one kept. */
+let wheelRows = 0;
 
 /** Sample all pointer events since the last game tick, so event frequency cannot change wheel speed. */
 export function dexInput(frame: InputFrame, active: boolean): InputFrame {
   if (!active) {
     wheelGesture.travel = 0;
     wheelGesture.released = false;
+    wheelRows = 0;
     return frame;
   }
   if (frame.tap !== undefined) return frame;
+  const rows = Math.trunc(wheelRows);
+  if (rows) {
+    wheelRows -= rows;
+    return { ...frame, tap: `rows:${rows}` };
+  }
   const speed = Math.round(wheelGesture.travel);
   wheelGesture.travel = 0;
   if (Math.abs(speed) > 16) return { ...frame, tap: `wheel:${speed}` };
@@ -214,6 +224,12 @@ function wheelTouch(d: DrawContext, list: HTMLElement, root: HTMLElement): void 
   list.addEventListener('pointerup', end);
   list.addEventListener('pointercancel', end);
   list.addEventListener('lostpointercapture', end);
+  // A row's height of the page's scroll is a row (a mouse without pixels counts lines, one each).
+  root.addEventListener('wheel', e => {
+    if (e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    wheelRows += e.deltaMode ? e.deltaY : e.deltaY / (ROW_PITCH * d.unit);
+  }, { passive: false });
   list.addEventListener('click', e => {
     if (suppressClick) { e.preventDefault(); e.stopImmediatePropagation(); suppressClick = false; }
   }, true);

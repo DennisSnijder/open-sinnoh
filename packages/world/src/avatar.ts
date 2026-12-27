@@ -3,7 +3,7 @@ import { nsOf, hasNumber } from '@opensinnoh/core';
 import type { FieldSound } from './sound.ts';
 import type { Id } from '@opensinnoh/core';
 import type { Facing, GameState, InputFrame, Registries, StubLog, Vec3 } from '@opensinnoh/contracts';
-import { BUMP_TICKS, DELTA, OPPOSITE, RUN_TICKS, TURN_TICKS, WALK_NORMAL_TICKS, WALK_SLOW_TICKS } from './movement.ts';
+import { BUMP_TICKS, DELTA, HeldDirs, OPPOSITE, RUN_TICKS, TURN_TICKS, WALK_NORMAL_TICKS, WALK_SLOW_TICKS } from './movement.ts';
 import { JUMP_TICKS, LEDGES, jump, onSpot, walk, walk3d, wait, type Actor, type Motion } from './npc.ts';
 import { drawnFacing, type AvatarDistortion } from './distortion/feature.ts';
 import { DW_JUMP, uprightStep, type Upright } from './distortion/actions.ts';
@@ -139,11 +139,6 @@ export interface AvatarHost {
   wildEncounter(): boolean;
 }
 
-function inputDir(input: InputFrame): Facing | null {
-  const dirs: Facing[] = ['up', 'down', 'left', 'right'];
-  return dirs.find((d) => input.pressed.includes(d)) ?? dirs.find((d) => input.held.includes(d)) ?? null;
-}
-
 /** A turn in place (WALK_ON_SPOT_FASTER), not a bump (WALK_ON_SPOT_SLOW). */
 export const turned = (m: { kind: string; ticks: number }): boolean => m.kind === 'onspot' && m.ticks === TURN_TICKS;
 
@@ -172,6 +167,7 @@ export class Avatar {
   onCyclingRoad = false;
   /** MAP_OBJ_STATUS_ON_ELEVATED_BRIDGE: set by a BRIDGE_START step, kept on bridge tiles. */
   elevated = false;
+  private readonly dirs = new HeldDirs();
   private task: Task | null = null;
   /** The surf blob and the Rock Climb mount (effect keys). */
   private mount: number | null = null;
@@ -369,6 +365,7 @@ export class Avatar {
 
   /** Player input for one tick; called when no script, warp or script movement holds the player. */
   input(input: InputFrame): void {
+    const dir = this.dirs.read(input);
     if (this.task) return;
     const p = this.p;
     // PlayerAvatar_TryCyclingGearChange runs every processed frame, mid-step too; not on a ramp.
@@ -378,7 +375,6 @@ export class Avatar {
     }
     const bumping = p.motion?.source === 'input' && p.motion.kind === 'onspot' && p.motion.ticks === BUMP_TICKS;
     if (p.motion && !bumping) return;
-    const dir = inputDir(input);
     if (bumping) {
       if (!dir) this.moving = false;
       if (!dir || dir === this.curDir()) return;
@@ -1068,7 +1064,7 @@ export class Avatar {
           }
           t.phase = 'input';
         }
-        const dir = inputDir(input);
+        const dir = this.dirs.read(input);
         if (!dir || dir === p.facing) return;
         p.motion = null;
         t.phase = 'ready';

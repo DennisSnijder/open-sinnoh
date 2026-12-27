@@ -29,7 +29,8 @@ export interface InputHost {
   atTitle(): boolean;
   /** Whether the player's buttons buzz. */
   haptics(): boolean;
-  gamepadGone(): void;
+  /** A pad went away; `last`: no other is connected. */
+  gamepadGone(last: boolean): void;
   /** One step in or out, or 0: back to Auto. */
   stepZoom(dir: 1 | -1 | 0): void;
   /** Null in replays, which play at the DS's speed. */

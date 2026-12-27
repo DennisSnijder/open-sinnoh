@@ -30,6 +30,18 @@ describe('Pokédex 30 Hz scroll clock', () => {
     expect(s.position).toBeCloseTo(5 + 60 / 640);
   });
 
+  it("a mouse's wheel goes so many rows on, one a tick, from where the last turn was going", () => {
+    const s = new DexScroll(() => 100);
+    s.by(3);
+    s.tick(idle);
+    s.by(2);
+    for (let i = 0; i < 10; i++) s.tick(idle);
+    expect(s.position).toBe(5);
+    s.by(-9);
+    for (let i = 0; i < 10; i++) s.tick(idle);
+    expect(s.position).toBe(0);
+  });
+
   it('right travels five rows one per tick; held right does not repeat; boundaries clamp', () => {
     const s = new DexScroll(() => 20);
     s.tick({ ...idle, pressed: ['right'], held: ['right'] });
