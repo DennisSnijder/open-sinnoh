@@ -52,7 +52,9 @@
 @media (hover: hover) { .tm-window:hover:not(.is-focus) { background: #fff; } }
 .tm-info { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: calc(var(--dot) * 1) calc(var(--dot) * 8); margin: 0; padding-left: calc(var(--dot) * 8); }
 .tm-info dd { margin: 0; justify-self: end; }
-.tm-status { min-height: 1.4em; margin: 12px 0 0; color: #fff; font-weight: 600; text-align: center; text-shadow: 0 1px 0 rgb(0 0 0 / 0.4); }
+/* OpenSinnoh's own words (a save that does not open, where the other one is): its banners, as wide as the windows. */
+.tm-status { display: grid; gap: 8px; flex: none; width: min(100%, calc(var(--dot) * 224)); }
+.tm-status:not(:empty) { margin-top: calc(var(--dot) * 8); }
 
 /* New game: a window over the menu. */
 .tm-sheet { position: absolute; width: min(calc(100% - 32px), calc(var(--dot) * 224)); cursor: default; gap: calc(var(--dot) * 5); box-shadow: inset 0 0 0 var(--dot) var(--frame), inset 0 0 0 calc(var(--dot) * 3) var(--focus), 0 calc(var(--dot) * 2) 0 rgb(8 12 40 / 0.35); }

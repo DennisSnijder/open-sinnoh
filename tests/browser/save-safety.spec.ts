@@ -133,6 +133,8 @@ test("a new game not saved yet is what CONTINUE offers, beside an older adventur
   await page.locator('#title').click();
   await page.waitForFunction(() => window.openSinnohTitle?.phase === 'menu');
   await expect(page.locator('.tm-status')).toContainText("This new game is not saved yet. Olda's save is kept until you save over it");
+  // Worth knowing, not wrong: the calm banner.
+  await expect(page.locator('.tm-status .os-banner.info')).toHaveCount(1);
   const status = (await page.locator('.tm-status').boundingBox())!;
   expect(status.y + status.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   await expect(page.locator('.tm-continue')).not.toContainText('Olda');

@@ -643,7 +643,7 @@ export function showToast(slot: HTMLElement, message: string, o: { check?: boole
  */
 export function banner(title: string, text: string | (Node | string)[], o: { action?: HTMLElement; onDismiss?(): void; tone?: 'error' | 'info' } = {}): HTMLElement {
   const info = o.tone === 'info';
-  const b = h('div', `os-banner${info ? ' info' : ''}`, icon(info ? 'info' : 'warn'), h('div', 'bt', h('b', '', title), ' ', ...(typeof text === 'string' ? [text] : text)));
+  const b = h('div', `os-banner${info ? ' info' : ''}`, icon(info ? 'info' : 'warn'), h('div', 'bt', ...(title ? [h('b', '', title), ' '] : []), ...(typeof text === 'string' ? [text] : text)));
   // An error interrupts; an info banner (a calm notice: why the screen is here, what is safe) is read in turn.
   b.setAttribute('role', info ? 'status' : 'alert');
   if (o.onDismiss) {

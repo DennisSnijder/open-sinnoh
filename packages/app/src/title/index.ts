@@ -48,6 +48,8 @@ export interface TitleDeps {
   save: ContinueInfo | null;
   /** Why an existing save cannot be continued, or that CONTINUE is a new game beside another save ('' for neither): shown in the menu. */
   saveProblem: string;
+  /** Said under it when nothing is wrong (where another adventure's save is), or ''. */
+  saveNote: string;
   newGameDefaults: NewGameOptions;
   /** Load the save / start a new game; a rejection's message is shown in the menu. */
   continueGame(): Promise<void>;
@@ -283,7 +285,8 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
       // The menu's dot grid (title.css --dot): 2 CSS px per font pixel, 3 on large screens.
       scale,
       save: deps.save,
-      notice: deps.saveProblem,
+      problem: deps.saveProblem,
+      note: deps.saveNote,
       newGameDefaults: deps.newGameDefaults,
       reducedMotion: reduced,
       se: (n) => deps.sound?.playSeBySource(n),
