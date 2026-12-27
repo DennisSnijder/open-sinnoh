@@ -971,7 +971,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   once (the card answers between ticks) ignores the keys until the script takes the answer, and the card's buttons
   answer once per card shown.
 - **Layout:** a framed window over the dimmed field on big landscape views, full screen on phones; scene
-  and card composed at the largest whole-pixel scale.
+  and card composed at the largest whole-pixel scale. A screen the battle opens dims the window only: the field is dimmed already.
 - **A battle in its window fades to what comes next** (`Game.afterBattle`): it dissolves only into the field. Before an
   evolution the window alone goes black, and the scene opens in that window; before a blackout the whole view does. On the
   DS the screen stays black there.
@@ -1236,9 +1236,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   system's key repeat never does (menus have the DS's own, `core/src/repeat.ts`: 8 ticks, then every 4, the bag's 3). Space
   and Enter are A on what the app keeps focused under the game's cursor, as the key goes down, and the browser's own
   activation where the player moved the focus. While a direction is held in a menu or a script's list the game runs at
-  normal speed: the repeat counts ticks, and at 8x a tap was several rows. The field's extra tiles are what fast-forward means.
+  normal speed: the repeat counts ticks, and at 8x a tap was several rows. So it does while Y is held on the field and the item
+  wheel has items. The field's extra tiles are what fast-forward means.
 - **Escape is the browser's only on the bare field** (it leaves full screen there); wherever B answers it is B,
-  the title's OPTIONS too.
+  on every screen behind the title too.
 - **A controller reaches everything but, sometimes, the file dialog.** The DOM screens with no game behind them (the
   ROM page, the crash screen) run on `pad-nav.ts`: focus by position, clicks, and they own the pad while they show. A
   browser opens a file dialog only with user activation, which HTML gives to keys, clicks and taps; Chromium also
