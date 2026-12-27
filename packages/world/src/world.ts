@@ -420,7 +420,7 @@ export class FieldWorld implements OpenSinnohWorld {
     private readonly log: StubLog,
     private readonly battles: Parameters<CreateWorld>[0]['battles'],
     private readonly clock: () => ClockTime,
-    private readonly audio: WorldDeps['audio'],
+    audio: WorldDeps['audio'],
     private readonly mapLoaded: WorldDeps['mapLoaded'],
     followers: () => boolean,
     followerWalkInPlace: () => boolean,
