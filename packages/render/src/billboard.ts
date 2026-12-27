@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { patch } from './patch.ts';
 
 /**
  * Billboard depth. The DS draws characters on a camera-facing quad (SBC `BB`) with plain depth: every pixel has
@@ -147,17 +148,19 @@ export function billboardMaterial(map: THREE.Texture): { material: THREE.SpriteM
     shader.uniforms.uCeilingY = ceilingY;
     shader.uniforms.uCeilingMin = ceilingMin;
     shader.uniforms.uCeilingMax = ceilingMax;
-    shader.vertexShader = shader.vertexShader
-      .replace('void main() {', 'uniform vec3 uDepthLift;\nvarying vec3 vBillboardView;\nvarying vec3 vAnchorView;\nvoid main() {')
-      .replace('gl_Position = projectionMatrix * mvPosition;', 'gl_Position = projectionMatrix * mvPosition;\n\tvBillboardView = mvPosition.xyz;\n\tvAnchorView = ( modelViewMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ) ).xyz + ( viewMatrix * vec4( uDepthLift, 0.0 ) ).xyz;');
+    const vertex = patch(shader.vertexShader, 'void main() {', 'uniform vec3 uDepthLift;\nvarying vec3 vBillboardView;\nvarying vec3 vAnchorView;\nvoid main() {');
+    shader.vertexShader = patch(vertex, 'gl_Position = projectionMatrix * mvPosition;', 'gl_Position = projectionMatrix * mvPosition;\n\tvBillboardView = mvPosition.xyz;\n\tvAnchorView = ( modelViewMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ) ).xyz + ( viewMatrix * vec4( uDepthLift, 0.0 ) ).xyz;');
     // The palette darkens before the texel modulates the billboard's lit colour (the material colour).
-    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+    const texel = patch(shader.fragmentShader, '#include <map_fragment>', `
       vec4 sampledDiffuseColor = texture2D( map, vMapUv );
       if (uPaletteDarkness > 0.0) {
         vec3 base = floor(sampledDiffuseColor.rgb * 31.0 + 0.5);
         sampledDiffuseColor.rgb = floor(base * (16.0 - uPaletteDarkness) / 16.0) / 31.0;
       }
-      diffuseColor *= sampledDiffuseColor;`).replace('void main() {', 'uniform float uPaletteDarkness;\nuniform mat4 projectionMatrix;\nuniform float uAnchorZ;\nuniform float uPlain;\nstruct Upright { vec3 normal; float at; };\nuniform Upright uUpright;\nuniform float uCeilingY;\nuniform vec3 uCeilingMin;\nuniform vec3 uCeilingMax;\nvarying vec3 vBillboardView;\nvarying vec3 vAnchorView;\nvoid main() {').replace(
+      diffuseColor *= sampledDiffuseColor;`);
+    const declared = patch(texel, 'void main() {', 'uniform float uPaletteDarkness;\nuniform mat4 projectionMatrix;\nuniform float uAnchorZ;\nuniform float uPlain;\nstruct Upright { vec3 normal; float at; };\nuniform Upright uUpright;\nuniform float uCeilingY;\nuniform vec3 uCeilingMin;\nuniform vec3 uCeilingMax;\nvarying vec3 vBillboardView;\nvarying vec3 vAnchorView;\nvoid main() {');
+    shader.fragmentShader = patch(
+      declared,
       '#include <alphatest_fragment>',
       `#include <alphatest_fragment>
 	vec3 rayO = isOrthographic ? vBillboardView : vec3( 0.0 );
@@ -207,10 +210,12 @@ export function reflectionMaterial(map: THREE.Texture): { material: THREE.Sprite
   const material = new THREE.SpriteMaterial({ map, alphaTest: 0.5, depthWrite: false });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uGroundY = groundY;
-    shader.vertexShader = shader.vertexShader
-      .replace('void main() {', 'varying vec3 vPlaneView;\nvoid main() {')
-      .replace('gl_Position = projectionMatrix * mvPosition;', 'gl_Position = projectionMatrix * mvPosition;\n\tvPlaneView = mvPosition.xyz;');
-    shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'uniform mat4 projectionMatrix;\nuniform float uGroundY;\nvarying vec3 vPlaneView;\nvoid main() {').replace(
+    shader.vertexShader = patch(
+      patch(shader.vertexShader, 'void main() {', 'varying vec3 vPlaneView;\nvoid main() {'),
+      'gl_Position = projectionMatrix * mvPosition;', 'gl_Position = projectionMatrix * mvPosition;\n\tvPlaneView = mvPosition.xyz;',
+    );
+    shader.fragmentShader = patch(
+      patch(shader.fragmentShader, 'void main() {', 'uniform mat4 projectionMatrix;\nuniform float uGroundY;\nvarying vec3 vPlaneView;\nvoid main() {'),
       '#include <alphatest_fragment>',
       `#include <alphatest_fragment>
 	vec3 planeN = ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz;

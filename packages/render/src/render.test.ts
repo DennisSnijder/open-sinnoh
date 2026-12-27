@@ -360,7 +360,7 @@ it('draws billboards opaque, so their pixels carry their own polygon ID to edge 
   const { fieldOutputs } = await import('./composite.ts');
   const { material } = billboardMaterial(new THREE.Texture());
   fieldOutputs(material, { polygonId: 0, fog: true });
-  const shader = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: 'void main() {\ngl_Position = projectionMatrix * mvPosition;\n}', fragmentShader: 'void main() {\n#include <alphatest_fragment>\n}' };
+  const shader = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: THREE.ShaderLib.sprite.vertexShader, fragmentShader: THREE.ShaderLib.sprite.fragmentShader };
   material.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, {} as THREE.WebGLRenderer);
   // w = 1: the pixel's ID replaces the one under it. With 0 (blended), the edges of the geometry behind a
   // character were drawn across it (the bedroom desk, the 1F mat, the Twinleaf door frame).
