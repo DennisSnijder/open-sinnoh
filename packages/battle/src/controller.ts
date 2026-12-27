@@ -655,7 +655,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (this.prompt && !this.answer && this.setup.kind !== 'tutorial') {
       const { prompt } = this;
       const at = 'cursor' in prompt ? prompt.cursor : 0;
-      this.navigate(input);
+      // One button a tick, as in the menus: the rest are dropped once one has moved the cursor or answered.
+      for (const b of input.pressed) {
+        this.navigate({ ...input, pressed: [b] });
+        if (this.answer || this.prompt !== prompt || ('cursor' in prompt && prompt.cursor !== at)) break;
+      }
       if (this.prompt === prompt && 'cursor' in prompt && prompt.cursor !== at) this.engineSe(SE.confirm);
     }
     this.script.next();

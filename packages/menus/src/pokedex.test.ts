@@ -43,6 +43,15 @@ function openDex(state: GameState, options: Partial<typeof DEFAULT_DEVICE_OPTION
 const list = (app: AppModel) => app.view() as PokedexListView;
 const entry = (app: AppModel) => app.view() as PokedexEntryView;
 
+describe('a button and the d-pad in one tick', () => {
+  it('A opens the entry under the cursor: the list does not step first', () => {
+    const app = openDex(fresh([DRIPLING], [MOSSLET]));
+    const at = list(app).rows[list(app).cursor]!.species;
+    app.step({ held: ['down', 'a'], pressed: ['down', 'a'], touch: null });
+    expect(entry(app)).toMatchObject({ screen: 'entry', species: at });
+  });
+});
+
 describe('Pokédex sounds (decomp Sound_PlayEffect in applications/pokedex)', () => {
   it('a button, a step to another row or page, the list opening and a search each have theirs; a step that goes nowhere has none', () => {
     const regs = withFieldSounds(registries);

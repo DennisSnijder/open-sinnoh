@@ -11,7 +11,7 @@
 import type { Button } from '@opensinnoh/core';
 import type { AppMessage, AppYesNo, InputFrame } from '@opensinnoh/contracts';
 import { TextPrinter, type PrintOp } from '@opensinnoh/text';
-import type { Step } from './stack.ts';
+import { takeOne, type Step } from './stack.ts';
 
 type Input = { button: Button } | { tap: string };
 
@@ -182,11 +182,8 @@ export class Dialog {
   run(f: InputFrame): Step {
     if (this.printing) return this.print(f);
     const inputs: Input[] = [...f.pressed.map((button) => ({ button })), ...(f.tap === undefined ? [] : [{ tap: f.tap }])];
-    for (const i of inputs) {
-      if (!this.active || this.printing) return;
-      const step = this.input(i);
-      if (step) return step;
-    }
-    return;
+    let step: Step;
+    if (this.active) takeOne(inputs, (i) => void (step = this.input(i)), () => (step ? null : [this.message(), this.yesNo()]));
+    return step;
   }
 }

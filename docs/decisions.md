@@ -1064,6 +1064,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   than holding A. The app draws the finished page once and uncovers it in place (`ui/letters.ts`): nothing wraps anew,
   focus and a finger's target stay, and a screen reader hears the message once. A purchase changes hands as the clerk's
   thanks end, as on the DS, so a replay reads the money after that press.
+- **One input a tick changes a screen.** Two buttons can fall in one tick (33 ms: two fingers, A and B mashed), or a tap and
+  a button. They are taken in turn, and the first one that changes what is shown ends the tick (menus `takeOne`; the same
+  in the battle's prompts, Options and the title): the next one was aimed at what is gone. It used to go to whatever came
+  up, so A and B on SAVE answered a question that was still printing and stopped the game. The DS reads all of a frame's
+  keys too, but each of its screens looks at one of them. A free cursor (mining, dress-up, a trap's screen) still moves and
+  acts in one tick.
 - **The player may pick.** MENUS (Options › Device, a setup question on a new device, `lantern-nds:menu-style`, Original
   by default) swaps a recreated screen for a second drawing of the same app view in the design system, for the party,
   bag, summary, PC and Pokédex. Same model, taps and sounds, no new state; not in the save, and replays keep the original

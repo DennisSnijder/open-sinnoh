@@ -10,7 +10,7 @@
  */
 import type { Button } from '@opensinnoh/core';
 import type { InputFrame } from '@opensinnoh/contracts';
-import { REPEAT_DELAY, REPEAT_EVERY } from '@opensinnoh/menus';
+import { REPEAT_DELAY, REPEAT_EVERY, takeOne } from '@opensinnoh/menus';
 import type { NewGameOptions } from '@opensinnoh/game';
 import type { PixelFont, Palette } from '../ui/pixel-font.ts';
 import type { Sheet, TitleFlow } from './new-game-flow.ts';
@@ -215,7 +215,8 @@ export class MainMenu {
       return;
     }
     if (this.busy) return;
-    for (const p of pressed) this.press(p);
+    takeOne(pressed, (p) => this.press(p), () => [this.cursor, this.busy, !!this.sheet]);
+    if (this.busy || this.sheet) return;
     const dir = held.includes('up') ? 'up' : held.includes('down') ? 'down' : null;
     if (dir !== this.held || (dir && pressed.includes(dir))) {
       this.held = dir;
