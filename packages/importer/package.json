@@ -10,6 +10,7 @@
     "@opensinnoh/contracts": "workspace:*",
     "@opensinnoh/core": "workspace:*",
     "@opensinnoh/g3d": "workspace:*",
+    "@opensinnoh/game": "workspace:*",
     "@opensinnoh/nds": "workspace:*",
     "@opensinnoh/text": "workspace:*",
     "@opensinnoh/vm": "workspace:*",

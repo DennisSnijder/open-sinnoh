@@ -37,7 +37,6 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Super Contests (OPENSINNOH_NDS
     }
     // The post-game stars (pool 3) are Master rank.
     expect(c.opponents.filter((o) => o.pool === 3).map((o) => o.rank)).toEqual([3, 3, 3]);
-    expect((pack.registries.texts as { id: string }[]).some((x) => x.id === 'platinum:Lantern_Contest_Placeholder')).toBe(true);
   });
 
   it('imports the results\' art, sounds and lines (contest_bg and contest_obj, ov17_02250744.c)', () => {

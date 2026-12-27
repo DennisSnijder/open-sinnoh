@@ -21,9 +21,8 @@ where the file's own comment explains the fields, and its words in `packages/app
 2. `packages/app/src/ui/options-store.ts`: `OPENSINNOH_OPTIONS` and `ADDED_LATER` (without it, the options players have
    stored are thrown away), and `DEFAULT_OPTIONS` when players should start with it on.
 3. The words: a key in `packages/menus/src/strings.ts` for a `Lantern_Options_…` text, the text itself in
-   `packages/importer/src/platinum.ts` (English and German) and `tools/fixtures/menus.ts`, then `pnpm fixtures`. This
-   changes what the importer writes, so `IMPORTER_VERSION` goes up and every player imports again: put it together with
-   other importer changes.
+   `packages/game/src/own-records.ts` (English and German) and `tools/fixtures/menus.ts`, then `pnpm fixtures`. The game
+   lays them over the import, so no player imports again.
 4. `packages/menus/src/start-menu.ts` (`optionsScreen`): the row. `packages/app/src/ui/settings.ts`: a `dsOption(...)` line
    that says on which page it stands.
 5. Where the game reads it: `device.options()` in `packages/game/src/game.ts`, passed on as a function (`autoRun: () => …`)

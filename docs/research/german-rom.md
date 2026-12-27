@@ -43,7 +43,7 @@ ROM bytes or text. Tool: `pnpm relocate <rom> [--us <us.nds>] [--layout <file.ts
   the US constants; offsets inside a pinned region move with it (`shiftLayout`), and the readers take each overlay's
   RAM address from the ROM (Sunyshore, the weather tasks). NitroFs `paths` maps the US paths to `/resource/ger/`.
 - **Our texts in the game's screens** (the modern and QoL options, the repel prompt, the summary's rename and
-  stats, the contest labels, the objectives) are written in the ROM's language at import. Names of places,
+  stats, the contest labels, the objectives) are in the ROM's language (`packages/game/src/own-records.ts`). Names of places,
   people and items in them are the German game's.
 - **The game's language** goes into the pack (`NewGame.language`, 5), new Pokémon get it, and the outsider check
   compares with it.

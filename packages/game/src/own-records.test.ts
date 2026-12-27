@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import { baseRecord, ENGLISH, GERMAN, type Id, type PackData, type RegistryRecord } from '@opensinnoh/core';
+import { readPack } from '../test/packs.ts';
+import { OBJECTIVES, ownTexts } from './own-records.ts';
+import { loadGamePacks, recordsPassed, trustPack } from './packs.ts';
+
+const TITLE = 'platinum:Lantern_Options_AutoRun' as Id;
+const STEP = 'platinum:OpenSinnoh_Objective_Roark' as Id;
+
+/** The fixture pack under Platinum's name, as an import without our records. */
+function imported(edit: (pack: PackData, newGame: RegistryRecord) => void = () => {}): PackData {
+  const pack = JSON.parse(JSON.stringify(readPack('fixture')).replaceAll('"fixture:', '"platinum:')) as PackData;
+  pack.manifest.id = 'platinum';
+  pack.registries.texts = pack.registries.texts!.filter((t) => !(t.id.replace('platinum:', '') in ownTexts('platinum', ENGLISH)));
+  const newGame = pack.registries.newGame![0]!;
+  delete newGame.objectives;
+  edit(pack, newGame);
+  return pack;
+}
+/** The same as an older version wrote it. */
+const old = () => imported((pack, newGame) => {
+  pack.registries.texts!.unshift({ id: TITLE, text: 'Old words' }, { id: STEP, text: 'Old step' });
+  newGame.objectives = { title: STEP, explore: STEP, steps: [] };
+});
+const mod = (over: Partial<PackData>): PackData => ({ manifest: { id: 'mod', name: 'Mod', version: '1.0.0', engine: '^1.0.0', base: 'platinum', dependencies: {}, loadAfter: [] }, registries: {}, scripts: { labels: {} }, patches: [], remove: [], provenance: 'original', ...over });
+const table = (packs: PackData[]) => [...loadGamePacks(packs).registries.newGame.values()][0]!.objectives!;
+
+describe('our own words', () => {
+  it('are the same texts in every language, the objectives each in words of their own', () => {
+    const en = ownTexts('platinum', ENGLISH);
+    const de = ownTexts('platinum', GERMAN);
+    expect(Object.keys(de)).toEqual(Object.keys(en));
+    for (const id of Object.keys(en)) expect(de[id]!.includes('{var 0}'), id).toBe(en[id]!.includes('{var 0}'));
+    const objectives = Object.keys(en).filter((id) => id.includes('Objective'));
+    for (const id of objectives) expect(de[id], id).not.toBe(en[id]);
+    // The rival goes by the name the player gave him.
+    for (const id of objectives) expect(en[id]! + de[id]!).not.toContain('Barry');
+    for (const { text } of OBJECTIVES.steps) expect(en).toHaveProperty(text.replace('platinum:', ''));
+  });
+});
+
+describe("our own records over the player's import", () => {
+  it('replace what an older version wrote, in its place, and leave the import itself alone', () => {
+    const pack = old();
+    const { texts } = loadGamePacks([pack]).registries;
+    expect([...texts.keys()].slice(0, 2)).toEqual([TITLE, STEP]);
+    expect(texts.get(TITLE)!.text).toBe('AUTO-RUN');
+    expect(texts.get(STEP)!.text).toBe('Beat Roark at the Oreburgh Gym.');
+    expect(table([pack])).toEqual(OBJECTIVES);
+    expect(pack.registries.texts![0]!.text).toBe('Old words');
+  });
+
+  it('are there when the import has none', () => {
+    const pack = imported();
+    const { texts } = loadGamePacks([pack]).registries;
+    for (const [name, text] of Object.entries(ownTexts('platinum', ENGLISH))) expect(texts.get(`platinum:${name}` as Id)).toEqual({ id: `platinum:${name}`, text });
+    expect(table([pack])).toEqual(OBJECTIVES);
+  });
+
+  it("are in the import's language", () => {
+    const { texts } = loadGamePacks([imported((_, newGame) => (newGame.language = GERMAN))]).registries;
+    expect(texts.get(TITLE)!.text).toBe('AUTO-RENNEN');
+    expect(texts.get(STEP)!.text).toBe('Besiege Veit in der Arena Erzelingen.');
+  });
+
+  it('give way to a mod that replaces or patches them', () => {
+    const packs = [old(), mod({
+      registries: { texts: [{ id: TITLE, text: 'Mod words' }, { id: 'mod:Text_Step' as Id, text: 'Mod step' }] },
+      patches: [
+        { registry: 'texts', id: STEP, operations: [{ op: 'replace', path: '/text', value: 'Patched' }] },
+        { registry: 'newGame', id: [...loadGamePacks([old()]).registries.newGame.keys()][0]!, operations: [{ op: 'replace', path: '/objectives/steps/0/text', value: 'mod:Text_Step' }] },
+      ],
+    })];
+    const { texts } = loadGamePacks(packs).registries;
+    expect([texts.get(TITLE)!.text, texts.get(STEP)!.text]).toEqual(['Mod words', 'Patched']);
+    expect(baseRecord(texts, TITLE)!.text).toBe('AUTO-RUN');
+    expect(table(packs).steps.map((s) => s.text)).toEqual(['mod:Text_Step', ...OBJECTIVES.steps.slice(1).map((s) => s.text)]);
+  });
+
+  it('are checked over an import that is not checked again, and only they are', () => {
+    const pack = old();
+    expect(recordsPassed(pack, loadGamePacks([pack]).registries)).toBe(true);
+    const damaged = (registry: string) => {
+      const p = old();
+      p.registries[registry]![0]!.colour = 'red';
+      trustPack(p);
+      return () => loadGamePacks([p]);
+    };
+    expect(damaged('zones')).not.toThrow();
+    expect(damaged('newGame')).toThrow('colour: unknown field');
+  });
+
+  it('are for the imported games only', () => {
+    const fixture = readPack('fixture');
+    expect([...loadGamePacks([fixture]).registries.texts.values()]).toEqual(fixture.registries.texts);
+  });
+});
