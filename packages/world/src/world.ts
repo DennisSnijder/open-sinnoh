@@ -84,7 +84,7 @@ const BRIDGE_CLIP = 'bridge';
 const SNOWBALL_BREAK = 'SNOWPOINT_GYM_SNOWBALL_BREAK';
 export { MOVEMENT_TYPE_FOLLOW_PLAYER } from './movement-types.ts';
 import { LOOK_TYPES, MOVEMENT_TYPE_FOLLOW_PLAYER, hasTypeState, isKnownType, updateType, type TypeHost } from './movement-types.ts';
-import { DISGUISE_COVERS, DISGUISE_DEPTH, DISGUISE_TYPES, disguised } from './npc-types.ts';
+import { DISGUISE_COVERS, DISGUISE_DEPTH, DISGUISE_TYPES, disguised, isWalkLoop } from './npc-types.ts';
 import { mapChangeWeather, yearlyWeather } from './weather.ts';
 import { WeatherTasks } from './weather-tasks.ts';
 import { entrance, specialDestination, type Location } from './special-location.ts';
@@ -646,8 +646,8 @@ export class FieldWorld implements OpenSinnohWorld {
         initial: a.facing,
         phase: 'start',
         timer: 0,
-        returning: false,
-        loop: 0,
+        returning: saved?.returning ?? false,
+        loop: saved ? (saved.loop ?? null) : 0,
       };
     }
     if (DISGUISE_TYPES.has(a.movementType)) a.lift = DISGUISE_DEPTH;
@@ -1262,7 +1262,11 @@ export class FieldWorld implements OpenSinnohWorld {
     for (const a of this.actors.values()) {
       if (this.featureActors.has(a) || a.localId >= DAYCARE_LOCALID) continue;
       const o = { zone: a.zone } as GameState['objects'][number];
-      if (a.type) o.wander = { originX: a.type.originX, originZ: a.type.originZ, rng: { ...a.type.rng } };
+      if (a.type) {
+        o.wander = { originX: a.type.originX, originZ: a.type.originZ, rng: { ...a.type.rng } };
+        if (a.type.returning) o.wander.returning = true;
+        if (a.type.loop !== null && isWalkLoop(a.movementType)) o.wander.loop = a.type.loop;
+      }
       o.localId = a.localId;
       if (a.cloneOf) o.cloneOf = a.cloneOf;
       o.x = a.x;

@@ -70,8 +70,11 @@ export interface PcBox {
 export interface ObjectState {
   /** The zone whose event data the object comes from (objects of a previous zone stay until out of range). */
   zone: Id;
-  /** Wander movement: origin tile and its own PRNG stream, so NPCs never shift other random rolls. */
-  wander?: { originX: number; originZ: number; rng: PrngState };
+  /**
+   * Wander movement: origin tile and its own PRNG stream, so NPCs never shift other random rolls; on the way back, and
+   * the leg (0–3) of a patrol's route (0.116.0).
+   */
+  wander?: { originX: number; originZ: number; rng: PrngState; returning?: true; loop?: number };
   localId: number;
   /**
    * The object is `zone`'s clone of this zone's object (`ObjectEvent.cloneOf`; the DS saves a clone's

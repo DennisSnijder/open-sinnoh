@@ -17,7 +17,7 @@ const objectStateV1 = {
 const objectState = {
   ...objectStateV1,
   zone: ref('zones'),
-  wander: opt(obj({ originX: int(), originZ: int(), rng: prng })),
+  wander: opt(obj({ originX: int(), originZ: int(), rng: prng, returning: opt(lit(true)), loop: opt(int(0, 3)) })),
   cloneOf: opt(ref('zones')),
   passThrough: opt(bool),
 };
