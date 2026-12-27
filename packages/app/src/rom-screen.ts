@@ -176,10 +176,11 @@ let converting: 'updating' | 'repairing' | null = null;
 /**
  * What the session's import is: the game converts again from the kept ROM, or a file is imported (null). `alone`: the
  * player has nothing to do here, so Johto's place and Start playing stay away and the page goes on by itself (main.ts).
+ * `keep`: how long it takes.
  */
-export function setConverting(what: 'updating' | 'repairing' | null, alone: boolean): void {
+export function setConverting(what: 'updating' | 'repairing' | null, alone: boolean, keep = S.rom.keepOpen): void {
   converting = what;
-  $('rom-keep').textContent = what ? `${S.rom.saveSafe} ${S.rom.keepOpen}` : S.rom.keepOpen;
+  $('rom-keep').textContent = what ? `${S.rom.saveSafe} ${keep}` : keep;
   $('importing').setAttribute('aria-label', what ? S.rom[what] : S.rom.settingUp);
   $('johto').hidden = alone;
   $('start-row').hidden = alone;

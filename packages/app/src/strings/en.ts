@@ -66,6 +66,12 @@ export const EN = {
     convertCutOff: 'Your game is not ready yet.',
     convertCutOffText: 'It has to be prepared again, and that has not finished. OpenSinnoh still has your ROM, so you do not need the file: try again, and keep this page open until it is done.',
     keptStill: 'OpenSinnoh still has your ROM, so you do not need the file: try again to repair the game.',
+    /** The stored game is brought to the new version without its ROM (upgrade-import.ts): a matter of seconds. */
+    upgrading: 'Preparing your game for the new version',
+    upgradingKeepOpen: 'Keep this page open. This takes a few seconds, up to a minute on a phone.',
+    /** The device did not let it: the game is as it was. */
+    upgradeStopped: 'Your game could not be updated yet.',
+    upgradeRefused: 'The browser could not save the changes. This happens when the device is nearly full, or when the page goes to the background. Your game and your save are safe, and you do not need your ROM file: free some space if needed, then try again.',
     addonUnusable: 'That file could not be used for Johto.',
     addLater: ' You can still play, and add it later in Options.',
     gameReady: 'Your game is ready.',

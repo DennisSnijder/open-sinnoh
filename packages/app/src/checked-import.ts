@@ -4,7 +4,7 @@
  * add-ons are checked at every start. Whatever stops the game takes the stamp away, so the next start checks everything
  * and says what is wrong.
  */
-import { readStored, store } from './device-store.ts';
+import { forget, readStored, store } from './device-store.ts';
 
 const KEY = 'opensinnoh:import-checked';
 
@@ -25,10 +25,4 @@ export function rememberChecked(key: string, chunk: string): void {
   if (s !== null) store(KEY, s);
 }
 
-export function forgetChecked(): void {
-  try {
-    localStorage.removeItem(KEY);
-  } catch {
-    // Blocked storage has no stamp either.
-  }
-}
+export const forgetChecked = (): void => forget(KEY);

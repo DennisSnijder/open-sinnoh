@@ -1,15 +1,30 @@
 import { fileURLToPath } from 'node:url';
-import { defineConfig, mergeConfig } from 'vite';
+import { defineConfig, mergeConfig, type Plugin } from 'vite';
 import app from './vite.config.ts';
 import { openSinnohPacksPlugin } from './packages/cli/src/plugin.ts';
 import { browserArtifacts } from './tools/browser-options.ts';
 import { demoPack } from './tools/demo-pack.ts';
 import { testImports } from './tools/test-imports.ts';
 
+/** Adds the specs' own upgrade steps (tests/browser/upgrade-steps.ts) to the app's lists, for the page and the import worker. */
+function testUpgrades(): Plugin {
+  const added: Record<string, string> = { 'import-upgrades.ts': 'UPGRADES.push(...TEST_UPGRADES)', 'import-steps.ts': 'Object.assign(STEPS, TEST_STEPS)' };
+  return {
+    name: 'opensinnoh-test-upgrades',
+    enforce: 'pre',
+    transform(code, id) {
+      const [, file] = /\/packages\/app\/src\/([^/]+)$/.exec(id.replace(/\\/g, '/')) ?? [];
+      const add = file && added[file];
+      return add ? `${code}\nimport { TEST_UPGRADES, TEST_STEPS } from ${JSON.stringify(fileURLToPath(new URL('tests/browser/upgrade-steps.ts', import.meta.url)))};\n${add};\n` : null;
+    },
+  };
+}
+
 // Browser-only entries replace source URLs used by renderer probes and ROM seeding. They share the
 // app's built chunks, so tests exercise the same modules; none enter the public production build.
 export default mergeConfig(app, defineConfig({
-  plugins: [openSinnohPacksPlugin(['packs/fixture', 'packs/demo-mod', 'packs/demo']), demoPack(), testImports()],
+  plugins: [openSinnohPacksPlugin(['packs/fixture', 'packs/demo-mod', 'packs/demo']), demoPack(), testImports(), testUpgrades()],
+  worker: { plugins: () => [testUpgrades()] },
   // The app sees a dev build, as under the dev server: the dev-only hooks the specs use (the debug panel,
   // the recorder, the test report DSN) stay in, and the production service worker stays out unless a spec opts in
   // with `?sw` (the offline and update specs).
