@@ -105,6 +105,10 @@ test.describe('options', () => {
     test.setTimeout(120_000);
     await optionsFromTitle(page);
     await board(page).locator('[role="tab"][data-section="controls"]').click();
+    await expect(board(page).locator('[role="tab"][data-section="controls"]')).toHaveAttribute('aria-selected', 'true');
+    // A phone lists its bindings once asked.
+    const show = board(page).locator('[data-setting="bindings"] .options-value');
+    if (await show.count()) await show.click();
     await board(page).locator('[data-setting="bind/a"] .options-value').click();
     await expect(board(page).locator('[data-setting="bind/a"] .options-value')).toHaveText('PRESS A KEY OR BUTTON');
     await expectClean(page, '[data-screen="options"]', 'options binding');

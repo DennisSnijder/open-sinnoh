@@ -103,5 +103,5 @@ test('the automatic quality step’s stored stages draw less of the style, which
   await setting(page, 'visualStyle').getByRole('button', { name: 'SUBTLE' }).click();
   await setting(page, 'visualStyle').getByRole('button', { name: 'CINEMATIC' }).click();
   await expect.poll(() => drawn(page)).toMatchObject({ dof: true, ao: true, water: 'mirror' });
-  expect(await page.evaluate(() => localStorage.getItem('lantern-nds:auto-quality'))).toBe('off');
+  expect(JSON.parse((await page.evaluate(() => localStorage.getItem('lantern-nds:auto-quality')))!)).toMatchObject({ cinematic: 'off' });
 });
