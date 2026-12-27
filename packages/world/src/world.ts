@@ -1659,8 +1659,8 @@ export class FieldWorld implements OpenSinnohWorld {
   }
 
   /** CreateWildSingleBattle: a wild single (in a Safari Game, FieldBattleDTO_NewSafari with the balls left). */
-  private startWildSingle(behaviour: string, roll: WildRoll & { shiny?: true }): void {
-    const setup = wildBattleSetup(this.reg, this.zone, behaviour, this.state.playerState === 'surf', roll, this.battleTime());
+  private startWildSingle(behaviour: string, roll: WildRoll & { shiny?: true }, more: { fishing?: true } = {}): void {
+    const setup = { ...wildBattleSetup(this.reg, this.zone, behaviour, this.state.playerState === 'surf', roll, this.battleTime()), ...more };
     this.startWild(safariActive(this.reg, this.state) ? { ...setup, kind: 'safari', safariBalls: this.state.safari!.balls } : setup);
   }
 
@@ -2005,7 +2005,7 @@ export class FieldWorld implements OpenSinnohWorld {
           this.addGameRecord(RECORD_CAUGHT_FISH);
           // FieldSystem_SaveTVSegment_WhatsFishing: the rod and the hooked Pokémon.
           saveTvSegment(this.state, { kind: 'fishing', rod: this.rodItem(task.rod), species: roll.species });
-          this.startWild({ ...wildBattleSetup(this.reg, this.zone, 'WATER_RIVER', this.state.playerState === 'surf', roll, battleTime(dayPeriod(this.state.gameTime.now.hour))), fishing: true });
+          this.startWildSingle('WATER_RIVER', roll, { fishing: true });
         }
       }
       return;
@@ -2854,8 +2854,7 @@ export class FieldWorld implements OpenSinnohWorld {
       saveTvSegment(this.state, { kind: 'fishing', rod: this.rodItem(rod), species: null });
     };
     this.fishing = new FishingTask(rod, encounter?.roll ?? null, next, (name) => {
-      const ns = nsOf(this.zone.id);
-      this.scripts.notice(`${ns}:${name}` as Id, []);
+      this.scripts.notice(`${baseNs(this.reg)}:${name}` as Id, []);
     }, gotAway, () => this.sound.play(1616)); // SEQ_SE_DP_FW104
   }
 
@@ -2877,7 +2876,7 @@ export class FieldWorld implements OpenSinnohWorld {
 
   /** ConvertRodTypeToRodItem. */
   private rodItem(rod: 0 | 1 | 2): Id {
-    const id = `${nsOf(this.zone.id)}:${['ITEM_OLD_ROD', 'ITEM_GOOD_ROD', 'ITEM_SUPER_ROD'][rod]}` as Id;
+    const id = `${baseNs(this.reg)}:${['ITEM_OLD_ROD', 'ITEM_GOOD_ROD', 'ITEM_SUPER_ROD'][rod]}` as Id;
     if (!this.reg.items.has(id)) throw new Error(`world: the pack has no ${id}`);
     return id;
   }
@@ -3060,8 +3059,7 @@ export class FieldWorld implements OpenSinnohWorld {
 
   /** FLAG_POKETCH_HIDDEN (SystemFlag_SetPoketchHidden / ClearPoketchHidden). */
   private hidePoketch(hidden: boolean): void {
-    const ns = nsOf(this.zone.id);
-    const id = `${ns}:FLAG_POKETCH_HIDDEN` as Id;
+    const id = `${baseNs(this.reg)}:FLAG_POKETCH_HIDDEN` as Id;
     if (!this.reg.flags.has(id)) throw new Error(`world: no ${id}`);
     if (hidden === this.reg.flags.get(id)!.initial) delete this.state.flags[id];
     else this.state.flags[id] = hidden;
@@ -3509,7 +3507,7 @@ export class FieldWorld implements OpenSinnohWorld {
     this.moving = false;
     const host = {
       cry: () => this.sound.audio.playCry(mon.species, mon.form),
-      se: (name: string) => this.playSeNamed(name),
+      se: (name: string) => this.sound.playNamed(name),
       fadeOut: () => this.fade('out', FLY_FADE_TICKS, 'white', undefined, true),
       fadeIn: () => this.fade('in', FLY_FADE_TICKS, 'white', undefined, true),
       fadeMusic: () => this.sound.audio.fadeOutForMap(dest.zone),
@@ -3558,7 +3556,7 @@ export class FieldWorld implements OpenSinnohWorld {
     this.teleportTask = new TeleportTask({
       cutIn: mon && this.newCutIn(mon),
       sound: kind === 'dig' ? 'SEQ_SE_DP_KAIDAN2' : 'SEQ_SE_DP_TELE',
-      se: (name) => this.playSeNamed(name),
+      se: (name) => this.sound.playNamed(name),
       fade: (kind) => this.fade(kind, TELEPORT_FADE_TICKS, color, undefined, true),
       fadeMusic: () => this.sound.audio.fadeOutForMap(dest.zone),
       arriving: () => this.arriving(),
@@ -3716,17 +3714,6 @@ export class FieldWorld implements OpenSinnohWorld {
 
   followerBubble(bubble: { sprite: Id; frame: number; rise: number } | null): void {
     this.pet.bubble = bubble;
-  }
-
-  /** A sound effect by its SDAT name (`SEQ_SE_DP_FW019`), from the base pack. */
-  private playSeNamed(name: string): void {
-    const ns = nsOf(this.zone.id);
-    const id = `${ns}:${name}` as Id;
-    if (!this.reg.sequences.has(id)) {
-      this.log.stub('audio:sequence-missing', `no sequence ${id} in the packs: not played`);
-      return;
-    }
-    this.audio.playSe(id);
   }
 
   destroyObstacleDone(): boolean {
