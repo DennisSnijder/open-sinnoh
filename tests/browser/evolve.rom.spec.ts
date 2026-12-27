@@ -15,7 +15,7 @@ import { romSlice } from '../rom.ts';
 import { runReplay } from './replay.ts';
 import { seedRomImport } from './seed.ts';
 import { settle } from './settle.ts';
-import { pageDriver } from '../../packages/cli/src/browser.ts';
+import { pageDriver, waitForScene } from '../../packages/cli/src/browser.ts';
 import { plainText } from '../../packages/app/src/ui/strings.ts';
 import { fixedPart } from './words.ts';
 
@@ -222,6 +222,8 @@ test('a battle in its window that ends in an evolution or a blackout: the screen
   const end = async (party: string) => {
     const result = await runReplay(pageDriver(page, SHOTS, `${project}-window`), windowBattle(party), { registries, name: 'window.replay', repeat: false });
     expect(result.error).toBeUndefined();
+    // The replay ran without drawing: the battle's art, and a frame of it, before its end.
+    await waitForScene(page);
     return page.evaluate(async () => {
       const g = window.openSinnohGame!;
       const { game } = window.openSinnohApp!;
