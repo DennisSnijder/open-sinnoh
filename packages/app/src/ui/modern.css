@@ -9,7 +9,6 @@
 /* The PC's script fades the field to black first: the system's quiet dot grid is behind it instead. */
 .ui-scrim:has(+ .ui-os > .mm-pc) { background: var(--os-field) radial-gradient(var(--os-dot) 1px, transparent 1.5px) 5px 5px / 12px 12px; }
 .ui-scrim:has(+ .ui-os > .mm:is([data-layout='side'], [data-layout='phone'])) { background: var(--os-face); }
-.ui-os.ui-enter .mm-win { animation: os-win-in calc(var(--os-f) * 4) steps(4) both; }
 
 /* The game layer's cursor band and hover are not ours. */
 .mm [data-nav].is-cursor { background: none; box-shadow: none; }

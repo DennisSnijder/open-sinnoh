@@ -1052,6 +1052,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 
 ## Menus and UI
 
+- **Menu screens change through black, and nothing waits for it** (`ui/screen-change.ts`). The model and the input
+  change at once; the screen before stays as an inert picture until the black is whole. 3 ticks each way where the DS
+  has 6, for players who press through menus. A change during a fade goes on from what is on screen, so nothing piles up. Windows over the field come and go in 4 steps with their dimming.
+  Reduced motion swaps the screens in one frame.
 - **Who owns the screen picks its style.** Whatever the game draws (message boxes, YES/NO, the start menu,
   battle, bag, party, summary, PC, Pokédex, naming, the intro) stays DS-faithful with the ROM's art, font
   and frames. OpenSinnoh's own screens use the OpenSinnoh UI design system, even when opened mid-game.
