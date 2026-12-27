@@ -60,6 +60,8 @@ time (`site/prerender.ts`) and adds only its layout and the device bezels.
   - Silkscreen 16/20 is for numbers, counts and steps (`.os-num`, counters, badges).
   - Figtree is the reading face: 14/20 body, 16/24 lead, 12/16 small. JetBrains Mono 12/16 for crash details and
     hashes.
+  - Each face's own size is a token: `font: var(--os-type-px)`, `-num`, `-body` and `-mono` (os.css). Write a size only
+    where it differs.
 - **Fonts are self-hosted** from `@fontsource` (latin subsets), no CDN. Pixelify Sans (Stefie Justprince),
   Silkscreen (Jason Kottke), Figtree (Erik Kennedy) and JetBrains Mono (JetBrains) are all under the SIL Open Font
   License 1.1 (OFL): free to use, bundle and ship with the app and the website; the font files are not sold on
