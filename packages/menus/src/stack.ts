@@ -2,7 +2,8 @@
  * The app stack: one `AppModel` holding a stack of screens (the start menu pushes the bag, party, …).
  * Input is the field's `InputFrame`: pressed buttons, the d-pad held with auto-repeat, and taps by id.
  * A tick's presses (plus one repeat), then its tap, reach the top screen in BUTTONS order until one of them changes what it
- * shows: the rest are dropped, as a DS menu's task takes one of a frame's keys (A and B in one tick is A alone).
+ * shows: the rest are dropped, as a DS menu's task takes one of a frame's keys (A and B in one tick is A alone). The
+ * d-pad's presses go together: they move the cursor (the Modern party sends the two that reach its next row).
  * While the top screen's dialog prints, the tick's input is the printer's (dialog.ts).
  */
 import type { Button } from '@opensinnoh/core';
@@ -66,7 +67,9 @@ export class AppStack implements AppModel {
       const printed = this.apply(dialog.print(frame));
       return printed ? printed.result : null;
     }
-    const inputs: ({ button: Button } | { tap: string })[] = frame.pressed.map((button) => ({ button }));
+    const dpad = (b: Button) => DIRS.includes(b);
+    const moves = frame.pressed.filter(dpad);
+    const inputs: ({ button: Button } | { tap: string })[][] = [moves, ...frame.pressed.filter((b) => !dpad(b)).map((b) => [b])].filter((g) => g.length).map((g) => g.map((button) => ({ button })));
     const dir = DIRS.find((d) => frame.held.includes(d)) ?? null;
     // Let go and pressed again between two ticks is a new press: its count starts over.
     if (dir !== this.held || (dir && frame.pressed.includes(dir))) {
@@ -74,13 +77,15 @@ export class AppStack implements AppModel {
       this.heldFor = 0;
     } else if (dir) {
       this.heldFor++;
-      if (this.heldFor >= REPEAT_DELAY && (this.heldFor - REPEAT_DELAY) % REPEAT_EVERY === 0) inputs.push({ button: dir });
+      if (this.heldFor >= REPEAT_DELAY && (this.heldFor - REPEAT_DELAY) % REPEAT_EVERY === 0) inputs.push([{ button: dir }]);
     }
-    if (frame.tap !== undefined) inputs.push({ tap: frame.tap });
+    if (frame.tap !== undefined) inputs.push([{ tap: frame.tap }]);
     let done: { result: AppResult } | null = null;
     takeOne(
       inputs,
-      (i) => void (done = this.apply(this.screens.at(-1)!.input(i))),
+      (group) => {
+        for (const i of group) if (!done && !this.screens.at(-1)!.dialog?.printing) done = this.apply(this.screens.at(-1)!.input(i));
+      },
       () => done ?? [this.screens.length, this.view()],
     );
     return (done as { result: AppResult } | null)?.result ?? null;

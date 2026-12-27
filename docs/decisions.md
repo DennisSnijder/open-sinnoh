@@ -1077,7 +1077,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   a button. They are taken in turn, and the first one that changes what is shown ends the tick (menus `takeOne`; the same
   in the battle's prompts, Options and the title): the next one was aimed at what is gone. It used to go to whatever came
   up, so A and B on SAVE answered a question that was still printing and stopped the game. The DS reads all of a frame's
-  keys too, but each of its screens looks at one of them. A free cursor (mining, dress-up, a trap's screen) still moves and
+  keys too, but each of its screens looks at one of them. Two directions still go together (the Modern party sends the two
+  that reach its next row), and a key on a focused Options row comes with the tap that puts the cursor there. A free cursor (mining, dress-up, a trap's screen) still moves and
   acts in one tick.
 - **The player may pick.** MENUS (Options › Device, a setup question on a new device, `lantern-nds:menu-style`, Original
   by default) swaps a recreated screen for a second drawing of the same app view in the design system, for the party,

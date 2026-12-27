@@ -227,10 +227,11 @@ export class OptionsScreen {
     const mode = applyButtonMode(frame, this.deps.buttonMode());
     // One tap or button a tick, as the app's own stack takes (takeOne): the rest of the tick's are dropped, the app's too.
     const own = frame.tap?.startsWith('settings:') ? frame.tap.slice('settings:'.length) : null;
-    const button = own === null ? mode.pressed.find((b) => TAKEN.includes(b)) : undefined;
+    // A row's tap only moves the cursor there: a key pressed on a focused row comes with one, and is for that row (index.ts).
+    const button = own === null || own.startsWith('row:') ? mode.pressed.find((b) => TAKEN.includes(b)) : undefined;
     const taken = own !== null || button !== undefined;
     if (own !== null) this.tap(env, own);
-    else if (button) this.button(env, button);
+    if (button) this.button(env, button);
     const dir = DIRS.find((d) => mode.held.includes(d)) ?? null;
     if (dir !== this.held || (dir && mode.pressed.includes(dir))) {
       this.held = dir;
