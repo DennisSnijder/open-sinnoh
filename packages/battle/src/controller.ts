@@ -1542,15 +1542,37 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     }
   }
 
+  /** The item a battler holds now: its record learns of one knocked off, swapped or stolen only after the battle. */
+  private itemNow(battler: number): Id | null {
+    const team = this.teams[battler]!;
+    const mon = team.party[team.active]!;
+    const sim = this.activeSim(team);
+    if (sim.item !== toID(this.data.item(mon.heldItem))) return sim.item ? this.data.packItem(sim.item) : null;
+    return sim.itemKnockedOff ? null : mon.heldItem;
+  }
+
+  /**
+   * Whether the player's active Pokémon always gets away: by its ability or item in the battle (Battler_Ability,
+   * Battler_HeldItemEffect), so a swapped, copied or knocked-off one counts as it is now.
+   */
+  private surelyEscapes(): 'item' | 'ability' | null {
+    const { mon } = this.player;
+    const sim = this.activeSim(this.teams[this.player.id]!);
+    if (!sim.ignoringItem() && this.dex.holdEffect(this.itemNow(this.player.id)).holdEffect === 'FLEE') return 'item';
+    const ability = sim.ability === toID(this.data.ability(mon.ability)) ? this.actsAs(mon) : sim.ability === 'runaway' ? 'ABILITY_RUN_AWAY' : null;
+    return !sim.ignoringAbility() && ability === 'ABILITY_RUN_AWAY' ? 'ability' : null;
+  }
+
   /** Decomp Battler_CanEscape for the active Pokémon (against battler 1, `battler ^ 1`); counts the attempt. */
   private escapes(): boolean {
-    const lead = this.player;
+    const speed = (side: Side) => this.activeSim(this.teams[side.id]!).storedStats.spe;
+    const sure = this.surelyEscapes();
     const escaped = canEscape({
-      speed: lead.mon.stats.speed,
-      foeSpeed: this.enemy.mon.stats.speed,
+      speed: speed(this.player),
+      foeSpeed: speed(this.enemy),
       attempts: this.runAttempts,
-      smokeBall: this.dex.holdEffect(lead.mon.heldItem).holdEffect === 'FLEE',
-      runAway: this.actsAs(lead.mon) === 'ABILITY_RUN_AWAY',
+      smokeBall: sure === 'item',
+      runAway: sure === 'ability',
       rand16: () => this.rng.next16(),
     });
     this.runAttempts++;
@@ -1560,9 +1582,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   /** The player gets away (decomp subscript_escape). */
   private *runAway(): Tick {
     const { mon, view } = this.player;
+    const sim = this.activeSim(this.teams[this.player.id]!);
+    const sure = this.surelyEscapes();
     this.engineSe(SE.escape, this.player);
-    if (this.actsAs(mon) === 'ABILITY_RUN_AWAY') yield* this.say(this.text.get('PokemonFledUsingItsAbility', [view.name, this.deps.registries.abilities.get(mon.ability!)!.name]));
-    else if (this.dex.holdEffect(mon.heldItem).holdEffect === 'FLEE') yield* this.say(this.text.get('PokemonFledUsingItsItem', [view.name, this.item(mon.heldItem!).name]));
+    if (sure === 'ability') yield* this.say(this.text.get('PokemonFledUsingItsAbility', [view.name, sim.ability === 'runaway' ? this.protocol.abilityName('Run Away') : this.deps.registries.abilities.get(mon.ability!)!.name]));
+    else if (sure === 'item') yield* this.say(this.text.get('PokemonFledUsingItsItem', [view.name, this.item(this.itemNow(this.player.id)!).name]));
     else yield* this.say(this.text.get('GotAwaySafely'));
     this.naturalCure();
     this.outcome = 'fled';
@@ -2551,9 +2575,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private onSwitchIn(battler: number): void {
     aiForgetBattler(this.memory, battler);
     this.commandCursor.delete(battler);
-    const team = this.teams[battler]!;
-    const mon = team.party[team.active]!;
-    if (this.dex.holdEffect(mon.heldItem).holdEffect === 'MONEY_UP') this.prizeMul = 2;
+    if (this.dex.holdEffect(this.itemNow(battler)).holdEffect === 'MONEY_UP') this.prizeMul = 2;
   }
 
   private revealFoe(side: Side): void {
