@@ -2575,8 +2575,6 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const alive = this.expAlive.get(this.activeSim(this.teams[defeated.id]!));
     if (!alive) throw new Error('battle: foe faint has no EXP eligibility snapshot');
     this.own.sims.forEach((s, i) => s && this.pullSim(this.own, i));
-    // A frontier battle's enemy party comes back too (the Arcade's SWAP_MONS keeps its Pokémon's held items from it).
-    if (this.frontier) this.foe.sims.forEach((s, i) => s && this.pullSim(this.foe, i));
     const standing = (i: number) => alive.has(i) && !this.fallen.has(this.own.sims[i]!);
     const fought = [...this.participants[defeated.id]!].filter(standing);
     const holders = party.map((_, i) => i).filter((i) => standing(i) && this.dex.holdEffect(party[i]!.heldItem).holdEffect === 'EXP_SHARE');
@@ -2861,6 +2859,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
 
   private *exit(): Tick {
     this.own.sims.forEach((s, i) => s && this.pullSim(this.own, i));
+    // A frontier battle's enemy party comes back too (the Arcade's SWAP_MONS keeps its Pokémon's held items from it).
+    if (this.frontier) this.foe.sims.forEach((s, i) => s && this.pullSim(this.foe, i));
     // The tutorial's party and bag are the counterpart's: the player's come back untouched.
     const [party, bag] = this.setup.kind === 'tutorial' ? [this.deps.party, this.deps.bag] : [this.own.party, this.bag];
     // BattleControllerPlayer_EndFight, on the player's own party.

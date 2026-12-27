@@ -12,14 +12,17 @@ import { createBattle } from './index.ts';
 
 const root = join(import.meta.dirname, '../../../packs/fixture');
 const read = (p: string) => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : undefined);
-const registries = loadGamePacks([readPackFolder(read, 'packs/fixture')]).registries;
-const dex = dexOf(registries);
 const f = (n: string) => `fixture:${n}` as Id;
+const base = loadGamePacks([readPackFolder(read, 'packs/fixture')]).registries;
+/** With an item the battle knows by its name. */
+const registries = { ...base, items: new Map([...base.items, [f('ITEM_SITRUS_BERRY'), { ...base.items.get(f('ITEM_TONIC'))!, id: f('ITEM_SITRUS_BERRY'), sourceIndex: 900 }]]) } as typeof base;
+const dex = dexOf(registries);
 const IDLE: InputFrame = { held: [], pressed: [], touch: null };
 
 const mon = (species: string, level: number, otName: string): Pokemon => createPokemon(dex, { species: f(species), level, pid: 0x1234, ivs: 15, otId: 77, otName, otGender: 'male', ball: f('ITEM_CAPTURE_ORB'), moves: [f('MOVE_BOP')] });
 
-function battle(): Battle {
+function battle(foeItem?: string): Battle {
+  const foe = { ...mon('SPECIES_SKYLET', 50, 'Vera'), heldItem: foeItem ? f(foeItem) : null };
   return createBattle(
     {
       kind: 'trainer',
@@ -28,7 +31,7 @@ function battle(): Battle {
       background: null,
       terrain: null,
       time: 'day',
-      frontier: { facility: 'tower', party: [mon('SPECIES_MOSSLET', 50, 'Ash')], trainers: [{ id: 7, name: 'Vera', class: f('TRAINER_CLASS_HIKER'), className: f('Text_Class_Hiker'), party: [mon('SPECIES_SKYLET', 50, 'Vera')] }] },
+      frontier: { facility: 'tower', party: [mon('SPECIES_MOSSLET', 50, 'Ash')], trainers: [{ id: 7, name: 'Vera', class: f('TRAINER_CLASS_HIKER'), className: f('Text_Class_Hiker'), party: [foe] }] },
     },
     {
       registries,
@@ -86,5 +89,18 @@ describe('frontier battle (fixture pack)', () => {
     const { messages } = until(b);
     expect(messages).toContain('You gave up\nthe match.');
     expect(b.done()).toMatchObject({ outcome: 'lost', money: 3000 });
+  });
+
+  it("the enemy's party comes back as the battle left it, a used-up item gone (the Arcade's swapped Pokémon)", () => {
+    const b = battle('ITEM_SITRUS_BERRY');
+    until(b);
+    const foe = (b as unknown as { sim: { p2: { active: { hp: number; item: string }[] } } }).sim.p2.active[0]!;
+    foe.item = '';
+    foe.hp = 1;
+    b.choose({ kind: 'run' });
+    until(b);
+    b.choose({ kind: 'answer', yes: true });
+    until(b);
+    expect(b.done()!.enemyParty![0]).toMatchObject({ heldItem: null, hp: 1 });
   });
 });
