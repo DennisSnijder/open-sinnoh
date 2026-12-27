@@ -76,7 +76,9 @@ export function createWebAudio(assets: AssetSource): WebAudio {
   const loaded = new Set<string>();
   let statusWaiter: ((s: SynthStatus) => void) | null = null;
 
-  const ready: Promise<AudioWorkletNode> = context.audioWorklet.addModule(workletUrl).then(() => {
+  // Asked for once more when the connection dropped: without it the whole session is silent.
+  const addWorklet = () => context.audioWorklet.addModule(workletUrl).catch(() => context.audioWorklet.addModule(workletUrl));
+  const ready: Promise<AudioWorkletNode> = addWorklet().then(() => {
     const node = new AudioWorkletNode(context, 'opensinnoh-synth', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
     node.connect(gain);
     // The processor threw out of process(): it is silent from now on.

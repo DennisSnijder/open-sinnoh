@@ -2,6 +2,7 @@
 import { newGameRecord, type SaveEnvelope } from '@opensinnoh/contracts';
 import type { CartImport } from '@opensinnoh/cart-save';
 import { newGameState, type Game } from '@opensinnoh/game';
+import { loadChunk } from './chunk.ts';
 import type { SheetFacts } from './ui/settings.ts';
 import { S } from './strings/index.ts';
 
@@ -10,7 +11,7 @@ export const isCartFile = (bytes: Uint8Array): boolean => bytes.some((b) => b ==
 
 /** Reads the file on the loaded game's records. Throws the player's line for a file that cannot be brought over. */
 export async function readCartSave(bytes: Uint8Array, game: Game, seed: number): Promise<{ save: SaveEnvelope; facts: SheetFacts }> {
-  const { importCartSave, CartSaveError } = await import('@opensinnoh/cart-save');
+  const { importCartSave, CartSaveError } = await loadChunk(() => import('@opensinnoh/cart-save'));
   const { registries } = game;
   const base = newGameState(newGameRecord(registries), registries, game.state.packs, seed);
   try {

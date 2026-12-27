@@ -23,7 +23,7 @@ import { newLoopStats, startLoop, type LoopStats } from './loop.ts';
 import { CONTROL_SIZES, fullscreenSupported, hapticsSupported, readPhone, ScreenAwake, standalone, storePhone, wakeLockSupported, type PhoneSettings } from './phone.ts';
 import { applyUpdate, canInstall, persistQuietly, promptInstall, updateWaiting } from './platform.ts';
 import { updateRoms } from './update-roms.ts';
-import { isChunkError } from './chunk.ts';
+import { isChunkError, loadChunk } from './chunk.ts';
 import { packProblem } from './mod-words.ts';
 import { saveImportMessage, saveWriteMessage } from './save-errors.ts';
 import { agreeToLoss, COPY_SLOT, createSaveCopy } from './save-copy.ts';
@@ -554,7 +554,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     if (why) return ui!.toast(why, 3000);
     let screen: typeof PhotoScreen;
     try {
-      screen = (await import('./photo/photo-screen.ts')).PhotoScreen;
+      screen = (await loadChunk(() => import('./photo/photo-screen.ts'))).PhotoScreen;
     } catch (e) {
       return ui!.notice(S.photo.failed((e as Error).message));
     }

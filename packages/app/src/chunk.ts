@@ -1,5 +1,5 @@
 /**
- * Lazy chunks (the game, the battle engine). A failed chunk load is retried once: a dropped connection
+ * Lazy chunks (the game, the battle engine, photo mode, the cartridge save's reader, the mod sandbox). A failed chunk load is retried once: a dropped connection
  * recovers. That works in Chromium only, which fetches a failed module again; WebKit (every iPhone browser, Safari)
  * remembers the failure, of the chunk or of a file it imports, for as long as the page lives, and never asks again
  * (measured, Chromium 159 and macOS 27's WebKit). A tab left open across a deploy asks for files of the old build,

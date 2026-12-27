@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { strFromU8, strToU8, zipSync } from 'fflate';
@@ -372,5 +372,27 @@ describe('installed mods (lantern-nds-mods)', () => {
     expect(await (await bundledAsset('my-mod:sprites/a.png', assets))!.text()).toBe('png-bytes');
     expect(await bundledAsset('my-mod:sprites/b.png', assets)).toBeUndefined();
     expect(() => assetsFromUrls({ '/packs/elsewhere/a.png': 'x' }, [fixture])).toThrow(/outside a bundled mod's folder/);
+  });
+
+  it("asks once more for a bundled mod's file when the connection drops, and not when the server refuses", async () => {
+    const assets = new Map([['my-mod:a.png', '/a.png']] as const);
+    let answers: (Response | Error)[] = [new TypeError('Failed to fetch'), new Response('png-bytes')];
+    const fetched = vi.fn(async () => {
+      const a = answers.shift()!;
+      if (a instanceof Error) throw a;
+      return a;
+    });
+    vi.stubGlobal('fetch', fetched);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      expect(await (await bundledAsset('my-mod:a.png', assets))!.text()).toBe('png-bytes');
+      expect(fetched).toHaveBeenCalledTimes(2);
+      answers = [new Response('gone', { status: 404 })];
+      await expect(bundledAsset('my-mod:a.png', assets)).rejects.toThrow('GET /a.png: 404');
+      expect(fetched).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
   });
 });
