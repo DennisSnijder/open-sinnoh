@@ -185,7 +185,9 @@ export const EN = {
   /** Another tab or window has the game open (one-tab.ts). */
   otherTab: {
     title: 'OpenSinnoh is already open',
-    text: 'Another tab or window has the game open. Two at once would overwrite each other\'s saves. If you play here, the other one stops: save there first if you can.',
+    /** `follows`: the suspend point is on, so the other tab hands its place over. */
+    text: (follows: boolean): string =>
+      `Another tab or window has the game open. ${follows ? 'If you play here, the other one stops and your place comes along.' : "Two at once would overwrite each other's saves. If you play here, the other one stops: save there first if you can."}`,
     play: 'Play here',
   },
 

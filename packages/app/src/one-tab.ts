@@ -7,6 +7,7 @@
  */
 import { button, h, snapPixels, titleTab } from '@opensinnoh/ui';
 import { S } from './strings/index.ts';
+import { suspendOn } from './suspend.ts';
 // The same window as the crash screen's, and the pad finds it as one (pad-nav.ts).
 import './telemetry/crash.css';
 
@@ -68,7 +69,7 @@ export function showOtherTab(): Promise<void> {
           resolve();
         }),
     });
-    const text = h('p', 'crash-text', S.otherTab.text);
+    const text = h('p', 'crash-text', S.otherTab.text(suspendOn()));
     text.id = 'other-tab-text';
     const head = titleTab(S.otherTab.title, { tone: 'system', id: 'other-tab-title' });
     const box = h('section', 'os os-screen crash other-tab', h('div', 'os-win crash-card os-enter', head, h('div', 'crash-body', text, h('div', 'crash-actions', play))));

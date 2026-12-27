@@ -203,7 +203,8 @@ export const DE: Strings = {
 
   otherTab: {
     title: 'OpenSinnoh ist schon offen',
-    text: 'Das Spiel ist in einem anderen Tab oder Fenster offen. Zwei gleichzeitig würden sich gegenseitig die Spielstände überschreiben. Wenn du hier spielst, hält das andere an: Sichere dort vorher, wenn du kannst.',
+    text: (follows) =>
+      `Das Spiel ist in einem anderen Tab oder Fenster offen. ${follows ? 'Wenn du hier spielst, hält das andere an, und du machst hier an derselben Stelle weiter.' : 'Zwei gleichzeitig würden sich gegenseitig die Spielstände überschreiben. Wenn du hier spielst, hält das andere an: Sichere dort vorher, wenn du kannst.'}`,
     play: 'Hier spielen',
   },
 
