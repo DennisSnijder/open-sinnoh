@@ -345,10 +345,12 @@ export function mountUi(deps: UiDeps): InGameUi {
     // the colours of the screen's edges, no field around it.
     const opaque = kind !== 'scene' && !overField && phone() && root.matches('.board, .ds-screen');
     const full = kind !== 'window' && kind !== 'wheel' && !overField;
-    if (!screens.is(view.app, full)) {
+    // Over the field its list and the counter are two windows: one goes as the other comes.
+    const screen = overField && root.matches('.mart-screen') ? `${view.app} list` : view.app;
+    if (!screens.is(screen, full)) {
       // A new catch's Pokédex entry has a move of its own, from the battle and back (dex-registered.ts).
-      const cut = isRegistered(view) || isRegistered(drawnView) || (resized && view.app === screens.app);
-      screens.change(view.app, full, { ready: edges(root), dark: dark(), cut });
+      const cut = isRegistered(view) || isRegistered(drawnView) || (resized && screen === screens.app);
+      screens.change(screen, full, { ready: edges(root), dark: dark(), cut });
     }
     if (kind === 'scene' || overField) screens.host.replaceChildren(frame);
     else {
