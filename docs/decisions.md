@@ -519,7 +519,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Timings from the decomp:** walk 8 ticks a tile, run 4, turn 2, bump 16; a held direction keeps
   walking without a gap. Running needs the shoes and B (Platinum never reads the header's running flag).
 - **Movement types** follow the decomp per type (look-around, wander, rotate, walk loops by route list).
-  Phases are not saved; a loaded object restarts its cycle.
+  Phases are not saved; a loaded object restarts its cycle. A patrol's leg and way back are (decomp MapObject_Save), so it goes on
+  where it was; an older save's goes home by the legs its place allows. Routes the DS lets run past their last leg start over.
+- **The way back out of a cave** (`GameState.escapeLocation`, decomp Field_TrySetMapConnection) is recorded in every game when
+  the player goes from its overworld (matrix 0; a mod's zone by its map type) into a place off it. Escape Rope and Dig are
+  refused where none is recorded, or where it lies in another game: the DS always has one, a mod's start or a warp may not.
 - **What a step set off comes before any button** (decomp FieldInput_Process, one thing a tick): frame scripts, trainers, the
   step's own events (`World.checkStep`), then A and the directions (`checkInput`), Y, X. X or Y on the step onto a scene's
   tile used to open the menu first, and a SAVE there skipped the scene. For the same reason nothing is saved while a step is
@@ -600,8 +604,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the density is the DS's everywhere. Fades spawn at the ramp's rate (not the DS's whole spawns per interval).
 - **Clock:** the game reads time only through `GameOptions.clock`. The app passes the device's local time;
   headless runs freeze it (2009-03-22 12:00). Two readings as on the DS: the saved `gameTime` (field time
-  of day, yearly weather) and the clock itself (encounters, lights, day of week). A clock moved backwards
-  starts the DS penalty. Daily events advance per elapsed calendar day.
+  of day, yearly weather) and the clock itself (encounters, lights, day of week). A clock set back
+  starts the DS penalty, told by UTC: summer time ending or another time zone is no clock set back (the DS clock knows neither). Daily events advance per elapsed calendar day.
 - **Hidden-location matrix variants** (Spring Path, Seabreak Path) are copies of matrix 0 picked by vars
   at map load; a zone connection keeps the loaded matrix.
 - **Field moves and items** port FieldMoves_Check* and item_use_functions.c; bag USE and the registered
@@ -1671,7 +1675,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   out: the follower is drawn only, so every script, replay and save plays the same with or without it.
 - **A record's number for the ROM's common scripts** (`opensinnoh_set_var_from_record`): the common scripts read an
   item or species number from a var, so a mod sets that var from a ref instead of a raw number; a mod's own record has
-  no number and fails loudly there.
+  no number and fails loudly there. What the game itself hands a script (a party Pokémon's species or move, a hidden item and its
+  flag) has a number for this run instead (`scriptNumber`): the script only passes it on to a command that names or plays it.
 - **A zone's music may follow a flag** (`Zone.altMusic`, decomp SystemFlag_GetAltMusicForHeader, which Platinum uses
   for the lakes after their guardians): data, not a saved override, so a mod changes a zone's music after a quest
   with one flag. Platinum's own table is code on the DS, with day and night pieces, so it is code here too

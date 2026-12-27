@@ -38,6 +38,9 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 ## Changelog
 - 0.116.0 (no save bump; no importer change): the battle's `bag-select` request has `conditions`, the party slots in battle that are
   confused or infatuated, for the items that cure it. `isHmItem` and `isHmMove` moved here from the services.
+  A patrol's leg and way back are saved (`ObjectState.wander.loop`, `.returning`, both optional), and so is the clock's UTC time
+  (`ClockTime.utc`, optional). Core `scriptNumber` and `unnumberedRecord`: the number a game's script has for a mod's species, move,
+  item or flag during this run. Core `isOverworld`: a zone whose exits are a cave's way back out.
 - 0.114.0 (no save bump; no importer change): the field looks in the DS's order. `World.checkTriggers` is two: `checkStep()` (frame scripts,
   trainer sight, what the last step set off) before any button is read, then `checkInput(input)` (A, a direction held against a sign
   or a warp); each says whether it took the tick, and the registered item and the start menu come after both. `World.eventDue()`:
