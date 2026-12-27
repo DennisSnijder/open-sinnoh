@@ -1,6 +1,7 @@
+import { reducedMotion } from '@opensinnoh/render/motion';
 import type { FadeView, FieldView } from '@opensinnoh/contracts';
 
-const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+const reduce = reducedMotion();
 
 /** The field with "reduce motion": the camera does not close in at a door, and Flash lights a dark place at once. */
 export function calmView(view: FieldView): FieldView {

@@ -7,6 +7,7 @@
  * Reduce flashing caps the white and ends in black instead (render/flash.ts). With "reduce motion" nothing moves: the
  * field fades to black, and the Leaders and the League stand in their places.
  */
+import { reducedMotion as motion } from '@opensinnoh/render/motion';
 import { CUT_IN_FLASH, CUT_INS, cutInKind, linear, quadratic } from '@opensinnoh/battle/cut-in';
 import type { AnimParticle, BattleView, EncounterCutIn, FieldView, LoadedFont, Registries, Ui2dSheet } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
@@ -19,7 +20,7 @@ import { mosaicImage, ParticleTextures } from './anim/draw.ts';
 type Img = CanvasImageSource & { width: number; height: number };
 type Transition = NonNullable<BattleView['transition']>;
 
-const reducedMotion = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reducedMotion = (): boolean => motion().matches;
 
 const SCREEN = { width: 256, height: 192 } as const;
 

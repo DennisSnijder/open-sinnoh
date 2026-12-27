@@ -24,6 +24,7 @@ import { CONTRACTS_VERSION } from '@opensinnoh/contracts';
 import { button, installUi, setUiWords } from '@opensinnoh/ui';
 import { clockOverride, deviceClock } from './clock.ts';
 import { startFlashing } from './flashing.ts';
+import { startMotion } from './reduce-motion.ts';
 import { IMPORTER_VERSION } from './importer.ts';
 import { gameParam, importedScope, storedGame, storeGame, type ImportedGame } from './game-scope.ts';
 import { heartgoldPreview } from './heartgold-preview.ts';
@@ -83,6 +84,7 @@ applyLanguage(chooseLanguage(undefined, navigator.languages));
 // Key names in Options › Controls by the keyboard's layout, where the browser tells it (controls.ts).
 readKeyboardLayout();
 startFlashing();
+startMotion();
 // The browser's install prompt can come before anything asks for it: keep it (platform.ts). Test builds get the safe-area hook.
 captureInstallPrompt();
 if (import.meta.env.DEV) installSafeAreaHook();

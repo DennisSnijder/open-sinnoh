@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./flash": "./src/flash.ts"
+    "./flash": "./src/flash.ts",
+    "./motion": "./src/motion.ts"
   },
   "dependencies": {
     "@opensinnoh/contracts": "workspace:*",

@@ -4,6 +4,7 @@
  * LOOP, on one canvas with a button over each. The page keeps it as the machine's state changes (dex-cry.ts), so a
  * finger never loses the ball it holds or the dial it turns.
  */
+import { reducedMotion } from '@opensinnoh/render/motion';
 import type { DexCryControl, DexCryView, Ui2dSheet } from '@opensinnoh/contracts';
 import { S } from '../strings/index.ts';
 import type { DrawContext } from './apps.ts';
@@ -45,7 +46,7 @@ export class CryPanel {
   private readonly buttons: { mode: HTMLElement; loop: HTMLElement; dial: HTMLElement; cursor: HTMLElement };
   private art: { panel: Img; held: Img; wheel: Img; dials: Img; sheet: Ui2dSheet } | null = null;
   private readonly plain: boolean;
-  private readonly still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  private readonly still = reducedMotion().matches;
   /** Since when (ticks) each two-way control shows what it shows. */
   private readonly turned = new Map<string, { on: boolean; since: number }>();
   /** Where the finger on the ball is, and the last the game was told, at most once a tick. */

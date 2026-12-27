@@ -9,6 +9,7 @@
  * With reduced motion the lights and icons stand still, the bars, the band and the winner are at their places at once
  * and no confetti falls. With reduced flashing the cameras' flashes are soft and the end fades to black, not white.
  */
+import { reducedMotion } from '@opensinnoh/render/motion';
 import type { AssetRef, ContestResultsView, ContestView } from '@opensinnoh/contracts';
 import { FlashLimiter, reduceFlashing } from '@opensinnoh/render/flash';
 import { panelScale } from '../battle/scene.ts';
@@ -122,7 +123,7 @@ class ResultsScene {
     const v = view.results!;
     const { k, w, h } = this.layout(ctx);
     const d = sceneContext(ctx, k);
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const still = reducedMotion().matches;
     this.g.imageSmoothingEnabled = false;
     if (v.scene === 'hall') this.hall(d, v, w, h);
     else this.board(d, v, w, h, still);

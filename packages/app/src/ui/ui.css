@@ -57,6 +57,7 @@
 @media (prefers-reduced-motion: reduce) {
   .ui-enter, .poketch:not([hidden]) { animation: none !important; }
 }
+:root[data-motion="reduce"] :is(.ui-enter, .poketch:not([hidden])) { animation: none !important; }
 
 /* An OpenSinnoh UI screen (@opensinnoh/ui) in the layer, from the game or the title: its frame fills the room and
    lets clicks through; the screen's window places itself and opens with the system's stepped animation. */
