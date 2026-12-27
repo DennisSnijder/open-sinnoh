@@ -83,7 +83,6 @@ export class PoketchCard {
   private drawn = '';
   shown = false;
   private palettes: Palettes | null = null;
-  private loading = false;
   private readonly images = new Map<string, HTMLImageElement | 'loading'>();
   private readonly icons = new Map<string, HTMLCanvasElement>();
   /** Touches the card makes (pointer on the card, L/R, touch mode), in DS px; null = none. */

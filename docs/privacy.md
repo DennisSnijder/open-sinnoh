@@ -1,6 +1,6 @@
 # Privacy
 
-Your ROM, its files and your saves never leave your device. The ROM is read once by the importer in your
+Your ROM, its files and your save files never leave your device. The ROM is read once by the importer in your
 browser; the imported data and your saves live in the browser's storage (IndexedDB).
 
 Two things can be sent, both anonymous and without cookies. The game asks about the first; the second goes on
@@ -21,14 +21,15 @@ counts.
 A report holds the error, where in our code it happened, the app release, the importer and contracts
 versions, the ROM's SHA-1 (the public hash of the supported dump), the zone id, the game mode, the script and
 command ids when the script engine failed, the loop's speed, and the browser, viewport and device pixel
-ratio.
+ratio. We add no IP address to it and ask Sentry not to keep one (`sendDefaultPii` is off).
 
 With reports on, the game also sends one summary of its speed per session, after two minutes of play: the kind of
 device, who made its graphics chip, the window's size (to 100 pixels) and pixel ratio, the visual style, how long
 frames took and how far apart they came, ticks dropped, and how long an import took.
 
-Neither ever holds ROM bytes, save data, the names or paths of your files, screenshots, your player's, rival's or
-Pokémon's names, or game text: these are scrubbed before sending (`packages/app/src/telemetry/scrub.ts`), the
+Neither ever holds ROM bytes, a save, the names or paths of your files, screenshots, a name from your save (yours, your
+rival's, a Pokémon's, a box's, another trainer's), the name of a mod that does not come with OpenSinnoh, or game
+text: these are scrubbed before sending (`packages/app/src/telemetry/scrub.ts`), the
 page URL keeps only debug flags, and only our own breadcrumbs are kept. No cookies, no session replay, no
 tracing. When the game stops on an error, the crash screen can copy the same scrubbed report for you to send
 yourself.
@@ -50,10 +51,16 @@ Visits, play time and progress are counted anonymously, without cookies (PostHog
 
 Every event also carries the `site` (game or landing page), the app `version`, the kind of `device` (phone, tablet
 or desktop), whether the app is `installed`, the window's size in three steps (`viewport`), the site's address
-(`$host`), the browser's own name for itself (`$raw_user_agent`) and its time zone (`$timezone`). From these and your
+(`$host`), the browser's own name for itself, its user agent (`$raw_user_agent`), and
+its time zone (`$timezone`). From these and your
 IP address PostHog makes a code that changes every day, to count visitors; it keeps no IP address and makes no
-profile (`$cookieless_mode`, `$process_person_profile`). opensinnoh.com counts its page views and clicks on Play and
-Discord in the same way.
+profile (`$cookieless_mode`, `$process_person_profile`).
 
-Nothing is stored in your browser for it, and it holds no name, no save and nothing from your ROM. With Do Not Track or
+The two numbers of `milestone` come from your save. Nothing else from it is counted, no name, and nothing from your ROM.
+
+opensinnoh.com counts three events in the same way: its page views (`$pageview`, with the page's address: `$current_url` and
+`$pathname`, without what follows a `?`), and clicks on Play (`play_now_click`) and Discord (`discord_click`). They carry
+the same fields, except `installed`.
+
+Nothing is stored in your browser for any of this. With Do Not Track or
 Global Privacy Control on, nothing at all is counted.

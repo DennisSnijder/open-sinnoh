@@ -106,7 +106,7 @@ test('battles with a mod on: its own records on either side, a changed type char
   // Its move in the list: the type has no icon of the ROM's, so its name.
   await page.waitForFunction(() => window.openSinnohApp?.sceneLoading() === false, undefined, { timeout: 120_000 });
   await page.locator('.bc-fight').click();
-  await expect(page.locator('.bc-move').first()).toHaveAttribute('aria-label', /^Glint Burn, glint, PP 9 of 10$/);
+  await expect(page.locator('.bc-move').first()).toHaveAttribute('aria-label', /^Glint Burn, GLINT, PP 9 of 10$/);
   await page.screenshot({ path: info.outputPath('glint-moves.png') });
   expect(await fight(page, [glint], snorlax, trainer)).toMatch(/super effective!.*SNORLAX was burned!/);
 

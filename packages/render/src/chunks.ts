@@ -16,6 +16,7 @@ import { lightMesh, meshesOf, relight, singleMaterial, type Lit, type MaterialSo
 import { Materials, patternAt, withTranslucentParts } from './materials.ts';
 import { need } from './records.ts';
 import { withSkirts, type Side } from './skirts.ts';
+import { patch } from './patch.ts';
 
 /** DS animation frames per second (joint animations play one frame per tick). */
 const FRAME_RATE = 30;
@@ -406,7 +407,7 @@ export class Chunks {
           before(shader, renderer);
           shader.uniforms.healRest = { value: shared.map };
           shader.uniforms.healAmount = amount;
-          shader.fragmentShader = 'uniform sampler2D healRest;\nuniform float healAmount;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
+          shader.fragmentShader = 'uniform sampler2D healRest;\nuniform float healAmount;\n' + patch(shader.fragmentShader, '#include <map_fragment>', `
             #ifdef USE_MAP
             vec4 resting = texture2D(healRest, vMapUv);
             vec4 flashing = texture2D(map, vMapUv);
@@ -414,7 +415,9 @@ export class Chunks {
             #endif
           `);
         };
-        material.customProgramCacheKey = () => 'field-healing-pattern';
+        // With `fieldOutputs`'s own parts: two parts whose outputs differ are two programs.
+        const key = material.customProgramCacheKey();
+        material.customProgramCacheKey = () => `${key}|field-healing-pattern`;
         mesh.material = material;
         return { material, rest: shared.map, amount, frames: await this.field.materials.patternTextures(src, set, anim) };
       }));

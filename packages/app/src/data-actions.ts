@@ -16,8 +16,8 @@ import { moveMod, toggleMod, type PackSource } from './pack-source.ts';
 import { requestPersistence, storageLine, storageStatus, type StorageStatus } from './platform.ts';
 import { agreeToLoss, packNames, type CopyInfo, type SaveCopy } from './save-copy.ts';
 import { saveImportMessage, whereUsed } from './save-errors.ts';
+import { downloadSave, readSave } from './saved-game.ts';
 import type { Session } from './boot.ts';
-import { readSave } from './suspend.ts';
 import { storageRefused } from './store.ts';
 import { language, S } from './strings/index.ts';
 import type { AskLoss, DataActions, ModRow } from './ui/settings.ts';
@@ -34,7 +34,7 @@ export interface DataHost extends Pick<GameOptions, 'imported' | 'demo'> {
   /** The mods that are on. */
   mods(): readonly string[];
   atTitle(): boolean;
-  /** The save from before the mods changed (save-copy.ts), and the mods' names by id. */
+  /** The earlier saves (save-copy.ts), and the mods' names by id. */
   copy: SaveCopy;
   modNames(): ReadonlyMap<string, string>;
   /** Opens the page again at the title. */
@@ -110,13 +110,7 @@ async function addonProblem(source: Pick<PackSource, 'load' | 'mods'>, on: reado
   return broken.length ? S.mods.brokenRefs(mod.name, broken.slice(0, 3).join('; ')) : null;
 }
 
-function download(name: string, text: string, type: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  Object.assign(document.createElement('a'), { href: url, download: name }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-export function createDataActions(host: DataHost): { actions: DataActions; refresh(): Promise<void> } {
+export function createDataActions(host: DataHost): { actions: DataActions; refresh(): Promise<void>; refreshCopies(): Promise<void> } {
   const { source, saves, saveSlot, copy, imported, demo, session, mods, open, swapIn } = host;
   /** The mods the packs offer (read when the game starts and after a change): those that are on first, in load order. */
   let modList: ModRow[] = [];
@@ -131,12 +125,14 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
     ];
   };
   const also = (id: string) => (modList.find((m) => m.id === id)?.also ?? []).map((line) => ` ${line}`).join('');
-  let earlier: CopyInfo | null = null;
-  const refreshCopy = async () => {
+  let earlier: CopyInfo[] = [];
+  const refreshCopies = async () => {
     earlier = await copy.info();
   };
-  /** The mods in the copy (the base game left out: it is always there). */
-  const earlierMods = () => earlier!.packs.map((p) => p.slice(0, p.lastIndexOf('@'))).filter((id) => id !== baseNs(session().game.registries));
+  /** Whether an earlier save was made with the mod. */
+  const inEarlier = (id: string) => earlier.some((c) => c.save?.packs.some((p) => p.startsWith(`${id}@`)));
+  /** The mods in a copy (the base game left out: it is always there). */
+  const modsIn = (c: CopyInfo) => (c.save?.packs ?? []).map((p) => p.slice(0, p.lastIndexOf('@'))).filter((id) => id !== baseNs(session().game.registries));
   const agree = (json: string, change: PackChange, to: Session, ask: AskLoss, o: { copied: boolean; asked?: string }) =>
     agreeToLoss({ change, json, packs: to.game.loadOrder.map((p) => `${p.id}@${p.version}`), copy: o.copied ? copy : null, names: host.modNames(), ask, ...(o.asked === undefined ? {} : { asked: o.asked }) });
   /** At the title: `next` are on when the page opens again. The save is not touched (CONTINUE asks). */
@@ -227,15 +223,15 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
     }
     return result;
   };
-  /** Whose saves were made with the mod: the one CONTINUE loads, else the earlier save, or neither. */
+  /** Whose saves were made with the mod: the one CONTINUE loads, else an earlier save, or neither. */
   const savedWith = async (id: string): Promise<'save' | 'earlier' | null> => {
     const has = (packs: readonly string[]) => packs.some((p) => p.startsWith(`${id}@`));
     if ((await host.stored()).some((json) => has(readSave(json)?.packs ?? []))) return 'save';
-    return earlier && has(earlier.packs) ? 'earlier' : null;
+    return inEarlier(id) ? 'earlier' : null;
   };
   const refresh = async () => {
     await refreshMods();
-    await refreshCopy();
+    await refreshCopies();
   };
   /** What the browser says about its storage, for Options > Data (an imported game only). */
   let storage: StorageStatus | null = null;
@@ -248,7 +244,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
       // At the title nothing is played: what CONTINUE goes on from, a place never saved too.
       const json = host.atTitle() ? await copy.latest() : await saves.get(saveSlot);
       if (json === undefined) throw new Error(S.game.saveFirst);
-      download(`opensinnoh-${source.scope === null ? '' : `${source.scope}-`}save-${new Date().toISOString().slice(0, 10)}.json`, json, 'application/json');
+      downloadSave(json, source.scope);
       return S.game.exported;
     },
     async importSave(ask, review, askLoss) {
@@ -275,7 +271,10 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
         if (host.atTitle()) await session().load(text);
         else if (!(await agree(text, change, session(), askLoss, { copied: false }))) return '';
         await copy.importing(saveToJson(saveFromJson(text) as SaveEnvelope), host.atTitle());
-        if (!host.atTitle()) await session().load(text);
+        if (!host.atTitle()) {
+          await refreshCopies();
+          await session().load(text);
+        }
       } catch (e) {
         throw refused(e);
       }
@@ -328,22 +327,24 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
       },
     },
     get earlier() {
-      if (!earlier || !source.remember) return null;
-      const when = earlier.savedAt.toLocaleString(language(), { dateStyle: 'medium', timeStyle: 'short' });
-      return {
-        when,
-        player: earlier.player,
-        mods: packNames(earlierMods(), new Map([...earlier.names, ...host.modNames()])),
+      if (!source.remember) return [];
+      return earlier.map((c) => ({
+        save: c.save && {
+          when: c.save.savedAt.toLocaleString(language(), { dateStyle: 'medium', timeStyle: 'short' }),
+          player: c.save.player,
+          mods: packNames(modsIn(c), new Map([...c.save.names, ...host.modNames()])),
+        },
         async restore() {
-          // Its mods, those this browser still has, in the order it was made with; the page opens with them.
-          const ids = earlierMods().filter((id) => modList.some((m) => m.id === id && !m.needs.length));
-          await copy.restore();
+          // Its mods, those this browser still has, in the order it was made with; the page opens with them. One that
+          // cannot be read names none: the mods stay as they are.
+          const ids = c.save ? modsIn(c).filter((id) => modList.some((m) => m.id === id && !m.needs.length)) : mods();
+          await copy.restore(c.slot);
           const err = source.remember!(ids);
           if (err) console.warn(`the mods of the earlier save are not on: ${err}`);
           host.openAgain();
           return S.game.restarting;
         },
-      };
+      }));
     },
     mods: {
       list: () => modList,
@@ -364,7 +365,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
         if (result === null) return S.modSaves.stayed;
         if (id === JOHTO) storeJohto(on);
         await refresh();
-        const hint = on && !result.restored && earlier?.packs.some((p) => p.startsWith(`${id}@`)) ? ` ${S.modSaves.copyHasIt(name)}` : '';
+        const hint = on && !result.restored && inEarlier(id) ? ` ${S.modSaves.copyHasIt(name)}` : '';
         const text = `${S.game.modToggled(on, name, result.text)}${also(id)}${hint}`;
         // The restart closes the OPTIONS app that asked.
         host.notice(text);
@@ -454,5 +455,5 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
       },
     },
   };
-  return { actions, refresh };
+  return { actions, refresh, refreshCopies };
 }

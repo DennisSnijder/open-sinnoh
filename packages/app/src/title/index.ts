@@ -28,6 +28,7 @@ import type { GameScope } from '../game-scope.ts';
 import { offerIntroSkip } from './intro-skip.ts';
 import { TitleScene3d } from './model3d.ts';
 import { TitleStrings } from './strings.ts';
+import { escapeIsB } from '../ui/index.ts';
 import { EXIT_DELAY, EXIT_FADE, exitBrightness, FADE_IN, hoverY, promptOn } from './timeline.ts';
 import { S } from '../strings/index.ts';
 import './title.css';
@@ -252,6 +253,11 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
     }
   });
   const anyKey = (e: KeyboardEvent) => {
+    // Escape is B on every screen behind the title, as in the game. On the window: a click or a redraw leaves the focus on the page.
+    if ((phase === 'setup' || phase === 'menu') && escapeIsB(e)) {
+      e.preventDefault();
+      return flowDeps.pulse('b');
+    }
     if (phase !== 'title' || !startsTitle(e) || (e.target instanceof Element && e.target.closest('input, textarea, select, dialog'))) return;
     e.preventDefault();
     tapped = true;
@@ -330,10 +336,9 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
           log: deps.log,
           settings: deps.options.settings,
           tap: flowDeps.tap,
-          pulse: flowDeps.pulse,
           close,
         }),
-      // MYSTERY GIFT over the save's state; a received gift is saved before the DS returns to the title. Its music is
+      // MYSTERY GIFT over the save's state; a received gift or a trashed card is saved before the DS returns to the title. Its music is
       // SEQ_PRESENT (MysteryGiftApp_Init); the title's theme replaces it on the way out, or the menu is silent again.
       mysteryGiftFlow: async (close) => {
         const save = await deps.mysteryGiftSave();
@@ -348,12 +353,12 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
             const r = app.step(f);
             if (r?.app !== 'mystery-gift') return;
             finished = true;
-            if (r.received)
+            if (r.changed)
               void save.write().then(
                 () => close(null),
                 (e: Error) => {
                   deps.sound?.stopBgm();
-                  close(S.title.giftNotSaved(e.message));
+                  close(e.message);
                 },
               );
             else close(null);

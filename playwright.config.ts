@@ -32,6 +32,7 @@ export default defineConfig({
   globalSetup: './tests/browser/setup.ts',
   // Independent fixture tests fill all workers; ROM specs with shared pages explicitly stay serial.
   fullyParallel: true,
+  forbidOnly: true,
   workers: machineBrowserWorkers(),
   // Software GL on a machine shared with other runs: the 30 s default timed out phone UI tests mid-way.
   timeout: 60_000,

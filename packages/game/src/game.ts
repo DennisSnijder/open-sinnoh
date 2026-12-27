@@ -55,6 +55,7 @@ import {
   type NewGame,
   type Registries,
   type SaveEnvelope,
+  type SaveWrite,
   type ScriptRunner,
   type WildBattleMode,
   type EvolutionMode,
@@ -73,7 +74,7 @@ import {
 import { countBattle, elapseBerryMinutes, newBerryPatches, recordBattle, shayminClockRevert, shayminToLand, tarnishBadges } from '@opensinnoh/services';
 import { repelPrompt } from './repel-prompt.ts';
 import { followerTalk } from './follower-talk.ts';
-import { digDestination, fieldMoveError, fieldMoveStart, flyDestination, isTaskMove, systemFlag, teleportDestination, usableFieldMoves } from './field-moves.ts';
+import { exitLocation, fieldMoveError, fieldMoveStart, flyDestination, isTaskMove, systemFlag, teleportDestination, usableFieldMoves } from './field-moves.ts';
 import { applyButtonMode, InputState } from './input.ts';
 import { fieldItemCheck, unregisterGoneItems, useFieldItem, useRegisteredItem, type FieldItemDeps } from './field-items.ts';
 import { MapPopupState } from './map-popup.ts';
@@ -170,8 +171,8 @@ export interface GameOptions {
 export interface GameDevice {
   options(): DeviceOptions;
   setOption(key: keyof DeviceOptions, value: number): void;
-  /** Writes a save the game made and checked (`checkSave`); throws a player-facing Error when it cannot. */
-  persist(save: SaveEnvelope, from: SaveFrom): void;
+  /** Writes a save the game made and checked (`checkSave`). The write to wait for; nothing when it is written at once. */
+  persist(save: SaveEnvelope, from: SaveFrom): SaveWrite | void;
   /**
    * A save failed its check and is not written, so the last one stays: reports `error` and returns the player's words.
    * The SAVE screen (`menu`) shows them; for the others the device does.
@@ -472,6 +473,7 @@ export function createGame(options: GameOptions): Game {
   const ns = nsOf(record.id);
   const log = options.log ?? new CountingStubLog();
   const modApps = new ModApps([...registries.poketchApps.values()], options.modFiles, options.modSandbox, options.modAppFailed ?? ((app, e) => console.error(`mod Pokétch app ${app.id} is off: ${e.message}`)), options.modClock);
+  // eslint-disable-next-line no-restricted-syntax -- a save's `savedAt`: the machine's clock, which the game never reads.
   const now = options.now ?? (() => new Date().toISOString());
   const input = new InputState();
   let seed = options.seed;
@@ -517,15 +519,16 @@ export function createGame(options: GameOptions): Game {
   /** The last save written (the one CONTINUE loads after a script's reset, BT_FUNC_RESET_SYSTEM). */
   let lastSave: SaveEnvelope | null = null;
   /** Writes the game's save. One that would not load again is refused (it throws the player's words), and the save in the slot stays. */
-  const persist = (env: SaveEnvelope, from: SaveFrom) => {
+  const persist = (env: SaveEnvelope, from: SaveFrom): SaveWrite | void => {
     try {
       checkSave(env, registries, loaded.order, labels);
     } catch (e) {
       throw new Error(device.saveRefused(e as Error, from), { cause: e });
     }
-    device.persist(env, from);
+    const write = device.persist(env, from);
     hasSave = true;
     lastSave = env;
+    return write;
   };
   /** After a battle: the party slots still to check for a level-up evolution (decomp leveledUpMonsMask). */
   let evolving: number[] = [];
@@ -644,8 +647,7 @@ export function createGame(options: GameOptions): Game {
       exists: () => hasSave,
       write: () => {
         try {
-          persist(envelope(), 'script');
-          return true;
+          return persist(envelope(), 'script') ?? true;
         } catch (e) {
           log.stub('save:script-save-failed', `the in-script save failed: ${(e as Error).message}`);
           return false;
@@ -805,7 +807,7 @@ export function createGame(options: GameOptions): Game {
       world.fly(slot, dest);
     } else if (move.endsWith(':MOVE_DIG')) {
       journalEvent(registries, state, JOURNAL_EVENT.dig, mapOf(state.player.zone));
-      world.teleport(slot, digDestination(state), 'dig');
+      world.teleport(slot, exitLocation(state)!, 'dig');
     } else {
       const dest = teleportDestination(registries, state);
       journalEvent(registries, state, JOURNAL_EVENT.teleport, mapOf(dest.zone));

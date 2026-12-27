@@ -22,6 +22,7 @@ export interface Numbered {
 /** The namespace of an id (`platinum:MAP_X` → `platinum`). */
 export const nsOf = (id: Id): string => id.slice(0, id.indexOf(':'));
 
+const unnumbered = new WeakMap<ReadonlyMap<Id, Numbered>, ReadonlyMap<number, Numbered>>();
 const running = new WeakMap<ReadonlyMap<Id, Numbered>, RunningNumbers<Numbered>>();
 
 type Index = Map<string, Map<number, Numbered>>;
@@ -69,21 +70,44 @@ export interface RunningNumbers<T> {
   readonly records: ReadonlyMap<number, T>;
 }
 
+/** The records without a number (a mod's), numbered for this run above every number in the registry, in load order. */
+function unnumberedRecords<T extends Numbered>(records: ReadonlyMap<Id, T>): ReadonlyMap<number, T> {
+  let index = unnumbered.get(records);
+  if (!index) {
+    let next = 0;
+    for (const r of records.values()) next = Math.max(next, r.sourceIndex ?? 0);
+    index = new Map([...records.values()].filter((r) => r.sourceIndex === undefined).map((r) => [++next, r]));
+    unnumbered.set(records, index);
+  }
+  return index as ReadonlyMap<number, Numbered> as ReadonlyMap<number, T>;
+}
+
 /**
  * A number for every record of a shared numbering while the game runs: its own, or for one without (a mod's) the next
- * above every number in the registry, in load order. The battle needs them (the trainer AI works in numbers). They change
- * with the mods that are on, so they are no part of the record, no script sees them and no save holds one.
+ * above every number in the registry, in load order. The battle needs them (the trainer AI works in numbers), and the
+ * games' own scripts, which pass a species, move or item on in a var (`scriptNumber`). They change with the mods that are
+ * on, so they are no part of the record and nothing keeps one.
  */
 export function runningNumbers<T extends Numbered>(records: ReadonlyMap<Id, T>): RunningNumbers<T> {
   let r = running.get(records);
   if (!r) {
-    const byNumber = new Map(sharedNumberIndex(records));
-    let next = [...byNumber.keys()].reduce((a, b) => Math.max(a, b), 0);
-    for (const record of records.values()) if (record.sourceIndex === undefined) byNumber.set(++next, record);
+    const byNumber = new Map([...sharedNumberIndex<Numbered>(records), ...unnumberedRecords(records)]);
     const numbers = new Map([...byNumber].map(([n, record]) => [record.id, n]));
     running.set(records, (r = { of: (id) => numbers.get(id), records: byNumber }));
   }
   return r as unknown as RunningNumbers<T>;
+}
+
+/** The number a script's var holds for a record: its own, or a mod's record's for this run (`runningNumbers`). */
+export function scriptNumber<T extends Numbered>(records: ReadonlyMap<Id, T>, id: Id): number {
+  const r = records.get(id);
+  if (!r) throw new Error(`${id} has no number: not in the packs`);
+  return r.sourceIndex ?? [...unnumberedRecords(records)].find(([, own]) => own === r)![0];
+}
+
+/** The record without a number of its own that `scriptNumber` calls `n`, or undefined. */
+export function unnumberedRecord<T extends Numbered>(records: ReadonlyMap<Id, T>, n: number): T | undefined {
+  return unnumberedRecords(records).get(n);
 }
 
 /** The record numbered `n` in namespace `ns` (and `archive`, for a registry numbered per archive), or undefined. */

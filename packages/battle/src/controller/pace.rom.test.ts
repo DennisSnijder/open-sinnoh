@@ -3,12 +3,12 @@
  * stays before what follows it (the battle scripts' WaitButtonABTime) and when the healthboxes come (their WaitTime).
  */
 import { describe, expect, it } from 'vitest';
-import type { BattleChoice, BattleView, InputFrame } from '@opensinnoh/contracts';
+import { newGameRecord, type BattleChoice, type BattleView, type InputFrame } from '@opensinnoh/contracts';
 import { ROM } from '../../../../tests/rom.ts';
 import { idle } from './idle.ts';
-import { P, romBattle, type RomBattle, type RomMon } from './rom-battle.ts';
+import { P, romBattle, romMon, romRecords, type RomBattle, type RomMon } from './rom-battle.ts';
 
-type Frame = Pick<BattleView, 'battlers' | 'message' | 'prompt' | 'transition' | 'ball' | 'enemyTrainer' | 'fade'> & { text: string };
+type Frame = Pick<BattleView, 'battlers' | 'message' | 'prompt' | 'transition' | 'ball' | 'enemyTrainer' | 'enemyTrainer2' | 'fade'> & { text: string };
 
 /** What every tick shows from `choice` (none: the battle's start) to the next prompt or the end. */
 function film(b: RomBattle, choice?: BattleChoice, input: (b: RomBattle) => InputFrame = idle): Frame[] {
@@ -18,7 +18,7 @@ function film(b: RomBattle, choice?: BattleChoice, input: (b: RomBattle) => Inpu
     b.step(input(b));
     if (b.done()) return frames;
     const v = structuredClone(b.view());
-    frames.push({ battlers: v.battlers, message: v.message, prompt: v.prompt, transition: v.transition, ball: v.ball, enemyTrainer: v.enemyTrainer, fade: v.fade, text: (v.message?.text ?? '').replace(/\s+/g, ' ') });
+    frames.push({ battlers: v.battlers, message: v.message, prompt: v.prompt, transition: v.transition, ball: v.ball, enemyTrainer: v.enemyTrainer, enemyTrainer2: v.enemyTrainer2, fade: v.fade, text: (v.message?.text ?? '').replace(/\s+/g, ' ') });
     if (v.prompt) return frames;
   }
   throw new Error('the battle never came to a prompt');
@@ -120,6 +120,58 @@ describe.skipIf(!ROM)('the pace of a turn (OPENSINNOH_NDS_ROM)', () => {
     // The prize's text ends with a {clear}, which runs on by itself after 100 render calls (50 ticks) and one.
     const prize = whole(f, 'for winning!');
     expect(next(f, prize, (x) => x.fade > 0) - prize - 1).toBe(51 + 60);
+  });
+
+  it('a hit blinks 17 ticks: gone and back three times', () => {
+    const f = turn({ ...SNORLAX, moves: ['TACKLE'] }, { species: 'SHUCKLE' }, { deps: { options: { scene: false, style: 'shift' } } });
+    const at = next(f, whole(f, 'used Tackle!'), (x) => !x.battlers[1]!.visible);
+    expect(f.slice(at, at + 17).map((x) => (x.battlers[1]!.visible ? '#' : '.')).join('')).toBe('...###...###...##');
+    expect(f[at + 16]!.battlers[1]!.hp).toBe(f[at]!.battlers[1]!.hp);
+  });
+
+  it('two beaten trainers speak in turn at one place, 5 px a tick to it and from it', () => {
+    const second = [...romRecords().reg.trainers.values()].find((t) => t.party.length === 1 && !t.double && t.party[0]!.level < 20 && t.party[0]!.species === P('SPECIES_BIDOOF'))!;
+    const b = romBattle([{ species: 'GARCHOMP', moves: ['EARTHQUAKE'], level: 100 }, { species: 'STARAPTOR' }], [{ species: 'PIKACHU', level: 5 }], { setup: { topology: 'trainer-pair', trainers: [P('TRAINER_TEST'), second.id] } });
+    film(b);
+    const f: Frame[] = [];
+    while (!b.done()) f.push(...film(b, SPLASH));
+    const from = whole(f, 'Player beat');
+    // Counted from DS x 216, where the first of two stands as the battle begins.
+    const xs = f.slice(from).filter((x) => x.enemyTrainer).map((x) => 216 + x.enemyTrainer!.dx);
+    const into = [...Array.from({ length: 22 }, (_, i) => 331 - 5 * i), 224];
+    expect(xs.slice(0, 23)).toEqual(into);
+    const leaves = xs.findIndex((x, i) => i > 23 && x !== 224);
+    expect(xs.slice(leaves, leaves + 15)).toEqual(Array.from({ length: 15 }, (_, i) => 229 + 5 * i));
+    expect(xs.slice(leaves + 15, leaves + 38)).toEqual(into);
+    expect(new Set(xs.slice(leaves + 38))).toEqual(new Set([224]));
+    expect(f.slice(from).every((x) => !x.enemyTrainer2)).toBe(true);
+  });
+
+  it("a Frontier trainer's words after its win: 30 ticks and 30 more, a button for each", () => {
+    /** Ticks from the whole line to the fade, with A pressed at these ticks after it. */
+    const stays = (...presses: number[]) => {
+      const { reg } = romRecords();
+      const [known] = [...reg.trainers.values()].filter((t) => reg.trainerSprites.has(t.class));
+      // One whose line has no page of its own to turn (a {clear} runs on by a press too).
+      const lines = reg.textBanks.get(newGameRecord(reg).frontier!.trainerMessages)!.messages;
+      const id = lines.findIndex((l, i) => i % 3 === 1 && /^[^{\f\r]+$/.test(reg.texts.get(l!)?.text ?? '{'));
+      const trainer = { id: (id - 1) / 3, name: 'Vera', class: known!.class, className: known!.className, party: [romMon({ species: 'GARCHOMP', moves: ['EARTHQUAKE'], level: 100 })] };
+      const b = romBattle([SNORLAX], [], { setup: { trainers: [], frontier: { facility: 'tower', party: [romMon({ species: 'PIKACHU', level: 5 })], trainers: [trainer] } } });
+      film(b);
+      let since = 0;
+      const f = film(b, SPLASH, () => {
+        const v = b.view();
+        since = v.enemyTrainer?.dx === 32 && v.message?.done ? since + 1 : 0;
+        return presses.includes(since) ? { held: ['a'], pressed: ['a'], touch: null } : idle(b);
+      });
+      const line = next(f, next(f, 0, (x) => x.enemyTrainer?.dx === 32), (x, before) => !!x.message?.done && !before.message?.done);
+      return next(f, line, (x) => x.fade > 0) - line - 1;
+    };
+    const all = stays();
+    expect(all).toBe(61);
+    expect(stays(5)).toBeGreaterThanOrEqual(30);
+    expect(stays(5)).toBeLessThan(all - 20);
+    expect(stays(5, 9)).toBeLessThan(12);
   });
 
   it('"used one Poké Ball!" and a question are followed at once', () => {

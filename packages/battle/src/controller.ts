@@ -33,8 +33,8 @@
  * (controller/ai-view.ts) and the target cursor (controller/target-screen.ts).
  */
 import { type Battle as SimBattle, PRNG, toID } from '@pkmn/sim';
-import { battlePokerus, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, leadAbility, leadPid, runningNumbers, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, nsOf, Prng, randomIvs, rollWildHeldItem, setMoveSlot, updateFriendship, type Dex, type Id, type Pokemon, type Stats, type StatusCondition } from '@opensinnoh/core';
-import { dexOf, HAND_TICKS, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battle, type BattleChoice, type BattleDeps, type BattleOwner, type BattleTopology, type BattleMoveView, type BattleOutcome, type BattlePrompt, type BattleResult, type BattlerView, type BattleSetup, type BattleView, type CreateBattle, type CryMod, type AppRequest, type AppResult, type BattleAnimation, type InputFrame, type Item, type Move, type PointingHand, type Trainer, pokeBallOf } from '@opensinnoh/contracts';
+import { battlePokerus, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, leadAbility, leadPid, runningNumbers, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, nsOf, Prng, randomIvs, rollWildHeldItem, setMoveSlot, updateFriendship, type BattleCondition, type Dex, type Id, type Pokemon, type Stats, type StatusCondition } from '@opensinnoh/core';
+import { dexOf, HAND_TICKS, isHmMove, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battle, type BattleChoice, type BattleDeps, type BattleOwner, type BattleTopology, type BattleMoveView, type BattleOutcome, type BattlePrompt, type BattleResult, type BattlerView, type BattleSetup, type BattleView, type CreateBattle, type CryMod, type AppRequest, type AppResult, type BattleAnimation, type InputFrame, type Item, type Move, type PointingHand, type Trainer, pokeBallOf } from '@opensinnoh/contracts';
 import { barColor, canEscape, EXP_PIXELS, gaugeFrame, gaugeCells, gaugeTemp, HP_PIXELS, moneyPenalty, prizeMoney } from './formulas.ts';
 import { CAUGHT, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './catch.ts';
 import { BattleText, plainText, type PartyString, type Who } from './messages.ts';
@@ -107,13 +107,18 @@ const FADE_OUT = 12;
 const THROW_SEND_OUT = 28;
 const THROW_SLIDE_FROM = 24;
 const THROW_SLIDE_STEP = 8;
-/** The enemy trainer leaves to the right after its first send-out and slides back for the defeat lines (DS px per tick). */
+/** The enemy trainer leaves to the right after its first send-out (DS px per tick). */
 const TRAINER_SLIDE_STEP = 8;
 const TRAINER_OFF = 128;
 /** subscript_trainer_message's WaitButtonABTime 60: one battle-script step per frame, one frame per tick. */
 const TRAINER_MESSAGE_WAIT = 60;
-/** Where the trainer stops for its line: gBattlerEncounterX[enemy][1] = 224, beside its Pokémon at 192. */
-const TRAINER_MESSAGE_DX = 32;
+/**
+ * An enemy trainer comes back to speak (Task_SlideTrainerIn, _Out): the DS x it comes from, where it stands (whichever of
+ * two it is) and past which it is gone, and its px per tick.
+ */
+const TRAINER_BACK = { from: 336, at: 224, gone: 296, step: 5 };
+/** Where the (first) enemy trainer stands as a battle begins, alone and with a second one: its view's `dx` counts from there. */
+const TRAINER_HOME = { alone: 192, pair: 216 };
 /** Decomp BATTLE_STATUS_FIRST_BATTLE (battle status mask; not a battle type, so the AI never sees it). */
 const BATTLE_TYPE_CATCH_TUTORIAL = 1 << 10;
 /** Decomp FieldBattleDTO_InitFrontierTrainer: AI_FLAG_BASIC | AI_FLAG_EVAL_ATTACK | AI_FLAG_EXPERT. */
@@ -143,6 +148,8 @@ const MAX_BOOST = 6;
 const AI_BOOST_STATS = ['atk', 'def', 'spe', 'spa', 'spd', 'accuracy'] as const;
 /** What a trainer's cure says (decomp subscript_use_status_recovery), by the status's bit in the AI's condition. */
 const FOE_CURE_TEXT = ['PokemonsItemCuredItsParalysis', 'PokemonsItemDefrostedIt', 'PokemonsItemCuredItsBurn', 'PokemonsItemCuredItsPoison', 'PokemonsItemWokeItUp'] as const;
+/** The flutes a battle does not use up. */
+const FLUTES = new Set(['ITEM_BLUE_FLUTE', 'ITEM_RED_FLUTE', 'ITEM_YELLOW_FLUTE']);
 /** BattleParty_Text_* by core `MedicineMessage`. */
 const MEDICINE_TEXT: Record<string, PartyString> = {
   revived: 'ItemRevivedPokemon',
@@ -1020,7 +1027,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       .map((s) => this.item(s.item))
       .filter((rec) => rec.battlePocket & POCKET_BATTLE_ITEMS && !(rec.battlePocket & POCKET_BALLS) && rec.battleUse !== BATTLE_USE_ESCAPE && !this.battleItemWorks(rec))
       .map((rec) => rec.id);
-    return { app: 'bag-select', mode: 'battle', party, active, bag: copyPlain(this.bag), noRoomForBall: this.noRoomForBall(), noEffect, ...(this.twoWild() ? { twoWild: true } : {}), ...(this.setup.kind === 'tutorial' ? { lesson: true as const } : {}) };
+    const conditions = this.playerBattlers().flatMap((b) => {
+      const slot = this.teams[b]!.active;
+      const has = this.conditions(slot);
+      return has.length ? [{ slot, has }] : [];
+    });
+    return { app: 'bag-select', mode: 'battle', party, active, bag: copyPlain(this.bag), noRoomForBall: this.noRoomForBall(), noEffect, ...(this.twoWild() ? { twoWild: true } : {}), ...(this.setup.kind === 'tutorial' ? { lesson: true as const } : {}), ...(conditions.length ? { conditions } : {}) };
   }
 
   appDone(result: AppResult): void {
@@ -1535,15 +1547,37 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     }
   }
 
+  /** The item a battler holds now: its record learns of one knocked off, swapped or stolen only after the battle. */
+  private itemNow(battler: number): Id | null {
+    const team = this.teams[battler]!;
+    const mon = team.party[team.active]!;
+    const sim = this.activeSim(team);
+    if (sim.item !== toID(this.data.item(mon.heldItem))) return sim.item ? this.data.packItem(sim.item) : null;
+    return sim.itemKnockedOff ? null : mon.heldItem;
+  }
+
+  /**
+   * Whether the player's active Pokémon always gets away: by its ability or item in the battle (Battler_Ability,
+   * Battler_HeldItemEffect), so a swapped, copied or knocked-off one counts as it is now.
+   */
+  private surelyEscapes(): 'item' | 'ability' | null {
+    const { mon } = this.player;
+    const sim = this.activeSim(this.teams[this.player.id]!);
+    if (!sim.ignoringItem() && this.dex.holdEffect(this.itemNow(this.player.id)).holdEffect === 'FLEE') return 'item';
+    const ability = sim.ability === toID(this.data.ability(mon.ability)) ? this.actsAs(mon) : sim.ability === 'runaway' ? 'ABILITY_RUN_AWAY' : null;
+    return !sim.ignoringAbility() && ability === 'ABILITY_RUN_AWAY' ? 'ability' : null;
+  }
+
   /** Decomp Battler_CanEscape for the active Pokémon (against battler 1, `battler ^ 1`); counts the attempt. */
   private escapes(): boolean {
-    const lead = this.player;
+    const speed = (side: Side) => this.activeSim(this.teams[side.id]!).storedStats.spe;
+    const sure = this.surelyEscapes();
     const escaped = canEscape({
-      speed: lead.mon.stats.speed,
-      foeSpeed: this.enemy.mon.stats.speed,
+      speed: speed(this.player),
+      foeSpeed: speed(this.enemy),
       attempts: this.runAttempts,
-      smokeBall: this.dex.holdEffect(lead.mon.heldItem).holdEffect === 'FLEE',
-      runAway: this.actsAs(lead.mon) === 'ABILITY_RUN_AWAY',
+      smokeBall: sure === 'item',
+      runAway: sure === 'ability',
       rand16: () => this.rng.next16(),
     });
     this.runAttempts++;
@@ -1553,9 +1587,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   /** The player gets away (decomp subscript_escape). */
   private *runAway(): Tick {
     const { mon, view } = this.player;
+    const sim = this.activeSim(this.teams[this.player.id]!);
+    const sure = this.surelyEscapes();
     this.engineSe(SE.escape, this.player);
-    if (this.actsAs(mon) === 'ABILITY_RUN_AWAY') yield* this.say(this.text.get('PokemonFledUsingItsAbility', [view.name, this.deps.registries.abilities.get(mon.ability!)!.name]));
-    else if (this.dex.holdEffect(mon.heldItem).holdEffect === 'FLEE') yield* this.say(this.text.get('PokemonFledUsingItsItem', [view.name, this.item(mon.heldItem!).name]));
+    if (sure === 'ability') yield* this.say(this.text.get('PokemonFledUsingItsAbility', [view.name, sim.ability === 'runaway' ? this.protocol.abilityName('Run Away') : this.deps.registries.abilities.get(mon.ability!)!.name]));
+    else if (sure === 'item') yield* this.say(this.text.get('PokemonFledUsingItsItem', [view.name, this.item(this.itemNow(this.player.id)!).name]));
     else yield* this.say(this.text.get('GotAwaySafely'));
     this.naturalCure();
     this.outcome = 'fled';
@@ -2111,7 +2147,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (!item) throw new Error(`battle: the trainer AI used item ${itemNumber}, which no pack has`);
     const sim = this.activeSim(this.teams[user.id]!);
     const cure = () => {
-      sim.setStatus('');
+      // With the sleep goes Nightmare (decomp BattleSystem_UseBagItem).
+      sim.clearStatus();
       user.view.status = 'none';
     };
     if (category === ITEM_AI_CATEGORY.FULL_RESTORE) {
@@ -2149,7 +2186,6 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         break;
       case ITEM_AI_CATEGORY.GUARD_SPEC:
         sim.side.addSideCondition('mist', sim);
-        this.logPos = this.sim.log.length;
         yield* this.say(this.text.get('TheFoesTeamBecameShroudedInMist'));
         break;
       default:
@@ -2157,6 +2193,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         // ROM has such a list; the DS runs whatever script number was left over).
         this.deps.log.stub(`battle:trainer-item:${category}`, `trainer item ${item.id}: the AI had no use for it`);
     }
+    // The sim's own lines for these (the end of the confusion, Mist's start) are not told again.
+    this.logPos = this.sim.log.length;
   }
 
   /** Plays the sim log written since the last call, in DS order, then answers the sim's requests for replacements. */
@@ -2542,9 +2580,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private onSwitchIn(battler: number): void {
     aiForgetBattler(this.memory, battler);
     this.commandCursor.delete(battler);
-    const team = this.teams[battler]!;
-    const mon = team.party[team.active]!;
-    if (this.dex.holdEffect(mon.heldItem).holdEffect === 'MONEY_UP') this.prizeMul = 2;
+    if (this.dex.holdEffect(this.itemNow(battler)).holdEffect === 'MONEY_UP') this.prizeMul = 2;
   }
 
   private revealFoe(side: Side): void {
@@ -2575,8 +2611,6 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const alive = this.expAlive.get(this.activeSim(this.teams[defeated.id]!));
     if (!alive) throw new Error('battle: foe faint has no EXP eligibility snapshot');
     this.own.sims.forEach((s, i) => s && this.pullSim(this.own, i));
-    // A frontier battle's enemy party comes back too (the Arcade's SWAP_MONS keeps its Pokémon's held items from it).
-    if (this.frontier) this.foe.sims.forEach((s, i) => s && this.pullSim(this.foe, i));
     const standing = (i: number) => alive.has(i) && !this.fallen.has(this.own.sims[i]!);
     const fought = [...this.participants[defeated.id]!].filter(standing);
     const holders = party.map((_, i) => i).filter((i) => standing(i) && this.dex.holdEffect(party[i]!.heldItem).holdEffect === 'EXP_SHARE');
@@ -2642,7 +2676,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
           else if (learned.result === 'full') yield* this.learnPrompt(i, move);
         }
       }
-      this.pushSim(this.own, i, false);
+      // Without a level nothing of the battler's changes (decomp: ReloadPokemon only at SEQ_GET_EXP_WAIT_LEVEL_UP_EFFECT and a new move).
+      if (levels.length) this.pushSim(this.own, i, false);
     }
   }
 
@@ -2692,6 +2727,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    * should be forgotten?" and the forget screen; a pick: "1, 2, and… … Poof!", "X forgot how to use Z.", "And…",
    * "X learned Y!". NO, or cancelling the forget screen: "Well, then…" and "Should this Pokémon give up on learning
    * this new move?" YES: "X did not learn Y."; NO: it starts over. Each line follows the one before it at once.
+   * The moves are the party Pokémon's own, not what Transform or Mimic lent it (battle_party.c reads the party), and an
+   * HM's stays: "HM moves can't be forgotten now.", then the moves again (CheckSelectedMoveIsHM).
    */
   private *learnPrompt(index: number, move: Move): Tick {
     const mon = this.own.party[index]!;
@@ -2701,7 +2738,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       yield* this.print(this.text.get('ButPokemonCantLearnMoreThanFourMoves2', [name]));
       const forget = yield* this.ask({ kind: 'learn-ask', cursor: 0, ask: 'forget' }, this.text.get('MakeItForgetAnotherMoveYesNo'));
       if (forget.kind === 'answer' && forget.yes) {
-        const pick = yield* this.ask({ kind: 'learn', cursor: 0, move: this.moveView(move, move.pp, move.pp), moves: this.moveViews(mon) }, this.text.get('WhichMoveShouldBeForgotten2'));
+        const which = (cursor: number) => this.ask({ kind: 'learn', cursor, move: this.moveView(move, move.pp, move.pp), moves: mon.moves.map((_, i) => this.partyMoveView(mon, i)) }, this.text.get('WhichMoveShouldBeForgotten2'));
+        let pick = yield* which(0);
+        while (pick.kind === 'forget' && isHmMove(this.deps.registries, mon.moves[pick.slot]!)) {
+          yield* this.alert(this.text.hmMove());
+          pick = yield* which(pick.slot);
+        }
         if (pick.kind === 'forget') {
           const old = this.move(mon.moves[pick.slot]!);
           yield* this.print(this.text.get('BattleOneTwoAndPoof'));
@@ -2724,7 +2766,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   /**
    * The end-of-battle subscripts (decomp subscript_battle_won / subscript_battle_lost): a trainer win shows
    * the trainer again with its defeat line and pays the prize; a loss pays the penalty and blacks out. Two enemy
-   * trainers: "Player beat {Tr1} and {Tr2}!", each slides in for its own defeat line, and the prize is both
+   * trainers: "Player beat {Tr1} and {Tr2}!", each slides in for its own defeat line at the same place, and the prize is both
    * trainers' (decomp BtlCmd_PayPrizeMoney for TAG and TRAINER_WITH_AI_PARTNER).
    */
   private *end(): Tick {
@@ -2739,24 +2781,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       yield* this.say(this.twoTrainers ? this.text.get('PlayerBeatTr1AndTr2', [...this.trainerVars(beaten[0]), ...this.trainerVars(beaten[1])]) : this.text.get('PlayerDefeatedTr', this.trainerVars()), DEFEATED_HOLD);
       let prize = 0;
       for (const [i, trainer] of beaten.entries()) {
-        // The first slides off before the second slides in, each at its own battler's spot (enemyTrainer2).
-        if (i > 0 && this.enemyTrainer) {
-          while (this.enemyTrainer.dx < TRAINER_OFF) {
-            this.enemyTrainer.dx += TRAINER_SLIDE_STEP;
-            yield;
-          }
-        }
-        const trainerClass = this.deps.registries.trainerSprites.has(trainer.class) ? trainer.class : null;
-        this.enemyTrainer = null;
-        if (trainerClass) {
-          const slid = { class: trainerClass, dx: TRAINER_OFF };
-          if (i === 0) this.enemyTrainer = slid;
-          else this.enemyTrainer2 = slid;
-          while (slid.dx > 0) {
-            slid.dx = Math.max(0, slid.dx - TRAINER_SLIDE_STEP);
-            yield;
-          }
-        }
+        if (i > 0) yield* this.trainerLeaves();
+        yield* this.trainerReturns(trainer);
         // A double trainer (3) has two defeat lines, its two members' (decomp TRMSG_DOUBLE_BATTLE_DEFEAT_1, _2).
         const lines = this.topology === 'double' ? ['doubleBattleDefeat1', 'doubleBattleDefeat2'] : ['defeat'];
         for (const key of lines) {
@@ -2826,25 +2852,40 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (won) yield* this.say(this.twoTrainers ? this.text.get('PlayerBeatTr1AndTr2', [...this.trainerVars(beaten[0]), ...this.trainerVars(beaten[1])]) : this.text.get('PlayerDefeatedTr', this.trainerVars()), DEFEATED_HOLD);
     else for (const f of this.foes()) f.view.visible = false;
     for (const [i, trainer] of beaten.entries()) {
-      if (i > 0 && this.enemyTrainer) {
-        while (this.enemyTrainer.dx < TRAINER_OFF) {
-          this.enemyTrainer.dx += TRAINER_SLIDE_STEP;
-          yield;
-        }
+      if (i > 0) yield* this.trainerLeaves();
+      yield* this.trainerReturns(trainer);
+      const last = i + 1 === beaten.length;
+      // A lone trainer's words after its win wait twice, each ended by a button of its own (subscript_battle_lost).
+      const twice = !won && !this.twoTrainers;
+      yield* this.say(this.frontierMessage(trainer, won ? 2 : 1), last && !twice ? LAST_WORDS_HOLD : MESSAGE_HOLD);
+      if (twice) {
+        yield;
+        yield* this.hold(MESSAGE_HOLD);
       }
-      const trainerClass = this.deps.registries.trainerSprites.has(trainer.class) ? trainer.class : null;
-      this.enemyTrainer = null;
-      if (trainerClass) {
-        const slid = { class: trainerClass, dx: TRAINER_OFF };
-        if (i === 0) this.enemyTrainer = slid;
-        else this.enemyTrainer2 = slid;
-        while (slid.dx > 0) {
-          slid.dx = Math.max(0, slid.dx - TRAINER_SLIDE_STEP);
-          yield;
-        }
-      }
-      yield* this.say(this.frontierMessage(trainer, won ? 2 : 1), i + 1 < beaten.length ? MESSAGE_HOLD : LAST_WORDS_HOLD);
     }
+  }
+
+  /** An enemy trainer slides in to speak; nothing without a picture of its class. */
+  private *trainerReturns(trainer: Trainer): Tick {
+    if (!this.deps.registries.trainerSprites.has(trainer.class)) return;
+    const home = this.twoTrainers ? TRAINER_HOME.pair : TRAINER_HOME.alone;
+    const t = (this.enemyTrainer = { class: trainer.class, dx: TRAINER_BACK.from - home });
+    while (t.dx > TRAINER_BACK.at - home) {
+      t.dx = Math.max(TRAINER_BACK.at - home, t.dx - TRAINER_BACK.step);
+      yield;
+    }
+  }
+
+  /** The one that spoke slides out. */
+  private *trainerLeaves(): Tick {
+    const t = this.enemyTrainer;
+    if (!t) return;
+    const home = this.twoTrainers ? TRAINER_HOME.pair : TRAINER_HOME.alone;
+    while (t.dx < TRAINER_BACK.gone - home) {
+      t.dx += TRAINER_BACK.step;
+      yield;
+    }
+    this.enemyTrainer = null;
   }
 
   /** A frontier trainer's line (TEXT_BANK_FRONTIER_TRAINER_MESSAGES 3t + kind: 1 its win, 2 its defeat). */
@@ -2861,6 +2902,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
 
   private *exit(): Tick {
     this.own.sims.forEach((s, i) => s && this.pullSim(this.own, i));
+    // A frontier battle's enemy party comes back too (the Arcade's SWAP_MONS keeps its Pokémon's held items from it).
+    if (this.frontier) this.foe.sims.forEach((s, i) => s && this.pullSim(this.foe, i));
     // The tutorial's party and bag are the counterpart's: the player's come back untouched.
     const [party, bag] = this.setup.kind === 'tutorial' ? [this.deps.party, this.deps.bag] : [this.own.party, this.bag];
     // BattleControllerPlayer_EndFight, on the player's own party.
@@ -2953,22 +2996,9 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     flags.add({ activeBattlerHalfHp: 'half', lastBattler: 'last', lastBattlerHalfHp: 'lastHalf' }[key] ?? key);
     const text = this.deps.registries.texts.get(t.messages[key]!);
     if (!text) throw new Error(`battle: missing trainer text ${t.messages[key]}`);
-    const trainerClass = this.deps.registries.trainerSprites.has(t.class) ? t.class : null;
-    if (trainerClass) {
-      this.enemyTrainer = { class: trainerClass, dx: TRAINER_OFF };
-      while (this.enemyTrainer.dx > TRAINER_MESSAGE_DX) {
-        this.enemyTrainer.dx = Math.max(TRAINER_MESSAGE_DX, this.enemyTrainer.dx - TRAINER_SLIDE_STEP);
-        yield;
-      }
-    }
+    yield* this.trainerReturns(t);
     yield* this.say(this.text.markup(text.text, [this.deps.player.name]), TRAINER_MESSAGE_WAIT);
-    if (this.enemyTrainer) {
-      while (this.enemyTrainer.dx < TRAINER_OFF) {
-        this.enemyTrainer.dx += TRAINER_SLIDE_STEP;
-        yield;
-      }
-      this.enemyTrainer = null;
-    }
+    yield* this.trainerLeaves();
   }
 
   /** The line of a Pokémon that goes back, ahead of its `switchIn`: Pursuit strikes in between. */
@@ -3088,7 +3118,14 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (one && (move === undefined || !Number.isInteger(move) || !mon.moves[move])) throw new Error(`battle: ${rec.name} restores one move's PP: which move of ${this.nameOf(mon)} (item <item> <slot> <move>)?`);
     if (!one && move !== undefined) throw new Error(`battle: ${rec.name} takes no move`);
     if (this.own.sims[target!]) this.pullSim(this.own, target!);
-    if (!medicineEffect(this.dex, mon, rec.partyUse, move)) throw new Error(`battle: ${rec.name} won't have any effect on ${this.nameOf(mon)}`);
+    if (!medicineEffect(this.dex, mon, rec.partyUse, move, this.conditions(target!))) throw new Error(`battle: ${rec.name} won't have any effect on ${this.nameOf(mon)}`);
+  }
+
+  /** The confusion and infatuation of a party slot in battle, which items cure (decomp BattleSystem_UseBagItem). */
+  private conditions(slot: number): BattleCondition[] {
+    if (slot < 0 || !this.inBattle(slot)) return [];
+    const { volatiles } = this.simMon(slot);
+    return (['confusion', 'attract'] as const).filter((c) => volatiles[c]);
   }
 
   /** Two wild Pokémon stand (type 74): the bag refuses balls until one is down (decomp BattleBag_Text_CantUseBallTwoPokemon). */
@@ -3107,14 +3144,14 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     return stage || crit || mist;
   }
 
-  /** The item choice's effect before the foe moves (decomp: items act before moves); one is taken from the bag. */
+  /** The item choice's effect before the foe moves (decomp: items act before moves); one is taken from the bag, but for a flute (decomp battle_party.c UseBagItem). */
   private *useItem(id: Id, target: number | null, move: number | undefined): Tick {
     const rec = this.item(id);
     if (rec.battlePocket & POCKET_BALLS && this.trainer) {
       yield* this.catching.blockedBall(rec);
       return;
     }
-    if (!removeItem(this.bag, id, 1)) throw new Error(`battle: no ${rec.name} in the bag`);
+    if (!FLUTES.has(bare(id)) && !removeItem(this.bag, id, 1)) throw new Error(`battle: no ${rec.name} in the bag`);
     if (rec.battlePocket & POCKET_BALLS) {
       this.ballsThrown++;
       yield* this.catching.throwBall(rec);
@@ -3141,7 +3178,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private *medicine(rec: Item, slot: number, move: number | undefined): Tick {
     const mon = this.party[slot]!;
     if (this.own.sims[slot]) this.pullSim(this.own, slot);
-    const effect = medicineEffect(this.dex, mon, rec.partyUse!, move);
+    const effect = medicineEffect(this.dex, mon, rec.partyUse!, move, this.conditions(slot));
     if (!effect) throw new Error(`battle: ${rec.name} has no effect on ${this.nameOf(mon)}`);
     mon.hp = effect.hp;
     mon.status = effect.status;
@@ -3161,11 +3198,15 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       sim.status = status as never;
       sim.statusState = this.sim.initEffectState({ id: status, target: sim } as never);
     }
+    if (status === '') sim.removeVolatile('nightmare');
+    for (const c of effect.cured) sim.removeVolatile(c);
+    // The sim's own lines for these are not told.
+    this.logPos = this.sim.log.length;
     sim.baseMoveSlots.forEach((m, i) => {
       if (effect.pp[i] !== undefined) m.pp = effect.pp[i]!;
     });
     const shown = this.playerBattlers().map((b) => this.battlers[b]!).find((x) => this.teams[x.id]!.active === slot);
-    if (!shown || !(effect.hp !== shown.view.hp || effect.status !== shown.view.status)) this.engineSe(SE.item, shown);
+    if (!shown || !(effect.hp !== shown.view.hp || effect.status !== shown.view.status || effect.cured.length)) this.engineSe(SE.item, shown);
     else {
       yield* this.usedItem(rec, shown);
       yield* this.animateCommon('restore_hp', shown);
@@ -3533,6 +3574,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     return { move: m.id, name: m.name, type: m.type, category: m.category, power: m.power, pp, maxPp: max };
   }
 
+  /** A move of the party Pokémon's own. */
+  private partyMoveView(mon: Pokemon, slot: number): BattleMoveView {
+    const m = this.move(mon.moves[slot]!);
+    return this.moveView(m, mon.pp[slot]!, maxPp(m.pp, mon.ppUps[slot] ?? 0));
+  }
+
   /** Fight, Bag, Pokémon, Run; the first battle has Fight only (decomp subscreen layouts 5/6). */
   private commandPrompt(): Extract<BattlePrompt, { kind: 'command' }> {
     const all = this.setup.kind !== 'first';
@@ -3557,7 +3604,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private moveViews(mon: Pokemon, user?: Side): BattleMoveView[] {
     const index = this.own.party.indexOf(mon);
     const sim = index >= 0 ? this.own.sims[index] : null;
-    if (!sim) return mon.moves.map((id, i) => this.moveView(this.move(id), mon.pp[i]!, maxPp(this.move(id).pp, mon.ppUps[i] ?? 0)));
+    if (!sim) return mon.moves.map((_, i) => this.partyMoveView(mon, i));
     return sim.moveSlots
       .filter((slot) => slot.id !== PASS_MOVE && slot.id !== ESCAPE_MOVE)
       .map((slot, i) => {
@@ -3582,7 +3629,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     sim.maxhp = sim.baseMaxhp = mon.stats.hp;
   }
 
-  /** Party → sim: level, stats, HP, moves and PP (and at the start, status). */
+  /**
+   * Party → sim: level, stats, HP, moves and PP; at the start of the battle with the status, later after a level-up
+   * (decomp BattleSystem_ReloadPokemon: the stats are its own again even while Transformed; the moves Transform and Mimic
+   * copied stay).
+   */
   private pushSim(team: Team, index: number, start: boolean): void {
     const mon = team.party[index]!;
     const sim = team.sims[index]!;
@@ -3598,9 +3649,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     }
     sim.baseMoveSlots = mon.moves.map((id, i) => {
       const m = this.sim.dex.moves.get(this.data.move(id));
-      return { move: m.name, id: m.id, pp: mon.pp[i]!, maxpp: maxPp(this.move(id).pp, mon.ppUps[i] ?? 0), target: m.target, disabled: false, disabledSource: '', used: false } as never;
+      const pp = { pp: mon.pp[i]!, maxpp: maxPp(this.move(id).pp, mon.ppUps[i] ?? 0) };
+      const known = start ? undefined : sim.baseMoveSlots[i];
+      return known?.id === m.id ? Object.assign(known, pp) : ({ move: m.name, id: m.id, ...pp, target: m.target, disabled: false, disabledSource: '', used: false } as never);
     });
-    if (start || !sim.transformed) sim.moveSlots = sim.baseMoveSlots.slice();
+    if (start || !sim.transformed) sim.moveSlots = sim.baseMoveSlots.map((slot, i) => (!start && sim.moveSlots[i]?.virtual ? sim.moveSlots[i] : slot));
     // Transform's copies take their maximum PP from these, by slot (decomp: BattleMon.ppUps is not copied).
     sim.ppUps = mon.moves.map((_, i) => mon.ppUps[i] ?? 0);
   }

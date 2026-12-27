@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Footing } from '../billboard.ts';
 import { fieldOutputs, translucentId } from '../composite.ts';
+import { patch } from '../patch.ts';
 import type { SceneLamp } from './lamp-light.ts';
 import { nightAt, sunDirection } from './time.ts';
 
@@ -86,12 +87,16 @@ interface Cast {
   dark: { value: number };
   rows: { value: number };
   away: THREE.Vector2;
+  /** It has been drawn: its material has the shadows' program. */
+  drawn: boolean;
 }
 
 /** Characters' shadows in their own shape: the sprite's frame laid on the ground, away from the sun, the moon or the lamps. */
 export class CastShadows {
   private readonly casts = new Map<string, Cast>();
   private readonly group = new THREE.Group();
+  /** The last shadow's material: three.js frees a program with its last material, and the next shadow uses the same one. */
+  private retired: THREE.Material | null = null;
 
   /** Places the shadows in the field's `scene`; `fall` gives each character's, `ground` the height at a place near `y`. */
   update(scene: THREE.Scene, casters: readonly Caster[], fall: (at: THREE.Vector3) => Fall, ground: (x: number, z: number, y: number) => number): void {
@@ -113,6 +118,7 @@ export class CastShadows {
       cast.dark.value = alpha * THREE.MathUtils.mapLinear(Math.min(1.2, cast.away.length()), 0, 1.2, 0.45, 1);
       cast.mesh.visible = c.visible && alpha > FAINT;
       if (!cast.mesh.visible) continue;
+      cast.drawn = true;
       c.round.visible = false;
       cast.rows.value = c.size;
       lay(cast.mesh.geometry.attributes.position as THREE.BufferAttribute, c, cast.away, ground);
@@ -133,25 +139,30 @@ export class CastShadows {
     material.onBeforeCompile = (s) => {
       s.uniforms.uDark = dark;
       s.uniforms.uRows = rows;
-      s.vertexShader = s.vertexShader.replace('void main() {', 'varying float vUp;\nvoid main() {\n  vUp = uv.y;');
-      s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uDark, uRows;\nvarying float vUp;\nvoid main() {').replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n  diffuseColor.a = uDark * mix(1.0, 0.45, floor(vUp * uRows) / uRows);');
+      s.vertexShader = patch(s.vertexShader, 'void main() {', 'varying float vUp;\nvoid main() {\n  vUp = uv.y;');
+      s.fragmentShader = patch(patch(s.fragmentShader, 'void main() {', 'uniform float uDark, uRows;\nvarying float vUp;\nvoid main() {'), '#include <alphatest_fragment>', '#include <alphatest_fragment>\n  diffuseColor.a = uDark * mix(1.0, 0.45, floor(vUp * uRows) / uRows);');
     };
     material.customProgramCacheKey = () => 'cast-shadow';
     const mesh = new THREE.Mesh(geometry, translucentId(fieldOutputs(material, { polygonId: POLYGON_ID, fog: true }), POLYGON_ID));
     mesh.frustumCulled = false;
     this.group.add(mesh);
-    return { mesh, dark, rows, away: away.clone() };
+    return { mesh, dark, rows, away: away.clone(), drawn: false };
   }
 
   private drop(key: string, cast: Cast): void {
     this.group.remove(cast.mesh);
     cast.mesh.geometry.dispose();
-    cast.mesh.material.dispose();
+    if (cast.drawn) {
+      this.retired?.dispose();
+      this.retired = cast.mesh.material;
+    } else cast.mesh.material.dispose();
     this.casts.delete(key);
   }
 
   dispose(): void {
     for (const [key, cast] of this.casts) this.drop(key, cast);
+    this.retired?.dispose();
+    this.retired = null;
     this.group.removeFromParent();
   }
 }

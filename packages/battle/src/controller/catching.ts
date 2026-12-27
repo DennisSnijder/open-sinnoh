@@ -243,17 +243,26 @@ export class Catching {
     yield* this.say(this.text.get('DontBeAThief'));
   }
 
+  /** The species a Pokémon stands as: a transformed one is what it copied (BtlCmd_Transform copies the battler's species and types). */
+  private standsAs(foe: Pokemon, sim: SimMon): Pokemon {
+    if (!sim.transformed) return foe;
+    for (const t of this.host.teams) for (const [i, s] of t.sims.entries()) if (s && !s.transformed && s.species.id === sim.species.id) return t.party[i]!;
+    return foe;
+  }
+
   /** The catch inputs at the moment the ball opens (decomp BattleScript_CalcCatchShakes; rolls are the battle's u16 draws). */
   catchShakes(rec: Item): number {
     const team = this.host.teams[this.side!.id]!;
     const foe = this.side!.mon;
-    const stats = this.host.dex.form(foe.species, foe.form);
+    const seen = this.standsAs(foe, team.sims[0]!);
+    const stats = this.host.dex.form(seen.species, seen.form);
     const ballMod = ballModifier(bare(rec.id), {
-      types: stats.types.map(bare),
+      // Battler_MonType: Color Change and the like count.
+      types: team.sims[0]!.types.map((t) => `TYPE_${t.toUpperCase()}`),
       level: foe.level,
       terrain: this.host.setup.terrain && bare(this.host.setup.terrain),
       time: this.host.setup.time,
-      caughtBefore: this.host.deps.caught.includes(foe.species),
+      caughtBefore: this.host.deps.caught.includes(seen.species),
       turns: this.host.turns - 1,
     });
     // Decomp: a Safari Ball scales the catch rate by the catch stage (sSafariCatchRate).
@@ -261,7 +270,7 @@ export class Catching {
     const own = this.host.teams[0]!;
     const thrower = own.party[own.active]!;
     const rate = apricornCatchRate(bare(rec.id), catchRate, {
-      target: { species: bare(foe.species), gender: monGender(this.host.dex, foe), level: foe.level, speed: stats.baseStats.speed, weight: Math.round(team.sims[0]!.getWeight() * 10) },
+      target: { species: bare(seen.species), gender: monGender(this.host.dex, foe), level: foe.level, speed: stats.baseStats.speed, weight: Math.round(team.sims[0]!.getWeight() * 10) },
       own: { species: bare(thrower.species), gender: monGender(this.host.dex, thrower), level: thrower.level },
       fishing: this.host.setup.fishing === true,
     });

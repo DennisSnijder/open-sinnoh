@@ -196,9 +196,7 @@ function actionRows(d: DrawContext, menu: AppMenu): HTMLElement[] {
 /** The action window: `rows` under their line, on the stage in the plate's place (a phone's: a bottom sheet, `promptSheet`). */
 export function promptWindow(rows: HTMLElement[], prompt: string | null): HTMLElement {
   const list = scrolls(h('div', 'os-list mm-actions', ...rows));
-  const win = h('div', 'os-win mm-win mm-prompt', prompt ? promptLine(prompt) : null, list);
-  win.setAttribute('role', 'menu');
-  return win;
+  return h('div', 'os-win mm-win mm-prompt', prompt ? promptLine(prompt) : null, list);
 }
 
 /** The game's action window (USE, GIVE, …), on the stage or as a sheet. */
@@ -212,7 +210,6 @@ export function promptSheet(d: DrawContext, rows: HTMLElement[], prompt: string 
   const scrim = h('div', 'os-sheet-scrim');
   scrim.addEventListener('click', () => d.tap('back'));
   const sheet = h('div', 'os-sheet mm-sheet mm-prompt', prompt ? promptLine(prompt) : null, scrolls(h('div', 'os-list mm-actions', ...rows)));
-  sheet.setAttribute('role', 'menu');
   return [scrim, sheet];
 }
 

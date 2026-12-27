@@ -9,7 +9,7 @@
  * holds that runs is its Pokétch apps' `.js` modules (`poketchApps` records' `code`), and only in the mod sandbox
  * (packages/sandbox). Other code files are left out; the rest are stored as asset files and only read as data.
  */
-import { unzipSync } from 'fflate';
+import { Inflate } from 'fflate';
 import { PackError, readPackFolder, satisfies, unmetAddons, type AddonNeed, type PackData, type PackManifest } from '@opensinnoh/core';
 import { brokenPicture, checkReferences, inspectModFiles, loadGamePacks, MOD_LIMITS, modPackProblems, plainText, recordRefs, type GamePacks, type ModPicture, type ModProblem } from '@opensinnoh/game';
 import { REGISTRIES } from '@opensinnoh/contracts';
@@ -85,57 +85,88 @@ function rooted(entries: Iterable<[string, Uint8Array]>): Map<string, Uint8Array
   return new Map([...files].map(([p, d]) => [p.slice(top!.length + 1), d]));
 }
 
-/**
- * A .zip's files. The sizes its directory declares are summed and the entries counted before anything is inflated, so
- * a small file that unpacks to gigabytes (a zip bomb) is refused first; fflate inflates each entry into a buffer of its
- * declared size, so an entry cannot unpack to more than it declares.
- */
-export function zipFiles(zip: Uint8Array): Map<string, Uint8Array> {
-  if (zip.byteLength > MAX_MOD_MB * 1024 * 1024) refuse(S.mods.tooLarge(MAX_MOD_MB));
-  let entries: Record<string, Uint8Array>;
-  let declared = 0;
-  let count = 0;
-  const sums = zipChecksums(zip);
-  try {
-    entries = unzipSync(zip, {
-      filter: (file) => {
-        if (++count > MAX_MOD_FILES) refuse(S.mods.tooManyFiles(MAX_MOD_FILES));
-        declared += file.originalSize;
-        if (declared > MAX_MOD_MB * 1024 * 1024) refuse(S.mods.tooLarge(MAX_MOD_MB));
-        return true;
-      },
-    });
-  } catch (e) {
-    if (e instanceof ModRefused) throw e;
-    return refuse(S.mods.notZip);
-  }
-  for (const [name, bytes] of Object.entries(entries)) {
-    const sum = sums.get(name);
-    if (sum !== undefined && sum !== crc32(bytes)) refuse(S.modFiles.damaged(name));
-  }
-  return rooted(Object.entries(entries));
+/** An entry of a .zip as its directory (APPNOTE 4.3.12) declares it: `at` its own header, `size` its bytes in the .zip, `unpacked` those of the file. */
+interface ZipEntry {
+  name: string;
+  method: number;
+  crc: number;
+  size: number;
+  unpacked: number;
+  at: number;
 }
 
 /**
- * The CRC-32 each entry of a .zip declares, by name: fflate does not check them, so a damaged download would install.
- * Read from the central directory (APPNOTE 4.3.12); empty for a ZIP64 archive (4 GB or 65,535 files, over the limits)
- * and for a file that is no .zip, which fflate refuses.
+ * A .zip's files. Its directory is checked before anything is unpacked, so that a small file cannot freeze the page (a zip
+ * bomb): the files are counted and their declared sizes summed, and no two may share bytes of the .zip. What an entry holds
+ * beyond its declared size is not unpacked either (`unpack`).
  */
-function zipChecksums(zip: Uint8Array): Map<string, number> {
+export function zipFiles(zip: Uint8Array): Map<string, Uint8Array> {
+  if (zip.byteLength > MAX_MOD_MB * 1024 * 1024) refuse(S.mods.tooLarge(MAX_MOD_MB));
   const v = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
-  const sums = new Map<string, number>();
+  const entries = zipEntries(zip, v);
+  if (entries.length > MAX_MOD_FILES) refuse(S.mods.tooManyFiles(MAX_MOD_FILES));
+  if (entries.reduce((n, e) => n + e.unpacked, 0) > MAX_MOD_MB * 1024 * 1024) refuse(S.mods.tooLarge(MAX_MOD_MB));
+  let end = 0;
+  const packed = new Map<ZipEntry, Uint8Array>();
+  for (const e of [...entries].sort((a, b) => a.at - b.at)) {
+    if (e.at < end || e.at + 30 > zip.byteLength || v.getUint32(e.at, true) !== 0x04034b50) refuse(S.modFiles.damaged(e.name));
+    const from = e.at + 30 + v.getUint16(e.at + 26, true) + v.getUint16(e.at + 28, true);
+    end = from + e.size;
+    if (end > zip.byteLength) refuse(S.modFiles.damaged(e.name));
+    packed.set(e, zip.subarray(from, end));
+  }
+  return rooted(
+    entries.map((e): [string, Uint8Array] => {
+      const bytes = unpack(e, packed.get(e)!);
+      return bytes && crc32(bytes) === e.crc ? [e.name, bytes] : refuse(S.modFiles.damaged(e.name));
+    }),
+  );
+}
+
+/** The entries a .zip's directory lists; a file without one is refused, as is a ZIP64 archive, for over 4 GB or 65,535 files. */
+function zipEntries(zip: Uint8Array, v: DataView): ZipEntry[] {
   let end = zip.byteLength - 22;
   while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
-  if (end < 0) return sums;
+  if (end < 0) return refuse(S.mods.notZip);
   const utf8 = new TextDecoder();
   const latin1 = (b: Uint8Array) => Array.from(b, (c) => String.fromCharCode(c)).join('');
-  for (let at = v.getUint32(end + 16, true); at + 46 <= end && v.getUint32(at, true) === 0x02014b50; ) {
+  const entries: ZipEntry[] = [];
+  let at = v.getUint32(end + 16, true);
+  for (let n = v.getUint16(end + 10, true); n > 0; n--) {
+    if (at + 46 > end || v.getUint32(at, true) !== 0x02014b50) return refuse(S.mods.notZip);
     const name = zip.subarray(at + 46, at + 46 + v.getUint16(at + 28, true));
-    // Flag bit 11: the name is UTF-8 (else fflate reads it byte by byte).
-    sums.set(v.getUint16(at + 8, true) & 0x800 ? utf8.decode(name) : latin1(name), v.getUint32(at + 16, true));
+    entries.push({
+      name: v.getUint16(at + 8, true) & 0x800 ? utf8.decode(name) : latin1(name), // flag bit 11: UTF-8
+      method: v.getUint16(at + 10, true),
+      crc: v.getUint32(at + 16, true),
+      size: v.getUint32(at + 20, true),
+      unpacked: v.getUint32(at + 24, true),
+      at: v.getUint32(at + 42, true),
+    });
     at += 46 + name.length + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
   }
-  return sums;
+  return entries;
+}
+
+/** Bytes given to the inflater at a time: they unpack to at most 1032 times as many, so it stops soon after the declared size. */
+const INFLATE_STEP = 16 * 1024;
+
+/** An entry's file, or null when it is not as long as declared or cannot be read. */
+function unpack({ method, unpacked }: ZipEntry, packed: Uint8Array): Uint8Array | null {
+  if (method === 0) return packed.length === unpacked ? packed.slice() : null;
+  if (method !== 8) return null;
+  const out = new Uint8Array(unpacked);
+  let length = 0;
+  const inflate = new Inflate((part) => {
+    if (length + part.length <= unpacked) out.set(part, length);
+    length += part.length;
+  });
+  try {
+    for (let i = 0; i < packed.length && length <= unpacked; i += INFLATE_STEP) inflate.push(packed.subarray(i, i + INFLATE_STEP), i + INFLATE_STEP >= packed.length);
+  } catch {
+    return null;
+  }
+  return length === unpacked ? out : null;
 }
 
 const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, n) => {

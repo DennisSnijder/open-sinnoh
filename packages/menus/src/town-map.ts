@@ -55,7 +55,9 @@ const DIRS: readonly Button[] = ['up', 'down', 'left', 'right'];
 export function startCell(registries: Pick<Registries, 'zones' | 'matrices'>, state: GameState, map: TownMap): [number, number] {
   const zone = registries.zones.get(state.player.zone)!;
   const main = registries.matrices.get(map.matrix)!;
-  const at = zone.matrix === main.id ? { x: state.player.x, z: state.player.z } : (state.escapeLocation ?? { x: 0, z: 0 });
+  // Inside, where the player went in, when that is on this map (not Johto's or a mod's own).
+  const exit = state.escapeLocation;
+  const at = zone.matrix === main.id ? state.player : exit && registries.zones.get(exit.zone)!.matrix === main.id ? exit : { x: 0, z: 0 };
   if (at.x === 0 && at.z === 0) return [3, 27];
   return [Math.trunc(at.x / CELL_TILES), Math.trunc(at.z / CELL_TILES)];
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Id } from './ids.ts';
-import { bySharedSource, bySource, hasNumber, numberIndex, ownNumber, runningNumbers, sharedNumberIndex, type Numbered } from './numbers.ts';
+import { bySharedSource, bySource, hasNumber, numberIndex, ownNumber, runningNumbers, scriptNumber, sharedNumberIndex, unnumberedRecord, type Numbered } from './numbers.ts';
 
 const records = (...rs: Numbered[]) => new Map(rs.map((r) => [r.id, r]));
 const r = (id: string, sourceIndex?: number, archive?: string): Numbered => ({ id: id as Id, ...(sourceIndex === undefined ? {} : { sourceIndex }), ...(archive ? { archive } : {}) });
@@ -38,6 +38,14 @@ describe('records by number (johto-expansion.md decision 2)', () => {
     expect([...items.keys()].map((id) => numbers.of(id))).toEqual([496, 4, 495, 497]);
     expect(numbers.records.get(497)?.id).toBe('two:ITEM_TOKEN');
     expect(items.get('two:ITEM_TOKEN' as Id)).toEqual({ id: 'two:ITEM_TOKEN' });
+  });
+
+  it("a script's number for a mod's record finds it again, in a registry the games number apart too", () => {
+    const flags = records(r('platinum:FLAG_A', 7), r('hgss:FLAG_B', 7), r('one:FLAG_OWN'));
+    expect(['platinum:FLAG_A', 'hgss:FLAG_B', 'one:FLAG_OWN'].map((id) => scriptNumber(flags, id as Id))).toEqual([7, 7, 8]);
+    expect(unnumberedRecord(flags, 8)?.id).toBe('one:FLAG_OWN');
+    expect(unnumberedRecord(flags, 7)).toBeUndefined();
+    expect(() => scriptNumber(flags, 'two:FLAG_GONE' as Id)).toThrow('two:FLAG_GONE has no number');
   });
 
   it("a record's own number counts against a game's constant only in that game", () => {

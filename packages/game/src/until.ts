@@ -4,7 +4,7 @@
  * browser replay pays one round trip per line, not per tick.
  */
 import { jsonEqual, RADAR_BATTERY_STEPS, readStatePath, type Button, type Id, type UntilCondition } from '@opensinnoh/core';
-import type { AppView, BattleChoice, BattleLogEntry, BattleView, EvolutionMode, GameState, MapPopupView, Registries, ScriptView, WildBattleMode } from '@opensinnoh/contracts';
+import { isHmMove, type AppView, type BattleChoice, type BattleLogEntry, type BattleView, type EvolutionMode, type GameState, type MapPopupView, type Registries, type ScriptView, type WildBattleMode } from '@opensinnoh/contracts';
 
 /** What the loops read and drive: the live game (no snapshot clones per tick). */
 export interface UntilTarget {
@@ -270,11 +270,10 @@ export function autoChoice(view: BattleView | null, reg: Registries, refused: Re
   // SHIFT style's "Will you switch?": no (the policy keeps its Pokémon in).
   if (p.kind === 'shift') return { kind: 'keep' };
   if (p.kind === 'learn') {
-    let weakest = 0;
-    p.moves.forEach((m, i) => {
-      if (m.power < p.moves[weakest]!.power) weakest = i;
-    });
-    return p.move.power > p.moves[weakest]!.power ? { kind: 'forget', slot: weakest } : { kind: 'keep' };
+    // An HM's move is never forgotten.
+    const slots = p.moves.flatMap((m, i) => (isHmMove(reg, m.move) ? [] : [i]));
+    const weakest = slots.reduce<number | null>((w, i) => (w === null || p.moves[i]!.power < p.moves[w]!.power ? i : w), null);
+    return weakest !== null && p.move.power > p.moves[weakest]!.power ? { kind: 'forget', slot: weakest } : { kind: 'keep' };
   }
   // The doubles target screen: the battler the cursor is on (a group goes as one).
   if (p.kind === 'target') return p.move.aim?.group ? { kind: 'move', slot: p.slot } : { kind: 'move', slot: p.slot, target: p.cursor };

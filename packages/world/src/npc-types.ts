@@ -64,6 +64,9 @@ export const disguised = (a: Pick<Actor, 'movementType' | 'lift'>): boolean => D
 const VS_SEEKER_SPIN_TICKS = 24;
 const VS_SEEKER_SPIN: Record<'cw' | 'ccw', Facing[]> = { cw: [N, E, S, W], ccw: [N, W, S, E] };
 
+/** Types that walk a route (`TypeState.loop`). */
+export const isWalkLoop = (movementType: number): boolean => movementType in WALK_LOOPS;
+
 /** Types handled here that keep a TypeState (origin and stream). */
 export function hasNpcTypeState(movementType: number): boolean {
   return movementType in WALK_LOOPS || movementType === MOVEMENT_TYPE_VS_SEEKER_SPIN || movementType === MOVEMENT_TYPE_FOLLOW_PARTNER_TRAINER;
@@ -107,18 +110,20 @@ function face(a: Actor, dir: Facing): void {
 /**
  * sub_02064EEC / sub_020651A4: walk the route's leg `loop` until the next step leaves the movement range
  * (then the next leg), leg 2 until back on the origin's x (or z), leg 3 until back at the origin. A blocked
- * step walks on the spot. Leg and range are relative to the origin (the event's tile).
+ * step walks on the spot. Leg and range are relative to the origin (the event's tile). Some lists never come home in a
+ * wide range (no Platinum object has one of them): the DS reads past the list there, here the route starts over.
  */
 function walkLoop(a: Actor, route: Facing[], axis: 'x' | 'z', host: NpcTypeHost): void {
   const t = a.type!;
   if (a.movementType >= 37 && a.trainerType === WALK_LOOP_SIGHT_TRAINER_TYPE) host.log('movement-type:walk-loop-sight', 'trainer type 0xA sight step of types 37–44 is not implemented');
+  // A save from before the leg was kept: still going out along the range's edge, or on the way back.
+  if (t.loop === null) t.loop = a.x === t.originX && a.z === t.originZ ? 0 : host.collision(a, route[0]!) & 1 ? 1 : 2;
   if (t.loop === 2 && (axis === 'x' ? a.x === t.originX : a.z === t.originZ)) t.loop++;
   if (t.loop === 3 && a.x === t.originX && a.z === t.originZ) t.loop = 0;
   let dir = route[t.loop]!;
   let hit = host.collision(a, dir);
   if (hit & 1) {
-    t.loop++;
-    if (t.loop > 3) throw new Error(`world: object ${a.localId} walk loop ${a.movementType} left its range on the last leg`);
+    t.loop = (t.loop + 1) % 4;
     dir = route[t.loop]!;
     hit = host.collision(a, dir);
   }

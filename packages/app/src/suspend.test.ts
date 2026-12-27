@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SaveEnvelope } from '@opensinnoh/contracts';
 import type { Game } from '@opensinnoh/game';
-import { SUSPEND_SLOT } from './saved-game.ts';
-import { createSuspend, otherAdventure } from './suspend.ts';
+import { otherAdventure, SUSPEND_SLOT } from './saved-game.ts';
+import { createSuspend } from './suspend.ts';
 
 /** A game whose state is its tick, saveable when `idle`; `walking`, only between two of its steps. */
 function fake(slots = new Map<string, string>(), from = 0) {
@@ -27,7 +27,7 @@ function fake(slots = new Map<string, string>(), from = 0) {
     }
   };
   const stored = () => (slots.has(SUSPEND_SLOT) ? (JSON.parse(slots.get(SUSPEND_SLOT)!) as { state: { tick: number } }).state.tick : null);
-  return { g, suspend, tick, stored, slots, off: () => (on = false) };
+  return { g, suspend, tick, stored, slots, store, off: () => (on = false) };
 }
 const save = (tick: number) => JSON.stringify({ state: { tick } });
 const f500 = (slots: Map<string, string>) => (JSON.parse(slots.get(SUSPEND_SLOT)!) as SaveEnvelope).state.tick;
@@ -249,6 +249,30 @@ describe('the suspend point (OpenSinnoh)', () => {
     }
   });
 
+  it('a full disk at the start: the game opens, CONTINUE takes the place from localStorage, and it stays until this run writes one', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const f = fake();
+    f.tick(100);
+    f.suspend.leave();
+    const next = fake(f.slots, 100);
+    const put = next.store.put;
+    next.store.put = () => Promise.reject(new Error('full'));
+    await next.suspend.arrive();
+    expect(next.stored()).toBeNull();
+    const json = (await next.suspend.pick(save(40)))!;
+    expect(JSON.parse(json)).toMatchObject({ state: { tick: 100 } });
+    await next.suspend.loaded(JSON.parse(json) as SaveEnvelope, true);
+    // The tab is killed before it wrote: the next start still has it.
+    const again = fake(f.slots, 100);
+    expect(await again.suspend.pick(save(40))).toBe(json);
+    await again.suspend.loaded(JSON.parse(json) as SaveEnvelope, true);
+    next.store.put = put;
+    next.tick(1900);
+    await vi.waitFor(() => expect(next.stored()).toBe(1901));
+    f.slots.delete(SUSPEND_SLOT);
+    expect(await next.suspend.pick(save(40))).toBe(save(40));
+  });
+
   it('a page that goes away with the point off, or after a crash, leaves nothing', async () => {
     const f = fake();
     f.tick(100);
@@ -277,13 +301,20 @@ describe('the suspend point (OpenSinnoh)', () => {
     expect(await pick(env(18_000, 2, '2026-12-19T10:00:00.000Z', 22), old)).toBe(old);
     // No time to go by: the point (the save stays in its slot).
     expect(await pick(env(18_000, 2), old)).toBe(env(18_000, 2));
-    // One adventure: play ticks decide, whatever the clock said, and a save from before trainer IDs is the same one.
+    // It takes the slot's next point with it, so it is kept.
+    expect(f.slots.get('aside')).toBe(env(18_000, 2, '2026-12-19T10:00:00.000Z', 22));
+    // One adventure: more play, or play from after the save (an older file imported in play, and played on) is where the
+    // player is. A save from before trainer IDs is the same adventure's.
     const earlier = env(500_000, 1, '2026-12-24T10:00:00.000Z', 11);
-    expect(await pick(earlier, old)).toBe(old);
+    expect(await pick(earlier, old)).toBe(earlier);
+    f.slots.delete('aside');
+    expect(await pick(env(500_000, 1, '2026-12-19T10:00:00.000Z', 11), old)).toBe(old);
+    expect(f.slots.has('aside')).toBe(false);
     const longer = env(600_000, 1, '2026-12-01T10:00:00.000Z', 11);
     expect(await pick(longer, env(540_000, 1, '2026-12-20T10:00:00.000Z'))).toBe(longer);
-    // An unreadable one loses.
+    // An unreadable one loses, and is kept.
     expect(await pick('{', old)).toBe(old);
+    expect(f.slots.get('aside')).toBe('{');
     expect(await pick(fresh, '{')).toBe(fresh);
     expect(otherAdventure(fresh, old)).toBe(true);
     expect(otherAdventure(longer, old)).toBe(false);

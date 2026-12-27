@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CLOCK, readPackFolder, REPEAT_DELAY, type Button, type Id } from '@opensinnoh/core';
-import { DEFAULT_DEVICE_OPTIONS, SAVING_TICKS, setupPokemon, type AppHost, type AppModel, type BagView, type GameState, type MartView, type SaveView, type StartMenuView } from '@opensinnoh/contracts';
+import { DEFAULT_DEVICE_OPTIONS, SAVING_TICKS, setupPokemon, type AppHost, type AppModel, type BagView, type GameState, type MartView, type SaveView, type SaveWrite, type StartMenuView } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
 import { buy, martStock, maxBuy, maxSell, sell, sellPrice } from '@opensinnoh/services';
 import { createApp } from '../../../tests/fixtures/settled.ts';
@@ -224,6 +224,64 @@ describe('start menu app', () => {
     expect((app.view() as SaveView).message.dial).toBeUndefined();
     expect(pose).toEqual([true, false]);
     expect(press(app, 'a')).toEqual({ app: 'start-menu' });
+  });
+
+  it('SAVE says "saved" only once the save is written, however long that takes', () => {
+    const s = fresh();
+    const write: SaveWrite = { state: 'writing' };
+    const pose: boolean[] = [];
+    const app = createApp({ app: 'start-menu' }, { registries, state: s, log: { stub: () => {} }, host: { ...host(), save: () => write, savePose: (on) => void pose.push(on) } });
+    tap(app, 'entry:2');
+    press(app, 'a');
+    for (let i = 0; i < 10; i++) saved(app);
+    expect(press(app, 'a')).toBeNull();
+    expect(app.view()).toMatchObject({ phase: 'saving', message: { dial: true } });
+    expect(pose).toEqual([true]);
+    write.state = 'written';
+    app.step({ held: [], pressed: [], touch: null });
+    expect(app.view()).toMatchObject({ phase: 'done' });
+    expect(pose).toEqual([true, false]);
+  });
+
+  it('EXIT with a save that is not written says why there, and tries again or goes back to the game: it never quits', () => {
+    const s = fresh();
+    const writes: SaveWrite[] = [];
+    const pose: boolean[] = [];
+    const save = () => (writes.push({ state: 'writing' }), writes.at(-1)!);
+    const app = createApp({ app: 'start-menu' }, { registries, state: s, log: { stub: () => {} }, host: { ...host(), save, savePose: (on) => void pose.push(on) } });
+    const fail = () => {
+      Object.assign(writes.at(-1)!, { state: 'failed', failure: { error: 'The device is full.', again: 'Try again', back: 'Back to the game' } });
+      saved(app);
+    };
+    const exit = () => {
+      tap(app, 'entry:4');
+      press(app, 'a');
+      press(app, 'a');
+    };
+    exit();
+    fail();
+    expect(app.view()).toMatchObject({ app: 'save', phase: 'error', retry: true, message: { text: 'The device is full.' }, yes: 'Try again', no: 'Back to the game', cursor: 0 });
+    expect(pose).toEqual([true, false]);
+    // Try again: a new write. Written, "saved" shows, and A quits.
+    press(app, 'a');
+    expect(app.view()).toMatchObject({ phase: 'saving' });
+    expect((app.view() as SaveView).retry).toBeUndefined();
+    expect(writes).toHaveLength(2);
+    writes[1]!.state = 'written';
+    saved(app);
+    expect(press(app, 'a')).toEqual({ app: 'start-menu', quit: true });
+  });
+
+  it('a save that was not written: B, the second answer and its tap go back to the game', () => {
+    for (const back of [(app: AppModel) => press(app, 'b'), (app: AppModel) => press(app, 'down', 'a'), (app: AppModel) => tap(app, 'no')]) {
+      const failure = { error: 'The device is full.', again: 'Try again', back: 'Back to the game' };
+      const app = createApp({ app: 'start-menu' }, { registries, state: fresh(), log: { stub: () => {} }, host: { ...host(), save: () => ({ state: 'failed', failure }) } });
+      tap(app, 'entry:4');
+      press(app, 'a', 'a');
+      saved(app);
+      expect(app.view()).toMatchObject({ phase: 'error', cursor: 0 });
+      expect(back(app)).toEqual({ app: 'start-menu' });
+    }
   });
 
   it('EXIT in a Safari Game goes to the title with no save question: SAVE is hidden there', () => {

@@ -6,7 +6,8 @@
  * - `describeStory`: every checkpoint replay once per seed, from the save at the end of the one before it (its chain
  *   anchor), with its own asserts, a save round trip, its tag partner and its exact stub allowlist. Its end must be
  *   the next replay's start: the same save as the stored anchor when this engine made that one (determinism, across
- *   processes), and the new anchor when an older engine did (checkpoints-anchors.ts says what that proves).
+ *   processes). An end that moved with an older engine's anchor becomes the new one and fails: run the tests again
+ *   (checkpoints-anchors.ts says why).
  * - `describeBranches`: the branch replays, the same way.
  *
  * The soak (story-*.soak.test.ts, `pnpm test:soak`; docs/testing.md says when):
@@ -204,7 +205,7 @@ async function expectPlays(file: string, seed: number): Promise<Played> {
   return played;
 }
 
-/** `file`'s end is the start of the replay after it: this engine's anchor must be the same save, an older engine's is replaced. */
+/** `file`'s end is the start of the replay after it: it must be the stored anchor. One that an older engine made is replaced, and the run fails. */
 function linkEnd(file: string, seed: number, { start, end }: Played): void {
   const stored = storedAnchor(file, seed);
   if (stored?.save === end) {
@@ -214,7 +215,7 @@ function linkEnd(file: string, seed: number, { start, end }: Played): void {
   if (stored?.engine === engineKey() && stored.start === (start === null ? null : saveHash(start)))
     expect((JSON.parse(end) as { state: GameState }).state, `${file} seed ${seed}: the same engine from the same start ended in another state (not deterministic)`).toEqual((JSON.parse(stored.save) as { state: GameState }).state);
   storeAnchor(file, seed, start, end);
-  if (stored) console.log(`${file} seed ${seed}: its end moved; the replay after it starts there from the next run (pnpm test:soak plays the whole chain)`);
+  if (stored) throw new Error(`${file} seed ${seed}: passed, but its end moved, so the replay after it has not been played from there yet. Its new end is stored: run the story tests again (pnpm test:soak plays the whole chain at once).`);
 }
 
 /** Checkpoint replays (`STORY`) on `seed`, each once from its anchor. */

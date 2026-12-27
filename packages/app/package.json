@@ -21,6 +21,7 @@
     "@opensinnoh/vm": "workspace:*",
     "@opensinnoh/world": "workspace:*",
     "@sentry/browser": "10.76.0",
-    "fflate": "^0.8.2"
+    "fflate": "^0.8.2",
+    "three": "0.186.1"
   }
 }

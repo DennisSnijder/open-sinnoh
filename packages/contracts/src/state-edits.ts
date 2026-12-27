@@ -53,6 +53,23 @@ export function blackOutZone(registries: Registries, state: Pick<GameState, 'bla
   return zone as Zone & { blackOut: NonNullable<Zone['blackOut']> };
 }
 
+/**
+ * Decomp HM check (Item_IsHMMove / IsHM): an HM item is not used up and its move cannot be forgotten. A pack's own
+ * HM is a move-teaching item that cannot be tossed, as the ROM's HMs (and only they) are.
+ */
+export function isHmItem(registries: Registries, id: Id): boolean {
+  if (/(^|:)ITEM_HM\d+$/.test(id)) return true;
+  const rec = registries.items.get(id);
+  if (!rec) throw new Error(`unknown item ${id}`);
+  return rec.tm !== undefined && rec.preventToss;
+}
+
+/** Whether a move is taught by an HM (decomp Item_IsHMMove: HMs' moves are never forgotten). */
+export function isHmMove(registries: Registries, move: Id): boolean {
+  for (const rec of registries.items.values()) if (rec.tm === move && isHmItem(registries, rec.id)) return true;
+  return false;
+}
+
 /** The base's Poké Ball item (`NewGame.pokeBall`); a base without one (no items yet) fails here, where a ball is needed. */
 export function pokeBallOf(registries: Registries): Id {
   const record = newGameRecord(registries);

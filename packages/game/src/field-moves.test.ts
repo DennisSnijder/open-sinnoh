@@ -173,10 +173,12 @@ describe('Fly and Teleport (FieldMoves_CheckFly, FieldMoves_CheckTeleport)', () 
     Object.assign(terrain, { mapType: 'cave', flags: { ...terrain.flags, escapeRope: false } });
     expect(() => game.useFieldMove(0, 'fixture:MOVE_DIG')).toThrow('(location)');
     terrain.flags.escapeRope = true;
+    // No way in was recorded: no way out.
+    expect(() => game.useFieldMove(0, 'fixture:MOVE_DIG')).toThrow('(location)');
+    game.state.escapeLocation = { zone: 'fixture:TOWN' as Id, x: 7, z: 8, facing: 'left' };
     game.state.hasPartner = true;
     expect(() => game.useFieldMove(0, 'fixture:MOVE_DIG')).toThrow('(partner)');
     game.state.hasPartner = false;
-    game.state.escapeLocation = { zone: 'fixture:TOWN' as Id, x: 7, z: 8, facing: 'left' };
     expect(game.usableFieldMoves()).toEqual([{ slot: 0, move: 'fixture:MOVE_DIG' }]);
     expect(() => game.useFieldMove(0, 'fixture:MOVE_DIG')).toThrow('fake world: dig 0 {"zone":"fixture:TOWN","x":7,"z":8,"facing":"left"}');
   });

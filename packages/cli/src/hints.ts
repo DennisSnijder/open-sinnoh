@@ -1,13 +1,14 @@
 /**
  * What loads but does not do in the game what its author would expect, as warnings of `opensinnoh check`: what a battle
  * cannot do with the mod's records, a Pokémon without a picture or a cry, a move without an animation, a trainer's lines nobody ever says, a set of map
- * textures with holes, a map that changes its ground with the clock, an `engine` that lets in an OpenSinnoh without what
- * the mod uses.
+ * textures with holes, a map that changes its ground with the clock, a text that runs out of the message box, a person, sign
+ * or way out that is not on its map, an `engine` that lets in an OpenSinnoh without what the mod uses.
  */
 import { baseRecord, satisfies, type Id, type PackData, type RegistryRecord } from '@opensinnoh/core';
 import { animSupport, battleGaps, moveAnimation } from '@opensinnoh/battle';
-import type { Flag, Matrix, Registries, RegistryName, Weather } from '@opensinnoh/contracts';
-import type { Diagnostic } from '@opensinnoh/game';
+import type { Flag, Matrix, Registries, RegistryName, Weather, Zone } from '@opensinnoh/contracts';
+import type { Diagnostic, GamePacks } from '@opensinnoh/game';
+import { layoutMessage, measureWith, overflow } from '@opensinnoh/text';
 import { readAsset, type Workspace } from './workspace.ts';
 
 /** The kinds of a trainer's `messages` (the importer's names for the decomp's TRMSG_*); a double trainer's have a number per member. */
@@ -35,7 +36,45 @@ export function engineHint(mod: PackData): Diagnostic[] {
   return found ? [{ severity: 'warning', location: found[0]!, message: `${found[1]} needs mod API 1.2.0, and pack.json lets in older versions (engine ${mod.manifest.engine}): write "engine": "^1.2.0"` }] : [];
 }
 
-export function modHints(ws: Workspace, reg: Registries): Diagnostic[] {
+/** What each `{var N}` of a message is measured as: the longest name a player can have. */
+const SLOTS = new Array<string>(256).fill('WWWWWWW');
+
+/** The mod's texts the game shows in the message box (a script's `text(...)`, a trainer's lines), where one does not fit. */
+function textHints({ registries: reg, labels }: GamePacks): Diagnostic[] {
+  // A base game has one message font.
+  const font = [...reg.fonts.values()].find((f) => f.id.endsWith(':FONT_MESSAGE'));
+  if (!font) return [];
+  const measure = measureWith({ cellWidth: font.cellWidth, glyph: new Map([...font.chars].map((c, index) => [c, { index, width: font.widths[index]! }])) });
+  const said = new Set<Id>([
+    ...[...labels.values()].flatMap((l) => l.commands.flatMap((c) => c.args.flatMap((a) => (a.kind === 'text' ? [a.id] : [])))),
+    ...[...reg.trainers.values()].flatMap((t) => Object.values(t.messages)),
+  ]);
+  // An empty line at the end shows nothing: most of the game's trainers have one.
+  return touched(reg.texts)
+    .filter((t) => said.has(t.id))
+    .flatMap((t) =>
+      overflow(layoutMessage(t.text.replace(/\n+$/, ''), SLOTS, measure)).map((what): Diagnostic => ({ severity: 'warning', location: `texts ${t.id}`, message: `it runs out of the message box (${what}): two lines fit, each of about 30 letters. "\\n" breaks a line, "{clear}" starts a new box, "{scroll}" goes on below` })),
+    );
+}
+
+/** What the mod put on a map at a place the map does not have: nobody ever meets it. */
+function placeHints(reg: Registries): Diagnostic[] {
+  return touched(reg.zones).flatMap((zone) => {
+    const matrix = reg.matrices.get(zone.matrix);
+    if (!matrix) return [];
+    const was = (baseRecord(reg.zones, zone.id) as Zone | undefined)?.events;
+    return (['objects', 'warps', 'coords', 'bgs'] as const).flatMap((kind) => {
+      const before = new Set((was?.[kind] ?? []).map((e) => JSON.stringify(e)));
+      return zone.events[kind].flatMap((e, i): Diagnostic[] => {
+        if (before.has(JSON.stringify(e)) || (e.x >= 0 && e.z >= 0 && e.x < matrix.width * 32 && e.z < matrix.height * 32)) return [];
+        return [{ severity: 'warning', location: `zones ${zone.id} events.${kind}[${i}]`, message: `${'localId' in e ? `object ${e.localId}` : 'it'} is at ${e.x}, ${e.z}, outside the map: ${matrix.id} has the tiles 0 to ${matrix.width * 32 - 1} across and 0 to ${matrix.height * 32 - 1} down` }];
+      });
+    });
+  });
+}
+
+export function modHints(ws: Workspace, game: GamePacks): Diagnostic[] {
+  const reg = game.registries;
   const out: Diagnostic[] = battleGaps(reg).map((g) => ({ severity: 'warning', location: `${g.registry} ${g.id}`, message: g.message }));
   const hint = (registry: RegistryName, id: Id, field: string, message: string) => out.push({ severity: 'warning', location: `${registry} ${id}${field && ` ${field}`}`, message });
 
@@ -87,5 +126,5 @@ export function modHints(ws: Workspace, reg: Registries): Diagnostic[] {
       if (v.when.some((w) => !('var' in w)) && ground(v.matrix) !== ground(m.id)) hint('matrices', m.id, `variants[${i}]`, `the clock picks ${v.matrix}, whose ground differs: the time can pass while the player stands there, so keep the tiles the same and change only what is drawn`);
     }
   }
-  return out;
+  return [...out, ...textHints(game), ...placeHints(reg)];
 }

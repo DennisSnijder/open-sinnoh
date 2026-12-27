@@ -1,5 +1,5 @@
-import { beforeAll, describe, expect, it } from 'vitest';
-import { callTimer } from './worker-engine.ts';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { callTimer, loadWorkerSandboxEngine } from './worker-engine.ts';
 import { loadSandboxEngine, SandboxError, type Json, type SandboxEngine, type SandboxErrorKind } from './index.ts';
 
 let engine: SandboxEngine;
@@ -276,6 +276,36 @@ describe('sandbox', () => {
     expect(spent()).toBe(100);
     now += 3_600_000; // the computer slept
     expect(spent()).toBe(120);
+  });
+
+  it('starts the Worker a second time when its script did not load, and no third', async () => {
+    let made = 0;
+    let stopped = 0;
+    let loads: boolean[] = [];
+    class FakeWorker {
+      onmessage: ((e: { data: string }) => void) | null = null;
+      onerror: ((e: { message?: string }) => void) | null = null;
+      private readonly runs = loads[made++];
+      postMessage() {
+        queueMicrotask(() => (this.runs ? this.onmessage!({ data: 'ready' }) : this.onerror!({})));
+      }
+      terminate() {
+        stopped++;
+      }
+    }
+    vi.stubGlobal('crossOriginIsolated', true);
+    vi.stubGlobal('Worker', FakeWorker);
+    try {
+      loads = [false, true];
+      await expect(loadWorkerSandboxEngine()).resolves.toBeDefined();
+      expect([made, stopped]).toEqual([2, 1]);
+      made = stopped = 0;
+      loads = [false, false, true];
+      await expect(loadWorkerSandboxEngine()).rejects.toThrow('did not start');
+      expect([made, stopped]).toEqual([2, 2]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('reports thrown errors and keeps working after any of them', () => {

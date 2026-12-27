@@ -1,5 +1,6 @@
 name: ci
-# Manual only: Actions minutes are scarce, and the real gate is local (the ROM tests can't run in CI anyway).
+# Manual only: a run is too slow to wait for on every change, and the real gate is local (the ROM tests can't run in CI
+# anyway).
 # Run it from the Actions tab, or: gh workflow run ci
 on: workflow_dispatch
 concurrency:
@@ -30,5 +31,5 @@ jobs:
       - run: pnpm exec playwright install chromium-headless-shell
       - run: pnpm build
       - run: pnpm perf --bundle --fixture
-# No browser job: on GitHub's 2-core runners the software-GL browser suite hits its 30 s test timeouts
-# (it passes locally). Run `pnpm test:browser` locally.
+# No browser job: the software-GL browser suite is too slow for GitHub's runners and hits its test timeouts there.
+# Run `pnpm test:browser` locally.

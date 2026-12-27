@@ -10,9 +10,11 @@ import type { Session } from './boot.ts';
 import { openModsDb } from './mods-db.ts';
 import { installedMods, modSource } from './pack-source.ts';
 import type { Question } from './question.ts';
-import { COPY_SLOT, createSaveCopy } from './save-copy.ts';
+import { COPY_SLOTS, createSaveCopy } from './save-copy.ts';
+import { readSave } from './saved-game.ts';
 import { connect } from './store.ts';
-import { readSave } from './suspend.ts';
+
+const COPY_SLOT = COPY_SLOTS[0]!;
 
 const FIXTURE = readPack('fixture');
 const json = (v: unknown) => strToU8(JSON.stringify(v));
@@ -64,7 +66,7 @@ async function setup(o: { atTitle?: boolean } = {}) {
     return { game, load: async (save: string) => void game.load(saveFromJson(save)), dispose: () => t.disposed++ } as unknown as Session;
   };
   let session = await open([]);
-  const copy = createSaveCopy({ store, slot: COPY_SLOT, saveSlot: 'main', suspendSlot: 'suspend' });
+  const copy = createSaveCopy({ store, slots: COPY_SLOTS, saveSlot: 'main', suspendSlot: 'suspend' });
   const { actions, refresh } = createDataActions({
     source, saves: store, saveSlot: 'main', copy, open, atTitle: () => t.atTitle, session: () => session, mods: () => mods,
     imported: null as never, demo: null as never,
@@ -284,6 +286,8 @@ describe('a save file and the player\'s own game', () => {
     await s.actions.importSave(yes, yes, yes);
     expect(s.session().game.state.tick).toBe(100);
     expect(await ticks(s)).toMatchObject({ main: 5000, [COPY_SLOT]: 6000 });
+    // Options has its row at once.
+    expect(s.actions.earlier).toMatchObject([{ save: { mods: '' } }]);
   });
 
   it('exported at the title is the place, when that is newer than the save', async () => {

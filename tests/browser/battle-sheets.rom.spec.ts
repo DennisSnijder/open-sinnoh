@@ -138,6 +138,15 @@ test('m2-bag: keys open the battle bag over the battle; a Potion goes to Piplup 
         await expect.poll(async () => (await art()).icons, { timeout: 10_000 }).toBeGreaterThan(0);
         // The battle scene stays underneath; the command card is not shown while a sheet is open.
         await expect(page.locator('.battle-card')).toBeHidden();
+        // The battle has dimmed the field around its window: the bag dims the window only.
+        if (project === 'desktop') {
+          const dim = await page.evaluate(() => {
+            const { rect, windowed } = window.openSinnohApp!.battleScene();
+            const { backgroundSize, backgroundPosition } = getComputedStyle(document.querySelector('.ui-host > .ui-scrim')!);
+            return { windowed, size: backgroundSize, window: `${rect.width}px ${rect.height}px`, at: backgroundPosition, place: `${rect.x}px ${rect.y}px` };
+          });
+          expect(dim).toMatchObject({ windowed: true, size: dim.window, at: dim.place });
+        }
       } else {
         const party = page.locator('[data-screen="party"]');
         await expect(party).toContainText(text('BattleParty_Text_UseOnWhichPokemon'));

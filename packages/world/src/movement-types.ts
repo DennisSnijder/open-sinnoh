@@ -10,7 +10,8 @@ import { hasNpcTypeState, isStaticNpcType, updateNpcType, type NpcTypeHost } fro
  *
  * Deviation: the DS draws every roll from the one global LCRNG. Here each object has its own
  * stream (`ObjectState.wander.rng`), so an NPC never shifts another random roll and a save continues it.
- * The countdown and phase are not saved: a loaded object restarts its cycle.
+ * The way back and a route's leg are saved, as on the DS (MapObject_Save keeps the type's data); the countdown and phase
+ * are not: a loaded object waits its pause again.
  */
 export const MOVEMENT_TYPE_FOLLOW_PLAYER = 48;
 /** LOOK_NORTH/SOUTH/WEST/EAST: face once on the first update (sub_020648F4/sub_02064918). */
@@ -69,8 +70,8 @@ export interface TypeState {
   phase: 'start' | 'delay' | 'moving';
   timer: number;
   returning: boolean;
-  /** Walk loops (21–44): the route leg being walked, 0–3. */
-  loop: number;
+  /** Walk loops (21–44): the route leg being walked, 0–3; null when a save did not keep it. */
+  loop: number | null;
 }
 
 /** Collision bits as in decomp sub_02063E18: 1 out of range, 2 tile/terrain, 4 another object. */

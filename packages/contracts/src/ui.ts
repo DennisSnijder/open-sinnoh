@@ -90,3 +90,13 @@ export function menuRects(menu: MenuView): (PanelRect | null)[] {
 export function hitMenu(menu: MenuView, point: { x: number; y: number }): number {
   return menuRects(menu).findIndex((r) => r !== null && point.x >= r.x && point.x < r.x + r.width && point.y >= r.y && point.y < r.y + r.height);
 }
+
+/** The yes/no box's interior on the main screen (decomp: tiles 25,13, 6×4), YES over NO. */
+export const YES_NO_BOX = { x: 200, y: 104, width: 48, height: 2 * MENU_ROW_HEIGHT } as const;
+
+/** The answer under a main-screen point (0 YES, 1 NO), or -1. */
+export function hitYesNo({ x, y }: { x: number; y: number }): 0 | 1 | -1 {
+  const { x: left, y: top, width, height } = YES_NO_BOX;
+  if (x < left || x >= left + width || y < top || y >= top + height) return -1;
+  return y < top + MENU_ROW_HEIGHT ? 0 : 1;
+}

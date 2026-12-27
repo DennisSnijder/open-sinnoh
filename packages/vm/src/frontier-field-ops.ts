@@ -162,12 +162,6 @@ export function frontierFieldHandlers(r: Runner): Record<string, Handler> {
     castlePicked = undefined;
     return 'continue';
   };
-  /** A species' number (the scripts' species operands). */
-  const speciesNumber = (id: Id) => {
-    const n = r.registries.species.get(id)?.sourceIndex;
-    if (n === undefined) throw new Error(`frontier: species ${id} has no number`);
-    return n;
-  };
 
   const bpText = () => {
     const text = r.textOf(BP_WINDOW.text);
@@ -356,7 +350,7 @@ export function frontierFieldHandlers(r: Runner): Record<string, Handler> {
           break;
         case BH_LOBBY.currentStreakSpecies: {
           const species = hallStreakSpecies(r.state, arg);
-          out(species ? speciesNumber(species) : 0);
+          out(species ? r.numberOf('species', species) : 0);
           break;
         }
         case BH_LOBBY.deleteActiveStreak:
@@ -564,7 +558,17 @@ export function frontierFieldHandlers(r: Runner): Record<string, Handler> {
     // Decomp SaveDataExtra_Init and SaveData_MiscSaveBlock_InitFlag: our save has no extra blocks to set up.
     save_extra_data: () => 'continue',
     check_is_misc_save_init: (t, _c, a) => (dest(t, a[0], 1), 'continue'),
-    try_save_game: (t, c, a) => (dest(t, a[0], r.saves().write() ? 1 : 0), r.pause(c, savingWait())),
+    // The result is the script's once the save is written: it says "saved", or that it was not.
+    try_save_game: (t, c, a) => {
+      const write = r.saves().write();
+      const wait = savingWait(write);
+      dest(t, a[0], write ? 1 : 0);
+      return r.pause(c, () => {
+        if (!wait()) return false;
+        if (typeof write === 'object' && write.state === 'failed') dest(t, a[0], 0);
+        return true;
+      });
+    },
     open_save_info: () => ((r.ui.saveInfo = saveInfo()), 'continue'),
     close_save_info: () => ((r.ui.saveInfo = null), 'continue'),
     show_saving_icon: () => ((r.ui.savingIcon = 0), 'continue'),

@@ -79,15 +79,24 @@ const MENU_ROW = 40;
 const MENU_DOTS = { row: 24, frame: 16 };
 
 /**
- * The start menu's dot and row height (CSS px) for `rows` entries in `height`: where the sheets' dot draws its rows
- * smaller than `MENU_ROW` (a phone in landscape), the largest whole-device-pixel dot that does not pass it, and rows of
- * `MENU_ROW` or what fits.
+ * The start menu's dot and row height (CSS px) for `rows` entries in `height`: the sheets' dot where it draws them all and
+ * no smaller than `MENU_ROW`; else (a phone in landscape, a short one upright) the largest whole-device-pixel dot that does
+ * not pass it and fits, and rows of `MENU_ROW` or what fits.
  */
 export function startMenuScale(dot: number, rows: number, height: number, dpr: number): { dot: number; row: number } {
-  if (MENU_DOTS.row * dot >= MENU_ROW) return { dot, row: MENU_DOTS.row * dot };
+  if (MENU_DOTS.row * dot >= MENU_ROW && (MENU_DOTS.row * rows + MENU_DOTS.frame) * dot <= height) return { dot, row: MENU_DOTS.row * dot };
   const fit = Math.min(MENU_ROW / MENU_DOTS.row, height / (MENU_DOTS.row * rows + MENU_DOTS.frame));
-  const d = Math.max(dot, Math.floor(fit * dpr + 1e-6) / dpr);
+  const d = Math.max(1, Math.floor(fit * dpr + 1e-6)) / dpr;
   return { dot: d, row: Math.max(MENU_DOTS.row * d, Math.min(MENU_ROW, Math.floor((height - MENU_DOTS.frame * d) / rows))) };
+}
+
+/** The smallest dot the objective above a phone's start menu is still read at. */
+const OBJECTIVE_DOT = 1.25;
+
+/** The start menu a step smaller, for the objective to fit above it, its rows still a finger's; null: the objective gives way. */
+export function smallerStartMenu(dot: number, dpr: number): { dot: number; row: number } | null {
+  const d = (Math.round(dot * dpr) - 1) / dpr;
+  return d < OBJECTIVE_DOT ? null : { dot: d, row: Math.max(MENU_DOTS.row * d, MENU_ROW) };
 }
 
 export function uiScales(width: number, height: number, dpr: number, portrait: boolean): UiScales {

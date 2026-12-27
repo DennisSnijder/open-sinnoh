@@ -10,8 +10,8 @@
  * The battle bag (`bag-select`) is battle.ts.
  */
 import type { Button, Id } from '@opensinnoh/core';
-import { itemCount, newGameRecord, type BagMove, type BagView, type Item } from '@opensinnoh/contracts';
-import { battlePoints, facingSoil, FIELD_USE, fieldUseOf, isHmItem, isRegistered, itemRecord, moveInPocket, playFlute, toggleRegistered, tossItem, totalAccessories, totalBackdrops, totalSeals, useRepel } from '@opensinnoh/services';
+import { isHmItem, itemCount, newGameRecord, type BagMove, type BagView, type Item } from '@opensinnoh/contracts';
+import { battlePoints, facingSoil, FIELD_USE, fieldUseOf, isRegistered, itemRecord, moveInPocket, playFlute, toggleRegistered, tossItem, totalAccessories, totalBackdrops, totalSeals, useRepel } from '@opensinnoh/services';
 import { berryTagScreen, hasBerryTag } from './berry-tag.ts';
 import { poffinCaseScreen } from './poffin-case.ts';
 import { checkMailScreen, mailText } from './mail.ts';

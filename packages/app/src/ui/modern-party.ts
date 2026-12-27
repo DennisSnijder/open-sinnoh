@@ -14,18 +14,8 @@ import type { DrawContext } from './apps.ts';
 import { actions, footButton, frameOf, heldMark, item, line, plate, promptLine, prompts, screen, sheetFacts, stageScale, typeMark, type Frame } from './modern.ts';
 import { burstCanvas } from './particles.ts';
 import { STATUS_CELLS } from './party.ts';
-import { baseText } from './strings.ts';
 import { S } from '../strings/index.ts';
 
-/** The status picture's name for a screen reader: the ROM's word. It has none for fainted; HP 0 says that. */
-const STATUS_WORD: Partial<Record<PartySlotView['status'], string>> = {
-  paralysis: 'MenuEntries_Text_Status_Paralyzed',
-  freeze: 'MenuEntries_Text_Status_Frozen',
-  sleep: 'MenuEntries_Text_Status_Asleep',
-  poison: 'MenuEntries_Text_Status_Poisoned',
-  toxic: 'MenuEntries_Text_Status_Poisoned',
-  burn: 'MenuEntries_Text_Status_Burned',
-};
 const BAND = { max: 'high', green: 'high', yellow: 'mid', red: 'low' } as const;
 
 /** The small pictures' scale (the status, a ball, the marks): a DS px is 2 CSS px, one dot. */
@@ -39,11 +29,8 @@ export function statusMark(d: DrawContext, status: PartySlotView['status'], egg:
   const picture = d.art.cells('summary/status', [STATUS_CELLS[status]], DOT_SCALE);
   if (!picture) return null;
   const s = h('span', 'mm-status', picture);
-  const word = STATUS_WORD[status];
-  if (word) {
-    s.setAttribute('role', 'img');
-    s.setAttribute('aria-label', baseText(d.registries, word));
-  } else s.setAttribute('aria-hidden', 'true');
+  s.setAttribute('role', 'img');
+  s.setAttribute('aria-label', S.aria.condition[status]);
   return s;
 }
 

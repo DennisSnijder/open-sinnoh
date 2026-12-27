@@ -360,7 +360,7 @@ it('draws billboards opaque, so their pixels carry their own polygon ID to edge 
   const { fieldOutputs } = await import('./composite.ts');
   const { material } = billboardMaterial(new THREE.Texture());
   fieldOutputs(material, { polygonId: 0, fog: true });
-  const shader = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: 'void main() {\ngl_Position = projectionMatrix * mvPosition;\n}', fragmentShader: 'void main() {\n#include <alphatest_fragment>\n}' };
+  const shader = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: THREE.ShaderLib.sprite.vertexShader, fragmentShader: THREE.ShaderLib.sprite.fragmentShader };
   material.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, {} as THREE.WebGLRenderer);
   // w = 1: the pixel's ID replaces the one under it. With 0 (blended), the edges of the geometry behind a
   // character were drawn across it (the bedroom desk, the 1F mat, the Twinleaf door frame).
@@ -791,4 +791,15 @@ it('no wall or ceiling of the Distortion World hides the sprite that stands on i
       }
     if (roll !== 180) expect(behind, `${roll}`).toBeGreaterThan(0);
   }
+});
+
+it('asks again for a texture, a model or a texture set that did not load', async () => {
+  let asked = 0;
+  const cache = new AssetCache({ get: () => Promise.reject(new Error(`no answer ${++asked}`)) });
+  await expect(cache.texture('p:a.png')).rejects.toThrow('no answer 1');
+  await expect(cache.texture('p:a.png')).rejects.toThrow('no answer 2');
+  await expect(cache.model('p:a.gltf')).rejects.toThrow('no answer 3');
+  await expect(cache.model('p:a.gltf')).rejects.toThrow('no answer 4');
+  await expect(cache.textureSet('p:set')).rejects.toThrow('no answer 5');
+  await expect(cache.textureSet('p:set')).rejects.toThrow('no answer 6');
 });
