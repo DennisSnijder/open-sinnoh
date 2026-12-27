@@ -307,7 +307,7 @@ describe('rows that depend on the device and what was used', () => {
     const row = byId('resetControls');
     expect(row.confirm!(env)).toBeNull();
     controls.setDeadZone(70);
-    expect(row.confirm!(env)).toMatch(/^Put every key/);
+    expect(row.confirm!(env)).toMatch(/^Reset every key/);
     await row.run!(env);
     expect(row.confirm!(env)).toBeNull();
   });
