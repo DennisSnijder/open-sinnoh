@@ -53,9 +53,10 @@ export class SetupFlow {
     return this.fadeOut === null ? (this.deps.questions[this.index] ?? null) : null;
   }
 
-  /** The cursor's first place: the stored text speed, else the first answer. */
+  /** The cursor's first place: the stored text speed, Skip where most have nothing to add (HeartGold), else the first answer. */
   private start(): number {
-    return this.deps.questions[this.index] === 'textSpeed' ? this.deps.textSpeed() : 0;
+    const q = this.deps.questions[this.index];
+    return q === 'textSpeed' ? this.deps.textSpeed() : q === 'addon' ? 1 : 0;
   }
 
   /** One 30 Hz tick; true once the setup has faded out. */

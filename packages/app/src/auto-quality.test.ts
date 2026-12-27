@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AutoQuality, DS_SLOW_MS, qualityOf, SETTLE_FRAMES, SLOW_MS, storedStage, WINDOW_FRAMES } from './auto-quality.ts';
+import { AutoQuality, DS_SLOW_MS, parseQuality, qualityOf, SETTLE_FRAMES, SLOW_MS, storedStage, WINDOW_FRAMES } from './auto-quality.ts';
 
 /** Stages taken by a watch so far, as the game counts them. */
 const taken = new WeakMap<AutoQuality, number>();
@@ -63,6 +63,15 @@ describe('AutoQuality', () => {
     expect(qualityOf(1, 1)).toBe('eased');
     expect([null, 'off', 'eased-1', 'eased-2', 'eased'].map((v) => storedStage(v as never, 3))).toEqual([0, 0, 1, 2, 3]);
     expect(run(new AutoQuality('eased-1'), 40, WINDOW_FRAMES * 2)).toEqual(['ease']);
+  });
+
+  it('keeps an answer for each style; one from before that was about the style in use', () => {
+    expect(parseQuality(null, 'ds')).toEqual({});
+    for (const word of ['eased', 'eased-1', 'eased-2', 'off'] as const) expect(parseQuality(word, 'cinematic')).toEqual({ cinematic: word });
+    const both = { ds: 'eased', cinematic: 'off' } as const;
+    expect(parseQuality(JSON.stringify(both), 'subtle')).toEqual(both);
+    // Device data: what cannot be read is watched.
+    for (const bad of ['', '{', 'null', '[]', '3', '{"ds":"slow","other":"off"}']) expect(parseQuality(bad, 'ds')).toEqual({});
   });
 
   it('does not count stalls, skipped windows or the frames after the step', () => {

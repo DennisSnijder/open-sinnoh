@@ -7,7 +7,7 @@
  * Fixed scales are whole numbers from `minZoom` (the view at most `VIEW_LIMIT` DS views wide and high: a
  * taller view reaches the DS camera's far plane at its top edge, a wider one past the objects the world
  * shows around the player; docs/decisions.md "Field zoom") to `maxZoom` (the largest that still shows
- * the whole 256×192 DS view). A stored scale
+ * the whole 256×192 DS view; in an upright view, where that is a small field, one more). A stored scale
  * outside that range for the current window is clamped when applied, and kept.
  */
 import { readStored, store } from './device-store.ts';
@@ -25,14 +25,17 @@ export function autoScale(width: number, height: number): number {
 }
 
 /** The largest whole scale that still shows the whole DS view (at least 1). */
+const wholeFit = (width: number, height: number): number => Math.max(1, Math.floor(autoScale(width, height)));
+
+/** The closest scale: the whole DS view; in an upright view one more, which cuts its sides. */
 export function maxZoom(width: number, height: number): number {
-  return Math.max(1, Math.floor(autoScale(width, height)));
+  return wholeFit(width, height) + (height > width ? 1 : 0);
 }
 
-/** The smallest whole scale whose view stays within `VIEW_LIMIT` (never above `maxZoom`). */
+/** The smallest whole scale whose view stays within `VIEW_LIMIT` (never above the whole DS view's). */
 export function minZoom(width: number, height: number): number {
   const fit = Math.max(1, Math.ceil(Math.max(width / (DS_WIDTH * VIEW_LIMIT.width), height / (DS_HEIGHT * VIEW_LIMIT.height))));
-  return Math.min(fit, maxZoom(width, height));
+  return Math.min(fit, wholeFit(width, height));
 }
 
 /** The field's scale for a zoom setting in a `width × height` CSS px view. */
@@ -48,11 +51,17 @@ export function stepZoom(zoom: Zoom, dir: 1 | -1, width: number, height: number)
   return Math.min(maxZoom(width, height), Math.max(minZoom(width, height), next));
 }
 
-/** The choices for the window: Auto, then every whole scale from `minZoom` to `maxZoom`. */
-export function zoomChoices(width: number, height: number): Zoom[] {
-  const out: Zoom[] = ['auto'];
-  for (let s = minZoom(width, height); s <= maxZoom(width, height); s++) out.push(s);
-  return out;
+/**
+ * The choices for the window by size: every whole scale from `minZoom` to `maxZoom`, with Auto after the last one that is
+ * not larger. `now`: a stored scale the window cannot show is listed as it is.
+ */
+export function zoomChoices(width: number, height: number, now: Zoom = 'auto'): Zoom[] {
+  const auto = autoScale(width, height);
+  const scales: number[] = [];
+  for (let s = minZoom(width, height); s <= maxZoom(width, height); s++) scales.push(s);
+  if (now !== 'auto' && !scales.includes(now)) scales.push(now);
+  scales.sort((a, b) => a - b);
+  return [...scales.filter((s) => s <= auto), 'auto', ...scales.filter((s) => s > auto)];
 }
 
 export const zoomLabel = (zoom: Zoom): string => (zoom === 'auto' ? 'Auto' : `${zoom}x`);

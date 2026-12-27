@@ -8,7 +8,10 @@ describe('field zoom', () => {
     expect(maxZoom(1280, 720)).toBe(3);
     // A narrow window keeps the DS width.
     expect(autoScale(390, 640)).toBeCloseTo(390 / 256);
-    expect(maxZoom(390, 640)).toBe(1);
+    // Upright that is a small field: one step closer than all of the DS view.
+    expect(maxZoom(390, 640)).toBe(2);
+    expect(fieldScale(2, 390, 640)).toBe(2);
+    expect(maxZoom(820, 900)).toBe(4);
     // Smaller than the DS view: 1x is still offered (the view cuts the DS view, as Auto would shrink it).
     expect(maxZoom(200, 150)).toBe(1);
   });
@@ -22,8 +25,12 @@ describe('field zoom', () => {
     expect(minZoom(896, 480)).toBe(1);
     // Never above the largest scale (a very wide, short window).
     expect(minZoom(5000, 300)).toBe(1);
-    expect(zoomChoices(2560, 1440)).toEqual(['auto', 3, 4, 5, 6, 7]);
-    expect(zoomChoices(1280, 720)).toEqual(['auto', 2, 3]);
+    expect(zoomChoices(2560, 1440)).toEqual([3, 4, 5, 6, 7, 'auto']);
+    expect(zoomChoices(1280, 720)).toEqual([2, 3, 'auto']);
+    expect(zoomChoices(390, 640)).toEqual([1, 'auto', 2]);
+    // A stored scale the window cannot show has its place too.
+    expect(zoomChoices(1280, 720, 1)).toEqual([1, 2, 3, 'auto']);
+    expect(zoomChoices(1280, 720, 9)).toEqual([2, 3, 'auto', 9]);
   });
 
   it('clamps a fixed scale to the window and keeps Auto fractional', () => {

@@ -195,8 +195,10 @@ export function keyMapOf(b: Bindings): Record<string, Button> {
 }
 
 export interface BindResult {
-  /** The action that held the binding (it took this action's old one: a swap), or null. */
+  /** The action that held the binding, or null. */
   holder: Action | null;
+  /** The holder took this action's old one; else it lost the binding for nothing (it has other keys, or there was no old one). */
+  swapped: boolean;
 }
 
 export function actionLabel(a: Action): string {
@@ -210,12 +212,12 @@ export function bindKey(b: Bindings, action: Action, code: string): BindResult {
   const old = b.keys[action];
   const holder = actionIds.find((a) => a !== action && b.keys[a].includes(code)) ?? null;
   b.keys[action] = [code];
-  if (!holder) return { holder: null };
+  if (!holder) return { holder: null, swapped: false };
   const left = b.keys[holder].filter((c) => c !== code);
   // The holder takes this action's old key, so nothing is left unbound.
   const give = old.filter((c) => c !== code && !left.includes(c));
   b.keys[holder] = left.length ? left : give.slice(0, 1);
-  return { holder };
+  return { holder, swapped: !left.length && give.length > 0 };
 }
 
 /** The table a pad runs on: the player's for its mapping, else its face's (with the stick as the D-pad on a pad without a layout). */
@@ -240,7 +242,7 @@ export function bindPad(b: Bindings, raw: boolean, kind: PadKind, action: Action
   const holder = actionIds.find((a) => a !== action && t[a] === token) ?? null;
   t[action] = token;
   if (holder) t[holder] = old;
-  return { holder };
+  return { holder, swapped: !!holder && old !== null };
 }
 
 /** The US layout's characters, where the browser does not tell the keyboard's layout. Named keys are `S.controls.keys`. */
@@ -373,8 +375,9 @@ export class Controls {
   private holdOff = new Set<string>();
   /** A DOM screen drives the pad itself (pad-nav.ts): the game reads nothing. */
   padTaken = false;
-  /** The controls the player used last (input.ts and the on-screen buttons set it): what a hint names. */
-  device: Device = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
+  private used: Device = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
+  /** A key was pressed or a pad was there since the page opened: a touch screen's Controls page then lists the bindings. */
+  physical = false;
 
   constructor(
     private readonly storage: Pick<Storage, 'getItem' | 'setItem'> | null,
@@ -393,6 +396,21 @@ export class Controls {
 
   get bindings(): Bindings {
     return this.current;
+  }
+
+  /** The controls the player used last (input.ts and the on-screen buttons set it): what a hint names. */
+  get device(): Device {
+    return this.used;
+  }
+
+  set device(d: Device) {
+    this.used = d;
+    if (d !== 'touch') this.physical = true;
+  }
+
+  /** Whether everything is as the game ships. */
+  get atDefaults(): boolean {
+    return JSON.stringify(this.current) === JSON.stringify(defaultBindings());
   }
 
   /** `KeyboardEvent.code` → DS button for the input layer. */
@@ -441,6 +459,7 @@ export class Controls {
   set pad(p: PadLike | null) {
     this.mapping = p?.mapping ?? null;
     this.padId = p?.id ?? '';
+    if (p) this.physical = true;
   }
 
   /** The face of the pad in use: its default table and what the Controls page calls its buttons. */
