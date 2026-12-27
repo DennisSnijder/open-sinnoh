@@ -44,7 +44,7 @@ import { unlessImporting, whileImporting } from './import-lock.ts';
 import { crash } from './telemetry/crash.ts';
 import { IMPORT_SECONDS_KEY } from './telemetry/perf.ts';
 import { durationBucket, initAnalytics, track } from './telemetry/analytics.ts';
-import { buildRomScreen, clearRomError, focusLost, johtoOpen, mountWizard, openRomDialog, setBackToGame, setConverting, setImportDone, setImportProgress, setJohto, setStart, showGameChoice, showNotKept, showPadNote, showRomError, showRomNote, showRomNotice, showRomStep, type JohtoState, type RomError, type RomPlace } from './rom-screen.ts';
+import { buildRomScreen, clearRomError, clearRomNotice, focusLost, johtoOpen, mountWizard, openRomDialog, setBackToGame, setConverting, setImportDone, setImportProgress, setJohto, setStart, showGameChoice, showNotKept, showPadNote, showRomError, showRomNote, showRomNotice, showRomStep, type JohtoState, type RomError, type RomPlace } from './rom-screen.ts';
 import { answered, FirstRun, pendingQuestions } from './first-run.ts';
 import { johtoAdded, johtoOn, keepJohto, turnOnJohto } from './johto.ts';
 import { expectMods, modsLine, startWithoutMods } from './mods-on.ts';
@@ -441,6 +441,7 @@ const heartgoldAgain = () => johtoStart.is === 'offer' && !!johtoStart.again;
 /** Converts the game again from the kept ROM, on the session's page (convert-again.ts). */
 async function convertGame(rom: KeptRom): Promise<void> {
   romScreen();
+  clearRomNotice();
   setConverting(repairing ? 'repairing' : 'updating', !heartgoldAgain());
   setImportProgress(S.rom.steps.check, 0);
   show('importing');

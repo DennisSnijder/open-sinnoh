@@ -93,6 +93,7 @@ test('an update converts the kept ROM by itself; cut off, it waits for the butto
   await crashImport(page, 0, '');
   await expect(page.locator('#picker-error')).toContainText('Your device may have run out of memory. Close other tabs and apps, then try again.');
   await expect(page.locator('#johto')).toBeVisible();
+  await expect(page.locator('#rom-notice')).toBeHidden();
   await tryAgain(page).click();
   await importProgress(page, 1, 'world', 0.4);
   expect(await keptInBrowser(page)).not.toBeNull();

@@ -140,7 +140,7 @@ self.onmessage = async (e: MessageEvent<ImportRequest>) => {
     // The check every start makes. A failure here is a bug, reported as one.
     await checkImport(db, meta);
     db.close();
-    const notKept = given instanceof File && !addon && !heartgold ? await keepRom(given, { sha1, bytes: used }, meta.bytes) : null;
+    const notKept = given instanceof File && !addon && !heartgold ? await keepRom(given, { sha1, bytes: used }) : null;
     post({ type: 'done', meta, ms: Math.round(performance.now() - started), ...(notKept ? { notKept } : {}) });
   } catch (err) {
     // A half-written pack has no meta row, so it is never offered, but it still takes room: remove it.

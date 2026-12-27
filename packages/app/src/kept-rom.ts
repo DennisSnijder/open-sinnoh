@@ -78,23 +78,24 @@ export function bytesInUse(image: Uint8Array): number {
 }
 
 /**
- * Whether the browser has room for the ROM and leaves enough after it: for saves, and for the next conversion, which
- * needs `MIN_FREE_BYTES` once the import it replaces (`importBytes`) is gone. A browser that cannot tell gets a try.
+ * Whether the browser has room for the ROM and leaves `MIN_FREE_BYTES` after it: for saves, and for the next conversion.
+ * What the import will give back then is not counted: a browser may store it in less than half its bytes (Chromium does).
+ * A browser that cannot tell gets a try, and so does Chromium, which answers 10 GB whatever there is: a full disk fails the write.
  */
-async function hasRoom(romBytes: number, importBytes: number): Promise<boolean> {
+async function hasRoom(romBytes: number): Promise<boolean> {
   if (!navigator.storage.estimate) return true;
   const { usage = 0, quota = 0 } = await navigator.storage.estimate();
-  return quota - usage - romBytes + importBytes >= MIN_FREE_BYTES;
+  return quota - usage - romBytes >= MIN_FREE_BYTES;
 }
 
 /**
  * Keeps `file`'s first `rom.bytes` bytes, in place of any ROM kept before (another language's must not be converted
  * later). In the worker, once the import is stored. Returns null, or why it is not kept: the import counts either way.
  */
-export async function keepRom(file: Blob, rom: KeptRom, importBytes: number): Promise<string | null> {
+export async function keepRom(file: Blob, rom: KeptRom): Promise<string | null> {
   try {
     await removeKeptRom();
-    if (!(await hasRoom(rom.bytes, importBytes))) return 'no room';
+    if (!(await hasRoom(rom.bytes))) return 'no room';
     const handle = await syncHandle(await (await folder(true)).getFileHandle(nameOf(rom), { create: true }));
     try {
       const reader = new FileReaderSync();

@@ -234,6 +234,12 @@ export function showRomNotice(title: string, text: string, action?: HTMLElement)
   $('drop').querySelector('.fl')!.textContent = S.rom.chooseAgain;
 }
 
+/** The notice's way on was taken: it is not said again beside what came of it. */
+export function clearRomNotice(): void {
+  $('rom-notice').replaceChildren();
+  $('rom-notice').hidden = true;
+}
+
 /** What went wrong with an import. Without a `heading` it is the file. */
 export interface RomError extends Refusal {
   heading?: string;

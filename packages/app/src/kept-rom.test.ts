@@ -94,7 +94,7 @@ describe('the kept ROM', () => {
     expect(rom.bytes).toBe(90_000);
     expect(await findKeptRom()).toBeNull();
     // A file cut to the bytes in use (a trimmed ROM) is the same cartridge.
-    expect(await keepRom(picked(image.subarray(0, 100_000)), rom, 0)).toBeNull();
+    expect(await keepRom(picked(image.subarray(0, 100_000)), rom)).toBeNull();
     expect([...files!.values()].map((f) => f.length)).toEqual([90_000]);
     expect(await findKeptRom()).toEqual(rom);
     const opened = await openKeptRom(rom);
@@ -104,7 +104,7 @@ describe('the kept ROM', () => {
 
   it('with one changed byte is refused, and deleted', async () => {
     const rom = named(cartridge());
-    await keepRom(picked(cartridge()), rom, 0);
+    await keepRom(picked(cartridge()), rom);
     [...files!.values()][0]![50_000]! ^= 1;
     const refused = await openKeptRom(rom).catch((e: Error) => e);
     expect(refused).toBeInstanceOf(KeptRomError);
@@ -114,7 +114,7 @@ describe('the kept ROM', () => {
 
   it('that the browser does not open stays, for another try', async () => {
     const rom = named(cartridge());
-    await keepRom(picked(cartridge()), rom, 0);
+    await keepRom(picked(cartridge()), rom);
     const open = folder.getFileHandle;
     folder.getFileHandle = async () => Promise.reject(error('NoModificationAllowedError', 'in use'));
     await expect(openKeptRom(rom)).rejects.toMatchObject({ message: expect.stringMatching(/did not open it/) as string, details: 'in use' });
@@ -123,8 +123,8 @@ describe('the kept ROM', () => {
   });
 
   it('is one: a new import takes the place of the ROM kept before', async () => {
-    await keepRom(picked(cartridge(1)), named(cartridge(1)), 0);
-    await keepRom(picked(cartridge(2)), named(cartridge(2)), 0);
+    await keepRom(picked(cartridge(1)), named(cartridge(1)));
+    await keepRom(picked(cartridge(2)), named(cartridge(2)));
     expect(files!.size).toBe(1);
     expect(await findKeptRom()).toEqual(named(cartridge(2)));
   });
@@ -133,19 +133,18 @@ describe('the kept ROM', () => {
     const image = cartridge();
     const rom = named(image);
     const free = (bytes: number) => browser({ getDirectory: async () => root, estimate: async () => ({ usage: 1000, quota: 1000 + bytes }) });
-    // The import it is kept beside (50 MB here) gives its room to the next one.
-    const least = MIN_FREE_BYTES + rom.bytes - 50e6;
+    const least = MIN_FREE_BYTES + rom.bytes;
     free(least - 1);
-    expect(await keepRom(picked(image), rom, 50e6)).toBe('no room');
+    expect(await keepRom(picked(image), rom)).toBe('no room');
     expect(await findKeptRom()).toBeNull();
     free(least);
-    expect(await keepRom(picked(image), rom, 50e6)).toBeNull();
+    expect(await keepRom(picked(image), rom)).toBeNull();
   });
 
   it('leaves nothing behind when the disk fills up on the way, and is read a part at a time', async () => {
     const image = new Uint8Array(20 * 1024 * 1024).fill(7);
     disk = 10 * 1024 * 1024;
-    expect(await keepRom(picked(image), { sha1: 'a'.repeat(40), bytes: image.length }, 0)).toBe('QuotaExceededError: full');
+    expect(await keepRom(picked(image), { sha1: 'a'.repeat(40), bytes: image.length })).toBe('QuotaExceededError: full');
     expect(files).toBeNull();
     expect(longest).toBe(8 * 1024 * 1024);
   });
@@ -165,14 +164,14 @@ describe('the kept ROM', () => {
       browser(storage);
       expect(await findKeptRom()).toBeNull();
       await expect(removeKeptRom()).resolves.toBeUndefined();
-      expect(await keepRom(picked(cartridge()), named(cartridge()), 0)).toMatch(/Error/);
+      expect(await keepRom(picked(cartridge()), named(cartridge()))).toMatch(/Error/);
     }
   });
 
   it.skipIf(!process.env.OPENSINNOH_NDS_ROM)('of the player reads back as the file, byte for byte', async () => {
     const image = new Uint8Array(readFileSync(process.env.OPENSINNOH_NDS_ROM!));
     const rom = named(image);
-    expect(await keepRom(picked(image), rom, 0)).toBeNull();
+    expect(await keepRom(picked(image), rom)).toBeNull();
     const opened = await openKeptRom(rom);
     console.log(`kept ROM: ${rom.bytes} of ${image.length} bytes`);
     expect(opened.size).toBe(image.length);

@@ -157,9 +157,10 @@ test('an update, and a game with a file gone, convert the kept ROM to the same g
 test('without the room for the ROM the import counts, and says it once', async ({ page, baseURL }) => {
   test.skip(inWebKit(page), 'the quota is set through the DevTools protocol');
   test.setTimeout(420_000);
-  // Room for the import, but not for the ROM beside it and the next conversion.
+  // Room for the import (Chromium stores it in about 45 MB), but not for the ROM beside it: `estimate()` still answers
+  // 10 GB, so the write that fails is what tells.
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Storage.overrideQuotaForOrigin', { origin: new URL(baseURL!).origin, quotaSize: 340 * 1024 * 1024 });
+  await cdp.send('Storage.overrideQuotaForOrigin', { origin: new URL(baseURL!).origin, quotaSize: 120 * 1024 * 1024 });
   await skipSetup(page);
   await fastTitle(page);
   await importFile(page);
