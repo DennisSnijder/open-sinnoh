@@ -6,8 +6,9 @@
  *
  * Move animations are placed in DS coordinates, so nothing in them moves by itself: `shift` says how far a DS point
  * is drawn from its place, one amount around the foe, another around the player's Pokémon, and a smooth blend on the
- * way between them. A thing is moved whole, by the shift at its centre: an impact stays on its battler undistorted
- * and a projectile leaves one and arrives at the other.
+ * way between them. A thing is moved whole, by the shift at its centre, a burst of particles by the shift at its middle:
+ * an impact stays on its battler undistorted and a projectile leaves one and arrives at the other. `spread` is for the
+ * particles of a shower, each moved by its own place, so it fills the taller stage.
  */
 
 /** A whole scale (device px per DS px) and where DS (0, 0) lands. */
@@ -32,6 +33,8 @@ export interface Stage {
   deck: { y: number; height: number };
   /** How far (device px) what the DS has at (x, y) is drawn from `frame`'s place for it. */
   shift(x: number, y: number): { x: number; y: number };
+  /** The same for a shower's particle at (x, y). */
+  spread(x: number, y: number): { x: number; y: number };
   /**
    * The same for what is aimed at no battler, a picture whose lowest row is `bottom` on the DS: the higher it ends, the
    * further up it goes, so a shower fills the stage, and what reaches the textbox there reaches the deck here.
@@ -64,12 +67,19 @@ const BOX_LIFT = { single: 0, double: 6 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-/** 0 around the player's Pokémon, 1 around the foe's (and above it), smooth between. */
-export function side(x: number, y: number): number {
-  // 0 at (64, 112), 1 at (192, 50): steeper down than across, so a shower over the whole screen moves up at the top and not at the bottom.
-  const t = (x - 64) * 0.0039 + (OWN_Y - y) * 0.00808;
+const smooth = (t: number): number => {
   const s = clamp((t - 0.2) / 0.6, 0, 1);
   return s * s * (3 - 2 * s);
+};
+
+/** By the row more than the column (0 at (64, 112), 1 at (192, 50)): the screen's top moves up and its bottom does not. */
+const height = (x: number, y: number): number => (x - 64) * 0.0039 + (OWN_Y - y) * 0.00808;
+/** By the way from the player's Pokémon to the foe's, the middles the moves' particles take (68, 134) and (188, 78): what lies at the foe's feet is the foe's. */
+const way = (x: number, y: number): number => ((x - 68) * 120 + (134 - y) * 56) / (120 ** 2 + 56 ** 2);
+
+/** 0 around the player's Pokémon, 1 around the foe's and above both, smooth between. */
+export function side(x: number, y: number): number {
+  return smooth(Math.max(height(x, y), way(x, y)));
 }
 
 /** What the notch and the home indicator take of the canvas (CSS px): the backdrop runs under them, nothing else does. */
@@ -95,6 +105,7 @@ export function portraitStage(W: number, H: number, dpr: number, doubles: boolea
   // Sideways: the pictures inside the view.
   const foeX = Math.min(0, W - (frame.x + SPAN[kind].foe * k));
   const ownX = Math.max(0, -(frame.x + SPAN[kind].own * k));
+  const by = (s: number) => ({ x: Math.round(ownX + (foeX - ownX) * s), y: Math.round(-rise * s) });
   return {
     frame,
     back: { x: frame.x, y: own - OWN_Y * ky, kx: k, ky },
@@ -102,10 +113,8 @@ export function portraitStage(W: number, H: number, dpr: number, doubles: boolea
     text,
     levelUp: { ...text, x: Math.min(text.x, W - WIDTH * ui) },
     deck: { y: floor, height: deckH },
-    shift(x, y) {
-      const s = side(x, y);
-      return { x: Math.round(ownX + (foeX - ownX) * s), y: Math.round(-rise * s) };
-    },
+    shift: (x, y) => by(side(x, y)),
+    spread: (x, y) => by(smooth(height(x, y))),
     rise: (bottom) => -Math.round((rise * Math.max(0, FLOOR - bottom)) / (FLOOR - FOE_Y)),
   };
 }

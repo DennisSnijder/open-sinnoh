@@ -6,7 +6,7 @@
 .contest-board .contest-canvas { image-rendering: pixelated; touch-action: none; }
 .contest-board.contest-visual { touch-action: none; user-select: none; }
 .contest-board .contest-canvas-fade { background: #000; opacity: 0; pointer-events: none; }
-.contest-board .contest-canvas-boxes { pointer-events: none; }
+.contest-board .contest-canvas-boxes { pointer-events: none; overflow: clip; }
 .contest-board .contest-canvas-boxes .msg-box { pointer-events: auto; }
 .contest-board .contest-dress-line { display: flex; align-items: center; white-space: nowrap; overflow: hidden; }
 .contest-board .contest-dress-clock { display: flex; align-items: center; justify-content: flex-end; gap: calc(var(--dot) * 6); }

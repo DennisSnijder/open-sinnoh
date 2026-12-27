@@ -8,6 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { controlMetrics } from '../../packages/app/src/layout.ts';
 import { PHONE_KEY } from '../../packages/app/src/phone.ts';
+import { inWebKit } from './engine.ts';
 import { saveGame } from './save.ts';
 import { pageScale, rapidTaps, recordTouches, selection, takeTouches } from './touch-guards.ts';
 import { fastOpening } from './intro.ts';
@@ -304,6 +305,7 @@ async function watchViewportMeta(page: Page): Promise<() => Promise<string[]>> {
   return () => page.evaluate(() => (window as unknown as { __meta: string[] }).__meta);
 }
 
+/** Chromium only: Playwright's WebKit has no second finger. */
 const pinch = async (page: Page, x: number, y: number) => {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.synthesizePinchGesture', { x, y, scaleFactor: 2, gestureSourceType: 'touch' });
@@ -322,6 +324,7 @@ test('iPhone: in play, fast d-pad taps neither zoom nor select, a pinch does not
   expect(await pageScale(page)).toBe(1);
   expect(await selection(page)).toBe('');
 
+  if (inWebKit(page)) return void expect(errors).toEqual([]);
   // A pinch on the field or the controls does nothing to the page (the game has its own zoom).
   const field = (await page.locator('#main-canvas').boundingBox())!;
   await pinch(page, field.x + field.width / 2, field.y + field.height / 2);
@@ -348,7 +351,7 @@ test('iPhone: in play, fast d-pad taps neither zoom nor select, a pinch does not
 });
 
 test('iPhone: OpenSinnoh screens keep pinch zoom (the ROM page)', async ({ page }, info) => {
-  test.skip(info.project.name !== 'phone', 'touch phones');
+  test.skip(info.project.name !== 'phone' || inWebKit(page), 'a pinch: touch phones, in Chromium');
   await page.goto('/');
   await expect(page.locator('#rom')).toBeVisible();
   const meta = await watchViewportMeta(page);

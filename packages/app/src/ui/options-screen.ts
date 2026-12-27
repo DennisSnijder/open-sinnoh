@@ -232,7 +232,7 @@ export class OptionsScreen {
     const mode = applyButtonMode(frame, this.deps.buttonMode());
     for (const b of mode.pressed) if (TAKEN.includes(b)) this.button(env, b);
     const dir = DIRS.find((d) => mode.held.includes(d)) ?? null;
-    if (dir !== this.held) {
+    if (dir !== this.held || (dir && mode.pressed.includes(dir))) {
       this.held = dir;
       this.heldFor = 0;
     } else if (dir && ++this.heldFor >= REPEAT_DELAY && (this.heldFor - REPEAT_DELAY) % REPEAT_EVERY === 0) this.button(env, dir, true);

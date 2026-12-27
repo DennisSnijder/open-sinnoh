@@ -15,6 +15,7 @@ import { loadGamePacks, type ReplayDriver } from '@opensinnoh/game';
 import { romSha1, romSlice } from '../rom.ts';
 import { anchoredDriver, chainAnchor } from '../integration/checkpoints-anchors.ts';
 import { SOAK } from '../soak.ts';
+import { fileChooser } from './engine.ts';
 import { fromChainAnchor } from './replay-anchor.ts';
 import { runReplay } from './replay.ts';
 import { settle } from './settle.ts';
@@ -568,7 +569,7 @@ test('save → export file → reload → import file restores the state', async
   await expect(page.locator('#picker')).toBeHidden();
   expect((await snapshot()).state.player.zone).toBe('platinum:MAP_HEADER_TWINLEAF_TOWN_PLAYER_HOUSE_2F');
   await openData(page);
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), pressData(page, 'importSave')]);
+  const [chooser] = await Promise.all([fileChooser(page), pressData(page, 'importSave')]);
   await chooser.setFiles(file);
   // The confirm dialog's YES (the game steps on the bridge here).
   await page.evaluate(() => window.openSinnohGame!.advance(2));

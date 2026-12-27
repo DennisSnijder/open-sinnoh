@@ -40,9 +40,6 @@
 /* The pen for buttons (signature-pen.ts): a small cross, the Pokétch pointer's shape. */
 .signature-pen { position: absolute; width: calc(var(--unit) * 5); height: calc(var(--unit) * 5); margin: calc(var(--unit) * -2) 0 0 calc(var(--unit) * -2); background: linear-gradient(var(--cursor), var(--cursor)) center / 100% var(--unit) no-repeat, linear-gradient(var(--cursor), var(--cursor)) center / var(--unit) 100% no-repeat; pointer-events: none; }
 /* Shown one at a time, the arrow over the edge between the card and the case (the bag's pocket arrow). */
-.card-turn { display: grid; place-items: center; background: none; border: 0; cursor: pointer; }
-.card-turn::before { content: ''; width: calc(var(--unit) * 8); height: calc(var(--unit) * 14); background: var(--cursor); clip-path: polygon(100% 0, 0 50%, 100% 100%); }
-.card-turn.next::before { clip-path: polygon(0 0, 100% 50%, 0 100%); }
 /* The case's badges are rubbed with a finger or the mouse. */
 .badge-case.polishing { touch-action: none; }
 .badge-slot.css { background: linear-gradient(135deg, #f5f7fb, #aeb7c8 55%, #e9edf4); }

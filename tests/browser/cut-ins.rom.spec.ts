@@ -85,7 +85,7 @@ until idle
   // The others at a tick each, by the view alone.
   for (const [cutIn, tick, end] of [
     ['water-lower', 24, 35], ['cave-higher', 26, 35], ['trainer-grass-lower', 37, 42], ['trainer-water-higher', 35, 43], ['trainer-cave-higher', 45, 82],
-    ['league-cynthia', 60, 92], ['double', 31, 37], ['galactic-grunt', 32, 69], ['galactic-boss', 58, 72], ['frontier', 34, 43], ['mythical', 20, 82], ['legendary', 40, 131],
+    ['league-cynthia', 60, 92], ['double', 31, 37], ['galactic-grunt', 32, 69], ['galactic-boss', 58, 72], ['mythical', 20, 82], ['legendary', 40, 131],
   ] as const) {
     const show = async (t: number) => {
       await page.evaluate(([cutIn, tick]) => {

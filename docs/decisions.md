@@ -325,10 +325,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A save names its mods** (0.88.0, an optional field, no schema bump: a bump would lock every save out of an older build,
   the field only those with a mod). A refusal says the mod's name, the Pokémon by name and box, and for HeartGold's
   content which ROM to add.
-- **One copy of the save from before the mods changed** (app `save-copy.ts`, slot `before-mods`, scoped as the others):
-  made at that yes, and by any write that puts another mod set over the same adventure. It stays while a mod that only
-  the copy has comes back, and until the next change otherwise. Options › DATA puts it back (the two change places) with
-  its mods on. No room for it is said, and never stops a save.
+- **What takes a save's place leaves it as the earlier save** (app `save-copy.ts`, one copy, slot `before-mods`, scoped as
+  the others): made at that yes, and by any write of a save with another mod set, of another adventure or with less play
+  (an older file). An imported file keeps what CONTINUE would have gone on from, in the same transaction as the file;
+  the file itself, not played yet, is never what is kept (the wrong file, then the right one). It stays while a mod that
+  only the copy has comes back. Options › DATA puts it back (it and what CONTINUE goes on from change places) with its
+  mods on, and the title says so when it is newer and further on than the save. No room for it is said, and never stops a
+  save of the game; an import stops there, with nothing changed.
 - **Loading a save is not a map change** (FieldTask_LoadSavedGameMap): no flag clearing, weather reset,
   onTransition or blackout spawn; the saved objects return. `World.enter('load' | 'arrival')` is told
   which it is, never guesses. Arrivals (warps, new game) set first-arrival and fly flags.
@@ -350,8 +353,22 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   that is closed or reloaded gets `pagehide` before `visibilitychange`, and may be gone after it: the point is put and
   its transaction committed there, before the save database closes. A crash keeps the place only while that cannot
   stand between the player and the save: it never replaces the last minute's point with the moment just before the
-  crash, and a second crash before a minute of play drops the point, so CONTINUE is the save. A game that crashes
-  before its first idle moment keeps the place CONTINUE took it from, by the same rule.
+  crash, and a second crash before a minute of play makes the point the earlier save, so CONTINUE is the save. A game
+  that crashes before its first idle moment keeps the place CONTINUE took it from, by the same rule.
+- **CONTINUE leaves the point in its slot** until the run writes its own: a phone short of memory kills the tab while the
+  map loads, and says nothing. A mark in localStorage from the load to the first idle moment tells the next start, which
+  counts it as a crash. A new game puts the older game's point in the save slot first (or, beside another adventure's
+  save, makes it the earlier save): it may be all there is of a game never saved.
+- **Saves are written with strict durability:** "saved" means on the disk, not in a cache a power cut empties.
+- **Safari drops a write begun as its page goes away**, committed or not (Chromium keeps it), and keeps localStorage. So on
+  `pagehide` the point is also left in localStorage (`opensinnoh:suspend-left:<slot>`), and the next start moves it to the
+  suspend slot before the title reads the save, unless the slot holds a newer one.
+- **Safari cancels a page's loads at `beforeunload`,** and the page runs on until the next one answers. What fails then is
+  held back for five seconds (`leaving.ts`): no crash screen, no report, and no crash counted against the kept place.
+- **Installed mods are stored as bytes, not Blobs,** which Safari's private windows refuse; older installs' Blobs are read.
+- **An iPhone's Home Screen app has its own storage.** The hint to install shows on the ROM page only, before a ROM is
+  picked, and says to install first; later it would send the player away from the game and save just made.
+- **The screen is held on during an import:** a phone that locks itself stops the worker.
 - **A lost connection to the save database** (iOS, after a long time in the background) is opened again once and the
   call repeated; every call is one whole put, get or delete, so twice is the same as once.
 - **A save the game must have before it goes on** (the credits' reset, the Battle Tower's REST) waits in a dialog with
@@ -380,7 +397,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **One tab plays at a time** (`one-tab.ts`): two on one save overwrite each other's, and an import in one takes the other's
   files away. The page holds a Web Lock while it lives, which the browser frees when it closes, reloads or crashes.
   Another tab or window shows a plain screen with Play here, which takes the lock whatever the first is doing; the first
-  reloads onto the same screen. It never goes on by itself when the lock comes free: a reload of the first tab frees it
+  writes the player's place, unless the slot holds one it did not write (a phone's frozen tab hears of it hours later),
+  and reloads onto the same screen. It never goes on by itself when the lock comes free: a reload of the first tab frees it
   for a moment too, and would lose the game to the waiting one. Replays, dev packs and the demo do not take part, and a
   browser without Web Locks plays as before.
 - **A Platinum cartridge save comes over one way** (`packages/cart-save`, docs/research/cartridge-save.md). A pure
@@ -533,6 +551,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A script's warp** has no fade or sound under a screen the script has closed (FieldTask_ChangeMapFull), and the script
   opens it; over an open screen it fades black both ways (FieldTask_ChangeMap), so a mod's `warp` alone still looks right.
   A screen left closed when the scripts have ended opens by itself.
+- **Some maps have no character shadows:** where the DS turns them off (MapObjectMan_SetEndMovement FALSE: the Distortion
+  World, the Hearthome Gym's rooms, the Underground) nobody has one, in Cinematic either (`World.shadowless`).
 - **A jump lifts the sprite alone** (`ActorView.jump`, MapObject_SetSpriteJumpOffset): the shadow, the reflection and the
   camera stay on the ground.
 - **The camera at doors and cave mouths** narrows its view as ov5_021D431C does (12 steps of 65536 to a turn a tick for 9
@@ -745,11 +765,16 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A chunk's land folds down at its edges** (`skirts.ts`): two chunks do not always meet at one height. Filler land stands
   up to 128 units over a route's, with nothing between, and a tall or wide view saw the haze or black through the gap
   (Route 208). The walls take the edge's own texture and light, in the land's own meshes, so they add no draw call.
+  A side that a pond without a bed crosses has none: they would show through its water (the lakefronts' far ponds).
+- **The summoning's dark sky is carried on over its top** (`story-scenes.ts`): the scene's own ends just over the DS's top
+  row, and the pink picture a tall view saw above it belongs to the DS's other screen.
 - **At the map's end a view larger than the DS's stops and the player walks on** (`camera-hold.ts`), as far as the ground
   the DS's own picture shows around them stays in view. A view the DS's size therefore never moves. The shift is worked
   out per tile from the matrix's empty cells and the land's size, then taken as the largest around the player less the way
   there, so it never jumps, across a zone's border either. Sinnoh's own ends only: caves, rooms and Spear Pillar keep the
-  DS's view. The far plane goes out with it: from a height the DS's cut the low land off just past its own picture
+  DS's view, as the emptiness past them is black. Under a white fog it is a flat grey block, so foggy caves (Victory Road's
+  Room 2, Turnback Cave, Mt. Coronet's B1F) are held at their near edge and sides; not at the far one, as a player who
+  walks away from the camera there walks out of sight. The far plane goes out with it: from a height the DS's cut the low land off just past its own picture
   (Valor Lakefront's woods, Route 216), and the fog still reads the DS's depth.
 - **Over the map's far edge the angled camera sees a plain sky** of the hour, the colour water shows; holding the view there
   would give up the look ahead that camera is for. Where the weather has a fog or a layer of its own, that stays.
@@ -914,7 +939,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Portrait moves the battlers, so everything placed in DS coordinates moves with them:** particles, cells, sprite
   copies, balls and lunges are shifted whole, by the shift at their centre: one amount around the foe, another around
   the player's Pokémon, a smooth blend between. An impact keeps its shape on its battler; a projectile leaves one and
-  arrives at the other, its path bent a little. The timing, the animation VM and landscape are untouched. The other way
+  arrives at the other, its path bent a little. A particle takes the shift at the middle of its burst (`AnimParticle.at`:
+  a particle without scatter that the SPL port moves beside it, no random number drawn), so jaws, rings and debris stay
+  whole however far they reach; the particles of a shower over the screen go each by their own place. The timing, the animation VM and landscape are untouched. The other way
   (a larger DS frame centred under a sky, no battler moved) left the foe small and the height unused.
 - **A copy beside its battler that portrait would cut stands on the other side.** Role Play's copy is 32 px behind the
   player's Pokémon, where a portrait phone's view ends. The animation marks it (`AnimSpriteView.beside`) and the scene
@@ -1091,7 +1118,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   player's and stay. Over an open screen the HUD row keeps full screen and fast-forward only. The open Pokétch stands in
   the top right corner, clear of the player, unless large buttons reach up under its screen (`watchCorner`). The trainer
   card and its case, too small there as a pair, show one at a time at the full unit: right and left, or the arrow, turn
-  between them, and signing's windows lie on the card's upper half.
+  between them, and signing's windows lie on the card's upper half. PC compare and the Pokédex's cry
+  page do the same (`ui/turn.ts`): X turns to the compared pages or the cry's machine, B turns back. The Underground's map
+  takes the top right corner, over X (`rightCorner`).
 - **Text reflows to its window;** message boxes wrap a line only when it does not fit.
 - **Words the game draws come from the ROM where the DS has them** (YES/NO, AP/PP, the level mark from the font), so a
   German game shows German. Where the DS has no such text (the gift-code prompt, the Wonder Cards, our credits card),
@@ -1391,6 +1420,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   origin on the hardware, so each pair shows the layer's row at the point's y (the decomp reads BG2's and BG3's X offset
   for both axes, kept). The brightness ramps are drawn as the scene's fade. Type 5 (an endless BG3 wave) is in no
   script and throws.
+- **A Frontier battle has no field cut-in** (the facilities start the battle application themselves; only encounter.c plays
+  one): the facility's wipe or the Brain's cut-in, black until the battle's art is in, then the battle. The scene is black
+  under it (`FrontierRunner.startBattle`), so the room comes back from black after a Brain's white too.
 - **The record viewer** reads the saved Frontier state as the DS's app reads its save (the Hall's latest streak only for
   the species that set it; always PREV there). Its text comes from the ROM's records bank by name, so packs without it
   (the fixture) have no record viewer. The Hall's record list is a scripted list menu built from the A–Z name groups
@@ -1451,8 +1483,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   shuffle of `dailyRandom`. DS quirks are kept (the payout is the last winning line's rate times the lines won; the
   standby lottery checks one share twice).
 - **The slot screen** is one composition: the moonlit field above, the machine below, Clefairy and the ball on the
-  cabinet's top edge. Touch is ours: a reel's column stops it and the help bar's three parts bet, spin and quit. Lamp and
-  moon fades are alpha blends of separately imported lit or recoloured cells.
+  cabinet's top edge. Touch is ours: a reel's column stops it and the help bar's three parts bet, spin and quit. Lamp
+  and moon fades are alpha blends of separately imported lit or recoloured cells. Where the whole of it would be under
+  1.5 px a dot (a phone held sideways) the plain sky is left out and the moon, beside Clefairy, and the counters come
+  down (`slots-layout.ts`). It does not turn as the pairs do: the reels are stopped by what Clefairy, the ball and the
+  moon show.
 - **The Villa's furniture** is a map feature built from its flags on each map load (props, player collision, a talk
   hook after bg events), not hidden props: a purchase warps into the Villa again, so the new piece appears with that
   load, as on the DS. The daily visitor uses the field stream after the daily level.

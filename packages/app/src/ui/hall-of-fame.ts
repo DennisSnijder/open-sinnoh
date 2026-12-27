@@ -204,13 +204,14 @@ function record(d0: DrawContext, v: HallOfFameRecordView): HTMLElement {
     if (v.group) {
       const f = v.group.frame;
       clip(f.left, f.top, f.right + 1, f.top + 144, 'hall_of_fame/group');
+      // The player in front, then the team from its first member (ov86_0223BAC8's sprite priorities).
+      for (const p of [...v.group.party].reverse()) s.mon(d, p.mon, p.x, p.y);
       const ns = baseNs(d.registries);
       const trainer = d.registries.trainerSprites.get(`${ns}:TRAINER_CLASS_PLAYER_${v.group.player.gender === 'female' ? 'FEMALE' : 'MALE'}` as Id);
       const sheet = trainer && d.registries.ui2d.get(trainer.front);
       const img = sheet ? s.image(sheet.atlas) : null;
       const c = sheet?.cells[0];
       if (img && c) g.drawImage(img, c.x, c.y, c.w, c.h, 128 - c.ox, v.group.player.y - c.oy, c.w, c.h);
-      for (const p of v.group.party) s.mon(d, p.mon, p.x, p.y);
     }
     // BG0 is in front of the pictures (OBJ priority 3), but behind the black window mask and text.
     const window = v.member?.frame ? { x: v.member.frame.x, y: v.member.frame.y, w: 96, h: 128 }

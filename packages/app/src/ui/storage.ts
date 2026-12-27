@@ -15,6 +15,7 @@ import { at, board, boardContext, DS_HEIGHT, DS_WIDTH, dsPair, smallText } from 
 import { el } from './core.ts';
 import { animCell, bgPicture, sprite, tapButton } from './sprites.ts';
 import { endless } from './transition.ts';
+import { turnButton, turnedTo } from './turn.ts';
 import './storage.css';
 import { S } from '../strings/index.ts';
 
@@ -45,7 +46,7 @@ const PAGE_WIDTH = 88 + TRAY.end - TRAY.left;
 /** PARTY POKéMON / CLOSE (ov19_021DA864) at (183, 176). */
 const BUTTONS = { x: 183, y: 176 };
 /** The preview (ov19_021DA92C): the front sprite's centre, the windows' text, the marks' tile row. */
-const PREVIEW = { front: [44, 84], species: [2, 8], name: [2, 128], gender: [70, 128], level: [2, 144], info: [8, 168], marks: [32, 152] } as const;
+const PREVIEW = { front: [44, 84], species: [2, 8], number: [40, 24], name: [2, 128], gender: [70, 128], level: [2, 144], info: [8, 168], marks: [32, 152] } as const;
 /** box/cursor animations (ov19_021D8C1C): open hand, grabbing hand, shadow, the header arrows (selected: + 2). */
 const CURSOR = { open: 0, grab: 2, shadow: 5, arrows: [6, 7], selected: 2 };
 
@@ -59,8 +60,8 @@ const THUMB_DOTS = { x: 10, y: 11, step: 2 };
 const ITEM_INFO = { h: 56, icon: [18, 32], text: [40, 8, 216, 48], frames: 6 } as const;
 /** The markings filter's buttons (the DS's touch screen has them; here the board's foot): 32 px each. */
 const FILTER = { h: 32, size: 32 };
-/** Our button for it, in the preview's top panel (the DS's is on the touch screen). */
-const FILTER_BUTTON = [46, 23, 38, 16] as const;
+/** Our button for it, in the preview's top panel beside the number (the DS's is on the touch screen). */
+const FILTER_BUTTON = [1, 23, 38, 16] as const;
 /** The preview's panels on `box/screen`: the left 88 columns, and the strip's frame from row 162 on, 112 wide. */
 const PANEL = { w: 88, strip: 162, stripW: 112 };
 /** Phones: the wallpaper's stripes repeat every 4 rows, the tray's every 2; a menu's rows are a finger's size (CSS px). */
@@ -69,6 +70,8 @@ const TRAY_STRIPES = 2;
 const MENU_ROW = 44;
 /** A compare page's strip between the box and the board: a pixel of the side panels' plain colour, and their arrows' heads (`h` rows). */
 const COMPARE_STRIP = { h: 34, plain: [16, 60], arrow: [3, 141, 29] } as const;
+/** Shown one at a time (turn.ts): the arrow to the compare page, on the side panel, and the one back, beside the page's names. */
+const COMPARE_TURN = { box: [236, 60, 20, 48], page: [0, 0, 22, 32] } as const;
 /** Phones: how far the pictures run on past the page, under the HUD and to the glass (DS px). */
 const BLEED = { x: 2, y: 160 };
 
@@ -149,9 +152,19 @@ export function storage(wide: DrawContext, v: StorageView): HTMLElement {
     return top;
   }
   // Compare: the touch screen's page and the whole top screen (never cropped through its art), side by side or
-  // stacked, whichever is larger in the view.
+  // stacked, whichever is larger in the view; one at a time where neither is legible.
+  const page = `box/compare_${v.compare.page}`;
+  const side = turnedTo(p.d);
+  if (side) {
+    const root = side === 'second' ? compareBoard(p.d, v.compare) : top;
+    root.classList.add('ds-screen');
+    root.append(turnButton(side === 'second' ? 'first' : 'second', side === 'second' ? COMPARE_TURN.page : COMPARE_TURN.box));
+    // Beside the page its stripes run on: the moves' has no button under its edges.
+    if (p.d.art.sheet(page)) root.dataset.backdrop = side === 'second' ? 'box/compare_moves' : 'box/compare_sides';
+    return root;
+  }
   const pair = dsPair(p.d, 'storage-compare', compareBoard(p.d, v.compare), top);
-  if (p.d.art.sheet(`box/compare_${v.compare.page}`) && p.d.art.sheet('box/screen')) Object.assign(pair.dataset, { backdrop: `box/compare_${v.compare.page}`, backdropBottom: 'box/screen' });
+  if (p.d.art.sheet(page) && p.d.art.sheet('box/screen')) Object.assign(pair.dataset, { backdrop: page, backdropBottom: 'box/screen' });
   return pair;
 }
 
@@ -422,6 +435,10 @@ function preview({ d, page, lower }: Places, v: StorageView): HTMLElement[] {
   const text = (s: string, [x, y]: readonly [number, number], className: string, palette: Palette = 'ink') => at(el('div', className, d.text(s, palette)), x, lower + y);
   out.push(text(p.species, PREVIEW.species, 'box-preview-species'), text(p.name, PREVIEW.name, 'box-preview-name'));
   if (p.gender !== 'none') out.push(text(p.gender === 'male' ? '♂' : '♀', PREVIEW.gender, 'box-preview-gender', p.gender));
+  if (p.dexNumber) {
+    const small = smallText(d, p.dexNumber, 'ink', 'No.');
+    out.push(small ? at(small, PREVIEW.number[0], lower + PREVIEW.number[1]) : text(`No.${p.dexNumber}`, PREVIEW.number, 'box-preview-number'));
+  }
   if (p.level) {
     // The mark is the level's text less its number.
     const [, mark, level] = /^(\D*)(\d+)$/.exec(p.level)!;

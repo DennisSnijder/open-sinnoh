@@ -4,7 +4,7 @@
  * the move animations the contest mode of the animation VM plays, and a whole acting round driven by keys.
  */
 import { describe, expect, it } from 'vitest';
-import { CONTEST_COMPETITION, type ContestActingTables, type ContestRound, type InputFrame, type NewGame } from '@opensinnoh/contracts';
+import { CONTEST_COMPETITION, type ContestActingRoundView, type ContestActingTables, type ContestRound, type InputFrame, type NewGame } from '@opensinnoh/contracts';
 import { setupPokemon } from '@opensinnoh/contracts';
 import type { Button, Id } from '@opensinnoh/core';
 import { CountingStubLog, createGame } from '@opensinnoh/game';
@@ -143,6 +143,9 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Super Contests: the acting rou
       const host = { options: () => ({ textSpeed: 2 }), contestAnimation: createContestMoveAnimation } as never;
       const round: ContestRound = createContestRound('acting', { session, registries: g.registries, state: g.state, host, log, rng: () => contestRandom(session) });
       expect(round.placeholder).toBe(false);
+      // The panels stand in the first turn's order from the first frame of the fade in, not only once it starts.
+      const panels = () => (round.view() as ContestActingRoundView).panels.map((p) => p.contestant);
+      const first = panels();
       let out = null;
       let ticks = 0;
       const press = (b: Button | null): InputFrame => ({ held: b ? [b] : [], pressed: b ? [b] : [], touch: null });
@@ -153,6 +156,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Super Contests: the acting rou
         // While the menus are up, A every other frame: the first shows the cursor, the next picks move slot 0, then judge 0;
         // a disabled move (used last turn) moves the cursor to its neighbour instead.
         const choosing = session.acting!.choosing;
+        if (choosing && !chose) expect(panels()).toEqual(first);
         if (choosing && !wasChoosing) chose++;
         wasChoosing = choosing;
         const view = round.view();

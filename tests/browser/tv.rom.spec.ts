@@ -13,6 +13,7 @@ import { plainText } from '@opensinnoh/menus';
 import { easyChatWordText } from '@opensinnoh/services';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 import { romSlice } from '../rom.ts';
+import { finger } from './engine.ts';
 import { runReplay } from './replay.ts';
 import { seedRomImport } from './seed.ts';
 
@@ -71,11 +72,10 @@ async function pressA() {
     const box = (await page.locator('.controls button[data-button="a"]').boundingBox())!;
     const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     // A finger held over a couple of ticks, so the game sees the press.
-    const cdp = await context.newCDPSession(page);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+    const touch = await finger(page);
+    await touch.down(point);
     await ticks(2);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await cdp.detach();
+    await touch.up();
   } else {
     await page.keyboard.down('KeyZ');
     await ticks(2);

@@ -10,6 +10,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readPackFolder, type Id, type Pokemon } from '@opensinnoh/core';
 import { setupPokemon, type GameState } from '@opensinnoh/contracts';
 import { loadGamePacks } from '@opensinnoh/game';
+import { tabKey } from './engine.ts';
 import { fastOpening, skipSetup } from './intro.ts';
 import { screenProblems } from './fit.ts';
 import { settle } from './settle.ts';
@@ -317,7 +318,7 @@ test('the Modern party: the list, the detail that follows the cursor, actions, k
   await expect(actions).toBeVisible();
   await expect(actions.locator('.os-item.is-cursor')).toBeFocused();
   await expect(root.locator('.mm-slot.is-selected')).toContainText('Skylet');
-  await page.keyboard.press('Tab');
+  await page.keyboard.press(tabKey(page));
   await expect(actions.locator(':focus')).toHaveCount(1);
   await settle(page);
   await page.screenshot({ path: `${SHOTS}/${project}-party-actions.png` });
@@ -382,6 +383,8 @@ for (const style of ['original', 'modern'] as const) {
     for (let i = 1; i <= steps; i++) {
       await page.keyboard.press('ArrowDown');
       await expect(rows.nth(i)).toHaveClass(/is-cursor/);
+      // A press every tick would read as the key held, which scrolls faster.
+      await page.waitForFunction(() => !window.openSinnohApp!.lastInput!.held.length);
     }
     // Modern's cursor is the row's own style; on the DS's screen it is a picture in the row.
     expect(await page.evaluate(() => (window as unknown as { drawnRows: Set<Node> }).drawnRows.size)).toBe(style === 'modern' ? 0 : steps + 1);

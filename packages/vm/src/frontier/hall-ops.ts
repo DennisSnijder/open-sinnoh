@@ -82,12 +82,7 @@ export function hallFrontierHandlers(): Record<string, FrontierHandler> {
     // Decomp FrontierScrCmd_BattleHall_StartBattle: the battle (a sub-app); the scripts wait for its end.
     fr_battle_hall_start_battle: (f, c) => {
       const h = hall(f);
-      f.r.field.startBattle({ kind: 'trainer', trainers: [], wild: [], ...(hallPartySize(h.challengeType) === 2 ? { topology: 'double' as const } : {}), frontier: h.battleSetup() });
-      return f.pause(c, () => {
-        if (!f.r.field.battleDone()) return false;
-        f.afterSubApp();
-        return true;
-      });
+      return f.startBattle(c, { ...(hallPartySize(h.challengeType) === 2 ? { topology: 'double' as const } : {}), frontier: h.battleSetup() });
     },
     fr_battle_hall_cleanup_battle: (f) => {
       const result = f.r.field.battleDone();

@@ -3,13 +3,14 @@
  * particles, background fades, and the static walk that decides coverage.
  */
 import { describe, expect, it } from 'vitest';
-import type { BattleAnimation, BattleAnimData, ParticleEmitter, ParticleSystem, Registries } from '@opensinnoh/contracts';
+import type { AnimParticle, BattleAnimation, BattleAnimData, ParticleEmitter, ParticleSystem, Registries } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { PaletteFade } from './bg.ts';
 import { degToIdx, fxMul, sinIdx } from './fx.ts';
 import { AnimVm, moveAnimation, scriptUse } from './index.ts';
 import { FUNCS, OP } from './script.ts';
-import { SplRandom } from './spl.ts';
+import { ParticleCamera } from './camera.ts';
+import { ParticleManager, SplRandom } from './spl.ts';
 import { anchoredOffset, PosLerp, Shake } from './tasks.ts';
 
 const cmd = (name: string, ...args: number[]) => {
@@ -298,4 +299,40 @@ it("a mod's move plays the animation of the move it names, its own when it has o
   const moves = new Map([['my-mod:MOVE_TIDE', { animation: 'my-mod:MOVE_SURF' }], ['my-mod:MOVE_FLOP', {}]]) as unknown as Registries['moves'];
   const of = (move: Id) => moveAnimation({ battleAnimations, moves } as unknown as Registries, move);
   expect([of('my-mod:MOVE_SURF'), of('my-mod:MOVE_TIDE'), of('my-mod:MOVE_FLOP')]).toEqual([surf, surf, null]);
+});
+
+describe("a particle's burst (AnimParticle.at)", () => {
+  /** What an emitter 24 px right of the screen's middle has on it after so many frames. */
+  const after = (frames: number, more: Partial<ParticleEmitter>) => {
+    const record = { ...system, emitters: [{ ...emitter, air: 128, particleLife: 20, ...more }] };
+    const ps = new ParticleManager(record, new ParticleCamera(), new SplRandom(1));
+    ps.createEmitter(0, (e) => e.setPos(0, 4096));
+    for (let i = 0; i < frames; i++) ps.update();
+    const out: AnimParticle[] = [];
+    ps.draw(out);
+    expect(out.length).toBeGreaterThan(2);
+    return out;
+  };
+  const place = ({ m: [a, b, c, d, e, f] }: AnimParticle) => ({ x: e + (a + c) / 2, y: f + (b + d) / 2 });
+
+  it('is where an impact is, however far its rays fly', () => {
+    const rays = after(10, { count: 5 * 4096, velPos: 2048, emitterLife: 1 });
+    for (const p of rays) expect(p.at).toEqual([152, 96]);
+    expect(Math.max(...rays.map((p) => Math.abs(place(p).y - 96)))).toBeGreaterThan(40);
+  });
+
+  it('flies with a beam, and goes where a gathering one is drawn to', () => {
+    // Two units a frame of the axis: 1/8 of a unit up, 3 px, for each of the frames since its emission.
+    const beam = after(10, { velAxis: 512, count: 3 * 4096, radius: 2048, flags: (1 << 14) | 4, emitterLife: 1 });
+    for (const p of beam) expect(p.at).toEqual([152, 96 - 3 * 10]);
+    const pulled = after(18, { count: 5 * 4096, radius: 4096, flags: (1 << 14) | 4, emitterLife: 1, convergence: { target: [-4 * 4096, 0, 0], force: 1024 } });
+    for (const p of pulled) expect(p.at![0]).toBeLessThan(80);
+  });
+
+  it("a shower's particles have none", () => {
+    const shower = { count: 5 * 4096, radius: 4 * 4096, flags: (1 << 14) | 4 };
+    for (const p of after(2, { ...shower, velAxis: 2048 })) expect(p.at).toBeUndefined();
+    // As wide, but closing in on one spot.
+    for (const p of after(2, shower)) expect(p.at).toEqual([152, 96]);
+  });
 });

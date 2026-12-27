@@ -271,6 +271,18 @@ describe('start menu app', () => {
     for (let i = 0; i < REPEAT_DELAY; i++) app.step({ held: ['down'], pressed: [], touch: null });
     expect((app.view() as StartMenuView).cursor).toBe(2);
   });
+
+  it('moves one stop for each quick press, let go and pressed again between two ticks', () => {
+    const app = createApp({ app: 'start-menu' }, { registries, state: fresh(), log: { stub: () => {} }, host: host() });
+    const stops: number[] = [];
+    for (let i = 0; i <= REPEAT_DELAY; i++) {
+      stops.push((app.view() as StartMenuView).cursor);
+      app.step({ held: ['down'], pressed: ['down'], touch: null });
+    }
+    const count = new Set(stops).size;
+    expect(stops).toEqual(stops.map((_, i) => i % count));
+    expect((app.view() as StartMenuView).cursor).toBe((REPEAT_DELAY + 1) % count);
+  });
 });
 
 describe('menu strings', () => {

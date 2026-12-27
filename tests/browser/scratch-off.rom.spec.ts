@@ -11,6 +11,7 @@ import type { AppView, Registries, ScratchOffView } from '@opensinnoh/contracts'
 import { loadGamePacks } from '@opensinnoh/game';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 import { romSlice } from '../rom.ts';
+import { finger } from './engine.ts';
 import { canvasStats } from './canvas.ts';
 import { runReplay } from './replay.ts';
 import { seedRomImport } from './seed.ts';
@@ -110,10 +111,10 @@ const pixel = (x: number, y: number) =>
 async function rub() {
   const r = (await page.locator('.scratch-scene .ds-scene-canvas').boundingBox())!;
   const at = (x: number, y: number) => ({ x: r.x + ((x + 0.5) * r.width) / W, y: r.y + ((CARD_Y + y + 0.5) * r.height) / H });
-  const cdp = phone ? await context.newCDPSession(page) : null;
+  const touch = phone ? await finger(page) : null;
   for (let y = CELL.top + 2; y <= CELL.bottom - 2; y += 4) {
     const a = at(CELL.left + 2, y);
-    if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [a] });
+    if (touch) await touch.down(a);
     else {
       await page.mouse.move(a.x, a.y);
       await page.mouse.down();
@@ -121,11 +122,11 @@ async function rub() {
     await advance(1);
     for (let x = CELL.left + 8; x <= CELL.right - 2; x += 6) {
       const p = at(x, y);
-      if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [p] });
+      if (touch) await touch.move(p);
       else await page.mouse.move(p.x, p.y);
       await advance(1);
     }
-    if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    if (touch) await touch.up();
     else await page.mouse.up();
     await advance(1);
     const v = await view();
@@ -172,6 +173,13 @@ test('the attendant opens the app: pick three cards, scratch the first, stop the
     if (i === 0) await composition('confirm', 3);
     await click('.scratch-yesno >> nth=0');
   }
+  // The fade is over the prizes' names too (DOM text over the canvas).
+  await expect.poll(async () => (await view())?.fade || (await advance(1), 0), { timeout: 30_000, intervals: [1] }).toBeGreaterThan(0);
+  const dark = await page.evaluate(async () => {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return { filter: document.querySelector<HTMLElement>('.scratch-scene')!.style.filter, fade: (window.openSinnohGame!.snapshot().app as { fade: number }).fade };
+  });
+  expect(dark.filter).toBe(`brightness(${1 - dark.fade / 16})`);
   await until((s) => s === null, 'the app closes');
   expect(errors).toEqual([]);
 });

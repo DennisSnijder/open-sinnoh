@@ -710,8 +710,8 @@ remove:
   scripts to stand a gap: the player may have gone on in the base game meanwhile. The save keeps this for the last 8 mods
   that were turned off, and 256 KB in all; past that, the mod off the longest loses its part.
 - **The player is asked first** whenever something of a mod would go: at CONTINUE too, when a mod has a version that
-  lacks what the save has. The save from before the change is kept as EARLIER SAVE under Options › DATA (one copy, replaced at the
-  next change of mods), and putting it back turns its mods on again.
+  lacks what the save has. The save from before the change is kept as EARLIER SAVE under Options › DATA (one copy: the last
+  save that another took the place of), and putting it back turns its mods on again.
 - **A mod that stops the game** (a script that throws, a picture that does not load) is named on the crash screen when
   the error holds one of its ids, with "Start without mods" beside it; mods can be turned off at the title as well.
 - The base game must be the same as when the save was made.

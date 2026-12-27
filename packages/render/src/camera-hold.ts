@@ -210,12 +210,21 @@ function endOf(grid: MapGrid, land: LandIn, axis: 'x' | 'z', step: 1 | -1, from:
   return end;
 }
 
-/** The land's height along its end where the most past it shows: the highest at the near edge, the lowest elsewhere. */
+/** How high the woods' crowns are over their ground. */
+const CROWNS = 40;
+
+/**
+ * The land's height along its end where the most past it shows: the highest at the near edge, the lowest elsewhere. Woods
+ * nobody walks in have no height; their crowns are `CROWNS` over their cell's level, which may be far under the player's (the
+ * Battle Frontier's).
+ */
 function heightAlong(grid: MapGrid, axis: 'x' | 'z', at: number, [from, to]: readonly [number, number], y: number, highest: boolean): number {
   let worst: number | null = null;
-  for (let v = from + TILE / 2; v < to; v += 2 * TILE) {
+  for (let v = Math.min(from + TILE / 2, (from + to) / 2); v <= to; v += 2 * TILE) {
     const h = axis === 'z' ? grid.terrainHeight(v, at, y) : grid.terrainHeight(at, v, y);
     if (h !== null && (worst === null || (highest ? h > worst : h < worst))) worst = h;
   }
-  return worst ?? y;
+  if (worst !== null) return worst;
+  const cell = axis === 'z' ? grid.cell(Math.floor(from / TILE), Math.floor(at / TILE)) : grid.cell(Math.floor(at / TILE), Math.floor(from / TILE));
+  return highest ? y : Math.min(y, grid.altitude(cell!) + CROWNS);
 }

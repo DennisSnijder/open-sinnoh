@@ -133,6 +133,8 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the Underground drawn (OPENSIN
     // CommPlayer_StartSlideAnimation: LOCK_DIR and PAUSE_ANIMATION, the frame held through the walks of the slide (a turn
     // back would restart the walk loop at its first stand frame, ov5_021EB4AC).
     const hero = () => game.world.view().actors[0]!;
+    // Fieldmap: MapObjectMan_SetEndMovement(FALSE) for MAP_LOAD_TYPE_UNDERGROUND, so no character has a shadow.
+    expect(game.world.view().actors.every((a) => a.noShadow)).toBe(true);
     const slide = ticks(game, () => game.world.view().effects.some((e) => e.effect.endsWith('UG_EMOTE_OK')), () => ({ z: game.state.player.z, ...hero() }));
     expect(slide.at(-1)!.z).toBe(262);
     expect(slide.filter((t) => t.anim === 'walk').length).toBeGreaterThan(1);

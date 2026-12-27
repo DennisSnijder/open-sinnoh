@@ -32,6 +32,15 @@ export async function requestPersistence(): Promise<boolean> {
   return (await navigator.storage.persisted()) || navigator.storage.persist();
 }
 
+/**
+ * Asks again after a save, where that shows the player nothing: Chrome and Safari decide by how much the site is used, so
+ * what they refused after the import they may grant later. Firefox asks the player each time, so not there.
+ */
+export async function persistQuietly(): Promise<void> {
+  if (navigator.userAgent.includes('Firefox/')) return;
+  await requestPersistence().catch((e: Error) => console.warn(`persistent storage: ${e.message}`));
+}
+
 /** What Options › Data shows about the browser's storage: what is used, and whether the browser may clear it. */
 export interface StorageStatus {
   /** Null where the browser cannot persist at all (no `navigator.storage.persist`). */
@@ -189,11 +198,17 @@ export function warmAudioService(): void {
 
 const HINT_KEY = 'lantern-nds:ios-hint-dismissed'; // pre-rename name, kept: players' stored data uses it
 
-export function showIosHint(): void {
+/**
+ * The ROM page's hint, while no ROM is picked (`on`): the app on the Home Screen has storage of its own, so it comes before
+ * the import, and over the game it would lie on the controls and the answers.
+ */
+export function showIosHint(on: boolean): void {
+  const hint = document.getElementById('ios-hint')!;
+  hint.hidden = true;
+  if (!on) return;
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
   // With storage blocked it shows every time.
   if (!ios || standalone() || readStored(HINT_KEY)) return;
-  const hint = document.getElementById('ios-hint')!;
   hint.hidden = false;
   document.getElementById('ios-hint-close')!.addEventListener('click', () => {
     hint.hidden = true;

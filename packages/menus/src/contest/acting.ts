@@ -99,7 +99,7 @@ export function actingRound(ctx: ContestRoundContext): ContestRound {
     if (s.competition === CONTEST_COMPETITION.full) return firstActingOrder(visualRaw(scores, s.rank), scores.dance, roundWeights(s.competition));
     return s.mode === 'practice' ? [3, 2, 1, 0] : [0, 1, 2, 3];
   };
-  const st = newActingState([0, 1, 2, 3]);
+  const st = newActingState(firstOrder());
   const engine = new ActingEngine(tables, st, s.type, contest, () => ctx.rng());
   const progress: ContestActingProgress = { turn: 0, choosing: false };
   (s as ContestSession).acting = progress;
@@ -675,7 +675,6 @@ export function actingRound(ctx: ContestRoundContext): ContestRound {
   }
 
   function* main(): Generator<void, ContestRoundOutcome, void> {
-    st.order = firstOrder();
     for (let t = FADE_FRAMES; t >= 0; t--) {
       fade = t / FADE_FRAMES;
       yield;

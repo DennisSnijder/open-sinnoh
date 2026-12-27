@@ -3,6 +3,7 @@
  * screen whose Play here stops the first, a reload is no second tab, and a tab that closed or crashed locks nobody out.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { inWebKit } from './engine.ts';
 import { strings } from '../../packages/app/src/strings/index.ts';
 import { axe } from './axe.ts';
 import { contrastFailures } from './contrast.ts';
@@ -42,6 +43,7 @@ test('a reload, a closed tab and a crashed tab leave the game free', async ({ pa
   const next = await context.newPage();
   await next.goto('/');
   await expect(romPage(next)).toBeVisible();
+  if (inWebKit(next)) return; // `chrome://crash`
   await Promise.all([next.waitForEvent('crash'), next.goto('chrome://crash').catch(() => undefined)]);
   const last = await context.newPage();
   await last.goto('/');

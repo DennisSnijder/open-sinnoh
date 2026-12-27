@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { DEMO_PACK_DIR } from '../../tools/demo-pack.ts';
+import { newSave } from './demo-save.ts';
 import { fastTitle, press, skipSetup, TitleScreens } from './intro.ts';
 import { hasSave, saveGame } from './save.ts';
 import { settle } from './settle.ts';
@@ -29,7 +30,23 @@ async function toMenu(page: Page, touch: boolean): Promise<void> {
 
 /** A save as the title's CONTINUE panel reads it, written into `slot` (the database as the app makes it). */
 function seedSave(page: Page, slot: string, player: string): Promise<void> {
-  const save = JSON.stringify({ state: { names: { player, rival: 'Mo' }, gender: 'female', tick: 3000, badges: [], pokedex: { obtained: false } } });
+  return putSave(page, slot, JSON.stringify({ state: { names: { player, rival: 'Mo' }, gender: 'female', tick: 3000, badges: [], pokedex: { obtained: false } } }));
+}
+
+const savedIn = (page: Page, slot: string): Promise<unknown> =>
+  page.evaluate(
+    (slot) =>
+      new Promise((resolve) => {
+        const open = indexedDB.open('lantern-nds-saves', 1);
+        open.onsuccess = () => {
+          const get = open.result.transaction('saves').objectStore('saves').get(slot);
+          get.onsuccess = () => (open.result.close(), resolve(get.result === undefined ? null : JSON.parse(get.result as string)));
+        };
+      }),
+    slot,
+  );
+
+function putSave(page: Page, slot: string, save: string): Promise<void> {
   return page.evaluate(
     ([slot, save]) =>
       new Promise<void>((resolve, reject) => {
@@ -69,6 +86,9 @@ test('the ROM page plays the demo: new game, the field, a save, a reload and CON
   await toMenu(page, touch);
   // No save yet: NEW GAME is the cursor.
   expect(await page.evaluate(() => window.openSinnohTitle!.focused)).toBe('new-game');
+  // A place of another game, never saved (the title reads the slot again): the new game must not cost it.
+  const place = await newSave();
+  await putSave(page, `suspend:${DEMO_ID}`, JSON.stringify(place));
   if (touch) await page.locator('.tm-new-game').tap();
   else await press(page, 'KeyZ');
   const screens = new TitleScreens(page, touch);
@@ -107,7 +127,9 @@ test('the ROM page plays the demo: new game, the field, a save, a reload and CON
       { timeout: 30_000, intervals: [50] },
     )
     .toBe(true);
+  expect(await savedIn(page, `main:${DEMO_ID}`)).toEqual(place);
   await saveGame(page, `main:${DEMO_ID}`);
+  await expect.poll(() => savedIn(page, `before-mods:${DEMO_ID}`)).toEqual(place);
   // The imported game's slot is untouched.
   expect(await hasSave(page, 'main')).toBe(false);
   const saved = await page.evaluate(() => window.openSinnohApp!.game.state.player);

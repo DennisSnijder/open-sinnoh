@@ -38,6 +38,7 @@ describe('Distortion World rooms', () => {
     expect(slot(g)).toMatchObject({ valid: true, support: null, platformFlags: (1 << 3) | (1 << 7), puzzleFlags: 0b111 });
     const v = g.world.view().distortion!;
     expect(v.orientation).toBe('land');
+    expect(g.world.view().actors.every((a) => a.noShadow)).toBe(true);
     expect(v.floors).toEqual([
       { zone: DW_ROOM, matrix: 'fixture:MATRIX_DW', area: 'fixture:AREA_INDOOR', offset: [128, 288, 128] },
       { zone: DW_BELOW, matrix: 'fixture:MATRIX_DW', area: 'fixture:AREA_INDOOR', offset: [128, 160, 128] },

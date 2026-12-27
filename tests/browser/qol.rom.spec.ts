@@ -236,8 +236,8 @@ test('the suspend point: hidden, reloaded, CONTINUE puts the player where they s
   await continueGame();
   expect(await page.evaluate(() => window.openSinnohApp!.game.state.player)).toEqual(before);
   expect(await page.evaluate(() => window.openSinnohApp!.game.state.tick)).toBeGreaterThanOrEqual(point.state.tick);
-  // Loaded once: cleared.
-  await expect.poll(stored).toBeUndefined();
+  // It stays until this run writes its own: a phone may kill the tab while the place loads.
+  expect(await stored()).toBeDefined();
   await page.screenshot({ path: `${SHOTS}/${test.info().project.name}-suspend.png` });
   expect(errors).toEqual([]);
 });

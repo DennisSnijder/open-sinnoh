@@ -5,6 +5,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { strings, type Language } from '../../packages/app/src/strings/index.ts';
+import { fileChooser } from './engine.ts';
 import { fastTitle, skipSetup } from './intro.ts';
 import { sheetIn } from './save.ts';
 
@@ -34,7 +35,7 @@ for (const { width, height, touch } of SIZES) {
       await page.locator('.tm-options').click();
       const board = page.locator('[data-screen="options"]');
       await board.locator('[role="tab"][data-section="data"]').click();
-      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), board.locator('[data-setting="importSave"] .options-value').click()]);
+      const [chooser] = await Promise.all([fileChooser(page), board.locator('[data-setting="importSave"] .options-value').click()]);
       await chooser.setFiles({ name: 'mine.sav', mimeType: 'application/octet-stream', buffer: Buffer.alloc(100) });
 
       const sheet = board.locator('.options-sheet');

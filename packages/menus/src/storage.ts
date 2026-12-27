@@ -602,12 +602,15 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
   const previewOf = (m: Pokemon): StorageView['preview'] => {
     const sp = ctx.registries.species.get(m.species)!;
     const natureName = (dexOf(ctx.registries).nature(m.pid) as unknown as { name: string }).name;
+    // GetDexNumber: the Sinnoh number until the National Pokédex.
+    const dexNumber = m.isEgg ? undefined : ctx.state.pokedex.national ? sp.sourceIndex : sp.regionalDex;
     return {
       mon: view(m),
       shiny: isShiny(m.otId, m.pid),
       // Decomp PC preview setup: an Egg's nickname is the heading, and the name line is empty.
       name: m.isEgg ? '' : monName(ctx, m),
       species: m.isEgg ? monName(ctx, m) : sp.name,
+      ...(dexNumber ? { dexNumber: String(dexNumber).padStart(3, '0') } : {}),
       level: m.isEgg ? '' : `${t.t('boxLevel')}${m.level}`,
       gender: m.isEgg ? 'none' : monGender(dexOf(ctx.registries), m),
       fields: m.isEgg

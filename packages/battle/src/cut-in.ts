@@ -1,7 +1,8 @@
 /**
  * The encounter cut-ins over the field at a battle's start: which one a battle gets (decomp enc_effects.c
  * EncEffects_GetEffectPair and its table, encounter_effect.c CutInEffects_ForBattle) and when its parts begin and end
- * (encounter_effect_core.c), a tick a DS frame. The app draws them (packages/app/src/battle/cut-ins.ts).
+ * (encounter_effect_core.c), a tick a DS frame. The app draws them (packages/app/src/battle/cut-ins.ts). The Battle
+ * Frontier's battles have none: its scripts run the battle themselves, out of their own wipes.
  */
 import type { EncounterCutIn } from '@opensinnoh/contracts';
 
@@ -13,7 +14,6 @@ export interface CutInInput {
   species: string | null;
   terrain: string | null;
   doubles: boolean;
-  frontier: boolean;
   /** The foe's first Pokémon has a higher level than the player's. */
   higher: boolean;
   /** The pack has the cut-ins' art (`ui2d/cut_in/*`); without it a battle gets a wild one, which needs none. */
@@ -63,8 +63,6 @@ export const CUT_INS = {
   'galactic-grunt': { art: 26, balls: [26, 30, 35, 38, 42, 46], wedges: 55, ticks: 70 },
   /** Team Galactic's emblem comes up and breaks into blocks under eight rays of black. */
   'galactic-boss': { art: F2, rays: 54, ticks: 73 },
-  /** A ball comes up, then shrinks as a circle closes on it. */
-  frontier: { art: F2, close: F2 + 14, ticks: 44 },
   /** The camera jumps around the field, over-exposed, into white. */
   mythical: { cuts: F1, fade: 70, ticks: 83 },
   /** The view widens, then rushes in, over-exposed, into white. */
@@ -95,7 +93,6 @@ const GALACTIC: Record<string, EncounterCutIn> = {
   TRAINER_CLASS_COMMANDER_SATURN: 'galactic-boss',
   TRAINER_CLASS_GALACTIC_BOSS: 'galactic-boss',
 };
-const FRONTIER_BRAINS = ['TOWER_TYCOON', 'HALL_MATRON', 'FACTORY_HEAD', 'ARCADE_STAR', 'CASTLE_VALET'].map((n) => `TRAINER_CLASS_${n}`);
 
 /**
  * EncEffects_WildPokemonEffect: the rare Pokémon's; `null` has the place's even in doubles (Mesprit, Cresselia, the
@@ -111,7 +108,6 @@ const SPECIES: Record<string, EncounterCutIn | null> = Object.fromEntries([
 export function chooseCutIn(c: CutInInput): EncounterCutIn {
   if (!c.art) return localCutIn(c);
   if (c.trainerClass) {
-    if (c.frontier) return c.doubles && !FRONTIER_BRAINS.includes(c.trainerClass) ? 'double' : 'frontier';
     return GALACTIC[c.trainerClass] ?? (c.doubles ? 'double' : (CLASSES[c.trainerClass] ?? localCutIn(c)));
   }
   const rare = c.species ? SPECIES[c.species] : undefined;

@@ -7,6 +7,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 export interface TouchStyle {
   selector: string;
+  /** The prefixed one: the only one Safari acts on and passes to children. */
   userSelect: string;
   /** Empty where the browser does not implement it (Chromium). */
   callout: string;
@@ -19,7 +20,7 @@ export function touchStyles(page: Page, selectors: string[]): Promise<TouchStyle
       const e = document.querySelector(selector);
       if (!e) throw new Error(`no ${selector}`);
       const cs = getComputedStyle(e);
-      return { selector, userSelect: cs.userSelect || cs.webkitUserSelect, callout: cs.getPropertyValue('-webkit-touch-callout'), touchAction: cs.touchAction };
+      return { selector, userSelect: cs.webkitUserSelect, callout: cs.getPropertyValue('-webkit-touch-callout'), touchAction: cs.touchAction };
     }),
   selectors);
 }

@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { SUPPORTED_ROMS } from '@opensinnoh/nds';
 import { blankFlash, dsv, midGame, otherGame } from '../fixtures/cart-save.ts';
 import { romSha1 } from '../rom.ts';
+import { fileChooser } from './engine.ts';
 import { fastTitle } from './intro.ts';
 import { resetRomDevice, romContext } from './rom-context.ts';
 import { hasSave, sheetIn } from './save.ts';
@@ -25,7 +26,7 @@ async function toMenu(page: Page): Promise<void> {
 }
 
 async function pick(page: Page, name: string, bytes: Uint8Array): Promise<void> {
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), board(page).locator('[data-setting="importSave"] .options-value').click()]);
+  const [chooser] = await Promise.all([fileChooser(page), board(page).locator('[data-setting="importSave"] .options-value').click()]);
   await chooser.setFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) });
 }
 
@@ -50,7 +51,7 @@ test('a cartridge save is shown, asked about and continued; a file that cannot b
   const sheet = board(page).locator('.options-sheet');
   // 0x40bf: VAR_BATTLE_ARCADE_LOBBY_LOAD_ACTION.
   const refused: [keyof typeof S.cartSave.refused, Uint8Array][] = [
-    ['size', damaged.slice(0, 0x40000)],
+    ['size', damaged.slice(0, 0x20000)],
     ['diamond-pearl', otherGame(0xc100)],
     ['heartgold', otherGame(0xf628)],
     ['not-platinum', blankFlash().map((_, i) => (i * 31 + (i >> 8)) & 0xff)],

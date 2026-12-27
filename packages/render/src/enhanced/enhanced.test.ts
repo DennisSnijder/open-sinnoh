@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Light, Weather, Zone } from '@opensinnoh/contracts';
 import { easeSteps, ENHANCED_OFF, ENHANCED_PRESETS, enhancedVisuals, parseEnhanced, setEnhancedVisuals, visualStyleConfig } from './config.ts';
 import { caveLight, glowKind } from './light-sources.ts';
-import { isCavern, placeOf } from './place.ts';
+import { endsHeld, isCavern, placeOf } from './place.ts';
 import { feetOnGround, footings } from '../billboard.ts';
 import { fallAt, fallByLamps, lay, shows } from './cast-shadows.ts';
 import { lampsOf } from './lamp-light.ts';
@@ -96,6 +96,16 @@ describe('the kind of place', () => {
     expect(isCavern(zone('cave', 'platinum:BACKGROUND_INDOORS_1'), 'cave')).toBe(false); // the Old Chateau
     expect(isCavern(zone('outdoors', 'platinum:BACKGROUND_CAVE_1'), 'cave')).toBe(false); // Spear Pillar
     expect(isCavern(zone('cave', 'platinum:BACKGROUND_CAVE_1'), 'open')).toBe(false);
+  });
+
+  it("stops the view at the map's end under the sky and in a cave whose emptiness shows through a haze", () => {
+    const haze = (under?: boolean) => ({ layer: { alpha: 0.5, under } }) as unknown as Weather;
+    expect(endsHeld('open', {} as Weather)).toBe(true);
+    expect(endsHeld('woods', haze())).toBe(true);
+    expect(endsHeld('cave', haze())).toBe(true); // Victory Road's foggy room
+    expect(endsHeld('cave', {} as Weather)).toBe(false);
+    expect(endsHeld('cave', haze(true))).toBe(false);
+    expect(endsHeld('indoors', haze())).toBe(false); // the Lost Tower
   });
 });
 

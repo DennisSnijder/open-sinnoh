@@ -58,7 +58,7 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean;
       folders: true,
       remove: async (id) => (calls.push(`remove ${id}`), 'Removed.'),
     },
-    earlier: { when: '24 Dec 2026, 14:05', mods: 'Demo', restore: async () => (calls.push('restore'), 'Restarting…') },
+    earlier: { player: 'Ari', when: '24 Dec 2026, 14:05', mods: 'Demo', restore: async () => (calls.push('restore'), 'Restarting…') },
   };
   const env: SettingsEnv = {
     where,
@@ -434,8 +434,8 @@ describe('the data actions', () => {
   it('EARLIER SAVE is listed once there is one, and asks before it puts it back', async () => {
     const { env, calls } = fakeEnv();
     const row = byId('earlierSave');
-    expect(row.description(env)).toBe('From before the mods changed, 24 Dec 2026, 14:05.\nMade with Demo.');
-    expect(row.confirm!(env)).toMatch(/^Go back to your save of 24 Dec 2026, 14:05, with Demo on\? The save you have now takes its place as the copy\./);
+    expect(row.description(env)).toBe("Ari's save of 24 Dec 2026, 14:05, kept\nwhen another took its place. With Demo.");
+    expect(row.confirm!(env)).toMatch(/^Go back to Ari's save of 24 Dec 2026, 14:05, with Demo on\? The save you have now takes its place as the copy\./);
     await row.run!(env);
     expect(calls).toEqual(['restore']);
     env.data.earlier = null;

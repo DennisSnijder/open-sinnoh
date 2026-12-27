@@ -11,8 +11,9 @@ the parts come from the structures and are not checked against a real cartridge 
 
 ## 1. The file
 
-512 KiB. Two copies, at 0x00000 and 0x40000. DeSmuME's `.dsv` is the same with a footer of its own after it, ending in
-`|-DESMUME SAVE-|`; the import drops it.
+512 KiB. Two copies, at 0x00000 and 0x40000. What emulators and tools put after it (DeSmuME's `.dsv` footer, the padding of
+a larger dump) or before it (Action Replay's `.duc` header) is left out. A dump of 256 KiB holds the first copy alone: it is
+read, and the player is told that the newest save may have been in the other half.
 
 | Block | In each copy | Size | Holds |
 | --- | --- | --- | --- |
@@ -36,7 +37,7 @@ Checked against the ROM's own save code, run in an interpreter outside this repo
 (full and quick saves, power cuts, a flipped bit) and 1,500 with random counters and damage, it loads the same blocks as ours
 or, like ours, none. Its setters and its save routine also wrote files whose fields the import read back.
 
-**Refused**, each with its own words: another size; Diamond/Pearl (general block 0xC100) and HeartGold/SoulSilver (0xF628),
+**Refused**, each with its own words: less than 256 KiB; Diamond/Pearl (general block 0xC100) and HeartGold/SoulSilver (0xF628),
 told by the size and signature in their footers; no footer at all; never saved on; no whole pair; a trainer of another
 language than the loaded game (names and Mail are that language's); a save inside a Battle Frontier challenge (a
 `VAR_BATTLE_*_LOBBY_LOAD_ACTION` is not 0; its half-played state has parts we do not read).
@@ -97,9 +98,16 @@ The player reads these in the summary, with how many, when there are any:
 - the place, when it was moved; the newest save, when a copy was damaged; that the PC boxes may not fit the party
 - damaged Pokémon (Bad Eggs, or a species past 493)
 - items, moves, flags or vars the records do not have
-- where a Pokémon or Egg came from when that is no map (trades, Pal Park, events, the Day Care couple)
+- where a Pokémon or Egg came from when that is no map of ours (link trades, HeartGold's places, events, the Day Care couple)
 - the Pokémon on the GTS, those waiting in Pal Park
 - Wonder Cards (Mystery Gift stays unlocked), contest and dress-up photos, TV reports, Chatot's recorded cry, the Battle Hall's record of each species
 - always: the text speed (ours is the device's), the Pal Pad, link and Wi-Fi records with others
+
+Not told, as nothing shows it: the game a Pokémon was caught in (its memo names Kanto, Hoenn or Johto for a guest on the DS),
+and the name of a Pokémon without a nickname from another language's game, which goes by its name in the loaded game.
+
+A save of any European or American Platinum has the same layout and signature; only the trainer's language differs, and with
+the ROM of that language it loads. Pokémon of every language keep their names: the table has the kana and the Korean
+syllables too.
 
 Our own random streams start new, so what comes next is not what the cartridge would have rolled.

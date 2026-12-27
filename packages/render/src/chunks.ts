@@ -41,11 +41,17 @@ function setMap(material: THREE.MeshBasicMaterial, map: THREE.Texture | null): v
 }
 
 const WHOLE_CELL: Land = { minX: 0, maxX: CHUNK_SIZE, minZ: 0, maxZ: CHUNK_SIZE };
-/** A few chunks are smaller than their cell (Mt. Coronet's slopes). */
-function landOf(land: readonly THREE.BufferGeometry[]): Land {
-  const { min, max } = land.reduce((all, g) => all.union(new THREE.Box3().setFromBufferAttribute(g.attributes.position as THREE.BufferAttribute)), new THREE.Box3());
+/** A few chunks are smaller than their cell (Mt. Coronet's slopes). Plain black land is a cave's dark, not ground (Turnback Cave's rooms). */
+export function landOf(land: readonly THREE.BufferGeometry[]): Land {
+  const { min, max } = land.filter((g) => !black(g)).reduce((all, g) => all.union(new THREE.Box3().setFromBufferAttribute(g.attributes.position as THREE.BufferAttribute)), new THREE.Box3());
   const from = (v: number) => THREE.MathUtils.clamp(v + CHUNK_SIZE / 2, 0, CHUNK_SIZE);
   return { minX: from(min.x), maxX: from(max.x), minZ: from(min.z), maxZ: from(max.z) };
+}
+
+function black({ attributes: { color } }: THREE.BufferGeometry): boolean {
+  if (!color) return false;
+  for (let i = 0; i < color.count; i++) if (color.getX(i) || color.getY(i) || color.getZ(i)) return false;
+  return true;
 }
 
 /** Where a cell's land folds down: beside a chunk, and to the south always, where a view may reach just under trees at the map's end. */
@@ -224,7 +230,7 @@ export class Chunks {
         const land = landOf(placed);
         if (land.maxX - land.minX < CHUNK_SIZE || land.maxZ - land.minZ < CHUNK_SIZE) out.userData.land = land;
       }
-      for (const [i, geometry] of (modelId === chunk.model ? withSkirts(placed, sides) : placed).entries()) {
+      for (const [i, geometry] of (modelId === chunk.model ? withSkirts(placed, sides, meshes.map((m) => singleMaterial(m, modelId).transparent)) : placed).entries()) {
         const mesh = meshes[i]!;
         const src = singleMaterial(mesh, modelId);
         // First the light: it is the vertex colours of a model that brings none (a mod's).
@@ -563,8 +569,10 @@ export class Chunks {
     const cx = Math.floor(target.x / CHUNK_SIZE);
     const cz = Math.floor(target.z / CHUNK_SIZE);
     const r = this.field.reach;
+    // Land lower than the target is seen farther off past it, by about as much as it is lower.
+    const below = Math.max(0, target.y);
     const inView = (mx: number, mz: number) =>
-      (mx + 1) * CHUNK_SIZE > target.x + r.minX - VIEW_MARGIN && mx * CHUNK_SIZE < target.x + r.maxX + VIEW_MARGIN && (mz + 1) * CHUNK_SIZE > target.z + r.minZ - VIEW_MARGIN && mz * CHUNK_SIZE < target.z + r.maxZ + VIEW_MARGIN;
+      (mx + 1) * CHUNK_SIZE > target.x + r.minX - VIEW_MARGIN && mx * CHUNK_SIZE < target.x + r.maxX + VIEW_MARGIN && (mz + 1) * CHUNK_SIZE > target.z + r.minZ - VIEW_MARGIN - below && mz * CHUNK_SIZE < target.z + r.maxZ + VIEW_MARGIN;
     const wanted = new Map<number, number>();
     for (const at of [target, ahead]) {
       const px = Math.floor(at.x / CHUNK_SIZE);

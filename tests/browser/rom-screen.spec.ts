@@ -8,7 +8,8 @@
  * both themes, nothing spills sideways and Start playing stays in view. Screenshots go to test-artifacts/rom-screen
  * (original art only: this screen shows before any ROM exists).
  */
-import { expect, test, type Page } from '@playwright/test';
+import { devices, expect, test, type Page } from '@playwright/test';
+import { tabKey } from './engine.ts';
 import { fakeImports, fakeImportWorker, fakeRom, importDone, importProgress, sendImport } from './fake-import.ts';
 import { settle } from './settle.ts';
 
@@ -100,10 +101,10 @@ for (const v of VIEWPORTS) {
     await page.screenshot({ path: `${SHOTS}/${v.name}-picker.png` });
 
     // Keyboard: Tab reaches the file input and the drop box shows focus.
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(tabKey(page));
     await expect(page.locator('#rom-input')).toBeFocused();
     expect(await page.locator('#drop').evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(tabKey(page));
     await expect(page.locator('#addon-input')).toBeFocused();
     expect(await page.locator('#johto-add').evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
 
@@ -172,7 +173,7 @@ for (const v of VIEWPORTS) {
     if (v.mobile) for (const b of await wizard.locator('.os-pick button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     // By key: one stop a row, on its chosen value; left and right pick.
     await wizard.getByRole('button', { name: 'Subtle' }).focus();
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(tabKey(page));
     await expect(wizard.getByRole('button', { name: 'Original' })).toBeFocused();
     await page.keyboard.press('ArrowRight');
     expect(await chosen()).toEqual(['Fast', 'Subtle', 'Modern']);
@@ -250,6 +251,44 @@ test('Platinum only: the setup goes on after the import, Start playing takes the
   await expect(page.locator('#picker-error')).toContainText('0'.repeat(40));
   await expect(page.locator('#rom-input')).toBeFocused();
   await expect(page.locator('#johto-add')).toBeVisible();
+});
+
+test('a file chosen with the page scrolled down (a phone held sideways): the import shows from its top', async ({ page }) => {
+  await fakeImportWorker(page);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('/');
+  const screen = page.locator('#rom');
+  await expect(page.locator('#picker')).toBeVisible();
+  await screen.evaluate((e) => e.scrollTo(0, 150));
+  expect(await screen.evaluate((e) => e.scrollTop)).toBe(150);
+  await page.locator('#rom-input').setInputFiles(fakeRom());
+  await expect(page.locator('#importing')).toBeInViewport();
+  expect(await screen.evaluate((e) => e.scrollTop)).toBe(0);
+});
+
+test('on an iPhone: the page says to add it to the Home Screen first, until a ROM is picked, and the screen stays on while it is imported', async ({ browser }, info) => {
+  test.skip(info.project.name !== 'phone', 'an iPhone');
+  const context = await browser.newContext({ userAgent: devices['iPhone 14'].userAgent });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    const w = window as unknown as { awake: number };
+    w.awake = 0;
+    const request = async () => (w.awake++, Object.assign(new EventTarget(), { release: async () => void w.awake-- }));
+    Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request } });
+  });
+  const awake = () => page.evaluate(() => (window as unknown as { awake: number }).awake);
+  await fakeImportWorker(page);
+  await page.goto('/');
+  const hint = page.locator('#ios-hint');
+  await expect(hint).toContainText('Home Screen first');
+  expect(await awake()).toBe(0);
+  await page.locator('#rom-input').setInputFiles(fakeRom());
+  await expect(page.locator('#importing')).toBeVisible();
+  await expect(hint).toBeHidden();
+  await expect.poll(awake).toBe(1);
+  await importDone(page, 0);
+  await expect.poll(awake).toBe(0);
+  await context.close();
 });
 
 test('started with the question open: only that one is left for the title', async ({ page }) => {

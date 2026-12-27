@@ -6,6 +6,7 @@
  * question, stored here beforehand); before an answer none; with "Error reports" off in OPTIONS none.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { inWebKit } from './engine.ts';
 
 const ENVELOPE = /\/api\/1\/envelope\//;
 const GAME_TEXT = 'Secret game text';
@@ -40,7 +41,7 @@ const fakeDsn = (baseURL: string) => `${new URL(baseURL).protocol}//public@${new
 
 test('a crash shows the crash screen with copyable, scrubbed details; nothing is sent without a DSN', async ({ page, context }, info) => {
   test.setTimeout(120_000);
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await context.grantPermissions(inWebKit(page) ? ['clipboard-read'] : ['clipboard-read', 'clipboard-write']);
   const { errors, reports, sentryLoads } = await open(page);
   const player = await page.evaluate(() => window.openSinnohApp!.game.state.names.player);
   await breakGame(page);

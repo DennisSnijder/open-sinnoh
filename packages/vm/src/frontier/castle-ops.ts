@@ -106,12 +106,7 @@ export function castleFrontierHandlers(): Record<string, FrontierHandler> {
     // Decomp FrontierScrCmd_BattleCastle_StartBattle: the battle (a sub-app); the scripts wait for its end.
     fr_battle_castle_start_battle: (f, c) => {
       const t = castle(f);
-      f.r.field.startBattle({ kind: 'trainer', trainers: [], wild: [], ...(t.challengeType === 1 ? { topology: 'double' as const } : {}), frontier: t.battleSetup() });
-      return f.pause(c, () => {
-        if (!f.r.field.battleDone()) return false;
-        f.afterSubApp();
-        return true;
-      });
+      return f.startBattle(c, { ...(t.challengeType === 1 ? { topology: 'double' as const } : {}), frontier: t.battleSetup() });
     },
     // Decomp FrontierScrCmd_BattleCastle_CleanupBattle: the battle's party back into the challenge's; CheckPlayerWonBattle.
     fr_battle_castle_cleanup_battle: (f) => {

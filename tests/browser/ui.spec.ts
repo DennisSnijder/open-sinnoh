@@ -337,8 +337,8 @@ test('a phone held sideways shows the trainer card and its badge case one at a t
   await expect(badges).toHaveCount(0);
   // The HUD row keeps only what works over an open screen.
   await expect(page.locator('.hud-menu')).toBeHidden();
-  const toCase: (() => Promise<void>)[] = [() => pad('right'), () => press(page, page.locator('.card-turn.next'), true)];
-  const back: (() => Promise<void>)[] = [() => pad('left'), () => pad('a'), () => press(page, page.locator('.card-turn.prev'), true)];
+  const toCase: (() => Promise<void>)[] = [() => pad('right'), () => press(page, page.locator('.screen-turn.next'), true)];
+  const back: (() => Promise<void>)[] = [() => pad('left'), () => pad('a'), () => press(page, page.locator('.screen-turn.prev'), true)];
   for (const [i, turn] of back.entries()) {
     await toCase[i % 2]!();
     await expect(badges).toHaveCount(1);
@@ -352,6 +352,41 @@ test('a phone held sideways shows the trainer card and its badge case one at a t
   await settle(page);
   await expect(card).toBeVisible();
   await expect(badges).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('a phone held sideways shows the Pokédex\'s cry page and its machine one at a time', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'requires touch controls');
+  await page.setViewportSize({ width: 844, height: 390 });
+  const errors = await open(page);
+  await page.evaluate((all) => {
+    const d = window.openSinnohApp!.game.state.pokedex;
+    d.seen = all as never;
+    d.caught = all as never;
+  }, [...registries.species.values()].map((s) => s.id));
+  const pad = (name: string) => press(page, page.locator(`.controls [data-button="${name}"]`), true);
+  await press(page, page.locator('.hud-menu'), true);
+  await press(page, page.locator('[data-screen="start-menu"] [data-entry="pokedex"]'), true);
+  await pad('a');
+  await press(page, page.locator('.dex-tab[data-tap="page:2"]'), true);
+  const picture = page.locator('.page-cry .dex-pic');
+  const machine = page.locator('.dex-cry-panel');
+  for (const [to, back] of [[() => pad('x'), () => pad('b')], [() => press(page, page.locator('.screen-turn.next'), true), () => press(page, page.locator('.screen-turn.prev'), true)]] as const) {
+    await expect(picture).toBeVisible();
+    await expect(machine).toHaveCount(0);
+    await to();
+    await expect(machine).toBeVisible();
+    await expect(picture).toHaveCount(0);
+    // At the size of the other pages, not half of it.
+    expect((await page.locator('.dex-board').boundingBox())!.width).toBe(512);
+    await back();
+  }
+  await expect(picture).toBeVisible();
+  // Upright, both are there.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await settle(page);
+  await expect(picture).toBeVisible();
+  await expect(machine).toBeVisible();
   expect(errors).toEqual([]);
 });
 

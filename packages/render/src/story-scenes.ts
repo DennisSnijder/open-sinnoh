@@ -13,6 +13,35 @@ export const SUMMONING_LIGHTS: LightTemplate['lights'] = [
   null,
 ];
 
+/** The summit and the material of its sky (other models have one of that name), whose texture's rows are one colour each. */
+const SUMMIT = '46';
+const SKY = 'lambert2';
+/** How much further up the sky goes (world units). */
+const SKY_UP = 2000;
+
+/**
+ * The sky of the summit's own model ends just over the DS's view, on the other screen's picture (a hard line across a
+ * phone's sky). It goes on past its top in the colour of its top row, and to the sides for a very wide view.
+ */
+export function extendSky(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+    if (!mesh.isMesh || mesh.material.name !== SKY) return;
+    mesh.geometry = mesh.geometry.clone();
+    const { position, uv } = mesh.geometry.attributes as Record<'position' | 'uv', THREE.BufferAttribute>;
+    mesh.geometry.computeBoundingBox();
+    const { min, max } = mesh.geometry.boundingBox!;
+    for (let i = 0; i < position.count; i++) {
+      position.setX(i, position.getX(i) * 3);
+      if (position.getY(i) < max.y) continue;
+      position.setY(i, max.y + SKY_UP);
+      uv.setY(i, -SKY_UP / (max.y - min.y));
+    }
+    const map = mesh.material.uniforms.map!.value as THREE.Texture;
+    map.wrapT = THREE.ClampToEdgeWrapping;
+  });
+}
+
 /** Shares the ROM-model/material posing path with ships; the authoritative scene view owns the clock. */
 export class StoryScenes {
   private readonly models: Ships;
@@ -60,7 +89,9 @@ export class StoryScenes {
       );
       return Array.from({ length: k === '65' ? 4 : 2 }, () => this.data!.models[k]!);
     });
-    this.models = new Ships(reg, assets, failed, records);
+    this.models = new Ships(reg, assets, failed, records, ({ record, root }) => {
+      if (record === this.data!.models[SUMMIT]) extendSky(root);
+    });
     const data = this.data;
     if (data) {
       this.startBackgrounds = () => {

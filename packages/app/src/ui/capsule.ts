@@ -228,10 +228,14 @@ class CapsuleCanvas {
 const scenes = new WeakMap<Art, CapsuleCanvas>();
 
 export function capsuleEditor(wide: DrawContext, v: CapsuleEditorView): HTMLElement {
-  const d = boardContext(wide);
+  // The strip makes the board taller than the DS screen its unit was chosen for: on a short view the largest whole-device-pixel unit it fits at.
+  const dpr = devicePixelRatio || 1;
+  const fit = wide.size ? Math.floor(Math.min(wide.size.width / W, wide.size.height / H) * dpr) / dpr : wide.unit;
+  const d = boardContext({ ...wide, unit: Math.min(wide.unit, fit) });
   let s = scenes.get(d.art);
   if (!s || !s.root.isConnected) scenes.set(d.art, (s = new CapsuleCanvas(d.art)));
   const scene = s;
+  scene.root.style.setProperty('--unit', `${d.unit}px`);
   const draw = () => drawEditor(scene, d, v);
   draw();
   return scene.root;

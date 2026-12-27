@@ -30,6 +30,8 @@ import { heartgoldPreview } from './heartgold-preview.ts';
 import { kindOf, outdated } from './import-kind.ts';
 import type { ImportMessage, ImportRequest } from './import-worker.ts';
 import { captureInstallPrompt, formatBytes, importSpaceProblem, installSafeAreaHook, registerServiceWorker, requestPersistence, showIosHint, storageSummary, warmAudioService } from './platform.ts';
+import { unlessLeaving } from './leaving.ts';
+import { ScreenAwake } from './phone.ts';
 import { isChunkError, loadChunk } from './chunk.ts';
 import { checkRomSize, romGame } from './rom-check.ts';
 import { checkImport, connect, deleteImport, ImportIncompleteError, listImports, openDb, storageRefused, type Connection, type ImportMeta } from './store.ts';
@@ -112,6 +114,7 @@ initAnalytics({
 function show(screen: 'picker' | 'importing'): void {
   romScreen();
   showRomStep(screen);
+  showIosHint(screen === 'picker');
   splashDone();
 }
 
@@ -391,6 +394,10 @@ function addHeartGold(file: File): void {
   void importNext();
 }
 
+/** The screen stays on while a ROM is imported: a phone locks sooner than an import ends, and a locked phone stops it. */
+const importAwake = new ScreenAwake((message) => console.warn(message));
+document.addEventListener('visibilitychange', () => (document.visibilityState === 'hidden' ? importAwake.hide() : importAwake.show()));
+
 /** Imports what waits, one at a time. */
 async function importNext(): Promise<void> {
   const place = session.waiting.game ? 'game' : 'johto';
@@ -398,9 +405,11 @@ async function importNext(): Promise<void> {
   if (session.running || !file) return;
   session.waiting[place] = null;
   session.running = place;
+  importAwake.hold(true);
   try {
     await (place === 'game' ? importGame(file) : importHeartGold(file));
   } finally {
+    importAwake.hold(false);
     session.running = null;
     if (!$('importing').hidden) updateStart();
   }
@@ -499,7 +508,6 @@ async function start(): Promise<void> {
   registerServiceWorker();
   watchForUpdate();
   track('app_open');
-  if (!replay) showIosHint();
   const packs = params.get('packs');
   const demo = DEMO !== null && params.has('demo');
   setTag('source', packs !== null ? 'dev-packs' : demo ? 'demo' : 'imported');
@@ -628,7 +636,9 @@ async function start(): Promise<void> {
   });
 }
 
-start().catch((e: Error) => {
+start().catch((e: Error) => unlessLeaving(() => startFailed(e)));
+
+function startFailed(e: Error): void {
   // A stale chunk after a deploy: the crash screen says so and offers a reload.
   if (isChunkError(e)) return crash(e, 'start');
   console.error(e);
@@ -644,4 +654,4 @@ start().catch((e: Error) => {
   captureError(e, 'start', { fatal: true });
   show('picker');
   showRomError([e.message, modsLine(e)].filter(Boolean).join(' '), undefined, S.rom.couldNotStart, withoutModsButton());
-});
+}

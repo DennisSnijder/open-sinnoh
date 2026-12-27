@@ -11,15 +11,17 @@
  * - Options › Data's re-import works when the game started from the stored import, before the ROM screen was ever built
  *   (the Sentry issue "Cannot set properties of null" in clearRomError);
  * - an import from an older importer (an engine update) shows the same notice, asks no setup again, and the save
- *   made before it is untouched and CONTINUE loads it.
+ *   made before it is untouched and CONTINUE loads it; clearing the imported game in Options leaves it too;
+ * - a second tab that takes the game over goes on from the first one's place.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { IMPORTER_VERSION } from '../../packages/app/src/importer.ts';
 import { romSha1 } from '../rom.ts';
 import type { ImportMeta } from '../../packages/app/src/store.ts';
+import { fileChooser } from './engine.ts';
 import { fakeImportWorker, fakeRom, importDoneAs, importStarted } from './fake-import.ts';
 import { fastTitle, skipSetup } from './intro.ts';
-import { saveSlot } from './save.ts';
+import { openOptionsData, saveSlot } from './save.ts';
 import { seedRomImport } from './seed.ts';
 import { appStrings } from './words.ts';
 
@@ -43,8 +45,9 @@ test('Options › Data shows the storage and asks the browser to keep it; a miss
   // The browser's answer to persist(): refuse until the test says otherwise.
   await page.addInitScript(() => {
     let kept = false;
-    navigator.storage.persisted = async () => kept;
-    navigator.storage.persist = async () => (kept = (window as { grantPersist?: boolean }).grantPersist === true);
+    // On the prototype: WebKit forgets what is set on `navigator.storage` itself.
+    StorageManager.prototype.persisted = async () => kept;
+    StorageManager.prototype.persist = async () => (kept = (window as { grantPersist?: boolean }).grantPersist === true);
   });
   await seedRomImport(page, { stored: true });
   await skipSetup(page);
@@ -116,7 +119,7 @@ test('Options › Data re-imports the ROM when the game started from the stored 
   await toMenu(page);
   await page.locator('.tm-options').click();
   await board(page).locator('[role="tab"][data-section="data"]').click();
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), board(page).locator('[data-setting="reimport"] .options-value').click()]);
+  const [chooser] = await Promise.all([fileChooser(page), board(page).locator('[data-setting="reimport"] .options-value').click()]);
   await chooser.setFiles(fakeRom());
   await reimported(page, () => importAgain(page, meta));
   await toMenu(page);
@@ -172,6 +175,29 @@ const storedSave = (page: Page) =>
       }),
   );
 
+/** A save in the slot, made in the game; the page is left on the replay bridge. */
+async function makeSave(page: Page): Promise<void> {
+  await page.goto('/?replay');
+  await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 60_000 });
+  // The replay page does not tick on its own: tick to the idle field after the opening message, which waits for A (the
+  // field is idle for a moment before it too).
+  const idle = await page.evaluate(() => {
+    const g = window.openSinnohGame!;
+    let read = false;
+    for (let i = 0; i < 3000 && !(read && window.openSinnohApp!.game.canSave()); i++) {
+      if (g.snapshot().view.message?.waitingForInput) {
+        g.press('a');
+        read = true;
+      }
+      g.advance(1);
+      g.release('a');
+    }
+    return read && window.openSinnohApp!.game.canSave();
+  });
+  expect(idle).toBe(true);
+  await saveSlot(page);
+}
+
 test('an engine update re-imports the ROM: the notice, no setup again, and the save is still there to CONTINUE', async ({ page }) => {
   test.setTimeout(420_000);
   const errors: string[] = [];
@@ -180,20 +206,7 @@ test('an engine update re-imports the ROM: the notice, no setup again, and the s
   await fakeImportWorker(page);
   await skipSetup(page);
   await fastTitle(page);
-  // A save in the slot, made in the game.
-  await page.goto('/?replay');
-  await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 60_000 });
-  // The replay page does not tick on its own: tick to an idle field (the opening message waits for A).
-  const idle = await page.evaluate(() => {
-    const g = window.openSinnohGame!;
-    for (let i = 0; i < 3000 && !window.openSinnohApp!.game.canSave(); i++) {
-      if (g.snapshot().view.message?.waitingForInput) g.press('a');
-      g.advance(1);
-    }
-    return window.openSinnohApp!.game.canSave();
-  });
-  expect(idle).toBe(true);
-  await saveSlot(page);
+  await makeSave(page);
   const save = await storedSave(page);
   expect(save).toBeDefined();
   // As after an update that bumped IMPORTER_VERSION.
@@ -214,5 +227,37 @@ test('an engine update re-imports the ROM: the notice, no setup again, and the s
   await page.locator('.tm-continue').click();
   await expect(page.locator('#title')).toHaveCount(0, { timeout: 60_000 });
   await page.waitForFunction(() => window.openSinnohApp?.game.state.player.zone === 'platinum:MAP_HEADER_TWINLEAF_TOWN_PLAYER_HOUSE_2F', undefined, { timeout: 60_000 });
+
+  // Clearing the imported game in Options leaves the save, and the place it was left at.
+  await page.waitForFunction(() => window.openSinnohApp!.game.canSave());
+  await openOptionsData(page);
+  await board(page).locator('[data-setting="deleteRom"] .options-value').click();
+  await board(page).locator('[data-tap="settings:answer:yes"]').click();
+  await expect(page.locator('#picker')).toBeVisible({ timeout: 60_000 });
+  expect(await storedImport(page)).toBeUndefined();
+  expect(await storedSave(page)).toEqual(save);
   expect(errors).toEqual([]);
+});
+
+test("Play here in a second tab goes on from the first one's place", async ({ page, context }) => {
+  test.setTimeout(420_000);
+  await seedRomImport(page);
+  await skipSetup(page);
+  await fastTitle(page);
+  await makeSave(page);
+  const saved = (JSON.parse((await storedSave(page)) as string) as { state: { tick: number } }).state.tick;
+  const inGame = (p: Page) => p.waitForFunction((t) => !document.querySelector('.at-title') && !window.openSinnohTitle && (window.openSinnohApp?.game.state.tick ?? 0) > t + 90 && window.openSinnohApp!.game.canSave(), saved, { timeout: 120_000 });
+  await page.goto('/?continue');
+  await inGame(page);
+  const second = await context.newPage();
+  await skipSetup(second);
+  await fastTitle(second);
+  await second.goto('/?continue');
+  const left = await page.evaluate(() => window.openSinnohApp!.game.state.tick);
+  await second.getByRole('button', { name: appStrings().otherTab.play }).click();
+  await inGame(second);
+  // The place, not the save: the first tab wrote it as it gave way, and shows the screen itself now.
+  expect(await second.evaluate(() => window.openSinnohApp!.game.state.tick)).toBeGreaterThanOrEqual(left);
+  await expect(page.getByRole('button', { name: appStrings().otherTab.play })).toBeVisible();
+  expect(await storedSave(page)).toBeDefined();
 });

@@ -372,6 +372,8 @@ class ActingScene {
 
   /** The panels' names (ov17_02242FE8: nickname at 1, 12 + 48·row; trainer at 1, 28 + 48·row) and the message. */
   private drawBoxes(d: DrawContext, v: ContestActingRoundView): void {
+    // The round's fade covers them as it does the canvas.
+    this.boxes.style.opacity = String(1 - v.fade);
     const key = JSON.stringify([v.panels.map((p) => [p.mon, p.trainer, p.player]), v.panelAlpha > 0.5, v.message, d.scale]);
     if (key === this.boxKey) return;
     this.boxKey = key;

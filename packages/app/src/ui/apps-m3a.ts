@@ -3,16 +3,16 @@
  * with its rows, the portrait and the signature at their DS places) and the badge case (the touch screen: the
  * case's art, the badges at sBadgeCoordinates, its button closing the card), two boards at the UI unit side by
  * side or stacked, as compare mode's. Signing puts the prompt, DONE, the message and YES/NO on the case. A phone held
- * sideways, with no room for both, shows one at a time (`cardTurn`), and signing's windows on the card's upper half. As in
+ * sideways, with no room for both, shows one at a time (turn.ts), and signing's windows on the card's upper half. As in
  * apps.ts nothing else here keeps state: each view is redrawn when it changes and every control sends its tap id.
  * Without the art (the fixture) our own CSS stands in at the same places.
  */
-import { decodeSignature, SIGNATURE_HEIGHT, SIGNATURE_WIDTH, type AppView, type AppYesNo, type InputFrame, type TrainerCardView } from '@opensinnoh/contracts';
-import type { Button } from '@opensinnoh/core';
+import { decodeSignature, SIGNATURE_HEIGHT, SIGNATURE_WIDTH, type AppYesNo, type TrainerCardView } from '@opensinnoh/contracts';
 import { framed, messageBox, stop, type DrawContext } from './apps.ts';
-import { at, atTiles, board, boardContext, dsPair, pairTooSmall } from './board.ts';
+import { at, atTiles, board, boardContext, dsPair } from './board.ts';
 import { el } from './core.ts';
 import type { Palette } from './pixel-font.ts';
+import { turnButton, turnedTo } from './turn.ts';
 import { bgPicture, playing, sprite, tapButton } from './sprites.ts';
 import { S } from '../strings/index.ts';
 
@@ -42,44 +42,8 @@ interface SignPlaces {
 const SIGN: SignPlaces = { done: [184, 120, 64, 20], yesNo: [22, 12, 9, 6], message: [0, 18, 32, 6] };
 /** The same on the card shown alone, clear of the signature's box. */
 const SIGN_ALONE: SignPlaces = { done: [184, 60, 64, 20], yesNo: [22, 6, 9, 6], message: [0, 0, 32, 6] };
-/** The arrow between the card and the case where they show one at a time, on the edge they turn over. */
+/** The arrow between the card and the case shown one at a time (turn.ts), on the edge they turn over. */
 const TURN = { card: [236, 72, 20, 48], case: [0, 72, 20, 48] } as const;
-
-/** Where the card and the case show one at a time, which one does. */
-const turn = { alone: false, side: 'card' as 'card' | 'case' };
-
-/** What the drawing adds to the view (ui/index.ts redraws when it changes). */
-export const cardShown = () => (turn.alone ? turn.side : '');
-
-/**
- * One tick while the card may be open: shown one at a time, right goes from the card to the case and left back (an
- * expansion's page of the case comes after it, the model's own turn), and A on the case goes back to the card.
- */
-export function cardTurn(frame: InputFrame, v: AppView | null): InputFrame {
-  if (v?.app !== 'trainer-card' || v.signing) {
-    turn.side = 'card';
-    return frame;
-  }
-  if (!turn.alone) return frame;
-  const has = (b: Button) => frame.pressed.includes(b);
-  const without = (...taken: Button[]) => ({ ...frame, pressed: frame.pressed.filter((b) => !taken.includes(b)) });
-  if (turn.side === 'card') {
-    if (has('right')) turn.side = 'case';
-    return without('left', 'right');
-  }
-  if (!has('a') && (!has('left') || v.extra?.open)) return frame;
-  turn.side = 'card';
-  return without('a', 'left');
-}
-
-function turnButton(to: 'card' | 'case'): HTMLElement {
-  const b = el('button', `card-turn ${to === 'case' ? 'next' : 'prev'}`);
-  b.type = 'button';
-  b.dataset.focus = 'card-turn';
-  b.setAttribute('aria-label', to === 'case' ? S.aria.next : S.aria.previous);
-  b.addEventListener('click', () => { turn.side = to; });
-  return b;
-}
 
 function signatureCanvas(hex: string | null, u: number): HTMLCanvasElement {
   const dpr = devicePixelRatio || 1;
@@ -269,24 +233,24 @@ function signing(d: DrawContext, s: NonNullable<TrainerCardView['signing']>, pla
 
 export function trainerCard(wide: DrawContext, v: TrainerCardView): HTMLElement {
   const d = boardContext(wide);
-  turn.alone = pairTooSmall(d);
-  const root = turn.alone ? cardAlone(d, v) : dsPair(d, `card-sheet${v.signing ? ' signing' : ''}`, cardBoard(d, v), caseBoard(d, v));
-  if (d.art.sheet('trainer_case/top_screen')) Object.assign(root.dataset, turn.alone ? { backdrop: `trainer_case/${turn.side === 'case' ? 'case' : 'top_screen'}` } : { backdrop: 'trainer_case/top_screen', backdropBottom: 'trainer_case/case' });
+  const side = turnedTo(d);
+  const root = side ? cardAlone(d, v, side === 'second') : dsPair(d, `card-sheet${v.signing ? ' signing' : ''}`, cardBoard(d, v), caseBoard(d, v));
+  if (d.art.sheet('trainer_case/top_screen')) Object.assign(root.dataset, side ? { backdrop: `trainer_case/${side === 'second' ? 'case' : 'top_screen'}` } : { backdrop: 'trainer_case/top_screen', backdropBottom: 'trainer_case/case' });
   root.setAttribute('aria-label', v.title);
   return root;
 }
 
 /** The card or the case at the full unit, with the arrow to the other. */
-function cardAlone(d: DrawContext, v: TrainerCardView): HTMLElement {
-  if (turn.side === 'case') {
+function cardAlone(d: DrawContext, v: TrainerCardView, badges: boolean): HTMLElement {
+  if (badges) {
     const root = caseBoard(d, v);
     root.classList.add('ds-screen', 'card-sheet');
-    root.append(at(turnButton('card'), ...TURN.case));
+    root.append(turnButton('first', TURN.case));
     return root;
   }
   const root = cardBoard(d, v);
   root.classList.add('ds-screen', 'card-sheet');
   if (v.signing) root.append(...signing(d, v.signing, SIGN_ALONE));
-  else root.append(at(turnButton('case'), ...TURN.card));
+  else root.append(turnButton('second', TURN.card));
   return root;
 }

@@ -125,13 +125,18 @@ export class MapGrid {
     return this.terrainHeight(wx, wz, current) ?? current;
   }
 
+  /** The level a cell's chunk stands at. */
+  altitude(cell: number): number {
+    return (this.matrix.altitudes?.[cell] ?? 0) * 8 + this.offset.y;
+  }
+
   /** The BDHC height at a world point, or null where no plate is (decomp CalculateObjectHeight's FALSE). */
   terrainHeight(wx: number, wz: number, current: number): number | null {
     const c = this.chunkAt(Math.floor(wx / TILE), Math.floor(wz / TILE));
     if (!c) return null;
     const mx = c.cell % this.matrix.width;
     const mz = Math.floor(c.cell / this.matrix.width);
-    const altitude = (this.matrix.altitudes?.[c.cell] ?? 0) * 8 + this.offset.y;
+    const altitude = this.altitude(c.cell);
     const ox = this.offset.x * TILE;
     const oz = this.offset.z * TILE;
     const y = terrainHeight(c.chunk.terrain, wx - ox - (mx * CHUNK_SIZE + CHUNK_SIZE / 2), wz - oz - (mz * CHUNK_SIZE + CHUNK_SIZE / 2), current - altitude);

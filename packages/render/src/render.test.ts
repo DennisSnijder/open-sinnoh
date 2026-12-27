@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { expect, it } from 'vitest';
 import { resolvePackPath, type Id } from '@opensinnoh/core';
 import type { ActorView, BillboardSprite as Sprite, Camera, FieldView, Vec3 } from '@opensinnoh/contracts';
-import { actorKeys, emoteBounce, spriteFrame } from './actors.ts';
+import { actorKeys, emoteBounce, markMaterial, spriteFrame } from './actors.ts';
 import { AssetCache, splitRef } from './assets.ts';
 import { billboardDepth, slopeDepthLift, uprightAt, uprightDepth } from './billboard.ts';
 import { viewToWorld } from './camera.ts';
@@ -132,6 +132,9 @@ it('binds the names a texture set lists; unlisted names stay unbound (logged); a
   expect(unbound.map).toBeNull();
   expect(stubs).toEqual(['render:unbound-texture test:textures/map/0 does not list rock__pal (drawn untextured)']);
   await expect(materials.convert(mat('grass', 'grass'), 'test:textures/map/0', false)).rejects.toThrow(/no asset test:textures\/map\/0\/grass__grass.png/);
+  // Its texture under another palette (Iron Island's B2F).
+  await expect(materials.convert(mat('grass', 'dark'), 'test:textures/map/0', false)).rejects.toThrow(/no asset test:textures\/map\/0\/grass__grass.png/);
+  expect(stubs[1]).toBe('render:unbound-texture test:textures/map/0 does not list grass__dark (drawn as grass__grass)');
 });
 
 it("binds a name the loaded area's set lacks from the chunk's own area's set; names the loaded set lists stay its own", async () => {
@@ -367,11 +370,15 @@ it('draws billboards opaque, so their pixels carry their own polygon ID to edge 
 
 it('gives a sprite, a reflection and an emote a program of their own, whichever is drawn first', async () => {
   const { billboardMaterial, reflectionMaterial } = await import('./billboard.ts');
-  const { fieldOutputs } = await import('./composite.ts');
   const map = new THREE.Texture();
-  const materials = [billboardMaterial(map).material, reflectionMaterial(map).material, new THREE.SpriteMaterial({ map, alphaTest: 0.5, depthTest: false })];
-  const keys = materials.map((m) => fieldOutputs(m, { polygonId: 0, fog: true, actor: true }).customProgramCacheKey());
+  const materials = [billboardMaterial(map).material, reflectionMaterial(map).material, markMaterial(map)];
+  const keys = materials.map((m) => m.customProgramCacheKey());
   expect(new Set(keys).size).toBe(3);
+});
+
+it('writes the depth of an emote over all that is drawn, so the fog takes it by its own distance', () => {
+  // The '!' in Giratina's room was fogged as the void behind it: three writes no depth where the depth test is off.
+  expect(markMaterial(new THREE.Texture())).toMatchObject({ depthTest: true, depthFunc: THREE.AlwaysDepth, depthWrite: true });
 });
 
 it('cuts away only map and prop pixels, and only while the angled camera places the hole', async () => {

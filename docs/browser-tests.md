@@ -45,6 +45,29 @@ GL backend (`browserGlArgs` in `tools/browser-options.ts`, `OPENSINNOH_TEST_HARD
 - A spec that reads the canvas right after two animation frames must wait for the art it checks. On the GPU two frames
   take a few milliseconds, too short for the art to load.
 
+## WebKit (Safari's engine)
+
+```sh
+pnpm exec playwright install webkit   # once
+OPENSINNOH_TEST_WEBKIT=1 OPENSINNOH_NDS_ROM=… pnpm test:browser tests/browser/storage.spec.ts --workers=2
+```
+
+`OPENSINNOH_TEST_WEBKIT=1` runs the same projects in Playwright's WebKit instead of Chromium, under the same names, because
+the specs choose what to run by them. The phone projects report themselves as an iPhone, so the iPhone-only parts show too.
+`site-webkit` (the landing page) exists only with it. It is opt-in: `pnpm check`, CI and the normal suite stay Chromium.
+
+It is Safari's engine in a desktop shell, not Safari: no memory limit, no eviction, no real touch, no Home Screen app and no
+sound interruptions. Those need the iOS Simulator or a phone (docs/performance.md).
+
+What Playwright's WebKit cannot do, and `tests/browser/engine.ts` stands in for:
+
+- No DevTools protocol. `finger` holds and moves a mouse where Chromium gets a real touch, and `screenOf` resizes the page
+  without changing its pixel ratio. A two-finger pinch cannot be made: those checks run in Chromium only.
+- `fileChooser(page)`, not `page.waitForEvent('filechooser')`: it does not report the dialog of `showPicker()`.
+- A page closed by Playwright gets no `pagehide`.
+
+Safari's own habit: `tabKey(page)`, not `'Tab'`, goes to the next control (its Tab stops at text fields alone).
+
 ## Writing a spec that is quick
 
 Most of a spec's time is waiting for the page. These keep what is tested the same and drop the wait:

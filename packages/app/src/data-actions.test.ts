@@ -3,7 +3,7 @@ import { strToU8, zipSync } from 'fflate';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Id, PackData } from '@opensinnoh/core';
 import type { SaveEnvelope } from '@opensinnoh/contracts';
-import { checkSave, CountingStubLog, createGame, IndexedDbSaveStore, loadGamePacks, saveFromJson } from '@opensinnoh/game';
+import { checkSave, CountingStubLog, createGame, IndexedDbSaveStore, loadGamePacks, saveFromJson, SaveStorageFullError } from '@opensinnoh/game';
 import { createFakeScriptRunner, createFakeWorld } from '../../game/test/fakes.ts';
 import { readPack } from '../../game/test/packs.ts';
 import type { Session } from './boot.ts';
@@ -11,6 +11,7 @@ import { openModsDb } from './mods-db.ts';
 import { installedMods, modSource } from './pack-source.ts';
 import { COPY_SLOT, createSaveCopy } from './save-copy.ts';
 import { connect } from './store.ts';
+import { readSave } from './suspend.ts';
 
 const FIXTURE = readPack('fixture');
 const json = (v: unknown) => strToU8(JSON.stringify(v));
@@ -52,7 +53,7 @@ async function setup(o: { atTitle?: boolean } = {}) {
   const source = { label: 'test', scope: null, initialMods: [], remember: (list: readonly string[]) => ((mods = list), null), ...modSource(FIXTURE, [], async () => [], [], installed.list), installs: installed.installs, assets: { get: async () => new Blob() } };
   const store = new IndexedDbSaveStore(`data-actions-${dbs++}`);
   const says: string[] = [];
-  const t = { atTitle: o.atTitle ?? false, broken: null as string | null, disposed: 0, opened: 0, answers: [] as boolean[], says };
+  const t = { atTitle: o.atTitle ?? false, broken: null as string | null, place: null as string | null, disposed: 0, opened: 0, answers: [] as boolean[], says };
   const play = (packs: PackData[]) => createGame({ packs, createWorld: createFakeWorld, createScriptRunner: createFakeScriptRunner, seed: 1, log: new CountingStubLog(() => {}), now: () => '2026-12-25T10:00:00.000Z' });
   const open = async (next: readonly string[]): Promise<Session> => {
     const packs = await source.load(next);
@@ -71,6 +72,7 @@ async function setup(o: { atTitle?: boolean } = {}) {
     openAgain: () => void t.opened++,
     notice: () => {},
     loadedSave: async () => {},
+    place: () => t.place,
     swapIn: async (fresh, next) => void ((session = fresh), (mods = next)),
   });
   await refresh();
@@ -233,5 +235,66 @@ describe('the order of mods', () => {
     await s.mods.set('a', true, s.ask);
     await expect(s.mods.set('b', true, s.ask)).rejects.toThrow('Guest two stays off. Guest one and Guest two cannot be on together: both add someone with the same number to one map');
     expect(s.on()).toEqual(['a']);
+  });
+});
+
+describe('a save file and the player\'s own game', () => {
+  const yes = async () => true;
+  /** The running game's save as a file, moved on or back to `tick`; `seed`: another adventure's. */
+  const other = (s: Awaited<ReturnType<typeof setup>>, tick: number, seed = 1): string => {
+    const env = JSON.parse(JSON.stringify(s.session().game.save())) as SaveEnvelope;
+    Object.assign(env.state, { tick, seed });
+    return JSON.stringify(env);
+  };
+  const ticks = async (s: Awaited<ReturnType<typeof setup>>) => Object.fromEntries(await Promise.all(['main', 'suspend', COPY_SLOT].map(async (slot) => [slot, readSave((await s.store.get(slot)) ?? '')?.ticks ?? null])));
+  beforeEach(() => vi.stubGlobal('location', { reload() {} }));
+
+  it('imported at the title: it is the save, and what CONTINUE would have gone on from is the earlier one', async () => {
+    const s = await setup({ atTitle: true });
+    await s.store.change({ main: other(s, 5000), suspend: other(s, 6000) });
+    file = strToU8(other(s, 100, 2));
+    await s.actions.importSave(yes, yes, yes);
+    expect(await ticks(s)).toEqual({ main: 100, suspend: null, [COPY_SLOT]: 6000 });
+  });
+
+  it('that does not fit changes nothing, the place never saved included', async () => {
+    const s = await setup({ atTitle: true });
+    await s.store.change({ main: other(s, 5000), suspend: other(s, 6000) });
+    const change = s.store.change.bind(s.store);
+    s.store.change = () => Promise.reject(new SaveStorageFullError(new Error('full')));
+    file = strToU8(other(s, 100, 2));
+    await expect(s.actions.importSave(yes, yes, yes)).rejects.toThrow('this file was not imported');
+    s.store.change = change;
+    expect(await ticks(s)).toEqual({ main: 5000, suspend: 6000, [COPY_SLOT]: null });
+  });
+
+  it('imported in a game: the save slot waits for SAVE; a file that is no save touches nothing', async () => {
+    const s = await setup();
+    await s.store.change({ main: other(s, 5000), suspend: other(s, 6000) });
+    file = strToU8('{"hello":"world"}');
+    await expect(s.actions.importSave(yes, yes, yes)).rejects.toThrow('not an OpenSinnoh save');
+    expect(await ticks(s)).toEqual({ main: 5000, suspend: 6000, [COPY_SLOT]: null });
+    file = strToU8(other(s, 100));
+    await s.actions.importSave(yes, yes, yes);
+    expect(s.session().game.state.tick).toBe(100);
+    expect(await ticks(s)).toMatchObject({ main: 5000, [COPY_SLOT]: 6000 });
+  });
+
+  it('exported at the title is the place, when that is newer than the save', async () => {
+    const s = await setup({ atTitle: true });
+    await s.store.change({ main: other(s, 5000), suspend: other(s, 6000) });
+    let out: Blob | undefined;
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => ((out = b as Blob), 'blob:x'));
+    vi.stubGlobal('document', { createElement: () => ({ click() {} }) });
+    await s.actions.exportSave();
+    expect(readSave(await out!.text())!.ticks).toBe(6000);
+  });
+
+  it('a mod turned on in a game never saved goes on where the player was', async () => {
+    const s = await setup();
+    await s.install(zip('a', 'Lantern folk'));
+    s.t.place = other(s, 700);
+    expect(await s.mods.set('a', true, s.ask)).toContain('Back where you were.');
+    expect(s.session().game.state.tick).toBe(700);
   });
 });

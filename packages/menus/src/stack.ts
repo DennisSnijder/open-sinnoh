@@ -57,7 +57,8 @@ export class AppStack implements AppModel {
     }
     const inputs: ({ button: Button } | { tap: string })[] = frame.pressed.map((button) => ({ button }));
     const dir = DIRS.find((d) => frame.held.includes(d)) ?? null;
-    if (dir !== this.held) {
+    // Let go and pressed again between two ticks is a new press: its count starts over.
+    if (dir !== this.held || (dir && frame.pressed.includes(dir))) {
       this.held = dir;
       this.heldFor = 0;
     } else if (dir) {

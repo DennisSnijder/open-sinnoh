@@ -1,16 +1,19 @@
 /**
- * The copy of the save from before the mods changed (docs/decisions.md, Saves): a save keeps what its mods put in it, and
- * a game without one of them (turned off, broken by an update, its HeartGold ROM gone) has no place for that. So nothing
- * is dropped before the player said yes, and the save as it was stays beside the real one in its own slot, `before-mods`,
- * where Options › DATA offers it. One copy: it is made when the set of mods in the save changes, never as a second save
- * to go back to in play.
+ * The earlier save (docs/decisions.md, Saves): the last one that something took the place of, in its own slot, where
+ * Options › DATA offers it. One copy, never a second save to go back to in play. It is made when a save with other mods
+ * replaces it (a game without a mod has no place for what the mod kept: nothing is dropped before the player said yes),
+ * when another adventure's does or one with less play (an older file), when a save file is imported, and when the suspend
+ * point goes out of the way.
  */
 import type { SaveEnvelope } from '@opensinnoh/contracts';
-import { saveToJson, SaveStorageFullError, type IndexedDbSaveStore, type PackChange } from '@opensinnoh/game';
+import { saveFromJson, saveToJson, SaveStorageFullError, type IndexedDbSaveStore, type PackChange } from '@opensinnoh/game';
+import { readStored, store as storeSetting } from './device-store.ts';
 import { S } from './strings/index.ts';
-import { otherAdventure, readSave } from './suspend.ts';
+import { otherAdventure, pointWins, readSave } from './suspend.ts';
 
-export const COPY_SLOT = 'before-mods';
+export const COPY_SLOT = 'before-mods'; // from when only a change of mods made one; players' stored data uses it
+/** The last save file imported (`stamp`): replaced before it was played, it is no loss, for the player has the file. */
+const FILE_KEY = 'lantern-nds:imported-save';
 
 const idOf = (pack: string) => pack.slice(0, pack.lastIndexOf('@'));
 const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((p) => b.includes(p));
@@ -29,8 +32,22 @@ export function copyStays(copy: string, save: string, next: readonly string[]): 
   return next.some((p) => has(c.packs, idOf(p)) && !has(s.packs, idOf(p)));
 }
 
-/** What Options says of the copy: when it was saved, the packs in it (`id@version`) and its mods' names by id. */
+/** Whether a save that `next` replaces holds what `next` does not: other mods, another adventure, or more play. */
+function losesBy(was: string, next: string): boolean {
+  const w = readSave(was);
+  const n = readSave(next)!;
+  return w !== null && (!sameSet(w.packs, n.packs) || otherAdventure(was, next) || w.ticks > n.ticks);
+}
+
+/** A save by its moment. */
+const stamp = (json: string): string => {
+  const s = readSave(json);
+  return s ? `${s.savedAt} ${s.ticks}` : '';
+};
+
+/** What Options says of the copy: whose it is and when it was saved, the packs in it (`id@version`) and its mods' names by id. */
 export interface CopyInfo {
+  player: string;
   savedAt: Date;
   packs: string[];
   names: ReadonlyMap<string, string>;
@@ -46,32 +63,67 @@ export function createSaveCopy(deps: { store: Pick<IndexedDbSaveStore, 'get' | '
       await store.change({ [slot]: save });
     } catch (e) {
       if (!(e instanceof SaveStorageFullError)) throw e;
-      console.warn(`the save from before the mods changed is not kept: ${e.message}`);
+      console.warn(`the save that was here before is not kept: ${e.message}`);
       return false;
     }
     return true;
   };
+  /** Writes `save` over the one in the save slot, keeping that one first when it holds what `save` does not. False when there was no room for the copy (the save is written all the same). */
+  const replace = async (save: SaveEnvelope): Promise<boolean> => {
+    const json = saveToJson(save);
+    const before = await store.get(saveSlot);
+    const kept = before !== undefined && losesBy(before, json) ? await keep(before, readSave(json)!.packs) : true;
+    await store.change({ [saveSlot]: json });
+    return kept;
+  };
+  /** Where the player is: the suspend point when it is newer than the save, else the save. */
+  const latest = async (): Promise<string | undefined> => {
+    const [point, save] = [await store.get(suspendSlot), await store.get(saveSlot)];
+    return point !== undefined && (save === undefined || pointWins(point, save)) ? point : save;
+  };
   return {
     keep,
-    /** Writes `save` over the one in the save slot, keeping that one first when it is of the same adventure with other mods. False when there was no room for the copy (the save is written all the same). */
-    async replace(save: SaveEnvelope): Promise<boolean> {
-      const json = saveToJson(save);
-      const before = await store.get(saveSlot);
-      const was = before === undefined ? null : readSave(before);
-      const next = readSave(json)!.packs;
-      const kept = was && !sameSet(was.packs, next) && !otherAdventure(before!, json) ? await keep(before!, next) : true;
-      await store.change({ [saveSlot]: json });
-      return kept;
+    replace,
+    latest,
+    /**
+     * A save file the player chose takes the place of their game: what that was is the copy, and with `intoSlot` (at the
+     * title) the file is the save now, all in one write. Without room for it nothing changes (SaveStorageFullError).
+     */
+    async importing(file: string, intoSlot: boolean): Promise<void> {
+      const was = await latest();
+      const unplayed = was !== undefined && stamp(was) === readStored(FILE_KEY);
+      const kept = was === undefined || unplayed ? {} : { [slot]: was };
+      if (was !== undefined || intoSlot) await store.change({ ...kept, ...(intoSlot ? { [saveSlot]: file, [suspendSlot]: null } : {}) });
+      const err = storeSetting(FILE_KEY, stamp(file));
+      if (err) console.warn(`the imported save is not remembered: ${err}`);
+    },
+    /** The suspend point goes out of the way (suspend.ts): it is the copy now. */
+    aside: (point: string): Promise<void> => store.change({ [slot]: point, [suspendSlot]: null }),
+    /**
+     * A new game starts, whose suspend point will take the place of `last`, a point newer than the save: that becomes its
+     * adventure's save, or the copy when the save is another adventure's.
+     */
+    async settle(last: string): Promise<void> {
+      const save = await store.get(saveSlot);
+      if (save !== undefined && otherAdventure(last, save)) await store.change({ [slot]: last });
+      else await replace(saveFromJson(last) as SaveEnvelope);
     },
     async info(): Promise<CopyInfo | null> {
       const copy = await store.get(slot);
       const read = copy === undefined ? null : readSave(copy);
-      return read && { savedAt: new Date(read.savedAt), packs: read.packs, names: read.names };
+      return read && { player: read.player, savedAt: new Date(read.savedAt), packs: read.packs, names: read.names };
     },
-    /** The copy and the save change places, and the suspend point (of the save that goes) is emptied, all in one write. */
+    /** Whose copy is newer and further on than what CONTINUE goes on from (`now`), or null: the title says where it is. */
+    async ahead(now: string | undefined): Promise<string | null> {
+      const text = await store.get(slot);
+      const [copy, n] = [text === undefined ? null : readSave(text), now === undefined ? null : readSave(now)];
+      if (!copy) return null;
+      return now === undefined || (n && !otherAdventure(text!, now) && copy.ticks > n.ticks && copy.savedAt > n.savedAt) ? copy.player : null;
+    },
+    /** The copy and where the player is change places (the save goes when the suspend point was newer), all in one write. */
     async restore(): Promise<void> {
-      const [copy, save] = [await store.get(slot), await store.get(saveSlot)];
-      await store.change({ [saveSlot]: copy!, ...(save === undefined ? {} : { [slot]: save }), [suspendSlot]: null });
+      const [copy, now] = [await store.get(slot), await latest()];
+      await store.change({ [saveSlot]: copy!, [slot]: now ?? null, [suspendSlot]: null });
     },
   };
 }

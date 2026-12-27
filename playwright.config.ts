@@ -21,6 +21,10 @@ const LANDSCAPE_SPECS = /(safe-area-scenes|frontier)\.rom\.spec\.ts$/;
 const SITE_PORT = Number(process.env.OPENSINNOH_SITE_PORT ?? PORT + 10);
 const SITE_SPEC = /site\.spec\.ts$/;
 process.env.OPENSINNOH_SITE_PORT = String(SITE_PORT); // read by site.spec.ts in the workers
+// Opt-in: the same projects in Safari's engine (docs/browser-tests.md, "WebKit"). They keep their names, because the specs
+// choose what to run by them; the phones report themselves as an iPhone. Needs `pnpm exec playwright install webkit`.
+const WEBKIT = process.env.OPENSINNOH_TEST_WEBKIT === '1';
+const IPHONE = WEBKIT ? { userAgent: devices['iPhone 14'].userAgent } : {};
 
 export default defineConfig({
   testDir: './tests/browser',
@@ -34,15 +38,18 @@ export default defineConfig({
   reporter: [['list'], ['json', { outputFile: `${ARTIFACTS}/playwright.json` }], ['blob', { outputDir: `${ARTIFACTS}/blob-report` }], ...(process.env.OPENSINNOH_TIMING_DIR ? [['./tools/timing-playwright.ts'] as [string]] : [])],
   outputDir: `${ARTIFACTS}/playwright`,
   // English whatever the machine's language: without an imported game the app speaks the browser's (packages/app/src/strings).
-  use: { baseURL: `http://127.0.0.1:${PORT}`, browserName: 'chromium', locale: 'en-US', launchOptions: { executablePath: browserExecutable(), args: [...browserGlArgs(process.env.OPENSINNOH_TEST_HARDWARE_GPU, process.platform), '--disable-audio-output'] } },
+  use: {
+    baseURL: `http://127.0.0.1:${PORT}`, locale: 'en-US',
+    ...(WEBKIT ? { browserName: 'webkit' as const } : { browserName: 'chromium' as const, launchOptions: { executablePath: browserExecutable(), args: [...browserGlArgs(process.env.OPENSINNOH_TEST_HARDWARE_GPU, process.platform), '--disable-audio-output'] } }),
+  },
   projects: [
     { name: 'desktop', use: { viewport: { width: 1280, height: 720 } } },
-    { name: 'phone', testIgnore: SOAK ? SITE_SPEC : [SITE_SPEC, DESKTOP_ONLY], use: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 } },
+    { name: 'phone', testIgnore: SOAK ? SITE_SPEC : [SITE_SPEC, DESKTOP_ONLY], use: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3, ...IPHONE } },
     // Menus, fit and options resize their page to the other desktop, phone and tablet sizes (tests/browser/viewports.ts).
     // Landscape phones cover the scenes with notch insets.
-    { name: 'landscape', testMatch: LANDSCAPE_SPECS, use: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 } },
-    // The landing page in WebKit at an iPhone size, opt-in: needs `pnpm exec playwright install webkit`.
-    ...(process.env.OPENSINNOH_TEST_WEBKIT === '1' ? [{ name: 'site-webkit', testMatch: SITE_SPEC, use: { ...devices['iPhone 14'], browserName: 'webkit' as const, launchOptions: {} } }] : []),
+    { name: 'landscape', testMatch: LANDSCAPE_SPECS, use: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3, ...IPHONE } },
+    // The landing page as an iPhone sees it.
+    ...(WEBKIT ? [{ name: 'site-webkit', testMatch: SITE_SPEC, use: { ...devices['iPhone 14'] } }] : []),
   ],
   webServer: [
     {

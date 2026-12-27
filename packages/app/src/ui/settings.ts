@@ -86,8 +86,8 @@ export interface DataActions {
     folders: boolean;
     remove(id: string, ask: AskLoss): Promise<string>;
   };
-  /** The save from before the mods changed (save-copy.ts), or null: when it was saved and its mods by name; `restore` puts it back in the save slot and restarts. */
-  earlier: { when: string; mods: string; restore(): Promise<string> } | null;
+  /** The earlier save (save-copy.ts), or null: whose it is, when it was saved and its mods by name; `restore` puts it back in the save slot and restarts. */
+  earlier: { player: string; when: string; mods: string; restore(): Promise<string> } | null;
 }
 
 /** Asks whether a save may lose something: the question and what it means. */
@@ -682,14 +682,14 @@ export const SETTINGS: readonly Setting[] = [
     },
     { group: 'saves' },
   ),
-  // The save from before the mods changed (save-copy.ts), once there is one.
+  // The last save that something took the place of (save-copy.ts), once there is one.
   action(
     'earlierSave',
     () => S.modSaves.row,
     () => S.modSaves.restore,
-    (env) => S.modSaves.rowText(env.data.earlier!.when, env.data.earlier!.mods),
+    (env) => S.modSaves.rowText(env.data.earlier!.player, env.data.earlier!.when, env.data.earlier!.mods),
     (env) => env.data.earlier!.restore(),
-    { group: 'saves', available: (env) => !!env.data.earlier, confirm: (env) => S.modSaves.confirm(env.data.earlier!.when, env.data.earlier!.mods) },
+    { group: 'saves', available: (env) => !!env.data.earlier, confirm: (env) => S.modSaves.confirm(env.data.earlier!.player, env.data.earlier!.when, env.data.earlier!.mods) },
   ),
   // The suspend point (suspend.ts): the game is kept when the app is hidden; CONTINUE picks up there once.
   {

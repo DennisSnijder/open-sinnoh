@@ -4,26 +4,17 @@
  * "Start without mods" when a mod stops the start, the title or the field. The save is read back from the browser's
  * storage at each step.
  */
-import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { strToU8, zipSync } from 'fflate';
 import { readPackFolder, type PackData } from '@opensinnoh/core';
 import type { SaveEnvelope } from '@opensinnoh/contracts';
-import { ENGINE_VERSION, CountingStubLog, createGame } from '@opensinnoh/game';
-import { loadEngine } from '../../packages/cli/src/engine.ts';
-import { DEMO_PACK_DIR } from '../../tools/demo-pack.ts';
+import { ENGINE_VERSION } from '@opensinnoh/game';
+import { DEMO, newSave } from './demo-save.ts';
+import { fileChooser } from './engine.ts';
 import { fastTitle, press, skipSetup } from './intro.ts';
 import { openOptionsData, saveGame, sheetIn } from './save.ts';
 
 const SHOTS = process.env.OPENSINNOH_WAY_BACK_SHOTS ?? 'test-artifacts/mod-way-back';
-const read = (path: string) => {
-  try {
-    return readFileSync(`${DEMO_PACK_DIR}/${path}`, 'utf8');
-  } catch {
-    return undefined;
-  }
-};
-const DEMO = readPackFolder(read, 'the demo');
 const demo = DEMO.registries as Record<string, { id: string }[]>;
 
 /** A mod for the demo from its files. */
@@ -41,13 +32,6 @@ const mod = (id: string, name: string, files?: Record<string, unknown>, version?
 /** A mod whose one flag is saved. */
 const flagMod = (id: string, name: string, version?: string) => mod(id, name, { 'data.json': { flags: [{ id: `${id}:FLAG_LIT`, initial: false, scope: 'saved' }] } }, version);
 
-/** A new game of the demo played to its first idle moment, as a save. */
-async function newSave(): Promise<SaveEnvelope> {
-  const engine = await loadEngine();
-  const g = createGame({ packs: [DEMO], ...engine, seed: 1, log: new CountingStubLog(() => {}), now: () => '2026-12-24T14:05:00.000Z' });
-  for (let i = 0; i < 9000 && (i < 1500 || !g.canSave()); i++) g.step({ held: i % 20 < 2 ? ['a'] : [], pressed: i % 20 ? [] : ['a'], touch: null });
-  return g.save();
-}
 /** With these mods in it, and what they kept. */
 function withMods(save: SaveEnvelope, mods: PackData[], flags: string[]): SaveEnvelope {
   const s = structuredClone(save);
@@ -188,17 +172,18 @@ test('a broken mod beside a good one: the good one stays on, what the other kept
   await page.goto('/?demo');
   await menu(page);
 
-  // The earlier save: back as it was, and the newer one is the copy now.
+  // The earlier save: back as it was, and where the player was since (the place the tab kept, both flags) is the copy now.
   await titleData(page);
   const row = options(page).locator('[data-setting="earlierSave"]');
   await expect(row).toContainText('Earlier save');
-  await expect(row.locator('.desc')).toContainText('Made with Good quest and Old quest.');
+  await expect(row.locator('.desc')).toContainText('With Good quest and Old quest.');
   await row.locator('.options-label').click();
   await shot(page, 'earlier-save');
   await reloads(page, () => run(page, 'earlierSave'));
   await menu(page);
   expect(await slot(page, 'main:demo')).toEqual(save);
-  expect(await slot(page, 'before-mods:demo')).toEqual(saved);
+  expect(Object.keys((await slot(page, 'before-mods:demo'))!.state.flags).sort()).toEqual(['good-quest:FLAG_LIT', 'old-quest:FLAG_LIT']);
+  expect(await slot(page, 'suspend:demo')).toBeNull();
   await press(page, 'Enter');
   await inField(page);
   expect((await flags(page)).sort()).toEqual(['good-quest:FLAG_LIT', 'old-quest:FLAG_LIT']);
@@ -332,7 +317,7 @@ test('two mods that change the same text: their rows say the order, the sheet wh
   const red = mod('red-words', 'Red words', words('red-words', 'Red'));
   const said = () => page.evaluate((id) => window.openSinnohApp!.game.registries.texts.get(id as never)!.text, line);
   const install = async (files: Record<string, string>) => {
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), options(page).locator('[data-setting="installMod"] .options-value').click()]);
+    const [chooser] = await Promise.all([fileChooser(page), options(page).locator('[data-setting="installMod"] .options-value').click()]);
     await chooser.setFiles({ name: 'mod.zip', mimeType: 'application/zip', buffer: Buffer.from(zipSync(Object.fromEntries(Object.entries(files).map(([path, text]) => [path, strToU8(text)])))) });
   };
   const notice = (text: string) => expect(page.locator('.ui-notice').filter({ hasText: text })).toBeVisible({ timeout: 30_000 });
