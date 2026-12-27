@@ -11,6 +11,8 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { VERSIONS, type ImporterVersions } from '../../packages/app/src/import-kind.ts';
 import { fastOpening, skipSetup } from './intro.ts';
+import { inWebKit } from './engine.ts';
+import { cartridge, keepInBrowser } from './kept.ts';
 
 const OUT = join(process.env.OPENSINNOH_TEST_SHARD ? `test-artifacts/shard-${process.env.OPENSINNOH_TEST_SHARD}` : 'test-artifacts', 'browser-build');
 const SW_FILE = join(OUT, 'sw.js');
@@ -155,6 +157,33 @@ test('an update whose importer changed says before the restart that the stored g
   await page.setViewportSize({ width: 375, height: 667 });
   await expect(toast).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: 'test-artifacts/pwa/update-needs-rom-phone.png' });
+});
+
+test('with the ROM kept, the update says that it converts the game by itself', async ({ page }) => {
+  test.skip(inWebKit(page), 'a private window in WebKit keeps no ROM (kept.ts)');
+  await skipSetup(page);
+  const { sha1 } = await keepInBrowser(page, cartridge('kept'));
+  await page.goto('/?packs=fixture&title&sw');
+  await controlled(page);
+  await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title');
+  await page.evaluate(
+    async ({ importerVersion, romSha1 }) => {
+      const store = (await new Function('u', 'return import(u)')('/__test/store.js')) as typeof import('../../packages/app/src/store.ts');
+      const db = await store.openDb();
+      await store.putMeta(db, { key: 'stored', romSha1, romName: 'Pokémon Platinum Version (USA)', importerVersion, files: 1, bytes: 1, importedAt: new Date(0).toISOString() });
+      db.close();
+    },
+    { importerVersion: VERSIONS.platinum, romSha1: sha1 },
+  );
+  deployNewVersion('platinum-next');
+  await page.evaluate(async () => void (await navigator.serviceWorker.getRegistration('/'))!.update());
+  const toast = page.locator('#update-toast');
+  await expect(toast).toContainText('prepares your game again by itself', { timeout: 20_000 });
+  await expect(toast).toContainText('You do not need your ROM file');
+  await page.screenshot({ path: 'test-artifacts/pwa/update-converts.png' });
+  await page.setViewportSize({ width: 375, height: 667 });
+  await expect(toast).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: 'test-artifacts/pwa/update-converts-phone.png' });
 });
 
 test('the update toast stands clear of PRESS START and the main menu, waits behind OPTIONS, and stays away once dismissed until the page opens again', async ({ page }) => {

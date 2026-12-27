@@ -37,7 +37,7 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean;
   const calls: string[] = [];
   /** The answers to the questions and sheets, in turn (YES and the first action when none is left); each is recorded in `calls`. */
   const answers: (boolean | number | null)[] = [];
-  const app = { audio: { volume: 80, muted: false }, zoom: 'auto' as Zoom, renderScale: 'auto' as RenderScale, visuals: { style: 'ds', angledCamera: false } as Visuals, speed: 2, sharper: true, heartGold: true, reports: true, addon: 'HeartGold (US, rev 0)' as string | null, phone: { size: 1, opacity: 100, haptics: true, keepAwake: true } };
+  const app = { audio: { volume: 80, muted: false }, zoom: 'auto' as Zoom, renderScale: 'auto' as RenderScale, visuals: { style: 'ds', angledCamera: false } as Visuals, speed: 2, sharper: true, heartGold: true, reports: true, addon: 'HeartGold (US, rev 0)' as string | null, keptRom: '105.0 MB' as string | null, phone: { size: 1, opacity: 100, haptics: true, keepAwake: true } };
   const mods: ModRow[] = [
     { id: 'demo', name: 'Demo', version: '0.1.0', author: 'OpenSinnoh', description: 'A demo.', source: 'bundled', on: false, needs: [] },
     { id: 'folk', name: 'Lantern folk', version: '1.2.0', source: 'installed', on: false, needs: [] },
@@ -52,6 +52,7 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean;
             return app.addon;
           },
           storage: { line: () => 'The browser keeps your game.\n10 MB used.', keep: async () => (calls.push('keep'), 'Done.') },
+          kept: { size: () => app.keptRom, remove: async () => (calls.push('forgetRom'), '') },
           reimport: async () => (calls.push('reimport'), ''),
           addAddon: async () => (calls.push('addAddon'), ''),
           removeAddon: async () => (calls.push('removeAddon'), ''),
@@ -123,7 +124,7 @@ describe('the settings registry', () => {
       zoom: 'device', renderScale: 'device', visualStyle: 'device', menuStyle: 'device', angledCamera: 'device', speed: 'device', followers: 'device', followerStyle: 'device', autoLowercase: 'device', volume: 'device', mute: 'device', tradeEvolution: 'device', theme: 'device', uiFrame: 'device', reduceFlashing: 'device', reduceMotion: 'device', bindings: 'none',
       controlSize: 'device', controlOpacity: 'device', haptics: 'device', keepAwake: 'device', fullscreen: 'none', photo: 'none',
       ...Object.fromEntries(['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => [`bind/${a}`, 'device'])), deadZone: 'device', resetControls: 'none',
-      exportSave: 'none', importSave: 'none', install: 'none', update: 'none', ownGame: 'none', storage: 'none', reimport: 'none', addon: 'none', deleteRom: 'none',
+      exportSave: 'none', importSave: 'none', install: 'none', update: 'none', ownGame: 'none', storage: 'none', keptRom: 'none', reimport: 'none', addon: 'none', deleteRom: 'none',
       reports: 'device', contact: 'none',
     });
   });
@@ -145,7 +146,7 @@ describe('the settings registry', () => {
       ['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'followers', 'followerStyle', 'followerTalk', 'repelPrompt', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'tradeEvolution', 'autoLowercase', 'introSkip'],
       ['controlSize', 'controlOpacity', 'haptics', 'zoom', 'renderScale', 'visualStyle', 'menuStyle', 'angledCamera', 'reduceMotion', 'reduceFlashing', 'keepAwake', 'photo', 'volume', 'mute', 'speed', 'character', 'theme', 'uiFrame'],
       ['autoRun', 'itemWheel', ...['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => `bind/${a}`), 'padLayout', 'deadZone', 'resetControls'],
-      ['exportSave', 'importSave', 'earlierSave', 'suspend', 'storage', 'reimport', 'addon', 'deleteRom', ...MOD_ROWS],
+      ['exportSave', 'importSave', 'earlierSave', 'suspend', 'storage', 'keptRom', 'reimport', 'addon', 'deleteRom', ...MOD_ROWS],
       ['reports', 'contact'],
     ]);
     // The touch group is a touch screen's only, a desktop browser that says it can vibrate or not.
@@ -460,9 +461,21 @@ describe('the data actions', () => {
     expect(calls.slice(4)).toEqual(['removeAddon', 'addAddon']);
   });
 
+  it('KEPT ROM says how large it is and deletes it after its question; without one it is listed, off, with why', async () => {
+    const { env, calls, app } = fakeEnv();
+    const row = byId('keptRom');
+    expect(row.description(env)).toContain('105.0 MB');
+    expect(row.disabled!(env)).toBeNull();
+    expect(said(row.confirm!(env)!)).toMatch(/^Delete the kept ROM\? .* Your game and your saves stay/);
+    await row.run!(env);
+    expect(calls).toEqual(['forgetRom']);
+    app.keptRom = null;
+    expect(row.disabled!(env)).toMatch(/No ROM is kept/);
+  });
+
   it('the destructive ones ask first; a mod flips by what is on', async () => {
     const { env, calls, app } = fakeEnv();
-    expect(said(byId('deleteRom').confirm!(env)!)).toMatch(/^Delete the imported game\? .* Your saves are kept/);
+    expect(said(byId('deleteRom').confirm!(env)!)).toMatch(/^Delete the imported game\? .* and the kept ROM .* Your saves are kept/);
     expect(said(byId('addon').confirm!(env)!)).toMatch(/^Remove HeartGold\? .* Johto and the mods that need it turn off/);
     app.addon = null;
     expect(byId('addon').confirm!(env)).toBeNull();
