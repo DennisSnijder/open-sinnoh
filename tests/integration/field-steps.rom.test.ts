@@ -317,6 +317,29 @@ describe.skipIf(!ROM)('steps on the field (OPENSINNOH_NDS_ROM)', () => {
     }
   });
 
+  it('a save made in the wall behind an Elite Four room\'s far door loads on the floor before it, no other place moves', async () => {
+    for (const room of ['AARON', 'BERTHA', 'FLINT', 'LUCIAN']) {
+      const { game } = await at(`POKEMON_LEAGUE_${room}_ROOM`, 8, 9, 'up');
+      const { state, world } = game;
+      until(game, () => world.idle() && !game.scripts.running());
+      // The opening scene walks two tiles up from where one arrives: from the far door (8, 2), into this tile, walled in.
+      expect([state.player.x, state.player.z], room).toEqual([8, 7]);
+      const grid = new MapGrid(game.registries, game.registries.matrices.get(game.registries.zones.get(state.player.zone)!.matrix) as Matrix);
+      expect(([[8, 1], [7, 0], [9, 0]] as const).every(([x, z]) => grid.blocked(x, z)), `${room}: walled in`).toBe(true);
+      const load = (x: number, z: number) => {
+        Object.assign(state.player, { x, z });
+        world.enter('load');
+        wait(game, 30);
+        return [state.player.x, state.player.z];
+      };
+      expect(load(8, 0), room).toEqual([8, 3]);
+      press(game, 'down');
+      press(game, 'down');
+      expect(state.player.z, `${room}: free`).toBe(4);
+      for (const [x, z] of [[8, 1], [8, 2], [7, 4], [8, 10]] as const) expect(load(x, z)).toEqual([x, z]);
+    }
+  });
+
   it('Canalave Gym draws with its own planes, 100 to 1700', async () => {
     const { game } = await at('CANALAVE_CITY_GYM', 16, 28, 'up');
     expect(game.world.view().features?.clip).toEqual({ near: 100, far: 1700 });
