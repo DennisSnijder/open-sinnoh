@@ -3,6 +3,7 @@
  * visual round's judging. They stand still with reduced motion.
  */
 import { reducedMotion } from '@opensinnoh/render/motion';
+
 /** The turning lights: place, cell, 1/65536 of a turn a tick. */
 const LIGHTS = [
   { x: 13, y: 172, cell: 1, turn: -0x180 },
