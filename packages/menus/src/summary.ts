@@ -8,8 +8,8 @@
  * the cursor moving and scrolling by the DS's rules (ChangeSelectedRibbon); A or B lets go.
  */
 import { CONDITIONS, eggWatchMessage, isShiny, MAX_CONDITION, MAX_LEVEL, monGender, natureIndex, type Button, type Id, type Pokemon, type StatName } from '@opensinnoh/core';
-import { dexOf, newGameRecord, type Poffin, type SummaryPageId, type SummaryView } from '@opensinnoh/contracts';
-import { feedPoffin, flavorPreference, isHmMove, wontEat } from '@opensinnoh/services';
+import { dexOf, isHmMove, newGameRecord, type Poffin, type SummaryPageId, type SummaryView } from '@opensinnoh/contracts';
+import { feedPoffin, flavorPreference, wontEat } from '@opensinnoh/services';
 import { INSTANT, menuDialog, menuSe, type MenuContext } from './context.ts';
 import { FrontAnim } from './front-anim.ts';
 import { monSheet, moveRow, SKILL_STATS } from './mon-sheet.ts';

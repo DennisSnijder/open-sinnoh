@@ -1064,7 +1064,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   Uproar, Bide, a recharge, a charged turn) skips the command.
 - **The move list is the battler's moves, not the party Pokémon's:** after Transform the target's (5 PP, the maximum
   from the user's own PP Ups by slot), and Mimic's copy in its slot, from the sim's move slots. Their targets are as
-  they act now: a non-Ghost's Curse aims at its user (decomp RANGE_USER), whatever the slot says.
+  they act now: a non-Ghost's Curse aims at its user (decomp RANGE_USER), whatever the slot says. The forget screen of a
+  new move is the exception: it lists and changes the party Pokémon's own (battle_party.c), and refuses an HM's move.
+- **Experience touches a Pokémon in battle only at a level-up** (decomp BattleSystem_ReloadPokemon): its own stats again,
+  even while Transformed, but the moves Transform and Mimic copied stay. Without a level nothing of the battler changes.
 - **A trapped Pokémon can't be switched out from the command card** (decomp Battler_IsTrapped, read from the sim's trap
   state); the party sheet refuses the pick with the ROM's message. A replacement after a faint is never trapped.
   RUN is refused the same way, with the reason and no turn lost.

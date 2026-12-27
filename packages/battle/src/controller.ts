@@ -33,8 +33,8 @@
  * (controller/ai-view.ts) and the target cursor (controller/target-screen.ts).
  */
 import { type Battle as SimBattle, PRNG, toID } from '@pkmn/sim';
-import { battlePokerus, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, leadAbility, leadPid, runningNumbers, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, nsOf, Prng, randomIvs, rollWildHeldItem, setMoveSlot, updateFriendship, type Dex, type Id, type Pokemon, type Stats, type StatusCondition } from '@opensinnoh/core';
-import { dexOf, HAND_TICKS, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battle, type BattleChoice, type BattleDeps, type BattleOwner, type BattleTopology, type BattleMoveView, type BattleOutcome, type BattlePrompt, type BattleResult, type BattlerView, type BattleSetup, type BattleView, type CreateBattle, type CryMod, type AppRequest, type AppResult, type BattleAnimation, type InputFrame, type Item, type Move, type PointingHand, type Trainer, pokeBallOf } from '@opensinnoh/contracts';
+import { battlePokerus, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, leadAbility, leadPid, runningNumbers, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, nsOf, Prng, randomIvs, rollWildHeldItem, setMoveSlot, updateFriendship, type BattleCondition, type Dex, type Id, type Pokemon, type Stats, type StatusCondition } from '@opensinnoh/core';
+import { dexOf, HAND_TICKS, isHmMove, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battle, type BattleChoice, type BattleDeps, type BattleOwner, type BattleTopology, type BattleMoveView, type BattleOutcome, type BattlePrompt, type BattleResult, type BattlerView, type BattleSetup, type BattleView, type CreateBattle, type CryMod, type AppRequest, type AppResult, type BattleAnimation, type InputFrame, type Item, type Move, type PointingHand, type Trainer, pokeBallOf } from '@opensinnoh/contracts';
 import { barColor, canEscape, EXP_PIXELS, gaugeFrame, gaugeCells, gaugeTemp, HP_PIXELS, moneyPenalty, prizeMoney } from './formulas.ts';
 import { CAUGHT, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './catch.ts';
 import { BattleText, plainText, type PartyString, type Who } from './messages.ts';
@@ -2640,7 +2640,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
           else if (learned.result === 'full') yield* this.learnPrompt(i, move);
         }
       }
-      this.pushSim(this.own, i, false);
+      // Without a level nothing of the battler's changes (decomp: ReloadPokemon only at SEQ_GET_EXP_WAIT_LEVEL_UP_EFFECT and a new move).
+      if (levels.length) this.pushSim(this.own, i, false);
     }
   }
 
@@ -2690,6 +2691,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    * should be forgotten?" and the forget screen; a pick: "1, 2, and… … Poof!", "X forgot how to use Z.", "And…",
    * "X learned Y!". NO, or cancelling the forget screen: "Well, then…" and "Should this Pokémon give up on learning
    * this new move?" YES: "X did not learn Y."; NO: it starts over. Each line follows the one before it at once.
+   * The moves are the party Pokémon's own, not what Transform or Mimic lent it (battle_party.c reads the party), and an
+   * HM's stays: "HM moves can't be forgotten now.", then the moves again (CheckSelectedMoveIsHM).
    */
   private *learnPrompt(index: number, move: Move): Tick {
     const mon = this.own.party[index]!;
@@ -2699,7 +2702,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       yield* this.print(this.text.get('ButPokemonCantLearnMoreThanFourMoves2', [name]));
       const forget = yield* this.ask({ kind: 'learn-ask', cursor: 0, ask: 'forget' }, this.text.get('MakeItForgetAnotherMoveYesNo'));
       if (forget.kind === 'answer' && forget.yes) {
-        const pick = yield* this.ask({ kind: 'learn', cursor: 0, move: this.moveView(move, move.pp, move.pp), moves: this.moveViews(mon) }, this.text.get('WhichMoveShouldBeForgotten2'));
+        const which = (cursor: number) => this.ask({ kind: 'learn', cursor, move: this.moveView(move, move.pp, move.pp), moves: mon.moves.map((_, i) => this.partyMoveView(mon, i)) }, this.text.get('WhichMoveShouldBeForgotten2'));
+        let pick = yield* which(0);
+        while (pick.kind === 'forget' && isHmMove(this.deps.registries, mon.moves[pick.slot]!)) {
+          yield* this.alert(this.text.hmMove());
+          pick = yield* which(pick.slot);
+        }
         if (pick.kind === 'forget') {
           const old = this.move(mon.moves[pick.slot]!);
           yield* this.print(this.text.get('BattleOneTwoAndPoof'));
@@ -3533,6 +3541,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     return { move: m.id, name: m.name, type: m.type, category: m.category, power: m.power, pp, maxPp: max };
   }
 
+  /** A move of the party Pokémon's own. */
+  private partyMoveView(mon: Pokemon, slot: number): BattleMoveView {
+    const m = this.move(mon.moves[slot]!);
+    return this.moveView(m, mon.pp[slot]!, maxPp(m.pp, mon.ppUps[slot] ?? 0));
+  }
+
   /** Fight, Bag, Pokémon, Run; the first battle has Fight only (decomp subscreen layouts 5/6). */
   private commandPrompt(): Extract<BattlePrompt, { kind: 'command' }> {
     const all = this.setup.kind !== 'first';
@@ -3557,7 +3571,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private moveViews(mon: Pokemon, user?: Side): BattleMoveView[] {
     const index = this.own.party.indexOf(mon);
     const sim = index >= 0 ? this.own.sims[index] : null;
-    if (!sim) return mon.moves.map((id, i) => this.moveView(this.move(id), mon.pp[i]!, maxPp(this.move(id).pp, mon.ppUps[i] ?? 0)));
+    if (!sim) return mon.moves.map((_, i) => this.partyMoveView(mon, i));
     return sim.moveSlots
       .filter((slot) => slot.id !== PASS_MOVE && slot.id !== ESCAPE_MOVE)
       .map((slot, i) => {
@@ -3582,7 +3596,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     sim.maxhp = sim.baseMaxhp = mon.stats.hp;
   }
 
-  /** Party → sim: level, stats, HP, moves and PP (and at the start, status). */
+  /**
+   * Party → sim: level, stats, HP, moves and PP; at the start of the battle with the status, later after a level-up
+   * (decomp BattleSystem_ReloadPokemon: the stats are its own again even while Transformed; the moves Transform and Mimic
+   * copied stay).
+   */
   private pushSim(team: Team, index: number, start: boolean): void {
     const mon = team.party[index]!;
     const sim = team.sims[index]!;
@@ -3598,9 +3616,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     }
     sim.baseMoveSlots = mon.moves.map((id, i) => {
       const m = this.sim.dex.moves.get(this.data.move(id));
-      return { move: m.name, id: m.id, pp: mon.pp[i]!, maxpp: maxPp(this.move(id).pp, mon.ppUps[i] ?? 0), target: m.target, disabled: false, disabledSource: '', used: false } as never;
+      const pp = { pp: mon.pp[i]!, maxpp: maxPp(this.move(id).pp, mon.ppUps[i] ?? 0) };
+      const known = start ? undefined : sim.baseMoveSlots[i];
+      return known?.id === m.id ? Object.assign(known, pp) : ({ move: m.name, id: m.id, ...pp, target: m.target, disabled: false, disabledSource: '', used: false } as never);
     });
-    if (start || !sim.transformed) sim.moveSlots = sim.baseMoveSlots.slice();
+    if (start || !sim.transformed) sim.moveSlots = sim.baseMoveSlots.map((slot, i) => (!start && sim.moveSlots[i]?.virtual ? sim.moveSlots[i] : slot));
     // Transform's copies take their maximum PP from these, by slot (decomp: BattleMon.ppUps is not copied).
     sim.ppUps = mon.moves.map((_, i) => mon.ppUps[i] ?? 0);
   }

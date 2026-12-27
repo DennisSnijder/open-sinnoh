@@ -5,7 +5,7 @@
  * the bag and party menu models call these.
  */
 import { calcStats, evolutionTarget, MAX_FRIENDSHIP, MAX_LEVEL, MAX_MOVES, maxPp, recalc, STATS, updateFriendship, type Id, type Pokemon, type StatName } from '@opensinnoh/core';
-import { dexOf, giveItem, itemCount, ITEM_WHEEL_SIZE, newGameRecord, takeItem, type GameState, type Item, type Registries } from '@opensinnoh/contracts';
+import { dexOf, giveItem, isHmItem, itemCount, ITEM_WHEEL_SIZE, newGameRecord, takeItem, type GameState, type Item, type Registries } from '@opensinnoh/contracts';
 import { heldItemChanged } from './forms.ts';
 
 /** Decomp ITEM_USE_FUNC_* (item.h) values the field uses. */
@@ -360,22 +360,6 @@ export function moveInPocket(state: GameState, pocket: string, from: number, bef
   const to = before > from ? before - 1 : before;
   slots.splice(to, 0, ...slots.splice(from, 1));
   return to;
-}
-
-/**
- * Decomp HM check (Item_IsHMMove / IsHM): an HM item is not used up and its move cannot be forgotten. A pack's own
- * HM is a move-teaching item that cannot be tossed, as the ROM's HMs (and only they) are.
- */
-export function isHmItem(registries: Registries, id: Id): boolean {
-  if (/(^|:)ITEM_HM\d+$/.test(id)) return true;
-  const rec = itemRecord(registries, id);
-  return rec.tm !== undefined && rec.preventToss;
-}
-
-/** Whether a move is taught by an HM (decomp Item_IsHMMove: HMs' moves are not forgotten in the field). */
-export function isHmMove(registries: Registries, move: Id): boolean {
-  for (const rec of registries.items.values()) if (rec.tm === move && isHmItem(registries, rec.id)) return true;
-  return false;
 }
 
 /** Decomp party menu TEACH mode notes: LEARNED, ABLE!, UNABLE!. */
