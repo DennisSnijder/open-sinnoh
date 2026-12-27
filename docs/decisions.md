@@ -152,7 +152,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Platinum's assets are stored during the import** (`ImportOptions.save`), not held to its end: Safari lets its heap grow
   to two or three times what is alive, so a megabyte let go is worth more than one there. The meta row is still last, and
   over the same import already stored nothing is written early, so a killed one leaves the old one whole. HeartGold and the
-  Johto add-on still hold theirs.
+  Johto add-on still hold theirs. With the above, the peak went from 580 to 490 MB (Chromium).
 - **fflate is patched** (`patches/`): it made new tables, 200 KB, for each of the import's 12,500 pictures, 2.6 GB in all.
   A call that compresses all of its data now uses the last one's, cleared. The bytes are the same.
 - **Import integrity:** at boot each import's file count and pack data are checked against its meta row. A partial base import returns to the ROM page and keeps the saves; a file lost later

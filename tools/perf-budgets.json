@@ -21,7 +21,7 @@
     "import.s": 25,
     "firstVisit.s": 4,
     "memory.gameMB": 450,
-    "memory.importPeakMB": 600
+    "memory.importPeakMB": 540
   },
   "phone-4x": {
     "frame.p95": 8,
