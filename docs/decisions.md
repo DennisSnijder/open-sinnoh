@@ -1010,7 +1010,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   none for the rest, which each have a named constant and a test), and a healthbox slides in beside the script after its fixed
   WaitTime while the Pokémon moves; the next line waits for both. "What will X do?" and its card come at once, whatever the text
   speed, the cursor on that battler's last button until another Pokémon comes in. Party rows and entrances show with the battle
-  scene option off too, as on the DS; a hit then follows "X used Y!" at once.
+  scene option off too, as on the DS; a hit then follows "X used Y!" at once. A hit blinks for 17 ticks with no side shake, and
+  a foe trainer who comes back to speak, either of two, comes and goes at 5 px a tick to one place (Task_FlickerBattler, Task_SlideTrainerIn).
 - **A battle opens in the terrain's flash** (`controller/terrain-flash.ts`, decomp SysTask_SetupUI): 28 frames of the place's one
   colour, with the terrain's particles, before either side slides in. "Reduce flashing" caps the whole of it, the plain colour too, or
   it would jump. The message window is black until frame 50, as on the DS. On an upright phone the particles are spread over

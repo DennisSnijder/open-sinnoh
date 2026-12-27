@@ -107,13 +107,18 @@ const FADE_OUT = 12;
 const THROW_SEND_OUT = 28;
 const THROW_SLIDE_FROM = 24;
 const THROW_SLIDE_STEP = 8;
-/** The enemy trainer leaves to the right after its first send-out and slides back for the defeat lines (DS px per tick). */
+/** The enemy trainer leaves to the right after its first send-out (DS px per tick). */
 const TRAINER_SLIDE_STEP = 8;
 const TRAINER_OFF = 128;
 /** subscript_trainer_message's WaitButtonABTime 60: one battle-script step per frame, one frame per tick. */
 const TRAINER_MESSAGE_WAIT = 60;
-/** Where the trainer stops for its line: gBattlerEncounterX[enemy][1] = 224, beside its Pokémon at 192. */
-const TRAINER_MESSAGE_DX = 32;
+/**
+ * An enemy trainer comes back to speak (Task_SlideTrainerIn, _Out): the DS x it comes from, where it stands (whichever of
+ * two it is) and past which it is gone, and its px per tick.
+ */
+const TRAINER_BACK = { from: 336, at: 224, gone: 296, step: 5 };
+/** Where the (first) enemy trainer stands as a battle begins, alone and with a second one: its view's `dx` counts from there. */
+const TRAINER_HOME = { alone: 192, pair: 216 };
 /** Decomp BATTLE_STATUS_FIRST_BATTLE (battle status mask; not a battle type, so the AI never sees it). */
 const BATTLE_TYPE_CATCH_TUTORIAL = 1 << 10;
 /** Decomp FieldBattleDTO_InitFrontierTrainer: AI_FLAG_BASIC | AI_FLAG_EVAL_ATTACK | AI_FLAG_EXPERT. */
@@ -2724,7 +2729,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   /**
    * The end-of-battle subscripts (decomp subscript_battle_won / subscript_battle_lost): a trainer win shows
    * the trainer again with its defeat line and pays the prize; a loss pays the penalty and blacks out. Two enemy
-   * trainers: "Player beat {Tr1} and {Tr2}!", each slides in for its own defeat line, and the prize is both
+   * trainers: "Player beat {Tr1} and {Tr2}!", each slides in for its own defeat line at the same place, and the prize is both
    * trainers' (decomp BtlCmd_PayPrizeMoney for TAG and TRAINER_WITH_AI_PARTNER).
    */
   private *end(): Tick {
@@ -2739,24 +2744,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       yield* this.say(this.twoTrainers ? this.text.get('PlayerBeatTr1AndTr2', [...this.trainerVars(beaten[0]), ...this.trainerVars(beaten[1])]) : this.text.get('PlayerDefeatedTr', this.trainerVars()), DEFEATED_HOLD);
       let prize = 0;
       for (const [i, trainer] of beaten.entries()) {
-        // The first slides off before the second slides in, each at its own battler's spot (enemyTrainer2).
-        if (i > 0 && this.enemyTrainer) {
-          while (this.enemyTrainer.dx < TRAINER_OFF) {
-            this.enemyTrainer.dx += TRAINER_SLIDE_STEP;
-            yield;
-          }
-        }
-        const trainerClass = this.deps.registries.trainerSprites.has(trainer.class) ? trainer.class : null;
-        this.enemyTrainer = null;
-        if (trainerClass) {
-          const slid = { class: trainerClass, dx: TRAINER_OFF };
-          if (i === 0) this.enemyTrainer = slid;
-          else this.enemyTrainer2 = slid;
-          while (slid.dx > 0) {
-            slid.dx = Math.max(0, slid.dx - TRAINER_SLIDE_STEP);
-            yield;
-          }
-        }
+        if (i > 0) yield* this.trainerLeaves();
+        yield* this.trainerReturns(trainer);
         // A double trainer (3) has two defeat lines, its two members' (decomp TRMSG_DOUBLE_BATTLE_DEFEAT_1, _2).
         const lines = this.topology === 'double' ? ['doubleBattleDefeat1', 'doubleBattleDefeat2'] : ['defeat'];
         for (const key of lines) {
@@ -2826,25 +2815,40 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (won) yield* this.say(this.twoTrainers ? this.text.get('PlayerBeatTr1AndTr2', [...this.trainerVars(beaten[0]), ...this.trainerVars(beaten[1])]) : this.text.get('PlayerDefeatedTr', this.trainerVars()), DEFEATED_HOLD);
     else for (const f of this.foes()) f.view.visible = false;
     for (const [i, trainer] of beaten.entries()) {
-      if (i > 0 && this.enemyTrainer) {
-        while (this.enemyTrainer.dx < TRAINER_OFF) {
-          this.enemyTrainer.dx += TRAINER_SLIDE_STEP;
-          yield;
-        }
+      if (i > 0) yield* this.trainerLeaves();
+      yield* this.trainerReturns(trainer);
+      const last = i + 1 === beaten.length;
+      // A lone trainer's words after its win wait twice, each ended by a button of its own (subscript_battle_lost).
+      const twice = !won && !this.twoTrainers;
+      yield* this.say(this.frontierMessage(trainer, won ? 2 : 1), last && !twice ? LAST_WORDS_HOLD : MESSAGE_HOLD);
+      if (twice) {
+        yield;
+        yield* this.hold(MESSAGE_HOLD);
       }
-      const trainerClass = this.deps.registries.trainerSprites.has(trainer.class) ? trainer.class : null;
-      this.enemyTrainer = null;
-      if (trainerClass) {
-        const slid = { class: trainerClass, dx: TRAINER_OFF };
-        if (i === 0) this.enemyTrainer = slid;
-        else this.enemyTrainer2 = slid;
-        while (slid.dx > 0) {
-          slid.dx = Math.max(0, slid.dx - TRAINER_SLIDE_STEP);
-          yield;
-        }
-      }
-      yield* this.say(this.frontierMessage(trainer, won ? 2 : 1), i + 1 < beaten.length ? MESSAGE_HOLD : LAST_WORDS_HOLD);
     }
+  }
+
+  /** An enemy trainer slides in to speak; nothing without a picture of its class. */
+  private *trainerReturns(trainer: Trainer): Tick {
+    if (!this.deps.registries.trainerSprites.has(trainer.class)) return;
+    const home = this.twoTrainers ? TRAINER_HOME.pair : TRAINER_HOME.alone;
+    const t = (this.enemyTrainer = { class: trainer.class, dx: TRAINER_BACK.from - home });
+    while (t.dx > TRAINER_BACK.at - home) {
+      t.dx = Math.max(TRAINER_BACK.at - home, t.dx - TRAINER_BACK.step);
+      yield;
+    }
+  }
+
+  /** The one that spoke slides out. */
+  private *trainerLeaves(): Tick {
+    const t = this.enemyTrainer;
+    if (!t) return;
+    const home = this.twoTrainers ? TRAINER_HOME.pair : TRAINER_HOME.alone;
+    while (t.dx < TRAINER_BACK.gone - home) {
+      t.dx += TRAINER_BACK.step;
+      yield;
+    }
+    this.enemyTrainer = null;
   }
 
   /** A frontier trainer's line (TEXT_BANK_FRONTIER_TRAINER_MESSAGES 3t + kind: 1 its win, 2 its defeat). */
@@ -2953,22 +2957,9 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     flags.add({ activeBattlerHalfHp: 'half', lastBattler: 'last', lastBattlerHalfHp: 'lastHalf' }[key] ?? key);
     const text = this.deps.registries.texts.get(t.messages[key]!);
     if (!text) throw new Error(`battle: missing trainer text ${t.messages[key]}`);
-    const trainerClass = this.deps.registries.trainerSprites.has(t.class) ? t.class : null;
-    if (trainerClass) {
-      this.enemyTrainer = { class: trainerClass, dx: TRAINER_OFF };
-      while (this.enemyTrainer.dx > TRAINER_MESSAGE_DX) {
-        this.enemyTrainer.dx = Math.max(TRAINER_MESSAGE_DX, this.enemyTrainer.dx - TRAINER_SLIDE_STEP);
-        yield;
-      }
-    }
+    yield* this.trainerReturns(t);
     yield* this.say(this.text.markup(text.text, [this.deps.player.name]), TRAINER_MESSAGE_WAIT);
-    if (this.enemyTrainer) {
-      while (this.enemyTrainer.dx < TRAINER_OFF) {
-        this.enemyTrainer.dx += TRAINER_SLIDE_STEP;
-        yield;
-      }
-      this.enemyTrainer = null;
-    }
+    yield* this.trainerLeaves();
   }
 
   /** The line of a Pokémon that goes back, ahead of its `switchIn`: Pursuit strikes in between. */

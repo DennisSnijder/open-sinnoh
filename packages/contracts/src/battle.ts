@@ -436,7 +436,8 @@ export interface BattleView {
    * the win. Null when not on screen or the packs have no sprite for the class.
    *
    * `introAt` (0.92.0), at the battle's start: the `tick` at which it stands in its place and its picture's intro
-   * animation starts. Absent when it comes back to speak: the picture rests. The timeline does not wait for it.
+   * animation starts. Absent when it comes back to speak (either of two, 32 px right of the spot): the picture rests.
+   * The timeline does not wait for it.
    */
   enemyTrainer: { class: Id; dx: number; introAt?: number } | null;
   /**
