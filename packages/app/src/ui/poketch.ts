@@ -16,6 +16,7 @@ import type { Game } from '@opensinnoh/game';
 import type { Art } from './art.ts';
 import { el } from './core.ts';
 import type { PixelFont } from './pixel-font.ts';
+import { moveWindow, windowShown } from './screen-change.ts';
 import type { UiStrings } from './strings.ts';
 import { S } from '../strings/index.ts';
 
@@ -153,8 +154,11 @@ export class PoketchCard {
   }
 
   show(on: boolean): void {
+    const from = windowShown(this.el);
     this.shown = on;
-    this.el.hidden = !on;
+    this.el.inert = !on;
+    if (on) this.el.hidden = false;
+    moveWindow(this.el, from, on ? 1 : 0, () => (this.el.hidden = !on));
     this.drawn = '';
     this.pointer = null;
     this.pointerId = null;

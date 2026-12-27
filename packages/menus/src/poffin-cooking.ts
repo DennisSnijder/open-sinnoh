@@ -110,7 +110,6 @@ function animLength(ctx: MenuContext, sheet: string, anim: number): number {
 
 /** The cooking app: the bag first; each berry picked is cooked, until the player stops. */
 export function poffinCookingApp(ctx: MenuContext): Screen {
-  const zoneBgm = () => ctx.host.sound?.effectiveBgm(ctx.state.player.zone) ?? null;
   return bagScreen(ctx, {
     kind: 'poffin',
     done: (item) => {
@@ -118,14 +117,7 @@ export function poffinCookingApp(ctx: MenuContext): Screen {
       // PoffinBerrySelection_RunBagApp: the berry leaves the bag before the cooking.
       if (!takeItem(ctx.state, item, 1)) throw new Error(`poffin cooking: no ${item} in the bag`);
       return {
-        push: cookingScreen(ctx, item, (again) => {
-          const field = zoneBgm();
-          if (!again) {
-            if (field) ctx.host.sound?.playBgm(field);
-            return { close: { app: 'poffin-cooking' } };
-          }
-          return 'pop';
-        }),
+        push: cookingScreen(ctx, item, (again) => (again ? 'pop' : { close: { app: 'poffin-cooking' } })),
       };
     },
   });
@@ -148,7 +140,8 @@ export function cookingScreen(ctx: MenuContext, berry: Id, done: (again: boolean
   const berryData = berryFlavors(ctx.registries, berry);
   const se = (n: number) => menuSe(ctx, n);
   const bgm = ctx.registries.sequences.get(`${t.ns}:SEQ_KINOMI1` as Id)?.id ?? baseSequence(ctx.registries, BGM_COOKING);
-  if (bgm) ctx.host.sound?.playBgm(bgm);
+  // The next berry finds the scene and its song on (Sound_SetSceneAndPlayBGM), also behind the bag.
+  if (bgm && ctx.host.sound?.currentBgm() !== bgm) ctx.host.sound?.playCutsceneBgm(bgm);
 
   const lengths = {
     splash: animLength(ctx, 'interface', 1),

@@ -1,5 +1,6 @@
-/* Photo mode (photo-screen.ts): the field alone on the page, and one window at its foot. */
-#game.photo-open > :not(#main-canvas, .photo) { visibility: hidden !important; }
+/* Photo mode (photo-screen.ts): the field alone on the page, and one window at its foot. What is hidden may hold a part
+   that sets its own visibility (a cursor's arrow): those too. */
+#game.photo-open > :not(#main-canvas, .photo), #game.photo-open > :not(#main-canvas, .photo) * { visibility: hidden !important; }
 .photo { position: absolute; inset: 0; z-index: 6; }
 .photo-stage { position: absolute; inset: 0; cursor: grab; touch-action: none; }
 .photo.is-aiming .photo-stage { cursor: grabbing; }

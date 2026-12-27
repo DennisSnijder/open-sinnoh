@@ -46,8 +46,10 @@ test('the ROM page sends app_open and rom_import_start, cookieless, with the all
   await page.goto('/');
   await expect(page.locator('#picker')).toBeVisible();
   await expect.poll(() => sent.map((e) => e.event)).toEqual(['app_open']);
-  // A file that is not a ROM still starts an import (the worker refuses it).
-  await page.locator('#rom-input').setInputFiles({ name: 'rom.nds', mimeType: 'application/octet-stream', buffer: Buffer.alloc(4096) });
+  // A file that is not a ROM is refused before an import starts; one with a ROM's code starts one (the worker refuses it).
+  await page.locator('#rom-input').setInputFiles(fakeRom(''));
+  await expect(page.getByRole('alert')).toBeVisible();
+  await page.locator('#rom-input').setInputFiles(fakeRom());
   await expect.poll(() => sent.map((e) => e.event)).toEqual(['app_open', 'rom_import_start']);
   for (const e of sent) {
     expect(e).toMatchObject({ api_key: 'phc_nt86bScPDMTWrGxzRg6TirzTKa6CHprPKNnU2sCo4Yqt', distinct_id: '$posthog_cookieless' });

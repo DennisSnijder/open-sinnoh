@@ -7,8 +7,10 @@
  * - Input starts 3 ticks after the menu opens (sysTaskDelay). A picks the entry's index value, B cancels
  *   (MENU_CANCEL) when allowed, otherwise B does nothing.
  * - Single-column menus wrap around with 4 or more entries; multi-column menus never wrap and are
- *   column-major. List menus show at most 8 rows, scroll with the cursor and page with left/right.
+ *   column-major. List menus show at most 8 rows, scroll with the cursor, page with left/right and repeat a held
+ *   direction (ListMenu_ProcessInput reads the repeating keys, Menu_ProcessInput the new ones).
  */
+import { DpadRepeat, type Button } from '@opensinnoh/core';
 import { hitMenu, MENU_TEXT_X, type InputFrame, type MenuView } from '@opensinnoh/contracts';
 
 /** Values written to the menu's result var (decomp list_menu.h, constants/menu.h as u16). */
@@ -42,6 +44,7 @@ export class ScriptMenu {
   private cursor: number;
   private top = 0;
   private delay = INPUT_DELAY_TICKS;
+  private readonly repeat = new DpadRepeat();
   private geometry: { x: number; y: number; width: number; rows: number } | null = null;
   /** FieldMenuManager_ShowListMenuWithCursorPosition: the list starts at a remembered offset and cursor row. */
   private remembered = false;
@@ -121,11 +124,12 @@ export class ScriptMenu {
    * nothing is chosen. `freshTouch` is a main-screen tap that started this tick.
    */
   step(input: InputFrame, freshTouch: { x: number; y: number } | null): number | null {
+    const again = this.repeat.step(input);
     if (this.delay > 0) {
       this.delay--;
       return null;
     }
-    const pressed = (b: InputFrame['pressed'][number]) => input.pressed.includes(b);
+    const pressed = (b: Button) => input.pressed.includes(b);
     if (freshTouch) {
       const i = hitMenu(this.view(), freshTouch);
       if (i >= 0 && this.entries[i]!.index !== MENU_RESULT.header) {
@@ -139,10 +143,11 @@ export class ScriptMenu {
       return this.cancelPicksLast ? this.entries.at(-1)!.index : MENU_RESULT.cancel;
     }
     if (this.kind === 'list') {
-      if (pressed('up')) this.moveList(-1);
-      else if (pressed('down')) this.moveList(1);
-      else if (pressed('left')) this.moveList(-LIST_MAX_ROWS);
-      else if (pressed('right')) this.moveList(LIST_MAX_ROWS);
+      const moves = (b: Button) => pressed(b) || again === b;
+      if (moves('up')) this.moveList(-1);
+      else if (moves('down')) this.moveList(1);
+      else if (moves('left')) this.moveList(-LIST_MAX_ROWS);
+      else if (moves('right')) this.moveList(LIST_MAX_ROWS);
       return null;
     }
     const dir = (['up', 'down', 'left', 'right'] as const).find((b) => pressed(b));

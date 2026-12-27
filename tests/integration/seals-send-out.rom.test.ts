@@ -26,6 +26,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the send-out effect (OPENSINNO
     );
     let firstCommand = -1;
     let foeBox = -1;
+    let ownOut = -1;
     let particleTicks = 0;
     let maxParticles = 0;
     let result: BattleResult | null = null;
@@ -36,6 +37,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the send-out effect (OPENSINNO
         maxParticles = Math.max(maxParticles, v.sendOut.length);
       }
       if (foeBox < 0 && v.battlers.some((x) => x.side === 'enemy' && x.healthbox.visible)) foeBox = tick;
+      if (ownOut < 0 && v.battlers.some((x) => x.side === 'player' && x.visible)) ownOut = tick;
       if (v.prompt?.kind === 'command') {
         if (firstCommand < 0) firstCommand = tick;
         b.choose({ kind: 'move', slot: 0 });
@@ -44,10 +46,10 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the send-out effect (OPENSINNO
       result = b.done();
     }
     if (!result) throw new Error('the battle did not end');
-    return { foeBox, particleTicks, maxParticles, se, result };
+    return { foeBox, ownOut, particleTicks, maxParticles, se, result };
   }
 
-  it("a capsule's seals play at the foe's send-out and hold it; the outcome is unchanged", () => {
+  it("a capsule's seals play at the foe's send-out, its healthbox at the same time; the outcome is unchanged", () => {
     const { registries } = loadGamePacks([romSlice().pack]);
     const reg = registries as Registries;
     // Her capsule plays on after her Bonsly has made its entrance; most are over sooner.
@@ -61,9 +63,11 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the send-out effect (OPENSINNO
     expect(sealed.particleTicks).toBeGreaterThan(plain.particleTicks);
     expect(sealed.maxParticles).toBeGreaterThan(0);
     expect(plain.particleTicks).toBeGreaterThan(0);
-    // The seals hold the foe's send-out: its healthbox comes in later; the battle ends the same.
+    // The foe's healthbox comes at its fixed time (subscript_start_encounter's WaitTime 112), after these seals: the
+    // player's send-out follows no later (longer seals hold it: packages/battle/src/anim/send-out.test.ts). The battle ends the same.
     expect(plain.foeBox).toBeGreaterThan(0);
-    expect(sealed.foeBox).toBeGreaterThan(plain.foeBox);
+    expect(sealed.foeBox).toBe(plain.foeBox);
+    expect(sealed.ownOut).toBe(plain.ownOut);
     expect(sealed.result).toEqual(plain.result);
   });
 });

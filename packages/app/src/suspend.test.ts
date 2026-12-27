@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SaveEnvelope } from '@opensinnoh/contracts';
 import type { Game } from '@opensinnoh/game';
-import { createSuspend, otherAdventure, SUSPEND_SLOT } from './suspend.ts';
+import { SUSPEND_SLOT } from './saved-game.ts';
+import { createSuspend, otherAdventure } from './suspend.ts';
 
-/** A game whose state is its tick, saveable when `idle`. */
+/** A game whose state is its tick, saveable when `idle`; `walking`, only between two of its steps. */
 function fake(slots = new Map<string, string>(), from = 0) {
-  const g = { tick: from, idle: true, sound: true };
-  const game = { canSave: () => g.idle, save: () => ({ format: 'lantern-nds-save', version: 1, savedAt: 'x', state: { tick: g.tick } }) as unknown as SaveEnvelope } as unknown as Game;
+  const g = { tick: from, idle: true, walking: false, sound: true };
+  const save = () => ({ format: 'lantern-nds-save', version: 1, savedAt: 'x', state: { tick: g.tick } }) as unknown as SaveEnvelope;
+  const game = { canSave: () => g.idle, save, moment: () => (g.idle || (g.walking && g.tick % 8 === 0) ? save() : null) } as unknown as Game;
   const store = {
     put: async (slot: string, save: SaveEnvelope) => void slots.set(slot, JSON.stringify(save)),
     get: async (slot: string) => slots.get(slot),
@@ -55,6 +57,15 @@ describe('the suspend point (OpenSinnoh)', () => {
     off.off();
     off.tick(4000);
     expect(off.stored()).toBeNull();
+  });
+
+  it('a player who walks without a pause is kept too: the moment between two steps', async () => {
+    const f = fake();
+    Object.assign(f.g, { idle: false, walking: true });
+    f.tick(110);
+    expect(JSON.parse(f.suspend.place()!)).toMatchObject({ state: { tick: 104 } });
+    await f.suspend.hide();
+    expect(f.stored()).toBe(104);
   });
 
   it('a crash keeps the last idle moment, and nothing the crashed game says after it', async () => {

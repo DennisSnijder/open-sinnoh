@@ -60,6 +60,8 @@ export function contestScreen(ctx: MenuContext): Screen {
   let round: ContestRound | null = null;
   let results: ContestResults | null = null;
   let finished = false;
+  // SOUND_SCENE_CONTEST: the field's music stops; the rounds' own songs follow one another on the BGM player.
+  sound?.playCutsceneBgm(null);
   if (sound) play(BGM_ROUNDS);
 
   const startRound = () => {
@@ -67,11 +69,7 @@ export function contestScreen(ctx: MenuContext): Screen {
   };
   startRound();
 
-  const close = (): Step => {
-    const bgm = sound?.effectiveBgm(ctx.state.player.zone) ?? null;
-    if (bgm) sound?.playBgm(bgm);
-    return { close: { app: 'contest' } };
-  };
+  const close = (): Step => ({ close: { app: 'contest' } });
   /** A sequence by symbol, if the packs have it. */
   const named = (name: string, then: (id: Id) => void) => {
     const id = `${baseNs(ctx.registries)}:${name}` as Id;

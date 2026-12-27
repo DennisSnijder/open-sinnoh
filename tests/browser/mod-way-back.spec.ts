@@ -201,7 +201,7 @@ test('a version that lacks what the save has: CONTINUE asks, on No, and keeps th
   await shot(page, 'continue-question');
   await page.keyboard.press('Enter');
   await expect(question(page)).toHaveCount(0);
-  await expect(page.locator('.tm-status')).toHaveText('Nothing was changed. Your save is as it was.');
+  await expect(page.locator('.tm-status .os-banner.info')).toHaveText('Nothing was changed. Your save is as it was.');
   expect(await slot(page, 'main:demo')).toEqual(save);
   expect(await slot(page, 'before-mods:demo')).toBeNull();
 

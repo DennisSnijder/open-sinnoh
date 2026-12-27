@@ -216,9 +216,12 @@ function moveOrder(lines: string[][], rank: (ident: string) => number): string[]
   return out;
 }
 
-/** The sim's log lines in the DS's order, without the log's private copies (`split`: the line comes twice, both exact). */
+/**
+ * The sim's log lines in the DS's order, without the log's private copies (`split`: the line comes twice, both exact; of a
+ * hint to one side the second is empty: Fire Fang through Wonder Guard).
+ */
 export function dsOrder(log: string[][], rank: (ident: string) => number): string[][] {
-  const lines = hitsFirst(uproarWakes(reasons(log.filter((l, i) => l[1] !== 'split' && l[1] !== 'debug' && log[i - 1]?.[1] !== 'split'))));
+  const lines = hitsFirst(uproarWakes(reasons(log.filter((l, i) => l.length > 1 && l[1] !== 'split' && l[1] !== 'debug' && log[i - 1]?.[1] !== 'split'))));
   const out: string[][] = [];
   for (let i = 0; i < lines.length; ) {
     if (lines[i]![1] === 'move') {

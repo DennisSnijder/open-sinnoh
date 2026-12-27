@@ -11,7 +11,7 @@
  * down when the screen goes does nothing in the game (`holdPads`).
  */
 import type { Button } from '@opensinnoh/core';
-import { controls, currentPad, gamepadButtons } from './input.ts';
+import { controls, currentPad, heldButtons } from './input.ts';
 
 /** Held direction: the first repeat, then every (ms). The game's own menus repeat at 8 and 4 ticks of 30 Hz. */
 const REPEAT_DELAY = 267;
@@ -19,7 +19,7 @@ const REPEAT_EVERY = 133;
 /** How far the d-pad scrolls a focused text box (px). */
 const SCROLL = 48;
 
-const STOPS = 'button, input[type="file"], summary, [tabindex="0"]:not([role="application"])';
+const STOPS = 'button, a[href], input[type="file"], summary, [tabindex="0"]:not([role="application"])';
 type Dir = 'up' | 'down' | 'left' | 'right';
 const DIRS: readonly Dir[] = ['up', 'down', 'left', 'right'];
 
@@ -38,8 +38,6 @@ function owners(): HTMLElement[] | null {
   if (retry) return [retry];
   const photo = document.querySelector<HTMLElement>('.photo');
   if (photo) return [photo];
-  const hint = document.getElementById('ios-hint');
-  if (hint && !hint.hidden) return [hint];
   const rom = document.getElementById('rom');
   if (!rom || rom.hidden) return null;
   const update = document.getElementById('update-toast');
@@ -141,7 +139,7 @@ export function startPadNav(deps: PadNavDeps): void {
     const pad = currentPad();
     // Photo mode's sticks are its camera's.
     const sticks = !screens[0]!.matches('.photo');
-    const now = pad ? gamepadButtons(sticks ? pad : { mapping: pad.mapping, buttons: pad.buttons, axes: [] }, controls.bindings) : [];
+    const now = pad ? heldButtons(sticks ? pad : { mapping: pad.mapping, buttons: pad.buttons, axes: [] }) : [];
     const held = new Set(now);
     // A screen that has just appeared: what is down now was pressed for the screen before it.
     const fresh = seeded ? now.filter((b) => !was.has(b)) : [];
@@ -169,7 +167,7 @@ export function startPadNav(deps: PadNavDeps): void {
       move(screens, d);
     }
     if (fresh.includes('a')) press();
-    if (fresh.includes('b')) (screens[0]!.querySelector<HTMLElement>('[data-pad-back]') ?? document.getElementById('ios-hint-close'))?.click();
+    if (fresh.includes('b')) screens[0]!.querySelector<HTMLElement>('[data-pad-back]')?.click();
   };
   requestAnimationFrame(loop);
 }

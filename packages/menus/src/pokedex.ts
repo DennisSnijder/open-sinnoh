@@ -251,7 +251,8 @@ export function pokedexScreen(ctx: MenuContext): Screen {
   return {
     tick(frame) {
       const row = scroll.cursor;
-      scroll.tick(frame);
+      // A button or a tap has the tick to itself: a row does not start to move under it.
+      scroll.tick(frame.tap === undefined && frame.pressed.every((b) => b === 'up' || b === 'down' || b === 'left' || b === 'right') ? frame : { ...frame, held: [], pressed: [] });
       if (scroll.cursor !== row) menuSe(ctx, SE.step);
       remember();
     },
@@ -295,6 +296,8 @@ export function pokedexScreen(ctx: MenuContext): Screen {
         if (i.tap === 'wheel-end') return void scroll.touch(null);
         const speed = tapIndex(i.tap, 'wheel');
         if (speed !== null) return void scroll.touch(speed);
+        const by = tapIndex(i.tap, 'rows');
+        if (by !== null) return void scroll.by(by);
         const n = tapIndex(i.tap, 'row');
         if (n === null || n < 0 || n >= rows().length) return;
         if (n === scroll.cursor && !scroll.moving) return open(n);

@@ -180,6 +180,8 @@ class TownMapScene {
     const cursor = this.art.sheet(path(map.cursor));
     this.cell(cursor, cursorCell(cursor, v.tick), v.cursor.x, v.cursor.y);
     if (v.fade) wipe(g, v.fade);
+    // What stands on the map goes with it under the circle.
+    this.boxes.style.clipPath = v.fade ? `circle(calc(var(--k) * ${circle(v.fade)}) at 50% 50%)` : '';
     this.drawBoxes(d, v);
     this.panel.style.opacity = String(1 - v.fade / 16);
     if (v.mode !== 'wall') this.drawPanel(sceneContext(ctx, c), v.details, map.signs);
@@ -242,14 +244,16 @@ function cursorCell(sheet: Ui2dSheet | undefined, tick: number): number {
   return frames[0]!.cell;
 }
 
+/** Its radius, in DS px. */
+const circle = (fade: number): number => Math.hypot(W / 2, H / 2) * (1 - fade / 16);
+
 /** The circle wipe (FADE_TYPE_CIRCLE_IN / _OUT): black outside a circle about the centre that shrinks with `fade`. */
 function wipe(g: CanvasRenderingContext2D, fade: number): void {
-  const r = Math.hypot(W / 2, H / 2) * (1 - fade / 16);
   g.save();
   g.fillStyle = '#000';
   g.beginPath();
   g.rect(0, 0, W, H);
-  g.arc(W / 2, H / 2, r, 0, Math.PI * 2, true);
+  g.arc(W / 2, H / 2, circle(fade), 0, Math.PI * 2, true);
   g.fill('evenodd');
   g.restore();
 }

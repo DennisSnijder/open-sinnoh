@@ -46,7 +46,7 @@ async function optionsFromTitle(page: Page): Promise<void> {
   await settled(page);
 }
 
-/** Tab from the first control of `scope`: the order of `n` focus stops as (top, left) never goes backwards by more than a row. */
+/** Tab from the first control of `scope`: the order of `n` focus stops as (top in the list, left) never goes backwards by more than a row. */
 async function tabOrder(page: Page, scope: string, n: number): Promise<{ label: string; x: number; y: number }[]> {
   await page.evaluate((s) => document.querySelector<HTMLElement>(s)!.focus(), `${scope} [role="tab"]`);
   const stops: { label: string; x: number; y: number }[] = [];
@@ -56,7 +56,7 @@ async function tabOrder(page: Page, scope: string, n: number): Promise<{ label: 
         const e = document.activeElement as HTMLElement;
         const r = e.getBoundingClientRect();
         if (!e.closest('[data-screen="options"]')) return { label: 'outside', x: -1, y: -1 };
-        return { label: e.getAttribute('aria-label') ?? e.textContent!.trim().slice(0, 30), x: Math.round(r.left), y: Math.round(r.top) };
+        return { label: e.getAttribute('aria-label') ?? e.textContent!.trim().slice(0, 30), x: Math.round(r.left), y: Math.round(r.top + (e.closest('.options-rows')?.scrollTop ?? 0)) };
       }),
     );
     await page.keyboard.press(tabKey(page));
@@ -105,6 +105,10 @@ test.describe('options', () => {
     test.setTimeout(120_000);
     await optionsFromTitle(page);
     await board(page).locator('[role="tab"][data-section="controls"]').click();
+    await expect(board(page).locator('[role="tab"][data-section="controls"]')).toHaveAttribute('aria-selected', 'true');
+    // A phone lists its bindings once asked.
+    const show = board(page).locator('[data-setting="bindings"] .options-value');
+    if (await show.count()) await show.click();
     await board(page).locator('[data-setting="bind/a"] .options-value').click();
     await expect(board(page).locator('[data-setting="bind/a"] .options-value')).toHaveText('PRESS A KEY OR BUTTON');
     await expectClean(page, '[data-screen="options"]', 'options binding');
@@ -199,7 +203,7 @@ test('the setup, the ROM page, the crash screen and the gallery are clean', asyn
     await fakeImportWorker(p);
     await p.goto('/');
     await p.locator('#rom-input').setInputFiles(fakeRom());
-    await importProgress(p, 0, 'Converting maps', 3, 8);
+    await importProgress(p, 0, 'world', 3 / 8);
     await expect(p.locator('#wizard')).toBeVisible();
     await settled(p);
     await expectClean(p, undefined, `rom page setup (${colorScheme})`);

@@ -4,6 +4,7 @@
  * the game's tick, so the page's view stays the same while they move and its buttons stay where they are. With the
  * system's reduced motion they show the end at once.
  */
+import { reducedMotion } from '@opensinnoh/render/motion';
 import type { AssetRef, DexScaleFrame, PokedexEntryView, Ui2dSheet } from '@opensinnoh/contracts';
 import type { DrawContext } from './apps.ts';
 import { at } from './board.ts';
@@ -23,7 +24,7 @@ function stage(d: DrawContext, view: Rect, className: string, since: number, rea
   const g = canvas.getContext('2d')!;
   g.imageSmoothingEnabled = false;
   g.translate(-view[0], -view[1]);
-  const still = !d.sound || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still = !d.sound || reducedMotion().matches;
   let shown = -1;
   const step = () => {
     const t = still ? Infinity : Math.max(0, d.sound!().tick - since);

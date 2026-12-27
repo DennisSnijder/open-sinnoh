@@ -121,6 +121,11 @@ until state app.prompt "bet" 600
     else await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await advance(2);
   };
+  if (test.info().project.use.hasTouch) {
+    // The keys above hid the touch controls: the first touch brings them back, and the screen makes room for them.
+    await page.touchscreen.tap(2, 2);
+    await expect(page.locator('#dpad')).toBeVisible();
+  }
   const before = (await slots())!;
   if (before.prompt === 'bet') {
     await tap('.slots-bet');

@@ -6,6 +6,7 @@
  * upright gets one page of the same parts instead (`places`). The menu, markings, YES/NO and message windows sit at their DS windows. Without the sheets (the fixture) our own
  * CSS stands in for the ROM pictures at the same places.
  */
+import { reducedMotion } from '@opensinnoh/render/motion';
 import type { BoxListView, BoxMonView, StorageCompare, StorageView } from '@opensinnoh/contracts';
 import type { Palette } from './pixel-font.ts';
 import { ICON_ANIM, markCell, marksLabel, type Piece } from './art.ts';
@@ -413,7 +414,7 @@ function itemInfoBand(p: Places, info: NonNullable<StorageView['itemInfo']>): HT
   b.node.setAttribute('aria-label', info.name);
   b.node.dataset.tap = 'back';
   b.node.addEventListener('click', () => b.d.tap('back'));
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) b.node.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: ITEM_INFO.frames * STRIP.frameMs, easing: `steps(${ITEM_INFO.frames}, end)` });
+  if (!reducedMotion().matches) b.node.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: ITEM_INFO.frames * STRIP.frameMs, easing: `steps(${ITEM_INFO.frames}, end)` });
   return b.node;
 }
 
@@ -486,7 +487,7 @@ function previewStrip(d: DrawContext, p: NonNullable<StorageView['preview']>, lo
   const strip = at(el('div', 'box-preview-strip', pages), STRIP.x, lower + STRIP.y, page ? PANEL.w - STRIP.x - 4 : STRIP.w, STRIP.h);
   // Shows one page of the five at a time on purpose.
   strip.dataset.scrolls = '';
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (!reducedMotion().matches) {
     const per = STRIP.hold + STRIP.scroll;
     const total = per * STRIP_PAGES.length;
     const keyframes: Keyframe[] = [];

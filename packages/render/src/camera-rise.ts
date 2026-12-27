@@ -1,3 +1,4 @@
+import { reducedMotion } from './motion.ts';
 import * as THREE from 'three';
 import type { MapGrid } from '@opensinnoh/world';
 import { DEG } from './camera.ts';
@@ -131,7 +132,7 @@ export function riseAt(x: number, y: number, z: number, top: TopAt, highest: num
 
 /** The camera's rise over a map: the tiles' own, each worked out once while the player walks. */
 export class CameraRise {
-  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly calm = reducedMotion();
   private tiles = new Map<string, number>();
   private key = '';
   /** The rise at the last tick and the one before, and where the camera looked at then. */

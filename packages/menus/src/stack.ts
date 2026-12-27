@@ -1,17 +1,14 @@
 /**
  * The app stack: one `AppModel` holding a stack of screens (the start menu pushes the bag, party, …).
  * Input is the field's `InputFrame`: pressed buttons, the d-pad held with auto-repeat, and taps by id.
- * Each tick at most the frame's own presses (plus one repeat) reach the top screen, in BUTTONS order.
+ * A tick's presses (plus one repeat), then its tap, reach the top screen in BUTTONS order until one of them changes what it
+ * shows: the rest are dropped, as a DS menu's task takes one of a frame's keys (A and B in one tick is A alone). The
+ * d-pad's presses go together: they move the cursor (the Modern party sends the two that reach its next row).
  * While the top screen's dialog prints, the tick's input is the printer's (dialog.ts).
  */
-import type { Button } from '@opensinnoh/core';
+import { DpadRepeat, type Button } from '@opensinnoh/core';
 import type { AppModel, AppResult, AppView, InputFrame } from '@opensinnoh/contracts';
 import type { Dialog } from './dialog.ts';
-
-/** Held d-pad auto-repeat, in 30 Hz ticks: the first repeat, then every (decomp SetAutorepeat(4, 8), counted by ReadKeypadAndTouchpad once a tick). */
-export const REPEAT_DELAY = 8;
-export const REPEAT_EVERY = 4;
-const DIRS: readonly Button[] = ['up', 'down', 'left', 'right'];
 
 /** What a screen asks of the stack after an input. */
 export type Step = { push: Screen } | 'pop' | { close: AppResult } | undefined;
@@ -25,16 +22,27 @@ export interface Screen {
    * evolution scenes). The evolution scene reads its presses and taps here and ignores `input`.
    */
   tick?(f: InputFrame): Step;
+  /** Ticks between a held direction's repeats, where they are not REPEAT_EVERY (decomp SetAutorepeat's rate). */
+  readonly repeatEvery?: number;
   /** The screen's messages: the stack prints them. `input` gets what a printed one takes (`dialog.active`). */
   readonly dialog?: Dialog | undefined;
   /** Called when the screen above it has popped: what to do now (the party closes after an evolution). */
   resume?(): Step;
 }
 
+/** Gives a tick's inputs to `take` in turn until one of them changes what `shown` tells (the last one needs no look). */
+export function takeOne<I>(inputs: readonly I[], take: (i: I) => void, shown: () => unknown): void {
+  const last = inputs.length - 1;
+  const before = last > 0 ? JSON.stringify(shown()) : '';
+  for (const [n, i] of inputs.entries()) {
+    take(i);
+    if (n < last && JSON.stringify(shown()) !== before) return;
+  }
+}
+
 export class AppStack implements AppModel {
   private readonly screens: Screen[];
-  private held: Button | null = null;
-  private heldFor = 0;
+  private readonly repeat = new DpadRepeat();
 
   constructor(
     root: Screen,
@@ -55,22 +63,21 @@ export class AppStack implements AppModel {
       const printed = this.apply(dialog.print(frame));
       return printed ? printed.result : null;
     }
-    const inputs: ({ button: Button } | { tap: string })[] = frame.pressed.map((button) => ({ button }));
-    const dir = DIRS.find((d) => frame.held.includes(d)) ?? null;
-    // Let go and pressed again between two ticks is a new press: its count starts over.
-    if (dir !== this.held || (dir && frame.pressed.includes(dir))) {
-      this.held = dir;
-      this.heldFor = 0;
-    } else if (dir) {
-      this.heldFor++;
-      if (this.heldFor >= REPEAT_DELAY && (this.heldFor - REPEAT_DELAY) % REPEAT_EVERY === 0) inputs.push({ button: dir });
-    }
-    if (frame.tap !== undefined) inputs.push({ tap: frame.tap });
-    for (const i of inputs) {
-      const done = this.apply(this.screens.at(-1)!.input(i));
-      if (done) return done.result;
-    }
-    return null;
+    const dpad = (b: Button) => b === 'up' || b === 'down' || b === 'left' || b === 'right';
+    const moves = frame.pressed.filter(dpad);
+    const inputs: ({ button: Button } | { tap: string })[][] = [moves, ...frame.pressed.filter((b) => !dpad(b)).map((b) => [b])].filter((g) => g.length).map((g) => g.map((button) => ({ button })));
+    const again = this.repeat.step(frame, this.screens.at(-1)!.repeatEvery);
+    if (again) inputs.push([{ button: again }]);
+    if (frame.tap !== undefined) inputs.push([{ tap: frame.tap }]);
+    let done: { result: AppResult } | null = null;
+    takeOne(
+      inputs,
+      (group) => {
+        for (const i of group) if (!done && !this.screens.at(-1)!.dialog?.printing) done = this.apply(this.screens.at(-1)!.input(i));
+      },
+      () => done ?? [this.screens.length, this.view()],
+    );
+    return (done as { result: AppResult } | null)?.result ?? null;
   }
 
   /** Applies a screen's step; `{ result }` when the app closes. */

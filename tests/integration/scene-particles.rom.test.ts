@@ -20,7 +20,7 @@ function setup(species: string, change: (m: Pokemon) => void = () => {}) {
   change(mon);
   state.party = [mon];
   const heard: string[] = [];
-  const sound = { playCry: () => void heard.push('cry'), cryPlaying: () => false, waitFanfare: () => false, playSe: (id: Id) => void heard.push(id), playBgm: () => {}, playFanfare: () => {}, stopBgm: () => {} } as unknown as NonNullable<AppHost['sound']>;
+  const sound = { playCry: () => void heard.push('cry'), cryPlaying: () => false, waitFanfare: () => false, playSe: (id: Id) => void heard.push(id), playCutsceneBgm: () => {}, replaceBgm: () => {}, playEffectiveForZone: () => {}, playFanfare: () => {}, stopBgm: () => {} } as unknown as NonNullable<AppHost['sound']>;
   const host: AppHost = { sound, options: () => ({ ...DEFAULT_DEVICE_OPTIONS }), setOption: () => {}, save: () => {}, fieldMoveCheck: () => null, useFieldMove: () => {}, fieldItemCheck: () => null, useFieldItem: () => {}, clock: () => DEFAULT_CLOCK };
   const log = new CountingStubLog(() => {});
   return { registries, state, mon, heard, host, log };

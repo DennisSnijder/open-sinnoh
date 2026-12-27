@@ -93,10 +93,14 @@ export function iconButton(name: IconName, label: string, o: { tooltip?: string;
   return h('span', 'os-tipw', b, tip);
 }
 
+/** The value's cell is as wide as the longest value it can show (os.css draws them unseen), so its row stands still when it changes. */
+const widest = (cell: HTMLElement, values: readonly string[]) => (cell.dataset.values = values.join('\n'));
+
 /** On/off that applies at once; the value is written next to it. */
 export function toggle(on: boolean, o: { label?: string; labelledBy?: string; describedBy?: string; disabled?: boolean; words?: [string, string]; onChange?(on: boolean): void } = {}): HTMLButtonElement {
   const [yes, no] = o.words ?? [words.on, words.off];
   const b = h('button', 'os-tgl', h('span', 'tr', h('span', 'kn')), h('span', 'tv', on ? yes : no));
+  widest(b.querySelector('.tv')!, [yes, no]);
   b.type = 'button';
   b.setAttribute('role', 'switch');
   b.setAttribute('aria-checked', String(on));
@@ -164,6 +168,7 @@ export function cycle(values: string[], index: number, o: { label: string; disab
     return a;
   };
   const v = h('button', 'cv', values[index] ?? '');
+  widest(v, values);
   v.type = 'button';
   v.setAttribute('aria-label', `${o.label}: ${values[index] ?? ''}`);
   if (o.disabled) v.setAttribute('aria-disabled', 'true');
@@ -172,11 +177,17 @@ export function cycle(values: string[], index: number, o: { label: string; disab
   return c;
 }
 
-/** A level of 10 steps or fewer, drawn as cells, the number always shown. Arrow keys and pointer set it. */
-export function slider(value: number, max: number, o: { label: string; min?: number; disabled?: boolean; text?: (v: number) => string; keyboard?: boolean; onSet?(v: number): void }): HTMLElement {
+/** How far a press moves along a slider before it is a drag, not a tap, in CSS px. */
+const DRAG_START = 4;
+
+/**
+ * A level of 10 steps or fewer, drawn as cells, the number always shown. Arrow keys, a tap and a drag set it. `step`: a
+ * cell's (a tenth of the way by default). A drag goes on over the page and over a redraw that puts a new slider here.
+ */
+export function slider(value: number, max: number, o: { label: string; min?: number; step?: number; disabled?: boolean; text?: (v: number) => string; keyboard?: boolean; onSet?(v: number): void }): HTMLElement {
   const min = o.min ?? 0;
-  const cells = 10;
-  const per = (max - min) / cells;
+  const per = o.step ?? (max - min) / 10;
+  const cells = Math.round((max - min) / per);
   const s = h('span', 'os-sld');
   s.tabIndex = 0;
   s.setAttribute('role', 'slider');
@@ -197,10 +208,26 @@ export function slider(value: number, max: number, o: { label: string; min?: num
   num.setAttribute('aria-hidden', 'true');
   s.append(strip, num);
   if (o.onSet && !o.disabled) {
-    s.addEventListener('click', (e) => {
+    const at = (x: number, r: DOMRect) => min + per * Math.min(cells, Math.max(0, Math.ceil(((x - r.left) / r.width) * cells)));
+    s.addEventListener('click', (e) => o.onSet!(at(e.clientX, strip.getBoundingClientRect())));
+    s.addEventListener('pointerdown', (down) => {
+      if (down.button !== 0) return;
       const r = strip.getBoundingClientRect();
-      const i = Math.min(cells, Math.max(0, Math.ceil(((e.clientX - r.left) / r.width) * cells)));
-      o.onSet!(min + per * i);
+      let last = value;
+      let dragging = false;
+      const move = (e: PointerEvent) => {
+        if (e.pointerId !== down.pointerId) return;
+        dragging ||= Math.abs(e.clientX - down.clientX) > DRAG_START;
+        const v = at(e.clientX, r);
+        if (dragging && v !== last) o.onSet!((last = v));
+      };
+      const end = (e: PointerEvent) => {
+        if (e.pointerId !== down.pointerId) return;
+        removeEventListener('pointermove', move);
+        for (const type of ['pointerup', 'pointercancel'] as const) removeEventListener(type, end);
+      };
+      addEventListener('pointermove', move);
+      for (const type of ['pointerup', 'pointercancel'] as const) addEventListener(type, end);
     });
     // A screen that reads keys through the game's input (Options) steps the slider itself.
     if (o.keyboard !== false) s.addEventListener('keydown', (e) => {
@@ -607,7 +634,7 @@ export function typeText(el: HTMLElement, text: string, speed: number): void {
   const t = TOKENS.motion.typing as Record<string, number>;
   const frames = [t.slow, t.mid, t.fast][speed];
   if (frames === undefined) throw new Error(`ui: no text speed ${speed}`);
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (document.documentElement.dataset.motion === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
     shown.textContent = text;
     return;
   }
@@ -643,7 +670,7 @@ export function showToast(slot: HTMLElement, message: string, o: { check?: boole
  */
 export function banner(title: string, text: string | (Node | string)[], o: { action?: HTMLElement; onDismiss?(): void; tone?: 'error' | 'info' } = {}): HTMLElement {
   const info = o.tone === 'info';
-  const b = h('div', `os-banner${info ? ' info' : ''}`, icon(info ? 'info' : 'warn'), h('div', 'bt', h('b', '', title), ' ', ...(typeof text === 'string' ? [text] : text)));
+  const b = h('div', `os-banner${info ? ' info' : ''}`, icon(info ? 'info' : 'warn'), h('div', 'bt', ...(title ? [h('b', '', title), ' '] : []), ...(typeof text === 'string' ? [text] : text)));
   // An error interrupts; an info banner (a calm notice: why the screen is here, what is safe) is read in turn.
   b.setAttribute('role', info ? 'status' : 'alert');
   if (o.onDismiss) {

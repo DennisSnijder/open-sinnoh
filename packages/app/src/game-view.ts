@@ -3,7 +3,7 @@
  * sources are in input-wiring.ts, Options' DATA in data-actions.ts.
  */
 import { DEFAULT_CLOCK, PackError, type Button, type ClockTime } from '@opensinnoh/core';
-import { baseBadgeCount, baseNs, CONTRACTS_VERSION, DEFAULT_DEVICE_OPTIONS, PANEL_HEIGHT, PANEL_WIDTH, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
+import { baseBadgeCount, baseNs, CONTRACTS_VERSION, DEFAULT_DEVICE_OPTIONS, HGSS_PLAYER_SPRITES, PANEL_HEIGHT, PANEL_WIDTH, type DeviceOptions, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
 import { checkSave, IndexedDbSaveStore, loadGamePacks, PackMismatchError, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, type Game, type NewGameOptions, type PackChange, type TextSpeedOption } from '@opensinnoh/game';
 import { checkNewGame, randomSeed, readNewGame, storeNewGame } from './new-game.ts';
 import { scoped } from './game-scope.ts';
@@ -16,14 +16,14 @@ import { createBridge, type AppBridge } from './bridge.ts';
 import type { ReplayRecorder } from './recorder.ts';
 import { openFileDialog } from './file-dialog.ts';
 import { controls, gamepadFastForward, gamepadPoketch, InputState, onPadGesture, pollGamepads } from './input.ts';
-import { computeLayout, HUD_ROW, easedPixelRatio, readRenderScale, renderPixelRatio, rightCorner, storeRenderScale, type Insets, type Layout, type Rect, type RenderScale } from './layout.ts';
+import { computeLayout, easedPixelRatio, readRenderScale, RENDER_SCALES, renderPixelRatio, rightCorner, storeRenderScale, type Insets, type Layout, type Rect, type RenderScale } from './layout.ts';
 import { createDataActions } from './data-actions.ts';
 import { wireInputs } from './input-wiring.ts';
 import { newLoopStats, startLoop, type LoopStats } from './loop.ts';
 import { CONTROL_SIZES, fullscreenSupported, hapticsSupported, readPhone, ScreenAwake, standalone, storePhone, wakeLockSupported, type PhoneSettings } from './phone.ts';
 import { applyUpdate, canInstall, persistQuietly, promptInstall, updateWaiting } from './platform.ts';
 import { updateRoms } from './update-roms.ts';
-import { isChunkError } from './chunk.ts';
+import { isChunkError, loadChunk } from './chunk.ts';
 import { packProblem } from './mod-words.ts';
 import { saveImportMessage, saveWriteMessage } from './save-errors.ts';
 import { agreeToLoss, COPY_SLOT, createSaveCopy } from './save-copy.ts';
@@ -36,7 +36,7 @@ import { splashDone, splashPhase } from './splash.ts';
 import { FAST_SPEEDS, FastForward, readFastSpeed, storeFastSpeed, type FastSpeed } from './speed.ts';
 import type { PackSource } from './pack-source.ts';
 import { parseAt, startAtSave } from './dev-start.ts';
-import { AutoQuality, DS_SLOW_MS, qualityOf, readStoredQuality, storedStage, storeQuality } from './auto-quality.ts';
+import { AutoQuality, DS_SLOW_MS, qualityOf, readQuality, storedStage, storeQuality } from './auto-quality.ts';
 import { clearsWhenWritten } from './canvas-writes.ts';
 import { bottomFrame, drawPanel, type DsFrame } from './panel.ts';
 import { frontierFrame } from './frontier-scene.ts';
@@ -48,7 +48,9 @@ import { MapPopupLayer, mapPopupScale } from './map-popup.ts';
 import { CardStrings } from './battle/strings.ts';
 import { mountBattle, type BattleSceneInfo } from './battle/index.ts';
 import { createDevice, OPENSINNOH_OPTIONS } from './ui/options.ts';
-import { createSuspend, otherAdventure, SUSPEND_SLOT, suspendOn } from './suspend.ts';
+import { savedOptions } from './ui/options-store.ts';
+import { SAVES_DB, SUSPEND_SLOT } from './saved-game.ts';
+import { createSuspend, otherAdventure, suspendOn } from './suspend.ts';
 import { showTitle, type ContinueInfo } from './title/index.ts';
 import { hasBriefcase, StarterScene } from './starter/index.ts';
 import { createWebAudio, type WebAudio } from './audio.ts';
@@ -59,6 +61,7 @@ import { playWatcher, track } from './telemetry/analytics.ts';
 import { mountPerfHud } from './debug/perf.ts';
 import { captureError, reportsEnabled, setReportsEnabled, setTag } from './telemetry/index.ts';
 import { reportsAnswered } from './telemetry/settings.ts';
+import { Stayed } from './title/menu.ts';
 import { readAnswered, storeAnswered, type SetupQuestion } from './title/setup.ts';
 import { fieldScale, readZoom, stepZoom, storeZoom, zoomChoices, zoomLabel, type Zoom } from './zoom.ts';
 import { CHECKED_KEY, modsThatMayFail } from './mod-recheck.ts';
@@ -95,7 +98,6 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 /** The save slot the start menu's SAVE writes (this game's: game-scope.ts). */
 const SAVE_SLOT = 'main';
 /** Its own database: the app's `lantern-nds` database holds the imported packs. */
-const SAVES_DB = 'lantern-nds-saves'; // pre-rename name, kept: players' stored data uses it
 /** The longest the loop holds the game for the battle's art before it stops with an error. */
 const HOLD_LIMIT_MS = 5000;
 /** How long the game waits for a lost WebGL context to come back (a browser that restores it does so in a second or two). */
@@ -111,6 +113,8 @@ const PHOTO_LONG_SIDE = 2560;
 const TILE = 16;
 /** A touch on the controls keeps them solid this long, even in a cut-scene that takes no input. */
 const CONTROLS_WAKE_MS = 2000;
+/** The touch controls hidden for a keyboard or a pad come back this long after a finger lifts: its tap's click comes first. */
+const TOUCH_BACK_MS = 100;
 
 function place(el: HTMLElement, r: Rect): void {
   el.style.left = `${r.x}px`;
@@ -128,6 +132,8 @@ function placeTitle(el: HTMLElement, l: Layout): void {
   const vars: [string, number][] = l.controls ? [['--sal', l.room.left], ['--sar', l.room.right], ['--sab', l.room.bottom], ['--room-top', l.safe.y], ['--room-right', l.room.right], ['--room-bottom', l.room.bottom], ['--room-left', l.room.left]] : [];
   for (const name of ['--sal', '--sar', '--sab', '--room-top', '--room-right', '--room-bottom', '--room-left']) el.style.removeProperty(name);
   for (const [name, px] of vars) el.style.setProperty(name, `${px}px`);
+  // The same word as the in-game layer's (ui/index.ts), for the Options page both show.
+  el.dataset.controls = l.controls && l.mode === 'landscape' ? 'side' : l.controls ? 'strip' : 'none';
 }
 
 /** The safe-area insets as CSS resolves them, read off a probe padded with `env(safe-area-inset-*)`. */
@@ -314,11 +320,12 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   // live; replays keep the DS look whatever is stored. Dev and test builds also get a hook to set a config directly.
   let visuals: Visuals = readVisuals();
   const lowPower = () => matchMedia('(pointer: coarse)').matches;
-  const storedQuality = readStoredQuality();
-  /** The automatic quality step's stages of the style now, and how many are taken (auto-quality.ts): the player's style stays stored and shown. */
+  /** The automatic quality step (auto-quality.ts): each style's stored answer, the stages of the style now, how many are taken, and how many of those stay whatever the trial says. The player's style stays stored and shown. */
+  const quality = readQuality(visuals.style);
   const qualitySteps = () => easeSteps(visuals.style, lowPower());
-  let eased = storedStage(storedQuality, qualitySteps());
-  const autoQuality = new AutoQuality(opts.replay ? 'off' : storedQuality);
+  let eased = storedStage(quality[visuals.style] ?? null, qualitySteps());
+  let kept = eased;
+  const autoQuality = new AutoQuality(opts.replay ? 'off' : (quality[visuals.style] ?? null));
   const applyVisuals = () => setEnhancedVisuals(opts.replay ? null : visualStyleConfig(visuals.style, visuals.angledCamera, lowPower(), eased));
   applyVisuals();
   // A preset or switch list takes this device's power, as the Options' style does.
@@ -398,11 +405,16 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     ui!.toast(S.game.speed(fastForward.speed()));
   };
   let fastWas = false;
-  /** The loop's speed for this frame: the pad's trigger is polled here; holding (not the latch) toasts as it starts. */
+  /**
+   * The loop's speed for this frame: the pad is polled here; holding (not the latch) toasts as it starts. Normal while a
+   * direction is held in a menu or a script's list: its repeat counts ticks, and one press must be one step at any speed.
+   */
   const loopSpeed = () => {
+    pollGamepads(input);
     fastForward.hold('gamepad', gamepadFastForward());
     if (fastForward.active && !fastWas && !fastForward.latched) ui!.toast(S.game.speed(fastForward.fast));
     fastWas = fastForward.active;
+    if (input.steering() && (session.game.app() || session.game.scripts.view().menu)) return 1;
     return fastForward.speed();
   };
 
@@ -412,12 +424,23 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       ? { run: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })), active: () => document.fullscreenElement !== null }
       : null;
 
+  /** The quality step has eased the DS look's field, which FULL takes back. */
+  let fieldEased = false;
+  const setVisuals = (v: Visuals) => {
+    visuals = v;
+    restyled = true;
+    relayout();
+    const err = storeVisuals(v);
+    if (err) session.game.log.stub('ui:visuals-storage', `the visual style is kept for this visit only: ${err}`);
+    applyVisuals();
+  };
+
   // The OPTIONS screen's settings, in the game and from the title (ui/settings.ts).
   const appSettings = (): AppSettings => ({
     fullscreen,
     photo: { open: () => openPhoto(), blocked: () => photoBlocked() },
     audio: { get: () => audio.settings(), set: (s) => audio.setSettings(s) },
-    zoom: { get: () => zoom, choices: () => zoomChoices(layout.main.width, layout.main.height), set: (z) => setZoom(z, false) },
+    zoom: { get: () => zoom, choices: () => zoomChoices(layout.main.width, layout.main.height, zoom), set: (z) => setZoom(z, false) },
     renderScale: {
       get: () => renderScale,
       set: (s) => {
@@ -426,26 +449,32 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         if (err) session.game.log.stub('ui:render-scale-storage', `the render scale is kept for this visit only: ${err}`);
         relayout();
       },
+      matters: () => {
+        const [auto, full] = RENDER_SCALES.map((s) => renderPixelRatio(devicePixelRatio || 1, coarse.matches, s));
+        // Once it did something it stays listed while the page is open: no row goes away under a press.
+        fieldEased ||= visuals.style === 'ds' && eased > 0;
+        return auto !== full || fieldEased;
+      },
     },
+    heartGold: () => session.game.registries.sprites.has(HGSS_PLAYER_SPRITES.walk.male),
     speed: { get: () => fastForward.fast, choices: () => FAST_SPEEDS, set: setFastSpeed },
     visuals: {
       get: () => visuals,
-      set: (v) => {
-        // A style picked by hand is the player's answer to the step: the full look, not watched again.
-        if (v.style !== visuals.style) {
-          autoQuality.stop();
-          if (eased) storeQuality('off');
-          eased = 0;
+      pick: (style) => {
+        // A style picked by hand, also the one shown now, is the player's answer to the step for that style: the full
+        // look, not watched again. One that was never eased is watched again on the next visit.
+        if ((style === visuals.style && eased) || storedStage(quality[style] ?? null, 1)) {
+          quality[style] = 'off';
+          storeQuality(quality);
         }
-        visuals = v;
-        restyled = true;
-        relayout();
-        const err = storeVisuals(v);
-        if (err) session.game.log.stub('ui:visuals-storage', `the visual style is kept for this visit only: ${err}`);
-        applyVisuals();
+        autoQuality.stop();
+        eased = kept = 0;
+        setVisuals({ ...visuals, style });
       },
+      setAngled: (on) => setVisuals({ ...visuals, angledCamera: on }),
       phone: coarse.matches,
-      eased: () => eased > 0,
+      // Not on the DS look with the render scale on FULL: that is the player's word on the field's sharpness.
+      eased: () => eased > 0 && (visuals.style !== 'ds' || easesField()),
     },
     data: dataActions,
     reports: {
@@ -553,7 +582,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     if (why) return ui!.toast(why, 3000);
     let screen: typeof PhotoScreen;
     try {
-      screen = (await import('./photo/photo-screen.ts')).PhotoScreen;
+      screen = (await loadChunk(() => import('./photo/photo-screen.ts'))).PhotoScreen;
     } catch (e) {
       return ui!.notice(S.photo.failed((e as Error).message));
     }
@@ -621,10 +650,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
 
   const recorderModule = import.meta.env.DEV ? await import('./recorder.ts') : null;
   const tick = () => {
-    if (!opts.replay) {
-      pollGamepads(input);
-      if (gamepadPoketch()) ui!.togglePoketch();
-    }
+    if (!opts.replay && gamepadPoketch()) ui!.togglePoketch();
     // The Pokétch card adds its touches (and L/R, touch mode) to the frame; the recorder records what the game gets.
     lastInput = ui!.input(input.frame());
     // Dev builds only: production folds these away.
@@ -676,7 +702,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   let resetting = false;
   let quitting = false;
 
-  // Layout. On-screen controls show on touch devices until a keyboard or gamepad is used.
+  // Layout. On-screen controls show on touch devices, but while a keyboard or gamepad is used (until the next touch).
   let physicalInput = false;
   let controlsQuiet = false;
   // A hidden or not-yet-laid-out window can report 0×0; lay out at 1×1 until the next resize.
@@ -753,6 +779,13 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     physicalInput = true;
     relayout();
   };
+  const backToTouch = () => {
+    if (!physicalInput) return;
+    physicalInput = false;
+    relayout();
+  };
+  // Once the finger has lifted and its tap is done: laid out again under it, the button it is on would be gone.
+  addEventListener('pointerup', (e) => e.pointerType === 'touch' && setTimeout(backToTouch, TOUCH_BACK_MS), true);
   addEventListener('keydown', (e) => {
     if (!controls.keyMap()[e.code]) return;
     // Native control activation must not replace its button between keydown and keyup.
@@ -763,7 +796,10 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     sawPhysical();
     ui!.toast(S.game.gamepadHere);
   });
-  onPadGesture(() => audio.unlock());
+  onPadGesture(() => {
+    audio.unlock();
+    sawPhysical();
+  });
 
   const wired = wireInputs({
     input,
@@ -778,18 +814,20 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     battleScene: () => battle.scene(),
     atTitle: () => titleActive,
     haptics: () => phone.haptics,
-    gamepadGone: () => ui!.toast(S.game.gamepadGone),
+    gamepadGone: (last) => {
+      ui!.toast(S.game.gamepadGone);
+      if (last) backToTouch();
+    },
     stepZoom: (dir) => setZoom(dir === 0 ? 'auto' : stepZoom(zoom, dir, layout.main.width, layout.main.height), true),
     fastForward: opts.replay ? null : { speed: fastForward, toggle: toggleFast },
   });
 
-  /** The stages kept: a trial that does not help goes back to them. */
-  let kept = eased;
   /** One display frame's interval, on the automatic quality step's watch (auto-quality.ts). */
   const qualityFrame = (ms: number) => {
     const step = autoQuality.frame(ms, qualitySteps() - eased, visuals.style === 'ds' ? DS_SLOW_MS : undefined);
     if (step === 'keep') {
-      storeQuality(qualityOf(eased, qualitySteps()));
+      quality[visuals.style] = qualityOf(eased, qualitySteps());
+      storeQuality(quality);
       if (!kept) ui!.toast(S.game.visualsEased, 6000);
       kept = eased;
     } else if (step) {
@@ -840,8 +878,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     // The DS STEREO/MONO option (saved with the game; decomp Sound_SetPlaybackMode).
     audio.setMono(session.game.state.options.sound === 1);
     // The synth's sequencer follows the game: the speed asked for, or what the machine manages when behind.
-    const speed = loopStats.speed;
-    audio.setSpeed(loopStats.behind ? Math.max(1, Math.round(loopStats.effective * 4) / 4) : speed);
+    audio.setSpeed(loopStats.behind ? Math.max(1, Math.round(loopStats.effective * 4) / 4) : fastForward.speed());
     battleCovers = battle.covers();
     // The field stands under a windowed battle and under a screen in the map's place (it shows around a DS screen): held
     // once its scene is drawn whole, and drawn again after a layout (which clears the canvas) or a new look.
@@ -864,7 +901,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       if (!starter) session.drawOverlay(overlayCtx, overlayFrame(), zoomScale * (devicePixelRatio || 1), rightCorner(layout));
       if (!battleCovers) {
         // The landscape HUD sits above the d-pad, and may be wider than its column: the signboard starts after both.
-        const left = layout.mode === 'landscape' && layout.controls ? Math.max(layout.room.left, layout.safe.x + HUD_ROW) : layout.room.left;
+        const left = layout.mode === 'landscape' && layout.controls ? Math.max(layout.room.left, layout.safe.x + ui.hudWidth() + 4) : layout.room.left;
         overlayCtx.save();
         const popup = session.game.mapPopup();
         // On a narrow phone the corner buttons reach over it: it comes in under them.
@@ -1218,6 +1255,8 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     const real = await saves.get(saveSlot);
     const saved = await suspend.pick(real);
     let save: ContinueInfo | null = null;
+    /** What that save holds of the options. */
+    let saveOptions: Partial<DeviceOptions> = {};
     let saveProblem = '';
     let titleNote = '';
     if (saved !== undefined) {
@@ -1228,6 +1267,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         if (typeof s?.names?.player !== 'string' || (s.gender !== 'male' && s.gender !== 'female') || typeof s.tick !== 'number' || !Array.isArray(s.badges) || typeof s.pokedex?.obtained !== 'boolean')
           throw new Error('it has no player data');
         // MYSTERY GIFT edits the real save (never the suspend point), so it shows by that save's state.
+        saveOptions = savedOptions(s.options);
         save = { player: s.names.player, gender: s.gender, ticks: s.tick, badges: baseBadgeCount(s.badges, session.game.registries), pokedex: s.pokedex.obtained ? ((s.pokedex.seen as readonly unknown[] | undefined)?.length ?? 0) : null, mysteryGift: s.mysteryGift?.unlocked === true && real !== undefined && saved === real };
       } catch (e) {
         saveProblem = S.game.saveUnreadable((e as Error).message);
@@ -1250,14 +1290,15 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       input,
       poll: () => pollGamepads(input),
       save,
-      saveProblem: [modsProblem, saveProblem || titleNote].filter(Boolean).join(' '),
+      saveProblem: [modsProblem, saveProblem].filter(Boolean).join(' '),
+      saveNote: saveProblem ? '' : titleNote,
       newGameDefaults: { names: { ...session.game.state.names }, gender: session.game.state.gender },
       continueGame: async () => {
         // Read again: MYSTERY GIFT may have written the save since the title opened. A newer suspend point wins, once.
         const save = await saves.get(saveSlot);
         const json = (await suspend.pick(save))!;
         // One that will not load (a mod that is off) throws here and the point stays.
-        if (!(await agreed(json))) throw new Error(S.modSaves.stayed);
+        if (!(await agreed(json))) throw new Stayed(S.modSaves.stayed);
         await suspend.loaded(loadable(saveFromJson(json)), json !== save);
         await session.load(json);
         // The title's CONTINUE (not a plain load): the roamers scatter, as on the DS.
@@ -1267,7 +1308,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       },
       mysteryGiftSave: async () => {
         const json = (await saves.get(saveSlot))!;
-        if (!(await agreed(json))) throw new Error(S.modSaves.stayed);
+        if (!(await agreed(json))) throw new Stayed(S.modSaves.stayed);
         const env = loadable(saveFromJson(json));
         // The screen edits `env.state`: checked again before it replaces the save.
         return { state: env.state, write: async () => void (await copy.replace(loadable({ ...env, savedAt: new Date().toISOString() }))) };
@@ -1289,10 +1330,10 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         ticks = 0;
         track('game_new');
       },
-      // The device's options as the game lists them (the saved ones are the new game's, shown muted).
+      // The device's options as the game lists them; what a save keeps is CONTINUE's, shown muted (with no save, nothing is shown there).
       options: {
         host: {
-          options: () => ({ ...device.options(), ...session.game.state.options }),
+          options: () => ({ ...device.options(), ...session.game.state.options, ...saveOptions }),
           setOption: (key, value) => {
             device.setOption(key, value);
             if (key === 'textSpeed') session.game.textSpeed = value as TextSpeedOption;
@@ -1320,6 +1361,12 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     input.clear('keyboard');
     root.classList.remove('at-title');
     relayout();
+    // The game's first picture (black still) stands where the title was: the loop draws only at the next display frame.
+    try {
+      render(1);
+    } catch (e) {
+      return fatal(e as Error);
+    }
     startLoop(playHooks, true, loopStats);
     setPlayingNow(true);
   }

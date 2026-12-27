@@ -8,10 +8,11 @@
  * collector runs about once in an import, so `release` gives the bytes back itself: left to it, they set the old peak
  * (680 MB, against 570).
  */
-import { HGSS_ROMS, SUPPORTED_ROMS, type HashedRom } from '@opensinnoh/nds';
+import { SUPPORTED_ROMS, type HashedRom } from '@opensinnoh/nds';
 import { ADDON_VERSION, HEARTGOLD_VERSION, IMPORTER_VERSION, runAddonImporter, runHeartGoldImporter, runImporter } from './importer.ts';
+import { importProgress, type ImportStep } from './import-progress.ts';
 import { jsonBytes } from './json-bytes.ts';
-import { verifyRom, type RomCheck } from './rom-check.ts';
+import { verifyRom, wholeImage, type RomCheck } from './rom-check.ts';
 import { S, setLanguage, type Language } from './strings/index.ts';
 import { checkImport, deleteImport, importKey, openDb, PACK_DATA_PATH, putFiles, putMeta, StorageAbortedError, storageWriteFailed, type ImportMeta } from './store.ts';
 
@@ -21,9 +22,10 @@ import { checkImport, deleteImport, importKey, openDb, PACK_DATA_PATH, putFiles,
  */
 export type ImportRequest = { rom: File; addon?: boolean; language: Language; heartgold: boolean };
 export type ImportMessage =
-  | { type: 'progress'; stage: string; done: number; total: number }
-  /** `thrown`: the stack of an error the importer threw (a bug, reported); absent for a rejected file. */
-  | { type: 'error'; message: string; sha1?: string; thrown?: string }
+  /** The first one says that the worker runs. `value`: how far the whole import is, 0 to 1. */
+  | { type: 'progress'; step: ImportStep; value: number }
+  /** `heading`: what failed when it is not the file. `thrown`: the stack of an error the importer threw (a bug, reported), whose `details` are its message. */
+  | { type: 'error'; message: string; heading?: string; details?: string; sha1?: string; thrown?: string }
   | { type: 'done'; meta: ImportMeta; ms: number };
 
 const post = (m: ImportMessage) => (self as unknown as Worker).postMessage(m);
@@ -38,7 +40,7 @@ type Reads = Map<string, WeakRef<ArrayBuffer>>;
  * The picked file, read a range at a time (synchronously: the importers are), with its SHA-1. A range asked for again
  * is not read again while it is still in memory: the importers ask for the ARM9 47 times, 50 MB in all.
  */
-function romFile(file: File, sha1: string, reads: Reads): HashedRom {
+function romFile(file: Blob, sha1: string, reads: Reads): HashedRom {
   const reader = new FileReaderSync();
   return {
     size: file.size,
@@ -63,10 +65,10 @@ function release(buffers: ArrayBufferLike[]): void {
   for (const b of buffers as { transfer?(size: number): ArrayBuffer }[]) b.transfer?.(0);
 }
 
-async function checkFile(file: File, heartgold: boolean): Promise<RomCheck> {
-  const image = await file.arrayBuffer();
-  const check = await verifyRom(new Uint8Array(image), heartgold);
-  release([image]);
+async function checkImage(image: Blob, size: number, want: { addon: boolean; heartgold: boolean }): Promise<RomCheck> {
+  const bytes = await image.arrayBuffer();
+  const check = await verifyRom(new Uint8Array(bytes), size, want);
+  release([bytes]);
   return check;
 }
 
@@ -77,19 +79,20 @@ self.onmessage = async (e: MessageEvent<ImportRequest>) => {
   let key: string | undefined;
   setLanguage(e.data.language);
   try {
-    post({ type: 'progress', stage: S.rom.verifying, done: 0, total: 1 });
-    const check = await checkFile(e.data.rom, e.data.heartgold);
-    sha1 = check.sha1;
+    post({ type: 'progress', step: 'check', value: 0 });
     // For Johto: a HeartGold ROM as the add-on. As the game: a base game (Platinum; with the HeartGold game on, HeartGold
     // too). The page sends each ROM to its place by the game it says it is (main.ts `takeFiles`).
     const addon = e.data.addon === true;
-    if (addon && HGSS_ROMS[sha1]?.edition !== 'heartgold') return post({ type: 'error', message: S.rom.notHeartGold(Object.values(HGSS_ROMS).find((r) => r.edition === 'heartgold')!.name), sha1 });
-    if (!addon && !check.ok) return post({ type: 'error', message: check.message, sha1 });
+    const image = await wholeImage(e.data.rom);
+    const check = await checkImage(image, e.data.rom.size, { addon, heartgold: e.data.heartgold });
+    sha1 = check.sha1;
+    if (!check.ok) return post({ type: 'error', message: check.message, sha1, ...(check.details ? { details: check.details } : {}) });
     const heartgold = !addon && SUPPORTED_ROMS[sha1]?.base === 'heartgold';
-    const progress = (p: { stage: string; done: number; total: number }) => post({ type: 'progress', ...p });
+    const at = importProgress(addon ? 'addon' : heartgold ? 'heartgold' : 'platinum');
+    const progress = (p: { stage: string; done: number; total: number }) => post({ type: 'progress', ...at(p.stage, p.done / p.total) });
     const reads: Reads = new Map();
-    const rom = romFile(e.data.rom, sha1, reads);
-    const { pack, assets, romName } = addon ? await runAddonImporter(rom, progress) : { ...(await (heartgold ? runHeartGoldImporter : runImporter)(rom, progress)), romName: check.ok ? check.rom.name : '' };
+    const rom = romFile(image, sha1, reads);
+    const { pack, assets, romName } = addon ? await runAddonImporter(rom, progress) : { ...(await (heartgold ? runHeartGoldImporter : runImporter)(rom, progress)), romName: check.name };
     // The ROM's bytes go first, then each asset once its batch is written, and the pack's JSON is made last, in the room
     // they leave. A buffer that several assets share goes with the last of them.
     const lastOf = new Map([...assets].map(([path, bytes]) => [bytes.buffer, path]));
@@ -111,7 +114,7 @@ self.onmessage = async (e: MessageEvent<ImportRequest>) => {
     const saving = (done: number) => {
       release(written);
       written = [];
-      post({ type: 'progress', stage: S.rom.saving, done, total });
+      progress({ stage: 'save', done, total });
     };
     saving(0);
     db = await openDb();
@@ -129,9 +132,14 @@ self.onmessage = async (e: MessageEvent<ImportRequest>) => {
     // A half-written pack has no meta row, so it is never offered, but it still takes room: remove it.
     if (db && key) await deleteImport(db, key).catch((e: Error) => console.error(`could not remove the partial import: ${e.message}`));
     db?.close();
-    if ((err as Error).name === 'QuotaExceededError') return post({ type: 'error', message: S.rom.quota, ...(sha1 ? { sha1 } : {}) });
+    const { name, message, stack } = err as Error;
+    if (name === 'QuotaExceededError') return post({ type: 'error', heading: S.rom.notEnoughStorage, message: S.rom.quota });
+    // The file was picked but is not there to read any more (moved, or its drive went away).
+    if (name === 'NotReadableError' || name === 'NotFoundError') return post({ type: 'error', message: S.rom.unreadable, details: message });
+    const reported = { type: 'error', heading: S.rom.importStopped, details: message, thrown: stack ?? '', ...(sha1 ? { sha1 } : {}) } as const;
     // Still reported: the cause (the page suspended, or a full device) is not known for sure.
-    const message = err instanceof StorageAbortedError ? S.rom.storageAborted : storageWriteFailed(err) ? S.rom.storageWriteFailed : S.rom.importFailed((err as Error).message);
-    post({ type: 'error', message, thrown: (err as Error).stack ?? '', ...(sha1 ? { sha1 } : {}) });
+    if (err instanceof StorageAbortedError) return post({ ...reported, message: S.rom.storageAborted });
+    if (storageWriteFailed(err)) return post({ ...reported, message: S.rom.storageWriteFailed });
+    post({ ...reported, message: S.rom.importFailed });
   }
 };

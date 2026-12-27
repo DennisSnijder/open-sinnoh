@@ -8,9 +8,10 @@
  * FocusNextOption and MAIN_MENU_STATE_SELECT_OPTION); a move at either end is silent.
  * NEW GAME runs Rowan's intro from the ROM, with the naming keyboard (new-game-flow.ts).
  */
-import type { Button } from '@opensinnoh/core';
+import { DpadRepeat, type Button } from '@opensinnoh/core';
 import type { InputFrame } from '@opensinnoh/contracts';
-import { REPEAT_DELAY, REPEAT_EVERY } from '@opensinnoh/menus';
+import { banner } from '@opensinnoh/ui';
+import { takeOne } from '@opensinnoh/menus';
 import type { NewGameOptions } from '@opensinnoh/game';
 import type { PixelFont, Palette } from '../ui/pixel-font.ts';
 import type { Sheet, TitleFlow } from './new-game-flow.ts';
@@ -43,20 +44,26 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', ...ch
   return e;
 }
 
+/** A choice that ended where the player wanted it to (they said no): told as a note, not as something wrong. */
+export class Stayed extends Error {}
+
 export interface MenuDeps {
   strings: TitleStrings;
   font: PixelFont;
   /** CSS px per font pixel. */
   scale(): number;
   save: ContinueInfo | null;
-  /** Shown under the windows when the menu opens (e.g. an unreadable save). */
-  notice: string;
+  /** Said under the windows when the menu opens, or '': what is wrong (e.g. an unreadable save), and what is only worth knowing. */
+  problem: string;
+  note: string;
   newGameDefaults: NewGameOptions;
   reducedMotion: boolean;
   /** Sound_PlayEffect of a sequence number. */
   se(source: number): void;
   /** Runs a choice; a rejected promise's message is shown in the menu (the menu stays). */
   choose(choice: MenuChoice): Promise<void>;
+  /** The menu fades to black (main_menu.c, on the way to every choice), then `then` runs. */
+  fadeOut(then: () => void): void;
   /** The NEW GAME flow (Rowan's intro). */
   newGameFlow(done: (form: unknown) => void): Sheet;
   /** A base with no intro (`NewGame.intro` 'none'): NEW GAME starts at once with this form (the record's names). */
@@ -71,8 +78,7 @@ export class MainMenu {
   readonly root: HTMLElement;
   private stops: HTMLElement[] = [];
   private cursor = 0;
-  private held: Button | null = null;
-  private heldFor = 0;
+  private readonly repeat = new DpadRepeat(['up', 'down']);
   private frame = 0;
   private busy = false;
   /** NEW GAME's or OPTIONS' screen over the windows; it takes the title's input while it is open. */
@@ -83,7 +89,7 @@ export class MainMenu {
     this.root = el('div', 'title-menu');
     this.root.setAttribute('role', 'dialog');
     this.root.setAttribute('aria-label', S.title.mainMenu);
-    this.status = el('p', 'tm-status');
+    this.status = el('div', 'tm-status os');
     this.status.setAttribute('role', 'status');
     this.build();
   }
@@ -111,10 +117,26 @@ export class MainMenu {
     // RenderMysteryGiftOption: unlocked (the Jubilife TV questionnaire) and the Pokédex obtained.
     if (save?.mysteryGift && save.pokedex !== null) list.append(this.window('mystery-gift', [this.label(strings.t('mysteryGift'))], () => this.openMysteryGift()));
     list.append(this.window('options', [this.label(strings.t('options'))], () => this.openOptions()));
-    this.status.textContent = this.deps.notice;
+    this.say(this.deps.problem, this.deps.note);
     this.root.replaceChildren(list, this.status);
     this.stops = [...list.querySelectorAll<HTMLElement>('[data-nav]')];
     this.setCursor(0, false);
+  }
+
+  /** The app's own words under the windows, as its banners. */
+  private say(problem: string, note = ''): void {
+    const line = (text: string, tone: 'error' | 'info') => {
+      const b = banner('', text, { tone });
+      // The place is the live region.
+      b.removeAttribute('role');
+      return b;
+    };
+    this.status.replaceChildren(...(problem ? [line(problem, 'error')] : []), ...(note ? [line(note, 'info')] : []));
+  }
+
+  private failed(e: Error): void {
+    if (e instanceof Stayed) this.say('', e.message);
+    else this.say(e.message);
   }
 
   private window(name: string, content: Node[], activate: () => void): HTMLButtonElement {
@@ -147,11 +169,11 @@ export class MainMenu {
   private async choose(choice: MenuChoice): Promise<void> {
     if (this.busy) return;
     this.busy = true;
-    this.status.textContent = '';
+    this.say('');
     try {
       await this.deps.choose(choice);
     } catch (e) {
-      this.status.textContent = (e as Error).message;
+      this.failed(e as Error);
       if (this.sheet) this.closeSheet();
     } finally {
       this.busy = false;
@@ -166,8 +188,11 @@ export class MainMenu {
   /** NEW GAME: Rowan's intro (a rejected start shows its message in the menu again). */
   private openNewGame(): void {
     if (this.deps.newGameNow) return void this.choose({ kind: 'new', form: this.deps.newGameNow() });
-    const flow = this.deps.newGameFlow((form) => void this.choose({ kind: 'new', form }));
-    this.showSheet(flow);
+    this.busy = true;
+    this.deps.fadeOut(() => {
+      this.busy = false;
+      this.showSheet(this.deps.newGameFlow((form) => void this.choose({ kind: 'new', form })));
+    });
   }
 
   /** MYSTERY GIFT; leaving it returns to the title, as on the DS (ExitToTitleScreen), which reads the save again. */
@@ -177,12 +202,12 @@ export class MainMenu {
     this.deps
       .mysteryGiftFlow((problem) => {
         this.closeSheet();
-        if (problem) this.status.textContent = problem;
+        if (problem) this.say(problem);
         else void this.choose({ kind: 'title' });
       })
       .then(
         (flow) => this.showSheet(flow),
-        (e: Error) => (this.status.textContent = e.message),
+        (e: Error) => this.failed(e),
       )
       .finally(() => (this.busy = false));
   }
@@ -215,12 +240,10 @@ export class MainMenu {
       return;
     }
     if (this.busy) return;
-    for (const p of pressed) this.press(p);
-    const dir = held.includes('up') ? 'up' : held.includes('down') ? 'down' : null;
-    if (dir !== this.held || (dir && pressed.includes(dir))) {
-      this.held = dir;
-      this.heldFor = 0;
-    } else if (dir && ++this.heldFor >= REPEAT_DELAY && (this.heldFor - REPEAT_DELAY) % REPEAT_EVERY === 0) this.press(dir);
+    takeOne(pressed, (p) => this.press(p), () => [this.cursor, this.busy, !!this.sheet]);
+    if (this.busy || this.sheet) return;
+    const again = this.repeat.step({ held, pressed });
+    if (again) this.press(again);
   }
 
   private press(b: Button): void {

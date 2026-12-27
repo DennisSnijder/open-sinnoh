@@ -156,7 +156,7 @@ export function setup(state = newState(), { introDone = true, regs = registries,
     const input: InputFrame = { held, pressed: held.filter((b) => !last.includes(b)), touch: null };
     last = held;
     audio.tick();
-    world.checkTriggers(input);
+    if (!world.checkStep()) world.checkInput(input);
     world.step(input);
     state.tick++;
   };

@@ -62,6 +62,7 @@ const CASES: Case[] = [
   ['Fly out of reach', ['JOLTEON', 'TACKLE'], ['NINJASK', 'FLY'], [['PokemonFlewUpHigh', ['foe'], 'Foe'], ['PokemonAvoidedTheAttack', ['foe'], 'Foe']]],
   ['a spread move that misses', ['JOLTEON', 'BLIZZARD', { seed: 2 }], ['SHUCKLE', 'SPLASH'], [['PokemonAvoidedTheAttack', ['foe'], 'Foe']]],
   ['a single move that misses', ['JOLTEON', 'ZAP_CANNON', { seed: 2 }], ['SHUCKLE', 'SPLASH'], [[UNEVEN.missed.Ally, ['own']]]],
+  ['Fire Fang through Wonder Guard', ['SHEDINJA', 'SPLASH', { ability: 'WONDER_GUARD' }], ['LUXRAY', 'FIRE_FANG', { seed: 1 }], [['ItsSuperEffective', []], ['PokemonFainted', ['own'], 'Ally']]],
   ['a disliked berry', ['SNORLAX', 'SPLASH', { hp: 60, item: 'IAPAPA_BERRY' }], ['MAGIKARP', 'SPLASH'], [['PokemonRestoredItsHealthUsingItsItem', ['own', 'ITEM_IAPAPA_BERRY'], 'Ally'], ['ForPokemonTheItemWasFlavor', ['ITEM_IAPAPA_BERRY', 'own', 'flavor:Iapapa Berry'], 'Ally'], ['PokemonBecameConfused', ['own'], 'Ally']]],
   ['a berry of another flavour', ['SNORLAX', 'SPLASH', { hp: 60, item: 'FIGY_BERRY' }], ['MAGIKARP', 'SPLASH'], [['PokemonRestoredItsHealthUsingItsItem', ['own', 'ITEM_FIGY_BERRY'], 'Ally']], [['PokemonBecameConfused', ['own'], 'Ally']]],
   ['Download', ['PORYGON2', 'SPLASH', { ability: 'DOWNLOAD' }], ['MAGIKARP', 'SPLASH'], [['PokemonsAbilityRaisedItsStat', ['own', 'ABILITY_DOWNLOAD', 'stat:spa'], 'Ally']]],

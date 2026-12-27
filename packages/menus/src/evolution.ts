@@ -123,6 +123,14 @@ export function evolutionScreen(ctx: MenuContext, req: Omit<EvolutionRequest, 'a
   const mon = ctx.state.party[req.slot];
   if (!mon || mon.isEgg) throw new Error(`evolution: no Pokémon in party slot ${req.slot}`);
   dex.species(req.target);
+  // From the bag (StartMenu_EvolveInit): the field's music stops at once, and starts again as the scene ends. After a battle
+  // the field's waits paused, and the game brings it back once every evolution is over.
+  const fromMenu = req.source === 'level' || req.source === 'item';
+  if (fromMenu) ctx.host.sound?.playCutsceneBgm(null);
+  const over = (evolved: boolean): Step => {
+    if (fromMenu) ctx.host.sound?.playEffectiveForZone(ctx.state.player.zone);
+    return done(evolved);
+  };
   const canCancel = req.source === 'battle' || req.source === 'level';
   const sound = ctx.host.sound;
   const seq = (n: number): Id | null => {
@@ -305,7 +313,7 @@ export function evolutionScreen(ctx: MenuContext, req: Omit<EvolutionRequest, 'a
       case 'wait-evolving':
         if (!printing() && animOver(0)) {
           const id = sound && seq(SEQ.shinka);
-          if (id) sound.playBgm(id);
+          if (id) sound.replaceBgm(id);
           delay = 20;
           state = 'start-fade';
         }
@@ -529,7 +537,7 @@ export function evolutionScreen(ctx: MenuContext, req: Omit<EvolutionRequest, 'a
           particles.clear();
           effects();
           state = 'done';
-          return done(true);
+          return over(true);
         }
         break;
       case 'cancel':
@@ -572,7 +580,7 @@ export function evolutionScreen(ctx: MenuContext, req: Omit<EvolutionRequest, 'a
       case 'end-stopped':
         if (!fade.active) {
           state = 'done';
-          return done(false);
+          return over(false);
         }
         break;
       case 'answer-delete':

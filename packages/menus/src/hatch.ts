@@ -125,7 +125,7 @@ export function hatchScreen(ctx: MenuContext, slot: number): Screen {
     switch (phase) {
       case 0:
         // State 2: Sound_SetSceneAndPlayBGM(SEQ_SHINKA).
-        if (sound) sound.playBgm(seq('SEQ_SHINKA'));
+        if (sound) sound.playCutsceneBgm(seq('SEQ_SHINKA'));
         next();
         if (manaphy) {
           phase = 5;
@@ -229,8 +229,6 @@ export function hatchScreen(ctx: MenuContext, slot: number): Screen {
   const finish = (yes: boolean): Step => {
     yesNo = null;
     answer = yes;
-    // Back to the field's BGM (decomp FieldTransition_StartMap).
-    if (sound) sound.playBgm(sound.effectiveBgm(ctx.state.player.zone));
     if (!yes) return { close: { app: 'hatch', nickname: null } };
     const pokemon = { species: mon.species, form: mon.form, gender: monGender(dexOf(ctx.registries), mon) };
     return {

@@ -271,8 +271,13 @@ describe('a save file and the player\'s own game', () => {
   it('imported in a game: the save slot waits for SAVE; a file that is no save touches nothing', async () => {
     const s = await setup();
     await s.store.change({ main: other(s, 5000), suspend: other(s, 6000) });
-    file = strToU8('{"hello":"world"}');
-    await expect(s.actions.importSave(yes, yes, yes)).rejects.toThrow('not an OpenSinnoh save');
+    for (const text of ['{"hello":"world"}', 'my notes']) {
+      file = strToU8(text);
+      // Checked before the question: nobody is asked to give up a game for a file that cannot take its place.
+      const asked = vi.fn(yes);
+      await expect(s.actions.importSave(asked, yes, yes)).rejects.toThrow('This file is not a save');
+      expect(asked).not.toHaveBeenCalled();
+    }
     expect(await ticks(s)).toEqual({ main: 5000, suspend: 6000, [COPY_SLOT]: null });
     file = strToU8(other(s, 100));
     await s.actions.importSave(yes, yes, yes);

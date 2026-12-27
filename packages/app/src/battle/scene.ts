@@ -16,7 +16,9 @@
  * battle's art during the encounter cut-in (the app holds the game on the black screen until it is in,
  * as the DS loads during the encounter flash), and until it is in the scene stays black.
  */
+import { reducedMotion } from '@opensinnoh/render/motion';
 import type { Id } from '@opensinnoh/core';
+import type { Game } from '@opensinnoh/game';
 import { deskScale, type Rect } from '../layout.ts';
 import { type Frame, portraitStage, type Stage, type StageInsets } from './stage.ts';
 import { type AnimBattlerView, type AnimBgMonView, type AnimParticle, type AnimPicture, type AnimSpriteView, type AssetRef, type AssetSource, type BattlerView, type BattleView, type LoadedFont, type PartyGaugeView, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
@@ -176,7 +178,7 @@ export class BattleScene {
   /** The battlers of the view being drawn (a swapped picture takes its gender and shininess from its battler). */
   private battlers: BattlerView[] = [];
   /** The system asks for less motion: nothing bobs while the player picks a command. */
-  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly calm = reducedMotion();
   /** The moves' backgrounds made to cover the view on screen (wide.ts), by sheet and cell. */
   private readonly moveBgs = new Map<string, WideArt>();
   /** A second scratch canvas: BG2's picture. */
@@ -453,8 +455,8 @@ export class BattleScene {
     this.ctx.fillRect(this.origin.x + x * k, this.origin.y + y * k, w * k, h * k);
   }
 
-  /** Draws the battle; `field` is the field view's canvas, just rendered this frame (the transition cuts it up). */
-  draw(view: BattleView, field: HTMLCanvasElement): void {
+  /** Draws the battle; `field` is the field view's canvas, just rendered this frame (the transition cuts it up); `next`: what the exit fades to (`Game.afterBattle`). */
+  draw(view: BattleView, field: HTMLCanvasElement, next: ReturnType<Game['afterBattle']>): void {
     const { ctx, canvas } = this;
     this.healthboxes = [];
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -557,19 +559,27 @@ export class BattleScene {
     }
     if (view.caught) this.drawCaught(view.caught);
     if (this.panel) {
-      ctx.restore();
-      // The exit fades the window out over the field, then the dim lifts; the intro comes out of black.
+      // The exit fades the window out over the field, then the dim lifts; the intro comes out of black. An evolution has
+      // the window next, and the blackout the whole view: that much fades to black.
       const exit = this.opened ? view.fade : 0;
-      this.layer('destination-out', '#000', exit);
-      this.layer('destination-over', '#080c14', WINDOW_DIM * (1 - exit));
-      if (!this.opened) this.layer('source-over', '#000', view.fade);
+      if (next === 'evolution') this.layer('source-over', '#000', exit);
+      ctx.restore();
+      if (!next) this.layer('destination-out', '#000', exit);
+      this.layer('destination-over', '#080c14', WINDOW_DIM * (next ? 1 : 1 - exit));
+      if (!this.opened || next === 'blackout') this.layer('source-over', '#000', view.fade);
     } else this.layer('source-over', '#000', view.fade);
   }
 
-  /** Only black at `alpha` over the field (the field coming back after a battle that filled the view). */
-  blackout(alpha: number): void {
-    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    this.layer('source-over', '#000', alpha);
+  /** Only black at `alpha` over the field: the view, or the battle's window, whose dim lifts with it (`dim`: an evolution scene has its own). */
+  black(alpha: number, window: boolean, dim = true): void {
+    const { ctx, canvas } = this;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (!window) return this.layer('source-over', '#000', alpha);
+    this.drawFrame();
+    this.fill('#000', 0, 0, SCENE.width, SCENE.height);
+    this.layer('destination-out', '#000', 1 - alpha);
+    if (dim) this.layer('destination-over', '#080c14', WINDOW_DIM * alpha);
   }
 
   /** Fills the whole canvas with `color` at `alpha` in a composite mode. */

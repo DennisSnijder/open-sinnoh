@@ -202,7 +202,8 @@ test('the Modern menus fit every size: a full party, long names, the corner butt
     s.pokedex.seen.push('fixture:SPECIES_EMBERKIT' as never, 'fixture:SPECIES_SKYLET' as never);
     s.pokedex.caught.push('fixture:SPECIES_SKYLET' as never);
   });
-  const root = page.locator('.mm');
+  // Not the screen before, which stays a moment under the black.
+  const root = page.locator('.mm[data-screen]');
   const sizes = async (name: string, check?: (layout: string) => Promise<void>) => {
     for (const [layout, width, height] of SIZES[project]!) {
       await page.setViewportSize({ width, height });
@@ -369,7 +370,8 @@ for (const style of ['original', 'modern'] as const) {
     await skipSetup(page);
     await toField(page);
     await page.evaluate(() => (window.openSinnohApp!.game.state.bag.items = Array.from({ length: 40 }, (_, i) => ({ item: 'fixture:ITEM_LAMP_OIL' as Id, count: i + 1 }))));
-    await open(page, 'bag', touch);
+    // By key and mouse: a tap brings a phone's touch controls back, and the next key lays the list out anew without them.
+    await open(page, 'bag', false);
     const rows = bag(page).locator('[data-item]');
     await expect(rows).toHaveCount(40);
     // Each row that is put on the page, or has what is in it drawn again.
@@ -396,7 +398,7 @@ for (const style of ['original', 'modern'] as const) {
     // Closed and opened again, the cursor is on the same row, in a list that is all new.
     await page.keyboard.press('KeyX');
     await expect(menu(page)).toBeVisible();
-    await press(page, menu(page).locator('[data-entry="bag"]'), touch);
+    await press(page, menu(page).locator('[data-entry="bag"]'), false);
     await expect(rows.nth(steps)).toHaveClass(/is-cursor/);
     await settle(page);
     expect(await shown(page)).toEqual(stepped);

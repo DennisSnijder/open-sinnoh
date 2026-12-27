@@ -9,8 +9,15 @@ import { createDevice } from './ui/options.ts';
 
 describe('what the player reads when a save file cannot be used', () => {
   it('names each kind of problem', () => {
-    expect(saveImportMessage(new NotASaveError('This file is not an OpenSinnoh save.'))).toBe('This file is not an OpenSinnoh save.');
-    expect(saveImportMessage(new NewerSaveError('This save was made by a newer version of OpenSinnoh. Update the app, then import it again.'))).toMatch(/newer version/);
+    // Which files work, and nothing of the parser's.
+    expect(saveImportMessage(new NotASaveError('This file is not an OpenSinnoh save (it is not JSON: Unexpected token).'))).toBe(
+      'This file is not a save: choose one exported from OpenSinnoh (.json) or a Pokémon Platinum cartridge save (.sav or .dsv).',
+    );
+    expect(saveImportMessage(new NewerSaveError('x'))).toMatch(/newer version/);
+    setLanguage('de');
+    expect(saveImportMessage(new NotASaveError('x'))).toMatch(/^Diese Datei ist kein Spielstand: .*\.json.*\.sav/);
+    expect(saveImportMessage(new NewerSaveError('x'))).toMatch(/neueren Version/);
+    setLanguage('en');
     expect(saveImportMessage(new SaveError('invalid save: state.party: expected array'))).toBe('This save file is damaged or incomplete (state.party: expected array). Your current save was not changed.');
   });
 

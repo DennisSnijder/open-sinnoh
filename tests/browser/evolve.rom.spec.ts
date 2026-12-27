@@ -15,7 +15,7 @@ import { romSlice } from '../rom.ts';
 import { runReplay } from './replay.ts';
 import { seedRomImport } from './seed.ts';
 import { settle } from './settle.ts';
-import { pageDriver } from '../../packages/cli/src/browser.ts';
+import { pageDriver, waitForScene } from '../../packages/cli/src/browser.ts';
 import { plainText } from '../../packages/app/src/ui/strings.ts';
 import { fixedPart } from './words.ts';
 
@@ -200,5 +200,79 @@ test('m2-evolve: after a won battle Piplup evolves into Prinplup and learns Meta
   expect(last).toBeNull();
   expect(result.error).toBeUndefined();
   expect(result.ok).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+/** A wild battle on Route 202 in the window a big view gives it. */
+const windowBattle = (party: string) => `${party}
+set var platinum:VAR_ROUTE_202_STATE 1
+warp platinum:MAP_HEADER_ROUTE_202 178 827 up
+until idle
++0 evolve auto
++0 wild battle
+${'+0 press up\n+30 release up\n+0 press down\n+30 release down\n'.repeat(4)}until battle 900
+`;
+
+test('a battle in its window that ends in an evolution or a blackout: the screen goes black for it and the field is not bared', async () => {
+  const project = test.info().project.name;
+  test.skip(project !== 'desktop', 'a phone shows no window');
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  /** From the exit's first tick on, each tick drawn: the battle canvas's opacity in its middle (the window) and its corner (the dim), and what is on screen. */
+  const end = async (party: string) => {
+    const result = await runReplay(pageDriver(page, SHOTS, `${project}-window`), windowBattle(party), { registries, name: 'window.replay', repeat: false });
+    expect(result.error).toBeUndefined();
+    // The replay ran without drawing: the battle's art, and a frame of it, before its end.
+    await waitForScene(page);
+    return page.evaluate(async () => {
+      const g = window.openSinnohGame!;
+      const { game } = window.openSinnohApp!;
+      const c = document.getElementById('battle-canvas') as HTMLCanvasElement;
+      const drawn = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const step = (i: number) => {
+        if (i % 4 === 0) g.press('a');
+        else if (i % 4 === 2) g.release('a');
+        g.advance(1);
+      };
+      let i = 0;
+      while (!game.afterBattle() && i < 9000) step(i++);
+      const seen: { middle: number; corner: number; on: string }[] = [];
+      for (let n = 0; n < 3000 && !(seen.length && c.hidden); n++) {
+        const on = game.inBattle() ? 'battle' : game.app() ? 'evolution' : game.blackOutScreen() ? 'blackout' : 'field';
+        // The scene itself is not sampled.
+        if (on !== 'evolution' || seen.at(-1)?.on !== 'evolution') {
+          await drawn();
+          const alpha = (x: number, y: number) => (c.hidden ? 0 : c.getContext('2d')!.getImageData(x, y, 1, 1).data[3]!);
+          seen.push({ middle: alpha(c.width >> 1, c.height >> 1), corner: alpha(2, 2), on });
+        }
+        step(i++);
+      }
+      return seen;
+    });
+  };
+
+  const dim = Math.round(0.55 * 255);
+  const evolution = await end('party 0 platinum:SPECIES_PIPLUP 15 platinum:MOVE_POUND platinum:MOVE_BUBBLE platinum:MOVE_PECK\nset state party[0].exp 2534');
+  const exit = evolution.filter((s) => s.on === 'battle');
+  expect(exit.length).toBeGreaterThan(8);
+  for (const s of exit) {
+    expect(s.middle).toBe(255);
+    expect(Math.abs(s.corner - dim)).toBeLessThanOrEqual(1);
+  }
+  // Under the scene only the window's black stands (the scene dims the field itself); then both lift from the field.
+  expect(evolution.find((s) => s.on === 'evolution')).toMatchObject({ middle: 255, corner: 0 });
+  const back = evolution.filter((s) => s.on === 'field').map((s) => s.middle);
+  expect(back.length).toBeGreaterThan(5);
+  expect(back).toEqual([...back].sort((a, b) => b - a));
+  expect(back[0]).toBeGreaterThan(200);
+
+  const blackout = await end('party 0 platinum:SPECIES_PIPLUP 5\nset state party[0].hp 1');
+  const lost = blackout.filter((s) => s.on === 'battle');
+  expect(lost.length).toBeGreaterThan(8);
+  for (const s of blackout.filter((s) => s.on !== 'blackout')) expect(s.middle).toBe(255);
+  expect(lost.at(-1)!.corner).toBeGreaterThan(230);
+  // The blackout's own black takes over with no field between.
+  expect(blackout.filter((s) => s.on === 'field').every((s) => s.corner === 255)).toBe(true);
+  expect(blackout.at(-1)!.on).toBe('blackout');
   expect(errors).toEqual([]);
 });

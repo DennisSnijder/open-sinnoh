@@ -3,13 +3,14 @@
  *
  * Tick order (30 Hz), owned by the game loop:
  *   1. input → InputFrame (held + newly pressed)
- *   2. if no script is running: world.checkTriggers, which fires between steps (no step, warp, fade, task
- *      or script movement), in priority order
- *      frame (zone onFrame rows) → trainer sight (source 'trainer', NewGame.trainerApproach) → talk/bg/tile
- *      behaviour (A pressed facing an object, a bg event, a behaviour with `interact`) → coord (step
- *      completed onto it) → warp (step completed onto a warp tile; arriving on one does not fire it) → wild
- *      encounter (step completed on an encounter tile → FieldHost.startBattle). Decomp FieldInput_Process
- *      runs frame → sight → step events (coord, warp) → wild encounter → A press; talk before coord is ours.
+ *   2. if no script is running, between steps (no step, warp, fade, task or script movement), the first of these that
+ *      has something to start takes the tick (decomp FieldInput_Process):
+ *      world.checkStep: frame (zone onFrame rows) → trainer sight (source 'trainer', NewGame.trainerApproach) → coord
+ *      (step completed onto it) → warp (step completed onto a warp tile; arriving on one does not fire it) → what every
+ *      step counts → wild encounter (step completed on an encounter tile → FieldHost.startBattle) → a sign faced;
+ *      world.checkInput: a sign walked against → talk/bg/tile behaviour (A pressed facing an object, a bg event, a
+ *      behaviour with `interact`) → a warp walked into;
+ *      then the game's own: the registered item (Y) → the start menu (X).
  *      On a tile that forces movement (ice, bike slopes and ramps) only frame and sight run: the DS player
  *      move state stays MOVING there (PlayerAvatar_UpdatePlayerMoveState), and `World.idle()` is false.
  *   3. vm.step(input)

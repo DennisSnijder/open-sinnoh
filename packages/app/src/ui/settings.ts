@@ -14,16 +14,18 @@
  */
 import { isSavedOption, type DeviceOptions, type OptionsView } from '@opensinnoh/contracts';
 import { frameMode, setFrameMode, setThemeMode, themeMode, WINDOW_FRAMES, type IconName, type ThemeMode } from '@opensinnoh/ui';
-import { actionLabel, ACTIONS, bindKey, bindingText, bindPad, keyLabel, PAD_LAYOUTS, padLabel, type Action, type Captured } from '../controls.ts';
+import { actionLabel, ACTIONS, bindKey, bindingText, bindPad, DEAD_ZONE_RANGE, FAST_FORWARD_TOGGLE, keyLabel, PAD_LAYOUTS, padLabel, padTable, type Action, type Captured } from '../controls.ts';
 import { DialogRefused } from '../file-dialog.ts';
 import { chooseFlashing, flashingOn } from '../flashing.ts';
+import { chooseMotion, MOTION_MODES, motionMode } from '../reduce-motion.ts';
 import { setSuspendOn, suspendOn } from '../suspend.ts';
+import { DISCORD, ISSUES, openPage } from '../links.ts';
 import { introSkipOn, setIntroSkip } from '../title/intro-skip.ts';
 import { controls } from '../input.ts';
 import { CONTROL_SIZES, OPACITY_MIN, OPACITY_RANGE, type PhoneSettings } from '../phone.ts';
 import { RENDER_SCALES, type RenderScale } from '../layout.ts';
 import { zoomLabel, type Zoom } from '../zoom.ts';
-import { VISUAL_STYLES, type Visuals } from '../visuals.ts';
+import { VISUAL_STYLES, type Visuals, type VisualStyle } from '../visuals.ts';
 import { MENU_STYLES, readMenuStyle, storeMenuStyle } from '../menu-style.ts';
 import { JOHTO } from '../johto.ts';
 import { S, type Strings } from '../strings/index.ts';
@@ -115,26 +117,29 @@ export interface ModRow {
   also?: string[];
   /** The add-ons it needs that this game lacks or has at another version (core `AddonNeed`): it cannot be turned on. */
   needs: { id: string; range: string; have: string | null }[];
-  /** An add-on's bundled expansion while the add-on is not imported (pack-source `ADDON_EXPANSIONS`): no row at all. */
+  /** Not for this player (pack-source.ts `ModInfo`): no row, unless it is on. */
   hidden?: true;
 }
 
 /** The app's settings hooks (game-view.ts); null where this run has none (no audio). */
 export interface AppSettings {
   audio: { get(): { volume: number; muted: boolean }; set(s: { volume: number; muted: boolean }): void } | null;
-  /** The field zoom: the setting and the choices for this window. */
+  /** The field zoom: the setting and the choices for this window, by size (the setting among them). */
   zoom: { get(): Zoom; choices(): Zoom[]; set(zoom: Zoom): void } | null;
-  /** The field's 3D resolution (layout.ts `RenderScale`). */
-  renderScale: { get(): RenderScale; set(scale: RenderScale): void } | null;
+  /** The field's 3D resolution (layout.ts `RenderScale`); `matters`: AUTO and FULL differ on this device now. */
+  renderScale: { get(): RenderScale; set(scale: RenderScale): void; matters(): boolean } | null;
   /**
    * The visual style and angled camera (visuals.ts); `phone`: a touch screen (Cinematic says it is heavier there);
-   * `eased`: the automatic quality step is on (auto-quality.ts), which the style's row says.
+   * `eased`: the automatic quality step is on (auto-quality.ts), which the style's row says. `pick` is the player's
+   * answer to it, for that style, also when it is the one shown already.
    */
-  visuals: { get(): Visuals; set(v: Visuals): void; phone: boolean; eased(): boolean } | null;
+  visuals: { get(): Visuals; pick(style: VisualStyle): void; setAngled(on: boolean): void; phone: boolean; eased(): boolean } | null;
   /** Page fullscreen, where the browser has it and the app is not installed (the HUD's button; a pad reaches this row). */
   fullscreen: { run(): Promise<void>; active(): boolean } | null;
   /** Photo mode (photo/photo-screen.ts): opens it, and says why it cannot where the player is. */
   photo: { open(): Promise<void>; blocked(): string | null } | null;
+  /** Whether the running game has the data of the player's HeartGold ROM: its reactions, and Ethan and Lyra. */
+  heartGold(): boolean;
   /** The fast-forward speed. */
   speed: { get(): number; choices(): readonly number[]; set(speed: number): void } | null;
   /** The DATA section's actions. */
@@ -155,6 +160,8 @@ export interface AppSettings {
 export interface SettingsEnv extends AppSettings {
   /** Where the screen is open: from the title (no game running yet) or in the game. */
   where: 'title' | 'game';
+  /** Whether there is a save (the open game's, or the one CONTINUE loads): without one, what it keeps has no value to show. */
+  hasSave: boolean;
   /** The open OPTIONS app's view. */
   view: OptionsView;
   /** A tap on the OPTIONS app (the next input frame's). */
@@ -228,12 +235,12 @@ function dsRow(env: SettingsEnv, key: keyof DeviceOptions): { row: OptionsView['
 }
 
 /** A DS option (the app's row): the DS's saved ones go in the save (game.ts), text speed and the modern options stay on the device. */
-function dsOption(key: keyof DeviceOptions, section: SectionId, kind: 'choice' | 'toggle' | 'stepper', group?: GroupId): Setting {
+function dsOption(key: keyof DeviceOptions, section: SectionId, kind: 'choice' | 'toggle' | 'stepper', group: GroupId, extra: Partial<Setting> = {}): Setting {
   const storage = isSavedOption(key) ? 'save' : 'device';
   return {
     id: key,
     section,
-    ...(group ? { group } : {}),
+    group,
     kind,
     storage,
     available: () => true,
@@ -244,6 +251,7 @@ function dsOption(key: keyof DeviceOptions, section: SectionId, kind: 'choice' |
     get: (env) => dsRow(env, key).row.value,
     set: (env, v) => env.tap(`value:${dsRow(env, key).index}:${v}`),
     step: (env, delta) => env.tap(`step:${dsRow(env, key).index}:${delta}`),
+    ...extra,
   };
 }
 
@@ -271,18 +279,38 @@ function action(id: string, label: () => string, button: (env: SettingsEnv) => s
 /** The Controls row waiting for a key or a pad button (its button says so), or null. */
 let binding: Action | null = null;
 
-/** Binds what the player pressed to an action; the result line names a swap with the action that had it. */
+/** Binds what the player pressed to an action; the result line says what became of the action that had it. */
 function bindCaptured(action: Action, got: Captured): string {
   const { result, error } = controls.edit((b) => (got.kind === 'key' ? bindKey(b, action, got.code) : bindPad(b, got.raw, got.face, action, got.token)));
   const b = controls.bindings;
   const what = got.kind === 'key' ? keyLabel(got.code) : padLabel(got.token, got.raw, got.face);
   let text = S.options.bound(actionLabel(action), what);
-  if (result.holder) {
-    const now = got.kind === 'key' ? b.keys[result.holder].map(keyLabel).join(', ') : padLabel((got.raw ? b.raw : b.pad)[result.holder], got.raw, got.face);
-    text += S.options.swapped(actionLabel(result.holder), now || S.options.noKey);
-  }
+  const { holder } = result;
+  if (holder && result.swapped) text += S.options.swapped(actionLabel(holder), got.kind === 'key' ? b.keys[holder].map(keyLabel).join(', ') : padLabel((got.raw ? b.raw : b.pad)[holder], got.raw, got.face));
+  else if (holder) text += S.options.taken(actionLabel(holder), what);
   return error ? S.options.keptForVisit(text, error) : text;
 }
+
+/** The bindings are listed once a key or a pad was used, or the player asked for them; then for as long as the page is open. */
+let bindingsListed = false;
+
+/** A touch screen without either: one row stands for the bindings and what else is about keys and pads. */
+function bindingsFolded(env: SettingsEnv): boolean {
+  bindingsListed ||= controls.physical || !controls.atDefaults;
+  return !!env.phone?.touch && !bindingsListed;
+}
+
+/** What to press for fast-forward, in the controls the player used last. */
+function speedText(): string {
+  const { bindings, device, face, padRaw } = controls;
+  if (device === 'touch') return S.options.speedText;
+  const token = padTable(bindings, padRaw, face).fast;
+  if (device === 'pad' && token) return S.options.speedTextHeld(padLabel(token, padRaw, face), null);
+  return S.options.speedTextHeld(bindings.keys.fast.map(keyLabel).join(', ') || S.controls.unbound, keyLabel(FAST_FORWARD_TOGGLE));
+}
+
+/** Why a row that only the data of a HeartGold ROM makes work is off, and where to add one. */
+const needsHeartGold = (env: SettingsEnv) => (env.heartGold() ? null : S.options.needsAddon(hasRom(env)));
 
 /** Where the bindings' groups start (the rows after each stay in it). */
 const BIND_GROUPS: Partial<Record<Action, GroupId>> = { up: 'dpad', a: 'face', l: 'other' };
@@ -296,7 +324,7 @@ function bindRow(a: (typeof ACTIONS)[number]): Setting {
     ...(group ? { group } : {}),
     kind: 'action',
     storage: 'device',
-    available: () => true,
+    available: (env) => !bindingsFolded(env),
     label: () => actionLabel(a.id),
     description: () => (binding === a.id ? S.options.bindWaiting : S.options.bindText),
     values: () => [binding === a.id ? S.options.pressKey : bindingText(controls.bindings, a.id, controls.padRaw, controls.face)],
@@ -332,14 +360,22 @@ export const SETTINGS: readonly Setting[] = [
   dsOption('battleStyle', 'game', 'choice', 'platinum'),
   dsOption('buttonMode', 'game', 'choice', 'platinum'),
   dsOption('frame', 'game', 'stepper', 'platinum'),
+  // Following Pokémon, how a stopped one stands, and talking to it. The game's own texts for these name the add-on by
+  // an older name, and changing them would need everyone's ROM again: these are ours.
+  dsOption('followers', 'game', 'toggle', 'followers', { description: (env) => (env.heartGold() ? S.options.followersAll : S.options.followersFew(hasRom(env))) }),
+  dsOption('followerStyle', 'game', 'choice', 'followers'),
+  dsOption('followerTalk', 'game', 'toggle', 'followers', { description: () => S.options.followerTalkText, disabled: needsHeartGold }),
   // The QoL additions that change what the game offers (OpenSinnoh, not Platinum; docs/decisions.md).
   dsOption('repelPrompt', 'game', 'toggle', 'additions'),
-  dsOption('followerTalk', 'game', 'toggle', 'additions'),
   dsOption('statView', 'game', 'toggle', 'additions'),
   dsOption('summaryRename', 'game', 'toggle', 'additions'),
   dsOption('dexNameSearch', 'game', 'toggle', 'additions'),
   dsOption('spiritombVendors', 'game', 'toggle', 'additions'),
   dsOption('objective', 'game', 'toggle', 'additions'),
+  // The modern trade-evolution rule.
+  dsOption('tradeEvolution', 'game', 'toggle', 'additions'),
+  // Naming keyboard: lowercase after the first capital.
+  dsOption('autoLowercase', 'game', 'toggle', 'additions'),
   // Repeat play: NEW GAME offers to skip Rowan's intro once this device has finished it (OpenSinnoh, title/intro-skip.ts).
   {
     id: 'introSkip',
@@ -367,18 +403,18 @@ export const SETTINGS: readonly Setting[] = [
     available: (env) => !!env.zoom,
     label: () => S.options.zoom,
     description: () => S.options.zoomText,
-    values: (env) => zoomValues(env).map((z) => (z === 'auto' ? S.options.auto : zoomLabel(z))),
-    get: (env) => zoomValues(env).indexOf(env.zoom!.get()),
-    set: (env, v) => env.zoom!.set(zoomValues(env)[v]!),
+    values: (env) => env.zoom!.choices().map((z) => (z === 'auto' ? S.options.auto : zoomLabel(z))),
+    get: (env) => env.zoom!.choices().indexOf(env.zoom!.get()),
+    set: (env, v) => env.zoom!.set(env.zoom!.choices()[v]!),
   },
-  // The field's 3D resolution (`lantern-nds:render-scale`): Auto caps phones at 2 device px per CSS px.
+  // The field's 3D resolution (`lantern-nds:render-scale`): Auto caps phones at 2 device px per CSS px. Listed where it does something.
   {
     id: 'renderScale',
     group: 'display',
     section: 'device',
     kind: 'choice',
     storage: 'device',
-    available: (env) => !!env.renderScale,
+    available: (env) => !!env.renderScale?.matters(),
     label: () => S.options.renderScale,
     description: () => S.options.renderScaleText,
     values: () => [S.options.auto, S.options.full],
@@ -402,7 +438,7 @@ export const SETTINGS: readonly Setting[] = [
           : S.options.visualStyleText,
     values: () => S.options.styles,
     get: (env) => VISUAL_STYLES.indexOf(env.visuals!.get().style),
-    set: (env, v) => env.visuals!.set({ ...env.visuals!.get(), style: VISUAL_STYLES[v]! }),
+    set: (env, v) => env.visuals!.pick(VISUAL_STYLES[v]!),
   },
   // The menu style (`lantern-nds:menu-style`, menu-style.ts): the same menus in OpenSinnoh's own style. Presentation only.
   {
@@ -433,9 +469,26 @@ export const SETTINGS: readonly Setting[] = [
     description: () => S.options.angledCameraText,
     values: onOff,
     get: (env) => (env.visuals!.get().angledCamera ? 0 : 1),
-    set: (env, v) => env.visuals!.set({ ...env.visuals!.get(), angledCamera: v === 0 }),
+    set: (env, v) => env.visuals!.setAngled(v === 0),
   },
-  // Reduce flashing (`lantern-nds:reduce-flashing`, flashing.ts): follows the system's reduce-motion until chosen. Presentation only.
+  // Reduce motion (`lantern-nds:reduce-motion`, reduce-motion.ts): the system's setting, or always. Presentation only.
+  {
+    id: 'reduceMotion',
+    group: 'display',
+    section: 'device',
+    kind: 'choice',
+    storage: 'device',
+    available: () => true,
+    label: () => S.options.reduceMotion,
+    description: () => S.options.reduceMotionText,
+    values: () => S.options.motionModes,
+    get: () => MOTION_MODES.indexOf(motionMode()),
+    set: (_env, v) => {
+      const err = chooseMotion(MOTION_MODES[v]!);
+      if (err) console.warn(`motion: the setting is kept for this visit only: ${err}`);
+    },
+  },
+  // Reduce flashing (`lantern-nds:reduce-flashing`, flashing.ts): follows reduce motion until chosen. Presentation only.
   {
     id: 'reduceFlashing',
     group: 'display',
@@ -465,6 +518,20 @@ export const SETTINGS: readonly Setting[] = [
     values: onOff,
     get: (env) => (env.fullscreen!.active() ? 0 : 1),
     set: (env) => void env.fullscreen!.run().catch((e: Error) => env.say(e.message)),
+  },
+  // The screen stays on while the game is played (`lantern-nds:phone`), where the browser can do that.
+  {
+    id: 'keepAwake',
+    group: 'display',
+    section: 'device',
+    kind: 'toggle',
+    storage: 'device',
+    available: (env) => !!env.phone?.wakeLock,
+    label: () => S.options.keepAwake,
+    description: () => S.options.keepAwakeText,
+    values: onOff,
+    get: (env) => (env.phone!.get().keepAwake ? 0 : 1),
+    set: (env, v) => env.phone!.set({ ...env.phone!.get(), keepAwake: v === 0 }),
   },
   // Photo mode, for a keyboard and a gamepad (the corner button's): over this screen, and back to it.
   {
@@ -519,20 +586,13 @@ export const SETTINGS: readonly Setting[] = [
     storage: 'device',
     available: (env) => !!env.speed,
     label: () => S.options.speed,
-    description: () => S.options.speedText,
+    description: speedText,
     values: (env) => env.speed!.choices().map((n) => `${n}x`),
     get: (env) => env.speed!.choices().indexOf(env.speed!.get()),
     set: (env, v) => env.speed!.set(env.speed!.choices()[v]!),
   },
-  // Following Pokémon (a DS-model row) and how a stopped follower stands.
-  dsOption('followers', 'device', 'toggle', 'play'),
-  dsOption('followerStyle', 'device', 'choice', 'play'),
-  // The player's look in the field: Platinum's, or the HGSS add-on's Ethan or Lyra.
-  dsOption('character', 'device', 'choice', 'play'),
-  // Naming keyboard: lowercase after the first capital (OpenSinnoh, not Platinum).
-  dsOption('autoLowercase', 'device', 'toggle', 'play'),
-  // The modern trade-evolution rule (a DS-model row).
-  dsOption('tradeEvolution', 'device', 'toggle', 'play'),
+  // The player's look in the field: Platinum's, or HeartGold's Ethan or Lyra (our texts, as the Followers').
+  dsOption('character', 'device', 'choice', 'play', { description: () => S.options.characterText, values: () => S.options.characters, disabled: needsHeartGold }),
   // OpenSinnoh's own screens: light or dark by the system, or always one (`lantern-nds:theme`, @opensinnoh/ui).
   {
     id: 'theme',
@@ -595,37 +655,41 @@ export const SETTINGS: readonly Setting[] = [
     section: 'device',
     kind: 'toggle',
     storage: 'device',
-    available: (env) => !!env.phone?.haptics,
+    available: (env) => !!env.phone?.touch && env.phone.haptics,
     label: () => S.options.haptics,
     description: () => S.options.hapticsText,
     values: onOff,
     get: (env) => (env.phone!.get().haptics ? 0 : 1),
     set: (env, v) => env.phone!.set({ ...env.phone!.get(), haptics: v === 0 }),
   },
-  {
-    id: 'keepAwake',
-    group: 'touch',
-    section: 'device',
-    kind: 'toggle',
-    storage: 'device',
-    available: (env) => !!env.phone?.wakeLock,
-    label: () => S.options.keepAwake,
-    description: () => S.options.keepAwakeText,
-    values: onOff,
-    get: (env) => (env.phone!.get().keepAwake ? 0 : 1),
-    set: (env, v) => env.phone!.set({ ...env.phone!.get(), keepAwake: v === 0 }),
-  },
   // CONTROLS: running without B and the item wheel on a held Y (OpenSinnoh), then this device's keyboard and gamepad bindings (`lantern-nds:controls`, controls.ts).
   dsOption('autoRun', 'controls', 'toggle', 'play'),
   dsOption('itemWheel', 'controls', 'toggle', 'play'),
   ...ACTIONS.map(bindRow),
+  {
+    id: 'bindings',
+    group: 'setup',
+    section: 'controls',
+    kind: 'action',
+    storage: 'none',
+    available: bindingsFolded,
+    label: () => S.options.bindings,
+    description: () => S.options.bindingsText,
+    values: () => [S.options.bindingsShow],
+    get: () => 0,
+    set: () => {},
+    run: async () => {
+      bindingsListed = true;
+      return '';
+    },
+  },
   {
     id: 'padLayout',
     group: 'setup',
     section: 'controls',
     kind: 'stepper',
     storage: 'device',
-    available: () => true,
+    available: (env) => !bindingsFolded(env),
     label: () => S.options.controller,
     description: () => S.options.controllerText(autoLine()),
     values: () => PAD_LAYOUTS.map((l) => l.toUpperCase()),
@@ -638,13 +702,13 @@ export const SETTINGS: readonly Setting[] = [
     section: 'controls',
     kind: 'slider',
     storage: 'device',
-    available: () => true,
+    available: (env) => !bindingsFolded(env),
     label: () => S.options.deadZone,
     description: () => S.options.deadZoneText,
     values: () => [],
     get: () => controls.bindings.deadZone,
     set: (_env, v) => void controls.setDeadZone(v),
-    range: { min: 0, max: 100, step: 10 },
+    range: { ...DEAD_ZONE_RANGE, step: 10 },
   },
   {
     id: 'resetControls',
@@ -652,12 +716,13 @@ export const SETTINGS: readonly Setting[] = [
     section: 'controls',
     kind: 'action',
     storage: 'none',
-    available: () => true,
+    available: (env) => !bindingsFolded(env),
     label: () => S.options.resetControls,
     description: () => S.options.resetControlsText,
     values: () => [S.options.reset],
     get: () => 0,
     set: () => {},
+    confirm: () => (controls.atDefaults ? null : S.options.resetControlsConfirm),
     run: async () => {
       const error = controls.reset();
       return error ? S.options.keptForVisit(S.options.controlsReset, error) : S.options.controlsReset;
@@ -752,6 +817,12 @@ export const SETTINGS: readonly Setting[] = [
     get: (env) => (env.reports!.get() ? 0 : 1),
     set: (env, v) => env.reports!.set(v === 0),
   },
+  // Where to tell the developer what went wrong (links.ts), as on the crash screen.
+  action('contact', () => S.options.contact, () => S.options.contactOpen, () => S.options.contactText, async (env) => {
+    const places = [['Discord', DISCORD], ['GitHub', ISSUES]] as const;
+    const picked = await env.choose(S.options.contact, S.options.contactText, places.map(([label]) => ({ label })), { icon: 'shield' });
+    return picked === null ? '' : S.options.contactDone(openPage(places[picked]![1]), places[picked]![1]);
+  }, { section: 'privacy', available: (env) => !!env.reports }),
 ];
 
 /** The question before a save loses something (`AskLoss`), in OPTIONS' own dialog. */
@@ -820,7 +891,7 @@ function modSettings(env: SettingsEnv): Setting[] {
     rows.push(
       action(`mod/${mod.id}`, () => mod.name, value, line, run, {
         group: 'mods',
-        available: () => !mod.hidden,
+        available: () => !mod.hidden || mod.on,
         // An installed one that is on is turned off before it is removed, so where the title cannot do that the row does nothing.
         disabled: (e) => (installed ? (now(e, mod.id).on ? fixed(e) : null) : (needs ?? fixed(e))),
         ...(installed ? { muted: () => needs } : {}),
@@ -828,13 +899,6 @@ function modSettings(env: SettingsEnv): Setting[] {
     );
   }
   return rows;
-}
-
-/** The zoom choices for this window; a stored scale it cannot show is listed as it is (it applies clamped). */
-function zoomValues(env: SettingsEnv): Zoom[] {
-  const choices = env.zoom!.choices();
-  const now = env.zoom!.get();
-  return choices.includes(now) ? choices : [...choices, now];
 }
 
 /** Every setting this run has, the mods last in DATA (they change with the packs). */

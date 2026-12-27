@@ -8,6 +8,7 @@
  */
 import type { PackData } from '@opensinnoh/core';
 import { committed, done, mimeOf, whole } from './store.ts';
+import { S } from './strings/index.ts';
 
 const DB_NAME = 'lantern-nds-mods';
 const DB_VERSION = 1;
@@ -34,7 +35,7 @@ export function openModsDb(): Promise<IDBDatabase> {
       resolve(req.result);
     };
     req.onerror = () => reject(req.error ?? new Error('IndexedDB open failed'));
-    req.onblocked = () => reject(new Error('OpenSinnoh is open in another tab and blocks a storage update. Close the other tabs and reload.'));
+    req.onblocked = () => reject(new Error(S.storage.blocked));
   });
 }
 

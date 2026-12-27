@@ -3,6 +3,7 @@
  * input at once, so a transition never holds a press back; the next change ends it. What leaves the screen is drawn
  * again from the old view as a ghost. With reduced motion there are none.
  */
+import { reducedMotion } from '@opensinnoh/render/motion';
 
 /** The DS's vertical blank and main loop, in ms. */
 export const VBLANK = 1000 / 60;
@@ -60,7 +61,7 @@ export class Moves<V, K> {
     const now = performance.now();
     const old = this.shown?.root.isConnected ? this.shown : null;
     let move = old?.move && old.move.end > now ? old.move : null;
-    const change = old && !matchMedia('(prefers-reduced-motion: reduce)').matches ? this.between(old.view, view) : null;
+    const change = old && !reducedMotion().matches ? this.between(old.view, view) : null;
     if (change) move = { kind: change[0], from: old!.view, start: now, end: now + change[1] };
     this.shown = { root, view, move };
     return move;

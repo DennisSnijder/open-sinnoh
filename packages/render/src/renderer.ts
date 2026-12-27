@@ -1,3 +1,4 @@
+import { reducedMotion } from './motion.ts';
 import { StoryScenes } from './story-scenes.ts';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { Ships, shipFade } from './ships.ts';
@@ -170,7 +171,7 @@ class Field implements FieldRenderer {
    */
   fieldCamera: CameraRecord | null = null;
   private readonly cameraRegions = new CameraRegions();
-  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly calm = reducedMotion();
   private readonly cameraRise = new CameraRise();
   private readonly cameraHold = new CameraHold();
   private aspect = DS_ASPECT;
@@ -460,7 +461,10 @@ class Field implements FieldRenderer {
     if (this.enhanced) return this.enhanced.setConfig(config);
     if (this.enhancedLoading) return;
     this.enhancedLoading = true;
-    void import('./enhanced/pipeline.ts')
+    // A dropped connection gets a second try (as app chunk.ts).
+    const load = () => import('./enhanced/pipeline.ts');
+    void load()
+      .catch(load)
       .then(({ EnhancedPipeline }) => {
         this.enhancedLoading = false;
         const now = enhancedVisuals();

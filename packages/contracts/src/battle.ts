@@ -699,6 +699,8 @@ export interface Battle {
   onScreen(): readonly Pick<BattlerView, 'side' | 'species' | 'form' | 'gender' | 'hp' | 'maxHp'>[];
   /** The result once the battle is over and its exit has played; null until then. */
   done(): BattleResult | null;
+  /** 0.113.0. The same result from the first tick of the exit's fade: what follows decides what the fade uncovers. */
+  ending(): BattleResult | null;
   /**
    * The menu app the battle waits on (0.12.0): the battle bag (`bag-select`) or party (`party-select`)
    * while the prompt is `bag` / `party`, else null. The game opens it and steps it instead of the battle;
@@ -767,7 +769,8 @@ export interface BattleDeps {
     stopSe?(seq: number): void;
     /** A sound effect plays: `seq`, or any when undefined. */
     sePlaying?(seq?: number): boolean;
-    cry?(species: Id, form: number, mod: CryMod, pan: number, volume: number): void;
+    /** `beside` (0.109.0; decomp Sound_Set2PokemonCriesAllowed, while Pokémon come in): another cry goes on beside it. */
+    cry?(species: Id, form: number, mod: CryMod, pan: number, volume: number, beside?: boolean): void;
     cryPlaying?(): boolean;
     stopCries?(): void;
   };

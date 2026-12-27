@@ -126,10 +126,10 @@ Always beside a label; an icon-only button has an accessible name and a tooltip.
 |---|---|---|
 | `button` | one primary (teal) per window; verbs; `danger` (danger text) or `solid-danger` only for destructive actions, which confirm; disabled stays focusable and says why | two primaries; danger without a confirm |
 | `iconButton` | repeated, well-known actions, with a tooltip | unique actions; essential info in the tooltip |
-| `toggle` | on/off that applies at once; the value is written next to it. Every ON/OFF row in Options is one, the DS's too | settings that need a Save; ON and OFF as two words to pick from |
+| `toggle` | on/off that applies at once; the value is written next to it. Every ON/OFF row in Options is one, the DS's too. The word keeps the longer one's width, so the switch stays put | settings that need a Save; ON and OFF as two words to pick from |
 | `pick` | a few short values, all inline; the chosen one in gold with a 1-dot underline and the row's one focus stop, left and right choose the one beside it (`keyboard: false` where the screen steps values with its own keys, as Options does) | long lists |
-| `cycle` | ◀ value ▶ for 2 to 5 short values (the value in gold) | long names (use `select`) |
-| `slider` | levels of 10 steps or fewer, as cells, number shown | fine-grained values |
+| `cycle` | ◀ value ▶ for 2 to 5 short values (the value in gold), as wide as the longest, so the arrows stay put | long names (use `select`) |
+| `slider` | levels of 10 steps or fewer, one cell a step, number shown; a tap picks a cell and a drag follows the finger | fine-grained values |
 | `textInput` | label above, help or error below; validate on blur and submit | placeholder as label |
 | `select` | long or unknown-length lists, ≤ 6 rows visible; a modal bottom sheet below a 480-px container, a popover above it | fewer than 3 options |
 | `rail` | more than five choices of one kind (the bag's pockets), upright beside a list; a strip with the chosen label on a phone; focus reveals its tab | up to five choices (use `tabs`) |
@@ -159,7 +159,7 @@ Always beside a label; an icon-only button has an accessible name and a tooltip.
   the box shows only a result, `is-status`). A mouse never switches; the row it points at has its description in the box.
 - **No key hints.** Screens show no key caps or key lists: the cursor and real controls say what to do. The one
   exception is a sentence as a toast, to a player who is stuck without a key: the keyboard's in a new game's first
-  minutes (`key-hint.ts`, gone once the key is used), a sign's and the Underground radar's (`ui/index.ts`).
+  minutes and on an empty naming screen (`key-hint.ts`, gone once the key is used), a sign's and the Underground radar's (`ui/index.ts`).
 - **Focus.** One mark per place. A screen's cursor (the ▶ row, the tab fill and underline, an outlined button) is
   the mark; focus that follows the cursor draws no second ring. Any other control gets the 2-px gold ring with a
   2-px offset, never clipped; on a sheet's title bar, an on-tone backing keeps the ring at 3:1. Focus a gamepad
@@ -170,7 +170,7 @@ Always beside a label; an icon-only button has an accessible name and a tooltip.
   list to scan: one line a row (44 px, 48 with a button), the control beside its label and under it only where the two do
   not fit, the chosen row's description in the box under the list, in Figtree and at once, by touch too. Back stands at
   the end of the header, not in a footer; on its side the title, the tabs and Back share one row, and from 720 px the
-  rows take two columns. A tap never moves the list under the finger.
+  rows take two columns. A tap never moves the list under the finger, and no control size changes the header's rows.
 - **Window size:** a window of a few controls stays capped near 600 × 424 (`.os-panel`). A list window sizes by the
   room: Options is 720 × 720 at most up to a 1120-px container; from there 1240 × 760 with two columns of rows and the
   description box beside Back; from 1800 px 1440 × 840 or 60 % of the room, whichever is larger, with 48-px rows.

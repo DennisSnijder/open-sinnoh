@@ -15,6 +15,11 @@ export const BEHAVIOUR_STAIRS: Partial<Record<string, Facing>> = { WARP_STAIRS_E
 export const BEHAVIOUR_EXIT_ARROW: Partial<Record<string, Facing>> = { WARP_ENTRANCE_NORTH: 'up', WARP_ENTRANCE_SOUTH: 'down', WARP_ENTRANCE_WEST: 'left', WARP_ENTRANCE_EAST: 'right' };
 /** Step-on warps that set the arrival facing north (decomp Field_CheckTransition). */
 export const BEHAVIOUR_WARP_NORTH = new Set(['WARP_ENTRANCE_NORTH', 'WARP_NORTH']);
+/**
+ * The tiles whose warp fires when stepped on (decomp Field_CheckTransition; HeartGold's ladders too). On any other tile the
+ * event is only a place to arrive at: the lifts and rooms of the Elite Four have no way back.
+ */
+export const BEHAVIOUR_STEP_WARP = new Set([...BEHAVIOUR_WARP_NORTH, 'WARP_PANEL', 'ESCALATOR', 'ESCALATOR_FLIP_FACE', 'LADDER_DOWN', 'LADDER_NORTH', 'LADDER_SOUTH']);
 /** Warp tiles that fire when pushed in their direction, not when stepped on (decomp Field_CheckMapTransition). */
 export const BEHAVIOUR_PUSH_WARP: Partial<Record<string, Facing>> = {
   WARP_ENTRANCE_EAST: 'right',

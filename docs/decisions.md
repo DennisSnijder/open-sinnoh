@@ -154,7 +154,14 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (checked with `estimate()` before the ROM is read); a quota error removes the partial pack.
 - **Re-import notice:** an import from an older `IMPORTER_VERSION` asks for a re-import with a calm
   notice. Saves live in their own database that no import touches, and the base pack's version is fixed,
-  so the save still loads.
+  so the save still loads. Once that old import is gone the page would be the stranger's: a save alone is enough for
+  "Welcome back" and "your save is safe" (`saved-game.ts`), and while a game is stored the page has a way back to it.
+- **A refused file is told by its content** (`rom-check.ts`): the page reads the first 512 bytes and says what the file is and
+  what to do next, before a worker starts. Only the whole file's SHA-1 decides what imports. A trimmed ROM is filled up
+  to the cartridge's size with 0xff first (a `Blob` of the file and its missing end, so no second copy in memory).
+- **One import bar** (`import-progress.ts`): the importers' stages weighed by their measured time, in five steps a player can
+  read. It gives no countdown: real imports took 25 seconds to 5 minutes. The browser asks before the page is left during one,
+  and a mark in `sessionStorage` tells the next page that it was cut off (iOS has no such question).
 - **Cosmetic packs** (`cosmetic: true`) may touch only `sprites` and `followers` and bind no scripts.
   Saves ignore them when checking the pack set, so adding or removing the HGSS add-on keeps progress.
 - **Engine text** our additions need (option labels, QoL prompts) lives in the base pack as `Lantern_*`
@@ -513,6 +520,20 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   walking without a gap. Running needs the shoes and B (Platinum never reads the header's running flag).
 - **Movement types** follow the decomp per type (look-around, wander, rotate, walk loops by route list).
   Phases are not saved; a loaded object restarts its cycle.
+- **What a step set off comes before any button** (decomp FieldInput_Process, one thing a tick): frame scripts, trainers, the
+  step's own events (`World.checkStep`), then A and the directions (`checkInput`), Y, X. X or Y on the step onto a scene's
+  tile used to open the menu first, and a SAVE there skipped the scene. For the same reason nothing is saved while a step is
+  unchecked: `canSave` waits a tick, and a player who walks without a pause is kept between two steps (`Game.moment`, which
+  the suspend point asks). A save that did skip a scene is not repaired: the scene's variable is as it was, so stepping on
+  the tile again starts it, as on the DS. Nor is a tick saved on which a frame script is about to start: off the first ride
+  down in the Distortion World, Cynthia stood where no event puts her, and that save did not load.
+- **A warp event fires by its tile's behaviour** (decomp Field_CheckTransition): stepping on one does nothing on plain
+  ground, where it is only the place to arrive at. We fired every one, so a player could walk back down out of the Elite
+  Four's lifts, and the room below then walked them through its open door into the wall for good; three tiles of Hearthome's
+  leader room led to Diamond and Pearl's unused rooms. A blocked tile that is no door still fires when pushed, which the DS
+  does not do: our own packs' ways out are such tiles, and none of the ROM's can be reached.
+- **A load puts the player at the saved height**, among the floors there once the map's features stand. Pastoria Gym's
+  water is such a floor: the player used to be put on the ground first and came back under it, stuck in its corners.
 - **Trainer sight** runs after frame scripts on idle ticks; map objects collide and see only within two
   grid units of height.
 - **Wild encounters** roll on `encounterRng`: grace period, flat gate, rate, slot; time of day replaces
@@ -593,6 +614,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   hides them (the Canalave boat, a contest's stage), and while a lift or a gym's platform carries them: there is no
   trail to follow. Follow rules per map type are written by the importer so mods can patch a zone. A stopped follower
   holds its stand frame by default (Options: Still or Walk in place). Large followers use HGSS's facing offset.
+- **Two directions held:** the one pressed last wins while it is held, then the other again (`world/src/movement.ts`
+  `HeldDirs`). The DS looks at which axis is new since the last step began, which comes to the same but for opposite keys,
+  which its d-pad cannot send. The order is not saved: it is input, read again from the first tick after a load.
 - **Nurse turn-away** after healing is a labelled departure: mashing A at fast-forward would otherwise
   re-talk and heal again.
 - **Galactic HQ haze** is drawn at 40 % of its density for readability, a named non-DS constant.
@@ -670,7 +694,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Sprite frames follow the DS frame counter** (one update per tick, two on a step's last tick).
 - **Zoom widens the view, not the camera:** the DS framing and target stay; the projection widens to the
   view. The minimum zoom keeps the view within 3.5 × 2.5 DS screens, because further out the view passes
-  the DS far plane and objects beyond 32 tiles would pop in. Chunk loading follows the view's corners.
+  the DS far plane and objects beyond 32 tiles would pop in. Chunk loading follows the view's corners. The closest
+  shows the whole DS view, but an upright phone, where that is a small field, has one step more, which cuts its sides.
+  Options lists the steps by size, with AUTO at its own place among them.
 - **One-tick pattern frames** (TV screens) are blended with the previous frame: a hard 15 Hz flicker on a
   modern display is not what the DS's LCD showed. Ties between translucent and coplanar opaque polygons
   go to the translucent one.
@@ -807,7 +833,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   DS blends them: a see-through part over nothing keeps its own colour and alpha over the backdrop, instead of the black
   the buffer was cleared to.
 - **Reduce flashing** caps white overlays at 25 % and eases them; black fades are untouched. It follows
-  `prefers-reduced-motion` until chosen.
+  reduced motion until chosen.
+- **Reduce motion** (Options › Device: SYSTEM, ON) asks for what the system's setting does where the system has none or
+  the player wants it only here. There is no OFF: a system that asks for less motion is always heard. Code asks
+  `reducedMotion()` (render `motion.ts`), the style sheets `:root[data-motion="reduce"]` beside the media query; never
+  `matchMedia` alone.
 
 ## Audio
 
@@ -820,6 +850,19 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the app). The same commands come at the same ticks on every run.
 - **One BGM at a time,** as the DS: cutscene BGM stops every sequence first. Battle and trainer-encounter
   music come from the decomp's tables; day and night music follow the game clock.
+- **A screen with its own song asks for its sound scene, not for a song.** The map's song and the others sit on two
+  music players, so a bare `playBgm` for the second leaves the first on. Evolutions from the Bag, eggs, trades, Poffins,
+  contests, the Hall of Fame and the credits ask for a cutscene scene (everything stops, `playCutsceneBgm`), the
+  Frontier's Brain for the battle scene. The game brings the field's music back in one place, as an app closes (the DS:
+  FieldMap_Init), so no way out of a screen can forget it: nothing when the field scene is still on, the paused song faded
+  back in after a battle, else the song from the top. A lost battle's music
+  goes on into the blackout and fades there, unless its script goes on (`return_to_field`, or its end).
+- **Where the DS starts a song directly, ours takes the place of the one that sounds** (`replaceBgm`: scripts' `play_music`,
+  the victory music, SEQ_SHINKA). Platinum's own scripts silence the map first, so nothing changes for them; a mod's song
+  may use either player, and would play over the map's. Every replay stops where two songs sound at once
+  (`SoundSystem.songs`; one that is paused or fades out for the next does not count).
+- **The title's and the ending's reverb belongs to their song** and ends with it, whatever ends it. The Pokédex cry page
+  sets the same effect itself.
 - **Fast-forward keeps pitch:** the sequencer and fades run N times per sound frame; channels stay in real
   time.
 - **The message box's confirm sound comes from the text printer,** as the DS's TextPrinter_Continue: SE_CONFIRM
@@ -927,6 +970,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   answer once per card shown.
 - **Layout:** a framed window over the dimmed field on big landscape views, full screen on phones; scene
   and card composed at the largest whole-pixel scale.
+- **A battle in its window fades to what comes next** (`Game.afterBattle`): it dissolves only into the field. Before an
+  evolution the window alone goes black, and the scene opens in that window; before a blackout the whole view does. On the
+  DS the screen stays black there.
 - **Past the DS's screen a battle's pictures go on by a few rules** (`battle/wide.ts`), not one per move; the DS-sized middle
   and the window stay as on the DS. Rows go on to and fro (the sky above, the ground beside and under the textbox), columns
   repeat or go on mirrored, rays go on in the colour each has at the picture's edge, a veil (sand, haze) repeats on every
@@ -960,8 +1006,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Entrances and party rows are headless steppers** (`PokemonAnimPlayer`, `PartyGauge` in packages/battle): a tick each a
   game frame, a plain view out. The player takes a record's `PokemonSpriteAnim` and nothing of the battle, so any screen
   that shows a Pokémon can run it. The importer writes the frame tables' loops out, so a player only walks rows.
-- **A battle waits for an entrance to end**, then shows the healthbox; the DS slides the box in after a fixed time, which is
-  almost always later. Party rows and entrances show with the battle scene option off too, as on the DS.
+- **A battle keeps the DS's time.** Every line stays as long as its script says (WaitButtonABTime: 30 ticks for most, 15, 60 or
+  none for the rest, which each have a named constant and a test), and a healthbox slides in beside the script after its fixed
+  WaitTime while the Pokémon moves; the next line waits for both. "What will X do?" and its card come at once, whatever the text
+  speed, the cursor on that battler's last button until another Pokémon comes in. Party rows and entrances show with the battle
+  scene option off too, as on the DS; a hit then follows "X used Y!" at once.
 - **A battle opens in the terrain's flash** (`controller/terrain-flash.ts`, decomp SysTask_SetupUI): 28 frames of the place's one
   colour, with the terrain's particles, before either side slides in. "Reduce flashing" caps the whole of it, the plain colour too, or
   it would jump. The message window is black until frame 50, as on the DS. On an upright phone the particles are spread over
@@ -1052,6 +1101,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 
 ## Menus and UI
 
+- **Menu screens change through black, and nothing waits for it** (`ui/screen-change.ts`). The model and the input
+  change at once; the screen before stays as an inert picture until the black is whole. 3 ticks each way where the DS
+  has 6, for players who press through menus. A change during a fade goes on from what is on screen, so nothing piles up. Windows over the field come and go in 4 steps with their dimming.
+  Reduced motion swaps the screens in one frame.
 - **Who owns the screen picks its style.** Whatever the game draws (message boxes, YES/NO, the start menu,
   battle, bag, party, summary, PC, Pokédex, naming, the intro) stays DS-faithful with the ROM's art, font
   and frames. OpenSinnoh's own screens use the OpenSinnoh UI design system, even when opened mid-game.
@@ -1064,6 +1117,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   than holding A. The app draws the finished page once and uncovers it in place (`ui/letters.ts`): nothing wraps anew,
   focus and a finger's target stay, and a screen reader hears the message once. A purchase changes hands as the clerk's
   thanks end, as on the DS, so a replay reads the money after that press.
+- **One input a tick changes a screen.** Two buttons can fall in one tick (33 ms: two fingers, A and B mashed), or a tap and
+  a button. They are taken in turn, and the first one that changes what is shown ends the tick (menus `takeOne`; the same
+  in the battle's prompts, Options and the title): the next one was aimed at what is gone. It used to go to whatever came
+  up, so A and B on SAVE answered a question that was still printing and stopped the game. The DS reads all of a frame's
+  keys too, but each of its screens looks at one of them. Two directions still go together (the Modern party sends the two
+  that reach its next row), and a key on a focused Options row comes with the tap that puts the cursor there. A free cursor (mining, dress-up, a trap's screen) still moves and
+  acts in one tick.
 - **The player may pick.** MENUS (Options › Device, a setup question on a new device, `lantern-nds:menu-style`, Original
   by default) swaps a recreated screen for a second drawing of the same app view in the design system, for the party,
   bag, summary, PC and Pokédex. Same model, taps and sounds, no new state; not in the save, and replays keep the original
@@ -1169,6 +1229,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   messages are read once per finished page into a polite live region.
 - **Input:** physical key codes (arrows/WASD, Z/J/Space = A, X/K = B, …); gamepads follow their print (below).
   Options › Controls rebinds keys and pad buttons; replays use logical buttons only.
+- **One press is one step, whatever sends it.** Pads are read every display frame, so a press between two ticks counts; the
+  system's key repeat never does (menus have the DS's own, `core/src/repeat.ts`: 8 ticks, then every 4, the bag's 3). Space
+  and Enter are A on what the app keeps focused under the game's cursor, as the key goes down, and the browser's own
+  activation where the player moved the focus. While a direction is held in a menu or a script's list the game runs at
+  normal speed: the repeat counts ticks, and at 8x a tap was several rows. The field's extra tiles are what fast-forward means.
+- **Escape is the browser's only on the bare field** (it leaves full screen there); wherever B answers it is B,
+  the title's OPTIONS too.
 - **A controller reaches everything but, sometimes, the file dialog.** The DOM screens with no game behind them (the
   ROM page, the crash screen) run on `pad-nav.ts`: focus by position, clicks, and they own the pad while they show. A
   browser opens a file dialog only with user activation, which HTML gives to keys, clicks and taps; Chromium also
@@ -1197,6 +1264,14 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (Start, which the title takes, does nothing there), the arrow keys when they stand still in the field, then the menu's
   key. Each is a sentence as a toast, off the DS's art, gone once used, and only in a game's first ten minutes. Touch
   shows its controls and a pad its buttons, so neither gets one. Not the DS's CONTROL INFO, which names DS buttons.
+  The naming screen says in the same way that the keyboard types, once, while no letter is in it.
+- **Any key goes on at PRESS START** (`title/any-key.ts`), as a new player tries; not Tab, the F keys, media keys or a
+  shortcut, which are the browser's.
+- **The update toast can be put away** until the page opens again (Options › Data keeps the action). It stands beside the
+  main menu's windows, or waits while they are open where there is no room, as it does under OPTIONS and the intro. Over a
+  phone's title it is at the top, off PRESS START and the touch controls.
+- **A save file is checked before the question** whether it may take the game's place, so nobody weighs a loss for a file
+  that cannot be used; why it cannot is said in the app's words, never the parser's (`save-errors.ts`).
 - **Tablets get larger controls,** up to 1.4 times, where that costs the game nothing: upright Select and Start stand
   between the d-pad and the diamond instead of under them, so the strip grows by 21 px only; on its side the controls
   grow until the menus between them would be drawn at a smaller scale (1.2 on an 1180 px iPad, hardly at all on an iPad
@@ -1214,8 +1289,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   as on the DS; they move across only on a row with no value to change.
   On a phone every row is one line with all its values, and the help is only in the box under the list: Device went from
   seven screens of rows to two and a half, and a change is still one tap. Pages per group would add a level and a tap to
-  every change, and a row that opens under the finger moves the rows below it. The key bindings stay listed on a touch
-  screen (a gamepad can come later), but the touch controls' own rows come first in Device there.
+  every change, and a row that opens under the finger moves the rows below it. The touch controls' own rows come first in
+  Device there, and one row stands for the key and gamepad bindings until a key or a pad is used or the player opens it.
+  The screen comes back to the page and the row it was left on for as long as the page is loaded. At the title the rows
+  kept in the save show that save's values, and none without a save. A row that has no effect on this device is not
+  listed (Render scale, Haptics); one that would work with a HeartGold ROM is, muted, with where to add it. Restoring
+  the default controls asks first, when something differs from them.
 - **First run** on the ROM page: one window with a place for each game. Platinum's has the window's one primary; Johto's
   (HeartGold) stands under it, optional and quieter, and stays there through the import, so a visitor sees it before,
   while and after adding Platinum. The setup runs meanwhile in two stages: error reports (a question with no default,
@@ -1396,9 +1475,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   owns from its Init to its Free command, and their saved parts are `FrontierState.factory` and `.hall`. Their draws
   are the game's RNG (the decomp's LCRNG_Next), not a facility LCG. Their tables (pools, ranges, BP, the Hall's 477
   opponents and their types, ranks, milestones) are read from overlay 104 and arm9, checked against pl_btdpm,
-  pl_bsdpm and pl_btdtr. Link-only commands (the multi challenges) are left unimplemented; no single-player path
-  reaches them. The rental app and the type board are DS scenes from the ROM's art; the facilities' particle
-  effects are logged stand-ins.
+  pl_bsdpm and pl_btdtr. A multi challenge can be asked for alone: the attendants (these two's, the Castle's and
+  the Arcade's) take the party, and joining or leading a group answers cancel, so EXIT ends it. The link-only commands
+  after that are left unimplemented; no single-player path reaches them. The rental app and the type board are DS
+  scenes from the ROM's art; the facilities' particle effects are logged stand-ins.
 - **Battle Castle and Battle Arcade** follow the same pattern (`FrontierState.castle`, `.arcade`; tables from
   overlays 104, 107 and 108). The Castle's CP spends and rank-ups happen inside its app, as on the DS; a resumed
   challenge rebuilds the opponents from their trainer's IVs (the DS reads an uninitialised list there). The Arcade's
@@ -1526,6 +1606,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 
 - **Original mods only** ship in the app build (`packs/platinum-demo`, `packs/fogbound-valley`, `packs/aurora-isle`: JSON Patches, new
   records and their own original assets, no ROM content). Dev-served mods replace bundled ones with the same id.
+  `platinum-demo` is for development and tests: a production build lists it only where a player had it on.
 - **Mods patch records and override script labels;** load order base, add-ons, mods. Follow rules, starter
   slots and zone data are records so a mod can change them.
 - **A mod's battle records borrow, they do not program.** A move does as the game's move with its `effect` that is most like
@@ -2037,8 +2118,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   first, the colour and the particles never. It is a trial: if the median does not fall by 15 % the next stage follows,
   and if none is left the trial's stages are taken back, silently and unstored (a browser capped at 30 fps in low power mode, a busy main thread), and the session stops watching. If it
   helps it is stored and a toast says so. It lives in its own key, so the stored style stays the player's and Options
-  keeps showing it, with a line that says it is eased; picking a style by hand stores `off`: the full look, not watched
-  again. The DS look's one stage is the field at half the resolution
+  keeps showing it, with a line that says it is eased. Each style has its own answer; picking an eased style by hand, also the
+  one chosen now, stores `off` for it: its full look, not watched again. The DS look's one stage is the field at half the resolution
   (whole buffer px per DS px; RENDER SCALE on FULL refuses it) and starts at 36 ms, so a browser capped at 30 fps is left alone.
 - **Measured, `pnpm perf --lab`** (M1 Max at about 100 Hz, medians of three runs, Jubilife with its people and a wild
   battle on Route 201; base → after). Calls per display frame, DS look: standing 105 → 64 GL, the start menu 105 → 26, a
@@ -2054,17 +2135,19 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 
 - **Error reports say whether mods are on, and which of OpenSinnoh's own.** Any other mod is the player's: its name, id
   and the ids and files of it become `[mod]` (scrub.ts), in the copied text too.
-- **Error reports are opt-in** (asked at setup; nothing is sent before the answer). Sentry loads as a
+- **Error reports are opt-in** (asked at setup; no report before the answer). The answer covers the reports and the speed
+  summary only, not the anonymous counts below, and every text that names one says so (`docs/privacy.md` lists what each sends). Sentry loads as a
   lazy chunk only when allowed and only in builds with a DSN; no default integrations, tracing, replay
   or PII. A scrubber replaces names, quoted text, file names and local paths, and keeps only allowed URL
-  parameters. A crash screen shows the scrubbed report text to copy.
+  parameters. A crash screen shows the scrubbed report text to copy, with Discord and
+  GitHub to paste it on (`links.ts`; Options › Privacy has them too).
 - **Performance summary:** once per session, after 2 minutes of play, anonymous, no game state, only when
   error reports are on. The graphics chip goes as its maker, not its model, and the window's size to 100 px: together with
   the frame interval they tell a slow GPU from a slow script, and point at nobody.
 - **Anonymous analytics:** PostHog EU in cookieless mode, one `fetch` per event (no SDK), nothing stored
   in the browser, no IP kept, daily-rotating server hash. A fixed property list (site, version, device,
   viewport bucket, event fields); unknown properties are dropped. Do Not Track and GPC are honoured; sent
-  only from production deployments. The landing FAQ, the setup and Options › Privacy say so.
+  only from production deployments, whatever the answer about error reports. The landing FAQ, the setup and Options › Privacy say so.
 - **The app holds no host name;** the manifest, worker and DSN are origin-relative or come from the build.
 
 ## Deployment

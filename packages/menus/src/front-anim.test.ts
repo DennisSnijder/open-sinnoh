@@ -27,15 +27,16 @@ function open(request: AppRequest, reg = registries) {
   const state = newState();
   state.party = [mon('SPECIES_MOSSLET', 10), mon('SPECIES_DRIPLING', 10)];
   const cries: { tick: number; species: Id }[] = [];
+  const music: string[] = [];
   let tick = 0;
-  const sound = { playCry: (species: Id) => void cries.push({ tick, species }), cryPlaying: () => false, waitFanfare: () => false, playSe: () => {}, playBgm: () => {}, playFanfare: () => {}, stopBgm: () => {} } as unknown as NonNullable<AppHost['sound']>;
+  const sound = { playCry: (species: Id) => void cries.push({ tick, species }), cryPlaying: () => false, waitFanfare: () => false, playSe: () => {}, replaceBgm: (s: Id) => void music.push(s), playCutsceneBgm: (s: Id | null) => void music.push(`alone ${s}`), playEffectiveForZone: (zone: Id) => void music.push(`field ${zone}`), playFanfare: () => {}, stopBgm: () => void music.push('stop') } as unknown as NonNullable<AppHost['sound']>;
   const host: AppHost = { sound, options: () => ({ ...DEFAULT_DEVICE_OPTIONS }), setOption: () => {}, save: () => {}, fieldMoveCheck: () => null, useFieldMove: () => {}, fieldItemCheck: () => null, useFieldItem: () => {}, clock: () => DEFAULT_CLOCK };
   const app = createApp(request, { registries: reg, state, host, log: { stub: () => {} } });
   const step = (frame: Partial<Parameters<AppModel['step']>[0]> = {}) => {
     tick++;
     return app.step({ ...idle, ...frame });
   };
-  return { app, state, step, cries, tick: () => tick };
+  return { app, state, step, cries, music, tick: () => tick };
 }
 /** The ticks `entrance` showed in the next `n`, and where it was. */
 function moves(g: ReturnType<typeof open>, n: number, entrance: () => PokemonEntranceView | undefined) {
@@ -88,6 +89,22 @@ describe('the scenes that move a Pokémon', () => {
     }
     g.step();
     expect(g.state.party[0]!.species).toBe(f('SPECIES_DRIPLING'));
+  });
+
+  it("the scenes' music: alone from the bag, with the field's back as it ends; over the paused field's after a battle; an egg's alone", () => {
+    const play = (request: AppRequest, keys: Button[] = []) => {
+      const g = open(request);
+      for (let i = 0; i < 3000; i++) if (g.step({ pressed: i % 20 ? [] : keys })) return g.music;
+      throw new Error(`${request.app} never ended`);
+    };
+    const evolution = (source: 'item' | 'level' | 'battle') => play({ app: 'evolution', slot: 0, target: f('SPECIES_DRIPLING'), method: 'LEVEL', source }, ['a']);
+    const zone = newState().player.zone;
+    // The fixture has no evolution song: only the scenes' own calls show.
+    expect(evolution('item')).toEqual(['alone null', `field ${zone}`]);
+    expect(evolution('level')).toEqual(['alone null', `field ${zone}`]);
+    expect(evolution('battle')).toEqual([]);
+    // The game brings the field's back as these close (game.ts).
+    expect(play({ app: 'hatch', slot: 0 }, ['b'])).toEqual(['alone null']);
   });
 
   it('hatching: the cry at once, YES and NO only when it is still', () => {

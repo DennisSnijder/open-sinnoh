@@ -77,7 +77,7 @@ async function followerStyle(value: number): Promise<void> {
   await page.evaluate(() => window.openSinnohGame!.advance(2));
   // Wait for the window's opening animation before pressing a tab.
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
-  await page.locator('[data-screen="options"] [data-section="device"]').click();
+  await page.locator('[data-screen="options"] [data-section="game"]').click();
   await page.evaluate(() => window.openSinnohGame!.advance(2));
   const row = page.locator('[data-setting="followerStyle"]');
   // The labels in the game's language (the label in its casing: compared without case).

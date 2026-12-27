@@ -130,6 +130,8 @@ test('asked for on the way, it waits for the step to end; Options opens it too, 
   await row.getByRole('button').click();
   await expect(photo(page)).toBeVisible();
   await expect(options).toBeHidden();
+  // Nor the arrow at its row, which shows itself.
+  expect(await row.locator('.cur').evaluate((e) => getComputedStyle(e).visibility)).toBe('hidden');
   await button(page, 'Back').click();
   await expect(options).toBeVisible();
   await expect(options.locator('[data-setting="photo"]')).toHaveClass(/is-cursor/);

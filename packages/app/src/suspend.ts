@@ -4,8 +4,8 @@
  * about once a minute while it is played (a killed tab says nothing). The next CONTINUE loads it when it is newer than
  * the save (more play ticks; a new game's beside an older adventure's save: the one written last), and it stays in its
  * slot until this run writes its own: a phone can kill the tab while the place loads. It is the game's state at the
- * hide when the field can be saved then (idle, no menu, no battle), else the last idle moment, which is checked every
- * IDLE_EVERY ticks. Changeable in Options (DATA): `lantern-nds:suspend`, on by default. Never in replays.
+ * hide when the field can be saved then (idle, no menu, no battle), else the last idle moment (`Game.moment`: between two
+ * steps for a player who never stops), which is asked for every IDLE_EVERY ticks. Changeable in Options (DATA): `lantern-nds:suspend`, on by default. Never in replays.
  *
  * A crash keeps the place too, but a place that crashes again must not come between the player and the save. So a crash
  * never replaces a point this run already wrote (it is up to a minute old, a moment the game got past), and when the
@@ -15,15 +15,13 @@
 import type { SaveEnvelope } from '@opensinnoh/contracts';
 import { NewerSaveError, PackMismatchError, saveFromJson, type Game } from '@opensinnoh/game';
 import { readStored, store } from './device-store.ts';
+import { LEFT_KEY } from './saved-game.ts';
 
-export const SUSPEND_SLOT = 'suspend';
 const KEY = 'lantern-nds:suspend'; // pre-rename name, kept: players' stored data uses it
 /** How often (ticks) the last idle moment is kept: about every three seconds. */
 const IDLE_EVERY = 90;
 /** Ticks between two points written while playing, and how long a game must run after a crash to count as sound: a minute. */
 const MINUTE = 1800;
-/** With the slot after it: the point of a page that went away while it showed (`leave`), until the next start. */
-const LEFT_KEY = 'opensinnoh:suspend-left:';
 /** Set by a crash, cleared once the game has run for a MINUTE. */
 const CRASHED_KEY = 'lantern-nds:suspend-crashed';
 /** Set while the point loads: still there at the next start, the tab was gone before the game's first idle moment. */
@@ -60,7 +58,7 @@ export interface SuspendDeps {
   game: () => Game;
   store: SuspendStore;
   on(): boolean;
-  /** This game's suspend slot (`SUSPEND_SLOT`, scoped to the game: game-scope.ts). */
+  /** This game's suspend slot (saved-game.ts `SUSPEND_SLOT`, scoped to the game: game-scope.ts). */
   slot: string;
   /** Throws when a point would not load (`checkSave`): it is not written, nor picked. */
   check(point: unknown): void;
@@ -105,10 +103,11 @@ export function createSuspend(deps: SuspendDeps) {
     /** Once a field tick, after it: keeps the last idle moment fresh. Resolves once a due point is written (most ticks: null). */
     tick(): Promise<void> | null {
       played++;
-      if (++since < IDLE_EVERY || !deps.game().canSave()) return null;
+      const point = ++since < IDLE_EVERY ? null : deps.game().moment();
+      if (!point) return null;
       since = 0;
       doneLoading();
-      idle = deps.game().save();
+      idle = point;
       if (played - wroteAt < MINUTE) return null;
       wroteAt = played;
       mark(CRASHED_KEY, false);

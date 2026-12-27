@@ -7,14 +7,17 @@
  * Under them, while the game imports, the first-run setup (first-run.ts), and Start playing at the foot, enabled once
  * what was added is imported. It never starts on its own. Files may come in either order, and a file given to the wrong
  * place goes to the right one (main.ts `takeFile`).
- * A re-import (the engine was updated, or the stored data is incomplete) shows a calm info banner above the window. With
+ * A re-import (the engine was updated, or the stored data is incomplete) shows a calm info banner above the window, and a
+ * player with a save (`returning`) gets the page without its pitch. While a game is stored, Back to the game leaves it. With
  * more than one game imported (the HeartGold preview) the window asks which to play instead.
  * main.ts runs the imports; this module builds the DOM (into `#rom`) and updates it. Ids are the page's test hooks.
  */
 import { banner, button, filePicker, h, icon, progress, snapPixels, titleTab, wordmark as brandWordmark } from '@opensinnoh/ui';
 import { openFileDialog } from './file-dialog.ts';
-import { canInstall, onInstallChange, promptInstall } from './platform.ts';
+import { canInstall, dismissIosHint, iosHintDue, MIN_FREE_BYTES, onInstallChange, promptInstall } from './platform.ts';
+import type { Refusal } from './rom-check.ts';
 import { S } from './strings/index.ts';
+import { readReports, reportsAnswered } from './telemetry/settings.ts';
 import './rom-screen.css';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -29,16 +32,19 @@ export interface RomScreenDeps {
   onStart(): void;
   /** Turn on Johto (HeartGold is added, Johto is off). */
   onJohto(): void;
+  /** Back to the stored game. */
+  onBack(): void;
   /** Play the demo; null in a build without it. */
   onDemo: (() => void) | null;
 }
 
 let deps: RomScreenDeps;
 
-/** Builds the screen into `#rom`. */
-export function buildRomScreen(d: RomScreenDeps): void {
+/** Builds the screen into `#rom`. `returning`: the player has a save here. */
+export function buildRomScreen(d: RomScreenDeps, returning: boolean): void {
   const root = $('rom');
   deps = d;
+  root.classList.toggle('returning', returning);
 
   // The brand, as on the landing page's hero.
   const kick = h('p', 'rom-kick', h('span', 'os-bdg', S.rom.beta), S.rom.kicker);
@@ -57,14 +63,32 @@ export function buildRomScreen(d: RomScreenDeps): void {
   const note = h('div', 'rom-note');
   note.id = 'picker-note';
   note.hidden = true;
+  // Before the choice: the app on the Home Screen has storage of its own. Not for a player whose save is in this browser.
+  const hint = h('div', '');
+  hint.id = 'ios-hint';
+  hint.hidden = returning || !iosHintDue();
+  hint.append(
+    banner(S.page.iosHint, S.page.iosHintText, {
+      tone: 'info',
+      onDismiss() {
+        hint.hidden = true;
+        dismissIosHint();
+      },
+    }),
+  );
   const padNote = h('p', 'rom-need', S.rom.padNote);
   padNote.id = 'picker-pad-note';
   padNote.hidden = true;
-  const picker = h('section', 'rom-step', h('div', 'rom-body', error, note, drop, h('div', 'rom-needs', need, h('p', 'rom-private', icon('shield'), S.rom.private)), padNote));
+  const picker = h('section', 'rom-step', h('div', 'rom-body', error, note, hint, drop, h('div', 'rom-needs', need, h('p', 'rom-private', icon('shield'), S.rom.private)), padNote));
   picker.id = 'picker';
   picker.setAttribute('aria-label', S.rom.pickerLabel);
   picker.hidden = true;
-  picker.append(h('div', 'johto-place'));
+  const back = button(S.rom.backToGame, { icon: 'back', onClick: () => deps.onBack() });
+  back.id = 'back-to-game';
+  const backRow = h('div', 'rom-demo', h('p', 'rom-need', S.rom.backToGameWhy), back);
+  backRow.id = 'back-row';
+  backRow.hidden = true;
+  picker.append(backRow, h('div', 'johto-place'));
   // No ROM at hand: the demo.
   const { onDemo } = deps;
   if (onDemo) {
@@ -77,12 +101,12 @@ export function buildRomScreen(d: RomScreenDeps): void {
   }
 
   // The session: the game's import in its place, Johto's, the setup, Start playing.
-  const stage = h('p', 'rom-stage', S.rom.readingFile);
+  const stage = h('p', 'rom-stage', S.rom.steps.check);
   stage.id = 'import-stage';
   stage.setAttribute('role', 'status');
-  const bar = progress(S.rom.platinum, null);
+  const bar = progress(S.rom.platinum, 0);
   bar.id = 'import-progress';
-  const baseJob = h('div', 'rom-job', icon('file', 32), h('div', 'rom-jobline', bar, stage));
+  const baseJob = h('div', 'rom-job', icon('file', 32), h('div', 'rom-jobline', bar, stage, h('p', 'rom-keep', S.rom.keepOpen)));
   baseJob.id = 'base-job';
   const wizard = h('div', 'rom-wizard');
   wizard.id = 'wizard-slot';
@@ -107,8 +131,6 @@ export function buildRomScreen(d: RomScreenDeps): void {
   const notice = h('div', 'rom-notice');
   notice.id = 'rom-notice';
   notice.hidden = true;
-  const storage = h('p', '');
-  storage.id = 'picker-storage';
   // Where the browser offers it (Chromium, Android): the installed app shares the imported game with the browser, so it
   // can wait until after the ROMs. It stands with the page's small print, out of the window's way.
   const installNote = h('p', 'rom-status');
@@ -127,7 +149,7 @@ export function buildRomScreen(d: RomScreenDeps): void {
       'rom-panel',
       brand,
       h('div', 'rom-main', notice, h('div', 'os-win rom-win', tab('picker'), picker, importing, choose)),
-      h('footer', 'rom-foot', installRow, h('p', '', S.rom.legal), h('p', '', S.rom.reportsOff), storage),
+      h('footer', 'rom-foot', installRow, h('p', '', S.rom.legal), h('p', '', readReports() ? S.rom.reportsOn : reportsAnswered() ? S.rom.reportsNo : S.rom.reportsOff), h('p', '', S.rom.space(MIN_FREE_BYTES / 1048576))),
     ),
   );
   picker.querySelector('.johto-place')!.append(buildJohto());
@@ -186,16 +208,26 @@ export function showRomNotice(title: string, text: string, action?: HTMLElement)
   $('drop').querySelector('.fl')!.textContent = S.rom.chooseAgain;
 }
 
-/** What an error says of its file: the SHA-1, where it was read. */
-const hash = (sha1: string | undefined): (Node | string)[] => (sha1 ? [S.rom.sha1, h('code', '', sha1), '.'] : []);
+/** What went wrong with an import. Without a `heading` it is the file. */
+export interface RomError extends Refusal {
+  heading?: string;
+}
 
-/** An error on top of the game's picker, whose button is the way on: a file's (with its SHA-1) unless `heading` names another failure; `action`: another way on, in the notice. */
-export function showRomError(message: string, sha1?: string, heading?: string, action?: HTMLElement): void {
+/** What only a bug report needs (the file's SHA-1), folded away. */
+const folded = (details: string | undefined): Node[] => (details ? [h('details', 'rom-details', h('summary', '', S.rom.details), h('code', '', details))] : []);
+
+/** An error on top of the game's picker, whose button is the way on; `action`: another way on, in the notice. */
+export function showRomError(e: RomError, action?: HTMLElement): void {
   const box = $('picker-error');
-  box.replaceChildren(banner(heading ?? S.rom.fileUnusable, [message, ...hash(sha1), ...(heading ? [] : [S.rom.tryAgain])], action ? { action } : {}));
+  box.replaceChildren(banner(e.heading ?? S.rom.fileUnusable, [e.message, ...folded(e.details)], action ? { action } : {}));
   box.hidden = false;
   $('picker-note').hidden = true;
   $('rom-input').focus();
+}
+
+/** Shows Back to the game while a game is stored that the page can leave for. */
+export function setBackToGame(on: boolean): void {
+  $('back-row').hidden = !on;
 }
 
 export function clearRomError(): void {
@@ -233,11 +265,11 @@ export function mountWizard(el: HTMLElement): void {
   $('wizard-slot').replaceChildren(el);
 }
 
-/** The game's import: its stage and progress (0 to 1, or null while its length is unknown). */
-export function setImportProgress(stage: string, value: number | null): void {
+/** The game's import: its step in words, and how far the whole of it is (0 to 1). */
+export function setImportProgress(stage: string, value: number): void {
   $('base-job').classList.remove('done');
   $('import-stage').textContent = stage;
-  const bar = progress(S.rom.platinum, value === null ? null : value * 100);
+  const bar = progress(S.rom.platinum, value * 100);
   bar.id = 'import-progress';
   $('import-progress').replaceWith(bar);
 }
@@ -255,10 +287,10 @@ export function setImportDone(game: 'platinum' | 'heartgold'): void {
  * Johto's place:
  * - `offer`: what adding HeartGold gives, and its picker; `again` after an update that needs the ROM once more; `error`
  *   why the last file could not be used (the game itself is unaffected), `note` a calm line (the file went elsewhere);
- * - `job`: HeartGold waits for the other import, or imports (`value` 0 to 1, null while its length is unknown);
+ * - `job`: HeartGold waits for the other import, or imports (`value` 0 to 1);
  * - `added`: HeartGold is stored, and whether Johto is on (off: the offer to turn it on).
  */
-export type JohtoState = { is: 'offer'; again?: boolean; error?: { message: string; sha1?: string }; note?: string } | { is: 'job'; stage: string; value: number | null } | { is: 'added'; on: boolean };
+export type JohtoState = { is: 'offer'; again?: boolean; error?: RomError; note?: string } | { is: 'job'; stage: string; value: number } | { is: 'added'; on: boolean };
 
 /** Johto's place, once: the parts every state shows some of (`setJohto`). The file input stays, so a pick lands whatever is drawn. */
 function buildJohto(): HTMLElement {
@@ -281,7 +313,7 @@ function buildJohto(): HTMLElement {
   const stage = h('p', 'rom-stage');
   stage.id = 'addon-stage';
   stage.setAttribute('role', 'status');
-  const bar = progress(S.rom.heartgold, null);
+  const bar = progress(S.rom.heartgold, 0);
   bar.id = 'addon-progress';
   const job = h('div', 'rom-jobline', bar, stage);
   job.id = 'addon-job';
@@ -305,10 +337,10 @@ function drawJohto(slot: HTMLElement, s: JohtoState): void {
     if (s.again) part('johto-text').textContent = S.johto.again;
     const error = part('addon-error');
     error.hidden = !s.error;
-    error.replaceChildren(...(s.error ? [banner(S.rom.addonUnusable, [s.error.message, ...hash(s.error.sha1), S.rom.addLater])] : []));
+    error.replaceChildren(...(s.error ? [banner(s.error.heading ?? S.rom.addonUnusable, [s.error.message, S.rom.addLater, ...folded(s.error.details)])] : []));
     part('johto-note').textContent = s.note ?? '';
   } else if (s.is === 'job') {
-    const bar = progress(S.rom.heartgold, s.value === null ? null : s.value * 100);
+    const bar = progress(S.rom.heartgold, s.value * 100);
     bar.id = 'addon-progress';
     part('addon-progress').replaceWith(bar);
     part('addon-stage').textContent = s.stage;

@@ -170,20 +170,22 @@ test('the keyboard changes a value on every page; the device settings survive a 
   await key('ArrowRight');
   expect((await opts()).textSpeed).toBe(2);
   await expect(chosen('textSpeed')).not.toHaveText(before);
-  // DEVICE: ZOOM Auto → the first whole scale, RENDER SCALE Auto → Full, VOLUME 80 → 90, MUTE off → on, FAST-FORWARD 2x → 3x, TRADE EVOS on → off.
+  // TRADE EVOS on → off. DEVICE: ZOOM Auto → the next whole scale, VOLUME 80 → 90, MUTE off → on, FAST-FORWARD 2x → 3x.
+  // The rows between depend on what this device offers (followers, the HGSS look, QoL rows): walk by the page.
+  const walk = async (from: string, to: string) => {
+    const rows = await board().locator('[data-setting]').evaluateAll((els) => els.map((e) => e.getAttribute('data-setting')));
+    for (let i = rows.indexOf(from); i < rows.indexOf(to); i++) await key('ArrowDown');
+  };
+  await walk('textSpeed', 'tradeEvolution');
+  await key('ArrowRight');
+  expect((await opts()).tradeEvolution).toBe(1);
   await key('KeyE');
   await key('ArrowRight');
   const zoom = await page.evaluate(() => localStorage.getItem('lantern-nds:zoom'));
   expect(zoom).toMatch(/^\d+$/);
-  await key('ArrowDown');
-  await key('ArrowRight');
-  expect(await page.evaluate(() => localStorage.getItem('lantern-nds:render-scale'))).toBe('full');
-  // The rows between depend on what this device offers (followers, the HGSS look, QoL rows): walk by the page.
-  const rows = await board().locator('[data-setting]').evaluateAll((els) => els.map((e) => e.getAttribute('data-setting')));
-  const walk = async (from: string, to: string) => {
-    for (let i = rows.indexOf(from); i < rows.indexOf(to); i++) await key('ArrowDown');
-  };
-  await walk('renderScale', 'volume');
+  // A mouse's screen draws at its own ratio already: no Render scale row.
+  await expect(setting('renderScale')).toHaveCount(0);
+  await walk('zoom', 'volume');
   await key('ArrowRight');
   await expect(chosen('volume')).toHaveAttribute('aria-valuenow', '90');
   await key('ArrowDown');
@@ -192,9 +194,6 @@ test('the keyboard changes a value on every page; the device settings survive a 
   await walk('mute', 'speed');
   await key('ArrowRight');
   expect(await page.evaluate(() => localStorage.getItem('lantern-nds:speed'))).toBe('3');
-  await walk('speed', 'tradeEvolution');
-  await key('ArrowRight');
-  expect((await opts()).tradeEvolution).toBe(1);
   await shot('keys-device');
   // DATA has no value to change here (its rows are actions); PRIVACY: ERROR REPORTS off (not answered in a setup yet: nothing is sent) → on.
   await key('KeyE');
@@ -211,13 +210,12 @@ test('the keyboard changes a value on every page; the device settings survive a 
   await boot();
   await openOptions();
   await expect(chosen('textSpeed')).not.toHaveText(before);
+  await expect(setting('tradeEvolution').getByRole('switch')).toHaveAttribute('aria-checked', 'false');
   await key('KeyE');
   await expect(chosen('zoom')).toHaveText(`${zoom}x`);
-  await expect(chosen('renderScale')).toHaveText(strings(SUPPORTED_ROMS[romSha1()]!.language).options.full);
   await expect(chosen('speed')).toHaveText('3x');
   await expect(chosen('volume')).toHaveAttribute('aria-valuenow', '90');
   await expect(setting('mute').getByRole('switch')).toHaveAttribute('aria-checked', 'true');
-  await expect(setting('tradeEvolution').getByRole('switch')).toHaveAttribute('aria-checked', 'false');
   await key('KeyE');
   await key('KeyE');
   await key('KeyE');
@@ -279,7 +277,7 @@ test('FOLLOWER STYLE defaults to Still and keeps Walk in place on this device af
   await boot();
   await openOptions();
   const play = async () => {
-    await board().locator('[data-section="device"]').click();
+    await board().locator('[data-section="game"]').click();
     await advance(2);
   };
   await play();

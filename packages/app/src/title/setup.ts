@@ -2,7 +2,7 @@
  * The setup before the first main menu, for anyone who left a first-run question unanswered (the ROM page asks them
  * while the ROM imports: first-run.ts): OpenSinnoh's own screen on the
  * design system (@opensinnoh/ui), not the game's message box, since these are the app's questions, not Rowan's.
- * It asks whether to send error reports (nothing is sent before the answer), whether to add the optional
+ * It asks whether to send error reports (no report is sent before the answer), whether to add the optional
  * HeartGold ROM (Johto, and following Pokémon for every species; only where it can be imported), and the
  * text speed and the visual style (DS by default; asked only until the device has chosen one). Each answer is stored at once as a device option, changeable in Options; a question already
  * answered on this device is not asked again (picking the add-on opens the ROM page's import, whose Start playing comes back here for the rest).
@@ -53,9 +53,10 @@ export class SetupFlow {
     return this.fadeOut === null ? (this.deps.questions[this.index] ?? null) : null;
   }
 
-  /** The cursor's first place: the stored text speed, else the first answer. */
+  /** The cursor's first place: the stored text speed, Skip where most have nothing to add (HeartGold), else the first answer. */
   private start(): number {
-    return this.deps.questions[this.index] === 'textSpeed' ? this.deps.textSpeed() : 0;
+    const q = this.deps.questions[this.index];
+    return q === 'textSpeed' ? this.deps.textSpeed() : q === 'addon' ? 1 : 0;
   }
 
   /** One 30 Hz tick; true once the setup has faded out. */
@@ -70,10 +71,12 @@ export class SetupFlow {
     const pressed = (b: string) => f.pressed.includes(b as never);
     const tap = f.tap?.startsWith('menu:') ? Number(f.tap.slice(5)) : null;
     let chosen: number | null = null;
-    // Moves first: a move and A in the same frame choose where the move went.
+    // One button a tick, as in the menus: a move and A in one tick only move.
+    const from = this.cursor;
     if (pressed('up') || pressed('down')) this.note = '';
     if (pressed('up')) this.cursor = Math.max(0, this.cursor - 1);
     else if (pressed('down')) this.cursor = Math.min(n - 1, this.cursor + 1);
+    if (this.cursor !== from) return false;
     if (pressed('b') && this.index > 0) {
       // Each answer is stored at once; going back only asks it again.
       this.index--;

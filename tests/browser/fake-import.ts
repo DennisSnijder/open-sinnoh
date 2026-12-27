@@ -6,11 +6,13 @@
  */
 import type { Page } from '@playwright/test';
 import type { ImportMessage } from '../../packages/app/src/import-worker.ts';
+import type { ImportStep } from '../../packages/app/src/import-progress.ts';
 import type { ImportMeta } from '../../packages/app/src/store.ts';
 
 interface Fake {
   request: { name: string; addon: boolean } | null;
   onmessage: ((e: { data: ImportMessage }) => void) | null;
+  onerror: ((e: { message: string | undefined }) => void) | null;
 }
 type FakeWindow = Window & { fakeImports: Fake[] };
 
@@ -22,7 +24,7 @@ export async function fakeImportWorker(page: Page): Promise<void> {
     class FakeWorker {
       request: Fake['request'] = null;
       onmessage: Fake['onmessage'] = null;
-      onerror: unknown = null;
+      onerror: Fake['onerror'] = null;
       constructor() {
         w.fakeImports.push(this);
       }
@@ -49,8 +51,14 @@ export async function sendImport(page: Page, i: number, m: ImportMessage): Promi
   await page.evaluate(([i, m]) => (window as unknown as FakeWindow).fakeImports[i as number]!.onmessage!({ data: m as ImportMessage }), [i, m] as const);
 }
 
-/** Import `i` is at `done` of `total`. */
-export const importProgress = (page: Page, i: number, stage: string, done: number, total: number) => sendImport(page, i, { type: 'progress', stage, done, total });
+/** Import `i` is at `step`, `value` (0 to 1) of the whole. */
+export const importProgress = (page: Page, i: number, step: ImportStep, value: number) => sendImport(page, i, { type: 'progress', step, value });
+
+/** The worker of import `i` ends with an error event: `message` as the browser gives it (none for a script it could not load). */
+export async function crashImport(page: Page, i: number, message?: string): Promise<void> {
+  await importStarted(page, i);
+  await page.evaluate(([i, message]) => (window as unknown as FakeWindow).fakeImports[i as number]!.onerror!({ message }), [i, message] as const);
+}
 
 /** Import `i` finishes with `meta`, the row of an import the spec has stored. */
 export const importDoneAs = (page: Page, i: number, meta: ImportMeta): Promise<void> => sendImport(page, i, { type: 'done', ms: 14_000, meta });

@@ -74,6 +74,8 @@ interface Playing {
   played: number;
   /** A cry's pitch (1/64 semitones): its length goes by it. */
   pitch: number;
+  /** On its way to silence, or silent: faded to 0, or stopped over some ticks. */
+  out: boolean;
 }
 
 export interface SoundOptions {
@@ -104,6 +106,8 @@ export class SoundSystem implements AudioHost {
   private fieldPaused = false;
   private bgmPaused = false;
   private scene: 'none' | 'field' | 'battle' | 'cutscene' = 'none';
+  /** The song's own reverb (playCutsceneBgm), or 0: it ends with the song. */
+  private reverb = 0;
   private special: Id | null = null;
   /** The cry-duration task (Sound_SetPokemonCryDuration): ticks left. */
   private dualCry = false;
@@ -176,20 +180,34 @@ export class SoundSystem implements AudioHost {
     return p.sourceIndex;
   }
 
+  /** An output attached late plays what is on now: each song on its handle (a paused one waits there), and its reverb. */
+  attach(output: AudioOutput | null): void {
+    this.output = output;
+    for (const { handle, seq } of this.bgmHandles()) {
+      const h = this.handles.get(handle)!;
+      this.send({ op: 'start', handle, seq });
+      if (h.out) this.send({ op: 'volume', handle, volume: 0, ticks: 0 });
+      if (h.paused) this.send({ op: 'pause', handle, paused: true });
+    }
+    if (this.reverb) this.send({ op: 'effect', effect: { kind: 'reverb', volume: this.reverb } });
+  }
+
   private send(command: Parameters<AudioOutput['send']>[0]): void {
     this.output?.send(command);
   }
 
   private start(handle: string, seq: Id, frames: number | null, bank?: Id, reversed?: number): void {
-    this.handles.set(handle, { seq, player: this.playerOf(seq), left: frames === null ? null : soundFramesToTicks(frames), paused: false, played: 0, pitch: 0 });
+    this.handles.set(handle, { seq, player: this.playerOf(seq), left: frames === null ? null : soundFramesToTicks(frames), paused: false, played: 0, pitch: 0, out: false });
     this.send({ op: 'start', handle, seq, ...(bank ? { bank } : {}), ...(reversed ? { reversed } : {}) });
   }
 
   private stopHandle(handle: string, ticks = 0): void {
     const h = this.handles.get(handle);
     if (!h) return;
-    if (ticks > 0) h.left = h.left === null ? ticks : Math.min(h.left, ticks);
-    else this.handles.delete(handle);
+    if (ticks > 0) {
+      h.left = h.left === null ? ticks : Math.min(h.left, ticks);
+      h.out = true;
+    } else this.handles.delete(handle);
     this.send({ op: 'stop', handle, ticks });
   }
 
@@ -275,13 +293,32 @@ export class SoundSystem implements AudioHost {
     const player = this.playerOf(seq);
     if (player !== PLAYER_BGM && player !== PLAYER_FIELD) throw new Error(`sound: ${seq} is not a BGM (player ${player})`);
     const s = this.sequence(seq);
+    this.endReverb();
     this.start(this.handleFor(player), seq, s.frames);
     this.current = seq;
     this.next = null;
     this.state = 'play';
   }
 
+  /** The song that sounds on the other music player stops, as this one's own would by its start; a paused one waits. */
+  replaceBgm(seq: Id | null): void {
+    if (seq === null) return this.stopBgm();
+    const handle = this.handleFor(this.playerOf(seq));
+    for (const { handle: other } of this.bgmHandles()) {
+      const h = this.handles.get(other)!;
+      if (other !== handle && !h.paused && !h.out) this.stopHandle(other);
+    }
+    this.playBgm(seq);
+  }
+
+  private endReverb(): void {
+    if (!this.reverb) return;
+    this.reverb = 0;
+    this.setOutputEffect(null);
+  }
+
   stopBgm(): void {
+    this.endReverb();
     const seq = this.current;
     if (seq !== null) for (const [handle, h] of this.handles) if (h.seq === seq) this.stopHandle(handle);
     this.current = null;
@@ -289,14 +326,14 @@ export class SoundSystem implements AudioHost {
     this.state = 'idle';
   }
 
-  /** The music playing now, by handle (field BGM, BGM; fanfares, sounds and cries left out): one at most outside a fade-over. */
+  /** The music on its handles (field BGM, BGM; fanfares, sounds and cries left out), a paused or faded-out song too. */
   bgmHandles(): { handle: string; seq: Id }[] {
     return [...this.handles].filter(([, h]) => h.player === PLAYER_FIELD || h.player === PLAYER_BGM).map(([handle, h]) => ({ handle, seq: h.seq }));
   }
 
-  /** The handle the current BGM plays on (for an output attached late). */
-  currentHandleName(): string | null {
-    return this.currentHandle();
+  /** The songs heard now: one at most (the replay runner checks it), as one that fades out for the next no longer counts. */
+  songs(): Id[] {
+    return [...this.handles.values()].filter((h) => (h.player === PLAYER_FIELD || h.player === PLAYER_BGM) && !h.paused && !h.out).map((h) => h.seq);
   }
 
   private currentHandle(): string | null {
@@ -310,6 +347,8 @@ export class SoundSystem implements AudioHost {
     if (!this.fadeActive()) {
       this.send({ op: 'volume', handle, volume, ticks });
       this.fadeCounter = ticks;
+      const h = this.handles.get(handle);
+      if (h) h.out = volume === 0;
     }
     this.state = 'fade-out';
   }
@@ -330,6 +369,8 @@ export class SoundSystem implements AudioHost {
     if (handle === null) return;
     this.send({ op: 'volume', handle, volume: 0, ticks: 0 });
     this.send({ op: 'volume', handle, volume: 127, ticks });
+    const h = this.handles.get(handle);
+    if (h) h.out = false;
     this.fadeCounter = ticks;
     this.state = 'fade-in';
   }
@@ -416,16 +457,20 @@ export class SoundSystem implements AudioHost {
     this.next = null;
     this.fieldPaused = this.bgmPaused = false;
     this.state = 'idle';
+    this.reverb = 0;
   }
 
   /**
-   * Sound_SetSceneAndPlayBGM for a cutscene scene (Sound_Impl_PlayCutsceneBGM: the title screen, Rowan's
-   * intro, the ending): everything stops, then `seq` plays alone.
+   * Sound_SetSceneAndPlayBGM for a scene with music of its own (Sound_Impl_PlayCutsceneBGM, Sound_Impl_PlayContestBGM):
+   * everything stops, then `seq` plays alone, with Sound_ConfigureBGMChannelsAndReverb's reverb on the title and the ending.
    */
-  playCutsceneBgm(seq: Id | null): void {
+  playCutsceneBgm(seq: Id | null, reverb = 0): void {
     this.stopAllSequences();
     this.scene = 'cutscene';
-    if (seq) this.playBgm(seq);
+    if (!seq) return;
+    this.playBgm(seq);
+    this.reverb = reverb;
+    if (reverb) this.setOutputEffect({ kind: 'reverb', volume: reverb });
   }
 
   // ------------------------------------------------------------------ the field (field_bgm.c)
@@ -436,18 +481,19 @@ export class SoundSystem implements AudioHost {
    * and the ride's on CONTINUE.
    */
   playForZone(zone: Id): void {
-    if (!this.fixed) this.playEffectiveForZone(zone);
+    if (this.fixed) return;
+    this.scene = 'none';
+    this.playEffectiveForZone(zone);
   }
 
-  /** FieldBGM_PlayEffectiveForMapHeader (after a battle, the start menu …). */
+  /** FieldBGM_PlayEffectiveForMapHeader, as the field map comes back (after a battle or a screen of its own). */
   playEffectiveForZone(zone: Id): void {
     this.fieldBgmId = this.fieldBgm(zone);
-    this.scene = 'none';
-    this.playFieldScene(this.effectiveBgm(zone));
+    this.playFieldBgm(this.effectiveBgm(zone));
   }
 
   /** Sound_SetSceneAndPlayBGM(SOUND_SCENE_FIELD) → Sound_Impl_PlayFieldBGM. */
-  private playFieldScene(bgm: Id | null): void {
+  playFieldBgm(bgm: Id | null): void {
     if (this.scene === 'field') return;
     this.scene = 'field';
     // The map's own scripts may bring back the song that has just faded out for it.
@@ -574,7 +620,8 @@ export class SoundSystem implements AudioHost {
     this.nextCry = 0;
   }
 
-  playCry(species: Id, form = 0, mod: CryMod = 'normal', pan = 0, volume = 127): void {
+  /** `beside`: a cry that plays goes on beside this one (two at most: a third takes the second's place). */
+  playCry(species: Id, form = 0, mod: CryMod = 'normal', pan = 0, volume = 127, beside = false): void {
     const cry = this.o.registries.cries.get(species);
     if (!cry) {
       this.o.log.stub('audio:cry-missing', `${species} has no cry record`);
@@ -582,8 +629,8 @@ export class SoundSystem implements AudioHost {
     }
     const variant = cry.forms?.[String(form)] ?? cry;
     const m = CRY_MODS[mod];
-    if (!this.dualCry) this.stopCries();
-    const primary = this.dualCry && this.nextCry++ % 2 ? 'cry-2' : 'cry';
+    if (!this.dualCry && !beside) this.stopCries();
+    const primary = (this.dualCry ? this.nextCry++ % 2 : beside && this.handles.has('cry')) ? 'cry-2' : 'cry';
     const scale = (pitch: number) => Math.ceil(variant.frames * Math.pow(2, -pitch / 768));
     // Both handles count as the cry player (Sound_IsPokemonCryPlaying counts PLAYER_PV).
     const reversed = m.reversed && Math.round(WAVE_OUT_RATE * m.reversed);

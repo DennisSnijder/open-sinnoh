@@ -4,6 +4,7 @@
  * the browser runs exactly what a headless replay runs. Windows use the ROM's frames (`ui2d/windows`)
  * where the pack has them. Layout: docs/ui/design.md §3 and docs/research/menus-and-services.md §3.
  */
+import { reducedMotion } from '@opensinnoh/render/motion';
 import type { AppMessage, AppView, MartView, PokegearView, Registries, SaveView, StartMenuView } from '@opensinnoh/contracts';
 import { trainerCard } from './apps-m3a.ts';
 import { bag, numberedName } from './bag.ts';
@@ -305,7 +306,7 @@ export function startIcon(d: DrawContext, icons: string, option: number, cursor:
   const node = el('span', 'start-icon', d.art.cells(path, [sheet.animations![base]!.frames[0]!.cell], d.scale)!);
   node.setAttribute('aria-hidden', 'true');
   const wiggle = sheet.animations![base + ICON_ANIM_WIGGLE]!;
-  if (cursor && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (cursor && !reducedMotion().matches) {
     // The wiggle (an affine sequence: rotation about the icon's centre), frame by frame.
     const total = wiggle.frames.reduce((n, f) => n + f.ticks, 0);
     let at = 0;

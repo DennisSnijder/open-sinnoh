@@ -10,7 +10,8 @@
  */
 import { devices, expect, test, type Page } from '@playwright/test';
 import { tabKey } from './engine.ts';
-import { fakeImports, fakeImportWorker, fakeRom, importDone, importProgress, sendImport } from './fake-import.ts';
+import { crashImport, fakeImports, fakeImportWorker, fakeRom, importDone, importProgress, sendImport } from './fake-import.ts';
+import { IMPORTER_VERSION } from '../../packages/app/src/importer.ts';
 import { settle } from './settle.ts';
 
 const SHOTS = 'test-artifacts/rom-screen';
@@ -120,7 +121,7 @@ for (const v of VIEWPORTS) {
     await expect(page.locator('#drop')).not.toHaveClass(/over/);
     await expect(page.locator('#picker-error')).toContainText('That file could not be used');
     await expect(page.locator('#picker-error')).toContainText('too small');
-    await expect(page.locator('#picker-error')).toContainText('Choose another file');
+    await expect(page.locator('#picker-error')).toContainText('copy it again');
     await expect(page.locator('#picker-error .os-banner')).toHaveAttribute('role', 'alert');
     await expect(page.locator('#rom-input')).toBeFocused();
     await expectFits(page, false);
@@ -133,9 +134,10 @@ for (const v of VIEWPORTS) {
     await expect(page.locator('#picker-error')).toBeHidden();
     await expect(page.locator('#rom-tab')).toHaveText('Setting up your game');
     expect(await fakeImports(page)).toEqual([{ name: 'platinum.nds', addon: false }]);
-    await importProgress(page, 0, 'Converting maps', 6, 16);
+    await importProgress(page, 0, 'world', 6 / 16);
     await expect(page.locator('#import-progress')).toHaveAttribute('aria-valuenow', '38');
-    await expect(page.locator('#import-stage')).toHaveText('Converting maps');
+    await expect(page.locator('#import-stage')).toHaveText('Building the world');
+    await expect(page.locator('#base-job .rom-keep')).toContainText('Keep this page open');
     // Johto's place is still under the game's; the setup asks about error reports first, with no answer marked. The
     // keyboard is on the question, not on an answer.
     await expect(johto).toContainText('Sail on to Johto');
@@ -198,7 +200,7 @@ for (const v of VIEWPORTS) {
       { name: 'heartgold.nds', addon: true },
     ]);
     await expect(page.locator('#start-why')).toHaveText('HeartGold is still importing.');
-    await importProgress(page, 1, 'Converting followers', 1, 2);
+    await importProgress(page, 1, 'pictures', 1 / 2);
     await expect(page.locator('#addon-progress')).toHaveAttribute('aria-valuenow', '50');
     expect(await stored(page, MODS)).toBeNull();
     await importDone(page, 1, true);
@@ -245,11 +247,13 @@ test('Platinum only: the setup goes on after the import, Start playing takes the
   await page.locator('#rom-input').setInputFiles(fakeRom());
   await expect(page.locator('#importing')).toBeVisible();
   await expect(page.locator('#wizard')).toHaveCount(0);
-  await sendImport(page, 0, { type: 'error', message: 'This ROM is not supported.', sha1: '0'.repeat(40) });
+  await sendImport(page, 0, { type: 'error', message: 'This is Pokémon Platinum, but not an exact copy.', details: '0'.repeat(40) });
   await expect(page.locator('#picker')).toBeVisible();
-  await expect(page.locator('#picker-error')).toContainText('not supported');
-  await expect(page.locator('#picker-error')).toContainText('0'.repeat(40));
-  await expect(page.locator('#rom-input')).toBeFocused();
+  await expect(page.locator('#picker-error')).toContainText('not an exact copy');
+  // The hash is there for a bug report, folded away.
+  await expect(page.locator('#picker-error')).not.toHaveText(/0{40}/, { useInnerText: true });
+  await page.locator('#picker-error').getByText('Details').click();
+  await expect(page.locator('#picker-error')).toHaveText(/0{40}/, { useInnerText: true });
   await expect(page.locator('#johto-add')).toBeVisible();
 });
 
@@ -281,6 +285,11 @@ test('on an iPhone: the page says to add it to the Home Screen first, until a RO
   await page.goto('/');
   const hint = page.locator('#ios-hint');
   await expect(hint).toContainText('Home Screen first');
+  // It is part of the page, before the choice: nothing lies over anything.
+  const box = async (sel: string) => (await page.locator(sel).boundingBox())!;
+  const [h, d, j] = [await box('#ios-hint'), await box('#drop'), await box('#johto')];
+  expect(h.y + h.height).toBeLessThanOrEqual(d.y);
+  expect(d.y + d.height).toBeLessThanOrEqual(j.y);
   expect(await awake()).toBe(0);
   await page.locator('#rom-input').setInputFiles(fakeRom());
   await expect(page.locator('#importing')).toBeVisible();
@@ -288,7 +297,176 @@ test('on an iPhone: the page says to add it to the Home Screen first, until a RO
   await expect.poll(awake).toBe(1);
   await importDone(page, 0);
   await expect.poll(awake).toBe(0);
+  // Put away, it stays away.
+  await page.goto('/');
+  await hint.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(hint).toBeHidden();
+  await page.reload();
+  await expect(page.locator('#picker')).toBeVisible();
+  await expect(hint).toBeHidden();
   await context.close();
+});
+
+/** A DS ROM's header with this game code; and files that are none, each under the name of the right one. */
+const dsRom = (code: string) => {
+  const { name, mimeType, buffer } = fakeRom();
+  buffer.write(code, 0x0c, 'latin1');
+  buffer.writeUInt16LE(0xcf56, 0x15c);
+  return { name, mimeType, buffer };
+};
+const file = (start: string, size: number) => ({ ...fakeRom(), buffer: Buffer.concat([Buffer.from(start, 'hex'), Buffer.alloc(size, 1)]) });
+
+test('a wrong file is told by its content, with what to do next, before any import starts', async ({ page }) => {
+  await fakeImportWorker(page);
+  await page.goto('/');
+  const error = page.locator('#picker-error');
+  for (const [wrong, says] of [
+    [file('504b0304', 4096), 'Unpack it first, then choose the .nds file inside'],
+    [file('', 512 * 1024), 'Options › Data › Import save'],
+    [file('ffd8ffe0', 4096), 'not a Nintendo DS ROM'],
+    [dsRom('CPUF'), 'in a language OpenSinnoh does not support yet'],
+    [dsRom('ADAE'), 'This is Pokémon Diamond'],
+  ] as const) {
+    await page.locator('#rom-input').setInputFiles(wrong);
+    await expect(error).toContainText(says);
+    await expect(error).toContainText('That file could not be used.');
+    await expect(page.locator('#rom-input')).toBeFocused();
+    await expect(page.locator('#picker')).toBeVisible();
+  }
+  // In Johto's place too.
+  await page.locator('#addon-input').setInputFiles(file('504b0304', 4096));
+  await expect(page.locator('#addon-error')).toContainText('Unpack it first');
+  expect(await fakeImports(page)).toEqual([]);
+});
+
+test('an import that fails says what failed: a full device, a worker that stopped, one that never came', async ({ page }) => {
+  await fakeImportWorker(page);
+  await page.goto('/');
+  const error = page.locator('#picker-error');
+  const pick = () => page.locator('#rom-input').setInputFiles(fakeRom());
+  await pick();
+  await sendImport(page, 0, { type: 'error', heading: 'Not enough storage.', message: 'Free some space on your device, then choose the file again.' });
+  await expect(error).toContainText('Not enough storage. Free some space');
+  // The file was fine.
+  await expect(error).not.toContainText('That file could not be used');
+  await expect(error).not.toContainText('SHA-1');
+  await pick();
+  await importProgress(page, 1, 'world', 0.4);
+  await crashImport(page, 1, '');
+  await expect(error).toContainText('The import stopped. Your device may have run out of memory. Close other tabs and apps');
+  await pick();
+  await crashImport(page, 2);
+  await expect(error).toContainText('The import stopped. Part of OpenSinnoh could not be loaded. Check your connection, reload the page');
+});
+
+test('leaving during an import asks first, and an import that was cut off is said on the next visit, once', async ({ page }) => {
+  await fakeImportWorker(page);
+  await page.goto('/');
+  /** Whether the page asks before it goes (the event a browser sends; without a real click it may not show its question). */
+  const asks = () => page.evaluate(() => !dispatchEvent(new Event('beforeunload', { cancelable: true })));
+  expect(await asks()).toBe(false);
+  await page.locator('#rom-input').setInputFiles(fakeRom());
+  await importProgress(page, 0, 'world', 0.4);
+  expect(await asks()).toBe(true);
+  await page.reload();
+  const notice = page.locator('#rom-notice .os-banner.info');
+  await expect(notice).toContainText('The import was interrupted. Choose the file again, and keep this page open');
+  await page.locator('#rom-input').setInputFiles(fakeRom());
+  await importDone(page, 0);
+  await expect(start(page)).not.toHaveAttribute('aria-disabled');
+  expect(await asks()).toBe(false);
+  await page.reload();
+  await expect(page.locator('#picker')).toBeVisible();
+  await expect(page.locator('#rom-notice')).toBeHidden();
+});
+
+/** A stored import of this version and a save, as the browser keeps them (no game files: the ROM page asks for none). */
+const keep = (page: Page, what: { game?: boolean; save?: boolean }) =>
+  page.evaluate(
+    async ({ game, save, version }) => {
+      const put = (name: string, v: number, make: (db: IDBDatabase) => void, fill: (tx: IDBTransaction) => void) =>
+        new Promise<void>((resolve, reject) => {
+          const open = indexedDB.open(name, v);
+          open.onupgradeneeded = () => make(open.result);
+          open.onerror = () => reject(open.error!);
+          open.onsuccess = () => {
+            const tx = open.result.transaction([...open.result.objectStoreNames], 'readwrite');
+            fill(tx);
+            tx.oncomplete = () => (open.result.close(), resolve());
+          };
+        });
+      const key = `${'d'.repeat(40)}:${version}`;
+      if (game)
+        await put('lantern-nds', 2, () => {}, (tx) => {
+          tx.objectStore('files').put(new Uint8Array(4), [key, '@pack-data.json']);
+          tx.objectStore('imports').put({ key, romSha1: 'd'.repeat(40), romName: 'Platinum', importerVersion: version, files: 1, bytes: 4, importedAt: new Date(0).toISOString() });
+        });
+      if (save) await put('lantern-nds-saves', 1, (db) => db.createObjectStore('saves'), (tx) => tx.objectStore('saves').put('{"a save":1}', 'main'));
+    },
+    { ...what, version: IMPORTER_VERSION },
+  );
+
+test('a player with a save and no game any more is welcomed back, at every visit, without the pitch', async ({ page }) => {
+  await fakeImportWorker(page);
+  await page.goto('/');
+  await expect(page.locator('.rom-pitch')).toBeVisible();
+  // Looking for a save makes no database.
+  expect(await page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name))).not.toContain('lantern-nds-saves');
+  await keep(page, { save: true });
+  await page.evaluate(() => localStorage.setItem('lantern-nds:error-reports', 'true'));
+  for (let visit = 0; visit < 2; visit++) {
+    await page.reload();
+    await expect(page.locator('#rom-notice .os-banner.info')).toContainText('Welcome back! Your save is safe. Add your ROM again to go on.');
+    await expect(page.locator('#drop')).toContainText('Add your Pokémon Platinum ROM again');
+    await expect(page.locator('.rom-pitch')).toBeHidden();
+    await expect(page.locator('#johto')).toContainText('With your HeartGold ROM');
+    await expect(page.locator('#johto .johto-facts')).toBeHidden();
+    await expect(page.locator('.rom-foot')).toContainText('Error reports are on.');
+  }
+});
+
+test('Back to the game: while one is stored, and gone when an import that failed took it', async ({ page }) => {
+  await fakeImportWorker(page);
+  await page.goto('/');
+  const back = page.getByRole('button', { name: 'Back to the game' });
+  await expect(page.locator('#picker')).toBeVisible();
+  await expect(back).toBeHidden();
+  await keep(page, { game: true });
+  await page.goto('/?reimport');
+  await expect(back).toBeVisible();
+  await expect(page.locator('#rom-notice')).toBeHidden();
+  await page.locator('#rom-input').setInputFiles(file('504b0304', 4096));
+  await expect(page.locator('#picker-error')).toContainText('Unpack it first');
+  await expect(back).toBeVisible();
+  // The new import had begun to take the old one's place.
+  await page.locator('#rom-input').setInputFiles(fakeRom());
+  await expect(page.locator('#importing')).toBeVisible();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const open = indexedDB.open('lantern-nds');
+        open.onsuccess = () => {
+          const tx = open.result.transaction('imports', 'readwrite');
+          tx.objectStore('imports').clear();
+          tx.oncomplete = () => (open.result.close(), resolve());
+        };
+      }),
+  );
+  await sendImport(page, 0, { type: 'error', heading: 'Not enough storage.', message: 'Free some space.' });
+  await expect(page.locator('#picker-error')).toContainText('Not enough storage.');
+  await expect(back).toBeHidden();
+});
+
+test('a very wide screen shows the page at one and a half', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'a wide screen');
+  await page.goto('/');
+  await expect(page.locator('#picker')).toBeVisible();
+  const width = async () => (await page.locator('.rom-win').boundingBox())!.width;
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const usual = await width();
+  await page.setViewportSize({ width: 3440, height: 1440 });
+  await expect.poll(width).toBeCloseTo(usual * 1.5, 0);
+  await expectFits(page, true);
 });
 
 test('started with the question open: only that one is left for the title', async ({ page }) => {
@@ -307,7 +485,7 @@ test('HeartGold first: it imports on the first screen, Platinum stays the way on
   await page.goto('/');
   await page.locator('#addon-input').setInputFiles(fakeRom('IPKE'));
   await expect.poll(() => fakeImports(page)).toEqual([{ name: 'heartgold.nds', addon: true }]);
-  await importProgress(page, 0, 'Converting followers', 1, 2);
+  await importProgress(page, 0, 'pictures', 1 / 2);
   await expect(page.locator('#picker')).toBeVisible();
   await expect(page.locator('#johto #addon-progress')).toHaveAttribute('aria-valuenow', '50');
   await expect(page.locator('#rom-input')).toBeFocused();
@@ -394,7 +572,7 @@ test('a refused HeartGold ROM: the reason in Johto\'s place, the game is ready a
   await importDone(page, 0);
   await page.locator('#addon-input').setInputFiles(fakeRom('IPKE'));
   await expect(start(page)).toHaveAttribute('aria-disabled', 'true');
-  await sendImport(page, 1, { type: 'error', message: 'This is not a supported HeartGold ROM.', sha1: '1'.repeat(40) });
+  await sendImport(page, 1, { type: 'error', message: 'This is not the HeartGold ROM that Johto needs.', details: '1'.repeat(40) });
   await expect(page.locator('#addon-error .os-banner')).toHaveAttribute('role', 'alert');
   await expect(page.locator('#addon-error')).toContainText('You can still play');
   await expect(page.locator('#addon-error')).toContainText('1'.repeat(40));

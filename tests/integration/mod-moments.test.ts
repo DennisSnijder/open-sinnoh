@@ -29,6 +29,7 @@ const fakeBattles = (results: (Partial<BattleResult> & Pick<BattleResult, 'outco
     waitsForButton: () => false,
     onScreen: () => [],
     done: () => (ticks >= 2 ? { turns: 1, ballsThrown: 0, defeated: 0, party: deps.party, money: deps.money, bag: deps.bag, caught: null, seen: [], levelled: [], ...result } : null),
+    ending: () => null,
     app: () => null,
     appDone: () => {},
   };

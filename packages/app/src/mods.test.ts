@@ -94,6 +94,17 @@ describe('mods', () => {
     await expect(devPacksIfServed(answer(200, '{}'))).rejects.toThrow(/no "packs" list/);
   });
 
+  it('the demo mod is hidden from players: a production build marks it, a development one lists it', async () => {
+    const hidden = async () => (await modSource(pack('platinum'), [pack('platinum-demo', 'platinum'), pack('other', 'platinum')], async () => []).mods()).map((m) => m.hidden ?? false);
+    expect(await hidden()).toEqual([false, false]);
+    vi.stubEnv('DEV', false);
+    try {
+      expect(await hidden()).toEqual([true, false]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('a production build never asks for dev-served mods: a start does not wait on the network', async () => {
     vi.stubEnv('DEV', false);
     try {

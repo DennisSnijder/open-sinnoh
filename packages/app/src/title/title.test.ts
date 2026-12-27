@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { startsTitle } from './any-key.ts';
 import { titleLayout, wordmarkScale } from './layout.ts';
 import { exitBrightness, FOCUS_CYCLE, hoverY, promptOn } from './timeline.ts';
 
@@ -31,5 +32,20 @@ describe('title layout', () => {
 describe('title wordmark scale', () => {
   it('fits a whole scale on desktop and phone, portrait and landscape', () => {
     expect([wordmarkScale(1280, 720), wordmarkScale(1920, 1080), wordmarkScale(390, 844), wordmarkScale(844, 390), wordmarkScale(320, 568)]).toEqual([7, 8, 5, 4, 4]);
+  });
+});
+
+describe('PRESS START', () => {
+  const key = (key: string, more: Partial<KeyboardEvent> = {}) => startsTitle({ key, repeat: false, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false, ...more });
+
+  it('goes on with any key that types or moves', () => {
+    for (const k of ['a', 'q', 'M', '7', 'ß', ' ', 'Enter', 'Escape', 'Backspace', 'ArrowUp', 'PageDown']) expect(key(k), k).toBe(true);
+  });
+
+  it("leaves the browser's and the system's keys alone", () => {
+    for (const k of ['Tab', 'F1', 'F5', 'F12', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Dead', 'AudioVolumeUp', 'MediaPlayPause', 'BrowserBack', 'PrintScreen', 'ContextMenu', 'Unidentified']) expect(key(k), k).toBe(false);
+    for (const m of ['ctrlKey', 'altKey', 'metaKey', 'shiftKey'] as const) expect(key('r', { [m]: true }), m).toBe(false);
+    // Held since the screen before.
+    expect(key('a', { repeat: true })).toBe(false);
   });
 });

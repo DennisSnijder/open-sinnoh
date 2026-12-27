@@ -34,14 +34,12 @@ const stubEstimate = (page: Page, usage: number, quota: number) =>
     { usage, quota },
   );
 
-const notAROM = { name: 'rom.nds', mimeType: 'application/octet-stream', buffer: Buffer.alloc(4096) };
-
 test('the import refuses to start with too little free space, and says how much it needs', async ({ page }) => {
   await stubEstimate(page, 200 * MB, 300 * MB);
   await page.goto('/');
   await expect(page.locator('#picker')).toBeVisible();
-  // The space check comes before the file is read: this one is no ROM at all.
-  await page.locator('#rom-input').setInputFiles(notAROM);
+  // The space check comes before the whole file is read: this one is a header and nothing else.
+  await page.locator('#rom-input').setInputFiles(fakeRom());
   const error = page.locator('#picker-error');
   await expect(error).toContainText('Not enough storage');
   await expect(error).toContainText('about 250 MB free');
@@ -55,9 +53,10 @@ test('with enough free space the same file is checked as a ROM', async ({ page }
   await page.goto('/');
   // The import's own worker reads the file and is ended with its answer: on a busy machine that took longer than an `expect` waits.
   const answered = page.waitForEvent('worker').then((w) => w.waitForEvent('close'));
-  await page.locator('#rom-input').setInputFiles(notAROM);
+  await page.locator('#rom-input').setInputFiles(fakeRom());
   await answered;
-  await expect(page.locator('#picker-error')).toContainText('not supported');
+  await expect(page.locator('#picker-error')).toContainText('not an exact copy of the cartridge');
+  await expect(page.locator('#picker-error .rom-details')).toContainText(/[0-9a-f]{40}/);
   await expect(page.locator('#picker-error')).not.toContainText('Not enough storage');
 });
 
@@ -250,10 +249,15 @@ async function toData(page: Page): Promise<void> {
   await board(page).locator('[role="tab"][data-section="data"]').click();
 }
 
-/** DATA › IMPORT SAVE with this file, answering YES to the question. */
-async function importSave(page: Page, file: string): Promise<void> {
+/** DATA › IMPORT SAVE with this file. */
+async function chooseSave(page: Page, file: string): Promise<void> {
   const [chooser] = await Promise.all([fileChooser(page), board(page).locator('[data-setting="importSave"] .options-value').click()]);
   await chooser.setFiles(file);
+}
+
+/** The same, answering YES to the question. */
+async function importSave(page: Page, file: string): Promise<void> {
+  await chooseSave(page, file);
   await board(page).locator('[data-tap="settings:answer:yes"]').click();
 }
 
@@ -296,8 +300,8 @@ test('the previous release\'s save imports and CONTINUE loads it; files that are
 
   // Each file that cannot be used: its reason on a sheet, the stored save as it was.
   const cases: [string, string, string][] = [
-    ['notes.json', 'These are just my notes, not a save.', 'not an OpenSinnoh save'],
-    ['other.json', JSON.stringify({ hello: 'world' }), 'not an OpenSinnoh save'],
+    ['notes.json', 'These are just my notes, not a save.', 'This file is not a save: choose one exported from OpenSinnoh (.json)'],
+    ['other.json', JSON.stringify({ hello: 'world' }), 'This file is not a save'],
     ['newer.json', JSON.stringify({ ...release, state: { ...release.state, schemaVersion: 99 } }), 'newer version of OpenSinnoh'],
     // A save that stands in a mod's map needs the mod (one that only lists it loads without it).
     ['mod.json', JSON.stringify({ ...release, state: { ...release.state, packs: [{ id: 'fixture', version: '0.1.0' }, { id: 'demo-mod', version: '0.1.0' }], player: { ...(release.state.player as object), zone: 'demo-mod:HOLLOW' } } }), 'It still uses Demo mod 0.1.0 (where you are)'],
@@ -305,7 +309,8 @@ test('the previous release\'s save imports and CONTINUE loads it; files that are
   ];
   await toData(page);
   for (const [name, text, message] of cases) {
-    await importSave(page, write(name, text));
+    // Without a question first: the file is checked before the player is asked to give a game up for it.
+    await chooseSave(page, write(name, text));
     await expect(board(page).locator('.options-sheet-text'), name).toContainText(message);
     expect(await slot(page), name).toBe(stored);
     await sheetIn(page);

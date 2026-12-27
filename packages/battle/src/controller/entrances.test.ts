@@ -28,9 +28,9 @@ const registries: Registries = {
 
 describe('entrances', () => {
   const mon = (level: number) => createPokemon(dexOf(registries), { species: f('SPECIES_MOSSLET'), level, pid: 0x1234, ivs: 15, otId: 77, otName: 'Ash', otGender: 'male', ball: f('ITEM_CAPTURE_ORB'), heldItem: null, moves: [f('MOVE_BOP')] });
-  const cries: { tick: number; species: Id }[] = [];
+  const cries: { tick: number; species: Id; beside: boolean | undefined }[] = [];
   const ticks: { foe: BattlerView; own: BattlerView }[] = [];
-  const b = createBattle({ kind: 'wild', trainers: [], wild: [{ species: f('SPECIES_MOSSLET'), level: 3 }], background: null, terrain: null, time: 'day' }, { registries, party: [mon(30)], bag: {}, pc: { current: { box: 0, name: 'C' }, free: { box: 0, name: 'C' }, metBebe: false }, met: { zone: null, date: null }, player: { name: 'Ash', gender: 'male', trainerId: 77, rival: 'Bo' }, money: 0, badges: 8, caught: [], seed: 3, textSpeed: 4, log: new CountingStubLog(() => {}), sound: { victory: () => {}, cry: (species) => cries.push({ tick: ticks.length, species }) } });
+  const b = createBattle({ kind: 'wild', trainers: [], wild: [{ species: f('SPECIES_MOSSLET'), level: 3 }], background: null, terrain: null, time: 'day' }, { registries, party: [mon(30)], bag: {}, pc: { current: { box: 0, name: 'C' }, free: { box: 0, name: 'C' }, metBebe: false }, met: { zone: null, date: null }, player: { name: 'Ash', gender: 'male', trainerId: 77, rival: 'Bo' }, money: 0, badges: 8, caught: [], seed: 3, textSpeed: 4, log: new CountingStubLog(() => {}), sound: { victory: () => {}, cry: (species, _form, _mod, _pan, _volume, beside) => cries.push({ tick: ticks.length, species, beside }) } });
   while (!b.done()) {
     if (b.view().prompt) b.choose({ kind: 'move', slot: 0 });
     b.step(idle(b));
@@ -43,7 +43,7 @@ describe('entrances', () => {
     expect(ticks.slice(0, start).filter((t) => t.foe.visible).every((t) => t.foe.tint?.color === 0 && t.foe.tint.amount === 8)).toBe(true);
     expect(ticks[start]!.foe.dx).toBeCloseTo(0);
     expect(ticks.slice(start, start + 9).map((t) => t.foe.tint?.amount)).toEqual([8, 7, 6, 5, 4, 3, 2, 1, undefined]);
-    expect(cries[0]).toEqual({ tick: start + CRY, species: f('SPECIES_MOSSLET') });
+    expect(cries[0]).toEqual({ tick: start + CRY, species: f('SPECIES_MOSSLET'), beside: true });
     const moving = ticks.filter((t) => t.foe.entrance);
     expect(new Set(moving.map((t) => t.foe.entrance!.frame))).toEqual(new Set([0, 1]));
     expect(moving.some((t) => t.foe.healthbox.visible)).toBe(false);
@@ -55,7 +55,11 @@ describe('entrances', () => {
     expect(growing.map((t) => t.own.scale)).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map((n) => n / 8));
     expect(growing.every((t) => t.own.tint!.amount === 16 && t.own.tint!.color === ballColor(registries.items.get(f('ITEM_CAPTURE_ORB'))!.sourceIndex!))).toBe(true);
     expect(ticks.slice(start, start + 17).map((t) => t.own.tint?.amount ?? 0)).toEqual(Array.from({ length: 17 }, (_, i) => 16 - i));
-    expect(cries[1]).toEqual({ tick: start + CRY, species: f('SPECIES_MOSSLET') });
+    expect(cries[1]).toEqual({ tick: start + CRY, species: f('SPECIES_MOSSLET'), beside: true });
+  });
+
+  it('the cries of those that come in may sound together; a fainting one cries alone', () => {
+    expect(cries.map((c) => c.beside)).toEqual([true, true, false]);
   });
 
   it('a hovering foe comes down before it sinks', () => {

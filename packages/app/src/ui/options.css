@@ -30,6 +30,8 @@
   .os-options .os-panel { --cap-w: max(1440px, 60%); --cap-h: max(840px, 60%); }
   .os-options .options-rows .os-row { min-height: 48px; }
 }
+/* What a save keeps, while there is none. */
+.os-options .options-none { min-width: 32px; font: 500 20px/24px var(--os-font-px); color: var(--os-ink-off); text-align: center; }
 /* The cursor moves with the game's keys, so the cursor row marks it even without browser focus. */
 .os-options .options-rows .os-row { scroll-margin: 8px; }
 /* An action's value can be data (a binding's keys and button, in the game's language): it wraps in its cell, never
@@ -66,16 +68,17 @@
 .os-options[data-layout] .os-foot > .os-btn { min-height: 44px; }
 .os-options[data-layout] .os-tabs [role="tab"] { padding: 0 6px; font-size: 16px; line-height: 20px; }
 .os-options[data-layout] .os-tabs [role="tab"] .os-ico { display: none; }
-/* On its side, one row: the title, the tabs and Back. */
+/* On its side, one row: the title, the tabs and Back. Between the touch controls it stays two at every control size: the
+   room is under 500 px for the larger ones, and the rows must not move when the size changes. */
 @container os-screen (min-width: 500px) {
-  .os-options[data-layout] .os-panel { grid-template: auto minmax(0, 1fr) auto / auto minmax(0, 1fr) auto; }
-  .os-options[data-layout] .os-tab { grid-area: 1 / 1; }
-  .os-options[data-layout] .options-tabs { grid-area: 1 / 2; }
-  .os-options[data-layout] .os-foot { grid-area: 1 / 3; }
+  .os-options[data-layout]:not([data-controls='side'] *) .os-panel { grid-template: auto minmax(0, 1fr) auto / auto minmax(0, 1fr) auto; }
+  .os-options[data-layout]:not([data-controls='side'] *) .os-tab { grid-area: 1 / 1; }
+  .os-options[data-layout]:not([data-controls='side'] *) .options-tabs { grid-area: 1 / 2; }
+  .os-options[data-layout]:not([data-controls='side'] *) .os-foot { grid-area: 1 / 3; }
   /* The app's corner buttons (a phone on its side with a gamepad) are over the header's end: their row, and 4 px. */
-  [data-hud='corner'] .os-options[data-layout] .os-foot { padding-right: calc(var(--hud-w, 104px) + 4px); }
+  [data-hud='corner'] .os-options[data-layout]:not([data-controls='side'] *) .os-foot { padding-right: calc(var(--hud-w, 104px) + 4px); }
 }
-@container os-screen (min-width: 500px) and (max-width: 640px) { .os-options[data-layout] .os-panel > .os-tab > .t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@container os-screen (min-width: 500px) and (max-width: 640px) { .os-options[data-layout]:not([data-controls='side'] *) .os-panel > .os-tab > .t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 /* Without the touch controls it is wide enough for two columns, and for the help on one line. */
 @container os-screen (min-width: 720px) {
   .os-options[data-layout] .options-flow { columns: 2; column-gap: 16px; }

@@ -1,6 +1,6 @@
 /**
  * The first-run setup on the ROM page, while the ROM imports. Two short stages, each only for what this device has not
- * answered: whether to send error reports (a question with no default: nothing is sent before a clear yes), then the
+ * answered: whether to send error reports (a question with no default: no report is sent before a clear yes), then the
  * choices that have a usual answer (text speed, visual style, menus), together on one panel, which stays until Start
  * playing. Each choice is stored at once where the title's setup (title/setup.ts) keeps it. A question counts as answered
  * once picked, or for the panel once the player starts with it on screen (`finish`); what was never shown is asked there.

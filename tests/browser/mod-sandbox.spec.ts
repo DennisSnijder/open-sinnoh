@@ -61,12 +61,15 @@ test("demo-mod's Tally runs on the Pokétch through the Worker sandbox, its stat
   const errors = await open(page, '/?packs=fixture,demo-mod&replay');
   const state = await page.evaluate(async () => {
     const g = window.openSinnohGame!;
-    // The first save the game can make (no script running).
+    // The first save the game can make: past the opening scene, whose message waits for A.
     let save: { state: GameState } | null = null;
     for (let i = 0; i < 600 && !save; i++) {
       try {
         save = JSON.parse(g.save()) as { state: GameState };
       } catch {
+        g.press('a');
+        g.advance(1);
+        g.release('a');
         g.advance(1);
       }
     }

@@ -58,6 +58,25 @@ describe.skipIf(!ROM)('Safari battles (OPENSINNOH_NDS_ROM)', () => {
     expect(() => b.choose({ kind: 'item', item: P('ITEM_POKE_BALL') })).toThrow(/Safari command card/);
   }, 120_000);
 
+  it('asks with its whole line at once; the cursor is on the last throw', () => {
+    load();
+    for (let seed = 1; ; seed++) {
+      const b = battle('BIBAREL', 30, seed);
+      let before = '';
+      while (!b.prompting()) {
+        before = b.view().message?.text ?? '';
+        b.step(IDLE);
+      }
+      expect(b.view()).toMatchObject({ message: { text: page('WhatWillPlayerThrow', ['Lucas']), done: true }, prompt: { cursor: 0 } });
+      expect(before).toBe(page('AWildPokemonAppeared', [reg.species.get(P('SPECIES_BIBAREL'))!.name]));
+      b.choose({ kind: 'safari', action: 'mud' });
+      untilPrompt(b, []);
+      if (b.done()) continue;
+      expect(b.view().prompt).toMatchObject({ kind: 'command', cursor: 2 });
+      break;
+    }
+  }, 120_000);
+
   it('Mud and Bait move the catch stage and the escape count as the decomp does, with their messages', () => {
     load();
     const name = reg.species.get(P('SPECIES_BIBAREL'))!.name;

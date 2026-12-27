@@ -377,7 +377,7 @@ test('the automatic quality step eases a slow Cinematic, says so, keeps the choi
   await page.locator('.ui-toast').waitFor({ state: 'hidden' });
   await frames(30, 150);
   await expect(page.locator('.ui-toast')).toContainText(appStrings().game.visualsEased);
-  expect(await stored(), 'the style stays the player\'s').toEqual(['cinematic', 'eased-2']);
+  expect(await stored(), 'the style stays the player\'s').toEqual(['cinematic', '{"cinematic":"eased-2"}']);
 
   await page.reload();
   await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title' && !window.openSinnohTitle.inputBlocked, undefined, { timeout: 60_000 });
@@ -416,7 +416,7 @@ test('the quality step on the DS look draws the field at half the sharpness, and
   await expect.poll(ratio, { message: 'the step is tried', timeout: 10_000 }).toBeLessThan(sharp);
   await frames(30, 150);
   await expect(page.locator('.ui-toast')).toContainText(appStrings().game.visualsEased);
-  expect(await page.evaluate(() => localStorage.getItem('lantern-nds:auto-quality'))).toBe('eased');
+  expect(await page.evaluate(() => localStorage.getItem('lantern-nds:auto-quality'))).toBe('{"ds":"eased"}');
   await page.evaluate(() => localStorage.setItem('lantern-nds:auto-quality', 'off'));
   expect(errors).toEqual([]);
 });

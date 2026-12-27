@@ -132,16 +132,36 @@ test('a gamepad reaches every setting, the row under the cursor in sight, and Ba
         expect(shown, `${width}×${height} ${id}`).toBe(true);
       }
     }
-    // Error reports, the last page's one row: right turns it, down is Back, and A closes.
+    // Error reports, the last page's row above the last: right turns it; past the last, down is Back, and A closes.
+    await step(page, PAD.up);
     const reports = () => page.evaluate(() => localStorage.getItem('lantern-nds:error-reports'));
     const before = await reports();
     await step(page, PAD.right);
     await expect.poll(reports).not.toBe(before);
     await step(page, PAD.down);
+    await step(page, PAD.down);
     await expect(board(page).locator('.options-close')).toHaveClass(/is-cursor/);
     await press(page, PAD.a);
     await expect(board(page)).toHaveCount(0);
   }
+});
+
+test('sideways, every control size keeps the header and the row where they are; the bindings are one row until asked for', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await optionsFromTitle(page);
+  await openSection(page, 'device');
+  const at = async () => [(await tab(page, 'device').boundingBox())!.y, (await row(page, 'controlSize').boundingBox())!.y];
+  const start = await at();
+  for (const size of [2, 0, 1]) {
+    await row(page, 'controlSize').locator('.options-value').nth(size).tap();
+    await expect(row(page, 'controlSize').locator('.options-value').nth(size)).toHaveAttribute('aria-pressed', 'true');
+    expect(await at(), `size ${size}`).toEqual(start);
+  }
+  await openSection(page, 'controls');
+  expect(await ids(page)).toEqual(['autoRun', 'itemWheel', 'bindings']);
+  await row(page, 'bindings').locator('.options-value').tap();
+  await expect(row(page, 'bind/up')).toHaveClass(/is-cursor/);
+  await expect(row(page, 'bindings')).toHaveCount(0);
 });
 
 test('a tap changes a value where it is: the list does not move under the finger', async ({ page }) => {

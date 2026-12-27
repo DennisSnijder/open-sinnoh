@@ -189,7 +189,9 @@ test('the induction, the credits and the OpenSinnoh card on one screen, then CON
       const name = line.action.name;
       const app = (await page.evaluate(() => window.openSinnohGame!.snapshot().app)) as AppView;
       // The ROM pictures load once per page: wait for the canvas to be drawn with them.
-      await expect(page.locator('.ds-scene')).toHaveAttribute('aria-label', app.app === 'credits' ? appStrings().aria.credits : appStrings().aria.hallOfFame, { timeout: 60_000 });
+      await expect(page.locator('.ds-scene[data-screen]')).toHaveAttribute('aria-label', app.app === 'credits' ? appStrings().aria.credits : appStrings().aria.hallOfFame, { timeout: 60_000 });
+      // The screen before may still be going out under the black (screen-change.ts).
+      await expect(page.locator('.ds-scene')).toHaveCount(1, { timeout: 60_000 });
       const least = { 'hof-member': 12, 'hof-group': 30, 'credits-scroll': 4 }[name] ?? 0;
       if (least) await expect.poll(async () => {
         const art = await canvasStats(page, '.ds-scene-canvas');

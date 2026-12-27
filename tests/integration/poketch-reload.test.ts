@@ -15,6 +15,8 @@ const CALC = 'fixture:POKETCH_APPID_CALCULATOR' as Id;
 
 function withCalculator(): Game {
   const g = createGame({ packs: [readPack('fixture')], createWorld, createScriptRunner, createApp, createBattle, createPoketch, seed: 1, now: () => '1970-01-01T00:00:00.000Z' });
+  // Past the room's opening scene.
+  g.state.vars['fixture:VAR_ROOM_INTRO' as Id] = 1;
   for (let i = 0; i < 600 && !g.canSave(); i++) g.advance(1);
   const s = g.save();
   Object.assign(s.state.poketch, { enabled: true, apps: [CALC], current: CALC });

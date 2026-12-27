@@ -272,6 +272,8 @@ describe('catching (fixture pack)', () => {
     expect(b.view().caught).toMatchObject({ mon: { species: f('SPECIES_SKYLET'), form: 0 }, black: 1 });
     expect(alone(b.view())).toBe(true);
     b.appDone({ app: 'pokedex-entry' });
+    // Already in the picture drawn before the battle's next step: the Pokémon does not blink.
+    expect(b.view().caught).toMatchObject({ black: 1, lit: true });
     const back = toCaught(b, 'nickname');
     expect(back.every((v) => v.caught!.lit && alone(v))).toBe(true);
     expect(back[0]!.caught!.black).toBeLessThan(1);

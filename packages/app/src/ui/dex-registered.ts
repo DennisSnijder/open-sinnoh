@@ -16,8 +16,7 @@ export const registeredDrawn = (v: PokedexView): PokedexView => (isRegistered(v)
 
 /** Each frame. The page fades as one with its ground, so the picture goes over the host, not in it. `to`: its place in the battle's scene, in CSS px of the page. */
 export function moveRegistered(host: HTMLElement, view: { app: string } | null, to: () => Rect): void {
-  const next = host.nextElementSibling;
-  let lifted = next instanceof HTMLCanvasElement && next.classList.contains('dex-lifted') ? next : null;
+  let lifted = host.parentElement!.querySelector<HTMLCanvasElement>(':scope > .dex-lifted');
   const { black, slide } = isRegistered(view) ? view.registered : { black: 0, slide: 0 };
   host.style.opacity = black ? String(1 - black) : '';
   const pic = slide ? host.querySelector<HTMLCanvasElement>('[data-caught] canvas') : null;

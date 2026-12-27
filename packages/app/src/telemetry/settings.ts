@@ -1,6 +1,7 @@
 /**
  * The "Error reports" option: an app setting of this device (localStorage, like Zoom and Fast-forward), not a DS
- * option and not in the save. The player answers it once, in the setup before the first main menu; until then nothing is sent. Changeable in Options.
+ * option and not in the save. The player answers it once, in the setup before the first main menu; until then no report is sent (the anonymous
+ * counts of analytics.ts do not depend on it). Changeable in Options.
  */
 import { readStored, store } from '../device-store.ts';
 export const REPORTS_KEY = 'lantern-nds:error-reports'; // pre-rename name, kept: players' stored data uses it

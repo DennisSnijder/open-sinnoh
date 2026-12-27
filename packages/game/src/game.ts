@@ -30,6 +30,7 @@ import {
   type Battle,
   type BattleChoice,
   type BattleLogEntry,
+  type BattleOutcome,
   type BattleResult,
   type BattleSetup,
   type CreateApp,
@@ -213,8 +214,13 @@ const OPENS_MENU = ['x', 'start'] as const;
 const FIELD_APPS: ReadonlySet<string> = new Set(['start-menu', 'save', 'mart', 'ug-menu', 'ug-vendor', 'ug-trap', 'ug-base', 'ug-pc', 'item-wheel']);
 /** The blackout screen's fades (decomp sub_020529C4: StartScreenFade 8 steps of 1 frame each way; ExecScreenFade runs once a tick). */
 const BLACK_OUT_FADE = 8;
+/** The screen stays black this many ticks after a lost battle for its script to call the blackout; one that goes on instead (a mod's) gets the field back. */
+const BLACK_OUT_CALL = 10;
 /** FieldTask_BlackOutFromBattle: Sound_FadeOutBGM(0, 20). */
 const BLACK_OUT_BGM_FADE = 20;
+
+/** Decomp: after a win, a catch or a flight, the Pokémon that levelled may evolve before the field returns. */
+const evolves = (outcome: BattleOutcome): boolean => outcome === 'won' || outcome === 'caught' || outcome === 'fled';
 
 export interface Game {
   readonly registries: Registries;
@@ -266,6 +272,12 @@ export interface Game {
   mapPopup(): MapPopupView | null;
   /** The blackout screen (0.19.0), or null. */
   blackOutScreen(): BlackOutView | null;
+  /**
+   * What stands between a battle and the field, from the first tick of the battle's exit until it is on the screen (the
+   * evolution: until its scene is over): the screen stays black for it. Null when the field comes back, and for the
+   * Battle Frontier's battles, whose own scene goes on.
+   */
+  afterBattle(): 'evolution' | 'blackout' | null;
   /** What the Pokétch shows, or null while it does not run (not enabled, no app, hidden) or the game has none. */
   poketch(): PoketchView | null;
   /** One 30 Hz tick: input → triggers → vm.step → world.step. */
@@ -278,6 +290,11 @@ export interface Game {
   canSave(): boolean;
   /** Throws while a script runs, the world is busy or a menu app is open. */
   save(): SaveEnvelope;
+  /**
+   * A place to go on from while the player walks without a pause, so that `canSave` is never true after a tick: the state
+   * now when it can be saved, else as it was between two steps since the last call, else null (ask again later).
+   */
+  moment(): SaveEnvelope | null;
   /**
    * Validates strictly (shape, pack set, ids) and re-enters the saved map as a loaded save (decomp
    * FieldTask_LoadSavedGameMap). `arrival` enters it as a map change instead (the replay `warp` setup). Says which mods
@@ -475,6 +492,8 @@ export function createGame(options: GameOptions): Game {
   /** The battle started by `FieldHost.startBattle`: its setup and seed, and the engine's battle once created. */
   let battle: { setup: BattleSetup; seed: number; run: Battle | null; redHp: { flag: number; delay: number } } | null = null;
   let lastResult: BattleResult | null = null;
+  /** The tick a battle ended on whose loss its script answers with the blackout, or null. */
+  let lostAt: number | null = null;
   let wildBattles: WildBattleMode = 'battle';
   let evolutions: EvolutionMode = 'manual';
   /**
@@ -510,6 +529,8 @@ export function createGame(options: GameOptions): Game {
   };
   /** After a battle: the party slots still to check for a level-up evolution (decomp leveledUpMonsMask). */
   let evolving: number[] = [];
+  /** A battle was lost, and its script has not blacked out yet, nor ended. */
+  let afterLoss = false;
   /** X/Start arrived mid-step: the start menu opens once the field is idle (as on the DS). */
   let pendingMenu = false;
   /** The Pokétch device (not saved: a load or new game starts it afresh, as the DS's power-on does). */
@@ -596,7 +617,10 @@ export function createGame(options: GameOptions): Game {
     app = null;
     clear = null;
     evolving = [];
+    afterLoss = false;
     pendingMenu = false;
+    momentAsked = false;
+    momentKept = null;
     poketch = null;
     // Fresh sandboxes for the mod apps' code: nothing of a module's own variables carries into a new game or a save.
     modApps.reset();
@@ -607,6 +631,7 @@ export function createGame(options: GameOptions): Game {
     const battleLog = (entry: Omit<BattleLogEntry, 'tick'>) => void battles.push({ tick: state.tick, ...entry });
     battle = null;
     lastResult = null;
+    lostAt = null;
     blackOut = null;
     // The sound system is not saved: a new game or a loaded save starts from silence (decomp: the field
     // map load plays the zone's BGM).
@@ -655,7 +680,7 @@ export function createGame(options: GameOptions): Game {
     };
     // FieldTask_BlackOutFromBattle: FieldBGM_Stop, and the map's song once its text has closed (`blackOutStep`).
     const mapLoaded = (zone: Id, loads: number) => {
-      if (blackOut) sound.stopBgm();
+      if (blackOut) sound.stopAllSequences();
       else sound.playForZone(zone);
       heard = { zone, loads };
     };
@@ -729,7 +754,8 @@ export function createGame(options: GameOptions): Game {
     return { text: blackOut.text, alpha: blackOut.out ? 1 - k : k, waiting: !blackOut.out && blackOut.t > BLACK_OUT_FADE };
   };
 
-  const fieldIdle = () => !scripts.running() && world.idle() && !blackOut;
+  /** The player stands, and what the last step set off has been looked at. */
+  const fieldIdle = () => !scripts.running() && world.idle() && !world.eventDue() && !blackOut;
   /** Why the game cannot be saved now, or null: a battle, an app, a talk and the held Y (the item wheel) live outside the state. */
   const saveBlock = (): string | null => {
     if (battle) return 'during a battle';
@@ -742,6 +768,9 @@ export function createGame(options: GameOptions): Game {
     return null;
   };
   const canSave = () => saveBlock() === null;
+  /** `Game.moment`: asked for, and the state at the first moment since then that could be saved. */
+  let momentAsked = false;
+  let momentKept: SaveEnvelope | null = null;
   const envelope = (): SaveEnvelope => ({ format: 'lantern-nds-save', version: 1, savedAt: now(), state: canonicalState(state) });
   /** A script or one of its boxes owns the screen: the start menu is unavailable (not just mid-step). */
   const scriptBusy = () => {
@@ -869,6 +898,17 @@ export function createGame(options: GameOptions): Game {
     }
     return false;
   };
+  const afterBattle = (): 'evolution' | 'blackout' | null => {
+    if (blackOut?.phase === 'pending') return 'blackout';
+    if (lostAt !== null && scripts.running() && state.tick - lostAt < BLACK_OUT_CALL) return 'blackout';
+    if (app?.evolution) return 'evolution';
+    const result = battle?.run?.ending();
+    if (!result || battle!.setup.frontier) return null;
+    const { kind } = battle!.setup;
+    if (result.outcome === 'lost' || result.outcome === 'draw') return kind === 'tutorial' || kind === 'first' ? null : 'blackout';
+    const trigger = levelEvolutionTrigger(registries, state, clock(), device.options().tradeEvolution === 0);
+    return options.createApp && evolves(result.outcome) && result.levelled.some((slot) => evolutionTarget(dexOf(registries), result.party[slot]!, trigger)) ? 'evolution' : null;
+  };
   /**
    * The start menu (decomp FieldSystem_ShowStartMenu, FieldInput): X or Start, or a script's request once
    * it has ended, opens it when the field is idle; a press during a step waits for the step's end. Returns
@@ -974,7 +1014,7 @@ export function createGame(options: GameOptions): Game {
           // The victory music (decomp: the result check for trainers, the exp or catch for wild battles);
           // it turns the low-HP beep off for the rest of the battle (BattleSystem_SetRedHPSoundFlag 2).
           victory: () => {
-            sound.playBgm(musicSequence(victoryBgm(b.setup, registries, state.player.zone)));
+            sound.replaceBgm(musicSequence(victoryBgm(b.setup, registries, state.player.zone)));
             if (b.redHp.flag & 1) sound.stopSeBySource(SEQ_SE_DP_HINSI);
             b.redHp.flag = 2;
           },
@@ -991,7 +1031,7 @@ export function createGame(options: GameOptions): Game {
             if (seq) sound.playFanfare(seq);
           },
           waitFanfare: () => sound.waitFanfare(),
-          cry: (species, form, mod, pan, volume) => sound.playCry(species, form, mod, pan, volume),
+          cry: (species, form, mod, pan, volume, beside) => sound.playCry(species, form, mod, pan, volume, beside),
           cryPlaying: () => sound.cryPlaying(),
           stopCries: () => sound.stopCries(),
         },
@@ -1026,6 +1066,7 @@ export function createGame(options: GameOptions): Game {
       battle = null;
     } else if (result) {
       const run = b.run;
+      lostAt = b.setup.kind !== 'wild' && afterBattle() === 'blackout' ? state.tick : null;
       // Before the field's return: the map's scripts may ask for it (VAR_BATTLE_RESULT, encounter.c).
       lastResult = result;
       applyBattleResult(state, registries, b.setup, result, { countDefeat, foe: () => run.view().battlers.find((x) => x.side === 'enemy') });
@@ -1046,10 +1087,12 @@ export function createGame(options: GameOptions): Game {
       if (b.redHp.flag & 1) sound.stopSeBySource(SEQ_SE_DP_HINSI);
       battle = null;
       fieldReplaced = true;
-      // Decomp: after a win, a catch or a flight, the Pokémon that levelled may evolve before the field returns.
-      evolving = result.outcome === 'won' || result.outcome === 'caught' || result.outcome === 'fled' ? [...result.levelled] : [];
-      // Back on the field (FieldBGM_PlayEffectiveForMapHeader): the paused field BGM fades back in.
-      if (!nextEvolution()) sound.playEffectiveForZone(state.player.zone);
+      evolving = evolves(result.outcome) ? [...result.levelled] : [];
+      // Back on the field (FieldBGM_PlayEffectiveForMapHeader): the paused field BGM fades back in. A lost battle's music
+      // goes on into the blackout (FieldTask_Encounter starts no map); a script that goes on brings the field's back with
+      // `return_to_field`, or by its end.
+      if (result.outcome === 'lost' || result.outcome === 'draw') afterLoss = true;
+      else if (!nextEvolution()) sound.playEffectiveForZone(state.player.zone);
     }
     return true;
   };
@@ -1197,9 +1240,7 @@ export function createGame(options: GameOptions): Game {
       return sound.output;
     },
     set audioOutput(v) {
-      sound.output = v;
-      // A late output starts what the sound system plays now (the zone's BGM).
-      if (v && sound.currentBgm()) v.send({ op: 'start', handle: sound.currentHandleName()!, seq: sound.currentBgm()! });
+      sound.attach(v);
     },
     useFieldMove(slot, move, location) {
       // The party menu opens only from the idle field (start menu), as on the DS.
@@ -1219,6 +1260,7 @@ export function createGame(options: GameOptions): Game {
     },
     mapPopup: () => popup.view(),
     blackOutScreen: () => blackOutView(),
+    afterBattle,
     poketch: () => poketchModel()?.view() ?? null,
     step(raw) {
       appView = null;
@@ -1275,7 +1317,8 @@ export function createGame(options: GameOptions): Game {
             if (!retire) throw new Error('start menu: RETIRE without a Great Marsh (NewGame.greatMarsh)');
             scripts.start({ label: retire, zone: state.player.zone, source: 'field-move' });
           }
-          if (evolution && !nextEvolution()) sound.playEffectiveForZone(state.player.zone);
+          // The field map starts again (FieldMap_Init), with its music where a screen had its own; the clear never comes back to it.
+          if (!(evolution && nextEvolution()) && !clear) sound.playEffectiveForZone(state.player.zone);
           // A field move or item from the start menu's party or bag: the field map starts again first (decomp the field
           // move tasks and useItemFromMenuFunc after FieldSystem_StartFieldMap).
           if (pendingFieldMove) {
@@ -1296,18 +1339,9 @@ export function createGame(options: GameOptions): Game {
         countTick();
         return;
       }
-      // Mods' scripts wait for their turn on the idle field: the player is held there until they have run (not on a bike
-      // slope or ice, which they may have to leave themselves).
-      const held = modMoments.waiting() && fieldIdle();
-      if (held) frame = NO_INPUT;
-      // Decomp FieldInput_Process: the registered item (Y) before the start menu.
-      if (!held && registeredItem(frame)) {
-        popup.hide();
-        countTick();
-        return;
-      }
-      if (!held && startMenu(frame)) {
-        popup.hide();
+      // Y is held for the item wheel: the field waits.
+      if (yHeld !== null) {
+        registeredItem(frame);
         countTick();
         return;
       }
@@ -1321,25 +1355,33 @@ export function createGame(options: GameOptions): Game {
         countTick();
         return;
       }
+      if (afterLoss && (blackOut || !scripts.running())) {
+        afterLoss = false;
+        if (!blackOut) sound.playEffectiveForZone(state.player.zone);
+      }
       blackOutStep(frame);
       // Decomp sub_020559DC: the saved clock follows the RTC while no field task (script) runs.
       if (!scripts.running()) updateGameTime(state.gameTime, clock(), onDaily, onMinutes);
-      let idle = false;
-      // The world gates its own triggers: frame scripts and trainer sight also run between forced steps.
-      if (!scripts.running() && !blackOut) {
-        // Decomp HandleFieldInput: A, or an event the field input starts (a script, a warp, a slide, a
-        // battle), hides the popup at once.
+      let free = false;
+      // Decomp FieldInput_Process: one thing a tick. What the last step set off comes before any button, so nothing the
+      // player presses skips a scene; then A and the directions, the registered item (Y), the start menu (X).
+      if (scripts.running() || blackOut) pendingMenu = false;
+      else {
+        const stepped = world.checkStep();
+        // Mods' scripts wait for their turn on the idle field: the player is held there until they have run (not on a bike
+        // slope or ice, which they may have to leave themselves).
+        const held = modMoments.waiting() && fieldIdle();
+        if (held) frame = NO_INPUT;
+        // Decomp HandleFieldInput: A, or an event the field input starts (a script, a warp, a slide, a battle), hides the
+        // popup at once.
         if (frame.pressed.includes('a')) popup.hide();
-        if (!blackOut && talk.tryStart(frame)) {
-          popup.hide();
+        if (!stepped && talk.tryStart(frame)) {
           scripts.step(frame);
           world.step(NO_INPUT);
           countTick();
           return;
         }
-        idle = world.idle();
-        world.checkTriggers(frame);
-        if (scripts.running() || battle || (idle && !world.idle())) popup.hide();
+        const took = stepped || world.checkInput(frame);
         // The Underground's A opens its apps (a mining spot, a vendor): the field waits for them.
         const ug = world.undergroundRequest();
         if (ug) {
@@ -1348,11 +1390,24 @@ export function createGame(options: GameOptions): Game {
           countTick();
           return;
         }
+        if (took) {
+          pendingMenu = false;
+          popup.hide();
+        } else if (!held && (registeredItem(frame) || startMenu(frame))) {
+          popup.hide();
+          countTick();
+          return;
+        }
+        free = !took && fieldIdle();
+        if (momentAsked && canSave()) {
+          momentKept = envelope();
+          momentAsked = false;
+        }
       }
       scripts.step(frame);
       world.step(frame);
       repel.after(repelBefore);
-      modMoments.after(idle && fieldIdle() && !battle);
+      modMoments.after(free && fieldIdle() && !battle);
       talk.stepMood();
       stepPoketch(frame);
       // Both observers need the same load count, not two complete actor/feature views per tick. A new map's name and song
@@ -1385,6 +1440,12 @@ export function createGame(options: GameOptions): Game {
       reset: clear?.phase === 'reset',
     }),
     canSave,
+    moment() {
+      const moment = canSave() ? envelope() : momentKept;
+      momentKept = null;
+      momentAsked = !moment;
+      return moment;
+    },
     save() {
       const block = saveBlock();
       if (block) throw new Error(`cannot save ${block}`);

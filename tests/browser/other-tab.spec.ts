@@ -51,6 +51,18 @@ test('a reload, a closed tab and a crashed tab leave the game free', async ({ pa
   await expect(screen(last)).toHaveCount(0);
 });
 
+test('it says what becomes of the place there: it comes along, or is to be saved first with the suspend point off', async ({ page, context }, info) => {
+  test.skip(info.project.name !== 'desktop', 'the words are the same everywhere');
+  await page.goto('/');
+  await expect(romPage(page)).toBeVisible();
+  const second = await context.newPage();
+  await second.goto('/');
+  await expect(screen(second)).toContainText('the other one stops and your place comes along');
+  await second.evaluate(() => localStorage.setItem('lantern-nds:suspend', 'off'));
+  await second.reload();
+  await expect(screen(second)).toContainText('save there first if you can');
+});
+
 for (const language of ['en', 'de'] as const)
   test(`the screen reads well in both themes (${language})`, async ({ browser }, info) => {
     const { viewport, hasTouch, isMobile, deviceScaleFactor, baseURL } = info.project.use;

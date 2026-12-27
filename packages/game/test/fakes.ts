@@ -20,6 +20,10 @@ interface Mover {
 }
 
 export const createFakeWorld: CreateWorld = ({ registries, state, scripts }) => {
+  const start = (s: ScriptStart): true => {
+    scripts.start(s);
+    return true;
+  };
   let step: { dir: Facing; progress: number } | null = null;
   let warp: { ticks: number; zone: Id; x: number; z: number; facing: Facing } | null = null;
   let arrived = false;
@@ -248,26 +252,30 @@ export const createFakeWorld: CreateWorld = ({ registries, state, scripts }) => 
     shakeCamera() {},
     trainerPostBattleMovement: () => false,
     enter: loadMap,
-    checkTriggers(input: InputFrame) {
-      if (!world.idle()) return;
+    eventDue: () => arrived,
+    checkStep() {
+      if (!world.idle()) return false;
       const z = zone();
       const row = z.mapScripts.onFrame.find((r) => varValue(registries, state, r.var) === r.value);
-      if (row) return scripts.start({ label: row.label, zone: z.id, source: 'frame' });
-      if (input.pressed.includes('a')) {
-        const [fx, fz] = front();
-        const o = objectAt(fx, fz);
-        const event = o && z.events.objects.find((e) => e.localId === o.localId);
-        if (event?.label) return scripts.start({ label: event.label, zone: z.id, lastTalked: o!.localId, source: 'object' });
-        const bg = z.events.bgs.find((b) => b.x === fx && b.z === fz && (b.facing === 'any' || b.facing === state.player.facing));
-        if (bg) return scripts.start({ label: bg.label, zone: z.id, source: 'bg' });
-      }
-      if (!arrived) return;
+      if (row) return start({ label: row.label, zone: z.id, source: 'frame' });
+      if (!arrived) return false;
       arrived = false;
       const { x, z: pz } = state.player;
       const coord = z.events.coords.find((c) => x >= c.x && x < c.x + c.width && pz >= c.z && pz < c.z + c.length && varValue(registries, state, c.var) === c.value);
-      if (coord) return scripts.start({ label: coord.label, zone: z.id, source: 'coord' });
+      if (coord) return start({ label: coord.label, zone: z.id, source: 'coord' });
       const w = z.events.warps.find((e) => e.x === x && e.z === pz);
       if (w) startWarp(w.toZone === 'dynamic' ? fail('dynamic warp') : w.toZone, w.toWarp);
+      return !!w;
+    },
+    checkInput(input: InputFrame) {
+      if (!world.idle() || !input.pressed.includes('a')) return false;
+      const z = zone();
+      const [fx, fz] = front();
+      const o = objectAt(fx, fz);
+      const event = o && z.events.objects.find((e) => e.localId === o.localId);
+      if (event?.label) return start({ label: event.label, zone: z.id, lastTalked: o!.localId, source: 'object' });
+      const bg = z.events.bgs.find((b) => b.x === fx && b.z === fz && (b.facing === 'any' || b.facing === state.player.facing));
+      return !!bg && start({ label: bg.label, zone: z.id, source: 'bg' });
     },
     step(input: InputFrame) {
       if (warp && --warp.ticks <= 0) {

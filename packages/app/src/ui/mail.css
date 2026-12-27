@@ -13,6 +13,7 @@
 .mail-screen .mail-glow { pointer-events: none; animation: mail-glow 400ms steps(12, end) infinite alternate; }
 @keyframes mail-glow { from { opacity: 0; } to { opacity: 0.75; } }
 @media (prefers-reduced-motion: reduce) { .mail-screen .mail-glow { animation: none; opacity: 0.6; } }
+:root[data-motion="reduce"] .mail-screen .mail-glow { animation: none; opacity: 0.6; }
 .mailbox-board .mailbox-title { display: flex; align-items: center; }
 .mailbox-board .mailbox-arrow { display: grid; place-items: center; background: none; border: 0; padding: 0; z-index: 1; }
 .mailbox-board .mailbox-arrow::before { content: ''; width: calc(var(--unit) * 12); height: calc(var(--unit) * 7); background: #e04038; clip-path: polygon(50% 0, 100% 100%, 0 100%); }

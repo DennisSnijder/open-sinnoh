@@ -26,6 +26,46 @@ function press(app: AppModel, b: Button) {
   return app.step({ held: [], pressed: [], touch: null });
 }
 
+describe('several buttons in one tick', () => {
+  const open = () => {
+    const state = newGameState(record, gated, loaded.order, 1);
+    for (const f of [GATES.trainerCard, GATES.save, GATES.options]) state.flags[f] = true;
+    const app = createApp({ app: 'start-menu' }, { registries: gated, state, host: host(), log: { stub: () => {} } });
+    const at = (entry: string) => {
+      while ((app.view() as StartMenuView).entries[(app.view() as StartMenuView).cursor]!.id !== entry) press(app, 'down');
+      return app;
+    };
+    return { app, at, frame: (pressed: Button[], tap?: string) => app.step({ held: pressed, pressed, touch: null, ...(tap ? { tap } : {}) }) };
+  };
+
+  it('A and B on SAVE ask the question: the second button is not an answer to text that still prints', () => {
+    const { app, at, frame } = open();
+    at('save');
+    expect(frame(['a', 'b'])).toBeNull();
+    expect(app.view()).toMatchObject({ app: 'save', message: { waiting: false } });
+    for (let i = 0; i < 100; i++) frame([]);
+    // Down and A on the question: the cursor goes to NO, and nothing is answered.
+    frame(['down', 'a']);
+    expect(app.view()).toMatchObject({ app: 'save', cursor: 1 });
+    // Three at once: the first that does something.
+    frame(['a', 'b', 'x']);
+    expect(app.view()).toMatchObject({ app: 'start-menu' });
+  });
+
+  it('a screen that opens stays open; a tap is one of the tick’s inputs too; a button that does nothing takes none away', () => {
+    const { app, at, frame } = open();
+    at('trainer');
+    frame(['a', 'b']);
+    expect(app.view()!.app).toBe('trainer-card');
+    frame(['b']);
+    frame(['a'], 'back');
+    expect(app.view()!.app).toBe('trainer-card');
+    frame(['b']);
+    frame(['l', 'select'], 'entry:0');
+    expect(app.view()!.app).toBe('trainer-card');
+  });
+});
+
 describe('a base with its own start menu unlocks (NewGame.startMenu, HeartGold)', () => {
   it('shows BAG, the card, SAVE, OPTIONS and POKéGEAR only once their flags are set; POKéGEAR follows BAG', () => {
     const state = newGameState(record, gated, loaded.order, 1);

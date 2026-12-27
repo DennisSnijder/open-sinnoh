@@ -29,6 +29,20 @@ describe('the menus\' dialog', () => {
     expect(d.message()).toEqual({ text: 'ABCDEFGHIJ', waiting: true });
   });
 
+  it('several buttons in one tick: one of them moves the cursor or answers', () => {
+    const { d, step } = setup({ speed: () => TEXT_SPEED.instant });
+    const answers: boolean[] = [];
+    d.confirm(text('Sure?'), (yes) => {
+      answers.push(yes);
+      return d.confirm(text('Really?'), (y) => void answers.push(y));
+    });
+    step({ pressed: ['down', 'a'], held: ['down', 'a'] });
+    expect([d.yesNo()?.cursor, answers]).toEqual([1, []]);
+    step({ pressed: ['a', 'b'], held: ['a', 'b'], tap: 'yes' });
+    expect(answers).toEqual([false]);
+    expect(d.message()?.text).toBe('Really?');
+  });
+
   it('is there at once where the DS app draws it at once', () => {
     const { d } = setup({ speed: () => TEXT_SPEED.instant });
     d.say(text('ABC'));

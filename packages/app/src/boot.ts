@@ -159,7 +159,7 @@ export async function createSession(
 ): Promise<Session> {
   // The battle engine (packages/battle with @pkmn/sim) is a lazy chunk, loaded on the first battle.
   const battle = () => loadChunk(() => import('@opensinnoh/battle'));
-  const game = createGame({ packs, createWorld, createScriptRunner, createApp, createPoketch, loadBattle: () => battle().then((m) => m.createBattle), loadContestAnimation: () => battle().then((m) => m.createContestMoveAnimation), seed, device, ...(clock ? { clock, modClock: () => performance.now() } : {}), modFiles: (ref) => assets.get(ref).then((b) => b.text()), modSandbox: () => import('@opensinnoh/sandbox/worker').then((m) => m.loadWorkerSandboxEngine()), modAppFailed });
+  const game = createGame({ packs, createWorld, createScriptRunner, createApp, createPoketch, loadBattle: () => battle().then((m) => m.createBattle), loadContestAnimation: () => battle().then((m) => m.createContestMoveAnimation), seed, device, ...(clock ? { clock, modClock: () => performance.now() } : {}), modFiles: (ref) => assets.get(ref).then((b) => b.text()), modSandbox: () => loadChunk(() => import('@opensinnoh/sandbox/worker')).then((m) => m.loadWorkerSandboxEngine()), modAppFailed });
   // Mod Pokétch apps' code (the sandbox's WebAssembly is a lazy chunk, fetched only when a mod has an app) loads before
   // the first tick, so a mod app runs from the same tick as headless.
   await game.loadModCode();

@@ -8,7 +8,9 @@
 import type { ModProblem } from '@opensinnoh/game';
 
 /** An add-on by its id, as a sentence names it (the pack of the player's HeartGold ROM, importer `HGSS_PACK`). */
-const addonName = (id: string) => (id === 'hgss' ? 'the HeartGold asset pack' : `the add-on ${id}`);
+const addonName = (id: string) => (id === 'hgss' ? 'your HeartGold ROM' : `the add-on ${id}`);
+/** The same at a version of its data. */
+const addonAt = (id: string, range: string) => (id === 'hgss' ? `HeartGold ${range}` : `the add-on ${id} ${range}`);
 
 export const EN = {
   /** The decimal separator in sizes (1.5 MB). */
@@ -31,7 +33,6 @@ export const EN = {
     playDemo: 'Play the demo',
     demoWhy: 'No game at hand? Try a short original adventure made for OpenSinnoh. It needs no ROM.',
     pickerLabel: 'Pokémon Platinum',
-    readingFile: 'Reading file…',
     platinum: 'Pokémon Platinum',
     heartgold: 'Pokémon HeartGold',
     stillImporting: 'Your game is still importing.',
@@ -41,21 +42,36 @@ export const EN = {
     readyToPlay: 'Ready to play',
     legal: 'Unofficial fan project, not affiliated with Nintendo, Game Freak or The Pokémon Company.',
     reportsOff: 'Error reports are off until you allow them.',
+    reportsNo: 'Error reports are off.',
+    reportsOn: 'Error reports are on. You can turn them off under Options › Privacy.',
+    space: (mb: number) => `Needs about ${mb} MB on this device.`,
     startPlaying: 'Start playing',
-    sha1: ' SHA-1 of your file: ',
-    tryAgain: ' Choose another file to try again.',
+    sha1: (hash: string) => `SHA-1 of your file: ${hash}`,
     fileUnusable: 'That file could not be used.',
     imported: 'Imported',
     addonUnusable: 'That file could not be used for Johto.',
     addLater: ' You can still play, and add it later in Options.',
     gameReady: 'Your game is ready.',
-    tooSmall: (bytes: number) => `This file is too small to be a DS ROM (${bytes} bytes).`,
-    tooLarge: (mb: number) => `This file is too large to be a DS ROM (${mb} MB).`,
-    gameCode: (code: string, version: number) => ` (game code ${code}, version ${version})`,
-    notSupported: (code: string, names: string) => `This ROM is not supported${code}. Supported: ${names}. Only an unmodified dump with a matching SHA-1 works.`,
-    verifying: 'Verifying ROM (SHA-1)',
-    saving: 'Saving to browser storage',
-    notHeartGold: (name: string) => `This is not a supported HeartGold ROM. Johto needs ${name}, an unmodified dump with a matching SHA-1.`,
+    tooSmall: (bytes: number) => `This file is too small to be a DS ROM (${bytes} bytes). It may not have been copied completely: copy it again, then choose it.`,
+    tooLarge: (mb: number) => `This file is too large to be a DS ROM (${mb} MB). Choose the .nds file made from your Pokémon Platinum cartridge.`,
+    /** Behind Details: what a bug report needs of the file. */
+    details: 'Details',
+    gameCode: (code: string, revision: number) => `Game code ${code}, revision ${revision}.`,
+    unreadable: 'The browser could not read this file. If it is in cloud storage, download it to this device first, then choose it again.',
+    isArchive: 'This is a compressed file, such as a ZIP or 7z. Unpack it first, then choose the .nds file inside.',
+    isSave: 'This is a save file, not the game. Add your Platinum ROM first, then bring in the save under Options › Data › Import save.',
+    notARom: 'This is not a Nintendo DS ROM. Choose the .nds file made from your Pokémon Platinum cartridge.',
+    otherGame: 'This is another DS game. Choose the .nds file made from your Pokémon Platinum cartridge.',
+    otherPokemon: (name: string) => `This is Pokémon ${name}, which is not supported. Choose the .nds file of Pokémon Platinum.`,
+    otherLanguage: 'This is Pokémon Platinum in a language OpenSinnoh does not support yet. Choose the US, European English or German version.',
+    otherRelease: (names: string) => `This release of Pokémon Platinum is not supported yet. Choose one of these: ${names}.`,
+    cutOff: (game: string) => `This is ${game}, but the end of the file is missing. Copy it again or make a new dump of your cartridge, then choose that file.`,
+    changed: (game: string) => `This is ${game}, but not an exact copy of the cartridge: it was patched, or the dump has an error. Choose an untouched dump.`,
+    /** The import's steps, under its bar (import-progress.ts). */
+    steps: { check: 'Checking your ROM', data: 'Reading texts and sounds', world: 'Building the world', pictures: 'Preparing the pictures', save: 'Saving on this device' },
+    /** Players' real imports took 25 seconds to 5 minutes. */
+    keepOpen: 'Keep this page open. This takes from half a minute on a fast computer to five minutes on a phone.',
+    notHeartGold: (name: string) => `This is not the HeartGold ROM that Johto needs. Choose an untouched dump of ${name}.`,
     soulSilver: 'This is Pokémon SoulSilver, which is not supported. The game needs Pokémon Platinum, and Johto needs Pokémon HeartGold.',
     platinumForJohto: 'This is Pokémon Platinum, which you already added. Johto needs Pokémon HeartGold.',
     chooseGame: 'Choose your game',
@@ -63,12 +79,13 @@ export const EN = {
     quota: 'The browser ran out of storage space during the import. Free some space on your device, then choose the file again.',
     storageAborted: 'The browser stopped saving the import. This happens when the page goes to the background (another app, a locked screen) or the device is nearly full. Keep OpenSinnoh open in front until the import is done, free some space if needed, then choose the file again.',
     storageWriteFailed: "The browser could not write the import to your device. This usually means the device is nearly full, even when the browser still counts free room. Free some space on your device, then choose the file again. A private window or a Guest session may not keep this much data: use a normal window.",
-    importFailed: (message: string) => `Import failed: ${message}`,
-    workerCrashed: 'The import worker crashed (out of memory?).',
-    importFailedHeading: 'The import failed',
-    oldDataHeading: 'The old game data is still stored',
+    importFailed: 'Something went wrong while the game was converted. Reload the page, then choose the file again.',
+    workerCrashed: 'Your device may have run out of memory. Close other tabs and apps, then choose the file again.',
+    workerNotLoaded: 'Part of OpenSinnoh could not be loaded. Check your connection, reload the page, then choose the file again.',
+    importStopped: 'The import stopped.',
+    oldDataHeading: 'The old game data is still stored.',
     oldDataStuck: "The browser would not remove the previous version's game data, and the new import needs that room. Your save is stored apart and stays safe. Free some space on your device, then choose the file again. Your browser's settings can also remove other websites' data; keep OpenSinnoh's, which holds your save.",
-    notEnoughStorage: 'Not enough storage',
+    notEnoughStorage: 'Not enough storage.',
     wentToJohto: 'That is your HeartGold ROM, so it goes to Johto. Now add Pokémon Platinum, the game itself.',
     wentToGame: 'That is your Platinum ROM, so it is imported as your game. HeartGold can still go here.',
     waitingForPlatinum: 'Waiting for Pokémon Platinum to finish.',
@@ -77,6 +94,14 @@ export const EN = {
     saveSafe: "Don't worry, your save is safe.",
     reimportUpdated: 'We need to re-import your ROM for the updated engine.',
     reimport: 'We need to re-import your ROM.',
+    /** No game is stored any more, but a save is. */
+    welcomeBack: 'Welcome back!',
+    welcomeBackText: 'Your save is safe. Add your ROM again to go on.',
+    takes: 'It takes from half a minute to five minutes.',
+    interrupted: 'The import was interrupted.',
+    interruptedText: 'Choose the file again, and keep this page open until it is done.',
+    backToGame: 'Back to the game',
+    backToGameWhy: 'Your game is still here. You do not have to add your ROM again.',
     partMissing: (detail: string) => `Part of the imported game is missing (${detail}).`,
     couldNotStart: 'OpenSinnoh could not start',
     padNote: "The file dialog is your system's, so it can need a mouse, keyboard or touch screen. Your controller works for everything after it.",
@@ -112,7 +137,8 @@ export const EN = {
     down: 'Down',
     left: 'Left',
     right: 'Right',
-    iosHint: 'On iPhone and iPad, add OpenSinnoh to your Home Screen first (Share → Add to Home Screen) and add your ROM there. Safari can clear your game and save after a week without a visit; the app keeps its own.',
+    iosHint: 'Add OpenSinnoh to your Home Screen first.',
+    iosHintText: 'Tap Share, then Add to Home Screen, and add your ROM there. Safari can clear your game and save after a week without a visit; the app keeps its own.',
     dismiss: 'Dismiss',
     reload: 'Reload',
   },
@@ -124,6 +150,8 @@ export const EN = {
   },
 
   storage: {
+    /** Another tab holds an older version of the browser's database open. */
+    blocked: 'OpenSinnoh is open in another tab and blocks a storage update. Close the other tabs and reload.',
     saveFull: 'Your browser is out of storage space, so this save was not written. Your previous save is kept. Free some space on your device, then save again.',
     saveFailed: (message: string) => `This save could not be written (${message}). Your previous save is kept. Try again in a moment.`,
     importFull: 'Your browser is out of storage space, so this file was not imported. Nothing was changed. Free some space on your device, then try again.',
@@ -139,10 +167,6 @@ export const EN = {
     cannotPromise: (used: string) => `This browser cannot promise to keep\nyour data. Export your save. ${used}`,
     kept: (used: string) => `The browser keeps your game.\n${used}`,
     mayClear: (used: string) => `The browser may clear this when space\nis low. KEEP DATA asks it not to. ${used}`,
-    noEstimate: 'Storage estimate is not available in this browser.',
-    persistent: 'Storage is persistent.',
-    notPersistent: 'Storage is not persistent: the browser may clear it when space is low.',
-    summary: (free: string, needMb: number, kept: string) => `${free} free; setup needs ${needMb} MB. ${kept}`,
     installed: 'Installed. Open OpenSinnoh from your home screen or apps.',
     notInstalled: 'Not installed.',
   },
@@ -169,12 +193,12 @@ export const EN = {
     /** The browser took the WebGL context away for good (the graphics driver or process went). */
     graphicsText: (kept: boolean) =>
       `The browser lost the game's graphics and did not bring them back. ${kept ? 'Your place is kept: reload, and CONTINUE goes on from there.' : 'Reload to continue; progress since your last save may be lost.'}`,
-    reportSent: 'An anonymous error report goes to the developer. To add your own words, copy the details.',
-    copyToTell: 'Copy the details to tell the developer what happened.',
+    reportSent: 'An anonymous error report goes to the developer. To add your own words, copy the details and paste them on Discord or GitHub.',
+    copyToTell: 'Copy the details and paste them on Discord or GitHub, so this gets fixed.',
     showDetails: 'Show details',
     copyDetails: 'Copy details',
-    copied: 'Copied. Paste it in your message to the developer.',
-    selectToCopy: 'Select the details above and copy them.',
+    copied: 'Copied. Now paste it on Discord or GitHub.',
+    selectToCopy: 'The details are marked below: copy them.',
     reload: 'Reload',
     reimportRom: 'Re-import the ROM',
     /** Under the message while mods are on: which, and the one the error names (`blamed`) or null. */
@@ -185,11 +209,15 @@ export const EN = {
   /** Another tab or window has the game open (one-tab.ts). */
   otherTab: {
     title: 'OpenSinnoh is already open',
-    text: 'Another tab or window has the game open. Two at once would overwrite each other\'s saves. If you play here, the other one stops: save there first if you can.',
+    /** `follows`: the suspend point is on, so the other tab hands its place over. */
+    text: (follows: boolean): string =>
+      `Another tab or window has the game open. ${follows ? 'If you play here, the other one stops and your place comes along.' : "Two at once would overwrite each other's saves. If you play here, the other one stops: save there first if you can."}`,
     play: 'Play here',
   },
 
   saveErrors: {
+    notASave: 'This file is not a save: choose one exported from OpenSinnoh (.json) or a Pokémon Platinum cartridge save (.sav or .dsv).',
+    newer: 'This save was made by a newer version of OpenSinnoh. Update OpenSinnoh, then import it again.',
     otherPacks: 'This save was made with a different set of packs.',
     needs: (list: string, many: boolean) => `It needs ${list}, which ${many ? 'are' : 'is'} not on: turn ${many ? 'them' : 'it'} on under Options › DATA, or install ${many ? 'them' : 'it'} there first.`,
     /** The packs of the player's HeartGold ROM are among them. */
@@ -333,6 +361,7 @@ export const EN = {
     radarHint: (key: string | null) => (key ? `Press ${key} for the radar` : 'Tap the ground for the radar'),
     /** A new player on the keyboard (key-hint.ts): `key` (A) turns the intro's first message, the arrow keys walk, `key` (Start) opens the menu. */
     goOnHint: (key: string) => `Press ${key} to go on`,
+    typeHint: 'Type the name, then press Enter',
     walkHint: 'Walk with the arrow keys',
     menuHint: (key: string) => `Press ${key} for the menu. Its Options list every key.`,
   },
@@ -362,10 +391,10 @@ export const EN = {
   ask: {
     reports: {
       title: 'Send error reports?',
-      text: 'If something breaks, OpenSinnoh can send a report so it gets fixed. Visits are counted anonymously, without cookies.',
+      text: 'If something breaks, OpenSinnoh can send a report so it gets fixed. Visits, play time and progress are counted anonymously either way, without cookies.',
       entries: [
         { label: 'Allow', description: 'Sends errors and a speed summary, never names or saves.' },
-        { label: "Don't allow", description: 'Nothing is sent.' },
+        { label: "Don't allow", description: 'No error reports and no speed summary are sent.' },
       ],
     },
     addon: {
@@ -459,7 +488,7 @@ export const EN = {
     sections: 'Options sections',
     no: 'No',
     yes: 'Yes',
-    groups: { platinum: 'Platinum', additions: 'Additions', display: 'Display', sound: 'Sound', play: 'Play', appearance: 'Appearance', touch: 'Touch', dpad: 'D-pad', face: 'Face buttons', other: 'Other buttons', setup: 'Setup', saves: 'Saves', app: 'App', gameData: 'Game data', mods: 'Mods' },
+    groups: { platinum: 'Platinum', additions: 'Additions', followers: 'Followers', display: 'Display', sound: 'Sound', play: 'Play', appearance: 'Appearance', touch: 'Touch', dpad: 'D-pad', face: 'Face buttons', other: 'Other buttons', setup: 'Setup', saves: 'Saves', app: 'App', gameData: 'Game data', mods: 'Mods' },
     section: { game: 'GAME', device: 'DEVICE', controls: 'CONTROLS', data: 'DATA', privacy: 'PRIVACY' },
     needsGame: 'Kept in your save: change it\nonce a game is open.',
     auto: 'AUTO',
@@ -473,7 +502,9 @@ export const EN = {
     renderScale: 'RENDER SCALE',
     renderScaleText: 'How sharp the 3D field is drawn. AUTO\nsaves power on phones; FULL is sharpest.',
     speed: 'FAST-FORWARD',
-    speedText: 'The speed of fast-forward: hold its key\nor button, or tap the on-screen one.',
+    speedText: 'The speed of fast-forward. Its button on\nthe screen turns it on and off.',
+    /** `hold`: the key or pad button that is held; `toggle`: the key that keeps it on (none on a pad). */
+    speedTextHeld: (hold: string, toggle: string | null) => (toggle === null ? `The speed of fast-forward:\nhold ${hold}.` : `The speed of fast-forward: hold ${hold}, or\npress ${toggle === '`' ? 'the backtick' : toggle} to keep it on.`),
     volume: 'VOLUME',
     volumeText: 'The volume of the music and sounds\non this device.',
     mute: 'MUTE',
@@ -484,8 +515,11 @@ export const EN = {
     windowsText: "The frame of OpenSinnoh's own windows.\nThe game's message box keeps FRAME.",
     reduceFlashing: 'REDUCE FLASHING',
     reduceFlashingText: 'Softens lightning, white fades and\nbattle flashes. The game is unchanged.',
+    reduceMotion: 'REDUCE MOTION',
+    reduceMotionText: 'Stops swaying, sweeps and camera moves.\nSYSTEM follows this device.',
+    motionModes: ['SYSTEM', 'ON'] as [string, string],
     visualStyle: 'VISUAL STYLE',
-    visualStyleEased: 'Eased on this device to keep it smooth.\nPick a style for its full look.',
+    visualStyleEased: 'Eased on this device to keep it smooth.\nPick it again for its full look.',
     visualStyleHeavy: 'Light through leaves, clouds and mirrors.\nHeavier: it may run slower on a phone.',
     visualStyleText: 'DS draws the field as the DS did. SUBTLE\nadds lamplight, colour and shadows.',
     menus: 'MENUS',
@@ -518,7 +552,7 @@ export const EN = {
     pressKey: 'PRESS A KEY OR BUTTON',
     bound: (action: string, what: string) => `${action} is now ${what}.`,
     swapped: (holder: string, now: string) => ` Swapped with ${holder}: it now uses ${now}.`,
-    noKey: 'no key',
+    taken: (holder: string, what: string) => ` ${holder} no longer uses ${what}.`,
     keptForVisit: (text: string, error: string) => `${text} Kept for this visit only: ${error}`,
     deadZone: 'STICK DEAD ZONE',
     deadZoneText: 'How far a stick moves before it counts.\nRaise it if the game drifts.',
@@ -526,6 +560,10 @@ export const EN = {
     resetControlsText: 'Puts every key and gamepad button back\nas the game ships.',
     reset: 'RESET',
     controlsReset: 'Controls reset.',
+    resetControlsConfirm: 'Reset every key, gamepad button and the stick setting? Your own are lost.',
+    bindings: 'KEYS AND GAMEPAD',
+    bindingsShow: 'SHOW',
+    bindingsText: 'Lists the keys and gamepad buttons. They\ncome by themselves once you use either.',
     exportSave: 'EXPORT SAVE',
     export: 'EXPORT',
     exportSaveText: 'Downloads your last save as a file.\nSave in the game first.',
@@ -560,13 +598,26 @@ export const EN = {
     add: 'ADD',
     addonOn: (johto: boolean): string => (johto ? 'HeartGold is added: Johto is on, and\nevery Pokémon can follow you.' : 'HeartGold is added: every Pokémon can\nfollow you. Turn on Johto under Mods.'),
     addonOff: 'Adds your HeartGold ROM: Johto after the\nHall of Fame, and every Pokémon can follow.',
+    /** Following without it (`hasRom`: this is the player's own game, so it can be added). */
+    followersFew: (hasRom: boolean): string => `Your first Pokémon walks behind you, if\nPlatinum can draw it.${hasRom ? ' HeartGold adds the rest.' : ''}`,
+    followersAll: 'The first Pokémon in your party\nwalks behind you.',
+    followerTalkText: 'Talk to the Pokémon following you\nto see how it feels.',
+    characterText: 'Your look in the field: as in Platinum, or\nEthan or Lyra from HeartGold.',
+    characters: ['PLATINUM', 'HEARTGOLD'] as [string, string],
+    /** Why a row that only HeartGold makes work is off. */
+    needsAddon: (hasRom: boolean): string => (hasRom ? 'Needs your HeartGold ROM.\nAdd it under Data › HeartGold ROM.' : 'Needs a HeartGold ROM, which\nthis game does not have.'),
     addonConfirm: 'Remove HeartGold from this browser? Johto and the mods that need it turn off. Your saves are kept, but one that uses them needs HeartGold again.',
     deleteRom: 'DELETE ROM',
     delete: 'DELETE',
     deleteRomText: 'Deletes the imported game from this\nbrowser. Your saves are kept.',
     deleteRomConfirm: 'Delete the imported game data from this browser? Your saves are kept. You will need the ROM file again.',
     reports: 'ERROR REPORTS',
-    reportsText: 'Error reports and a speed summary, no\nnames. Visits counted without cookies.',
+    reportsText: 'Error reports and a speed summary, no names. Visits, play time and progress are counted without cookies either way, unless Do Not Track is on.',
+    contact: 'Report a problem',
+    contactText: 'Something wrong, or an idea? Tell us on Discord or GitHub.',
+    contactOpen: 'OPEN',
+    /** `opened`: the browser opened the page; else its address, to type. */
+    contactDone: (opened: boolean, address: string): string => (opened ? 'Opened in a new tab.' : `Go to ${address}`),
     on: 'ON',
     off: 'OFF',
     modTitle: 'The page address picks the mods here:\nopen Options in a game.',
@@ -598,9 +649,9 @@ export const EN = {
     /** A mod row whose add-on is missing or at another version (`need`: core `AddonNeed`, the first it lacks). */
     modNeeds: (need: { id: string; range: string; have: string | null }) =>
       need.have !== null
-        ? `Needs ${addonName(need.id)} ${need.range} (this one\nis ${need.have}): look for a newer mod version.`
+        ? `Needs ${addonAt(need.id, need.range)} (this one\nis ${need.have}): look for a newer mod version.`
         : need.id === 'hgss'
-          ? 'Needs the HeartGold asset pack.\nAdd it under Game data › HeartGold ROM.'
+          ? 'Needs your HeartGold ROM.\nAdd it under Game data › HeartGold ROM.'
           : `Needs ${addonName(need.id)}, which\nthis game does not have.`,
   },
 
@@ -640,7 +691,7 @@ export const EN = {
     /** Why a mod cannot be turned on: an add-on it needs is missing or at another version (`need`: core `AddonNeed`). */
     needsAddon: (name: string, need: { id: string; range: string; have: string | null }) =>
       need.have !== null
-        ? `${name} needs ${addonName(need.id)} ${need.range}, and this game has ${need.have}. Look for a version of the mod made for it.`
+        ? `${name} needs ${addonAt(need.id, need.range)}, and this game has ${need.have}. Look for a version of the mod made for it.`
         : `${name} needs ${addonName(need.id)}, which this game does not have yet.${need.id === 'hgss' ? ' Add it under Options › DATA › HeartGold ROM.' : ''}`,
     /** Remembered mods whose add-on is gone (game-view.ts): the game opened without them. */
     leftOffAddon: (names: string, addon: string) => `The game opened without ${names}: it needs ${addon}. Add it again under Options › DATA › HeartGold ROM, and turn the mod on there if it is still off.`,

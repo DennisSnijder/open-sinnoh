@@ -33,6 +33,7 @@ function run(outcome: 'won' | 'fled' | 'draw', hasPartner: boolean) {
       waitsForButton: () => false,
       onScreen: () => [],
       done: () => (ticks >= 2 ? { outcome, turns: 1, ballsThrown: 0, defeated: 0, party, money: deps.money, bag: deps.bag, caught: null, seen: [], levelled: [] } : null),
+      ending: () => null,
       app: () => null,
       appDone: () => {},
     };

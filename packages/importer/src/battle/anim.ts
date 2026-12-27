@@ -148,8 +148,11 @@ export interface AnimImport {
   battleAnimData: BattleAnimData[];
 }
 
+/** The steps `importBattleAnims` reports: the sprites, the particles (in between, how much of the moves'), the tables (in between, how much of their backgrounds). */
+export const ANIM_STEPS = 3;
+
 /** `moveIds[n]`: the id of move n (from the move records' `sourceIndex`). */
-export async function importBattleAnims(fs: NitroFs, layout: Layout, moveIds: Map<number, Id>, sheets: Sheets): Promise<AnimImport> {
+export async function importBattleAnims(fs: NitroFs, layout: Layout, moveIds: Map<number, Id>, sheets: Sheets, onProgress: (done: number) => void = () => {}): Promise<AnimImport> {
   const tables = placeTables(TABLES, layout, 'anim');
   const moves = readNarc(fs.file(MOVE_ANIMS));
   if (moves.length < MOVE_SCRIPTS) throw new Error(`${MOVE_ANIMS}: ${moves.length} members, expected at least ${MOVE_SCRIPTS}`);
@@ -159,9 +162,13 @@ export async function importBattleAnims(fs: NitroFs, layout: Layout, moveIds: Ma
     ['wechar', 'wepltt', 'wecell', 'wecellanm'].map((name) => readNarc(fs.file(`/wazaeffect/effectclact/${name}.narc`))),
     sheets,
   );
+  onProgress(1);
   const ballNarc = readNarc(fs.file(BALL_PARTICLES));
   const particleSystems = [
-    ...readNarc(fs.file(PARTICLES)).map((bytes, n) => particleSystem('platinum', PARTICLES, bytes, n, sheets)),
+    ...readNarc(fs.file(PARTICLES)).map((bytes, n, { length }) => {
+      if (n % 100 === 0) onProgress(1 + n / length);
+      return particleSystem('platinum', PARTICLES, bytes, n, sheets);
+    }),
     ...SEND_OUT_PARTICLES.map((n) => {
       const bytes = ballNarc[n];
       if (!bytes) throw new Error(`${BALL_PARTICLES}: no member ${n}`);
@@ -172,11 +179,12 @@ export async function importBattleAnims(fs: NitroFs, layout: Layout, moveIds: Ma
     ...readNarc(fs.file(EGG_PARTICLES)).map((bytes, n) => particleSystem('platinum', EGG_PARTICLES, bytes, n, sheets, 'egg')),
     ...readNarc(fs.file(PARTY_PARTICLES)).map((bytes, n) => particleSystem('platinum', PARTY_PARTICLES, bytes, n, sheets, 'party')),
   ];
+  onProgress(2);
   const table = (key: keyof typeof TABLES) => {
     const t = tables[key];
     return animTable(key, fs.overlay(t.overlay), t.overlay, t.offset, t.size, t.sha1);
   };
-  const data = animData('platinum', { positions: await table('positions'), axes: await table('axes'), backgrounds: await table('backgrounds'), statChange: await table('statChange') }, BATT_BG, readNarc(fs.file(BATT_BG)), pokemonAnims(fs, POKEMON_ANIMS), sheets);
+  const data = animData('platinum', { positions: await table('positions'), axes: await table('axes'), backgrounds: await table('backgrounds'), statChange: await table('statChange') }, BATT_BG, readNarc(fs.file(BATT_BG)), pokemonAnims(fs, POKEMON_ANIMS), sheets, (share) => onProgress(2 + share));
   return { battleAnimations, particleSystems, battleAnimData: [data] };
 }
 
@@ -273,8 +281,9 @@ export async function animTable(key: string, code: Uint8Array, overlay: number, 
 /**
  * The VM's tables as the `ns` battleAnimData record: the positions, the emitter axes, and the switched backgrounds (one
  * row of 5 members per background) and the stat change patterns (4 rows of 4) drawn from `bg`, the battle BG archive.
+ * `onProgress`: how much of the backgrounds is done, 0 to 1 (they take the time).
  */
-export function animData(ns: string, t: Record<'positions' | 'axes' | 'backgrounds' | 'statChange', Int32Array>, bgPath: string, bg: Uint8Array[], pokemon: number[][], sheets: Sheets): BattleAnimData {
+export function animData(ns: string, t: Record<'positions' | 'axes' | 'backgrounds' | 'statChange', Int32Array>, bgPath: string, bg: Uint8Array[], pokemon: number[][], sheets: Sheets, onProgress: (share: number) => void = () => {}): BattleAnimData {
   const vec = (a: Int32Array, i: number): [number, number, number] => [a[i * 3]!, a[i * 3 + 1]!, a[i * 3 + 2]!];
   const pos = t.positions;
   const positions = Array.from({ length: 8 }, (_, type) => Array.from({ length: 12 }, (_, kind) => [vec(pos, type * 24 + kind * 2), vec(pos, type * 24 + kind * 2 + 1)]));
@@ -290,6 +299,7 @@ export function animData(ns: string, t: Record<'positions' | 'axes' | 'backgroun
   if (bgTable.length % 5) throw new Error(`switched backgrounds: ${bgTable.length} words is not rows of 5`);
   const bgSheets = new Map<string, Id>();
   const backgrounds = Array.from({ length: bgTable.length / 5 }, (_, i) => {
+    onProgress(i / (bgTable.length / 5));
     const [ncgr, nclr, nscr1, nscr2, nscr3] = [0, 1, 2, 3, 4].map((k) => bgTable[i * 5 + k]!);
     const key = `${ncgr}/${nclr}/${nscr1}/${nscr2}/${nscr3}`;
     const known = bgSheets.get(key);
