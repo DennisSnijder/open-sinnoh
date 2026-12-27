@@ -138,7 +138,7 @@ $<HTMLInputElement>('rom').addEventListener('change', async (e) => {
   try {
     const fs = new NitroFs(new Uint8Array(await file.arrayBuffer()));
     const t0 = performance.now();
-    const result = importAssets(fs, { slice: true });
+    const result = await importAssets(fs, { slice: true });
     loaded = { fs, result, areas: readAreaData(fs) };
     status.textContent = `imported in ${(performance.now() - t0).toFixed(0)} ms`;
     chunkSelect.replaceChildren(...Object.values(SLICE_AREAS).flat().map((c) => new Option(`land ${c}`, String(c))));

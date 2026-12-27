@@ -4,6 +4,7 @@
  * and faster to compress than RGBA, and `withPalette` swaps a palette (shiny sprites) without
  * recompressing the pixels.
  */
+import { release } from '@opensinnoh/nds';
 import { unzlibSync, zlibSync } from 'fflate';
 import type { Image } from './compose.ts';
 
@@ -90,7 +91,9 @@ function idat(img: Indexed, depth: number): Uint8Array {
       const bit = x * depth;
       raw[y * (stride + 1) + 1 + (bit >> 3)]! |= v << (8 - depth - (bit & 7));
     }
-  return zlibSync(raw, { level: 4 });
+  const packed = zlibSync(raw, { level: 4 });
+  release([raw.buffer]);
+  return packed;
 }
 
 const depthFor = (entries: number) => (entries <= 2 ? 1 : entries <= 4 ? 2 : entries <= 16 ? 4 : 8);
@@ -168,7 +171,11 @@ export function decodeImage(png: Uint8Array): Image {
 export function encodeImage(img: Image): Uint8Array {
   if (img.rgba.length !== img.width * img.height * 4) throw new Error(`PNG: ${img.rgba.length} bytes for ${img.width}×${img.height}`);
   const indexed = toIndexed(img);
-  if (indexed) return new IndexedPng(indexed).encode();
+  if (indexed) {
+    const png = new IndexedPng(indexed).encode();
+    release([indexed.indexes.buffer]);
+    return png;
+  }
   const raw = new Uint8Array((img.width * 4 + 1) * img.height);
   for (let y = 0; y < img.height; y++) raw.set(img.rgba.subarray(y * img.width * 4, (y + 1) * img.width * 4), y * (img.width * 4 + 1) + 1);
   return file([chunk('IHDR', ihdr(img.width, img.height, 8, 6)), chunk('IDAT', zlibSync(raw, { level: 4 })), chunk('IEND', new Uint8Array())]);

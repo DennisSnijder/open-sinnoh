@@ -2,23 +2,22 @@
  * Import worker: receives the picked ROM file, verifies it, runs the importer (packages/importer importPlatinum)
  * and writes the base pack (PackData JSON + assets) straight into IndexedDB, so the pack never crosses back to the page.
  *
- * Memory (the import's peak is budgeted, tools/perf-budgets.json; iOS kills tabs over it): the whole file is read once for its
- * SHA-1 and let go, and the importer then reads the file a range at a time, each range once while it is around. Before
- * saving, those ranges go, then each asset as it is stored, and the pack's 28 MB of JSON is made last. The garbage
- * collector runs about once in an import, so `release` gives the bytes back itself: left to it, they set the old peak
- * (680 MB, against 570).
+ * Memory (the import's peak is budgeted, tools/perf-budgets.json; iOS kills tabs over it): the file is read in pieces for its
+ * SHA-1, and the importer then reads it a range at a time, each range once while it is around. Platinum's
+ * finished assets are stored between its stages (`Saved`) and are gone once they are. Before the rest is stored the ROM's
+ * ranges go, and the pack's 28 MB of JSON is made last. The garbage collector runs a few times in an import, so `release`
+ * gives the bytes back itself.
  *
  * The Platinum ROM is then kept for the next importer (kept-rom.ts), which this worker reads in the file's place.
  */
-import { SUPPORTED_ROMS, type HashedRom } from '@opensinnoh/nds';
-import { release } from './buffers.ts';
+import { release, SUPPORTED_ROMS, type HashedRom } from '@opensinnoh/nds';
 import { ADDON_VERSION, HEARTGOLD_VERSION, IMPORTER_VERSION, runAddonImporter, runHeartGoldImporter, runImporter } from './importer.ts';
 import { importProgress, type ImportStep } from './import-progress.ts';
 import { jsonBytes } from './json-bytes.ts';
-import { bytesInUse, keepRom, KeptRomError, openKeptRom, type KeptRom, type RomImage } from './kept-rom.ts';
-import { verifyRom, wholeImage, type RomCheck } from './rom-check.ts';
+import { keepRom, KeptRomError, openKeptRom, type KeptRom } from './kept-rom.ts';
+import { verifyRom, wholeImage, type RomImage } from './rom-check.ts';
 import { S, setLanguage, type Language } from './strings/index.ts';
-import { checkImport, deleteImport, importKey, openDb, PACK_DATA_PATH, putFiles, putMeta, StorageAbortedError, storageUnavailable, storageWriteFailed, type ImportMeta } from './store.ts';
+import { checkImport, deleteImport, importKey, listImports, openDb, PACK_DATA_PATH, putFiles, putMeta, StorageAbortedError, storageUnavailable, storageWriteFailed, type ImportMeta } from './store.ts';
 
 /**
  * `rom`: the player's file, or the kept Platinum ROM (kept-rom.ts); `addon`: the file was given as the HeartGold ROM for
@@ -66,12 +65,41 @@ function romFile(image: RomImage, sha1: string, reads: Reads): HashedRom {
   };
 }
 
-/** Checks a whole image, of which `size` bytes are the player's file, and lets it go. `used`: the bytes in use (kept-rom.ts). */
-async function checkImage(bytes: ArrayBuffer, size: number, want: { addon: boolean; heartgold: boolean }): Promise<RomCheck & { used: number }> {
-  const image = new Uint8Array(bytes);
-  const check = { ...(await verifyRom(image, size, want)), used: bytesInUse(image) };
-  release([bytes]);
-  return check;
+/** What is in the place of an asset's bytes once they are stored. */
+const STORED = new Uint8Array(0);
+
+/** The import's files as they are stored: `files` and `bytes` so far. */
+class Saved {
+  files = 0;
+  bytes = 0;
+  constructor(
+    private readonly db: IDBDatabase,
+    private readonly key: string,
+  ) {}
+
+  /** Stores the assets that are not yet, and gives each one's memory back once its batch is written. */
+  async add(assets: Map<string, Uint8Array>, onWritten: (files: number) => void = () => {}): Promise<void> {
+    // Never leave a half-overwritten pack marked complete: an import of the same ROM goes before the first file.
+    if (!this.files) await deleteImport(this.db, this.key);
+    let batch: [string, Uint8Array][] = [];
+    function* files(): Generator<[string, Uint8Array]> {
+      for (const entry of assets) {
+        if (entry[1] === STORED) continue;
+        // Its buffer was another asset's too, and went with it.
+        if (!entry[1].length) throw new Error(`asset ${entry[0]} is empty`);
+        batch.push(entry);
+        yield entry;
+      }
+    }
+    const { files: count, bytes } = await putFiles(this.db, this.key, files(), undefined, (done) => {
+      for (const [path] of batch) assets.set(path, STORED);
+      release(batch.map(([, b]) => b.buffer));
+      batch = [];
+      onWritten(done);
+    });
+    this.files += count;
+    this.bytes += bytes;
+  }
 }
 
 self.onmessage = async (e: MessageEvent<ImportRequest>) => {
@@ -90,7 +118,7 @@ self.onmessage = async (e: MessageEvent<ImportRequest>) => {
     let used = 0;
     if (given instanceof File) {
       const file = await wholeImage(given);
-      const check = await checkImage(await file.arrayBuffer(), given.size, { addon, heartgold: e.data.heartgold });
+      const check = await verifyRom(file, given, { addon, heartgold: e.data.heartgold });
       sha1 = check.sha1;
       if (!check.ok) return post({ type: 'error', message: check.message, sha1, ...(check.details ? { details: check.details } : {}) });
       used = check.used;
@@ -104,37 +132,23 @@ self.onmessage = async (e: MessageEvent<ImportRequest>) => {
     const progress = (p: { stage: string; done: number; total: number }) => post({ type: 'progress', ...at(p.stage, p.done / p.total) });
     const reads: Reads = new Map();
     const rom = romFile(image, sha1, reads);
-    const { pack, assets, romName } = addon ? await runAddonImporter(rom, progress) : { ...(await (heartgold ? runHeartGoldImporter : runImporter)(rom, progress)), romName: SUPPORTED_ROMS[sha1]!.name };
-    // The ROM's bytes go first, then each asset once its batch is written, and the pack's JSON is made last, in the room
-    // they leave. A buffer that several assets share goes with the last of them.
-    const lastOf = new Map([...assets].map(([path, bytes]) => [bytes.buffer, path]));
-    release([...reads.values()].flatMap((r) => r.deref() ?? []).filter((b) => !lastOf.has(b)));
-    image.close();
-    let written: ArrayBufferLike[] = [];
-    function* files(): Generator<[string, Uint8Array]> {
-      for (const entry of assets) {
-        const [path, { buffer }] = entry;
-        assets.delete(path);
-        if (lastOf.get(buffer) === path) {
-          lastOf.delete(buffer);
-          written.push(buffer);
-        }
-        yield entry;
-      }
-      yield [PACK_DATA_PATH, jsonBytes(pack)];
-    }
-    const total = assets.size + 1;
-    const saving = (done: number) => {
-      release(written);
-      written = [];
-      progress({ stage: 'save', done, total });
-    };
-    saving(0);
-    db = await openDb();
     const version = addon ? ADDON_VERSION : heartgold ? HEARTGOLD_VERSION : IMPORTER_VERSION;
+    db = await openDb();
     key = importKey(sha1, version);
-    await deleteImport(db, key); // re-import of the same ROM: never leave a half-overwritten pack marked complete
-    const stored = await putFiles(db, key, files(), undefined, saving);
+    const saved = new Saved(db, key);
+    // Platinum's finished files are stored as they come. Not over the same import: a new one that is killed must not cost a
+    // game that is whole, so it is held until it is, as before.
+    const again = (await listImports(db)).some((m) => m.key === key);
+    const { pack, assets, romName } = addon ? await runAddonImporter(rom, progress) : { ...(await (heartgold ? runHeartGoldImporter(rom, progress) : runImporter(rom, progress, again ? undefined : (done) => saved.add(done)))), romName: SUPPORTED_ROMS[sha1]!.name };
+    // The ROM's bytes go first, then the assets left, and the pack's JSON is made last, in the room they leave.
+    release([...reads.values()].flatMap((r) => r.deref() ?? []));
+    image.close();
+    const total = assets.size + 1 - saved.files;
+    const saving = (done: number) => progress({ stage: 'save', done, total });
+    saving(0);
+    await saved.add(assets, saving);
+    await saved.add(new Map([[PACK_DATA_PATH, jsonBytes(pack)]]), () => saving(total));
+    const stored = { files: saved.files, bytes: saved.bytes };
     const meta: ImportMeta = { key, romSha1: sha1, romName, importerVersion: version, ...stored, importedAt: new Date().toISOString(), ...(addon ? { addon: 'hgss-followers' as const } : {}), ...(heartgold ? { base: 'heartgold' as const } : {}) };
     await putMeta(db, meta);
     // The check every start makes. A failure here is a bug, reported as one.

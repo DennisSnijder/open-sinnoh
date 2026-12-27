@@ -70,6 +70,11 @@ export interface ImportOptions {
   gender?: 'male' | 'female';
   /** Convert only the v0.1 slice's chunk models and texture sets (faster; other zones lack models). */
   slice?: boolean;
+  /**
+   * Called between stages with the assets that are finished: a caller that stores them may put an empty array in the place
+   * of each, so that they are not all in memory until the end. Every path stays in the map.
+   */
+  save?: (assets: Map<string, Uint8Array>) => Promise<void>;
 }
 
 /** Counts and anything the importer could not map exactly; printed by tools/import-local.ts. */
@@ -995,16 +1000,16 @@ export async function importPlatinum(
     };
     matrices.push(...matrixVariants(matrices[0]!, (land) => names.chunk(land), { springPath: hidden('VAR_HIDDEN_LOCATION_SPRING_PATH'), seabreakPath: hidden('VAR_HIDDEN_LOCATION_SEABREAK_PATH') }));
   }
-  const landMembers = readNarc(fs.file('/fielddata/land_data/land_data.narc'));
+  const landCount = readNarc(fs.file('/fielddata/land_data/land_data.narc')).length;
   const buildCount = readNarc(fs.file('/fielddata/build_model/build_model.narc')).length;
-  const chunks: Chunk[] = landMembers.map((m, i) => {
+  const chunks: Chunk[] = readNarc(fs.file('/fielddata/land_data/land_data.narc')).map((m, i) => {
     let land;
     try {
       land = readLandData(m);
     } catch (e) {
       throw new ImportError(`land_data ${i}: ${(e as Error).message}`);
     }
-    if (i % 100 === 0) onProgress('maps', i, landMembers.length);
+    if (i % 100 === 0) onProgress('maps', i, landCount);
     return {
       id: names.chunk(i),
       sourceIndex: i,
@@ -1017,7 +1022,7 @@ export async function importPlatinum(
       terrain: land.terrain,
     };
   });
-  onProgress('maps', landMembers.length, landMembers.length);
+  onProgress('maps', landCount, landCount);
   // Area lights (formats/area-light.ts). AreaDataManager_IsOutdoorsLighting: land models take the template's colours
   // under arealight 0 and 3 only.
   const lights: Light[] = readNarc(fs.file('/data/arealight.narc')).map((m, i) => {
@@ -1361,7 +1366,7 @@ export async function importPlatinum(
   onProgress('assets', 0, ASSET_STEPS);
   const doorTable = new Reader(await table('doorModels'));
   const doorModels = new Set(Array.from({ length: T.doorModels.count }, (_, i) => doorTable.i32(i * 4)));
-  const converted = importAssets(fs, { slice: options.slice ?? false, onProgress: (done) => onProgress('assets', done, ASSET_STEPS), objectGfx, doorModels, sliceModels: new Set([...Object.values(HEAL_MACHINE), ...Object.values(PLATFORM_LIFT_PROPS), ...Object.values(PASTORIA_PROPS), ...CANALAVE_PROPS, 458, 459, 460, 461, 462, 463, 464, 496, ...VILLA_FURNITURE_MODELS, BOAT_PROPS.ship, BOAT_PROPS.snowpointShip, ...BOAT_PROPS.bridges, SPECIAL_ENCOUNTERS.honeyTreeProp]) });
+  const converted = await importAssets(fs, { slice: options.slice ?? false, save: options.save, onProgress: (done) => onProgress('assets', done, ASSET_STEPS), objectGfx, doorModels, sliceModels: new Set([...Object.values(HEAL_MACHINE), ...Object.values(PLATFORM_LIFT_PROPS), ...Object.values(PASTORIA_PROPS), ...CANALAVE_PROPS, 458, 459, 460, 461, 462, 463, 464, 496, ...VILLA_FURNITURE_MODELS, BOAT_PROPS.ship, BOAT_PROPS.snowpointShip, ...BOAT_PROPS.bridges, SPECIAL_ENCOUNTERS.honeyTreeProp]) });
   for (const w of converted.warnings) unknown('asset', w);
   const assets = new Map(converted.assets);
   const font = importFont(readNarc(fs.file('/graphic/pl_font.narc'))[MESSAGE_FONT] as Uint8Array, chars, { id: asId('platinum:FONT_MESSAGE'), atlas: asId('platinum:fonts/message.png') });
@@ -1374,7 +1379,8 @@ export async function importPlatinum(
   const title = importTitle(fs);
   const creditsRide = importCreditsRide(fs, assets, await table('creditsRows'), await table('creditsTrees'));
   newGame.creditsRide = creditsRide.ride;
-  for (const [path, bytes] of title.assets) assets.set(path, bytes);
+  for (const [path, bytes] of [...title.assets, ...sound.assets]) assets.set(path, bytes);
+  await options.save?.(assets);
   onProgress('assets', ASSET_STEPS, ASSET_STEPS);
   const art = await importUi2d(
     fs,
@@ -1384,8 +1390,8 @@ export async function importPlatinum(
     (done) => onProgress('pictures', done, PICTURE_STEPS),
   );
   for (const [path, bytes] of art.assets) assets.set(path, bytes);
+  await options.save?.(assets);
   const ui2dIds = new Set(art.ui2d.map((u) => u.id));
-  for (const [path, bytes] of sound.assets) assets.set(path, bytes);
   // Battle animations: the scripts, the particle files (textures as ui2d sheets) and the VM's tables.
   const animSheets = new Sheets();
   const anims = await importBattleAnims(fs, build.layout, new Map(mon.moves.map((m) => [m.sourceIndex!, m.id])), animSheets, (done) => onProgress('pictures', UI2D_STEPS + done, PICTURE_STEPS));
@@ -1414,6 +1420,7 @@ export async function importPlatinum(
   // The Pokédex: entries on the species, the area map on the new-game record, footprints as assets.
   const dex = importPokedex(fs, (bank, msg) => names.text(bank, msg));
   for (const [path, bytes] of dex.assets) assets.set(path, bytes);
+  await options.save?.(assets);
   for (const s of species) {
     const entry = s.sourceIndex !== undefined ? dex.entries.get(s.sourceIndex) : undefined;
     if (entry) s.dex = entry;
