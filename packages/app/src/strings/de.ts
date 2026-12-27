@@ -158,6 +158,7 @@ export const DE: Strings = {
     right: 'Rechts',
     iosHint: 'Füge OpenSinnoh zuerst zum Home-Bildschirm hinzu.',
     iosHintText: 'Tippe auf Teilen, dann auf Zum Home-Bildschirm, und füge dein ROM dort hinzu. Safari kann Spiel und Spielstand nach einer Woche ohne Besuch löschen; die App behält ihre eigenen.',
+    dismiss: 'Schließen',
     reload: 'Neu laden',
   },
 

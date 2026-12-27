@@ -137,6 +137,7 @@ export const EN = {
     right: 'Right',
     iosHint: 'Add OpenSinnoh to your Home Screen first.',
     iosHintText: 'Tap Share, then Add to Home Screen, and add your ROM there. Safari can clear your game and save after a week without a visit; the app keeps its own.',
+    dismiss: 'Dismiss',
     reload: 'Reload',
   },
 
