@@ -57,6 +57,8 @@ export interface MenuDeps {
   se(source: number): void;
   /** Runs a choice; a rejected promise's message is shown in the menu (the menu stays). */
   choose(choice: MenuChoice): Promise<void>;
+  /** The menu fades to black (main_menu.c, on the way to every choice), then `then` runs. */
+  fadeOut(then: () => void): void;
   /** The NEW GAME flow (Rowan's intro). */
   newGameFlow(done: (form: unknown) => void): Sheet;
   /** A base with no intro (`NewGame.intro` 'none'): NEW GAME starts at once with this form (the record's names). */
@@ -166,8 +168,11 @@ export class MainMenu {
   /** NEW GAME: Rowan's intro (a rejected start shows its message in the menu again). */
   private openNewGame(): void {
     if (this.deps.newGameNow) return void this.choose({ kind: 'new', form: this.deps.newGameNow() });
-    const flow = this.deps.newGameFlow((form) => void this.choose({ kind: 'new', form }));
-    this.showSheet(flow);
+    this.busy = true;
+    this.deps.fadeOut(() => {
+      this.busy = false;
+      this.showSheet(this.deps.newGameFlow((form) => void this.choose({ kind: 'new', form })));
+    });
   }
 
   /** MYSTERY GIFT; leaving it returns to the title, as on the DS (ExitToTitleScreen), which reads the save again. */
