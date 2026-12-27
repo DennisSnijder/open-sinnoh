@@ -1060,6 +1060,13 @@ until position 15 3 6000
 +0 release up
 until idle 6000
 +0 press left
+until position 13 3 6000
++0 release left
+until idle 6000
+# The Guitarist below looks up and down in turn: past him once he has just looked down.
+until state objects[localId=2].facing "up" 3000
+until state objects[localId=2].facing "down" 3000
++0 press left
 until position 9 3 6000
 +0 release left
 until idle 6000
