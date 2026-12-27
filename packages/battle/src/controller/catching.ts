@@ -277,6 +277,12 @@ export class Catching {
     }
   }
 
+  /** The entry closed: its Pokémon stands lit on the black from now on, before the battle's next step. */
+  closeDexEntry(): void {
+    this.dexEntryOpen = false;
+    this.scene!.lit = true;
+  }
+
   /** The scene comes out of black, but for a Pokémon already lit. */
   private *fromBlack(): Tick {
     const scene = this.scene!;
@@ -316,7 +322,6 @@ export class Catching {
       this.host.prompt = { kind: 'pokedex' };
       while (this.dexEntryOpen) yield;
       this.host.prompt = null;
-      this.scene.lit = true;
     } else if (fresh) this.host.deps.log.stub(`battle:pokedex-entry:${mon.species}`, 'the species has no Pokédex record: no entry to show');
     yield* this.fromBlack();
     // "Give a nickname to the caught X?"; YES opens the naming screen (the game hosts it).

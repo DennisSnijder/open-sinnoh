@@ -986,7 +986,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   appDone(result: AppResult): void {
     const p = this.prompt;
     if (result.app === 'pokedex-entry' && p?.kind === 'pokedex') {
-      this.catching.dexEntryOpen = false;
+      this.catching.closeDexEntry();
       return;
     }
     if (result.app === 'naming' && p?.kind === 'naming' && this.catching.naming) {
