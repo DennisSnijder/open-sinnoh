@@ -6,6 +6,7 @@
  * question, stored here beforehand); before an answer none; with "Error reports" off in OPTIONS none.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { DISCORD, ISSUES } from '../../packages/app/src/links.ts';
 import { inWebKit } from './engine.ts';
 
 const ENVELOPE = /\/api\/1\/envelope\//;
@@ -70,6 +71,13 @@ test('a crash shows the crash screen with copyable, scrubbed details; nothing is
   expect(copied).not.toContain(` ${player}`);
   await crash.getByText('Show details').click();
   await expect(crash.locator('.crash-report')).toHaveText(copied);
+  // And where to paste it.
+  for (const [name, url] of [['Discord', DISCORD], ['GitHub', ISSUES]] as const) {
+    const link = crash.getByRole('link', { name });
+    await expect(link).toHaveAttribute('href', url);
+    await expect(link).toHaveAttribute('target', '_blank');
+    if (info.project.name === 'phone') expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
 
   // The game stopped (no more ticks), nothing went out, the report chunk was never fetched.
   const ticks = await page.evaluate(() => window.openSinnohApp!.ticks);

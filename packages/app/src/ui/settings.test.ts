@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_DEVICE_OPTIONS, DEVICE_OPTION_COUNTS, type DeviceOptions, type OptionsView } from '@opensinnoh/contracts';
 import { DialogRefused } from '../file-dialog.ts';
 import type { RenderScale } from '../layout.ts';
+import { DISCORD, ISSUES } from '../links.ts';
 import type { Visuals } from '../visuals.ts';
 import type { Zoom } from '../zoom.ts';
 import { DEFAULT_OPTIONS, OPENSINNOH_OPTIONS, playerDefaults } from './options.ts';
@@ -112,7 +113,7 @@ describe('the settings registry', () => {
       controlSize: 'device', controlOpacity: 'device', haptics: 'device', keepAwake: 'device', fullscreen: 'none', photo: 'none',
       ...Object.fromEntries(['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => [`bind/${a}`, 'device'])), deadZone: 'device', resetControls: 'none',
       exportSave: 'none', importSave: 'none', earlierSave: 'none', install: 'none', update: 'none', ownGame: 'none', storage: 'none', reimport: 'none', addon: 'none', deleteRom: 'none',
-      reports: 'device',
+      reports: 'device', contact: 'none',
     });
   });
 
@@ -134,7 +135,7 @@ describe('the settings registry', () => {
       ['controlSize', 'controlOpacity', 'haptics', 'keepAwake', 'zoom', 'renderScale', 'visualStyle', 'menuStyle', 'angledCamera', 'reduceFlashing', 'photo', 'volume', 'mute', 'speed', 'followers', 'followerStyle', 'character', 'autoLowercase', 'tradeEvolution', 'theme', 'uiFrame'],
       ['autoRun', 'itemWheel', ...['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => `bind/${a}`), 'padLayout', 'deadZone', 'resetControls'],
       ['exportSave', 'importSave', 'earlierSave', 'suspend', 'storage', 'reimport', 'addon', 'deleteRom', ...MOD_ROWS],
-      ['reports'],
+      ['reports', 'contact'],
     ]);
     // The touch controls come first on a touch screen only; elsewhere what is left of their group ends the page.
     const mouse = { ...env, phone: { ...env.phone!, touch: false } };
@@ -184,6 +185,24 @@ describe('the settings registry', () => {
     expect(on(playerDefaults(true))).toEqual(['autoLowercase', 'autoRun', 'repelPrompt', 'itemWheel', 'followerTalk', 'dexNameSearch', 'objective']);
     expect([DEFAULT_OPTIONS.character, DEFAULT_OPTIONS.statView, DEFAULT_OPTIONS.summaryRename]).toEqual([0, 1, 1]);
     for (const key of OPENSINNOH_OPTIONS) expect(DEFAULT_DEVICE_OPTIONS[key], key).toBe(key === 'character' ? 0 : 1);
+  });
+
+  it('Report a problem offers Discord and GitHub, and gives the address when the browser opens no page', async () => {
+    const row = byId('contact');
+    const opened: string[] = [];
+    let page: { opener: unknown } | null = { opener: 'the game' };
+    vi.stubGlobal('window', { open: (url: string) => (opened.push(url), page) });
+    try {
+      const pick = (i: number | null) => ({ ...fakeEnv().env, choose: async (_: string, _text: string, actions: readonly { label: string }[]) => (expect(actions.map((a) => a.label)).toEqual(['Discord', 'GitHub']), i) });
+      expect(await row.run!(pick(0))).toBe('Opened in a new tab.');
+      expect(page.opener).toBeNull();
+      page = null;
+      expect(await row.run!(pick(1))).toBe(`Go to ${ISSUES}`);
+      expect(await row.run!(pick(null))).toBe('');
+      expect(opened).toEqual([DISCORD, ISSUES]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('ON and OFF are always a switch, never two words to pick from', () => {

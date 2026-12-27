@@ -169,12 +169,12 @@ export const EN = {
     /** The browser took the WebGL context away for good (the graphics driver or process went). */
     graphicsText: (kept: boolean) =>
       `The browser lost the game's graphics and did not bring them back. ${kept ? 'Your place is kept: reload, and CONTINUE goes on from there.' : 'Reload to continue; progress since your last save may be lost.'}`,
-    reportSent: 'An anonymous error report goes to the developer. To add your own words, copy the details.',
-    copyToTell: 'Copy the details to tell the developer what happened.',
+    reportSent: 'An anonymous error report goes to the developer. To add your own words, copy the details and paste them on Discord or GitHub.',
+    copyToTell: 'Copy the details and paste them on Discord or GitHub, so this gets fixed.',
     showDetails: 'Show details',
     copyDetails: 'Copy details',
-    copied: 'Copied. Paste it in your message to the developer.',
-    selectToCopy: 'Select the details above and copy them.',
+    copied: 'Copied. Now paste it on Discord or GitHub.',
+    selectToCopy: 'The details are marked below: copy them.',
     reload: 'Reload',
     reimportRom: 'Re-import the ROM',
     /** Under the message while mods are on: which, and the one the error names (`blamed`) or null. */
@@ -569,6 +569,11 @@ export const EN = {
     deleteRomConfirm: 'Delete the imported game data from this browser? Your saves are kept. You will need the ROM file again.',
     reports: 'ERROR REPORTS',
     reportsText: 'Error reports and a speed summary, no names. Visits, play time and progress are counted without cookies either way, unless Do Not Track is on.',
+    contact: 'Report a problem',
+    contactText: 'Something wrong, or an idea? Tell us on Discord or GitHub.',
+    contactOpen: 'OPEN',
+    /** `opened`: the browser opened the page; else its address, to type. */
+    contactDone: (opened: boolean, address: string): string => (opened ? 'Opened in a new tab.' : `Go to ${address}`),
     on: 'ON',
     off: 'OFF',
     modTitle: 'The page address picks the mods here:\nopen Options in a game.',

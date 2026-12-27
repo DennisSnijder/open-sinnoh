@@ -2060,7 +2060,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   summary only, not the anonymous counts below, and every text that names one says so (`docs/privacy.md` lists what each sends). Sentry loads as a
   lazy chunk only when allowed and only in builds with a DSN; no default integrations, tracing, replay
   or PII. A scrubber replaces names, quoted text, file names and local paths, and keeps only allowed URL
-  parameters. A crash screen shows the scrubbed report text to copy.
+  parameters. A crash screen shows the scrubbed report text to copy, with Discord and
+  GitHub to paste it on (`links.ts`; Options › Privacy has them too).
 - **Performance summary:** once per session, after 2 minutes of play, anonymous, no game state, only when
   error reports are on. The graphics chip goes as its maker, not its model, and the window's size to 100 px: together with
   the frame interval they tell a slow GPU from a slow script, and point at nobody.

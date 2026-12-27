@@ -19,7 +19,7 @@ const REPEAT_EVERY = 133;
 /** How far the d-pad scrolls a focused text box (px). */
 const SCROLL = 48;
 
-const STOPS = 'button, input[type="file"], summary, [tabindex="0"]:not([role="application"])';
+const STOPS = 'button, a[href], input[type="file"], summary, [tabindex="0"]:not([role="application"])';
 type Dir = 'up' | 'down' | 'left' | 'right';
 const DIRS: readonly Dir[] = ['up', 'down', 'left', 'right'];
 

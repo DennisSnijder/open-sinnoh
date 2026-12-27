@@ -1,6 +1,6 @@
 /**
  * The crash screen: when an error stops the game (the loop threw, a watchdog fired) the player sees what
- * happened, can copy a scrubbed report for the developer and reload. A chunk that did not load (a tab left
+ * happened, can reload, and can copy a scrubbed report for the developer, with where to send it (links.ts). A chunk that did not load (a tab left
  * open across a deploy, a dropped connection) or graphics the browser took away get the "needs a reload"
  * screen instead (not an error: no danger, just Reload). OpenSinnoh's own screens, on the design system
  * (@opensinnoh/ui): one window over a scrim, full bleed on a phone. Works without a DSN: it only reads the
@@ -10,6 +10,7 @@
 import { banner, button, h, snapPixels, titleTab } from '@opensinnoh/ui';
 import { isChunkError } from '../chunk.ts';
 import { unlessLeaving } from '../leaving.ts';
+import { DISCORD, ISSUES, linkButton } from '../links.ts';
 import { splashDone } from '../splash.ts';
 import { modsLine, startWithoutMods } from '../mods-on.ts';
 import { ImportIncompleteError } from '../store.ts';
@@ -18,7 +19,7 @@ import { captureError, reportText, reportsSending } from './index.ts';
 import './crash.css';
 
 export interface CrashOptions {
-  /** Shown as a quieter third action (the imported game's re-import), or omitted. */
+  /** Shown as a quieter action beside Reload (the imported game's re-import), or omitted. */
   secondary?: { label: string; run(): void };
   /** Keeps the player's place; resolves true once it is kept for CONTINUE, which the screen then says. */
   keep?: () => Promise<boolean>;
@@ -98,7 +99,7 @@ function show(err: unknown, where: string, opts: CrashOptions): void {
   copy.classList.add('crash-copy');
   const reload = button(S.crash.reload, { icon: 'reset', ...(damaged && opts.secondary ? {} : { variant: 'primary' as const }), onClick: () => location.reload() });
   reload.classList.add('crash-reload');
-  const actions = h('div', 'crash-actions', reload, copy);
+  const actions = h('div', 'crash-actions', reload);
   if (withoutMods) {
     const b = button(S.crash.withoutMods, { icon: 'mods', onClick: withoutMods });
     b.classList.add('crash-without-mods');
@@ -109,7 +110,8 @@ function show(err: unknown, where: string, opts: CrashOptions): void {
     s.classList.add('crash-secondary');
     actions.append(s);
   }
-  const card = h('div', 'os-win crash-card os-enter', head, h('div', 'crash-body', body, mods, sentNote, actions, status, details));
+  const tell = h('div', 'crash-actions crash-tell', copy, linkButton('Discord', DISCORD), linkButton('GitHub', ISSUES));
+  const card = h('div', 'os-win crash-card os-enter', head, h('div', 'crash-body', body, mods, actions, sentNote, tell, status, details));
   const box = h('section', 'os os-screen crash', card);
   box.setAttribute('role', 'alertdialog');
   box.setAttribute('aria-modal', 'true');
