@@ -23,12 +23,12 @@ describe('OpenSinnoh UI tokens', () => {
   it('builds the frames from the JSON at one dot = 2 px', () => {
     const css = tokensCss();
     expect(WINDOW_FRAMES).toEqual(['distortion', 'slim', 'drop']);
-    expect(css).toContain('.os-win{--os-win-img:var(--os-frame-distortion);--os-win-s:5 5 5 5;--os-win-w:10px 10px 10px 10px;}');
-    expect(css).toContain('.os-win[data-frame="slim"]{--os-win-img:var(--os-frame-slim);--os-win-s:2 2 2 2;--os-win-w:4px 4px 4px 4px;}');
-    expect(css).toContain('.os-win[data-frame="drop"]{--os-win-img:var(--os-frame-drop);--os-win-s:5 7 7 5;--os-win-w:10px 14px 14px 10px;}');
+    expect(css).toContain('.os-win{--os-win-img:var(--os-frame-distortion);--os-win-s:40 40 40 40;--os-win-w:10px 10px 10px 10px;}');
+    expect(css).toContain('.os-win[data-frame="slim"]{--os-win-img:var(--os-frame-slim);--os-win-s:16 16 16 16;--os-win-w:4px 4px 4px 4px;}');
+    expect(css).toContain('.os-win[data-frame="drop"]{--os-win-img:var(--os-frame-drop);--os-win-s:40 56 56 40;--os-win-w:10px 14px 14px 10px;}');
     const svg = (url: string) => decodeURIComponent(url.slice('url("data:image/svg+xml,'.length, -2));
     const win = svg(nineSlice(TOKENS.frames.distortion!, { h: '#111', r: '#222', m: '#333', i: '#444', f: '#555' }));
-    expect(win).toContain('width="11" height="11"');
+    expect(win).toContain('width="88" height="88" viewBox="0 0 11 11"');
     // The corner dot is cut; halo, rim, the 2-dot ring, the inner line and the face follow the mask.
     expect(win).not.toContain('<rect x="0" y="0"');
     expect(win).toContain('<rect x="1" y="0" width="1" height="1" fill="#111"/>');

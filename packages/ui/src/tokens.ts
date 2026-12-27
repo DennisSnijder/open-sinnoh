@@ -77,6 +77,12 @@ export const color = (theme: Theme, name: string): string => {
   return c[theme];
 };
 
+/**
+ * Image px a dot of a skin: `border-image-slice` counts in these. Safari rounds an SVG's own size when the page is zoomed,
+ * and at one px a dot the cuts then miss by half a dot.
+ */
+const SKIN = 8;
+
 /** A frame as an SVG of (2 × slice + 1 + drop) dots square, its cells coloured from `colors` by letter. */
 export function nineSlice(def: FrameDef, colors: Record<string, string>): string {
   const S = def.slice;
@@ -99,7 +105,7 @@ export function nineSlice(def: FrameDef, colors: Record<string, string>): string
       rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${fill}"/>`;
     }),
   );
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${W}" viewBox="0 0 ${W} ${W}" shape-rendering="crispEdges">${rects}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W * SKIN}" height="${W * SKIN}" viewBox="0 0 ${W} ${W}" shape-rendering="crispEdges">${rects}</svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 
@@ -150,7 +156,7 @@ export function tokensCss(): string {
     const f = TOKENS.frames[k]!;
     const ex = f.drop ?? 0;
     const w = (n: number) => `${n * u.dot}px`;
-    const decl = `--os-win-img:var(--os-frame-${k});--os-win-s:${f.slice} ${f.slice + ex} ${f.slice + ex} ${f.slice};--os-win-w:${w(f.slice)} ${w(f.slice + ex)} ${w(f.slice + ex)} ${w(f.slice)};`;
+    const decl = `--os-win-img:var(--os-frame-${k});--os-win-s:${f.slice * SKIN} ${(f.slice + ex) * SKIN} ${(f.slice + ex) * SKIN} ${f.slice * SKIN};--os-win-w:${w(f.slice)} ${w(f.slice + ex)} ${w(f.slice + ex)} ${w(f.slice)};`;
     // Distortion is the default on every window; a picked frame applies under [data-os-frame] or on the window.
     return k === 'distortion' ? `.os-win{${decl}}` : `[data-os-frame="${k}"] .os-win:not([data-frame]),.os-win[data-frame="${k}"]{${decl}}`;
   }).join('');
