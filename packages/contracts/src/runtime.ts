@@ -287,6 +287,8 @@ export interface World extends FieldHost {
   checkStep(): boolean;
   /** 0.114.0. Tick step 2, when `checkStep` was false: what A or a held direction starts. True when something did. */
   checkInput(input: InputFrame): boolean;
+  /** 0.119.0. The start menu or an item took the field: the player's walk or ride ends there, as `checkStep` and `checkInput` end it. */
+  stopMoving(): void;
   /**
    * 0.114.0. The next `checkStep` has something to look at: a step or a turn that ended, or a frame script whose variable is
    * set. A save made now would lose the step's events, or stand in the middle of a scene.

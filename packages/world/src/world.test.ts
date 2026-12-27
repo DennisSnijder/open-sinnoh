@@ -689,6 +689,41 @@ describe('triggers', () => {
     expect(g.scripts.starts).toHaveLength(1);
   });
 
+  it('an event ends the walk or the ride that ran into it (PlayerAvatar_ClearMoveState)', () => {
+    // Fourth gear, at speed: once the scene is over, the bike stands where it stopped.
+    const ride = newState('TOWN', 36, 14);
+    ride.playerState = 'cycle';
+    ride.cyclingGear = 1;
+    const bike = setup(ride);
+    bike.scripts.hold = true;
+    for (let i = 0; i < 30 && !bike.scripts.running(); i++) bike.tick(['right']);
+    expect(bike.scripts.starts.map((s) => s.source)).toEqual(['coord']);
+    expect(bike.state.player.x).toBe(38);
+    bike.hold([], 5);
+    bike.scripts.finish();
+    bike.hold([], 20);
+    expect(bike.state.player.x).toBe(38);
+    // On foot, another way held as the scene ends: the player turns before the first step.
+    const walk = setup(newState('TOWN', 37, 14));
+    walk.scripts.hold = true;
+    walk.hold(['right'], 2 + 8 + 1);
+    expect(walk.scripts.running()).toBe(true);
+    walk.hold(['down'], 5);
+    walk.scripts.finish();
+    walk.tick(['down']);
+    expect(pos(walk.state).slice(1)).toEqual([38, 14, 'down']);
+  });
+
+  it('A against a wall ends the walk on the spot: the player stands while the text shows', () => {
+    const g = setup(newState('ROOM', 12, 13, 'up'));
+    g.scripts.hold = true;
+    g.hold(['up'], 4);
+    expect(g.world.view().actors.find((a) => a.localId === LOCALID_PLAYER)!.anim).toBe('walk');
+    g.tick(['a']);
+    expect(g.scripts.running()).toBe(true);
+    expect(g.world.view().actors.find((a) => a.localId === LOCALID_PLAYER)!.anim).toBe('stand');
+  });
+
   it('ignores movement input while a script runs', () => {
     const g = setup(newState('TOWN', 37, 14));
     g.scripts.hold = true;

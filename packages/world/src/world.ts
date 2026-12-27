@@ -1357,6 +1357,22 @@ export class FieldWorld implements OpenSinnohWorld {
   }
 
   checkStep(): boolean {
+    const took = this.stepEvent();
+    if (took) this.stopMoving();
+    return took;
+  }
+
+  checkInput(input: InputFrame): boolean {
+    const took = this.inputEvent(input);
+    if (took) this.stopMoving();
+    return took;
+  }
+
+  stopMoving(): void {
+    this.avatar.stop();
+  }
+
+  private stepEvent(): boolean {
     if (this.scripts.running() || !this.settled()) return false;
     const stepped = this.stepCompleted;
     // PLAYER_MOVE_STATE_END: a step or a turn in place ended (not a bump).
@@ -1395,7 +1411,7 @@ export class FieldWorld implements OpenSinnohWorld {
     return moved && (this.checkWildEncounter() || this.checkSign());
   }
 
-  checkInput(input: InputFrame): boolean {
+  private inputEvent(input: InputFrame): boolean {
     // On a forcing tile the player move state is MOVING: no A, sign or map transition either.
     if (this.scripts.running() || !this.idle()) return false;
     const zone = this.zone.id;
@@ -3709,6 +3725,7 @@ export class FieldWorld implements OpenSinnohWorld {
     const [dx, dz] = DELTA[p.facing];
     if (a.x !== p.x + dx || a.z !== p.z + dz) return null;
     a.facing = OPPOSITE[p.facing];
+    this.stopMoving();
     return { facing: a.facing, behavior: this.grid.behaviourRecord(a.x, a.z).sourceIndex };
   }
 
