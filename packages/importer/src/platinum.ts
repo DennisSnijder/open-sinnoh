@@ -8,7 +8,7 @@ import { EASY_CHAT_BANKS, GAME_RECORDS } from '@opensinnoh/contracts';
 import { asId, type Id, type PackData, type RegistryRecord } from '@opensinnoh/core';
 import { importFont } from '@opensinnoh/text';
 import { decodeScripts, MOVEMENT_ACTIONS, SCRIPT_FILES } from '@opensinnoh/vm';
-import { importAssets } from './assets/index.ts';
+import { ASSET_STEPS, importAssets } from './assets/index.ts';
 import { GYM_REGION, importGymEffects, LIGHT_REGION, readGymTables, readHearthomeLight } from './gyms/index.ts';
 import { importBattleAnims } from './battle/anim.ts';
 import { isRenderDetails, readBillboardModels, readModelObjects, readObjectGfxAnims, readRenderDetails } from './assets/object-gfx.ts';
@@ -1358,10 +1358,10 @@ export async function importPlatinum(
   onProgress('scripts', 1, 1);
 
   // --- models, textures, sprite atlases, message font ---
-  onProgress('assets', 0, 1);
+  onProgress('assets', 0, ASSET_STEPS);
   const doorTable = new Reader(await table('doorModels'));
   const doorModels = new Set(Array.from({ length: T.doorModels.count }, (_, i) => doorTable.i32(i * 4)));
-  const converted = importAssets(fs, { slice: options.slice ?? false, objectGfx, doorModels, sliceModels: new Set([...Object.values(HEAL_MACHINE), ...Object.values(PLATFORM_LIFT_PROPS), ...Object.values(PASTORIA_PROPS), ...CANALAVE_PROPS, 458, 459, 460, 461, 462, 463, 464, 496, ...VILLA_FURNITURE_MODELS, BOAT_PROPS.ship, BOAT_PROPS.snowpointShip, ...BOAT_PROPS.bridges, SPECIAL_ENCOUNTERS.honeyTreeProp]) });
+  const converted = importAssets(fs, { slice: options.slice ?? false, onProgress: (done) => onProgress('assets', done, ASSET_STEPS), objectGfx, doorModels, sliceModels: new Set([...Object.values(HEAL_MACHINE), ...Object.values(PLATFORM_LIFT_PROPS), ...Object.values(PASTORIA_PROPS), ...CANALAVE_PROPS, 458, 459, 460, 461, 462, 463, 464, 496, ...VILLA_FURNITURE_MODELS, BOAT_PROPS.ship, BOAT_PROPS.snowpointShip, ...BOAT_PROPS.bridges, SPECIAL_ENCOUNTERS.honeyTreeProp]) });
   for (const w of converted.warnings) unknown('asset', w);
   const assets = new Map(converted.assets);
   const font = importFont(readNarc(fs.file('/graphic/pl_font.narc'))[MESSAGE_FONT] as Uint8Array, chars, { id: asId('platinum:FONT_MESSAGE'), atlas: asId('platinum:fonts/message.png') });
@@ -1375,7 +1375,7 @@ export async function importPlatinum(
   const creditsRide = importCreditsRide(fs, assets, await table('creditsRows'), await table('creditsTrees'));
   newGame.creditsRide = creditsRide.ride;
   for (const [path, bytes] of title.assets) assets.set(path, bytes);
-  onProgress('assets', 1, 1);
+  onProgress('assets', ASSET_STEPS, ASSET_STEPS);
   const art = await importUi2d(
     fs,
     build,

@@ -36,7 +36,7 @@
 /* No dragging with a finger. */
 @media (hover: none) { .rom-win .os-file.drop .fh { display: none; } }
 /* What only a bug report needs of a refused file. */
-.rom-details summary { display: flex; align-items: center; min-height: 32px; width: fit-content; cursor: pointer; color: var(--os-muted); }
+.rom-details summary { display: flex; align-items: center; min-height: 32px; width: fit-content; cursor: pointer; color: var(--os-muted); text-decoration: underline; }
 [data-density="touch"] .rom-details summary { min-height: 44px; }
 /* Under the picker: which file, and that it stays here. */
 .rom-needs { display: grid; gap: 8px; padding: 0 4px 8px; }

@@ -45,11 +45,15 @@ import { FRAME_SEQ_NAMES, frameTableAnimations } from './poses.ts';
 import { giratinaAtlas } from '../distortion/giratina.ts';
 import { berryTreeAtlas } from './berry-trees.ts';
 
+export const ASSET_STEPS = 4;
+
 export interface ImportAssetsOptions {
   /** Limit to the v0.1 slice (areas 6, 20, 62 and their chunks); default: everything. */
   slice?: boolean;
   /** Progress/diagnostic sink. */
   log?: (message: string) => void;
+  /** Called as the parts are done, `done` of `ASSET_STEPS`: maps, build models, characters, the rest. */
+  onProgress?: (done: number) => void;
   /**
    * Platinum's overlay-5 object gfx tables: gfx → mmodel set, per-gfx animation tables (frame-table
    * billboards) and the 3D model objects. Absent = walk and static sets only, no model objects.
@@ -134,6 +138,7 @@ export function readAreaData(fs: NitroFs): { propSet: number; mapTex: number }[]
 
 export function importAssets(fs: NitroFs, opts: ImportAssetsOptions = {}): ImportAssetsResult {
   const log = opts.log ?? (() => {});
+  const onProgress = opts.onProgress ?? (() => {});
   const assets = new Map<string, Uint8Array>();
   const models: Model[] = [];
   const sprites: BillboardSprite[] = [];
@@ -190,6 +195,7 @@ export function importAssets(fs: NitroFs, opts: ImportAssetsOptions = {}): Impor
   });
   models.push(...landResult.models);
   textureAnimations.push(...landResult.textureAnimations);
+  onProgress(1);
 
   const archive: BuildArchive = { kind: '', listIdsAt: 4, doors: doorModels, files: buildFiles, animeList: readNarc(fs.file(PATHS.bmAnimeList)), matShp: readMatShp(fs.file(PATHS.buildMatShp)) };
   const buildResult = importBuildAssets({
@@ -206,6 +212,7 @@ export function importAssets(fs: NitroFs, opts: ImportAssetsOptions = {}): Impor
   for (const [id, a] of buildResult.propAnimations) propAnimations.set(Number(id.slice('MODEL_BUILD_'.length)), a);
   log(`build models: ${buildIds.length}, prop sets: ${propSetIds.length}`);
   writeSetIndexes(assets);
+  onProgress(2);
 
   // ---- overworld characters ----
   const mm = readNarc(fs.file(PATHS.mmodel));
@@ -241,6 +248,7 @@ export function importAssets(fs: NitroFs, opts: ImportAssetsOptions = {}): Impor
     sprites.push({ id: `platinum:SPRITE_${i}`, sourceIndex: i, atlas: `platinum:sprites/${i}.png`, frameSize: atlas.frameSize, frameCount: atlas.frameCount, animations });
   }
   log(`sprites: ${sprites.length}`);
+  onProgress(3);
 
   // ---- 3D model objects (signposts, mailboxes …) and the trainer '!' from fldeff ----
   const fldeff = readNarc(fs.file(PATHS.fldeff));
