@@ -3,7 +3,7 @@
  * thread (web output, packages/app/src/audio.ts) loads what a command needs first, then sends the
  * command; nothing comes back but errors and, on request, the number of sounding channels.
  */
-import type { AudioCommand, Sequence, SoundBank, SoundPlayer } from '@opensinnoh/contracts';
+import type { AudioCommand, OutputEffect, Sequence, SoundBank, SoundPlayer } from '@opensinnoh/contracts';
 import { EffectUnit } from './effect.ts';
 import { SoundEngine } from './engine.ts';
 import { recordsSource } from './records-source.ts';
@@ -32,13 +32,13 @@ export type WorkletMessage =
   | { type: 'status' };
 
 /**
- * `status`: the sounding channels and handles, and the render's timing since the processor started:
+ * `status`: the sounding channels and handles, the effect over them, and the render's timing since the processor started:
  * `renderMs` spent rendering `audioMs` of output, and `late` render quanta (one took longer than the audio
  * it made: the output underran).
  */
 export type WorkletReply =
   | { type: 'error'; message: string }
-  | { type: 'status'; channels: number; handles: string[]; speed: number; renderMs: number; audioMs: number; late: number };
+  | { type: 'status'; channels: number; handles: string[]; speed: number; effect: OutputEffect | null; renderMs: number; audioMs: number; late: number };
 
 /** The worklet scope has no `performance` in every browser; Date.now is the fallback (1 ms steps). */
 const clock: () => number = typeof performance === 'object' ? () => performance.now() : () => Date.now();
@@ -112,6 +112,7 @@ class OpenSinnohSynth extends AudioWorkletProcessor {
           channels: this.engine.channels.filter((c) => c.active).length,
           handles: this.engine.handles(),
           speed: this.engine.speed,
+          effect: this.effect.effect,
           renderMs: this.renderMs,
           audioMs: this.audioMs,
           late: this.late,

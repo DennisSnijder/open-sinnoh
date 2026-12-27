@@ -97,10 +97,17 @@ export interface ReplayOptions {
   chainedScreenshots?: RegExp;
 }
 
+/** One tick, and what every replay checks at each: the game plays one song at a time. */
+function tick(game: Game): void {
+  game.tick();
+  const songs = game.sound.songs();
+  if (songs.length > 1) throw new Error(`two songs at once at tick ${game.state.tick}: ${songs.join(' and ')}`);
+}
+
 /** The loops of `until.ts` over a Game. */
 export function untilTarget(game: Game): UntilTarget {
   return {
-    tick: () => game.tick(),
+    tick: () => tick(game),
     canSave: () => game.canSave(),
     view: () => game.scripts.view(),
     state: () => game.state,
@@ -127,7 +134,9 @@ export function untilTarget(game: Game): UntilTarget {
 export function gameDriver(game: Game): ReplayDriver {
   return {
     reset: (seed) => game.reset(seed),
-    advance: (n) => game.advance(n),
+    advance: (n) => {
+      for (let i = 0; i < n; i++) tick(game);
+    },
     press: (b) => game.press(b),
     release: (b) => game.release(b),
     touch: (x, y) => game.touch(x, y),

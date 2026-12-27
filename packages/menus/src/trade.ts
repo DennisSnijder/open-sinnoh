@@ -69,7 +69,7 @@ export function tradeScreen(ctx: MenuContext, request: Trade, done: () => Step):
       if (!begun) {
         begun = true;
         const bgm = seq('SEQ_KOUKAN');
-        if (bgm) sound?.playBgm(bgm);
+        if (bgm) sound?.playCutsceneBgm(bgm);
       }
       const over = scene.tick();
       anims.sent?.tick();

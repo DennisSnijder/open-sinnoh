@@ -118,6 +118,8 @@ const START: readonly Button[] = ['a', 'start'];
 /** decomp sequence numbers: SEQ_TITLE01 (title_screen.c TITLE_SCREEN_APP_STATE_INIT_SOUND), SEQ_PRESENT (mystery_gift_app.c). */
 const SEQ_TITLE01 = 1173;
 const SEQ_PRESENT = 1174;
+/** SOUND_CHANNEL_CONFIG_TITLE's reverb, over the theme and Giratina's cry. */
+const REVERB = 30;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -228,7 +230,7 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
    * theme waits for the menu's SE_CONFIRM to end (the DS plays it out during the menu's fade; the cutscene BGM stops
    * every sequence).
    */
-  const titleMusic = () => deps.sound?.playCutsceneBgm(record.music ?? deps.sound.sequenceBySource(SEQ_TITLE01));
+  const titleMusic = () => deps.sound?.playCutsceneBgm(record.music ?? deps.sound.sequenceBySource(SEQ_TITLE01), REVERB);
   let titleMusicPending = false;
   const pressed = () => {
     deps.sound?.fadeOutBgm(0, 60);

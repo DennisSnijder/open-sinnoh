@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { PackData } from '@opensinnoh/core';
-import type { AppView } from '@opensinnoh/contracts';
+import type { AppView, OutputEffect } from '@opensinnoh/contracts';
 import { createBattle } from '@opensinnoh/battle';
 import { CountingStubLog, createGame, gameDriver, type Game, type ReplayResolver } from '@opensinnoh/game';
 import { DETERMINISM, runReplay } from '../replay.ts';
@@ -59,6 +59,16 @@ describe.skipIf(!ROM)('Hall of Fame and credits (OPENSINNOH_NDS_ROM)', () => {
       it(`${file} passes from seed ${seed} and round-trips its save`, async () => {
         const game: Game = newGame(seed);
         const seen = new Set<string>();
+        // The synth's effect: the ending's reverb (SOUND_CHANNEL_CONFIG_ENDING), on from the credits' song to the reset.
+        let effect: OutputEffect | null = null;
+        let reverbs = 0;
+        game.audioOutput = {
+          send(c) {
+            if (c.op === 'effect') effect = c.effect;
+            else if (c.op === 'stop-all') effect = null;
+            if (c.op === 'effect' && c.effect) reverbs++;
+          },
+        };
         const result = await runReplay(gameDriver(game), read(file), {
           registries: game.registries,
           seed,
@@ -69,12 +79,15 @@ describe.skipIf(!ROM)('Hall of Fame and credits (OPENSINNOH_NDS_ROM)', () => {
             const check = HOF_BEATS[line.action.name];
             if (!check) throw new Error(`no check for screenshot ${line.action.name}`);
             check(game.app());
+            expect(effect).toEqual(line.action.name.startsWith('credits') ? { kind: 'reverb', volume: 15 } : null);
             seen.add(line.action.name);
           },
         });
         expect(result.error).toBeUndefined();
         expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
         expect(seen.size).toBeGreaterThan(0);
+        expect(reverbs).toBeGreaterThan(0);
+        expect(effect).toBeNull();
         // No stub on the path but the listed stand-ins.
         expect(game.log.report().map((r) => r.key).filter((k) => !STAND_INS.includes(k))).toEqual([]);
       }, 900_000);

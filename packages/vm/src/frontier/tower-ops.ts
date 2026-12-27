@@ -202,7 +202,7 @@ export function towerFrontierHandlers(): Record<string, FrontierHandler> {
       };
       f.scene.brainCutIn = { effect, view: () => (art ? effect.view(art, name, animations) : null) };
       const music = f.r.source('sequences', SEQ_PL_BA_BRAIN, false);
-      if (music) f.r.audio.playBgm(music);
+      if (music) f.r.audio.playBattleBgm(music);
       else f.r.log.stub('audio:sequence-missing', `no sequence with sourceIndex ${SEQ_PL_BA_BRAIN} in the packs: not played`);
       return f.pause(c, () => {
         if (!effect.finished) return false;

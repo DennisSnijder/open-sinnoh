@@ -38,6 +38,8 @@ const ROW_H = 16;
 const LEFT_X = 32;
 /** Decomp SEQ_BLD_ENDING. */
 const MUSIC = 'SEQ_BLD_ENDING';
+/** SOUND_CHANNEL_CONFIG_ENDING's reverb. */
+const REVERB = 15;
 
 type Scene = 'morning' | 'memories-1' | 'day' | 'memories-2' | 'night' | 'twinleaf' | 'final';
 const SCENES: Scene[] = ['morning', 'memories-1', 'day', 'memories-2', 'night', 'twinleaf', 'final'];
@@ -73,7 +75,7 @@ export function creditsScreen(ctx: MenuContext, skippable: boolean): Screen {
   const sound = ctx.host.sound;
   const music = ctx.text.id(MUSIC);
   if (sound) {
-    if (ctx.registries.sequences.has(music)) sound.playBgm(music);
+    if (ctx.registries.sequences.has(music)) sound.playCutsceneBgm(music, REVERB);
     else ctx.log.stub('menus:credits-music', `the pack has no ${music}`);
   }
   const texts = rows.map((r) => ctx.text.text(r.text));

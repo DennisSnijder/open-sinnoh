@@ -50,8 +50,8 @@ export function villaHandlers(r: Runner): Record<string, Handler> {
     },
     /** A or B held this frame (gSystem.heldKeys). */
     check_ab_press: (t, _c, a) => (r.setVar(t, r.ref(a[0], 'var'), r.input.held.includes('a') || r.input.held.includes('b') ? 1 : 0), 'continue'),
-    set_scene_play_bgm_music_box: () => (r.audio.playBgm(seq(SEQ_MUSIC_BOX)), 'continue'),
+    set_scene_play_bgm_music_box: () => (r.audio.playCutsceneBgm(seq(SEQ_MUSIC_BOX)), 'continue'),
     /** Sound_SetSceneAndPlayBGM(SOUND_SCENE_FIELD, bgm): back to the field with the saved BGM. */
-    set_field_scene: (t, _c, a) => (r.audio.playBgm(seq(r.val(t, a[0]))), 'continue'),
+    set_field_scene: (t, _c, a) => (r.audio.playFieldBgm(seq(r.val(t, a[0]))), 'continue'),
   };
 }

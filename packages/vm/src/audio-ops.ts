@@ -66,13 +66,13 @@ export function audioHandlers(r: Runner): Record<string, Handler> {
     wait_fanfare: (_t, c) => r.pause(c, () => !audio.waitFanfare()),
     play_music: (t, _c, a) => {
       const s = named(t, a[0]);
-      if (s) audio.playBgm(s);
+      if (s) audio.replaceBgm(s);
       return 'continue';
     },
     stop_music: () => (audio.stopBgm(), 'continue'),
     play_default_music: () => {
       const bgm = audio.fieldBgm(r.state.player.zone);
-      if (bgm) audio.playBgm(bgm);
+      if (bgm) audio.replaceBgm(bgm);
       return 'continue';
     },
     set_special_bgm: (t, _c, a) => (audio.setSpecialBgm(seq(val(t, a[0]))), 'continue'),
@@ -93,7 +93,7 @@ export function audioHandlers(r: Runner): Record<string, Handler> {
     // Sound_SetBGM(SOUND_SCENE_FIELD): a BGM-player sequence started at once.
     set_bgm: (t, _c, a) => {
       const s = seq(val(t, a[0]));
-      if (s) audio.playBgm(s);
+      if (s) audio.replaceBgm(s);
       return 'continue';
     },
     set_bgm_fixed: (t, _c, a) => (audio.setBgmFixed(val(t, a[0]) !== 0), 'continue'),

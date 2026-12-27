@@ -58,6 +58,136 @@ describe('SoundSystem', () => {
     expect(sound.bgmHandles()).toEqual([{ handle: 'field-bgm', seq: F('SEQ_TOWN') }]);
   });
 
+  describe('one song at a time', () => {
+    const songs = () => {
+      const sequences = new Map(loadGamePacks([readPack('fixture')]).registries.sequences);
+      for (const name of ['SEQ_BATTLE', 'SEQ_WIN', 'SEQ_SCENE']) sequences.set(F(name), { ...sequences.get(F('SEQ_ROUTE'))!, id: F(name), sourceIndex: 2000 + sequences.size, player: F('PLAYER_BGM') });
+      return sequences;
+    };
+    const town = { handle: 'field-bgm', seq: F('SEQ_TOWN') };
+
+    it("a scene of its own (a trade, an egg) stops the field's song, which starts again as the field comes back", () => {
+      const { sound, sent } = system({ sequences: songs() });
+      sound.playForZone(F('TOWN'));
+      sound.playCutsceneBgm(F('SEQ_SCENE'));
+      expect(sound.songs()).toEqual([F('SEQ_SCENE')]);
+      sent.length = 0;
+      sound.playEffectiveForZone(F('TOWN'));
+      expect(sound.bgmHandles()).toEqual([town]);
+      expect(sent).toContainEqual({ op: 'stop', handle: 'bgm', ticks: 0 });
+      expect(sent.at(-1)).toEqual({ op: 'start', ...town });
+    });
+
+    it("the field's scene goes on where it is: a screen without music, the Frontier's next room", () => {
+      const { sound, sent } = system({ sequences: songs() });
+      sound.playForZone(F('TOWN'));
+      sent.length = 0;
+      sound.playFieldBgm(F('SEQ_TOWN'));
+      sound.playEffectiveForZone(F('TOWN'));
+      // A song a script has put on stays as well.
+      sound.playBgm(F('SEQ_ROUTE'));
+      sent.length = 0;
+      sound.playEffectiveForZone(F('TOWN'));
+      expect(sent).toEqual([]);
+    });
+
+    it("a battle's song stops and the field's fades back in over 40 ticks, after an evolution too", () => {
+      const { sound, sent } = system({ sequences: songs() });
+      sound.playForZone(F('TOWN'));
+      ticks(sound, 5);
+      sound.playBattleBgm(F('SEQ_BATTLE'));
+      expect(sound.songs()).toEqual([F('SEQ_BATTLE')]);
+      // The Brain's cut-in has started the battle's song: the battle lets it go on.
+      sent.length = 0;
+      sound.playBattleBgm(F('SEQ_BATTLE'));
+      expect(sent).toEqual([]);
+      sound.replaceBgm(F('SEQ_WIN'));
+      sound.replaceBgm(F('SEQ_SCENE'));
+      expect(sound.songs()).toEqual([F('SEQ_SCENE')]);
+      sent.length = 0;
+      sound.playFieldBgm(F('SEQ_TOWN'));
+      expect(sound.bgmHandles()).toEqual([town]);
+      expect(sent.filter((c) => 'handle' in c && c.handle === 'field-bgm')).toEqual([
+        { op: 'pause', handle: 'field-bgm', paused: false },
+        { op: 'volume', handle: 'field-bgm', volume: 0, ticks: 0 },
+        { op: 'volume', handle: 'field-bgm', volume: 127, ticks: 40 },
+      ]);
+    });
+
+    it("a mod's song for either music player takes the place of the one that sounds; a paused one waits", () => {
+      const { sound } = system({ sequences: songs() });
+      sound.playForZone(F('TOWN'));
+      sound.replaceBgm(F('SEQ_SCENE'));
+      expect(sound.bgmHandles()).toEqual([{ handle: 'bgm', seq: F('SEQ_SCENE') }]);
+      sound.replaceBgm(F('SEQ_ROUTE'));
+      expect(sound.bgmHandles()).toEqual([{ handle: 'field-bgm', seq: F('SEQ_ROUTE') }]);
+      sound.setBgmPaused('field', true);
+      sound.replaceBgm(F('SEQ_SCENE'));
+      expect(sound.songs()).toEqual([F('SEQ_SCENE')]);
+      expect(sound.bgmHandles()).toHaveLength(2);
+      sound.replaceBgm(null);
+      expect(sound.songs()).toEqual([]);
+    });
+
+    it('two songs show as two, but not one that fades out for the next', () => {
+      const { sound } = system({ sequences: songs() });
+      sound.playForZone(F('TOWN'));
+      sound.playBgm(F('SEQ_SCENE'));
+      expect(sound.songs()).toEqual([F('SEQ_TOWN'), F('SEQ_SCENE')]);
+      sound.playCutsceneBgm(F('SEQ_TOWN'));
+      sound.fadeOutBgm(0, 30);
+      sound.playBgm(F('SEQ_SCENE'));
+      expect(sound.songs()).toEqual([F('SEQ_SCENE')]);
+    });
+
+    it("the title's and the ending's reverb goes with their song, whatever ends it", () => {
+      const ways: Record<string, (s: SoundSystem) => void> = {
+        stopped: (s) => s.stopBgm(),
+        'another song': (s) => s.playBgm(F('SEQ_WIN')),
+        'a battle': (s) => s.playBattleBgm(F('SEQ_BATTLE')),
+        'the field': (s) => s.playForZone(F('TOWN')),
+        'another scene': (s) => s.playCutsceneBgm(F('SEQ_WIN')),
+        'everything stops': (s) => s.stopAllSequences(),
+      };
+      for (const [way, leave] of Object.entries(ways)) {
+        const { sound, sent } = system({ sequences: songs() });
+        sound.playCutsceneBgm(F('SEQ_SCENE'), 30);
+        expect(sent.at(-1), way).toEqual({ op: 'effect', effect: { kind: 'reverb', volume: 30 } });
+        sent.length = 0;
+        leave(sound);
+        // `stop-all` ends the synth's effect as well.
+        expect(sent.some((c) => c.op === 'stop-all' || (c.op === 'effect' && c.effect === null)), way).toBe(true);
+        expect(sent.some((c) => c.op === 'effect' && c.effect !== null), way).toBe(false);
+        // Another screen's own effect (the Pokédex cry page) is left alone from then on.
+        sound.setOutputEffect({ kind: 'filter', size: 4 });
+        sent.length = 0;
+        sound.stopBgm();
+        expect(sent.some((c) => c.op === 'effect'), way).toBe(false);
+      }
+    });
+
+    it('an output attached late gets what is on: the paused song too, and the reverb', () => {
+      const { sound } = system({ sequences: songs() });
+      const attach = () => {
+        const sent: AudioCommand[] = [];
+        sound.attach({ send: (c) => void sent.push(c) });
+        return sent;
+      };
+      sound.playForZone(F('TOWN'));
+      sound.playBattleBgm(F('SEQ_BATTLE'));
+      expect(attach()).toEqual([
+        { op: 'start', ...town },
+        { op: 'pause', handle: 'field-bgm', paused: true },
+        { op: 'start', handle: 'bgm', seq: F('SEQ_BATTLE') },
+      ]);
+      sound.playCutsceneBgm(F('SEQ_SCENE'), 15);
+      expect(attach()).toEqual([
+        { op: 'start', handle: 'bgm', seq: F('SEQ_SCENE') },
+        { op: 'effect', effect: { kind: 'reverb', volume: 15 } },
+      ]);
+    });
+  });
+
   it('a map load plays the zone BGM on the field player; the same BGM keeps playing on the next load', () => {
     const { sound, sent } = system();
     sound.playForZone(F('TOWN'));
@@ -369,6 +499,17 @@ describe('SoundSystem', () => {
     sent.length = 0;
     sound.playCry(F('SPECIES_MOSSLET'));
     expect(sent).toContainEqual({ op: 'start', handle: 'cry', seq: F('SEQ_SE_BLIP'), bank: F('BANK_CHIPTUNE') });
+  });
+
+  it('two Pokémon that come in cry together; any other cry stops them', () => {
+    const cries = new Map([[F('SPECIES_MOSSLET'), { id: F('SPECIES_MOSSLET'), sequence: F('SEQ_SE_BLIP'), bank: F('BANK_CHIPTUNE'), frames: 192 }]]);
+    const { sound, sent } = system({ cries } as Partial<Registries>);
+    sound.playCry(F('SPECIES_MOSSLET'), 0, 'normal', 117, 127, true);
+    sound.playCry(F('SPECIES_MOSSLET'), 0, 'normal', 117, 127, true);
+    expect(sent.filter((c) => c.op === 'start' || c.op === 'stop').map((c) => `${c.op} ${c.handle}`)).toEqual(['start cry', 'start cry-2']);
+    sent.length = 0;
+    sound.playCry(F('SPECIES_MOSSLET'), 0, 'faint');
+    expect(sent.filter((c) => c.op === 'start' || c.op === 'stop').map((c) => `${c.op} ${c.handle}`)).toEqual(['stop cry', 'stop cry-2', 'start cry']);
   });
 
   it('the game plays the zone BGM on a new game and when a save loads, and sends nothing without an output', () => {

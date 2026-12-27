@@ -83,6 +83,12 @@ describe('M5 commands', () => {
     expect([...d.log.keys.keys()]).toEqual([]);
   });
 
+  it("return_to_field brings the field's music back with the map (decomp FieldMap_Init)", () => {
+    const d = run('return_to_field');
+    d.until(() => !d.vm.running());
+    expect(d.audio.played).toEqual([`field of ${d.state.player.zone}`]);
+  });
+
   it('the Eterna statue scene ops (32D, 32E, 331, 332) run immediately and touch nothing (no unknown heights in our world)', () => {
     const d = run('scr_cmd_32d\nscr_cmd_331\nscr_cmd_32e\nscr_cmd_332');
     const before = structuredClone(d.state);
