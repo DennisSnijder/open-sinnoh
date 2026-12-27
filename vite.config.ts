@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { defineConfig, type Plugin, type PluginOption } from 'vite';
+import { announce } from './packages/app/src/import-upgrades.ts';
 import { demoPack } from './tools/demo-pack.ts';
 import { devCheckpoints } from './tools/dev-checkpoints.ts';
 import { splash } from './tools/splash.ts';
@@ -58,8 +59,9 @@ function importerVersions(): Record<string, string> {
  * so a changed build is a changed service worker, which the browser then installs as an update. Source maps, the
  * store screenshots and the link card (og-image.png, for link previews) stay out. The demo's files, in the builds that
  * have it (tools/demo-pack.ts; production's `demo` is null), are listed apart, as `demo`: the worker caches them the
- * first time the demo is played, not for every visitor. The importers' versions go in too, so a waiting build can tell
- * the running one that it will ask for the ROM again (packages/app/src/update-roms.ts).
+ * first time the demo is played, not for every visitor. The importers' versions go in too, and which older imports
+ * the build upgrades, so a waiting build can tell the running one whether it will ask for the ROM again
+ * (packages/app/src/update-roms.ts).
  */
 function precache(): Plugin {
   let outDir = '';
@@ -90,7 +92,7 @@ function precache(): Plugin {
         for (const f of [...shell, ...demoFiles]) hash.update(f).update(readFileSync(join(outDir, f)));
         const urls = shell.map((f) => (f === 'index.html' ? '/' : `/${f}`));
         const demo = demoRoots.size ? { root: `/${[...demoRoots][0]}/`, urls: demoFiles.map((f) => `/${f}`) } : null;
-        const build = JSON.stringify({ id: hash.digest('hex').slice(0, 16), urls, demo, importers: importerVersions() });
+        const build = JSON.stringify({ id: hash.digest('hex').slice(0, 16), urls, demo, importers: announce(importerVersions()) });
         const sw = readFileSync(swPath, 'utf8');
         if (!sw.includes('/*__BUILD__*/ null')) throw new Error('sw.js has no /*__BUILD__*/ placeholder to fill');
         writeFileSync(swPath, sw.replace('/*__BUILD__*/ null', () => build));

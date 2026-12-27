@@ -9,7 +9,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { VERSIONS, type ImporterVersions } from '../../packages/app/src/import-kind.ts';
+import { VERSIONS } from '../../packages/app/src/import-kind.ts';
+import { announce, type Upgrade } from '../../packages/app/src/import-upgrades.ts';
 import { fastOpening, skipSetup } from './intro.ts';
 import { inWebKit } from './engine.ts';
 import { cartridge, keepInBrowser } from './kept.ts';
@@ -18,7 +19,7 @@ const OUT = join(process.env.OPENSINNOH_TEST_SHARD ? `test-artifacts/shard-${pro
 const SW_FILE = join(OUT, 'sw.js');
 let ORIGINAL_SW = '';
 /** The build's own list and id, as the built `sw.js` carries them. */
-let BUILD: { id: string; urls: string[]; demo: { root: string; urls: string[] }; importers: ImporterVersions };
+let BUILD: { id: string; urls: string[]; demo: { root: string; urls: string[] }; importers: ReturnType<typeof announce> };
 
 test.describe.configure({ mode: 'serial' });
 test.beforeAll(({ browserName: _ }, info) => {
@@ -46,11 +47,11 @@ async function controlled(page: Page): Promise<void> {
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
 }
 
-/** Deploys "a new version": the served sw.js changes by its build id, and by its Platinum importer's version when that is new. */
-function deployNewVersion(platinum = BUILD.importers.platinum): string {
-  const next = `${BUILD.id}-next`;
-  writeFileSync(SW_FILE, ORIGINAL_SW.replace(`"id":"${BUILD.id}"`, `"id":"${next}"`).replace(`"platinum":"${BUILD.importers.platinum}"`, `"platinum":"${platinum}"`));
-  return next;
+/** Deploys "a new version": the served sw.js changes by its build id, and by its Platinum importer's version when that is new, with its upgrade `steps`. */
+function deployNewVersion(platinum = VERSIONS.platinum, steps: Upgrade[] = []): string {
+  const id = `${BUILD.id}-next`;
+  writeFileSync(SW_FILE, ORIGINAL_SW.replace(/const BUILD = \{.*\};/, () => `const BUILD = ${JSON.stringify({ ...BUILD, id, importers: announce({ ...VERSIONS, platinum }, steps) })};`));
+  return id;
 }
 
 test.describe('the manifest', () => {
@@ -138,7 +139,7 @@ test('a new version waits: it never takes over a running session, and "Restart t
 });
 
 test('an update whose importer changed says before the restart that the stored game needs its ROM again', async ({ page }) => {
-  expect(BUILD.importers).toEqual(VERSIONS);
+  expect(BUILD.importers).toEqual(announce(VERSIONS));
   await skipSetup(page);
   await page.goto('/?packs=fixture&title&sw');
   await controlled(page);
@@ -157,6 +158,24 @@ test('an update whose importer changed says before the restart that the stored g
   await page.setViewportSize({ width: 375, height: 667 });
   await expect(toast).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: 'test-artifacts/pwa/update-needs-rom-phone.png' });
+});
+
+test('an update that upgrades the stored game itself says nothing of a ROM', async ({ page }) => {
+  await skipSetup(page);
+  await page.goto('/?packs=fixture&title&sw');
+  await controlled(page);
+  await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title');
+  await page.evaluate(async (importerVersion) => {
+    const store = (await new Function('u', 'return import(u)')('/__test/store.js')) as typeof import('../../packages/app/src/store.ts');
+    const db = await store.openDb();
+    await store.putMeta(db, { key: 'stored', romSha1: 'b'.repeat(40), romName: 'Pokémon Platinum Version (USA)', importerVersion, files: 1, bytes: 1, importedAt: new Date(0).toISOString() });
+    db.close();
+  }, VERSIONS.platinum);
+  deployNewVersion('platinum-next', [{ from: VERSIONS.platinum, to: 'platinum-next', rom: false }]);
+  await page.evaluate(async () => void (await navigator.serviceWorker.getRegistration('/'))!.update());
+  const toast = page.locator('#update-toast');
+  await expect(toast).toContainText('A new version of OpenSinnoh is ready.', { timeout: 20_000 });
+  await expect(toast.locator('.update-why')).toHaveCount(0);
 });
 
 test('with the ROM kept, the update says that it converts the game by itself', async ({ page }) => {
