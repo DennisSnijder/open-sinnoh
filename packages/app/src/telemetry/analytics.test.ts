@@ -142,6 +142,14 @@ describe('what the player reads about it', () => {
     expect(names.filter((n) => !page.includes(`\`${n}\``))).toEqual([]);
   });
 
+  it("names the website's too", () => {
+    const [site, page] = ['../../../../site/src/analytics.ts', '../../../../docs/privacy.md'].map((f) => readFileSync(join(import.meta.dirname, f), 'utf8')) as [string, string];
+    const events = /type LandingEvent = (.*);/.exec(site)![1]!.match(/[$\w]+/g)!;
+    const properties = [.../const properties = \{([^]*?)\n {2}\};/.exec(site)![1]!.replaceAll(/\/\/.*/g, '').matchAll(/(?:^ {4}|\{ |, )([$\w]+):/gm)].map((m) => m[1]!);
+    expect(properties).toEqual(expect.arrayContaining(['site', '$raw_user_agent', '$current_url', '$pathname']));
+    expect([...events, ...properties].filter((n) => !page.includes(`\`${n}\``))).toEqual([]);
+  });
+
   it('says in the setup and in Options that the counts go on whatever the answer', () => {
     const counts = { en: /[Vv]isits, play time and progress .*either way/, de: /Besuche, Spielzeit und Fortschritt .*so oder so/ };
     for (const lang of ['en', 'de'] as const) {
