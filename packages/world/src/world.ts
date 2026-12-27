@@ -71,7 +71,7 @@ import { VsSeekerTask } from './vs-seeker.ts';
 import { GreatMarshTram } from './gyms/great-marsh.ts';
 import { activateRoamer, roamersAfterBattle, roamersOnContinue, roamerWildSpec, rollRoamerEncounter } from './roamers.ts';
 import { battleWeather, partnerWildBattleSetup, VAR_PARTNER_TRAINER_ID, wildBattleSetup, zoneBattleScene } from './battle-setup.ts';
-import { BEHAVIOUR_EXIT_ARROW, BEHAVIOUR_PUSH_WARP, BEHAVIOUR_STAIRS, BEHAVIOUR_WARP_NORTH, CHUNK_SIZE, CHUNK_TILES, gridOffset, MapGrid, TILE, tileCentre } from './tiles.ts';
+import { BEHAVIOUR_EXIT_ARROW, BEHAVIOUR_PUSH_WARP, BEHAVIOUR_STAIRS, BEHAVIOUR_STEP_WARP, BEHAVIOUR_WARP_NORTH, CHUNK_SIZE, CHUNK_TILES, gridOffset, MapGrid, TILE, tileCentre } from './tiles.ts';
 
 export { TILE, CHUNK_TILES, CHUNK_SIZE } from './tiles.ts';
 
@@ -1379,7 +1379,7 @@ export class FieldWorld implements OpenSinnohWorld {
         }
       }
       const w = this.warpAt(p.x, p.z);
-      if (w && BEHAVIOUR_PUSH_WARP[this.behaviour(p.x, p.z)] === undefined) return this.warpToEvent(w.toZone, w.toWarp, p.x, p.z);
+      if (w && BEHAVIOUR_STEP_WARP.has(this.behaviour(p.x, p.z))) return this.warpToEvent(w.toZone, w.toWarp, p.x, p.z);
       // The Underground's field has none of these (FieldInput_Process_Underground).
       if (!this.ug && this.stepEvents()) return true;
     }

@@ -305,6 +305,18 @@ describe.skipIf(!ROM)('steps on the field (OPENSINNOH_NDS_ROM)', () => {
     expect(onWater).toBeGreaterThan(200);
   });
 
+  it('a warp event on plain ground is only a place to arrive at: no way back down the League, none out of the leader\'s room', async () => {
+    // Back in Bertha's room, its opening scene walked the player two tiles up through the open door, into the wall for good.
+    for (const [zone, x, z] of [['POKEMON_LEAGUE_ELEVATOR_TO_FLINT_ROOM', 5, 15], ['POKEMON_LEAGUE_ELEVATOR_TO_AARON_ROOM', 5, 15], ['HEARTHOME_CITY_GYM_LEADER_ROOM', 4, 17]] as const) {
+      const { game } = await at(zone, x, z, 'left');
+      game.press('left');
+      wait(game, 6);
+      game.release('left');
+      wait(game, 60);
+      expect([game.state.player.zone, game.state.player.x]).toEqual([p(`MAP_HEADER_${zone}`), x - 1]);
+    }
+  });
+
   it('Canalave Gym draws with its own planes, 100 to 1700', async () => {
     const { game } = await at('CANALAVE_CITY_GYM', 16, 28, 'up');
     expect(game.world.view().features?.clip).toEqual({ near: 100, far: 1700 });

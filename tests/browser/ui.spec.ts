@@ -210,7 +210,7 @@ test('the menu opens only while the field is idle', async ({ page }) => {
     g.press('down');
     for (let i = 0; i < 30; i++) {
       g.advance(1);
-      if (!window.openSinnohApp!.game.canSave()) return true;
+      if (!window.openSinnohApp!.game.world.idle()) return true;
     }
     return false;
   });

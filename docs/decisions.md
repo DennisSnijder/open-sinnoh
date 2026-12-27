@@ -520,6 +520,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the suspend point asks). A save that did skip a scene is not repaired: the scene's variable is as it was, so stepping on
   the tile again starts it, as on the DS. Nor is a tick saved on which a frame script is about to start: off the first ride
   down in the Distortion World, Cynthia stood where no event puts her, and that save did not load.
+- **A warp event fires by its tile's behaviour** (decomp Field_CheckTransition): stepping on one does nothing on plain
+  ground, where it is only the place to arrive at. We fired every one, so a player could walk back down out of the Elite
+  Four's lifts, and the room below then walked them through its open door into the wall for good; three tiles of Hearthome's
+  leader room led to Diamond and Pearl's unused rooms. A blocked tile that is no door still fires when pushed, which the DS
+  does not do: our own packs' ways out are such tiles, and none of the ROM's can be reached.
 - **A load puts the player at the saved height**, among the floors there once the map's features stand. Pastoria Gym's
   water is such a floor: the player used to be put on the ground first and came back under it, stuck in its corners.
 - **Trainer sight** runs after frame scripts on idle ticks; map objects collide and see only within two

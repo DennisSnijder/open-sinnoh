@@ -1,7 +1,7 @@
 import { fixtureAudio } from '../../../tests/fixtures/audio.ts';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CLOCK, eggCycleLength, RECORD_EGGS_HATCHED, RECORD_STEPS, type Button, type Id } from '@opensinnoh/core';
-import type { BillboardSprite, Prop, Registries } from '@opensinnoh/contracts';
+import type { BillboardSprite, Prop, Registries, TileBehavior } from '@opensinnoh/contracts';
 import { FakeRunner, f, mon, newState, pos, registries, setup } from './testing.ts';
 import { gameOf, HGSS_PLAYER_SPRITES, LOCALID_FOLLOWER, LOCALID_PLAYER } from '@opensinnoh/contracts';
 import { bgFacingMatches, createWorld, MOVEMENT_TYPE_FOLLOW_PLAYER } from './world.ts';
@@ -217,6 +217,23 @@ describe('warps', () => {
     // ROOM warp 0 is the blocked tile (15,20), not a door: the player walks one step in, onto the mat.
     expect(pos(g.state)).toEqual([f('ROOM'), 15, 19, 'up']);
     expect(g.world.fadeState()).toBe(null);
+  });
+
+  it('a step onto a warp event fires it only on a tile that is a step warp', () => {
+    for (const [name, zone] of [['NONE', 'ROOM'], ['WARP_NORTH', 'TOWN'], ['LADDER_DOWN', 'TOWN']] as const) {
+      const regs = structuredClone(registries);
+      const room = regs.zones.get(f('ROOM'))!;
+      room.events.warps.push({ x: 15, z: 17, toZone: f('TOWN'), toWarp: 0 });
+      if (name !== 'NONE') {
+        (regs.tileBehaviors as Map<Id, TileBehavior>).set(f(name), { id: f(name), sourceIndex: 0xf0, name });
+        regs.chunks.get(regs.matrices.get(room.matrix)!.chunks[0]!)!.tiles[15 + 17 * 32] = 0xf0;
+      }
+      const g = setup(newState('ROOM', 15, 16, 'down'), { regs });
+      g.hold(['down'], 8);
+      g.hold([], 2);
+      g.settle();
+      expect(g.state.player.zone, name).toBe(f(zone));
+    }
   });
 
   it('fades out, loads, and fades in over the warp', () => {
