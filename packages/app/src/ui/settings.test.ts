@@ -496,9 +496,9 @@ describe('the data actions', () => {
     await folk.run!(env);
     expect(calls.splice(0)).toEqual([
       'choose Lantern folk: TURN ON, REMOVE (danger)',
-      'ask (danger): Remove Lantern folk? It leaves this browser.',
+      'ask (danger): Remove Lantern folk? It is deleted from this browser.',
       'choose Lantern folk: TURN ON, REMOVE (danger)',
-      'ask (danger): Remove Lantern folk? It leaves this browser.',
+      'ask (danger): Remove Lantern folk? It is deleted from this browser.',
       'remove folk',
     ]);
     // The sheet closed: nothing.
@@ -565,7 +565,7 @@ describe('the data actions', () => {
     t.calls.length = 0;
     t.answers.push(0);
     await folk.run!(t.env);
-    expect(t.calls).toEqual(['choose Lantern folk: REMOVE (danger)', 'ask (danger): Remove Lantern folk? It leaves this browser.', 'remove folk']);
+    expect(t.calls).toEqual(['choose Lantern folk: REMOVE (danger)', 'ask (danger): Remove Lantern folk? It is deleted from this browser.', 'remove folk']);
   });
 
   it('EARLIER SAVE is listed once there is one, and asks before it puts it back', async () => {
@@ -591,7 +591,7 @@ describe('the data actions', () => {
     const folk = row('mod/folk');
     expect([folk.disabled!(env), folk.muted!(env)]).toEqual([null, needs]);
     await folk.run!(env);
-    expect(calls.splice(0)).toEqual(['choose Lantern folk: REMOVE (danger)', 'ask (danger): Remove Lantern folk? It leaves this browser.', 'remove folk']);
+    expect(calls.splice(0)).toEqual(['choose Lantern folk: REMOVE (danger)', 'ask (danger): Remove Lantern folk? It is deleted from this browser.', 'remove folk']);
     // At another version: which one it needs, and which this game has.
     env.data.mods.list()[0]!.needs = [{ id: 'hgss', range: '^2.0.0', have: '1.0.0' }];
     expect(row('mod/demo').disabled!(env)).toBe('Needs HeartGold ^2.0.0 (this one\nis 1.0.0): look for a newer mod version.');

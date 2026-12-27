@@ -595,11 +595,11 @@ export const DE: Strings = {
     characterText: 'Dein Aussehen im Feld: wie in Platin oder\nEthan oder Lyra aus HeartGold.',
     characters: ['PLATIN', 'HEARTGOLD'],
     needsAddon: (hasRom) => (hasRom ? 'Braucht dein HeartGold-ROM. Füge es unter\nDaten › HeartGold-ROM hinzu.' : 'Braucht ein HeartGold-ROM, das\ndieses Spiel nicht hat.'),
-    addonConfirm: { title: 'HeartGold entfernen?', text: 'Es verlässt diesen Browser, und Johto und die Mods, die es brauchen, werden ausgeschaltet. Deine Spielstände bleiben erhalten, aber einer, der sie benutzt, braucht HeartGold wieder.', yes: 'Entfernen', no: 'Behalten' },
+    addonConfirm: { title: 'HeartGold entfernen?', text: 'Es wird aus diesem Browser gelöscht, und Johto und die Mods, die es brauchen, werden ausgeschaltet. Deine Spielstände bleiben erhalten, aber einer, der sie benutzt, braucht HeartGold wieder.', yes: 'Entfernen', no: 'Behalten' },
     deleteRom: 'ROM löschen',
     delete: 'LÖSCHEN',
     deleteRomText: 'Löscht das importierte Spiel aus diesem\nBrowser. Deine Spielstände bleiben erhalten.',
-    deleteRomConfirm: { title: 'Das importierte Spiel löschen?', text: 'Seine Daten verlassen diesen Browser. Deine Spielstände bleiben erhalten. Um wieder zu spielen, brauchst du die ROM-Datei.', yes: 'Löschen', no: 'Behalten' },
+    deleteRomConfirm: { title: 'Das importierte Spiel löschen?', text: 'Seine Daten werden aus diesem Browser gelöscht. Deine Spielstände bleiben erhalten. Um wieder zu spielen, brauchst du die ROM-Datei.', yes: 'Löschen', no: 'Behalten' },
     reports: 'Fehlerberichte',
     reportsText: 'Fehlerberichte und eine Leistungsübersicht, keine Namen. Besuche, Spielzeit und Fortschritt werden so oder so ohne Cookies gezählt, außer mit „Do Not Track“.',
     contact: 'Problem melden',
@@ -631,8 +631,8 @@ export const DE: Strings = {
     modConfirmMove: { title: 'Diese Mod verschieben?', text: 'Das Spiel startet beim letzten Spielstand neu, mit den Mods in der neuen Reihenfolge.', loss: SINCE_SAVE, yes: 'Verschieben', no: 'Dort lassen' },
     modConfirmMoveTitle: { title: 'Diese Mod verschieben?', text: 'OpenSinnoh öffnet sich neu, mit den Mods in der neuen Reihenfolge. Dein Spielstand wird nicht verändert.', yes: 'Verschieben', no: 'Dort lassen' },
     removeModConfirmSaved: (name, earlier) => ({ title: `${name} entfernen?`, text: `${earlier ? 'Dein früherer Stand' : 'Dein Spielstand'} wurde mit ihr erstellt, und OpenSinnoh behält keine andere Kopie der Mod.`, loss: 'Was du darin getan hast, lässt sich ohne die Mod nicht spielen.', yes: 'Entfernen', no: 'Behalten' }),
-    removeModConfirm: (name, on) => ({ title: `${name} entfernen?`, text: on ? 'Sie wird vorher ausgeschaltet: Das Spiel startet beim letzten Spielstand ohne sie neu. Dann verlässt sie diesen Browser.' : 'Die Mod verlässt diesen Browser.', ...(on ? { loss: SINCE_SAVE } : {}), yes: 'Entfernen', no: 'Behalten' }),
-    removeModConfirmTitle: (name) => ({ title: `${name} entfernen?`, text: 'Die Mod verlässt diesen Browser, und weil sie an ist, öffnet sich OpenSinnoh neu, ohne sie. Dein Spielstand wird nicht verändert: WEITER fragt dich, bevor etwas wegfällt.', yes: 'Entfernen', no: 'Behalten' }),
+    removeModConfirm: (name, on) => ({ title: `${name} entfernen?`, text: on ? 'Sie wird vorher ausgeschaltet: Das Spiel startet beim letzten Spielstand ohne sie neu. Dann wird sie aus diesem Browser gelöscht.' : 'Die Mod wird aus diesem Browser gelöscht.', ...(on ? { loss: SINCE_SAVE } : {}), yes: 'Entfernen', no: 'Behalten' }),
+    removeModConfirmTitle: (name) => ({ title: `${name} entfernen?`, text: 'Die Mod wird aus diesem Browser gelöscht, und weil sie an ist, öffnet sich OpenSinnoh neu, ohne sie. Dein Spielstand wird nicht verändert: WEITER fragt dich, bevor etwas wegfällt.', yes: 'Entfernen', no: 'Behalten' }),
     modNeeds: (need) =>
       need.have !== null
         ? `Braucht ${addonAt(need.id, need.range)} (dieses ist\n${need.have}): Such nach einer neueren Mod-Version.`

@@ -608,11 +608,11 @@ export const EN = {
     characters: ['PLATINUM', 'HEARTGOLD'] as [string, string],
     /** Why a row that only HeartGold makes work is off. */
     needsAddon: (hasRom: boolean): string => (hasRom ? 'Needs your HeartGold ROM.\nAdd it under Data › HeartGold ROM.' : 'Needs a HeartGold ROM, which\nthis game does not have.'),
-    addonConfirm: { title: 'Remove HeartGold?', text: 'It leaves this browser, and Johto and the mods that need it turn off. Your saves are kept, but one that uses them needs HeartGold again.', yes: 'Remove', no: 'Keep it' },
+    addonConfirm: { title: 'Remove HeartGold?', text: 'It is deleted from this browser, and Johto and the mods that need it turn off. Your saves are kept, but one that uses them needs HeartGold again.', yes: 'Remove', no: 'Keep it' },
     deleteRom: 'DELETE ROM',
     delete: 'DELETE',
     deleteRomText: 'Deletes the imported game from this\nbrowser. Your saves are kept.',
-    deleteRomConfirm: { title: 'Delete the imported game?', text: 'Its data leaves this browser. Your saves are kept. To play again you need the ROM file.', yes: 'Delete', no: 'Keep it' },
+    deleteRomConfirm: { title: 'Delete the imported game?', text: 'Its data is deleted from this browser. Your saves are kept. To play again you need the ROM file.', yes: 'Delete', no: 'Keep it' },
     reports: 'ERROR REPORTS',
     reportsText: 'Error reports and a speed summary, no names. Visits, play time and progress are counted without cookies either way, unless Do Not Track is on.',
     contact: 'Report a problem',
@@ -647,8 +647,8 @@ export const EN = {
     modConfirmMove: { title: 'Move this mod?', text: 'The game restarts from your last save, with the mods in the new order.', loss: SINCE_SAVE, yes: 'Move', no: 'Leave it there' },
     modConfirmMoveTitle: { title: 'Move this mod?', text: 'OpenSinnoh opens again with the mods in the new order. Your save is not changed.', yes: 'Move', no: 'Leave it there' },
     removeModConfirmSaved: (name: string, earlier: boolean): Question => ({ title: `Remove ${name}?`, text: `${earlier ? 'Your earlier save' : 'Your save'} was made with it, and OpenSinnoh keeps no other copy of the mod.`, loss: 'What you did in it cannot be played without the mod.', yes: 'Remove', no: 'Keep it' }),
-    removeModConfirm: (name: string, on: boolean): Question => ({ title: `Remove ${name}?`, text: on ? 'It is turned off first: the game restarts from your last save without it. Then it leaves this browser.' : 'It leaves this browser.', ...(on ? { loss: SINCE_SAVE } : {}), yes: 'Remove', no: 'Keep it' }),
-    removeModConfirmTitle: (name: string): Question => ({ title: `Remove ${name}?`, text: 'It leaves this browser, and as it is on, OpenSinnoh opens again without it. Your save is not changed: CONTINUE asks you before it leaves anything out.', yes: 'Remove', no: 'Keep it' }),
+    removeModConfirm: (name: string, on: boolean): Question => ({ title: `Remove ${name}?`, text: on ? 'It is turned off first: the game restarts from your last save without it. Then it is deleted from this browser.' : 'It is deleted from this browser.', ...(on ? { loss: SINCE_SAVE } : {}), yes: 'Remove', no: 'Keep it' }),
+    removeModConfirmTitle: (name: string): Question => ({ title: `Remove ${name}?`, text: 'It is deleted from this browser, and as it is on, OpenSinnoh opens again without it. Your save is not changed: CONTINUE asks you before it leaves anything out.', yes: 'Remove', no: 'Keep it' }),
     /** A mod row whose add-on is missing or at another version (`need`: core `AddonNeed`, the first it lacks). */
     modNeeds: (need: { id: string; range: string; have: string | null }) =>
       need.have !== null
