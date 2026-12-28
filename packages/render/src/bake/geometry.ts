@@ -1,5 +1,5 @@
 /**
- * Vertex data and matrices as plain arrays: what the map's worker (worker.ts) builds chunks with. No three.js here or in
+ * Vertex data and matrices as plain arrays: what the map's worker (map-worker.ts) builds chunks with. No three.js here or in
  * what this folder's worker imports: it would be a second copy of it in the build. The arithmetic is three's own, operation for
  * operation, so that a chunk built here is bit for bit the one its classes make (bake.test.ts).
  */

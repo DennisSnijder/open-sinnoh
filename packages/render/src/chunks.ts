@@ -8,6 +8,7 @@ import type { MaterialRecord } from './bake/gltf.ts';
 import type { AnimationTarget } from './bake/material-key.ts';
 import { cameraOffset, DEG } from './camera.ts';
 import type { Land } from './camera-hold.ts';
+import { keepTops } from './camera-rise.ts';
 import { keepCeilings } from './ceilings.ts';
 import { fieldOutputs } from './composite.ts';
 import { enhancedVisuals } from './enhanced/config.ts';
@@ -270,6 +271,7 @@ export class Chunks {
       cards,
       glows,
       caves,
+      tops: (enhancedVisuals()?.camera ?? 'off') !== 'off',
     });
 
     /** A copy of a model that three's own loader reads (AssetCache.rig). */
@@ -479,6 +481,7 @@ export class Chunks {
     out.userData.cardFeet = rested.map((foot) => new THREE.Vector3(...foot));
     if (baked.land) out.userData.land = baked.land;
     keepCeilings(out, baked.overhead);
+    if (baked.tops) keepTops(out, baked.tops);
     const converted = await Promise.all(baked.meshes.map(({ material: id }) => loadOnce(this.converted, id, () => {
       const { material, model, of, vertexColors } = this.materials.get(id)!;
       const { set, own } = of === 'land' ? landSets : propSets;

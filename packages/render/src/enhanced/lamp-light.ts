@@ -45,10 +45,10 @@ function clusters(mesh: THREE.Mesh, kind: GlowKind): Cluster[] {
   const reach = kind === 'lamp' ? 20 : 26;
   const corners = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const;
   const [mid, m] = [new THREE.Vector3(), new THREE.Vector3()];
-  const p = mesh.geometry.attributes.position!;
+  const { index, attributes } = mesh.geometry;
   const [from, to] = cornersOf(mesh.geometry);
   for (let i = from; i + 2 < to; i += 3) {
-    corners.forEach((c, k) => c.fromBufferAttribute(p, i + k).applyMatrix4(mesh.matrixWorld));
+    corners.forEach((c, k) => c.fromBufferAttribute(attributes.position!, index ? index.getX(i + k) : i + k).applyMatrix4(mesh.matrixWorld));
     const [a, b, c] = corners;
     const box = new THREE.Box3().setFromPoints([a, b, c]);
     const normal = b.clone().sub(a).cross(c.clone().sub(a));

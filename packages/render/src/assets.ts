@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { loadOnce, resolvePackPath } from '@opensinnoh/core';
 import type { AssetRef, AssetSource } from '@opensinnoh/contracts';
 import type { MapRecord, MaterialRecord, Rig } from './bake/gltf.ts';
+import type { Decoded } from './bake/bake.ts';
 import type { MapWorker } from './bake/client.ts';
 import type { TexelAlphas } from './bake/texels.ts';
 
@@ -124,7 +125,7 @@ export class AssetCache {
   /** A PNG; or a model's own image, by the id the map's worker sent it with (`MapRecord.id`). */
   texture(ref: AssetRef): Promise<THREE.Texture> {
     return loadOnce(this.textures, ref, async () => {
-      const { image, alphas, map } = this.worker ? await this.worker.texture(ref) : { image: await createImageBitmap(await this.source.get(ref), { premultiplyAlpha: 'none' }) };
+      const { image, alphas, map } = await (this.worker ? this.worker.texture(ref) : this.decoded(ref));
       const t = pixelTexture(new THREE.Texture(image));
       if (alphas) texelAlphas.set(image, alphas);
       t.wrapS = THREE.RepeatWrapping;
@@ -133,6 +134,11 @@ export class AssetCache {
       if (map) mapped(t, map);
       return t;
     });
+  }
+
+  private async decoded(ref: AssetRef): Promise<Partial<Decoded> & Pick<Decoded, 'image'>> {
+    const blob = await this.source.get(ref);
+    return { image: await createImageBitmap(blob, { premultiplyAlpha: 'none' }) };
   }
 
   /** glTF scene and clips; external buffers and images are read through the AssetSource as blob URLs. */

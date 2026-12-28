@@ -4,12 +4,13 @@ import { cardFoot, cardOf, restCards } from '../cards.ts';
 import { caveLight, glowKind, type CaveLight, type GlowKind } from '../enhanced/light-sources.ts';
 import type { LightTemplate } from '../lighting.ts';
 import { withSkirts, type Side } from '../skirts.ts';
-import { compose, floats, meant, moved, multiply, recompose, sphereOf, turned, type Attribute, type Geometry, type Numbers, type Sphere, type Vec3 } from './geometry.ts';
+import { compose, floats, meant, moved, movePositions, multiply, recompose, sphereOf, turned, type Attribute, type Geometry, type Numbers, type Sphere, type Vec3 } from './geometry.ts';
 import { readGltf, worldOf, type MapRecord, type MaterialRecord, type Model, type Rig } from './gltf.ts';
 import { boundTexture, fadeOf, materialKey, textureAnimation, type AnimationTarget, type Sets } from './material-key.ts';
 import { indexOverhead, type Overhead } from './overhead.ts';
 import { setList, setTexture } from './set-files.ts';
 import { alphasOf, footV, pixelsOf, type TexelAlphas } from './texels.ts';
+import { CELLS, raiseTops } from './tops.ts';
 import { lightGeometry, type Lit, type MaterialSource, type Turn } from './vertex-light.ts';
 
 interface Placed {
@@ -38,6 +39,8 @@ export interface BakeJob {
   /** Finds what glows at night, and what lights a cave. */
   glows: boolean;
   caves: boolean;
+  /** Looks for its highest points, for the angled camera. */
+  tops: boolean;
 }
 
 /** A mesh of a built chunk: `count` corners of its `buffers`, from `start` on. */
@@ -90,10 +93,17 @@ export interface Baked {
   /** Where the feet of the texture cards rest, and those that found no ground. */
   cardFeet: { rested: Vec3[]; unrested: Vec3[] };
   overhead: Overhead;
+  tops: Float32Array | null;
 }
 
-/** What the page draws with, sent as soon as it is here: an image with what its texels are (`map`: how a model's own is mapped), the names a texture set lists, or what moves a model. */
-export type Piece = { image: ImageBitmap; alphas: TexelAlphas; map?: MapRecord } | { names: string[] } | { rig: Rig | null };
+/** A texture's image, what its texels are and, for a model's own, how it is mapped. */
+export interface Decoded {
+  image: ImageBitmap;
+  alphas: TexelAlphas;
+  map?: MapRecord;
+}
+/** What the page draws with, sent as soon as it is here: a texture, the names a texture set lists, or what moves a model. */
+export type Piece = Decoded | { names: string[] } | { rig: Rig | null };
 
 /** Half a chunk, world units. */
 const HALF = 256;
@@ -243,6 +253,7 @@ export class Baker {
       if (same) same.push(part);
       else groups.set(group, [part]);
     }
+    const tops = job.tops ? new Float32Array(CELLS * CELLS).fill(-Infinity) : null;
     const joined = new Joined();
     const still = [...groups.values()].map((same) => joined.add(same));
     const moving = await Promise.all(job.props.moving.map(async ({ model, position, rotation, scale }) => {
@@ -252,12 +263,15 @@ export class Baker {
       const root = recompose(compose(position, turned(rotation), scale));
       return meshes.map((m) => {
         const geometry = { ...m.geometry };
-        const lit = lightGeometry(m.material.name, m.material.extras, geometry, worldOf(m, root), light, view, job.props.colours);
+        const world = worldOf(m, root);
+        if (tops) raiseTops(tops, movePositions(geometry.position!.array, world), job.origin[1]);
+        const lit = lightGeometry(m.material.name, m.material.extras, geometry, world, light, view, job.props.colours);
         return joined.add([{ geometry, lit }], true);
       });
     }));
     const { buffers, positions } = joined.done();
     if (positions.length % 9) throw new Error(`render: chunk ${chunk} has a mesh that is not made of triangles`);
+    if (tops) raiseTops(tops, positions, job.origin[1]);
     const overhead = indexOverhead(positions, job.origin);
     const materials: Baked['materials'] = [];
     const meshes = [...groups.values()].map((parts, i): BakedMesh => {
@@ -269,7 +283,7 @@ export class Baker {
       }
       return { ...still[i]!, material: id, glow, cave, said };
     });
-    return { buffers, materials, meshes, moving, land, cardFeet, overhead };
+    return { buffers, materials, meshes, moving, land, cardFeet, overhead, tops };
   }
 
   /** Keeps the lands used last, and lets go of the oldest. */

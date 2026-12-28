@@ -121,7 +121,7 @@ for (const scene of option('scenes', 'city,isle,demo').split(',')) {
     try {
       const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
       page.on('pageerror', (e) => console.log(`  pageerror: ${e.stack}`));
-      page.on('console', (m) => m.type() === 'error' && console.log(`  console: ${m.text()}`));
+      page.on('console', (m) => (m.type() === 'error' || m.type() === 'info') && console.log(`  console: ${m.text()}`));
       await page.goto(`http://127.0.0.1:${PORT}/`);
       type Bench = { ready: Promise<void>; run(scene: string, check: boolean): Promise<NonNullable<typeof last>> };
       const check = args.includes('--check') && r === RUNS - 1;

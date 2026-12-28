@@ -194,6 +194,12 @@ async function run(name: string, check: boolean) {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   renderer.setSize(1280, 720, false);
+  // Every buffer on the GPU that is not freed.
+  const gl = renderer.getContext();
+  let buffers = 0;
+  const [create, free] = [gl.createBuffer.bind(gl), gl.deleteBuffer.bind(gl)];
+  gl.createBuffer = () => (buffers++, create());
+  gl.deleteBuffer = (b) => (buffers--, free(b));
   const f = new BenchField();
   const times: Record<string, { view: number; all: number }> = {};
   const checks: Record<string, unknown> = {};
@@ -255,6 +261,12 @@ async function run(name: string, check: boolean) {
     }
     performance.mark('bench:frame');
   });
+  if (check) {
+    const drawn = buffers;
+    for (const field of [f, warm]) field.chunks.clear();
+    checks.freed = `${renderer.info.memory.geometries} geometries and ${buffers} buffers left of ${drawn}`;
+    console.info(checks.freed);
+  }
   return { times, checks, builds: { load: before / 2, walk: f.stats.chunkBuilds - before }, stubs: [...new Set(f.stubs)] };
 }
 

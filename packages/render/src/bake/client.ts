@@ -1,8 +1,8 @@
 import type { AssetRef, AssetSource } from '@opensinnoh/contracts';
-import type { BakeJob, Baked, Piece } from './bake.ts';
+import type { BakeJob, Baked, Decoded, Piece } from './bake.ts';
 import type { Rig } from './gltf.ts';
 import { setList } from './set-files.ts';
-import type { Answer, Ask, Failure } from './worker.ts';
+import type { Answer, Ask, Failure } from './map-worker.ts';
 
 interface Waiting<T> {
   resolve(value: T): void;
@@ -16,7 +16,7 @@ const open = new Map<number, MapWorker>();
 
 function started(): Worker {
   if (worker) return worker;
-  worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: 'opensinnoh-maps' });
+  worker = new Worker(new URL('./map-worker.ts', import.meta.url), { type: 'module', name: 'opensinnoh-maps' });
   worker.onmessage = ({ data }: MessageEvent<Answer>) => open.get(data.field)?.answered(data);
   // It did not start, or something in it went wrong outside a build: nothing it owes comes any more.
   worker.onerror = (e) => {
@@ -26,7 +26,7 @@ function started(): Worker {
   return worker;
 }
 
-/** The map's worker (worker.ts) for one field's files: builds its chunks and reads its textures off the page's thread. */
+/** The map's worker (map-worker.ts) for one field's files: builds its chunks and reads its textures off the page's thread. */
 export class MapWorker {
   private readonly field = ++fields;
   private readonly worker = started();
@@ -50,8 +50,8 @@ export class MapWorker {
     return this.wait(this.builds, id, { field: this.field, id, bake: job });
   }
 
-  async texture(ref: AssetRef): Promise<Extract<Piece, { image: ImageBitmap }>> {
-    return (await this.piece(ref, { field: this.field, texture: ref })) as Extract<Piece, { image: ImageBitmap }>;
+  async texture(ref: AssetRef): Promise<Decoded> {
+    return (await this.piece(ref, { field: this.field, texture: ref })) as Decoded;
   }
 
   async set(set: AssetRef): Promise<string[]> {

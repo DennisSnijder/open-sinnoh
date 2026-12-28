@@ -1,6 +1,7 @@
 import { reducedMotion } from './motion.ts';
 import * as THREE from 'three';
 import { CHUNK_SIZE, TILE, type MapGrid } from '@opensinnoh/world';
+import { CELL, CELLS, raiseTops } from './bake/tops.ts';
 import { DEG } from './camera.ts';
 import { cornersOf, meshesOf } from './lit.ts';
 
@@ -12,9 +13,6 @@ import { cornersOf, meshesOf } from './lit.ts';
  * (cutaway.ts). It goes by the game's ticks, not by the frames drawn.
  */
 
-/** Heights are kept by cells of so many world units, so many to a chunk's side. */
-const CELL = 8;
-const CELLS = CHUNK_SIZE / CELL;
 const CHUNK_TILES = CHUNK_SIZE / TILE;
 
 /** The rows of a chunk that are looked at: from the ones south of them the view leaves it before it is over the trees. */
@@ -33,38 +31,26 @@ const EASE = 60;
 /** How far the target may move in a tick (more is a new place). */
 const JUMP = 4 * TILE;
 
-/** The highest point of a built chunk over each cell (world units); -Infinity where nothing is. */
-class Tops {
-  readonly at = new Float32Array(CELLS * CELLS).fill(-Infinity);
+/** The highest points of the built chunks the map's worker looked over (bake/tops.ts). */
+const known = new WeakMap<THREE.Group, Float32Array>();
+export const keepTops = (group: THREE.Group, tops: Float32Array): void => void known.set(group, tops);
 
-  constructor(group: THREE.Group) {
-    group.updateWorldMatrix(true, true);
-    const { x: midX, z: midZ } = group.position;
-    const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-    for (const mesh of meshesOf(group)) {
-      const { index, attributes } = mesh.geometry;
-      const positions = attributes.position!;
-      const corner = (v: THREE.Vector3, i: number) => v.fromBufferAttribute(positions, index ? index.getX(i) : i).applyMatrix4(mesh.matrixWorld);
-      const [from, to] = cornersOf(mesh.geometry);
-      for (let i = from; i < to; i += 3) {
-        corner(a, i);
-        corner(b, i + 1);
-        corner(c, i + 2);
-        // Points over the face, less than a cell apart.
-        const steps = Math.max(1, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / CELL));
-        for (let p = 0; p <= steps; p++)
-          for (let q = 0; q <= steps - p; q++) {
-            const [u, v] = [p / steps, q / steps];
-            const x = Math.floor((a.x + (b.x - a.x) * u + (c.x - a.x) * v - midX + CHUNK_SIZE / 2) / CELL);
-            const z = Math.floor((a.z + (b.z - a.z) * u + (c.z - a.z) * v - midZ + CHUNK_SIZE / 2) / CELL);
-            if (x < 0 || z < 0 || x >= CELLS || z >= CELLS) continue;
-            const y = a.y + (b.y - a.y) * u + (c.y - a.y) * v;
-            const k = z * CELLS + x;
-            if (y > this.at[k]!) this.at[k] = y;
-          }
-      }
-    }
+/** The highest point of a built chunk over each cell; -Infinity where nothing is. One built for another look is looked over here. */
+function topsOf(group: THREE.Group): Float32Array {
+  const have = known.get(group);
+  if (have) return have;
+  group.updateWorldMatrix(true, true);
+  const tops = new Float32Array(CELLS * CELLS).fill(-Infinity);
+  const corner = new THREE.Vector3();
+  for (const mesh of meshesOf(group)) {
+    const { index, attributes } = mesh.geometry;
+    const [from, to] = cornersOf(mesh.geometry);
+    const positions = new Float32Array((to - from) * 3);
+    for (let i = from; i < to; i++) corner.fromBufferAttribute(attributes.position!, index ? index.getX(i) : i).applyMatrix4(mesh.matrixWorld).sub(group.position).toArray(positions, (i - from) * 3);
+    raiseTops(tops, positions, group.position.y);
   }
+  known.set(group, tops);
+  return tops;
 }
 
 /** Where the camera is from its target at a pitch (degrees below the horizon). */
@@ -88,7 +74,7 @@ interface Hidden {
 }
 
 function hiddenIn(group: THREE.Group, grid: MapGrid, { low, ds, distance }: RiseLens): Hidden {
-  const { at } = new Tops(group);
+  const at = topsOf(group);
   const { x: midX, y: level, z: midZ } = group.position;
   const [west, north] = [midX - CHUNK_SIZE / 2, midZ - CHUNK_SIZE / 2];
   const eyes = [low, ds].map((pitch) => [Math.sin(pitch * DEG) * distance, Math.cos(pitch * DEG) * distance] as const);
