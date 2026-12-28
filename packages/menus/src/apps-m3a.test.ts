@@ -1207,6 +1207,17 @@ describe('naming screen', () => {
       tap(app, 'type: ');
       expect(view(app).page).toBe(0);
     }
+    // The switch goes with the last character it came with; a page the player turned to stays.
+    const redo = open(fresh(), { app: 'naming', kind: 'player', initial: '', maxLength: 7, gender: 'male', pokemon: null }, on);
+    tap(redo, 'type:Ab');
+    tap(redo, 'erase');
+    expect(view(redo)).toMatchObject({ text: 'A', page: 1 });
+    tap(redo, 'erase');
+    expect(view(redo)).toMatchObject({ text: '', page: 0 });
+    tap(redo, 'page:1');
+    tap(redo, 'key:0:0');
+    tap(redo, 'erase');
+    expect(view(redo)).toMatchObject({ text: '', page: 1 });
     // Typed text counts too, and a name that starts on another page is left alone.
     const typed = open(fresh(), { app: 'naming', kind: 'player', initial: '', maxLength: 7, gender: 'male', pokemon: null }, on);
     tap(typed, 'type:Barry');
