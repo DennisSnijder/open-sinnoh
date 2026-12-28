@@ -8,6 +8,7 @@
  */
 import type { Id } from '@opensinnoh/core';
 import type { MoveReminderView } from '@opensinnoh/contracts';
+import { spokenText } from '@opensinnoh/text';
 import { framed, messageBox, stop, type DrawContext } from './apps.ts';
 import { at, atTiles, board, boardContext } from './board.ts';
 import { el } from './core.ts';
@@ -94,6 +95,6 @@ export function moveReminder(wide: DrawContext, v: MoveReminderView): HTMLElemen
   }
   if (v.message) root.append(atTiles(messageBox(d, v.message), ...W.message));
   if (v.yesNo) root.append(atTiles(framed(d, 'yes-no', stop(d, 'yes', [d.text(v.yesNo.yes)], 'choice', v.yesNo.cursor === 0), stop(d, 'no', [d.text(v.yesNo.no)], 'choice', v.yesNo.cursor === 1)), ...W.yesNo));
-  root.setAttribute('aria-label', v.message?.text ?? v.mon.name);
+  root.setAttribute('aria-label', v.message ? spokenText(v.message.text) : v.mon.name);
   return root;
 }

@@ -4,6 +4,7 @@
  * tested by being in it. Run it with each language's ROM: a step may do another thing there.
  */
 import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -33,6 +34,8 @@ describe.skipIf(!ROM)('an upgraded import is a fresh one (OPENSINNOH_NDS_ROM)', 
     const from = path[0]!.from;
     const image = path.some((s) => s.rom) ? new Uint8Array(readFileSync(ROM!)) : null;
     const rom = image && { size: image.length, sha1: romSha1(), read: (start: number, end: number) => image.slice(start, end) };
+    // Only this import: another test's file in the same worker leaves its own.
+    globalThis.indexedDB = new IDBFactory();
     const db = await openDb();
     const key = importKey(romSha1(), from);
     const meta = { key, romSha1: romSha1(), romName: 'Pokémon Platinum', importerVersion: from, ...(await putFiles(db, key, files)), importedAt: 'then' };

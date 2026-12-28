@@ -5,7 +5,7 @@
  * state byte for byte. Grammar: core `replay.ts`.
  */
 import { jsonEqual, MAX_MOVES, PARTY_SIZE, parseReplay, readStatePath, resolveStateArg, withClock, type Button, type Id, type Replay, type ReplayAction, type ReplayBattleChoice, type ReplayLine, type ReplaySetup, type UntilCondition } from '@opensinnoh/core';
-import { DEV_EVENTS, giveItem, grantDevEvent, markCaught, MONEY_MAX, setupPokemon, type GameSnapshot, type GameState, type Registries, type WildBattleMode, type EvolutionMode, type DevEvent, type MapEntry } from '@opensinnoh/contracts';
+import { DEV_EVENTS, giveItem, grantDevEvent, markCaught, MONEY_MAX, setupPokemon, withoutMarks, type GameSnapshot, type GameState, type Registries, type WildBattleMode, type EvolutionMode, type DevEvent, type MapEntry } from '@opensinnoh/contracts';
 import type { Game } from './game.ts';
 import { canonicalState } from './save.ts';
 import { saveFromJson, saveToJson } from './storage.ts';
@@ -168,10 +168,11 @@ export function gameDriver(game: Game): ReplayDriver {
 }
 
 /** The message box's text: the script's, else the open menu app's (0.30.0: Mystery Gift's messages). */
+/** The message's characters: colours and sizes do not count. */
 function messageText(snap: GameSnapshot): string | null {
-  if (snap.view.message) return snap.view.message.text;
+  if (snap.view.message) return withoutMarks(snap.view.message.text);
   const app = snap.app as { message?: { text: string } | null } | null;
-  return app?.message?.text ?? null;
+  return app?.message ? withoutMarks(app.message.text) : null;
 }
 
 /** A result for a replay that did not get to run (`error` says why). */
@@ -573,8 +574,7 @@ export function checkAssert(a: Assert, snap: GameSnapshot, registries: Registrie
     case 'text-id': {
       const rec = registries.texts.get(a.id);
       if (!rec) return `assert text: unknown text ${a.id}`;
-      // Colour codes do not show in the text (0.30.0: the deliveryman's item names are coloured).
-      const page = rec.text.split('{clear}')[a.page]?.replace(/\{color \d+\}/g, '');
+      const page = rec.text.split('{clear}')[a.page]?.replace(/\{(color|size) \d+\}/g, '');
       if (page === undefined) return `assert text ${a.id} ${a.page}: the text has no such page`;
       const escape = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const source = page.split(/(\{var \d+\})/).map((part) => {

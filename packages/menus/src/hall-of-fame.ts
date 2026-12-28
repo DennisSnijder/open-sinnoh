@@ -318,7 +318,7 @@ export function hallOfFamePcScreen(ctx: MenuContext): Screen {
   const line = (text: string, x: number, y: number): SceneLine => ({ text, x: 8 + x, y: 152 + y });
   const info = (m: HallOfFameMon): SceneLine[] => {
     const gender = genderOf(dexOf(ctx.registries).form(m.species, m.form).genderRatio, m.pid);
-    const sign = gender === 'male' ? t.message('PCHallOfFame_Text_MaleSign') : gender === 'female' ? t.message('PCHallOfFame_Text_FemaleSign') : '';
+    const sign = gender === 'male' ? t.marked('PCHallOfFame_Text_MaleSign') : gender === 'female' ? t.marked('PCHallOfFame_Text_FemaleSign') : '';
     return [
       line(nickname(ctx, m), 0, 0),
       line(t.message('PCHallOfFame_Text_Slash'), 72, 0),

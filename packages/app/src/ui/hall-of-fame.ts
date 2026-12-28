@@ -147,7 +147,7 @@ class Scene {
   }
 
   /** Text rows in the game font (light on the dark scenes), replaced only when they change. */
-  text(d: DrawContext, lines: SceneLine[], palette: 'light' | 'ink' = 'light'): void {
+  text(d: DrawContext, lines: SceneLine[], palette: 'light' | 'credits' = 'light'): void {
     const key = JSON.stringify(lines);
     if (key === this.textKey) return;
     this.textKey = key;
@@ -364,7 +364,7 @@ export function credits(d0: DrawContext, v: CreditsView): HTMLElement {
       s.boxes.replaceChildren(card);
       s.textKey = 'card';
     }
-  } else s.text(d, v.final !== null ? [{ text: v.final, x: 0, y: FINAL_Y, width: W }] : v.lines);
+  } else s.text(d, v.final !== null ? [{ text: v.final, x: 0, y: FINAL_Y, width: W }] : v.lines, 'credits');
   s.boxes.style.opacity = String(v.screen);
   s.canvas.style.opacity = String(v.screen);
   return s.root;

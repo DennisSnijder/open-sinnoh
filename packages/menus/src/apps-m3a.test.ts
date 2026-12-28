@@ -21,6 +21,7 @@ import {
   type StorageView,
   type SummaryView,
   type TrainerCardView,
+  styleMark,
 } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
 import { createApp } from '../../../tests/fixtures/settled.ts';
@@ -113,7 +114,8 @@ describe('party menu (field)', () => {
     const app = open(s, { app: 'start-menu' });
     openEntry(app, 'pokemon');
     tap(app, 'slot:1');
-    expect(party(app).menu!.entries.map((e) => e.label)).toEqual(['DETAILS', 'Surf', 'SWAP', 'GEAR', 'BACK']);
+    // A field move's name is blue, the window's colour 1.
+    expect(party(app).menu!.entries.map((e) => e.label)).toEqual(['DETAILS', `${styleMark({ color: 1, tall: false })}Surf`, 'SWAP', 'GEAR', 'BACK']);
     expect(party(app).prompt).toBe('What about\nDripling?');
     tap(app, 'menu:2');
     expect(party(app)).toMatchObject({ moving: 1, prompt: 'Swap with whom?', menu: null });

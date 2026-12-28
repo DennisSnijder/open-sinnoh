@@ -19,7 +19,7 @@ import { at, atTiles, board, boardContext, smallText } from './board.ts';
 import { el } from './core.ts';
 import { summaryPicture } from './front-picture.ts';
 import { STATUS_CELLS, sprite, textColor } from './party.ts';
-import type { Palette } from './pixel-font.ts';
+import { inksOf, type Palette } from './pixel-font.ts';
 import { baseText, levelMark } from './strings.ts';
 import './summary.css';
 import { S } from '../strings/index.ts';
@@ -101,7 +101,10 @@ type Rect = readonly [number, number, number, number];
 type Colors = Record<'black' | 'white' | 'blue' | 'red', Palette>;
 
 function colors(d: DrawContext): Colors {
-  return { black: textColor(d, 'summary/text', 'black', 'ink'), white: textColor(d, 'summary/text', 'white', 'light'), blue: textColor(d, 'summary/text', 'blue', 'male'), red: textColor(d, 'summary/text', 'red', 'female') };
+  const blue = textColor(d, 'summary/text', 'blue', 'male');
+  const red = textColor(d, 'summary/text', 'red', 'female');
+  // The window's colours 1 and 2: the memo's and the liked flavour's red words.
+  return { black: [textColor(d, 'summary/text', 'black', 'ink'), blue, red].flatMap(inksOf), white: textColor(d, 'summary/text', 'white', 'light'), blue, red };
 }
 
 /** Text in a window rect (tiles); `align` within it. */

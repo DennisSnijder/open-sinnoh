@@ -353,22 +353,22 @@ export function castleScreen(ctx: MenuContext, request: CastleRequest): Screen {
     const dx = self ? 0 : 8;
     if (which === 'moves')
       return m.moves.flatMap((move, i) => [
-        { text: msg(`MoveName${i + 1}`, ...Array(i).fill(''), ctx.registries.moves.get(move)?.name ?? move), x: (self ? 24 : 32), y: 12 + i * 24, align: 'left' as const },
-        { text: msg('MovePP', '', '', '', '', String(m.pp[i] ?? 0), String(maxPps(dex, m)[i] ?? 0)), x: self ? 137 : 145, y: 12 + i * 24, align: 'centre' as const },
+        { text: t.marked(P + `MoveName${i + 1}`, ...Array(i).fill(''), ctx.registries.moves.get(move)?.name ?? move), x: (self ? 24 : 32), y: 12 + i * 24, align: 'left' as const },
+        { text: t.marked(P + 'MovePP', '', '', '', '', String(m.pp[i] ?? 0), String(maxPps(dex, m)[i] ?? 0)), x: self ? 137 : 145, y: 12 + i * 24, align: 'centre' as const },
       ]);
     const nature = bySharedSource(ctx.registries.natures, natureIndex(dex, m.pid))?.name ?? '';
     const ability = m.ability ? (ctx.registries.abilities.get(m.ability)?.name ?? '') : '';
     const item = m.heldItem ? itemName(m.heldItem) : '';
     return [
-      { text: msg('Item'), x: dx, y: 8, align: 'left' },
-      { text: msg('ItemValue', item), x: 64 + dx, y: 8, align: 'left' },
-      { text: msg('Nature'), x: dx, y: 24, align: 'left' },
-      { text: msg('NatureValue', nature), x: 64 + dx, y: 24, align: 'left' },
-      { text: msg('Ability'), x: dx, y: 40, align: 'left' },
-      { text: msg('AbilityValue', ability), x: 64 + dx, y: 40, align: 'left' },
+      { text: t.marked(P + 'Item'), x: dx, y: 8, align: 'left' },
+      { text: t.marked(P + 'ItemValue', item), x: 64 + dx, y: 8, align: 'left' },
+      { text: t.marked(P + 'Nature'), x: dx, y: 24, align: 'left' },
+      { text: t.marked(P + 'NatureValue', nature), x: 64 + dx, y: 24, align: 'left' },
+      { text: t.marked(P + 'Ability'), x: dx, y: 40, align: 'left' },
+      { text: t.marked(P + 'AbilityValue', ability), x: 64 + dx, y: 40, align: 'left' },
       ...SUMMARY_ROWS.flatMap((r) => [
-        { text: msg(r.label), x: r.x + dx, y: r.y, align: 'left' as const },
-        { text: msg(r.value, String(m.stats[r.stat!]).padStart(3, ' ')), x: r.vx + dx, y: r.y, align: 'right' as const },
+        { text: t.marked(P + r.label), x: r.x + dx, y: r.y, align: 'left' as const },
+        { text: t.marked(P + r.value, String(m.stats[r.stat!]).padStart(3, ' ')), x: r.vx + dx, y: r.y, align: 'right' as const },
       ]),
     ];
   };

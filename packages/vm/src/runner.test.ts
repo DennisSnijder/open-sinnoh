@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseIR, type Id } from '@opensinnoh/core';
-import { SAVING_TICKS, type SaveWrite } from '@opensinnoh/contracts';
+import { SAVING_TICKS, styleMark, type SaveWrite } from '@opensinnoh/contracts';
 import { hitChoice, choiceRects } from '@opensinnoh/text';
 import { Driver, loadFixture, newState, testMon } from './test-support.ts';
 import { coverage, implementedOps } from './coverage.ts';
@@ -312,7 +312,7 @@ test:Pocket::
     state.names.player = 'A{b}';
     const d = new Driver({ ...fixture.registries, texts }, labels, state);
     d.vm.start({ label: 'test:Pocket', zone: 'fixture:TOWN', source: 'test' });
-    d.readMessage('A{b} put it in #Tools.');
+    d.readMessage(`A{b} put it in ${styleMark({ color: 2, tall: false })}#${styleMark({ color: 0, tall: false })}Tools.`);
   });
 
   it('lock_all waits for a moving partner follower, then yields', () => {

@@ -60,11 +60,11 @@ describe('the briefcase scene (choose_starter_app.c)', () => {
     d.press('left');
     expect(d.vm.view().starterScene).toMatchObject({ cursor: 1, rocked: 0 });
     d.press('a');
-    expect(d.vm.view()).toMatchObject({ panel: { kind: 'idle' }, yesNo: null, starterScene: { step: 'preview', ask: 'Emberkit!\nWill you take it?' } });
+    expect(d.vm.view()).toMatchObject({ panel: { kind: 'idle' }, yesNo: null, starterScene: { step: 'preview' } });
     expect(d.audio.played.some((p) => p.startsWith('cry'))).toBe(false);
     expect(to(d, 'ask')).toBe(7);
     expect(d.audio.played.at(-1)).toBe('cry fixture:SPECIES_EMBERKIT');
-    expect(d.vm.view()).toMatchObject({ yesNo: { cursor: 0 }, message: { waitingForInput: false } });
+    expect(d.vm.view()).toMatchObject({ yesNo: { cursor: 0 }, message: { text: 'Emberkit!\nWill you take it?', waitingForInput: false } });
     // Nothing is taken yet.
     expect(d.state.party).toEqual([]);
   });

@@ -16,7 +16,7 @@ import { monSheet, moveRow, SKILL_STATS } from './mon-sheet.ts';
 import { monName } from './party.ts';
 import { namingScreen } from './naming.ts';
 import { tapIndex, type Screen, type Step } from './stack.ts';
-import type { MenuKey } from './strings.ts';
+import { MENU_TEXT, type MenuKey } from './strings.ts';
 
 type Input = { button: Button } | { tap: string };
 
@@ -297,25 +297,25 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
     if (m.isEgg) {
       // Decomp sub_02092494 cases 16/17: "A mysterious Pokémon Egg received from / obtained in", then the Egg Watch (by cycles left).
       const [y, mo, d, place] = when(m.met.zone, m.met.date);
-      const got = t.message(summaryMessage(own ? 101 : 102), '', '', '', '', '', y!, mo!, d!, place!).split('\n');
-      lines.push(...(m.met.date ? got : got.slice(1)), ...t.message(summaryMessage(eggWatchMessage(m.friendship))).split('\n'));
+      const got = t.marked(summaryMessage(own ? 101 : 102), '', '', '', '', '', y!, mo!, d!, place!).split('\n');
+      lines.push(...(m.met.date ? got : got.slice(1)), ...t.marked(summaryMessage(eggWatchMessage(m.friendship))).split('\n'));
       return lines;
     }
-    lines.push(t.message(summaryMessage(24 + natureIndex(dex, m.pid))));
+    lines.push(t.marked(summaryMessage(24 + natureIndex(dex, m.pid))));
     if (m.met.egg) {
       // Hatched (cases 3/4): the egg's receipt, then where it hatched.
       const [y, mo, d, place] = when(m.met.zone, m.met.date);
       const [ey, emo, ed, eplace] = when(m.met.egg.zone, m.met.egg.date);
-      lines.push(...t.message(summaryMessage(own ? 52 : 53), y!, mo!, d!, '', place!, ey!, emo!, ed!, eplace!).split('\n'));
+      lines.push(...t.marked(summaryMessage(own ? 52 : 53), y!, mo!, d!, '', place!, ey!, emo!, ed!, eplace!).split('\n'));
     } else {
       const [y, mo, d, place] = when(m.met.zone, m.met.date);
-      const met = t.message(summaryMessage(own ? 49 : 50), y!, mo!, d!, String(m.met.level), place!).split('\n');
+      const met = t.marked(summaryMessage(own ? 49 : 50), y!, mo!, d!, String(m.met.level), place!).split('\n');
       // Without a met date (set-up and migrated Pokémon) the date line is left out.
       lines.push(...(m.met.date ? met : met.slice(1)));
     }
-    lines.push(t.message(summaryMessage(characteristic(m))));
+    lines.push(t.marked(summaryMessage(characteristic(m))));
     const up = dex.nature(m.pid).up;
-    lines.push(t.message(summaryMessage(up ? FLAVOR[up]! : 70)));
+    lines.push(t.marked(summaryMessage(up ? FLAVOR[up]! : 70)));
     return lines;
   };
   const characteristic = (m: Pokemon): number => {
@@ -340,7 +340,7 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
       graph: Math.min(graphFrame, GRAPH_STEPS),
       sheen: sheen >= MAX_CONDITION ? SHEEN_SPRITES : (Math.trunc((SHEEN_SPRITES << 8) / MAX_CONDITION) * sheen) >> 8,
       sheenFrame,
-      flavor: conditionOnly ? { label: t.t('sumFavoriteFood'), text: t.t(liked === undefined ? 'sumEatsAnything' : LIKES[liked]!) } : null,
+      flavor: conditionOnly ? { label: t.t('sumFavoriteFood'), text: t.marked(MENU_TEXT[liked === undefined ? 'sumEatsAnything' : LIKES[liked]!]) } : null,
       prompt: feed ? t.t('sumPoffinOk') : null,
       arrows,
     };

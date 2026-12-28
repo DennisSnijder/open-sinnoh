@@ -12,6 +12,7 @@ import { ENGLISH, forLanguage, GERMAN } from '@opensinnoh/core';
 import { newGameRecord, type CreditsView, type SceneLine } from '@opensinnoh/contracts';
 import { gameLanguage } from '@opensinnoh/services';
 import type { InputFrame } from '@opensinnoh/contracts';
+import { markedText } from '@opensinnoh/text';
 import type { MenuContext } from './context.ts';
 import type { Screen, Step } from './stack.ts';
 
@@ -78,7 +79,7 @@ export function creditsScreen(ctx: MenuContext, skippable: boolean): Screen {
     if (ctx.registries.sequences.has(music)) sound.playCutsceneBgm(music, REVERB);
     else ctx.log.stub('menus:credits-music', `the pack has no ${music}`);
   }
-  const texts = rows.map((r) => ctx.text.text(r.text));
+  const texts = rows.map((r) => markedText(ctx.text.markup(r.text)));
   let frame = 0;
   let scene = 0;
   /** Decomp END_CREDITS_STATE_INIT_SCENE (load) or RUN_SCENE, the scene's own state and counters. */

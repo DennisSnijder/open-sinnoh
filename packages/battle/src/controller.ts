@@ -58,7 +58,7 @@ import { TARGET_CANCEL, targetCursor } from './controller/target-screen.ts';
 import { SCENE_BACK, TerrainFlash } from './controller/terrain-flash.ts';
 import { AnimVm, animSupport, commonAnimation, moveAnimation, type AnimSound } from './anim/index.ts';
 import { chooseCutIn, cutInTicks } from './cut-in.ts';
-import { TEXT_SPEED, TextPrinter, toPrintOps } from '@opensinnoh/text';
+import { markedText, TEXT_SPEED, TextPrinter, toPrintOps } from '@opensinnoh/text';
 
 /** The player's trainer class by base (male, female); other namespaces name Platinum's TRAINER_CLASS_PLAYER_*. */
 const PLAYER_CLASSES: Record<string, [string, string]> = { heartgold: ['TRAINERCLASS_PKMN_TRAINER_ETHAN', 'TRAINERCLASS_PKMN_TRAINER_LYRA'] };
@@ -2696,7 +2696,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   /** The window with what a level-up gave, then the new totals, each until a button (decomp SEQ_GET_EXP_LEVEL_UP_SUMMARY_*). */
   private *levelUpWindow(mon: Pokemon, level: number, old: Stats, now: Stats, benched: boolean): Tick {
     const gender = { male: 'PokemonMaleLevel', female: 'PokemonFemaleLevel', none: 'PokemonGenderlessLevel' } as const;
-    const shown = benched ? { species: mon.species, form: mon.form, text: this.text.get(gender[monGender(this.dex, mon) ?? 'none'], [this.nameOf(mon), String(level)]) } : null;
+    const shown = benched ? { species: mon.species, form: mon.form, text: markedText(this.text.get(gender[monGender(this.dex, mon) ?? 'none'], [this.nameOf(mon), String(level)])) } : null;
     const values = [
       (s: keyof Stats) => this.text.get('PlusStatIncrease', [String(now[s] - old[s])]),
       (s: keyof Stats) => this.text.get('StatValue', [String(now[s])]),

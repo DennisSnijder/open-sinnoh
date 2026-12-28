@@ -6,8 +6,8 @@
  * Signposts are the ROM's boards with their pictures (`OverlayFrames.signs`); without one, original drawn ones. The waiting
  * arrow and dial are the ROM's too (`OverlayFrames.arrow`, `dial`), and the menus' cursor is the message font's.
  */
-import { menuRects, YES_NO_BOX, type DrawScriptOverlay, type LoadedFont, type MenuView, type NineSliceArt, type SignpostKind } from '@opensinnoh/contracts';
-import { columnOf, LINE_HEIGHT } from './printer.ts';
+import { menuRects, YES_NO_BOX, columnOf, styleOf, type DrawScriptOverlay, type LoadedFont, type MenuView, type NineSliceArt, type SignpostKind, type TextStyle } from '@opensinnoh/contracts';
+import { LINE_HEIGHT } from './printer.ts';
 import { measureWith, MESSAGE_BOX } from './layout.ts';
 
 export const SCREEN = { width: 256, height: 192 } as const;
@@ -239,14 +239,33 @@ export function textWidth(font: LoadedFont, s: string): number {
   return measureWith(font)(s);
 }
 
+/** The rows of a glyph that {size 200} leaves as they are. */
+const TALL_TOP = 2;
+
+function inkOf(font: LoadedFont, color: number): CanvasImageSource {
+  if (color === 0) return font.image;
+  if (!font.ink) throw new Error(`drawText: a font without colours for colour ${color}`);
+  return font.ink(color);
+}
+
 /**
  * Draws a string with a bitmap font at canvas pixel (x, y). Unknown chars are skipped by their cell width; a column mark's
- * next glyph starts that far from `window` (the window's left edge, the string's start when not given).
+ * next glyph starts that far from `window` (the window's left edge, the string's start when not given). A style mark picks the
+ * colour's atlas, and twice the height (Window_CopyGlyph: a glyph's first two rows once, the others twice; as wide as ever).
  */
 export function drawText(ctx: CanvasRenderingContext2D, font: LoadedFont, s: string, x: number, y: number, scale: number, window = x): void {
   const cols = Math.floor((font.image as { width: number }).width / font.cellWidth);
+  const { cellWidth: w, cellHeight: h } = font;
   let cx = x;
+  let style: TextStyle = { color: 0, tall: false };
+  let image = font.image;
   for (const c of s) {
+    const next = styleOf(c);
+    if (next) {
+      style = next;
+      image = inkOf(font, style.color);
+      continue;
+    }
     const column = columnOf(c);
     if (column !== undefined) {
       cx = window + column * scale;
@@ -254,12 +273,15 @@ export function drawText(ctx: CanvasRenderingContext2D, font: LoadedFont, s: str
     }
     const g = font.glyph.get(c);
     if (!g) {
-      cx += font.cellWidth * scale;
+      cx += w * scale;
       continue;
     }
-    const sx = (g.index % cols) * font.cellWidth;
-    const sy = Math.floor(g.index / cols) * font.cellHeight;
-    ctx.drawImage(font.image, sx, sy, font.cellWidth, font.cellHeight, cx, y, font.cellWidth * scale, font.cellHeight * scale);
+    const sx = (g.index % cols) * w;
+    const sy = Math.floor(g.index / cols) * h;
+    if (style.tall) {
+      ctx.drawImage(image, sx, sy, w, TALL_TOP, cx, y, w * scale, TALL_TOP * scale);
+      ctx.drawImage(image, sx, sy + TALL_TOP, w, h - TALL_TOP, cx, y + TALL_TOP * scale, w * scale, (h - TALL_TOP) * 2 * scale);
+    } else ctx.drawImage(image, sx, sy, w, h, cx, y, w * scale, h * scale);
     cx += g.width * scale;
   }
 }

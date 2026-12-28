@@ -6,6 +6,7 @@
  */
 import { baseNs, type TradeView } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
+import { spokenText } from '@opensinnoh/text';
 import { capFlash } from '@opensinnoh/render/flash';
 import { messageBox, type DrawContext } from './apps.ts';
 import type { Art } from './art.ts';
@@ -108,7 +109,7 @@ class TradeCanvas {
     this.last = { d: ctx, v };
     const d = sceneContext(ctx, layoutScene(ctx, this.root, this.stage));
     this.root.dataset.phase = v.phase;
-    this.root.setAttribute('aria-label', v.message?.text ?? S.aria.trade);
+    this.root.setAttribute('aria-label', v.message ? spokenText(v.message.text) : S.aria.trade);
     const g = this.g;
     g.imageSmoothingEnabled = false;
     // The upper screen's row 0 and the lower one's on this one.
