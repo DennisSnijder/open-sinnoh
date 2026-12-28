@@ -7,6 +7,13 @@
 
 /* The safe-area insets as variables (notch, home indicator): every screen reads these, never env() directly, so a test can set them. */
 :root { --sat: env(safe-area-inset-top, 0px); --sar: env(safe-area-inset-right, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); }
+/* An iPhone's Home Screen app: iOS blurs and dims the page under its status bar, and fades that out over some 35 px below the
+   safe area (iOS 26 on). What stands at the top begins past the most of it. Where there is no top inset (sideways) there is none. */
+@media (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) {
+    :root { --sat: calc(env(safe-area-inset-top, 0px) + min(24px, env(safe-area-inset-top, 0px))); }
+  }
+}
 
 /* ---------- Base: three faces (pixel, numbers, reading) and the mono for details ---------- */
 :root {

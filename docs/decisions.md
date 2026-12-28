@@ -436,6 +436,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Installed mods are stored as bytes, not Blobs,** which Safari's private windows refuse; older installs' Blobs are read.
 - **An iPhone's Home Screen app has its own storage.** The hint to install shows on the ROM page only, before a ROM is
   picked, and says to install first; later it would send the player away from the game and save just made.
+- **As a Home Screen app, the page starts 24 px below the safe area** (`--sat`, os.css): iOS blurs and dims what is under the
+  status bar, and fades that out over some 35 px more (measured on a player's iPhone). A page cannot turn that off.
 - **The screen is held on during an import:** a phone that locks itself stops the worker.
 - **A lost connection to the save database** (iOS, after a long time in the background) is opened again once and the
   call repeated; every call is one whole put, get or delete, so twice is the same as once.

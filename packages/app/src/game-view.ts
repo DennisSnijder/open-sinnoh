@@ -16,7 +16,7 @@ import { createBridge, type AppBridge } from './bridge.ts';
 import type { ReplayRecorder } from './recorder.ts';
 import { openFileDialog } from './file-dialog.ts';
 import { controls, gamepadFastForward, gamepadPoketch, InputState, onPadGesture, pollGamepads } from './input.ts';
-import { computeLayout, easedPixelRatio, readRenderScale, RENDER_SCALES, renderPixelRatio, rightCorner, storeRenderScale, type Insets, type Layout, type Rect, type RenderScale } from './layout.ts';
+import { computeLayout, easedPixelRatio, readRenderScale, RENDER_SCALES, renderPixelRatio, cardCorner, storeRenderScale, type Insets, type Layout, type Rect, type RenderScale } from './layout.ts';
 import { createDataActions } from './data-actions.ts';
 import { wireInputs } from './input-wiring.ts';
 import { newLoopStats, startLoop, type LoopStats } from './loop.ts';
@@ -925,7 +925,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     if ((fresh && (redraw || boxes === null || boxes !== drawnBoxes)) || session.game.world.undergroundView() || session.game.world.fadeState()) {
       drawnBoxes = boxes;
       clearOverlay();
-      if (!starter) session.drawOverlay(overlayCtx, overlayFrame(), zoomScale * (devicePixelRatio || 1), rightCorner(layout));
+      if (!starter) session.drawOverlay(overlayCtx, overlayFrame(), zoomScale * (devicePixelRatio || 1), cardCorner(layout));
       if (!battleCovers) {
         // The landscape HUD sits above the d-pad, and may be wider than its column: the signboard starts after both.
         const left = layout.mode === 'landscape' && layout.controls ? Math.max(layout.room.left, layout.safe.x + ui.hudWidth() + 4) : layout.room.left;
@@ -933,7 +933,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         const popup = session.game.mapPopup();
         // On a narrow phone the corner buttons reach over it: it comes in under them.
         const under = layout.mode === 'portrait' && popupLayer().width(popup) * popupScale > (layout.main.width - ui.hudWidth()) * (devicePixelRatio || 1);
-        overlayCtx.translate(Math.round(left * (devicePixelRatio || 1)), under ? Math.round(layout.room.top * (devicePixelRatio || 1)) : 0);
+        overlayCtx.translate(Math.round(left * (devicePixelRatio || 1)), Math.round((under ? layout.room.top : layout.safe.y) * (devicePixelRatio || 1)));
         popupLayer().draw(overlayCtx, popup, popupScale);
         overlayCtx.restore();
       }

@@ -56,7 +56,7 @@ export interface Session {
    * frame while a frontier scene runs; its scale is device px per DS px, an integer).
    * `fieldScale`: device px per DS px of the field (Fly's cut-in stands over the player).
    */
-  drawOverlay(ctx: CanvasRenderingContext2D, frame: DsFrame, fieldScale: number, corner: Corner | null): void;
+  drawOverlay(ctx: CanvasRenderingContext2D, frame: DsFrame, fieldScale: number, corner: Corner): void;
   /** The screen's fade over the field and all that is on the overlay, drawn after it (screen-fade.ts); takes `drawOverlay`'s arguments. */
   drawFade(ctx: CanvasRenderingContext2D, frame: DsFrame, fieldScale: number): void;
   /** The field boxes' frames as the options have them now; undefined for a base without them. */
