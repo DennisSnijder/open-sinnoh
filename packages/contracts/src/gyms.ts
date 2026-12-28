@@ -64,7 +64,14 @@ export type MapFeatures =
   /** 0.80.0. HeartGold's Cianwood Gym (cianwood.c): whether the winch has stopped the waterfall. */
   | { kind: 'cianwood-gym'; winch: boolean }
   /** 0.129.0. HeartGold's Blackthorn Gym (gymmick 6): the three gondolas' middle tiles and quarter turns. */
-  | { kind: 'blackthorn-gym'; gondolas: { x: number; z: number; turn: number }[] };
+  | { kind: 'blackthorn-gym'; gondolas: [Gondola, Gondola, Gondola] };
+
+/** A gondola of Blackthorn's Gym: its middle tile and its quarter turns. */
+export interface Gondola {
+  x: number;
+  z: number;
+  turn: number;
+}
 
 /** Eterna Gym's flower clock (gym_features.c, EternaGym_*). States index every table (ETERNA_CLOCK_MAX = 5). */
 export interface EternaGymTables {

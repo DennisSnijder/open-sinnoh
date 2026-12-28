@@ -1,4 +1,4 @@
-import type { FeatureModelView } from '@opensinnoh/contracts';
+import type { FeatureModelView, Gondola } from '@opensinnoh/contracts';
 import { nsOf, type Id } from '@opensinnoh/core';
 import { TILE } from '../tiles.ts';
 import { slotOf, type FeatureHost, type MapFeature } from './feature.ts';
@@ -65,7 +65,7 @@ const LARGE: Kind = {
 };
 const KINDS = [SMALL, LARGE, SMALL];
 /** InitBlackthornGym (gymmick_init.c): where the gondolas wait. */
-export const BLACKTHORN_START = [{ x: 13, z: 75, turn: 0 }, { x: 9, z: 58, turn: 1 }, { x: 14, z: 32, turn: 0 }] as const;
+export const BLACKTHORN_START: [Gondola, Gondola, Gondola] = [{ x: 13, z: 75, turn: 0 }, { x: 9, z: 58, turn: 1 }, { x: 14, z: 32, turn: 0 }];
 /** The deck: three tiles wide, from one behind the middle to four before it. */
 const onDeck = ([x, z]: Spot) => Math.abs(x) <= 1 && z >= -1 && z <= 4;
 

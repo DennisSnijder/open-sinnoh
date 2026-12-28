@@ -80,7 +80,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1 to J10: the ring (OPENSINNOH_NDS_ROM, OPE
       if (z <= 5) clair = true;
       for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]] as const) {
         Object.assign(hero, { x, z });
-        slot.gondolas = gondolas.map(([gx, gz, turn]) => ({ x: gx, z: gz, turn }));
+        gondolas.forEach(([x, z, turn], i) => Object.assign(slot.gondolas[i]!, { x, z, turn }));
         const [nx, nz] = [x + dx, z + dz];
         if (nz > 86 || gym.collides(nx, nz)) continue;
         Object.assign(hero, { x: nx, z: nz });

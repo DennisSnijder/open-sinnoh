@@ -70,7 +70,7 @@ export function initMapFeatures(state: GameState, registries: Registries, kind: 
       return;
     case 'blackthorn-gym':
       // InitBlackthornGym (gymmick_init.c): the gondolas are back where they wait.
-      state.mapFeatures = { kind, gondolas: BLACKTHORN_START.map((g) => ({ ...g })) };
+      state.mapFeatures = { kind, gondolas: structuredClone(BLACKTHORN_START) };
       return;
     case 'villa':
       state.mapFeatures = { kind };
