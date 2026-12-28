@@ -103,8 +103,8 @@
 }
 .mm[data-layout='phone'] { grid-template: 'tab' auto 'left' minmax(0, 1fr) 'right' auto 'foot' auto / minmax(0, 1fr); }
 .mm[data-layout='phone'] > .mm-right { border-top: 2px solid var(--os-line); padding: 8px 12px 0; }
-.mm[data-layout='phone'] > .mm-main > .os-foot { padding: 8px 12px calc(12px + var(--sab)); }
-.mm[data-layout='phone'] > .mm-main > .os-tab { padding-top: calc(8px + var(--sat)); }
+.mm[data-layout='phone'] > .mm-main > .os-foot { padding: 8px 12px 12px; }
+.mm[data-layout='phone'] > .mm-main > .os-tab { padding-top: 8px; }
 .mm[data-layout='phone'].mm .mm-name .lab { font-size: 20px; line-height: 24px; }
 
 .mm .os-foot { padding-top: 8px; }
@@ -149,13 +149,13 @@
 .mm[data-layout='side'] .mm-st { gap: 0; }
 /* A short phone (its touch controls take a third) still shows all six. */
 @container os-screen (max-height: 460px) {
-  .mm[data-layout='phone'] > .mm-main > .os-tab { min-height: 36px; padding-block: calc(4px + var(--sat)) 4px; }
+  .mm[data-layout='phone'] > .mm-main > .os-tab { min-height: 36px; padding-block: 4px; }
   .mm[data-layout='phone'] .mm-slot { min-height: 44px; padding-block: 0; overflow: clip; }
   .mm[data-layout='phone'] .mm-party-list { grid-auto-rows: minmax(44px, 1fr); padding: 0; }
   .mm[data-layout='phone'] .mm-slot .mon-icon-box { margin-block: -10px; }
   .mm[data-layout='phone'] .mm-slot .mm-st { gap: 0; }
   .mm[data-layout='phone'] .mm-slot .mm-nl { height: 22px; }
-  .mm[data-layout='phone'] > .mm-main > .os-foot { padding-block: 4px calc(4px + var(--sab)); }
+  .mm[data-layout='phone'] > .mm-main > .os-foot { padding-block: 4px; }
   /* The species is in its row, and A opens it. */
   .mm-dex-list[data-layout='phone'] > .mm-right { display: none; }
   .mm-dex-list[data-layout='phone'] .mm-actlab { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -188,6 +188,7 @@
 /* The title bar names a phone's pocket: the rail is its eight icons, all in view. */
 .mm[data-layout='phone'] .os-rail { grid-auto-columns: minmax(32px, 1fr); gap: 0; }
 .mm[data-layout='phone'] .os-rail [role="tab"][data-tap] { width: auto; justify-content: center; padding: 0; }
+.mm[data-layout='phone'].mm-bag > .mm-right > .mm-stage > .mm-desc { min-height: 2lh; }
 .mm[data-layout='phone'].mm-bag .mm-left { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 0; padding: 0 8px; }
 /* No facts under it: the item stands in the middle of a tablet's stage, over its description on a phone's side. */
 .mm-bag[data-layout='tall'] > .mm-right { grid-template-rows: minmax(0, 1fr); }
@@ -236,7 +237,7 @@
 .mm .os-dlg .acts:empty { min-height: 40px; }
 [data-density='touch'] .os-dlg .acts:empty { min-height: 44px; }
 .mm-next { color: var(--os-accent); flex: none; }
-.mm-sheet { display: grid; grid-template-rows: none; padding: 8px 8px calc(12px + var(--sab)); overflow: auto; }
+.mm-sheet { display: grid; grid-template-rows: none; padding: 8px 8px 12px; overflow: auto; }
 .mm-qty { display: flex; justify-content: center; gap: 4px; padding: 4px 8px 8px; }
 
 /* ---------- The summary ---------- */
@@ -370,7 +371,7 @@ span.mm-sectname { cursor: default; }
 .mm-pc:is([data-layout='side'], [data-layout='phone']) .mm-boxparty { padding-left: 4px; }
 /* A phone's preview: the picture beside its plate, the PC's own list under them. */
 .mm-pc[data-layout='phone'] > .mm-right { padding-top: 4px; }
-.mm-pc[data-layout='phone'] > .mm-main > .os-foot { padding-block: 4px calc(8px + var(--sab)); }
+.mm-pc[data-layout='phone'] > .mm-main > .os-foot { padding-block: 4px 8px; }
 .mm-pc[data-layout='phone'] .mm-boxarea { padding-bottom: 0; margin-bottom: 0; }
 /* What hangs out under the last row is no more to scroll to. */
 .mm-pc[data-layout='phone'] .mm-cell:last-child:not(:has(> .mm-hand)) { overflow-y: clip; }

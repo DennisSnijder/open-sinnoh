@@ -473,6 +473,8 @@ export function mountUi(deps: UiDeps): InGameUi {
       if (!objectiveFit.stays) shown = withoutObjective(view);
     }
     fitted = { app: view.app, dot: menu?.dot ?? scale, unit };
+    // A list that says what it shows (`data-keeps`) stands where it stood while it shows the same: an action window over it has the cursor.
+    const { dataset: { keeps } = {}, scrollTop = 0 } = screens.host.querySelector<HTMLElement>('[data-screen] [data-keeps]') ?? {};
     if (entering) screens.comesBack(view.app);
     let built = build(shown, fitted.dot, fitted.unit, resized);
     if (menu) built?.root.style.setProperty('--start-row', `${menu.row}px`);
@@ -534,6 +536,8 @@ export function mountUi(deps: UiDeps): InGameUi {
     widenRowHits(root);
     // A row that stays has its pixels in place.
     if (built.kind === 'os') snapPixels(root, newParts ? inParts(root, newParts, PIXEL_SELECTOR) : undefined);
+    const list = root.querySelector<HTMLElement>('[data-keeps]');
+    if (list && list.dataset.keeps === keeps) list.scrollTop = scrollTop;
     scrollToCursor(root);
     longListPlaced(root);
     const typing = root.querySelector<HTMLInputElement>('input[data-typing]');
