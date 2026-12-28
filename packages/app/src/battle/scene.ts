@@ -867,7 +867,10 @@ export class BattleScene {
     const s = this.litSheet(this.deps.registries().trainerSprites.get(t.class)?.front, litPicture);
     if (!s) return;
     const f = trainerFrame(s.sheet.animations, t.introAt, tick, this.calm.matches);
-    this.cell(s, f.cell, at.x + t.dx + (f.dx ?? 0), at.y + (f.dy ?? 0));
+    const x = at.x + t.dx;
+    // One that comes back to speak has no intro (`introAt`).
+    const inward = t.introAt === undefined ? (this.stage?.speaker(x) ?? 0) : 0;
+    this.cell(s, f.cell, x - inward + (f.dx ?? 0), at.y + (f.dy ?? 0));
   }
 
   /** A trainer's back sprite (the player's, an AI partner's) on its spot: its throw frame while it throws. */

@@ -40,6 +40,11 @@ export interface Stage {
    * further up it goes, so a shower fills the stage, and what reaches the textbox there reaches the deck here.
    */
   rise(bottom: number): number;
+  /**
+   * How far (whole DS px) to the left of its place an enemy trainer that came back to speak is drawn, its picture's middle
+   * at column `x` on the DS: where it stands to speak the picture ends at the view's edge, and it still leaves the view whole.
+   */
+  speaker(x: number): number;
 }
 
 /** The DS screen's width and the row its textbox starts at: the player's Pokémon stands on it. */
@@ -53,6 +58,8 @@ const SPAN = { single: { foe: 232, own: 24 }, double: { foe: 256, own: 0 } };
 /** The narrowest view of the stage, in DS px (doubles have two battlers and the boxes side by side), and of the UI over it (a line of text is 216). */
 const MIN_WIDTH = { single: 187, double: 232 };
 const MIN_UI_WIDTH = 232;
+/** The column an enemy trainer stands at to speak, and the one past which it is gone (battle/controller.ts TRAINER_BACK); half its picture. */
+const SPEAKER = { at: 224, gone: 296, half: 40 };
 /** The lowest stage, in DS px: from just above the foe's picture to the deck. */
 const MIN_HEIGHT = 140;
 /** The deck: a share of the view, in CSS px between a card with three rows of 48 px buttons and a comfortable one. */
@@ -105,6 +112,7 @@ export function portraitStage(W: number, H: number, dpr: number, doubles: boolea
   // Sideways: the pictures inside the view.
   const foeX = Math.min(0, W - (frame.x + SPAN[kind].foe * k));
   const ownX = Math.max(0, -(frame.x + SPAN[kind].own * k));
+  const speakerIn = Math.max(0, Math.ceil((frame.x + foeX + (SPEAKER.at + SPEAKER.half) * k - W) / k));
   const by = (s: number) => ({ x: Math.round(ownX + (foeX - ownX) * s), y: Math.round(-rise * s) });
   return {
     frame,
@@ -115,6 +123,7 @@ export function portraitStage(W: number, H: number, dpr: number, doubles: boolea
     deck: { y: floor, height: deckH },
     shift: (x, y) => by(side(x, y)),
     spread: (x, y) => by(smooth(height(x, y))),
+    speaker: (x) => Math.round(speakerIn * clamp((SPEAKER.gone - x) / (SPEAKER.gone - SPEAKER.at), 0, 1)),
     rise: (bottom) => -Math.round((rise * Math.max(0, FLOOR - bottom)) / (FLOOR - FOE_Y)),
   };
 }
