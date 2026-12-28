@@ -37,6 +37,10 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
+- 0.129.0 (no save bump; `hgss` add-on hgss-15): HeartGold's legends' scenes: `GameTables.legendScenes` (`StoryAssets`, which `SpearPillarAssets`
+  extends), `StorySceneView.kind` `legend-field` and `legend-app`, its `overlays` (pictures scrolled over the field) and `fieldCamera`,
+  `storyOnField(view)`; `FieldHost.poseObject` (an object's pose and height, held by a script). The map feature `blackthorn-gym` (its gondolas).
+  `PropAnimation.periods` (a prop's loop that plays at some times of the day only).
 - 0.122.0 (no save bump; no importer change): printed text carries its colour and its double height as marks (text.ts:
   `TextStyle`, `styleMark`, `styleOf`, beside `columnMark`; `withoutMarks` for the plain words), so every message and label
   that a view hands over may hold them; `LoadedFont.ink?` (the font's sheet in a window's colour); `TEXT_COLORS` (a

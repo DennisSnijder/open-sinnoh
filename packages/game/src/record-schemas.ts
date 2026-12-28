@@ -1,6 +1,6 @@
 /** Strict schemas for every registry in contracts `records.ts` (the pack boundary). */
 import { ACCESSORIES, VILLA_FURNITURE_COUNT, DW_PLATFORM_FLAGS, DW_PROP_KINDS, DW_PUZZLE_FLAGS, DW_SUPPORT_KINDS, GAME_RECORDS, parseTextMarkup, REGISTRIES, SEALS, TEXT_COLORS, TRAINER_SCORE_MAX, type RegistryName } from '@opensinnoh/contracts';
-import { STATS, type RegistryRecord } from '@opensinnoh/core';
+import { DAY_PERIODS, STATS, type RegistryRecord } from '@opensinnoh/core';
 import { arr, bool, collectRefs, dict, id, int, lit, nullable, num, obj, opt, ref, str, tagged, tuple, union, validate, type RefUse, type Schema } from './schema.ts';
 
 const facing = lit('up', 'down', 'left', 'right');
@@ -400,7 +400,7 @@ const light = obj(
 const perFrame = union(arr(num), num);
 
 /** Prop and field-effect clips by use (contracts `PropAnimation`). */
-const clips = dict(str(), obj({ clip: str(), ticks: int(1), loop: opt(bool) }));
+const clips = dict(str(), obj({ clip: str(), ticks: int(1), loop: opt(bool), periods: opt(arr(lit(...DAY_PERIODS))) }));
 
 const WEATHER_PARTS = ['particles', 'fog', 'light', 'darkness', 'yearly', 'layer'];
 const weather = obj(
@@ -1423,6 +1423,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     headbuttTutor: opt(arr(ref('species'))),
     npcTrades: opt(arr(npcTrade)),
     lowWater: opt(obj({ zones: arr(ref('zones')), day: int(0, 6), flag: ref('flags'), var: ref('vars'), value: int(0, 0xffff), clear: ref('weathers') })),
+    legendScenes: opt(obj({ models: dict(str(), shipScene), backgrounds: dict(str(), ref('assets')) })),
   }),
   // 0.64.0: an expansion's level bands (johto-expansion.md decision 5).
   levelRules: obj(

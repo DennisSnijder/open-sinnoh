@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { Id } from '@opensinnoh/core';
+import type { DayPeriod, Id } from '@opensinnoh/core';
 import type { Area, AssetRef, Camera as CameraRecord, DoorView, GameState, Matrix, Prop, Registries, TextureAnimation } from '@opensinnoh/contracts';
 import { CHUNK_SIZE, TILE, type FieldView, type Vec3 } from '@opensinnoh/world';
 import { disposeGeometries, type AssetCache } from './assets.ts';
@@ -89,7 +89,7 @@ interface ElevatorLights {
 /** A prop playing its loop clips (DS BCA0 prop loops) from map load, on the simulation clock. */
 interface LoopingProp {
   mixer: THREE.AnimationMixer;
-  actions: { action: THREE.AnimationAction; ticks: number }[];
+  actions: { action: THREE.AnimationAction; ticks: number; periods: readonly DayPeriod[] | undefined }[];
 }
 
 /** A prop whose joint clips a map feature poses (`Prop.animations` `pose-<n>`, `FeaturesView.propPoses`): at rest until then. */
@@ -279,7 +279,7 @@ export class Chunks {
           if (!c) throw new Error(`render: prop ${prop.id} glTF has no clip ${a.clip}`);
           const action = mixer.clipAction(c);
           action.play();
-          return { action, ticks: a.ticks };
+          return { action, ticks: a.ticks, periods: a.periods };
         });
       loops.push({ mixer, actions });
     };
@@ -698,11 +698,14 @@ export class Chunks {
   }
 
   /** Looping props follow the simulation clock (one DS frame per tick), interpolated. */
-  updateLoops(alpha: number): void {
+  updateLoops(alpha: number, period: DayPeriod): void {
     const t = this.field.state.tick + alpha;
     for (const chunk of this.byCell.values())
       for (const l of chunk.loops) {
-        for (const { action, ticks } of l.actions) action.time = (t % ticks) / FRAME_RATE;
+        for (const { action, ticks, periods } of l.actions) {
+          action.enabled = !periods || periods.includes(period);
+          action.time = (t % ticks) / FRAME_RATE;
+        }
         l.mixer.update(0);
       }
   }

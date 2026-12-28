@@ -2725,6 +2725,7 @@ export class FieldWorld implements OpenSinnohWorld {
       previews,
     };
     if (this.storyScene) view.storyScene = this.storyScene;
+    if (this.storyScene?.fieldCamera) view.viewCamera = this.storyScene.fieldCamera;
     const fly = this.flyScene();
     if (fly) view.fly = fly;
     if (this.viewCamera) view.viewCamera = this.viewCamera;
@@ -3184,6 +3185,14 @@ export class FieldWorld implements OpenSinnohWorld {
 
   setStoryScene(view: FieldView['storyScene'] | null): void { this.storyScene = view; }
   objectPosition(localId: number): Vec3 { return [...this.resolve(localId).cur]; }
+  poseObject(localId: number, pose: string | null, altitude: number): void {
+    const a = this.resolve(localId);
+    if (a.pose !== pose) {
+      a.pose = pose;
+      a.poseTick = 0;
+    }
+    a.altitude = altitude;
+  }
   faceObject(localId: number, facing: Facing): void { this.resolve(localId).facing = facing; }
 
   initContainmentUnits(freed: boolean): void {

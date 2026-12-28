@@ -1,0 +1,419 @@
+from j10-den.replay
++0 evolve cancel
++0 wild flee
+# Johto J10 (docs/research/johto-expansion.md): Routes 45 and 46 close Johto's ring; Elm's Master Ball in New Bark.
+advance text 6000
++0 press down
+until position 672 135 1200
++0 release down
+advance text 6000
++0 press down
++2 release down
+until idle
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press down
+until position 672 138 1200
++0 release down
+advance text 6000
++0 press left
+until position 670 138 1200
++0 release left
+advance text 6000
++0 press down
+until position 670 145 1200
++0 release down
+advance text 6000
++0 press right
+until position 672 145 1200
++0 release right
+advance text 6000
++0 press down
+until position 672 151 1200
++0 release down
+advance text 6000
++0 press right
+until position 676 151 1200
++0 release right
+advance text 6000
++0 press down
+until position 676 155 1200
++0 release down
+advance text 6000
++0 press left
+until position 668 155 1200
++0 release left
+advance text 6000
++0 press down
+until position 668 157 1200
++0 release down
+advance text 6000
++0 press down
+until position 668 159 1200
++0 release down
+advance text 6000
++0 press down
+until position 668 164 1200
++0 release down
+advance text 6000
++0 press left
+until position 666 164 1200
++0 release left
+advance text 6000
++0 press down
+until position 666 166 1200
++0 release down
+advance text 6000
++0 press down
+until position 666 167 1200
++0 release down
+advance text 6000
++0 press down
+until position 666 169 1200
++0 release down
+advance text 6000
++0 press down
+until position 666 171 1200
++0 release down
+advance text 6000
++0 press left
+until position 665 171 1200
++0 release left
+advance text 6000
++0 press down
+until position 665 179 1200
++0 release down
+advance text 6000
++0 press left
+until position 664 179 1200
++0 release left
+advance text 6000
++0 press down
+until position 664 198 1200
++0 release down
+advance text 6000
++0 press left
+until position 663 198 1200
++0 release left
+advance text 6000
++0 press down
+until position 663 199 1200
++0 release down
+advance text 6000
++0 press down
+until position 663 209 1200
++0 release down
+advance text 6000
++0 press down
+until position 663 210 1200
++0 release down
+advance text 6000
++0 press down
+until position 663 212 1200
++0 release down
+advance text 6000
++0 press down
+until position 663 214 1200
++0 release down
+advance text 6000
++0 press left
+until position 656 214 1200
++0 release left
+advance text 6000
++0 press down
+until position 656 216 1200
++0 release down
+advance text 6000
++0 press down
+until position 656 221 1200
++0 release down
+advance text 6000
++0 press left
+until position 655 221 1200
++0 release left
+advance text 6000
++0 press down
+until position 655 222 1200
++0 release down
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press down
+until position 655 224 1200
++0 release down
+advance text 6000
++0 press down
+until position 655 235 1200
++0 release down
+advance text 6000
++0 press left
+until position 648 235 1200
++0 release left
+advance text 6000
++0 press down
+until position 648 236 1200
++0 release down
+advance text 6000
++0 press down
+until position 648 238 1200
++0 release down
+advance text 6000
++0 press left
+until position 646 238 1200
++0 release left
+advance text 6000
++0 press down
+until position 646 250 1200
++0 release down
+advance text 6000
++0 press down
+until position 646 252 1200
++0 release down
+advance text 6000
++0 press down
+until position 646 255 1200
++0 release down
+advance text 6000
++0 press right
+until position 648 255 1200
++0 release right
+advance text 6000
++0 press down
+until position 648 258 1200
++0 release down
+advance text 6000
++0 press down
+until position 648 260 1200
++0 release down
+advance text 6000
++0 press down
+until position 648 278 1200
++0 release down
+advance text 6000
++0 press down
+until position 648 280 1200
++0 release down
+advance text 6000
++0 press right
+until position 650 280 1200
++0 release right
+advance text 6000
++0 press down
+until position 650 281 1200
++0 release down
+advance text 6000
++0 press left
+until position 649 281 1200
++0 release left
+advance text 6000
++0 press down
+until position 649 283 1200
++0 release down
+advance text 6000
++0 press down
+until position 649 285 1200
++0 release down
+advance text 6000
++0 press down
+until position 649 287 1200
++0 release down
+advance text 6000
++0 press left
+until position 647 287 1200
++0 release left
+advance text 6000
++0 press down
+until position 647 296 1200
++0 release down
+advance text 6000
++0 press down
+until position 647 298 1200
++0 release down
+advance text 6000
++0 press down
+until position 647 306 1200
++0 release down
+advance text 6000
++0 press down
+until position 647 308 1200
++0 release down
+advance text 6000
++0 press down
+until position 647 311 1200
++0 release down
+advance text 6000
++0 press right
+until position 648 311 1200
++0 release right
+advance text 6000
++0 press left
+until position 647 311 1200
++0 release left
+advance text 6000
++0 press down
+until position 647 328 1200
++0 release down
+advance text 6000
++0 press down
+until position 647 330 1200
++0 release down
+advance text 6000
++0 press down
+until position 647 331 1200
++0 release down
+advance text 6000
++0 press left
+until position 640 331 1200
++0 release left
+advance text 6000
+# Route 46, its ledges down to the gatehouse and Route 29.
+advance text 6000
++0 press down
+until position 640 332 1200
++0 release down
+advance text 6000
++0 press left
+until position 639 332 1200
++0 release left
+advance text 6000
++0 press down
+until position 639 334 1200
++0 release down
+advance text 6000
++0 press left
+until position 631 334 1200
++0 release left
+advance text 6000
++0 press down
+until position 631 340 1200
++0 release down
+advance text 6000
++0 press down
+until position 631 342 1200
++0 release down
+advance text 6000
++0 press down
+until position 631 344 1200
++0 release down
+advance text 6000
++0 press left
+until position 628 344 1200
++0 release left
+advance text 6000
++0 press down
+until position 628 345 1200
++0 release down
+advance text 6000
++0 press left
+until position 627 345 1200
++0 release left
+advance text 6000
++0 press down
+until position 627 346 1200
++0 release down
+advance text 6000
++0 press down
+until position 627 348 1200
++0 release down
+advance text 6000
++0 press down
+until message 6000
++0 release down
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press down
+until position 627 361 1200
++0 release down
+advance text 6000
++0 press down
+until position 627 363 1200
++0 release down
+advance text 6000
++0 press down
+until position 627 372 1200
++0 release down
+advance text 6000
++0 press left
+until position 626 372 1200
++0 release left
+advance text 6000
++0 press down
+until position 626 379 1200
++0 release down
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_ROUTE_29_ROUTE_46_GATEHOUSE" 1200
++0 release down
+advance text 6000
++0 press down
+until position 5 11 1200
++0 release down
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_ROUTE_29" 1200
++0 release down
+advance text 6000
++0 press down
+until position 626 398 1200
++0 release down
+advance text 6000
++0 press right
+until position 638 398 1200
++0 release right
+advance text 6000
++0 press down
+until position 638 402 1200
++0 release down
+advance text 6000
++0 press right
+until position 644 402 1200
++0 release right
+advance text 6000
++0 press up
+until position 644 398 1200
++0 release up
+advance text 6000
++0 press right
+until position 650 398 1200
++0 release right
+advance text 6000
++0 press right
+until position 652 398 1200
++0 release right
+advance text 6000
++0 press right
+until position 656 398 1200
++0 release right
+advance text 6000
++0 press up
+until position 656 396 1200
++0 release up
+advance text 6000
++0 press right
+until position 680 396 1200
++0 release right
+advance text 6000
++0 press up
+until position 680 395 1200
++0 release up
+advance text 6000
++0 press right
+until position 684 395 1200
++0 release right
+advance text 6000
++0 press up
+until position 684 394 1200
++0 release up
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_NEW_BARK_ELMS_LAB_1F" 1200
++0 release up
+advance text 6000
++0 assert state vars.hgss:VAR_SCENE_ELMS_LAB 9
+advance text 6000
++0 assert map hgss:MAP_NEW_BARK_ELMS_LAB_1F

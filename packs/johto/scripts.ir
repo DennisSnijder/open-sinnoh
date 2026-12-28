@@ -17,6 +17,22 @@ johto:Arrive_SetStory::
   set_var_from_value var(johto:VAR_JOHTO), 1
   return
 
+johto:Call_ElmMasterBall::
+  lock_all
+  play_se 2168
+  wait_se 2168
+  play_se 2168
+  wait_se 2168
+  buffer_player_name 0
+  message text(johto:Text_CallElmRising)
+  wait_button
+  message text(johto:Text_CallElmPresent)
+  wait_button
+  close_message
+  set_var_from_value var(hgss:VAR_UNK_407B), 2
+  release_all
+  end
+
 johto:Canalave_OnTransition::
   check_flag flag(platinum:FLAG_GAME_COMPLETED)
   go_to_if "eq", label(johto:Canalave_OnTransition/1)
@@ -173,32 +189,12 @@ johto:Ecruteak_Dowsing::
   release_all
   end
 
-johto:Edge_Route46Gate::
+johto:Edge_Route27::
   lock_all
-  message text(johto:Text_RoadClosed)
+  message text(johto:Text_Route27Closed)
   wait_button
   close_message
-  apply_movement 255, movement(johto:MV_StepSouth)
-  wait_movement
-  release_all
-  end
-
-johto:Edge_DarkCaveNorth::
-  lock_all
-  message text(johto:Text_RoadClosed)
-  wait_button
-  close_message
-  apply_movement 255, movement(johto:MV_StepSouth)
-  wait_movement
-  release_all
-  end
-
-johto:Edge_DarkCaveSouth::
-  lock_all
-  message text(johto:Text_RoadClosed)
-  wait_button
-  close_message
-  apply_movement 255, movement(johto:MV_StepNorth)
+  apply_movement 255, movement(johto:MV_StepWest)
   wait_movement
   release_all
   end
@@ -1006,6 +1002,63 @@ johto:Cianwood_Camera::
   release_all
   end
 
+johto:Call_Director::
+  set_var_from_value var(hgss:VAR_SCENE_NEW_BARK_EAST_EXIT), 4
+  check_flag flag(hgss:FLAG_UNK_094)
+  go_to_if "eq", label(johto:Call_Director/1)
+  lock_all
+  play_se 2168
+  wait_se 2168
+  play_se 2168
+  wait_se 2168
+  buffer_player_name 0
+  message text(johto:Text_CallDirector)
+  wait_button
+  message text(johto:Text_CallDirectorFeather)
+  wait_button
+  close_message
+  release_all
+  end
+
+johto:Call_Director/1::
+  end
+
+johto:RadioTower_Director::
+  check_flag flag(hgss:FLAG_UNK_108)
+  go_to_if "ne", label(johto:RadioTower_Director/1)
+  check_flag flag(hgss:FLAG_UNK_094)
+  go_to_if "eq", label(johto:RadioTower_Director/2)
+  play_se 1500
+  lock_all
+  face_player
+  buffer_player_name 0
+  message text(johto:Text_DirectorFeather)
+  wait_button
+  set_var_from_value var(hgss:var/32772), 482
+  set_var_from_value var(hgss:var/32773), 1
+  call_common_script label(hgss:scr_seq_0003_033)
+  set_flag flag(hgss:FLAG_UNK_094)
+  clear_flag flag(hgss:FLAG_HIDE_WHIRL_ISLAND_LUGIA)
+  set_flag flag(hgss:FLAG_HIDE_WHIRL_ISLANDS_BOTTOM_KIMONO_GIRLS)
+  message text(johto:Text_DirectorLugia)
+  wait_button
+  close_message
+  release_all
+  end
+
+johto:RadioTower_Director/1::
+  go_to label(hgss:scr_seq_D23R0105_002)
+
+johto:RadioTower_Director/2::
+  play_se 1500
+  lock_all
+  face_player
+  message text(johto:Text_DirectorLugia)
+  wait_button
+  close_message
+  release_all
+  end
+
 johto:Call_ElmRadioTower::
   lock_all
   play_se 2168
@@ -1065,60 +1118,6 @@ johto:IcePath_WaterfallOwner/1::
   message text(johto:Text_WaterfallThanks)
   wait_button
   close_message
-  release_all
-  end
-
-johto:IcePath_Hiker::
-  play_se 1500
-  lock_all
-  face_player
-  message text(johto:Text_BlackthornClosed)
-  wait_button
-  close_message
-  release_all
-  end
-
-johto:Edge_Blackthorn::
-  lock_all
-  message text(johto:Text_BlackthornClosed)
-  wait_button
-  close_message
-  apply_movement 255, movement(johto:MV_StepNorth)
-  wait_movement
-  release_all
-  end
-
-johto:Edge_BellTowerNorth::
-  check_flag flag(hgss:FLAG_UNK_093)
-  go_to_if "eq", label(johto:Edge_BellTowerNorth/1)
-  go_to label(hgss:scr_seq_D17R0101_001)
-
-johto:Edge_BellTowerNorth/1::
-  lock_all
-  apply_movement 0, movement(hgss:scr_seq_D17R0101/mv_2d8)
-  wait_movement
-  message text(johto:Text_BellTowerWing)
-  wait_button
-  close_message
-  apply_movement 255, movement(johto:MV_StepSouth)
-  wait_movement
-  release_all
-  end
-
-johto:Edge_BellTowerWest::
-  check_flag flag(hgss:FLAG_UNK_093)
-  go_to_if "eq", label(johto:Edge_BellTowerWest/1)
-  go_to label(hgss:scr_seq_D17R0101_001)
-
-johto:Edge_BellTowerWest/1::
-  lock_all
-  apply_movement 0, movement(hgss:scr_seq_D17R0101/mv_2e0)
-  wait_movement
-  message text(johto:Text_BellTowerWing)
-  wait_button
-  close_message
-  apply_movement 255, movement(johto:MV_StepEast)
-  wait_movement
   release_all
   end
 

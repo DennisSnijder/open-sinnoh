@@ -1,0 +1,567 @@
+from j10-ring.replay
++0 evolve cancel
++0 wild flee
+# Johto J10 (docs/research/johto-expansion.md): back to Ecruteak: the rival before the Dance Theater, the five Kimono Girls and the Clear Bell.
+advance text 6000
++0 press down
+until position 4 13 1200
++0 release down
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_NEW_BARK" 1200
++0 release down
+advance text 6000
++0 press down
+until position 684 400 1200
++0 release down
+advance text 6000
++0 press left
+until position 677 400 1200
++0 release left
+advance text 6000
++0 press down
+until position 677 402 1200
++0 release down
+advance text 6000
++0 press left
+until position 665 402 1200
++0 release left
+advance text 6000
++0 press down
+until position 665 406 1200
++0 release down
+advance text 6000
++0 press left
+until position 657 406 1200
++0 release left
+advance text 6000
++0 press down
+until position 657 408 1200
++0 release down
+advance text 6000
++0 press left
+until position 655 408 1200
++0 release left
+advance text 6000
++0 press down
+until position 655 410 1200
++0 release down
+advance text 6000
++0 press left
+until position 649 410 1200
++0 release left
+advance text 6000
++0 press down
+until position 649 411 1200
++0 release down
+advance text 6000
++0 press left
+until position 637 411 1200
++0 release left
+advance text 6000
++0 press up
+until position 637 408 1200
++0 release up
+advance text 6000
++0 press left
+until position 633 408 1200
++0 release left
+advance text 6000
++0 press up
+until position 633 402 1200
++0 release up
+advance text 6000
++0 press right
+until position 638 402 1200
++0 release right
+advance text 6000
++0 press up
+until position 638 396 1200
++0 release up
+advance text 6000
++0 press left
+until position 629 396 1200
++0 release left
+advance text 6000
++0 press up
+until position 629 394 1200
++0 release up
+advance text 6000
++0 press left
+until position 611 394 1200
++0 release left
+advance text 6000
++0 press down
+until position 611 396 1200
++0 release down
+advance text 6000
++0 press left
+until position 607 396 1200
++0 release left
+advance text 6000
++0 press down
+until position 607 398 1200
++0 release down
+advance text 6000
++0 press left
+until position 589 398 1200
++0 release left
+advance text 6000
++0 press left
+until position 587 398 1200
++0 release left
+advance text 6000
++0 press left
+until position 574 398 1200
++0 release left
+advance text 6000
++0 press up
+until position 574 397 1200
++0 release up
+advance text 6000
++0 press left
+until position 566 397 1200
++0 release left
+advance text 6000
++0 press up
+until position 566 392 1200
++0 release up
+advance text 6000
++0 press left
+until position 555 392 1200
++0 release left
+advance text 6000
++0 press left
+until position 551 392 1200
++0 release left
+advance text 6000
++0 press up
+until position 551 388 1200
++0 release up
+advance text 6000
++0 press left
+until position 550 388 1200
++0 release left
+advance text 6000
++0 press up
+until position 550 374 1200
++0 release up
+advance text 6000
++0 press right
+until position 557 374 1200
++0 release right
+advance text 6000
++0 press up
+until position 557 369 1200
++0 release up
+advance text 6000
++0 press right
+until position 558 369 1200
++0 release right
+advance text 6000
++0 press up
+until position 558 353 1200
++0 release up
+advance text 6000
++0 press right
+until position 559 353 1200
++0 release right
+advance text 6000
++0 press up
+until position 559 340 1200
++0 release up
+advance text 6000
++0 press left
+until position 555 340 1200
++0 release left
+advance text 6000
++0 press up
+until position 555 331 1200
++0 release up
+advance text 6000
++0 press left
+until position 554 331 1200
++0 release left
+advance text 6000
++0 press up
+until position 554 329 1200
++0 release up
+advance text 6000
++0 press left
+until position 552 329 1200
++0 release left
+advance text 6000
++0 press up
+until position 552 326 1200
++0 release up
+advance text 6000
++0 press left
+until position 551 326 1200
++0 release left
+advance text 6000
++0 press up
+until position 551 315 1200
++0 release up
+advance text 6000
++0 press left
+until position 548 315 1200
++0 release left
+advance text 6000
++0 press up
+until position 548 307 1200
++0 release up
+advance text 6000
++0 press left
+until position 547 307 1200
++0 release left
+advance text 6000
++0 press up
+until position 547 298 1200
++0 release up
+advance text 6000
++0 press right
+until position 548 298 1200
++0 release right
+advance text 6000
++0 press up
+until position 548 296 1200
++0 release up
+advance text 6000
++0 press right
+until position 550 296 1200
++0 release right
+advance text 6000
++0 press up
+until position 550 293 1200
++0 release up
+advance text 6000
++0 press right
+until position 553 293 1200
++0 release right
+advance text 6000
++0 press up
+until position 553 290 1200
++0 release up
+advance text 6000
++0 press left
+until position 552 290 1200
++0 release left
+advance text 6000
++0 press up
+until position 552 282 1200
++0 release up
+advance text 6000
++0 press right
+until position 563 282 1200
++0 release right
+advance text 6000
++0 press up
+until position 563 273 1200
++0 release up
+advance text 6000
++0 press down
+until position 563 274 1200
++0 release down
+advance text 6000
++0 press left
+until position 545 274 1200
++0 release left
+advance text 6000
++0 press down
+until position 545 275 1200
++0 release down
+advance text 6000
++0 press down
+until position 545 277 1200
++0 release down
+advance text 6000
++0 press left
+until position 533 277 1200
++0 release left
+advance text 6000
++0 press up
+until position 533 275 1200
++0 release up
+advance text 6000
++0 press left
+until position 524 275 1200
++0 release left
+advance text 6000
++0 press up
+until position 524 270 1200
++0 release up
+advance text 6000
++0 press left
+until position 520 270 1200
++0 release left
+advance text 6000
++0 press up
+until position 520 269 1200
++0 release up
+advance text 6000
++0 press left
+until position 519 269 1200
++0 release left
+advance text 6000
++0 press left
+until state player.zone "hgss:MAP_ROUTE_31_VIOLET_GATEHOUSE" 1200
++0 release left
+advance text 6000
++0 press left
+until position 2 7 1200
++0 release left
+advance text 6000
++0 press left
+until state player.zone "hgss:MAP_VIOLET" 1200
++0 release left
+advance text 6000
++0 press left
+until position 510 269 1200
++0 release left
+advance text 6000
++0 press down
+until position 510 272 1200
++0 release down
+advance text 6000
++0 press left
+until position 509 272 1200
++0 release left
+advance text 6000
++0 press down
+until position 509 273 1200
++0 release down
+advance text 6000
++0 press left
+until position 499 273 1200
++0 release left
+advance text 6000
++0 press up
+until position 499 272 1200
++0 release up
+advance text 6000
++0 press left
+until position 497 272 1200
++0 release left
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_VIOLET_POKECENTER_1F" 1200
++0 release up
+advance text 6000
++0 press up
+until position 8 13 1200
++0 release up
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press down
+until position 8 18 1200
++0 release down
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_VIOLET" 1200
++0 release down
+advance text 6000
++0 press left
+until position 494 272 1200
++0 release left
+advance text 6000
++0 press up
+until position 494 258 1200
++0 release up
+advance text 6000
++0 press left
+until position 467 258 1200
++0 release left
+advance text 6000
++0 press up
+until position 467 246 1200
++0 release up
+advance text 6000
++0 press left
+until position 455 246 1200
++0 release left
+advance text 6000
++0 press left
+until state player.zone "hgss:MAP_VIOLET_ROUTE_36_GATEHOUSE" 1200
++0 release left
+advance text 6000
++0 press left
+until position 2 7 1200
++0 release left
+advance text 6000
++0 press left
+until state player.zone "hgss:MAP_ROUTE_36" 1200
++0 release left
+advance text 6000
++0 press left
+until position 446 246 1200
++0 release left
+advance text 6000
++0 press down
+until position 446 247 1200
++0 release down
+advance text 6000
++0 press left
+until position 425 247 1200
++0 release left
+advance text 6000
++0 press up
+until position 425 246 1200
++0 release up
+advance text 6000
++0 press left
+until position 415 246 1200
++0 release left
+advance text 6000
++0 press up
+until position 415 242 1200
++0 release up
+advance text 6000
++0 press left
+until position 407 242 1200
++0 release left
+advance text 6000
++0 press up
+until position 407 236 1200
++0 release up
+advance text 6000
++0 press left
+until position 405 236 1200
++0 release left
+advance text 6000
++0 press up
+until position 405 235 1200
++0 release up
+advance text 6000
++0 press left
+until position 402 235 1200
++0 release left
+advance text 6000
++0 press up
+until position 402 228 1200
++0 release up
+advance text 6000
++0 press left
+until position 401 228 1200
++0 release left
+advance text 6000
++0 press up
+until position 401 226 1200
++0 release up
+advance text 6000
++0 press left
+until position 399 226 1200
++0 release left
+advance text 6000
++0 press up
+until position 399 218 1200
++0 release up
+advance text 6000
++0 press left
+until position 393 218 1200
++0 release left
+advance text 6000
++0 press up
+until position 393 206 1200
++0 release up
+advance text 6000
++0 press left
+until position 391 206 1200
++0 release left
+advance text 6000
++0 press up
+until position 391 190 1200
++0 release up
+advance text 6000
++0 press right
+until position 392 190 1200
++0 release right
+advance text 6000
++0 press up
+until position 392 184 1200
++0 release up
+advance text 6000
++0 press right
+until position 397 184 1200
++0 release right
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_ECRUTEAK_POKECENTER_1F" 1200
++0 release up
+advance text 6000
++0 press up
+until position 8 13 1200
++0 release up
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press down
+until position 8 18 1200
++0 release down
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_ECRUTEAK" 1200
++0 release down
+advance text 6000
++0 press left
+until position 394 184 1200
++0 release left
+advance text 6000
++0 press up
+until position 394 175 1200
++0 release up
+advance text 6000
++0 press right
+until position 396 175 1200
++0 release right
+advance text 6000
++0 press up
+until position 396 174 1200
++0 release up
+advance text 6000
++0 press right
+until position 397 174 1200
++0 release right
+advance text 6000
++0 press up
+until position 397 174 1200
++0 release up
+advance text 6000
++0 assert state vars.hgss:VAR_UNK_4079 4
+advance text 6000
+# the five Kimono Girls
++0 press up
+until state player.zone "hgss:MAP_ECRUTEAK_DANCE_THEATER" 1200
++0 release up
+advance text 6000
++1 press a
++1 release a
+advance text 6000
+battle auto 90000
+advance text 6000
+battle auto 90000
+advance text 6000
+battle auto 90000
+advance text 6000
+battle auto 90000
+advance text 6000
+battle auto 90000
+advance text 6000
++0 assert state flags.hgss:FLAG_UNK_103 true
++0 assert state vars.hgss:VAR_UNK_410C 6
+advance text 6000
++0 assert map hgss:MAP_ECRUTEAK_DANCE_THEATER

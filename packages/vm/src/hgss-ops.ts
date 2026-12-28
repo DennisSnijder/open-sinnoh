@@ -5,7 +5,7 @@
  */
 import { baseNs, dexOf, giveItem, levelledWild, markCaught, newGameRecord, pokeBallOf, UNIFORM_FLAG } from '@opensinnoh/contracts';
 import { plainMarkup } from '@opensinnoh/text';
-import { createEgg, createRandomPokemon, jsonEqual, PARTY_SIZE, setMoveSlot, type Id, type Mail } from '@opensinnoh/core';
+import { createEgg, createRandomPokemon, jsonEqual, monGender, PARTY_SIZE, setMoveSlot, type Id, type Mail } from '@opensinnoh/core';
 import { bySource, cardStars, createTradeMon, giveOrTakeSeal, isMail, npcTrade, revertForm, scoreCatch, sealsOwned } from '@opensinnoh/services';
 import movementActions from './data/hgss-movements.json' with { type: 'json' };
 import { floorEntry, showFloorWindow } from './m1b-ops.ts';
@@ -57,6 +57,10 @@ const HIDEOUT_MACHINES = [{ flag: 0x96b, model: 149 }, { flag: 0x96c, model: 152
 /** sub_02066C1C: the vars of the maps a story edits (VAR_UNK_4036 on) and the number each holds while edited: Mahogany's tree, the Lake of Rage, … */
 const EDITED_MAPS = { var: 0x4036, values: [0x6208, 0xf229, 0x0382, 0x1228] };
 const SPECIES_DRAGONITE = 149;
+/** MON_MALE, MON_FEMALE, MON_GENDERLESS. */
+const GENDERS = ['male', 'female', 'none'] as const;
+/** obj_partner_poke: the following Pokémon's object id. */
+const FOLLOWER = 253;
 /** DIR_*. */
 const DIRS = ['up', 'down', 'left', 'right'] as const;
 
@@ -369,6 +373,7 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     bind_ecruteak_gym_candle_to_trainer_sprite: () => 'continue',
     unbind_ecruteak_gym_candle_from_trainer_sprite: () => 'continue',
     // Cianwood's Gym (gymmick/cianwood.c). ScrCmd_CianwoodGymTurnWinch: 1 when the winch turned, and the waterfall runs dry.
+    blackthorn_gym_init: () => (r.field.initMapFeatures('blackthorn-gym'), 'continue'),
     cianwood_gym_init: () => (r.field.initMapFeatures('cianwood-gym'), 'continue'),
     cianwood_gym_turn_winch: (t, c, a) => {
       r.setVar(t, r.ref(a[0], 'var'), r.field.turnCianwoodGymWinch() ? 1 : 0);
@@ -570,6 +575,27 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     hg_cmd_606: () => 'continue',
     // ScrCmd_607: the following Pokémon goes back into its ball before a warp. Ours comes along by itself.
     hg_cmd_607: () => 'continue',
+    // --- Blackthorn to the legends (docs/research/johto-expansion.md J10) ---
+    // ScrCmd_600: the wait until it is back in its ball. ScrCmd_SetFollowMonInhibitState: whether it may come out.
+    hg_cmd_600: () => 'continue',
+    set_follow_mon_inhibit_state: () => 'continue',
+    // Platinum's own command, but for the following Pokémon (253), on which it does nothing, as above.
+    set_movement_type: (t, _c, a) => {
+      const object = r.val(t, a[0]);
+      if (object !== FOLLOWER) r.field.switchMovementType(object, r.val(t, a[1]));
+      return 'continue';
+    },
+    // ScrCmd_805 sets the sound driver up for the dance's music; ScrCmd_ProcessSoundplate the map's own sounds
+    // (the wind on the roof) again after it. Neither is here.
+    hg_cmd_805: () => 'continue',
+    process_soundplate: () => 'continue',
+    // scrcmd_c.c ScrCmd_MoveRelearnerInit (slot): the moves a level gave it once.
+    move_relearner_init: (t, c, a) => h('open_move_reminder_menu')(t, c, a),
+    get_party_mon_gender_unused: (t, _c, a) => {
+      const mon = partyMon('get_party_mon_gender_unused', r.val(t, a[0]));
+      r.setVar(t, r.ref(a[1], 'var'), GENDERS.indexOf(monGender(dexOf(r.registries), mon)));
+      return 'continue';
+    },
     // --- the Radio Tower (docs/research/johto-expansion.md J9) ---
     // scrcmd_17.c ScrCmd_RocketCostumeFlagCheck and ScrCmd_RocketCostumeFlagAction (1 puts Team Rocket's uniform on, 0 off).
     rocket_costume_flag_check: (t, _c, a) => (r.setVar(t, r.ref(a[0], 'var'), r.getFlag(UNIFORM_FLAG) ? 1 : 0), 'continue'),

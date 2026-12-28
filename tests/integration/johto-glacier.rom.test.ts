@@ -142,7 +142,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J8: Mahogany, the Lake of Rage, Team Rocket\
       console.log(`J8 walk: ${tiles.size} tiles${surf === true ? ' with Surf' : surf ? ' with Whirlpool too' : ' on foot'}`);
       const reached = (names: string[]) => names.map((n) => `hgss:MAP_${n}`);
       expect(zones).toEqual(expect.arrayContaining(reached(['ECRUTEAK_GYM', 'OLIVINE_GYM', 'OLIVINE_LIGHTHOUSE_LIGHT_ROOM', 'TEAM_ROCKET_HEADQUARTERS_B3F', 'MAHOGANY_GYM_LEADER_ROOM', 'LAKE_OF_RAGE', ...(surf ? ['CIANWOOD_GYM', 'MOUNT_MORTAR_B1F', 'LAKE_OF_RAGE_HIDDEN_POWER_HOUSE'] : []), ...(surf === 'whirlpools' ? ['WHIRL_ISLANDS_B3F'] : [])])));
-      expect(zones.filter((z) => /ROUTE_4[4-8]$|SS_AQUA_\d|MAP_BATTLE_FRONTIER|SAFARI|NATIONAL_PARK|POKEATHLON|BELL_TOWER_\d*[02-9]F|GAME_CORNER|GLOBAL_TERMINAL|ICE_PATH/.test(z))).toEqual([]);
+      expect(zones.filter((z) => /ROUTE_4[478]$|BLACKTHORN|SS_AQUA_\d|MAP_BATTLE_FRONTIER|SAFARI|NATIONAL_PARK|POKEATHLON|BELL_TOWER_\d*[02-9]F|GAME_CORNER|GLOBAL_TERMINAL|ICE_PATH/.test(z))).toEqual([]);
       expect(walk.stranded(tiles, surf)).toEqual([]);
     }
   }, 300_000);
@@ -156,7 +156,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J8: Mahogany, the Lake of Rage, Team Rocket\
     const save = at(savedGame(await playedEnd('j7-mineral.replay')), 'ROUTE_42_ECRUTEAK_GATEHOUSE', 6, 7, 'right');
     save.state.packs.find((p) => p.id === 'johto')!.version = '0.7.0';
     const { game, change } = await playedFrom(save, 'until idle\n+0 press right\nuntil state player.zone "hgss:MAP_ROUTE_42" 600\n+0 release right\nuntil idle 900', 'arrival');
-    expect(change.updated).toEqual(['johto@0.7.0→0.9.0']);
+    expect(change.updated).toEqual(['johto@0.7.0→0.10.0']);
     expect(game.state.player.zone).toBe('hgss:MAP_ROUTE_42');
   }, 600_000);
 

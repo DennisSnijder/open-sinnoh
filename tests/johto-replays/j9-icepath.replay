@@ -1342,30 +1342,4 @@ advance text 6000
 until position 55 37 1200
 +0 release down
 advance text 6000
-+0 press down
-until position 55 38 1200
-+0 release down
-advance text 6000
-+0 assert position hgss:MAP_ICE_PATH_1F 55 37
-advance text 6000
-+0 press right
-until position 56 37 1200
-+0 release right
-advance text 6000
-+0 press down
-until position 56 38 1200
-+0 release down
-advance text 6000
-+0 assert position hgss:MAP_ICE_PATH_1F 56 37
-advance text 6000
-+0 press left
-until position 54 37 1200
-+0 release left
-advance text 6000
-+0 press down
-+2 release down
-until idle
-+1 press a
-+1 release a
-advance text 6000
 +0 assert map hgss:MAP_ICE_PATH_1F
