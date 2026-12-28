@@ -115,8 +115,8 @@ export const EN = {
     waitingForHeartGold: 'Waiting for Pokémon HeartGold to finish.',
     dropOne: 'Drop one Platinum ROM, with one HeartGold ROM if you have it.',
     saveSafe: "Don't worry, your save is safe.",
-    reimportUpdated: 'We need to re-import your ROM for the updated engine.',
-    reimport: 'We need to re-import your ROM.',
+    reimportUpdated: 'This update needs your ROM again.',
+    reimport: 'OpenSinnoh needs your ROM again.',
     /** No game is stored any more, but a save is. */
     welcomeBack: 'Welcome back!',
     welcomeBackText: 'Your save is safe. Add your ROM again to go on.',
@@ -128,7 +128,7 @@ export const EN = {
     partMissing: (detail: string) => `Part of the imported game is missing (${detail}).`,
     couldNotStart: 'OpenSinnoh could not start',
     /** The page was opened to import the ROM again, and the game is still there (Back to the game is beside it). */
-    reimportAsked: 'Import your ROM again.',
+    reimportAsked: 'Add your ROM again.',
     exportSave: 'Export save',
     exportFailed: 'Your save could not be exported.',
     padNote: "The file dialog is your system's, so it can need a mouse, keyboard or touch screen. Your controller works for everything after it.",
@@ -236,7 +236,7 @@ export const EN = {
     copied: 'Copied. Now paste it on Discord or GitHub.',
     selectToCopy: 'The details are marked below: copy them.',
     reload: 'Reload',
-    reimportRom: 'Re-import the ROM',
+    reimportRom: 'Add your ROM again',
     /** Under the message while mods are on: which, and the one the error names (`blamed`) or null. */
     modsOn: (list: string, many: boolean, blamed: string | null) => (blamed ? `The error came from the mod ${blamed}.${many ? ` Mods on: ${list}.` : ''}` : many ? `Mods are on: ${list}. One of them may be the cause.` : `The mod ${list} is on. It may be the cause.`),
     withoutMods: 'Start without mods',
@@ -256,15 +256,15 @@ export const EN = {
     newer: 'This save seems to be from a newer version of OpenSinnoh. Reload the page to update, then import it again.',
     /** The player's own save, not a file: it is there, but this version does not load it. */
     savedNewer: 'Your save seems to be from a newer version of OpenSinnoh, so it was not opened. It has not been changed. Reload the page to update, then continue.',
-    savedUnreadable: 'Your save could not be opened. It has not been changed. You can export it under Options › DATA and send it to us on Discord or GitHub, or go back to an earlier save there. If you start a new game, it is kept as an earlier save.',
+    savedUnreadable: 'Your save could not be opened. It has not been changed. You can export it under Options › Data and send it to us on Discord or GitHub, or go back to an earlier save there. If you start a new game, it is kept as an earlier save.',
     otherPacks: 'This save was made with a different set of packs.',
-    needs: (list: string, many: boolean) => `It needs ${list}, which ${many ? 'are' : 'is'} not on: turn ${many ? 'them' : 'it'} on under Options › DATA, or install ${many ? 'them' : 'it'} there first.`,
+    needs: (list: string, many: boolean) => `It needs ${list}, which ${many ? 'are' : 'is'} not on: turn ${many ? 'them' : 'it'} on under Options › Data, or install ${many ? 'them' : 'it'} there first.`,
     /** The packs of the player's HeartGold ROM are among them. */
-    needsRom: (list: string) => `It needs ${list}: add your HeartGold ROM under Options › DATA.`,
+    needsRom: (list: string) => `It needs ${list}: add your HeartGold ROM under Options › Data.`,
     otherVersion: (ids: string, list: string) => `It was made with another version of ${ids} (the save has ${list}).`,
     without: (list: string, many: boolean) => `It was made without ${list}: turn ${many ? 'those mods' : 'that mod'} off, then import it again.`,
     inUse: (list: string, where: string) => `It still uses ${list} (${where}): turn it on, or leave its places and part with its Pokémon and items first.`,
-    inUseRom: (list: string, where: string) => `It still uses ${list} (${where}): add your HeartGold ROM under Options › DATA to go on.`,
+    inUseRom: (list: string, where: string) => `It still uses ${list} (${where}): add your HeartGold ROM under Options › Data to go on.`,
     /** Where a save uses a mod (save-errors.ts `whereUsed`). */
     usePlace: 'where you are',
     usePokemon: 'a Pokémon from it',
@@ -364,8 +364,8 @@ export const EN = {
     pictureFailed: 'A picture could not be loaded. Open the screen again to try once more.',
     fullscreenFailed: (message: string) => `Fullscreen did not start: ${message}`,
     optionsReset: (problem: string) => `Your stored options could not be read (${problem}) and were reset.`,
-    gamepadGone: 'Gamepad disconnected',
-    gamepadHere: 'Gamepad connected',
+    gamepadGone: 'Controller disconnected',
+    gamepadHere: 'Controller connected',
     visualsEased: 'Visuals eased to keep the game smooth',
     newGameStarted: 'New game started.',
     backAtSave: 'Back at your last save.',
@@ -379,8 +379,8 @@ export const EN = {
     saveFirst: 'Save first; the exported file is your last save.',
     exported: 'Exported.',
     saveTooLarge: 'This file is too large to be a save.',
-    replaceSaved: { title: 'Replace your saved game?', text: 'The file takes its place. The saved game stays as EARLIER SAVE.', yes: 'Replace', no: 'Keep it' },
-    replaceGame: { title: 'Replace this game?', text: 'The save file takes its place. Your last save stays as EARLIER SAVE.', loss: 'Progress since your last save may be lost.', yes: 'Replace', no: 'Keep it' },
+    replaceSaved: { title: 'Replace your saved game?', text: 'The file takes its place. The saved game stays as “Earlier save”.', yes: 'Replace', no: 'Keep it' },
+    replaceGame: { title: 'Replace this game?', text: 'The save file takes its place. Your last save stays as “Earlier save”.', loss: 'Progress since your last save may be lost.', yes: 'Replace', no: 'Keep it' },
     loadedSave: 'Loaded the save file. Save to keep it in this browser.',
     savedRestarting: 'Saved. Restarting…',
     restarting: 'Restarting…',
@@ -390,7 +390,7 @@ export const EN = {
     romForgotten: 'Deleted. An update can ask for your ROM file again.',
     keepDone: 'Done. The browser will keep your game and saves.',
     keepRefused: 'The browser did not agree. It may clear your game when space is low, so export your save now and then.',
-    modToggled: (on: boolean, name: string, result: string) => `${on ? 'Enabled' : 'Disabled'} ${name}. ${result}`,
+    modToggled: (on: boolean, name: string, result: string) => `${name} is ${on ? 'on' : 'off'}. ${result}`,
     /** The dev server's packs, edited, reloaded where the player stands (game-view.ts `reloadPacks`). */
     packsReloaded: (names: string) => `Reloaded ${names}`,
     packsNotReloaded: (names: string, why: string) => `${names} was not reloaded: ${why}. The game goes on as it was.`,
@@ -414,9 +414,9 @@ export const EN = {
     tap: 'Tap to start',
     press: 'Press start',
     mysteryGift: 'Mystery Gift',
-    /** CONTINUE is a new game's suspend point, over the save of `player`'s older adventure. */
     /** CONTINUE goes on from later play with less time on it than the save (an older save file was imported and played on). */
     laterPlay: 'Continue goes on from where you last played. Your save with more play time is kept until you save, and as an earlier save after that.',
+    /** CONTINUE is a new game's suspend point, over the save of `player`'s older adventure. */
     unsavedAdventure: (player: string) => `This new game is not saved yet. ${player}'s save is kept until you save over it: to go back to it, leave to the title from the start menu without saving.`,
     mainMenu: 'Main menu',
     options: 'Options',
@@ -429,7 +429,6 @@ export const EN = {
     rowanAsks: 'Professor Rowan asks how the game should look when you start a new game. Everything can be changed in Options.',
   },
 
-  /** The setup's questions (title/setup-questions.ts): an answer's index is the stored choice. */
   /**
    * What Professor Rowan asks in the middle of his introduction (title/look-questions.ts), in his voice and the game's
    * font: message markup, at most two lines of the box; the entries fit nine tiles.
@@ -461,6 +460,7 @@ export const EN = {
     closing: 'Very good! Should you ever change\nyour mind, look under OPTIONS.{clear}',
   },
 
+  /** The setup's questions (title/setup-questions.ts): an answer's index is the stored choice. */
   ask: {
     reports: {
       title: 'Send error reports?',
@@ -583,7 +583,7 @@ export const EN = {
     theme: 'THEME',
     themeText: "Light or dark for OpenSinnoh's own screens.\nAUTO follows this device.",
     windows: 'WINDOWS',
-    windowsText: "The frame of OpenSinnoh's own windows.\nThe game's message box keeps FRAME.",
+    windowsText: "The frame of OpenSinnoh's own windows.\nThe game's message box keeps its Frame.",
     reduceFlashing: 'REDUCE FLASHING',
     reduceFlashingText: 'Softens lightning, white fades and\nbattle flashes. The game is unchanged.',
     reduceMotion: 'REDUCE MOTION',
@@ -618,23 +618,23 @@ export const EN = {
     hapticsText: 'A short buzz when you press an\non-screen button.',
     keepAwake: 'KEEP SCREEN ON',
     keepAwakeText: 'Stops the screen from turning off\nwhile you play.',
-    bindWaiting: 'Press the key or gamepad button to use.\nEscape, or its own button, keeps it.',
-    bindText: 'Choose it, then press a key or a gamepad\nbutton to use for this.',
+    bindWaiting: 'Press the key or controller button to use.\nEscape, or its own button, keeps it.',
+    bindText: 'Choose it, then press a key or a\ncontroller button to use for this.',
     pressKey: 'PRESS A KEY OR BUTTON',
     bound: (action: string, what: string) => `${action} is now ${what}.`,
     swapped: (holder: string, now: string) => ` Swapped with ${holder}: it now uses ${now}.`,
     taken: (holder: string, what: string) => ` ${holder} no longer uses ${what}.`,
     keptForVisit: (text: string, error: string) => `${text} Kept for this visit only: ${error}`,
     deadZone: 'STICK DEAD ZONE',
-    deadZoneText: 'How far a stick moves before it counts.\nRaise it if the game drifts.',
+    deadZoneText: 'How far a stick moves before it counts.\nRaise it if you move without touching it.',
     resetControls: 'DEFAULT CONTROLS',
-    resetControlsText: 'Puts every key and gamepad button back\nas the game ships.',
+    resetControlsText: 'Puts every key and controller button back\nas it was at first.',
     reset: 'RESET',
     controlsReset: 'Controls reset.',
-    resetControlsConfirm: { title: 'Reset the controls?', text: 'Every key, every gamepad button and the stick setting go back to how the game ships.', loss: 'Your own are lost.', yes: 'Reset', no: 'Keep mine' },
-    bindings: 'KEYS AND GAMEPAD',
+    resetControlsConfirm: { title: 'Reset the controls?', text: 'Every key, every controller button and the stick setting go back to how they were at first.', loss: 'Your own are lost.', yes: 'Reset', no: 'Keep mine' },
+    bindings: 'KEYS AND CONTROLLER',
     bindingsShow: 'SHOW',
-    bindingsText: 'Lists the keys and gamepad buttons. They\ncome by themselves once you use either.',
+    bindingsText: 'Lists the keys and controller buttons. They\nshow by themselves once you use either.',
     exportSave: 'EXPORT SAVE',
     export: 'EXPORT',
     exportSaveText: 'Downloads your last save as a file.\nSave in the game first.',
@@ -664,11 +664,11 @@ export const EN = {
     romPage: 'ROM PAGE',
     ownGameText: 'This is the demo. Play your own\nPlatinum ROM: the demo save stays.',
     keptRom: 'KEPT ROM',
-    keptRomText: (size: string | null) => (size ? `Your Platinum ROM (${size}), so updates\ndo not ask for it. It is never uploaded.` : 'No ROM is kept: an update can ask for it.\nROM IMPORT keeps it if there is room.'),
+    keptRomText: (size: string | null) => (size ? `Your Platinum ROM (${size}), so updates\ndo not ask for it. It is never uploaded.` : 'No ROM is kept: an update can ask for it.\n“Add your ROM again” keeps it, with room.'),
     keptRomConfirm: { title: 'Delete the kept ROM?', text: 'It is deleted from this device. Your game and your saves stay. An update can ask for your ROM file again.', yes: 'Delete', no: 'Keep it' },
-    reimport: 'ROM IMPORT',
+    reimport: 'ADD YOUR ROM AGAIN',
     chooseRom: 'CHOOSE ROM',
-    reimportText: 'Imports your Platinum ROM again.\nYour saves are kept.',
+    reimportText: 'Sets up your game from the ROM file again.\nYour saves are kept.',
     addon: 'HeartGold ROM',
     remove: 'REMOVE',
     add: 'ADD',
@@ -728,11 +728,10 @@ export const EN = {
       need.have !== null
         ? `Needs ${addonAt(need.id, need.range)} (this one\nis ${need.have}): look for a newer mod version.`
         : need.id === 'hgss'
-          ? 'Needs your HeartGold ROM.\nAdd it under Game data › HeartGold ROM.'
+          ? 'Needs your HeartGold ROM.\nAdd it under Data › HeartGold ROM.'
           : `Needs ${addonName(need.id)}, which\nthis game does not have.`,
   },
 
-  /** Installing and removing mods (Options › DATA; mod-install.ts): results and why a mod was refused, in plain words. */
   /** A save and the mods it was made with (save-copy.ts). */
   modSaves: {
     /** `off`: at least one of them is not in the game now; else they are at another version. */
@@ -741,16 +740,16 @@ export const EN = {
     leaveLoss: 'If you go on, what you did there is left out of your save.',
     goOn: 'Go on',
     goBack: 'Go back',
-    copied: 'A copy of your save as it is now stays under Options › DATA.',
-    keepIt: (heartgold: boolean): string => (heartgold ? 'To keep all of it, go back and add your HeartGold ROM again under Options › DATA.' : 'To keep all of it, go back and turn the mod on again under Options › DATA.'),
+    copied: 'A copy of your save as it is now stays under Options › Data.',
+    keepIt: (heartgold: boolean): string => (heartgold ? 'To keep all of it, go back and add your HeartGold ROM again under Options › Data.' : 'To keep all of it, go back and turn the mod on again under Options › Data.'),
     keepOld: 'To keep all of it, go back and install the older version again.',
-    noRoom: { title: 'Go on without a copy?', text: 'The browser has no room for the copy of your save. Go back to free some space first, or to export your save under Options › DATA.', loss: 'What is left out cannot be brought back.', yes: 'Go on', no: 'Go back' },
+    noRoom: { title: 'Go on without a copy?', text: 'The browser has no room for the copy of your save. Go back to free some space first, or to export your save under Options › Data.', loss: 'What is left out cannot be brought back.', yes: 'Go on', no: 'Go back' },
     /** The safe answer was given. */
     stayed: 'Nothing was changed. Your save is as it was.',
     /** The game saved, but the copy of the save it replaced did not fit. */
     savedNoCopy: 'Saved. The browser had no room for a copy of the save that was here before.',
     /** A mod was turned on again that the copy still has the things of. */
-    copyHasIt: (name: string) => `Your earlier save still has what you did in ${name}: Options › DATA, EARLIER SAVE.`,
+    copyHasIt: (name: string) => `Your earlier save still has what you did in ${name}: Options › Data › Earlier save.`,
     /** `n`: its place in the list, the first without a number. */
     row: (n: number) => (n === 1 ? 'EARLIER SAVE' : `EARLIER SAVE ${n}`),
     restore: 'RESTORE',
@@ -761,8 +760,9 @@ export const EN = {
     rowUnreadable: 'A save that could not be read, kept\nas it was.',
     confirmUnreadable: { title: 'Go back to the unreadable save?', text: 'This version could not read it; a newer version of OpenSinnoh may. The game restarts with it. The save you have now is kept as an earlier save.', loss: SINCE_SAVE, yes: 'Restore', no: 'Stay here' },
     /** At the title, with no save to continue: the last place kept the game from starting twice, and went out of the way. */
-    waits: (player: string) => `${player}'s game is kept as EARLIER SAVE under Options › DATA.`,
+    waits: (player: string) => `${player}'s game is kept as “Earlier save” under Options › Data.`,
   },
+  /** Installing and removing mods (Options › Data; mod-install.ts): results and why a mod was refused, in plain words. */
   mods: {
     /** Names in a sentence. */
     list: (names: readonly string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`),
@@ -775,9 +775,9 @@ export const EN = {
     needsAddon: (name: string, need: { id: string; range: string; have: string | null }) =>
       need.have !== null
         ? `${name} needs ${addonAt(need.id, need.range)}, and this game has ${need.have}. Look for a version of the mod made for it.`
-        : `${name} needs ${addonName(need.id)}, which this game does not have yet.${need.id === 'hgss' ? ' Add it under Options › DATA › HeartGold ROM.' : ''}`,
+        : `${name} needs ${addonName(need.id)}, which this game does not have yet.${need.id === 'hgss' ? ' Add it under Options › Data › HeartGold ROM.' : ''}`,
     /** Remembered mods whose add-on is gone (game-view.ts): the game opened without them. */
-    leftOffAddon: (names: string, addon: string) => `The game opened without ${names}: it needs ${addon}. Add it again under Options › DATA › HeartGold ROM, and turn the mod on there if it is still off.`,
+    leftOffAddon: (names: string, many: boolean, addon: string) => `The game opened without ${names}: ${many ? 'they need' : 'it needs'} ${addon}. Add it again under Options › Data › HeartGold ROM, and turn the ${many ? 'mods' : 'mod'} on there if ${many ? 'they are' : 'it is'} still off.`,
     updated: (name: string, from: string, to: string) => `Updated ${name} from ${from} to ${to}.`,
     /** A new version of a mod that is on. */
     updateAsk: (name: string, from: string, to: string) => ({ title: `Update ${name} from ${from} to ${to}?`, text: 'The game restarts from your last save, with the new version.', loss: SINCE_SAVE, yes: 'Update', no: `Keep ${from}` }),
@@ -813,7 +813,7 @@ export const EN = {
     /** A mod's Pokétch app could not run here (the browser stopped a call, or the sandbox did not load): off until a reload. */
     appStopped: (app: string, why: string) => `The Pokétch app ${app} could not run and is off until OpenSinnoh is opened again. ${why}`,
     /** Remembered mods that do not load (game-view.ts): the game opened without them. */
-    leftOff: (names: string, many: boolean, why: string, rest: string) => `The game opened without ${names}: ${many ? 'they do' : 'it does'} not load (${why}). Turn ${many ? 'them' : 'it'} on again in Options › DATA once that is fixed.${rest ? ` Still on: ${rest}.` : ''}`,
+    leftOff: (names: string, many: boolean, why: string, rest: string) => `The game opened without ${names}: ${many ? 'they do' : 'it does'} not load (${why}). Turn ${many ? 'them' : 'it'} on again in Options › Data once that is fixed.${rest ? ` Still on: ${rest}.` : ''}`,
     /** An installed mod that names what this version of the game no longer has (mod-recheck.ts): it stays on. */
     mayFail: (name: string, detail: string) => `${name} may not work with this version of OpenSinnoh: ${detail}. Look for a newer version of the mod.`,
     removeKept: (name: string, why: string) => `${name} stays installed. ${why}`,

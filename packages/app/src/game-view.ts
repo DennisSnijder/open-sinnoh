@@ -304,7 +304,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     if (lacking.length) {
       mods = mods.filter((id) => !lacking.some((m) => m.id === id));
       source.remember(mods);
-      modsProblem = S.mods.leftOffAddon(lacking.map((m) => m.name).join(', '), S.mods.addonName(lacking[0]!.needs[0]!.id));
+      modsProblem = S.mods.leftOffAddon(S.mods.list(lacking.map((m) => m.name)), lacking.length > 1, S.mods.addonName(lacking[0]!.needs[0]!.id));
     }
   }
   await refreshKnownMods();

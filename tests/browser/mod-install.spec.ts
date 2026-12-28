@@ -1,5 +1,5 @@
 /**
- * Installing a mod from a file on the fixture (no ROM): Options › DATA's INSTALL A MOD takes the original test mod's
+ * Installing a mod from a file on the fixture (no ROM): Options › Data's INSTALL A MOD takes the original test mod's
  * .zip (tests/fixtures/mod.ts), refuses one made for another mod API with the reason, lists the installed mod with its
  * version, author and origin, turns it on from its row's sheet (the room's helper becomes the mod's turning 3D
  * character, its glTF and buffer served from the browser's storage), and removes it again from the sheet, turning it

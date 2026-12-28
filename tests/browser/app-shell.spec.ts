@@ -328,6 +328,6 @@ test('picker shows without an import; Options > DATA exports and toggles the dem
   await expect(page.locator('[data-setting="mod/demo-mod"] .options-value')).toHaveText('ON');
   await page.locator('[data-setting="mod/demo-mod"] .options-value').click();
   await page.locator('[data-tap="settings:answer:yes"]').click();
-  await expect(page.locator('.ui-notice').last()).toContainText('Disabled Demo mod. Back at your last save.', { timeout: 60_000 });
+  await expect(page.locator('.ui-notice').last()).toContainText('Demo mod is off. Back at your last save.', { timeout: 60_000 });
   expect(await order()).toEqual(['fixture']);
 });

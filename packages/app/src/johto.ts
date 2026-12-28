@@ -1,6 +1,6 @@
 /**
  * Johto's switch as the ROM page sets it. Johto is a bundled mod on the player's HeartGold (pack-source.ts
- * `ADDON_EXPANSIONS`), so whether it is on is the mods' list (mods-store.ts, Platinum's), and Options › DATA turns it on
+ * `ADDON_EXPANSIONS`), so whether it is on is the mods' list (mods-store.ts, Platinum's), and Options › Data turns it on
  * and off as any mod. The ROM page offers HeartGold for Johto, so adding HeartGold there turns it on.
  *
  * The list alone cannot say what a player chose: an importer update asks for the HeartGold ROM again, and a game opened
@@ -19,7 +19,7 @@ const listed = (): string[] => parseMods(readStored(MODS_KEY)).mods;
 /** Whether the imported Platinum opens with Johto on. */
 export const johtoOn = (): boolean => listed().includes(JOHTO);
 
-/** Keeps the player's choice about Johto (Options › DATA, or the ROM page). */
+/** Keeps the player's choice about Johto (Options › Data, or the ROM page). */
 export function storeJohto(on: boolean): void {
   const err = store(JOHTO_KEY, on ? 'on' : 'off');
   if (err) console.warn(`Johto's switch is kept for this visit only: ${err}`);

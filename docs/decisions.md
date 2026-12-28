@@ -380,7 +380,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   adventure before it, never the most played. An imported file keeps the save and the place CONTINUE would have gone on
   from, in the same transaction as the file; the file itself, not played yet, is never what is kept (the wrong file, then
   the right one). A copy stays while a mod that only it has comes back. One that cannot be read is kept as it is: a newer
-  version may. Options › DATA has a row for each and puts it back (it and the save change places) with its mods on, and
+  version may. Options › Data has a row for each and puts it back (it and the save change places) with its mods on, and
   the title says so when it is newer and further on than the save. No room for it is said, and never stops a save of the
   game; an import stops there, with nothing changed.
 - **"Saved" means written.** SAVE holds "Saving..." until the write has settled, and shows a failure in its own window:
@@ -1416,7 +1416,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   second, hidden step; the sailor still waits for the Hall of Fame. A player who added HeartGold for the followers
   before this is not switched on unasked: `lantern-nds:johto` keeps how a device with a HeartGold import has Johto (from
   its first start, then each change), so an update that needs the ROM again brings it back as it was, with an offer to
-  turn it on. Options › DATA stays the switch.
+  turn it on. Options › Data stays the switch.
 - **Mail is a message on the held item** (`Pokemon.mail`): it goes where the Pokémon goes (the Day Care, an NPC trade), and only
   the party's MAIL menu and the PC's MAILBOX take it off. The PC's boxes refuse its holder, no other item goes over it,
   and in battle only Knock Off reaches it. Taken into the Bag it is blank paper again. Stationery held in an older save
@@ -1907,7 +1907,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   vars, patched-in objects and Pokétch apps go; anything else of it the save still names keeps the old version.
 - **`pack` refuses a script eject wrote** (its first line, `EJECTED_MARK`), on top of the warning for replaced labels:
   an ejected script of the player's import is ROM content. Rewritten as the modder's own, it loses the mark.
-- **Players install mods from a file** (Options › DATA: a .zip, unzipped with fflate, or a folder where the browser
+- **Players install mods from a file** (Options › Data: a .zip, unzipped with fflate, or a folder where the browser
   picks one; mod-install.ts). The mod is checked as the game loads it, against the packs this game runs: manifest,
   base, mod API range, records and patches, the namespace rule, and every file its records and glTF models name. A
   refusal says why in the player's words. Installing runs nothing: mods are data and IR (TypeScript is compiled before
@@ -1920,7 +1920,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   first, and what it would lose is part of the question. Then the files are swapped and a game is opened with them;
   whatever fails puts the old files back, read whole before the swap, and the old game goes on. Turning it off first was
   no way: a save that uses a mod keeps it on, so the fixed version could never go in.
-- **The player sees and sets the order of mods** (Options › DATA: those that are on first, in load order, MOVE UP and MOVE
+- **The player sees and sets the order of mods** (Options › Data: those that are on first, in load order, MOVE UP and MOVE
   DOWN in their sheet). The later one wins, as in the loader. What two mods both change is counted by record (core
   `bothChange`), without looking whether their changes meet, and said in the sheet and when one is turned on or moved.
   `loadAfter` comes before the player's order. The order is not in the save.
@@ -2032,7 +2032,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 
 - **The Johto expansion is a bundled mod on the add-on** (J1; packs/johto, base `platinum`, `hgss ^1.1.0`): its own
   words in TypeScript (the sailors, Elm's welcome, the friend, the neighbour, the edges), patches into Canalave and the
-  add-on's zones, a `levelRules` record. Options › DATA lists it only once the add-on is imported (app
+  add-on's zones, a `levelRules` record. Options › Data lists it only once the add-on is imported (app
   `ADDON_EXPANSIONS`), unlike the Fogbound Valley's muted row: until then only the row that adds HeartGold
   names it. The Canalave
   sailor's hide flag follows `FLAG_GAME_COMPLETED` in a wrapper of Canalave's transition script (patched in), which then

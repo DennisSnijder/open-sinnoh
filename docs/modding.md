@@ -1,7 +1,7 @@
 # Modding OpenSinnoh
 
 A mod changes the game it runs on: new people, places, quests and battles, changed records, new art. It is a folder of
-JSON records, patches to the base game's records and scripts, and players install it as a `.zip` in Options › DATA. A
+JSON records, patches to the base game's records and scripts, and players install it as a `.zip` in Options › Data. A
 mod holds data and compiled script IR; the only code it can run is its Pokétch apps, each in a sandbox that reaches
 nothing but what the game hands it. Scripts are written in TypeScript and compiled to IR when you build the mod.
 
@@ -25,7 +25,7 @@ import the [HGSS asset pack](#mods-that-need-an-add-on) too.
 
 **A mod somebody else made:** `check`, `build`, `test`, `pack` and `dev` run the TypeScript in the mod's `scripts/` on your
 computer, with all that you can do there. That is fine for your own mod. To look at a stranger's, install its `.zip` in the
-game (Options › DATA): the game never runs a mod's TypeScript, and keeps its Pokétch apps in a sandbox. `pnpm opensinnoh
+game (Options › Data): the game never runs a mod's TypeScript, and keeps its Pokétch apps in a sandbox. `pnpm opensinnoh
 check <mod> --no-build` is safe too: it reads the mod and runs none of it.
 
 Contents: [Quick start](#quick-start) · [The mod folder](#the-mod-folder) · [Ids and namespaces](#ids-and-namespaces) ·
@@ -93,7 +93,7 @@ pnpm 10, `pnpm install`) and your Platinum ROM. All commands run from the checko
    that loads but will not do what you may expect: a text too long for the message box, a person who stands outside the
    map, a list that is in `data.json` twice (only the last one counts), a move without an animation.
 
-6. **Install it.** In OpenSinnoh with your game imported, open Options › DATA › INSTALL A MOD and pick
+6. **Install it.** In OpenSinnoh with your game imported, open Options › Data › INSTALL A MOD and pick
    `my-mod-0.1.0.zip`. The mod is listed below: choose MANAGE in its row, then TURN ON. Use opensinnoh.com, or the plain URL of a
    dev server that does not serve the mod (stop `opensinnoh dev mods/my-mod` and run `pnpm dev`): while a dev server
    serves `my-mod`, its copy is the one listed and played.
@@ -724,7 +724,7 @@ remove:
   scripts to stand a gap: the player may have gone on in the base game meanwhile. The save keeps this for the last 8 mods
   that were turned off, and 256 KB in all; past that, the mod off the longest loses its part.
 - **The player is asked first** whenever something of a mod would go: at CONTINUE too, when a mod has a version that
-  lacks what the save has. The save from before the change is kept as EARLIER SAVE under Options › DATA (one copy for each adventure: the last
+  lacks what the save has. The save from before the change is kept as EARLIER SAVE under Options › Data (one copy for each adventure: the last
   save that another took the place of), and putting it back turns its mods on again.
 - **A mod that stops the game** (a script that throws, a picture that does not load) is named on the crash screen when
   the error holds one of its ids, with "Start without mods" beside it; mods can be turned off at the title as well.
@@ -734,7 +734,7 @@ remove:
 
 ### Beside other mods
 
-Mods load in the order the player has them in Options › DATA (`loadAfter` comes first), and the later one wins. The
+Mods load in the order the player has them in Options › Data (`loadAfter` comes first), and the later one wins. The
 player reads there what two mods both change ("1 map, 2 texts") and can move one. To get along with others:
 
 - Patch the one field you change and leave the rest of the record alone. Replacing a whole zone takes out what an earlier
@@ -805,7 +805,7 @@ records name, and the buffers and images their glTF models name, and nothing els
 An asset pack is an add-on: art (and later more) the player imports from a ROM of their own, beside the base game, that
 any mod may use. A mod never ships it, so it holds no Nintendo content. There is one today:
 
-- **`hgss`, the HeartGold asset pack** (version 1.1.0). Players add it on the ROM page or in Options › DATA › HeartGold
+- **`hgss`, the HeartGold asset pack** (version 1.1.0). Players add it on the ROM page or in Options › Data › HeartGold
   ROM, from their own HeartGold ROM. It holds every Pokémon's following sprite set: `hgss:SPRITE_FOLLOWER_<SPECIES>`
   (`hgss:SPRITE_FOLLOWER_DRAGONITE`), with `_FORM_<n>` for a form (`hgss:SPRITE_FOLLOWER_ROTOM_FORM_1`), `_FEMALE` for a
   female set (`hgss:SPRITE_FOLLOWER_PIKACHU_FEMALE`) and `_SHINY` after any of them; the follower records

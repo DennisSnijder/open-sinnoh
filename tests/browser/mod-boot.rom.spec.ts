@@ -39,7 +39,7 @@ test('a remembered mod that does not load: the game opens without the mods and s
   }, [JSON.stringify(pack), [...strToU8('x')]] as [string, number[]]);
   await page.goto('/?replay');
   await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 120_000 });
-  await expect(page.locator('.ui-notice')).toContainText(`The game opened without Old lantern: it does not load (old-lantern needs engine ^0.1.0, have ${ENGINE_VERSION}). Turn it on again in Options › DATA once that is fixed.`, { timeout: 30_000 });
+  await expect(page.locator('.ui-notice')).toContainText(`The game opened without Old lantern: it does not load (old-lantern needs engine ^0.1.0, have ${ENGINE_VERSION}). Turn it on again in Options › Data once that is fixed.`, { timeout: 30_000 });
   expect(await page.evaluate(() => localStorage.getItem('lantern-nds:mods'))).toBe('[]');
   expect(await page.evaluate(() => window.openSinnohGame!.snapshot().state.packs.map((p) => p.id))).toEqual(['platinum']);
   expect(errors).toEqual([]);
@@ -106,7 +106,7 @@ test('an outdated HeartGold import: the game opens without Johto; CONTINUE goes 
   await expect(page.locator('.tm-status')).toContainText('The game opened without Johto: it needs');
   await shot('johto-title-notice');
   await press(page, 'Enter');
-  await expect(page.locator('.tm-status')).toContainText('It still uses HeartGold (where you are): add your HeartGold ROM under Options › DATA to go on.');
+  await expect(page.locator('.tm-status')).toContainText('It still uses HeartGold (where you are): add your HeartGold ROM under Options › Data to go on.');
   await shot('johto-refused');
   expect(await slots(page)).toEqual({ main: there });
 

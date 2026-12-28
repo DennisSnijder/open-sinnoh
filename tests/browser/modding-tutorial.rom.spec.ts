@@ -1,6 +1,6 @@
 /**
  * The mod of docs/modding-tutorial.md in the built game, on the real ROM (OPENSINNOH_NDS_ROM; skipped without it):
- * installed from its .zip under Options › DATA, turned on, and played by the page's own replays, the visit to the
+ * installed from its .zip under Options › Data, turned on, and played by the page's own replays, the visit to the
  * clubhouse and the battle. Screenshots go to test-artifacts/modding-tutorial (gitignored: ROM content, never commit).
  */
 import { Buffer } from 'node:buffer';

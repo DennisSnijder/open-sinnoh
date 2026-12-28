@@ -70,7 +70,7 @@ test("a mod's items run its script from the bag, Original and Modern, and with Y
   await sheetIn(page);
   await data(page).locator('.options-sheet [data-tap="settings:choose:0"]').click();
   await page.locator('[data-tap="settings:answer:yes"]').click();
-  await expect(page.locator('.ui-notice.is-info')).toContainText('Enabled Small tools.', { timeout: 60_000 });
+  await expect(page.locator('.ui-notice.is-info')).toContainText('Small tools is on.', { timeout: 60_000 });
   await idle(page);
   await page.evaluate(([bell, cracker]) => {
     const { bag } = window.openSinnohApp!.game.state;
