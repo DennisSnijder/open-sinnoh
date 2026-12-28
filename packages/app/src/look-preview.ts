@@ -62,9 +62,9 @@ const TEAM: [species: string, level: number, hurt: number][] = [
   ['SPECIES_SHINX', 8, 0],
 ];
 
-/** The day in the place (hours); the ticks it stays in the afternoon, where the styles differ most, and in the evening, and takes between them. */
+/** The day in the place (hours): the evening's windows are lit while CINEMATIC's clouds still show in the pond, gone at night; the ticks it stays in the afternoon, where the styles differ most, and in the evening, and takes between them. */
 const AFTERNOON = 17.4;
-const EVENING = 20.6;
+const EVENING = 19.7;
 const STAY = { afternoon: 240, evening: 150 };
 const PASS = 150;
 
