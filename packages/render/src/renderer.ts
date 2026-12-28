@@ -31,7 +31,7 @@ import { WeatherOverlay, weatherCameraScale } from './weather.ts';
 import { FlashLimiter } from './flash.ts';
 import { billboardLight, lightAt, type LightTemplate } from './lighting.ts';
 import { lightMesh, meshesOf, relight, singleMaterial, type MaterialSource } from './lit.ts';
-import { Materials, withTranslucentParts } from './materials.ts';
+import { Materials, said, withTranslucentParts } from './materials.ts';
 import { setBedShift } from './water.ts';
 import { need } from './records.ts';
 
@@ -391,7 +391,7 @@ class Field implements FieldRenderer {
       if (lit) mesh.userData.lit = lit;
       mesh.geometry = geometry;
       mesh.material = await this.materials.convert(src, undefined, 'color' in geometry.attributes, fades);
-      const glow = Materials.glow(src);
+      const glow = said(src).glow;
       if (glow) Object.assign(mesh.userData, { glow, said: true });
     }
     withTranslucentParts(root);

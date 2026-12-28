@@ -44,11 +44,15 @@ export function compose([px, py, pz]: readonly number[], [x, y, z, w]: readonly 
   return [(1 - (yy + zz)) * sx!, (xy + wz) * sx!, (xz - wy) * sx!, 0, (xy - wz) * sy!, (1 - (xx + zz)) * sy!, (yz + wx) * sy!, 0, (xz + wy) * sz!, (yz - wx) * sz!, (1 - (xx + yy)) * sz!, 0, px!, py!, pz!, 1];
 }
 
-/** The matrix three keeps of a matrix: taken apart into a place, a turn and a scale, and put together again (Object3D.applyMatrix4). */
-export function recompose(m: Mat4): Mat4 {
-  const place = [m[12]!, m[13]!, m[14]!];
+/** A place, a turn and a scale. */
+export type Pose = readonly [place: Vec3, turn: Quat, scale: Vec3];
+/** The matrix three keeps of a matrix: taken apart into a pose, and put together again (Object3D.applyMatrix4). */
+export const recompose = (m: Mat4): Mat4 => compose(...decompose(m));
+
+export function decompose(m: Mat4): Pose {
+  const place: Vec3 = [m[12]!, m[13]!, m[14]!];
   const det = m[0]! * (m[5]! * m[10]! - m[9]! * m[6]!) - m[4]! * (m[1]! * m[10]! - m[9]! * m[2]!) + m[8]! * (m[1]! * m[6]! - m[5]! * m[2]!);
-  if (det === 0) return compose(place, [0, 0, 0, 1], [1, 1, 1]);
+  if (det === 0) return [place, [0, 0, 0, 1], [1, 1, 1]];
   const length = (i: number) => Math.sqrt(m[i]! * m[i]! + m[i + 1]! * m[i + 1]! + m[i + 2]! * m[i + 2]!);
   const [sx, sy, sz] = [det < 0 ? -length(0) : length(0), length(4), length(8)];
   const [ix, iy, iz] = [1 / sx, 1 / sy, 1 / sz];
@@ -70,7 +74,7 @@ export function recompose(m: Mat4): Mat4 {
     const s = 2 * Math.sqrt(1 + m33 - m11 - m22);
     q = [(m13 + m31) / s, (m23 + m32) / s, 0.25 * s, (m21 - m12) / s];
   }
-  return compose(place, q, [sx, sy, sz]);
+  return [place, q, [sx, sy, sz]];
 }
 
 const DEG = Math.PI / 180;

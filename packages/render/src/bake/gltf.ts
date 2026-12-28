@@ -1,5 +1,5 @@
 import type { AssetRef } from '@opensinnoh/contracts';
-import { compose, IDENTITY, meant, multiply, recompose, type Attribute, type Geometry, type Mat4, type Numbers } from './geometry.ts';
+import { compose, decompose, IDENTITY, meant, multiply, type Attribute, type Geometry, type Mat4, type Numbers, type Pose } from './geometry.ts';
 import type { OpenSinnohExtras } from './material-key.ts';
 
 /** A material of a glTF, as far as the renderer reads one (materials.ts `Materials.convert`). */
@@ -27,25 +27,38 @@ export interface MapRecord {
 }
 export type Wrap = 'repeat' | 'clamp' | 'mirror';
 
-/** A mesh of a model: its triangles (not indexed) in its node's space, and where the node stands. */
+/** A mesh of a model: its triangles (not indexed) in its node's space, and the matrices of the nodes over it, the outermost first. */
 export interface ModelMesh {
   geometry: Geometry;
-  world: Mat4;
+  nodes: readonly Mat4[];
   material: MaterialRecord;
 }
+/** Where a mesh stands, its model placed by `root`. */
+export const worldOf = ({ nodes }: ModelMesh, root: Mat4 = IDENTITY): Mat4 => nodes.reduce(multiply, root);
 export interface Model {
   /** In the order three's GLTFLoader puts them in the scene. */
   meshes: ModelMesh[];
+  /** Null for a model that needs more of three than nodes that move: a skinned or morphed one, or one with cubic clips. */
+  rig: Rig | null;
   /** Reads an image of its materials' maps. */
   image(index: number): Promise<Blob>;
 }
 
+/** What moves a model: its nodes, each after the one it hangs from, and its clips. */
+export interface Rig {
+  nodes: { parent: number | null; pose: Pose; meshes: { name: string; material: MaterialRecord }[] }[];
+  clips: { name: string; tracks: { node: number; moves: Moves; times: Float32Array; values: Float32Array; steps: boolean }[] }[];
+}
+type Moves = 'position' | 'quaternion' | 'scale';
+
 interface Json {
+  skins?: unknown[];
+  animations?: { name?: string; channels: { sampler: number; target: { node?: number; path: string } }[]; samplers: { input: number; output: number; interpolation?: string }[] }[];
   extensionsRequired?: string[];
   scene?: number;
   scenes?: { nodes?: number[] }[];
   nodes?: { mesh?: number; children?: number[]; matrix?: number[]; translation?: number[]; rotation?: number[]; scale?: number[] }[];
-  meshes?: { primitives: { attributes: Record<string, number>; indices?: number; material?: number; mode?: number }[] }[];
+  meshes?: { name?: string; primitives: { attributes: Record<string, number>; indices?: number; material?: number; mode?: number; targets?: unknown[] }[] }[];
   accessors?: { bufferView?: number; byteOffset?: number; componentType: number; normalized?: boolean; count: number; type: string; sparse?: Sparse }[];
   bufferViews?: { buffer: number; byteOffset?: number; byteLength: number; byteStride?: number; extensions?: Record<string, unknown> }[];
   buffers?: { uri?: string; byteLength: number }[];
@@ -139,15 +152,25 @@ export async function readGltf(text: string, ref: AssetRef, file: (uri: string) 
     }),
   );
   const out: ModelMesh[] = [];
-  const visit = (index: number, parent: Mat4): void => {
+  const rigged: Rig['nodes'] = [];
+  const places = new Map<number, number>();
+  const visit = (index: number, parent: number | null, over: readonly Mat4[]): void => {
     const n = json.nodes![index]!;
-    const world = multiply(parent, n.matrix ? recompose(n.matrix) : compose(n.translation ?? [0, 0, 0], n.rotation ?? [0, 0, 0, 1], n.scale ?? [1, 1, 1]));
-    for (const m of n.mesh === undefined ? [] : meshes[n.mesh]!) out.push({ ...m, world });
-    for (const child of n.children ?? []) visit(child, world);
+    const pose = n.matrix ? decompose(n.matrix) : ([n.translation ?? [0, 0, 0], n.rotation ?? [0, 0, 0, 1], n.scale ?? [1, 1, 1]] as unknown as Pose);
+    const nodes = [...over, compose(...pose)];
+    const own = n.mesh === undefined ? [] : meshes[n.mesh]!;
+    for (const m of own) out.push({ ...m, nodes });
+    const place = rigged.push({ parent, pose, meshes: own.map(({ material }) => ({ name: json.meshes![n.mesh!]!.name ?? '', material })) }) - 1;
+    places.set(index, place);
+    for (const child of n.children ?? []) visit(child, place, nodes);
   };
-  for (const node of json.scenes?.[json.scene ?? 0]?.nodes ?? []) visit(node, IDENTITY);
+  for (const node of json.scenes?.[json.scene ?? 0]?.nodes ?? []) visit(node, null, []);
   return {
     meshes: out,
+    rig: rigOf(json, rigged, places, (index) => {
+      const a = once(index);
+      return a.array instanceof Float32Array ? a.array.slice() : Float32Array.from(a.array, (_, i) => meant(a)(i));
+    }),
     async image(index) {
       const { uri, bufferView, mimeType = '' } = json.images![index]!;
       if (uri === undefined) {
@@ -157,6 +180,22 @@ export async function readGltf(text: string, ref: AssetRef, file: (uri: string) 
       return uri.startsWith('data:') ? new Blob([bytesOf(uri) as Uint8Array<ArrayBuffer>], { type: uri.slice(5, uri.search(/[;,]/)) }) : file(uri);
     },
   };
+}
+
+const MOVES: Record<string, Moves> = { translation: 'position', rotation: 'quaternion', scale: 'scale' };
+function rigOf(json: Json, nodes: Rig['nodes'], places: ReadonlyMap<number, number>, numbers: (accessor: number) => Float32Array): Rig | null {
+  const samplers = json.animations?.flatMap((a) => a.samplers) ?? [];
+  const channels = json.animations?.flatMap((a) => a.channels) ?? [];
+  if (json.skins?.length || json.meshes?.some((m) => m.primitives.some((p) => p.targets)) || samplers.some((s) => s.interpolation === 'CUBICSPLINE') || channels.some((c) => !MOVES[c.target.path])) return null;
+  const clips = (json.animations ?? []).map(({ name, channels, samplers }, i) => ({
+    name: name || `animation_${i}`,
+    tracks: channels.flatMap(({ sampler, target: { node, path } }) => {
+      const place = node === undefined ? undefined : places.get(node);
+      const { input, output, interpolation } = samplers[sampler]!;
+      return place === undefined ? [] : [{ node: place, moves: MOVES[path]!, times: numbers(input), values: numbers(output), steps: interpolation === 'STEP' }];
+    }),
+  }));
+  return { nodes, clips };
 }
 
 function mapOf(json: Json, ref: AssetRef, { index, texCoord = 0, extensions }: TextureInfo): MapRecord {

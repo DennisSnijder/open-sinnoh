@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import type { Id } from '@opensinnoh/core';
-import type { Area, AssetRef, Camera as CameraRecord, DoorView, GameState, Matrix, Prop, Registries, TextureAnimation } from '@opensinnoh/contracts';
+import type { Area, AssetRef, Camera as CameraRecord, Chunk as ChunkRecord, DoorView, GameState, Matrix, Prop, Registries, TextureAnimation } from '@opensinnoh/contracts';
 import { CHUNK_SIZE, TILE, type FieldView, type Vec3 } from '@opensinnoh/world';
-import { disposeGeometries, type AssetCache } from './assets.ts';
-import type { BakeJob } from './bake/bake.ts';
+import { disposeGeometries, objectsOf, type AssetCache } from './assets.ts';
+import type { BakeJob, MovingMesh } from './bake/bake.ts';
+import type { MaterialRecord } from './bake/gltf.ts';
 import type { AnimationTarget } from './bake/material-key.ts';
 import { cameraOffset, DEG } from './camera.ts';
 import type { Land } from './camera-hold.ts';
@@ -13,8 +14,8 @@ import { enhancedVisuals } from './enhanced/config.ts';
 import { glowKind } from './enhanced/light-sources.ts';
 import { capFlash } from './flash.ts';
 import type { LightTemplate } from './lighting.ts';
-import { lightMesh, meshesOf, relight, singleMaterial, type MaterialSource } from './lit.ts';
-import { Materials, patternAt, withTranslucentParts } from './materials.ts';
+import { meshesOf, relight, singleMaterial, type MaterialSource } from './lit.ts';
+import { said, type Materials, patternAt, withTranslucentParts } from './materials.ts';
 import { need } from './records.ts';
 import type { Side } from './skirts.ts';
 import { patch } from './patch.ts';
@@ -56,6 +57,14 @@ const animationTarget = (a: TextureAnimation): AnimationTarget => ({
   kind: a.kind,
   ...(a.kind === 'frames' ? { texture: a.texture, frames: a.frames.map((f) => ({ texture: f.texture })) } : { material: a.material }),
 });
+
+/** A geometry the map's worker made; three.js need not measure it. */
+function geometryOf({ geometry, sphere: [x, y, z, radius] }: Pick<MovingMesh, 'geometry' | 'sphere'>): THREE.BufferGeometry {
+  const out = new THREE.BufferGeometry();
+  for (const [name, { array, itemSize, normalized }] of Object.entries(geometry)) out.setAttribute(name, new THREE.BufferAttribute(array, itemSize, normalized));
+  out.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), radius);
+  return out;
+}
 
 /** A door clip: poses the door at a frame (0..ticks-1, fractional between ticks). */
 interface DoorClip {
@@ -222,8 +231,23 @@ export class Chunks {
       models[id] ??= { gltf: need(reg.models, id, 'model').gltf, animations: modelAnimations.get(id)?.map(animationTarget) ?? [] };
       return id;
     };
-    const props = chunk.props.map((p) => ({ ...p, prop: need(reg.props, p.prop, 'prop') })).filter((p) => !liftProps.has(p.prop.id));
-    const moves = ({ id, animations }: Prop) => machine?.screen === id || !!animations && !!(animations.open || animations['pc-on'] || animations['elevator-up'] || Object.values(animations).some((a) => a.loop) || animations['pose-0']);
+    const at = (prop: Prop, { position, rotation, scale }: Pick<ChunkRecord['props'][number], 'position' | 'rotation' | 'scale'>) => ({ model: model(prop.model), position, rotation, scale });
+    const placed: ReturnType<typeof at>[] = [];
+    const moving: { prop: Prop; ball: boolean; at: ReturnType<typeof at> }[] = [];
+    for (const p of chunk.props) {
+      const prop = need(reg.props, p.prop, 'prop');
+      // Platform lifts move: drawn on their own at FieldView.platformLift (updateLift).
+      if (liftProps.has(prop.id)) continue;
+      const clips = prop.animations;
+      const moves = machine?.screen === prop.id || (clips && (clips.open || clips['pc-on'] || clips['elevator-up'] || clips['pose-0'] || Object.values(clips).some((a) => a.loop)));
+      if (moves) moving.push({ prop, ball: false, at: at(prop, p) });
+      else placed.push(at(prop, p));
+      // The Pokémon Center's machine, or the Hall of Fame's (the same balls and offsets, decomp hall_of_fame.c).
+      if (machine && (prop.id === machine.machine || prop.id === machine.hallOfFame)) {
+        const ball = need(reg.props, machine.ball, 'prop');
+        for (const offset of HEAL_BALL_OFFSETS) moving.push({ prop: ball, ball: true, at: at(ball, { position: p.position.map((v, k) => v + offset[k]!) as Vec3, rotation: [0, 0, 0], scale: [1, 1, 1] }) });
+      }
+    }
     const landSets = { set: area.mapTextures, own: own?.mapTextures };
     const propSets = { set: area.propTextures, own: own?.propTextures };
     this.everywhere ??= materials.textureAnimations.map(animationTarget);
@@ -231,7 +255,7 @@ export class Chunks {
       chunk: chunkId,
       origin: origin.toArray(),
       land: { model: model(chunk.model), sets: landSets, colours: indoor ? 'own' : 'global', sides },
-      props: { sets: propSets, colours: propColours, placed: props.filter((p) => !moves(p.prop)).map((p) => ({ model: model(p.prop.model), position: p.position, rotation: p.rotation, scale: p.scale })) },
+      props: { sets: propSets, colours: propColours, placed, moving: moving.map((m) => m.at) },
       models,
       animations: this.everywhere,
       light: template,
@@ -241,33 +265,36 @@ export class Chunks {
       caves,
     });
 
-    /** A prop drawn as its own object (doors, looping props): joints can move. */
-    const animatedProp = async (prop: Prop, set: AssetRef | undefined, placement: THREE.Matrix4) => {
-      const { scene, animations } = await this.field.assets.model(need(this.field.reg.models, prop.model, 'model').gltf);
+    /** A copy of a model that three's own loader reads (AssetCache.rig). */
+    const loaded = async (id: Id, gltf: AssetRef) => {
+      const { scene, animations } = await assets.model(gltf);
       const root = scene.clone(true);
+      return { root, animations, meshes: meshesOf(root).map((mesh) => ({ mesh, src: singleMaterial(mesh, id) })) };
+    };
+    /** A prop drawn as its own object (doors, looping props): joints can move. */
+    const animatedProp = async (prop: Prop, set: AssetRef | undefined, placement: THREE.Matrix4, baked: readonly MovingMesh[]) => {
+      const { gltf } = need(reg.models, prop.model, 'model');
+      const rig = await assets.rig(gltf);
+      const { root, meshes, animations } = rig ? { ...objectsOf(rig), animations: rig.animations } : await loaded(prop.model, gltf);
       placement.decompose(root.position, root.quaternion, root.scale);
-      root.updateMatrixWorld(true);
-      const meshes: { mesh: THREE.Mesh; src: THREE.Material }[] = [];
-      for (const mesh of meshesOf(root)) {
-        const src = singleMaterial(mesh, prop.model);
-        const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
-        // Lit meshes keep their normals for a relight (`Lit`).
-        const lit = lightMesh(src, geometry, mesh.matrixWorld, template, view, propColours);
+      const geometries = baked.map(geometryOf);
+      const converted = await Promise.all(meshes.map(({ src }, i) => materials.convert(src, set, 'color' in geometries[i]!.attributes, modelAnimations.get(prop.model), own?.propTextures)));
+      for (const [i, { mesh, src }] of meshes.entries()) {
+        mesh.geometry = geometries[i]!;
+        mesh.material = converted[i]!;
+        const { lit } = baked[i]!;
         if (lit) mesh.userData.lit = lit;
         // The window panes of a building with a moving part (Veilstone's store); its lamps are left as drawn, but for a mod's.
-        const said = Materials.glow(src);
-        const glow = glows ? glowKind(src.name, Materials.textureName(src), (src.userData.lantern as { lights?: number } | undefined)?.lights, said) : null;
-        if (glow === 'window' || (glow && said)) Object.assign(mesh.userData, { glow, said: !!said });
-        mesh.geometry = geometry;
-        mesh.material = await this.field.materials.convert(src, set, 'color' in geometry.attributes, this.field.modelAnimations.get(prop.model), own?.propTextures);
-        meshes.push({ mesh, src });
+        const { texture, lights, glow: own } = said(src);
+        const glow = glows ? glowKind(src.name, texture, lights, own) : null;
+        if (glow === 'window' || (glow && own)) Object.assign(mesh.userData, { glow, said: !!own });
       }
       withTranslucentParts(root);
       out.add(root);
       return { root, animations, meshes, mixer: new THREE.AnimationMixer(root) };
     };
-    const addLooping = async (prop: Prop, set: AssetRef | undefined, placement: THREE.Matrix4) => {
-      const { animations, mixer } = await animatedProp(prop, set, placement);
+    type Animated = Awaited<ReturnType<typeof animatedProp>>;
+    const addLooping = (prop: Prop, { animations, mixer }: Animated) => {
       const actions = Object.values(prop.animations!)
         .filter((a) => a.loop)
         .map((a) => {
@@ -279,8 +306,7 @@ export class Chunks {
         });
       loops.push({ mixer, actions });
     };
-    const addPosed = async (prop: Prop, set: AssetRef | undefined, placement: THREE.Matrix4) => {
-      const { animations, mixer } = await animatedProp(prop, set, placement);
+    const addPosed = (prop: Prop, { animations, mixer }: Animated) => {
       const actions = Object.fromEntries(Object.entries(prop.animations!).map(([name, a]) => {
         const c = animations.find((x) => x.name === a.clip);
         if (!c) throw new Error(`render: prop ${prop.id} glTF has no clip ${a.clip}`);
@@ -288,16 +314,15 @@ export class Chunks {
       }));
       posed.push({ prop: prop.id, mixer, actions });
     };
-    const addDoor = async (prop: Prop, set: AssetRef | undefined, placement: THREE.Matrix4, position: THREE.Vector3) => {
-      const { mixer, animations, meshes } = await animatedProp(prop, set, placement);
+    const addDoor = async (prop: Prop, set: AssetRef | undefined, { mixer, animations, meshes }: Animated, position: THREE.Vector3) => {
       const rests: (() => void)[] = [() => mixer.stopAllAction()];
       // Pattern clips swap the texture on this door's own copies of the materials that bind it.
-      const patternTargets = new Map<string, { material: THREE.MeshBasicMaterial; src: THREE.Material }[]>();
+      const patternTargets = new Map<string, { material: THREE.MeshBasicMaterial; src: THREE.Material | MaterialRecord }[]>();
       const targetsOf = (texture: string) => {
         let list = patternTargets.get(texture);
         if (list) return list;
         list = meshes
-          .filter(({ src }) => Materials.textureName(src) === texture)
+          .filter(({ src }) => said(src).texture === texture)
           .map(({ mesh, src }) => {
             const shared = mesh.material as THREE.MeshBasicMaterial;
             const material = fieldOutputs(shared.clone(), shared.userData.fieldOutput);
@@ -369,8 +394,7 @@ export class Chunks {
         rest: () => rests.forEach((r) => r()),
       });
     };
-    const addElevatorLights = async (prop: Prop, set: AssetRef | undefined, placement: THREE.Matrix4) => {
-      const { meshes } = await animatedProp(prop, set, placement);
+    const addElevatorLights = (prop: Prop, { meshes }: Animated) => {
       const clip = (use: 'elevator-up' | 'elevator-down') => {
         const id = prop.animations![use]?.clip;
         const anim = id === undefined ? undefined : this.field.reg.textureAnimations.get(id as Id);
@@ -391,12 +415,11 @@ export class Chunks {
       elevators.push({ clips, materials });
     };
     /** A healing machine part with its `flash` one-shot pattern, blended against the resting texture (capFlash). */
-    const addHealPattern = async (prop: Prop, set: AssetRef | undefined, placement: THREE.Matrix4, ball: boolean): Promise<HealPart> => {
-      const { root, meshes } = await animatedProp(prop, set, placement);
+    const addHealPattern = async (prop: Prop, set: AssetRef | undefined, { root, meshes }: Animated, ball: boolean): Promise<HealPart> => {
       const clip = prop.animations?.flash;
       const anim = clip && this.field.reg.textureAnimations.get(clip.clip as Id);
       if (!clip || !anim || anim.kind !== 'frames') throw new Error(`render: healing machine part ${prop.id} has no flash pattern`);
-      const targets = await Promise.all(meshes.filter(({ src }) => Materials.textureName(src) === anim.texture).map(async ({ mesh, src }) => {
+      const targets = await Promise.all(meshes.filter(({ src }) => said(src).texture === anim.texture).map(async ({ mesh, src }) => {
         const shared = mesh.material as THREE.MeshBasicMaterial;
         const material = fieldOutputs(shared.clone(), shared.userData.fieldOutput);
         const amount = { value: 1 };
@@ -429,35 +452,18 @@ export class Chunks {
       healBalls.push(part);
       return part;
     };
-    // Load the moving props' models and their materials together first (cached by ref and key): one after another,
-    // each pays several frames of fetch and decode. The build below then runs in placement order.
-    const warm = async (modelId: Id) => {
-      const { scene } = await assets.model(need(reg.models, modelId, 'model').gltf);
-      await Promise.all(meshesOf(scene).map((mesh) => materials.convert(singleMaterial(mesh, modelId), area.propTextures, 'color' in mesh.geometry.attributes, modelAnimations.get(modelId), own?.propTextures)));
-    };
-    const isMachine = (prop: Prop) => !!machine && (prop.id === machine.machine || prop.id === machine.hallOfFame);
-    const moving = new Set<Id>();
-    for (const { prop } of props) {
-      if (moves(prop)) moving.add(prop.model);
-      if (machine && isMachine(prop)) moving.add(need(reg.props, machine.ball, 'prop').model);
-    }
-    const [baked] = await Promise.all([baking, ...[...moving].map(warm)]);
-    for (const { prop, position: at, rotation, scale } of props) {
-      const position = new THREE.Vector3(...at);
-      const placement = new THREE.Matrix4().compose(position, new THREE.Quaternion().setFromEuler(new THREE.Euler(rotation[0] * DEG, rotation[1] * DEG, rotation[2] * DEG)), new THREE.Vector3(...scale));
-      if (prop.animations?.open || prop.animations?.['pc-on']) await addDoor(prop, area.propTextures, placement, position);
-      else if (prop.animations?.['elevator-up']) await addElevatorLights(prop, area.propTextures, placement);
-      else if (machine?.screen === prop.id) await addHealPattern(prop, area.propTextures, placement, false);
-      else if (prop.animations && Object.values(prop.animations).some((a) => a.loop)) await addLooping(prop, area.propTextures, placement);
-      else if (prop.animations?.['pose-0']) await addPosed(prop, area.propTextures, placement);
-      // The Pokémon Center's machine, or the Hall of Fame's (the same balls and offsets, decomp hall_of_fame.c).
-      if (machine && isMachine(prop)) {
-        const ball = need(reg.props, machine.ball, 'prop');
-        for (const offset of HEAL_BALL_OFFSETS) {
-          const at = new THREE.Matrix4().compose(position.clone().add(new THREE.Vector3(...offset)), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1));
-          (await addHealPattern(ball, area.propTextures, at, true)).root.visible = false;
-        }
-      }
+    const baked = await baking;
+    for (const [i, { prop, ball, at }] of moving.entries()) {
+      const position = new THREE.Vector3(...at.position);
+      const rotation = new THREE.Euler(at.rotation[0] * DEG, at.rotation[1] * DEG, at.rotation[2] * DEG);
+      const placement = new THREE.Matrix4().compose(position, new THREE.Quaternion().setFromEuler(rotation), new THREE.Vector3(...at.scale));
+      const object = await animatedProp(prop, area.propTextures, placement, baked.moving[i]!);
+      if (ball) (await addHealPattern(prop, area.propTextures, object, true)).root.visible = false;
+      else if (prop.animations?.open || prop.animations?.['pc-on']) await addDoor(prop, area.propTextures, object, position);
+      else if (prop.animations?.['elevator-up']) addElevatorLights(prop, object);
+      else if (machine?.screen === prop.id) await addHealPattern(prop, area.propTextures, object, false);
+      else if (prop.animations && Object.values(prop.animations).some((a) => a.loop)) addLooping(prop, object);
+      else addPosed(prop, object);
     }
     const { rested, unrested } = baked.cardFeet;
     for (const foot of unrested) this.field.reportOnce(`card:${chunkId}`, 'render:card', `chunk ${chunkId}: a texture card at ${foot.map(Math.round).join(',')} has no map surface beyond it (drawn as placed)`);
@@ -468,11 +474,8 @@ export class Chunks {
       const { set, own } = m.of === 'land' ? landSets : propSets;
       return materials.convert(m.material, set, 'color' in m.geometry, modelAnimations.get(m.model as Id), own);
     }));
-    for (const [i, { geometry, sphere: [x, y, z, radius], lit, glow, cave, said }] of baked.meshes.entries()) {
-      const g = new THREE.BufferGeometry();
-      for (const [name, { array, itemSize, normalized }] of Object.entries(geometry)) g.setAttribute(name, new THREE.BufferAttribute(array, itemSize, normalized));
-      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), radius);
-      const mesh = new THREE.Mesh(g, converted[i]!);
+    for (const [i, { lit, glow, cave, said, ...made }] of baked.meshes.entries()) {
+      const mesh = new THREE.Mesh(geometryOf(made), converted[i]!);
       if (glow) Object.assign(mesh.userData, { glow, said });
       if (cave) mesh.userData.cave = cave;
       if (lit) mesh.userData.lit = lit;

@@ -4,15 +4,22 @@ import { cardFoot, cardOf, restCards } from '../cards.ts';
 import { caveLight, glowKind, type CaveLight, type GlowKind } from '../enhanced/light-sources.ts';
 import type { LightTemplate } from '../lighting.ts';
 import { withSkirts, type Side } from '../skirts.ts';
-import { compose, meant, moved, multiply, sphereOf, turned, type Attribute, type Geometry, type Numbers, type Sphere, type Vec3 } from './geometry.ts';
-import { readGltf, type MapRecord, type MaterialRecord, type Model } from './gltf.ts';
+import { compose, meant, moved, multiply, recompose, sphereOf, turned, type Attribute, type Geometry, type Numbers, type Sphere, type Vec3 } from './geometry.ts';
+import { readGltf, worldOf, type MapRecord, type MaterialRecord, type Model, type Rig } from './gltf.ts';
 import { boundTexture, fadeOf, materialKey, textureAnimation, type AnimationTarget, type Sets } from './material-key.ts';
 import { indexOverhead, type Overhead } from './overhead.ts';
 import { setList, setTexture } from './set-files.ts';
 import { alphasOf, footV, pixelsOf, type TexelAlphas } from './texels.ts';
 import { lightGeometry, type Lit, type MaterialSource, type Turn } from './vertex-light.ts';
 
-/** A chunk to build: its land, and the props on it that never move. */
+interface Placed {
+  model: string;
+  position: readonly number[];
+  /** Degrees about x, y and z. */
+  rotation: readonly number[];
+  scale: readonly number[];
+}
+/** A chunk to build: its land and the props on it. */
 export interface BakeJob {
   chunk: string;
   /** Where the chunk's middle is in the world. */
@@ -21,7 +28,8 @@ export interface BakeJob {
   /** Texture animations that apply to every model. */
   animations: readonly AnimationTarget[];
   land: { model: string; sets: Sets; colours: MaterialSource; sides: readonly Side[] };
-  props: { sets: Sets; colours: MaterialSource; placed: readonly { model: string; position: readonly number[]; rotation: readonly number[]; scale: readonly number[] }[] };
+  /** `placed`: those that never move, which become part of the chunk; `moving`: those the page draws as objects of their own. */
+  props: { sets: Sets; colours: MaterialSource; placed: readonly Placed[]; moving: readonly Placed[] };
   light: LightTemplate;
   /** From view space to the world. */
   view: Turn;
@@ -45,6 +53,8 @@ export interface BakedMesh {
   cave: CaveLight | null;
   said: boolean;
 }
+/** The geometry of a moving prop's mesh, in its own space, lit where it stands at rest. */
+export type MovingMesh = Pick<BakedMesh, 'geometry' | 'sphere' | 'lit'>;
 /** Where the land is, from its cell's corner. */
 export interface Land {
   minX: number;
@@ -54,6 +64,8 @@ export interface Land {
 }
 export interface Baked {
   meshes: BakedMesh[];
+  /** The meshes of each moving prop, in the order of its model. */
+  moving: MovingMesh[][];
   /** The land, where it is smaller than its cell. */
   land: Land | null;
   /** Where the feet of the texture cards rest, and those that found no ground. */
@@ -61,8 +73,8 @@ export interface Baked {
   overhead: Overhead;
 }
 
-/** What the page draws with, sent as soon as it is here: an image with what its texels are (`map`: how a model's own is mapped), or the names a texture set lists. */
-export type Piece = { image: ImageBitmap; alphas: TexelAlphas; map?: MapRecord } | { names: string[] };
+/** What the page draws with, sent as soon as it is here: an image with what its texels are (`map`: how a model's own is mapped), the names a texture set lists, or what moves a model. */
+export type Piece = { image: ImageBitmap; alphas: TexelAlphas; map?: MapRecord } | { names: string[] } | { rig: Rig | null };
 
 /** Half a chunk, world units. */
 const HALF = 256;
@@ -89,6 +101,7 @@ export class Baker {
   private readonly models = new Map<AssetRef, Promise<Model>>();
   /** The lands among them, least recently used first. */
   private lands: AssetRef[] = [];
+  private readonly rigs = new Map<AssetRef, Promise<void>>();
   private readonly sets = new Map<AssetRef, Promise<ReadonlySet<string>>>();
   /** By the ref it is sent as: the V of its lowest opaque row. */
   private readonly textures = new Map<AssetRef, Promise<number | null>>();
@@ -111,6 +124,11 @@ export class Baker {
       this.send(setList(set), { names });
       return new Set<string>(names);
     });
+  }
+
+  /** Sends what moves a model. */
+  rig(ref: AssetRef): Promise<void> {
+    return loadOnce(this.rigs, ref, async () => this.send(ref, { rig: (await this.model(ref)).rig }));
   }
 
   /** Reads a texture, looks at its texels and sends it. `map`: a model's own, `image`. */
@@ -184,13 +202,13 @@ export class Baker {
         });
       }
     };
-    const ground = models.get(job.land.model)!.meshes.map((m) => moved(m.geometry, m.world));
+    const ground = models.get(job.land.model)!.meshes.map((m) => moved(m.geometry, worldOf(m)));
     const bounds = landOf(ground);
     if (bounds.maxX - bounds.minX < 2 * HALF || bounds.maxZ - bounds.minZ < 2 * HALF) land = bounds;
     await add('land', job.land.model, withSkirts(ground, job.land.sides, models.get(job.land.model)!.meshes.map((m) => m.material.blend)));
     for (const { model, position, rotation, scale } of job.props.placed) {
       const placement = compose(position, turned(rotation), scale);
-      await add('props', model, models.get(model)!.meshes.map((m) => moved(m.geometry, multiply(placement, m.world))));
+      await add('props', model, models.get(model)!.meshes.map((m) => moved(m.geometry, multiply(placement, worldOf(m)))));
     }
 
     // Texture cards rest their art on the map (cards.ts), on any other static geometry of the chunk.
@@ -208,7 +226,18 @@ export class Baker {
       else groups.set(group, [part]);
     }
     const { meshes, positions } = merged([...groups.values()], chunk);
-    return { meshes, land, cardFeet, overhead: indexOverhead(positions, job.origin) };
+    const moving = await Promise.all(job.props.moving.map(async ({ model, position, rotation, scale }) => {
+      const { gltf, animations } = job.models[model]!;
+      const { meshes } = models.get(model)!;
+      await Promise.all([this.rig(gltf), ...meshes.map(({ material: m }) => this.shown(m, models.get(model)!, job.props.sets, textureAnimation(m.name, m.extras.texture ?? m.map?.name ?? '', animations, job.animations)))]);
+      const root = recompose(compose(position, turned(rotation), scale));
+      return meshes.map((m): MovingMesh => {
+        const geometry = Object.fromEntries(Object.entries(m.geometry).map(([name, a]) => [name, { ...a, array: a.array.slice() }]));
+        const lit = lightGeometry(m.material.name, m.material.extras, geometry, worldOf(m, root), light, view, job.props.colours);
+        return { geometry, sphere: sphereOf(geometry.position!.array), lit };
+      });
+    }));
+    return { meshes, moving, land, cardFeet, overhead: indexOverhead(positions, job.origin) };
   }
 
   /** Keeps the lands used last, and lets go of the oldest. */

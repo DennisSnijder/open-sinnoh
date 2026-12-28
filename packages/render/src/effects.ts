@@ -6,7 +6,7 @@ import { disposeGeometries, splitRef } from './assets.ts';
 import { billboardMaterial, type Upright, uprightAt } from './billboard.ts';
 import { fieldOutputs, type FieldOutput } from './composite.ts';
 import { LastMaterials } from './last-materials.ts';
-import { Materials, moveTexture, showAlpha } from './materials.ts';
+import { Materials, moveTexture, said, showAlpha } from './materials.ts';
 
 /**
  * Field effects from `FieldView.effects` (decomp FIELD_EFFECT_RENDERER_*). The world gives each
@@ -262,7 +262,7 @@ export class FieldEffects {
       const names = new Set<string>();
       scene.traverse((o) => {
         const mesh = o as THREE.Mesh;
-        if (mesh.isMesh && Materials.textureName(mesh.material as THREE.Material) === pattern.texture) names.add((mesh.material as THREE.Material).name);
+        if (mesh.isMesh && said(mesh.material as THREE.Material).texture === pattern.texture) names.add((mesh.material as THREE.Material).name);
       });
       inst.pattern = { ...(await this.patternFrames(modelId, pattern)), materials: materials.filter((m) => [...names].some((n) => m.name === n || m.name === partOf(n))) };
     }

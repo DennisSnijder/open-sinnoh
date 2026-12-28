@@ -12,6 +12,7 @@ export type Ask =
   | { field: number; bake: BakeJob; id: number }
   | { field: number; texture: AssetRef }
   | { field: number; set: AssetRef }
+  | { field: number; rig: AssetRef }
   /** A file the page read for the worker, or could not. */
   | { field: number; file: AssetRef; blob: Blob | null }
   | { field: number; close: true };
@@ -113,8 +114,8 @@ async function fromStorage({ database: name, store, key }: StoredFiles, path: st
   });
 }
 
-function buffersOf({ meshes, overhead }: Baked): Transferable[] {
-  const arrays = [meshes[0]?.geometry.position?.array, ...Object.values(overhead).filter((v) => ArrayBuffer.isView(v))];
+function buffersOf({ meshes, moving, overhead }: Baked): Transferable[] {
+  const arrays = [meshes[0]?.geometry.position?.array, ...moving.flat().flatMap((m) => [m.lit?.normals, ...Object.values(m.geometry).map((a) => a.array)]), ...Object.values(overhead).filter((v) => ArrayBuffer.isView(v))];
   return [...new Set(arrays.flatMap((a) => (a ? [a.buffer as ArrayBuffer] : [])))];
 }
 
@@ -130,7 +131,7 @@ self.onmessage = ({ data }: MessageEvent<Ask>) => {
       (e: unknown) => post({ field, id: data.id, failed: failure(e) }),
     );
   else {
-    const [ref, asked] = 'set' in data ? [setList(data.set), baker.set(data.set)] : [data.texture, baker.texture(data.texture)];
+    const [ref, asked] = 'set' in data ? [setList(data.set), baker.set(data.set)] : 'rig' in data ? [data.rig, baker.rig(data.rig)] : [data.texture, baker.texture(data.texture)];
     asked.catch((e: unknown) => post({ field, ref, failed: failure(e) }));
   }
 };

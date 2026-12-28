@@ -39,6 +39,12 @@ function texelAlphas(texture: THREE.Texture): TexelAlphas {
   return out;
 }
 
+/** The texture name a glTF material binds (extras `texture`, else its image's name), its light mask, and what a mod's model says it is to the enhanced visuals (extras `glow`). */
+export function said(from: THREE.Material | MaterialRecord): { texture: string; lights: number | undefined; glow: GlowKind | undefined } {
+  const { ex, map } = sourceOf(from);
+  return { texture: ex.texture ?? map?.name ?? '', lights: ex.lights, glow: ex.glow };
+}
+
 /** What `convert` reads of a source material: a loaded glTF's, or one the map's worker read. */
 interface Source {
   name: string;
@@ -199,19 +205,9 @@ export class Materials {
   }
 
   /** The textures of a pattern's frames for a material binding them by name (null = unbound in the set). */
-  patternTextures(src: THREE.Material, set: AssetRef | undefined, anim: Extract<TextureAnimation, { kind: 'frames' }>): Promise<(THREE.Texture | null)[]> {
-    const ex = (src.userData.lantern ?? {}) as OpenSinnohExtras;
-    return Promise.all(anim.frames.map((f) => this.setTexture(set, f.texture, ex.palette, src.name)));
-  }
-
-  /** The texture name a glTF material binds (extras `texture`, else its image's name). */
-  static textureName(src: THREE.Material): string {
-    return ((src.userData.lantern ?? {}) as OpenSinnohExtras).texture ?? (src as THREE.MeshStandardMaterial).map?.name ?? '';
-  }
-
-  /** What a mod's model says the material is to the enhanced visuals (extras `glow`): a lamp or a window. */
-  static glow(src: THREE.Material): GlowKind | undefined {
-    return ((src.userData.lantern ?? {}) as OpenSinnohExtras).glow;
+  patternTextures(from: THREE.Material | MaterialRecord, set: AssetRef | undefined, anim: Extract<TextureAnimation, { kind: 'frames' }>): Promise<(THREE.Texture | null)[]> {
+    const { ex, name } = sourceOf(from);
+    return Promise.all(anim.frames.map((f) => this.setTexture(set, f.texture, ex.palette, name)));
   }
 
   convert(from: THREE.Material | MaterialRecord, set: AssetRef | undefined, vertexColors: boolean, modelAnimations: readonly TextureAnimation[] = [], own?: AssetRef): Promise<THREE.Material> {

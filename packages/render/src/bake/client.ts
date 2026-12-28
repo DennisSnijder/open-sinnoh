@@ -1,5 +1,6 @@
 import type { AssetRef, AssetSource } from '@opensinnoh/contracts';
 import type { BakeJob, Baked, Piece } from './bake.ts';
+import type { Rig } from './gltf.ts';
 import { setList } from './set-files.ts';
 import type { Answer, Ask, Failure } from './worker.ts';
 
@@ -31,7 +32,7 @@ export class MapWorker {
   private readonly worker = started();
   private readonly builds = new Map<number, Waiting<Baked>>();
   private asked = 0;
-  /** Textures and set lists by ref: those waited for, and those that came before anyone asked. */
+  /** Textures, set lists and rigs by ref: those waited for, and those that came before anyone asked. */
   private readonly waiting = new Map<AssetRef, Waiting<Piece>>();
   private readonly early = new Map<AssetRef, Piece>();
   /** Why the page could not read a file the worker asked for. */
@@ -55,6 +56,10 @@ export class MapWorker {
 
   async set(set: AssetRef): Promise<string[]> {
     return ((await this.piece(setList(set), { field: this.field, set })) as Extract<Piece, { names: string[] }>).names;
+  }
+
+  async rig(model: AssetRef): Promise<Rig | null> {
+    return ((await this.piece(model, { field: this.field, rig: model })) as Extract<Piece, { rig: unknown }>).rig;
   }
 
   /** Lets the worker forget the field, once what was asked of it is here. */

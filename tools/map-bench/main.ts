@@ -8,12 +8,13 @@ import { ceilingsFor } from '../../packages/render/src/ceilings.ts';
 import { Chunks, type ChunkField } from '../../packages/render/src/chunks.ts';
 import { lightAt } from '../../packages/render/src/lighting.ts';
 import { Materials } from '../../packages/render/src/materials.ts';
-import { batchedReader, connect, openDb, putFiles } from '../../packages/app/src/store.ts';
+import { batchedReader, connect, openDb, putFiles, storedFiles } from '../../packages/app/src/store.ts';
 import { city, SCENES, type BenchScene, type Data } from './scenes.ts';
 
 declare const __PACKS__: { id: string; data: Data; files: string[] }[];
 
-const KEY = 'bench';
+/** The pack of the made-up city; each pack is stored under its id. */
+const CITY = 'bench';
 /** World units a frame: a bicycle at 60 Hz (16 tiles a second). */
 const PACE = 16 * 16 / 60;
 const data: Data = { newGame: [] };
@@ -21,25 +22,26 @@ let registries: Registries;
 let read: (key: string, path: string) => Promise<Blob | undefined>;
 
 async function setup(): Promise<void> {
-  const files = new Map<string, Uint8Array>();
+  const files = new Map([...__PACKS__.map((p) => p.id), CITY].map((id) => [id, new Map<string, Uint8Array>()]));
   for (const p of __PACKS__) {
     for (const [kind, records] of Object.entries(p.data)) if (Array.isArray(records)) (data[kind] ??= []).push(...records);
-    await Promise.all(p.files.map(async (f) => files.set(`${p.id}/${f}`, new Uint8Array(await (await fetch(`/packs/${p.id}/${f}`)).arrayBuffer()))));
+    await Promise.all(p.files.map(async (f) => files.get(p.id)!.set(f, new Uint8Array(await (await fetch(`/packs/${p.id}/${f}`)).arrayBuffer()))));
   }
-  await city((path, bytes) => files.set(`bench/${path}`, bytes), data);
+  await city((path, bytes) => files.get(CITY)!.set(path, bytes), data);
   const kinds = new Map<string, Map<string, unknown>>();
   registries = new Proxy({}, { get: (_, kind: string) => kinds.get(kind) ?? kinds.set(kind, new Map((data[kind] ?? []).map((r) => [r.id, r]))).get(kind) }) as Registries;
   const db = await connect(openDb);
-  await db.use((d) => putFiles(d, KEY, files));
+  for (const [id, own] of files) await db.use((d) => putFiles(d, id, own));
   read = batchedReader(db);
 }
 
 const SOURCE: AssetSource = {
   get: async (ref) => {
-    const blob = await read(KEY, ref.replace(':', '/'));
+    const blob = await read(...(ref.split(':') as [string, string]));
     if (!blob) throw new Error(`no file ${ref}`);
     return blob;
   },
+  stored: Object.fromEntries([CITY, ...__PACKS__.map((p) => p.id)].map((id) => [id, storedFiles(id)])),
 };
 
 /** What the renderer gives `Chunks`, without the rest of the field. */
