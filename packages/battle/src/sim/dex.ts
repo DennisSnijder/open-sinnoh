@@ -16,6 +16,7 @@ import { dexOf, type BattleKind, type BattleWeather, type Move, type Registries,
 import { accuracyAbilities, accuracyItems, accuracyMoves, accuracyScripts } from './accuracy.ts';
 import { itemAbilities, itemItems, itemMoves, plainItem, type ItemParents } from './items.ts';
 import { damageAbilities, damageItems, damageScripts } from './damage.ts';
+import { lockedmove, rampageScripts } from './rampage.ts';
 import { substitute } from './substitute.ts';
 import { endAction, moveMemoryScripts, sketch, torment } from './move-memory.ts';
 import { skilllink } from './multihit.ts';
@@ -363,7 +364,7 @@ function build(reg: Registries, log: StubLog): SimData {
     forewarn: (gen4.abilities.get('forewarn') as { onStart?: unknown }).onStart,
   } as unknown as Parents;
   for (const [id, patch] of Object.entries(reasonMoves(parents))) Moves[id] = { ...(Moves[id] as object | undefined), ...patch };
-  Object.assign(Conditions, reasonConditions);
+  Object.assign(Conditions, reasonConditions, { lockedmove });
 
   // Last, so that a mod's move takes the DS's way of the move it behaves like.
   const patched = { ...Moves };
@@ -565,6 +566,7 @@ function battleScripts(gen4: unknown, chartRow: (attacking: string, defending: s
         return asLender(behaves, move, () => getDamage.call(this, source, target, move, ...rest));
       },
       ...accuracyScripts(parent as never),
+      ...rampageScripts,
       ...moveMemoryScripts({ ...parent, runSwitch: runSwitch as Fn }),
       ...damageScripts(chartRow),
       getSpreadDamage(this: unknown, damage: unknown[], targets: (SimPokemon | false | null)[], source: SimPokemon, move: SpreadMove, ...rest: unknown[]) {
