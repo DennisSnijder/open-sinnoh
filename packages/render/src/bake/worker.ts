@@ -114,10 +114,8 @@ async function fromStorage({ database: name, store, key }: StoredFiles, path: st
   });
 }
 
-function buffersOf({ meshes, moving, overhead }: Baked): Transferable[] {
-  const arrays = [meshes[0]?.geometry.position?.array, ...moving.flat().flatMap((m) => [m.lit?.normals, ...Object.values(m.geometry).map((a) => a.array)]), ...Object.values(overhead).filter((v) => ArrayBuffer.isView(v))];
-  return [...new Set(arrays.flatMap((a) => (a ? [a.buffer as ArrayBuffer] : [])))];
-}
+/** All of a chunk's attributes are in one buffer; the overhead index has its own. */
+const buffersOf = ({ buffers, overhead }: Baked): Transferable[] => [...new Set([buffers[0]?.attributes.position, ...Object.values(overhead)].flatMap((a) => (ArrayBuffer.isView(a) ? [a.buffer as ArrayBuffer] : a && typeof a === 'object' && 'array' in a ? [a.array.buffer as ArrayBuffer] : [])))];
 
 self.onmessage = ({ data }: MessageEvent<Ask>) => {
   const { field } = data;

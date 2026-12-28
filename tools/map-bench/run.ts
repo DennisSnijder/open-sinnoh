@@ -76,7 +76,7 @@ function printCpu(profile: Profile, trace: Buffer): void {
       const name = names.get(id)!;
       if (ts > start.ts && ts < end.ts && !/^\((idle|program|root)\)/.test(name)) self.set(name, (self.get(name) ?? 0) + profile.timeDeltas![i]! / 1000);
     });
-    console.log(`  ${start.name.split(':')[1]}: ${[...self].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([n, v]) => `${n} ${v.toFixed(1)}`).join(', ')}`);
+    console.log(`  ${start.name.split(':')[1]}: ${[...self].sort((a, b) => b[1] - a[1]).slice(0, 26).map(([n, v]) => `${n} ${v.toFixed(1)}`).join(', ')}`);
   }
 }
 

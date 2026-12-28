@@ -2,7 +2,7 @@ import { reducedMotion } from './motion.ts';
 import * as THREE from 'three';
 import { CHUNK_SIZE, TILE, type MapGrid } from '@opensinnoh/world';
 import { DEG } from './camera.ts';
-import { meshesOf } from './lit.ts';
+import { cornersOf, meshesOf } from './lit.ts';
 
 /**
  * How far the angled camera stands above its low angle, toward the DS's (enhanced/config.ts). Each place has one angle:
@@ -45,7 +45,8 @@ class Tops {
       const { index, attributes } = mesh.geometry;
       const positions = attributes.position!;
       const corner = (v: THREE.Vector3, i: number) => v.fromBufferAttribute(positions, index ? index.getX(i) : i).applyMatrix4(mesh.matrixWorld);
-      for (let i = 0; i < (index ?? positions).count; i += 3) {
+      const [from, to] = cornersOf(mesh.geometry);
+      for (let i = from; i < to; i += 3) {
         corner(a, i);
         corner(b, i + 1);
         corner(c, i + 2);

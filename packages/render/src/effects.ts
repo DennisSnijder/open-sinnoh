@@ -6,7 +6,7 @@ import { disposeGeometries, splitRef } from './assets.ts';
 import { billboardMaterial, type Upright, uprightAt } from './billboard.ts';
 import { fieldOutputs, type FieldOutput } from './composite.ts';
 import { LastMaterials } from './last-materials.ts';
-import { Materials, moveTexture, said, showAlpha } from './materials.ts';
+import { moveTexture, said, showAlpha } from './materials.ts';
 
 /**
  * Field effects from `FieldView.effects` (decomp FIELD_EFFECT_RENDERER_*). The world gives each

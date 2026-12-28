@@ -31,10 +31,16 @@ export function relight(root: THREE.Object3D, template: LightTemplate, view: THR
   root.traverse((o) => {
     const lit = o.userData.lit as Lit | undefined;
     if (!lit) return;
-    const color = (o as THREE.Mesh).geometry.getAttribute('color') as THREE.BufferAttribute;
-    vertexColors(lit, template, view, color.array as Float32Array);
+    const { geometry } = o as THREE.Mesh;
+    const color = geometry.getAttribute('color') as THREE.BufferAttribute;
+    vertexColors(lit, template, view, color.array.subarray(...(cornersOf(geometry).map((i) => i * 3) as [number, number])) as Float32Array);
     color.needsUpdate = true;
   });
+}
+
+/** Where a geometry's corners begin and end in its attributes (or its index): the meshes of a chunk share theirs (chunks.ts). */
+export function cornersOf({ index, attributes, drawRange: { start, count } }: THREE.BufferGeometry): [from: number, to: number] {
+  return [start, Math.min((index ?? attributes.position!).count, start + count)];
 }
 
 export function meshesOf(root: THREE.Object3D): THREE.Mesh[] {

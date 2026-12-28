@@ -4,7 +4,7 @@ import { cardFoot, cardOf, restCards } from '../cards.ts';
 import { caveLight, glowKind, type CaveLight, type GlowKind } from '../enhanced/light-sources.ts';
 import type { LightTemplate } from '../lighting.ts';
 import { withSkirts, type Side } from '../skirts.ts';
-import { compose, meant, moved, multiply, recompose, sphereOf, turned, type Attribute, type Geometry, type Numbers, type Sphere, type Vec3 } from './geometry.ts';
+import { compose, floats, meant, moved, multiply, recompose, sphereOf, turned, type Attribute, type Geometry, type Numbers, type Sphere, type Vec3 } from './geometry.ts';
 import { readGltf, worldOf, type MapRecord, type MaterialRecord, type Model, type Rig } from './gltf.ts';
 import { boundTexture, fadeOf, materialKey, textureAnimation, type AnimationTarget, type Sets } from './material-key.ts';
 import { indexOverhead, type Overhead } from './overhead.ts';
@@ -40,21 +40,37 @@ export interface BakeJob {
   caves: boolean;
 }
 
-/** One mesh of a built chunk: all of it that is drawn with one material, in the chunk's coordinates. */
-export interface BakedMesh {
-  material: MaterialRecord;
-  /** The model it comes from (its texture animations), or the first of them, and what binds its textures. */
-  model: string;
-  of: 'land' | 'props';
-  geometry: Geometry;
+/** A mesh of a built chunk: `count` corners of its `buffers`, from `start` on. */
+interface Slice {
+  buffers: number;
+  start: number;
+  count: number;
   sphere: Sphere;
-  lit: Lit | null;
+  /** How it is lit (`Lit`): its normals are those of its corners in the buffers. */
+  lit: Omit<Lit, 'normals'> | null;
+}
+/** All of a chunk that is drawn with one material, in the chunk's coordinates. */
+export interface BakedMesh extends Slice {
+  /** Which of the materials sent so far (`Baked.materials`). */
+  material: number;
   glow: GlowKind | null;
   cave: CaveLight | null;
   said: boolean;
 }
-/** The geometry of a moving prop's mesh, in its own space, lit where it stands at rest. */
-export type MovingMesh = Pick<BakedMesh, 'geometry' | 'sphere' | 'lit'>;
+/** A mesh of a moving prop, in its own space, lit where it stands at rest. */
+export type MovingMesh = Slice;
+/** A material of the chunks: the glTF's, its model (whose texture animations it has) and what binds its textures. */
+export interface BakedMaterial {
+  material: MaterialRecord;
+  model: string;
+  of: 'land' | 'props';
+  vertexColors: boolean;
+}
+/** What the meshes of a chunk share: the attributes of all that have the same ones, one mesh after another, and their normals in the world where they are lit. */
+export interface Buffers {
+  attributes: Geometry;
+  normals: Float32Array | null;
+}
 /** Where the land is, from its cell's corner. */
 export interface Land {
   minX: number;
@@ -63,6 +79,9 @@ export interface Land {
   maxZ: number;
 }
 export interface Baked {
+  buffers: Buffers[];
+  /** The materials that no chunk of the field had before. */
+  materials: { id: number; made: BakedMaterial }[];
   meshes: BakedMesh[];
   /** The meshes of each moving prop, in the order of its model. */
   moving: MovingMesh[][];
@@ -84,10 +103,7 @@ const HALF = 256;
  */
 const KEPT_LANDS = 32;
 
-interface Part {
-  of: 'land' | 'props';
-  model: string;
-  material: MaterialRecord;
+interface Part extends BakedMaterial {
   key: string;
   geometry: Geometry;
   lit: Lit | null;
@@ -101,6 +117,8 @@ export class Baker {
   private readonly models = new Map<AssetRef, Promise<Model>>();
   /** The lands among them, least recently used first. */
   private lands: AssetRef[] = [];
+  /** The materials sent, by key: their numbers. */
+  private readonly materials = new Map<string, number>();
   private readonly rigs = new Map<AssetRef, Promise<void>>();
   private readonly sets = new Map<AssetRef, Promise<ReadonlySet<string>>>();
   /** By the ref it is sent as: the V of its lowest opaque row. */
@@ -193,7 +211,7 @@ export class Baker {
           cards.push({ positions: geometry.position!.array, foot: cardFoot(card, v) });
         }
         parts.push({
-          of, model: id, material, geometry, lit,
+          of, model: id, material, geometry, lit, vertexColors: 'color' in geometry,
           key: materialKey(name, extras, material.map?.id, material.color.join(), sets, 'color' in geometry, anim, fadeOf(name, animations)),
           // Named after what the ROM's makers called its lights (enhanced/light-sources.ts).
           glow: job.glows ? glowKind(name, texture, extras.lights, extras.glow) : null,
@@ -225,19 +243,33 @@ export class Baker {
       if (same) same.push(part);
       else groups.set(group, [part]);
     }
-    const { meshes, positions } = merged([...groups.values()], chunk);
+    const joined = new Joined();
+    const still = [...groups.values()].map((same) => joined.add(same));
     const moving = await Promise.all(job.props.moving.map(async ({ model, position, rotation, scale }) => {
       const { gltf, animations } = job.models[model]!;
       const { meshes } = models.get(model)!;
       await Promise.all([this.rig(gltf), ...meshes.map(({ material: m }) => this.shown(m, models.get(model)!, job.props.sets, textureAnimation(m.name, m.extras.texture ?? m.map?.name ?? '', animations, job.animations)))]);
       const root = recompose(compose(position, turned(rotation), scale));
-      return meshes.map((m): MovingMesh => {
-        const geometry = Object.fromEntries(Object.entries(m.geometry).map(([name, a]) => [name, { ...a, array: a.array.slice() }]));
+      return meshes.map((m) => {
+        const geometry = { ...m.geometry };
         const lit = lightGeometry(m.material.name, m.material.extras, geometry, worldOf(m, root), light, view, job.props.colours);
-        return { geometry, sphere: sphereOf(geometry.position!.array), lit };
+        return joined.add([{ geometry, lit }], true);
       });
     }));
-    return { meshes, moving, land, cardFeet, overhead: indexOverhead(positions, job.origin) };
+    const { buffers, positions } = joined.done();
+    if (positions.length % 9) throw new Error(`render: chunk ${chunk} has a mesh that is not made of triangles`);
+    const overhead = indexOverhead(positions, job.origin);
+    const materials: Baked['materials'] = [];
+    const meshes = [...groups.values()].map((parts, i): BakedMesh => {
+      const { key, material, model, of, vertexColors, glow, cave, said } = parts[0]!;
+      let id = this.materials.get(key);
+      if (id === undefined) {
+        this.materials.set(key, (id = this.materials.size));
+        materials.push({ id, made: { material, model, of, vertexColors } });
+      }
+      return { ...still[i]!, material: id, glow, cave, said };
+    });
+    return { buffers, materials, meshes, moving, land, cardFeet, overhead };
   }
 
   /** Keeps the lands used last, and lets go of the oldest. */
@@ -247,47 +279,75 @@ export class Baker {
   }
 }
 
-/** Joins the parts of each mesh. All their arrays lie in one buffer, the positions first and one after another, as the overhead index reads them. */
-function merged(groups: readonly Part[][], chunk: string): { meshes: BakedMesh[]; positions: Float32Array } {
-  const arrays: { from: readonly Attribute[]; keep: (a: Attribute) => void }[] = [];
-  const meshes = groups.map((parts): BakedMesh => {
-    const { material, model, of, glow, cave, said } = parts[0]!;
-    const geometry: Geometry = {};
-    let lit = parts[0]!.lit;
-    if (lit) {
-      const kept = (lit = { ...lit });
-      arrays.push({ from: parts.map((p) => ({ array: p.lit!.normals, itemSize: 3, normalized: false })), keep: (a) => (kept.normals = a.array as Float32Array) });
-    }
-    for (const name of Object.keys(parts[0]!.geometry)) {
-      const from = parts.map((p) => p.geometry[name]!);
-      const entry = { from, keep: (a: Attribute) => void (geometry[name] = a) };
-      if (name !== 'position') arrays.push(entry);
-    }
-    return { material, model, of, geometry, sphere: [0, 0, 0, 0], lit, glow, cave, said };
-  });
-  arrays.unshift(...groups.map((parts, i) => ({ from: parts.map((p) => p.geometry.position!), keep: (a: Attribute) => void (meshes[i]!.geometry.position = a) })));
+type Piled = Pick<Part, 'geometry' | 'lit'>;
+/**
+ * Lays the meshes of a chunk into shared buffers: a few to hand over and to upload, not a few for each mesh. The meshes with the
+ * same attributes share theirs, and all the arrays lie in one block of memory, first the positions of what never moves, as the
+ * overhead index reads them.
+ */
+class Joined {
+  private readonly kinds = new Map<string, { moves: boolean; parts: Piled[]; corners: number; slices: Slice[] }>();
 
-  // Whole numbers stay so, unless a part has another kind of them.
-  const kinds = arrays.map(({ from }) => (from.every((a) => a.array.constructor === from[0]!.array.constructor && a.normalized === from[0]!.normalized) ? (from[0]!.array.constructor as new (b: ArrayBuffer, at: number, n: number) => Numbers) : Float32Array));
-  const lengths = arrays.map(({ from }) => from.reduce((n, a) => n + a.array.length, 0));
-  const starts: number[] = [];
-  const size = arrays.reduce((at, { from }, i) => (starts.push(at), at + Math.ceil((lengths[i]! * (kinds[i] === Float32Array ? 4 : from[0]!.array.BYTES_PER_ELEMENT)) / 4) * 4), 0);
-  const buffer = new ArrayBuffer(size);
-  arrays.forEach(({ from, keep }, i) => {
-    const array = new kinds[i]!(buffer, starts[i]!, lengths[i]!);
-    const same = array.constructor === from[0]!.array.constructor && from.every((a) => a.array.constructor === array.constructor);
-    let at = 0;
-    for (const a of from) {
-      if (same) array.set(a.array, at);
-      else for (let k = 0, value = meant(a); k < a.array.length; k++) array[at + k] = value(k);
-      at += a.array.length;
+  /** A mesh of these parts, which have the same attributes. */
+  add(parts: readonly Piled[], moves = false): Slice {
+    const { geometry, lit } = parts[0]!;
+    const kind = [moves, !!lit, ...Object.keys(geometry).sort().map((name) => name + kindOf(parts.map((p) => p.geometry[name]!)))].join();
+    let same = this.kinds.get(kind);
+    if (!same) this.kinds.set(kind, (same = { moves, parts: [], corners: 0, slices: [] }));
+    const count = parts.reduce((n, p) => n + p.geometry.position!.array.length / 3, 0);
+    const slice: Slice = { buffers: -1, start: same.corners, count, sphere: [0, 0, 0, 0], lit: lit && { mask: lit.mask, ...(lit.own ? { own: lit.own } : {}) } };
+    same.parts.push(...parts);
+    same.corners += count;
+    same.slices.push(slice);
+    return slice;
+  }
+
+  done(): { buffers: Buffers[]; positions: Float32Array } {
+    const kinds = [...this.kinds.values()].sort((a, b) => Number(a.moves) - Number(b.moves));
+    const arrays: { from: Attribute[]; corners: number; at: number; keep: (a: Attribute) => void }[] = [];
+    const buffers = kinds.map(({ parts, corners }): Buffers => {
+      const { geometry, lit } = parts[0]!;
+      const made: Buffers = { attributes: {}, normals: null };
+      for (const name of Object.keys(geometry)) arrays.push({ from: parts.map((p) => p.geometry[name]!), corners, at: 0, keep: (a) => void (made.attributes[name] = a) });
+      if (lit) arrays.push({ from: parts.map((p) => floats(p.lit!.normals, 3)), corners, at: 0, keep: (a) => void (made.normals = a.array as Float32Array) });
+      return made;
+    });
+    const positions = new Set(kinds.map(({ parts }) => parts[0]!.geometry.position!));
+    arrays.sort((a, b) => Number(positions.has(b.from[0]!)) - Number(positions.has(a.from[0]!)));
+    let size = 0;
+    for (const a of arrays) {
+      a.at = size;
+      size += Math.ceil((a.corners * a.from[0]!.itemSize * sizeOf(a.from)) / 4) * 4;
     }
-    keep({ array, itemSize: from[0]!.itemSize, normalized: same && from[0]!.normalized });
-  });
-  for (const mesh of meshes) mesh.sphere = sphereOf(mesh.geometry.position!.array);
-  const corners = lengths.slice(0, groups.length).reduce((n, l) => n + l, 0);
-  if (corners % 9) throw new Error(`render: chunk ${chunk} has a mesh that is not made of triangles`);
-  return { meshes, positions: new Float32Array(buffer, 0, corners) };
+    const buffer = new ArrayBuffer(size);
+    for (const { from, corners, at, keep } of arrays) keep(joinedArray(from, buffer, at, corners));
+    kinds.forEach(({ slices }, i) => {
+      const { array } = buffers[i]!.attributes.position!;
+      for (const s of slices) {
+        s.buffers = i;
+        s.sphere = sphereOf(array.subarray(s.start * 3, (s.start + s.count) * 3));
+      }
+    });
+    return { buffers, positions: new Float32Array(buffer, 0, kinds.reduce((n, k) => n + (k.moves ? 0 : k.corners * 3), 0)) };
+  }
+}
+
+/** Whether the arrays joined keep their type: whole numbers stay so, unless a part has another kind of them. */
+const alike = (from: readonly Attribute[]) => from.every((a) => a.array.constructor === from[0]!.array.constructor && a.normalized === from[0]!.normalized);
+const kindOf = (from: readonly Attribute[]) => (alike(from) ? `${from[0]!.itemSize}${from[0]!.array.constructor.name}${from[0]!.normalized}` : `${from[0]!.itemSize}Float32Arrayfalse`);
+const sizeOf = (from: readonly Attribute[]) => (alike(from) ? from[0]!.array.BYTES_PER_ELEMENT : 4);
+
+function joinedArray(from: readonly Attribute[], buffer: ArrayBuffer, start: number, corners: number): Attribute {
+  const { itemSize, array: first, normalized } = from[0]!;
+  const same = alike(from);
+  const array = new (same ? (first.constructor as new (b: ArrayBuffer, at: number, n: number) => Numbers) : Float32Array)(buffer, start, corners * itemSize);
+  let at = 0;
+  for (const a of from) {
+    if (same) array.set(a.array, at);
+    else for (let k = 0, value = meant(a); k < a.array.length; k++) array[at + k] = value(k);
+    at += a.array.length;
+  }
+  return { array, itemSize, normalized: same && normalized };
 }
 
 /** Where a chunk's land is in its cell. A few chunks are smaller than it (Mt. Coronet's slopes). Plain black land is a cave's dark, not ground (Turnback Cave's rooms). */

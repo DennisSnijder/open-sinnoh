@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import type { Id } from '@opensinnoh/core';
+import { loadOnce, type Id } from '@opensinnoh/core';
 import type { Area, AssetRef, Camera as CameraRecord, Chunk as ChunkRecord, DoorView, GameState, Matrix, Prop, Registries, TextureAnimation } from '@opensinnoh/contracts';
 import { CHUNK_SIZE, TILE, type FieldView, type Vec3 } from '@opensinnoh/world';
 import { disposeGeometries, objectsOf, type AssetCache } from './assets.ts';
-import type { BakeJob, MovingMesh } from './bake/bake.ts';
+import type { BakedMaterial, BakeJob, Buffers, MovingMesh } from './bake/bake.ts';
 import type { MaterialRecord } from './bake/gltf.ts';
 import type { AnimationTarget } from './bake/material-key.ts';
 import { cameraOffset, DEG } from './camera.ts';
@@ -14,7 +14,7 @@ import { enhancedVisuals } from './enhanced/config.ts';
 import { glowKind } from './enhanced/light-sources.ts';
 import { capFlash } from './flash.ts';
 import type { LightTemplate } from './lighting.ts';
-import { meshesOf, relight, singleMaterial, type MaterialSource } from './lit.ts';
+import { meshesOf, relight, singleMaterial, type Lit, type MaterialSource } from './lit.ts';
 import { said, type Materials, patternAt, withTranslucentParts } from './materials.ts';
 import { need } from './records.ts';
 import type { Side } from './skirts.ts';
@@ -58,12 +58,16 @@ const animationTarget = (a: TextureAnimation): AnimationTarget => ({
   ...(a.kind === 'frames' ? { texture: a.texture, frames: a.frames.map((f) => ({ texture: f.texture })) } : { material: a.material }),
 });
 
-/** A geometry the map's worker made; three.js need not measure it. */
-function geometryOf({ geometry, sphere: [x, y, z, radius] }: Pick<MovingMesh, 'geometry' | 'sphere'>): THREE.BufferGeometry {
-  const out = new THREE.BufferGeometry();
-  for (const [name, { array, itemSize, normalized }] of Object.entries(geometry)) out.setAttribute(name, new THREE.BufferAttribute(array, itemSize, normalized));
-  out.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), radius);
-  return out;
+/** Makes the geometry of a chunk's meshes, which share its buffers, and says how they are lit; three.js need not measure them. */
+function geometriesOf(buffers: readonly Buffers[]): (mesh: MovingMesh) => { geometry: THREE.BufferGeometry; lit: Lit | null } {
+  const shared = buffers.map(({ attributes }) => Object.entries(attributes).map(([name, { array, itemSize, normalized }]) => [name, new THREE.BufferAttribute(array, itemSize, normalized)] as const));
+  return ({ buffers: at, start, count, sphere: [x, y, z, radius], lit }) => {
+    const geometry = new THREE.BufferGeometry();
+    for (const [name, attribute] of shared[at]!) geometry.setAttribute(name, attribute);
+    geometry.setDrawRange(start, count);
+    geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), radius);
+    return { geometry, lit: lit && { ...lit, normals: buffers[at]!.normals!.subarray(start * 3, (start + count) * 3) } };
+  };
 }
 
 /** A door clip: poses the door at a frame (0..ticks-1, fractional between ticks). */
@@ -163,6 +167,9 @@ export class Chunks {
   /** Builds under way (MAX_BUILDS). */
   private builds = 0;
 
+  /** The materials the map's worker names by number, and what they are drawn with. */
+  private readonly materials = new Map<number, BakedMaterial>();
+  private readonly converted = new Map<number, Promise<THREE.Material>>();
   /** The texture animations of every model, as the map's worker takes them. */
   private everywhere: AnimationTarget[] | null = null;
 
@@ -272,17 +279,16 @@ export class Chunks {
       return { root, animations, meshes: meshesOf(root).map((mesh) => ({ mesh, src: singleMaterial(mesh, id) })) };
     };
     /** A prop drawn as its own object (doors, looping props): joints can move. */
-    const animatedProp = async (prop: Prop, set: AssetRef | undefined, placement: THREE.Matrix4, baked: readonly MovingMesh[]) => {
+    const animatedProp = async (prop: Prop, set: AssetRef | undefined, placement: THREE.Matrix4, made: readonly ReturnType<ReturnType<typeof geometriesOf>>[]) => {
       const { gltf } = need(reg.models, prop.model, 'model');
       const rig = await assets.rig(gltf);
       const { root, meshes, animations } = rig ? { ...objectsOf(rig), animations: rig.animations } : await loaded(prop.model, gltf);
       placement.decompose(root.position, root.quaternion, root.scale);
-      const geometries = baked.map(geometryOf);
-      const converted = await Promise.all(meshes.map(({ src }, i) => materials.convert(src, set, 'color' in geometries[i]!.attributes, modelAnimations.get(prop.model), own?.propTextures)));
+      const converted = await Promise.all(meshes.map(({ src }, i) => materials.convert(src, set, 'color' in made[i]!.geometry.attributes, modelAnimations.get(prop.model), own?.propTextures)));
       for (const [i, { mesh, src }] of meshes.entries()) {
-        mesh.geometry = geometries[i]!;
+        const { geometry, lit } = made[i]!;
+        mesh.geometry = geometry;
         mesh.material = converted[i]!;
-        const { lit } = baked[i]!;
         if (lit) mesh.userData.lit = lit;
         // The window panes of a building with a moving part (Veilstone's store); its lamps are left as drawn, but for a mod's.
         const { texture, lights, glow: own } = said(src);
@@ -374,12 +380,13 @@ export class Chunks {
         }
         const c = animations.find((x) => x.name === a.clip);
         if (!c) throw new Error(`render: door ${prop.id} glTF has no clip ${a.clip}`);
-        const action = mixer.clipAction(c);
-        action.setLoop(THREE.LoopOnce, 1);
-        action.clampWhenFinished = true;
+        // Made as the door first opens: few of a map's do.
+        let made: THREE.AnimationAction | undefined;
         return {
           ticks: a.ticks,
           pose: (frame) => {
+            const action = (made ??= mixer.clipAction(c).setLoop(THREE.LoopOnce, 1));
+            action.clampWhenFinished = true;
             action.play();
             action.time = frame / FRAME_RATE;
             mixer.update(0);
@@ -453,11 +460,13 @@ export class Chunks {
       return part;
     };
     const baked = await baking;
+    const geometryOf = geometriesOf(baked.buffers);
+    for (const { id, made } of baked.materials) this.materials.set(id, made);
     for (const [i, { prop, ball, at }] of moving.entries()) {
       const position = new THREE.Vector3(...at.position);
       const rotation = new THREE.Euler(at.rotation[0] * DEG, at.rotation[1] * DEG, at.rotation[2] * DEG);
       const placement = new THREE.Matrix4().compose(position, new THREE.Quaternion().setFromEuler(rotation), new THREE.Vector3(...at.scale));
-      const object = await animatedProp(prop, area.propTextures, placement, baked.moving[i]!);
+      const object = await animatedProp(prop, area.propTextures, placement, baked.moving[i]!.map(geometryOf));
       if (ball) (await addHealPattern(prop, area.propTextures, object, true)).root.visible = false;
       else if (prop.animations?.open || prop.animations?.['pc-on']) await addDoor(prop, area.propTextures, object, position);
       else if (prop.animations?.['elevator-up']) addElevatorLights(prop, object);
@@ -470,12 +479,15 @@ export class Chunks {
     out.userData.cardFeet = rested.map((foot) => new THREE.Vector3(...foot));
     if (baked.land) out.userData.land = baked.land;
     keepCeilings(out, baked.overhead);
-    const converted = await Promise.all(baked.meshes.map((m) => {
-      const { set, own } = m.of === 'land' ? landSets : propSets;
-      return materials.convert(m.material, set, 'color' in m.geometry, modelAnimations.get(m.model as Id), own);
-    }));
-    for (const [i, { lit, glow, cave, said, ...made }] of baked.meshes.entries()) {
-      const mesh = new THREE.Mesh(geometryOf(made), converted[i]!);
+    const converted = await Promise.all(baked.meshes.map(({ material: id }) => loadOnce(this.converted, id, () => {
+      const { material, model, of, vertexColors } = this.materials.get(id)!;
+      const { set, own } = of === 'land' ? landSets : propSets;
+      return materials.convert(material, set, vertexColors, modelAnimations.get(model as Id), own);
+    })));
+    for (const [i, baking] of baked.meshes.entries()) {
+      const { glow, cave, said } = baking;
+      const { geometry, lit } = geometryOf(baking);
+      const mesh = new THREE.Mesh(geometry, converted[i]!);
       if (glow) Object.assign(mesh.userData, { glow, said });
       if (cave) mesh.userData.cave = cave;
       if (lit) mesh.userData.lit = lit;

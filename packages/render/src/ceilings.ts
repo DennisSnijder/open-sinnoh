@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cornersOf } from './lit.ts';
 import { CELL, indexOverhead, type Overhead } from './bake/overhead.ts';
 
 /** Faces this close above the floor touch it: ramps, or what stands on the floor (see `above`). */
@@ -141,10 +142,12 @@ function placed(group: THREE.Group): Float64Array {
   const out: number[] = [];
   for (const object of group.children) {
     if (!(object as THREE.Mesh).isMesh) continue;
-    const { index, attributes } = (object as THREE.Mesh).geometry;
+    const { geometry } = object as THREE.Mesh;
+    const { index, attributes } = geometry;
+    const [from, to] = cornersOf(geometry);
     const positions = attributes.position!;
     const v = new THREE.Vector3();
-    for (let i = 0; i < (index?.count ?? positions.count); i++) out.push(...v.fromBufferAttribute(positions, index ? index.getX(i) : i).applyMatrix4(object.matrixWorld).toArray());
+    for (let i = from; i < to; i++) out.push(...v.fromBufferAttribute(positions, index ? index.getX(i) : i).applyMatrix4(object.matrixWorld).toArray());
   }
   return Float64Array.from(out);
 }

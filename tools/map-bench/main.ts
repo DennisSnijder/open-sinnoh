@@ -150,9 +150,11 @@ async function digest(f: BenchField): Promise<{ hash: string; meshes: string[] }
   f.scene.traverse((o) => void ((o as THREE.Mesh).isMesh && meshes.push(o as THREE.Mesh)));
   for (const m of meshes) {
     const g = m.geometry;
+    const from = g.drawRange.start;
+    const to = Math.min((g.index ?? g.attributes.position!).count, from + g.drawRange.count);
     const arrays: string[] = [];
     for (const [name, a] of Object.entries(g.attributes).sort(([a], [b]) => (a < b ? -1 : 1))) {
-      const v = Float32Array.from({ length: a.count * a.itemSize }, (_, i) => a.getComponent(Math.floor(i / a.itemSize), i % a.itemSize));
+      const v = Float32Array.from({ length: (to - from) * a.itemSize }, (_, i) => a.getComponent(from + Math.floor(i / a.itemSize), i % a.itemSize));
       arrays.push(`${name}${a.itemSize}:${await hex(new Uint8Array(v.buffer))}`);
     }
     const mat = m.material as THREE.MeshBasicMaterial;
@@ -160,7 +162,7 @@ async function digest(f: BenchField): Promise<{ hash: string; meshes: string[] }
     if (!g.boundingSphere) g.computeBoundingSphere();
     const s = g.boundingSphere!;
     lines.push([
-      m.matrixWorld.elements.map((e) => e.toFixed(3)).join(','), m.renderOrder, mat.name, mat.map?.name, mat.transparent, mat.side, mat.opacity, mat.color.getHexString(), mat.vertexColors, JSON.stringify(mat.userData.fieldOutput), mat.customProgramCacheKey().length,
+      m.matrixWorld.elements.map((e) => e.toFixed(3)).join(','), m.renderOrder, mat.name, mat.map?.name.replace(/^blob:.*/, ''), mat.transparent, mat.side, mat.opacity, mat.color.getHexString(), mat.vertexColors, JSON.stringify(mat.userData.fieldOutput), mat.customProgramCacheKey().length,
       g.index ? 'indexed' : '-', ...arrays, lit ? `lit${lit.mask}:${JSON.stringify(lit.own ?? null)}:${await hex(new Uint8Array(Float32Array.from(lit.normals).buffer))}` : '-', JSON.stringify([m.userData.glow, m.userData.cave, m.userData.said]), [s.center.x, s.center.y, s.center.z, s.radius].map((v) => v.toFixed(2)).join(','),
     ].join('|'));
   }
