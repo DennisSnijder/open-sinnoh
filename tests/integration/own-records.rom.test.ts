@@ -18,7 +18,7 @@ describe.skipIf(!ROM)('our own records over the import (OPENSINNOH_NDS_ROM)', ()
   it('make the same game of an import with none and one with older ones', () => {
     const { texts, newGame } = pack.registries as unknown as { texts: { id: `${string}:${string}`; text: string }[]; newGame: { language: number; objectives?: object }[] };
     const names = Object.keys(ownTexts('platinum', newGame[0]!.language));
-    expect(names).toHaveLength(109);
+    expect(names).toHaveLength(118);
     expect(texts.filter((t) => names.includes(t.id.replace('platinum:', '')))).toEqual([]);
     expect(newGame[0]!.objectives).toBeUndefined();
     const older = names.map((name) => ({ id: `platinum:${name}` as const, text: 'old' }));

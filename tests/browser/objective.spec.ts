@@ -142,10 +142,10 @@ test('on the real game: the objective after the Coal Badge (OPENSINNOH_NDS_ROM)'
   await expect(menu).toBeVisible();
   await setObjective(page, 0, touch);
   const objective = menu.locator('.start-objective');
-  // The table's heading and its Eterna Gym step (packages/game/src/own-objectives.ts), in the game's language.
+  // The table's heading and its step after the Coal Badge (packages/game/src/own-objectives.ts), in the game's language.
   const { registries } = loadGamePacks([romSlice().pack]);
   const words = (name: string) => plainText(registries.texts.get(`platinum:OpenSinnoh_Objective_${name}` as Id)!.text);
-  await expect(objective).toHaveText(words('Title') + words('EternaGym'));
+  await expect(objective).toHaveText(words('Title') + words('OreburghOutside'));
   await settle(page);
   await placed(page);
   await page.screenshot({ path: `${SHOTS}/${info.project.name}-rom-start-menu.png` });
