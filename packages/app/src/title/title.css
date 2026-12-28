@@ -75,6 +75,13 @@
 .tm-error { margin: 0; min-height: 1.2em; color: #b42318; font-weight: 600; }
 .tm-error:empty { display: none; }
 
+/* Rowan shows a place of the game (look-questions.ts): the field's canvas is under everything, and only his boxes are over it. */
+.title > #main-canvas { position: absolute; display: block; }
+.title[data-place] { background: #000; }
+.title[data-place] > .title-3d, .title[data-place] > .title-vignette { display: none; }
+.title[data-place] > .title-menu { background: none; }
+.title[data-place] > .title-menu > :not(.tm-flow) { visibility: hidden; }
+
 /* Options: the game's OPTIONS screen over the menu, the whole view (ui/ui.css lays out its frame). */
 .title-menu > .tm-options-flow { inset: 0; }
 

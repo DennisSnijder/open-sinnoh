@@ -46,12 +46,11 @@ import { crash } from './telemetry/crash.ts';
 import { IMPORT_SECONDS_KEY } from './telemetry/perf.ts';
 import { durationBucket, initAnalytics, track } from './telemetry/analytics.ts';
 import { buildRomScreen, clearRomError, clearRomNotice, focusLost, johtoOpen, mountWizard, openRomDialog, setBackToGame, setConverting, setImportDone, setImportProgress, setJohto, setStart, showGameChoice, showNotKept, showPadNote, showRomError, showRomNote, showRomNotice, showRomStep, type JohtoState, type RomError, type RomPlace } from './rom-screen.ts';
-import { answered, FirstRun, pendingQuestions } from './first-run.ts';
+import { answered, FirstRun, reportsOpen } from './first-run.ts';
 import { johtoAdded, johtoOn, keepJohto, turnOnJohto } from './johto.ts';
 import { expectMods, modsLine, startWithoutMods } from './mods-on.ts';
 import { holdGame, showOtherTab } from './one-tab.ts';
 import { startPadNav } from './pad-nav.ts';
-import type { SetupQuestion } from './title/setup-questions.ts';
 import { splashDone, splashPhase } from './splash.ts';
 import { installTouchGuards } from './touch.ts';
 import { updateNeedsChanged, watchForUpdate } from './update-toast.ts';
@@ -134,7 +133,6 @@ function romScreen(): void {
     onStart() {
       // What the player saw is answered: the title asks only the rest (title/setup.ts).
       answered('addon');
-      session.wizard?.finish();
       goHome();
     },
     onJohto() {
@@ -524,8 +522,8 @@ async function addGame(file: File | KeptRom): Promise<void> {
   session.waiting.game = file;
   setImportProgress(session.running ? S.rom.waitingForHeartGold : S.rom.steps.check, 0);
   show('importing');
-  if (!session.wizard && setupQuestions.length) {
-    session.wizard = new FirstRun(setupQuestions, updateStart);
+  if (!session.wizard && askReports) {
+    session.wizard = new FirstRun(updateStart);
     mountWizard(session.wizard.root);
   }
   updateStart();
@@ -621,8 +619,8 @@ async function importHeartGold(file: File): Promise<void> {
   }
 }
 
-/** The setup's questions still open on this device, set at boot (none: the session asks nothing). */
-let setupQuestions: readonly SetupQuestion[] = [];
+/** The session asks about error reports: still open on this device, set at boot. */
+let askReports = false;
 
 /** The whole page takes a drop (and must not navigate away to the file); `depth` counts nested dragenters. */
 function takeDrops(): void {
@@ -729,7 +727,7 @@ async function start(): Promise<void> {
     const { ok, stopped, shown } = await upgradeImports(kept);
     // Everything is as it was: nothing is removed, and the next start tries again.
     if (stopped !== undefined) {
-      setupQuestions = pendingQuestions();
+      askReports = reportsOpen();
       show('picker');
       return showRomError({ heading: S.rom.upgradeStopped, message: stopped }, button(S.storage.tryAgain, { icon: 'reset', onClick: () => location.reload() }));
     }
@@ -806,8 +804,8 @@ async function start(): Promise<void> {
     return removeStale(db, stale);
   }
   if (!current || params.has('reimport')) {
-    // The first-run setup asks what this device has not answered (a returning player's re-import: usually nothing).
-    setupQuestions = pendingQuestions();
+    // Asked once per device (a returning player's re-import: usually nothing).
+    askReports = reportsOpen();
     const interrupted = wasInterrupted();
     const saved = await saveKept();
     returning = !!current || saved;
@@ -875,7 +873,7 @@ async function startFailed(e: Error): Promise<void> {
   if (e instanceof ImportIncompleteError) {
     // Not a bug in the game: the stored import is damaged (a file went missing while the game was loading). Import again.
     captureError(e, 'start', { fatal: true });
-    setupQuestions = pendingQuestions();
+    askReports = reportsOpen();
     returning = true;
     const kept = await findKeptRom();
     if (!kept) {

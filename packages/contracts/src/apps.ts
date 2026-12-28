@@ -1826,10 +1826,16 @@ export interface RowanIntroView {
   message: AppMessage | null;
   /** A text block (ADVENTURE INFO, in the system font): its top in DS px, its opacity, and whether it waits for A or B (tap `next`). */
   block: { text: string; y: number; alpha: number; waiting: boolean } | null;
-  /** A choice window with its frame, in DS px. */
-  menu: { entries: string[]; cursor: number; rect: { x: number; y: number; w: number; h: number } } | null;
+  /** A choice window with its frame, in DS px. `about` (0.120.0): the box's words about it, whole while they still print, for screen readers. */
+  menu: { entries: string[]; cursor: number; rect: { x: number; y: number; w: number; h: number }; about?: string } | null;
   /** The gender choice is up, with the picked one: taps `boy` and `girl` pick, a tap on the picked one confirms. */
   gender: 'male' | 'female' | null;
+  /**
+   * 0.120.0. What Rowan shows while he asks how the game should look (packages/menus `IntroLook`), in place of his
+   * picture: `place`, a place of the game that the host draws under this screen; `party`, the party page in one of the
+   * menu styles, over that place as in the game. It fills the view, clear of the message box and the choice window.
+   */
+  stage?: { kind: 'place' } | { kind: 'party'; party: PartyView; modern: boolean };
 }
 
 /**

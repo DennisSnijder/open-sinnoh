@@ -12,9 +12,10 @@
  * Not the DS's, on one web screen: CONTROL INFO (the DS's buttons and its Touch Screen) is not offered; the Poké
  * Ball takes A as well as a touch (the keyboard has no touch screen); the screen shows the touch screen from the
  * Poké Ball's fade until the flash, where the DS shows both; the TV programme after the intro (RowanIntroTv) is not
- * played. The naming keyboard is the in-game one; OK with nothing entered keeps the default name.
+ * played. The naming keyboard is the in-game one; OK with nothing entered keeps the default name. OpenSinnoh's own
+ * questions (`IntroLook`: how the game should look) come in the middle of Rowan's first message, once he has said his name.
  */
-import { baseSequence, type AppMessage, type AudioHost, type InputFrame, type Registries, type RowanIntroView, type StubLog } from '@opensinnoh/contracts';
+import { baseSequence, type AppMessage, type AudioHost, type InputFrame, type PartyView, type Registries, type RowanIntroView, type StubLog } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { plainMarkup, TextPrinter, toPrintOps } from '@opensinnoh/text';
 import { namingScreen } from './naming.ts';
@@ -48,12 +49,48 @@ const YES_NO = framedRect(2, 3, 6, 4);
 const INFO = (n: number) => framedRect(1, 3, 16, n * 2);
 const RIVAL_NAMES = framedRect(2, 3, 14, 10);
 
+/** A question's window of `n` entries, on the message box (y 144) at its right, as the field's. */
+const LOOK = (n: number) => framedRect(22, 17 - n * 2, 9, n * 2);
+/** How long Rowan waits for the pictures of his questions (frames), then he asks without them. */
+const LOOK_WAIT = 180;
+/** A press this soon (frames) after a question's window opens was meant for the words before it: it takes nothing. */
+const LOOK_GUARD = 10;
+
+/** One of OpenSinnoh's questions in Rowan's words, all markup. Its answers show themselves as the cursor moves over them. */
+export interface IntroQuestion {
+  /** What is on screen: Rowan himself, a place of the game, or the party page over that place. */
+  stage: 'rowan' | 'place' | 'party';
+  ask: string;
+  /** `line`: what the box says once the cursor has moved to it. */
+  entries: { label: string; line: string }[];
+  /** The entry the cursor starts on: how it is now. */
+  start: number;
+  /** The cursor is on entry `i`: show it (nothing is kept yet). */
+  show(i: number): void;
+  /** The player chose it. */
+  pick(i: number): void;
+}
+
+export interface IntroLook {
+  questions: IntroQuestion[];
+  /** Rowan's last word on them. */
+  closing: string;
+  /** The place and the page can be drawn now: until then Rowan stays on the screen. `never`: they could not be made. */
+  ready(): boolean | 'never';
+  /** They took too long, or could not be made: the questions are asked without them. */
+  without(): void;
+  /** The place comes on or goes off the screen, which is black. */
+  place(on: boolean): void;
+  /** The party page's view and style now. */
+  party(): { view: PartyView; modern: boolean };
+}
+
 export interface RowanIntroOptions {
   registries: Registries;
   log: StubLog;
   sound?: AudioHost;
   /** Render calls per character (TEXT_FRAME_DELAY of the device's text speed). */
-  textDelay: number;
+  textDelay(): number;
   /** The names an empty entry gives in a pack without the ROM's (`GENERIC_NAMES`). */
   defaults: { player: string; rival: string };
   /** [0, 1): picks the name an empty entry gives. */
@@ -65,6 +102,8 @@ export interface RowanIntroOptions {
    * the boy and the girl, with SEQ_OPENING, then the names, and after the rival's name the screens fade out.
    */
   skip?: boolean;
+  /** Asked on a device that has not said how the game should look, not with `skip`. */
+  look?: IntroLook;
 }
 
 interface Layer {
@@ -115,7 +154,7 @@ class Transition {
   }
 }
 
-type Choice = { entries: string[]; values: number[]; rect: { x: number; y: number; w: number; h: number }; allowCancel: boolean; cursor: number };
+type Choice = { entries: string[]; values: number[]; rect: { x: number; y: number; w: number; h: number }; allowCancel: boolean; cursor: number; about?: string };
 
 export function rowanIntroScreen(o: RowanIntroOptions, done: (result: { names: { player: string; rival: string }; gender: 'male' | 'female' }) => Step): Screen {
   const text = new MenuText(o.registries, INTRO_TEXT);
@@ -169,6 +208,22 @@ export function rowanIntroScreen(o: RowanIntroOptions, done: (result: { names: {
   let animDelay = 0;
   const jump = { state: 'init', carry: 0, coeff: 0, t: 0, blend: 0, touchY: 0 };
   let exiting: ScreenFade | null = null;
+  const look = o.look?.questions.length ? o.look : null;
+  let question = 0;
+  let stage: IntroQuestion['stage'] = 'rowan';
+  let waited = 0;
+  let pictures = true;
+  const stageNow = (q: IntroQuestion | undefined) => (pictures ? (q?.stage ?? 'rowan') : 'rowan');
+  /** Frames a question's window has been open. */
+  let asked = 0;
+  /**
+   * Rowan's first message up to where he has said who he is (its second page's end), and the rest of it: the questions
+   * stand between. Every language of the ROM has the same pages.
+   */
+  const [introduces, goesOn] = ((): [string, string] => {
+    const pages = markup('MyNameRowan').split(/(?<=\{clear\})/);
+    return [pages.slice(0, 2).join(''), pages.slice(2).join('')];
+  })();
 
   /** StartScreenFade runs its first step at once (TryScreenFadeFunc): the start brightness shows this frame. */
   const startFade = (toBlack: boolean, steps = 6, perStep = 1) => {
@@ -181,10 +236,14 @@ export function rowanIntroScreen(o: RowanIntroOptions, done: (result: { names: {
   };
 
   /** RowanIntro_DisplayMessage(textID, endEarly = TRUE): true the frame after the printer finishes. */
-  const message = (name: string): boolean => {
+  const message = (name: string): boolean => say(markup(name));
+  const print = (words: string, speed = o.textDelay()) => {
+    const slots = [player, rival].map(plainMarkup);
+    printer = new TextPrinter(toPrintOps(words, slots), { speed, canSpeedUp: true });
+  };
+  const say = (words: string, speed?: number): boolean => {
     if (messageState === 'init') {
-      const slots = [player, rival].map(plainMarkup);
-      printer = new TextPrinter(toPrintOps(markup(name), slots), { speed: o.textDelay, canSpeedUp: true });
+      print(words, speed);
       messageShown = true;
       messageState = 'print';
       return false;
@@ -236,6 +295,33 @@ export function rowanIntroScreen(o: RowanIntroOptions, done: (result: { names: {
     }
     delay = 0;
     return true;
+  };
+
+  /** The cursor is on entry `i` of a question: the picture shows it, and the box says what it is. */
+  const showEntry = (q: IntroQuestion, i: number) => {
+    choice!.cursor = i;
+    choice!.about = plainText(q.entries[i]!.line);
+    se(SE_CONFIRM);
+    q.show(i);
+    print(q.entries[i]!.line, pace(q));
+  };
+  /** The words about a picture shall not come long after the picture; Rowan's own speed is heard at that speed. */
+  const pace = (q: IntroQuestion) => (q.stage === 'rowan' ? o.textDelay() : 1);
+  /** A question's input: up and down show the entries, A takes the one shown. A tap shows one too, and takes the one already shown. */
+  const answer = (q: IntroQuestion, f: InputFrame): boolean => {
+    const c = choice!;
+    asked++;
+    const tap = f.tap?.startsWith('menu:') ? Number(f.tap.slice(5)) : null;
+    if ((f.pressed.includes('a') && asked > LOOK_GUARD) || tap === c.cursor) {
+      q.pick(c.cursor);
+      choice = null;
+      se(SE_CONFIRM);
+      return true;
+    }
+    if (tap !== null && c.entries[tap] !== undefined) showEntry(q, tap);
+    else if (f.pressed.includes('up') && c.cursor > 0) showEntry(q, c.cursor - 1);
+    else if (f.pressed.includes('down') && c.cursor < c.entries.length - 1) showEntry(q, c.cursor + 1);
+    return false;
   };
 
   const openChoice = (entries: string[], rect: Choice['rect'], allowCancel: boolean, values = entries.map((_, i) => i + 1)) => {
@@ -422,6 +508,8 @@ export function rowanIntroScreen(o: RowanIntroOptions, done: (result: { names: {
       // SE_CONFIRM for each press that ends a {clear}/{scroll} wait (decomp TextPrinter_Continue).
       for (let i = 0; i < 2; i++) if (printer.subStep(ab)) se(SE_CONFIRM);
     }
+    // An entry's line is printed at its own speed: A takes the entry.
+    if (state === 'look-choice') for (let i = 0; i < 2; i++) printer!.subStep({ pressed: false, held: false });
     if (exiting) {
       exiting.step();
       mainBright = exiting.value;
@@ -457,7 +545,63 @@ export function rowanIntroScreen(o: RowanIntroOptions, done: (result: { names: {
         if (fadeDone()) state = 'my-name';
         break;
       case 'my-name':
-        if (message('MyNameRowan')) state = 'info-right';
+        if (!look) {
+          if (message('MyNameRowan')) state = 'info-right';
+        } else if (say(introduces)) state = 'look-next';
+        break;
+      case 'look-next': {
+        const q = look!.questions[question];
+        const next = stageNow(q);
+        const ready = next === 'rowan' || stage !== 'rowan' || look!.ready();
+        if (next === stage) state = q ? 'look-ask' : 'look-close';
+        else if (ready === true) {
+          startFade(true);
+          state = 'look-black';
+        } else if (ready === 'never' || ++waited > LOOK_WAIT) {
+          pictures = false;
+          look!.without();
+        }
+        break;
+      }
+      case 'look-black': {
+        if (!fadeDone()) break;
+        const q = look!.questions[question];
+        const next = stageNow(q);
+        if (next !== stage) {
+          clearMessage();
+          if ((next === 'rowan') !== (stage === 'rowan')) look!.place(next !== 'rowan');
+          stage = next;
+          bg1.on = stage === 'rowan';
+          q?.show(q.start);
+        }
+        startFade(false);
+        state = 'look-in';
+        break;
+      }
+      case 'look-in':
+        if (fadeDone()) state = look!.questions[question] ? 'look-ask' : 'look-close';
+        break;
+      case 'look-ask': {
+        const q = look!.questions[question]!;
+        if (!say(q.ask, pace(q))) break;
+        openChoice(q.entries.map((e) => plainText(e.label)), LOOK(q.entries.length), true);
+        choice!.cursor = q.start;
+        choice!.about = plainText(q.ask);
+        asked = 0;
+        state = 'look-choice';
+        break;
+      }
+      case 'look-choice':
+        if (answer(look!.questions[question]!, f)) {
+          question++;
+          state = 'look-next';
+        }
+        break;
+      case 'look-close':
+        if (say(look!.closing)) state = 'my-name-on';
+        break;
+      case 'my-name-on':
+        if (say(goesOn)) state = 'info-right';
         break;
       case 'info-right':
         if (moveLayer(bg1, 'right')) {
@@ -826,6 +970,10 @@ export function rowanIntroScreen(o: RowanIntroOptions, done: (result: { names: {
     return undefined;
   };
 
+  const partyStage = () => {
+    const { view, modern } = look!.party();
+    return { kind: 'party' as const, party: view, modern };
+  };
   const view = (): RowanIntroView => {
     const layers: RowanIntroView['layers'] = [];
     for (const l of [bg1, bg2]) if (l.on && l.cell && screen === 'main') layers.push({ cell: l.cell, x: 0 - l.sx, y: 0 - l.sy, alpha: l.alpha });
@@ -841,8 +989,9 @@ export function rowanIntroScreen(o: RowanIntroOptions, done: (result: { names: {
       flash: flashValue,
       message: msg,
       block: block ? { ...block, alpha: bg0.alpha, waiting: blockState === 'wait' } : null,
-      menu: choice ? { entries: choice.entries, cursor: choice.cursor, rect: choice.rect } : null,
+      menu: choice ? { entries: choice.entries, cursor: choice.cursor, rect: choice.rect, ...(choice.about ? { about: choice.about } : {}) } : null,
       gender: state === 'gender' ? gender : null,
+      ...(stage === 'place' ? { stage: { kind: 'place' } } : stage === 'party' ? { stage: partyStage() } : {}),
     };
   };
 

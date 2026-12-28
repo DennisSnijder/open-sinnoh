@@ -26,7 +26,7 @@ describe.skipIf(!romPath)("Rowan's intro (OPENSINNOH_NDS_ROM)", () => {
     const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, seed: 1, log, now: () => '2026-01-01T00:00:00.000Z' });
     const sent: AudioCommand[] = [];
     game.audioOutput = { send: (c) => void sent.push(c) };
-    const app = createRowanIntro({ registries: game.registries, log, sound: game.sound, textDelay: 1, defaults: { player: 'A', rival: 'B' }, random: () => 0 });
+    const app = createRowanIntro({ registries: game.registries, log, sound: game.sound, textDelay: () => 1, defaults: { player: 'A', rival: 'B' }, random: () => 0 });
     const seen: string[] = [];
     let result: AppResult | null = null;
     const step = (pressed: Button[] = [], tap?: string) => {

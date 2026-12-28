@@ -424,13 +424,43 @@ export const EN = {
     setupHeading: { tab: 'Welcome to OpenSinnoh', lead: 'A few quick choices for this device. You can change them anytime in Options.' },
     newGameHeading: { tab: 'New game', lead: 'A choice for this new game.' },
     question: (step: number, steps: number) => `Question ${step} of ${steps}`,
-    /** The ROM page's setup: the choices that have a usual answer, together. */
-    yourWay: 'Set it up your way',
-    changeLater: 'You can change these anytime in Options.',
-    speedSample: 'Messages appear at this speed.',
+    /** The ROM page once its question is answered. */
+    allSet: 'That is all for now',
+    rowanAsks: 'Professor Rowan asks how the game should look when you start a new game. Everything can be changed in Options.',
   },
 
   /** The setup's questions (title/setup-questions.ts): an answer's index is the stored choice. */
+  /**
+   * What Professor Rowan asks in the middle of his introduction (title/look-questions.ts), in his voice and the game's
+   * font: message markup, at most two lines of the box; the entries fit nine tiles.
+   */
+  rowan: {
+    speed: {
+      ask: 'I do tend to talk at length.\nShould I speak slowly or quickly?',
+      entries: [
+        { label: 'SLOW', line: 'There is no hurry. Let us take\nall the time in the world.' },
+        { label: 'MID', line: 'An even pace, then.\nThat suits me well.' },
+        { label: 'FAST', line: 'Quickly, then! There is so much\nto see out there!' },
+      ],
+    },
+    look: {
+      ask: 'This is the Sinnoh region.\nHow would you like to see it?',
+      entries: [
+        { label: 'DS', line: 'Just as it has always looked.\nNothing is added.' },
+        { label: 'SUBTLE', line: 'Long shadows by day, and windows\nthat light the street at night.' },
+        { label: 'CINEMATIC', line: 'Sunbeams and passing clouds, too.\nIt takes the most power of all.' },
+      ],
+    },
+    menus: {
+      ask: 'Pokémon will travel with you.\nHow should their page look?',
+      entries: [
+        { label: 'ORIGINAL', line: 'The page as it has always been.' },
+        { label: 'MODERN', line: 'More at a glance, and larger\nto the touch.' },
+      ],
+    },
+    closing: 'Very good! Should you ever change\nyour mind, look under OPTIONS.{clear}',
+  },
+
   ask: {
     reports: {
       title: 'Send error reports?',

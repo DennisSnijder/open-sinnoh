@@ -48,6 +48,7 @@ uniform int uK;
 uniform float uTime;
 uniform float uWet;
 uniform vec3 uSky;
+uniform float uClouds;
 #ifdef CAVE
 uniform float uCave;
 #endif
@@ -59,6 +60,7 @@ vec3 worldAt(vec2 pixel, float d) {
 }
 /** 0 no water, 1 sea, 2 river, 3 still water, 4 a see-through pond's bed (water.ts). */
 int waterAt(ivec2 pixel) { return int(texelFetch(tField, pixel, 0).g / ${WATER_STEP.toFixed(3)} + 0.5); }
+bool actorAt(ivec2 pixel) { return abs(texelFetch(tField, pixel, 0).b - ${ACTOR_MARK.toFixed(2)}) < 0.05; }
 `;
 
 const VERTEX = /* glsl */ `
@@ -95,7 +97,6 @@ uniform mat4 uViewProjection;
 #endif
 uniform float uAO;
 uniform float uProjScale;
-uniform float uClouds;
 uniform float uCanopy;
 uniform vec3 uCanopyShade;
 uniform vec3 uCanopySun;
@@ -185,8 +186,11 @@ float poolAt(vec2 art, vec3 color) {
 }
 
 #ifdef MIRROR
-/** What the mirrored view ray from p meets on the picture (alpha: how sure), in steps that grow. */
-vec4 mirrored(vec3 p, vec3 n, vec3 v) {
+/**
+ * What the mirrored view ray from p meets on the picture (alpha: how sure), in steps that grow. A character is a card that
+ * leans to the camera, so the ray meets it nearly edge-on: without \`people\` it goes past them.
+ */
+vec4 mirrored(vec3 p, vec3 n, vec3 v, bool people) {
   vec3 r = reflect(v, n);
   vec2 size = vec2(textureSize(tDepth, 0));
   float last = 0.0;
@@ -200,7 +204,7 @@ vec4 mirrored(vec3 p, vec3 n, vec3 v) {
       vec3 w = worldAt(uv * size, d);
       float behind = dot(p + r * s - w, v);
       // Solid where the ray passes behind it, but not far behind: a thin thing hides little.
-      if (behind > 0.0 && behind < 22.0 + s * 0.25 && w.y > p.y + 1.0) {
+      if (behind > 0.0 && behind < 22.0 + s * 0.25 && w.y > p.y + 1.0 && (people || !actorAt(ivec2(uv * size)))) {
         float a = last, b = s, rest = behind;
         for (int k = 0; k < 4; k++) {
           float m = 0.5 * (a + b);
@@ -270,7 +274,7 @@ void main() {
 
 #ifdef CAVE
   if (uCave > 0.0) {
-    bool actor = abs(texelFetch(tField, pixel, 0).b - ${ACTOR_MARK.toFixed(2)}) < 0.05;
+    bool actor = actorAt(pixel);
     float lit = torch(vec3(art.x, floor(p.y) + 0.5, art.y), n, actor);
     vec3 cave = mix(vec3(${CAVE.dark.join(', ')}), vec3(${CAVE.lit.join(', ')}), lit);
     // The DS draws people darker than the rock in some caves: by this light they show their own colours.
@@ -317,7 +321,8 @@ void main() {
     vec3 normal = normalize(vec3(
       (sin(art.y * 0.55 + uTime * swell.z) + sin(art.y * 0.23 - uTime * swell.z * 0.65 + art.x * 0.09)) * swell.x,
       1.0, sin(art.y * 0.8 + uTime * swell.z * 1.35) * swell.y));
-    vec4 m = mirrored(p, normal, v);
+    // By a river, a pond or a lake the DS draws people's mirrored picture itself.
+    vec4 m = mirrored(p, normal, v, water < 2);
     // Low views mirror more (Fresnel). A pond is a clear mirror, the open sea hardly one, a puddle keeps its ground.
     float graze = 1.0 - abs(v.y);
     float clear = water == 1 ? 0.62 : water == 2 ? 0.75 : water > 0 ? 0.95 : 0.6;
@@ -395,6 +400,12 @@ void main() {
     if (water > 0) {
       vec3 v = uPersp ? normalize(p - uEye) : uForward;
       color = mix(color, uSky, uWater * clear * (water >= 3 ? 0.16 : 0.09) * (0.3 + 0.7 * (1.0 - abs(v.y))));
+      if (uClouds > 0.0 && water >= 2) {
+        // Clouds in the sky it mirrors: smaller and farther than their shadows, and against their way.
+        vec2 w = (art + 0.5) / vec2(900.0, 560.0) - vec2(uTime * 0.0042, uTime * 0.0016);
+        float cloud = smoothstep(0.58, 0.68, texture(tNoise, w).r * 0.6 + texture(tNoise, w * 2.3 + 0.61).r * 0.25 + texture(tNoise, w * 2.3).g * 0.15);
+        color = mix(color, mix(uSky, vec3(1.0), 0.6), 0.28 * cloud * uClouds * clear);
+      }
 #ifdef MIRROR
       vec4 m = texelFetch(tMirror, lo, 0);
       // A few rows alone (two DS pixels) are a tree the ray passed close by, not a mirror picture.
@@ -402,7 +413,9 @@ void main() {
       color = mix(color, m.rgb, m.a * clear);
 #endif
       // Sun or moon on the ripples: single texels, in sheets that drift; a river's run with it, a pond has few.
-      float own = texelFetch(tNoise, ivec2(art + (water == 2 ? vec2(0.0, floor(uTwinkle * 6.0)) : vec2(0.0))) & 255, 0).a;
+      ivec2 cell = ivec2(art + (water == 2 ? vec2(0.0, floor(uTwinkle * 6.0)) : vec2(0.0)));
+      // Of two texels: one alone has 256 values, of which a pond's share lights one or two, so all its glints blinked as one.
+      float own = texelFetch(tNoise, cell & 255, 0).a + texelFetch(tNoise, (cell + ivec2(91, 37)) & 255, 0).a / 256.0;
       vec4 n = texture(tNoise, mat2(${GLINT_TURN}) * art / ${GLINT_SHEET.across.toFixed(1)} + vec2(uTime * 0.0035, -uTime * 0.005));
       float sheet = smoothstep(${GLINT_SHEET.edge[0].toFixed(2)}, ${GLINT_SHEET.edge[1].toFixed(2)}, mix(n.r, n.g, ${GLINT_SHEET.fine.toFixed(2)}));
       float seed = fract(own * 61.7 + floor(uTwinkle * 2.5 + own * 9.0) * 0.37);
@@ -482,6 +495,7 @@ export class SceneLightPass extends Pass {
     uTime: { value: 0 },
     uWet: { value: 0 },
     uSky: { value: new THREE.Vector3() },
+    uClouds: { value: 0 },
     uCave: { value: 0 },
     tDiffuse: { value: null as THREE.Texture | null },
   };
@@ -489,7 +503,6 @@ export class SceneLightPass extends Pass {
     uViewProjection: { value: new THREE.Matrix4() },
     uAO: { value: 0 },
     uProjScale: { value: 1 },
-    uClouds: { value: 0 },
     uCanopy: { value: 0 },
     uCanopyShade: { value: new THREE.Vector3() },
     uCanopySun: { value: new THREE.Vector3() },
@@ -541,6 +554,11 @@ export class SceneLightPass extends Pass {
     this.resize();
   }
 
+  /** What it draws with as it is configured. */
+  get materials(): THREE.Material[] {
+    return [this.lightMaterial, this.applyMaterial, ...(this.options.caves ? [this.horizonMaterial] : [])];
+  }
+
   /** `dsPixel`: buffer pixels per DS pixel. */
   setPixels(width: number, height: number, dsPixel: number): void {
     this.size = { width, height, dsPixel };
@@ -569,10 +587,10 @@ export class SceneLightPass extends Pass {
     s.uTime.value = f.time;
     s.uWet.value = f.wet;
     s.uSky.value.set(...f.sky);
+    s.uClouds.value = f.clouds;
     const l = this.light;
     l.uAO.value = f.ao;
     l.uProjScale.value = camera.projectionMatrix.elements[5]! * (this.size.height / 2);
-    l.uClouds.value = f.clouds;
     l.uCanopy.value = f.canopy.amount;
     l.uCanopyShade.value.set(...f.canopy.shade);
     l.uCanopySun.value.set(...f.canopy.sun);

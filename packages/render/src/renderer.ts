@@ -189,6 +189,8 @@ class Field implements FieldRenderer {
    * and the config it draws with. Null: the DS look, untouched.
    */
   private enhanced: EnhancedPipeline | null = null;
+  /** The pipeline while the DS look is drawn, kept for the next style (`everyLook`). */
+  private parked: EnhancedPipeline | null = null;
   /** The last frame's view (`render`). */
   private lastView: FieldView | null = null;
   private enhancedConfig: EnhancedConfig | null = null;
@@ -230,6 +232,8 @@ class Field implements FieldRenderer {
     readonly state: GameState,
     readonly assets: AssetCache,
     private readonly log: StubLog,
+    /** The visual styles are changed back and forth here (`MountFieldRenderer`). */
+    readonly everyLook: boolean,
   ) {
     this.renderer = rendererFor(canvas);
     // DS colour maths happens on display values: textures, vertex colours and lighting are not gamma-decoded.
@@ -452,12 +456,17 @@ class Field implements FieldRenderer {
     }
     this.reach = this.baseReach;
     // The night's lights read the chunks' light sources, found only while a config is on: build the chunks again.
-    if ((lightsLamps(config) && !lightsLamps(before)) || (config?.caves && !before?.caves)) this.chunks.clear();
+    if (!this.everyLook && ((lightsLamps(config) && !lightsLamps(before)) || (config?.caves && !before?.caves))) this.chunks.clear();
     if (!config) {
-      this.enhanced?.dispose();
+      if (this.everyLook) {
+        this.enhanced?.dropShadows();
+        this.parked = this.enhanced ?? this.parked;
+      } else this.enhanced?.dispose();
       this.enhanced = null;
       return;
     }
+    this.enhanced ??= this.parked;
+    this.parked = null;
     if (this.enhanced) return this.enhanced.setConfig(config);
     if (this.enhancedLoading) return;
     this.enhancedLoading = true;
@@ -712,7 +721,7 @@ class Field implements FieldRenderer {
     }
     const target = view.viewCamera ? new THREE.Vector3(...view.viewCamera.target) : lerp3(view.camera.prev, view.camera.cur, alpha);
     // Enhanced visuals stay out of the Distortion World (its own camera and sky) and the binoculars' view.
-    const enhanced = dw || view.viewCamera ? null : this.enhanced;
+    const enhanced = dw || view.viewCamera || (this.everyLook && !this.enhanced?.linked()) ? null : this.enhanced;
     const weather = need(this.reg.weathers, view.weather, 'weather');
     const place = placeOf(zone, need(this.reg.lights, this.area!.light, 'light'), weather);
     const dsPitch = this.cameraRecord!.angle[0];
@@ -771,7 +780,6 @@ class Field implements FieldRenderer {
     this.stats.actors = this.actors.draw(view, alpha);
     if (enhanced) enhanced.castShadows(this.scene, this.actors.casters(), view.clock.seconds, place, this.weather.overGround().fair, (x, z, y) => this.grid!.heightAt(x, z, y));
     else this.enhanced?.dropShadows();
-    if (enhanced?.mirrors(place)) this.actors.hideReflections();
     this.effects.update(view.effects, alpha, this.billboardColor, this.camera);
     this.materials.animate(this.state.tick, this.debug.heldTextureAnimations, this.posedAnimations(view.features?.propPoses), this.stoppedAnimations(view.features?.stoppedProps));
     if (weather.pending?.length) this.reportOnce(`weather:${weather.id}`, 'render:weather', `${weather.id}: ${weather.pending.join(', ')} not decoded`);
@@ -912,6 +920,7 @@ class Field implements FieldRenderer {
 
   loading(): boolean {
     if (this.failure) throw this.failure;
+    if (this.everyLook && (this.enhancedLoading || this.enhanced?.linked() === false)) return true;
     // Not yet rebuilt for the world's current map load (e.g. freshly mounted, or a warp just happened).
     const view = this.world.view();
     if (this.loads !== view.loads) return true;
@@ -939,7 +948,7 @@ class Field implements FieldRenderer {
     const buffer = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     this.dsPixel = buffer.y / this.viewHeight;
     this.composite.setSize(buffer.x, buffer.y, this.dsPixel);
-    this.enhanced?.setSize(buffer.x, buffer.y, this.dsPixel);
+    (this.enhanced ?? this.parked)?.setSize(buffer.x, buffer.y, this.dsPixel);
     this.weather.setSize(buffer.x / this.dsPixel, buffer.y / this.dsPixel);
   }
 
@@ -953,7 +962,7 @@ class Field implements FieldRenderer {
     this.stories.dispose();
     this.composite.dispose();
     this.cutawayView.dispose();
-    this.enhanced?.dispose();
+    (this.enhanced ?? this.parked)?.dispose();
     this.weather.dispose();
     this.dwSky?.dispose();
     this.materials.dispose();
@@ -968,7 +977,7 @@ class Field implements FieldRenderer {
 export const mountFieldRenderer: MountFieldRenderer = async (canvas, deps) => {
   const world = deps.world as OpenSinnohWorld;
   if (typeof world.view !== 'function') throw new Error('render: the world has no view() (needs @opensinnoh/world)');
-  const field = new Field(canvas, world, deps.registries, deps.state, new AssetCache(deps.assets), deps.log);
+  const field = new Field(canvas, world, deps.registries, deps.state, new AssetCache(deps.assets), deps.log, deps.everyLook ?? false);
   field.resize(canvas.clientWidth || 256, canvas.clientHeight || 192, globalThis.devicePixelRatio ?? 1);
   // Perf runs read frame timings and scene sizes here (the latest mounted renderer).
   (globalThis as { openSinnohRenderStats?: RenderStats }).openSinnohRenderStats = field.stats;

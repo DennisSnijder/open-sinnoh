@@ -407,9 +407,35 @@ export const DE: Strings = {
     setupHeading: { tab: 'Willkommen bei OpenSinnoh', lead: 'Ein paar kurze Fragen für dieses Gerät. Du kannst alles jederzeit in den Optionen ändern.' },
     newGameHeading: { tab: 'Neues Spiel', lead: 'Eine Frage für dieses neue Spiel.' },
     question: (step, steps) => `Frage ${step} von ${steps}`,
-    yourWay: 'Richte es dir ein',
-    changeLater: 'Du kannst das jederzeit in den Optionen ändern.',
-    speedSample: 'So schnell erscheinen Nachrichten.',
+    allSet: 'Das war es fürs Erste',
+    rowanAsks: 'Wie das Spiel aussehen soll, fragt Professor Eibe, wenn du ein neues Spiel beginnst. Alles lässt sich in den Optionen ändern.',
+  },
+
+  rowan: {
+    speed: {
+      ask: 'Ich rede gern und viel. Soll ich\nlangsam oder schnell sprechen?',
+      entries: [
+        { label: 'LANGSAM', line: 'Nur keine Eile. Wir haben alle\nZeit der Welt.' },
+        { label: 'MITTEL', line: 'Ein gutes Mittelmaß also.\nDas liegt mir.' },
+        { label: 'SCHNELL', line: 'Also gut, schnell! Da draußen\ngibt es so viel zu sehen!' },
+      ],
+    },
+    look: {
+      ask: 'Das ist die Sinnoh-Region.\nWie möchtest du sie sehen?',
+      entries: [
+        { label: 'DS', line: 'So, wie sie immer aussah.\nNichts kommt hinzu.' },
+        { label: 'DEZENT', line: 'Lange Schatten am Tag, und nachts\nerhellen Fenster die Straße.' },
+        { label: 'FILMISCH', line: 'Dazu Sonnenstrahlen und Wolken.\nDas braucht am meisten Leistung.' },
+      ],
+    },
+    menus: {
+      ask: 'Pokémon werden dich begleiten.\nWie soll ihre Seite aussehen?',
+      entries: [
+        { label: 'ORIGINAL', line: 'Die Seite, wie sie immer war.' },
+        { label: 'MODERN', line: 'Mehr auf einen Blick, und größer\nzum Antippen.' },
+      ],
+    },
+    closing: 'Sehr gut! Falls du es dir anders\nüberlegst, sieh unter OPTIONEN nach.{clear}',
   },
 
   ask: {

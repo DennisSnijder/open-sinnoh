@@ -15,7 +15,7 @@ import type { Button } from '@opensinnoh/core';
 import type { NewGameOptions, SoundSystem } from '@opensinnoh/game';
 import { snapPixels, wordmark } from '@opensinnoh/ui';
 import type { InputState } from '../input.ts';
-import { stepClock } from '../loop.ts';
+import { stepClock, TICK_MS } from '../loop.ts';
 import { PixelFont } from '../ui/pixel-font.ts';
 import type { AppSettings } from '../ui/settings.ts';
 import { titleLayout, wordmarkScale } from './layout.ts';
@@ -23,6 +23,7 @@ import { startsTitle } from './any-key.ts';
 import { MainMenu, type ContinueInfo, type MenuChoice } from './menu.ts';
 import { newGameFlow, setupFlow, TitleFlow, type FlowDeps } from './new-game-flow.ts';
 import { OptionsFlow } from './options-flow.ts';
+import { askLook, type LookDeps, type LookRun } from './look-questions.ts';
 import type { SetupDeps } from './setup.ts';
 import type { GameScope } from '../game-scope.ts';
 import { offerIntroSkip } from './intro-skip.ts';
@@ -71,6 +72,8 @@ export interface TitleDeps {
   frame(): number;
   /** The setup before the first main menu: its questions still unanswered here (none: no setup), the answers. */
   setup: SetupDeps;
+  /** What Rowan asks in NEW GAME's intro: how the game should look. */
+  look: LookDeps;
   /** The root is on the page: the game view sizes it to its game area (clear of the touch controls) and keeps it so. */
   mounted(root: HTMLElement): void;
   /**
@@ -185,6 +188,7 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
   let sceneFrame = 0;
   let inputDelay = 0;
   let menu: MainMenu | null = null;
+  let look: LookRun | null = null;
   let tapped = false;
   /** The setup runs once per launch at most (its answers are stored as they are given). */
   let setupDone = false;
@@ -318,7 +322,8 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
           ...flowDeps,
           log: deps.log,
           ...(deps.sound ? { sound: deps.sound } : {}),
-          textDelay: () => deps.setup.textDelay(deps.setup.textSpeed()),
+          textDelay: (speed = deps.setup.textSpeed()) => deps.setup.textDelay(speed),
+          look: () => (deps.look.questions.length ? (look = askLook(deps.look)) : null),
           autoLowercase: () => deps.options.host.options().autoLowercase === 0,
           defaults: deps.newGameDefaults.names,
           // Oak's intro has no skip (Rowan's skip jumps to his gender question).
@@ -455,6 +460,7 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
       deps.poll();
       for (let i = 0; i < step.ticks && phase !== 'done'; i++) tick();
       draw();
+      look?.draw(acc / TICK_MS);
     } catch (e) {
       deps.onError(e as Error);
       return;

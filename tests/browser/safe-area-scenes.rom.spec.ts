@@ -95,12 +95,12 @@ test('title, all setup questions, Rowan and both naming keyboards clear the notc
   await page.waitForFunction(() => window.openSinnohTitle?.phase === 'setup', undefined, { timeout: 30_000 });
   const screens = new TitleScreens(page, true, appStrings());
   const setup = screens.flow('Setup');
-  for (const [question, answer] of [['reports', 1], ['addon', 1], ['textSpeed', 2], ['visualStyle', 0], ['menuStyle', 0]] as const) {
+  for (const [question, answer] of [['reports', 1], ['addon', 1]] as const) {
     await expect(setup.locator('.setup-panel')).toHaveAttribute('data-question', question);
     await safe('.setup-lead, .setup-ask');
     // Landscape may scroll: each answer must be reachable above the home indicator, including the last.
     const choices = setup.locator('.setup-choices button');
-    await expect(choices).toHaveCount(question === 'textSpeed' || question === 'visualStyle' ? 3 : 2);
+    await expect(choices).toHaveCount(2);
     for (let i = 0; i < await choices.count(); i++) {
       await choices.nth(i).scrollIntoViewIfNeeded();
       await safe(`.setup-choices button:nth-child(${i + 1})`);
@@ -112,6 +112,15 @@ test('title, all setup questions, Rowan and both naming keyboards clear the notc
   await safe('.tm-list');
   await page.locator('.tm-new-game').tap();
   const intro = screens.flow('New game');
+  // How the game should look, over a place and a page (look-questions.rom.spec.ts).
+  for (const stage of ['speed', 'place', 'party']) {
+    await screens.menu(intro);
+    if (stage === 'speed') await dsStage('.intro-scene .ds-scene-stage');
+    await safe('.intro-menu, .intro-scene .ds-scene-stage .msg-box');
+    await shot(`rowan-${stage}`);
+    await intro.locator('.intro-menu [aria-current="true"]').tap();
+    await expect(intro.locator('.intro-menu')).toHaveCount(0);
+  }
   await screens.menu(intro);
   await dsStage('.intro-scene .ds-scene-stage');
   await safe('.intro-menu, .intro-scene .msg-box');

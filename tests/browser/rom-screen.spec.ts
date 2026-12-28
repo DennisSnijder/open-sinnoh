@@ -160,35 +160,17 @@ for (const v of VIEWPORTS) {
     await page.keyboard.press('Enter');
     expect(await stored(page, 'lantern-nds:error-reports')).toBe('false');
 
-    // Then the choices with a usual answer, together, each on it; what one does is said under it.
-    await expect(wizard.getByRole('heading', { name: 'Set it up your way' })).toBeFocused();
-    await expect(wizard).toContainText('anytime in Options');
-    const chosen = () => wizard.locator('.os-pick [aria-pressed="true"]').allInnerTexts();
-    expect(await chosen()).toEqual(['Mid', 'DS', 'Original']);
-    const choose = (name: string) => (v.mobile ? wizard.getByRole('button', { name }).tap() : wizard.getByRole('button', { name }).click());
-    await choose('Fast');
-    expect((JSON.parse((await stored(page, 'lantern-nds:options'))!) as { textSpeed: number }).textSpeed).toBe(2);
-    await choose('Subtle');
-    expect(await stored(page, 'lantern-nds:visual-style')).toBe('subtle');
-    await expect(wizard.locator('[data-question="visualStyle"] .desc')).toContainText('lamps that light the street');
-    await expect(wizard.locator('[data-question="visualStyle"] .desc')).toBeInViewport();
-    expect(await chosen()).toEqual(['Fast', 'Subtle', 'Original']);
-    if (v.mobile) for (const b of await wizard.locator('.os-pick button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    // By key: one stop a row, on its chosen value; left and right pick.
-    await wizard.getByRole('button', { name: 'Subtle' }).focus();
-    await page.keyboard.press(tabKey(page));
-    await expect(wizard.getByRole('button', { name: 'Original' })).toBeFocused();
-    await page.keyboard.press('ArrowRight');
-    expect(await chosen()).toEqual(['Fast', 'Subtle', 'Modern']);
-    await page.keyboard.press('ArrowLeft');
-    expect(await stored(page, 'lantern-nds:menu-style')).toBe('original');
+    // How the game should look is Professor Rowan's to ask (look-questions.rom.spec.ts): the page says so.
+    await expect(wizard.getByRole('heading', { name: 'That is all for now' })).toBeFocused();
+    await expect(wizard).toContainText('Professor Rowan asks');
+    await expect(wizard.getByRole('button')).toHaveCount(0);
     // A press while it waits does nothing (aria-disabled: Playwright's click would wait for it to be enabled).
     await start(page).dispatchEvent('click');
     await expect(page.locator('#importing')).toBeVisible();
     await settle(page);
     await expectFits(page, false);
     await expectStartInView(page);
-    await page.screenshot({ path: `${SHOTS}/${v.name}-setup-choices.png` });
+    await page.screenshot({ path: `${SHOTS}/${v.name}-setup-done.png` });
 
     // HeartGold, from the same place as on the first screen: it waits until Platinum is done, and Start playing for both.
     await page.locator('#addon-input').setInputFiles(fakeRom('IPKE'));
@@ -217,10 +199,10 @@ for (const v of VIEWPORTS) {
     await expectFits(page, false);
     await expectStartInView(page);
     await page.screenshot({ path: `${SHOTS}/${v.name}-ready.png` });
-    // What was on screen is answered: the title asks none of it again.
+    // What was on screen is answered; the rest is Rowan's.
     await start(page).click();
     await expect(page.locator('#picker')).toBeVisible();
-    expect(await stored(page, 'lantern-nds:setup')).toBe('["reports","addon","textSpeed","visualStyle","menuStyle"]');
+    expect(await stored(page, 'lantern-nds:setup')).toBe('["reports","addon"]');
 
     expect(errors).toEqual([]);
     await context.close();

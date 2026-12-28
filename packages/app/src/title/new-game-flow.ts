@@ -17,6 +17,7 @@ import type { PixelFont } from '../ui/pixel-font.ts';
 import { SetupFlow, SetupScreen, type SetupDeps } from './setup.ts';
 import type { GameScope } from '../game-scope.ts';
 import { introSeen, markIntroSeen } from './intro-skip.ts';
+import type { LookRun } from './look-questions.ts';
 import { controls } from '../input.ts';
 import { KeyHint, TYPE_AFTER, typeHint } from '../key-hint.ts';
 import '../ui/ui.css';
@@ -141,8 +142,10 @@ const GO_ON_AFTER = 60;
 export interface IntroDeps extends FlowDeps {
   log: StubLog;
   sound?: SoundSystem;
-  /** Render calls per character at the device's text speed. */
-  textDelay(): number;
+  /** Render calls per character at the device's text speed, or at `speed`. */
+  textDelay(speed?: number): number;
+  /** Rowan's questions on how the game should look (look-questions.ts), started with his intro; null: this device has answered them. */
+  look(): LookRun | null;
   /** The device's auto-lowercase naming option. */
   autoLowercase(): boolean;
   /** OK with nothing entered keeps these (the running game's names). */
@@ -195,9 +198,11 @@ function introFlow(deps: IntroDeps, skip: boolean, done: IntroDeps['done']): Tit
   const sound = deps.sound ? { sound: deps.sound } : {};
   const oak = newGameRecord(deps.registries).intro === 'oak';
   const now = new Date();
+  // The short way in asks nothing: the usual answers hold, and Options has them all.
+  const look = oak || skip ? null : deps.look();
   const app: AppModel = oak
     ? createOakIntro({ registries: deps.registries, log: deps.log, ...sound, textDelay: deps.textDelay(), defaults: deps.defaults, autoLowercase: deps.autoLowercase, time: { hour: now.getHours(), minute: now.getMinutes() } })
-    : createRowanIntro({ registries: deps.registries, log: deps.log, ...sound, textDelay: deps.textDelay(), defaults: deps.defaults, random: Math.random, autoLowercase: deps.autoLowercase, skip });
+    : createRowanIntro({ registries: deps.registries, log: deps.log, ...sound, textDelay: () => deps.textDelay(look?.speed()), defaults: deps.defaults, random: Math.random, autoLowercase: deps.autoLowercase, skip, ...(look ? { look: look.look } : {}) });
   let finished = false;
   // A new player's first message says which key goes on, until it does (the DS's CONTROL INFO is not offered).
   let hinting = !introSeen(deps.scope);
@@ -211,9 +216,11 @@ function introFlow(deps: IntroDeps, skip: boolean, done: IntroDeps['done']): Tit
         deps.sound?.stopAllSequences();
       }
       if (oak && !quiet) return;
+      look?.tick();
       const r = app.step(f);
       if (r?.app === 'rowan-intro' || r?.app === 'oak-intro') {
         finished = true;
+        look?.end();
         done({ names: r.names, gender: r.gender });
       }
       const view = app.view();

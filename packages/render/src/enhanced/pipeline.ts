@@ -98,6 +98,8 @@ export class EnhancedPipeline {
   private readonly size = new THREE.Vector2(1, 1);
   private dsPixel = 1;
   private follow: { aim: THREE.Vector3; ahead: THREE.Vector3; last: number } | null = null;
+  /** `linked`: the configs whose programs are asked for: true once they are there, a fence behind them where the browser cannot say. */
+  private readonly programs = new Map<string, boolean | WebGLSync>();
 
   constructor(
     private readonly renderer: THREE.WebGLRenderer,
@@ -146,6 +148,32 @@ export class EnhancedPipeline {
     this.sun.enabled = config.sun;
     // The grade pass always runs last: it writes the screen (neutral when grading is off).
     this.grade.enabled = true;
+  }
+
+  /**
+   * Whether the browser has the config's largest programs ready. The first draw with one waits for it, over a second with
+   * software graphics; asked for here first (`everyLook`), nothing waits. Only some browsers say when a program is linked
+   * (`compileAsync`), but all of them when they have come as far as a fence.
+   */
+  linked(): boolean {
+    const key = JSON.stringify(this.config);
+    if (!this.programs.has(key)) {
+      this.programs.set(key, false);
+      const scene = new THREE.Scene();
+      for (const m of [...this.light.materials, ...[this.sun, this.dofH, this.grade].map((p) => p.material)]) scene.add(new THREE.Mesh(new THREE.BufferGeometry(), m));
+      void this.renderer.compileAsync(scene, new THREE.Camera()).then(() => {
+        const gl = this.renderer.getContext() as WebGL2RenderingContext;
+        this.programs.set(key, gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? true);
+        gl.flush();
+      });
+    }
+    const at = this.programs.get(key)!;
+    if (typeof at === 'boolean') return at;
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    if (gl.getSyncParameter(at, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+    gl.deleteSync(at);
+    this.programs.set(key, true);
+    return true;
   }
 
   /** The drawing buffer's size in device pixels, `dsPixel` of them to a DS pixel. */
@@ -235,11 +263,6 @@ export class EnhancedPipeline {
   /** Before frames without the enhanced look (the Distortion World, the binoculars). */
   dropShadows(): void {
     this.casts.dispose();
-  }
-
-  /** Water mirrors the people by it here, so the DS's own mirrored sprites would show them twice. */
-  mirrors(place: Place): boolean {
-    return this.config.water === 'mirror' && !this.config.lowPower && underSky(place);
   }
 
   /** The leaves over woods are light and shade on the ground, not the DS's layer over the picture. */
