@@ -12,6 +12,9 @@ import type { SetupQuestion } from './setup-questions.ts';
 export type LookQuestion = Extract<SetupQuestion, 'textSpeed' | 'visualStyle' | 'menuStyle'>;
 export const isLookQuestion = (q: SetupQuestion): q is LookQuestion => q === 'textSpeed' || q === 'visualStyle' || q === 'menuStyle';
 
+/** The town the styles are shown in (look-preview.ts). A base without it, or without Rowan's intro, asks in the title's setup. */
+export const PREVIEW_ZONE = 'MAP_HEADER_TWINLEAF_TOWN';
+
 export interface LookDeps {
   questions: readonly LookQuestion[];
   /** The choice as it is stored, the usual one before any. */
@@ -42,6 +45,7 @@ export function askLook(deps: LookDeps): LookRun {
   let speed = deps.now('textSpeed');
   let modern = false;
   let preview: LookPreview | null = null;
+  let party: LookPreview['party'] | null = null;
   let shown = false;
   let over = false;
   const { rowan } = S;
@@ -54,7 +58,7 @@ export function askLook(deps: LookDeps): LookRun {
    * Each style is drawn once by day and by night before any is shown (a picture a frame, off the screen, while Rowan
    * talks): the first time compiles its shaders, which would hold the first press.
    */
-  const toWarm = [0, 1, 2].flatMap((style) => (['day', 'night'] as const).map((time) => ({ style, time })));
+  const toWarm = !deps.questions.includes('visualStyle') ? [] : [0, 1, 2].flatMap((style) => (['day', 'night'] as const).map((time) => ({ style, time })));
   const warm = (p: LookPreview) => {
     const next = toWarm[0]!;
     deps.showStyle(next.style);
@@ -65,19 +69,28 @@ export function askLook(deps: LookDeps): LookRun {
     if (!toWarm.length) p.hold(null);
   };
   deps.preview().then((p) => {
-    if (over) p.dispose();
-    else preview = p;
+    if (over) return p.dispose();
+    preview = p;
+    party = p.party;
   }, deps.onError);
+  /** The place goes off the screen for good: its memory is free for what comes. */
+  const leave = () => {
+    shown = false;
+    deps.showPlace(false);
+    preview?.dispose();
+    preview = null;
+  };
   return {
     look: {
       questions: deps.questions.map((q) => ({ ...about[q], start: deps.now(q), pick: (i) => deps.answer(q, i) })),
       closing: rowan.closing,
-      ready: () => !!preview && !toWarm.length,
+      ready: () => !!party && !toWarm.length,
       place(on) {
-        shown = on;
-        deps.showPlace(on);
+        if (!on) return leave();
+        shown = true;
+        deps.showPlace(true);
       },
-      party: () => ({ view: preview!.party, modern }),
+      party: () => ({ view: party!, modern }),
     },
     speed: () => speed,
     tick() {
@@ -91,8 +104,7 @@ export function askLook(deps: LookDeps): LookRun {
     end() {
       if (over) return;
       over = true;
-      deps.showPlace(false);
-      preview?.dispose();
+      leave();
     },
   };
 }

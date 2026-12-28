@@ -53,7 +53,7 @@ import { otherAdventure, readPoint, readSave, SAVE_SLOT, SAVES_DB, SUSPEND_SLOT 
 import { createSuspend, suspendOn } from './suspend.ts';
 import type { LookPreview } from './look-preview.ts';
 import { showTitle, type ContinueInfo } from './title/index.ts';
-import { isLookQuestion, type LookDeps } from './title/look-questions.ts';
+import { isLookQuestion, PREVIEW_ZONE, type LookDeps } from './title/look-questions.ts';
 import { hasBriefcase, StarterScene } from './starter/index.ts';
 import { openAudio, type WebAudio } from './audio.ts';
 import { crash, GraphicsLostError } from './telemetry/crash.ts';
@@ -1240,8 +1240,9 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       if (err) session.game.log.stub('ui:setup-storage', `the setup's answers are kept for this visit only: ${err}`);
     };
     // Rowan asks how the game should look, in his intro, where the player sees it (title/look-questions.ts); a base
-    // without him asks here.
-    const rowan = !newGameRecord(session.game.registries).intro;
+    // without him, or without the town he shows, asks here.
+    const { registries } = session.game;
+    const rowan = !newGameRecord(registries).intro && registries.zones.has(`${baseNs(registries)}:${PREVIEW_ZONE}`);
     return {
       questions: questions.filter((q) => !rowan || !isLookQuestion(q)),
       look: rowan ? questions.filter(isLookQuestion) : [],

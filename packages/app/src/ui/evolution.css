@@ -41,9 +41,10 @@
 .ui-layer[data-mode] .ds-scene .intro-menu .choice { min-height: 0; min-width: 0; height: calc(var(--k) * 16); }
 .ds-scene.intro-scene { padding: var(--sat) var(--sar) var(--sab) var(--sal); }
 /* Rowan's questions on how the game should look: a place of the game or the party page fills the view, his boxes at its foot. */
-.ds-scene.intro-scene[data-stage] { place-items: end center; }
+/* The DS screen's empty top may go over the view's edge; its foot, where the boxes are, stays in the safe area. */
+.ds-scene.intro-scene[data-stage] { grid-template: 100% / 100%; place-items: end center; }
 .ds-scene.intro-scene[data-stage='place'] { background: none; }
-.intro-page { --room-bottom: var(--box); position: absolute; inset: 0; overflow: hidden; }
+.intro-page { --room-bottom: calc(var(--box) + var(--sab)); position: absolute; inset: 0; overflow: hidden; }
 /* Only looked at: the page's own message box would stand over Rowan's. */
 .intro-page[hidden], .intro-page .msg-box { display: none; }
 .intro-flash { position: absolute; inset: 0; background: #fff; pointer-events: none; opacity: 0; }

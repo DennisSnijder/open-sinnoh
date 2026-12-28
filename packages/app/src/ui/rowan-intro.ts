@@ -156,8 +156,9 @@ class IntroScene {
     this.last = { d: ctx, v };
     const size = this.room(ctx);
     const show = v.app === 'rowan-intro' ? v.stage : undefined;
-    // Over a place or a page the boxes are the size the game has them there (layout.ts `uiScales`).
-    const k = show ? ctx.unit : introScale(size.width, size.height, devicePixelRatio || 1);
+    // Over a place or a page the boxes are no larger than the game has them there (layout.ts `uiScales`).
+    const fits = introScale(size.width, size.height, devicePixelRatio || 1);
+    const k = show ? Math.min(ctx.unit, fits) : fits;
     this.stage.style.setProperty('--k', `${k}px`);
     this.stage.style.setProperty('--dot', `${k}px`);
     this.stage.style.width = `${W * k}px`;
@@ -210,7 +211,11 @@ class IntroScene {
   /** The party page over the message box, as the game's menus draw it (ui/index.ts), in the menu style shown. */
   private drawPage(ctx: DrawContext, stage: Extract<NonNullable<RowanIntroView['stage']>, { kind: 'party' }> | null, room: { width: number; height: number }, k: number): void {
     this.page.hidden = !stage;
-    if (!stage) return;
+    if (!stage) {
+      this.page.replaceChildren();
+      this.pageKey = '';
+      return;
+    }
     const size = { width: room.width, height: room.height - MESSAGE.h * k };
     const key = JSON.stringify([stage.modern, size, ctx.compact, ctx.scale]);
     if (key === this.pageKey) return;

@@ -11,6 +11,7 @@ import { baseNs, DEFAULT_DEVICE_OPTIONS, LOCALID_PLAYER, type AppHost, type Asse
 import type { ClockTime, Id } from '@opensinnoh/core';
 import { applySetupLine, SoundSystem, type Game } from '@opensinnoh/game';
 import { reducedMotion } from '@opensinnoh/render/motion';
+import { PREVIEW_ZONE } from './title/look-questions.ts';
 
 export interface LookPreview {
   /** The party page as the menus have it (packages/menus party). */
@@ -34,7 +35,6 @@ export interface PreviewParts {
 }
 
 const NO_INPUT: InputFrame = { held: [], pressed: [], touch: null };
-const ZONE = 'MAP_HEADER_TWINLEAF_TOWN';
 /** The tile the camera looks at; nobody stands there. */
 const AT = { x: 113, z: 889 };
 
@@ -76,7 +76,7 @@ export async function createLookPreview(game: Game, assets: AssetSource, canvas:
   const ns = baseNs(game.registries);
   const id = (name: string): Id => `${ns}:${name}`;
   const { log } = game;
-  const zone = game.registries.zones.get(id(ZONE))!;
+  const zone = game.registries.zones.get(id(PREVIEW_ZONE))!;
   const objects = PEOPLE.map((p): ObjectEvent => ({ ...p, sprite: id(p.sprite), trainerType: 0, data: [0, 0, 0], y: 0 }));
   const signs = zone.events.objects.filter((o) => o.movementType === 0);
   const place: Zone = { ...zone, mapScripts: { onFrame: [] }, events: { ...zone.events, objects: [...signs.map((o, i) => ({ ...o, localId: 20 + i })), ...objects] } };
