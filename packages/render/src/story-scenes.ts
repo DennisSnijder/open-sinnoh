@@ -42,6 +42,9 @@ export function extendSky(root: THREE.Object3D): void {
   });
 }
 
+/** How many of a model stand in a scene at once: two of the summoning's and the replacements', four of its orbs and of the bell's corners. */
+const placements = (asset: string) => (asset === '65' || asset === 'bell-corner' ? 4 : 2);
+
 /** Shares the ROM-model/material posing path with ships; the authoritative scene view owns the clock. */
 export class StoryScenes {
   private readonly models: Ships;
@@ -83,13 +86,12 @@ export class StoryScenes {
     this.feedbackScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.feedbackMaterial));
     this.data = data;
     this.keys = Object.keys(this.data?.models ?? {});
-    // Two placements of the summoning and replacement models are alive together.
     const records = this.keys.flatMap((k) => {
       this.indices.set(
         k,
-        [...this.indices.keys()].reduce((n, key) => n + (key === '65' ? 4 : 2), 0),
+        [...this.indices.keys()].reduce((n, key) => n + placements(key), 0),
       );
-      return Array.from({ length: k === '65' ? 4 : 2 }, () => this.data!.models[k]!);
+      return Array.from({ length: placements(k) }, () => this.data!.models[k]!);
     });
     this.models = new Ships(reg, assets, failed, records, ({ record, root }) => {
       if (record === this.data!.models[SUMMIT]) extendSky(root);
@@ -131,7 +133,7 @@ export class StoryScenes {
     for (const a of view.actors) {
       const n = instances.get(a.asset) ?? 0;
       instances.set(a.asset, n + 1);
-      if (n >= (a.asset === '65' ? 4 : 2)) throw new Error(`story: too many instances of ${a.asset}`);
+      if (n >= placements(a.asset)) throw new Error(`story: too many instances of ${a.asset}`);
       const key = this.indices.get(a.asset);
       if (key === undefined) throw new Error(`story: missing asset ${a.asset}`);
       const p = this.models.pose({ direction: key + n, tick: a.tick, frames: this.data!.models[a.asset]!.frames }, aspect, { lights });

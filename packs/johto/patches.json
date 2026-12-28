@@ -388,7 +388,9 @@
     "id": "hgss:MAP_DRAGONS_DEN_SHRINE",
     "operations": [
       { "op": "test", "path": "/events/objects/4/label", "value": "hgss:scr_seq_D44R0103_005" },
-      { "op": "replace", "path": "/events/objects/4/label", "value": "johto:Cameron" }
+      { "op": "replace", "path": "/events/objects/4/label", "value": "johto:Cameron" },
+      { "op": "test", "path": "/events/objects/3/x", "value": 1 },
+      { "op": "replace", "path": "/events/objects/3/x", "value": 30 }
     ]
   },
   {

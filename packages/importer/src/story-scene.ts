@@ -80,10 +80,10 @@ export function storyModel(bytes: Uint8Array, tracks: readonly Uint8Array[], at:
   };
 }
 
-/** A story scene's 2D background: a screen of `chars`, with `palette` whole, or its first `palettes` loaded from palette `slot` on. */
-export function storyBackground(files: { chars: Uint8Array; palette: Uint8Array; map: Uint8Array }, slot = 0, palettes = 0): Uint8Array {
+/** A story scene's 2D background: a screen of `chars` with `palette`. */
+export function storyBackground(files: { chars: Uint8Array; palette: Uint8Array; map: Uint8Array }): Uint8Array {
   const screen = readNscr(files.map);
   const ram = new PaletteRam();
-  ram.load(readNclr(files.palette), slot * 32, palettes * 32);
+  ram.load(readNclr(files.palette));
   return encodePng(screen.width, screen.height, renderScreen(screen, readNcgr(files.chars), ram));
 }

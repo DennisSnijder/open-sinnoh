@@ -16,6 +16,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { inflateSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 import type { Registries } from '@opensinnoh/contracts';
 import { loadGamePacks } from '@opensinnoh/game';
@@ -617,6 +618,10 @@ until idle 9000
 `;
 test("Blackthorn City, its Gym's gondolas, the Dragon's Den, Routes 45 and 46, Bell Tower with Ho-Oh, and Lugia", async () => {
   test.setTimeout(900_000);
+  // The leaves over the roof are red and gold.
+  const leaves = Buffer.from(johtoFullFiles().find(([path]) => path.endsWith('scenes/legend/leaves-near-0.png'))![1]);
+  const rgba = inflateSync(leaves.subarray(leaves.indexOf('IDAT') + 4));
+  expect(rgba.some((v, i) => i % (256 * 4 + 1) % 4 === 1 && v > 200)).toBe(true);
   await play('johto-blackthorn.replay', place('hgss:MAP_BLACKTHORN', 668, 158, 'blackthorn'));
   await play('johto-gondola.replay', GONDOLA);
   await play('johto-den.replay', place('hgss:MAP_DRAGONS_DEN', 28, 52, 'dragons-den'));

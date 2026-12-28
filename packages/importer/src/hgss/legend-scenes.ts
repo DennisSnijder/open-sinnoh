@@ -35,8 +35,8 @@ const FLIGHT_MODELS: Record<string, [number, number[]]> = {
   'tower-dusk': [19, [20, 21, 22]],
   'tower-night': [23, [24, 25, 26]],
 };
-/** The falling leaves: two planes of six pictures each, of one tile set whose colours go to palette 6. */
-const LEAVES = { near: 41, far: 47, frames: 6, chars: 53, palette: 54, slot: 6 };
+/** The falling leaves: two planes of six pictures each, of one tile set and one palette. */
+const LEAVES = { near: 41, far: 47, frames: 6, chars: 53, palette: 54 };
 
 export function importLegendScenes(fs: NitroFs, ns: string, assets: Map<string, Uint8Array>): { tables: StoryAssets; models: Model[] } {
   const legend = readNarc(fs.file(LEGEND));
@@ -52,7 +52,7 @@ export function importLegendScenes(fs: NitroFs, ns: string, assets: Map<string, 
   for (const plane of ['near', 'far'] as const)
     for (let i = 0; i < LEAVES.frames; i++) {
       const path = `scenes/legend/leaves-${plane}-${i}.png`;
-      assets.set(path, storyBackground({ chars: legend[LEAVES.chars]!, palette: legend[LEAVES.palette]!, map: legend[LEAVES[plane] + i]! }, LEAVES.slot, 1));
+      assets.set(path, storyBackground({ chars: legend[LEAVES.chars]!, palette: legend[LEAVES.palette]!, map: legend[LEAVES[plane] + i]! }));
       out.tables.backgrounds[`leaves-${plane}-${i}`] = asId(`${ns}:${path}`) satisfies Id;
     }
   return out;
