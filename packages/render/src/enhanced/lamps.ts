@@ -73,6 +73,7 @@ export class LampGlows {
     blendDst: THREE.OneMinusSrcAlphaFactor,
     defines: { PANE_DIM: vec(PANE.dim), PANE_BRIGHT: vec(PANE.bright), PANE_GLASS: vec(PANE.glass) },
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     uniforms: {
       tMap: { value: null },
       tDepth: { value: null },

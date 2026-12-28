@@ -25,6 +25,17 @@ interface OpenSinnohExtras {
   glow?: GlowKind;
 }
 
+/**
+ * A translucent material seen from both sides. three.js draws its mesh twice, back faces first, and asks for the
+ * material's program again before each: a third of a field frame's CPU time. An unlit material's program is the same for
+ * both sides, so what it asks between the two draws is left out.
+ */
+class BothSidesMaterial extends THREE.MeshBasicMaterial {
+  override set needsUpdate(value: boolean) {
+    if (this.side === THREE.DoubleSide) super.needsUpdate = value;
+  }
+}
+
 const SIDES = { back: THREE.FrontSide, front: THREE.BackSide, none: THREE.DoubleSide } as const;
 
 /**
@@ -307,7 +318,7 @@ export class Materials {
     // Translucent pixels keep the depth under them unless the material sets depth update.
     const translucent = () =>
       translucentId(
-        fieldOutputs(new THREE.MeshBasicMaterial({ ...base, transparent: true, depthWrite: ex.depthUpdate ?? false, ...TRANSLUCENT_DEPTH(true) }), { polygonId, fog, texels: 'blend', cutaway: true }),
+        fieldOutputs(new (base.side === THREE.DoubleSide ? BothSidesMaterial : THREE.MeshBasicMaterial)({ ...base, transparent: true, depthWrite: ex.depthUpdate ?? false, ...TRANSLUCENT_DEPTH(true) }), { polygonId, fog, texels: 'blend', cutaway: true }),
         polygonId,
       );
     let material: THREE.MeshBasicMaterial;
@@ -368,8 +379,9 @@ export class Materials {
       } else if (frames) {
         const { shown } = frames[patternAt(frames, tick)]!;
         if (material.map !== shown) {
+          // Another program only where a frame has no texture.
+          if (!material.map !== !shown) material.needsUpdate = true;
           material.map = shown;
-          material.needsUpdate = true;
         }
       }
     }

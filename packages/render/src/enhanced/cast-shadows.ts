@@ -133,7 +133,7 @@ export class CastShadows {
     geometry.setIndex([0, 1, 2, 0, 2, 3]);
     const dark = { value: 0 };
     const rows = { value: 1 };
-    const material = new THREE.MeshBasicMaterial({ map, color: 0x05060f, transparent: true, alphaTest: 0.5, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -40 });
+    const material = new THREE.MeshBasicMaterial({ map, color: 0x05060f, transparent: true, alphaTest: 0.5, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -40 });
     // The darkness goes in after the alpha test, which the sprite's own alpha takes: darkest at the feet, row by row
     // lighter toward the head.
     material.onBeforeCompile = (s) => {
