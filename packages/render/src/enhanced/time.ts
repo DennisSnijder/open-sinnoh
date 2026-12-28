@@ -42,6 +42,24 @@ export function sunDirection(hour: number): { x: number; y: number; z: number } 
   return { x: Math.cos(a) * flat, y: Math.sin(elevation), z: Math.max(0.15, Math.sin(a)) * flat };
 }
 
+/** How far from the frame's middle the light comes in, in the frame's sides: half of one is its edge. */
+const SUN_OFF = 0.75;
+/** How high the light's side climbs toward noon, against how far it goes across. */
+const SUN_CLIMB = 0.35;
+
+/**
+ * Where the sun's light comes into a view `aspect` wide, from its middle in its sides (+x right, +y up): from the right
+ * in the morning, over the top to the left in the evening, always outside the frame. By the hour alone. The sun itself
+ * stands behind a camera that looks down to the north, near the point opposite the middle around noon: projected, it
+ * came into the picture then, and swung with every change of the camera's angle.
+ */
+export function sunSide(hour: number, aspect: number): { x: number; y: number } {
+  const a = ((hour - 6) / 12) * Math.PI;
+  const [x, y] = [Math.cos(a), Math.sin(a) * SUN_CLIMB * aspect];
+  const out = SUN_OFF / Math.max(Math.abs(x), Math.abs(y));
+  return { x: x * out, y: y * out };
+}
+
 type Rgb = [number, number, number];
 const mix = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 

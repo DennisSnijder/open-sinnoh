@@ -3,7 +3,7 @@
  * sources are in input-wiring.ts, Options' DATA in data-actions.ts.
  */
 import { DEFAULT_CLOCK, PackError, type Button, type ClockTime } from '@opensinnoh/core';
-import { baseBadgeCount, baseNs, CONTRACTS_VERSION, DEFAULT_DEVICE_OPTIONS, HGSS_PLAYER_SPRITES, PANEL_HEIGHT, PANEL_WIDTH, type DeviceOptions, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
+import { baseBadgeCount, baseNs, CONTRACTS_VERSION, DEFAULT_DEVICE_OPTIONS, HGSS_PLAYER_SPRITES, newGameRecord, PANEL_HEIGHT, PANEL_WIDTH, type DeviceOptions, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
 import { canonicalSave, checkSave, IndexedDbSaveStore, loadGamePacks, NewerSaveError, PackMismatchError, recordsPassed, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, trustPack, type Game, type NewGameOptions, type PackChange, type TextSpeedOption } from '@opensinnoh/game';
 import { checkNewGame, randomSeed, readNewGame, storeNewGame } from './new-game.ts';
 import { scoped } from './game-scope.ts';
@@ -11,7 +11,7 @@ import { readStored, store } from './device-store.ts';
 import { createSession, warmBattleEngine, type Session } from './boot.ts';
 import { easeSteps, parseEnhanced, setEnhancedVisuals, setPhotoMode, visualStyleConfig, type EnhancedConfig, type PhotoMode } from '@opensinnoh/render';
 import { readVisuals, storeVisuals, VISUAL_STYLES, visualStyleChosen, type Visuals } from './visuals.ts';
-import { MENU_STYLES, menuStyleChosen, storeMenuStyle } from './menu-style.ts';
+import { MENU_STYLES, menuStyleChosen, readMenuStyle, storeMenuStyle } from './menu-style.ts';
 import { createBridge, type AppBridge } from './bridge.ts';
 import type { ReplayRecorder } from './recorder.ts';
 import { openFileDialog } from './file-dialog.ts';
@@ -43,6 +43,7 @@ import { frontierFrame } from './frontier-scene.ts';
 import { mountUi, scriptBusy, type InGameUi } from './ui/index.ts';
 import type { PhotoScreen } from './photo/photo-screen.ts';
 import type { AppSettings } from './ui/settings.ts';
+import { MESSAGE } from './ui/evolution.ts';
 import { PixelFont } from './ui/pixel-font.ts';
 import { MapPopupLayer, mapPopupScale } from './map-popup.ts';
 import { CardStrings } from './battle/strings.ts';
@@ -51,7 +52,9 @@ import { createDevice, OPENSINNOH_OPTIONS } from './ui/options.ts';
 import { savedOptions } from './ui/options-store.ts';
 import { otherAdventure, readPoint, readSave, SAVE_SLOT, SAVES_DB, SUSPEND_SLOT } from './saved-game.ts';
 import { createSuspend, suspendOn } from './suspend.ts';
+import type { LookPreview } from './look-preview.ts';
 import { showTitle, type ContinueInfo } from './title/index.ts';
+import { isLookQuestion, PREVIEW_ZONE, type LookDeps } from './title/look-questions.ts';
 import { hasBriefcase, StarterScene } from './starter/index.ts';
 import { openAudio, type WebAudio } from './audio.ts';
 import { crash, GraphicsLostError } from './telemetry/crash.ts';
@@ -128,8 +131,8 @@ function place(el: HTMLElement, r: Rect): void {
  */
 function placeTitle(el: HTMLElement, l: Layout): void {
   place(el, l.main);
-  const vars: [string, number][] = l.controls ? [['--sal', l.room.left], ['--sar', l.room.right], ['--sab', l.room.bottom], ['--room-top', l.safe.y], ['--room-right', l.room.right], ['--room-bottom', l.room.bottom], ['--room-left', l.room.left]] : [];
-  for (const name of ['--sal', '--sar', '--sab', '--room-top', '--room-right', '--room-bottom', '--room-left']) el.style.removeProperty(name);
+  const vars: [string, number][] = l.controls ? [['--notch-left', l.safe.x], ['--sal', l.room.left], ['--sar', l.room.right], ['--sab', l.room.bottom], ['--room-top', l.safe.y], ['--room-right', l.room.right], ['--room-bottom', l.room.bottom], ['--room-left', l.room.left]] : [];
+  for (const name of ['--notch-left', '--sal', '--sar', '--sab', '--room-top', '--room-right', '--room-bottom', '--room-left']) el.style.removeProperty(name);
   for (const [name, px] of vars) el.style.setProperty(name, `${px}px`);
   // The same word as the in-game layer's (ui/index.ts), for the Options page both show.
   el.dataset.controls = l.controls && l.mode === 'landscape' ? 'side' : l.controls ? 'strip' : 'none';
@@ -729,6 +732,9 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   let overlayScale = 1;
   /** The title's root while it shows: laid out with the game (placeTitle), the touch controls over it. */
   let titleRoot: HTMLElement | null = null;
+  /** The place Rowan shows in his intro: drawn on the field's canvas, which stands under the title meanwhile. */
+  let preview: LookPreview | null = null;
+  const sizePreview = () => preview?.resize(layout.main.width, layout.main.height, fieldDpr, zoomScale, (MESSAGE.h * layout.ui.unit + layout.room.bottom) / zoomScale);
   let popupScale = 1;
   /** The pixel ratio of the last layout (see `render`). */
   let layoutDpr = 1;
@@ -752,6 +758,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     fieldDpr = renderPixelRatio(dpr, coarse.matches, renderScale);
     if (easesField() && eased) fieldDpr = easedPixelRatio(fieldDpr, zoomScale);
     session.renderer.resize(layout.main.width, layout.main.height, fieldDpr, zoomScale);
+    sizePreview();
     overlay.width = Math.round(layout.main.width * dpr);
     overlay.height = Math.round(layout.main.height * dpr);
     // Script windows share the UI's DS unit (capped on big screens, like the mart and the battle window).
@@ -1234,8 +1241,13 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       const err = storeAnswered(q);
       if (err) session.game.log.stub('ui:setup-storage', `the setup's answers are kept for this visit only: ${err}`);
     };
+    // Rowan asks how the game should look, in his intro, where the player sees it (title/look-questions.ts); a base
+    // without him, or without the town he shows, asks here.
+    const { registries } = session.game;
+    const rowan = !newGameRecord(registries).intro && registries.zones.has(`${baseNs(registries)}:${PREVIEW_ZONE}`);
     return {
-      questions,
+      questions: questions.filter((q) => !rowan || !isLookQuestion(q)),
+      look: rowan ? questions.filter(isLookQuestion) : [],
       textSpeed: () => device.options().textSpeed,
       textDelay: (speed: number) => TEXT_FRAME_DELAY[speed as TextSpeedOption],
       answer(q: SetupQuestion, choice: number) {
@@ -1274,7 +1286,39 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     };
   };
 
+  const lookDeps = (setup: ReturnType<typeof setupDeps>): LookDeps => ({
+    questions: setup.look,
+    now: (q) => (q === 'textSpeed' ? setup.textSpeed() : q === 'visualStyle' ? VISUAL_STYLES.indexOf(visuals.style) : MENU_STYLES.indexOf(readMenuStyle())),
+    answer: setup.answer,
+    showStyle(i) {
+      const style = VISUAL_STYLES[i]!;
+      setEnhancedVisuals(visualStyleConfig(style, visuals.angledCamera, lowPower(), storedStage(quality[style] ?? null, easeSteps(style, lowPower()))));
+    },
+    async preview() {
+      const p = await session.lookPreview();
+      preview = p;
+      sizePreview();
+      return {
+        ...p,
+        dispose() {
+          preview = null;
+          p.dispose();
+        },
+      };
+    },
+    showPlace(on) {
+      titleRoot!.toggleAttribute('data-place', on);
+      if (on) titleRoot!.prepend(mainCanvas);
+      else {
+        root.prepend(mainCanvas);
+        applyVisuals();
+      }
+    },
+    log: session.game.log,
+  });
+
   if (titleRecord) {
+    const setup = setupDeps();
     // The title's CONTINUE shows (and loads) the save, or the suspend point when it is newer.
     await suspend.arrive();
     const real = await saves.get(saveSlot);
@@ -1377,7 +1421,8 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       tickSound: () => session.game.sound.tick(),
       log: session.game.log,
       frame: () => session.game.state.options.frame,
-      setup: setupDeps(),
+      setup,
+      look: lookDeps(setup),
       autoContinue: new URLSearchParams(location.search).has('continue'),
       mounted: (el) => {
         titleRoot = el;

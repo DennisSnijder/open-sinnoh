@@ -824,7 +824,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Woods trade the DS's leaf layer for light on the ground**, and their white fog for green by day and blue by night: the
   layer is a flat picture made for the DS camera, and the angled camera sees far enough for the white to look pale.
 - **Water is known by its material name** (`water.ts`), which the field's second target carries. The mirror is the picture
-  itself, traced in the depth buffer, so it shows only what is on screen; the DS's mirrored sprites make way for it. Rain
+  itself, traced in the depth buffer, so it shows only what is on screen: banks and bridges. People are cards that lean to
+  the camera, which it would show squashed, so still water keeps the DS's mirrored sprites; the sea and puddles, which have
+  none, trace them. Where nothing stands behind it still water would be a flat pane, so the clouds that pass (CINEMATIC, by
+  day, in fair weather) show in it. Which cells glint comes from 16 bits of noise: with 8, a whole pond blinked as one. Rain
   puddles are wet patches on level ground under the sky's colour, with drops' rings.
 - **Characters' shadows are their own sprite laid on the ground** (`cast-shadows.ts`), one quad each, away from the sun,
   the moon or the lamps around them; in rain, fog, woods, caves and rooms the DS's round shadow stays. Each starts at the
@@ -857,6 +860,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   bloomed Jubilife's pale fountain) and the golden-hour shafts are a
   fan from the sun's side, not a radial scatter of the frame's bright pixels. A top-down view has no sky to scatter
   from: the scatter washed beaches out to white and dragged lit windows and white roofs into streaks.
+  Where the fan starts goes by the hour alone, always outside the picture. The sun's own place, projected, is no guide: the
+  camera looks down with the sun behind it, so around noon it fell inside the picture (a star that hung there), and it moved
+  with the camera's angle. Plain day has no shafts at all: they were a faint veil.
 - **A chunk's land folds down at its edges** (`skirts.ts`): two chunks do not always meet at one height. Filler land stands
   up to 128 units over a route's, with nothing between, and a tall or wide view saw the haze or black through the gap
   (Route 208). The walls take the edge's own texture and light, in the land's own meshes, so they add no draw call.
@@ -873,12 +879,14 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (Valor Lakefront's woods, Route 216), and the fog still reads the DS's depth.
 - **Over the map's far edge the angled camera sees a plain sky** of the hour, the colour water shows; holding the view there
   would give up the look ahead that camera is for. Where the weather has a fog or a layer of its own, that stays.
-- **The angled camera rises where the low angle would show mostly trees and roofs** (`camera-rise.ts`), towards the DS's
-  angle and never past it. How far follows from the place alone: for each tile, how much of the ground around it (and of
-  the player) the DS's angle shows and the low one hides, from the built chunks' own heights; the camera takes the mean
-  over the tiles around it and follows it softly by the game's ticks. A rule with an on and an off switch would have
-  gone up and down at every gap in a row of trees, and one on the clock or the frames would have drawn a replay differently
-  each time. A camera region's angle is its author's and stays; with reduced motion the camera stays low. The simulation knows nothing of it.
+- **The angled camera has one angle for each place** (`camera-rise.ts`): the more of a map's ground trees, roofs and cliffs
+  hide at the low angle and not at the DS's, the nearer the DS's it stands, up to three quarters of the way. It follows
+  from the built chunks' own heights, worked out once a chunk, over the map's chunks around the player (all of a town's),
+  so it stands still while one walks around a town, and goes to the next map's angle over some seconds, by the game's
+  ticks. Before, it followed the trees and houses within seven tiles: that hid about as much, and in a city it never
+  stood still (Pastoria: 45 turns a minute). What an angle for a whole map leaves hidden is some ground behind roofs;
+  the player is cut free (below). A camera region's angle is its author's and stays; with reduced motion the camera stays
+  low. The simulation knows nothing of it.
 - **The angled camera cuts away what hides the player** (`cutaway.ts`): it looks down less steeply than the DS
   camera, so canopies and roofs south of the player cover it. Map and prop pixels nearer the camera than the player's
   sprite, inside a circle around it on screen, are discarded: one shared uniform and one test in shaders that
@@ -1210,7 +1218,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   keys too, but each of its screens looks at one of them. Two directions still go together (the Modern party sends the two
   that reach its next row), and a key on a focused Options row comes with the tap that puts the cursor there. A free cursor (mining, dress-up, a trap's screen) still moves and
   acts in one tick.
-- **The player may pick.** MENUS (Options › Device, a setup question on a new device, `lantern-nds:menu-style`, Original
+- **The player may pick.** MENUS (Options › Device, a question of Rowan's on a new device, `lantern-nds:menu-style`, Original
   by default) swaps a recreated screen for a second drawing of the same app view in the design system, for the party,
   bag, summary, PC and Pokédex. Same model, taps and sounds, no new state; not in the save, and replays keep the original
   drawing. The party and bag a battle opens follow it, like everywhere else: the battle screen itself stays ROM-drawn.
@@ -1373,6 +1381,15 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   screens keep pinch zoom. iOS's loupe and double-tap zoom are cancelled on the game surfaces.
 - **Title:** the finished scene from the ROM with our wordmark over it, no intro. CONTINUE, NEW GAME,
   OPTIONS. NEW GAME is Rowan's intro from the ROM, after a one-time setup.
+- **Rowan asks how the game should look,** once per device, after he has said who he is: the text speed on a line typed at
+  it, the look on a corner of Twinleaf Town drawn live, the menus on the real party page. The ROM page asks only about error
+  reports. The town is a world of its own beside the session's (`look-preview.ts`), so his song and the new game are not
+  touched; every look is drawn once behind him first, so a switch costs no frame, and its memory goes when the town does.
+  He never waits for it long: after six seconds, or if it cannot be made, he asks the same without pictures, and the log
+  has it. The party page opens over the town, as it does over the field; the choice stands beside his box where there is
+  room, else where nothing shown lies under it, and takes no press in its first third of a second, meant for his words.
+  Who skips the intro or continues a save keeps the usual answers and is asked at the next full intro. A base without
+  the town asks in the title's setup.
 - **One Options screen** from the title and in game: Game, Device, Controls, Data, Privacy. What does not
   work where it is open stays listed, muted, with a reason. Destructive actions confirm, defaulting to No.
   It takes the room: two columns of grouped rows in a wide window, so the longest page shows whole from about

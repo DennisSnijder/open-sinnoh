@@ -134,18 +134,6 @@ test('first page load to the title by pad: the setup, every answer, Start playin
   await press(page, PAD.a);
   expect(await page.evaluate(() => localStorage.getItem('lantern-nds:error-reports'))).toBe('false');
 
-  // The choices: one stop a row, on the chosen value; left and right pick the one beside it, down is the next row.
-  const speed = page.locator('[data-question="textSpeed"] .os-pick button');
-  await expect(speed.nth(1)).toBeFocused();
-  await press(page, PAD.right);
-  await expect(speed.nth(2)).toBeFocused();
-  await expect(speed.nth(2)).toHaveAttribute('aria-pressed', 'true');
-  await press(page, PAD.down);
-  await expect(page.locator('[data-question="visualStyle"] .os-pick button').nth(0)).toBeFocused();
-  await press(page, PAD.down);
-  await expect(page.locator('[data-question="menuStyle"] .os-pick button').nth(0)).toBeFocused();
-  await press(page, PAD.down);
-
   // Start playing says why not until the import is done; it stays held back.
   await expect(page.locator('#start-playing')).toBeFocused();
   await press(page, PAD.a);

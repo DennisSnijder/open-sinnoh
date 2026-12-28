@@ -187,14 +187,13 @@ test('setup once per device, then the intro from NEW GAME to the field', async (
   expect(errors).toEqual([]);
 });
 
-test('answered on the ROM page while the ROM imported: the title asks nothing', async ({ page }, info) => {
+test('answered on the ROM page while the ROM imported: the title does not ask it again', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'the setup is the same on both');
   await fakeImportWorker(page);
   await page.goto('/');
   await page.locator('#rom-input').setInputFiles(fakeRom());
   const wizard = page.locator('#wizard');
   await wizard.locator('.os-choice', { hasText: "Don't allow" }).click();
-  await wizard.getByRole('button', { name: 'Slow' }).click();
   await importDone(page, 0);
   await page.locator('#start-playing').click();
   await expect(page.locator('#picker')).toBeVisible();
@@ -202,9 +201,8 @@ test('answered on the ROM page while the ROM imported: the title asks nothing', 
   await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title' && !window.openSinnohTitle.inputBlocked);
   await expect(page.locator('.title-fade')).toHaveCSS('opacity', '0', { timeout: 30_000 });
   await press(page, 'Enter');
-  await expect.poll(() => page.evaluate(() => window.openSinnohTitle!.phase)).toBe('menu');
-  await expect(page.getByRole('dialog', { name: 'Setup' })).toHaveCount(0);
-  expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('lantern-nds:options')!) as { textSpeed: number }).textSpeed)).toBe(0);
+  // The fixture has no town for Rowan to show: the title asks how the game should look.
+  await expect.poll(() => page.evaluate(() => window.openSinnohTitle!.question)).toBe('textSpeed');
 });
 
 /** The naming keyboard: one composed screen, opaque over the title, centred at a whole scale (capped on big screens). */

@@ -6,9 +6,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readPackFolder, type Button, type Id } from '@opensinnoh/core';
-import type { AppModel, AppResult, AppView, InputFrame, NamingView, RowanIntroView, StubLog } from '@opensinnoh/contracts';
+import type { AppModel, AppResult, AppView, InputFrame, NamingView, PartyView, RowanIntroView, StubLog } from '@opensinnoh/contracts';
 import { loadGamePacks } from '@opensinnoh/game';
-import { createRowanIntro } from './index.ts';
+import { createRowanIntro, type IntroLook, type IntroQuestion } from './index.ts';
 
 const root = join(import.meta.dirname, '../../../packs/fixture');
 const { registries } = loadGamePacks([readPackFolder((p) => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : undefined), 'packs/fixture')]);
@@ -20,8 +20,8 @@ class Driver {
   result: AppResult | null = null;
   ticks = 0;
   readonly seen: string[] = [];
-  constructor(skip = false, regs = registries, random = () => 0) {
-    this.app = createRowanIntro({ registries: regs, log, textDelay: 1, defaults: { player: 'Ari', rival: 'Bo' }, random, skip });
+  constructor(skip = false, regs = registries, random = () => 0, look?: IntroLook) {
+    this.app = createRowanIntro({ registries: regs, log, textDelay: () => 1, defaults: { player: 'Ari', rival: 'Bo' }, random, skip, look });
   }
   get view(): AppView {
     return this.app.view();
@@ -37,6 +37,9 @@ class Driver {
     this.ticks++;
     const v = this.view;
     if (v.app === 'rowan-intro' && v.message && this.seen.at(-1) !== v.message.text) this.seen.push(v.message.text);
+  }
+  wait(ticks: number): void {
+    for (let i = 0; i < ticks; i++) this.step();
   }
   /** A on every other tick (messages) until `done` holds. */
   until(done: (v: AppView) => boolean, max = 4000): void {
@@ -134,6 +137,93 @@ describe("Rowan's intro (fixture pack)", () => {
     d.until(() => d.result !== null);
     expect(d.result).toEqual({ app: 'rowan-intro', names: { player: 'Kai', rival: 'Wren' }, gender: 'male' });
     expect(d.seen).not.toContain('Off you go, Kai.');
+  });
+
+  describe('how the game should look, asked after his name (OpenSinnoh)', () => {
+    const party = {} as PartyView;
+    const setup = (ready: () => boolean | 'never') => {
+      const calls: string[] = [];
+      const question = (stage: IntroQuestion['stage'], start: number, labels: string[]): IntroQuestion => ({
+        stage,
+        ask: `Which ${stage}?`,
+        entries: labels.map((label) => ({ label, line: `This is ${label}.` })),
+        start,
+        show: (i) => void calls.push(`show ${stage} ${i}`),
+        pick: (i) => void calls.push(`pick ${stage} ${i}`),
+      });
+      const d = new Driver(false, registries, () => 0, {
+        questions: [question('rowan', 1, ['A', 'B', 'C']), question('place', 0, ['D', 'E']), question('party', 0, ['F', 'G'])],
+        closing: 'All set.{clear}',
+        ready,
+        without: () => void calls.push('without'),
+        place: (on) => void calls.push(`place ${on}`),
+        party: () => ({ view: party, modern: false }),
+      });
+      return { calls, d };
+    };
+    /** A press once the choice has stood for a moment. */
+    const take = (d: Driver) => {
+      d.wait(20);
+      d.step(['a']);
+    };
+
+    it('shows what the cursor is on', () => {
+      let ready = false;
+      const { calls, d } = setup(() => ready);
+      expect(d.menu()).toMatchObject({ entries: ['A', 'B', 'C'], cursor: 1 });
+      expect(d.intro.stage).toBeUndefined();
+      d.step(['down']);
+      expect(d.intro.menu!.cursor).toBe(2);
+      d.step(['b']);
+      expect(d.intro.menu).not.toBeNull();
+      take(d);
+      // Until the place can be drawn, Rowan stays: no black screen to wait on.
+      d.wait(60);
+      expect(d.intro).toMatchObject({ screen: 'main', backdrop: 'plain' });
+      expect(d.intro.brightness).toBeCloseTo(0);
+      expect(calls).not.toContain('place true');
+      ready = true;
+      d.menu();
+      expect(d.intro.stage).toEqual({ kind: 'place' });
+      // A tap on another entry shows it, on the one shown takes it.
+      d.step([], 'menu:1');
+      expect(d.intro.menu!.cursor).toBe(1);
+      d.step([], 'menu:1');
+      d.menu();
+      expect(d.intro.stage).toEqual({ kind: 'party', party, modern: false });
+      take(d);
+      d.until((v) => v.app === 'rowan-intro' && v.message?.text === 'All set.');
+      expect(d.intro.stage).toBeUndefined();
+      expect(d.menu()!.entries).toEqual(['THE ROAD', 'NO THANKS']);
+      expect(calls).toEqual(['show rowan 2', 'pick rowan 2', 'place true', 'show place 0', 'show place 1', 'pick place 1', 'show party 0', 'pick party 0', 'place false']);
+    });
+
+    it('takes no answer from a press meant for the words before the choice', () => {
+      const { calls, d } = setup(() => true);
+      d.menu();
+      d.step(['a']);
+      d.wait(3);
+      d.step(['a']);
+      expect(d.intro.menu).not.toBeNull();
+      expect(calls).toEqual([]);
+      take(d);
+      expect(calls).toEqual(['pick rowan 1']);
+    });
+
+    it.each([['take too long', false, 181], ['cannot be made', 'never', 2]] as const)('asks without pictures that %s', (_why, ready, within) => {
+      const { calls, d } = setup(() => ready);
+      d.menu();
+      take(d);
+      d.wait(within);
+      expect(calls).toEqual(['pick rowan 1', 'without']);
+      for (const entries of [['D', 'E'], ['F', 'G']]) {
+        expect(d.menu()!.entries).toEqual(entries);
+        expect(d.intro.stage).toBeUndefined();
+        take(d);
+      }
+      expect(d.menu()!.entries).toEqual(['THE ROAD', 'NO THANKS']);
+      expect(calls).toEqual(['pick rowan 1', 'without', 'pick place 0', 'pick party 0']);
+    });
   });
 
   it('an empty name becomes one of the ROM\'s, by gender (NamingScreen_UseDefaultName)', () => {

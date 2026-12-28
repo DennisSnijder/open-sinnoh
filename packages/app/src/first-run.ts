@@ -1,22 +1,17 @@
 /**
- * The first-run setup on the ROM page, while the ROM imports. Two short stages, each only for what this device has not
- * answered: whether to send error reports (a question with no default: no report is sent before a clear yes), then the
- * choices that have a usual answer (text speed, visual style, menus), together on one panel, which stays until Start
- * playing. Each choice is stored at once where the title's setup (title/setup.ts) keeps it. A question counts as answered
- * once picked, or for the panel once the player starts with it on screen (`finish`); what was never shown is asked there.
- * Johto is not a question here: it has its own place in the window (rom-screen.ts).
+ * The first-run question on the ROM page, while the ROM imports: whether to send error reports. It has no default: no
+ * report is sent before a clear yes. How the game should look (text speed, visual style, menus) is Professor Rowan's to
+ * ask, where it can be seen (title/look-questions.ts); once the reports are answered the page says so. What was never
+ * answered here the title's setup asks (title/setup.ts). Johto is not a question here: it has its own place in the
+ * window (rom-screen.ts).
  *
- * Keys: Tab moves between the controls, up and down between the question's answers (the cursor follows focus), left and
- * right pick a value of a choice. The pad drives the same controls (pad-nav.ts).
+ * Keys: Tab moves between the controls, up and down between the answers (the cursor follows focus). The pad drives the
+ * same controls (pad-nav.ts).
  */
-import { choices, h, pick, row, snapPixels, typeText } from '@opensinnoh/ui';
-import { readStored } from './device-store.ts';
+import { choices, h, snapPixels } from '@opensinnoh/ui';
 import { reportsAnswered } from './telemetry/settings.ts';
 import { setReportsEnabled } from './telemetry/index.ts';
 import { ASK, readAnswered, storeAnswered, type SetupQuestion } from './title/setup-questions.ts';
-import { OPTIONS_KEY, parseOptions, storeOption } from './ui/options-store.ts';
-import { readVisuals, storeVisuals, VISUAL_STYLES, visualStyleChosen } from './visuals.ts';
-import { MENU_STYLES, menuStyleChosen, readMenuStyle, storeMenuStyle } from './menu-style.ts';
 import { S } from './strings/index.ts';
 
 /** Marks a question answered on this device. */
@@ -25,55 +20,16 @@ export function answered(q: SetupQuestion): void {
   if (err) console.warn(`the setup's answers are kept for this visit only: ${err}`);
 }
 
-const storedTextSpeed = (): number => parseOptions(readStored(OPTIONS_KEY)).options.textSpeed;
-
-interface Choice {
-  id: 'textSpeed' | 'visualStyle' | 'menuStyle';
-  /** Whether this device has not chosen it yet. */
-  open(): boolean;
-  /** The choice as it is stored: the usual one until the player picks. */
-  value(): number;
-  /** Stores choice `i`; returns the storage error, or null. */
-  store(i: number): string | null;
-}
-
-/** The panel's choices, in order. */
-const CHOICES: readonly Choice[] = [
-  { id: 'textSpeed', open: () => true, value: storedTextSpeed, store: (i) => storeOption('textSpeed', i) },
-  {
-    id: 'visualStyle',
-    open: () => !visualStyleChosen(),
-    value: () => VISUAL_STYLES.indexOf(readVisuals().style),
-    store: (i) => storeVisuals({ ...readVisuals(), style: VISUAL_STYLES[i]! }),
-  },
-  {
-    id: 'menuStyle',
-    // A new device only: a player past the setup finds it in Options.
-    open: () => !readAnswered().includes('visualStyle') && !visualStyleChosen() && !menuStyleChosen(),
-    value: () => MENU_STYLES.indexOf(readMenuStyle()),
-    store: (i) => storeMenuStyle(MENU_STYLES[i]!),
-  },
-];
-
-/** The questions still open on this device. */
-export function pendingQuestions(): SetupQuestion[] {
-  const done = readAnswered();
-  return [...(reportsAnswered() || done.includes('reports') ? [] : ['reports' as const]), ...CHOICES.filter((c) => !done.includes(c.id) && c.open()).map((c) => c.id)];
-}
+/** Whether the reports question is still open on this device. */
+export const reportsOpen = (): boolean => !reportsAnswered() && !readAnswered().includes('reports');
 
 export class FirstRun {
   readonly root = h('section', 'fr');
-  private readonly choices: readonly Choice[];
-  /** The error reports question is on screen, unanswered. */
-  asking: boolean;
+  /** The question is on screen, unanswered. */
+  asking = true;
 
   /** `onAnswered`: the question was answered (Start playing may take the keyboard). */
-  constructor(
-    questions: readonly SetupQuestion[],
-    private readonly onAnswered: () => void,
-  ) {
-    this.choices = CHOICES.filter((c) => questions.includes(c.id));
-    this.asking = questions.includes('reports');
+  constructor(private readonly onAnswered: () => void) {
     this.root.id = 'wizard';
     this.root.setAttribute('aria-labelledby', 'fr-q');
     this.draw();
@@ -84,13 +40,8 @@ export class FirstRun {
     this.root.querySelector<HTMLElement>('#fr-q')!.focus({ preventScroll: true });
   }
 
-  /** Start playing: the panel's choices were on screen, so they stand as they are. */
-  finish(): void {
-    if (!this.asking) for (const c of this.choices) answered(c.id);
-  }
-
   private draw(): void {
-    this.root.replaceChildren(this.asking ? this.question() : this.panel());
+    this.root.replaceChildren(this.asking ? this.question() : h('div', 'fr-step os-enter', this.heading(S.title.allSet, S.title.rowanAsks)));
     snapPixels(this.root);
   }
 
@@ -134,34 +85,5 @@ export class FirstRun {
       buttons[to]!.focus();
     });
     return step;
-  }
-
-  /** The choices with a usual answer; with none open, only that everything can be changed later. */
-  private panel(): HTMLElement {
-    return h('div', 'fr-step os-enter', this.heading(S.title.yourWay, S.title.changeLater), h('div', 'fr-rows', ...this.choices.map((c) => this.choice(c))));
-  }
-
-  private choice(c: Choice): HTMLElement {
-    const ask = ASK[c.id];
-    const control = pick(ask.entries.map((e) => e.label), c.value(), {
-      label: ask.title,
-      onPick: (i) => {
-        const err = c.store(i);
-        if (err) console.warn(`the ${c.id} choice is kept for this visit only: ${err}`);
-        answered(c.id);
-        describe(i, true);
-      },
-    });
-    const r = row(ask.title, '', control);
-    r.dataset.question = c.id;
-    const desc = r.querySelector<HTMLElement>('.desc')!;
-    desc.setAttribute('aria-live', 'polite');
-    // What the choice does; the text speed shows it, typed at that speed.
-    const describe = (i: number, picked: boolean) => {
-      if (c.id === 'textSpeed' && picked) typeText(desc, S.title.speedSample, i);
-      else desc.textContent = ask.entries[i]!.description ?? S.title.speedSample;
-    };
-    describe(c.value(), false);
-    return r;
   }
 }

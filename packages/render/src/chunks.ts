@@ -127,6 +127,8 @@ export interface ChunkField {
   readonly state: GameState;
   readonly assets: AssetCache;
   readonly materials: Materials;
+  /** Light sources are found whatever style is drawn (`MountFieldRenderer`). */
+  readonly everyLook: boolean;
   /** Texture animations by model (`Model.animations`). */
   readonly modelAnimations: ReadonlyMap<Id, TextureAnimation[]>;
   /** The area light template in use, and its key: a chunk built under another is relit. */
@@ -199,7 +201,7 @@ export class Chunks {
     // Enhanced visuals' night glows (enhanced/): the light-source parts, found only with a config on, so the DS path
     // does no work. By the source material: one converted material can serve a light and a roof that share a texture
     // (Materials.convert keys by texture), and only the light glows.
-    const glowing = !!enhancedVisuals();
+    const glowing = !!enhancedVisuals() || this.field.everyLook;
     const glowOf = (src: THREE.Material) => (glowing ? glowKind(src.name, Materials.textureName(src), (src.userData.lantern as { lights?: number } | undefined)?.lights, Materials.glow(src)) : null);
     // Where no hour changes the light, what lights the cave.
     const caves = !!enhancedVisuals()?.caves && !need(this.field.reg.lights, area.light, 'light').schedule;

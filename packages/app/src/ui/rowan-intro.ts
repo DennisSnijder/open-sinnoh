@@ -11,8 +11,9 @@
 import type { OakIntroView, RowanIntroView, Ui2dSheet } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { capFlash } from '@opensinnoh/render/flash';
-import { framed, messageBox, stop, type DrawContext } from './apps.ts';
-import type { Art } from './art.ts';
+import { uiScales } from '../layout.ts';
+import { drawApp, framed, messageBox, stop, type DrawContext } from './apps.ts';
+import { runOn, type Art } from './art.ts';
 import { el } from './core.ts';
 import { MESSAGE, place, sceneContext } from './evolution.ts';
 import './evolution.css';
@@ -27,6 +28,10 @@ const PICTURE = 80;
 const BALL_BUTTON = { x: 112, y: 84, w: 32, h: 32 };
 /** Stand-in people (no `intro/people` sheet): where the DS pictures stand. */
 const STAND_IN = { x: 100, y: 24, w: 56, h: 112 };
+/** The menu question's window (packages/menus `LOOK`; the look's is as wide), in DS px; and its distance to the view's edge, in CSS px. */
+const MENU = { w: 88, h: 48 };
+const EDGE = 8;
+type Rect = NonNullable<RowanIntroView['menu']>['rect'];
 
 const rgb555 = (c: number) => `rgb(${[c & 31, (c >> 5) & 31, (c >> 10) & 31].map((v) => Math.round((v * 255) / 31)).join(' ')})`;
 
@@ -83,8 +88,13 @@ class IntroScene {
   private readonly images = new Map<string, HTMLImageElement | null>();
   private readonly scratch = document.createElement('canvas');
   private readonly flash = el('div', 'intro-flash');
+  /** Rowan's party page: looked at only, so nothing on it takes the keyboard or a touch. */
+  private readonly page = el('div', 'intro-page');
+  private pageKey = '';
   private readonly bands = new Map<string, string[]>();
   private boxesKey = '';
+  /** The choice window drawn: it stays while the box beside it prints, so the focus on it does too. */
+  private menu: { key: string; el: HTMLElement } | null = null;
   private last: { d: DrawContext; v: IntroView } | null = null;
 
   constructor(private readonly art: Art) {
@@ -99,7 +109,9 @@ class IntroScene {
     this.flash.setAttribute('aria-hidden', 'true');
     this.stage.append(this.canvas, this.boxes);
     // Behind the stage: the backdrop's bands and their flash fill the viewport; the shade fades everything.
-    this.root.append(this.flash, this.stage, this.shade);
+    this.page.inert = true;
+    this.page.hidden = true;
+    this.root.append(this.flash, this.page, this.stage, this.shade);
   }
 
   private image(ref: string): HTMLImageElement | null {
@@ -149,7 +161,10 @@ class IntroScene {
   draw(ctx: DrawContext, v: IntroView): void {
     this.last = { d: ctx, v };
     const size = this.room(ctx);
-    const k = introScale(size.width, size.height, devicePixelRatio || 1);
+    const show = v.app === 'rowan-intro' ? v.stage : undefined;
+    // Over a place or a page the boxes are no larger than the game has them there (layout.ts `uiScales`).
+    const fits = introScale(size.width, size.height, devicePixelRatio || 1);
+    const k = show ? Math.min(ctx.unit, fits) : fits;
     this.stage.style.setProperty('--k', `${k}px`);
     this.stage.style.setProperty('--dot', `${k}px`);
     this.stage.style.width = `${W * k}px`;
@@ -162,7 +177,14 @@ class IntroScene {
     // The Poké Ball's screen (the DS's touch screen) runs on as the backdrops do. Packs without the art get a plain
     // stand-in colour, also viewport-wide.
     const touch = v.app === 'rowan-intro' && v.screen === 'touch';
-    const [path, name] = touch ? ['intro/ball', 'screen'] : ['intro/backdrops', v.backdrop];
+    if (show) this.root.dataset.stage = show.kind;
+    else delete this.root.dataset.stage;
+    // The choice goes beside the message box where there is room, the two centred as one.
+    const beside = !!show && size.width / k >= W + MENU.w;
+    this.stage.style.marginRight = beside ? `${MENU.w * k}px` : '';
+    const menu = show && v.menu ? this.menuPlace(v.menu.rect, beside, k) : null;
+    this.drawPage(ctx, show?.kind === 'party' ? show : null, size, beside, k);
+    const [path, name] = touch ? ['intro/ball', 'screen'] : ['intro/backdrops', show ? null : v.backdrop];
     const standIn = name && !this.art.sheet(path) ? (name === 'adventure' ? '#9cc8f0' : '#e8e0a8') : null;
     const bands = standIn ?? (name ? this.gradient(path, name, k) : null);
     this.root.style.background = bands ?? '';
@@ -170,7 +192,7 @@ class IntroScene {
       if (!this.drawCell('intro/ball', 'screen', 0, 0)) this.standInBall();
       if (v.ball && this.art.sheet('intro/ball')) this.drawCell('intro/ball', v.ball, 0, 0);
     } else {
-      if (v.backdrop && !standIn) this.drawCell('intro/backdrops', v.backdrop, 0, 0);
+      if (name && !standIn) this.drawCell('intro/backdrops', name, 0, 0);
       for (const l of v.layers) {
         g.globalAlpha = l.alpha / 16;
         if (!this.drawCell('intro/people', l.cell, l.x, l.y)) {
@@ -193,7 +215,60 @@ class IntroScene {
     if (v.app === 'rowan-intro' && v.pokemon) this.drawPokemon(d, v.pokemon);
     if (v.app === 'oak-intro' && v.marill) this.drawMarill(v.marill);
     this.shade.style.opacity = String(-v.brightness / 16);
-    this.drawBoxes(d, v);
+    this.drawBoxes(d, v, menu);
+  }
+
+  /**
+   * Where the choice stands beside a picture, on nothing worth seeing (DS px on the stage): at the message box's right
+   * (`beside`); on a phone held sideways in the top left corner, over the d-pad; else on the box, where the intro has it.
+   */
+  private menuPlace(rect: Rect, beside: boolean, k: number): Rect {
+    if (beside) return { ...rect, x: W, y: H - rect.h };
+    if (!this.sideways()) return rect;
+    const at = (px: number, stage: number) => (px - stage) / k;
+    return { ...rect, x: at(this.notch() + EDGE, this.stage.offsetLeft), y: at(EDGE, this.stage.offsetTop) };
+  }
+
+  /** The touch controls stand at the view's sides (game-view.ts `placeTitle`). */
+  private sideways(): boolean {
+    return this.root.closest<HTMLElement>('[data-controls]')?.dataset.controls === 'side';
+  }
+
+  private notch(): number {
+    return parseFloat(getComputedStyle(this.root).getPropertyValue('--notch-left')) || 0;
+  }
+
+  /**
+   * The party page as the game's menus draw it (ui/index.ts), in the menu style shown, in the room the message box and the
+   * choice leave: over the town, but on a phone held upright, where a page is the whole screen.
+   */
+  private drawPage(ctx: DrawContext, stage: Extract<NonNullable<RowanIntroView['stage']>, { kind: 'party' }> | null, room: { width: number; height: number }, beside: boolean, k: number): void {
+    this.page.hidden = !stage;
+    if (!stage) {
+      this.page.replaceChildren();
+      this.pageKey = '';
+      return;
+    }
+    // The room is measured inside the touch controls' columns; the corner's choice reaches past the left one.
+    const inset = !beside && this.sideways() ? this.notch() + MENU.w * k + 2 * EDGE : 0;
+    const box = (MESSAGE.h + (beside || inset ? 0 : MENU.h)) * k;
+    const size = { width: inset ? this.root.clientWidth - inset - (this.root.clientWidth - room.width) / 2 : room.width, height: room.height - box };
+    const key = JSON.stringify([stage.modern, size, ctx.compact, ctx.scale]);
+    if (key === this.pageKey) return;
+    this.pageKey = key;
+    this.root.style.setProperty('--box', `${box}px`);
+    if (inset) this.page.style.setProperty('--room-left', `${inset}px`);
+    else this.page.style.removeProperty('--room-left');
+    const { unit } = uiScales(size.width, size.height, devicePixelRatio || 1, ctx.compact);
+    const { kind, root } = drawApp({ ...ctx, unit, size, modern: stage.modern, tap: () => {} }, stage.party);
+    root.classList.add('ui-screen');
+    const frame = el('div', `ui-frame ui-${kind}`, root);
+    frame.style.setProperty('--dot', `${ctx.scale}px`);
+    frame.style.setProperty('--unit', `${unit}px`);
+    const scrim = el('div', `ui-scrim${ctx.compact ? ' opaque' : ''}`);
+    const { backdrop } = root.dataset;
+    if (backdrop && ctx.compact) void this.art.edgeColors(backdrop).then((colors) => scrim.isConnected && (scrim.style.background = runOn(colors, root.offsetTop, root.offsetHeight)));
+    this.page.replaceChildren(scrim, frame);
   }
 
   private drawPokemon(d: DrawContext, p: NonNullable<RowanIntroView['pokemon']>): void {
@@ -269,9 +344,10 @@ class IntroScene {
     g.fill();
   }
 
-  private drawBoxes(d: DrawContext, v: IntroView): void {
+  /** `at`: where the choice stands over a picture. */
+  private drawBoxes(d: DrawContext, v: IntroView, at: Rect | null): void {
     const ball = v.app === 'rowan-intro' && v.screen === 'touch' && v.ball !== null;
-    const key = JSON.stringify([v.message, v.menu, v.block, ball, v.gender, v.gender ? v.layers.map((l) => [l.cell, l.x]) : null, d.scale, d.frame]);
+    const key = JSON.stringify([v.message, v.menu, at, v.block, ball, v.gender, v.gender ? v.layers.map((l) => [l.cell, l.x]) : null, d.scale, d.frame]);
     if (key === this.boxesKey) return;
     this.boxesKey = key;
     const parts: HTMLElement[] = [];
@@ -313,16 +389,28 @@ class IntroScene {
     }
     if (v.message) {
       const box = messageBox(d, v.message);
+      // The choice says these words itself.
+      if (v.menu && 'about' in v.menu) box.removeAttribute('aria-live');
       box.classList.add('ds-scene-message');
       place(box, MESSAGE);
       parts.push(box);
     }
-    if (v.menu) {
-      const menu = framed(d, 'intro-menu', ...v.menu.entries.map((e, i) => stop(d, `menu:${i}`, [d.text(e)], 'choice', v.menu!.cursor === i)));
-      place(menu, v.menu.rect);
-      parts.push(menu);
+    const menuKey = JSON.stringify([v.menu, at, d.scale]);
+    if (!v.menu) this.menu = null;
+    else if (this.menu?.key !== menuKey) {
+      const el = framed(d, 'intro-menu', ...v.menu.entries.map((e, i) => stop(d, `menu:${i}`, [d.text(e)], 'choice', v.menu!.cursor === i)));
+      place(el, at ?? v.menu.rect);
+      if ('about' in v.menu && v.menu.about) el.querySelector('.is-cursor')!.setAttribute('aria-description', v.menu.about.replace(/\s*\n\s*/g, ' '));
+      this.menu = { key: menuKey, el };
     }
-    this.boxes.replaceChildren(...parts);
+    const menu = this.menu?.el;
+    for (const e of [...this.boxes.children]) if (e !== menu) e.remove();
+    this.boxes.prepend(...parts);
+    if (menu && menu.parentElement !== this.boxes) {
+      this.boxes.append(menu);
+      // Keyboard focus follows the cursor, so a screen reader reads the entry the keys are on.
+      menu.querySelector<HTMLElement>('.is-cursor')?.focus({ preventScroll: true });
+    }
   }
 }
 

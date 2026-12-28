@@ -181,7 +181,7 @@ export function createRowanIntro(options: RowanIntroOptions): AppModel {
   return new AppStack(rowanIntroScreen(options, (r) => ({ close: { app: 'rowan-intro', ...r } })), { app: 'rowan-intro', names: { player: '', rival: '' }, gender: 'male' });
 }
 
-export { INTRO_TEXT, type RowanIntroOptions } from './rowan-intro.ts';
+export { INTRO_TEXT, type IntroLook, type IntroQuestion, type RowanIntroOptions } from './rowan-intro.ts';
 
 /** Oak's intro (HeartGold's NEW GAME, `NewGame.intro: 'oak'`): closes with the player's name and gender. */
 export function createOakIntro(options: OakIntroOptions): AppModel {

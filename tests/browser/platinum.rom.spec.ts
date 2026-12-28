@@ -274,9 +274,8 @@ async function importThroughPicker(project: string): Promise<void> {
   // No game is stored yet: the page speaks the browser's language (English: playwright.config.ts) until the import reloads it.
   const words = strings('en');
   await wizard.locator('.os-choice', { hasText: words.ask.reports.entries[1]!.label }).click();
-  // The rest is on its usual answers, together; one is picked, the others stand.
-  await expect(wizard).toContainText(words.title.yourWay);
-  await wizard.getByRole('button', { name: words.ask.textSpeed.entries[1]!.label }).click();
+  // How the game should look is Rowan's to ask (look-questions.rom.spec.ts).
+  await expect(wizard).toContainText(words.title.rowanAsks);
   await expect(start).not.toHaveAttribute('aria-disabled', { timeout: 240_000 });
   await expect(page.locator('#base-job')).toContainText(words.rom.imported);
   // One bar: its five steps in order, each once, and it never went back.
