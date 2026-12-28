@@ -214,11 +214,16 @@ test('Platinum only: the setup goes on after the import, Start playing takes the
   await page.goto('/');
   await page.locator('#rom-input').setInputFiles(fakeRom());
   await expect(page.locator('#wizard')).toBeVisible();
+  await settle(page);
+  const asked = await page.locator('#wizard .fr-choices').boundingBox();
   await importDone(page, 0);
   // The question stays; Start playing is ready (the title asks what is left), but has not taken the keyboard.
   await expect(page.locator('#wizard .fr-choices')).toHaveAttribute('data-question', 'reports');
   await expect(start(page)).not.toHaveAttribute('aria-disabled');
   await expect(start(page)).not.toBeFocused();
+  // Nor has it moved: a finger on its way to an answer finds it.
+  await settle(page);
+  expect(await page.locator('#wizard .fr-choices').boundingBox()).toEqual(asked);
   await page.locator('#wizard .os-choice', { hasText: 'Allow' }).first().click();
   await expect(start(page)).toBeFocused();
   expect(await stored(page, 'lantern-nds:error-reports')).toBe('true');
