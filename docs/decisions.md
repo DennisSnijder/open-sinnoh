@@ -807,7 +807,16 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **What the enhanced look draws depends on the kind of place** (`enhanced/place.ts`), read from the records, not from a
   list: an area light with an hour schedule is under the sky, whatever the map type says (forests and lakes are typed
   `cave`; Spear Pillar is typed outdoors and has no hours); woods are such places whose weather lays the leaf layer over
-  the field, or a cave type with the forest's battle background (Ilex Forest).
+  the field, or a cave type with the forest's battle background (Ilex Forest). The volcano's ash is a layer too, but it
+  falls: weather with particles makes no woods.
+- **The volcano's ash is warm** (Stark Mountain, Route 227): the DS's grey haze turns brown by day and dark at night
+  (`time.ts` `ashAt`), and its lava, the one glow the DS draws dull, lights the rock around it at every hour, since the
+  ash hides the sun. Lava is a wide light: it throws no shadows of its own. Embers rise over it alone.
+- **What lies on the ground is read from the map's meshes** (`enhanced/ground-map.ts`): each chunk once, a chunk a frame,
+  into cells of half a tile that say open ground, green growth or lava. Material names say what may be soil or a plant;
+  the texture's pixels say whether it is green, since Snowpoint's snow and the volcano's ash are `ngrass` too, and only
+  what is on top counts. Leaves, pollen and fireflies draw where the ground below them and the ground seen behind them
+  is green, so none hangs over snow, sea, sand, rock or a plaza; rain and snow have none.
 - **One pass lights the picture** (`enhanced/scene-light.ts`): contact shade, lamplight, clouds, leaves and water are
   worked out at about half a DS pixel and put on at full size from the texel of the same surface (nearest in depth), so
   no light smears over a sprite's edge. Light multiplies the DS's own colour, moves in steps of a whole map texel, and
@@ -831,16 +840,22 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   layer is a flat picture made for the DS camera, and the angled camera sees far enough for the white to look pale.
 - **Water is known by its material name** (`water.ts`), which the field's second target carries. The mirror is the picture
   itself, traced in the depth buffer, so it shows only what is on screen: banks and bridges. People are cards that lean to
-  the camera, which it would show squashed, so still water keeps the DS's mirrored sprites; the sea and puddles, which have
-  none, trace them. Where nothing stands behind it still water would be a flat pane, so the clouds that pass (CINEMATIC, by
-  day, in fair weather) show in it. Which cells glint comes from 16 bits of noise: with 8, a whole pond blinked as one. Rain
-  puddles are wet patches on level ground under the sky's colour, with drops' rings.
+  the camera, which it would show squashed, so still water keeps the DS's mirrored sprites; the sea, which has
+  none, traces them. Where nothing stands behind it still water would be a flat pane, so the clouds that pass (CINEMATIC, by
+  day, in fair weather) show in it. Fair weather is the weather's word (`fair`), not the lack of fog: Route 208 and Iron
+  Island have a thin haze in fair weather, and keep their sun. Which cells glint comes from 16 bits of noise: with 8, a whole pond blinked as one.
+- **Rain puddles are placed, not a noise's level** (`ground-map.ts` `puddlesIn`): a few small rounds on a jittered grid that
+  belongs to the world, each clear of everything that is not open, level ground, and fewer on a lawn. A level cut from
+  noise ran under trees and tufts and was sliced off at their edge. They fill in seconds, dry over a minute, mirror the sky
+  and its clouds, and what stands behind them: trees and houses by the picture's own column turned about their foot, people by
+  their drawn frames. A true mirror's ray misses those, since the field's cards lean to the camera. A damp rim in three
+  steps of the ground's own colour ties them to the ground.
 - **Characters' shadows are their own sprite laid on the ground** (`cast-shadows.ts`), one quad each, away from the sun,
   the moon or the lamps around them; in rain, fog, woods, caves and rooms the DS's round shadow stays. Each starts at the
   ground behind the drawn feet as the camera sees them, from the frame's first filled row, measured in the picture; it
   is darkest there, and a short one is faint.
 - **SUBTLE is the DS's picture in better light:** lamplight at 0.6, shaped shadows, glints and rain puddles. It has no
-  mirror, clouds, leaf light, contact shade, sun shafts or blur: those change what a place looks like.
+  mirror on real water, clouds, leaf light, contact shade or blur: those change what a place looks like.
 - **Reduced motion slows what the look moves to about an eighth** (clouds, leaves, water, particles); reduced flashing
   slows the glints alone. The look runs on the wall clock and its own fixed noise, never on the game's random numbers.
 - **Characters stand over stairs under the angled camera too.** It looks down less steeply than a stair rises, so the
@@ -863,12 +878,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   they are the white trim bands around the whole roofs, and glowed like lamps from the angled camera.
 - **Nothing the field draws is a light source, and the sun reads no pixels:** the field's colours are albedo, so the
   bloom threshold sits at white by day and at night (only the glows and particles pass it; at night a lower one
-  bloomed Jubilife's pale fountain) and the golden-hour shafts are a
-  fan from the sun's side, not a radial scatter of the frame's bright pixels. A top-down view has no sky to scatter
-  from: the scatter washed beaches out to white and dragged lit windows and white roofs into streaks.
-  Where the fan starts goes by the hour alone, always outside the picture. The sun's own place, projected, is no guide: the
-  camera looks down with the sun behind it, so around noon it fell inside the picture (a star that hung there), and it moved
-  with the camera's angle. Plain day has no shafts at all: they were a faint veil.
+  bloomed Jubilife's pale fountain) and the golden hour is a soft warm light
+  from the sun's side, without a shape. It had beams, a fan over the picture, and before that a radial scatter of the
+  frame's bright pixels. Beams that belong to the screen stand still while the world walks past, like dirt on the glass, and
+  a top-down view has no sky to scatter from. The light's side goes by the hour alone (`time.ts` `sunSide`), and a
+  battle's light comes from the same side.
 - **A chunk's land folds down at its edges** (`skirts.ts`): two chunks do not always meet at one height. Filler land stands
   up to 128 units over a route's, with nothing between, and a tall or wide view saw the haze or black through the gap
   (Route 208). The walls take the edge's own texture and light, in the land's own meshes, so they add no draw call.

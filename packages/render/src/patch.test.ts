@@ -8,6 +8,7 @@ import { billboardMaterial, reflectionMaterial } from './billboard.ts';
 import { fieldOutputs } from './composite.ts';
 import { FieldEffects } from './effects.ts';
 import { CastShadows, type Caster } from './enhanced/cast-shadows.ts';
+import { GroundMap } from './enhanced/ground-map.ts';
 import { LampGlows } from './enhanced/lamps.ts';
 import { Particles, type ParticleKind } from './enhanced/particles.ts';
 import { patch } from './patch.ts';
@@ -121,8 +122,9 @@ it('the particles in the air and the lamps keep their programs from one place to
   const last = (of: Particles | LampGlows) => ((of as unknown as { scene: THREE.Scene }).scene.children.at(-1) as THREE.Mesh).material as THREE.Material;
 
   const air = new Particles();
+  const ground = new GroundMap();
   const kind = (name: string) => ({ name, count: 4, color: [1, 1, 1], drift: [0, 0, 0], wander: 0, size: 1, alpha: 1, shape: 0, additive: false }) as unknown as ParticleKind;
-  const fly = (...kinds: ParticleKind[]) => air.draw(renderer, camera, new THREE.Vector3(), kinds, depth, 1, 1, 1, true, 0, null);
+  const fly = (...kinds: ParticleKind[]) => air.draw(renderer, { camera, target: new THREE.Vector3(), kinds, depth, picture: depth, ground, width: 1, height: 1, projScale: 1, persp: true, time: 0, cave: 0 });
   fly(kind('petals'));
   const petals = disposed(last(air));
   fly();

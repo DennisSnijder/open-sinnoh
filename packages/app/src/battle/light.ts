@@ -33,6 +33,7 @@ const blend = (a: BattleLight, b: BattleLight, t: number): BattleLight => {
 };
 
 const NONE: Rgb = [0, 0, 0];
+const EMBERS: Rgb = [1, 0.5, 0.22];
 
 /** The sun high over the scene. The DS's art is at full green and white already: the light only takes away. */
 const DAY: BattleLight = {
@@ -40,11 +41,11 @@ const DAY: BattleLight = {
   pool: { x: 170, y: 40, rx: 330, ry: 190, dark: [0.74, 0.8, 0.9] },
   picture: { gain: [1.01, 1, 0.98], rim: [1, 0.97, 0.84], amount: 0.5, from: 1 },
 };
-/** A low sun from the side; the DS's evening art is orange already. */
+/** A low sun from the side, the left in the evening as over the field (enhanced/time.ts `sunSide`); the DS's evening art is orange already. */
 const LOW_SUN: BattleLight = {
   ground: { gain: [1.06, 0.97, 0.86], saturation: 0.9, lift: [6, 0, 6] },
-  pool: { x: 250, y: 56, rx: 300, ry: 170, dark: [0.52, 0.44, 0.56] },
-  picture: { gain: [1.04, 0.96, 0.88], rim: [1, 0.72, 0.36], amount: 0.85, from: 1 },
+  pool: { x: 6, y: 56, rx: 300, ry: 170, dark: [0.52, 0.44, 0.56] },
+  picture: { gain: [1.04, 0.96, 0.88], rim: [1, 0.72, 0.36], amount: 0.85, from: -1 },
 };
 /** The moon, and the blue of the sky all round. */
 const NIGHT: BattleLight = {
@@ -85,7 +86,8 @@ export function battleLight({ zone, place, weather, hour, background }: BattlePl
   if (place === 'cave') return isCavern(zone, place) ? CAVE : GLOOM;
   if (place === 'indoors') return ROOM;
   const night = nightAt(hour);
-  let light = blend(blend(DAY, { ...LOW_SUN, pool: { ...LOW_SUN.pool, x: hour < 12 ? 6 : 250 }, picture: { ...LOW_SUN.picture, from: hour < 12 ? -1 : 1 } }, goldenAt(hour)), NIGHT, night);
+  const low: BattleLight = hour < 12 ? { ...LOW_SUN, pool: { ...LOW_SUN.pool, x: 250 }, picture: { ...LOW_SUN.picture, from: 1 } } : LOW_SUN;
+  let light = blend(blend(DAY, low, goldenAt(hour)), NIGHT, night);
   const over = (gain: Rgb, saturation: number, rim: number, dark: Rgb) => {
     light = { ground: { ...light.ground, gain: times(light.ground.gain, gain), saturation: light.ground.saturation * saturation }, pool: { ...light.pool, dark: times(light.pool.dark, dark) }, picture: { ...light.picture, gain: times(light.picture.gain, mix([1, 1, 1], gain, 0.5)), amount: light.picture.amount * rim } };
   };
@@ -94,8 +96,14 @@ export function battleLight({ zone, place, weather, hour, background }: BattlePl
   const kind = weather.particles?.kind ?? '';
   // Snow throws the sky's light back up; a clouded sky throws no edges.
   if (/snow|blizzard|hail|diamond/.test(kind) || /SNOW/.test(background ?? '')) over([0.94, 0.98, 1.04], 0.94, weather.particles && !weather.fair ? 0.5 : 0.9, [0.92, 0.97, 1.06]);
-  else if (weather.particles && !weather.fair) over([0.84, 0.9, 0.96], 0.78, 0.25, [0.9, 0.95, 1.05]);
-  else if (weather.fog || (weather.layer && !weather.layer.follow && !weather.layer.under)) over([0.94, 0.96, 0.98], 0.8, 0.3, [1.1, 1.1, 1.1]);
+  // Dust in the air is warm. The volcano's ash hangs over lava, whose glow shows most at night.
+  else if (kind === 'ash' || kind === 'sand') {
+    const glow = kind === 'ash' ? night : 0;
+    over(mix([1.02, 0.93, 0.83], [1.5, 0.84, 0.58], glow), 0.88, 0.6 + 0.4 * glow, mix([1.02, 0.86, 0.74], [1.35, 0.8, 0.6], glow));
+    light = { ...light, ground: { ...light.ground, lift: mix(light.ground.lift, [22, 7, 4], glow) }, picture: { ...light.picture, rim: mix(light.picture.rim, EMBERS, kind === 'ash' ? 0.8 : 0.3) } };
+  } else if (weather.particles && !weather.fair) over([0.84, 0.9, 0.96], 0.78, 0.25, [0.9, 0.95, 1.05]);
+  // The DS's clearest skies have a fog of their own under a picture of clouds: no haze.
+  else if (!weather.layer?.under && (weather.fog || (weather.layer && !weather.layer.follow))) over([0.94, 0.96, 0.98], 0.8, 0.3, [1.1, 1.1, 1.1]);
   return light;
 }
 

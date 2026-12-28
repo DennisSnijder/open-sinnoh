@@ -8,7 +8,8 @@ import { feetOnGround, footings } from '../billboard.ts';
 import { fallAt, fallByLamps, lay, shows } from './cast-shadows.ts';
 import { lampsOf } from './lamp-light.ts';
 import { GLINT_SHEET, noiseTexture } from './noise.ts';
-import { goldenAt, gradeAt, nightAt, skyAt, sunDirection, sunSide, woodsAt } from './time.ts';
+import { particleKinds } from './particles.ts';
+import { ashAt, goldenAt, gradeAt, nightAt, skyAt, sunDirection, sunSide, woodsAt } from './time.ts';
 
 describe('enhanced visuals config', () => {
   it('is off unless asked for', () => {
@@ -67,11 +68,11 @@ describe('the Options visual style', () => {
 });
 
 describe('the kind of place', () => {
-  const place = (mapType: Zone['mapType'], o: { hours?: boolean; shade?: boolean; escapeRope?: boolean; battle?: string } = {}) =>
+  const place = (mapType: Zone['mapType'], o: { hours?: boolean; shade?: boolean; falls?: boolean; escapeRope?: boolean; battle?: string } = {}) =>
     placeOf(
       { mapType, flags: { bike: true, running: true, fly: false, escapeRope: !!o.escapeRope }, battleBackground: o.battle } as Zone,
       { ...(o.hours ? { schedule: [{}] } : {}) } as Light,
-      { ...(o.shade ? { layer: { follow: {} } } : {}) } as Weather,
+      { ...(o.shade ? { layer: { follow: {} } } : {}), ...(o.falls ? { particles: { kind: 'ash' } } : {}) } as Weather,
     );
 
   it('knows the sky by the light that follows the clock, not by the map type alone', () => {
@@ -85,6 +86,8 @@ describe('the kind of place', () => {
 
   it('knows woods by the leaves over them', () => {
     expect(place('cave', { hours: true, shade: true })).toBe('woods');
+    // Stark Mountain's ash lies over the ground as the leaves do, and falls.
+    expect(place('route', { hours: true, shade: true, falls: true })).toBe('open');
     expect(place('cave', { hours: true, escapeRope: true, battle: 'hgss:BATTLE_BG_FOREST' })).toBe('woods');
     expect(place('cave', { hours: true, battle: 'platinum:BACKGROUND_FOREST' })).toBe('open'); // a lake in the trees
     expect(place('cave', { escapeRope: true, battle: 'platinum:BACKGROUND_CAVE_1' })).toBe('cave');
@@ -106,6 +109,25 @@ describe('the kind of place', () => {
     expect(endsHeld('cave', {} as Weather)).toBe(false);
     expect(endsHeld('cave', haze(true))).toBe(false);
     expect(endsHeld('indoors', haze())).toBe(false); // the Lost Tower
+  });
+});
+
+describe('what is in the air', () => {
+  const fair = { fair: true, particles: false, ash: 0 };
+  const names = (place: Parameters<typeof particleKinds>[0], hour: number, weather = fair) => particleKinds(place, 'route', hour, weather).map((k) => (k.over ? `${k.name} over ${k.over}` : k.name));
+
+  it('is leaves by day and fireflies at night, over green things alone but in the woods', () => {
+    expect(names('open', 12)).toEqual(['pollen over green', 'leaves over green']);
+    expect(names('open', 23)).toEqual(['fireflies over green']);
+    expect(names('woods', 23)).toEqual(['fireflies']);
+    expect(names('indoors', 12)).toEqual(['dust']);
+  });
+
+  it('is nothing in rain or snow, and embers over the lava in falling ash', () => {
+    for (const hour of [12, 23]) {
+      expect(names('open', hour, { fair: false, particles: true, ash: 0 })).toEqual([]);
+      expect(names('open', hour, { fair: false, particles: true, ash: 1 })).toEqual(['embers over lava']);
+    }
   });
 });
 
@@ -139,6 +161,11 @@ describe('enhanced visuals by the hour', () => {
       expect(sunSide(18, aspect)).toMatchObject({ x: -0.75 });
       expect(Math.abs(sunSide(18, aspect).y)).toBeLessThan(0.01);
     }
+  });
+
+  it('falling ash is a warm haze at every hour, dark at night', () => {
+    for (const hour of [0, 6, 12, 18, 22]) expect(ashAt(hour)[0]).toBeGreaterThan(ashAt(hour)[2] * 1.3);
+    expect(ashAt(0)[0]).toBeLessThan(ashAt(12)[0] / 2);
   });
 
   it('grades neutrally when grading and the sun are off', () => {
@@ -210,7 +237,7 @@ describe("a cave's own lights", () => {
 
 describe('lamps that light the street', () => {
   /** An upright rectangle of two triangles, `w` × `h` at (x, y, z), facing `south` (+z) or up. */
-  const mesh = (glow: 'lamp' | 'window', rects: [number, number, number, number, number][], up = false) => {
+  const mesh = (glow: 'lamp' | 'window' | 'lava', rects: [number, number, number, number, number][], up = false) => {
     const p: number[] = [];
     for (const [x, y, z, w, h] of rects) {
       const c = up ? [[x, y, z + h], [x + w, y, z + h], [x + w, y, z], [x, y, z]] : [[x, y, z], [x + w, y, z], [x + w, y + h, z], [x, y + h, z]];
@@ -235,6 +262,17 @@ describe('lamps that light the street', () => {
     const [small, lamp] = [lampsOf(mesh('lamp', [[0, 60, 0, 4, 4]]), white)[0]!, lampsOf(mesh('lamp', [[0, 0, 0, 10, 40]]), white)[0]!];
     expect(small.radius).toBeLessThan(lamp.radius / 2);
     expect(small.color.r).toBeLessThan(lamp.color.r / 2);
+  });
+
+  it('a pool of lava shines from all over it, over the edge of its pit, too wide for shadows', () => {
+    expect(glowKind('magma_lm2', 'magma')).toBe('lava');
+    const lights = lampsOf(mesh('lava', [[-56, 0, -64, 112, 128]], true), white);
+    expect(lights.map((l) => [l.at.x, l.at.z])).toEqual([[-28, -32], [28, -32], [-28, 32], [28, 32]]);
+    for (const l of lights) {
+      expect(l.at.y).toBeGreaterThan(24);
+      expect(l.wide).toBe(true);
+      expect(l.color.r).toBeGreaterThan(l.color.b * 5);
+    }
   });
 
   it('a window shines the way it faces, a skylight on nothing', () => {

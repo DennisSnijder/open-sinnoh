@@ -18,11 +18,18 @@ export interface SceneLamp {
   radius: number;
   /** The way a window faces (x, z; unit); (0, 0): all round. */
   facing: THREE.Vector2;
+  /** So wide that nobody throws a shadow in it. */
+  wide?: boolean;
 }
 
 /** A street lamp's reach and a small beacon's (on a roof): a point of light, not a lamp. World units. */
 const LAMP = { radius: 96, beacon: 34, beaconSize: 7, beaconShare: 0.12 };
 const WINDOW = { radius: 60, color: new THREE.Color(1.3, 0.86, 0.4) };
+/**
+ * Lava shines from `over` its surface, so over the edge of its pit, one light to every `each` units of the pool each way:
+ * the light of many is as even as the pool.
+ */
+const LAVA = { radius: 150, color: new THREE.Color(2.4, 1.05, 0.2), over: 34, each: 64 };
 /** Lamplight is warm, whatever white its texture is. */
 const WARM = new THREE.Color(1, 0.8, 0.52);
 
@@ -41,7 +48,7 @@ interface Cluster {
 /** Triangles that stand together are one light: a lamp's faces, a window's two halves. */
 function clusters(mesh: THREE.Mesh, kind: GlowKind): Cluster[] {
   const out: Cluster[] = [];
-  const reach = kind === 'lamp' ? 20 : 26;
+  const reach = { lamp: 20, window: 26, lava: 60 }[kind];
   const corners = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const;
   const [mid, m] = [new THREE.Vector3(), new THREE.Vector3()];
   const p = mesh.geometry.attributes.position!;
@@ -53,7 +60,7 @@ function clusters(mesh: THREE.Mesh, kind: GlowKind): Cluster[] {
     box.getCenter(mid);
     const near = out.find((o) => {
       o.box.getCenter(m);
-      return Math.hypot(m.x - mid.x, m.z - mid.z) < reach && (kind === 'lamp' || (Math.abs(m.y - mid.y) < reach && o.normal.dot(normal) > 0));
+      return Math.hypot(m.x - mid.x, m.z - mid.z) < reach && (kind !== 'window' || (Math.abs(m.y - mid.y) < reach && o.normal.dot(normal) > 0));
     });
     if (near) {
       near.box.union(box);
@@ -63,11 +70,28 @@ function clusters(mesh: THREE.Mesh, kind: GlowKind): Cluster[] {
   return out;
 }
 
+/** The lights over a mesh of lava: each pool's box, in equal parts. */
+function lavaLamps(mesh: THREE.Mesh): SceneLamp[] {
+  return clusters(mesh, 'lava').flatMap(({ box }) => {
+    const size = box.getSize(new THREE.Vector3());
+    const [across, down] = [size.x, size.z].map((v) => Math.max(1, Math.round(v / LAVA.each))) as [number, number];
+    const color = LAVA.color.clone().multiplyScalar(1 / Math.sqrt(across * down));
+    return Array.from({ length: across * down }, (_, i) => ({
+      at: new THREE.Vector3(box.min.x + (((i % across) + 0.5) * size.x) / across, box.max.y + LAVA.over, box.min.z + ((Math.floor(i / across) + 0.5) * size.z) / down),
+      color,
+      radius: LAVA.radius,
+      facing: new THREE.Vector2(),
+      wide: true,
+    }));
+  });
+}
+
 /** The lights of one light-source mesh (light-sources.ts); `color` is what its texture shines in. */
 export function lampsOf(mesh: THREE.Mesh, color: THREE.Color): SceneLamp[] {
   const cave = mesh.userData.said ? undefined : (mesh.userData.cave as CaveLight | undefined);
   const kind = cave ? 'lamp' : (mesh.userData.glow as GlowKind);
   mesh.updateWorldMatrix(true, false);
+  if (kind === 'lava') return lavaLamps(mesh);
   return clusters(mesh, kind).flatMap(({ box, normal }): SceneLamp[] => {
     const at = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3());
