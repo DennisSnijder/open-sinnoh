@@ -3132,8 +3132,8 @@ export class FieldWorld implements OpenSinnohWorld {
       reg: this.reg,
       state: this.state,
       objects: () => [...this.actors.values()].filter((a) => !this.featureActors.has(a)),
-      pause: (a, paused) => {
-        a.paused = paused;
+      pause: (a) => {
+        a.paused = true;
       },
       animate: (a, steps) => {
         if (a.script) throw new Error(`world: object ${a.localId} already has a movement running`);
