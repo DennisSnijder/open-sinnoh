@@ -1,5 +1,5 @@
-/** What a light source glows as: a lamp, sign or beacon in its own texel colour, or a window in warm light. */
-export type GlowKind = 'lamp' | 'window';
+/** What a light source glows as: a lamp, sign or beacon in its own texel colour, a window in warm light, or lava. */
+export type GlowKind = 'lamp' | 'window' | 'lava';
 
 /** What lights a cave besides its lamps: day through its way out, the glimmer of the next room at a passage, a crystal. */
 export type CaveLight = 'daylight' | 'passage' | 'crystal';
@@ -26,6 +26,8 @@ export function caveLight(material: string, texture: string): CaveLight | null {
  */
 const LIGHT = /^(light|lamp)|_(lamp|light)/i;
 const WINDOW = /mado|^window/i;
+/** Stark Mountain's pools. */
+export const LAVA = /^magma$/;
 /** The DS lights window panes, and nothing else outdoors, by the area light's third light alone: blue by day, yellow at night. */
 const PANE_LIGHT = 0b0100;
 
@@ -59,5 +61,6 @@ export function glowKind(material: string, texture: string, lights = 0, said?: G
   if (lights === PANE_LIGHT) return 'window';
   const name = material.replace(/_lm\d+$/, '');
   if (NOT_LIGHTS.get(name) === texture) return null;
+  if (LAVA.test(name)) return 'lava';
   return WINDOW.test(name) ? 'window' : LIGHT.test(name) || LAMPS.has(`${name}|${texture}`) ? 'lamp' : null;
 }

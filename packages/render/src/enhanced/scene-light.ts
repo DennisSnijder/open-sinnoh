@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
 import { SPAN } from './lamp-light.ts';
+import { GROUND_SPAN, PUDDLE_DEPTH, type GroundMap } from './ground-map.ts';
 import { GLINT_SHEET, noiseTexture } from './noise.ts';
 import { ACTOR_MARK, WATER_STEP } from '../composite.ts';
 import { BED_DEPTH } from '../water.ts';
@@ -10,9 +11,9 @@ import { BED_DEPTH } from '../water.ts';
  * shadows, light through leaves, a cave's dark, water and wet ground. Two steps:
  *
  * 1. `Light`, at one texel for every `uK` × `uK` pixels: how much light falls on the place (a factor of the picture's own
- *    colour, so the pixel art stays), the haze of light in the air over it (alpha; below 0 a rain puddle) and, with `MIRROR`, what water shows.
+ *    colour, so the pixel art stays), the haze of light in the air over it (alpha; below 0 level ground that rain stands on) and, with `MIRROR`, what water shows.
  * 2. `Apply`, at full size: each pixel takes the texel of its own surface (the nearest in depth of the four around it, so
- *    a wall's light does not smear over the ground behind it), with glints and rain rings on the art's own pixels.
+ *    a wall's light does not smear over the ground behind it), with glints and puddles on the art's own pixels.
  *
  * Both work on whole world units, the size of a map texel, so light moves over the ground in the art's steps.
  */
@@ -32,6 +33,8 @@ const CAVE = { near: 30, far: 225, behind: 0.22, dark: [0.26, 0.31, 0.46], lit: 
  */
 const HORIZON = { full: { TURNS: 512, STEPS: 96 }, low: { TURNS: 256, STEPS: 64 }, size: 7, widest: 0.1, own: 8 };
 const TURN = (2 * Math.PI).toFixed(5);
+/** The most people that puddles mirror at once. */
+export const PEOPLE = 8;
 
 const COMMON = /* glsl */ `
 precision highp float;
@@ -47,6 +50,8 @@ uniform float uFar;
 uniform int uK;
 uniform float uTime;
 uniform float uWet;
+uniform sampler2D tPuddles;
+uniform vec2 uCorner;
 uniform vec3 uSky;
 uniform float uClouds;
 #ifdef CAVE
@@ -61,6 +66,7 @@ vec3 worldAt(vec2 pixel, float d) {
 /** 0 no water, 1 sea, 2 river, 3 still water, 4 a see-through pond's bed (water.ts). */
 int waterAt(ivec2 pixel) { return int(texelFetch(tField, pixel, 0).g / ${WATER_STEP.toFixed(3)} + 0.5); }
 bool actorAt(ivec2 pixel) { return abs(texelFetch(tField, pixel, 0).b - ${ACTOR_MARK.toFixed(2)}) < 0.05; }
+
 `;
 
 const VERTEX = /* glsl */ `
@@ -176,13 +182,6 @@ float gaps(vec3 q) {
   vec2 c = q.xz + vec2(0.55, -0.35) * q.y + vec2(sin(uTime * 0.31), cos(uTime * 0.23)) * 5.0;
   vec4 n = texture(tNoise, c / 480.0);
   return smoothstep(0.585, 0.665, n.r * 0.68 + n.g * 0.32);
-}
-
-/** Puddles on level ground in the rain, 0 dry to 1, stepped on the art's pixels; fewer in the grass. */
-float poolAt(vec2 art, vec3 color) {
-  vec4 n = texture(tNoise, art / 420.0);
-  float least = color.g > color.r * 1.18 ? 0.615 : 0.545;
-  return uWet * smoothstep(least, least + 0.03, n.r * 0.66 + n.g * 0.34);
 }
 
 #ifdef MIRROR
@@ -305,12 +304,12 @@ void main() {
   // The ground: a tree is a card that leans back to the DS camera.
   bool level = n.y > 0.97;
   if (level && water == 0) light *= 1.0 - 0.16 * uWet;
-  float pool = uWet > 0.0 && water == 0 && level ? poolAt(art, texelFetch(tDiffuse, pixel, 0).rgb) : 0.0;
-  // No light stands in the air in the rain: below 0, alpha is a puddle.
-  outLight = vec4(light, air - pool);
+  bool wet = uWet > 0.0 && water == 0 && level && !actorAt(pixel);
+  // No light stands in the air where it rains.
+  outLight = vec4(light, wet ? -1.0 : air);
 
 #ifdef MIRROR
-  if (level && (water > 0 || pool > 0.0)) {
+  if (level && water > 0) {
     // Ripples in whole world units, so the mirror picture breaks into pixels; the sea's are the tallest, a pond's faint.
     // A pond's mirror is its surface, over the bed the depth holds: at the player's feet, if those are about as high.
     if (water == 4) {
@@ -322,11 +321,11 @@ void main() {
       (sin(art.y * 0.55 + uTime * swell.z) + sin(art.y * 0.23 - uTime * swell.z * 0.65 + art.x * 0.09)) * swell.x,
       1.0, sin(art.y * 0.8 + uTime * swell.z * 1.35) * swell.y));
     // By a river, a pond or a lake the DS draws people's mirrored picture itself.
-    vec4 m = mirrored(p, normal, v, water < 2);
-    // Low views mirror more (Fresnel). A pond is a clear mirror, the open sea hardly one, a puddle keeps its ground.
+    vec4 m = mirrored(p, normal, v, water == 1);
+    // Low views mirror more (Fresnel). A pond is a clear mirror, the open sea hardly one.
     float graze = 1.0 - abs(v.y);
-    float clear = water == 1 ? 0.62 : water == 2 ? 0.75 : water > 0 ? 0.95 : 0.6;
-    outMirror = vec4(m.rgb, m.a * clear * (0.22 + 0.75 * graze) * (water > 0 ? 1.0 : pool));
+    float clear = water == 1 ? 0.62 : water == 2 ? 0.75 : 0.95;
+    outMirror = vec4(m.rgb, m.a * clear * (0.22 + 0.75 * graze));
   }
 #endif
 }`;
@@ -346,6 +345,77 @@ uniform vec3 uBeam;
 uniform float uWater;
 uniform vec3 uGlint;
 uniform float uTwinkle;
+uniform float uRain;
+uniform float uShine;
+/** People: where their feet touch the ground on the picture (pixels), half their width and their height. */
+uniform mat4 uViewProjection;
+uniform vec4 uPeople[${PEOPLE}];
+uniform int uCount;
+
+/**
+ * How far inside a puddle a place is, world units: 0 at the water's edge, below it the ground around (ground-map.ts). As
+ * the ground dries they draw in to their middles.
+ */
+float poolAt(vec2 art) {
+  float deep = (texture(tPuddles, (art - uCorner) / ${GROUND_SPAN.toFixed(1)}).r * 2.0 - 1.0) * ${PUDDLE_DEPTH.toFixed(1)};
+  return deep + 5.0 * (texture(tNoise, art / 300.0).g - 0.5) - ${PUDDLE_DEPTH.toFixed(1)} * (1.0 - uWet);
+}
+
+/** The row of the picture on which what stands at w has its foot, over ground as high as p; trees lean back like cards. */
+float footOf(vec3 w, vec3 p) {
+  float up = w.y - p.y;
+  vec4 c = uViewProjection * vec4(w.x, p.y, w.z + 0.7 * up, 1.0);
+  return (c.y / c.w * 0.5 + 0.5) * float(textureSize(tDepth, 0).y);
+}
+
+/**
+ * What stands behind the puddle at p, upside down from its foot (a true mirror's ray meets the leaning cards that trees
+ * are edge-on): up the picture's column, the row whose own mirrored row is this pixel's.
+ */
+vec4 standing(vec3 p) {
+  float s = 2.0 * float(uK);
+  float at = gl_FragCoord.y;
+  float over = 0.0;
+  for (int i = 0; i < 30; i++) {
+    at += s;
+    ivec2 pixel = ivec2(gl_FragCoord.x, at);
+    if (pixel.y >= textureSize(tDepth, 0).y) break;
+    float d = texelFetch(tDepth, pixel, 0).r;
+    vec3 w = worldAt(vec2(pixel) + 0.5, d);
+    if (d < 1.0 && w.y > p.y + 2.0 && !actorAt(pixel)) {
+      float off = 2.0 * footOf(w, p) - at - gl_FragCoord.y;
+      if (off <= 0.0) {
+        if (off < -4.0 * s) return vec4(0.0);
+        // Between this row and the last, where they meet.
+        ivec2 to = over > 0.0 ? ivec2(pixel.x, at - s * off / (off - over)) : pixel;
+        return vec4(texelFetch(tDiffuse, to, 0).rgb, 1.0);
+      }
+      over = off;
+    } else over = 0.0;
+    s *= 1.09;
+  }
+  return vec4(0.0);
+}
+
+/** What a puddle at p shows: the sky with its clouds, what stands behind it, and the people before it. */
+vec3 reflected(vec3 p, vec3 v) {
+  float wave = sin(p.z * 0.9 + uTime * 1.3) + sin(p.z * 0.37 - uTime * 0.9 + p.x * 0.2);
+  // As far up as the clouds hang, so the sky moves less over the ground than the ground on the picture, but moves.
+  vec2 w = (p.xz + v.xz / max(0.25, -v.y) * 420.0 + wave * 2.0) / 560.0 - vec2(uTime * 0.008, uTime * 0.003);
+  float cloud = texture(tNoise, w).r * 0.6 + texture(tNoise, w * 2.3 + 0.61).r * 0.25 + texture(tNoise, w * 2.3).g * 0.15;
+  // Darker than the sky itself, as water is.
+  vec3 seen = uShine * mix(uSky * mix(uSky, vec3(1.0), 0.25), min(uSky * 1.2, vec3(1.0)), smoothstep(0.38, 0.62, cloud));
+  vec4 thing = standing(p);
+  seen = mix(seen, thing.rgb, 0.62 * thing.a);
+  for (int i = 0; i < uCount; i++) {
+    vec4 who = uPeople[i];
+    vec2 off = gl_FragCoord.xy - who.xy;
+    if (off.y > 0.0 || off.y < -who.w || abs(off.x) > who.z) continue;
+    ivec2 at = ivec2(gl_FragCoord.x + round(wave * 0.35) * who.w / 32.0, who.y - off.y);
+    if (actorAt(at)) seen = mix(seen, texelFetch(tDiffuse, at, 0).rgb, 0.8);
+  }
+  return seen;
+}
 #ifdef CAVE
 const vec3 CAVE_DARK = vec3(${CAVE.dark.join(', ')});
 #endif
@@ -422,21 +492,22 @@ void main() {
       float share = water == 1 ? 0.022 : water == 2 ? 0.016 : 0.006;
       color += uGlint * uWater * clear * step(1.0 - share, seed) * sheet;
     } else {
-      float pool = max(0.0, -light.a);
-      if (pool > 0.0) {
-        // A dark wet rim, and the grey sky on the water inside it.
-        color = mix(color, color * mix(0.62, 0.42, pool) + uSky * 0.48 * smoothstep(0.4, 0.9, pool), min(1.0, pool * 2.5) * clear);
-#ifdef MIRROR
-        vec4 m = texelFetch(tMirror, lo, 0);
-        color = mix(color, m.rgb, m.a * clear);
-#endif
-        // A drop's ring in every other cell of the pool.
+      float deep = light.a < 0.0 ? poolAt(art + 0.5) : -100.0;
+      // Damp ground around the water, darker toward it in steps of the art.
+      if (deep > -5.0) color *= 1.0 - clear * (deep > -1.2 ? 0.42 : deep > -3.0 ? 0.2 : 0.09);
+      if (deep > 0.0) {
+        vec3 at = vec3(art.x + 0.5, p.y, art.y + 0.5);
+        vec3 v = uPersp ? normalize(at - uEye) : uForward;
+        // The ground shows through at the edge, and less the lower the view.
+        float much = mix(0.7, 0.88, 1.0 - abs(v.y)) * (deep > 1.2 ? 1.0 : 0.7);
+        color = mix(color, reflected(at, v), much * clear);
+        // A drop's ring in every other cell.
         vec2 cell = floor(art / 13.0);
         float own = texelFetch(tNoise, ivec2(cell) & 255, 0).a;
-        float at = fract(uTime * 0.9 + own * 7.0);
+        float t = fract(uTime * 0.9 + own * 7.0);
         vec2 middle = (cell + 0.3 + 0.4 * vec2(own, fract(own * 13.7))) * 13.0;
-        float ring = abs(distance(art + 0.5, middle) - at * 5.5);
-        color += uSky * (ring < 0.75 && own > 0.45 ? 0.34 * (1.0 - at) : 0.0) * pool * clear;
+        float ring = abs(distance(art + 0.5, middle) - t * 5.5);
+        color += uSky * (ring < 0.75 && own > 0.45 ? 0.34 * (1.0 - t) : 0.0) * uRain * clear;
       }
     }
   }
@@ -473,8 +544,14 @@ export interface SceneLightFrame {
   cave: { amount: number; torch: THREE.Vector3; actor: THREE.Color; heights: THREE.Texture | null };
   /** Water glints and sheen, 0..1. */
   water: number;
-  /** Rain on the ground, 0..1. */
+  /** The rain, and the water it leaves on the ground, 0..1. */
+  rain: number;
   wet: number;
+  /** How bright the sky is in a puddle, 0..1. */
+  shine: number;
+  ground: GroundMap;
+  /** The people puddles may mirror (`PEOPLE` at most): feet (x, y), half the width and the height on the picture, in pixels. */
+  people: readonly THREE.Vector4[];
   sky: THREE.Vector3Tuple;
   glint: THREE.Vector3Tuple;
 }
@@ -494,6 +571,8 @@ export class SceneLightPass extends Pass {
     uK: { value: 2 },
     uTime: { value: 0 },
     uWet: { value: 0 },
+    tPuddles: { value: null as THREE.Texture | null },
+    uCorner: { value: new THREE.Vector2() },
     uSky: { value: new THREE.Vector3() },
     uClouds: { value: 0 },
     uCave: { value: 0 },
@@ -516,12 +595,17 @@ export class SceneLightPass extends Pass {
     tHorizon: { value: null as THREE.Texture | null },
   };
   private readonly apply = {
+    uViewProjection: this.light.uViewProjection,
     tLight: { value: null as THREE.Texture | null },
     tMirror: { value: null as THREE.Texture | null },
     uBeam: { value: new THREE.Vector3() },
     uWater: { value: 0 },
     uGlint: { value: new THREE.Vector3() },
     uTwinkle: { value: 0 },
+    uRain: { value: 0 },
+    uShine: { value: 0 },
+    uPeople: { value: Array.from({ length: PEOPLE }, () => new THREE.Vector4()) },
+    uCount: { value: 0 },
   };
   private readonly lightMaterial = material(LIGHT_FRAGMENT, { ...this.shared, ...this.light });
   private readonly applyMaterial = material(APPLY_FRAGMENT, { ...this.shared, ...this.apply });
@@ -586,6 +670,8 @@ export class SceneLightPass extends Pass {
     s.uFar.value = camera.far;
     s.uTime.value = f.time;
     s.uWet.value = f.wet;
+    s.tPuddles.value = f.ground.puddles;
+    s.uCorner.value.copy(f.ground.corner);
     s.uSky.value.set(...f.sky);
     s.uClouds.value = f.clouds;
     const l = this.light;
@@ -606,6 +692,10 @@ export class SceneLightPass extends Pass {
     this.apply.uWater.value = f.water;
     this.apply.uGlint.value.set(...f.glint);
     this.apply.uTwinkle.value = f.twinkle;
+    this.apply.uRain.value = f.rain;
+    this.apply.uShine.value = f.shine;
+    this.apply.uCount.value = f.people.length;
+    f.people.forEach((p, i) => this.apply.uPeople.value[i]!.copy(p));
   }
 
   override render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget): void {
