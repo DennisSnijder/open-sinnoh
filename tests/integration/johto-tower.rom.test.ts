@@ -92,11 +92,12 @@ describe.skipIf(!JOHTO_ROMS)("Johto J9: Team Rocket's takeover of the Radio Towe
         expect(started.includes(TOWER_MUSIC as Id)).toBe(file !== 'j9-call.replay');
       }, 900_000);
 
-  it('Archer stands 5 above the band, the rival on his strongest party, the other executives and the Grunts at it', () => {
+  it('Archer stands 5 above the band, the rival, the other executives and the Grunts at it', () => {
     const { registries } = johtoGame(1);
     const best = (t: string) => Math.max(...levelledTrainer(registries, [...SEVEN], registries.trainers.get(`hgss:TRAINER_${t}` as Id)!).party.map((m) => m.level));
     expect(best('EXECUTIVE_ARCHER_ARCHER')).toBe(64);
-    for (const n of [19, 20, 21]) expect(best(`RIVAL_SILVER_${n}`)).toBe(60);
+    // On his strongest parties, by the player's partner.
+    for (const n of [12, 17, 18]) expect(best(`RIVAL_SILVER_${n}`)).toBe(59);
     for (const t of ['EXECUTIVE_PETREL_PETREL', 'EXECUTIVE_PROTON_PROTON_2', 'EXECUTIVE_ARIANA_ARIANA', 'TEAM_ROCKET_GRUNT_3', 'BURGLAR_ORSON']) expect(best(t), t).toBe(59);
   });
 

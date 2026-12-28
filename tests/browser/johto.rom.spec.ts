@@ -1,5 +1,5 @@
 /**
- * Johto J1 to J8 in the app (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM; docs/research/johto-expansion.md), on
+ * Johto J1 to J9 in the app (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM; docs/research/johto-expansion.md), on
  * desktop and phone: with the `hgss` add-on imported, Options › DATA lists Johto; turned on over a post-game save, the
  * Canalave sailor sails to New Bark (Platinum's boat scene), the town is drawn from the player's HeartGold ROM, and a
  * wild battle on Route 29 plays in Platinum's scene with Johto's music, at the band. The police ask the thief's name on
@@ -8,8 +8,10 @@
  * in Azalea's Gym and Ilex Forest's tree; Route 34 with the Day Care's yard, Goldenrod with its lift and Gym, and Route 35;
  * the strange tree on Route 36, Ecruteak City, its theater, the Burned Tower with the beasts, and Morty's Gym in the dark;
  * Moomoo Farm, Olivine City with its Lighthouse, the sea routes, Cianwood City, and both Gyms, Chuck's waterfall before and
- * after the winch; the trainer card's Johto page, in both menu styles. Without the add-on, Options
- * shows no Johto row at all. Screenshots go to test-artifacts/johto (gitignored: ROM content, never commit).
+ * after the winch; Mahogany Town with the Lake of Rage and Team Rocket's hideout; Goldenrod and its Radio Tower held by
+ * Team Rocket, the player in their uniform, the underground, Route 44 and the Ice Path; the trainer card's Johto page, in
+ * both menu styles. Without the add-on, Options shows no Johto row at all. Screenshots go to test-artifacts/johto
+ * (gitignored: ROM content, never commit).
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -555,6 +557,32 @@ test("Route 42, Mt. Mortar, Mahogany Town, the Lake of Rage, Team Rocket's hideo
   await play('johto-pryce.replay', place('hgss:MAP_MAHOGANY_GYM_LEADER_ROOM', 6, 7, 'mahogany-gym-pryce'));
   await play('johto-whirlpool.replay', WHIRLPOOL);
   await play('johto-whirl.replay', place('hgss:MAP_WHIRL_ISLANDS_1F', 37, 22, 'whirl-islands'));
+});
+
+/** Goldenrod while Team Rocket holds the Radio Tower, the player in their uniform or not. */
+const TAKEOVER = `${START}set var johto:VAR_JOHTO 4
+set var hgss:VAR_SCENE_ROCKET_TAKEOVER 4
+set flag hgss:FLAG_ROCKET_TAKEOVER_ACTIVE true
+`;
+const taken = (zone: string, x: number, z: number, shot: string, more = '') => `${TAKEOVER}${more}warp hgss:MAP_${zone} ${x} ${z} up\n+0 wild flee\nuntil idle\n+0 screenshot ${shot}\n`;
+/** The underground's switches: the green one moves its shutters. */
+const SWITCHES = `${taken('GOLDENROD_TUNNEL_B2F', 9, 9, 'tunnel-switches')}${A}until idle 900
++0 screenshot tunnel-switches-green
+`;
+test("Goldenrod and its Radio Tower under Team Rocket, the uniform, the underground's shutters, Route 44 and the Ice Path", async () => {
+  test.setTimeout(900_000);
+  await play('johto-rockets.replay', taken('GOLDENROD', 342, 352, 'goldenrod-rockets'));
+  await play('johto-uniform.replay', taken('GOLDENROD', 350, 372, 'goldenrod-uniform', 'set flag hgss:FLAG_SYS_ROCKET_COSTUME true\n'));
+  await play('johto-tower-3f.replay', taken('GOLDENROD_RADIO_TOWER_3F', 22, 13, 'radio-tower-3f'));
+  await play('johto-tower-5f.replay', taken('GOLDENROD_RADIO_TOWER_5F', 6, 11, 'radio-tower-5f'));
+  await play('johto-tower-deck.replay', taken('GOLDENROD_RADIO_TOWER_OBSERVATION_DECK', 7, 5, 'radio-tower-deck'));
+  await play('johto-switches.replay', SWITCHES);
+  await play('johto-warehouse.replay', taken('GOLDENROD_TUNNEL_WAREHOUSE', 20, 12, 'tunnel-warehouse'));
+  await play('johto-r44.replay', place('hgss:MAP_ROUTE_44', 580, 186, 'route-44'));
+  await play('johto-ice-1f.replay', place('hgss:MAP_ICE_PATH_1F', 55, 27, 'ice-path-1f'));
+  await play('johto-ice-b1f.replay', place('hgss:MAP_ICE_PATH_B1F', 11, 12, 'ice-path-b1f'));
+  await play('johto-ice-b2f.replay', place('hgss:MAP_ICE_PATH_B2F', 14, 15, 'ice-path-b2f'));
+  await play('johto-ice-edge.replay', place('hgss:MAP_ICE_PATH_1F', 55, 37, 'ice-path-blackthorn-edge'));
 });
 
 const SINNOH = ['COAL', 'FOREST', 'COBBLE', 'FEN', 'RELIC', 'MINE', 'ICICLE', 'BEACON'].map((b) => `platinum:BADGE_ID_${b}`);

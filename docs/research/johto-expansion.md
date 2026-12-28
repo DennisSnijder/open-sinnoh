@@ -2,7 +2,7 @@
 
 A plan for Johto as an optional post-game expansion on top of Platinum: a trip from Sinnoh to New Bark Town, then
 Johto's towns, routes, trainers, gyms and wild Pokémon, played with the player's Platinum team and save. It starts
-small (New Bark to Violet) and grows a few towns at a time. J1 to J8 are built (see *As built* in §4).
+small (New Bark to Violet) and grows a few towns at a time. J1 to J9 are built (see *As built* in §4).
 
 **Framing (owner).** OpenSinnoh is a Platinum engine, and the full Platinum game is the product. HeartGold content,
 mods and expansions are optional extras for players who want more post-game. Johto opens after the Hall of Fame,
@@ -826,8 +826,8 @@ change):
 **Scope:**
 - **Elm's call** after the seventh Badge, and **Team Rocket's takeover**: Goldenrod with its Rockets, the uniform from the photo studio, the
   rival who gives the player away, and the Radio Tower floor by floor to Petrel in the director's chair;
-- **Goldenrod's underground** with the Basement Key: the five shutters and their switches, the rival, the warehouse with the real director
-  and his Card Key, the Department Store's basement;
+- **Goldenrod's underground** with the Basement Key: its ten shutters and three switches, the gate behind them, the rival, the warehouse
+  with the real director and his Card Key, the Department Store's basement;
 - **the tower's second half:** the shutter on 3F, Proton, Ariana, Archer on the Observation Deck, the end of Team Rocket and the Rainbow Wing;
 - **Route 44** with its seven trainers, and the **Ice Path**: its ice, the four boulders and their holes, the HM on the ice and the Kimono Girl
   whose sandals are frozen fast, as far as the way out to Blackthorn City;
@@ -838,8 +838,8 @@ change):
    strongest parties, as before. Archer, the last of Team Rocket, stands 5 above, as a leader does; the other executives at the band.
 2. **The disguise** is HeartGold's own flag. While it is set, the player is drawn in HeartGold's uniform, whoever they are, and the Bicycle,
    the rods, the Escape Rope and the field moves that leave a place are refused. Outside Johto the flag has no effect.
-3. **Elm's call** rings on the Pokétch in Mahogany, Olivine or Cianwood, wherever the fourth of the middle Badges sends the player first. A J8 save
-   gets it on its next visit: the var that starts it has been waiting.
+3. **Elm's call** rings on the Pokétch in Mahogany, Olivine or Cianwood, wherever the last of the middle Badges was won. A J8 save gets it
+   on its next visit there, or in New Bark, where a trip from Sinnoh lands: the var that starts it has been waiting.
 4. **Waterfall:** no second HM07 for a trainer who has it from Sinnoh. The one on the ice goes back to its owner.
 5. **Shut:** Blackthorn City (a person at the Ice Path's way out) and Bell Tower's stairs (its sage), which the Rainbow Wing opens in HeartGold: Ho-Oh is J10's.
 6. **No import bump** if the uniform, the shutters and the scenes' records are all in `hgss-14`, as a first look says.
@@ -852,6 +852,22 @@ lost battle against the rival's Grunt puts the story one step back.
 - losing to each boss, leaving in the middle, Goldenrod's shops and the levels have a test each;
 - the search on foot, by Surf and over the whirlpools covers J1 to J9 and finds no way past the edges and no place without a way back;
 - a J8 save goes on, the talk sweep passes before, during and after, and the browser spec shows the new places.
+
+*As built* (the `johto` pack at 0.9.0; contracts 0.121.0; no import bump, `hgss-14` had it all; no save bump):
+
+- **Played by HeartGold's own scripts** from the photo studio's Rocket to Archer. Ours are the call (`johto:Call_ElmRadioTower`), the HM that goes
+  back over the ice, the hiker before Blackthorn City and the sage's line about the feather.
+- **The uniform** (`wearsUniform`): the player's sprite on foot, no Bicycle, rod or Escape Rope, and no Fly, Teleport or Dig. HeartGold's own Rocket
+  at the south road sends the player back into the city while it is worn.
+- **The tower's music** plays on its floors, its lift and its deck while the Rockets hold it (`alt-music.ts`); the lift knows the fifth floor and the deck.
+- **The underground's shutters** stand as HeartGold's scripts set them at each visit; only the last gate stays open.
+- **The boulders' holes** (`packages/world/src/boulder-holes.ts`): a boulder pushed onto its hole falls at the end of the push and lies on the floor
+  below, where it stops who slides. The ice there cannot be crossed without them. The holes take the player too.
+- **Losing to the Grunt whom the rival calls** puts the story back to the photo studio, as in HeartGold; the other bosses wait where they stood.
+- **Tests.** `tests/integration/johto-tower.rom.test.ts` (`j9-call`, `j9-petrel`, `j9-underground`, `j9-takeover`, a save in every zone on the way,
+  each boss lost to, leaving in the middle, a J8 save) and `johto-icepath.rom.test.ts` (`j9-route44`, `j9-icepath`, the walk search over J1 to J9 with the
+  holes, the talk sweep at six points). `johto.rom.spec.ts` shows the new places.
+- **Left:** Ho-Oh and Lugia (J10), the photos and the phone numbers.
 
 ### J10. Blackthorn, the Dragon's Den and Ho-Oh (outline; large, ~14 days)
 
