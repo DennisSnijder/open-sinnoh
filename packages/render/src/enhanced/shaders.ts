@@ -23,14 +23,15 @@ float linearDepth(vec2 uv) {
 const depthUniforms = () => ({ tDepth: { value: null as THREE.Texture | null }, uNear: { value: 1 }, uFar: { value: 1000 }, uPersp: { value: true } });
 
 /**
- * Golden-hour light: soft shafts fanning from the sun's side, a glare on that side and lens flare ghosts along the axis
- * through the frame's middle. The sun is kept at the frame's edge (pipeline.ts). The shafts are a function of the angle
- * and distance from the sun alone: a radial scatter of the frame's bright pixels (GPU Gems 3) dragged every lit window,
- * lamp and white roof into a streak toward the sun, as this top-down view has no sky to scatter from.
+ * Golden-hour light: soft shafts fanning from the sun's side and a glare on that side, with the sun outside the frame
+ * (time.ts `sunSide`). No lens flare: its discs stood still on the picture like dirt on the glass. The shafts are a
+ * function of the angle and distance from the sun alone: a radial scatter of the frame's bright pixels (GPU Gems 3)
+ * dragged every lit window, lamp and white roof into a streak toward the sun, as this top-down view has no sky to
+ * scatter from.
  */
 export const SUN_SHADER = {
   name: 'EnhancedSun',
-  uniforms: { tDiffuse: { value: null }, uSun: { value: new THREE.Vector2(0.5, 1.2) }, uIntensity: { value: 0 }, uColor: { value: new THREE.Color(1, 0.8, 0.5) }, uAspect: { value: 1 }, uFlare: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, uSun: { value: new THREE.Vector2(0.5, 1.2) }, uIntensity: { value: 0 }, uColor: { value: new THREE.Color(1, 0.8, 0.5) }, uAspect: { value: 1 } },
   vertexShader: VERTEX,
   fragmentShader: /* glsl */ `
 uniform sampler2D tDiffuse;
@@ -38,7 +39,6 @@ uniform vec2 uSun;
 uniform float uIntensity;
 uniform vec3 uColor;
 uniform float uAspect;
-uniform float uFlare;
 varying vec2 vUv;
 void main() {
   vec4 base = texture2D(tDiffuse, vUv);
@@ -49,15 +49,7 @@ void main() {
   float beams = (0.5 + 0.5 * sin(a * 29.0)) * (0.55 + 0.45 * sin(a * 11.0 + 1.7));
   vec3 rays = uColor * uIntensity * 0.16 * beams * beams * exp(-dist * 1.3);
   vec3 glare = uColor * uIntensity * 0.28 * exp(-dist * 1.8);
-  vec2 axis = vec2(0.5) - uSun;
-  vec3 flare = vec3(0.0);
-  for (int i = 0; i < 4; i++) {
-    float k = i == 0 ? 0.55 : i == 1 ? 0.9 : i == 2 ? 1.3 : 1.65;
-    float r = i == 0 ? 0.03 : i == 1 ? 0.06 : i == 2 ? 0.02 : 0.09;
-    float gd = length((vUv - (uSun + axis * k)) * vec2(uAspect, 1.0));
-    flare += mix(uColor, vec3(0.55, 0.8, 1.0), float(i) / 3.0) * smoothstep(r, r * 0.5, gd) * 0.06;
-  }
-  gl_FragColor = vec4(base.rgb + rays + glare + flare * uFlare, base.a);
+  gl_FragColor = vec4(base.rgb + rays + glare, base.a);
 }`,
 };
 

@@ -22,7 +22,7 @@ export interface EnhancedConfig {
   ao: boolean;
   /** Night glows on lamp props and lit windows. */
   lamps: boolean;
-  /** Golden-hour light shafts, a lens flare and a stronger sunset tint. */
+  /** Golden-hour light shafts and a stronger sunset tint. */
   sun: boolean;
   /** How strongly lamps and windows light the street, the walls and the people around them at night (0: not at all). */
   pools: number;
