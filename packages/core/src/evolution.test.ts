@@ -190,10 +190,14 @@ describe('evolution checks (decomp Pokemon_GetEvolutionTargetSpecies)', () => {
     expect(target(mon('SPECIES_KADABRA', 20), sub)).toBe(t('A'));
     expect(target(mon('ONIX', 20), sub)).toBeNull();
     expect(target(mon('ONIX', 20, { heldItem: t('ITEM_COAT') }), sub)).toBe(t('A'));
-    // Slowpoke: the level comes first in its table; below it, the King's Rock substitute.
-    expect(target(mon('SLOWPOKE', 37, { heldItem: t('ITEM_ROCK') }), sub)).toBe(t('SLOWBRO'));
-    expect(target(mon('SLOWPOKE', 30, { heldItem: t('ITEM_ROCK') }), sub)).toBe(t('SLOWKING'));
-    expect(target(mon('SLOWPOKE', 30, { heldItem: t('ITEM_ROCK') }))).toBeNull();
+    // Slowpoke: the King's Rock decides at any level, though the level comes first in its table; without it, or the option, the level.
+    const rock = { heldItem: t('ITEM_ROCK') };
+    for (const level of [30, 36, 37, 100]) expect(target(mon('SLOWPOKE', level, rock), sub), `level ${level}`).toBe(t('SLOWKING'));
+    expect(target(mon('SLOWPOKE', 37), sub)).toBe(t('SLOWBRO'));
+    expect(target(mon('SLOWPOKE', 37, { heldItem: t('ITEM_COAT') }), sub)).toBe(t('SLOWBRO'));
+    expect(target(mon('SLOWPOKE', 30), sub)).toBeNull();
+    expect(target(mon('SLOWPOKE', 37, rock))).toBe(t('SLOWBRO'));
+    expect(target(mon('SLOWPOKE', 30, rock))).toBeNull();
   });
 
   it('the Everstone blocks levels and trades, not items, and not Kadabra; eggs never evolve', () => {

@@ -1,0 +1,693 @@
+from j9-petrel.replay
++0 evolve cancel
++0 wild flee
+# Johto J9: with the Basement Key into Goldenrod's underground: a Kimono Girl, the rival, the shutters' switches, the warehouse with the real director and his Card Key, and out by the Department Store.
+advance text 6000
++0 press left
+until position 3 13 1200
++0 release left
+advance text 6000
++0 press up
+until position 3 9 1200
++0 release up
+advance text 6000
++0 press left
+until position 2 9 1200
++0 release left
+advance text 6000
++0 press up
+until position 2 7 1200
++0 release up
+advance text 6000
++0 press right
+until position 3 7 1200
++0 release right
+advance text 6000
++0 press up
+until position 3 6 1200
++0 release up
+advance text 6000
++0 press up
+until position 3 5 1200
++0 release up
+advance text 6000
++0 press left
+until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_4F" 1200
++0 release left
+advance text 6000
++0 press down
+until position 3 6 1200
++0 release down
+advance text 6000
++0 press right
+until position 9 6 1200
++0 release right
+advance text 6000
++0 press up
+until position 9 5 1200
++0 release up
+advance text 6000
++0 press right
+until position 11 5 1200
++0 release right
+advance text 6000
++0 press right
+until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_3F" 1200
++0 release right
+advance text 6000
++0 press down
+until position 12 6 1200
++0 release down
+advance text 6000
++0 press left
+until position 8 6 1200
++0 release left
+advance text 6000
++0 press up
+until position 8 5 1200
++0 release up
+advance text 6000
++0 press left
+until position 4 5 1200
++0 release left
+advance text 6000
++0 press left
+until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_2F" 1200
++0 release left
+advance text 6000
++0 press down
+until position 3 6 1200
++0 release down
+advance text 6000
++0 press right
+until position 21 6 1200
++0 release right
+advance text 6000
++0 press up
+until position 21 5 1200
++0 release up
+advance text 6000
++0 press right
+until position 22 5 1200
++0 release right
+advance text 6000
++0 press right
+until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_1F" 1200
++0 release right
+advance text 6000
++0 press down
+until position 23 10 1200
++0 release down
+advance text 6000
++0 press left
+until position 3 10 1200
++0 release left
+advance text 6000
++0 press down
+until position 3 14 1200
++0 release down
+advance text 6000
++0 press left
+until position 2 14 1200
++0 release left
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_GOLDENROD" 1200
++0 release down
+advance text 6000
++0 press down
+until position 342 355 1200
++0 release down
+advance text 6000
++0 press right
+until position 355 355 1200
++0 release right
+advance text 6000
++0 press down
+until position 355 368 1200
++0 release down
+advance text 6000
++0 press right
+until position 356 368 1200
++0 release right
+advance text 6000
++0 press down
+until position 356 370 1200
++0 release down
+advance text 6000
++0 press left
+until position 354 370 1200
++0 release left
+advance text 6000
++0 press up
+until position 354 369 1200
++0 release up
+advance text 6000
++0 press left
+until position 352 369 1200
++0 release left
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_GOLDENROD_POKECENTER_1F" 1200
++0 release up
+advance text 6000
++0 press up
+until position 8 13 1200
++0 release up
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press down
+until position 8 18 1200
++0 release down
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_GOLDENROD" 1200
++0 release down
+advance text 6000
++0 press down
+until position 352 370 1200
++0 release down
+advance text 6000
++0 press right
+until position 356 370 1200
++0 release right
+advance text 6000
++0 press up
+until position 356 362 1200
++0 release up
+advance text 6000
++0 press left
+until position 349 362 1200
++0 release left
+advance text 6000
++0 press down
+until position 349 363 1200
++0 release down
+advance text 6000
++0 press left
+until position 345 363 1200
++0 release left
+advance text 6000
++0 press down
+until position 345 375 1200
++0 release down
+advance text 6000
++0 press right
+until position 347 375 1200
++0 release right
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_GOLDENROD_TUNNEL_1F" 1200
++0 release up
+advance text 6000
++0 press up
+until position 5 24 1200
++0 release up
+advance text 6000
++0 press right
+until position 7 24 1200
++0 release right
+advance text 6000
++0 press right
+until state player.zone "hgss:MAP_GOLDENROD_TUNNEL_B1F" 1200
++0 release right
+advance text 6000
++0 press right
+until position 5 36 1200
++0 release right
+advance text 6000
++0 press up
+until position 5 31 1200
++0 release up
+advance text 6000
++0 press right
+until position 15 31 1200
++0 release right
+advance text 6000
++0 press right
+until position 16 31 1200
++0 release right
+advance text 6000
++0 assert state vars.hgss:VAR_UNK_40E7 3
+# the door that the Basement Key opens
+advance text 6000
++0 press right
+until position 25 31 1200
++0 release right
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_GOLDENROD_TUNNEL_1F" 1200
++0 release up
+advance text 6000
++0 press up
+until position 25 4 1200
++0 release up
+advance text 6000
++0 press up
+until position 25 3 1200
++0 release up
+advance text 6000
++0 press left
+until state player.zone "hgss:MAP_GOLDENROD_TUNNEL_B2F" 1200
++0 release left
+advance text 6000
+# the rival
+advance text 6000
++0 press down
+until position 27 5 1200
++0 release down
+advance text 6000
++0 press left
+until position 20 5 1200
++0 release left
+advance text 6000
++0 press left
+until position 19 5 1200
++0 release left
+advance text 6000
+battle auto 90000
+advance text 6000
++0 assert state vars.hgss:VAR_UNK_40A0 1
+# the three switches: green, red and blue, then the last one by the way out
+advance text 6000
++0 press left
+until message 6000
++0 release left
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press left
+until position 16 5 1200
++0 release left
+advance text 6000
++0 press down
+until position 16 10 1200
++0 release down
+advance text 6000
++0 press left
+until position 11 10 1200
++0 release left
+advance text 6000
++0 press up
+until position 11 9 1200
++0 release up
+advance text 6000
++0 press left
+until position 9 9 1200
++0 release left
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
++0 press right
+until position 10 9 1200
++0 release right
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
++0 press left
+until position 8 9 1200
++0 release left
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
++0 press down
+until message 6000
++0 release down
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press down
+until position 8 16 1200
++0 release down
+advance text 6000
++0 press right
+until position 19 16 1200
++0 release right
+advance text 6000
++0 press up
+until position 19 15 1200
++0 release up
+advance text 6000
++0 press right
+until position 23 15 1200
++0 release right
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
++0 assert state flags.hgss:FLAG_OPENED_GOLDENROD_PURPLE_GATE true
+advance text 6000
++0 press down
+until position 23 16 1200
++0 release down
+advance text 6000
++0 press right
+until message 6000
++0 release right
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press right
+until position 25 16 1200
++0 release right
+advance text 6000
++0 press up
+until position 25 15 1200
++0 release up
+advance text 6000
++0 press right
+until position 26 15 1200
++0 release right
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_GOLDENROD_TUNNEL_WAREHOUSE" 1200
++0 release up
+advance text 6000
+# a grunt who walks his round: wait where he comes by
+advance text 6000
++0 press up
+until position 3 16 1200
++0 release up
+advance text 6000
++0 press right
+until position 6 16 1200
++0 release right
+advance text 6000
++0 press up
+until position 6 15 1200
++0 release up
+advance text 6000
++0 press right
+until position 7 15 1200
++0 release right
+advance text 6000
++0 press up
+until position 7 14 1200
++0 release up
+advance text 6000
++0 press right
+until position 8 14 1200
++0 release right
+advance text 6000
++0 press up
+until position 8 13 1200
++0 release up
+advance text 6000
++0 press right
+until position 9 13 1200
++0 release right
+advance text 6000
++0 press up
+until position 9 5 1200
++0 release up
+advance text 6000
++0 press right
+until position 13 5 1200
++0 release right
+advance text 6000
++0 press down
+until message 6000
++0 release down
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press down
+until position 13 21 1200
++0 release down
+advance text 6000
++0 press right
+until position 15 21 1200
++0 release right
+advance text 6000
++0 press up
+until position 15 20 1200
++0 release up
+advance text 6000
++0 press right
+until position 24 20 1200
++0 release right
+advance text 6000
++0 press up
+until position 24 19 1200
++0 release up
+advance text 6000
++0 press right
+until position 28 19 1200
++0 release right
+advance text 6000
++0 press up
+until position 28 18 1200
++0 release up
+advance text 6000
++0 press up
+until position 28 17 1200
++0 release up
+advance text 6000
+until message 6000
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press down
+until position 28 19 1200
++0 release down
+advance text 6000
++0 press left
+until position 25 19 1200
++0 release left
+advance text 6000
++0 press up
+until position 25 17 1200
++0 release up
+advance text 6000
++0 press left
+until position 24 17 1200
++0 release left
+advance text 6000
++0 press up
+until position 24 11 1200
++0 release up
+advance text 6000
++0 press right
+until position 25 11 1200
++0 release right
+advance text 6000
++0 press up
+until position 25 6 1200
++0 release up
+advance text 6000
++0 press left
+until position 20 6 1200
++0 release left
+advance text 6000
++0 press up
+until message 6000
++0 release up
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press up
+until position 20 4 1200
++0 release up
+advance text 6000
++0 press left
+until position 18 4 1200
++0 release left
+advance text 6000
++0 press down
+until position 18 5 1200
++0 release down
+advance text 6000
++0 press left
+until position 17 5 1200
++0 release left
+advance text 6000
++0 press down
+until position 17 12 1200
++0 release down
+advance text 6000
++0 press right
+until position 20 12 1200
++0 release right
+advance text 6000
++0 press down
++2 release down
+until idle
++1 press a
++1 release a
+advance text 6000
++0 press left
+until position 17 12 1200
++0 release left
+advance text 6000
++0 press up
+until position 17 4 1200
++0 release up
+advance text 6000
++0 press right
+until position 20 4 1200
++0 release right
+advance text 6000
++0 press down
+until position 20 6 1200
++0 release down
+advance text 6000
++0 press right
+until position 24 6 1200
++0 release right
+advance text 6000
++0 press up
+until position 24 4 1200
++0 release up
+advance text 6000
++0 press right
+until position 27 4 1200
++0 release right
+advance text 6000
++0 press right
+until state player.zone "hgss:MAP_GOLDENROD_DEPARTMENT_STORE_BASEMENT" 1200
++0 release right
+advance text 6000
+# the lift from the Department Store's basement
+advance text 6000
++0 press down
+until position 25 4 1200
++0 release down
+advance text 6000
++0 press right
+until position 26 4 1200
++0 release right
+advance text 6000
++0 press down
+until position 26 9 1200
++0 release down
+advance text 6000
++0 press left
+until position 20 9 1200
++0 release left
+advance text 6000
++0 press up
+until position 20 7 1200
++0 release up
+advance text 6000
++0 press left
+until position 18 7 1200
++0 release left
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_GOLDENROD_DEPARTMENT_STORE_ELEVATOR" 1200
++0 release up
+advance text 6000
++0 press left
+until position 2 6 1200
++0 release left
+advance text 6000
++0 press left
++2 release left
+until idle
++1 press a
++1 release a
+advance text 6000
++3 press down
++3 release down
++3 press down
++3 release down
++3 press down
++3 release down
++3 press down
++3 release down
++3 press down
++3 release down
++3 press a
++1 release a
+advance text 6000
++0 press up
+until position 2 5 1200
++0 release up
+advance text 6000
++0 press right
+until position 3 5 1200
++0 release right
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_GOLDENROD_DEPARTMENT_STORE_1F" 1200
++0 release down
+advance text 6000
++0 press down
+until position 19 11 1200
++0 release down
+advance text 6000
++0 press left
+until position 13 11 1200
++0 release left
+advance text 6000
++0 press left
+until position 12 11 1200
++0 release left
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_GOLDENROD" 1200
++0 release down
+advance text 6000
++0 press down
+until position 365 370 1200
++0 release down
+advance text 6000
++0 press left
+until position 354 370 1200
++0 release left
+advance text 6000
++0 press up
+until position 354 369 1200
++0 release up
+advance text 6000
++0 press left
+until position 352 369 1200
++0 release left
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_GOLDENROD_POKECENTER_1F" 1200
++0 release up
+advance text 6000
++0 press up
+until position 8 13 1200
++0 release up
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 assert map hgss:MAP_GOLDENROD_POKECENTER_1F

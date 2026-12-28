@@ -80,4 +80,14 @@ describe('town field commands', () => {
     d.until(() => !d.vm.running());
     expect(d.field.calls).toEqual(['vistaBinoculars']);
   });
+
+  it("scr_cmd_30e: the Union Room's greeting is not asked without wireless; the black screen opens again before the script goes on", () => {
+    const d = run('fade_screen 6, 1, 0, 0\nwait_fade_screen\nscr_cmd_30e var(fixture:VAR_OUT)\nmessage text(fixture:Unown_Text)\nwait_ab_press', (d) => {
+      d.state.vars['fixture:VAR_OUT' as Id] = 7;
+    });
+    d.until(() => !!d.vm.view().message);
+    expect(d.field.calls).toEqual(['fade out 6 black', 'fade in 6 black']);
+    expect(d.field.fadeDone()).toBe(true);
+    expect(v(d, 'OUT')).toBe(0);
+  });
 });

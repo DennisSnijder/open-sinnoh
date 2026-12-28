@@ -21,7 +21,7 @@
  * The battle's party (`party-select`) and the battle bag's target are battle.ts.
  */
 import { evolutionTarget, isShiny, maxPp, monGender, movesAtLevel, setMoveSlot, type Button, type Id, type Mail, type Pokemon, type Stats } from '@opensinnoh/core';
-import { canGiveItem, dexOf, itemCount, levelEvolutionTrigger, markCaught, newGameRecord, saveTvSegment, takeItem as takeBagItem, type AppMenu, type AppResult, type PartyView } from '@opensinnoh/contracts';
+import { canGiveItem, dexOf, itemCount, levelEvolutionTrigger, markCaught, newGameRecord, saveTvSegment, styleMark, takeItem as takeBagItem, type AppMenu, type AppResult, type PartyView } from '@opensinnoh/contracts';
 import { bySource, canShayminSky, contestEligible, detachCapsule, setCapsule, frontierBanned, HALL, canHold, canUseItemOn, giveHeldItem, giveMailFromPc, giveWrittenMail, isMail, sendMailToPc, stationeryOf, ITEM_GRACIDEA, itemPicksMove, itemRecord, setShayminForm, SHAYMIN_SKY, takeHeldItem, teachTm, tmCompatibility, useItemOnMon, type ItemUsedMessage } from '@opensinnoh/services';
 import { menuDialog, menuSe, type MenuContext } from './context.ts';
 import type { Text } from './dialog.ts';
@@ -37,6 +37,8 @@ import { townMapScreen } from './town-map.ts';
 
 type Input = { button: Button } | { tap: string };
 
+/** The context window's field moves are blue (PartyMenu_Text_FieldMove0 to 3). */
+const FIELD_MOVE_INK = styleMark({ color: 1, tall: false });
 /** Decomp sFieldMoves (party_menu/main.c), by move name: the moves the context window lists. */
 const FIELD_MOVES = new Set([
   'MOVE_CUT', 'MOVE_FLY', 'MOVE_SURF', 'MOVE_STRENGTH', 'MOVE_DEFOG', 'MOVE_ROCK_SMASH', 'MOVE_WATERFALL', 'MOVE_WHIRLPOOL', 'MOVE_ROCK_CLIMB',
@@ -214,7 +216,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
     const mon = party()[slot]!;
     const entries: Entry[] = [{ label: t.t('partySummary'), run: () => openSummary(slot) }];
     if (!mon.isEgg) {
-      for (const move of mon.moves) if (FIELD_MOVES.has(localName(move))) entries.push({ label: moveName(move), run: () => fieldMove(slot, move) });
+      for (const move of mon.moves) if (FIELD_MOVES.has(localName(move))) entries.push({ label: FIELD_MOVE_INK + moveName(move), run: () => fieldMove(slot, move) });
     }
     entries.push({ label: t.t('partySwitch'), run: () => startSwitch(slot) });
     if (mon.mail) entries.push({ label: mailText(ctx.registries).message('PartyMenu_Text_Mail'), run: () => mailMenu(slot, mon.mail!) });

@@ -3,7 +3,7 @@
  * Platinum op of the same meaning (tools/hgss-aliases.ts maps those). Each was read from its pokeheartgold handler; the
  * file and function are named per op. Shared ops run Platinum's handlers by name.
  */
-import { baseNs, dexOf, giveItem, levelledWild, markCaught, newGameRecord, pokeBallOf } from '@opensinnoh/contracts';
+import { baseNs, dexOf, giveItem, levelledWild, markCaught, newGameRecord, pokeBallOf, UNIFORM_FLAG } from '@opensinnoh/contracts';
 import { plainMarkup } from '@opensinnoh/text';
 import { createEgg, createRandomPokemon, jsonEqual, PARTY_SIZE, setMoveSlot, type Id, type Mail } from '@opensinnoh/core';
 import { bySource, cardStars, createTradeMon, giveOrTakeSeal, isMail, npcTrade, revertForm, scoreCatch, sealsOwned } from '@opensinnoh/services';
@@ -464,8 +464,9 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     // ScrCmd_GetDynamicWarpFloorNo: the floor the lift was entered from (MapNumToFloorNo), 0 the basement.
     get_dynamic_warp_floor_no: (t, _c, a) => {
       const zone = r.state.specialLocation?.zone ?? '';
-      const lighthouse = /_LIGHTHOUSE_(1F|LIGHT_ROOM)$/.exec(zone)?.[1];
-      const floor = lighthouse ? Number(lighthouse !== '1F') : zone.endsWith('_DEPARTMENT_STORE_BASEMENT') ? 0 : Number(/_DEPARTMENT_STORE_(\d)F$/.exec(zone)?.[1] ?? NaN);
+      // The Lighthouse's lift and the Radio Tower's go between two floors, 0 and 1.
+      const tower = /_(LIGHTHOUSE_(1F|LIGHT_ROOM)|RADIO_TOWER_(5F|OBSERVATION_DECK))$/.exec(zone)?.[1];
+      const floor = tower ? Number(/ROOM|DECK/.test(tower)) : zone.endsWith('_DEPARTMENT_STORE_BASEMENT') ? 0 : Number(/_DEPARTMENT_STORE_(\d)F$/.exec(zone)?.[1] ?? NaN);
       if (Number.isNaN(floor)) throw new Error(`get_dynamic_warp_floor_no: ${zone || 'no special location'} is no floor of a lift`);
       r.setVar(t, r.ref(a[0], 'var'), floor);
       return 'continue';
@@ -569,6 +570,10 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     hg_cmd_606: () => 'continue',
     // ScrCmd_607: the following Pokémon goes back into its ball before a warp. Ours comes along by itself.
     hg_cmd_607: () => 'continue',
+    // --- the Radio Tower (docs/research/johto-expansion.md J9) ---
+    // scrcmd_17.c ScrCmd_RocketCostumeFlagCheck and ScrCmd_RocketCostumeFlagAction (1 puts Team Rocket's uniform on, 0 off).
+    rocket_costume_flag_check: (t, _c, a) => (r.setVar(t, r.ref(a[0], 'var'), r.getFlag(UNIFORM_FLAG) ? 1 : 0), 'continue'),
+    rocket_costume_flag_action: (_t, _c, a) => (r.setFlag(UNIFORM_FLAG, r.int(a[0]) === 1), 'continue'),
     // --- the Pokémon lent to the player (npc_trade.c), the Spearow with a letter for a man on Route 31 ---
     // ScrCmd_GiveLoanMon (trade, level, map): the trade's Pokémon joins the party at that level; Kenya carries the letter.
     give_loan_mon: (_t, _c, a) => {

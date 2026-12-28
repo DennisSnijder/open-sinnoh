@@ -16,6 +16,8 @@ import {
   gameTables,
   levelledTable,
   HGSS_PLAYER_SPRITES,
+  UNIFORM_SPRITES,
+  wearsUniform,
   itemCount,
   newGameRecord,
   TRAINER_SCORE_MAX,
@@ -89,6 +91,7 @@ import { mapChangeWeather, yearlyWeather } from './weather.ts';
 import { WeatherTasks } from './weather-tasks.ts';
 import { entrance, specialDestination, type Location } from './special-location.ts';
 import { ElevatorRide, ShakeTask } from './camera.ts';
+import { BOULDER_FELL, boulderHole } from './boulder-holes.ts';
 import { HealMachine } from './heal-machine.ts';
 import { followerSet, PARTY_FOLLOWER_LOCALID, PartyFollower } from './party-follower.ts';
 import { AzaleaGym, CianwoodGym, EcruteakGym, EternaGym, PastoriaGym, SunyshoreGym, createMapFeature, initMapFeatures, type FeatureHost, type MapFeature } from './gyms/index.ts';
@@ -453,6 +456,7 @@ export class FieldWorld implements OpenSinnohWorld {
       heightAt: (wx, wz, cur) => this.heightAt(wx, wz, cur),
       flagBySource: (index) => this.flag(flagId(this.reg, index)),
       breakSnowball: (x, z) => this.breakSnowball(x, z),
+      boulderPushed: (boulder) => this.boulderPushed(boulder),
       distortion: () => this.distortion(),
       countStep: () => this.addGameRecord(RECORD_STEPS),
       wildEncounter: () => this.checkWildEncounter(),
@@ -1107,6 +1111,7 @@ export class FieldWorld implements OpenSinnohWorld {
     if (this.featureSprite) return this.featureSprite;
     const dw = this.distortion();
     if (dw) return dw.sprite(this.state);
+    if (this.state.playerState === 'walk' && wearsUniform(this.state)) return UNIFORM_SPRITES[this.state.gender] as Id;
     const ng = newGameRecord(this.reg);
     const set = this.state.playerState === 'cycle' ? ng.playerCycleSprite : this.state.playerState === 'surf' ? ng.playerSurfSprite : ng.playerSprite;
     // The HGSS look (OpenSinnoh option, the add-on's sprites): on foot and on the bicycle; every other look stays Platinum's.
@@ -2918,6 +2923,7 @@ export class FieldWorld implements OpenSinnohWorld {
 
   bicycleCheck(): 'partner' | 'dismount' | 'generic' | null {
     if (this.state.hasPartner) return 'partner';
+    if (wearsUniform(this.state)) return 'generic';
     if (this.flag(flagId(this.reg, FLAG_FORCE_BIKING_IN_GATE))) return 'dismount';
     if (this.avatar.onCyclingRoad) return 'dismount';
     const p = this.state.player;
@@ -3418,6 +3424,8 @@ export class FieldWorld implements OpenSinnohWorld {
    * (ChangeIntoContestAttire's PlayerAvatar_Redraw with PLAYER_AVATAR_CONTEST). Both last until the next map load or state change.
    */
   setPlayerAvatar(avatar: 'heal' | 'contest' | 'save'): void {
+    // In Team Rocket's uniform the player stands as they are: the poses are drawn in Sinnoh's clothes.
+    if (wearsUniform(this.state)) return;
     const ng = [...this.reg.newGame.values()][0];
     const sprites = avatar === 'heal' ? ng?.playerHealSprite : avatar === 'save' ? ng?.playerSaveSprite : ng?.contests?.playerSprite;
     if (!sprites) throw new Error(`world: setPlayerAvatar(${avatar}): the pack has no ${avatar} sprite`);
@@ -3433,7 +3441,7 @@ export class FieldWorld implements OpenSinnohWorld {
   savePose(on: boolean): void {
     if (this.state.playerState !== 'walk') return;
     if (!on) return this.setPlayerState('walk');
-    if (!newGameRecord(this.reg).playerSaveSprite) return;
+    if (!newGameRecord(this.reg).playerSaveSprite || wearsUniform(this.state)) return;
     this.setPlayerAvatar('save');
     this.hero.pose = 'save';
     this.hero.poseTick = 0;
@@ -3937,6 +3945,14 @@ export class FieldWorld implements OpenSinnohWorld {
     this.sound.play(1627);
     for (const [key, actor] of this.actors) if (actor === a) this.actors.delete(key);
     this.syncState();
+  }
+
+  private boulderPushed(boulder: Actor): void {
+    const fallen = boulderHole(boulder);
+    if (!fallen) return;
+    this.removeObject(boulder.localId);
+    delete this.state.flags[fallen];
+    this.scripts.start({ label: BOULDER_FELL, zone: this.zone.id, source: 'step' });
   }
 
   /** Decomp ScrCmd_RemoveObject → MapObject_SetFlagAndDeleteObject: sets the object's hide flag, then deletes it. */

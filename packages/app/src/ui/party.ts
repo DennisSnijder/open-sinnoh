@@ -171,7 +171,7 @@ function emptySlot(d: DrawContext, x: number, y: number): HTMLElement {
 
 /** The context window: 16-px entries in the standard frame (the cursor's 8 px at the left); on the DS at (19, 23 − 2n), 12 tiles wide. */
 function contextMenu(d: DrawContext, menu: AppMenu): HTMLElement {
-  const list = el('div', 'party-menu-list', ...menu.entries.map((e, i) => stop(d, `menu:${i}`, [d.text(e.label), ...(e.right ? [el('span', 'menu-right', d.text(e.right))] : [])], 'menu-entry', i === menu.cursor)));
+  const list = el('div', 'party-menu-list', ...menu.entries.map((e, i) => stop(d, `menu:${i}`, [d.text(e.label, 'gender'), ...(e.right ? [el('span', 'menu-right', d.text(e.right))] : [])], 'menu-entry', i === menu.cursor)));
   return framed(d, 'party-menu', list);
 }
 

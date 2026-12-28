@@ -20,7 +20,7 @@ import { nsOf, type Id } from '@opensinnoh/core';
 import { drawText } from '@opensinnoh/text';
 import { ParticleTextures } from './battle/anim/draw.ts';
 import type { Insets } from './layout.ts';
-import { tint } from './map-popup.ts';
+import { tint } from './tint.ts';
 import type { DsFrame } from './panel.ts';
 
 /**
@@ -80,7 +80,6 @@ export function createFrontierDrawer(assets: AssetSource, registries: () => Regi
     return img ? { sheet, img } : null;
   });
   /** The Brain's name in the cut-in's colours (enc_fade's), made once per font. */
-  const tinted = new WeakMap<LoadedFont, LoadedFont>();
 
   /** Decomp ov104_02232CE0: the Pokémon's 80×80 battle front, its palette blended `darken`/16 toward black. */
   const darkened = new Map<string, HTMLCanvasElement | null>();
@@ -161,9 +160,7 @@ export function createFrontierDrawer(assets: AssetSource, registries: () => Regi
     }
     if (cutIn.mugshot) at(sheetOf(brain.mugshot), cutIn.mugshot.cell, cutIn.mugshot.x, cutIn.mugshot.y, 1, cutIn.mugshot.dark ? 14 : 0);
     if (cutIn.name) {
-      let named = tinted.get(font);
-      if (!named) tinted.set(font, (named = tint(font, art.nameColors)));
-      drawText(ctx, named, cutIn.name.text, cutIn.name.x * scale, cutIn.name.y * scale, scale);
+      drawText(ctx, tint(font, [art.nameColors.fg, art.nameColors.shadow]), cutIn.name.text, cutIn.name.x * scale, cutIn.name.y * scale, scale);
     }
     const vs = sheetOf(art.vs);
     for (const v of cutIn.vs) at(vs, v.cell, v.x, v.y, v.scale);

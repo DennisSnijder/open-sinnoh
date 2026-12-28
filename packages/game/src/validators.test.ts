@@ -75,6 +75,7 @@ describe('record validators', () => {
     expect(load(withRecord('vars', 'fixture:VAR_SCENE', (r) => (r.initial = 1.5)))).toThrow(/vars fixture:VAR_SCENE: initial: expected an integer >= 0 <= 65535/);
     expect(load(withRecord('species', 'fixture:SPECIES_MOSSLET', (r) => (r.starterSlot = 3)))).toThrow(/species fixture:SPECIES_MOSSLET: starterSlot/);
     expect(load(withRecord('texts', 'fixture:Text_TvShow', (r) => (r.text = 'bad {tag}')))).toThrow(/texts fixture:Text_TvShow: \(root\): text markup: unknown tag \{tag\}/);
+    expect(load(withRecord('texts', 'fixture:Text_TvShow', (r) => (r.text = '{color 7}Red')))).toThrow(/texts fixture:Text_TvShow: \(root\): text markup: \{color 7\} is not a colour of a window \(0 to 6\)/);
   });
 
   it('run cross-field checks', () => {

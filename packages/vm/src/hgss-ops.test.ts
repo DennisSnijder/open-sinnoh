@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseIR, type Id } from '@opensinnoh/core';
-import type { Registries, ScriptStart } from '@opensinnoh/contracts';
+import { UNIFORM_FLAG, type Registries, type ScriptStart } from '@opensinnoh/contracts';
 import { Driver, loadFixture, newState, replaceByNumber, testMon } from './test-support.ts';
 
 const LOCAL_BANK = 900;
@@ -17,6 +17,7 @@ function registries(fixture: ReturnType<typeof loadFixture>): Registries {
   // What the Rocket hideout's commands name by number.
   for (const [i, n] of [0x96b, 0x96c, 0x96d].entries()) out.flags!.set(`fixture:FLAG_MACHINE_${i}` as Id, { id: `fixture:FLAG_MACHINE_${i}`, sourceIndex: n, initial: false, scope: 'saved' });
   for (const n of [0, 1]) out.vars!.set(`fixture:VAR_EDITED_${n}` as Id, { id: `fixture:VAR_EDITED_${n}`, sourceIndex: 0x4036 + n, initial: 0, scope: 'saved' });
+  out.flags!.set(UNIFORM_FLAG, { id: UNIFORM_FLAG, sourceIndex: 2409, initial: false, scope: 'saved' });
   out.sequences!.set('fixture:SEQ_SIREN' as Id, { id: 'fixture:SEQ_SIREN', sourceIndex: 2173 });
   out.species!.set('fixture:SPECIES_FLYER' as Id, { ...(out.species!.get('fixture:SPECIES_MOSSLET' as Id) as object), id: 'fixture:SPECIES_FLYER', sourceIndex: 149 });
   replaceByNumber(out, fixture.registries);
@@ -154,7 +155,19 @@ describe("HeartGold's own ops", () => {
     };
     expect(from('hgss:MAP_GOLDENROD_DEPARTMENT_STORE_4F')).toBe(4);
     expect(from('hgss:MAP_GOLDENROD_DEPARTMENT_STORE_BASEMENT')).toBe(0);
+    expect(from('hgss:MAP_GOLDENROD_RADIO_TOWER_5F')).toBe(0);
+    expect(from('hgss:MAP_GOLDENROD_RADIO_TOWER_OBSERVATION_DECK')).toBe(1);
     expect(() => from('fixture:TOWN')).toThrow(/no floor of a lift/);
+  });
+
+  it("rocket_costume_flag_action puts Team Rocket's uniform on and off, _check reads it", () => {
+    const d = run(['rocket_costume_flag_action 1', 'rocket_costume_flag_check var(fixture:VAR_SCENE)'], () => {}, 'hgss');
+    d.until(() => !d.vm.running(), 5);
+    expect(d.state.flags[UNIFORM_FLAG]).toBe(true);
+    expect(d.state.vars['fixture:VAR_SCENE' as Id]).toBe(1);
+    const off = run(['rocket_costume_flag_action 0'], (s) => (s.flags[UNIFORM_FLAG] = true), 'hgss');
+    off.until(() => !off.vm.running(), 5);
+    expect(off.state.flags[UNIFORM_FLAG]).toBeUndefined();
   });
 
   it('mon_add_contest_value adds up to 255, and nothing once the sheen is full', () => {

@@ -4,19 +4,19 @@
  * Gen 4 text carries its own line breaks, so nothing is wrapped here; `overflow` reports lines wider
  * than the box.
  */
-import type { LoadedFont } from '@opensinnoh/contracts';
-import { columnOf, opText, toPrintOps, VISIBLE_LINES } from './printer.ts';
+import { columnOf, styleOf, type LoadedFont } from '@opensinnoh/contracts';
+import { opText, toPrintOps, VISIBLE_LINES } from './printer.ts';
 
 /** Message window interior on the 256×192 main screen (decomp field message window: tiles 2,19, 27×4). */
 export const MESSAGE_BOX = { x: 16, y: 152, width: 216, height: 32 } as const;
 
 export type Measure = (s: string) => number;
 
-/** Width in pixels of a string with a loaded font (unknown chars use the cell width; a column mark starts over at its column). */
+/** Width in pixels of a string with a loaded font (unknown chars use the cell width; a column mark starts over at its column, a style mark has none). */
 export function measureWith(font: Pick<LoadedFont, 'glyph' | 'cellWidth'>): Measure {
   return (s) => {
     let w = 0;
-    for (const c of s) w = columnOf(c) ?? w + (font.glyph.get(c)?.width ?? font.cellWidth);
+    for (const c of s) if (!styleOf(c)) w = columnOf(c) ?? w + (font.glyph.get(c)?.width ?? font.cellWidth);
     return w;
   };
 }

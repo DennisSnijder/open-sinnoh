@@ -350,6 +350,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   public beta's own code write its saves and plays on from them here (docs/testing.md). It found what no migration knew:
   v0.9.0-beta gave the Journal without its flag, and the item stopped the game. A repair like that (`journalOfOldSave`,
   `formDetectionOfOldSave`) runs at every load, not as a version's step, since a later release may have saved the game again.
+- **A blackout ends a walk with a partner** (Cheryl, Mira, Riley, Marley, Buck; FieldSystem_ClearPartnerTrainer), and they
+  wait where they were met. Up to v0.35.0-beta it did not, and the player had an unseen partner for good. A save that has
+  this (`partnerOfOldSave`): it says that one of these five walks along, and nobody follows. The walks' scripts set the
+  partner and the follower together, so a walk under way, Amity Square and Route 201's rival always have the follower.
 - **Add-ons come and go as mods do** (Johto J1): a non-cosmetic add-on may be added to any save, updated within its
   major, and removed while nothing in the save refers to its namespace. A cosmetic one stays out of the pack set.
 - **A save records its pack set,** and loads only by the pack-set rule (game `savePackChange`), never a silent
@@ -1202,6 +1206,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Who owns the screen picks its style.** Whatever the game draws (message boxes, YES/NO, the start menu,
   battle, bag, party, summary, PC, Pokédex, naming, the intro) stays DS-faithful with the ROM's art, font
   and frames. OpenSinnoh's own screens use the OpenSinnoh UI design system, even when opened mid-game.
+- **Coloured and double-height words are marks in the printed text** (contracts text.ts `styleMark`, made by the printer's
+  `toPrintOps`), one per change of style, on the letter it starts at. They take no room and no time, so the wrap, the pages
+  and the typing are the plain text's; a colour lasts over lines and pages until the text changes it, as on the DS. The
+  text's numbers are the window's palette slots, so each window names its own colours (app `tint.ts`, `PALETTES`): 2 is
+  blue in a message, red in the summary and green in the Battle Castle. Double-height letters are the DS's stretch of
+  rows 2 to 15; the line height stays 16. Screen readers get `spokenText`: no marks, no pocket pictures, PKMN as letters.
+  The Modern menus keep their one text colour.
 - **The menus' messages print as the field's do** (menus `dialog.ts`, `Dialog`, on the shared `TextPrinter`): at the text
   speed, a fresh A or B hurries them, `{wait n}` codes time their sounds, and the arrow, YES/NO, lists and counts come once
   the text is out. Screens whose DS app draws its messages at once (TEXT_SPEED_INSTANT or no text printer: the summary, the
@@ -1499,7 +1510,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (HGSS's prompt); a registered-item wheel of four on a held Y; Pokédex name search; intro skip once a
   device has seen Rowan's intro; a suspend point when the page hides; follower talk with the HGSS add-on
   (its global interaction rules; mood is not saved); auto lowercase after the first capital on the naming
-  keyboard (not Platinum's); trade evolutions without a trade (labelled, off is faithful).
+  keyboard (not Platinum's); trade evolutions without a trade (labelled, off is faithful; the held
+  item decides before a level, so a Slowpoke with the King's Rock becomes Slowking at any level).
 - **The start menu's EXIT goes back to the title** (not the DS's, where it only closes the menu, as B still does): it
   asks first in the save window (our words; NO stays), then the DS's save question; YES saves, and either answer
   reloads the page to the title without `?continue`. The suspend point is cleared and not written on the way out, so
@@ -1693,6 +1705,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **The Villa's furniture** is a map feature built from its flags on each map load (props, player collision, a talk
   hook after bg events), not hidden props: a purchase warps into the Villa again, so the new piece appears with that
   load, as on the DS. The daily visitor uses the field stream after the daily level.
+- **Hidden items that come back** (`restoreHiddenItems`): each day two draws of Iron Island's four Star Pieces and two of Floaroma
+  Meadow's six Honeys, on the field stream after the Villa's visitor, as the DS orders them; not on the player's own map.
 - **The journal** rules are shared state edits in contracts, called at the decomp's hooks (map changes, battle ends,
   marts, the PC, the Safari Game, field moves, `create_journal_event` for its few real types). Nothing is recorded
   before FLAG_JOURNAL_ACQUIRED. The page rolls only at a load or at `give_journal`, never at midnight; the auto-open on
@@ -2061,7 +2075,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   Gym and its south, J4 the way through Ilex Forest, J5 Route 34, Goldenrod and Route 35, J6 Routes 36 and 37 and Ecruteak
   (the National Park and Route 42 are shut, and Dark Cave's far side against Strength), J7 Routes 38 to 41, Olivine and Cianwood,
   whose edges are HeartGold's own (its workmen, its sailor, the Battle Frontier's man, and whirlpools), J8 Route 42 to the Lake of
-  Rage and the Whirl Islands (the RageCandyBar man holds Route 44); the Ruins of Alph's insides are shut. Cherrygrove's guide and the Apricorn Box scene play as decoded.
+  Rage and the Whirl Islands (the RageCandyBar man holds Route 44 until Team Rocket is gone), J9 Route 44 and the Ice Path (a hiker before Blackthorn City); the Ruins of Alph's insides are shut. Cherrygrove's guide and the Apricorn Box scene play as decoded.
 - **An expansion's badges have a page of their own on the card** (J3; `badgeCases`): the card's case opens on the base
   game's eight, and the page is there only once one of the expansion's badges is got, so Platinum's card never changes for
   a Platinum player. A page beside, not sixteen slots on one: Platinum's case is the ROM's art for eight. What counts
@@ -2085,6 +2099,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   of the same chunks.
 - **A milestone holds the next one's scenes back** (J8): HeartGold calls the player to the Radio Tower after the seventh badge. The
   expansion leaves that story var as HeartGold sets it and stills only the scenes that would start, so J9 can start from any J8 save.
+- **Team Rocket's uniform is a flag, not a player state** (J9): saves know walking, cycling and surfing only, so the sprite follows HeartGold's
+  own flag and nothing new is saved. Outside Johto it means nothing.
+- **A boulder's hole is a fixed list** (J9; `boulder-holes.ts`): HeartGold has the Ice Path's four in its code, not in the map's data, and so do we.
 - **The ice blocks of Mahogany's Gym belong to the avatar** (J8), beside the ice's own slide: a push starts from a slide only.
 - **Sinnoh's TV names Sinnoh's places** (J3): an Egg hatched in another region makes no Egg Club segment.
 - **Level bands are one record** (J1, decision 5; `levelRules`): trainers of the game's namespace are swapped

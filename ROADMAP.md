@@ -107,7 +107,7 @@ player, and battles lit by the place, hour and weather they are met in; a cheape
 **Johto, J1** (docs/research/johto-expansion.md). With the player's HeartGold ROM, the `hgss` add-on imports Johto
 beside Platinum, and the bundled `johto` expansion sails there from Canalave after the Hall of Fame: Elm's partner,
 New Bark, Route 29, Cherrygrove and Route 30 with Johto's people, music, wild Pokémon by time of day and trainers at
-level bands; a blackout returns to Cherrygrove; the boat home. Options › DATA lists it only with the add-on.
+level bands; a blackout returns to Cherrygrove; the boat home. Options › Data lists it only with the add-on.
 
 **Johto, J2.** Elm's errand: Mr. Pokémon and Professor Oak, the Mystery Egg, the theft at the lab, the rival in
 Cherrygrove and his name for the police (beside Barry's, not over it), Route 31, Dark Cave's near room, Violet City and
@@ -137,6 +137,10 @@ giver; Ampharos healed, Jasmine's Gym and the Mineral Badge. J6 saves go on into
 **Johto, J8.** Route 42 and Mt. Mortar; Mahogany Town, Route 43 and the Lake of Rage with the red Gyarados, its low water on
 Wednesdays, and Lance; Team Rocket's hideout under the souvenir shop with its alarms, traps and passwords; Pryce's Gym with its ice
 blocks and the Glacier Badge; Whirlpool and the Whirl Islands. J7 saves go on into it.
+
+**Johto, J9.** Elm's call, and Goldenrod with its Radio Tower held by Team Rocket: the uniform, Petrel in the director's chair, the
+underground with its shutters, Proton, Ariana and Archer, the Rainbow Wing; Route 44, and the Ice Path with its boulders and holes,
+Waterfall and the Kimono Girl, to the way out to Blackthorn City. J8 saves go on into it.
 
 **HeartGold add-on.** An optional second import adds the HGSS follower set for Platinum's following
 Pokémon, follower talk and the HGSS look.
@@ -178,9 +182,9 @@ version of the ROM. The Johto expansion stays experimental and does not hold 1.0
 - **Platinum first.** The full Platinum experience is the product; HeartGold/SoulSilver content, mods and expansion
   packs are optional extras for players who want more after it.
 - **The Johto expansion** (plan: docs/research/johto-expansion.md): postgame Johto on top of a Platinum save, from
-  the player's HeartGold ROM through the `hgss` add-on, opt-in. J1 to J8 are done: the boat from Canalave, Elm's
-  partner and errand, the rival, seven Gym Leaders from Falkner to Pryce, Kurt's balls, the roaming beasts, Team Rocket's hideout, New
-  Bark to the Lake of Rage, with level bands. Next the Radio Tower, then the way to Blackthorn and the League.
+  the player's HeartGold ROM through the `hgss` add-on, opt-in. J1 to J9 are done: the boat from Canalave, Elm's
+  partner and errand, the rival, seven Gym Leaders from Falkner to Pryce, Kurt's balls, the roaming beasts, Team Rocket's hideout
+  and its end in the Radio Tower, New Bark to the Ice Path, with level bands. Next Blackthorn and Ho-Oh, then the League.
 - **HeartGold as its own game is paused** (plan: docs/research/heartgold-1.md). H1–H4 are built and stay behind
   `?heartgold`, unextended: New Bark, the scripts and Oak's intro, the story to the starter, battles, menus on Modern
   and sounds. Its readers feed the Johto expansion.

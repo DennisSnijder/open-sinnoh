@@ -1,5 +1,5 @@
 // Route 42 to Mahogany, the Lake of Rage and the Rocket hideout (docs/research/johto-expansion.md, J8): all of it runs
-// as HeartGold has it. This replaces a second Strength, and holds back the Radio Tower's story (Elm's call to it).
+// as HeartGold has it. This replaces a second Strength.
 import { eq, item, label, movement, variable, type Script } from '@opensinnoh/script';
 import { hf, hv, PLAYER, RESULT, say, t } from './lib/common.ts';
 
@@ -49,10 +49,7 @@ export default [
     s.releaseAll();
     s.end();
   }),
-  // Fly's giver in Cianwood with four of the middle Badges: no call from Elm about the Radio Tower yet. Olivine's and
-  // Mahogany's (their frame scripts) are taken out by patches.json; VAR_MIDGAME_BADGES stays 4 for its milestone.
-  label('hgss:scr_seq_T24/off_f0', (s) => {
-    s.releaseAll();
-    s.end();
-  }),
+  // Fly's giver in Cianwood with four of the middle Badges: Elm's call about the Radio Tower (tower.ts), as Olivine's and
+  // Mahogany's frame scripts have it (patches.json).
+  label('hgss:scr_seq_T24/off_f0', (s) => s.goTo(label('johto:Call_ElmRadioTower'))),
 ];

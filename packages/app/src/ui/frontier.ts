@@ -21,6 +21,7 @@
  */
 import { newGameRecord, type ArcadeView, type CastleMonView, type CastleView, type FactoryView, type FrontierRecordsView, type HallBoardView, type Ui2dSheet } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
+import { spokenText } from '@opensinnoh/text';
 import { framed, messageBox, stop, type DrawContext } from './apps.ts';
 import type { Art } from './art.ts';
 import { hpColor, ICON_ANIM } from './art.ts';
@@ -631,7 +632,7 @@ class CastleScene extends FrontierScene<CastleView> {
       if (v.panel === 'main') parts.push(line(d, v.exit, CASTLE_TEXT.exit.x, CASTLE_TEXT.exit.y, 'ink', 'centre'));
       else {
         const P = CASTLE_TEXT.panel;
-        for (const l of v.lines ?? []) parts.push(line(d, l.text, P.x + l.x, P.y + l.y, 'ink', l.align));
+        for (const l of v.lines ?? []) parts.push(line(d, l.text, P.x + l.x, P.y + l.y, 'menu', l.align));
         // The panel's taps: the side strips page through the Pokémon (left, right), the body goes back (A, B).
         tap('page:-1', words.aria.previousMon, CASTLE_TAPS.pageLeft);
         tap('page:1', words.aria.nextMon, CASTLE_TAPS.pageRight);
@@ -850,7 +851,7 @@ export function frontierRecords(d: DrawContext, v: FrontierRecordsView): HTMLEle
   if (key !== s.boxesKey) {
     s.boxesKey = key;
     const text = el('div', 'sr-only');
-    text.textContent = v.lines.map((l) => l.text.trim()).join('. ');
+    text.textContent = v.lines.map((l) => spokenText(l.text).trim()).join('. ');
     const back = el('button', 'diploma-next');
     back.type = 'button';
     back.tabIndex = -1;

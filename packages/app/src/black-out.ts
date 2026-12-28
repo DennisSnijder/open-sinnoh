@@ -6,16 +6,14 @@
  */
 import type { BlackOutView, LoadedFont } from '@opensinnoh/contracts';
 import { drawText } from '@opensinnoh/text';
-import { tint } from './map-popup.ts';
+import { tint } from './tint.ts';
 
 /** The font's line height in DS px. */
 const LINE = 16;
-const tinted = new WeakMap<LoadedFont, LoadedFont>();
 
 export function drawBlackOut(ctx: CanvasRenderingContext2D, view: BlackOutView | null, font: LoadedFont, scale: number): void {
   if (!view) return;
-  let white = tinted.get(font);
-  if (!white) tinted.set(font, (white = tint(font, { fg: '#f8f8f8', shadow: '#686868' })));
+  const white = tint(font, ['#f8f8f8', '#686868']);
   const { width, height } = ctx.canvas;
   ctx.save();
   ctx.fillStyle = '#000';

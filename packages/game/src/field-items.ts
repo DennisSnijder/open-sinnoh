@@ -12,7 +12,7 @@
  *   (UseBagMessageItem, BagContext_FormatUsageMessage), else the check, then the use.
  * - A mod's item with a `useLabel` (0.94.0) goes the same two ways: its own check, then its script.
  */
-import { baseNs, DISTRIBUTION_EVENT_MAGIC, DISTRIBUTION_EVENT_VAR, itemCount, newGameRecord, takeItem, type AppHost, type GameState, type Item, type Registries, type ScriptRunner, type StubLog, type World } from '@opensinnoh/contracts';
+import { baseNs, DISTRIBUTION_EVENT_MAGIC, DISTRIBUTION_EVENT_VAR, itemCount, newGameRecord, takeItem, type AppHost, type GameState, type Item, type Registries, type ScriptRunner, type StubLog, wearsUniform, type World } from '@opensinnoh/contracts';
 import { bySource, hasNumber, onMainMatrix, type Id } from '@opensinnoh/core';
 import { exitLocation } from './field-moves.ts';
 import { battlePoints, facingSoil, totalAccessories, totalBackdrops, totalSeals } from '@opensinnoh/services';
@@ -92,9 +92,11 @@ export function fieldItemCheck(d: Pick<FieldItemDeps, 'registries' | 'state' | '
     case USE.goodRod:
     case USE.superRod:
       if (s.hasPartner) return 'partner';
+      if (wearsUniform(s)) return 'generic';
       return d.world.fishingCheck();
     case USE.escapeRope: {
       if (s.hasPartner) return 'partner';
+      if (wearsUniform(s)) return 'generic';
       const zone = d.registries.zones.get(s.player.zone);
       if (!zone) throw new Error(`field item ${item}: unknown zone ${s.player.zone}`);
       return zone.mapType === 'cave' && zone.flags.escapeRope && exitLocation(s) ? null : 'generic';

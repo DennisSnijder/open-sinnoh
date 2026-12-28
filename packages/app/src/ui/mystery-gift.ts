@@ -6,6 +6,7 @@
  * Packs without the art (the fixture, HeartGold) get plain colours.
  */
 import type { MysteryGiftView, WonderCardView } from '@opensinnoh/contracts';
+import { spokenText } from '@opensinnoh/text';
 import { framed, messageBox, stop, type DrawContext } from './apps.ts';
 import { ICON_ANIM } from './art.ts';
 import { at, atTiles, board, boardContext } from './board.ts';
@@ -87,6 +88,6 @@ export function mysteryGift(wide: DrawContext, v: MysteryGiftView): HTMLElement 
   }
   if (v.message) root.append(atTiles(messageBox(d, v.message), ...MESSAGE));
   if (v.yesNo) root.append(yesNo(d, v.yesNo));
-  root.setAttribute('aria-label', v.message?.text ?? S.aria.mysteryGift);
+  root.setAttribute('aria-label', v.message ? spokenText(v.message.text) : S.aria.mysteryGift);
   return root;
 }

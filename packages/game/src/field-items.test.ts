@@ -122,6 +122,12 @@ describe('field items (decomp sItemUseFuncs): the bag USE and Y share the check 
     game.state.hasPartner = true;
     for (const name of ['ITEM_POKE_RADAR', 'ITEM_SPRAYDUCK', 'ITEM_OLD_ROD', 'ITEM_ESCAPE_ROPE']) expect(check(name), name).toBe('partner');
     game.state.hasPartner = false;
+    // So does Team Rocket's uniform in Johto, for the rods and the Escape Rope.
+    game.state.flags['hgss:FLAG_SYS_ROCKET_COSTUME' as Id] = true;
+    expect(check('ITEM_OLD_ROD')).toBeNull();
+    game.state.player.zone = 'hgss:MAP_GOLDENROD' as Id;
+    for (const name of ['ITEM_OLD_ROD', 'ITEM_ESCAPE_ROPE']) expect(check(name), name).toBe('generic');
+    game.state.player.zone = 'fixture:TOWN' as Id;
     // A use whose system the packs lack (the fixture has no Poké Radar tables) is logged and counted, never silent.
     bagUse('fixture:ITEM_POKE_RADAR' as Id);
     expect(log.counts.get('field:item-use:fixture:ITEM_POKE_RADAR')).toBe(1);
