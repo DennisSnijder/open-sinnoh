@@ -21,7 +21,7 @@ import { FeatureModels } from './gyms/index.ts';
 import { DISTORTION_FOG, DistortionProps, DistortionSky, distortionCamera } from './distortion/index.ts';
 import { cameraOffset, DEG, groundReach, viewToWorld } from './camera.ts';
 import { CameraRegions } from './camera-regions.ts';
-import { CameraRise, RISE_REACH } from './camera-rise.ts';
+import { CameraRise } from './camera-rise.ts';
 import { keepInBounds } from './camera-bounds.ts';
 import { CameraHold } from './camera-hold.ts';
 import { allowedView, emptyPart, groundAt, photoAim, PHOTO_LIMITS, photoMode, type Lens, type PhotoMode, type PhotoView, type Ray } from './photo.ts';
@@ -521,7 +521,7 @@ class Field implements FieldRenderer {
     return cell === undefined ? undefined : (this.chunks.byCell.get(cell)?.group ?? null);
   };
 
-  /** The angled camera's pitch: its low one, or nearer the DS's where the place asks for it (camera-rise.ts). A camera region's angle is its author's. */
+  /** The angled camera's pitch: its low one, or nearer the DS's as the place asks for it (camera-rise.ts). A camera region's angle is its author's. */
   private angledPitch(view: FieldView, alpha: number): number {
     const ds = this.cameraRecord!.angle[0];
     const low = angledPitch(ds);
@@ -766,7 +766,7 @@ class Field implements FieldRenderer {
       }
       this.enhancedCamera = !!r;
       const b = this.baseReach;
-      this.reach = r ? { minX: Math.min(b.minX, r.minX), maxX: Math.max(b.maxX, r.maxX), minZ: Math.min(b.minZ, r.minZ), maxZ: Math.max(b.maxZ, r.maxZ, RISE_REACH) } : b;
+      this.reach = r ? { minX: Math.min(b.minX, r.minX), maxX: Math.max(b.maxX, r.maxX), minZ: Math.min(b.minZ, r.minZ), maxZ: Math.max(b.maxZ, r.maxZ) } : b;
     }
     const photo = dw || view.viewCamera ? null : photoMode();
     if (photo) this.placePhoto(photo, aim, target, place);
@@ -931,7 +931,7 @@ class Field implements FieldRenderer {
     if (this.lift && !this.lift.root) return true;
     if (this.featureModels.loading() || this.worldProps.loading()) return true;
     if (this.dwSky?.loading() || this.dwProps?.loading()) return true;
-    return this.chunks.loading();
+    return this.chunks.loading() || (this.enhancedCamera && this.cameraRise.waits);
   }
 
   /**
