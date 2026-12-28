@@ -918,6 +918,7 @@ defeat or a flight; the ring closing by Dark Cave long before Blackthorn for an 
   the cameras and Ho-Oh's flight. Its landing raises the roof's own sprite and beats its wings.
 - **The skies by the time of day** (`PropAnimation.periods`): Bell Tower's roof, the Lighthouse and the Radio Tower's deck stand before a backdrop with four
   animations, one a time of day; all four had played at once (at half size, in mixed colours). The roof's goes on at a wide view's sides.
+  Its low camera sees for miles on an upright phone: `camera-hold.ts` asks for the map's own tiles only, or each frame took 0.12 s.
 - **Ho-Oh stands at 55**, the wild band; Lugia at its own 70. Fled from or defeated, both are gone, as in HeartGold, where the League brings them
   back: J11's. After a loss they wait where they were.
 - **The ring** closes as in HeartGold: Route 46 by its gatehouse from the start, Dark Cave and Route 45 with Surf. Past the seventh Badge's band only
