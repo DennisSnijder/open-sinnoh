@@ -6,7 +6,7 @@
  * Twinleaf upstairs room (`continueAtStart`). Our Hall of Fame is part of the one save, so the main save and
  * the history are written together (the DS writes them as two blocks).
  */
-import { addHallOfFameEntry, baseNs, dexOf, newGameRecord, SAVING_TICKS, type GameState, type Registries } from '@opensinnoh/contracts';
+import { addHallOfFameEntry, baseNs, dexOf, itemCount, journalDate, journalTables, newGameRecord, openJournalPage, SAVING_TICKS, type GameState, type Registries } from '@opensinnoh/contracts';
 import { heal, type ClockTime, type Id } from '@opensinnoh/core';
 import { addToGameRecord } from '@opensinnoh/services';
 
@@ -77,6 +77,18 @@ export function formDetectionOfOldSave(registries: Registries, state: GameState)
   const def = registries.vars.get(id);
   if (!def || state.pokedex.formDetection) return;
   if ((state.vars[id] ?? def.initial) >= 1) state.pokedex.formDetection = true;
+}
+
+/**
+ * v0.9.0-beta's Mom gave the Journal item, but its `give_journal` did nothing yet, and a later version's save of that game has no
+ * flag and no page either: the item had nothing to show and stopped the game. Whoever has it owns the journal from this load on, with
+ * today's page open, as `give_journal` leaves it.
+ */
+export function journalOfOldSave(registries: Registries, state: GameState, clock: ClockTime): void {
+  const flag = journalTables(registries)?.flag;
+  if (!flag || state.flags[flag] || itemCount(state, `${baseNs(registries)}:ITEM_JOURNAL` as Id) === 0) return;
+  state.flags[flag] = true;
+  openJournalPage(state, journalDate(clock), state.player.zone);
 }
 
 /**

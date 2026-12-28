@@ -56,7 +56,7 @@ const savedGame = (page: Page) =>
 
 test('the import of an older importer becomes the one of this, whole at every moment, and the save goes on', async ({ page }) => {
   test.setTimeout(600_000);
-  const old = oldImport(from!);
+  const old = await oldImport(from!);
   const oldPack = old.find(([path]) => path === PACK_DATA_PATH)![1];
   const fresh = romFullFiles();
   const digest = sha256(fresh.map(([path, bytes]) => `${path}:${sha256(bytes)}\n`).sort().join(''));

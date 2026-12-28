@@ -4,9 +4,10 @@
  * there is an upgrade step from that version (packages/app/src/import-upgrades.ts).
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { deserialize } from 'node:v8';
+import { runInOldTree } from './old-tree.ts';
 import { UPGRADES, type Upgrade } from '../packages/app/src/import-upgrades.ts';
 import { ROM, romSha1 } from './rom.ts';
 
@@ -34,25 +35,16 @@ writeFileSync(out, serialize([['@pack-data.json', new TextEncoder().encode(JSON.
 `;
 
 /** What the importer `version` stored of this run's Platinum ROM. */
-export function oldImport(version: string): [string, Uint8Array][] {
+export async function oldImport(version: string): Promise<[string, Uint8Array][]> {
   const steps: readonly Upgrade[] = UPGRADES;
   const file = join(ROOT, `${romSha1().slice(0, 12)}-${version}.v8`);
   if (!existsSync(file)) {
     mkdirSync(ROOT, { recursive: true });
     for (const old of readdirSync(ROOT)) if (!steps.some((s) => old.endsWith(`-${s.from}.v8`))) rmSync(join(ROOT, old), { recursive: true, force: true });
     const commit = commitOf(version);
-    const tree = join(ROOT, `tree-${process.pid}`);
-    mkdirSync(tree);
-    try {
-      execFileSync('tar', ['-x', '-C', tree], { input: execFileSync('git', ['archive', commit], { cwd: REPO, maxBuffer: 1 << 30 }) });
-      execFileSync('pnpm', ['install', '--prefer-offline', '--frozen-lockfile', '--ignore-scripts', '--filter', '@opensinnoh/importer...'], { cwd: tree });
-      writeFileSync(join(tree, 'run.mts'), RUN);
-      execFileSync(process.execPath, ['--import', import.meta.resolve('tsx'), 'run.mts', resolve(ROM!), `${file}.tmp`], { cwd: tree });
-      renameSync(`${file}.tmp`, file);
-      console.log(`old import: ${version} of ${commit.slice(0, 10)} → ${file}`);
-    } finally {
-      rmSync(tree, { recursive: true, force: true });
-    }
+    await runInOldTree(commit, ['@opensinnoh/importer...'], RUN, [resolve(ROM!), `${file}.tmp`]);
+    renameSync(`${file}.tmp`, file);
+    console.log(`old import: ${version} of ${commit.slice(0, 10)} → ${file}`);
   }
   return deserialize(readFileSync(file)) as [string, Uint8Array][];
 }

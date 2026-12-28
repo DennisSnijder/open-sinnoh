@@ -3,10 +3,13 @@ import { configDefaults, defineConfig } from 'vitest/config';
 // `vitest run --mode soak` (pnpm test:soak): the ROM tests on more seeds, and the *.soak.test.ts files (tests/soak.ts).
 // `vitest run --mode rom` (pnpm test:rom): only the files that read a ROM, for the full gate, where `pnpm check` runs the rest.
 const TESTS = ['packages/**/*.test.ts', 'tests/integration/**/*.test.ts', 'tools/*.test.ts'];
+// `vitest run --mode old-saves` (pnpm test:old-saves): the saves every release wrote (tests/old-saves.ts), minutes the first time.
+const OLD_SAVES = 'tests/integration/**/*.old-saves.test.ts';
 const ROM_TESTS = ['packages/**/*rom.test.ts', 'packages/nds/src/blz.test.ts', 'tests/integration/**/*rom.test.ts'];
 
 export default defineConfig(({ mode }) => {
   if (mode === 'rom' && !process.env.OPENSINNOH_NDS_ROM && !process.env.OPENSINNOH_HGSS_ROM) throw new Error('pnpm test:rom needs OPENSINNOH_NDS_ROM');
+  if (mode === 'old-saves' && !process.env.OPENSINNOH_NDS_ROM) throw new Error('pnpm test:old-saves needs OPENSINNOH_NDS_ROM');
   return {
     // Skipped ROM files have duration zero: unit runs must not erase the ROM scheduler's timings.
     cacheDir: `.opensinnoh-cache/vitest/${process.env.OPENSINNOH_NDS_ROM ? 'platinum' : 'unit'}${process.env.OPENSINNOH_HGSS_ROM ? '-hgss' : ''}${mode === 'soak' ? '-soak' : ''}`,
@@ -28,8 +31,8 @@ export default defineConfig(({ mode }) => {
       // `pnpm test:changed`: tests read these with `readFileSync`, which no import shows.
       forceRerunTriggers: [...configDefaults.forceRerunTriggers, '**/packs/**', '**/tests/rom-replays/**'],
       allowOnly: false,
-      include: mode === 'rom' ? ROM_TESTS : TESTS,
-      exclude: ['reference-projects/**', '**/node_modules/**', ...(mode === 'soak' ? [] : ['**/*.soak.test.ts'])],
+      include: mode === 'rom' ? ROM_TESTS : mode === 'old-saves' ? [OLD_SAVES] : TESTS,
+      exclude: ['reference-projects/**', '**/node_modules/**', ...(mode === 'soak' ? [] : ['**/*.soak.test.ts']), ...(mode === 'old-saves' ? [] : [OLD_SAVES])],
       env: mode === 'soak' ? { OPENSINNOH_SOAK: '1' } : {},
     },
   };
