@@ -3,7 +3,7 @@
  * know. And the moves and abilities that take, swap, throw or see one (decomp BtlCmd_TryStealItem, BtlCmd_TrySwapItems,
  * BtlCmd_TryKnockOff, BtlCmd_TryFling, subscript_transfer_sticky_barb, SWITCH_IN_CHECK_STATE_FRISK).
  */
-import type { ActiveMove, Battle, ID, Pokemon } from '@pkmn/sim';
+import { toID, type ActiveMove, type Battle, type ID, type Pokemon } from '@pkmn/sim';
 import type { Item } from '@opensinnoh/contracts';
 import { setting } from './setting.ts';
 
@@ -97,7 +97,13 @@ const knockedOff = new WeakMap<Pokemon, ID>();
 /** The sim id of the item that is a Pokémon's own once the battle is over: the one it holds, or the one knocked off it. */
 export const itemAfter = (p: Pokemon): string => (p.itemKnockedOff ? knockedOff.get(p)! : p.item);
 
+/** Soul Dew does nothing in the Battle Frontier (decomp Battler_CalcMoveDamage). */
+function soulDew(this: Battle, _stat: number, pokemon: Pokemon) {
+  if (!setting(this).frontier && ['latios', 'latias'].includes(toID(pokemon.species.baseSpecies))) return this.chainModify(1.5);
+}
+
 export const itemItems = (parents: ItemParents) => ({
+  souldew: { inherit: true, onModifySpA: soulDew, onModifySpD: soulDew },
   stickybarb: {
     inherit: true,
     onHit(this: Battle, target: Pokemon, source: Pokemon, move: ActiveMove) {
