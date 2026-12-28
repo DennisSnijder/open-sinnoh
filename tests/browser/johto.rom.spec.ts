@@ -625,7 +625,8 @@ test("Blackthorn City, its Gym's gondolas, the Dragon's Den, Routes 45 and 46, B
   await play('johto-blackthorn.replay', place('hgss:MAP_BLACKTHORN', 668, 158, 'blackthorn'));
   await play('johto-gondola.replay', GONDOLA);
   await play('johto-den.replay', place('hgss:MAP_DRAGONS_DEN', 28, 52, 'dragons-den'));
-  await play('johto-shrine.replay', place('hgss:MAP_DRAGONS_DEN_SHRINE', 6, 12, 'dragons-den-shrine'));
+  // The elder's questions are past: his scene starts by itself.
+  await play('johto-shrine.replay', place('hgss:MAP_DRAGONS_DEN_SHRINE', 6, 12, 'dragons-den-shrine').replace('warp', 'set var hgss:VAR_UNK_40C3 1\nwarp'));
   await play('johto-r45.replay', place('hgss:MAP_ROUTE_45', 650, 199, 'route-45'));
   await play('johto-r46.replay', place('hgss:MAP_ROUTE_46', 628, 331, 'route-46'));
   await play('johto-bell-tower.replay', place('hgss:MAP_BELL_TOWER_1F', 9, 12, 'bell-tower-1f'));
