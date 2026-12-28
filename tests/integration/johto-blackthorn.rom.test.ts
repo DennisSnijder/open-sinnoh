@@ -124,7 +124,7 @@ describe.skipIf(!JOHTO_ROMS)("Johto J10: Blackthorn City, the Dragon's Den and t
     expect(game.state.party[5]).toMatchObject({ species: 'platinum:SPECIES_TYROGUE', level: 10 });
   }, 300_000);
 
-  it("New Bark's shore: Mom, then the friend, then the sailor hold the player back", async () => {
+  it("New Bark's shore: Mom, then the friend hold the player back, until the legend is met", async () => {
     const save = savedGame(await playedEnd('j10-ring.replay'));
     const go = 'until idle\n+0 press right\nuntil message 900\n+0 release right\nadvance text 6000\nuntil idle 1200';
     for (const z of [398, 399, 401]) {
@@ -134,12 +134,12 @@ describe.skipIf(!JOHTO_ROMS)("Johto J10: Blackthorn City, the Dragon's Den and t
         const { game } = await playedFrom(at(shore, 'NEW_BARK', 698, z, 'right'), go, 'arrival');
         expect(game.state.player.x, `${who} at ${z}`).toBeLessThan(700);
       }
-      // The legend met: HeartGold lets go, and the expansion's sailor, off the shore, does not.
+      // The legend met: the sea to the League is free.
       shore.state.vars[variable('SCENE_NEW_BARK_EAST_EXIT')] = 3;
       const surfing = at(shore, 'NEW_BARK', 701, z, 'right');
       surfing.state.playerState = 'surf';
-      const { game } = await playedFrom(surfing, `until idle\n+0 press right\nuntil message 900\n+0 release right\n+0 assert text johto:Text_Route27Closed 0\nadvance text 6000\nuntil idle 1200`, 'arrival');
-      expect(game.state.player).toMatchObject({ x: 701, z });
+      const { game } = await playedFrom(surfing, 'until idle\n+0 press right\nuntil position 706 ' + z + ' 900\n+0 release right\nuntil idle 1200', 'arrival');
+      expect(game.state.player).toMatchObject({ x: 706, z });
     }
   }, 300_000);
 
@@ -147,7 +147,7 @@ describe.skipIf(!JOHTO_ROMS)("Johto J10: Blackthorn City, the Dragon's Den and t
     const save = savedGame(await playedEnd('j9-icepath.replay'));
     save.state.packs.find((p) => p.id === 'johto')!.version = '0.9.0';
     const { game, change } = await playedFrom(save, 'until idle\n+0 press down\nuntil state player.zone "hgss:MAP_BLACKTHORN" 1200\n+0 release down\nuntil idle 900');
-    expect(change.updated).toEqual(['johto@0.9.0→0.10.0']);
+    expect(change.updated).toEqual(['johto@0.9.0→0.11.0']);
     expect(game.state.player.zone).toBe('hgss:MAP_BLACKTHORN');
   }, 300_000);
 

@@ -77,6 +77,8 @@ advance text 6000
 until state player.zone "hgss:MAP_TOHJO_FALLS" 1200
 +0 release up
 advance text 6000
+# Tohjo Falls: up the one waterfall, along the brink and down the ledges on the other side
+advance text 6000
 +0 press up
 until position 30 21 1200
 +0 release up
@@ -147,6 +149,8 @@ advance text 6000
 +0 press down
 until state player.zone "hgss:MAP_ROUTE_27" 1200
 +0 release down
+advance text 6000
+# Route 27, its trainers one by one
 advance text 6000
 +0 press down
 until message 6000
@@ -352,6 +356,8 @@ advance text 6000
 until position 894 404 1200
 +0 release right
 advance text 6000
+# Route 26
+advance text 6000
 +0 press right
 until position 906 404 1200
 +0 release right
@@ -408,6 +414,8 @@ advance text 6000
 +0 press left
 until position 914 351 1200
 +0 release left
+advance text 6000
+# the Week Siblings' house and the house to rest at
 advance text 6000
 +0 press down
 until position 914 353 1200
@@ -490,6 +498,8 @@ advance text 6000
 +0 press down
 until state player.zone "hgss:MAP_ROUTE_26" 1200
 +0 release down
+advance text 6000
+# north to the gate
 advance text 6000
 +0 press down
 until position 923 347 1200

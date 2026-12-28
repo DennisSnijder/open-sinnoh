@@ -2,10 +2,11 @@
 import type { Registries, Zone } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { isSurfable, MapGrid } from '@opensinnoh/world';
+import { blocksMovement } from '../packages/world/src/behaviours.ts';
 
 /** Whether the search takes to the water, with Whirlpool over the whirlpools too, and with Waterfall up and down the falls as well. */
 type Surf = boolean | 'whirlpools' | 'waterfalls';
-const STEPS = [[0, -1, 'JUMP_NORTH'], [0, 1, 'JUMP_SOUTH'], [-1, 0, 'JUMP_WEST'], [1, 0, 'JUMP_EAST']] as const;
+const STEPS = [[0, -1, 'JUMP_NORTH', 'up', 'down'], [0, 1, 'JUMP_SOUTH', 'down', 'up'], [-1, 0, 'JUMP_WEST', 'left', 'right'], [1, 0, 'JUMP_EAST', 'right', 'left']] as const;
 
 /**
  * Every tree, boulder and person is gone; an edge's tiles (`johto:Edge_*`, and `closed`: the labels of coord
@@ -44,10 +45,13 @@ export function johtoWalk(registries: Registries, closed: readonly string[] = []
     const to = warp && warp.toZone !== 'dynamic' ? registries.zones.get(warp.toZone) : undefined;
     const door = to?.events.warps[warp!.toWarp];
     if (door) out.push(tileAt(spaceOf(to!), door.x, door.z, 0));
-    for (const [dx, dz, jump] of STEPS) {
+    const here = grid.behaviour(x, z);
+    for (const [dx, dz, jump, dir, back] of STEPS) {
       const [nx, nz] = [x + dx, z + dz];
       if (zoneAt(nx, nz) === null) continue;
       const b = grid.behaviour(nx, nz);
+      // A low wall on either side of the step.
+      if (blocksMovement(here, dir) || blocksMovement(b, back)) continue;
       if (b.startsWith('JUMP_')) {
         if (b === jump) out.push(tileAt(name, nx + dx, nz + dz, y));
         continue;

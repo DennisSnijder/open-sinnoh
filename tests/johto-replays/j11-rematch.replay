@@ -27,6 +27,8 @@ until position 11 14 1200
 advance text 6000
 battle auto 90000
 advance text 6000
++0 assert battle trainer hgss:TRAINER_RIVAL_SILVER_21 won
+advance text 6000
 +0 press up
 until position 11 9 1200
 +0 release up

@@ -153,7 +153,7 @@ describe.skipIf(!JOHTO_ROMS)("Johto J9: Team Rocket's takeover of the Radio Towe
     delete save.state.flags['hgss:FLAG_ROCKET_TAKEOVER_ACTIVE' as Id];
     for (const [zone, x, z] of [['MAHOGANY', 530, 176], ['OLIVINE', 298, 238], ['CIANWOOD', 172, 356], ['NEW_BARK', 695, 402]] as const) {
       const { game, change } = await playedFrom(at(save, zone, x, z, 'down'), 'until message 600\nadvance text 6000\nuntil idle 900', 'arrival');
-      expect(change.updated, zone).toEqual(['johto@0.8.0→0.10.0']);
+      expect(change.updated, zone).toEqual(['johto@0.8.0→0.11.0']);
       expect([game.state.vars[TAKEOVER], game.state.flags['hgss:FLAG_ROCKET_TAKEOVER_ACTIVE' as Id]], zone).toEqual([2, true]);
       const { game: quiet } = await playedFrom(savedGame(game), 'until idle 600\n+60 assert message closed', 'arrival');
       expect(quiet.state.vars['hgss:VAR_MIDGAME_BADGES' as Id]).toBe(5);

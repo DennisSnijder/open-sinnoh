@@ -5,7 +5,7 @@ party 3 platinum:SPECIES_WEAVILE 90 platinum:MOVE_NIGHT_SLASH platinum:MOVE_ICE_
 party 5 platinum:SPECIES_GARCHOMP 92 platinum:MOVE_DRAGON_CLAW platinum:MOVE_EARTHQUAKE platinum:MOVE_CRUNCH platinum:MOVE_FIRE_FANG
 +0 evolve cancel
 +0 wild flee
-# Johto J11: the Indigo Plateau's League: its hall, the Elite Four, Lance, and the Hall of Fame.
+# Johto J11: the Indigo Plateau's League: its hall, Will and Koga.
 # The set team raised for the League, as Sinnoh's is (cp24).
 advance text 6000
 +0 press up
@@ -19,6 +19,8 @@ advance text 6000
 +0 press up
 until state player.zone "hgss:MAP_POKEMON_LEAGUE_ENTRANCE" 1200
 +0 release up
+advance text 6000
+# the nurse in the hall
 advance text 6000
 +0 press up
 until position 11 21 1200
@@ -36,6 +38,8 @@ until idle
 advance text 6000
 +1 press a
 +1 release a
+advance text 6000
+# the guard before the door
 advance text 6000
 +0 press right
 until position 9 21 1200
@@ -75,6 +79,7 @@ advance text 6000
 until position 6 11 1200
 +0 release up
 advance text 6000
+# Will
 +0 press up
 +2 release up
 until idle
@@ -82,6 +87,8 @@ until idle
 +1 release a
 advance text 6000
 battle auto 90000
+advance text 6000
++0 assert battle trainer hgss:TRAINER_ELITE_FOUR_WILL_WILL won
 advance text 6000
 +0 press left
 until position 5 11 1200
@@ -103,6 +110,7 @@ advance text 6000
 until position 6 12 1200
 +0 release up
 advance text 6000
+# Koga
 +0 press up
 +2 release up
 until idle
@@ -110,6 +118,8 @@ until idle
 +1 release a
 advance text 6000
 battle auto 90000
+advance text 6000
++0 assert battle trainer hgss:TRAINER_ELITE_FOUR_KOGA_KOGA won
 advance text 6000
 +0 press left
 until position 5 12 1200
@@ -127,60 +137,4 @@ advance text 6000
 until state player.zone "hgss:MAP_POKEMON_LEAGUE_BRUNO_ROOM" 1200
 +0 release up
 advance text 6000
-+0 press up
-until position 6 11 1200
-+0 release up
-advance text 6000
-+0 press up
-+2 release up
-until idle
-+1 press a
-+1 release a
-advance text 6000
-battle auto 90000
-advance text 6000
-+0 press left
-until position 5 11 1200
-+0 release left
-advance text 6000
-+0 press up
-until position 5 3 1200
-+0 release up
-advance text 6000
-+0 press right
-until position 6 3 1200
-+0 release right
-advance text 6000
-+0 press up
-until state player.zone "hgss:MAP_POKEMON_LEAGUE_KAREN_ROOM" 1200
-+0 release up
-advance text 6000
-+0 press up
-until position 6 11 1200
-+0 release up
-advance text 6000
-+0 press up
-+2 release up
-until idle
-+1 press a
-+1 release a
-advance text 6000
-battle auto 90000
-advance text 6000
-+0 press left
-until position 5 11 1200
-+0 release left
-advance text 6000
-+0 press up
-until position 5 3 1200
-+0 release up
-advance text 6000
-+0 press right
-until position 6 3 1200
-+0 release right
-advance text 6000
-+0 press up
-until state player.zone "hgss:MAP_POKEMON_LEAGUE_LANCE_ROOM" 1200
-+0 release up
-advance text 6000
-+0 assert map hgss:MAP_POKEMON_LEAGUE_LANCE_ROOM
++0 assert map hgss:MAP_POKEMON_LEAGUE_BRUNO_ROOM

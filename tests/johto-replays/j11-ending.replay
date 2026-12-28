@@ -1,4 +1,4 @@
-from j11-league.replay
+from j11-four.replay
 party 0 platinum:SPECIES_INFERNAPE 90 platinum:MOVE_FLAMETHROWER platinum:MOVE_CLOSE_COMBAT platinum:MOVE_THUNDER_PUNCH
 party 1 platinum:SPECIES_LUXRAY 90 platinum:MOVE_THUNDER_FANG platinum:MOVE_CRUNCH platinum:MOVE_ICE_FANG platinum:MOVE_FIRE_FANG
 party 3 platinum:SPECIES_WEAVILE 90 platinum:MOVE_NIGHT_SLASH platinum:MOVE_ICE_PUNCH platinum:MOVE_SURF platinum:MOVE_ROCK_SMASH
@@ -12,6 +12,7 @@ advance text 6000
 until position 6 11 1200
 +0 release up
 advance text 6000
+# Lance, and the Hall of Fame's record screen
 +0 press up
 until message 6000
 +0 release up
@@ -21,6 +22,7 @@ battle auto 90000
 advance text 20000
 +0 assert map hgss:MAP_POKEMON_LEAGUE_HALL_OF_FAME
 +0 assert app hall-of-fame
+# the credits: the staff pages, THE END, the OpenSinnoh card, the reset
 +1500 press a
 +1 release a
 until app league-credits 600
@@ -30,5 +32,13 @@ until state app.end 1 20000
 +1 release a
 until app none 1200
 +0 reset
+# CONTINUE: Elm's lab
+advance text 6000
+until idle 1200
++0 assert var johto:VAR_LEAGUE 2
+advance text 6000
++0 press down
+until position 4 7 1200
++0 release down
 advance text 6000
 +0 assert map hgss:MAP_NEW_BARK_ELMS_LAB_1F
