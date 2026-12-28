@@ -831,7 +831,10 @@ class Field implements FieldRenderer {
     if (as.length !== this.drawnAs.length || as.some((v, i) => v !== this.drawnAs[i])) {
       if (player) this.cutawayView.draw(this.renderer, this.scene, this.camera as THREE.PerspectiveCamera, width, height);
       this.composite.clear(this.renderer);
+      // The cutaway's draw has placed everything already.
+      this.scene.matrixWorldAutoUpdate = !player;
       this.renderer.render(this.scene, this.camera);
+      this.scene.matrixWorldAutoUpdate = true;
       this.drawnAs = as;
     }
     placeCutaway(this.camera, null, 0, 0, 1);
