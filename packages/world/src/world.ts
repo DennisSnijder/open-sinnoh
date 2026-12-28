@@ -2725,6 +2725,7 @@ export class FieldWorld implements OpenSinnohWorld {
       previews,
     };
     if (this.storyScene) view.storyScene = this.storyScene;
+    if (this.storyScene?.fieldCamera) view.viewCamera = this.storyScene.fieldCamera;
     const fly = this.flyScene();
     if (fly) view.fly = fly;
     if (this.viewCamera) view.viewCamera = this.viewCamera;

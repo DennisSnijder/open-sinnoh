@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Registries, SpearPillarAssets, StorySceneView } from '@opensinnoh/contracts';
+import type { Registries, StoryAssets, StorySceneView } from '@opensinnoh/contracts';
 import { Ships } from './ships.ts';
 import { disposeTree, type AssetCache } from './assets.ts';
 import type { LightTemplate, Vec3 } from './lighting.ts';
@@ -45,7 +45,7 @@ export function extendSky(root: THREE.Object3D): void {
 /** Shares the ROM-model/material posing path with ships; the authoritative scene view owns the clock. */
 export class StoryScenes {
   private readonly models: Ships;
-  private readonly data: SpearPillarAssets | undefined;
+  private readonly data: StoryAssets | undefined;
   private readonly keys: string[];
   private readonly indices = new Map<string, number>();
   private readonly backgrounds = new Map<string, THREE.Texture>();
@@ -75,11 +75,13 @@ export class StoryScenes {
     depthTest: false,
     depthWrite: false,
   });
-  constructor(reg: Registries, assets: AssetCache, failed: (e: unknown) => void) {
+  private readonly overlayScene = new THREE.Scene();
+  private readonly overlayPlanes: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
+  constructor(reg: Registries, assets: AssetCache, failed: (e: unknown) => void, data: StoryAssets | undefined) {
     this.backdrop.frustumCulled = false;
     this.backdrop.renderOrder = -10000;
     this.feedbackScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.feedbackMaterial));
-    this.data = [...reg.newGame.values()][0]?.spearPillar;
+    this.data = data;
     this.keys = Object.keys(this.data?.models ?? {});
     // Two placements of the summoning and replacement models are alive together.
     const records = this.keys.flatMap((k) => {
@@ -92,7 +94,6 @@ export class StoryScenes {
     this.models = new Ships(reg, assets, failed, records, ({ record, root }) => {
       if (record === this.data!.models[SUMMIT]) extendSky(root);
     });
-    const data = this.data;
     if (data) {
       this.startBackgrounds = () => {
         this.pendingBackgrounds = true;
@@ -156,6 +157,28 @@ export class StoryScenes {
     }
     return { scene: this.scene, camera: this.camera };
   }
+  /** The view's overlays over the picture just drawn; `height`: the DS pixels the picture is high. */
+  overlay(renderer: THREE.WebGLRenderer, view: StorySceneView, aspect: number, height: number): void {
+    if (!view.overlays?.length || !this.ready()) return;
+    this.overlayScene.clear();
+    for (const [i, o] of view.overlays.entries()) {
+      const plane = (this.overlayPlanes[i] ??= new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false })));
+      const map = this.backgrounds.get(o.image);
+      if (!map) throw new Error(`story: missing overlay ${o.image}`);
+      const { width, height: h } = map.image as { width: number; height: number };
+      if (map.wrapS !== THREE.RepeatWrapping) {
+        map.wrapS = map.wrapT = THREE.RepeatWrapping;
+        map.needsUpdate = true;
+      }
+      // The DS's screen in the middle; the picture's top left corner stands at −x, −y of it.
+      map.repeat.set((height * aspect) / width, height / h);
+      map.offset.set((128 - (height * aspect) / 2 + o.x) / width, 1 - (96 + height / 2 + o.y) / h);
+      plane.material.map = map;
+      plane.renderOrder = -i;
+      this.overlayScene.add(plane);
+    }
+    renderer.render(this.overlayScene, this.feedbackCamera);
+  }
   feedback(renderer: THREE.WebGLRenderer, view: StorySceneView): void {
     if (!view.feedback) {
       this.captureTick = -1;
@@ -181,6 +204,7 @@ export class StoryScenes {
     this.scene.clear();
     this.previous?.dispose();
     disposeTree(this.feedbackScene);
+    for (const plane of this.overlayPlanes) disposeTree(plane);
     this.backdrop.material.dispose();
     this.backdrop.geometry.dispose();
   }

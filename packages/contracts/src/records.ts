@@ -2051,6 +2051,8 @@ export interface GameTables {
    * the low water's land as a variant on that var, and `clear`'s weather is then clear.
    */
   lowWater?: { zones: Id[]; day: number; flag: Id; var: Id; value: number; clear: Id };
+  /** 0.129.0. HeartGold's legends' scenes (`StorySceneView` `legend-field` and `legend-app`): the feathers, the Clear Bell, Ho-Oh's flight. */
+  legendScenes?: import('./story-scenes.ts').StoryAssets;
 }
 
 /**

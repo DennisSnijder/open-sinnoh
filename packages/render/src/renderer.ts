@@ -5,7 +5,7 @@ import { Ships, shipFade } from './ships.ts';
 import { DistortionWarp, warpFade } from './distortion/warp.ts';
 import * as THREE from 'three';
 import type { Id } from '@opensinnoh/core';
-import type { Area, Camera as CameraRecord, FieldRenderer, GameState, MountFieldRenderer, Registries, StubLog, TextureAnimation } from '@opensinnoh/contracts';
+import { storyOnField, type Area, type Camera as CameraRecord, type FieldRenderer, type GameState, type MountFieldRenderer, type Registries, type StubLog, type TextureAnimation } from '@opensinnoh/contracts';
 import { MapGrid, TILE, gridOffset, type FieldView, type OpenSinnohWorld, type Vec3 } from '@opensinnoh/world';
 import { Actors, lerp3, type DrawnActor } from './actors.ts';
 import { AssetCache, disposeGeometries, disposeTree } from './assets.ts';
@@ -159,6 +159,7 @@ class Field implements FieldRenderer {
   /** The player sprite's roll this frame (degrees; the map object rotator), 0 outside the Distortion World. */
   playerRoll = 0;
   private readonly stories: StoryScenes;
+  private readonly legends: StoryScenes;
   grid: MapGrid | null = null;
   /** Device pixels per DS pixel. */
   private dsPixel = 1;
@@ -263,7 +264,8 @@ class Field implements FieldRenderer {
     this.worldProps = new FeatureModels(this.scene, (prop, zone) => this.loadProp(prop, this.area!, need(this.reg.lights, this.area!.light, 'light').indoor ? 'own' : 'stamped', zone), (id) => this.modelObject(id), (what) => this.failed(what));
     this.ships = new Ships(reg, assets, this.failed('ship cinematics'));
     this.dwWarp = new DistortionWarp(reg, assets, this.failed('DW warp'));
-    this.stories = new StoryScenes(reg, assets, this.failed('story scenes'));
+    this.stories = new StoryScenes(reg, assets, this.failed('story scenes'), [...reg.newGame.values()][0]?.spearPillar);
+    this.legends = new StoryScenes(reg, assets, this.failed('the legends\' scenes'), [...reg.gameTables.values()].find((t) => t.legendScenes)?.legendScenes);
     this.weather = new WeatherOverlay((ref) => assets.texture(ref), (what) => this.failed(what));
     this.fadeScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.fadeMaterial));
     this.chunks = new Chunks(this);
@@ -694,13 +696,15 @@ class Field implements FieldRenderer {
       this.drawFade(0x000000, warpFade(view.storyScene.tick));
       return;
     }
-    if (view.storyScene?.kind === 'spear-app') {
-      const pass = this.stories.pose(view.storyScene, this.aspect, this.lightTemplate);
+    const story = view.storyScene;
+    const cast = story?.kind.startsWith('legend') ? this.legends : this.stories;
+    if (story && !storyOnField(story)) {
+      const pass = cast.pose(story, this.aspect, this.lightTemplate);
       if (!pass) return;
       this.fullScene(pass);
-      this.stories.feedback(this.renderer, view.storyScene);
-      const white = view.storyScene.brightness >= 0;
-      this.drawFade(white ? 0xffffff : 0x000000, this.storyFlash.fade(white ? 'white' : 'black', Math.abs(view.storyScene.brightness) / 16));
+      cast.feedback(this.renderer, story);
+      const white = story.brightness >= 0;
+      this.drawFade(white ? 0xffffff : 0x000000, this.storyFlash.fade(white ? 'white' : 'black', Math.abs(story.brightness) / 16));
       return;
     }
     if (view.shipScene) {
@@ -830,9 +834,10 @@ class Field implements FieldRenderer {
     else if (this.weather.under()) this.weather.drawUnder(this.renderer);
     this.composite.wobble((view.wobble ?? 0) / (192 * this.aspect));
     this.composite.draw(this.renderer);
-    if (view.storyScene?.kind === 'spear-field') {
-      const pass = this.stories.pose(view.storyScene, this.aspect, this.lightTemplate);
+    if (story) {
+      const pass = cast.pose(story, this.aspect, this.lightTemplate);
       if (pass) this.renderer.render(pass.scene, this.camera);
+      cast.overlay(this.renderer, story, this.aspect, this.viewHeight);
     }
     if (post) {
       const player = view.actors.find((a) => a.localId === 255);
@@ -855,9 +860,9 @@ class Field implements FieldRenderer {
       });
     }
     if (this.weather.active() && this.debug.weather) this.weather.draw(this.renderer, !post?.lightsWoods(place), post?.cave, view.weatherLayerOff);
-    if (view.storyScene?.kind === 'spear-field' && view.storyScene.brightness !== 0) {
-      const white = view.storyScene.brightness > 0;
-      this.drawFade(white ? 0xffffff : 0x000000, this.storyFlash.fade(white ? 'white' : 'black', Math.abs(view.storyScene.brightness) / 16));
+    if (story && story.brightness !== 0) {
+      const white = story.brightness > 0;
+      this.drawFade(white ? 0xffffff : 0x000000, this.storyFlash.fade(white ? 'white' : 'black', Math.abs(story.brightness) / 16));
     } else this.storyFlash.apply(0);
     // Sweet Scent's pink over the field (FieldView.tint).
     if (view.tint) {
@@ -926,7 +931,7 @@ class Field implements FieldRenderer {
     if (this.loads !== view.loads) return true;
     if (view.shipScene && !this.ships.ready()) return true;
     if (view.storyScene?.kind === 'dw-warp' && !this.dwWarp.ready()) return true;
-    if (view.storyScene && view.storyScene.kind !== 'dw-warp' && !this.stories.ready()) return true;
+    if (view.storyScene && view.storyScene.kind !== 'dw-warp' && !(view.storyScene.kind.startsWith('legend') ? this.legends : this.stories).ready()) return true;
     if (this.actors.loading() || this.effects.pending() > 0 || this.weather.loading()) return true;
     if (this.lift && !this.lift.root) return true;
     if (this.featureModels.loading() || this.worldProps.loading()) return true;
@@ -960,6 +965,7 @@ class Field implements FieldRenderer {
     this.ships.dispose();
     this.dwWarp.dispose();
     this.stories.dispose();
+    this.legends.dispose();
     this.composite.dispose();
     this.cutawayView.dispose();
     (this.enhanced ?? this.parked)?.dispose();

@@ -8,7 +8,7 @@
  * The rest of the app sees `Session`.
  */
 import type { ClockTime, Id, PackData } from '@opensinnoh/core';
-import { baseNs, WAIT_DIAL, type ArrowArt, type AssetRef, type AssetSource, type PoketchAppRecord, type FieldRenderer, type Font, type InputFrame, type LoadedFont, type MapEntry, type NineSliceArt, type OverlayFrames } from '@opensinnoh/contracts';
+import { baseNs, storyOnField, WAIT_DIAL, type ArrowArt, type AssetRef, type AssetSource, type PoketchAppRecord, type FieldRenderer, type Font, type InputFrame, type LoadedFont, type MapEntry, type NineSliceArt, type OverlayFrames } from '@opensinnoh/contracts';
 import { createGame, saveFromJson, saveToJson, type Game, type GameDevice, type NewGameOptions, type PackChange } from '@opensinnoh/game';
 import { createApp, createPoketch } from '@opensinnoh/menus';
 import { mountFieldRenderer } from '@opensinnoh/render';
@@ -228,7 +228,7 @@ export async function createSession(
   const ownScreen = (): boolean => {
     if (game.blackOutScreen()) return true;
     const { shipScene, storyScene } = game.world.view();
-    return !!shipScene || (!!storyScene && storyScene.kind !== 'spear-field');
+    return !!shipScene || (!!storyScene && !storyOnField(storyScene));
   };
 
   return {
