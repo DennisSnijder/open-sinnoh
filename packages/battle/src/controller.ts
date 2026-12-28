@@ -1091,6 +1091,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       if (this.setup.kind === 'tutorial') yield* this.tutorialTurn();
       else if (this.safari) yield* this.safariTurn();
       else if (this.format === 'doubles') yield* this.doublesTurn();
+      // The player's Pokémon are out: the partner of a Frontier battle fights on.
+      else if (this.activeSim(this.own).hp === 0) yield* this.simTurn(this.aiActions());
       else {
         // A Pokémon locked into its move (Uproar, Outrage, Bide, a recharge or a charged second turn) gets no
         // command: the DS skips its selection and the move goes on.

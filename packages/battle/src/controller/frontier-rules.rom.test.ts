@@ -47,11 +47,15 @@ describeRom('the Battle Frontier’s rules', () => {
   });
 
   it('a partner fights on once the player’s own Pokémon are out, and can still win', () => {
-    const b = frontier([{ species: 'BIDOOF', level: 1, hp: 1 }], [[{ species: 'SHUCKLE', level: 1 }], [{ species: 'SHUCKLE', level: 1 }]], [{ species: 'SNORLAX', moves: ['EARTHQUAKE'], level: 100 }]);
-    tell(b);
-    tell(b, { kind: 'move', slot: 0 });
-    expect(b.sim.p1.active[0]!.fainted).toBe(true);
-    expect(b.done()?.outcome).toBe('won');
+    const end = (partner: RomMon) => {
+      const b = frontier([{ species: 'BIDOOF', level: 1, hp: 1 }], [[{ species: 'LAPRAS', moves: ['SURF'], level: 30 }, { species: 'BIDOOF', level: 30 }], [{ species: 'BIDOOF', level: 30 }]], [partner]);
+      tell(b);
+      tell(b, { kind: 'move', slot: 0 });
+      expect(b.sim.p1.active[0]!.fainted).toBe(true);
+      return b.done()!;
+    };
+    expect(end({ species: 'SNORLAX', moves: ['TACKLE'], level: 80 })).toMatchObject({ outcome: 'won', turns: 3 });
+    expect(end({ species: 'BIDOOF', moves: ['SPLASH'], level: 2 }).outcome).toBe('lost');
   });
 });
 
