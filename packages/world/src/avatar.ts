@@ -293,7 +293,7 @@ export class Avatar {
     // DistWorld_IsBlockedByCynthia: after Giratina's battle, Cynthia's tile takes no double jump.
     if (next === `${LEDGES[dir]}_TWICE` && !this.h.distortion()?.blockedByCynthia(nx, nz, dir)) c |= C.JUMP_TWICE;
     if ((dir === 'right' && next === 'BIKE_RAMP_EASTWARD') || (dir === 'left' && next === 'BIKE_RAMP_WESTWARD')) c |= C.BIKE_RAMP;
-    // HeartGold's brink of a waterfall is water to a surfer only.
+    // HeartGold's brink of a waterfall is water to a surfer, and the ground of the way behind the falls to a walker.
     if (onWater(next, this.elevated) || (this.surfing && next === 'FALLS_BRINK')) c |= C.WATER;
     if (this.cycling) {
       if ((onBikeBridgeNS(next, this.elevated) && !vertical(dir)) || (onBikeBridgeEW(next, this.elevated) && vertical(dir))) c |= C.BIKE_BRIDGE | C.WILL_COLLIDE;
@@ -927,7 +927,9 @@ export class Avatar {
     const [, dz] = DELTA[dir];
     const tx = p.x;
     const tz = p.z + 2 * dz;
-    const ty = this.h.heightAt(tileCentre(tx), tileCentre(tz), p.y);
+    // The way behind Tohjo Falls runs under their brink: HeartGold's climb takes the highest plate there.
+    const onTop = dir === 'up' && this.h.behaviour(tx, tz) === 'FALLS_BRINK';
+    const ty = this.h.heightAt(tileCentre(tx), tileCentre(tz), onTop ? 1e9 : p.y);
     this.task = { kind: 'waterfall', dir, phase: cutIn ? 'cut-in' : 'move', t: 0, from: [...p.cur], to: [tileCentre(tx), ty, tileCentre(tz)], tx, tz };
     if (!cutIn) this.waterfallStart();
   }

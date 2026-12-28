@@ -173,6 +173,15 @@ describe("HeartGold's brink of a waterfall (Tohjo Falls)", () => {
     regs.tileBehaviors.set(f('FALLS_BRINK'), { id: f('FALLS_BRINK'), sourceIndex: 0xf8, name: 'FALLS_BRINK' });
     const chunk = regs.chunks.get(regs.matrices.get(regs.zones.get(f('TERRAIN'))!.matrix)!.chunks[0]!)!;
     for (const tx of [4, 5, 6]) chunk.tiles[tx + 2 * 32] = 0xf8;
+    // Two levels: the ground everywhere, and the falls' top 88 above it.
+    chunk.terrain = {
+      points: [[-256, -256], [256, 256], [-192, -256], [-144, -208]],
+      normals: [[0, 1, 0]],
+      constants: [0, -88],
+      plates: [{ p1: 0, p2: 1, normal: 0, constant: 0 }, { p1: 2, p2: 3, normal: 0, constant: 1 }],
+      strips: [{ z: 256, count: 2, start: 0 }],
+      accessList: [0, 1],
+    };
     const s = newState('TERRAIN', x, z, facing);
     s.party = [SURFER];
     s.badges = [f('BADGE_ID_FEN')];
@@ -184,20 +193,20 @@ describe("HeartGold's brink of a waterfall (Tohjo Falls)", () => {
     const g = brink(5, 4, 'up', (s) => (s.playerState = 'surf'));
     g.world.waterfall(0);
     until(g, () => g.world.waterfallDone());
-    expect([pos(g.state), g.state.playerState]).toEqual([[f('TERRAIN'), 5, 2, 'up'], 'surf']);
+    expect([pos(g.state), g.state.player.y, g.state.playerState]).toEqual([[f('TERRAIN'), 5, 2, 'up'], 88, 'surf']);
     g.hold(['left'], 4);
     g.hold(['right'], 4);
     expect([pos(g.state), g.state.playerState]).toEqual([[f('TERRAIN'), 5, 2, 'right'], 'surf']);
     g.hold([], 8);
     g.hold(['down'], 8);
     until(g, () => g.world.idle());
-    expect(pos(g.state)).toEqual([f('TERRAIN'), 5, 4, 'down']);
+    expect([pos(g.state), g.state.player.y]).toEqual([[f('TERRAIN'), 5, 4, 'down'], 0]);
   });
 
-  it('is ground to a walker, who cannot start to surf from it', () => {
+  it('is ground to a walker behind the falls, who cannot start to surf from it', () => {
     const g = brink(6, 2, 'left');
     g.hold(['left'], 8);
-    expect([pos(g.state), g.state.playerState]).toEqual([[f('TERRAIN'), 5, 2, 'left'], 'walk']);
+    expect([pos(g.state), g.state.player.y, g.state.playerState]).toEqual([[f('TERRAIN'), 5, 2, 'left'], 0, 'walk']);
     g.hold(['up'], 4);
     g.hold([], 8);
     g.tick(['a']);

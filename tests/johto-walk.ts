@@ -56,9 +56,10 @@ export function johtoWalk(registries: Registries, closed: readonly string[] = []
         if (b === jump) out.push(tileAt(name, nx + dx, nz + dz, y));
         continue;
       }
-      // Waterfall: two tiles up or down.
+      // Waterfall: two tiles up or down, up to the top of Tohjo Falls over the way behind them.
       if (b === 'WATERFALL') {
-        if (surf === 'waterfalls' && dx === 0) out.push(tileAt(name, nx, nz + dz, y));
+        const top = dz < 0 && grid.behaviour(nx, nz + dz) === 'FALLS_BRINK';
+        if (surf === 'waterfalls' && dx === 0) out.push(tileAt(name, nx, nz + dz, top ? 1e9 : y));
         continue;
       }
       // Blackthorn Gym's lava: a gondola may lie there (johto-ring.rom.test.ts rides them).
