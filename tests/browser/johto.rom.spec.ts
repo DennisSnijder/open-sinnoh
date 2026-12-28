@@ -615,6 +615,11 @@ until position 15 17 1200
 advance text 9000
 until idle 9000
 +0 screenshot ho-oh
+# Off the roof: its temporary variables are not kept by a save.
++0 press down
+until state player.zone "hgss:MAP_BELL_TOWER_10F" 1200
++0 release down
+until idle
 `;
 test("Blackthorn City, its Gym's gondolas, the Dragon's Den, Routes 45 and 46, Bell Tower with Ho-Oh, and Lugia", async () => {
   test.setTimeout(900_000);
