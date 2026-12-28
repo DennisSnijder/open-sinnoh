@@ -1202,6 +1202,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Who owns the screen picks its style.** Whatever the game draws (message boxes, YES/NO, the start menu,
   battle, bag, party, summary, PC, Pokédex, naming, the intro) stays DS-faithful with the ROM's art, font
   and frames. OpenSinnoh's own screens use the OpenSinnoh UI design system, even when opened mid-game.
+- **Coloured and double-height words are marks in the printed text** (contracts text.ts `styleMark`, made by the printer's
+  `toPrintOps`), one per change of style, on the letter it starts at. They take no room and no time, so the wrap, the pages
+  and the typing are the plain text's; a colour lasts over lines and pages until the text changes it, as on the DS. The
+  text's numbers are the window's palette slots, so each window names its own colours (app `tint.ts`, `PALETTES`): 2 is
+  blue in a message, red in the summary and green in the Battle Castle. Double-height letters are the DS's stretch of
+  rows 2 to 15; the line height stays 16. Screen readers get `spokenText`: no marks, no pocket pictures, PKMN as letters.
+  The Modern menus keep their one text colour.
 - **The menus' messages print as the field's do** (menus `dialog.ts`, `Dialog`, on the shared `TextPrinter`): at the text
   speed, a fresh A or B hurries them, `{wait n}` codes time their sounds, and the arrow, YES/NO, lists and counts come once
   the text is out. Screens whose DS app draws its messages at once (TEXT_SPEED_INSTANT or no text printer: the summary, the

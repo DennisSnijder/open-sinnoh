@@ -37,6 +37,10 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
+- 0.122.0 (no save bump; no importer change): printed text carries its colour and its double height as marks (text.ts:
+  `TextStyle`, `styleMark`, `styleOf`, beside `columnMark`; `withoutMarks` for the plain words), so every message and label
+  that a view hands over may hold them; `LoadedFont.ink?` (the font's sheet in a window's colour); `TEXT_COLORS` (a
+  text's `{color n}` is 0 to 6, 100 to 106 or 255); `StarterSceneView.ask` is gone, its message carries the colours.
 - 0.120.0 (no save bump; no importer change): `RowanIntroView.stage?` (a place of the game, or the party page over it, in
   Rowan's place while he asks how the game should look) and `menu.about?` (his words about the choice, for screen readers); `MountFieldRenderer` deps `everyLook?` (the visual styles change back and
   forth on one picture without building the map again).
