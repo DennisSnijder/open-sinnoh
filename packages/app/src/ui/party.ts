@@ -150,6 +150,9 @@ function slot(d: DrawContext, v: PartyView, i: number, m: PartySlotView, x: numb
       parts.push(at(el('span', 'party-hp', ...(small ? [at(small, HP_SLASH - hp.length * 8, SMALL_Y)] : [at(el('span', 'party-hp-now', d.text(String(m.hp), ink)), 0, 0, HP_SLASH), at(el('span', 'party-hp-slash', d.text('/', ink)), HP_SLASH, 0), at(el('span', 'party-hp-max', d.text(String(m.maxHp), ink)), HP_MAX, 0)])), hx * 8, hy * 8, hw * 8, hh * 8));
     }
   }
+  // What the held item's and the capsule's pictures say, after the rest.
+  const more = [m.heldItem ? (d.registries.items.get(m.heldItem)?.name ?? '') : '', m.capsule ? S.modern.capsule : ''].filter(Boolean);
+  if (more.length) parts.push(el('span', 'sr-only', more.join(', ')));
   const b = at(stop(d, `slot:${i}`, parts, `party-slot ${state}${i === 0 ? ' lead' : ''}${m.status === 'fainted' ? ' fainted' : ''}${v.moving === i ? ' moving' : ''}`, v.cursor === i), x, y, PANEL_W, PANEL_H);
   b.dataset.species = m.species;
   return b;

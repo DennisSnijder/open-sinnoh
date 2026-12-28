@@ -27,6 +27,7 @@ async function field(page: Page, style: 'original' | 'modern'): Promise<void> {
   const state = await page.evaluate(() => window.openSinnohApp!.game.state);
   const party = (['SPECIES_EMBERKIT', 'SPECIES_SKYLET'] as const).map((sp, i) => setupPokemon(state as GameState, registries, i, `fixture:${sp}` as Id, 7));
   party[0]!.status = 'poison';
+  party[0]!.heldItem = 'fixture:ITEM_TONIC' as Id;
   const bag: Record<string, BagSlot[]> = { items: [{ item: 'fixture:ITEM_LAMP_OIL' as Id, count: 3 }] };
   await page.evaluate(({ party, bag }) => {
     const s = window.openSinnohApp!.game.state;
@@ -69,6 +70,8 @@ for (const style of ['original', 'modern'] as const)
       await clean('party');
       // Modern names the condition's picture, which this pack has none of (with the game's: modern-menus.rom.spec.ts).
       if (style === 'original') await expect(screen(page, 'party').getByRole('button', { name: /Poisoned/ })).toHaveCount(1);
+      // What a Pokémon holds is a picture too.
+      await expect(screen(page, 'party').getByRole('button', { name: new RegExp(registries.items.get('fixture:ITEM_TONIC' as Id)!.name) })).toHaveCount(1);
       await page.keyboard.press('KeyZ');
       await expect(screen(page, 'party').locator('[data-tap^="menu:"]').first()).toBeVisible();
       await clean('party', 'party actions');

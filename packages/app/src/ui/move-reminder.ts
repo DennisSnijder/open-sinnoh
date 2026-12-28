@@ -43,6 +43,7 @@ function label(d: DrawContext, s: string, palette: Palette, rect: Rect, align: '
   return atTiles(el('span', `sum-text ${align}`, d.text(s, palette)), ...rect);
 }
 
+/** A type's or a category's picture; what it says stands in words elsewhere. */
 function icon(d: DrawContext, type: Parameters<DrawContext['art']['typeIcon']>[0], cx: number, cy: number): HTMLElement {
   const art = d.art.typeIcon(type, d.unit);
   return at(art ? el('span', 'type-icon', art) : el('span', `type-chip t-${String(type).slice(String(type).indexOf(':') + 1).toLowerCase()}`, d.text(d.registries.types.get(type as Id)?.name ?? '', 'light')), cx - 16, cy - 8, 32, 16);
@@ -72,7 +73,7 @@ export function moveReminder(wide: DrawContext, v: MoveReminderView): HTMLElemen
   for (let k = 0; k < v.visible && v.top + k < rows.length; k++) {
     const i = v.top + k;
     const id = i === v.rows.length ? 'cancel' : `row:${i}`;
-    const b = stop(d, id, [d.text(rows[i]!, black)], 'mr-row', i === v.cursor);
+    const b = stop(d, id, [d.text(rows[i]!, black), ...(i < v.rows.length ? [el('span', 'sr-only', d.registries.types.get(v.rows[i]!.type)?.name ?? '')] : [])], 'mr-row', i === v.cursor);
     root.append(at(b, LIST.x, LIST.y + k * ROW, 88, ROW));
     if (i < v.rows.length) root.append(icon(d, v.rows[i]!.type, TYPE_X, SELECTOR.y + k * ROW));
   }
