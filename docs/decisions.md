@@ -824,7 +824,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Woods trade the DS's leaf layer for light on the ground**, and their white fog for green by day and blue by night: the
   layer is a flat picture made for the DS camera, and the angled camera sees far enough for the white to look pale.
 - **Water is known by its material name** (`water.ts`), which the field's second target carries. The mirror is the picture
-  itself, traced in the depth buffer, so it shows only what is on screen; the DS's mirrored sprites make way for it. Rain
+  itself, traced in the depth buffer, so it shows only what is on screen: banks and bridges. People are cards that lean to
+  the camera, which it would show squashed, so still water keeps the DS's mirrored sprites; the sea and puddles, which have
+  none, trace them. Where nothing stands behind it still water would be a flat pane, so the clouds that pass (CINEMATIC, by
+  day, in fair weather) show in it. Which cells glint comes from 16 bits of noise: with 8, a whole pond blinked as one. Rain
   puddles are wet patches on level ground under the sky's colour, with drops' rings.
 - **Characters' shadows are their own sprite laid on the ground** (`cast-shadows.ts`), one quad each, away from the sun,
   the moon or the lamps around them; in rain, fog, woods, caves and rooms the DS's round shadow stays. Each starts at the
@@ -1377,6 +1380,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   it, the look on a corner of Twinleaf Town drawn live, the menus on the real party page. The ROM page asks only about error
   reports. The town is a world of its own beside the session's (`look-preview.ts`), so his song and the new game are not
   touched; every look is drawn once behind him first, so a switch costs no frame, and its memory goes when the town does.
+  He never waits for it long: after six seconds, or if it cannot be made, he asks the same without pictures, and the log
+  has it. The party page opens over the town, as it does over the field; the choice stands beside his box where there is
+  room, else where nothing shown lies under it, and takes no press in its first third of a second, meant for his words.
   Who skips the intro or continues a save keeps the usual answers and is asked at the next full intro. A base without
   the town asks in the title's setup.
 - **One Options screen** from the title and in game: Game, Device, Controls, Data, Privacy. What does not

@@ -36,7 +36,7 @@ export interface EnhancedConfig {
   caves: boolean;
   /** Battles are lit to match where and when they are met (the app's battle/light.ts). */
   battles: boolean;
-  /** `glints`: sun and sky on water, puddles in the rain. `mirror`: water also mirrors its banks and people. */
+  /** `glints`: sun and sky on water, puddles in the rain. `mirror`: water also mirrors its banks. */
   water: 'off' | 'glints' | 'mirror';
   /** A phone (coarse pointer): cheaper passes, and no mirror on water. */
   lowPower: boolean;

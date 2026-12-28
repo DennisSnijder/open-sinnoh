@@ -416,26 +416,26 @@ export const DE: Strings = {
       ask: 'Ich rede gern und viel. Soll ich\nlangsam oder schnell sprechen?',
       entries: [
         { label: 'LANGSAM', line: 'Nur keine Eile. Wir haben alle\nZeit der Welt.' },
-        { label: 'MITTEL', line: 'Ein ruhiges Tempo also.\nDas liegt mir.' },
-        { label: 'SCHNELL', line: 'Also schnell! Da draußen gibt es\nso viel zu sehen!' },
+        { label: 'MITTEL', line: 'Ein gutes Mittelmaß also.\nDas liegt mir.' },
+        { label: 'SCHNELL', line: 'Also gut, schnell! Da draußen\ngibt es so viel zu sehen!' },
       ],
     },
     look: {
       ask: 'Das ist die Sinnoh-Region.\nWie möchtest du sie sehen?',
       entries: [
-        { label: 'DS', line: 'So, wie sie immer aussah.\nNichts kommt dazu.' },
-        { label: 'DEZENT', line: 'Lange Schatten am Tag, und nachts\nleuchten Fenster auf die Straße.' },
+        { label: 'DS', line: 'So, wie sie immer aussah.\nNichts kommt hinzu.' },
+        { label: 'DEZENT', line: 'Lange Schatten am Tag, und nachts\nerhellen Fenster die Straße.' },
         { label: 'FILMISCH', line: 'Dazu Sonnenstrahlen und Wolken.\nDas braucht am meisten Leistung.' },
       ],
     },
     menus: {
       ask: 'Pokémon werden dich begleiten.\nWie soll ihre Seite aussehen?',
       entries: [
-        { label: 'ORIGINAL', line: 'So, wie sie immer war.' },
+        { label: 'ORIGINAL', line: 'Die Seite, wie sie immer war.' },
         { label: 'MODERN', line: 'Mehr auf einen Blick, und größer\nzum Antippen.' },
       ],
     },
-    closing: 'Sehr gut! Falls du es dir anders\nüberlegst: Sieh bei OPTIONEN nach.{clear}',
+    closing: 'Sehr gut! Falls du es dir anders\nüberlegst, sieh unter OPTIONEN nach.{clear}',
   },
 
   ask: {
