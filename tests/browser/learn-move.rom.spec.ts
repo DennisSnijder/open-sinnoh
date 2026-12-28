@@ -79,6 +79,15 @@ for (const style of ['original', 'modern']) {
     await press(page, ...Array<string>((await app(page))!.moves.forget ? 5 : 6).fill('KeyZ'));
     expect(await moves(page)).toEqual(MOVES);
     expect((await app(page))?.moves.forget).toBeNull();
+    if (style === 'modern') {
+      // On a phone on its side the longest name (Water Sport) is whole, its PP under it.
+      await page.setViewportSize(SIZES[1]!);
+      await settle(page);
+      expect(await page.locator('[data-screen="summary"] .mm-move .lab').evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent))).toEqual([]);
+      await page.screenshot({ path: 'test-artifacts/learn-move/modern-side.png' });
+      await page.setViewportSize(SIZES[2]!);
+      await settle(page);
+    }
 
     await press(page, 'ArrowDown', 'KeyZ');
     expect((await app(page))?.moves.forget?.cursor).toBe(1);

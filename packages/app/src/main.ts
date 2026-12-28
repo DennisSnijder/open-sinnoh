@@ -701,7 +701,7 @@ async function start(): Promise<void> {
     if (packs !== null) throw new Error('?demo and ?packs= are two different games: use one');
     track('demo_start');
     const [{ mountGame }, { staticSource }] = await Promise.all([loadChunk(() => import('./game-view.ts')), loadChunk(() => import('./pack-source.ts'))]);
-    // The ROM page is one step back (Play the demo is a link-like step forward); Options › DATA goes there too.
+    // The ROM page is one step back (Play the demo is a link-like step forward); Options › Data goes there too.
     return mountGame(await staticSource(DEMO), { replay, title, imported: null, demo: { leave: goHome }, ...(clock ? { clock } : {}) });
   }
   if (packs !== null) {

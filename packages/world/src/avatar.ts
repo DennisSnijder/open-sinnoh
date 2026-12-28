@@ -133,6 +133,8 @@ export interface AvatarHost {
    * breaks: its break effect plays and the object is deleted, unsaved. Returns nothing; the slide goes on.
    */
   breakSnowball(x: number, z: number): void;
+  /** A push of Strength is over: the boulder may stand on its hole (boulder-holes.ts). */
+  boulderPushed(boulder: Actor): void;
   /** PlayerAvatar_IncrementStepsRecord: RECORD_STEPS grows by one. */
   countStep(): void;
   /** Rolls a wild encounter on the player's tile; TRUE when its battle starts. */
@@ -1054,7 +1056,9 @@ export class Avatar {
         if (t.boulder.motion || p.motion) return;
         // The boulder stops on a fall location: it falls (DistWorldFallingBoulder_New / _Tick) before the task ends.
         t.fall = this.h.distortion()?.boulderFall(t.boulder, t.dir) ?? undefined;
-        if (!t.fall) this.task = null;
+        if (t.fall) return;
+        this.task = null;
+        this.h.boulderPushed(t.boulder);
         return;
       case 'iceBlock':
         if (this.slideIceBlock(t.dir, t.block)) return;

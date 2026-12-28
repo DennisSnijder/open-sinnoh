@@ -19,6 +19,7 @@ import type { Art } from './art.ts';
 import { at, atTiles, board, boardContext, DS_HEIGHT, DS_WIDTH } from './board.ts';
 import { el } from './core.ts';
 import { layoutScene, place, sceneContext } from './evolution.ts';
+import { UNDERGROUND_INKS } from './pixel-font.ts';
 import './underground.css';
 import { S } from '../strings/index.ts';
 
@@ -44,7 +45,7 @@ function ugContext(d: DrawContext, root: HTMLElement): DrawContext {
   if (!colors) return d;
   root.classList.add('ug-rom');
   root.style.setProperty('--cursor', colors.fg);
-  const ink = [colors.fg, colors.shadow] as const;
+  const ink = [colors.fg, colors.shadow, ...UNDERGROUND_INKS];
   return { ...d, messageFrame: MESSAGE_FRAME, text: (s, palette = ink, className, k) => d.text(s, palette, className, k), flow: (s, lines, palette = ink, k) => d.flow(s, lines, palette, k) };
 }
 

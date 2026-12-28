@@ -5,6 +5,7 @@
  * decomp tiles (unk_020722AC.c). Packs without the art get plain paper and shapes in the same places.
  */
 import type { MailboxView, MailView } from '@opensinnoh/contracts';
+import { spokenText } from '@opensinnoh/text';
 import { framed, messageBox, stop, type DrawContext } from './apps.ts';
 import { ICON_ANIM } from './art.ts';
 import { at, atTiles, board, boardContext } from './board.ts';
@@ -55,7 +56,7 @@ export function mail(wide: DrawContext, v: MailView): HTMLElement {
   if (v.message) root.append(atTiles(messageBox(d, v.message), ...MESSAGE));
   if (v.yesNo) root.append(yesNo(d, v.yesNo));
   root.dataset.paper = String(v.paper);
-  root.setAttribute('aria-label', v.message?.text ?? [...v.sentences, v.writer].filter(Boolean).join(' '));
+  root.setAttribute('aria-label', v.message ? spokenText(v.message.text) : [...v.sentences, v.writer].filter(Boolean).join(' '));
   return root;
 }
 
@@ -75,6 +76,6 @@ export function mailbox(wide: DrawContext, v: MailboxView): HTMLElement {
   if (v.menu) root.append(atTiles(framed(d, 'mart-menu mailbox-menu', ...v.menu.entries.map((e, i) => stop(d, `menu:${i}`, [d.text(e.label)], 'menu-entry', v.menu!.cursor === i))), 0, 0, 16, 10));
   if (v.message) root.append(atTiles(messageBox(d, v.message), ...MESSAGE));
   if (v.yesNo) root.append(yesNo(d, v.yesNo));
-  root.setAttribute('aria-label', v.message?.text ?? v.title);
+  root.setAttribute('aria-label', v.message ? spokenText(v.message.text) : v.title);
   return root;
 }

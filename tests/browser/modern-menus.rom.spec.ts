@@ -154,6 +154,39 @@ test('the bag: ROM item icons, pockets, the description', async () => {
   expect(errors).toEqual([]);
 });
 
+test('the bag: every item stands with its whole name, in every pocket at every size', async () => {
+  test.setTimeout(120_000);
+  const kept = await page.evaluate(() => structuredClone(window.openSinnohApp!.game.state.bag));
+  const all = [...registries.items.values()].filter((i) => i.pocket).map((i) => ({ item: i.id, pocket: i.pocket, count: i.pocket === 'key' ? 1 : 99 }));
+  await page.evaluate((all) => {
+    const { bag } = window.openSinnohApp!.game.state;
+    for (const p of Object.keys(bag)) bag[p] = all.filter((i) => i.pocket === p).map(({ item, count }) => ({ item, count }));
+  }, all);
+  const room = page.viewportSize()!;
+  await entry('bag');
+  const root = page.locator('[data-screen="bag"]');
+  const sizes = test.info().project.name === 'phone' ? [[360, 640], [390, 844], [667, 375], [844, 390]] : [[768, 1024], [820, 1180], [1024, 768], [1180, 820], [1280, 720], [1366, 768], [1440, 900], [1920, 1080]];
+  // Whole: nothing past its box, and on one line where the room is not a phone's (two at most there, in the row's height).
+  const cut = () => root.evaluate((e) => {
+    const lines = e.matches("[data-layout='side'], [data-layout='phone']") ? 2 : 1;
+    const words = [...e.querySelectorAll<HTMLElement>('.mm-bagrow .lab, .mm-name .lab, .os-rail .rl')].filter((n) => getComputedStyle(n).position !== 'absolute');
+    return words.filter((n) => n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > lines * parseFloat(getComputedStyle(n).lineHeight) + 4 || (n.closest('.mm-bagrow')?.clientHeight ?? 0) > 46).map((n) => n.textContent);
+  });
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width: width!, height: height! });
+    for (let i = 0; i < 8; i++) {
+      await root.locator('.os-rail [role="tab"]').nth(i).evaluate((t: HTMLElement) => t.click());
+      await expect(root.locator('.os-rail [role="tab"]').nth(i)).toHaveAttribute('aria-selected', 'true');
+      await settle(page);
+      expect(await cut(), `${width}x${height}, pocket ${i}`).toEqual([]);
+    }
+  }
+  await page.setViewportSize(room);
+  await closeAll();
+  await page.evaluate((bag) => Object.assign(window.openSinnohApp!.game.state.bag, bag), kept);
+  expect(errors).toEqual([]);
+});
+
 test('CHECK TAG opens a Modern berry tag over the Modern bag', async () => {
   await page.evaluate(() => window.openSinnohApp!.game.state.bag.berries!.unshift({ item: 'platinum:ITEM_CHERI_BERRY' as Id, count: 1 }));
   await entry('bag');
@@ -329,6 +362,7 @@ test('the PC: the ROM icons, front picture, types and marks; the d-pad on the gr
   const boxed = [setupPokemon(state, registries, 0, 'platinum:SPECIES_BUDEW' as Id, 8), setupPokemon(state, registries, 1, 'platinum:SPECIES_KRICKETOT' as Id, 5)];
   boxed[0]!.markings = 0b100101;
   boxed[1]!.heldItem = 'platinum:ITEM_POTION' as Id;
+  boxed[1]!.nickname = 'M'.repeat(10);
   await page.evaluate((boxed) => {
     const g = window.openSinnohApp!.game;
     g.state.boxes[0]!.slots[0] = boxed[0]!;
@@ -393,6 +427,43 @@ test('the PC: the ROM icons, front picture, types and marks; the d-pad on the gr
   await shot('pc-actions');
   await page.keyboard.press('KeyX');
   await expect(root.locator('.mm-prompt')).toHaveCount(0);
+  // Every word whole at every size: the widest nickname and its species, the filter's rows, the box list's names.
+  const room = page.viewportSize()!;
+  const whole = async (what: string) => {
+    for (const [width, height] of test.info().project.name === 'phone' ? [[375, 812], [844, 390], [667, 375]] : [[820, 1180], [1024, 768], [1280, 720], [1920, 1080]]) {
+      await page.setViewportSize({ width: width!, height: height! });
+      await settle(page);
+      const cut = await root.evaluate((e) => {
+        const off = (n: HTMLElement) => {
+          const [word, box] = [n.getBoundingClientRect(), n.closest('.mm-boxpick, .mm-markrow')?.getBoundingClientRect()];
+          return !!box && (word.right > box.right + 1 || word.bottom > box.bottom + 1);
+        };
+        const words = [...e.querySelectorAll<HTMLElement>('.lab, .mm-species')].filter((n) => n.offsetParent);
+        return words.filter((n) => n.scrollWidth > n.clientWidth + 1 || off(n)).map((n) => n.textContent);
+      });
+      expect(cut, `${what} at ${width}x${height}`).toEqual([]);
+      // The preview's parts stand under each other: the marks clear of the facts.
+      const over = await root.evaluate((e) => {
+        const [marks, facts] = ['.mm-right .mm-marks', '.mm-right .mm-kv'].map((q) => e.querySelector(q)?.getBoundingClientRect());
+        return !!marks?.height && !!facts?.height && marks.bottom > facts.top + 1 && marks.top < facts.bottom - 1;
+      });
+      expect(over, `the marks over the facts, ${what} at ${width}x${height}`).toBe(false);
+    }
+    await page.setViewportSize(room);
+    await settle(page);
+  };
+  await whole('the preview');
+  await tap(root.locator('[data-tap="filter"]'));
+  await expect(root.locator('.mm-markrow')).toHaveCount(8);
+  await whole('the filter');
+  await page.keyboard.press('KeyX');
+  await expect(root.locator('.mm-markrow')).toHaveCount(0);
+  await tap(root.locator('[data-tap="header"]'));
+  await tap(root.locator('.mm-prompt .os-item').first());
+  await expect(root.locator('.mm-boxpick')).toHaveCount(18);
+  await whole('the box list');
+  await page.keyboard.press('KeyX');
+  await expect(root.locator('.mm-boxpick')).toHaveCount(0);
   await tap(root.locator('[data-tap="party:1"]'));
   await expect(root.locator('.mm-prompt')).toBeVisible();
   await page.keyboard.press('KeyX');

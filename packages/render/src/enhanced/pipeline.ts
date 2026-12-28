@@ -7,14 +7,15 @@ import type { Camera as CameraRecord, Weather, Zone } from '@opensinnoh/contract
 import { underSky, type Place } from './place.ts';
 import { FOV_SCALE, type EnhancedConfig } from './config.ts';
 import { DOF_SHADER, GRADE_SHADER, SUN_SHADER } from './shaders.ts';
+import { GroundMap } from './ground-map.ts';
 import { Particles, particleKinds } from './particles.ts';
 import { LampGlows } from './lamps.ts';
 import { CastShadows, fallAt, fallByLamps, type Caster } from './cast-shadows.ts';
 import { LampLight } from './lamp-light.ts';
-import { SceneLightPass } from './scene-light.ts';
+import { PEOPLE, SceneLightPass } from './scene-light.ts';
 import { photoMode } from '../photo.ts';
 import { reduceFlashing } from '../flash.ts';
-import { bloomAt, goldenAt, gradeAt, nightAt, skyAt, sunSide, woodsAt } from './time.ts';
+import { ashAt, bloomAt, goldenAt, gradeAt, nightAt, skyAt, sunSide, woodsAt } from './time.ts';
 
 /**
  * Enhanced visuals (prototype; config.ts): a lazy chunk, loaded only once a config turns an effect on. The field
@@ -50,7 +51,7 @@ export interface EnhancedFrame {
   /** The colour the area light gives a character. */
   actorLight: THREE.Color;
   /** The weather over the ground (weather.ts `overGround`). */
-  weather: { fair: boolean; particles: boolean; rain: number };
+  weather: { fair: boolean; particles: boolean; rain: number; ash: number };
   /** The field is fogged: no sun, and the bloom spares the fog's pale colour. */
   fog: boolean;
   /** The player's feet (world), for the focus. */
@@ -71,6 +72,10 @@ const AO_STRENGTH = 0.55;
 const CALM = 0.12;
 /** Seconds for the clouds' shadows to come and go with the weather. */
 const CLOUDS_EASE = 3;
+/** Seconds for rain to fill the puddles, and for them to dry after it. */
+const WET = { fill: 8, dry: 60 };
+/** How far the lava lights falling ash by day, against the night. */
+const ASH_DUSK = 0.6;
 /** Seconds for a cave's dark to come once Flash has lit it (as its circle opens). */
 const CAVE_EASE = 0.5;
 /** The player's light in a cave is held this far over the feet, world units. */
@@ -86,15 +91,20 @@ export class EnhancedPipeline {
   private readonly dofV: ShaderPass;
   private readonly grade: ShaderPass;
   private readonly particles = new Particles();
+  private readonly ground = new GroundMap();
   private readonly lamps = new LampGlows();
   /** The lamps' light on the ground, from the first night on; its grain is the config's. */
   private pools: LampLight | null = null;
   /** How much lamps lit the last frame, 0..1. */
   private lampLevel = 0;
   private readonly casts = new CastShadows();
+  /** This frame's people, for the shadows and the puddles. */
+  private casters: readonly Caster[] = [];
+  /** How thick the ash fell in the last frame, 0..1. */
+  private ash = 0;
   private readonly calm = reducedMotion();
-  /** Seconds of what moves and what twinkles, and the clouds' and a cave's dark's share (null: a new map). */
-  private readonly clock = { last: performance.now(), moves: 0, twinkles: 0, clouds: 1, cave: null as number | null };
+  /** Seconds of what moves and what twinkles, the clouds' share, and a cave's dark's and the wet ground's (null: a new map). */
+  private readonly clock = { last: performance.now(), moves: 0, twinkles: 0, clouds: 1, cave: null as number | null, wet: null as number | null };
   private readonly size = new THREE.Vector2(1, 1);
   private dsPixel = 1;
   private follow: { aim: THREE.Vector3; ahead: THREE.Vector3; last: number } | null = null;
@@ -191,14 +201,15 @@ export class EnhancedPipeline {
     return this.config.lowPower ? 'phone' : 'full';
   }
 
-  /** A new map: the follow camera snaps. */
   /** How dark the cave is (0..1): what lies over the field is dark with it. */
   get cave(): number {
     return this.clock.cave ?? 0;
   }
 
+  /** A new map: the follow camera snaps, and the weather has been what it is for a while. */
   reset(): void {
     this.clock.cave = null;
+    this.clock.wet = null;
     this.follow = null;
   }
 
@@ -251,17 +262,19 @@ export class EnhancedPipeline {
    * weather under the open sky, and from the lamps at night (cast-shadows.ts). Elsewhere the round ones stay.
    */
   castShadows(scene: THREE.Scene, casters: readonly Caster[], seconds: number, place: Place, fair: boolean, ground: (x: number, z: number, y: number) => number): void {
+    this.casters = casters;
     if (!this.config.casts) return;
     const hour = seconds / 3600;
     const night = this.lampLevel;
     const sky = fallAt(hour);
     if (place !== 'open' || !fair) sky.alpha = 0;
-    const lamps = night > 0 ? (this.pools?.lamps ?? []) : [];
+    const lamps = night > 0 ? (this.pools?.lamps ?? []).filter((l) => !l.wide) : [];
     this.casts.update(scene, casters, (at) => fallByLamps(at, sky, lamps, night), ground);
   }
 
   /** Before frames without the enhanced look (the Distortion World, the binoculars). */
   dropShadows(): void {
+    this.casters = [];
     this.casts.dispose();
   }
 
@@ -270,8 +283,12 @@ export class EnhancedPipeline {
     return this.config.woods && place === 'woods';
   }
 
-  /** The weather's fog in woods: green haze by day, blue by night. The DS's is white, and the angled view reaches far into it. */
+  /**
+   * The weather's fog in woods: green haze by day, blue by night. The DS's is white, and the angled view reaches far into
+   * it. Falling ash is warm (time.ts `ashAt`).
+   */
   woodsFog(fog: NonNullable<Weather['fog']>, place: Place, seconds: number): NonNullable<Weather['fog']> {
+    if (place === 'open' && this.ash > 0 && this.config.grade) return { ...fog, color: ashAt(seconds / 3600) };
     if (place !== 'woods' || (!this.config.woods && this.config.camera === 'off')) return fog;
     return { ...fog, color: woodsAt(seconds / 3600).haze };
   }
@@ -294,7 +311,9 @@ export class EnhancedPipeline {
     const hour = outdoors ? frame.seconds / 3600 : 12;
     const night = nightAt(frame.seconds / 3600);
     // No sun at night.
-    const sunOn = this.config.sun && frame.place === 'open' && night < 0.9 && !frame.fog;
+    // Fair weather may have a fog of its own (the DS's clearest skies, Route 208): it only colours what is far.
+    const fogged = frame.fog && !frame.weather.fair;
+    const sunOn = this.config.sun && frame.place === 'open' && night < 0.9 && !fogged;
     const golden = goldenAt(hour);
     const [w, h] = [this.size.x, this.size.y];
     const persp = camera instanceof THREE.PerspectiveCamera;
@@ -311,15 +330,23 @@ export class EnhancedPipeline {
     clock.twinkles += dt * (this.calm.matches || reduceFlashing() ? CALM : 1);
     clock.clouds = THREE.MathUtils.clamp(clock.clouds + (frame.weather.fair ? dt : -dt) / CLOUDS_EASE, 0, 1);
 
+    const { rain, ash } = frame.weather;
+    this.ash = ash;
+    // The rain wets the ground whatever the look draws of it, so a look chosen in the rain finds it wet.
+    const wants = outdoors ? rain : 0;
+    clock.wet = clock.wet === null ? wants : wants > clock.wet ? Math.min(wants, clock.wet + dt / WET.fill) : Math.max(wants, clock.wet - dt / WET.dry);
+    const wet = this.config.water !== 'off' ? clock.wet : 0;
+    if (frame.place === 'open' && (this.config.particles || wet > 0)) this.ground.update(frame.ground, frame.target);
+
     const cavern = this.config.caves && frame.cavern;
     clock.cave = clock.cave === null ? Number(cavern) : THREE.MathUtils.clamp(clock.cave + (cavern ? dt : -dt) / CAVE_EASE, 0, 1);
 
     if (this.config.particles) {
-      const kinds = (!frame.weather.fair || frame.weather.particles) && frame.place === 'open' ? [] : particleKinds(frame.place, frame.mapType, frame.seconds / 3600);
-      this.particles.draw(r, camera, frame.target, kinds, depth, w, h, projScale, persp, clock.moves, this.config.caves ? { cave: clock.cave, picture: frame.picture } : null);
+      const kinds = particleKinds(frame.place, frame.mapType, frame.seconds / 3600, frame.weather);
+      this.particles.draw(r, { camera, target: frame.target, kinds, depth, picture: frame.picture, ground: this.ground, width: w, height: h, projScale, persp, time: clock.moves, cave: clock.cave });
     }
-    // Lamps and windows light at night; what a mod calls a lamp lights a cave too, or a place where it is always night.
-    const lampLevel = outdoors ? night : frame.place === 'cave' && frame.glows.length ? 1 : 0;
+    // Lamps and windows light at night, and lava under its ash by day too; what a mod calls a lamp lights a cave too, or a place where it is always night.
+    const lampLevel = outdoors ? Math.max(night, ash * ASH_DUSK) : frame.place === 'cave' && frame.glows.length ? 1 : 0;
     this.lampLevel = lampLevel;
     if (this.config.lamps && lampLevel > 0.05) this.lamps.draw(r, camera, frame.glows, depth, w, h, persp, lampLevel);
 
@@ -330,7 +357,6 @@ export class EnhancedPipeline {
         this.pools ??= new LampLight(this.config.lowPower ? 320 : 640);
         this.pools.update(r, frame.glows, frame.ground, frame.target);
       }
-      const wet = outdoors && this.config.water !== 'off' ? frame.weather.rain : 0;
       this.light.set({
         camera,
         depth,
@@ -344,17 +370,22 @@ export class EnhancedPipeline {
         lamps: { strength, map: this.pools?.texture ?? null, middle: this.pools?.middle ?? frame.target },
         cave: { amount: clock.cave, torch: (frame.player ?? frame.target).clone().add(new THREE.Vector3(0, TORCH_HEIGHT, 0)), actor: actorInTorch(frame.actorLight), heights: (clock.cave > 0 && this.pools?.smoothHeights(r)) || null },
         water: outdoors && this.config.water !== 'off' ? 1 : 0,
+        rain,
         wet,
-        ...skyAt(hour, wet),
+        // The land is dark long before the evening sky is.
+        shine: 0.8 - 0.25 * golden,
+        ground: this.ground,
+        people: wet > 0 ? this.people(camera) : [],
+        ...skyAt(hour, rain),
       });
     }
     if (this.bloom.enabled) {
       const b = bloomAt(hour, this.config.lamps);
-      this.bloom.strength = frame.fog ? b.strength * 0.5 : b.strength;
-      this.bloom.threshold = frame.fog ? Math.max(b.threshold, 0.99) : b.threshold;
+      this.bloom.strength = fogged ? b.strength * 0.5 : b.strength;
+      this.bloom.threshold = fogged ? Math.max(b.threshold, 0.99) : b.threshold;
       this.bloom.radius = b.radius;
     }
-    // Shafts and a glare at the low sun only: by day they were a faint veil that hung on the picture.
+    // A glare at the low sun only: by day it was a faint veil that hung on the picture.
     this.sun.enabled = sunOn && golden > 0;
     if (this.sun.enabled) {
       const side = sunSide(hour, w / h);
@@ -400,6 +431,22 @@ export class EnhancedPipeline {
     this.renderer.setRenderTarget(null);
   }
 
+  /** The people nearest the bottom of the picture, where they stand on it (scene-light.ts `people`). */
+  private people(camera: THREE.Camera): THREE.Vector4[] {
+    const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+    const on = (at: THREE.Vector3) => at.project(camera).add(new THREE.Vector3(1, 1, 0)).multiply(new THREE.Vector3(this.size.x / 2, this.size.y / 2, 1));
+    return this.casters
+      .filter((c) => c.visible)
+      .map((c) => {
+        const feet = on(c.feet.clone());
+        const height = on(c.at.clone().addScaledVector(up, c.size)).y - on(c.at.clone()).y;
+        return new THREE.Vector4(feet.x, feet.y, height / 2, height);
+      })
+      .filter((p) => Math.abs(p.x - this.size.x / 2) < this.size.x / 2 + p.z && p.y > 0 && p.y < this.size.y)
+      .sort((a, b) => a.y - b.y)
+      .slice(0, PEOPLE);
+  }
+
   dispose(): void {
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.restored);
     this.composer.renderTarget1.dispose();
@@ -410,6 +457,7 @@ export class EnhancedPipeline {
     this.casts.dispose();
     this.bloom.dispose();
     this.particles.dispose();
+    this.ground.dispose();
     this.lamps.dispose();
   }
 }

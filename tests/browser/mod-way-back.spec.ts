@@ -140,7 +140,7 @@ test('a broken mod beside a good one: the good one stays on, what the other kept
   broken.manifest.engine = '^0.1.0';
   await open(page, { save, mods: [good, broken], on: ['good-quest', 'old-quest'] });
   await menu(page);
-  await expect(page.locator('.tm-status')).toHaveText(`The game opened without Old quest: it does not load (old-quest needs engine ^0.1.0, have ${ENGINE_VERSION}). Turn it on again in Options › DATA once that is fixed. Still on: Good quest.`);
+  await expect(page.locator('.tm-status')).toHaveText(`The game opened without Old quest: it does not load (old-quest needs engine ^0.1.0, have ${ENGINE_VERSION}). Turn it on again in Options › Data once that is fixed. Still on: Good quest.`);
   expect(await on(page)).toEqual(['good-quest']);
   await shot(page, 'title-notice');
 
@@ -226,7 +226,7 @@ test('turning a mod off in the game and on again: what it kept is back, and the 
   await inField(page);
   await openOptionsData(page);
   await run(page, 'mod/good-quest', 'TURN OFF');
-  await expect(page.locator('.ui-notice')).toContainText('Disabled Good quest. Back at your last save.');
+  await expect(page.locator('.ui-notice')).toContainText('Good quest is off. Back at your last save.');
   await inField(page);
   // The save itself is still the old one.
   expect(await slot(page, 'main:demo')).toEqual(save);
@@ -235,7 +235,7 @@ test('turning a mod off in the game and on again: what it kept is back, and the 
   await expect.poll(() => slot(page, 'before-mods:demo')).toEqual(save);
   await openOptionsData(page);
   await run(page, 'mod/good-quest', 'TURN ON');
-  await expect(page.locator('.ui-notice').filter({ hasText: 'Enabled' })).toContainText('Enabled Good quest. Back at your last save, with what you did in the mod before.');
+  await expect(page.locator('.ui-notice').filter({ hasText: 'is on.' })).toContainText('Good quest is on. Back at your last save, with what you did in the mod before.');
   await inField(page);
   expect(await flags(page)).toEqual(['good-quest:FLAG_LIT']);
   await saveGame(page, 'main:demo');

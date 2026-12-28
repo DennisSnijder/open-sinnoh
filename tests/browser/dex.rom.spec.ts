@@ -151,7 +151,18 @@ test('svc-dex: the list, entries, area map, height check and search drawn with R
       if (name === 'dex-scrolled') await expect(page.locator('.dex-row.is-cursor')).toBeInViewport();
       if (name === 'dex-entry-caught' || name === 'dex-entry-seen') {
         await expect.poll(async () => (await canvasPixels('.dex-pic canvas'))?.opaque ?? 0, { timeout: 10_000 }).toBeGreaterThan(300);
-        if (name === 'dex-entry-caught') await expect.poll(async () => (await canvasPixels('.dex-types canvas'))?.opaque ?? 0).toBeGreaterThan(200);
+        if (name === 'dex-entry-caught') {
+          await expect.poll(async () => (await canvasPixels('.dex-types canvas'))?.opaque ?? 0).toBeGreaterThan(200);
+          // The first type's plate stands about (170, 72) of the DS screen; a second one's about (220, 72) ends at 244.
+          const plate = await page.evaluate(() => {
+            const board = document.querySelector('.dex-entry-sheet')!.getBoundingClientRect();
+            const box = document.querySelector('.dex-types')!.getBoundingClientRect();
+            const first = document.querySelector('.dex-types canvas')!.getBoundingClientRect();
+            const px = 256 / board.width;
+            return [first.left + first.width / 2 - board.left, first.top + first.height / 2 - board.top, box.right - board.left].map((v) => Math.round(v * px));
+          });
+          expect(plate).toEqual([170, 72, 244]);
+        }
       }
       if (name === 'dex-area-unknown' || name === 'dex-area') {
         await expect.poll(async () => (await canvasPixels('.dex-map'))?.opaque ?? 0, { timeout: 10_000 }).toBe(168 * 128);

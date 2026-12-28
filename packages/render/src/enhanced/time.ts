@@ -68,7 +68,7 @@ export function skyAt(hour: number, rain: number): { sky: Rgb; glint: Rgb } {
   const [night, golden] = [nightAt(hour), goldenAt(hour)];
   const sky = mix(mix([0.68, 0.84, 1], [1, 0.8, 0.64], golden), [0.2, 0.26, 0.5], night);
   const glint = mix(mix([0.62, 0.7, 0.74], [0.75, 0.56, 0.32], golden), [0.34, 0.42, 0.62], night);
-  return { sky: mix(sky, night > 0.5 ? [0.24, 0.28, 0.42] : [0.62, 0.68, 0.76], rain), glint: mix(glint, [0, 0, 0], rain) };
+  return { sky: mix(sky, night > 0.5 ? [0.24, 0.28, 0.42] : [0.6, 0.7, 0.82], rain), glint: mix(glint, [0, 0, 0], rain) };
 }
 
 /** Under leaves: the ground's shade, the light in the gaps, the light standing in the air, and the far woods' haze. */
@@ -79,6 +79,11 @@ export function woodsAt(hour: number): { shade: Rgb; sun: Rgb; beam: Rgb; haze: 
   const moon = { shade: [0.66, 0.74, 0.92] as Rgb, sun: [0.98, 1.08, 1.22] as Rgb, beam: [0.11, 0.16, 0.28] as Rgb, haze: [0.07, 0.11, 0.2] as Rgb };
   const at = (k: keyof typeof noon) => mix(mix(noon[k], low[k], golden), moon[k], night);
   return { shade: at('shade'), sun: at('sun'), beam: at('beam'), haze: at('haze') };
+}
+
+/** The haze of falling ash: the DS's is olive at every hour. Warm dust by day, embers' red-brown in the dark. */
+export function ashAt(hour: number): Rgb {
+  return mix(mix([0.68, 0.55, 0.45], [0.74, 0.46, 0.32], goldenAt(hour)), [0.27, 0.17, 0.16], nightAt(hour));
 }
 
 /** Bloom by the hour: subtle by day, strong at night (lamps and windows). */
@@ -117,8 +122,8 @@ export function gradeAt(hour: number, on: boolean, sun: boolean): Grade {
           [0, -0.55, 0.82, 1.06, 1.04, 0.42, 0.05],
           [4.5, -0.45, 0.85, 1.05, 1.02, 0.4, 0.04],
           [6.3, 0.16, 1.02, 1.04, 1.01, 0.3, 0],
-          [9, 0.06, 1, 1.03, 1, 0.22, 0],
-          [14, 0.02, 1, 1.03, 1, 0.22, 0],
+          [9, 0.06, 1.03, 1.03, 1.01, 0.12, 0],
+          [14, 0.02, 1.03, 1.03, 1.01, 0.12, 0],
           [16.5, 0.1, 1.02, 1.04, 1, 0.26, 0],
           [18.3, 0.16, 1.04, 1.06, 1.0, 0.34, 0],
           [20.2, -0.4, 0.88, 1.06, 1.04, 0.42, 0.05],

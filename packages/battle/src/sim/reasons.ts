@@ -61,6 +61,15 @@ export function reasonMoves(parents: Parents) {
 }
 
 export const reasonAbilities = (parents: Parents) => ({
+  // A move that gives nothing but the status says who kept it off (decomp subscript_paralyze and the others).
+  leafguard: {
+    inherit: true,
+    onSetStatus(this: Battle, _status: Condition, target: Pokemon, _source: Pokemon, effect: Effect | null) {
+      if (effect?.id === 'rest' || !this.field.isWeather('sunnyday')) return;
+      if ((effect as ActiveMove | null)?.category === 'Status') this.add('-immune', target, '[from] ability: Leaf Guard');
+      return false;
+    },
+  },
   // Said against Fake Out only, while its holder has yet to move (decomp subscript_flinch_mon).
   innerfocus: {
     inherit: true,

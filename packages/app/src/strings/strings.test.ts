@@ -52,7 +52,7 @@ describe('the German table', () => {
     expect(ASK.textSpeed.title).toBe('Text-Tempo');
     expect(SETTINGS.find((s) => s.id === 'bind/up')!.label({} as never)).toBe('Steuerkreuz oben');
     expect(keyLabel('Space')).toBe('Leertaste');
-    expect(reservedKey('Backquote')).toBe('` schaltet den Schnellvorlauf um');
+    expect(reservedKey('Backquote')).toBe('die Gravis-Taste (`) schaltet den Schnellvorlauf um');
     setLanguage('en');
     expect(SECTIONS[0]!.label).toBe('GAME');
     expect(reservedKey('Backquote')).toBe('the backtick toggles fast-forward');
@@ -73,6 +73,31 @@ describe('the questions', () => {
       expect(q.title.length, q.title).toBeLessThan(48);
       expect([q.yes, q.no].filter((a) => /^(yes|no|ja|nein)$/i.test(a) || a.length > 16)).toEqual([]);
       expect(q.text ?? '', q.title).not.toMatch(/\blost\b|verloren/);
+    }
+  });
+});
+
+describe('the chosen words (docs/design-system.md, Words)', () => {
+  const source = (language: string) => readFileSync(join(import.meta.dirname, `${language}.ts`), 'utf8').split('\n').filter((line) => !/^\s*(\/?\*|\/\/)/.test(line));
+  const said = (language: string, wrong: RegExp) => source(language).filter((line) => wrong.test(line));
+
+  it('are the only ones used for their things', () => {
+    // A row or section is named as it shows: labelCase turns its capitals into sentence case.
+    expect(said('en', /Options › [A-Z]{2}|stays as [A-Z]{2}|[^'`]\b(EARLIER SAVE|ADD YOUR ROM)\b/)).toEqual([]);
+    expect(said('en', /'[^']*\bgamepads? |\bGAMEPAD|Gamepad (dis)?connected|Enabled|Disabled|[Rr]e-import/)).toEqual([]);
+    expect(said('de', /Gamepad[- ]|evtl\.|speicher(e|n) dann|Gespeichert\. Neu/)).toEqual([]);
+  });
+
+  it('German has one form of the imperative for each verb: the short one where it is what one says', () => {
+    expect(said('de', /\b(drücke|tippe|versuche|gehe|suche|probiere|spiele|klicke|ziehe|schreibe|grabe)\b (?!ich)/i)).toEqual([]);
+  });
+
+  it('more than one mod is spoken of in the plural', () => {
+    for (const language of ['en', 'de'] as const) {
+      const { mods, saveErrors } = strings(language);
+      const [one, two] = [false, true].map((many) => [mods.leftOffAddon('A', many, 'B'), saveErrors.needs('A', many)].join(' '));
+      expect(one).toMatch(language === 'en' ? /it needs.*which is not on/ : /Die Mod braucht.*die ist nicht/);
+      expect(two).toMatch(language === 'en' ? /they need.*which are not on/ : /Sie brauchen.*die sind nicht/);
     }
   });
 });

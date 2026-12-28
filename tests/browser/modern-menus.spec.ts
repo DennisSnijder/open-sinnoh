@@ -338,6 +338,22 @@ test('the Modern party: the list, the detail that follows the cursor, actions, k
   await press(page, root.locator('.mm-slot').nth(2), touch);
   await expect.poll(() => page.evaluate(() => window.openSinnohApp!.game.state.party[0]!.species)).toBe(before[2]);
 
+  // TAKE: the message waits as a cursor stop on a window's face, not on the rows and buttons under it.
+  const word = (name: string) => registries.texts.get(`fixture:${name}` as Id)!.text;
+  await press(page, root.locator('.mm-slot').first(), touch);
+  await press(page, actions.locator('.os-item', { hasText: word('PartyMenu_Text_Item') }), touch);
+  await press(page, actions.locator('.os-item', { hasText: word('PartyMenu_Text_ItemTake') }), touch);
+  const message = root.locator('.mm-msg.is-cursor');
+  await expect(message).toBeVisible();
+  expect(await message.evaluate((e) => getComputedStyle(e).backgroundColor)).toMatch(/^rgb\(/);
+  await settle(page);
+  await page.screenshot({ path: `${SHOTS}/${project}-party-message.png` });
+  // The first press may only finish the printing.
+  await expect(async () => {
+    await press(page, message, touch);
+    await expect(message).toHaveCount(0, { timeout: 500 });
+  }).toPass();
+
   // CANCEL, the footer's cursor stop: the ring shows, and A leaves.
   await expect(async () => {
     await page.keyboard.press('ArrowDown');

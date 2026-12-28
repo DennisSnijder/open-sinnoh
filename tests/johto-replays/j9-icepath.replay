@@ -1,0 +1,1371 @@
+from j9-route44.replay
+set state party[2].moves ["platinum:MOVE_AURA_SPHERE","platinum:MOVE_DARK_PULSE","platinum:MOVE_STRENGTH"]
++0 evolve cancel
++0 wild flee
+# Johto J9: the Ice Path: the man who dropped Waterfall, four boulders through their holes, down over the ice, the Kimono Girl whose sandals froze, and the way out to Blackthorn City, which is still closed.
+# the HM on the ice; without it its owner stops whoever passes
+advance text 6000
++0 press up
+until position 11 54 1200
++0 release up
+advance text 6000
++0 press right
+until position 14 54 1200
++0 release right
+advance text 6000
++0 press up
+until position 14 53 1200
++0 release up
+advance text 6000
++0 press right
+until position 17 53 1200
++0 release right
+advance text 6000
++0 press up
+until position 17 46 1200
++0 release up
+advance text 6000
++0 press up
+until position 17 39 1200
++0 release up
+advance text 6000
++0 press right
+until position 25 39 1200
++0 release right
+advance text 6000
++0 press up
+until position 25 33 1200
++0 release up
+advance text 6000
++0 press right
+until position 30 33 1200
++0 release right
+advance text 6000
++0 press right
+until position 32 33 1200
++0 release right
+advance text 6000
++0 press up
+until position 32 26 1200
++0 release up
+advance text 6000
++0 press right
+until position 43 26 1200
++0 release right
+advance text 6000
++0 press up
+until position 43 18 1200
++0 release up
+advance text 6000
++0 press left
+until position 39 18 1200
++0 release left
+advance text 6000
++0 press down
+until position 39 21 1200
++0 release down
+advance text 6000
++0 press left
+until position 28 21 1200
++0 release left
+advance text 6000
++0 press up
+until position 28 17 1200
++0 release up
+advance text 6000
++0 press left
+until position 24 17 1200
++0 release left
+advance text 6000
++0 press up
+until position 24 14 1200
++0 release up
+advance text 6000
++0 press left
+until position 20 14 1200
++0 release left
+advance text 6000
++0 press down
+until position 20 18 1200
++0 release down
+advance text 6000
++0 press left
+until position 18 18 1200
++0 release left
+advance text 6000
++0 press up
+until position 18 11 1200
++0 release up
+advance text 6000
++0 press right
+until position 29 11 1200
++0 release right
+advance text 6000
++0 press up
+until position 29 10 1200
++0 release up
+advance text 6000
++0 press right
+until position 31 10 1200
++0 release right
+advance text 6000
++0 press up
+until position 31 6 1200
++0 release up
+advance text 6000
++0 press right
+until position 46 6 1200
++0 release right
+advance text 6000
++0 press down
+until position 46 7 1200
++0 release down
+advance text 6000
++0 press left
+until position 34 7 1200
++0 release left
+advance text 6000
++0 press down
+until position 34 8 1200
++0 release down
+advance text 6000
++0 press left
+until position 32 8 1200
++0 release left
+advance text 6000
++0 press down
+until position 32 12 1200
++0 release down
+advance text 6000
++0 press right
+until position 35 12 1200
++0 release right
+advance text 6000
++0 press right
+until position 42 12 1200
++0 release right
+advance text 6000
++0 press up
+until position 42 9 1200
++0 release up
+advance text 6000
++0 press left
+until position 38 9 1200
++0 release left
+advance text 6000
++0 press down
+until position 38 13 1200
++0 release down
+advance text 6000
++0 press left
+until position 37 13 1200
++0 release left
+advance text 6000
++0 press up
+until position 37 10 1200
++0 release up
+advance text 6000
++0 press right
+until position 46 10 1200
++0 release right
+advance text 6000
++0 press right
++2 release right
+until idle
++1 press a
++1 release a
+advance text 6000
++0 assert flag hgss:FLAG_HIDE_ITEMBALL_D39R0101_HM07 true
+advance text 6000
++0 press left
+until position 36 10 1200
++0 release left
+advance text 6000
++0 press down
+until position 36 12 1200
++0 release down
+advance text 6000
++0 press left
+until position 34 12 1200
++0 release left
+advance text 6000
++0 press up
+until position 34 11 1200
++0 release up
+advance text 6000
++0 press left
+until position 33 11 1200
++0 release left
+advance text 6000
++0 press up
+until position 33 10 1200
++0 release up
+advance text 6000
++0 press left
+until position 32 10 1200
++0 release left
+advance text 6000
++0 press up
+until position 32 6 1200
++0 release up
+advance text 6000
++0 press right
+until position 46 6 1200
++0 release right
+advance text 6000
++0 press right
+until message 6000
++0 release right
+advance text 6000
++0 assert state vars.hgss:VAR_UNK_4100 1
+advance text 6000
++0 press right
+until position 48 6 1200
++0 release right
+advance text 6000
++0 press down
+until position 48 7 1200
++0 release down
+advance text 6000
++0 press right
+until position 49 7 1200
++0 release right
+advance text 6000
++0 press down
+until position 49 9 1200
++0 release down
+advance text 6000
++0 press right
+until position 53 9 1200
++0 release right
+advance text 6000
++0 press up
+until position 53 7 1200
++0 release up
+advance text 6000
++0 press right
+until position 54 7 1200
++0 release right
+advance text 6000
++0 press right
+until state player.zone "hgss:MAP_ICE_PATH_B1F" 1200
++0 release right
+advance text 6000
+# Strength, and each boulder to its hole
+advance text 6000
++0 press left
+until position 5 21 1200
++0 release left
+advance text 6000
++0 press up
+until position 5 16 1200
++0 release up
+advance text 6000
++0 press left
+until position 4 16 1200
++0 release left
+advance text 6000
++0 press up
+until position 4 5 1200
++0 release up
+advance text 6000
++0 press right
+until position 8 5 1200
++0 release right
+advance text 6000
++0 press down
+until position 8 7 1200
++0 release down
+advance text 6000
++0 press right
+until position 9 7 1200
++0 release right
+advance text 6000
++0 press down
+until position 9 9 1200
++0 release down
+advance text 6000
++0 press right
+until position 10 9 1200
++0 release right
+advance text 6000
++0 press down
+until position 10 12 1200
++0 release down
+advance text 6000
++0 press down
++2 release down
+until idle
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press right
+until position 11 12 1200
++0 release right
+advance text 6000
++0 press down
+until position 11 14 1200
++0 release down
+advance text 6000
++0 press left
+until position 10 14 1200
++0 release left
+advance text 6000
++0 press up
++12 release up
+advance text 6000
++0 press up
+until position 10 13 1200
++0 release up
+advance text 6000
++0 press up
++12 release up
+advance text 6000
++0 press up
+until position 10 12 1200
++0 release up
+advance text 6000
++0 press up
++12 release up
+advance text 6000
++0 press up
+until position 10 11 1200
++0 release up
+advance text 6000
++0 press up
++12 release up
+advance text 6000
++0 press up
+until position 10 10 1200
++0 release up
+advance text 6000
++0 press down
+until position 10 13 1200
++0 release down
+advance text 6000
++0 press right
+until position 14 13 1200
++0 release right
+advance text 6000
++0 press down
+until position 14 21 1200
++0 release down
+advance text 6000
++0 press right
+until position 15 21 1200
++0 release right
+advance text 6000
++0 press down
+until position 15 22 1200
++0 release down
+advance text 6000
++0 press right
+until position 23 22 1200
++0 release right
+advance text 6000
++0 press up
+until position 23 19 1200
++0 release up
+advance text 6000
++0 press left
+until position 20 19 1200
++0 release left
+advance text 6000
++0 press up
+until position 20 17 1200
++0 release up
+advance text 6000
++0 press left
+until position 19 17 1200
++0 release left
+advance text 6000
++0 press up
+until position 19 12 1200
++0 release up
+advance text 6000
++0 press right
+until position 20 12 1200
++0 release right
+advance text 6000
++0 press up
+until position 20 8 1200
++0 release up
+advance text 6000
++0 press left
+until position 17 8 1200
++0 release left
+advance text 6000
++0 press up
+until position 17 6 1200
++0 release up
+advance text 6000
++0 press left
+until position 11 6 1200
++0 release left
+advance text 6000
++0 press down
+until position 11 7 1200
++0 release down
+advance text 6000
++0 press left
+until position 9 7 1200
++0 release left
+advance text 6000
++0 press down
+until position 9 9 1200
++0 release down
+advance text 6000
++0 press right
++12 release right
+advance text 6000
++0 press right
+until position 10 9 1200
++0 release right
+advance text 6000
++0 press left
+until position 9 9 1200
++0 release left
+advance text 6000
++0 press up
+until position 9 7 1200
++0 release up
+advance text 6000
++0 press right
+until position 11 7 1200
++0 release right
+advance text 6000
++0 press down
+until position 11 8 1200
++0 release down
+advance text 6000
++0 press down
++12 release down
+advance text 6000
++0 assert flag hgss:FLAG_HIDE_ICE_PATH_BOULDER_1_FALLEN false
++0 press down
+until position 11 9 1200
++0 release down
+advance text 6000
++0 press left
+until position 10 9 1200
++0 release left
+advance text 6000
++0 press down
+until position 10 14 1200
++0 release down
+advance text 6000
++0 press right
+until position 12 14 1200
++0 release right
+advance text 6000
++0 press right
++12 release right
+advance text 6000
++0 press right
+until position 13 14 1200
++0 release right
+advance text 6000
++0 press up
+until position 13 13 1200
++0 release up
+advance text 6000
++0 press right
+until position 14 13 1200
++0 release right
+advance text 6000
++0 press down
++12 release down
+advance text 6000
++0 press down
+until position 14 14 1200
++0 release down
+advance text 6000
++0 press down
++12 release down
+advance text 6000
++0 press down
+until position 14 15 1200
++0 release down
+advance text 6000
++0 press down
++12 release down
+advance text 6000
++0 press down
+until position 14 16 1200
++0 release down
+advance text 6000
++0 press down
++12 release down
+advance text 6000
++0 press down
+until position 14 17 1200
++0 release down
+advance text 6000
++0 press right
+until position 15 17 1200
++0 release right
+advance text 6000
++0 press down
+until position 15 19 1200
++0 release down
+advance text 6000
++0 press left
+until position 14 19 1200
++0 release left
+advance text 6000
++0 press up
++12 release up
+advance text 6000
++0 press up
+until position 14 18 1200
++0 release up
+advance text 6000
++0 press right
+until position 15 18 1200
++0 release right
+advance text 6000
++0 press up
+until position 15 17 1200
++0 release up
+advance text 6000
++0 press left
++12 release left
+advance text 6000
++0 press left
+until position 14 17 1200
++0 release left
+advance text 6000
++0 press left
++12 release left
+advance text 6000
++0 press left
+until position 13 17 1200
++0 release left
+advance text 6000
++0 press left
++12 release left
+advance text 6000
++0 press left
+until position 12 17 1200
++0 release left
+advance text 6000
++0 press left
++12 release left
+advance text 6000
++0 press left
+until position 11 17 1200
++0 release left
+advance text 6000
++0 press left
++12 release left
+advance text 6000
++0 press left
+until position 10 17 1200
++0 release left
+advance text 6000
++0 press right
+until position 12 17 1200
++0 release right
+advance text 6000
++0 press down
+until position 12 19 1200
++0 release down
+advance text 6000
++0 press left
+until position 9 19 1200
++0 release left
+advance text 6000
++0 press up
+until position 9 18 1200
++0 release up
+advance text 6000
++0 press left
+until position 8 18 1200
++0 release left
+advance text 6000
++0 press up
+until position 8 16 1200
++0 release up
+advance text 6000
++0 press right
+until position 9 16 1200
++0 release right
+advance text 6000
++0 press down
++12 release down
+advance text 6000
++0 press down
+until position 9 17 1200
++0 release down
+advance text 6000
++0 press left
+until position 8 17 1200
++0 release left
+advance text 6000
++0 press down
+until position 8 18 1200
++0 release down
+advance text 6000
++0 press right
++12 release right
+advance text 6000
++0 press right
+until position 9 18 1200
++0 release right
+advance text 6000
++0 press down
+until position 9 19 1200
++0 release down
+advance text 6000
++0 press right
+until position 11 19 1200
++0 release right
+advance text 6000
++0 press down
+until position 11 20 1200
++0 release down
+advance text 6000
++0 press right
+until position 12 20 1200
++0 release right
+advance text 6000
++0 press down
+until position 12 21 1200
++0 release down
+advance text 6000
++0 press right
+until position 15 21 1200
++0 release right
+advance text 6000
++0 press down
+until position 15 22 1200
++0 release down
+advance text 6000
++0 press right
+until position 23 22 1200
++0 release right
+advance text 6000
++0 press up
+until position 23 19 1200
++0 release up
+advance text 6000
++0 press left
+until position 20 19 1200
++0 release left
+advance text 6000
++0 press up
+until position 20 17 1200
++0 release up
+advance text 6000
++0 press left
+until position 19 17 1200
++0 release left
+advance text 6000
++0 press up
+until position 19 13 1200
++0 release up
+advance text 6000
++0 press left
+until position 18 13 1200
++0 release left
+advance text 6000
++0 press up
++12 release up
+advance text 6000
++0 press up
+until position 18 12 1200
++0 release up
+advance text 6000
++0 press up
++12 release up
+advance text 6000
++0 press up
+until position 18 11 1200
++0 release up
+advance text 6000
++0 press left
+until position 17 11 1200
++0 release left
+advance text 6000
++0 press up
+until position 17 10 1200
++0 release up
+advance text 6000
++0 press right
++12 release right
+advance text 6000
++0 press right
+until position 18 10 1200
++0 release right
+advance text 6000
++0 press right
++12 release right
+advance text 6000
++0 press right
+until position 19 10 1200
++0 release right
+advance text 6000
++0 press left
+until position 18 10 1200
++0 release left
+advance text 6000
++0 press down
+until position 18 12 1200
++0 release down
+advance text 6000
++0 press right
+until position 20 12 1200
++0 release right
+advance text 6000
++0 press up
+until position 20 11 1200
++0 release up
+advance text 6000
++0 press up
++12 release up
+advance text 6000
++0 press up
+until position 20 10 1200
++0 release up
+advance text 6000
++0 press up
++12 release up
+advance text 6000
++0 press up
+until position 20 9 1200
++0 release up
+advance text 6000
++0 press up
++12 release up
+advance text 6000
++0 press up
+until position 20 8 1200
++0 release up
+advance text 6000
++0 press right
+until position 21 8 1200
++0 release right
+advance text 6000
++0 press up
+until position 21 7 1200
++0 release up
+advance text 6000
++0 press left
++12 release left
+advance text 6000
++0 press left
+until position 20 7 1200
++0 release left
+advance text 6000
++0 press left
++12 release left
+advance text 6000
++0 press down
+until position 20 12 1200
++0 release down
+advance text 6000
++0 press left
+until position 19 12 1200
++0 release left
+advance text 6000
++0 press down
+until position 19 18 1200
++0 release down
+advance text 6000
++0 press right
+until position 20 18 1200
++0 release right
+advance text 6000
++0 press down
+until position 20 19 1200
++0 release down
+advance text 6000
++0 press right
+until position 23 19 1200
++0 release right
+advance text 6000
++0 press up
+until position 23 16 1200
++0 release up
+advance text 6000
++0 press right
+until position 24 16 1200
++0 release right
+advance text 6000
++0 press up
+until position 24 14 1200
++0 release up
+advance text 6000
++0 press right
+until position 26 14 1200
++0 release right
+advance text 6000
++0 press up
+until position 26 12 1200
++0 release up
+advance text 6000
++0 press left
++12 release left
+advance text 6000
++0 press left
+until position 25 12 1200
++0 release left
+advance text 6000
++0 press right
+until position 26 12 1200
++0 release right
+advance text 6000
++0 press down
+until position 26 14 1200
++0 release down
+advance text 6000
++0 press left
+until position 24 14 1200
++0 release left
+advance text 6000
++0 press up
+until position 24 13 1200
++0 release up
+advance text 6000
++0 press left
+until position 23 13 1200
++0 release left
+advance text 6000
++0 press up
+until position 23 11 1200
++0 release up
+advance text 6000
++0 press right
+until position 24 11 1200
++0 release right
+advance text 6000
++0 press down
++12 release down
+advance text 6000
++0 press down
+until position 24 12 1200
++0 release down
+advance text 6000
++0 press down
++12 release down
+advance text 6000
++0 press down
+until position 24 13 1200
++0 release down
+advance text 6000
++0 press down
++12 release down
+advance text 6000
++0 press down
+until position 24 14 1200
++0 release down
+advance text 6000
++0 press down
++12 release down
+advance text 6000
++0 press down
+until position 24 15 1200
++0 release down
+advance text 6000
++0 press down
++12 release down
+advance text 6000
++0 press down
+until position 24 16 1200
++0 release down
+advance text 6000
++0 press up
+until position 24 14 1200
++0 release up
+advance text 6000
++0 press right
+until position 26 14 1200
++0 release right
+advance text 6000
++0 press down
+until position 26 17 1200
++0 release down
+advance text 6000
++0 press left
+until position 25 17 1200
++0 release left
+advance text 6000
++0 press left
++12 release left
+advance text 6000
++0 press left
+until position 24 17 1200
++0 release left
+advance text 6000
++0 press up
+until position 24 16 1200
++0 release up
+advance text 6000
++0 press left
+until position 23 16 1200
++0 release left
+advance text 6000
++0 press down
++12 release down
+advance text 6000
++0 press down
+until position 23 17 1200
++0 release down
+advance text 6000
++0 press down
++12 release down
+advance text 6000
++0 press down
+until position 23 18 1200
++0 release down
+advance text 6000
++0 press down
++12 release down
+advance text 6000
++0 press down
+until position 23 19 1200
++0 release down
+advance text 6000
++0 press right
+until position 24 19 1200
++0 release right
+advance text 6000
++0 press down
+until position 24 21 1200
++0 release down
+advance text 6000
++0 press left
+until position 23 21 1200
++0 release left
+advance text 6000
++0 press up
++12 release up
+advance text 6000
++0 press up
+until position 23 20 1200
++0 release up
+advance text 6000
++0 press right
+until position 24 20 1200
++0 release right
+advance text 6000
++0 press up
+until position 24 19 1200
++0 release up
+advance text 6000
++0 press left
++12 release left
+advance text 6000
++0 press left
+until position 23 19 1200
++0 release left
+advance text 6000
++0 press left
++12 release left
+advance text 6000
++0 press left
+until position 22 19 1200
++0 release left
+advance text 6000
++0 press left
++12 release left
+advance text 6000
++0 press left
+until position 21 19 1200
++0 release left
+advance text 6000
++0 press left
++12 release left
+advance text 6000
++0 press left
+until position 20 19 1200
++0 release left
+advance text 6000
++0 press up
+until position 20 17 1200
++0 release up
+advance text 6000
++0 press left
+until position 19 17 1200
++0 release left
+advance text 6000
++0 press up
+until position 19 12 1200
++0 release up
+advance text 6000
++0 press right
+until position 20 12 1200
++0 release right
+advance text 6000
++0 press up
+until position 20 6 1200
++0 release up
+advance text 6000
++0 press right
+until position 23 6 1200
++0 release right
+advance text 6000
++0 press down
+until position 23 8 1200
++0 release down
+advance text 6000
++0 press right
+until position 24 8 1200
++0 release right
+advance text 6000
++0 press right
+until state player.zone "hgss:MAP_ICE_PATH_B2F" 1200
++0 release right
+advance text 6000
+# over the ice, which the boulders stop
+advance text 6000
++0 press down
+until position 26 12 1200
++0 release down
+advance text 6000
++0 press down
+until position 26 22 1200
++0 release down
+advance text 6000
++0 press right
+until position 28 22 1200
++0 release right
+advance text 6000
++0 press up
+until position 28 13 1200
++0 release up
+advance text 6000
++0 press left
+until position 13 13 1200
++0 release left
+advance text 6000
++0 press down
+until position 13 15 1200
++0 release down
+advance text 6000
++0 press right
+until position 14 15 1200
++0 release right
+advance text 6000
++0 press right
++2 release right
+until idle
++1 press a
++1 release a
+advance text 6000
++0 press right
+until position 15 15 1200
++0 release right
+advance text 6000
++0 press down
+until position 15 17 1200
++0 release down
+advance text 6000
++0 press right
+until state player.zone "hgss:MAP_ICE_PATH_B3F" 1200
++0 release right
+advance text 6000
++0 press down
+until position 5 12 1200
++0 release down
+advance text 6000
++0 press right
+until position 9 12 1200
++0 release right
+advance text 6000
++0 press right
++2 release right
+until idle
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press right
+until position 10 12 1200
++0 release right
+advance text 6000
++0 press down
+until position 10 13 1200
++0 release down
+advance text 6000
++0 press right
+until position 11 13 1200
++0 release right
+advance text 6000
++0 press right
++2 release right
+until idle
++1 press a
++1 release a
+advance text 6000
++0 press up
+until position 11 11 1200
++0 release up
+advance text 6000
++0 press right
+until position 12 11 1200
++0 release right
+advance text 6000
++0 press up
+until position 12 9 1200
++0 release up
+advance text 6000
++0 press right
+until position 20 9 1200
++0 release right
+advance text 6000
++0 press down
+until position 20 12 1200
++0 release down
+advance text 6000
++0 press right
+until position 23 12 1200
++0 release right
+advance text 6000
++0 press right
+until position 24 12 1200
++0 release right
+advance text 6000
++0 press down
+until position 50 6 1200
++0 release down
+advance text 6000
++0 press left
+until position 46 6 1200
++0 release left
+advance text 6000
++0 press down
+until position 46 11 1200
++0 release down
+advance text 6000
++0 press left
+until position 45 11 1200
++0 release left
+advance text 6000
++0 press down
+until position 45 14 1200
++0 release down
+advance text 6000
++0 press down
+until position 45 25 1200
++0 release down
+advance text 6000
++0 press right
+until position 53 25 1200
++0 release right
+advance text 6000
++0 press up
+until position 53 14 1200
++0 release up
+advance text 6000
++0 press right
+until position 54 14 1200
++0 release right
+advance text 6000
++0 press down
+until position 54 24 1200
++0 release down
+advance text 6000
++0 press right
+until position 56 24 1200
++0 release right
+advance text 6000
++0 press right
++2 release right
+until idle
++1 press a
++1 release a
+advance text 6000
++0 press left
+until position 42 24 1200
++0 release left
+advance text 6000
++0 press up
+until position 42 21 1200
++0 release up
+advance text 6000
++0 press right
+until position 43 21 1200
++0 release right
+advance text 6000
++0 press down
+until position 27 41 1200
++0 release down
+advance text 6000
++0 press left
+until position 21 41 1200
++0 release left
+advance text 6000
++0 press down
+until position 21 43 1200
++0 release down
+advance text 6000
++0 press left
+until position 17 43 1200
++0 release left
+advance text 6000
++0 press up
+until position 17 42 1200
++0 release up
+advance text 6000
++0 press left
+until position 12 42 1200
++0 release left
+advance text 6000
++0 press down
+until position 12 43 1200
++0 release down
+advance text 6000
++0 press left
+until position 8 43 1200
++0 release left
+advance text 6000
++0 press up
+until position 8 41 1200
++0 release up
+advance text 6000
++0 press left
+until position 7 41 1200
++0 release left
+advance text 6000
++0 press left
+until position 6 41 1200
++0 release left
+advance text 6000
+# the Kimono Girl: a push in the back
+advance text 6000
++0 press down
+until position 55 23 1200
++0 release down
+advance text 6000
++0 press left
+until position 53 23 1200
++0 release left
+advance text 6000
++0 press down
+until position 53 24 1200
++0 release down
+advance text 6000
++0 press down
+until position 53 25 1200
++0 release down
+advance text 6000
++0 press left
+until position 51 25 1200
++0 release left
+advance text 6000
++0 press down
+until position 51 28 1200
++0 release down
+advance text 6000
++0 press right
+until position 55 28 1200
++0 release right
+advance text 6000
++0 press down
++2 release down
+until idle
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 assert state vars.hgss:VAR_UNK_40E8 1
+advance text 6000
++0 press left
+until position 48 28 1200
++0 release left
+advance text 6000
++0 press up
+until position 48 25 1200
++0 release up
+advance text 6000
++0 press right
+until position 49 25 1200
++0 release right
+advance text 6000
++0 press down
+until position 49 30 1200
++0 release down
+advance text 6000
++0 press right
+until position 53 30 1200
++0 release right
+advance text 6000
++0 press down
+until position 53 34 1200
++0 release down
+advance text 6000
++0 press down
++2 release down
+until idle
++1 press a
++1 release a
+advance text 6000
+# Blackthorn City's edge
+advance text 6000
++0 press up
+until position 53 27 1200
++0 release up
+advance text 6000
++0 press right
+until position 56 27 1200
++0 release right
+advance text 6000
++0 press up
+until position 56 25 1200
++0 release up
+advance text 6000
++0 press left
+until position 51 25 1200
++0 release left
+advance text 6000
++0 press down
+until position 51 28 1200
++0 release down
+advance text 6000
++0 press right
+until position 55 28 1200
++0 release right
+advance text 6000
++0 press down
+until position 55 35 1200
++0 release down
+advance text 6000
++0 press down
+until position 55 37 1200
++0 release down
+advance text 6000
++0 press down
+until position 55 38 1200
++0 release down
+advance text 6000
++0 assert position hgss:MAP_ICE_PATH_1F 55 37
+advance text 6000
++0 press right
+until position 56 37 1200
++0 release right
+advance text 6000
++0 press down
+until position 56 38 1200
++0 release down
+advance text 6000
++0 assert position hgss:MAP_ICE_PATH_1F 56 37
+advance text 6000
++0 press left
+until position 54 37 1200
++0 release left
+advance text 6000
++0 press down
++2 release down
+until idle
++1 press a
++1 release a
+advance text 6000
++0 assert map hgss:MAP_ICE_PATH_1F

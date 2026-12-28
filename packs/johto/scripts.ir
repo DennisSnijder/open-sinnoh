@@ -389,9 +389,20 @@ johto:RadioTower_Buena::
   play_se 1500
   lock_all
   face_player
+  check_flag flag(hgss:FLAG_ROCKET_TAKEOVER_ACTIVE)
+  go_to_if "eq", label(johto:RadioTower_Buena/1)
   message text(johto:Text_Buena)
   wait_button
   close_message
+  go_to label(johto:RadioTower_Buena/2)
+
+johto:RadioTower_Buena/1::
+  message text(hgss:msg_0066_D23R0102_00009)
+  wait_button
+  close_message
+  go_to label(johto:RadioTower_Buena/2)
+
+johto:RadioTower_Buena/2::
   release_all
   end
 
@@ -684,8 +695,7 @@ johto:Route42_Hiker/21::
   end
 
 hgss:scr_seq_T24/off_f0::
-  release_all
-  end
+  go_to label(johto:Call_ElmRadioTower)
 
 johto:NewBark_Sailor::
   play_se 1500
@@ -960,11 +970,16 @@ johto:Cianwood_FlyGift::
   set_var_from_value var(hgss:VAR_UNK_4116), 2
   apply_movement 0, movement(hgss:scr_seq_T24/mv_d8)
   wait_movement
+  compare_var_to_value var(hgss:VAR_MIDGAME_BADGES), 4
+  go_to_if "eq", label(johto:Cianwood_FlyGift/2)
   release_all
   end
 
 johto:Cianwood_FlyGift/1::
   go_to label(hgss:scr_seq_T24_006)
+
+johto:Cianwood_FlyGift/2::
+  go_to label(johto:Call_ElmRadioTower)
 
 hgss:scr_seq_R39/off_156::
   go_to label(johto:Route39_Baoba)
@@ -988,6 +1003,122 @@ johto:Cianwood_Camera::
   message text(johto:Text_CianwoodCamera)
   wait_button
   close_message
+  release_all
+  end
+
+johto:Call_ElmRadioTower::
+  lock_all
+  play_se 2168
+  wait_se 2168
+  play_se 2168
+  wait_se 2168
+  buffer_player_name 0
+  message text(johto:Text_CallElmTower)
+  wait_button
+  message text(johto:Text_CallElmTowerRocket)
+  wait_button
+  close_message
+  set_var_from_value var(hgss:VAR_SCENE_ROCKET_TAKEOVER), 2
+  set_flag flag(hgss:FLAG_UNK_0C5)
+  set_flag flag(hgss:FLAG_ROCKET_TAKEOVER_ACTIVE)
+  compare_var_to_value var(hgss:VAR_UNK_40F8), 0
+  go_to_if "eq", label(johto:Call_ElmRadioTower/1)
+  go_to label(johto:Call_ElmRadioTower/2)
+
+johto:Call_ElmRadioTower/1::
+  set_var_from_value var(hgss:VAR_UNK_40F8), 2
+  go_to label(johto:Call_ElmRadioTower/2)
+
+johto:Call_ElmRadioTower/2::
+  set_var_from_value var(hgss:VAR_MIDGAME_BADGES), 5
+  release_all
+  end
+
+johto:IcePath_Waterfall::
+  check_item item(platinum:ITEM_HM07), 1, var(platinum:VAR_RESULT)
+  compare_var_to_value var(platinum:VAR_RESULT), 0
+  go_to_if "eq", label(johto:IcePath_Waterfall/1)
+  play_se 1500
+  lock_all
+  message text(johto:Text_WaterfallHm)
+  wait_button
+  close_message
+  set_flag flag(hgss:FLAG_HIDE_ITEMBALL_D39R0101_HM07)
+  remove_object 0
+  set_flag flag(johto:FLAG_RETURNED_WATERFALL)
+  set_var_from_value var(hgss:VAR_UNK_4100), 1
+  release_all
+  end
+
+johto:IcePath_Waterfall/1::
+  go_to label(hgss:scr_seq_0141_149)
+
+johto:IcePath_WaterfallOwner::
+  check_flag flag(johto:FLAG_RETURNED_WATERFALL)
+  go_to_if "eq", label(johto:IcePath_WaterfallOwner/1)
+  go_to label(hgss:scr_seq_D39R0101_000)
+
+johto:IcePath_WaterfallOwner/1::
+  play_se 1500
+  lock_all
+  face_player
+  message text(johto:Text_WaterfallThanks)
+  wait_button
+  close_message
+  release_all
+  end
+
+johto:IcePath_Hiker::
+  play_se 1500
+  lock_all
+  face_player
+  message text(johto:Text_BlackthornClosed)
+  wait_button
+  close_message
+  release_all
+  end
+
+johto:Edge_Blackthorn::
+  lock_all
+  message text(johto:Text_BlackthornClosed)
+  wait_button
+  close_message
+  apply_movement 255, movement(johto:MV_StepNorth)
+  wait_movement
+  release_all
+  end
+
+johto:Edge_BellTowerNorth::
+  check_flag flag(hgss:FLAG_UNK_093)
+  go_to_if "eq", label(johto:Edge_BellTowerNorth/1)
+  go_to label(hgss:scr_seq_D17R0101_001)
+
+johto:Edge_BellTowerNorth/1::
+  lock_all
+  apply_movement 0, movement(hgss:scr_seq_D17R0101/mv_2d8)
+  wait_movement
+  message text(johto:Text_BellTowerWing)
+  wait_button
+  close_message
+  apply_movement 255, movement(johto:MV_StepSouth)
+  wait_movement
+  release_all
+  end
+
+johto:Edge_BellTowerWest::
+  check_flag flag(hgss:FLAG_UNK_093)
+  go_to_if "eq", label(johto:Edge_BellTowerWest/1)
+  go_to label(hgss:scr_seq_D17R0101_001)
+
+johto:Edge_BellTowerWest/1::
+  lock_all
+  apply_movement 0, movement(hgss:scr_seq_D17R0101/mv_2e0)
+  wait_movement
+  message text(johto:Text_BellTowerWing)
+  wait_button
+  close_message
+  apply_movement 255, movement(johto:MV_StepEast)
+  wait_movement
   release_all
   end
 

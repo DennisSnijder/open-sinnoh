@@ -1,5 +1,5 @@
 /**
- * The mods turned on for a game (Options › DATA), kept across reloads, so the game opens with them and a save made
+ * The mods turned on for a game (Options › Data), kept across reloads, so the game opens with them and a save made
  * with a mod loads with it. An app setting of this device (localStorage), not in the save; one list per game
  * (game-scope.ts: the imported game's is `lantern-nds:mods`, the demo's `lantern-nds:mods:demo`).
  */

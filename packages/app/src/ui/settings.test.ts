@@ -605,7 +605,7 @@ describe('the data actions', () => {
     const hgss = { id: 'hgss', range: '^1.0.0', have: null };
     for (const m of env.data.mods.list()) m.needs = [hgss];
     const row = (id: string) => allSettings(env).find((s) => s.id === id)!;
-    const needs = 'Needs your HeartGold ROM.\nAdd it under Game data › HeartGold ROM.';
+    const needs = 'Needs your HeartGold ROM.\nAdd it under Data › HeartGold ROM.';
     // A bundled one does nothing: the row is off, with the reason.
     expect(row('mod/demo').disabled!(env)).toBe(needs);
     // An installed one looks muted with the reason, and its sheet only removes it.

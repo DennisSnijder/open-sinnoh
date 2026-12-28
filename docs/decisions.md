@@ -384,7 +384,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   adventure before it, never the most played. An imported file keeps the save and the place CONTINUE would have gone on
   from, in the same transaction as the file; the file itself, not played yet, is never what is kept (the wrong file, then
   the right one). A copy stays while a mod that only it has comes back. One that cannot be read is kept as it is: a newer
-  version may. Options › DATA has a row for each and puts it back (it and the save change places) with its mods on, and
+  version may. Options › Data has a row for each and puts it back (it and the save change places) with its mods on, and
   the title says so when it is newer and further on than the save. No room for it is said, and never stops a save of the
   game; an import stops there, with nothing changed.
 - **"Saved" means written.** SAVE holds "Saving..." until the write has settled, and shows a failure in its own window:
@@ -439,6 +439,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Installed mods are stored as bytes, not Blobs,** which Safari's private windows refuse; older installs' Blobs are read.
 - **An iPhone's Home Screen app has its own storage.** The hint to install shows on the ROM page only, before a ROM is
   picked, and says to install first; later it would send the player away from the game and save just made.
+- **As a Home Screen app, the page starts 24 px below the safe area** (`--sat`, os.css): iOS blurs and dims what is under the
+  status bar, and fades that out over some 35 px more (measured on a player's iPhone). A page cannot turn that off.
 - **The screen is held on during an import:** a phone that locks itself stops the worker.
 - **A lost connection to the save database** (iOS, after a long time in the background) is opened again once and the
   call repeated; every call is one whole put, get or delete, so twice is the same as once.
@@ -808,7 +810,16 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **What the enhanced look draws depends on the kind of place** (`enhanced/place.ts`), read from the records, not from a
   list: an area light with an hour schedule is under the sky, whatever the map type says (forests and lakes are typed
   `cave`; Spear Pillar is typed outdoors and has no hours); woods are such places whose weather lays the leaf layer over
-  the field, or a cave type with the forest's battle background (Ilex Forest).
+  the field, or a cave type with the forest's battle background (Ilex Forest). The volcano's ash is a layer too, but it
+  falls: weather with particles makes no woods.
+- **The volcano's ash is warm** (Stark Mountain, Route 227): the DS's grey haze turns brown by day and dark at night
+  (`time.ts` `ashAt`), and its lava, the one glow the DS draws dull, lights the rock around it at every hour, since the
+  ash hides the sun. Lava is a wide light: it throws no shadows of its own. Embers rise over it alone.
+- **What lies on the ground is read from the map's meshes** (`enhanced/ground-map.ts`): each chunk once, a chunk a frame,
+  into cells of half a tile that say open ground, green growth or lava. Material names say what may be soil or a plant;
+  the texture's pixels say whether it is green, since Snowpoint's snow and the volcano's ash are `ngrass` too, and only
+  what is on top counts. Leaves, pollen and fireflies draw where the ground below them and the ground seen behind them
+  is green, so none hangs over snow, sea, sand, rock or a plaza; rain and snow have none.
 - **One pass lights the picture** (`enhanced/scene-light.ts`): contact shade, lamplight, clouds, leaves and water are
   worked out at about half a DS pixel and put on at full size from the texel of the same surface (nearest in depth), so
   no light smears over a sprite's edge. Light multiplies the DS's own colour, moves in steps of a whole map texel, and
@@ -832,16 +843,26 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   layer is a flat picture made for the DS camera, and the angled camera sees far enough for the white to look pale.
 - **Water is known by its material name** (`water.ts`), which the field's second target carries. The mirror is the picture
   itself, traced in the depth buffer, so it shows only what is on screen: banks and bridges. People are cards that lean to
-  the camera, which it would show squashed, so still water keeps the DS's mirrored sprites; the sea and puddles, which have
-  none, trace them. Where nothing stands behind it still water would be a flat pane, so the clouds that pass (CINEMATIC, by
-  day, in fair weather) show in it. Which cells glint comes from 16 bits of noise: with 8, a whole pond blinked as one. Rain
-  puddles are wet patches on level ground under the sky's colour, with drops' rings.
+  the camera, which it would show squashed, so still water keeps the DS's mirrored sprites; the sea, which has
+  none, traces them. Where nothing stands behind it still water would be a flat pane, so the clouds that pass (CINEMATIC, by
+  day, in fair weather) show in it. Fair weather is the weather's word (`fair`), not the lack of fog: Route 208 and Iron
+  Island have a thin haze in fair weather, and keep their sun. Which cells glint comes from 16 bits of noise: with 8, a whole pond blinked as one.
+- **Rain puddles are placed, not a noise's level** (`ground-map.ts` `puddlesIn`): a few small rounds on a jittered grid that
+  belongs to the world, each clear of everything that is not open, level ground, and fewer on a lawn. A level cut from
+  noise ran under trees and tufts and was sliced off at their edge. They fill in seconds, dry over a minute, mirror the sky
+  and its clouds, and what stands behind them: trees and houses by the picture's own column turned about their foot, people by
+  their drawn frames. A true mirror's ray misses those, since the field's cards lean to the camera. A damp rim in three
+  steps of the ground's own colour ties them to the ground.
 - **Characters' shadows are their own sprite laid on the ground** (`cast-shadows.ts`), one quad each, away from the sun,
   the moon or the lamps around them; in rain, fog, woods, caves and rooms the DS's round shadow stays. Each starts at the
   ground behind the drawn feet as the camera sees them, from the frame's first filled row, measured in the picture; it
   is darkest there, and a short one is faint.
 - **SUBTLE is the DS's picture in better light:** lamplight at 0.6, shaped shadows, glints and rain puddles. It has no
-  mirror, clouds, leaf light, contact shade, sun shafts or blur: those change what a place looks like.
+  mirror on real water, clouds, leaf light, contact shade or blur: those change what a place looks like.
+- **CINEMATIC's noon is as bright as the DS's.** The clouds' shadows were wider than the screen, so a cloud dulled the whole
+  picture for a while; now they are about a third of that, with edges so wide that a small one stays faint, and the sun
+  between them is a little brighter than the DS's light. Over eleven places the median is 0.99 of the DS's brightness (0.88
+  before), and the vignette at noon is half what it was.
 - **Reduced motion slows what the look moves to about an eighth** (clouds, leaves, water, particles); reduced flashing
   slows the glints alone. The look runs on the wall clock and its own fixed noise, never on the game's random numbers.
 - **Characters stand over stairs under the angled camera too.** It looks down less steeply than a stair rises, so the
@@ -864,12 +885,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   they are the white trim bands around the whole roofs, and glowed like lamps from the angled camera.
 - **Nothing the field draws is a light source, and the sun reads no pixels:** the field's colours are albedo, so the
   bloom threshold sits at white by day and at night (only the glows and particles pass it; at night a lower one
-  bloomed Jubilife's pale fountain) and the golden-hour shafts are a
-  fan from the sun's side, not a radial scatter of the frame's bright pixels. A top-down view has no sky to scatter
-  from: the scatter washed beaches out to white and dragged lit windows and white roofs into streaks.
-  Where the fan starts goes by the hour alone, always outside the picture. The sun's own place, projected, is no guide: the
-  camera looks down with the sun behind it, so around noon it fell inside the picture (a star that hung there), and it moved
-  with the camera's angle. Plain day has no shafts at all: they were a faint veil.
+  bloomed Jubilife's pale fountain) and the golden hour is a soft warm light
+  from the sun's side, without a shape. It had beams, a fan over the picture, and before that a radial scatter of the
+  frame's bright pixels. Beams that belong to the screen stand still while the world walks past, like dirt on the glass, and
+  a top-down view has no sky to scatter from. The light's side goes by the hour alone (`time.ts` `sunSide`), and a
+  battle's light comes from the same side.
 - **A chunk's land folds down at its edges** (`skirts.ts`): two chunks do not always meet at one height. Filler land stands
   up to 128 units over a route's, with nothing between, and a tall or wide view saw the haze or black through the gap
   (Route 208). The walls take the edge's own texture and light, in the land's own meshes, so they add no draw call.
@@ -885,27 +905,34 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   walks away from the camera there walks out of sight. The far plane goes out with it: from a height the DS's cut the low land off just past its own picture
   (Valor Lakefront's woods, Route 216), and the fog still reads the DS's depth.
 - **Over the map's far edge the angled camera sees a plain sky** of the hour, the colour water shows; holding the view there
-  would give up the look ahead that camera is for. Where the weather has a fog or a layer of its own, that stays.
+  would give up the look ahead that camera is for. The white haze that some weathers lay behind the land (Route 206, Iron
+  Island) gives way to it too, being white at night as well, and the DS never shows it as a sky. A fog stays.
+- **Fog the DS never draws is not drawn in a taller picture either.** Those maps' white fog starts just past the top of the
+  DS's own picture, so a phone held upright and the angled camera were white at the top. Above the DS's top row its camera now
+  gives land the fog that land as high has in that row (`LinearFog.above`), so the haze the DS does draw, over the sea under
+  the League's or Iron Island's cliffs, stays as it is. The angled camera's fog ends at that row's depth (`reach`).
 - **The angled camera has one angle for each place** (`camera-rise.ts`): the more of a map's ground trees, roofs and cliffs
-  hide at the low angle and not at the DS's, the nearer the DS's it stands, up to three quarters of the way. It follows
+  hide at the low angle and not at the DS's, the nearer the DS's it stands, up to three quarters of the way, and in a town or
+  city up to half (its house fronts are what one comes to see; whoever a roof hides is cut free). It follows
   from the built chunks' own heights, worked out once a chunk, over the map's chunks around the player (all of a town's),
   so it stands still while one walks around a town, and goes to the next map's angle over some seconds, by the game's
   ticks. Before, it followed the trees and houses within seven tiles: that hid about as much, and in a city it never
   stood still (Pastoria: 45 turns a minute). What an angle for a whole map leaves hidden is some ground behind roofs;
-  the player is cut free (below). A camera region's angle is its author's and stays; with reduced motion the camera stays
+  whoever stands there is cut free (below). A camera region's angle is its author's and stays; with reduced motion the camera stays
   low. The simulation knows nothing of it.
-- **The angled camera cuts away what hides the player** (`cutaway.ts`): it looks down less steeply than the DS
-  camera, so canopies and roofs south of the player cover it. Map and prop pixels nearer the camera than the player's
-  sprite, inside a circle around it on screen, are discarded: one shared uniform and one test in shaders that
-  already discard for the alpha test, so no extra pass, no sorting and no per-object state on phones. A fade per tree
-  was the other way, but chunks merge their meshes by material, and translucent canopies would need sorting under the
-  DS's translucency rules. The hole is edge-marked like any polygon edge. The DS camera never sets it.
-  The ground has nothing under it, so the hole starts at the depth the sprite is drawn at (over a stair's landing,
-  `slopeDepthLift`) and from the ground the player sank into, not from its sunk feet: both cut the ground at the feet to
-  black. A cliff is a shell: past its face there is no ground, and a hole in it showed the void around the player (Routes
-  206, 208 and 211, north of Mt. Coronet, Johto's Route 47). So the hole alone is drawn first, with everything nearer cut,
-  and a pixel that is empty there keeps the rock: the player's own shape shows, and the rock around it stays. The
-  first draw covers only the hole's square, so few chunks are in it.
+- **The angled camera cuts away what hides a character** (`cutaway.ts`): it looks down less steeply than the DS camera, so
+  canopies and roofs to the south cover what the DS shows. Over the player, the field is drawn once more, only as large as
+  the hole, without the map and prop pixels nearer than the sprite, and laid over the picture with a soft edge. A fade per
+  tree was the other way, but chunks merge their meshes by material, and translucent canopies would need sorting under the
+  DS's translucency rules. Dots along the edge, the first form, crawled as one walked.
+  A cliff is a shell with nothing behind it, and neither has the ground: a pixel that is empty in the hole's picture keeps the
+  rock, and what is no nearer than the character's head stays (the ground, a fence, a stair's landing). Flowers, snow
+  and shadows are cards, no steps of a stair: lifting the sprite over one left the nearest canopy over the player's body.
+- **People, items and signs get such a hole when the angled camera hides them and the DS's does not** (`sight.ts`): nine
+  points of the figure are looked at from both cameras against the chunks' own faces and the texels of the trees' cards, so
+  what the DS hides stays hidden. A hole opens as the DS's picture comes to reach it, and over ten ticks when someone walks
+  behind a tree. Counting them in the map's angle was the other way: a single item would have brought whole routes up to a
+  town's angle.
 - **The glints' sheets are turned noise:** value noise is a square grid, so sheets cut from it ended in straight edges
   along the screen. The lookup is turned and two sizes of the noise are mixed (`GLINT_SHEET`), from the same one texel.
 - **Phones take a cheaper post chain** (`lowPower`, a coarse pointer): the bloom at a quarter of the pixels, half the
@@ -1147,7 +1174,14 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   "Is this your answer?" and the chosen word show at once, not after the fades. With reduced motion there are none.
 - **In window mode a battle's DS screens lie on its window**, not in the middle of the view: the window sits higher, as
   the command card's band hangs under it.
-- **Items the sim lacks** are known inert (their effect acts outside the battle), not stubs.
+- **Every item is held in a battle**, also one the sim's gen 4 does not know (`sim/items.ts`: an Exp. Share, a Pearl, each Mail, a mod's
+  own): an entry with nothing but its power for Fling and Natural Gift. So it can be stolen, swapped, thrown and knocked off, and
+  fills its holder's hands. The party gets what the DS writes to it as it happens: what a Pokémon holds, or the first item
+  knocked off it. Outside the Frontier no enemy, a trainer's or wild, takes an item.
+- **A rampage (Thrash, Petal Dance, Outrage) is our own condition** (`sim/rampage.ts`): it counts its turns whether or not they hit, and
+  one lost to paralysis, flinching or the target's type ends it without confusion. The sim's ends at a miss.
+- **The Frontier's battle rules** come with `BattleSetup.frontier`: no switch offered after a foe's fall, Soul Dew does nothing, its
+  trainers steal, and a partner fights on when the player's own Pokémon are out (in a story battle that is the loss).
 - **A turn outside the sim is no move:** a bag item, a trainer's item or a failed run gives the battler the hidden pass
   move, whose before-turn callback takes it out of the sim's queue, so no move-time effect sees it (Taunt, a Choice
   lock, sleep, paralysis, confusion, Encore) and it never becomes a last move (Spite, Encore, Disable, Mimic, Sketch,
@@ -1209,6 +1243,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Who owns the screen picks its style.** Whatever the game draws (message boxes, YES/NO, the start menu,
   battle, bag, party, summary, PC, Pokédex, naming, the intro) stays DS-faithful with the ROM's art, font
   and frames. OpenSinnoh's own screens use the OpenSinnoh UI design system, even when opened mid-game.
+- **Coloured and double-height words are marks in the printed text** (contracts text.ts `styleMark`, made by the printer's
+  `toPrintOps`), one per change of style, on the letter it starts at. They take no room and no time, so the wrap, the pages
+  and the typing are the plain text's; a colour lasts over lines and pages until the text changes it, as on the DS. The
+  text's numbers are the window's palette slots, so each window names its own colours (app `tint.ts`, `PALETTES`): 2 is
+  blue in a message, red in the summary and green in the Battle Castle. Double-height letters are the DS's stretch of
+  rows 2 to 15; the line height stays 16. Screen readers get `spokenText`: no marks, no pocket pictures, PKMN as letters.
+  The Modern menus keep their one text colour.
 - **The menus' messages print as the field's do** (menus `dialog.ts`, `Dialog`, on the shared `TextPrinter`): at the text
   speed, a fresh A or B hurries them, `{wait n}` codes time their sounds, and the arrow, YES/NO, lists and counts come once
   the text is out. Screens whose DS app draws its messages at once (TEXT_SPEED_INSTANT or no text printer: the summary, the
@@ -1235,7 +1276,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   `menuLayout`; `modern.css` reads `data-layout`): `desk` (three columns), `tall` (a tablet: the list beside the stage, the
   facts under it), `side` (a phone on its side: two columns on one full-bleed face) and `phone` (one column). A phone's
   detail shows only what the list does not: the party has none, the bag's is the description. A list that goes on fades
-  at that edge. The facts are ones the game prints a button away (contracts 0.69.1), computed by the menus, never here.
+  at that edge. A name in the bag's list is never cut: the list is as wide as the longest names need, and breaks one over
+  two lines where the screen has no room. The facts are ones the game prints a button away (contracts 0.69.1), computed by the menus, never here.
   The action window takes the place of the Pokémon's plate; on a phone it is a bottom sheet.
   The party list is one column over the game's 2-column cursor: the app turns up and down into the presses that reach the
   next stop. The summary with room is one sheet with every page a section, in the DS's order down its columns: the open
@@ -1428,7 +1470,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   second, hidden step; the sailor still waits for the Hall of Fame. A player who added HeartGold for the followers
   before this is not switched on unasked: `lantern-nds:johto` keeps how a device with a HeartGold import has Johto (from
   its first start, then each change), so an update that needs the ROM again brings it back as it was, with an offer to
-  turn it on. Options › DATA stays the switch.
+  turn it on. Options › Data stays the switch.
 - **Mail is a message on the held item** (`Pokemon.mail`): it goes where the Pokémon goes (the Day Care, an NPC trade), and only
   the party's MAIL menu and the PC's MAILBOX take it off. The PC's boxes refuse its holder, no other item goes over it,
   and in battle only Knock Off reaches it. Taken into the Bag it is blank paper again. Stationery held in an older save
@@ -1928,7 +1970,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   vars, patched-in objects and Pokétch apps go; anything else of it the save still names keeps the old version.
 - **`pack` refuses a script eject wrote** (its first line, `EJECTED_MARK`), on top of the warning for replaced labels:
   an ejected script of the player's import is ROM content. Rewritten as the modder's own, it loses the mark.
-- **Players install mods from a file** (Options › DATA: a .zip, unzipped with fflate, or a folder where the browser
+- **Players install mods from a file** (Options › Data: a .zip, unzipped with fflate, or a folder where the browser
   picks one; mod-install.ts). The mod is checked as the game loads it, against the packs this game runs: manifest,
   base, mod API range, records and patches, the namespace rule, and every file its records and glTF models name. A
   refusal says why in the player's words. Installing runs nothing: mods are data and IR (TypeScript is compiled before
@@ -1941,7 +1983,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   first, and what it would lose is part of the question. Then the files are swapped and a game is opened with them;
   whatever fails puts the old files back, read whole before the swap, and the old game goes on. Turning it off first was
   no way: a save that uses a mod keeps it on, so the fixed version could never go in.
-- **The player sees and sets the order of mods** (Options › DATA: those that are on first, in load order, MOVE UP and MOVE
+- **The player sees and sets the order of mods** (Options › Data: those that are on first, in load order, MOVE UP and MOVE
   DOWN in their sheet). The later one wins, as in the loader. What two mods both change is counted by record (core
   `bothChange`), without looking whether their changes meet, and said in the sheet and when one is turned on or moved.
   `loadAfter` comes before the player's order. The order is not in the save.
@@ -2053,7 +2095,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 
 - **The Johto expansion is a bundled mod on the add-on** (J1; packs/johto, base `platinum`, `hgss ^1.1.0`): its own
   words in TypeScript (the sailors, Elm's welcome, the friend, the neighbour, the edges), patches into Canalave and the
-  add-on's zones, a `levelRules` record. Options › DATA lists it only once the add-on is imported (app
+  add-on's zones, a `levelRules` record. Options › Data lists it only once the add-on is imported (app
   `ADDON_EXPANSIONS`), unlike the Fogbound Valley's muted row: until then only the row that adds HeartGold
   names it. The Canalave
   sailor's hide flag follows `FLAG_GAME_COMPLETED` in a wrapper of Canalave's transition script (patched in), which then
@@ -2081,7 +2123,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   Gym and its south, J4 the way through Ilex Forest, J5 Route 34, Goldenrod and Route 35, J6 Routes 36 and 37 and Ecruteak
   (the National Park and Route 42 are shut, and Dark Cave's far side against Strength), J7 Routes 38 to 41, Olivine and Cianwood,
   whose edges are HeartGold's own (its workmen, its sailor, the Battle Frontier's man, and whirlpools), J8 Route 42 to the Lake of
-  Rage and the Whirl Islands (the RageCandyBar man holds Route 44); the Ruins of Alph's insides are shut. Cherrygrove's guide and the Apricorn Box scene play as decoded.
+  Rage and the Whirl Islands (the RageCandyBar man holds Route 44 until Team Rocket is gone), J9 Route 44 and the Ice Path (a hiker before Blackthorn City); the Ruins of Alph's insides are shut. Cherrygrove's guide and the Apricorn Box scene play as decoded.
 - **An expansion's badges have a page of their own on the card** (J3; `badgeCases`): the card's case opens on the base
   game's eight, and the page is there only once one of the expansion's badges is got, so Platinum's card never changes for
   a Platinum player. A page beside, not sixteen slots on one: Platinum's case is the ROM's art for eight. What counts
@@ -2105,6 +2147,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   of the same chunks.
 - **A milestone holds the next one's scenes back** (J8): HeartGold calls the player to the Radio Tower after the seventh badge. The
   expansion leaves that story var as HeartGold sets it and stills only the scenes that would start, so J9 can start from any J8 save.
+- **Team Rocket's uniform is a flag, not a player state** (J9): saves know walking, cycling and surfing only, so the sprite follows HeartGold's
+  own flag and nothing new is saved. Outside Johto it means nothing.
+- **A boulder's hole is a fixed list** (J9; `boulder-holes.ts`): HeartGold has the Ice Path's four in its code, not in the map's data, and so do we.
 - **The ice blocks of Mahogany's Gym belong to the avatar** (J8), beside the ice's own slide: a push starts from a slide only.
 - **Sinnoh's TV names Sinnoh's places** (J3): an Egg hatched in another region makes no Egg Club segment.
 - **Level bands are one record** (J1, decision 5; `levelRules`): trainers of the game's namespace are swapped

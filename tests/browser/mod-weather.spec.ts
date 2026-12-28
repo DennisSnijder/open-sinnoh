@@ -42,7 +42,7 @@ test("a mod's storm darkens who stands in it, and clears", async ({ page }) => {
   await sheetIn(page);
   await data.locator('.options-sheet [data-tap="settings:choose:0"]').click();
   await page.locator('[data-tap="settings:answer:yes"]').click();
-  await expect(page.locator('.ui-notice.is-info')).toContainText('Enabled sky mod.', { timeout: 60_000 });
+  await expect(page.locator('.ui-notice.is-info')).toContainText('sky mod is on.', { timeout: 60_000 });
   await idle();
   await expect(page.locator('.ui-notice.is-info')).toHaveCount(0, { timeout: 30_000 });
 

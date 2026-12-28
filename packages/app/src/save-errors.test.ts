@@ -22,7 +22,7 @@ describe('what the player reads when a save file cannot be used', () => {
   });
 
   it('a mismatch says which mod to turn on or off, or which version differs', () => {
-    expect(saveImportMessage(new PackMismatchError('x', ['demo-mod@1.0.0'], []))).toMatch(/needs demo-mod 1\.0\.0, which is not on: turn it on under Options › DATA, or install it there first\./);
+    expect(saveImportMessage(new PackMismatchError('x', ['demo-mod@1.0.0'], []))).toMatch(/needs demo-mod 1\.0\.0, which is not on: turn it on under Options › Data, or install it there first\./);
     expect(saveImportMessage(new PackMismatchError('x', [], ['demo-mod@1.0.0']))).toMatch(/made without demo-mod 1\.0\.0: turn that mod off/);
     expect(saveImportMessage(new PackMismatchError('x', ['platinum@2.0.0'], ['platinum@3.0.0']))).toMatch(/another version of platinum \(the save has platinum 2\.0\.0\)/);
     // A mod the save still uses (where, in the player's words).
@@ -40,8 +40,8 @@ describe('what the player reads when a save file cannot be used', () => {
     // What this browser calls it comes first.
     expect(saveImportMessage(new PackMismatchError('x', ['quest@1.2.0'], [], [], [], { quest: 'Old quest' }), new Map([['quest', 'The old quest']]))).toContain('It needs The old quest 1.2.0,');
     const johto = { johto: 'Johto', hgss: 'HeartGold assets' };
-    expect(saveImportMessage(new PackMismatchError('x', ['hgss@1.1.0', 'johto@0.8.0'], [], ['state.player.zone (hgss:T20)'], [], johto))).toBe(
-      'This save was made with a different set of packs. It still uses HeartGold and Johto 0.8.0 (where you are): add your HeartGold ROM under Options › DATA to go on.',
+    expect(saveImportMessage(new PackMismatchError('x', ['hgss@1.1.0', 'johto@0.9.0'], [], ['state.player.zone (hgss:T20)'], [], johto))).toBe(
+      'This save was made with a different set of packs. It still uses HeartGold and Johto 0.9.0 (where you are): add your HeartGold ROM under Options › Data to go on.',
     );
   });
 
@@ -50,7 +50,7 @@ describe('what the player reads when a save file cannot be used', () => {
       setLanguage(lang);
       const [unreadable, newer] = [savedGameMessage(new SaveError('invalid save: state.party: expected array')), savedGameMessage(new NewerSaveError('x'))];
       for (const line of [unreadable, newer]) expect(line).toMatch(lang === 'en' ? /It has not been changed\./ : /Er wurde nicht verändert\./);
-      expect(unreadable).toMatch(/DATA|Daten/);
+      expect(unreadable).toMatch(/Options › Data|Optionen › Daten/);
       expect(unreadable).toMatch(/Discord/);
       expect(unreadable).not.toMatch(/state\.party/);
       expect(newer).toMatch(/Reload|Lade die Seite neu/);
@@ -82,7 +82,7 @@ describe('a save that is not written', () => {
     await vi.waitFor(() => expect(f.told).toEqual(['This save could not be written (Internal error). Your previous save is kept. Try again in a moment.']));
     setLanguage('de');
     f.device.persist(save, 'script');
-    await vi.waitFor(() => expect(f.told[1]).toBe('Dieser Spielstand konnte nicht geschrieben werden (Internal error). Dein vorheriger Spielstand bleibt erhalten. Versuche es gleich noch einmal.'));
+    await vi.waitFor(() => expect(f.told[1]).toBe('Dieser Spielstand konnte nicht geschrieben werden (Internal error). Dein vorheriger Spielstand bleibt erhalten. Versuch es gleich noch einmal.'));
     const full = setup(new SaveStorageFullError('full'));
     full.device.persist(save, 'menu');
     await vi.waitFor(() => expect(full.told).toEqual([strings('de').storage.saveFull]));

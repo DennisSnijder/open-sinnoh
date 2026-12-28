@@ -27,6 +27,8 @@ const RAISED = 12;
 const SHARE = [0.04, 0.15] as const;
 /** The highest, as a part of the way to the DS's angle: past it the look ahead that the angled camera is for is gone. */
 const HIGHEST = 0.75;
+/** The same in a town or city: its house fronts are what one comes to see, and whoever a roof hides is cut free. */
+const HIGHEST_IN_TOWN = 0.48;
 
 /** A change starts and ends softly: the rise follows a value that follows the place's, each by one part in so many a tick. */
 const EASE = 60;
@@ -78,6 +80,7 @@ export interface RisePlace {
   grid: MapGrid;
   chunkAt(tileX: number, tileZ: number): THREE.Group | null | undefined;
   lens: RiseLens;
+  town?: boolean;
 }
 
 /** How much of a chunk's walkable ground, and of a person on it, only the low angle hides (in tiles), and how many tiles it has. */
@@ -153,7 +156,7 @@ export class CameraRise {
   }
 
   /** The rise of the map a point is on, by its chunks around the point's: a town's are all among them. `whole`: they are all built. */
-  private placeRise({ x, z }: THREE.Vector3, { grid, chunkAt, lens }: RisePlace): { rise: number; whole: boolean } {
+  private placeRise({ x, z }: THREE.Vector3, { grid, chunkAt, lens, town }: RisePlace): { rise: number; whole: boolean } {
     const [tileX, tileZ] = [Math.floor(x / TILE), Math.floor(z / TILE)];
     const { zones, chunks } = grid.matrix;
     const here = grid.cell(tileX, tileZ);
@@ -175,6 +178,6 @@ export class CameraRise {
         hidden += part.hidden;
         tiles += part.tiles;
       }
-    return { rise: tiles ? THREE.MathUtils.clamp((hidden / tiles - SHARE[0]) / (SHARE[1] - SHARE[0]), 0, 1) * HIGHEST : 0, whole };
+    return { rise: tiles ? THREE.MathUtils.clamp((hidden / tiles - SHARE[0]) / (SHARE[1] - SHARE[0]), 0, 1) * (town ? HIGHEST_IN_TOWN : HIGHEST) : 0, whole };
   }
 }

@@ -1,5 +1,5 @@
 /**
- * The mods a player installed from a file (Options › DATA), in their own IndexedDB database `lantern-nds-mods` (a new
+ * The mods a player installed from a file (Options › Data), in their own IndexedDB database `lantern-nds-mods` (a new
  * name with the stored names' pre-rename prefix; the `lantern-nds` imports database is not touched):
  * - `mods`: one row per mod, keyed by pack id: its checked PackData (mod-install.ts), file count and bytes, and when.
  * - `files`: its asset files' bytes keyed `<pack id>/<path>` (the AssetRef `<pack id>:<path>`). Safari's private windows store

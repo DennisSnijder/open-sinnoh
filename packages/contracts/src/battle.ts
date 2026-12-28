@@ -511,7 +511,7 @@ export interface BattleView {
   /**
    * 0.70.0. The window after "X grew to Lv. N!" (decomp SEQ_GET_EXP_LEVEL_UP_SUMMARY_*), open until a button closes it:
    * the six stats' names with what each gained, then, after a first button, with its new total. `mon`: a Pokémon that
-   * is not in battle shows its icon, and its name and level (two lines, `{color n}` for the gender's sign), too. Absent otherwise.
+   * is not in battle shows its icon, and its name and level (two lines, the gender's sign coloured), too. Absent otherwise.
    */
   levelUp?: { stats: { name: string; value: string }[]; mon: { species: Id; form: number; text: string } | null };
 }

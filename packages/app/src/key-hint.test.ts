@@ -33,7 +33,7 @@ describe("a message that names a DS button", () => {
   });
 
   it('with auto-run says that B walks, on every device', () => {
-    expect([say(SHOES, 'touch', true), say(SHOES, 'keys', true)]).toEqual(['You run by yourself. Hold B to walk', 'You run by yourself. Hold X to walk']);
+    expect([say(SHOES, 'touch', true), say(SHOES, 'keys', true)]).toEqual(['Auto-run is on. Hold B to walk', 'Auto-run is on. Hold X to walk']);
     expect(say(NOTICE, 'touch', true)).toBeNull();
   });
 

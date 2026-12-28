@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeLayout, CONTROL_SPACE, controlMetrics, controlsStrip, HUD_BAND, rightCorner, uiScales, watchCorner, type Insets, type Rect } from './layout.ts';
+import { computeLayout, CONTROL_SPACE, controlMetrics, controlsStrip, HUD_BAND, cardCorner, uiScales, watchCorner, type Insets, type Rect } from './layout.ts';
 import { DEFAULT_PHONE, dpadDirection, parsePhone, type Direction } from './phone.ts';
 
 describe('phone settings (device data, validated)', () => {
@@ -125,7 +125,7 @@ describe('a phone held sideways', () => {
       expect(top).toBeGreaterThanOrEqual(0);
       expect(top + 192 - l.controls!.buttons.y).toBeLessThanOrEqual(192 * 0.15);
       // Right of the player, who stands at the centre.
-      expect(w - right - 256).toBeGreaterThan(w / 2 + 24);
+      expect(w - right! - 256).toBeGreaterThan(w / 2 + 24);
     }
     expect(watchCorner(at(844, 390, 3, notched(47), 1.25), 192)).toBeNull();
     expect(watchCorner(at(390, 844, 3), 192)).toBeNull();
@@ -135,14 +135,15 @@ describe('a phone held sideways', () => {
   it("the Underground's map stands at the right, clear of the HUD's buttons and X, and at the left without side controls", () => {
     for (const [w, h, dpr, insets] of [[844, 390, 3, NONE], [844, 390, 3, notched(47)], [1180, 820, 2, NONE]] as const) {
       const l = at(w, h, dpr, insets);
-      const { right, height } = rightCorner(l)!;
+      const { right, height } = cardCorner(l)!;
       // Five buttons at most (camera, fast-forward, full screen, the watch, the menu), 52 px each.
-      expect(w - right - 256).toBeGreaterThan(l.safe.x + 5 * 52);
+      expect(w - right! - 256).toBeGreaterThan(l.safe.x + 5 * 52);
       // The ticker's 48 rows and the map over it, at two device px a DS px at least.
       expect(height).toBeGreaterThan(48 + 144 * 2 / dpr);
     }
-    expect(rightCorner(at(390, 844, 3))).toBeNull();
-    expect(rightCorner(computeLayout(1280, 800, { controls: false }))).toBeNull();
+    // Under a status bar it was half hidden.
+    expect(cardCorner(at(390, 844, 3, { top: 47, right: 0, bottom: 34, left: 0 }))).toMatchObject({ top: 51, right: null });
+    expect(cardCorner(computeLayout(1280, 800, { controls: false }))).toMatchObject({ top: 4, right: null });
   });
 });
 

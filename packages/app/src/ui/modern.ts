@@ -11,6 +11,7 @@
 import { cursorMark, h, icon, scrolls, titleTab, type IconName, type Tone } from '@opensinnoh/ui';
 import type { AppMenu, AppMessage, AppYesNo, MonSheetView } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
+import { spokenText } from '@opensinnoh/text';
 import { stop, type DrawContext } from './apps.ts';
 import { says } from './letters.ts';
 import { plain } from './long-list.ts';
@@ -18,9 +19,9 @@ import { baseText } from './strings.ts';
 import { S } from '../strings/index.ts';
 import './modern.css';
 
-/** A game string for a kit face: one line (the ROM's line breaks are for its windows), ♂ and ♀ as icons. */
+/** A game string for a kit face: one line in one colour (the ROM's line breaks and colours are for its windows), ♂ and ♀ as icons. */
 export function gameText(s: string): Node[] {
-  return s
+  return spokenText(s)
     .replace(/\s*\n\s*/g, ' ')
     .split(/([♂♀])/)
     .filter(Boolean)
@@ -213,10 +214,10 @@ export function promptSheet(d: DrawContext, rows: HTMLElement[], prompt: string 
   return [scrim, sheet];
 }
 
-/** Something is held: the bag, or the letter as the party draws Mail (party.ts), named. */
+/** Something is held: the bag, or the letter as the party draws Mail (party.ts), named by the item. */
 export function heldMark(d: DrawContext, id: Id): HTMLElement {
   const rec = d.registries.items.get(id);
-  return h('span', 'mm-held', rec?.pocket === 'mail' ? icon('mail', 16, rec.name) : icon('bag', 16, S.modern.heldItem));
+  return h('span', 'mm-held', icon(rec?.pocket === 'mail' ? 'mail' : 'bag', 16, rec?.name ?? S.modern.heldItem));
 }
 
 /** The nature's mark beside a stat's name. */
@@ -254,7 +255,7 @@ export function prompts(d: DrawContext, v: { message: AppMessage | null; yesNo: 
       // The question has the focus until its answers do.
       dlg.tabIndex = 0;
       dlg.dataset.tap = 'next';
-      dlg.setAttribute('aria-label', v.message.text.replace(/\n/g, ' '));
+      dlg.setAttribute('aria-label', spokenText(v.message.text).replace(/\n/g, ' '));
     }
     return [h('div', 'os-layer', dlg)];
   }

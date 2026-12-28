@@ -7,7 +7,7 @@
  */
 import { newGameRecord, parseTextMarkup, type Registries } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
-import { expandTemplate, plainMarkup, toPrintOps } from '@opensinnoh/text';
+import { expandTemplate, markedText, plainMarkup, toPrintOps } from '@opensinnoh/text';
 import type { Text } from './dialog.ts';
 
 const POCKET_NAMES = Array.from({ length: 8 }, (_, i) => `pl_msg_00000395_0000${i}`);
@@ -651,9 +651,22 @@ export class MenuText {
     return plainText(this.markup(id), slots);
   }
 
+  /** An item's name as "an Oran Berry" (decomp StringTemplate_SetItemNameWithArticle): the plain name for one the bank does not have (a mod's). */
+  itemWithArticle(registries: Pick<Registries, 'items' | 'textBanks'>, item: Id): string {
+    const rec = registries.items.get(item);
+    if (!rec) throw new Error(`menus: unknown item ${item}`);
+    const text = item.startsWith(`${this.ns}:`) && rec.sourceIndex !== undefined ? registries.textBanks.get(this.id('TEXT_BANK_ITEM_NAMES_WITH_ARTICLES'))?.messages[rec.sourceIndex] : undefined;
+    return text ? this.text(text) : rec.name;
+  }
+
   /** A label; slots are plain strings. */
   t(key: MenuKey, ...slots: string[]): string {
     return this.message(MENU_TEXT[key], ...slots);
+  }
+
+  /** A message by name in the base namespace, in the colours its words have on the DS. */
+  marked(name: string, ...slots: string[]): string {
+    return markedText(this.markup(this.id(name)), slots.map(plainMarkup));
   }
 
   /** A message for a dialog. */
@@ -677,6 +690,11 @@ export class MenuText {
     return this.message(POCKET_NAMES[i]!);
   }
 
+  /** A pocket's name as markup for a message's slot: with its picture, in a base that has those (bank 396, StringTemplate_SetBagPocketName). */
+  pocketMarkup(pocket: string): string {
+    return this.texts.get(this.id(POCKET_NAMES[this.pocketIds.indexOf(pocket)]!.replace('395', '396')))?.text ?? plainMarkup(this.pocket(pocket));
+  }
+
   frameType(i: number): string {
     return this.message(FRAME_TYPES[i]!);
   }
@@ -691,7 +709,7 @@ export class MenuText {
     return this.message(STAT_NAMES[i]!);
   }
 
-  private markup(id: Id): string {
+  markup(id: Id): string {
     const rec = this.texts.get(id);
     if (!rec) throw new Error(`menus: unknown text ${id}`);
     return rec.text;

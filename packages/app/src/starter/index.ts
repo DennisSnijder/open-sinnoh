@@ -11,11 +11,11 @@
 import { reducedMotion } from '@opensinnoh/render/motion';
 import type { Id } from '@opensinnoh/core';
 import { baseNs, choiceRects, type AssetSource, type LoadedFont, type NineSliceArt, type OverlayFrames, type Registries, type ScriptView, type StarterSceneView, type Ui2dSheet } from '@opensinnoh/contracts';
-import { drawNineSlice, drawText, textWidth } from '@opensinnoh/text';
+import { drawNineSlice, drawText } from '@opensinnoh/text';
 import type { InputState } from '../input.ts';
 import { answerAt, starterLayout, type Rect, type StarterLayout } from './layout.ts';
 import { BALL_POSITIONS, StarterScene3d } from './scene3d.ts';
-import { colourLines, type Run } from './text.ts';
+import { tint } from '../tint.ts';
 import './starter.css';
 
 /** Test handle (`window.openSinnohStarter`). */
@@ -107,24 +107,6 @@ function opaqueCentre(c: HTMLCanvasElement): { x: number; y: number } {
   return { x: Math.round((x0 + x1 + 1) / 2 - c.width / 2), y: Math.round((y0 + y1 + 1) / 2 - c.height / 2) };
 }
 
-/** The message font recoloured: the atlas has two inks (dark letters, light shadow). */
-function tint(font: LoadedFont, fg: number[], shadow: number[]): LoadedFont {
-  const src = font.image as ImageBitmap | HTMLCanvasElement;
-  const c = document.createElement('canvas');
-  c.width = src.width;
-  c.height = src.height;
-  const ctx = c.getContext('2d', { willReadFrequently: true })!;
-  ctx.drawImage(src, 0, 0);
-  const img = ctx.getImageData(0, 0, c.width, c.height);
-  for (let i = 0; i < img.data.length; i += 4) {
-    if (!img.data[i + 3]) continue;
-    const col = img.data[i]! < 140 ? fg : shadow;
-    img.data.set(col.slice(0, 3), i);
-  }
-  ctx.putImageData(img, 0, 0);
-  return { ...font, image: c };
-}
-
 export class StarterScene {
   private readonly el: HTMLDivElement;
   private readonly overlay: HTMLCanvasElement;
@@ -132,7 +114,7 @@ export class StarterScene {
   private readonly ballButtons: HTMLButtonElement[];
   private readonly answerButtons: HTMLButtonElement[];
   private scene3d: StarterScene3d | null = null;
-  private art: { cursor: { img: ImageBitmap; sheet: Ui2dSheet }; disc: ImageBitmap; paper: string; fonts: LoadedFont[]; options: Option[] } | null = null;
+  private art: { cursor: { img: ImageBitmap; sheet: Ui2dSheet }; disc: ImageBitmap; paper: string; font: LoadedFont; options: Option[] } | null = null;
   private layout: StarterLayout = starterLayout(1, 1, 1);
   private box: Rect = { x: 0, y: 0, width: 1, height: 1 };
   private view: StarterSceneView;
@@ -250,12 +232,13 @@ export class StarterScene {
       return;
     }
     const px = crop(colorsImg, 0, 0, 16, 1, true).getContext('2d')!.getImageData(0, 0, 16, 1).data;
-    const colour = (i: number) => [px[i * 4]!, px[i * 4 + 1]!, px[i * 4 + 2]!];
+    const colour = (i: number) => `#${[0, 1, 2].map((c) => px[i * 4 + c]!.toString(16).padStart(2, '0')).join('')}`;
     this.art = {
       cursor: { img: cursorImg, sheet: cursorSheet },
       disc,
-      paper: `rgb(${colour(15).join(' ')})`,
-      fonts: [0, 1, 2, 3].map((n) => tint(font, colour(1 + 2 * n), colour(2 + 2 * n))),
+      paper: colour(15),
+      // The message window's palette: its letters and shadows from colour 1 on.
+      font: tint(font, Array.from({ length: 8 }, (_, i) => colour(1 + i))),
       options,
     };
     this.scene3d = scene3d;
@@ -364,7 +347,7 @@ export class StarterScene {
 
   private draw(message: ScriptView['message'], yesNo: ScriptView['yesNo']): void {
     const art = this.art!;
-    const { step, frame, tick, cursor, ask } = this.view;
+    const { step, frame, tick, cursor } = this.view;
     const ctx = this.overlay.getContext('2d')!;
     const dpr = devicePixelRatio || 1;
     ctx.clearRect(0, 0, this.overlay.width, this.overlay.height);
@@ -397,14 +380,7 @@ export class StarterScene {
     // The window is up, empty, from the camera's move on.
     if (message || step === 'camera') this.window(ctx, mx, my, 184, 32, s, frames?.message);
     if (message) {
-      const lines: Run[][] = step === 'ask' || step === 'return' || step === 'fade-out' ? colourLines(ask!) : message.text.split('\n').map((text) => [{ text, color: 0 }]);
-      lines.forEach((line, i) => {
-        let left = mx;
-        for (const run of line) {
-          drawText(ctx, art.fonts[run.color]!, run.text, left, my + i * LINE * s, s);
-          left += textWidth(this.deps.font, run.text) * s;
-        }
-      });
+      message.text.split('\n').forEach((line, i) => drawText(ctx, art.font, line, mx, my + i * LINE * s, s));
       if (message.arrow !== undefined) {
         const c = frames?.arrow?.cells[message.arrow];
         if (c) ctx.drawImage(frames!.arrow!.image, c.x, c.y, c.w, c.h, mx + (184 + WAITING_ARROW.x - c.ox) * s, my + (WAITING_ARROW.y - c.oy) * s, c.w * s, c.h * s);
@@ -414,9 +390,9 @@ export class StarterScene {
     if (yesNo) {
       const [x, y] = [dev(yesNoAt.x), dev(yesNoAt.y)];
       this.window(ctx, x, y, 40, 32, s, frames?.window);
-      [yesNo.yes, yesNo.no].forEach((label, i) => drawText(ctx, art.fonts[0]!, label, x + YES_NO_TEXT * s, y + i * LINE * s, s));
+      [yesNo.yes, yesNo.no].forEach((label, i) => drawText(ctx, art.font, label, x + YES_NO_TEXT * s, y + i * LINE * s, s));
       const row = y + yesNo.cursor * LINE * s;
-      if (this.deps.font.glyph.has(MENU_CURSOR)) drawText(ctx, art.fonts[0]!, MENU_CURSOR, x, row, s);
+      if (this.deps.font.glyph.has(MENU_CURSOR)) drawText(ctx, art.font, MENU_CURSOR, x, row, s);
       else for (let i = 0; i < 4; i++) this.fill(ctx, FRAME.border, x + (1 + i) * s, row + (4 + i) * s, s, (7 - i * 2) * s);
     }
     const black = step === 'fade-in' ? 1 - frame / T.fade : step === 'fade-out' ? frame / T.fade : 0;

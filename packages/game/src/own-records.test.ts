@@ -33,6 +33,8 @@ describe('our own words', () => {
     for (const id of Object.keys(en)) expect(de[id]!.includes('{var 0}'), id).toBe(en[id]!.includes('{var 0}'));
     const objectives = Object.keys(en).filter((id) => id.includes('Objective'));
     for (const id of objectives) expect(de[id], id).not.toBe(en[id]);
+    // The German games' names: Buck is Avenaro there, and Team Galactic is Team Galaktik.
+    for (const id of objectives) expect(de[id]!, id).not.toMatch(/Buck|Galakti\b|Galactic/);
     // The rival goes by the name the player gave him.
     for (const id of objectives) expect(en[id]! + de[id]!).not.toContain('Barry');
     for (const { text } of OBJECTIVES.steps) expect(en).toHaveProperty(text.replace('platinum:', ''));

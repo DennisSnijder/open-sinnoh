@@ -30,6 +30,7 @@ for (const name of ['SHADOW_FORCE', 'SEISMIC_TOSS', 'QUICK_ATTACK', 'NIGHT_SHADE
 }
 const items = new Map(base.items);
 for (const [i, [name, holdEffect]] of ([['LUCKY_EGG', 'EXP_UP'], ['EXP_SHARE', 'EXP_SHARE']] as const).entries()) items.set(f(`ITEM_${name}`), { ...base.items.get(f('ITEM_CAPTURE_ORB'))!, id: f(`ITEM_${name}`), name, holdEffect, sourceIndex: 900 + i });
+items.set(f('ITEM_MOSS_MAIL'), { ...base.items.get(f('ITEM_CAPTURE_ORB'))!, id: f('ITEM_MOSS_MAIL'), name: 'Moss Mail', pocket: 'mail', fling: { effect: 0, power: 0 }, sourceIndex: 910 });
 const types = new Map(base.types);
 for (const [sourceIndex, name] of ['NORMAL', 'FIGHTING', 'FLYING', 'POISON', 'GROUND', 'ROCK', 'BUG', 'GHOST', 'STEEL', 'MYSTERY', 'FIRE', 'WATER', 'GRASS', 'ELECTRIC', 'PSYCHIC', 'ICE', 'DRAGON', 'DARK'].entries()) {
   types.set(f(`TYPE_${name}`), { ...base.types.get(f('TYPE_NORMAL'))!, id: f(`TYPE_${name}`), name, sourceIndex });

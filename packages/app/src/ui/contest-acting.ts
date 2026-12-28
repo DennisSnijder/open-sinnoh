@@ -388,7 +388,7 @@ class ActingScene {
         }
       });
     if (v.message !== null) {
-      const box = el('div', 'acting-message', d.flow(v.message, true));
+      const box = el('div', 'acting-message', d.flow(v.message, true, 'contest'));
       box.setAttribute('aria-live', 'polite');
       place(box, MESSAGE);
       parts.push(box);

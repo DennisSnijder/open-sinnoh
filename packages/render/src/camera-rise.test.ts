@@ -64,6 +64,13 @@ describe("the angled camera's rise", () => {
     expect(riseOf(TOWN)).toBeLessThan(0.8);
   });
 
+  it('stays lower in a town or city than on other land that hides as much, so that its house fronts are seen', () => {
+    const other = riseOf(TOWN);
+    const town = new CameraRise().at(at(16, 16), 0, 1, 0, { ...world('a', { a: TOWN }), town: true });
+    expect(town).toBeGreaterThan(0);
+    expect(town).toBeLessThan(other * 0.7);
+  });
+
   it('stands still all over a town, before its houses and between them', () => {
     const camera = new CameraRise();
     const place = world('aa', { a: TOWN });

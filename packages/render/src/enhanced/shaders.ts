@@ -23,11 +23,9 @@ float linearDepth(vec2 uv) {
 const depthUniforms = () => ({ tDepth: { value: null as THREE.Texture | null }, uNear: { value: 1 }, uFar: { value: 1000 }, uPersp: { value: true } });
 
 /**
- * Golden-hour light: soft shafts fanning from the sun's side and a glare on that side, with the sun outside the frame
- * (time.ts `sunSide`). No lens flare: its discs stood still on the picture like dirt on the glass. The shafts are a
- * function of the angle and distance from the sun alone: a radial scatter of the frame's bright pixels (GPU Gems 3)
- * dragged every lit window, lamp and white roof into a streak toward the sun, as this top-down view has no sky to
- * scatter from.
+ * Golden-hour light: a soft glare on the sun's side, with the sun outside the frame (time.ts `sunSide`). It has no shape
+ * of its own: whatever has one (a lens flare's discs, shafts of light) stands still on the picture while the world moves
+ * under it, like dirt on the glass.
  */
 export const SUN_SHADER = {
   name: 'EnhancedSun',
@@ -44,12 +42,8 @@ void main() {
   vec4 base = texture2D(tDiffuse, vUv);
   vec2 d = (vUv - uSun) * vec2(uAspect, 1.0);
   float dist = length(d);
-  float a = atan(d.y, d.x);
-  // Uneven beams: two incommensurate fans, squared so the gaps stay dark.
-  float beams = (0.5 + 0.5 * sin(a * 29.0)) * (0.55 + 0.45 * sin(a * 11.0 + 1.7));
-  vec3 rays = uColor * uIntensity * 0.16 * beams * beams * exp(-dist * 1.3);
   vec3 glare = uColor * uIntensity * 0.28 * exp(-dist * 1.8);
-  gl_FragColor = vec4(base.rgb + rays + glare, base.a);
+  gl_FragColor = vec4(base.rgb + glare, base.a);
 }`,
 };
 
@@ -142,7 +136,7 @@ void main() {
   c = clamp((c - 0.5) * uContrast + 0.5, 0.0, 1.0);
   float top = max(c.r, max(c.g, c.b));
   float calm = uCalm * (top - min(c.r, min(c.g, c.b))) * smoothstep(0.6, 1.0, top);
-  c = mix(c, vec3(dot(c, vec3(0.299, 0.587, 0.114))), 0.16 * calm) * (1.0 - 0.1 * calm);
+  c = mix(c, vec3(dot(c, vec3(0.299, 0.587, 0.114))), 0.08 * calm);
   c += uLift * (1.0 - c);
   c = mix(c, c * uSunset, uSunsetAmt * (0.45 + 0.55 * vUv.y));
   float v = smoothstep(0.95, 0.3, length((vUv - 0.5) * vec2(1.0, 0.85)) * 1.15);

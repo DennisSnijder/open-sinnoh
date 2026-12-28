@@ -75,6 +75,7 @@ import { countBattle, elapseBerryMinutes, newBerryPatches, recordBattle, shaymin
 import { repelPrompt } from './repel-prompt.ts';
 import { followerTalk } from './follower-talk.ts';
 import { clearPartnerTrainer, partnerOfOldSave } from './partner.ts';
+import { flagSeen } from './battle-dex.ts';
 import { exitLocation, fieldMoveError, fieldMoveStart, flyDestination, isTaskMove, systemFlag, teleportDestination, usableFieldMoves } from './field-moves.ts';
 import { applyButtonMode, InputState } from './input.ts';
 import { fieldItemCheck, unregisterGoneItems, useFieldItem, useRegisteredItem, type FieldItemDeps } from './field-items.ts';
@@ -1046,9 +1047,7 @@ export function createGame(options: GameOptions): Game {
     }
     b.run.step(frame);
     lowHpBeep(b);
-    // Decomp Pokedex_Encounter: a foe is seen with its form and gender once it is out (not in the frontier's
-    // battles: BattleSystem_RecordSeenMon skips BATTLE_TYPE_FRONTIER).
-    if (!b.setup.frontier) for (const x of b.run.onScreen()) if (x.side === 'enemy') markSeen(state, x.species, { form: x.form, gender: x.gender });
+    flagSeen(state, b.setup, b.run.onScreen());
     // The battle's bag or party sheet: the game hosts it like any app until it returns (see `step`).
     const request = b.run.app();
     if (request && options.createApp) openApp(request, false);

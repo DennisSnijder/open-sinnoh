@@ -3,7 +3,7 @@
  * Underground's map (`ui2d/underground/radar_map`), the player's marker and the radar's blips (`radar_markers`, MARKER_ANIM_*
  * animations) at UndergroundMap_DrawPlayerMarkers' positions, and the ticker's two lines in its message window
  * (FieldMessage_AddWindow: tiles 2, 19). One DS screen drawn at half the field's scale (at least 1) in the top-left
- * corner, or the top-right one where the HUD's buttons and the d-pad stand at the left (`rightCorner` in layout.ts): the
+ * corner, or the top-right one where the HUD's buttons and the d-pad stand at the left (`cardCorner` in layout.ts): the
  * DS's second screen as a card (one composed screen, no split layout). Where that is under a CSS px per DS
  * px (a phone), the ticker's window under the map is drawn at one, so its lines can be read.
  */
@@ -13,7 +13,7 @@ import type { Id } from '@opensinnoh/core';
 import { capFlash } from '@opensinnoh/render/flash';
 import { drawText } from '@opensinnoh/text';
 import type { Corner } from './layout.ts';
-import { tint } from './map-popup.ts';
+import { tint } from './tint.ts';
 
 /** MAP_MIN_X/Y, MAP_WIDTH/HEIGHT and the main area's size (UNDERGROUND_MAIN_AREA_WIDTH/DEPTH + 1). */
 const MAP = { x: 7 * 8 + 4, y: 8 + 1, w: 17 * 8 + 2, h: 16 * 8, areaW: 448, areaD: 416 };
@@ -37,7 +37,6 @@ export function drawTrapCover(ctx: CanvasRenderingContext2D, view: AppView | nul
 
 export function createRadarDrawer(assets: AssetSource, registries: () => Registries) {
   const images = new Map<Id, ImageBitmap | null>();
-  const fonts = new WeakMap<LoadedFont, LoadedFont>();
   const sheet = (path: string): Ui2dSheet | undefined => registries().ui2d.get(`platinum:ui2d/${path}` as Id);
   const image = (s: Ui2dSheet | undefined): ImageBitmap | null => {
     if (!s) return null;
@@ -86,10 +85,10 @@ export function createRadarDrawer(assets: AssetSource, registries: () => Registr
     for (const p of [...t.spots, ...t.spheres]) put(p.x, p.z, 2, 1);
     ctx.restore();
   };
-  return (ctx: CanvasRenderingContext2D, view: UndergroundFieldView | null, font: LoadedFont, fieldScale: number, tick: number, screenOf?: (x: number, z: number) => { x: number; y: number } | null, corner: Corner | null = null) => {
+  return (ctx: CanvasRenderingContext2D, view: UndergroundFieldView | null, font: LoadedFont, fieldScale: number, tick: number, screenOf: (x: number, z: number) => { x: number; y: number } | null, corner: Corner) => {
     if (!view) return;
     const ratio = ctx.canvas.width / (ctx.canvas.clientWidth || ctx.canvas.width);
-    if (view.touchRadar && screenOf) drawTouchRadar(ctx, view.touchRadar, fieldScale, ratio, screenOf);
+    if (view.touchRadar) drawTouchRadar(ctx, view.touchRadar, fieldScale, ratio, screenOf);
     const map = sheet('underground/radar_map');
     const markers = sheet('underground/radar_markers');
     const bg = image(map);
@@ -99,11 +98,11 @@ export function createRadarDrawer(assets: AssetSource, registries: () => Registr
     let s = Math.max(1, Math.floor(fieldScale / 2));
     const text = Math.max(s, Math.round(ratio));
     // Where the card would reach X, the map over the ticker is smaller, as on an upright phone.
-    while (corner && s > 1 && TICKER.top * s + (c.h - TICKER.top) * text > corner.height * ratio) s--;
-    const left = (width: number) => (corner ? ctx.canvas.width - Math.round(corner.right * ratio) - width : MARGIN);
+    while (s > 1 && TICKER.top * s + (c.h - TICKER.top) * text > corner.height * ratio) s--;
+    const left = (width: number) => (corner.right === null ? MARGIN : ctx.canvas.width - Math.round(corner.right * ratio) - width);
     const ox = left(c.w * s);
     const tx = left(c.w * text);
-    const oy = corner ? Math.round(corner.top * ratio) : MARGIN;
+    const oy = Math.round(corner.top * ratio);
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     const ty = oy + TICKER.top * s;
@@ -120,8 +119,7 @@ export function createRadarDrawer(assets: AssetSource, registries: () => Registr
     };
     for (const b of view.blips) mark(b.x, b.z, b.anim);
     if (view.player) mark(view.player.x, view.player.z, UNDERGROUND_MARKER.player);
-    let white = fonts.get(font);
-    if (!white) fonts.set(font, (white = tint(font, { fg: '#f8f8f8', shadow: '#686868' })));
+    const white = tint(font, ['#f8f8f8', '#686868']);
     view.log.forEach((line, i) => drawText(ctx, white, line, tx + TICKER.x * text, ty + (TICKER.y + i * TICKER.line) * text, text));
     ctx.restore();
   };

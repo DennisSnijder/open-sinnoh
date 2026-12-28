@@ -56,6 +56,11 @@ export function accuracyScripts(parent: { hitStepAccuracy: (this: unknown, targe
   return {
     hitStepAccuracy(this: { battle: Battle }, targets: Pokemon[], source: Pokemon, move: ActiveMove): boolean[] {
       return targets.flatMap((target) => {
+        // Sturdy comes before the levels and the roll (decomp BtlCmd_TryOHKOMove).
+        if (move.ohko && target.hasAbility('sturdy') && !this.battle.suppressingAbility(target)) {
+          this.battle.add('-immune', target, '[from] ability: Sturdy');
+          return [false];
+        }
         const saved = { accuracy: move.accuracy, ignoreAccuracy: move.ignoreAccuracy, ignoreEvasion: move.ignoreEvasion };
         try {
           applyStages(this.battle, source, target, move);
