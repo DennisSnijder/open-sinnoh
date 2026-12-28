@@ -189,6 +189,7 @@ export class FakeField implements FieldHost {
   giratinaShadowEvent = this.log('giratinaShadowEvent');
   setStoryScene = this.log('setStoryScene');
   objectPosition = (): [number, number, number] => [0, 0, 0];
+  poseObject = this.log('poseObject');
   faceObject = this.log('faceObject');
   initContainmentUnits = this.log('initContainmentUnits');
   deactivateContainmentUnits = this.log('deactivateContainmentUnits');

@@ -57,6 +57,7 @@ import { villaHandlers } from './villa-ops.ts';
 import { journalHandlers } from './journal-ops.ts';
 import { tvHandlers } from './tv-ops.ts';
 import { hgssHandlers } from './hgss-ops.ts';
+import { legendHandlers } from './legend-scenes.ts';
 import { apricornHandlers } from './apricorn-ops.ts';
 import { npcHandlers } from './npc-ops.ts';
 import { townFieldHandlers } from './town-field-ops.ts';
@@ -1216,6 +1217,7 @@ export class Runner implements ScriptRunner {
       ...rankingsHandlers(this),
       ...accessoryShopHandlers(this),
       ...hgssHandlers(this),
+      ...legendHandlers(this),
       ...apricornHandlers(this),
       ...npcHandlers(this),
       ...townFieldHandlers(this),

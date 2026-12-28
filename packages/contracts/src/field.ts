@@ -347,6 +347,8 @@ export interface FieldHost {
   cianwoodGymDone(): boolean;
   setStoryScene(view: import('./story-scenes.ts').StorySceneView | null): void;
   objectPosition(localId: number): [number, number, number];
+  /** 0.129.0. An object's one-shot pose (`pose-<pose>`; null: it stands) and its height in the air, held by the script. */
+  poseObject(localId: number, pose: string | null, altitude: number): void;
   faceObject(localId: number, facing: Facing): void;
   initContainmentUnits(freed: boolean): void;
   deactivateContainmentUnits(): void;

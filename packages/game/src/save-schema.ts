@@ -317,6 +317,7 @@ const stateV13Fields: Record<string, Schema> = { ...stateV12Fields, schemaVersio
 export const GAME_STATE_V13_SCHEMA: Schema = obj(stateV13Fields, stateV7Check);
 
 const tile = obj({ x: int(0, 0xffff), z: int(0, 0xffff) });
+const gondola = obj({ x: int(0, 31), z: int(0, 95), turn: int(0, 3) });
 /** contracts `MapFeatures` (v14; decomp PersistedMapFeatures). */
 const mapFeaturesSchema: Schema = nullable(
   tagged('kind', {
@@ -333,7 +334,7 @@ const mapFeaturesSchema: Schema = nullable(
     // 0.73.0 (HeartGold's Azalea Gym); in the v26 schema, older saves hold none.
     'ecruteak-gym': obj({ kind: lit('ecruteak-gym'), candles: tuple(bool, bool, bool, bool) }),
     'cianwood-gym': obj({ kind: lit('cianwood-gym'), winch: bool }),
-    'blackthorn-gym': obj({ kind: lit('blackthorn-gym'), gondolas: arr(obj({ x: int(0, 31), z: int(0, 95), turn: int(0, 3) })) }),
+    'blackthorn-gym': obj({ kind: lit('blackthorn-gym'), gondolas: tuple(gondola, gondola, gondola) }),
     'azalea-gym': obj({ kind: lit('azalea-gym'), spinarak: tuple(int(0, 11), int(0, 11), int(0, 11), int(0, 11)), switches: int(0, 3) }),
     // 0.27.18 (decomp DistWorldPersistedData); same schema v15: older saves hold none.
     'distortion-world': obj({

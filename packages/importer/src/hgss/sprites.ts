@@ -25,6 +25,8 @@ import type { BillboardInfo, ObjectResource } from './formats.ts';
 const SEQUENCE_NAMES: Readonly<Record<number, string>> = { 0: 'generic-walk', 1: 'walk-and-run', 3: 'bike', 11: 'pokecenter-nurse', 13: 'heal-pokecenter', 24: 'apricorn-tree' };
 /** The Apricorn trees' sequence: numbered frames with a palette each, as Platinum's berry trees; rest, the wiggle and the bounce. */
 const TREE_SEQUENCE = 24;
+/** Ho-Oh's and Lugia's sequences: they stand in the air, on their first animation (sub_0205F328 0), which beats their wings. */
+const HOVERING: ReadonlySet<number> = new Set([27, 28]);
 export const hgssSequenceName = (seq: number): string => SEQUENCE_NAMES[seq] ?? `hg-seq-${seq}`;
 
 /** An animation table: `{u32 start, u32 end, u32 type}` rows, type 0 loops, 1 plays once, 2 ends the table. */
@@ -100,6 +102,7 @@ export function importHgssSprites(
       // Only the picked tree has the bounce's frames (the tree changes to it as its Apricorn comes out).
       const rows = tree && atlas.frameCount === 3 ? table.slice(0, 2) : table;
       const animations = isStaticSet(tex0) ? staticAnimations(atlas.frameCount) : frameTableAnimations(readFrameSequence(mm[member]!), hgssSequenceName(info.sequence), atlas, rows);
+      if (HOVERING.has(info.sequence)) for (const dir of ['up', 'down', 'left', 'right'] as const) animations[`stand-${dir}`] = animations[`walk-${dir}`] = animations[`pose-${hgssSequenceName(info.sequence)}-0`]!;
       const path = `sprites/${res.mmodel}.png`;
       if (!assets.has(path)) assets.set(path, encodePng(atlas.width, atlas.frameSize, atlas.rgba));
       set = { atlas: asId(`${ns}:${path}`), frameSize: atlas.frameSize, frameCount: atlas.frameCount, animations };
