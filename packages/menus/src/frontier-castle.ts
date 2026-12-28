@@ -248,7 +248,7 @@ export function castleScreen(ctx: MenuContext, request: CastleRequest): Screen {
         if (cp() < r.cp) return say(msg('NotEnoughCP'), back);
         const m = party[cursor]!;
         if (m.heldItem === null) return give();
-        return say(msg('AlreadyHoldingItem', name(m), itemName(m.heldItem)), () => ask(msg('WantToSwitchItems'), give, back));
+        return say(msg('AlreadyHoldingItem', name(m), t.itemWithArticle(ctx.registries, m.heldItem)), () => ask(msg('WantToSwitchItems'), give, back));
       },
       back,
     );

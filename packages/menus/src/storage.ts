@@ -23,7 +23,7 @@ import { isShiny, monGender, PARTY_SIZE, type Button, type Id, type Pokemon } fr
 import { BOX_SIZE, dexOf, type AppMenu, type BoxListView, type BoxMonView, type InputFrame, type StorageCompare, type StorageCompareSide, type StorageMode, type StorageView } from '@opensinnoh/contracts';
 import {
   availableWallpapers,
-  boxCanHold,
+  canHold,
   BOX_NAME_MAX,
   boxCount,
   deposit,
@@ -426,7 +426,7 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
   const cantTakeMail = (): Step => void (menuSe(ctx, 1523), dialog.say(mailText(ctx.registries).printMessage('BoxText_CantTakeMail')));
   /** Whether `item` can go to the Pokémon, saying so when not (Mail is not in the PC's Bag on the DS). */
   const refusesItem = (mon: Pokemon, item: Id, tell = say): boolean => {
-    if (boxCanHold(ctx.registries, mon, item) && !isMail(ctx.registries, item)) return false;
+    if (canHold(ctx.registries, mon, item) && !isMail(ctx.registries, item)) return false;
     tell('boxCantHoldItem', [itemName(item)]);
     return true;
   };

@@ -22,7 +22,7 @@
  */
 import { evolutionTarget, isShiny, maxPp, monGender, movesAtLevel, setMoveSlot, type Button, type Id, type Mail, type Pokemon, type Stats } from '@opensinnoh/core';
 import { canGiveItem, dexOf, itemCount, levelEvolutionTrigger, markCaught, newGameRecord, saveTvSegment, takeItem as takeBagItem, type AppMenu, type AppResult, type PartyView } from '@opensinnoh/contracts';
-import { bySource, canShayminSky, contestEligible, detachCapsule, setCapsule, frontierBanned, HALL, canUseItemOn, giveHeldItem, giveMailFromPc, giveWrittenMail, isMail, sendMailToPc, stationeryOf, ITEM_GRACIDEA, itemPicksMove, itemRecord, setShayminForm, SHAYMIN_SKY, takeHeldItem, teachTm, tmCompatibility, useItemOnMon, type ItemUsedMessage } from '@opensinnoh/services';
+import { bySource, canShayminSky, contestEligible, detachCapsule, setCapsule, frontierBanned, HALL, canHold, canUseItemOn, giveHeldItem, giveMailFromPc, giveWrittenMail, isMail, sendMailToPc, stationeryOf, ITEM_GRACIDEA, itemPicksMove, itemRecord, setShayminForm, SHAYMIN_SKY, takeHeldItem, teachTm, tmCompatibility, useItemOnMon, type ItemUsedMessage } from '@opensinnoh/services';
 import { menuDialog, menuSe, type MenuContext } from './context.ts';
 import type { Text } from './dialog.ts';
 import { monSheet } from './mon-sheet.ts';
@@ -433,13 +433,14 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
   };
   const give = (slot: number, item: Id, after: () => Step = () => undefined): Step => {
     const mon = party()[slot]!;
+    if (!canHold(ctx.registries, mon, item)) return dialog.say(t.printMessage('PartyMenu_Text_MonCannotHoldItem', name(slot), t.itemWithArticle(ctx.registries, item)), after);
     if (mon.mail) return sayMail('MustRemoveMail', after);
     const paper = isMail(ctx.registries, item) && stationeryOf(ctx.registries, item) !== null;
     if (isMail(ctx.registries, item) && !paper) ctx.log.stub('menus:mail', 'no mail stationery in the packs: nothing is written on it, it is held as a plain item');
     if (paper && !mon.heldItem) return write(slot, item, after);
     if (mon.heldItem) {
       const old = mon.heldItem;
-      return dialog.confirm(t.print('partyAlreadyHolding', name(slot), itemName(old)), (yes) => {
+      return dialog.confirm(t.print('partyAlreadyHolding', name(slot), t.itemWithArticle(ctx.registries, old)), (yes) => {
         if (!yes) return mode.kind === 'paper' ? after() : undefined;
         if (paper) return canGiveItem(ctx.state, ctx.registries, old, 1) ? write(slot, item, after) : say('partyBagFull', [], after);
         const r = giveHeldItem(ctx.state, ctx.registries, slot, item);

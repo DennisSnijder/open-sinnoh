@@ -650,6 +650,14 @@ export class MenuText {
     return plainText(this.markup(id), slots);
   }
 
+  /** An item's name as "an Oran Berry" (decomp StringTemplate_SetItemNameWithArticle): the plain name for one the bank does not have (a mod's). */
+  itemWithArticle(registries: Pick<Registries, 'items' | 'textBanks'>, item: Id): string {
+    const rec = registries.items.get(item);
+    if (!rec) throw new Error(`menus: unknown item ${item}`);
+    const text = item.startsWith(`${this.ns}:`) && rec.sourceIndex !== undefined ? registries.textBanks.get(this.id('TEXT_BANK_ITEM_NAMES_WITH_ARTICLES'))?.messages[rec.sourceIndex] : undefined;
+    return text ? this.text(text) : rec.name;
+  }
+
   /** A label; slots are plain strings. */
   t(key: MenuKey, ...slots: string[]): string {
     return this.message(MENU_TEXT[key], ...slots);
