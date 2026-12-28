@@ -5,8 +5,7 @@ import { startIsIdle } from './input-wiring.ts';
 type Where = Parameters<typeof startIsIdle>[0];
 
 describe('Start does nothing', () => {
-  const idle = { running: false, message: null as object | null };
-  const at = (o: { app?: string; battle?: { kind: string | null; battlers: number }; script?: Partial<typeof idle>; buttonMode?: number } = {}) =>
+  const at = (o: { app?: string; battle?: { kind: string | null; battlers: number }; script?: { running?: boolean; message?: object }; buttonMode?: number } = {}) =>
     startIsIdle({
       app: () => (o.app ? { app: o.app } : null),
       inBattle: () => !!o.battle,
