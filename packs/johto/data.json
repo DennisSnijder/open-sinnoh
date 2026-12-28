@@ -87,7 +87,7 @@
     {"id": "hgss:msg_0388_R35R0101_00016", "text": "No? Have a good trip, then!"},
     {"id": "johto:Text_HikerStrength", "text": "Whoa! Sorry! I came running out of\nthat cave without looking.{clear}Let me make it up to you with a\nmove called... Oh. You have Strength.{clear}Then you know what it’s for:\nMt. Mortar is full of boulders!"},
     {"id": "johto:Text_CallElmTower", "text": "The Pokétch is ringing.\nIt’s a call from Professor Elm!{clear}“{var 0}! Have you listened to the\nradio? The program has gone strange!”"},
-    {"id": "johto:Text_CallElmTowerRocket", "text": "“A voice keeps saying that Team\nRocket is back, and calling for\nsomeone named Giovanni!”{clear}“It comes from the Radio Tower in\nGoldenrod City. I’m worried...”{clear}“You’re the only one I could think\nof to ask. Please, be careful!”"},
+    {"id": "johto:Text_CallElmTowerRocket", "text": "“A voice keeps saying that Team\nRocket is back, and calling for{scroll}someone named Giovanni!”{clear}“It comes from the Radio Tower in\nGoldenrod City. I’m worried...”{clear}“You’re the only one I could think\nof to ask. Please, be careful!”"},
     {"id": "johto:Text_WaterfallHm", "text": "It’s HM07, Waterfall!\nYou have one of these already.{clear}You slide it back across the ice\nto the man who dropped it."},
     {"id": "johto:Text_WaterfallThanks", "text": "You sent my HM back to me!\nI couldn’t believe my eyes!{clear}Now I only need a new pair of shoes,\nand I’ll go climb a waterfall."},
     {"id": "johto:Text_BlackthornClosed", "text": "Hiker: Whoa, stop there!\nThe way out is snowed under.{clear}Blackthorn City is just outside, but\nnobody gets through today.{clear}The folks there are digging.\nGive them some time!"},

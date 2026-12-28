@@ -147,6 +147,8 @@ advance text 6000
 until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_4F" 1200
 +0 release left
 advance text 6000
+# Proton
+advance text 6000
 +0 press right
 until position 22 5 1200
 +0 release right
@@ -160,6 +162,8 @@ advance text 6000
 +0 press right
 until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_5F" 1200
 +0 release right
+advance text 6000
+# Ariana
 advance text 6000
 +0 press left
 until position 15 5 1200
@@ -210,6 +214,8 @@ advance text 6000
 +0 press down
 until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_OBSERVATION_DECK" 1200
 +0 release down
+advance text 6000
+# Archer
 advance text 6000
 +0 press left
 until position 5 13 1200

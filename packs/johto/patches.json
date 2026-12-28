@@ -371,9 +371,9 @@
       {
         "op": "add",
         "path": "/events/objects/-",
-        "value": { "localId": 160, "sprite": "hgss:SPRITE_MOUNT", "movementType": 17, "trainerType": 0, "label": "johto:IcePath_Hiker", "facing": "right", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 54, "z": 38, "y": 0 }
+        "value": { "localId": 160, "sprite": "hgss:SPRITE_MOUNT", "movementType": 14, "trainerType": 0, "label": "johto:IcePath_Hiker", "facing": "up", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 54, "z": 38, "y": 0 }
       },
-      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_Blackthorn", "x": 55, "z": 38, "width": 2, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } }
+      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_Blackthorn", "x": 54, "z": 38, "width": 3, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } }
     ]
   },
   {

@@ -265,6 +265,8 @@ advance text 6000
 until state player.zone "hgss:MAP_GOLDENROD_TUNNEL_B2F" 1200
 +0 release left
 advance text 6000
+# the rival
+advance text 6000
 +0 press down
 until position 27 5 1200
 +0 release down
