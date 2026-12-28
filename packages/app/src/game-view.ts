@@ -43,6 +43,7 @@ import { frontierFrame } from './frontier-scene.ts';
 import { mountUi, scriptBusy, type InGameUi } from './ui/index.ts';
 import type { PhotoScreen } from './photo/photo-screen.ts';
 import type { AppSettings } from './ui/settings.ts';
+import { MESSAGE } from './ui/evolution.ts';
 import { PixelFont } from './ui/pixel-font.ts';
 import { MapPopupLayer, mapPopupScale } from './map-popup.ts';
 import { CardStrings } from './battle/strings.ts';
@@ -130,8 +131,8 @@ function place(el: HTMLElement, r: Rect): void {
  */
 function placeTitle(el: HTMLElement, l: Layout): void {
   place(el, l.main);
-  const vars: [string, number][] = l.controls ? [['--sal', l.room.left], ['--sar', l.room.right], ['--sab', l.room.bottom], ['--room-top', l.safe.y], ['--room-right', l.room.right], ['--room-bottom', l.room.bottom], ['--room-left', l.room.left]] : [];
-  for (const name of ['--sal', '--sar', '--sab', '--room-top', '--room-right', '--room-bottom', '--room-left']) el.style.removeProperty(name);
+  const vars: [string, number][] = l.controls ? [['--notch-left', l.safe.x], ['--sal', l.room.left], ['--sar', l.room.right], ['--sab', l.room.bottom], ['--room-top', l.safe.y], ['--room-right', l.room.right], ['--room-bottom', l.room.bottom], ['--room-left', l.room.left]] : [];
+  for (const name of ['--notch-left', '--sal', '--sar', '--sab', '--room-top', '--room-right', '--room-bottom', '--room-left']) el.style.removeProperty(name);
   for (const [name, px] of vars) el.style.setProperty(name, `${px}px`);
   // The same word as the in-game layer's (ui/index.ts), for the Options page both show.
   el.dataset.controls = l.controls && l.mode === 'landscape' ? 'side' : l.controls ? 'strip' : 'none';
@@ -733,6 +734,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   let titleRoot: HTMLElement | null = null;
   /** The place Rowan shows in his intro: drawn on the field's canvas, which stands under the title meanwhile. */
   let preview: LookPreview | null = null;
+  const sizePreview = () => preview?.resize(layout.main.width, layout.main.height, fieldDpr, zoomScale, (MESSAGE.h * layout.ui.unit + layout.room.bottom) / zoomScale);
   let popupScale = 1;
   /** The pixel ratio of the last layout (see `render`). */
   let layoutDpr = 1;
@@ -756,7 +758,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     fieldDpr = renderPixelRatio(dpr, coarse.matches, renderScale);
     if (easesField() && eased) fieldDpr = easedPixelRatio(fieldDpr, zoomScale);
     session.renderer.resize(layout.main.width, layout.main.height, fieldDpr, zoomScale);
-    preview?.resize(layout.main.width, layout.main.height, fieldDpr, zoomScale);
+    sizePreview();
     overlay.width = Math.round(layout.main.width * dpr);
     overlay.height = Math.round(layout.main.height * dpr);
     // Script windows share the UI's DS unit (capped on big screens, like the mart and the battle window).
@@ -1295,6 +1297,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     async preview() {
       const p = await session.lookPreview();
       preview = p;
+      sizePreview();
       return {
         ...p,
         dispose() {
@@ -1311,7 +1314,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         applyVisuals();
       }
     },
-    onError: (e) => crash(e, 'title', { ...reimport, atTitle: true }),
+    log: session.game.log,
   });
 
   if (titleRecord) {

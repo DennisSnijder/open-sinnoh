@@ -49,12 +49,16 @@ const YES_NO = framedRect(2, 3, 6, 4);
 const INFO = (n: number) => framedRect(1, 3, 16, n * 2);
 const RIVAL_NAMES = framedRect(2, 3, 14, 10);
 
-/** A question's window of `n` entries on the message box (y 144): at its right, as the field's, but at its left over the party page, whose empty places are there. */
-const LOOK = (stage: IntroQuestion['stage'], n: number) => framedRect(stage === 'party' ? 1 : 22, 17 - n * 2, 9, n * 2);
+/** A question's window of `n` entries, on the message box (y 144) at its right, as the field's. */
+const LOOK = (n: number) => framedRect(22, 17 - n * 2, 9, n * 2);
+/** How long Rowan waits for the pictures of his questions (frames), then he asks without them. */
+const LOOK_WAIT = 180;
+/** A press this soon (frames) after a question's window opens was meant for the words before it: it takes nothing. */
+const LOOK_GUARD = 10;
 
 /** One of OpenSinnoh's questions in Rowan's words, all markup. Its answers show themselves as the cursor moves over them. */
 export interface IntroQuestion {
-  /** What is on screen: Rowan himself, a place of the game, or the party page. */
+  /** What is on screen: Rowan himself, a place of the game, or the party page over that place. */
   stage: 'rowan' | 'place' | 'party';
   ask: string;
   /** `line`: what the box says once the cursor has moved to it. */
@@ -71,9 +75,11 @@ export interface IntroLook {
   questions: IntroQuestion[];
   /** Rowan's last word on them. */
   closing: string;
-  /** What `stage` shows can be drawn now: until then Rowan stays on the screen. */
-  ready(stage: 'place' | 'party'): boolean;
-  /** `place` comes on or goes off the screen, which is black. */
+  /** The place and the page can be drawn now: until then Rowan stays on the screen. `never`: they could not be made. */
+  ready(): boolean | 'never';
+  /** They took too long, or could not be made: the questions are asked without them. */
+  without(): void;
+  /** The place comes on or goes off the screen, which is black. */
   place(on: boolean): void;
   /** The party page's view and style now. */
   party(): { view: PartyView; modern: boolean };
@@ -205,6 +211,11 @@ export function rowanIntroScreen(o: RowanIntroOptions, done: (result: { names: {
   const look = o.look?.questions.length ? o.look : null;
   let question = 0;
   let stage: IntroQuestion['stage'] = 'rowan';
+  let waited = 0;
+  let pictures = true;
+  const stageNow = (q: IntroQuestion | undefined) => (pictures ? (q?.stage ?? 'rowan') : 'rowan');
+  /** Frames a question's window has been open. */
+  let asked = 0;
   /**
    * Rowan's first message up to where he has said who he is (its second page's end), and the rest of it: the questions
    * stand between. Every language of the ROM has the same pages.
@@ -298,8 +309,9 @@ export function rowanIntroScreen(o: RowanIntroOptions, done: (result: { names: {
   /** A question's input: up and down show the entries, A takes the one shown. A tap shows one too, and takes the one already shown. */
   const answer = (q: IntroQuestion, f: InputFrame): boolean => {
     const c = choice!;
+    asked++;
     const tap = f.tap?.startsWith('menu:') ? Number(f.tap.slice(5)) : null;
-    if (f.pressed.includes('a') || tap === c.cursor) {
+    if ((f.pressed.includes('a') && asked > LOOK_GUARD) || tap === c.cursor) {
       q.pick(c.cursor);
       choice = null;
       se(SE_CONFIRM);
@@ -538,21 +550,25 @@ export function rowanIntroScreen(o: RowanIntroOptions, done: (result: { names: {
         break;
       case 'look-next': {
         const q = look!.questions[question];
-        const next = q?.stage ?? 'rowan';
+        const next = stageNow(q);
+        const ready = next === 'rowan' || stage !== 'rowan' || look!.ready();
         if (next === stage) state = q ? 'look-ask' : 'look-close';
-        else if (next === 'rowan' || look!.ready(next)) {
+        else if (ready === true) {
           startFade(true);
           state = 'look-black';
+        } else if (ready === 'never' || ++waited > LOOK_WAIT) {
+          pictures = false;
+          look!.without();
         }
         break;
       }
       case 'look-black': {
         if (!fadeDone()) break;
         const q = look!.questions[question];
-        const next = q?.stage ?? 'rowan';
+        const next = stageNow(q);
         if (next !== stage) {
           clearMessage();
-          if ((next === 'place') !== (stage === 'place')) look!.place(next === 'place');
+          if ((next === 'rowan') !== (stage === 'rowan')) look!.place(next !== 'rowan');
           stage = next;
           bg1.on = stage === 'rowan';
           q?.show(q.start);
@@ -567,8 +583,9 @@ export function rowanIntroScreen(o: RowanIntroOptions, done: (result: { names: {
       case 'look-ask': {
         const q = look!.questions[question]!;
         if (!say(q.ask, pace(q))) break;
-        openChoice(q.entries.map((e) => plainText(e.label)), LOOK(stage, q.entries.length), true);
+        openChoice(q.entries.map((e) => plainText(e.label)), LOOK(q.entries.length), true);
         choice!.cursor = q.start;
+        asked = 0;
         state = 'look-choice';
         break;
       }

@@ -268,9 +268,7 @@ export async function createSession(
     },
     lookPreview: async () => {
       const { createLookPreview } = await loadChunk(() => import('./look-preview.ts'));
-      const preview = await createLookPreview(game, assets, canvas, { createWorld, createScriptRunner, createApp, mountFieldRenderer });
-      if (size) preview.resize(...size);
-      return preview;
+      return createLookPreview(game, assets, canvas, { createWorld, createScriptRunner, createApp, mountFieldRenderer });
     },
     save: () => saveToJson(game.save()),
     async load(json, entry) {

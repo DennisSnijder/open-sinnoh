@@ -7,7 +7,7 @@
  * for shadows in one view. Its time goes from late afternoon to evening and back, as the styles differ most in the last
  * sun and by lamplight.
  */
-import { baseNs, DEFAULT_DEVICE_OPTIONS, LOCALID_PLAYER, type AppHost, type AssetSource, type CreateApp, type CreateScriptRunner, type CreateWorld, type FieldRenderer, type InputFrame, type MountFieldRenderer, type Movement, type ObjectEvent, type PartyView, type Zone } from '@opensinnoh/contracts';
+import { baseNs, DEFAULT_DEVICE_OPTIONS, LOCALID_PLAYER, type AppHost, type AssetSource, type CreateApp, type CreateScriptRunner, type CreateWorld, type InputFrame, type MountFieldRenderer, type Movement, type ObjectEvent, type PartyView, type Vec3, type Zone } from '@opensinnoh/contracts';
 import type { ClockTime, Id } from '@opensinnoh/core';
 import { applySetupLine, SoundSystem, type Game } from '@opensinnoh/game';
 import { reducedMotion } from '@opensinnoh/render/motion';
@@ -21,7 +21,8 @@ export interface LookPreview {
   /** Its time stands still by day or by night, or goes on from the afternoon (null). */
   hold(time: 'day' | 'night' | null): void;
   render(alpha: number): void;
-  resize: FieldRenderer['resize'];
+  /** `covered`: how much of the view's foot lies under Rowan's box, in DS px. */
+  resize(width: number, height: number, pixelRatio: number, scale: number, covered: number): void;
   loading(): boolean;
   dispose(): void;
 }
@@ -37,6 +38,9 @@ export interface PreviewParts {
 const NO_INPUT: InputFrame = { held: [], pressed: [], touch: null };
 /** The tile the camera looks at; nobody stands there. */
 const AT = { x: 113, z: 889 };
+/** How far the pond reaches below that tile on the screen, and how far up the houses' windows are, in DS px. */
+const POND_REACH = 84;
+const WINDOWS_REACH = 72;
 
 /** Movement types: look around, walk about, walk about west and east, back and forth. */
 const LOOK_AROUND = 2;
@@ -60,7 +64,7 @@ const TEAM: [species: string, level: number, hurt: number][] = [
 
 /** The day in the place (hours); the ticks it stays in the afternoon, where the styles differ most, and in the evening, and takes between them. */
 const AFTERNOON = 17.4;
-const EVENING = 19.75;
+const EVENING = 20.6;
 const STAY = { afternoon: 240, evening: 150 };
 const PASS = 150;
 
@@ -118,8 +122,12 @@ export async function createLookPreview(game: Game, assets: AssetSource, canvas:
   };
   tick();
 
+  const pitch = (Math.abs(registries.cameras.get(zone.camera)!.angle[0]) * Math.PI) / 180;
+  /** The camera stands this far south of its tile (world units), so that the pond is clear of Rowan's box. */
+  let south = 0;
   // The menus' fade is Rowan's own; the map's as it is entered is left out.
-  const renderer = await parts.mountFieldRenderer(canvas, { world: { view: () => world.view(), fadeState: () => null }, registries, state, assets, log, everyLook: true });
+  const view = () => ({ ...world.view(), cameraOffset: [0, 0, south] as Vec3 });
+  const renderer = await parts.mountFieldRenderer(canvas, { world: { view, fadeState: () => null }, registries, state, assets, log, everyLook: true });
   // Only looked at: nothing on the page is pressed.
   const host: AppHost = { options: () => DEFAULT_DEVICE_OPTIONS, setOption: none, save: none, fieldMoveCheck: () => null, useFieldMove: none, fieldItemCheck: () => null, useFieldItem: none, clock };
   const page = parts.createApp({ app: 'party', mode: 'select' }, { registries, state, log, host }).view() as PartyView;
@@ -134,7 +142,12 @@ export async function createLookPreview(game: Game, assets: AssetSource, canvas:
       world.step(NO_INPUT);
     },
     render: (alpha) => renderer.render(alpha),
-    resize: (...size) => renderer.resize(...size),
+    resize(width, height, pixelRatio, scale, covered) {
+      const half = height / scale / 2;
+      const up = Math.max(0, Math.min(POND_REACH - (half - covered), half - WINDOWS_REACH));
+      south = up / Math.sin(pitch);
+      renderer.resize(width, height, pixelRatio, scale);
+    },
     loading: () => renderer.loading(),
     dispose: () => renderer.dispose(),
   };

@@ -28,6 +28,10 @@ const PICTURE = 80;
 const BALL_BUTTON = { x: 112, y: 84, w: 32, h: 32 };
 /** Stand-in people (no `intro/people` sheet): where the DS pictures stand. */
 const STAND_IN = { x: 100, y: 24, w: 56, h: 112 };
+/** The menu question's window (packages/menus `LOOK`; the look's is as wide), in DS px; and its distance to the view's edge, in CSS px. */
+const MENU = { w: 88, h: 48 };
+const EDGE = 8;
+type Rect = NonNullable<RowanIntroView['menu']>['rect'];
 
 const rgb555 = (c: number) => `rgb(${[c & 31, (c >> 5) & 31, (c >> 10) & 31].map((v) => Math.round((v * 255) / 31)).join(' ')})`;
 
@@ -173,7 +177,11 @@ class IntroScene {
     const touch = v.app === 'rowan-intro' && v.screen === 'touch';
     if (show) this.root.dataset.stage = show.kind;
     else delete this.root.dataset.stage;
-    this.drawPage(ctx, show?.kind === 'party' ? show : null, size, k);
+    // The choice goes beside the message box where there is room, the two centred as one.
+    const beside = !!show && size.width / k >= W + MENU.w;
+    this.stage.style.marginRight = beside ? `${MENU.w * k}px` : '';
+    const menu = show && v.menu ? this.menuPlace(show.kind, v.menu.rect, beside, k) : null;
+    this.drawPage(ctx, show?.kind === 'party' ? show : null, size, beside, k);
     const [path, name] = touch ? ['intro/ball', 'screen'] : ['intro/backdrops', show ? null : v.backdrop];
     const standIn = name && !this.art.sheet(path) ? (name === 'adventure' ? '#9cc8f0' : '#e8e0a8') : null;
     const bands = standIn ?? (name ? this.gradient(path, name, k) : null);
@@ -205,31 +213,60 @@ class IntroScene {
     if (v.app === 'rowan-intro' && v.pokemon) this.drawPokemon(d, v.pokemon);
     if (v.app === 'oak-intro' && v.marill) this.drawMarill(v.marill);
     this.shade.style.opacity = String(-v.brightness / 16);
-    this.drawBoxes(d, v);
+    this.drawBoxes(d, v, menu);
   }
 
-  /** The party page over the message box, as the game's menus draw it (ui/index.ts), in the menu style shown. */
-  private drawPage(ctx: DrawContext, stage: Extract<NonNullable<RowanIntroView['stage']>, { kind: 'party' }> | null, room: { width: number; height: number }, k: number): void {
+  /**
+   * Where the choice stands beside a picture, on nothing worth seeing (DS px on the stage): at the message box's right
+   * (`beside`); with the party page on a phone held sideways, in the top left corner over the d-pad; else on the
+   * box, where the intro has it.
+   */
+  private menuPlace(kind: 'place' | 'party', rect: Rect, beside: boolean, k: number): Rect {
+    if (beside) return { ...rect, x: W, y: H - rect.h };
+    if (kind === 'place' || !this.sideways()) return rect;
+    const at = (px: number, stage: number) => (px - stage) / k;
+    return { ...rect, x: at(this.notch() + EDGE, this.stage.offsetLeft), y: at(EDGE, this.stage.offsetTop) };
+  }
+
+  /** The touch controls stand at the view's sides (game-view.ts `placeTitle`). */
+  private sideways(): boolean {
+    return this.root.closest<HTMLElement>('[data-controls]')?.dataset.controls === 'side';
+  }
+
+  private notch(): number {
+    return parseFloat(getComputedStyle(this.root).getPropertyValue('--notch-left')) || 0;
+  }
+
+  /**
+   * The party page as the game's menus draw it (ui/index.ts), in the menu style shown, in the room the message box and the
+   * choice leave: over the town, but on a phone held upright, where a page is the whole screen.
+   */
+  private drawPage(ctx: DrawContext, stage: Extract<NonNullable<RowanIntroView['stage']>, { kind: 'party' }> | null, room: { width: number; height: number }, beside: boolean, k: number): void {
     this.page.hidden = !stage;
     if (!stage) {
       this.page.replaceChildren();
       this.pageKey = '';
       return;
     }
-    const size = { width: room.width, height: room.height - MESSAGE.h * k };
+    // The room is measured inside the touch controls' columns; the corner's choice reaches past the left one.
+    const inset = !beside && this.sideways() ? this.notch() + MENU.w * k + 2 * EDGE : 0;
+    const box = (MESSAGE.h + (beside || inset ? 0 : MENU.h)) * k;
+    const size = { width: inset ? this.root.clientWidth - inset - (this.root.clientWidth - room.width) / 2 : room.width, height: room.height - box };
     const key = JSON.stringify([stage.modern, size, ctx.compact, ctx.scale]);
     if (key === this.pageKey) return;
     this.pageKey = key;
-    this.root.style.setProperty('--box', `${MESSAGE.h * k}px`);
+    this.root.style.setProperty('--box', `${box}px`);
+    if (inset) this.page.style.setProperty('--room-left', `${inset}px`);
+    else this.page.style.removeProperty('--room-left');
     const { unit } = uiScales(size.width, size.height, devicePixelRatio || 1, ctx.compact);
     const { kind, root } = drawApp({ ...ctx, unit, size, modern: stage.modern, tap: () => {} }, stage.party);
     root.classList.add('ui-screen');
     const frame = el('div', `ui-frame ui-${kind}`, root);
     frame.style.setProperty('--dot', `${ctx.scale}px`);
     frame.style.setProperty('--unit', `${unit}px`);
-    const scrim = el('div', 'ui-scrim opaque');
+    const scrim = el('div', `ui-scrim${ctx.compact ? ' opaque' : ''}`);
     const { backdrop } = root.dataset;
-    if (backdrop) void this.art.edgeColors(backdrop).then((colors) => scrim.isConnected && (scrim.style.background = runOn(colors, root.offsetTop, root.offsetHeight)));
+    if (backdrop && ctx.compact) void this.art.edgeColors(backdrop).then((colors) => scrim.isConnected && (scrim.style.background = runOn(colors, root.offsetTop, root.offsetHeight)));
     this.page.replaceChildren(scrim, frame);
   }
 
@@ -306,9 +343,10 @@ class IntroScene {
     g.fill();
   }
 
-  private drawBoxes(d: DrawContext, v: IntroView): void {
+  /** `at`: where the choice stands over a picture. */
+  private drawBoxes(d: DrawContext, v: IntroView, at: Rect | null): void {
     const ball = v.app === 'rowan-intro' && v.screen === 'touch' && v.ball !== null;
-    const key = JSON.stringify([v.message, v.menu, v.block, ball, v.gender, v.gender ? v.layers.map((l) => [l.cell, l.x]) : null, d.scale, d.frame]);
+    const key = JSON.stringify([v.message, v.menu, at, v.block, ball, v.gender, v.gender ? v.layers.map((l) => [l.cell, l.x]) : null, d.scale, d.frame]);
     if (key === this.boxesKey) return;
     this.boxesKey = key;
     const parts: HTMLElement[] = [];
@@ -356,7 +394,7 @@ class IntroScene {
     }
     if (v.menu) {
       const menu = framed(d, 'intro-menu', ...v.menu.entries.map((e, i) => stop(d, `menu:${i}`, [d.text(e)], 'choice', v.menu!.cursor === i)));
-      place(menu, v.menu.rect);
+      place(menu, at ?? v.menu.rect);
       parts.push(menu);
     }
     this.boxes.replaceChildren(...parts);
