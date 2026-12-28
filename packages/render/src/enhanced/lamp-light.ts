@@ -226,6 +226,11 @@ export class LampLight {
     this.camera.rotation.x = -Math.PI / 2;
   }
 
+  /** What it draws with, for the programs asked for ahead (programs.ts). */
+  get materials(): THREE.Material[] {
+    return [this.material, this.smoothing.material];
+  }
+
   get texture(): THREE.Texture | null {
     return this.light?.texture ?? null;
   }

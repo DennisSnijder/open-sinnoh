@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { LastMaterials } from '../last-materials.ts';
 import { PANE, type CaveLight, type GlowKind } from './light-sources.ts';
 
 /**
@@ -59,6 +58,12 @@ void main() {
 
 const vec = (v: readonly number[]) => `vec${v.length}(${v.map((x) => x.toFixed(3)).join(', ')})`;
 
+function crystal(base: THREE.ShaderMaterial): THREE.ShaderMaterial {
+  const material = base.clone();
+  material.defines = { ...material.defines, CRYSTAL: '' };
+  return material;
+}
+
 export class LampGlows {
   private readonly scene = new THREE.Scene();
   private readonly base = new THREE.ShaderMaterial({
@@ -89,9 +94,6 @@ export class LampGlows {
   /** One stand-in per light-source mesh (its geometry, its place), by the source mesh. */
   private proxies = new Map<THREE.Mesh, THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>>();
   private source: readonly THREE.Mesh[] = [];
-  private readonly drawn = new WeakSet<THREE.Material>();
-  /** By whether they are a crystal's: another program. */
-  private readonly retired = new LastMaterials<boolean>();
 
   draw(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera | THREE.OrthographicCamera, glows: readonly THREE.Mesh[], depth: THREE.Texture, width: number, height: number, persp: boolean, night: number): void {
     if (glows !== this.source) this.rebuild(glows);
@@ -100,7 +102,6 @@ export class LampGlows {
       const map = (mesh.material as THREE.MeshBasicMaterial).map;
       proxy.visible = !!map && mesh.visible && !!mesh.parent?.visible;
       if (!map) continue;
-      if (proxy.visible) this.drawn.add(proxy.material);
       map.updateMatrix();
       proxy.matrixWorld.copy(mesh.matrixWorld);
       const u = proxy.material.uniforms;
@@ -122,17 +123,15 @@ export class LampGlows {
     for (const [mesh, proxy] of this.proxies) {
       if (keep.has(mesh)) continue;
       this.scene.remove(proxy);
-      if (this.drawn.has(proxy.material)) this.retired.retire('CRYSTAL' in proxy.material.defines, [proxy.material]);
-      else proxy.material.dispose();
+      proxy.material.dispose();
       this.proxies.delete(mesh);
     }
     for (const mesh of glows) {
       // The daylight at a cave's ways out is bright as it is drawn.
       const cave = mesh.userData.said ? undefined : (mesh.userData.cave as CaveLight | undefined);
       if (this.proxies.has(mesh) || (cave && cave !== 'crystal')) continue;
-      const material = this.base.clone();
+      const material = cave ? crystal(this.base) : this.base.clone();
       material.uniforms.uWindow!.value = (mesh.userData.glow as GlowKind) === 'window';
-      if (cave) material.defines = { ...material.defines, CRYSTAL: '' };
       material.uniforms.uAdds!.value = cave ? ADDS.crystal : mesh.userData.said && !mesh.userData.lit ? ADDS.bright : ADDS.lit;
       const proxy = new THREE.Mesh(mesh.geometry, material);
       proxy.matrixAutoUpdate = false;
@@ -143,10 +142,15 @@ export class LampGlows {
     }
   }
 
+  /** What a lamp and, with `caves`, a crystal glow with, for the programs asked for ahead (programs.ts). */
+  static rehearsal(caves: boolean): THREE.ShaderMaterial[] {
+    const { base } = new LampGlows();
+    return caves ? [base, crystal(base)] : [base];
+  }
+
   dispose(): void {
     for (const proxy of this.proxies.values()) proxy.material.dispose();
     this.proxies.clear();
-    this.retired.clear();
     this.base.dispose();
   }
 }

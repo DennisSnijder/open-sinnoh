@@ -314,7 +314,7 @@ export class Actors {
    * translucent dark ellipse on the ground under the feet, offset like the DS draws its model (x −0.5, z +1;
    * decomp ov5_021F134C.c). With the model it stands in until that has loaded, behind the black of the map load.
    */
-  private readonly shadowGeometry = new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2).scale(SHADOW_SIZE[0] / 2, 1, SHADOW_SIZE[1] / 2);
+  private readonly shadowGeometry = new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2).scale(SHADOW_SIZE[0] / 2, 1, SHADOW_SIZE[1] / 2).deleteAttribute('normal');
   private readonly shadowMaterial = fieldOutputs(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: SHADOW_OPACITY, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), { polygonId: 0, fog: true });
   /** The DS shadow model, once loaded (packs without FIELD_EFFECT_SHADOW keep the ellipse). */
   shadowModel: THREE.Object3D | null = null;
@@ -325,8 +325,6 @@ export class Actors {
   private shadowLook: { alpha: number; x: number; z: number; tick: number } = { ...SHADOW_BY_PERIOD.day, tick: -1 };
   /** Goes up with every `clear`: a sprite whose load a clear overtakes is dropped. */
   private clears = 0;
-  /** Materials of removed sprites, kept until the next `clear`: three.js frees a shader with its last material, and the next map's sprites use the same ones. */
-  private readonly retired: THREE.Material[] = [];
 
   constructor(private readonly field: ActorField) {
     void this.loadExclamation().catch(field.failed('the exclamation sprite'));
@@ -387,16 +385,13 @@ export class Actors {
       this.field.scene.remove(a.object, a.shadow, a.reflection);
       a.texture.dispose();
       a.reflection.material.map?.dispose();
-      this.retired.push(a.object.material, a.reflection.material);
+      a.object.material.dispose();
+      a.reflection.material.dispose();
     } else {
       this.field.scene.remove(a.object);
       a.clips?.mixer.uncacheRoot(a.object);
       disposeGeometries(a.object);
     }
-  }
-
-  private disposeRetired(): void {
-    for (const m of this.retired.splice(0)) m.dispose();
   }
 
   private removeBubble(id: string, b: THREE.Sprite): void {
@@ -415,7 +410,6 @@ export class Actors {
     this.clears++;
     // A map load sets the shadow look at once (the effect's init).
     this.shadowLook.tick = -1;
-    this.disposeRetired();
     for (const a of this.byKey.values()) this.removeActor(a);
     this.byKey.clear();
     this.ghosts.clear();
@@ -798,7 +792,6 @@ export class Actors {
 
   dispose(): void {
     this.clear();
-    this.disposeRetired();
     this.exclamation?.texture.dispose();
     this.doubleExclamation?.texture.dispose();
     if (this.shadowModel) disposeTree(this.shadowModel);

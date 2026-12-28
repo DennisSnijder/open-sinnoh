@@ -914,8 +914,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   limit is three flashes a second). It follows reduced motion until chosen.
 - **A shader patch must find its text.** three's shaders are changed by replacing lines of theirs, and `replace` leaves the
   shader as it was when an update renames one. `patch()` throws instead, and one test runs every patch we have.
-- **An effect that comes and goes keeps one material** (footprints, cast shadows): three drops a program with its last
-  material, and the next footprint would compile it again in the middle of a step.
+- **Play links no shader program** (render `programs.ts`): a link holds up its frame. All the field can draw is asked for as it
+  mounts (`fieldPrograms`: 19 programs), linked while the title shows and the map loads, drawn once out of sight and kept with
+  the canvas's renderer, as three drops a program with its last material. A visual style's are asked for when it is chosen, and
+  the look before stays until they are there. Few are enough because the map, props and effects have one shader whose uniforms
+  say what they are (`fieldOutputs`); only a side, a texture or none, and blending are programs. A material that starts to show
+  in the middle of play belongs in one of the two lists: `shader-programs.spec.ts` shows a field everything and counts links.
 - **Textures drawn once are drawn again after a lost context** (the lamplight on the ground). What is drawn each frame needs
   nothing.
 - **Reduce motion** (Options › Device: SYSTEM, ON) asks for what the system's setting does where the system has none or

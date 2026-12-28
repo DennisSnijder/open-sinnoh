@@ -5,7 +5,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import type { Camera as CameraRecord, Weather, Zone } from '@opensinnoh/contracts';
 import { underSky, type Place } from './place.ts';
-import { FOV_SCALE, type EnhancedConfig } from './config.ts';
+import { FOV_SCALE, needsPost, type EnhancedConfig } from './config.ts';
 import { DOF_SHADER, GRADE_SHADER, SUN_SHADER } from './shaders.ts';
 import { Particles, particleKinds } from './particles.ts';
 import { LampGlows } from './lamps.ts';
@@ -14,6 +14,8 @@ import { LampLight } from './lamp-light.ts';
 import { SceneLightPass } from './scene-light.ts';
 import { photoMode } from '../photo.ts';
 import { reduceFlashing } from '../flash.ts';
+import { Composite } from '../composite.ts';
+import { drawnWith, type Rehearsal } from '../programs.ts';
 import { bloomAt, goldenAt, gradeAt, nightAt, skyAt, sunSide, woodsAt } from './time.ts';
 
 /**
@@ -79,12 +81,12 @@ const TORCH_HEIGHT = 30;
 export class EnhancedPipeline {
   private config: EnhancedConfig;
   private readonly composer: EffectComposer;
-  private readonly light = new SceneLightPass();
-  private readonly bloom: UnrealBloomPass;
-  private readonly sun: ShaderPass;
-  private readonly dofH: ShaderPass;
+  readonly light = new SceneLightPass();
+  readonly bloom: UnrealBloomPass;
+  readonly sun: ShaderPass;
+  readonly dofH: ShaderPass;
   private readonly dofV: ShaderPass;
-  private readonly grade: ShaderPass;
+  readonly grade: ShaderPass;
   private readonly particles = new Particles();
   private readonly lamps = new LampGlows();
   /** The lamps' light on the ground, from the first night on; its grain is the config's. */
@@ -98,8 +100,6 @@ export class EnhancedPipeline {
   private readonly size = new THREE.Vector2(1, 1);
   private dsPixel = 1;
   private follow: { aim: THREE.Vector3; ahead: THREE.Vector3; last: number } | null = null;
-  /** `linked`: the configs whose programs are asked for: true once they are there, a fence behind them where the browser cannot say. */
-  private readonly programs = new Map<string, boolean | WebGLSync>();
 
   constructor(
     private readonly renderer: THREE.WebGLRenderer,
@@ -148,32 +148,6 @@ export class EnhancedPipeline {
     this.sun.enabled = config.sun;
     // The grade pass always runs last: it writes the screen (neutral when grading is off).
     this.grade.enabled = true;
-  }
-
-  /**
-   * Whether the browser has the config's largest programs ready. The first draw with one waits for it, over a second with
-   * software graphics; asked for here first (`everyLook`), nothing waits. Only some browsers say when a program is linked
-   * (`compileAsync`), but all of them when they have come as far as a fence.
-   */
-  linked(): boolean {
-    const key = JSON.stringify(this.config);
-    if (!this.programs.has(key)) {
-      this.programs.set(key, false);
-      const scene = new THREE.Scene();
-      for (const m of [...this.light.materials, ...[this.sun, this.dofH, this.grade].map((p) => p.material)]) scene.add(new THREE.Mesh(new THREE.BufferGeometry(), m));
-      void this.renderer.compileAsync(scene, new THREE.Camera()).then(() => {
-        const gl = this.renderer.getContext() as WebGL2RenderingContext;
-        this.programs.set(key, gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? true);
-        gl.flush();
-      });
-    }
-    const at = this.programs.get(key)!;
-    if (typeof at === 'boolean') return at;
-    const gl = this.renderer.getContext() as WebGL2RenderingContext;
-    if (gl.getSyncParameter(at, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
-    gl.deleteSync(at);
-    this.programs.set(key, true);
-    return true;
   }
 
   /** The drawing buffer's size in device pixels, `dsPixel` of them to a DS pixel. */
@@ -412,6 +386,28 @@ export class EnhancedPipeline {
     this.particles.dispose();
     this.lamps.dispose();
   }
+}
+
+/**
+ * Everything a style can draw, once each (programs.ts): asked for before the style is shown, its first frame waits for
+ * nothing, and neither does its first night, lamp, cave or low sun.
+ */
+export function enhancedPrograms(renderer: THREE.WebGLRenderer, config: EnhancedConfig): Rehearsal[] {
+  const p = new EnhancedPipeline(renderer, config);
+  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+  const { bloom, light } = p;
+  const passes: THREE.Material[] = [
+    ...(needsPost(config) ? [...light.materials, p.grade.material] : []),
+    ...(bloom.enabled ? [bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial, bloom.blendMaterial] : []),
+    ...(config.sun ? [p.sun.material] : []),
+    ...(config.dof ? [p.dofH.material] : []),
+    ...(config.lamps ? LampGlows.rehearsal(config.caves) : []),
+    ...(config.pools > 0 || config.caves ? new LampLight(1).materials : []),
+  ];
+  return [
+    { target, objects: [...passes.map(drawnWith), ...(config.particles ? [Particles.rehearsal(config.caves)] : [])] },
+    ...(config.casts ? [{ target: new Composite().target, objects: [CastShadows.rehearsal()] }] : []),
+  ];
 }
 
 /** What brings a character under the area light `light` near its own colours, as it stands in the player's light. */
