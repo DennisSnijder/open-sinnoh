@@ -55,6 +55,7 @@ export default [
     s.setVarFromValue(hv('VAR_UNK_4116'), FLY_GIVEN);
     s.applyMovement(CHUCKS_WIFE, movement('hgss:scr_seq_T24/mv_d8'));
     s.waitMovement();
+    s.if(eq(hv('VAR_MIDGAME_BADGES'), 4), (s) => s.goTo(label('johto:Call_ElmRadioTower')));
     s.releaseAll();
     s.end();
   }),

@@ -25,7 +25,8 @@
         "path": "/events/objects/-",
         "value": { "localId": 160, "sprite": "platinum:OBJ_EVENT_GFX_SAILOR", "movementType": 16, "trainerType": 0, "label": "johto:NewBark_Sailor", "facing": "left", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 700, "z": 400, "y": 0 }
       },
-      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "johto:VAR_JOHTO", "value": 2, "label": "johto:Call_ErrandReady" } }
+      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "johto:VAR_JOHTO", "value": 2, "label": "johto:Call_ErrandReady" } },
+      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "hgss:VAR_MIDGAME_BADGES", "value": 4, "label": "johto:Call_ElmRadioTower" } }
     ]
   },
   {
@@ -302,7 +303,7 @@
       { "op": "test", "path": "/mapScripts/onFrame/1/label", "value": "hgss:scr_seq_T26_003" },
       { "op": "remove", "path": "/mapScripts/onFrame/1" },
       { "op": "test", "path": "/mapScripts/onFrame/0/label", "value": "hgss:scr_seq_T26_002" },
-      { "op": "remove", "path": "/mapScripts/onFrame/0" }
+      { "op": "replace", "path": "/mapScripts/onFrame/0/label", "value": "johto:Call_ElmRadioTower" }
     ]
   },
   {
@@ -335,6 +336,7 @@
     "operations": [
       { "op": "test", "path": "/mapScripts/onFrame/0/label", "value": "hgss:scr_seq_T24_006" },
       { "op": "replace", "path": "/mapScripts/onFrame/0/label", "value": "johto:Cianwood_FlyGift" },
+      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "hgss:VAR_MIDGAME_BADGES", "value": 4, "label": "johto:Call_ElmRadioTower" } },
       { "op": "test", "path": "/events/bgs/5/label", "value": "hgss:scr_seq_T24_007" },
       { "op": "replace", "path": "/events/bgs/5/label", "value": "johto:Cianwood_Camera" }
     ]
@@ -352,7 +354,36 @@
     "id": "hgss:MAP_MAHOGANY",
     "operations": [
       { "op": "test", "path": "/mapScripts/onFrame/0/label", "value": "hgss:scr_seq_T28_005" },
-      { "op": "remove", "path": "/mapScripts/onFrame/0" }
+      { "op": "replace", "path": "/mapScripts/onFrame/0/label", "value": "johto:Call_ElmRadioTower" }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_ICE_PATH_1F",
+    "operations": [
+      { "op": "test", "path": "/events/objects/0/label", "value": "hgss:scr_seq_0141_149" },
+      { "op": "replace", "path": "/events/objects/0/label", "value": "johto:IcePath_Waterfall" },
+      { "op": "test", "path": "/events/objects/1/label", "value": "hgss:scr_seq_D39R0101_000" },
+      { "op": "replace", "path": "/events/objects/1/label", "value": "johto:IcePath_WaterfallOwner" },
+      { "op": "test", "path": "/events/objects/5/label", "value": "hgss:scr_seq_D39R0101_003" },
+      { "op": "replace", "path": "/events/objects/5/label", "value": "johto:Cameron" },
+      { "op": "test", "path": "/events/warps/1/toZone", "value": "hgss:MAP_BLACKTHORN" },
+      {
+        "op": "add",
+        "path": "/events/objects/-",
+        "value": { "localId": 160, "sprite": "hgss:SPRITE_MOUNT", "movementType": 17, "trainerType": 0, "label": "johto:IcePath_Hiker", "facing": "right", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 54, "z": 38, "y": 0 }
+      },
+      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_Blackthorn", "x": 55, "z": 38, "width": 2, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_BELL_TOWER_1F",
+    "operations": [
+      { "op": "test", "path": "/events/coords/0/label", "value": "hgss:scr_seq_D17R0101_001" },
+      { "op": "replace", "path": "/events/coords/0/label", "value": "johto:Edge_BellTowerNorth" },
+      { "op": "test", "path": "/events/coords/1/label", "value": "hgss:scr_seq_D17R0101_001" },
+      { "op": "replace", "path": "/events/coords/1/label", "value": "johto:Edge_BellTowerWest" }
     ]
   },
   {
