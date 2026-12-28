@@ -494,8 +494,10 @@ export class BattleScene {
     // Trainers: a lone one at its side's solo spot; two enemy trainers and every trainer of a 2vs2 at their battlers'
     // spots (decomp BattleDisplay_InitTaskSetTrainerEncounter), the back slot drawn first.
     const spots = trainerSpots(view.topology);
-    if (view.enemyTrainer2 && !waiting) this.shifted(spots.enemy2.x, spots.enemy2.y, () => this.drawEnemyTrainer(view.enemyTrainer2!, spots.enemy2, view.tick));
-    if (view.enemyTrainer && !waiting) this.shifted(spots.enemy.x, spots.enemy.y, () => this.drawEnemyTrainer(view.enemyTrainer!, spots.enemy, view.tick));
+    // With its Pokémon out (a leader's words at its last one) a trainer keeps its place beside it, not behind it.
+    const alone = !view.battlers.some((b) => b.side === 'enemy' && b.visible);
+    if (view.enemyTrainer2 && !waiting) this.shifted(spots.enemy2.x, spots.enemy2.y, () => this.drawEnemyTrainer(view.enemyTrainer2!, spots.enemy2, view.tick, alone));
+    if (view.enemyTrainer && !waiting) this.shifted(spots.enemy.x, spots.enemy.y, () => this.drawEnemyTrainer(view.enemyTrainer!, spots.enemy, view.tick, alone));
     // The terrain's flash, under the Pokémon.
     if (view.opening) this.layer('source-over', css555(view.opening.color), view.opening.white ? capFlash(view.opening.amount / 16) : view.opening.amount / 16);
     const battlers = waiting ? [] : view.battlers;
@@ -863,13 +865,13 @@ export class BattleScene {
   }
 
   /** An opposing trainer's front sprite on its spot, slid by `dx`, in its animation's frame. */
-  private drawEnemyTrainer(t: NonNullable<BattleView['enemyTrainer']>, at: { x: number; y: number }, tick: number): void {
+  private drawEnemyTrainer(t: NonNullable<BattleView['enemyTrainer']>, at: { x: number; y: number }, tick: number, alone: boolean): void {
     const s = this.litSheet(this.deps.registries().trainerSprites.get(t.class)?.front, litPicture);
     if (!s) return;
     const f = trainerFrame(s.sheet.animations, t.introAt, tick, this.calm.matches);
     const x = at.x + t.dx;
     // One that comes back to speak has no intro (`introAt`).
-    const inward = t.introAt === undefined ? (this.stage?.speaker(x) ?? 0) : 0;
+    const inward = alone && t.introAt === undefined ? (this.stage?.speaker(x) ?? 0) : 0;
     this.cell(s, f.cell, x - inward + (f.dx ?? 0), at.y + (f.dy ?? 0));
   }
 

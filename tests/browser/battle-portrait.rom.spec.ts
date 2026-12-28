@@ -273,30 +273,36 @@ test('a trainer who comes back to speak stands whole in the view', async () => {
       const own = battle.view.bind(battle);
       const canvas = document.getElementById('battle-canvas') as HTMLCanvasElement;
       const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      const read = async (speaker: BattleView['enemyTrainer']) => {
+      const read = async (speaker: BattleView['enemyTrainer'], foe = false) => {
         battle.view = () => {
           const v = own();
-          return { ...v, battlers: v.battlers.filter((b) => b.side !== 'enemy'), enemyTrainer: speaker };
+          return { ...v, battlers: v.battlers.filter((b) => foe || b.side !== 'enemy'), enemyTrainer: speaker };
         };
         await frame();
         while (window.openSinnohApp!.sceneLoading()) await frame();
         await frame();
         return canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
       };
-      const shown = await read({ class: 'platinum:TRAINER_CLASS_LEADER_ROARK' as Id, dx: 32 });
-      const plain = await read(null);
+      const drawn = async (foe: boolean) => {
+        const shown = await read({ class: 'platinum:TRAINER_CLASS_LEADER_ROARK' as Id, dx: 32 }, foe);
+        const plain = await read(null, foe);
+        let [left, right] = [Infinity, -1];
+        for (let p = 0; p < shown.length; p += 4)
+          if (shown[p] !== plain[p] || shown[p + 1] !== plain[p + 1] || shown[p + 2] !== plain[p + 2]) {
+            left = Math.min(left, (p / 4) % canvas.width);
+            right = Math.max(right, (p / 4) % canvas.width);
+          }
+        return { left, right };
+      };
+      const [alone, beside] = [await drawn(false), await drawn(true)];
       battle.view = own;
-      let [left, right] = [Infinity, -1];
-      for (let p = 0; p < shown.length; p += 4)
-        if (shown[p] !== plain[p] || shown[p + 1] !== plain[p + 1] || shown[p + 2] !== plain[p + 2]) {
-          left = Math.min(left, (p / 4) % canvas.width);
-          right = Math.max(right, (p / 4) % canvas.width);
-        }
-      return { left, right, width: canvas.width, k: window.openSinnohApp!.battleScene().scale };
+      return { ...alone, beside, width: canvas.width, k: window.openSinnohApp!.battleScene().scale };
     });
     expect(edges.right - edges.left, `${view.width}×${view.height}: ${JSON.stringify(edges)}`).toBeGreaterThan(24 * edges.k);
     // The picture's own margin is left between it and the edge.
     expect(edges.right, `${view.width}×${view.height}: ${JSON.stringify(edges)}`).toBeLessThan(edges.width - edges.k);
+    // With its Pokémon out it stays beside it, where the DS has it.
+    if (view === VIEWS[0]) expect(edges.beside.left, JSON.stringify(edges)).toBeGreaterThan(edges.left + 16 * edges.k);
   }
   await page.setViewportSize(VIEWS[0]!);
   expect(errors).toEqual([]);

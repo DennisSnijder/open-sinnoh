@@ -1115,6 +1115,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (a larger DS frame centred under a sky, no battler moved) left the foe small and the height unused.
 - **A trainer who comes back to speak stands further in in portrait** (`Stage.speaker`): the DS has it 32 px right of its
   Pokémon's place, past the narrower view's edge. Its slide ends where its picture meets the edge, and it still leaves whole.
+  A leader who speaks with its last Pokémon out keeps the DS's place, cut by the edge: further in it would be behind the Pokémon.
 - **A copy beside its battler that portrait would cut stands on the other side.** Role Play's copy is 32 px behind the
   player's Pokémon, where a portrait phone's view ends. The animation marks it (`AnimSpriteView.beside`) and the scene
   mirrors it only when its picture would cross the edge; the stage keeps its scale.
