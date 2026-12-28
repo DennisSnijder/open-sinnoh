@@ -821,12 +821,59 @@ change):
 - **Left:** the photos of Pryce and Cameron, phone numbers, the Fishing Guru's record on TV, the spin of the Geodude trap's rocks,
   Mt. Mortar behind its waterfall, Lugia.
 
+### J9. The Radio Tower and the Ice Path (large, ~13 days)
+
+**Scope:**
+- **Elm's call** after the seventh Badge, and **Team Rocket's takeover**: Goldenrod with its Rockets, the uniform from the photo studio, the
+  rival who gives the player away, and the Radio Tower floor by floor to Petrel in the director's chair;
+- **Goldenrod's underground** with the Basement Key: the five shutters and their switches, the rival, the warehouse with the real director
+  and his Card Key, the Department Store's basement;
+- **the tower's second half:** the shutter on 3F, Proton, Ariana, Archer on the Observation Deck, the end of Team Rocket and the Rainbow Wing;
+- **Route 44** with its seven trainers, and the **Ice Path**: its ice, the four boulders and their holes, the HM on the ice and the Kimono Girl
+  whose sandals are frozen fast, as far as the way out to Blackthorn City;
+- the scenes J8 held back, and Goldenrod's people and shops before, during and after.
+
+**Decisions:**
+1. **Levels** (decision 5): seven badges, so trainers stand at 59 and wild Pokémon at 54, up to the Rising Badge. The rival uses his
+   strongest parties, as before. Archer, the last of Team Rocket, stands 5 above, as a leader does; the other executives at the band.
+2. **The disguise** is HeartGold's own flag. While it is set, the player is drawn in HeartGold's uniform, whoever they are, and the Bicycle,
+   the rods, the Escape Rope and the field moves that leave a place are refused. Outside Johto the flag has no effect.
+3. **Elm's call** rings on the Pokétch in Mahogany, Olivine or Cianwood, wherever the fourth of the middle Badges sends the player first. A J8 save
+   gets it on its next visit: the var that starts it has been waiting.
+4. **Waterfall:** no second HM07 for a trainer who has it from Sinnoh. The one on the ice goes back to its owner.
+5. **Shut:** Blackthorn City (a person at the Ice Path's way out) and Bell Tower's stairs (its sage), which the Rainbow Wing opens in HeartGold: Ho-Oh is J10's.
+6. **No import bump** if the uniform, the shutters and the scenes' records are all in `hgss-14`, as a first look says.
+
+**Risks:** the shutters are characters that are models and walls by turns; a player who leaves in the middle must find the story where it was; a
+lost battle against the rival's Grunt puts the story one step back.
+
+**Done when:**
+- the J9 replays go from the Glacier Badge to the Ice Path's way out, twice on seeds 1 to 3 with save round trips;
+- losing to each boss, leaving in the middle, Goldenrod's shops and the levels have a test each;
+- the search on foot, by Surf and over the whirlpools covers J1 to J9 and finds no way past the edges and no place without a way back;
+- a J8 save goes on, the talk sweep passes before, during and after, and the browser spec shows the new places.
+
+### J10. Blackthorn, the Dragon's Den and Ho-Oh (outline; large, ~14 days)
+
+- **Blackthorn City** and its Gym (Clair, over lava on moving floors), the Move Deleter, the Move Tutor's house.
+- **The Dragon's Den:** its shrine and questions, the Rising Badge and what it opens (Waterfall: the rest of Mt. Mortar), the Dratini.
+- **Routes 45 and 46 and Dark Cave's other side**, which close Johto's ring to New Bark.
+- **The Kimono Girls** in the Dance Theater, the Clear Bell, Bell Tower's ten floors and **Ho-Oh** on its roof: about twelve scene commands (the
+  bell, the leaves, the bird's flight) that nothing else uses. Lugia needs a Silver Wing, which HeartGold gives out in Kanto: a giver in
+  Johto, or it waits.
+- Elm's Master Ball.
+
+### J11. Johto's League, the finale (outline; medium to large, ~10 days)
+
+- **Routes 27 and 26** from New Bark's shore, Tohjo Falls, **Victory Road** with the rival's last battle.
+- **The Indigo Plateau:** the Elite Four and Lance on their `_2` parties at the bands' top.
+- **An ending of its own:** a Hall of Fame entry beside Sinnoh's, and the way home. The save and the record must take a second League
+  without touching the first one.
+
 ### Later (each about 1–2 weeks, outline only)
 
 - **Goldenrod's rest:** the National Park with its Bug-Catching Contest, the Game Corner's Voltorb Flip, the Pokégear's radio.
 - **Olivine's rest:** the S.S. Aqua's port as a second dock to Canalave, Lugia, the Safari Zone.
-- **The Radio Tower's takeover** (J9), the Rainbow Wing, the Kimono Girls and Route 44 with the Ice Path.
-- **Blackthorn, then Johto's League** on the Elite Four's and Lance's `_2` parties, as the expansion's finale.
 - **Kanto is not planned:** its 199 zones and 29 MB of models would make another expansion.
 
 ## 5. Open questions (recommendation first)
