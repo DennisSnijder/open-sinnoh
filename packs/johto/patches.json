@@ -439,5 +439,14 @@
       { "op": "test", "path": "/events/objects/0/label", "value": "hgss:scr_seq_D23R0105_002" },
       { "op": "replace", "path": "/events/objects/0/label", "value": "johto:RadioTower_Director" }
     ]
+  },
+  {
+    "registry": "chunks",
+    "id": "hgss:chunk/445",
+    "operations": [
+      { "op": "test", "path": "/props/0", "value": { "prop": "hgss:prop/outdoor/187", "position": [8, 64, -304], "rotation": [0, 0, 0], "scale": [1, 1, 1] } },
+      { "op": "add", "path": "/props/-", "value": { "prop": "hgss:prop/outdoor/187", "position": [-1080, 64, -304], "rotation": [0, 0, 0], "scale": [1, 1, 1] } },
+      { "op": "add", "path": "/props/-", "value": { "prop": "hgss:prop/outdoor/187", "position": [1096, 64, -304], "rotation": [0, 0, 0], "scale": [1, 1, 1] } }
+    ]
   }
 ]
