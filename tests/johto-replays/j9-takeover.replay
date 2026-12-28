@@ -1,0 +1,533 @@
+from j9-underground.replay
++0 evolve cancel
++0 wild flee
+# Johto J9: the Card Key's shutter on the Radio Tower's third floor, Proton, Ariana and Archer, the end of Team Rocket, and the thanks of the tower's people.
+advance text 6000
++0 press down
+until position 8 18 1200
++0 release down
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_GOLDENROD" 1200
++0 release down
+advance text 6000
++0 press down
+until position 352 370 1200
++0 release down
+advance text 6000
++0 press right
+until position 356 370 1200
++0 release right
+advance text 6000
++0 press up
+until position 356 351 1200
++0 release up
+advance text 6000
++0 press left
+until position 345 351 1200
++0 release left
+advance text 6000
++0 press up
+until position 345 350 1200
++0 release up
+advance text 6000
++0 press left
+until position 342 350 1200
++0 release left
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_1F" 1200
++0 release up
+advance text 6000
++0 press up
+until position 2 6 1200
++0 release up
+advance text 6000
++0 press right
+until position 13 6 1200
++0 release right
+advance text 6000
++0 press up
+until position 13 5 1200
++0 release up
+advance text 6000
++0 press right
+until position 22 5 1200
++0 release right
+advance text 6000
++0 press right
+until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_2F" 1200
++0 release right
+advance text 6000
++0 press down
+until position 23 6 1200
++0 release down
+advance text 6000
++0 press left
+until position 12 6 1200
++0 release left
+advance text 6000
++0 press up
+until position 12 5 1200
++0 release up
+advance text 6000
++0 press left
+until position 4 5 1200
++0 release left
+advance text 6000
++0 press left
+until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_3F" 1200
++0 release left
+advance text 6000
+# the shutter's slot
+advance text 6000
++0 press down
+until position 3 7 1200
++0 release down
+advance text 6000
++0 press right
+until position 5 7 1200
++0 release right
+advance text 6000
++0 press down
+until position 5 13 1200
++0 release down
+advance text 6000
++0 press right
+until message 6000
++0 release right
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press right
+until message 6000
++0 release right
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press right
+until position 18 13 1200
++0 release right
+advance text 6000
++0 press up
+until position 18 12 1200
++0 release up
+advance text 6000
++0 press right
+until position 22 12 1200
++0 release right
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
++0 assert state flags.hgss:FLAG_UNK_1BF true
+advance text 6000
++0 press right
+until position 23 12 1200
++0 release right
+advance text 6000
++0 press up
+until position 23 5 1200
++0 release up
+advance text 6000
++0 press left
+until message 6000
++0 release left
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press left
+until position 20 5 1200
++0 release left
+advance text 6000
++0 press left
+until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_4F" 1200
++0 release left
+advance text 6000
++0 press right
+until position 22 5 1200
++0 release right
+advance text 6000
++0 press right
+until message 6000
++0 release right
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press right
+until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_5F" 1200
++0 release right
+advance text 6000
++0 press left
+until position 15 5 1200
++0 release left
+advance text 6000
++0 press up
+until position 15 4 1200
++0 release up
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press up
+until position 15 3 1200
++0 release up
+advance text 6000
++0 press left
+until position 13 3 1200
++0 release left
+advance text 6000
++0 press down
+until position 13 4 1200
++0 release down
+advance text 6000
++0 press left
+until position 12 4 1200
++0 release left
+advance text 6000
++0 press left
++2 release left
+until idle
++1 press a
++1 release a
+advance text 6000
+# the lift to the observation deck
+advance text 6000
++0 press up
+until position 11 3 1200
++0 release up
+advance text 6000
++0 press right
+until position 13 3 1200
++0 release right
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_ELEVATOR" 1200
++0 release up
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_OBSERVATION_DECK" 1200
++0 release down
+advance text 6000
++0 press left
+until position 5 13 1200
++0 release left
+advance text 6000
++0 press up
+until position 5 5 1200
++0 release up
+advance text 6000
++0 press right
+until position 7 5 1200
++0 release right
+advance text 6000
++0 press up
+until position 7 3 1200
++0 release up
+advance text 6000
++0 press right
++2 release right
+until idle
++1 press a
++1 release a
+advance text 6000
+battle auto 90000
+advance text 6000
++0 assert state vars.hgss:VAR_SCENE_ROCKET_TAKEOVER 5
++0 assert state flags.hgss:FLAG_BEAT_RADIO_TOWER_ROCKETS true
++0 assert state flags.hgss:FLAG_UNK_093 true
+advance text 6000
++0 press down
+until position 7 6 1200
++0 release down
+advance text 6000
++0 press left
+until position 5 6 1200
++0 release left
+advance text 6000
++0 press down
+until position 5 13 1200
++0 release down
+advance text 6000
++0 press right
+until position 8 13 1200
++0 release right
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_ELEVATOR" 1200
++0 release up
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_5F" 1200
++0 release down
+advance text 6000
+# back down past the people who are free again: Mary's BrightPowder and TM11
+advance text 6000
++0 press down
+until position 13 5 1200
++0 release down
+advance text 6000
++0 press right
+until position 18 5 1200
++0 release right
+advance text 6000
++0 press right
+until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_4F" 1200
++0 release right
+advance text 6000
++0 press left
+until position 20 5 1200
++0 release left
+advance text 6000
++0 press left
+until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_3F" 1200
++0 release left
+advance text 6000
++0 press down
+until position 19 7 1200
++0 release down
+advance text 6000
++0 press right
+until position 23 7 1200
++0 release right
+advance text 6000
++0 press down
+until position 23 12 1200
++0 release down
+advance text 6000
++0 press left
+until position 14 12 1200
++0 release left
+advance text 6000
++0 press up
+until position 14 7 1200
++0 release up
+advance text 6000
++0 press left
+until position 12 7 1200
++0 release left
+advance text 6000
++0 press up
+until position 12 6 1200
++0 release up
+advance text 6000
++0 press up
+until position 12 5 1200
++0 release up
+advance text 6000
++0 press right
+until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_4F" 1200
++0 release right
+advance text 6000
++0 press down
+until position 12 13 1200
++0 release down
+advance text 6000
++0 press right
+until position 17 13 1200
++0 release right
+advance text 6000
++0 press up
+until position 17 12 1200
++0 release up
+advance text 6000
++0 press right
+until position 19 12 1200
++0 release right
+advance text 6000
++0 press up
+until position 19 11 1200
++0 release up
+advance text 6000
++0 press right
+until position 20 11 1200
++0 release right
+advance text 6000
++0 press right
++2 release right
+until idle
++1 press a
++1 release a
+advance text 6000
++0 assert state flags.hgss:FLAG_GOT_BRIGHTPOWDER_FROM_MARY true
+advance text 6000
++0 press down
+until position 20 13 1200
++0 release down
+advance text 6000
++0 press left
+until position 14 13 1200
++0 release left
+advance text 6000
++0 press up
+until position 14 7 1200
++0 release up
+advance text 6000
++0 press left
+until position 12 7 1200
++0 release left
+advance text 6000
++0 press up
+until position 12 6 1200
++0 release up
+advance text 6000
++0 press up
+until position 12 5 1200
++0 release up
+advance text 6000
++0 press right
+until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_3F" 1200
++0 release right
+advance text 6000
++0 press down
+until position 12 7 1200
++0 release down
+advance text 6000
++0 press right
+until position 13 7 1200
++0 release right
+advance text 6000
++0 press down
+until position 13 14 1200
++0 release down
+advance text 6000
++0 press right
+until position 23 14 1200
++0 release right
+advance text 6000
++0 press right
++2 release right
+until idle
++1 press a
++1 release a
+advance text 6000
++0 assert state flags.hgss:FLAG_GOT_TM11_FROM_RADIO_TOWER_WOMAN true
+advance text 6000
++0 press up
+until position 23 12 1200
++0 release up
+advance text 6000
++0 press left
+until position 14 12 1200
++0 release left
+advance text 6000
++0 press up
+until position 14 7 1200
++0 release up
+advance text 6000
++0 press left
+until position 12 7 1200
++0 release left
+advance text 6000
++0 press up
+until position 12 6 1200
++0 release up
+advance text 6000
++0 press left
+until position 11 6 1200
++0 release left
+advance text 6000
++0 press up
+until position 11 5 1200
++0 release up
+advance text 6000
++0 press left
+until position 4 5 1200
++0 release left
+advance text 6000
++0 press left
+until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_2F" 1200
++0 release left
+advance text 6000
++0 press down
+until position 3 6 1200
++0 release down
+advance text 6000
++0 press right
+until position 21 6 1200
++0 release right
+advance text 6000
++0 press up
+until position 21 5 1200
++0 release up
+advance text 6000
++0 press right
+until position 22 5 1200
++0 release right
+advance text 6000
++0 press right
+until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_1F" 1200
++0 release right
+advance text 6000
++0 press down
+until position 23 10 1200
++0 release down
+advance text 6000
++0 press left
+until position 3 10 1200
++0 release left
+advance text 6000
++0 press down
+until position 3 14 1200
++0 release down
+advance text 6000
++0 press left
+until position 2 14 1200
++0 release left
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_GOLDENROD" 1200
++0 release down
+advance text 6000
++0 press down
+until position 342 355 1200
++0 release down
+advance text 6000
++0 press right
+until position 355 355 1200
++0 release right
+advance text 6000
++0 press down
+until position 355 368 1200
++0 release down
+advance text 6000
++0 press right
+until position 356 368 1200
++0 release right
+advance text 6000
++0 press down
+until position 356 370 1200
++0 release down
+advance text 6000
++0 press left
+until position 354 370 1200
++0 release left
+advance text 6000
++0 press up
+until position 354 369 1200
++0 release up
+advance text 6000
++0 press left
+until position 352 369 1200
++0 release left
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_GOLDENROD_POKECENTER_1F" 1200
++0 release up
+advance text 6000
++0 press up
+until position 8 13 1200
++0 release up
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 assert map hgss:MAP_GOLDENROD_POKECENTER_1F
