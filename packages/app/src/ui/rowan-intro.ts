@@ -347,7 +347,8 @@ class IntroScene {
   /** `at`: where the choice stands over a picture. */
   private drawBoxes(d: DrawContext, v: IntroView, at: Rect | null): void {
     const ball = v.app === 'rowan-intro' && v.screen === 'touch' && v.ball !== null;
-    const key = JSON.stringify([v.message, v.menu, at, v.block, ball, v.gender, v.gender ? v.layers.map((l) => [l.cell, l.x]) : null, d.scale, d.frame]);
+    const figures = v.app === 'rowan-intro' && !!v.figures;
+    const key = JSON.stringify([v.message, v.menu, at, v.block, ball, v.gender, v.gender || figures ? v.layers.map((l) => [l.cell, l.x]) : null, d.scale, d.frame]);
     if (key === this.boxesKey) return;
     this.boxesKey = key;
     const parts: HTMLElement[] = [];
@@ -371,7 +372,7 @@ class IntroScene {
       place(button, BALL_BUTTON);
       parts.push(button);
     }
-    if (v.gender) {
+    if (v.gender || figures) {
       for (const l of v.layers) {
         const kind = l.cell.startsWith('boy') || l.cell.startsWith('ethan') ? 'boy' : 'girl';
         const cell = this.art.sheet('intro/people');
@@ -381,7 +382,7 @@ class IntroScene {
         b.type = 'button';
         b.dataset.tap = kind;
         b.setAttribute('aria-label', kind === 'boy' ? S.aria.boy : S.aria.girl);
-        b.setAttribute('aria-pressed', String((v.gender === 'male') === (kind === 'boy')));
+        if (v.gender) b.setAttribute('aria-pressed', String((v.gender === 'male') === (kind === 'boy')));
         b.addEventListener('click', () => d.tap(kind));
         place(b, rect);
         parts.push(b);

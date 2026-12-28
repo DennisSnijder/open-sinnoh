@@ -226,6 +226,22 @@ describe("Rowan's intro (fixture pack)", () => {
     });
   });
 
+  it('a tap on a figure while "Are you a boy? Or are you a girl?" waits closes the question and picks that figure', () => {
+    const d = new Driver(true);
+    d.until((v) => v.app === 'rowan-intro' && !!v.figures && !!v.message?.waiting);
+    d.step([], 'girl');
+    d.wait(3);
+    expect(d.intro.gender).toBe('female');
+    // Before the question has printed too; the picked one is confirmed as ever.
+    const e = new Driver(true);
+    e.until((v) => v.app === 'rowan-intro' && !!v.figures);
+    e.step([], 'girl');
+    for (let i = 0; i < 40 && !e.intro.gender; i++) e.step();
+    expect(e.intro.gender).toBe('female');
+    e.step([], 'girl');
+    expect(e.intro.gender).toBeNull();
+  });
+
   it('an empty name becomes one of the ROM\'s, by gender (NamingScreen_UseDefaultName)', () => {
     const bank = 'fixture:TEXT_BANK_GENERIC_NAMES' as Id;
     const messages = Array.from({ length: 90 }, (_, i) => `fixture:Generic_${i}` as Id);
