@@ -96,6 +96,10 @@
     {"id": "hgss:msg_0543_T20R0101_00070", "text": "Professor Elm: I heard all about it!\nThe legend really came back!{clear}And it began with that Egg...\nI only looked after it for a while.{clear}The Kimono Girls sent it on its way,\nbut every step since was yours.{clear}I’ll be writing about this for years.\nThank you for walking it to the end!"},
     {"id": "hgss:msg_0543_T20R0101_00098", "text": "Professor Elm: Hi, {var 0}!\nHow are you?{clear}That Egg was in good hands with\nSinnoh’s Champion!"},
     {"id": "hgss:msg_0543_T20R0101_00099", "text": "Professor Elm: Hi, {var 0}!\nHow are you?{clear}That Egg was in good hands with\nSinnoh’s Champion!"},
+    {"id": "johto:Text_CallDirector", "text": "The Pokétch is ringing. It’s the\nRadio Tower’s director!{clear}“{var 0}! A rainbow over Ecruteak,\nand our lines won’t stop ringing!”"},
+    {"id": "johto:Text_CallDirectorFeather", "text": "“So the feather led you to Ho-Oh.\nI have another one here.{clear}Come up to the fifth floor when\nyou’re in Goldenrod. It’s yours!”"},
+    {"id": "johto:Text_DirectorFeather", "text": "Director: {var 0}! There you are!{clear}The old tower had two feathers.\nYou took the first to Ho-Oh.{clear}I’d like you to have this one, too."},
+    {"id": "johto:Text_DirectorLugia", "text": "Director: They say a monk waits for\nthat feather in the Whirl Islands.{clear}Deep down in the caves, where the\nwaterfalls are. Be careful!"},
     {"id": "johto:Text_Route27Closed", "text": "Sailor: Hold it, that’s far enough!\nRoute 27 is across that water.{clear}The current out there is wild now.\nIt would sweep you off to sea!{clear}Wait until it calms down.\nI’ll keep an eye on it for you."}
   ],
   "flags": [

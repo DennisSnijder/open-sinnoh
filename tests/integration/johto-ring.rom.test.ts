@@ -17,7 +17,7 @@ import { johtoWalk } from '../johto-walk.ts';
 
 const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490', 'duplicate-local-id'];
 /** What J10 opens or changes. */
-const ZONES = /^hgss:MAP_(BLACKTHORN(?!_POKECENTER_B1F)|DRAGONS_DEN|ROUTE_4[56]|DARK_CAVE|NEW_BARK($|_ELMS)|ECRUTEAK($|_DANCE|_BELL|_POKECENTER_1F)|BELLCHIME|BELL_TOWER|MOUNT_MORTAR)/;
+const ZONES = /^hgss:MAP_(BLACKTHORN(?!_POKECENTER_B1F)|DRAGONS_DEN|ROUTE_4[56]|DARK_CAVE|NEW_BARK($|_ELMS)|ECRUTEAK($|_DANCE|_BELL|_POKECENTER_1F)|BELLCHIME|BELL_TOWER|MOUNT_MORTAR|WHIRL_ISLANDS|GOLDENROD_RADIO_TOWER_5F)/;
 /** HeartGold's own people at the edges: the Cliff Edge Gate's workmen, the Battle Frontier's man and the port's sailor. */
 const EDGES = ['D48R0101_001', 'D48R0101_002', 'W40R0101_000', 'P01R0101_000'].map((l) => `hgss:scr_seq_${l}`);
 
@@ -40,8 +40,8 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1 to J10: the ring (OPENSINNOH_NDS_ROM, OPE
       const reached = [
         'ROUTE_46', 'BELL_TOWER_ROOF', 'ECRUTEAK_DANCE_THEATER',
         ...(surf ? ['BLACKTHORN_GYM', 'DRAGONS_DEN', 'ROUTE_45', 'DARK_CAVE_ROUTE_45_SIDE'] : []),
-        ...(surf === 'whirlpools' || surf === 'waterfalls' ? ['DRAGONS_DEN_SHRINE', 'WHIRL_ISLANDS_1F'] : []),
-        ...(surf === 'waterfalls' ? ['WHIRL_ISLANDS_B3F_LUGIA_CAVE', 'MOUNT_MORTAR_2F'] : []),
+        ...(surf === 'whirlpools' || surf === 'waterfalls' ? ['DRAGONS_DEN_SHRINE', 'WHIRL_ISLANDS_B3F_LUGIA_CAVE'] : []),
+        ...(surf === 'waterfalls' ? ['MOUNT_MORTAR_2F'] : []),
       ];
       expect(reached.filter((n) => !zones.includes(`hgss:MAP_${n}`)), String(surf)).toEqual([]);
       expect(zones.filter((z) => /ROUTE_(2[678]|4[78])$|TOHJO|SS_AQUA_\d|MAP_BATTLE_FRONTIER|SAFARI|NATIONAL_PARK|POKEATHLON|GAME_CORNER|GLOBAL_TERMINAL/.test(z)), String(surf)).toEqual([]);
@@ -100,8 +100,8 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1 to J10: the ring (OPENSINNOH_NDS_ROM, OPE
 
   it('every person and sign of the zones J10 opens or changes runs to its end, before, during and after: no throw, no scene stuck', async () => {
     // Whole battles.
-    const battles = ['T30GYM0101_000', 'T27R0501_007', 'D17R0110_000', 'D42R0104_000'].map((l) => `hgss:scr_seq_${l}` as Id);
-    for (const file of ['j9-takeover.replay', 'j9-icepath.replay', 'j10-gym.replay', 'j10-den.replay', 'j10-ring.replay', 'j10-bell.replay', 'j10-hooh.replay']) {
+    const battles = ['T30GYM0101_000', 'T27R0501_007', 'D17R0110_000', 'D40R0107_000', 'D42R0104_000'].map((l) => `hgss:scr_seq_${l}` as Id);
+    for (const file of ['j9-takeover.replay', 'j9-icepath.replay', 'j10-gym.replay', 'j10-den.replay', 'j10-ring.replay', 'j10-bell.replay', 'j10-hooh.replay', 'j10-wing.replay', 'j10-lugia.replay']) {
       const game = await playedEnd(file);
       // The shrine asks its questions of whoever comes in without the Badge, until they are right; and nobody enters the
       // theater between Elm's present and the rival's word before its door.

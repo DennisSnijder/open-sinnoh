@@ -184,7 +184,8 @@
     "operations": [
       { "op": "test", "path": "/events/warps/15/toZone", "value": "hgss:MAP_GOLDENROD_GLOBAL_TERMINAL_1F" },
       { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_GlobalTerminal", "x": 316, "z": 349, "width": 1, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } },
-      { "op": "add", "path": "/events/bgs/-", "value": { "label": "johto:GameCorner_Door", "kind": "interact", "sourceType": 0, "x": 351, "z": 360, "y": 0, "facing": "any" } }
+      { "op": "add", "path": "/events/bgs/-", "value": { "label": "johto:GameCorner_Door", "kind": "interact", "sourceType": 0, "x": 351, "z": 360, "y": 0, "facing": "any" } },
+      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "hgss:VAR_SCENE_NEW_BARK_EAST_EXIT", "value": 3, "label": "johto:Call_Director" } }
     ]
   },
   {
@@ -238,7 +239,8 @@
     "id": "hgss:MAP_ECRUTEAK",
     "operations": [
       { "op": "test", "path": "/events/objects/8/label", "value": "hgss:scr_seq_T27_014" },
-      { "op": "replace", "path": "/events/objects/8/label", "value": "johto:Cameron" }
+      { "op": "replace", "path": "/events/objects/8/label", "value": "johto:Cameron" },
+      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "hgss:VAR_SCENE_NEW_BARK_EAST_EXIT", "value": 3, "label": "johto:Call_Director" } }
     ]
   },
   {
@@ -419,6 +421,21 @@
     "operations": [
       { "op": "test", "path": "/weather", "value": "hgss:WEATHER_FLASH" },
       { "op": "replace", "path": "/weather", "value": "platinum:OVERWORLD_WEATHER_DARK_FLASH" }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_BELLCHIME_TOWER",
+    "operations": [
+      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "hgss:VAR_SCENE_NEW_BARK_EAST_EXIT", "value": 3, "label": "johto:Call_Director" } }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_GOLDENROD_RADIO_TOWER_5F",
+    "operations": [
+      { "op": "test", "path": "/events/objects/0/label", "value": "hgss:scr_seq_D23R0105_002" },
+      { "op": "replace", "path": "/events/objects/0/label", "value": "johto:RadioTower_Director" }
     ]
   }
 ]
