@@ -129,6 +129,27 @@ describe.skipIf(!ROM)('held items in battle and after it (OPENSINNOH_NDS_ROM)', 
     expect(after(b)).toEqual(['item' in own ? P(`ITEM_${own.item}`) : null]);
   });
 
+  it('a berry that Bug Bite eats names what it cures', () => {
+    const { b, said } = fight({ species: 'ARIADOS', moves: ['BUG_BITE'] }, { species: 'REGICE', item: 'RAWST_BERRY' }, { prep: (b) => void ownOf(b).setStatus('brn') });
+    expect(said).toContain(line('PokemonStoleAndAteItsFoesItem', ['ARIADOS', 'ITEM_RAWST_BERRY'], 'Ally'));
+    expect(said).toContain(line('PokemonsItemCuredItsBurn', ['ARIADOS', 'ITEM_RAWST_BERRY'], 'Ally'));
+    expect(ownOf(b).status).toBe('');
+  });
+
+  it.each([
+    ['RAWST_BERRY', 'PokemonsItemCuredItsBurn', false],
+    ['PERSIM_BERRY', 'PokemonsItemSnappedItOutOfConfusion', true],
+    ['LUM_BERRY', 'PokemonNormalizedItsStatusUsingItsItem', true],
+  ])('a flung %s names what it cures, after the throw', (item, name, confused) => {
+    const { said } = fight({ species: 'PERSIAN', moves: ['FLING'], item }, { species: 'REGICE' }, { prep: (b) => {
+      foeOf(b).setStatus('brn');
+      if (confused) foeOf(b).addVolatile('confusion');
+    } });
+    const thrown = said.indexOf(line('PokemonFlungItsItem', ['PERSIAN', `ITEM_${item}`], 'Ally'));
+    expect(thrown).toBeGreaterThan(0);
+    expect(said[thrown + 1]).toBe(line(name, ['REGICE', `ITEM_${item}`], 'Foe'));
+  });
+
   it('Embargo stops Fling and Natural Gift, Klutz Natural Gift only', () => {
     const embargoed = (b: RomBattle) => void ownOf(b).addVolatile('embargo');
     const run = (move: string, item: string, o: { ability?: string; prep?: (b: RomBattle) => void }) => fight({ ...SNEASEL, moves: [move], item, ...(o.ability ? { ability: o.ability } : {}) }, FOE, { wild: true, ...(o.prep ? { prep: o.prep } : {}) }).said.includes(line('ButItFailed', []));

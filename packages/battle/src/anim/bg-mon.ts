@@ -24,18 +24,23 @@ export type LineBuffer = [number, number][];
 /** A buffer with every line at one offset (MI_CpuFill32 of the initial value). */
 export const filledLines = (x: number, y: number): LineBuffer => Array.from({ length: LINES }, (): [number, number] => [x, y]);
 
-/** ScreenScrollManager_ScrollX over BG2: a sine table added across lines start–end of a buffer each frame. */
+/**
+ * ScreenScrollManager_ScrollX over BG2: a sine table added across lines start–end of a buffer each frame. Its lines are
+ * bytes: a picture that starts above the screen wraps past its end, and stays still.
+ */
 export class ScrollX {
+  private readonly start: number;
   private readonly table: number[];
   private pos = 0;
 
   constructor(
-    private readonly start: number,
+    start: number,
     private readonly end: number,
     angleIncrement: number,
     amplitude: number,
     private readonly speed: number,
   ) {
+    this.start = start & 0xff;
     let angle = 0;
     this.table = Array.from({ length: LINES }, () => {
       const v = fxMul(sinIdx(angle), amplitude) >> 12;

@@ -14,7 +14,7 @@ import { type ActiveMove, Battle, Dex, Pokemon as SimPokemon, toID } from '@pkmn
 import { baseRecord, nsOf, monGender, type Dex as MonDex, type Id, type Pokemon } from '@opensinnoh/core';
 import { dexOf, type BattleKind, type BattleWeather, type Move, type Registries, type Species, type StubLog } from '@opensinnoh/contracts';
 import { accuracyAbilities, accuracyItems, accuracyMoves, accuracyScripts } from './accuracy.ts';
-import { itemAbilities, itemItems, itemMoves, plainItem, type ItemParents } from './items.ts';
+import { cure, CURES, itemAbilities, itemItems, itemMoves, plainItem, type ItemParents } from './items.ts';
 import { beatUpHits, damageAbilities, damageItems, damageScripts } from './damage.ts';
 import { weatherHeal, wish } from './heals.ts';
 import { lockedmove, rampageScripts } from './rampage.ts';
@@ -385,7 +385,8 @@ function build(reg: Registries, log: StubLog): SimData {
   const rows = new Map([...reg.types.values()].map((t) => [toID(typeName(t.id)), t.matchups.map((m) => toID(typeName(m.type)))]));
   const chartRow = (attacking: string, defending: string) => rows.get(toID(attacking))?.indexOf(toID(defending)) ?? -1;
 
-  const Items: Record<string, unknown> = { smokeball, ...accuracyItems, ...damageItems, ...kingsRockItems(mod.kingsRock), ...itemItems(itemParents), ...plain };
+  const cures = Object.fromEntries(CURES.map((id) => [id, cure(gen4.items.get(id).name, gen4.items.get(id).onEat as Parameters<typeof cure>[1])]));
+  const Items: Record<string, unknown> = { smokeball, ...cures, ...accuracyItems, ...damageItems, ...kingsRockItems(mod.kingsRock), ...itemItems(itemParents), ...plain };
   const gameItems = (gen4 as unknown as { data: { Items: Record<string, object> } }).data.Items;
   for (const [id, like] of ownItems) Items[id] = { ...gameItems[like], ...(Items[like] as object | undefined), inherit: undefined, name: id };
 

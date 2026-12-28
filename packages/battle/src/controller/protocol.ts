@@ -44,6 +44,8 @@ interface UsedItem {
 }
 /** The lines a used item's effects come as. */
 const AFTER_ITEM = new Set(['-enditem', '-curestatus', '-end', '-boost', '-start', '-activate', '-heal', '-clearnegativeboost']);
+/** The Lum Berry's two cures from line `i` on. */
+const curesBoth = (lines: string[][], i: number) => lines[i]?.[1] === '-curestatus' && lines[i + 1]?.[1] === '-end' && lines[i + 1]![3] === 'confusion';
 /** Items whose use is told by the line after it. */
 const QUIET_ITEMS = new Set(['Mental Herb', 'Micle Berry', 'Berry Juice']);
 /** Healing Wish and Lunar Dance: the line before the newcomer's HP fills. */
@@ -240,7 +242,7 @@ export class ProtocolPlayback {
   /** Plays the sim's log lines, in DS order; stops where a roamer fled. */
   *play(log: string[][]): Tick {
     const lines = dsOrder(this.borrowed(log), (ident) => this.host.speedRank(this.host.battlerOf(ident)));
-    /** The item a battler just used up, while the lines of what it did follow (a berry's cure, boost or heal names no source). */
+    /** The item a battler just used up, while the lines of what it did follow (a berry's boost or heal names no source). */
     let used: UsedItem | null = null;
     /** The battler Rest just put to sleep, until its heal. */
     let resting = '';
@@ -267,6 +269,8 @@ export class ProtocolPlayback {
       if (cmd !== '-boost' && cmd !== '-unboost') this.arrows = null;
       if (this.abilityStat?.ability === 'Intimidate' && cmd !== '-unboost' && cmd !== '-fail') this.abilityStat = null;
       if (used && !(cmd === '-message' || (a === used.battler && AFTER_ITEM.has(cmd)))) used = null;
+      // A berry that Bug Bite or Fling fed to it cures as its own would (decomp TryPluck, BattleSystem_FlingItem).
+      if ((cmd === '-curestatus' || (cmd === '-end' && b === 'confusion')) && from?.startsWith('item: ')) used ??= { battler: a, item: from.slice(6), told: false, both: curesBoth(lines, i) };
       switch (cmd) {
         case 'move': {
           this.abilityStat = null;
@@ -448,8 +452,7 @@ export class ProtocolPlayback {
         case '-curestatus': {
           const target = this.sideOf(a);
           target.view.status = 'none';
-          // A berry's cure comes right after its eaten line, with no source of its own (the sim's cureStatus).
-          yield* this.cureStatus(target, b, !from && used ? `item: ${used.item}` : from, parts, used?.both);
+          yield* this.cureStatus(target, b, from, parts, used?.both);
           if (used) used.told = true;
           break;
         }
@@ -469,7 +472,7 @@ export class ProtocolPlayback {
           }
           const target = this.sideOf(a);
           aiRevealHeldItem(this.host.memory, this.host.battlerOf(a), cmd === '-item' ? runningNumbers(this.host.deps.registries.items).of(this.itemRecord(b).id)! : 0);
-          if (cmd === '-enditem' && !from) used = { battler: a, item: b, told: false, both: lines[i + 1]?.[1] === '-curestatus' && lines[i + 2]?.[1] === '-end' && lines[i + 2]![3] === 'confusion' };
+          if (cmd === '-enditem' && !from) used = { battler: a, item: b, told: false, both: curesBoth(lines, i + 1) };
           // The hit shows, then its berry weakens it, then the bar falls (decomp subscript_update_hp).
           if (parts.includes('[weaken]')) {
             yield* this.hit(target, lines, i);

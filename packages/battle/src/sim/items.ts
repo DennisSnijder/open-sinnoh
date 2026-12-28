@@ -102,6 +102,19 @@ function soulDew(this: Battle, _stat: number, pokemon: Pokemon) {
   if (!setting(this).frontier && ['latios', 'latias'].includes(toID(pokemon.species.baseSpecies))) return this.chainModify(1.5);
 }
 
+/** The berries that cure a status or confusion. */
+export const CURES = ['cheriberry', 'chestoberry', 'pechaberry', 'rawstberry', 'aspearberry', 'persimberry', 'lumberry'];
+type OnEat = (this: Battle, pokemon: Pokemon) => void;
+/** A cure names its berry, which Bug Bite and Fling feed to another Pokémon than its holder. */
+export const cure = (name: string, onEat: OnEat) => ({
+  inherit: true,
+  onEat(this: Battle, pokemon: Pokemon) {
+    const from = this.log.length;
+    onEat.call(this, pokemon);
+    for (let i = from; i < this.log.length; i++) this.log[i] += `|[from] item: ${name}`;
+  },
+});
+
 export const itemItems = (parents: ItemParents) => ({
   souldew: { inherit: true, onModifySpA: soulDew, onModifySpD: soulDew },
   stickybarb: {

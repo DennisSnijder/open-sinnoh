@@ -157,12 +157,13 @@ function hitsFirst(lines: string[][]): string[][] {
   return out;
 }
 
-/** What a Pokémon goes through before its own move (confusion, love, waking up): no longer the move before. */
+/** What a Pokémon goes through before its own move (confusion, love, waking up): no longer the move before. A berry's cure is still its. */
 const beforeMove = (l: string[], move: string) =>
-  (l[1] === '-activate' && (l[3] === 'confusion' || l[3] === 'move: Attract')) ||
-  (l[1] === '-end' && l[3] === 'confusion') ||
-  (l[1] === '-damage' && source(l) === 'confusion') ||
-  (l[1] === '-curestatus' && (l[3] === 'slp' || l[3] === 'frz') && l.includes('[msg]') && move !== 'Wake-Up Slap');
+  !source(l)?.startsWith('item: ') &&
+  ((l[1] === '-activate' && (l[3] === 'confusion' || l[3] === 'move: Attract')) ||
+    (l[1] === '-end' && l[3] === 'confusion') ||
+    (l[1] === '-damage' && source(l) === 'confusion') ||
+    (l[1] === '-curestatus' && (l[3] === 'slp' || l[3] === 'frz') && l.includes('[msg]') && move !== 'Wake-Up Slap'));
 
 /** One move's lines, from its `move` line on. `rank`: a battler's place in the turn's speed order. */
 function moveOrder(lines: string[][], rank: (ident: string) => number): string[][] {
