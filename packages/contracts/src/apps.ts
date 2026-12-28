@@ -230,9 +230,10 @@ export type AppRequest =
   | { app: 'library-tv' }
   /**
    * 0.37.0. The journal (decomp journal_display, ITEM_USE_FUNC_JOURNAL and the auto-open on CONTINUE): today's page
-   * first, Left/B to newer pages, A/Right to older ones, B on page 0 or START closes.
+   * first, Left/B to newer pages, A/Right to older ones, B on page 0 or START closes. 0.128.0 `opened`: it opened by
+   * itself on CONTINUE, so A on the last page and a tap on the page (`page`) close it too.
    */
-  | { app: 'journal' }
+  | { app: 'journal'; opened?: true }
   /** 0.37.0. A diploma (decomp ScrCmd_ShowDiplomaSinnoh / ShowDiplomaNationalDex → applications/diploma.c). */
   | { app: 'diploma'; national: boolean }
   /** 0.37.0. The Town Map to look at, no flying; B closes. 0.73.0: `wall`, a map on a wall (decomp ScrCmd_OpenRegionMap → TOWN_MAP_MODE_WALL_MAP), else the item. */
@@ -1625,7 +1626,8 @@ export interface LibraryTvView {
  * its text in the system font (colours 1/2): `title` at (16, 16) and `weekday` 12 px after it; `rows` in the events window
  * at (32, 32) + (0, y). While a page turns, `turn` names the page on top and the wipe step (0–8) of
  * `JournalTables.pageTurn`: destination tile column i shows the top page's column `pageTurn[step][i]`, or the page under
- * it where that is 0xFF. `black` is the screen fade (0 shown, 16 black). Taps: `prev` (newer), `next` (older), `back`.
+ * it where that is 0xFF. `black` is the screen fade (0 shown, 16 black). Taps: `prev` (newer), `next` (older), `back`,
+ * and with `opened` (0.128.0) `page`, the page itself, which closes.
  */
 export interface JournalView {
   app: 'journal';
@@ -1636,6 +1638,7 @@ export interface JournalView {
   /** Newer and older pages exist (the taps' targets). */
   newer: boolean;
   older: boolean;
+  opened?: true;
   black: number;
 }
 
@@ -1834,6 +1837,8 @@ export interface RowanIntroView {
   menu: { entries: string[]; cursor: number; rect: { x: number; y: number; w: number; h: number }; about?: string } | null;
   /** The gender choice is up, with the picked one: taps `boy` and `girl` pick, a tap on the picked one confirms. */
   gender: 'male' | 'female' | null;
+  /** 0.128.0. The question before it waits with both figures up: a tap on one (`boy`, `girl`) closes it and picks that one. */
+  figures?: true;
   /**
    * 0.120.0. What Rowan shows while he asks how the game should look (packages/menus `IntroLook`), in place of his
    * picture: `place`, a place of the game that the host draws under this screen; `party`, the party page in one of the

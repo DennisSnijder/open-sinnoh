@@ -40,6 +40,8 @@ A number that is not here was never used.
 - 0.128.0 (no save bump; no importer change): the battle's `learn` prompt has the party `slot` in place of a cursor, and
   `Battle.app()` is then `summary-teach` with the battle's `party` (optional; scripts leave it out). `SummaryView.moves.forget`:
   FORGET and CANCEL for the move at the cursor (taps `yes`, `no`), where nothing asks after the pick.
+  `RowanIntroView.figures?`: both figures take a tap while the question about them waits. The `journal` request and view have
+  `opened?`: it opened by itself on CONTINUE (tap `page` closes it, and A on its last page).
 - 0.120.0 (no save bump; no importer change): `RowanIntroView.stage?` (a place of the game, or the party page over it, in
   Rowan's place while he asks how the game should look) and `menu.about?` (his words about the choice, for screen readers); `MountFieldRenderer` deps `everyLook?` (the visual styles change back and
   forth on one picture without building the map again).

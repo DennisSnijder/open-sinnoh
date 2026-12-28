@@ -84,7 +84,7 @@ export const createApp: CreateApp = (request, deps) => {
     case 'library-tv':
       return new AppStack(libraryTvScreen(), { app: 'library-tv' });
     case 'journal':
-      return new AppStack(journalScreen(ctx), { app: 'journal' });
+      return new AppStack(journalScreen(ctx, request.opened), { app: 'journal' });
     case 'diploma':
       return new AppStack(diplomaScreen(ctx, request.national), { app: 'diploma' });
     case 'town-map':
