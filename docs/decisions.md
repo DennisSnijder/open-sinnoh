@@ -2094,6 +2094,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Team Rocket's uniform is a flag, not a player state** (J9): saves know walking, cycling and surfing only, so the sprite follows HeartGold's
   own flag and nothing new is saved. Outside Johto it means nothing.
 - **A boulder's hole is a fixed list** (J9; `boulder-holes.ts`): HeartGold has the Ice Path's four in its code, not in the map's data, and so do we.
+- **The Silver Wing comes after Ho-Oh** (J10): HeartGold gives it in Kanto. Here the Radio Tower's director has it, who has it in SoulSilver, and
+  only once Ho-Oh has been met: HeartGold's scripts take either legend for the end of the Kimono Girls' story.
+- **HeartGold's legends' scenes share the Spear Pillar's drawing** (J10; `legendScenes`): a flight on black like the lakes' scenes, and actors, leaves
+  and a camera of the scene's own over the field. The scenes' timings are HeartGold's, read from its code; the ROM gives the models.
 - **The ice blocks of Mahogany's Gym belong to the avatar** (J8), beside the ice's own slide: a push starts from a slide only.
 - **Sinnoh's TV names Sinnoh's places** (J3): an Egg hatched in another region makes no Egg Club segment.
 - **Level bands are one record** (J1, decision 5; `levelRules`): trainers of the game's namespace are swapped

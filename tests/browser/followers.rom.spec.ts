@@ -190,7 +190,7 @@ test('HeartGold for Johto: picked beside Platinum while it imports, stored in In
     db.close();
     return all.find((m) => m.addon);
   });
-  // The pack's JSON and its assets: the followers, the talk and the players, and Johto's (hgss-14).
+  // The pack's JSON and its assets: the followers, the talk and the players, and Johto's (hgss-15).
   expect(meta).toMatchObject({ addon: 'hgss-followers', files: 10195 });
   console.log(`add-on import: ${Date.now() - started} ms (wall, incl. reload), IndexedDB ${meta!.bytes} bytes in ${meta!.files} files`);
   await page.goto('/?replay');

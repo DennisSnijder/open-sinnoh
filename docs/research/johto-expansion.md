@@ -2,7 +2,7 @@
 
 A plan for Johto as an optional post-game expansion on top of Platinum: a trip from Sinnoh to New Bark Town, then
 Johto's towns, routes, trainers, gyms and wild Pokémon, played with the player's Platinum team and save. It starts
-small (New Bark to Violet) and grows a few towns at a time. J1 to J9 are built (see *As built* in §4).
+small (New Bark to Violet) and grows a few towns at a time. J1 to J10 are built (see *As built* in §4).
 
 **Framing (owner).** OpenSinnoh is a Platinum engine, and the full Platinum game is the product. HeartGold content,
 mods and expansions are optional extras for players who want more post-game. Johto opens after the Hall of Fame,
@@ -874,7 +874,7 @@ lost battle against the rival's Grunt puts the story one step back.
 **Scope:**
 - **Blackthorn City** with its shop, the Move Deleter, the Move Maniac and the two move tutors, the Dodrio for a Dragonair, and Clair's **Gym**:
   three gondolas over lava that the player turns and drives;
-- **the Dragon's Den:** Clair's errand, the shrine and its five questions, the **Rising Badge** and TM59, the Dratini, the rival's training day.
+- **the Dragon's Den:** Clair's errand, the shrine and its five questions, the **Rising Badge** and TM59, and the Dratini.
   The Badge opens Waterfall in Johto: the rest of Mt. Mortar with Kiyo and his Tyrogue, and the falls elsewhere;
 - **Routes 45 and 46 and Dark Cave's other side**, which close Johto's ring to New Bark;
 - **Elm's call and the Master Ball**, the rival's word before the theater, the five **Kimono Girls** one after another, and the **Clear Bell**;
@@ -889,9 +889,11 @@ lost battle against the rival's Grunt puts the story one step back.
 3. **Ho-Oh's scenes** are HeartGold's own models, sounds and cameras, played by the machinery of the Spear Pillar's: the feather at the tower's
    stairs, the bird's flight over Johto, the bell that rises, the falling leaves and the landing. They need an import of `demo/legend`, the flight's
    archive and the feather's models, with the gondolas: one bump, `hgss-15`.
-4. **The Silver Wing** comes from the **Radio Tower's director**, who gave the Rainbow Wing: in SoulSilver it is he who has the silver one. He hands it
-   over on 5F once the Rising Badge is won, in a few words of our own. What the feather opens is HeartGold's: the monk deep in the Whirl
-   Islands steps aside, and Lugia is behind him. No Kimono Girls dance there, as in HeartGold.
+4. **The Silver Wing** comes from the **Radio Tower's director**, who gave the Rainbow Wing: in SoulSilver it is he who has the silver one. He calls
+   once Ho-Oh has been met (which needs the Rising Badge) and hands it over on 5F, in a few words of our own. Not before: HeartGold's Zuki, and the
+   shore of New Bark, take any met legend for the end of the Kimono Girls' story, so a Lugia met first would shut the way to the Clear Bell for a
+   player who lost in the theater. What the feather opens is HeartGold's: the monk deep in the Whirl Islands, and Lugia in its cave. No Kimono
+   Girls dance there, as in HeartGold.
 5. **The phone** stays the Pokétch: Elm's call is ours, Clair's number is not given.
 6. **Waterfall** needs Johto's Badge in Johto, as Surf and Whirlpool need theirs.
 7. **Shut until J11:** Route 27. In HeartGold the friend's mother, then the friend, hold the player back at New Bark's shore until the legend has been
@@ -906,6 +908,25 @@ defeat or a flight; the ring closing by Dark Cave long before Blackthorn for an 
 - the search on foot, by Surf, over the whirlpools and up and down the falls covers J1 to J10 and finds no way past the edges and no place without a way back;
 - a J9 save goes on, the talk sweep passes before, during and after, and the browser spec shows the new places.
 
+*As built* (the `johto` pack at 0.10.0; one import bump, `hgss-15`; contracts 0.129.0, no save bump; Platinum's import does not change):
+
+- **Played by HeartGold's own scripts**, from the Gym's guide to Lugia. Ours are Elm's call out of the Den, the director's call and feather
+  (`packs/johto/scripts/silver-wing.ts`), the sailor's words off New Bark's shore and three of Elm's lines.
+- **The gondolas** (`packages/world/src/gyms/blackthorn.ts`) keep their place and quarter turn in the visit's save. A blackout or the front door puts
+  them back. From every state a player can bring them to there is a way to the door or to one of the hall's three pads.
+- **The legends' scenes** (`packages/vm/src/legend-scenes.ts`) run on the Spear Pillar's drawing: the feather, the bell over the dancers, the leaves,
+  the cameras and Ho-Oh's flight. Its landing raises the roof's own sprite and beats its wings.
+- **Ho-Oh stands at 55**, the wild band; Lugia at its own 70. Fled from or defeated, both are gone, as in HeartGold, where the League brings them
+  back: J11's. After a loss they wait where they were.
+- **The ring** closes as in HeartGold: Route 46 by its gatehouse from the start, Dark Cave and Route 45 with Surf. Past the seventh Badge's band only
+  the levels hold an early player.
+- **Dark Cave's other side** and the upper Whirl Islands are dark until Flash, as HeartGold has them (J8 had left the islands lit).
+- **Tests.** `johto-blackthorn.rom.test.ts` (`j10-gym`, `j10-den`, `j10-ring`, Clair lost to, the questions, the Dratini, Waterfall, New Bark's shore, a
+  J9 save), `johto-hooh.rom.test.ts` (`j10-bell`, `j10-hooh`, the theater lost halfway, Ho-Oh caught, fled from and lost to), `johto-lugia.rom.test.ts`
+  (`j10-wing`, `j10-lugia`, the same for Lugia) and `johto-ring.rom.test.ts` (the walk search over J1 to J10, which now knows heights and waterfalls, the
+  gondolas' states, the talk sweep at nine points). `johto.rom.spec.ts` shows the new places.
+- **Left:** Lance in the shrine and the Den's second visit (after the League, J11), the photos and the phone numbers.
+
 ### J11. Johto's League, the finale (outline; medium to large, ~10 days)
 
 - **Routes 27 and 26** from New Bark's shore, Tohjo Falls, **Victory Road** with the rival's last battle.
@@ -916,7 +937,7 @@ defeat or a flight; the ring closing by Dark Cave long before Blackthorn for an 
 ### Later (each about 1–2 weeks, outline only)
 
 - **Goldenrod's rest:** the National Park with its Bug-Catching Contest, the Game Corner's Voltorb Flip, the Pokégear's radio.
-- **Olivine's rest:** the S.S. Aqua's port as a second dock to Canalave, Lugia, the Safari Zone.
+- **Olivine's rest:** the S.S. Aqua's port as a second dock to Canalave, the Safari Zone.
 - **Kanto is not planned:** its 199 zones and 29 MB of models would make another expansion.
 
 ## 5. Open questions (recommendation first)

@@ -1,5 +1,5 @@
 /**
- * Johto J1 to J9 in the app (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM; docs/research/johto-expansion.md), on
+ * Johto J1 to J10 in the app (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM; docs/research/johto-expansion.md), on
  * desktop and phone: with the `hgss` add-on imported, Options › DATA lists Johto; turned on over a post-game save, the
  * Canalave sailor sails to New Bark (Platinum's boat scene), the town is drawn from the player's HeartGold ROM, and a
  * wild battle on Route 29 plays in Platinum's scene with Johto's music, at the band. The police ask the thief's name on
@@ -9,8 +9,9 @@
  * the strange tree on Route 36, Ecruteak City, its theater, the Burned Tower with the beasts, and Morty's Gym in the dark;
  * Moomoo Farm, Olivine City with its Lighthouse, the sea routes, Cianwood City, and both Gyms, Chuck's waterfall before and
  * after the winch; Mahogany Town with the Lake of Rage and Team Rocket's hideout; Goldenrod and its Radio Tower held by
- * Team Rocket, the player in their uniform, the underground, Route 44 and the Ice Path; the trainer card's Johto page, in
- * both menu styles. Without the add-on, Options shows no Johto row at all. Screenshots go to test-artifacts/johto
+ * Team Rocket, the player in their uniform, the underground, Route 44 and the Ice Path; Blackthorn City, a gondola of its
+ * Gym, the Dragon's Den and its shrine, Routes 45 and 46, Bell Tower, the dance on its roof with Ho-Oh's flight and
+ * landing, and Lugia in its cave; the trainer card's Johto page, in both menu styles. Without the add-on, Options shows no Johto row at all. Screenshots go to test-artifacts/johto
  * (gitignored: ROM content, never commit).
  */
 import { readFileSync } from 'node:fs';
@@ -583,6 +584,48 @@ test("Goldenrod and its Radio Tower under Team Rocket, the uniform, the undergro
   await play('johto-ice-b1f.replay', place('hgss:MAP_ICE_PATH_B1F', 11, 12, 'ice-path-b1f'));
   await play('johto-ice-b2f.replay', place('hgss:MAP_ICE_PATH_B2F', 14, 15, 'ice-path-b2f'));
   await play('johto-ice-edge.replay', place('hgss:MAP_ICE_PATH_1F', 55, 37, 'ice-path-blackthorn-edge'));
+});
+
+/** Blackthorn's Gym: onto the first gondola, which rides off with the player. */
+const GONDOLA = `${START}set var johto:VAR_JOHTO 4
+warp hgss:MAP_BLACKTHORN_GYM 13 82 up
+until idle
++0 screenshot blackthorn-gym
++0 press up
+until position 13 80 600
++0 release up
++40 screenshot blackthorn-gondola
+`;
+/** Bell Tower's roof with the Clear Bell: the dancers, Ho-Oh's flight and its landing in front of the player. */
+const HO_OH = `${START}set var johto:VAR_JOHTO 4
+set var hgss:VAR_UNK_40FA 1
+set flag hgss:FLAG_HIDE_BELL_TOWER_HO_OH true
+warp hgss:MAP_BELL_TOWER_ROOF 15 24 up
++0 wild flee
+until idle
++0 screenshot bell-tower-roof
++0 press up
+until position 15 20 1200
++0 release up
+advance text 9000
++0 press up
+until position 15 17 1200
++0 release up
+advance text 9000
+until idle 9000
++0 screenshot ho-oh
+`;
+test("Blackthorn City, its Gym's gondolas, the Dragon's Den, Routes 45 and 46, Bell Tower with Ho-Oh, and Lugia", async () => {
+  test.setTimeout(900_000);
+  await play('johto-blackthorn.replay', place('hgss:MAP_BLACKTHORN', 668, 158, 'blackthorn'));
+  await play('johto-gondola.replay', GONDOLA);
+  await play('johto-den.replay', place('hgss:MAP_DRAGONS_DEN', 28, 52, 'dragons-den'));
+  await play('johto-shrine.replay', place('hgss:MAP_DRAGONS_DEN_SHRINE', 6, 12, 'dragons-den-shrine'));
+  await play('johto-r45.replay', place('hgss:MAP_ROUTE_45', 650, 199, 'route-45'));
+  await play('johto-r46.replay', place('hgss:MAP_ROUTE_46', 628, 331, 'route-46'));
+  await play('johto-bell-tower.replay', place('hgss:MAP_BELL_TOWER_1F', 9, 12, 'bell-tower-1f'));
+  await play('johto-ho-oh.replay', HO_OH);
+  await play('johto-lugia.replay', place('hgss:MAP_WHIRL_ISLANDS_B3F_LUGIA_CAVE', 16, 24, 'lugia').replace('24 down', '24 up'));
 });
 
 const SINNOH = ['COAL', 'FOREST', 'COBBLE', 'FEN', 'RELIC', 'MINE', 'ICICLE', 'BEACON'].map((b) => `platinum:BADGE_ID_${b}`);

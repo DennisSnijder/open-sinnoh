@@ -142,6 +142,10 @@ blocks and the Glacier Badge; Whirlpool and the Whirl Islands. J7 saves go on in
 underground with its shutters, Proton, Ariana and Archer, the Rainbow Wing; Route 44, and the Ice Path with its boulders and holes,
 Waterfall and the Kimono Girl, to the way out to Blackthorn City. J8 saves go on into it.
 
+**Johto, J10.** Blackthorn City and Clair behind her Gym's three gondolas; the Dragon's Den, its shrine's questions, the Rising Badge and
+the Dratini; Routes 45 and 46 and Elm's Master Ball; the five Kimono Girls, the Clear Bell, Bell Tower and Ho-Oh with HeartGold's own
+scenes; the Silver Wing from the Radio Tower's director, and Lugia. J9 saves go on into it.
+
 **HeartGold add-on.** An optional second import adds the HGSS follower set for Platinum's following
 Pokémon, follower talk and the HGSS look.
 
@@ -182,9 +186,9 @@ version of the ROM. The Johto expansion stays experimental and does not hold 1.0
 - **Platinum first.** The full Platinum experience is the product; HeartGold/SoulSilver content, mods and expansion
   packs are optional extras for players who want more after it.
 - **The Johto expansion** (plan: docs/research/johto-expansion.md): postgame Johto on top of a Platinum save, from
-  the player's HeartGold ROM through the `hgss` add-on, opt-in. J1 to J9 are done: the boat from Canalave, Elm's
-  partner and errand, the rival, seven Gym Leaders from Falkner to Pryce, Kurt's balls, the roaming beasts, Team Rocket's hideout
-  and its end in the Radio Tower, New Bark to the Ice Path, with level bands. Next Blackthorn and Ho-Oh, then the League.
+  the player's HeartGold ROM through the `hgss` add-on, opt-in. J1 to J10 are done: the boat from Canalave, Elm's
+  partner and errand, the rival, the eight Gym Leaders from Falkner to Clair, Kurt's balls, the roaming beasts, Team Rocket's hideout
+  and its end in the Radio Tower, Ho-Oh and Lugia, all of Johto's ring, with level bands. Next Johto's League.
 - **HeartGold as its own game is paused** (plan: docs/research/heartgold-1.md). H1–H4 are built and stay behind
   `?heartgold`, unextended: New Bark, the scripts and Oak's intro, the story to the starter, battles, menus on Modern
   and sounds. Its readers feed the Johto expansion.
