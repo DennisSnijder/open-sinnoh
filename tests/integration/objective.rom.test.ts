@@ -25,7 +25,7 @@ const CHECKPOINTS: [string, string][] = [
   ['cp6.replay', 'Bicycle'],
   ['cp7.replay', 'Veilstone'],
   ['cp8.replay', 'Pastoria'],
-  ['cp9.replay', 'GruntChase'],
+  ['cp9.replay', 'GruntEscape'],
   ['cp10.replay', 'Canalave'],
   ['cp11.replay', 'LakeValor'],
   ['cp12.replay', 'Snowpoint'],
@@ -45,11 +45,13 @@ const CHECKPOINTS: [string, string][] = [
   ['cp24.replay', 'Explore'],
 ];
 
-/** Every line the first hours show, as they come (RoarkMine only for who talks to the rival at the Gym's door, which the replay does not). */
-const FIRST_HOURS = [
+/** Every line shown up to the way to the sixth badge, as they come (RoarkMine only for who talks to the rival at the Gym's door, which the replay does not). */
+const LINES = [
   'Downstairs', 'BarryOutside', 'VisitBarry', 'Route201', 'Starter', 'HomeToMom', 'ThankRowan', 'LakeVerity', 'RowanLab', 'MomParcel', 'Parcel', 'School', 'OreburghNext', 'Poketch', 'Oreburgh', 'OreburghGym', 'Roark',
   'OreburghOutside', 'EternaGym', 'WindworksPapa', 'WorksKey', 'Windworks', 'Eterna', 'Gardenia',
-  'EternaBuilding', 'Bicycle', 'Hearthome', 'Fantina', 'Veilstone',
+  'EternaBuilding', 'Bicycle', 'ExplorerKit', 'Hearthome', 'ContestHall', 'Fantina',
+  'Veilstone', 'Maylene', 'VeilstoneOutside', 'Warehouse', 'Pastoria', 'Wake',
+  'PastoriaOutside', 'GreatMarsh', 'GruntEscape', 'GruntChase', 'Psyduck', 'OldCharm', 'Celestic', 'Canalave',
 ];
 
 describe.skipIf(!ROM)('the objective through the story (OPENSINNOH_NDS_ROM)', () => {
@@ -67,10 +69,10 @@ describe.skipIf(!ROM)('the objective through the story (OPENSINNOH_NDS_ROM)', ()
     expect(o.to).toBe('platinum:MAP_HEADER_TWINLEAF_TOWN');
   });
 
-  it('to the third badge, each line comes when the story has told of it', async () => {
+  it('up to Canalave, each line comes when the story has told of it', async () => {
     const seen: Id[] = [];
     let start: string | null = null;
-    for (const file of ['cp4.replay', 'cp5.replay', 'cp6.replay', 'cp7.replay']) {
+    for (const file of ['cp4.replay', 'cp5.replay', 'cp6.replay', 'cp7.replay', 'cp8.replay', 'cp9.replay', 'cp10.replay']) {
       const game = storyGame(1);
       const tick = game.tick.bind(game);
       Object.assign(game, {
@@ -86,7 +88,7 @@ describe.skipIf(!ROM)('the objective through the story (OPENSINNOH_NDS_ROM)', ()
       expect(result.error).toBeUndefined();
       start = await chainAnchor(file, 1);
     }
-    expect(seen.map((id) => id.replace('platinum:OpenSinnoh_Objective_', ''))).toEqual(FIRST_HOURS);
+    expect(seen.map((id) => id.replace('platinum:OpenSinnoh_Objective_', ''))).toEqual(LINES);
   }, 1_800_000);
 
   it('each checkpoint ends with the next story beat as the objective', async () => {

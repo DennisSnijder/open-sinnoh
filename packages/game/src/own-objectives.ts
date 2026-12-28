@@ -4,7 +4,8 @@
  * in docs/research/story-cp5-19.md and story-cp20-24.md). A step is done when any of its checks holds: each step also
  * lists a later beat the story cannot reach without it (the next badge, or the Champion's clear), so a marker that is
  * skipped or reset later never brings an old step back. Only markers the story sets once and never clears are used.
- * A step names only what the game has told the player by then, in its own direction: where the story speaks at the Gym's
+ * A step can always be done now: what bars the way (a closed Gym, a blocked road) is a step of its own before it.
+ * It names only what the game has told the player by then, in its own direction: where the story speaks at the Gym's
  * door (Veilstone, Pastoria, Canalave), the step after the badge only leads outside.
  */
 import { asId, ENGLISH, forLanguage, GERMAN } from '@opensinnoh/core';
@@ -49,7 +50,11 @@ const STEPS: [string, string, Check[], string?][] = [
   // Relic Badge.
   ['EternaBuilding', 'Stop Team Galactic at their building in Eterna City.', ['FLAG_TEAM_GALACTIC_LEFT_ETERNA_BUILDING', 'BADGE_ID_RELIC'], 'ETERNA_CITY'],
   ['Bicycle', "Get a Bicycle at Eterna City's Cycle Shop.", ['FLAG_RECEIVED_BICYCLE', 'BADGE_ID_RELIC'], 'ETERNA_CITY'],
+  // Both ways out of Eterna stay blocked until the man has given the Explorer Kit.
+  ['ExplorerKit', 'Visit the man next door to the Pokémon Center in Eterna City.', ['FLAG_RECEIVED_EXPLORER_KIT', 'BADGE_ID_RELIC'], 'ETERNA_CITY'],
   ['Hearthome', 'Head south to Hearthome City.', ['FLAG_FIRST_ARRIVAL_HEARTHOME_CITY', 'BADGE_ID_RELIC'], 'HEARTHOME_CITY'],
+  // Her Gym's guide lets nobody in until she has been spoken to at the Contest Hall.
+  ['ContestHall', 'Find Fantina at the Contest Hall in Hearthome City.', ['FLAG_HIDE_HEARTHOME_CITY_GYM_GUIDE', 'BADGE_ID_RELIC'], 'HEARTHOME_CITY'],
   ['Fantina', 'Beat Fantina at the Hearthome Gym.', ['BADGE_ID_RELIC'], 'HEARTHOME_CITY'],
   // Cobble Badge.
   ['Veilstone', 'Head east through Solaceon Town to Veilstone City.', ['FLAG_FIRST_ARRIVAL_VEILSTONE_CITY', 'BADGE_ID_COBBLE'], 'VEILSTONE_CITY'],
@@ -57,11 +62,13 @@ const STEPS: [string, string, Check[], string?][] = [
   // Fen Badge.
   ['VeilstoneOutside', 'Leave the Veilstone Gym.', ['VAR_VEILSTONE_CITY_COUNTERPART_NEEDS_HELP_STATE 2', 'VAR_PASTORIA_CITY_STATE 1', 'BADGE_ID_FEN'], 'VEILSTONE_CITY'],
   ['Warehouse', 'Take the Pokédex back from Team Galactic at the Veilstone warehouses.', ['VAR_PASTORIA_CITY_STATE 1', 'BADGE_ID_FEN'], 'VEILSTONE_CITY'],
-  ['Pastoria', 'Head south to Pastoria City.', ['VAR_PASTORIA_CITY_STATE 2', 'BADGE_ID_FEN'], 'PASTORIA_CITY'],
+  ['Pastoria', 'Head south to Pastoria City.', ['FLAG_FIRST_ARRIVAL_PASTORIA_CITY', 'VAR_PASTORIA_CITY_STATE 2', 'BADGE_ID_FEN'], 'PASTORIA_CITY'],
   ['Wake', 'Beat Crasher Wake at the Pastoria Gym.', ['BADGE_ID_FEN'], 'PASTORIA_CITY'],
   // Mine Badge.
   ['PastoriaOutside', 'Leave the Pastoria Gym.', ['VAR_PASTORIA_CITY_STATE 4', 'BADGE_ID_MINE'], 'PASTORIA_CITY'],
   ['GreatMarsh', 'Stop the Team Galactic Grunt at the Great Marsh.', ['VAR_PASTORIA_CITY_STATE 5', 'BADGE_ID_MINE'], 'PASTORIA_CITY'],
+  // He is met twice on Route 213 before anyone can tell where he goes.
+  ['GruntEscape', 'Go after the Team Galactic Grunt.', ['FLAG_ROUTE_213_GRUNT_M_LEFT', 'VAR_PASTORIA_CITY_STATE 6', 'BADGE_ID_MINE']],
   ['GruntChase', 'Follow the Team Galactic Grunt to Valor Lakefront.', ['VAR_PASTORIA_CITY_STATE 6', 'BADGE_ID_MINE']],
   ['Psyduck', 'Use the SecretPotion on the Psyduck on Route 210.', ['FLAG_USED_SECRETPOTION', 'BADGE_ID_MINE']],
   ['OldCharm', 'Take the Old Charm to Celestic Town.', ['FLAG_DELIVERED_OLD_CHARM', 'BADGE_ID_MINE'], 'CELESTIC_TOWN'],
@@ -132,7 +139,9 @@ const GERMAN_STEPS: Record<string, string> = {
   Gardenia: 'Besiege Silvana in der Arena Ewigenau.',
   EternaBuilding: 'Halte Team Galaktik im Galaktik-Gebäude in Ewigenau auf.',
   Bicycle: 'Hol dir im Fahrradladen in Ewigenau ein Fahrrad.',
+  ExplorerKit: 'Besuche in Ewigenau den Mann im Haus neben dem Pokémon-Center.',
   Hearthome: 'Reise nach Süden bis Herzhofen.',
+  ContestHall: 'Such Lamina in der Wettbewerbshalle von Herzhofen.',
   Fantina: 'Besiege Lamina in der Arena Herzhofen.',
   Veilstone: 'Reise über Trostu nach Osten bis Schleiede.',
   Maylene: 'Besiege Hilda in der Arena Schleiede.',
@@ -142,6 +151,7 @@ const GERMAN_STEPS: Record<string, string> = {
   Wake: 'Besiege Wellenbrecher Marinus in der Arena Weideburg.',
   PastoriaOutside: 'Verlass die Arena Weideburg.',
   GreatMarsh: 'Halte den Rüpel von Team Galaktik am Großmoor auf.',
+  GruntEscape: 'Verfolge den Rüpel von Team Galaktik.',
   GruntChase: 'Folge dem Rüpel von Team Galaktik zum Kühnheitsufer.',
   Psyduck: 'Gib den Enton auf Route 210 den Geheimtrank.',
   OldCharm: 'Bring den Talisman nach Elyses.',
