@@ -195,7 +195,7 @@ describe.skipIf(!ROM)('held items in battle and after it (OPENSINNOH_NDS_ROM)', 
 
   it('items that mods add are held, stolen, thrown and kept like the game’s own', () => {
     const { reg } = romRecords();
-    const { sourceIndex: _, ...pearl } = reg.items.get(P('ITEM_PEARL'))! as Item & { sourceIndex?: number };
+    const pearl = { ...reg.items.get(P('ITEM_PEARL'))!, sourceIndex: undefined };
     const own = (id: string, change: Partial<Item> = {}) => ({ ...pearl, id: `glint:ITEM_${id}`, name: `Glint ${id}`, ...change }) as Item;
     const mod: Registries = romWith({ id: 'glint', registries: { items: [own('GEM', { fling: { effect: 0, power: 90 } }), own('PEARL')] } as never });
     for (const item of ['GEM', 'PEARL']) {

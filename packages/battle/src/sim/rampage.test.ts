@@ -5,9 +5,10 @@ import { set, start } from './parity-fixture.ts';
 function rampage(turns: number, foe = ['splash', 'protect']) {
   const b = start([set(['thrash'])], [set(foe)]);
   for (const p of b.getAllPokemon()) p.hp = p.maxhp = p.baseMaxhp = 900;
+  const random = b.random.bind(b);
+  b.random = (from?: number, to?: number) => (from === 2 && to === 4 ? turns + 1 : random(from, to));
   b.makeChoices('move 1', 'move 1');
   const user = b.p1.active[0]!;
-  user.volatiles['lockedmove']!.turns = turns;
   return { b, user, state: () => [Boolean(user.volatiles['lockedmove']), Boolean(user.volatiles['confusion'])] };
 }
 
@@ -47,7 +48,7 @@ it('Protect does not end it, and its last turn confuses all the same', () => {
 it('a miss does not end it', () => {
   const { b, state } = rampage(2);
   const roll = b.randomChance.bind(b);
-  b.randomChance = (n, d) => (d === 100 ? false : roll(n, d));
+  b.randomChance = (n, d) => d !== 100 && roll(n, d);
   b.makeChoices('move 1', 'move 1');
   expect(b.log.some((l) => l.startsWith('|-miss|p1a'))).toBe(true);
   expect(state()).toEqual([true, false]);
