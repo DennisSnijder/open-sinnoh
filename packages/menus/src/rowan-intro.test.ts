@@ -21,7 +21,7 @@ class Driver {
   ticks = 0;
   readonly seen: string[] = [];
   constructor(skip = false, regs = registries, random = () => 0) {
-    this.app = createRowanIntro({ registries: regs, log, textDelay: 1, defaults: { player: 'Ari', rival: 'Bo' }, random, skip });
+    this.app = createRowanIntro({ registries: regs, log, textDelay: () => 1, defaults: { player: 'Ari', rival: 'Bo' }, random, skip });
   }
   get view(): AppView {
     return this.app.view();
