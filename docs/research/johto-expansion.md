@@ -949,7 +949,7 @@ need no line of ours. The League's hall sets the four doors again at each visit;
 The Hall of Fame's script brings back each legend whose "caught" flag is not set. The Den's second visit waits for a var that a scene in Mt. Moon sets.
 
 **Decisions:**
-1. **The zones:** `hgss-16` keeps fifteen Kanto zones by name (Routes 26 and 27, their three houses, Tohjo Falls, the gate, Victory Road, the Plateau and the
+1. **The zones:** `hgss-16` keeps eighteen Kanto zones by name (Routes 26 and 27, their three houses, Tohjo Falls, the gate, Victory Road, the Plateau and the
    League's seven rooms). Left out: Routes 22 and 28, the League's Wi-Fi room and Tohjo Falls' hidden room (an event's), whose doors the import drops.
 2. **Levels** (decision 5): trainers at the band for eight Badges, 60, wild Pokémon at 55. The Elite Four and Lance use their second parties (58 to 64 and
    68 to 75), the top of the ladder; the rival his Plateau party, raised by the band. Swaps and `above` are `data.json`'s.
@@ -982,7 +982,7 @@ go on) is a `league` part of the add-on's game tables, which the `johto` pack se
 
 **Risks:** something of Platinum's that reads "a clear" where Johto's writes it (the table above, tested field by field); a save made between the
 save screen and the reset; the holes and boulders of Victory Road (a way without a way back); a blackout inside the League with a door left shut; the
-rival's three teams; the ending's var left halfway when a player walks away from Elm; the add-on's size (15 zones more).
+rival's three teams; the ending's var left halfway when a player walks away from Elm; the add-on's size (18 zones more).
 
 **Done when:**
 - the J11 replays go from New Bark's shore to the Hall of Fame, through the credits and the reset to Elm, home to Canalave, and on to the Den and the

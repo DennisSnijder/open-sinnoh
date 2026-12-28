@@ -95,8 +95,8 @@ const BUILD = {
 
 /** Land models whose header vertex count differs from their decoded shapes (measured; every shape is drawn, no warning). */
 const STALE_VERTEX_COUNTS = new Set([468, 473, 475, 476]);
-/** Materials their map texture sets lack: a bicycle's (bike_02_2) in Goldenrod's Name Rater's house and Route 34's Day Care, a road's (droad01) in Whirl Islands B3F. */
-const UNBOUND_TEXTURES = new Set([280, 372, 566]);
+/** Materials their map texture sets lack: a bicycle's (bike_02_2) in the League's hall, Route 27's house, Goldenrod's Name Rater's house and Route 34's Day Care, a road's (droad01) in Whirl Islands B3F. */
+const UNBOUND_TEXTURES = new Set([241, 280, 281, 372, 566]);
 /** Room build models whose display lists use skinning (SBC 0x09), which the model codec does not read: not converted, their placements dropped (measured: the only two). */
 const UNSUPPORTED_ROOM_MODELS = new Set([146, 147]);
 const converts = (kind: 'outdoor' | 'room', i: number) => kind === 'outdoor' || !UNSUPPORTED_ROOM_MODELS.has(i);
@@ -220,6 +220,8 @@ export interface HgssField {
 
 /** A Johto or Kanto region's zones: header region bit (map_headers.h). */
 export const isJohto = (h: HgssZoneHeader): boolean => h.region === 'johto';
+/** The way from New Bark to Johto's League, and the League: Kanto's zones by that bit. */
+export const LEAGUE_ZONES = ['MAP_ROUTE_26', 'MAP_ROUTE_26_NORTH_HOUSE', 'MAP_ROUTE_26_WEEK_SIBLINGS_HOUSE', 'MAP_ROUTE_27', 'MAP_ROUTE_27_HOUSE', 'MAP_TOHJO_FALLS', 'MAP_ROUTE_22_POKEMON_LEAGUE_RECEPTION_GATE', 'MAP_VICTORY_ROAD_1F', 'MAP_VICTORY_ROAD_2F', 'MAP_VICTORY_ROAD_3F', 'MAP_INDIGO_PLATEAU', 'MAP_POKEMON_LEAGUE_ENTRANCE', 'MAP_POKEMON_LEAGUE_WILL_ROOM', 'MAP_POKEMON_LEAGUE_KOGA_ROOM', 'MAP_POKEMON_LEAGUE_BRUNO_ROOM', 'MAP_POKEMON_LEAGUE_KAREN_ROOM', 'MAP_POKEMON_LEAGUE_LANCE_ROOM', 'MAP_POKEMON_LEAGUE_HALL_OF_FAME'];
 
 /** Imports the field and the scripts of the kept zones (see the file's comment). */
 export async function importHgssField(ctx: HgssFieldContext): Promise<HgssField> {
