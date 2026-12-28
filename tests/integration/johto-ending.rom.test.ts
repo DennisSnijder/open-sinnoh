@@ -4,13 +4,13 @@
  * - `j11-ending`: Lance, the Hall of Fame, HeartGold's credits, the reset and Elm's lab. `j11-home`: the ship and Canalave.
  *   `j11-shrine` and `j11-rematch`: the Den's second visit and the friend in the League's hall.
  * - Two Leagues: what Johto's clear writes, for a player with Sinnoh cleared and without; Sinnoh's clear after it.
- * - A second clear, the legends that come back, and every person and sign of Johto once the flag is set.
+ * - A second clear, the legends that come back, a loss beside the friend in the Den, and every person and sign of Johto once the flag is set.
  */
 import { describe, expect, it } from 'vitest';
-import { dexOf, gameTables, scriptGame } from '@opensinnoh/contracts';
+import { dexOf, gameTables, scriptGame, setupPokemon } from '@opensinnoh/contracts';
 import { DEFAULT_CLOCK, heal, type Id } from '@opensinnoh/core';
 import { startClearGame } from '../../packages/game/src/clear-game.ts';
-import { at, expectJohtoStubs, johtoGame, part, playedEnd, playedFrom, playJohto, savedGame, talkSweep } from '../johto-game.ts';
+import { at, expectJohtoStubs, johtoGame, part, playedEnd, playedFrom, playJohto, savedGame, talkSweep, upToBattle } from '../johto-game.ts';
 import { JOHTO_ROMS } from '../johto-rom.ts';
 import { johtoWalk } from '../johto-walk.ts';
 import { DETERMINISM } from '../replay.ts';
@@ -104,6 +104,24 @@ describe.skipIf(!JOHTO_ROMS)("Johto J11: the ending and after it (OPENSINNOH_NDS
     expect(game.state.leagues!.hgss).toMatchObject({ total: 2, first: home.state.leagues!.hgss!.first });
     expect(sinnohs(savedGame(game))).toEqual({ ...sinnohs(save), blackOut: game.state.blackOut });
   }, 300_000);
+
+  it("losing beside the friend in the Dragon's Den: he does not walk along after it, and the two wait there again", async () => {
+    const { registries } = johtoGame(1);
+    const play = `until idle\n${part('j11-shrine.replay')}`;
+    const inTheDen = (save: Save, party: Save['state']['party']) => {
+      const there = at(save, 'DRAGONS_DEN', 24, 41, 'down');
+      there.state.party = structuredClone(party);
+      for (const mon of there.state.party) heal(dexOf(registries), mon);
+      return there;
+    };
+    const start = savedGame(await playedEnd('j11-ending.replay'));
+    const weak = [0, 1].map((slot) => setupPokemon(start.state, registries, slot, 'platinum:SPECIES_MAGIKARP' as Id, 5, ['platinum:MOVE_SPLASH' as Id]));
+    const { game } = await playedFrom(inTheDen(start, weak), `${upToBattle(play)}battle auto 90000\nadvance text 6000\nuntil idle 1200`, 'arrival');
+    expect(game.state.player.zone).toMatch(/POKECENTER|LEAGUE_ENTRANCE/);
+    expect([game.state.hasPartner, game.state.follower ?? null]).toEqual([false, null]);
+    // The replay's own team, there again: its asserts say the battle was won.
+    await playedFrom(inTheDen(savedGame(game), (await playedEnd('j11-shrine.replay')).state.party), play, 'arrival');
+  }, 600_000);
 
   it('Ho-Oh and Lugia, defeated, are back after the League; caught, they are not', async () => {
     const won = savedGame(await playedEnd('j11-ending.replay'));
