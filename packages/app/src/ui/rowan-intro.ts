@@ -93,6 +93,8 @@ class IntroScene {
   private pageKey = '';
   private readonly bands = new Map<string, string[]>();
   private boxesKey = '';
+  /** The choice window drawn: it stays while the box beside it prints, so the focus on it does too. */
+  private menu: { key: string; el: HTMLElement } | null = null;
   private last: { d: DrawContext; v: IntroView } | null = null;
 
   constructor(private readonly art: Art) {
@@ -388,16 +390,28 @@ class IntroScene {
     }
     if (v.message) {
       const box = messageBox(d, v.message);
+      // The choice says these words itself.
+      if (v.menu && 'about' in v.menu) box.removeAttribute('aria-live');
       box.classList.add('ds-scene-message');
       place(box, MESSAGE);
       parts.push(box);
     }
-    if (v.menu) {
-      const menu = framed(d, 'intro-menu', ...v.menu.entries.map((e, i) => stop(d, `menu:${i}`, [d.text(e)], 'choice', v.menu!.cursor === i)));
-      place(menu, at ?? v.menu.rect);
-      parts.push(menu);
+    const menuKey = JSON.stringify([v.menu, at, d.scale]);
+    if (!v.menu) this.menu = null;
+    else if (this.menu?.key !== menuKey) {
+      const el = framed(d, 'intro-menu', ...v.menu.entries.map((e, i) => stop(d, `menu:${i}`, [d.text(e)], 'choice', v.menu!.cursor === i)));
+      place(el, at ?? v.menu.rect);
+      if ('about' in v.menu && v.menu.about) el.querySelector('.is-cursor')!.setAttribute('aria-description', v.menu.about.replace(/\s*\n\s*/g, ' '));
+      this.menu = { key: menuKey, el };
     }
-    this.boxes.replaceChildren(...parts);
+    const menu = this.menu?.el;
+    for (const e of [...this.boxes.children]) if (e !== menu) e.remove();
+    this.boxes.prepend(...parts);
+    if (menu && menu.parentElement !== this.boxes) {
+      this.boxes.append(menu);
+      // Keyboard focus follows the cursor, so a screen reader reads the entry the keys are on.
+      menu.querySelector<HTMLElement>('.is-cursor')?.focus({ preventScroll: true });
+    }
   }
 }
 

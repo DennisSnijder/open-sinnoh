@@ -554,6 +554,11 @@ export class SceneLightPass extends Pass {
     this.resize();
   }
 
+  /** What it draws with as it is configured. */
+  get materials(): THREE.Material[] {
+    return [this.lightMaterial, this.applyMaterial, ...(this.options.caves ? [this.horizonMaterial] : [])];
+  }
+
   /** `dsPixel`: buffer pixels per DS pixel. */
   setPixels(width: number, height: number, dsPixel: number): void {
     this.size = { width, height, dsPixel };

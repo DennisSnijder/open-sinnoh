@@ -154,7 +154,7 @@ class Transition {
   }
 }
 
-type Choice = { entries: string[]; values: number[]; rect: { x: number; y: number; w: number; h: number }; allowCancel: boolean; cursor: number };
+type Choice = { entries: string[]; values: number[]; rect: { x: number; y: number; w: number; h: number }; allowCancel: boolean; cursor: number; about?: string };
 
 export function rowanIntroScreen(o: RowanIntroOptions, done: (result: { names: { player: string; rival: string }; gender: 'male' | 'female' }) => Step): Screen {
   const text = new MenuText(o.registries, INTRO_TEXT);
@@ -300,6 +300,7 @@ export function rowanIntroScreen(o: RowanIntroOptions, done: (result: { names: {
   /** The cursor is on entry `i` of a question: the picture shows it, and the box says what it is. */
   const showEntry = (q: IntroQuestion, i: number) => {
     choice!.cursor = i;
+    choice!.about = plainText(q.entries[i]!.line);
     se(SE_CONFIRM);
     q.show(i);
     print(q.entries[i]!.line, pace(q));
@@ -585,6 +586,7 @@ export function rowanIntroScreen(o: RowanIntroOptions, done: (result: { names: {
         if (!say(q.ask, pace(q))) break;
         openChoice(q.entries.map((e) => plainText(e.label)), LOOK(q.entries.length), true);
         choice!.cursor = q.start;
+        choice!.about = plainText(q.ask);
         asked = 0;
         state = 'look-choice';
         break;
@@ -987,7 +989,7 @@ export function rowanIntroScreen(o: RowanIntroOptions, done: (result: { names: {
       flash: flashValue,
       message: msg,
       block: block ? { ...block, alpha: bg0.alpha, waiting: blockState === 'wait' } : null,
-      menu: choice ? { entries: choice.entries, cursor: choice.cursor, rect: choice.rect } : null,
+      menu: choice ? { entries: choice.entries, cursor: choice.cursor, rect: choice.rect, ...(choice.about ? { about: choice.about } : {}) } : null,
       gender: state === 'gender' ? gender : null,
       ...(stage === 'place' ? { stage: { kind: 'place' } } : stage === 'party' ? { stage: partyStage() } : {}),
     };

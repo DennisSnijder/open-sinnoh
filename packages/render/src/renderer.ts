@@ -721,7 +721,7 @@ class Field implements FieldRenderer {
     }
     const target = view.viewCamera ? new THREE.Vector3(...view.viewCamera.target) : lerp3(view.camera.prev, view.camera.cur, alpha);
     // Enhanced visuals stay out of the Distortion World (its own camera and sky) and the binoculars' view.
-    const enhanced = dw || view.viewCamera ? null : this.enhanced;
+    const enhanced = dw || view.viewCamera || (this.everyLook && !this.enhanced?.linked()) ? null : this.enhanced;
     const weather = need(this.reg.weathers, view.weather, 'weather');
     const place = placeOf(zone, need(this.reg.lights, this.area!.light, 'light'), weather);
     const dsPitch = this.cameraRecord!.angle[0];
@@ -920,7 +920,7 @@ class Field implements FieldRenderer {
 
   loading(): boolean {
     if (this.failure) throw this.failure;
-    if (this.everyLook && this.enhancedLoading) return true;
+    if (this.everyLook && (this.enhancedLoading || this.enhanced?.linked() === false)) return true;
     // Not yet rebuilt for the world's current map load (e.g. freshly mounted, or a warp just happened).
     const view = this.world.view();
     if (this.loads !== view.loads) return true;
