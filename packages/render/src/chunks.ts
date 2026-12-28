@@ -258,10 +258,10 @@ export class Chunks {
         const src = singleMaterial(mesh, prop.model);
         const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
         litMesh(mesh, geometry);
-        // The window panes of a building with a moving part (Veilstone's store); its lamps are left as drawn, but for a mod's.
+        // Flowing lava, and the window panes of a building with a moving part (Veilstone's store); its lamps are left as drawn, but for a mod's.
         const said = Materials.glow(src);
         const glow = glowOf(src);
-        if (glow === 'window' || (glow && said)) Object.assign(mesh.userData, { glow, said: !!said });
+        if (glow && (glow !== 'lamp' || said)) Object.assign(mesh.userData, { glow, said: !!said });
         mesh.geometry = geometry;
         mesh.material = await this.field.materials.convert(src, set, 'color' in geometry.attributes, this.field.modelAnimations.get(prop.model), own?.propTextures);
         meshes.push({ mesh, src });

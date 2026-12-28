@@ -29,7 +29,7 @@ const WINDOW = { radius: 60, color: new THREE.Color(1.3, 0.86, 0.4) };
  * Lava shines from `over` its surface, so over the edge of its pit, one light to every `each` units of the pool each way:
  * the light of many is as even as the pool.
  */
-const LAVA = { radius: 150, color: new THREE.Color(2.4, 0.8, 0.2), over: 34, each: 64 };
+const LAVA = { radius: 150, color: new THREE.Color(2.4, 1.05, 0.2), over: 34, each: 64 };
 /** Lamplight is warm, whatever white its texture is. */
 const WARM = new THREE.Color(1, 0.8, 0.52);
 

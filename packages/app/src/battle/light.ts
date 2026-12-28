@@ -96,10 +96,11 @@ export function battleLight({ zone, place, weather, hour, background }: BattlePl
   const kind = weather.particles?.kind ?? '';
   // Snow throws the sky's light back up; a clouded sky throws no edges.
   if (/snow|blizzard|hail|diamond/.test(kind) || /SNOW/.test(background ?? '')) over([0.94, 0.98, 1.04], 0.94, weather.particles && !weather.fair ? 0.5 : 0.9, [0.92, 0.97, 1.06]);
-  // Dust in the air is warm: the volcano's ash, over a glow, and sand.
+  // Dust in the air is warm. The volcano's ash hangs over lava, whose glow shows most at night.
   else if (kind === 'ash' || kind === 'sand') {
-    over([1.02, 0.93, 0.83], 0.88, 0.6, [1.02, 0.86, 0.74]);
-    light = { ...light, picture: { ...light.picture, rim: mix(light.picture.rim, EMBERS, kind === 'ash' ? 0.8 : 0.3) } };
+    const glow = kind === 'ash' ? night : 0;
+    over(mix([1.02, 0.93, 0.83], [1.5, 0.84, 0.58], glow), 0.88, 0.6 + 0.4 * glow, mix([1.02, 0.86, 0.74], [1.35, 0.8, 0.6], glow));
+    light = { ...light, ground: { ...light.ground, lift: mix(light.ground.lift, [22, 7, 4], glow) }, picture: { ...light.picture, rim: mix(light.picture.rim, EMBERS, kind === 'ash' ? 0.8 : 0.3) } };
   } else if (weather.particles && !weather.fair) over([0.84, 0.9, 0.96], 0.78, 0.25, [0.9, 0.95, 1.05]);
   // The DS's clearest skies have a fog of their own under a picture of clouds: no haze.
   else if (!weather.layer?.under && (weather.fog || (weather.layer && !weather.layer.follow))) over([0.94, 0.96, 0.98], 0.8, 0.3, [1.1, 1.1, 1.1]);
