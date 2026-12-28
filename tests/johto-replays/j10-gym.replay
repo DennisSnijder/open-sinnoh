@@ -1,4 +1,5 @@
 from j9-icepath.replay
+party 5 platinum:SPECIES_GARCHOMP 80 platinum:MOVE_DRAGON_CLAW platinum:MOVE_STONE_EDGE
 +0 evolve cancel
 +0 wild flee
 # Johto J10 (docs/research/johto-expansion.md): Blackthorn City, and its Gym: three gondolas over lava, five trainers and Clair.
