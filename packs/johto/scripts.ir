@@ -674,6 +674,8 @@ johto:ElmsLab_OnResume/3::
 johto:ElmsLab_Champion::
   lock_all
   buffer_player_name 0
+  apply_movement 255, movement(johto:MV_LabIn)
+  wait_movement
   check_flag flag(hgss:FLAG_HIDE_ELMS_LAB_FRIEND)
   go_to_if "ne", label(johto:ElmsLab_Champion/1)
   go_to label(johto:ElmsLab_Champion/2)
@@ -684,11 +686,11 @@ johto:ElmsLab_Champion/1::
   message text(johto:Text_FriendChampion)
   wait_button
   close_message
-  apply_movement 255, movement(johto:MV_LabToElm)
-  wait_movement
   go_to label(johto:ElmsLab_Champion/2)
 
 johto:ElmsLab_Champion/2::
+  apply_movement 255, movement(johto:MV_LabToElm)
+  wait_movement
   message text(johto:Text_ElmChampion)
   wait_button
   message text(johto:Text_ElmChampionRowan)

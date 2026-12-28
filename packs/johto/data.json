@@ -134,7 +134,8 @@
     {"id": "johto:MV_StepEast", "steps": [{"op": "walk_normal_east", "count": 1}]},
     {"id": "johto:MV_StepWest", "steps": [{"op": "walk_normal_west", "count": 1}]},
     {"id": "johto:MV_Spots", "steps": [{"op": "emote_exclamation_mark", "count": 1}, {"op": "delay_8", "count": 1}]},
-    {"id": "johto:MV_LabToElm", "steps": [{"op": "walk_normal_north", "count": 8}]},
+    {"id": "johto:MV_LabIn", "steps": [{"op": "walk_normal_north", "count": 5}]},
+    {"id": "johto:MV_LabToElm", "steps": [{"op": "walk_normal_north", "count": 3}]},
     {"id": "johto:MV_FriendLeavesLab", "steps": [{"op": "walk_slightly_fast_south", "count": 7}, {"op": "walk_slightly_fast_west", "count": 1}, {"op": "walk_slightly_fast_south", "count": 1}]},
     {"id": "johto:MV_BarryRunsIn", "steps": [{"op": "walk_fast_east", "count": 7}, {"op": "delay_8", "count": 1}]},
     {"id": "johto:MV_BarryRunsOff", "steps": [{"op": "walk_fast_west", "count": 9}]}

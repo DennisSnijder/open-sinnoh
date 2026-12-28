@@ -67,11 +67,12 @@ export default [
   label('johto:ElmsLab_Champion', (s) => {
     s.lockAll();
     s.bufferPlayerName(0);
+    move(s, PLAYER, 'MV_LabIn');
     s.if(not(HIDE_FRIEND), (s) => {
       move(s, FRIEND, 'MV_Spots');
       say(s, t('Text_FriendChampion'));
-      move(s, PLAYER, 'MV_LabToElm');
     });
+    move(s, PLAYER, 'MV_LabToElm');
     line(s, t('Text_ElmChampion'));
     line(s, t('Text_ElmChampionRowan'));
     line(s, t('Text_ElmChampionLance'));

@@ -97,9 +97,12 @@ export async function importHgssCredits(fs: NitroFs, sheets: Sheets, text: (n: n
     dancers: sheets.obj('credits/dancers', narc, { nclr: 0, ncgr: 1, ncer: 2, nanr: 3 }),
     cloud: CLOUD,
     cutscenes,
-    end: sheets.image('credits/end', screenImage(narc, END.screen, END.tiles, PALETTE, true)),
+    end: sheets.image('credits/end', firstScreen(screenImage(narc, END.screen, END.tiles, PALETTE, true))),
   };
 }
+
+/** What the DS shows of a 256 px high screen: below its 192 lines lie the unused tiles. */
+const firstScreen = (i: Image): Image => ({ width: i.width, height: 192, rgba: i.rgba.slice(0, i.width * 192 * 4) });
 
 /** `front` drawn over `behind`, of one size. */
 function over(behind: Image, front: Image): Image {
