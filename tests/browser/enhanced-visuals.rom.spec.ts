@@ -464,14 +464,14 @@ test('the DS look is the same to the pixel after the enhanced looks', async () =
   expect(errors).toEqual([]);
 });
 
-/** What a switch adds to the look and takes from it, in luma: the share of the frame it lights and shades. */
+/** What a switch adds to the look and takes from it, in luma: the share of the frame it lights, shades and shades deeply. */
 const change = async (base: string, more: string) => {
   await look(base);
   const off = await lumaGrid();
   await look(`${base},${more}`);
   const on = await lumaGrid();
   const share = (hit: (d: number) => boolean) => Math.round((on.filter((v, i) => hit(v - off[i]!)).length / on.length) * 1000) / 1000;
-  return { lit: share((d) => d > 6), shaded: share((d) => d < -6) };
+  return { lit: share((d) => d > 6), shaded: share((d) => d < -6), deep: share((d) => d < -35) };
 };
 
 test('light and shade fall where and when they belong', async () => {
@@ -493,10 +493,11 @@ test('light and shade fall where and when they belong', async () => {
   // The volcano's lava lights the rock around it, by day too.
   expect((await at('STARK_MOUNTAIN_OUTSIDE', 750, 232, '12:00', 'pools')).lit).toBeGreaterThan(0.1);
   expect((await at('STARK_MOUNTAIN_OUTSIDE', 750, 232, '22:00', 'pools')).lit).toBeGreaterThan(0.1);
-  // Rain leaves puddles on open ground, a few small ones.
+  // Rain darkens the ground at once, and leaves a few small puddles on it, far darker than the damp.
   const puddles = await at('ROUTE_215', 646, 580, '12:00', 'glints');
-  expect(puddles.shaded).toBeGreaterThan(0.005);
-  expect(puddles.shaded).toBeLessThan(0.1);
+  expect(puddles.shaded).toBeGreaterThan(0.1);
+  expect(puddles.deep).toBeGreaterThan(0.005);
+  expect(puddles.deep).toBeLessThan(0.1);
   // Clouds: over a fair day, not at night or in a gym.
   expect((await at('ROUTE_213', 703, 829, '12:00', 'clouds')).shaded).toBeGreaterThan(0.02);
   expect((await at('SANDGEM_TOWN', 177, 843, '22:00', 'clouds')).shaded).toBeLessThan(0.02);
