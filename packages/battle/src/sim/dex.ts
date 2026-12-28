@@ -15,7 +15,7 @@ import { baseRecord, nsOf, monGender, type Dex as MonDex, type Id, type Pokemon 
 import { dexOf, type BattleKind, type BattleWeather, type Move, type Registries, type Species, type StubLog } from '@opensinnoh/contracts';
 import { accuracyAbilities, accuracyItems, accuracyMoves, accuracyScripts } from './accuracy.ts';
 import { itemAbilities, itemItems, itemMoves, plainItem, type ItemParents } from './items.ts';
-import { damageAbilities, damageItems, damageScripts } from './damage.ts';
+import { beatUpHits, damageAbilities, damageItems, damageScripts } from './damage.ts';
 import { lockedmove, rampageScripts } from './rampage.ts';
 import { substitute } from './substitute.ts';
 import { endAction, moveMemoryScripts, sketch, torment } from './move-memory.ts';
@@ -268,6 +268,7 @@ function build(reg: Registries, log: StubLog): SimData {
       move.allies = pokemon.side.pokemon.filter((ally) => !ally.fainted && !ally.status && sameOwner(ally, pokemon));
       move.multihit = move.allies.length;
     },
+    condition: beatUpHits,
   };
   Moves['assist'] = {
     inherit: true,
@@ -351,6 +352,17 @@ function build(reg: Registries, log: StubLog): SimData {
       else return recover.apply(this, args);
     } };
   }
+  // Only a hail that ends fails the move: over lasting hail it starts one (effect_script_0164; rain, sun and sand fail over both).
+  Moves['hail'] = { inherit: true, ...(Moves['hail'] as object | undefined), onTry(this: Battle) {
+    if (this.field.weather === 'hail' && !this.field.weatherState.duration) this.field.weather = '' as never;
+  } };
+  // Focus Energy comes along (decomp BtlCmd_CopyStatStages).
+  const psychUp = gen4.moves.get('psychup').onHit as typeof defog;
+  Moves['psychup'] = { inherit: true, ...(Moves['psychup'] as object | undefined), onHit(this: Battle, ...args: Parameters<typeof psychUp>) {
+    const [target, source] = args;
+    if (target.volatiles['focusenergy']) source.volatiles['focusenergy'] ??= this.initEffectState({ id: 'focusenergy', target: source });
+    return psychUp.apply(this, args);
+  } };
 
   const itemParents = { fling: gen4.moves.get('fling').onPrepareHit, knockoff: gen4.moves.get('knockoff').onAfterHit, stickybarb: (gen4.items.get('stickybarb') as { onHit?: unknown }).onHit } as unknown as ItemParents;
   const pursuitPatch = pursuit(gen4.moves.get('pursuit').condition!.onBeforeSwitchOut!);

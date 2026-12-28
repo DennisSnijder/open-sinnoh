@@ -55,7 +55,7 @@ const CASES: Case[] = [
   ['Absorb at full HP', ['TANGELA', 'ABSORB'], ['MAGIKARP', 'SPLASH'], [['PokemonHadItsEnergyDrained', ['foe'], 'Foe']]],
   ['Nightmare', ['SNORLAX', 'SPLASH', { status: 'sleep' }], ['GENGAR', 'NIGHTMARE'], [['PokemonBeganHavingANightmare', ['own'], 'Ally'], ['PokemonIsLockedInANightmare', ['own'], 'Ally']]],
   ['a one-hit KO on a higher level', ['SNORLAX', 'SPLASH', { level: 60 }], ['RHYDON', 'HORN_DRILL', { level: 20 }], [['PokemonIsUnaffected', ['own'], 'Ally']]],
-  ['a one-hit KO on Sturdy', ['SHIELDON', 'SPLASH', { ability: 'STURDY', seed: 1 }], ['KINGLER', 'GUILLOTINE'], [['PokemonWasProtectedByAbility', ['own', 'ABILITY_STURDY'], 'Ally']]],
+  ['a one-hit KO on Sturdy', ['SHIELDON', 'SPLASH', { ability: 'STURDY' }], ['KINGLER', 'GUILLOTINE', { level: 20 }], [['PokemonWasProtectedByAbility', ['own', 'ABILITY_STURDY'], 'Ally']]],
   ['Gravity on a flying Pokémon', ['SNORLAX', 'GRAVITY'], ['PIDGEY', 'SPLASH'], [['PokemonCouldntStayAirborneBecauseOfGravity', ['foe'], 'Foe']]],
   ['Magnet Rise against a Ground move', ['MAGNEZONE', 'MAGNET_RISE'], ['SHUCKLE', 'EARTHQUAKE'], [['PokemonLevitatedOnElectromagnetism', ['own'], 'Ally'], ['PokemonEvadesGroundMovesWithAbility', ['own', 'MOVE_MAGNET_RISE'], 'Ally']], [['ItDoesntAffectPokemon', ['own'], 'Ally']]],
   ['a Ground move at a flying Pokémon', ['PIDGEOT', 'SPLASH'], ['SHUCKLE', 'EARTHQUAKE'], [['ItDoesntAffectPokemon', ['own'], 'Ally']]],
