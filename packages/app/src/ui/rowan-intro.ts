@@ -182,7 +182,7 @@ class IntroScene {
     // The choice goes beside the message box where there is room, the two centred as one.
     const beside = !!show && size.width / k >= W + MENU.w;
     this.stage.style.marginRight = beside ? `${MENU.w * k}px` : '';
-    const menu = show && v.menu ? this.menuPlace(show.kind, v.menu.rect, beside, k) : null;
+    const menu = show && v.menu ? this.menuPlace(v.menu.rect, beside, k) : null;
     this.drawPage(ctx, show?.kind === 'party' ? show : null, size, beside, k);
     const [path, name] = touch ? ['intro/ball', 'screen'] : ['intro/backdrops', show ? null : v.backdrop];
     const standIn = name && !this.art.sheet(path) ? (name === 'adventure' ? '#9cc8f0' : '#e8e0a8') : null;
@@ -220,12 +220,11 @@ class IntroScene {
 
   /**
    * Where the choice stands beside a picture, on nothing worth seeing (DS px on the stage): at the message box's right
-   * (`beside`); with the party page on a phone held sideways, in the top left corner over the d-pad; else on the
-   * box, where the intro has it.
+   * (`beside`); on a phone held sideways in the top left corner, over the d-pad; else on the box, where the intro has it.
    */
-  private menuPlace(kind: 'place' | 'party', rect: Rect, beside: boolean, k: number): Rect {
+  private menuPlace(rect: Rect, beside: boolean, k: number): Rect {
     if (beside) return { ...rect, x: W, y: H - rect.h };
-    if (kind === 'place' || !this.sideways()) return rect;
+    if (!this.sideways()) return rect;
     const at = (px: number, stage: number) => (px - stage) / k;
     return { ...rect, x: at(this.notch() + EDGE, this.stage.offsetLeft), y: at(EDGE, this.stage.offsetTop) };
   }
