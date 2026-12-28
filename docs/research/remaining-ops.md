@@ -5524,6 +5524,8 @@ Returns 0 when unchanged/canceled; otherwise saves the edited sentence and retur
 **Dependencies:** Saved introduction sentence, Easy Chat editor/word data, existing application/fade host.\
 **Effort:** 1–2 d after Easy Chat foundation
 
+**Here:** nothing can be chosen without wireless: the field fades back in and the answer is 0 (unchanged).
+
 ### `try_revert_party_pokemon_forms` — `0x31D`
 
 **Story / impact:** P4 — Wireless/online entry validation, outside the project's scope.

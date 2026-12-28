@@ -74,6 +74,7 @@ import {
 import { countBattle, elapseBerryMinutes, newBerryPatches, recordBattle, shayminClockRevert, shayminToLand, tarnishBadges } from '@opensinnoh/services';
 import { repelPrompt } from './repel-prompt.ts';
 import { followerTalk } from './follower-talk.ts';
+import { clearPartnerTrainer, partnerOfOldSave } from './partner.ts';
 import { exitLocation, fieldMoveError, fieldMoveStart, flyDestination, isTaskMove, systemFlag, teleportDestination, usableFieldMoves } from './field-moves.ts';
 import { applyButtonMode, InputState } from './input.ts';
 import { fieldItemCheck, unregisterGoneItems, useFieldItem, useRegisteredItem, type FieldItemDeps } from './field-items.ts';
@@ -728,6 +729,7 @@ export function createGame(options: GameOptions): Game {
     if (!blackOut || scripts.running()) return;
     if (blackOut.phase === 'pending') {
       const zone = blackOutZone(registries, state);
+      clearPartnerTrainer(registries, state);
       sound.fadeOutBgm(0, BLACK_OUT_BGM_FADE);
       world.fade('out', 0, 'black');
       world.warp(zone.id, zone.blackOut.x, zone.blackOut.z, 'up');
@@ -1465,6 +1467,7 @@ export function createGame(options: GameOptions): Game {
       if (continueAtStart(registries, next)) entry = 'arrival';
       formDetectionOfOldSave(registries, next);
       journalOfOldSave(registries, next, clock());
+      partnerOfOldSave(registries, next);
       // Decomp GameStartLoadSave_Main: a changed clock starts the penalty and turns Sky Forme Shaymin back to Land.
       if (clockChanged(next.gameTime, clock())) shayminToLand(registries, next.party);
       // The days and minutes the game was closed for.

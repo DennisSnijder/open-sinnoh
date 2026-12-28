@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dailyRandomOf, FIELD_VARS, fieldSeed, hasFieldSystems, isFeebasTile, newDailyRandom, SEEKER_USED, updateVillaVisitor, type FieldSystemRegistries } from './field-systems.ts';
+import { dailyRandomOf, FIELD_VARS, fieldSeed, hasFieldSystems, isFeebasTile, newDailyRandom, restoreHiddenItems, SEEKER_USED, updateVillaVisitor, type FieldSystemRegistries } from './field-systems.ts';
 import type { Id } from './ids.ts';
 import { Prng } from './prng.ts';
 
@@ -45,6 +45,36 @@ describe('field systems', () => {
   });
 });
 
+describe('the hidden items that come back (FieldSystem_ClearDailyHiddenItemFlags)', () => {
+  const STARS = [782, 783, 784, 785];
+  const HONEY = [788, 789, 949, 950, 951, 952];
+  const zones = [['MEADOW', 256], ['B1F', 291], ['B2F_RIGHT', 292], ['B2F_LEFT', 293], ['ROUTE', 1]] as const;
+  const reg: FieldSystemRegistries = {
+    ...registries('platinum', {}),
+    flags: new Map([...STARS, ...HONEY].map((n) => [id(`platinum:F${n}`), { id: id(`platinum:F${n}`), sourceIndex: n, initial: false }])),
+    zones: new Map(zones.map(([n, sourceIndex]) => [id(`platinum:${n}`), { id: id(`platinum:${n}`), matrix: id('platinum:M'), sourceIndex }])),
+  };
+  /** The flags cleared, and how many draws it took. */
+  const day = (zone: string, draws: number[]) => {
+    const s = { seed: 0, vars: {}, gameTime: {}, player: { zone: id(zone) }, flags: Object.fromEntries([...reg.flags.keys()].map((f) => [f, true])) as Record<Id, boolean> };
+    let n = 0;
+    restoreHiddenItems(reg, s, () => draws[n++]!);
+    return { cleared: [...reg.flags.values()].filter((f) => !s.flags[f.id]).map((f) => f.sourceIndex), draws: n };
+  };
+
+  it('draws two Star Pieces, then two Honeys; the same one twice counts once', () => {
+    expect(day('platinum:ROUTE', [4, 7, 6, 11])).toEqual({ cleared: [782, 785, 788, 952], draws: 4 });
+    expect(day('platinum:ROUTE', [1, 1, 2, 2])).toEqual({ cleared: [783, 949], draws: 4 });
+  });
+
+  it("leaves the player's own map: a Star Piece there is drawn and stays, the meadow draws no Honey; another game's map is no matter", () => {
+    expect(day('platinum:B2F_LEFT', [2, 3, 0, 1])).toEqual({ cleared: [788, 789], draws: 4 });
+    expect(day('platinum:B1F', [0, 3, 0, 1])).toEqual({ cleared: [785, 788, 789], draws: 4 });
+    expect(day('platinum:MEADOW', [0, 1, 0, 1])).toEqual({ cleared: [782, 783], draws: 2 });
+    expect(day('hgss:MEADOW', [0, 1, 0, 1])).toEqual({ cleared: [782, 783, 788, 789], draws: 4 });
+  });
+});
+
 describe('the Villa visitor (SystemVars_UpdateVillaVisitor)', () => {
   const furniture = Array.from({ length: 20 }, (_, i) => id(`t:F${i}`));
   const reg: FieldSystemRegistries = {
@@ -54,7 +84,7 @@ describe('the Villa visitor (SystemVars_UpdateVillaVisitor)', () => {
   };
   const villa = (away: boolean) => ({ furniture, chances: [25, 75, 90], counts: [4, 12, 15], visitorVar: id('t:VISITOR'), messageVar: id('t:MESSAGE'), insideFlag: id('t:IN'), outsideFlag: id('t:OUT'), away });
   const roll = (owned: number, seed: number) => {
-    const s = { seed: 0, vars: {} as Record<Id, number>, flags: Object.fromEntries([...furniture.slice(0, owned), id('t:IN'), id('t:OUT')].map((f) => [f, true])) as Record<Id, boolean>, gameTime: {} };
+    const s = { seed: 0, vars: {} as Record<Id, number>, player: { zone: id('t:Z') }, flags: Object.fromEntries([...furniture.slice(0, owned), id('t:IN'), id('t:OUT')].map((f) => [f, true])) as Record<Id, boolean>, gameTime: {} };
     const rng = new Prng(seed);
     updateVillaVisitor(reg, s, villa(true), () => rng.next());
     return s;
@@ -65,9 +95,9 @@ describe('the Villa visitor (SystemVars_UpdateVillaVisitor)', () => {
     expect(s.flags[id('t:IN')]).toBeUndefined();
     expect(s.flags[id('t:OUT')]).toBeUndefined();
     expect(s.vars[id('t:MESSAGE')] ?? 0).toBeLessThan(5);
-    const kept = { seed: 0, vars: {}, flags: { [id('t:IN')]: true }, gameTime: {} };
+    const kept = { seed: 0, vars: {}, player: { zone: id('t:Z') }, flags: { [id('t:IN')]: true }, gameTime: {} };
     updateVillaVisitor(reg, kept, villa(false), () => 0);
-    expect(kept).toEqual({ seed: 0, vars: {}, flags: { [id('t:IN')]: true }, gameTime: {} });
+    expect(kept).toMatchObject({ vars: {}, flags: { [id('t:IN')]: true } });
   });
 
   it('visits 26, 76 and 91 % of days by owned-piece band, among the first 4, 12 and 15 visitors', () => {

@@ -3,11 +3,13 @@ import { FIELD_VARS, SEEKER_USED, type Id, type PackData } from '@opensinnoh/cor
 import type { Item, NewGame, RegistryTypes, Trainer, Zone } from '@opensinnoh/contracts';
 import { readPack } from '../../packages/game/test/packs.ts';
 export const f = (name: string) => `fixture:${name}` as Id;
+/** The obtained flags of Iron Island's Star Pieces and Floaroma Meadow's Honey (core `restoreHiddenItems`). */
+export const DAILY_HIDDEN_ITEMS = [782, 783, 784, 785, 788, 789, 949, 950, 951, 952];
 export function fieldPack(): PackData {
   const p = structuredClone(readPack('fixture'));
   const records = <K extends keyof RegistryTypes>(key: K) => (p.registries[key] ??= []) as unknown as RegistryTypes[K][];
   for (const n of Object.values(FIELD_VARS)) records('vars').push({ id: f(`FIELD_${n}`), sourceIndex: n, initial: 0, scope: 'saved' });
-  for (const n of [SEEKER_USED, 2431, 2432, 2433, 2434, 2435, 2739, 1360 + 700, 1360 + 701, 1360 + 702, 1360 + 703]) records('flags').push({ id: f(`FIELD_FLAG_${n}`), sourceIndex: n, initial: false, scope: 'saved' });
+  for (const n of [SEEKER_USED, 2431, 2432, 2433, 2434, 2435, 2739, 1360 + 700, 1360 + 701, 1360 + 702, 1360 + 703, ...DAILY_HIDDEN_ITEMS]) records('flags').push({ id: f(`FIELD_FLAG_${n}`), sourceIndex: n, initial: false, scope: 'saved' });
   // The field items are the bike's copies without its number (items share one numbering).
   const bike = { ...records('items').find((i) => i.fieldUse === 4)! };
   delete bike.sourceIndex;

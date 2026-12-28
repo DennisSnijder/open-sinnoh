@@ -1,7 +1,7 @@
 /**
  * Field commands of the town extras (decomp scrcmd.c): the Vs. Seeker's task (ScrCmd_StartVsSeeker, the world's
  * vs-seeker.ts), Dr. Footstep's reading (ScrCmd_GetPartyMonFootprintType, overlay005/footprint_type.c), the Solaceon
- * Ruins' Unown messages (ScrCmd_MessageUnown) and the Vista Lighthouse binoculars (ScrCmd_UseVistaLighthouseBinoculars).
+ * Ruins' Unown messages (ScrCmd_MessageUnown), the Vista Lighthouse binoculars (ScrCmd_UseVistaLighthouseBinoculars) and the Union Room's greeting.
  */
 import { FIELD_VARS, readSystemVar } from '@opensinnoh/core';
 import type { Handler, Runner } from './runner.ts';
@@ -57,6 +57,17 @@ export function townFieldHandlers(r: Runner): Record<string, Handler> {
     use_vista_lighthouse_binoculars: (_t, c) => {
       r.field.vistaBinoculars();
       return r.pause(c, () => r.field.vistaBinocularsDone());
+    },
+    /**
+     * ScrCmd_30E (unk_0209B344.c): the words of the greeting only the Union Room shows, asked by a man in the Global Terminal
+     * with the screen already black. Without wireless there is nothing to choose: the field comes back, as from the DS's
+     * chooser left as it was (0), and he hears that there is nothing to say.
+     */
+    scr_cmd_30e: (t, c, a) => {
+      r.log.stub('stub:scr_cmd_30e', "the Union Room's greeting needs wireless play");
+      r.field.fade('in', 6, 'black');
+      r.setVar(t, r.ref(a[0], 'var'), 0);
+      return r.pause(c, () => r.field.fadeDone());
     },
   };
 }
