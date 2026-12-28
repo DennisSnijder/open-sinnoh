@@ -11,8 +11,9 @@
 import type { OakIntroView, RowanIntroView, Ui2dSheet } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { capFlash } from '@opensinnoh/render/flash';
-import { framed, messageBox, stop, type DrawContext } from './apps.ts';
-import type { Art } from './art.ts';
+import { uiScales } from '../layout.ts';
+import { drawApp, framed, messageBox, stop, type DrawContext } from './apps.ts';
+import { runOn, type Art } from './art.ts';
 import { el } from './core.ts';
 import { MESSAGE, place, sceneContext } from './evolution.ts';
 import './evolution.css';
@@ -83,6 +84,9 @@ class IntroScene {
   private readonly images = new Map<string, HTMLImageElement | null>();
   private readonly scratch = document.createElement('canvas');
   private readonly flash = el('div', 'intro-flash');
+  /** Rowan's party page: looked at only, so nothing on it takes the keyboard or a touch. */
+  private readonly page = el('div', 'intro-page');
+  private pageKey = '';
   private readonly bands = new Map<string, string[]>();
   private boxesKey = '';
   private last: { d: DrawContext; v: IntroView } | null = null;
@@ -99,7 +103,9 @@ class IntroScene {
     this.flash.setAttribute('aria-hidden', 'true');
     this.stage.append(this.canvas, this.boxes);
     // Behind the stage: the backdrop's bands and their flash fill the viewport; the shade fades everything.
-    this.root.append(this.flash, this.stage, this.shade);
+    this.page.inert = true;
+    this.page.hidden = true;
+    this.root.append(this.flash, this.page, this.stage, this.shade);
   }
 
   private image(ref: string): HTMLImageElement | null {
@@ -149,7 +155,9 @@ class IntroScene {
   draw(ctx: DrawContext, v: IntroView): void {
     this.last = { d: ctx, v };
     const size = this.room(ctx);
-    const k = introScale(size.width, size.height, devicePixelRatio || 1);
+    const show = v.app === 'rowan-intro' ? v.stage : undefined;
+    // Over a place or a page the boxes are the size the game has them there (layout.ts `uiScales`).
+    const k = show ? ctx.unit : introScale(size.width, size.height, devicePixelRatio || 1);
     this.stage.style.setProperty('--k', `${k}px`);
     this.stage.style.setProperty('--dot', `${k}px`);
     this.stage.style.width = `${W * k}px`;
@@ -162,7 +170,10 @@ class IntroScene {
     // The Poké Ball's screen (the DS's touch screen) runs on as the backdrops do. Packs without the art get a plain
     // stand-in colour, also viewport-wide.
     const touch = v.app === 'rowan-intro' && v.screen === 'touch';
-    const [path, name] = touch ? ['intro/ball', 'screen'] : ['intro/backdrops', v.backdrop];
+    if (show) this.root.dataset.stage = show.kind;
+    else delete this.root.dataset.stage;
+    this.drawPage(ctx, show?.kind === 'party' ? show : null, size, k);
+    const [path, name] = touch ? ['intro/ball', 'screen'] : ['intro/backdrops', show ? null : v.backdrop];
     const standIn = name && !this.art.sheet(path) ? (name === 'adventure' ? '#9cc8f0' : '#e8e0a8') : null;
     const bands = standIn ?? (name ? this.gradient(path, name, k) : null);
     this.root.style.background = bands ?? '';
@@ -170,7 +181,7 @@ class IntroScene {
       if (!this.drawCell('intro/ball', 'screen', 0, 0)) this.standInBall();
       if (v.ball && this.art.sheet('intro/ball')) this.drawCell('intro/ball', v.ball, 0, 0);
     } else {
-      if (v.backdrop && !standIn) this.drawCell('intro/backdrops', v.backdrop, 0, 0);
+      if (name && !standIn) this.drawCell('intro/backdrops', name, 0, 0);
       for (const l of v.layers) {
         g.globalAlpha = l.alpha / 16;
         if (!this.drawCell('intro/people', l.cell, l.x, l.y)) {
@@ -194,6 +205,27 @@ class IntroScene {
     if (v.app === 'oak-intro' && v.marill) this.drawMarill(v.marill);
     this.shade.style.opacity = String(-v.brightness / 16);
     this.drawBoxes(d, v);
+  }
+
+  /** The party page over the message box, as the game's menus draw it (ui/index.ts), in the menu style shown. */
+  private drawPage(ctx: DrawContext, stage: Extract<NonNullable<RowanIntroView['stage']>, { kind: 'party' }> | null, room: { width: number; height: number }, k: number): void {
+    this.page.hidden = !stage;
+    if (!stage) return;
+    const size = { width: room.width, height: room.height - MESSAGE.h * k };
+    const key = JSON.stringify([stage.modern, size, ctx.compact, ctx.scale]);
+    if (key === this.pageKey) return;
+    this.pageKey = key;
+    this.root.style.setProperty('--box', `${MESSAGE.h * k}px`);
+    const { unit } = uiScales(size.width, size.height, devicePixelRatio || 1, ctx.compact);
+    const { kind, root } = drawApp({ ...ctx, unit, size, modern: stage.modern, tap: () => {} }, stage.party);
+    root.classList.add('ui-screen');
+    const frame = el('div', `ui-frame ui-${kind}`, root);
+    frame.style.setProperty('--dot', `${ctx.scale}px`);
+    frame.style.setProperty('--unit', `${unit}px`);
+    const scrim = el('div', 'ui-scrim opaque');
+    const { backdrop } = root.dataset;
+    if (backdrop) void this.art.edgeColors(backdrop).then((colors) => scrim.isConnected && (scrim.style.background = runOn(colors, root.offsetTop, root.offsetHeight)));
+    this.page.replaceChildren(scrim, frame);
   }
 
   private drawPokemon(d: DrawContext, p: NonNullable<RowanIntroView['pokemon']>): void {

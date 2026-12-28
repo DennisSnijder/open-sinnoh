@@ -21,6 +21,7 @@ import type { Corner } from './layout.ts';
 import { createRadarDrawer, drawTrapCover } from './underground-radar.ts';
 import { loadChunk } from './chunk.ts';
 import { createFrontierDrawer } from './frontier-scene.ts';
+import type { LookPreview } from './look-preview.ts';
 import { bottomFrame, type DsFrame } from './panel.ts';
 import { createLookoutDrawer, createPreviewDrawer } from './pokemon-preview.ts';
 import { createScreenFade } from './screen-fade.ts';
@@ -59,6 +60,8 @@ export interface Session {
   drawFade(ctx: CanvasRenderingContext2D, frame: DsFrame, fieldScale: number): void;
   /** The field boxes' frames as the options have them now; undefined for a base without them. */
   frames(): OverlayFrames | undefined;
+  /** What Rowan shows while he asks how the game should look (look-preview.ts), on the field's canvas while no field is drawn there. */
+  lookPreview(): Promise<LookPreview>;
   /** SaveEnvelope JSON; throws while a script runs or the world is busy. */
   save(): string;
   /** Validates strictly; throws an Error whose message is shown to the player. Says which mods the save took on or left. */
@@ -262,6 +265,12 @@ export async function createSession(
         return;
       }
       screenFade(ctx, ownScreen() ? null : calmFade(game.world.fadeState()), { x: 0, y: 0, width: ctx.canvas.width, height: ctx.canvas.height }, fieldScale);
+    },
+    lookPreview: async () => {
+      const { createLookPreview } = await loadChunk(() => import('./look-preview.ts'));
+      const preview = await createLookPreview(game, assets, canvas, { createWorld, createScriptRunner, createApp, mountFieldRenderer });
+      if (size) preview.resize(...size);
+      return preview;
     },
     save: () => saveToJson(game.save()),
     async load(json, entry) {
