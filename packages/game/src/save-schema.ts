@@ -380,12 +380,14 @@ const hallOfFameMon: Schema = obj({ species: ref('species'), form: int(0, 63), l
   (v.moves as unknown[]).length > 4 ? 'at most 4 moves' : undefined,
 );
 /** contracts `GameState.hallOfFame` (v16): at most HALL_OF_FAME_ENTRIES teams of 1–6, no more entries than the total. */
-const hallOfFameSchema: Schema = obj({ total: int(0, HALL_OF_FAME_TOTAL_MAX), entries: arr(obj({ date, party: arr(hallOfFameMon) })) }, (v) => {
+const hallOfFameFields: Record<string, Schema> = { total: int(0, HALL_OF_FAME_TOTAL_MAX), entries: arr(obj({ date, party: arr(hallOfFameMon) })) };
+const hallOfFameCheck = (v: Record<string, unknown>) => {
   const entries = v.entries as { party: unknown[] }[];
   if (entries.length > HALL_OF_FAME_ENTRIES) return `more than ${HALL_OF_FAME_ENTRIES} entries`;
   if (entries.length > Math.min(v.total as number, HALL_OF_FAME_ENTRIES)) return 'more entries than the total';
   return entries.some((e) => e.party.length < 1 || e.party.length > PARTY_SIZE) ? `an entry's team has 1–${PARTY_SIZE} Pokémon` : undefined;
-});
+};
+const hallOfFameSchema: Schema = obj(hallOfFameFields, hallOfFameCheck);
 
 const stateV16Fields: Record<string, Schema> = { ...stateV15Fields, schemaVersion: lit(16), hallOfFame: hallOfFameSchema };
 
@@ -841,7 +843,9 @@ const modOff = obj(
   },
 );
 const modsOffCheck = (v: Record<string, unknown>) => ((v.modsOff as unknown[] | undefined)?.length ?? 0) > MODS_OFF.mods ? `modsOff has more than ${MODS_OFF.mods} mods` : undefined;
-export const GAME_STATE_SCHEMA: Schema = obj({ ...stateV26Fields, schemaVersion: lit(SAVE_SCHEMA_VERSION), mapHistory, modsOff: opt(arr(modOff)) }, (v) => stateV25Check(v) ?? modsOffCheck(v));
+/** 0.131.0, same schema: the add-on games' own Leagues, each as `hallOfFame` with its first clear's date. */
+const leagueSchema: Schema = obj({ first: date, ...hallOfFameFields }, hallOfFameCheck);
+export const GAME_STATE_SCHEMA: Schema = obj({ ...stateV26Fields, schemaVersion: lit(SAVE_SCHEMA_VERSION), mapHistory, modsOff: opt(arr(modOff)), leagues: opt(dict(str(/^[a-z][a-z0-9-]*$/), leagueSchema)) }, (v) => stateV25Check(v) ?? modsOffCheck(v));
 
 const envelope = (state: Schema): Schema =>
   obj({

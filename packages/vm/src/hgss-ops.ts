@@ -596,6 +596,11 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
       r.setVar(t, r.ref(a[1], 'var'), GENDERS.indexOf(monGender(dexOf(r.registries), mon)));
       return 'continue';
     },
+    // --- the way to the League (docs/research/johto-expansion.md J11) ---
+    // ScrCmd_804: how much of the Pokégear's map shows. There is no Pokégear here.
+    hg_cmd_804: () => 'continue',
+    // ScrCmd_706: whether the Hall of Fame's own save block is broken (Platinum's check_is_hall_of_fame_corrupted).
+    hg_cmd_706: (t, c, a) => h('check_is_hall_of_fame_corrupted')(t, c, a),
     // --- the Radio Tower (docs/research/johto-expansion.md J9) ---
     // scrcmd_17.c ScrCmd_RocketCostumeFlagCheck and ScrCmd_RocketCostumeFlagAction (1 puts Team Rocket's uniform on, 0 off).
     rocket_costume_flag_check: (t, _c, a) => (r.setVar(t, r.ref(a[0], 'var'), r.getFlag(UNIFORM_FLAG) ? 1 : 0), 'continue'),

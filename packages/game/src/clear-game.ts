@@ -6,7 +6,7 @@
  * Twinleaf upstairs room (`continueAtStart`). Our Hall of Fame is part of the one save, so the main save and
  * the history are written together (the DS writes them as two blocks).
  */
-import { addHallOfFameEntry, baseNs, dexOf, itemCount, journalDate, journalTables, newGameRecord, openJournalPage, SAVING_TICKS, type GameState, type Registries } from '@opensinnoh/contracts';
+import { addHallOfFameEntry, baseNs, dexOf, gameTables, itemCount, journalDate, journalTables, newGameRecord, openJournalPage, SAVING_TICKS, scriptGame, type GameState, type Registries } from '@opensinnoh/contracts';
 import { heal, type ClockTime, type Id } from '@opensinnoh/core';
 import { addToGameRecord } from '@opensinnoh/services';
 
@@ -46,7 +46,7 @@ const setFlag = (registries: Registries, state: GameState, name: string, value: 
  * upstairs) and the first respawn (Twinleaf), the Communication Club and completion flags, the record. The
  * trainer's main-story-cleared bit has no state here (nothing reads it yet).
  */
-export function startClearGame(registries: Registries, state: GameState, clock: ClockTime): { skippable: boolean } {
+export function startClearGame(registries: Registries, state: GameState, clock: ClockTime): Clear {
   const skippable = flag(registries, state, 'FLAG_GAME_COMPLETED');
   if (!skippable) state.records.hallOfFame = clock.date;
   for (const mon of state.party) if (!mon.isEgg && !mon.ribbons.includes(RIBBON_SINNOH_CHAMP)) mon.ribbons = [...mon.ribbons, RIBBON_SINNOH_CHAMP].sort((a, b) => a - b);
@@ -61,10 +61,31 @@ export function startClearGame(registries: Registries, state: GameState, clock: 
   return { skippable };
 }
 
+/**
+ * HeartGold's CallTask_GameClear for an add-on game's own League (`GameTables.league`): its cleared flag, and the place to
+ * go on with the flag the load after it clears. What the base game's clear writes stays as it is, cleared or not: its
+ * flags, dates and records, the ribbons (HeartGold gives none), the respawn and Escape Rope places.
+ */
+export function startLeagueClear(registries: Registries, state: GameState, ns: string): Clear {
+  const league = leagueOf(registries, ns);
+  const skippable = state.flags[league.cleared] === true;
+  const { zone, x, z, facing } = league.start;
+  state.specialLocation = { zone, warp: -1, x, z, facing };
+  state.flags[league.resume] = true;
+  state.flags[league.cleared] = true;
+  return { skippable, league: ns };
+}
+
+const leagueOf = (registries: Registries, ns: string) => {
+  const league = gameTables(registries, scriptGame(ns)).league;
+  if (!league) throw new Error(`clear: ${ns} has no League (GameTables.league)`);
+  return league;
+};
+
 /** Decomp FieldTask_DoClearGameSequence states 3–4 before the write: the party healed, the Hall of Fame entry added. */
-export function clearGameSave(registries: Registries, state: GameState, clock: ClockTime): void {
+export function clearGameSave(registries: Registries, state: GameState, clock: ClockTime, league?: string): void {
   for (const mon of state.party) heal(dexOf(registries), mon);
-  addHallOfFameEntry(state, clock.date);
+  addHallOfFameEntry(state, clock.date, league);
 }
 
 /**
@@ -93,17 +114,18 @@ export function journalOfOldSave(registries: Registries, state: GameState, clock
 
 /**
  * Decomp FieldTask_LoadSavedGameMap: a save with the Communication Club flag (the clear's) continues at the
- * special location, the flag cleared, the map's objects created afresh. Returns whether it did.
+ * special location, the flag cleared, the map's objects created afresh. An add-on League's clear has its own flag.
+ * Returns whether it did.
  */
 export function continueAtStart(registries: Registries, state: GameState): boolean {
-  // A pack without the flag (the fixture) has no clear, so no save carries it.
-  if (!registries.flags.has(`${baseNs(registries)}:FLAG_COMMUNICATION_CLUB_ACCESSIBLE` as Id)) return false;
-  if (!flag(registries, state, 'FLAG_COMMUNICATION_CLUB_ACCESSIBLE')) return false;
+  const resume = [`${baseNs(registries)}:FLAG_COMMUNICATION_CLUB_ACCESSIBLE` as Id, ...[...registries.gameTables.values()].flatMap((t) => (t.league ? [t.league.resume] : []))];
+  const set = resume.filter((id) => state.flags[id]);
+  if (!set.length) return false;
   const loc = state.specialLocation;
-  if (!loc || loc.warp !== -1) throw new Error(`continue: the Communication Club flag is set without a special x/z location (${JSON.stringify(loc)})`);
+  if (!loc || loc.warp !== -1) throw new Error(`continue: ${set.join(', ')} is set without a special x/z location (${JSON.stringify(loc)})`);
   const zone = registries.zones.get(loc.zone);
   if (!zone) throw new Error(`continue: unknown zone ${loc.zone}`);
-  setFlag(registries, state, 'FLAG_COMMUNICATION_CLUB_ACCESSIBLE', false);
+  for (const id of set) delete state.flags[id];
   state.previousZone = state.player.zone;
   state.player = { zone: loc.zone, x: loc.x, z: loc.z, y: 0, facing: loc.facing };
   state.weather = zone.weather;
@@ -116,7 +138,13 @@ export function continueAtStart(registries: Registries, state: GameState): boole
 }
 
 /** Where the clear task is: the record screen, the save screen (`t` ticks in), the credits, or reset. */
-export type ClearPhase = { phase: 'record' } | { phase: 'save'; t: number } | { phase: 'credits' } | { phase: 'reset' };
+export type ClearPhase = Clear & Phase;
+/** A clear under way: whether its credits may be skipped, and the add-on game whose League it is (none: the base game's). */
+export interface Clear {
+  skippable: boolean;
+  league?: string;
+}
+type Phase = { phase: 'record' } | { phase: 'save'; t: number } | { phase: 'credits' } | { phase: 'reset' };
 
 /** The save screen's tick: what happens on it. */
 export function saveScreenStep(t: number): 'save' | 'saved' | 'done' | null {

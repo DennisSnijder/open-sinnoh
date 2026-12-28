@@ -37,6 +37,11 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
+- 0.131.0 (no save bump; `hgss` add-on hgss-16): a second Pokémon League. `GameState.leagues?` keeps an add-on
+  League's Hall of Fame (first clear, count, the last teams) by the add-on's namespace, beside Sinnoh's
+  `hallOfFame`; `addHallOfFameEntry` takes that namespace. `GameTables.league` says what such a clear sets
+  (`cleared`, `resume`, `start`), `GameTables.staffCredits` holds HeartGold's credits, and the requests
+  `hall-of-fame` and `credits` take `league`; `LeagueCreditsView` draws them.
 - 0.129.0 (no save bump; `hgss` add-on hgss-15): HeartGold's legends' scenes: `GameTables.legendScenes` (`StoryAssets`, which `SpearPillarAssets`
   extends), `StorySceneView.kind` `legend-field` and `legend-app`, its `overlays` (pictures scrolled over the field) and `fieldCamera`,
   `storyOnField(view)`; `FieldHost.poseObject` (an object's pose and height, held by a script). The map feature `blackthorn-gym` (its gondolas).

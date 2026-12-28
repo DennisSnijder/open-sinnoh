@@ -240,14 +240,15 @@ export type AppRequest =
   /**
    * 0.27.19. The Hall of Fame (docs/research/hall-of-fame-credits.md §3): `record` is the Champion's induction
    * (decomp HallOfFameManager, opened by `clear_game` over the live party), `pc` the PC's viewer of the saved
-   * entries (decomp PCHallOfFameManager, `open_pc_hall_of_fame_screen`; read only).
+   * entries (decomp PCHallOfFameManager, `open_pc_hall_of_fame_screen`; read only). 0.131.0: `league`, an add-on
+   * game's namespace, for its own League (`GameState.leagues`); without it the base game's.
    */
-  | { app: 'hall-of-fame'; mode: 'record' | 'pc' }
+  | { app: 'hall-of-fame'; mode: 'record' | 'pc'; league?: string }
   /**
    * 0.27.19. The end credits (decomp end_credits/main.c), opened by the game's clear task after the save:
    * `skippable` is the game's prior completion (decomp gameCompleted, captured before `clear_game` set it).
    */
-  | { app: 'credits'; skippable: boolean }
+  | { app: 'credits'; skippable: boolean; league?: string }
   /**
    * 0.28.1. Decomp ScrCmd_OpenSummaryScreenTeachMove (FieldSystem_OpenSummaryScreenTeachMove): the summary of party
    * slot `slot` in SUMMARY_MODE_SELECT_MOVE with `move` as the fifth row (Rotom's appliance move, the move
@@ -660,6 +661,7 @@ export type AppView =
   | TownMapView
   | HallOfFameView
   | CreditsView
+  | LeagueCreditsView
   | RowanIntroView
   | OakIntroView
   | MoveReminderView
@@ -1799,6 +1801,27 @@ export interface CreditsView {
   screen: number;
   final: string | null;
   card: { title: string; lines: string[] } | null;
+}
+
+/**
+ * 0.131.0. HeartGold's credits (`GameTables.staffCredits`) as one picture on the whole screen: the staff page and the small
+ * scene, each 192 px wide, beside or above each other between the two borders. `page` indexes `pages` (null between two),
+ * `scene` its border and dancers, `cloud` the ticks since the border changed while the clouds are up, `sprites` the small
+ * scene's (`tick`: since each appeared). `level` is their brightness; `end` THE END's, in place of all that; then `card`,
+ * the OpenSinnoh card. Taps: as `CreditsView`.
+ */
+export interface LeagueCreditsView {
+  app: 'league-credits';
+  league: string;
+  frame: number;
+  page: number | null;
+  lines: SceneLine[];
+  scene: number;
+  cloud: number | null;
+  sprites: { sheet: Id; sequence: number; x: number; y: number; tick: number }[];
+  level: number;
+  end: number | null;
+  card: { title: string; lines: string[]; level: number } | null;
 }
 
 /**
