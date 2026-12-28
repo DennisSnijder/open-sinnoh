@@ -65,9 +65,13 @@ function lost(was: unknown, now: unknown, at = ''): string[] {
 
 const CHALLENGE = 'platinum:FLAG_COMMUNICATION_CLUB_ACCESSIBLE' as Id;
 /** What a load changes on purpose. */
-function meant(path: string, was: GameState): boolean {
+function meant(path: string, was: GameState, game: Game): boolean {
   // The version of the save, and of the mods and add-ons in it.
   if (/^(schemaVersion|packs)\b/.test(path)) return true;
+  // A party follower that was not out yet comes back under the player.
+  if (/^partyFollower: null →/.test(path)) return true;
+  // The map's own script for every field load, a continue's too, puts its people in place (Johto's Rocket Headquarters).
+  if (/^objects\.\d+\.(x|z|facing): /.test(path) && game.registries.zones.get(was.player.zone)?.mapScripts.onResume) return true;
   // A Battle Frontier challenge's own save, or the Hall of Fame's, goes on at the lobby or at home, as on the DS (continueAtStart).
   return was.flags[CHALLENGE] === true && /^(flags\.platinum:FLAG_COMMUNICATION_CLUB_ACCESSIBLE|player|previousZone|weather|objects|follower|partyFollower|playerState|mapFeatures)\b/.test(path);
 }
@@ -200,7 +204,7 @@ describe.skipIf(!ROM)("the releases' own saves (OPENSINNOH_NDS_ROM)", () => {
         load(game, s.save);
         const was = stateOf(s.save);
         const now = plain(game.snapshot().state);
-        const found = lost(was, now).filter((f) => !meant(f, was));
+        const found = lost(was, now).filter((f) => !meant(f, was, game));
         settle(game);
         if (game.hasReset()) return found;
         const again = JSON.stringify(game.save());
@@ -231,7 +235,8 @@ describe.skipIf(!ROM)("the releases' own saves (OPENSINNOH_NDS_ROM)", () => {
         if (!start) continue;
         const game = gameOf('platinum');
         // The old game's own money: what it was paid before is not what the chapter adds up.
-        const text = anchoredText(file, parent).replace(/^\+\d+ assert state money \d+$/gm, '');
+        // And time enough for a language that says more than English.
+        const text = anchoredText(file, parent).replace(/^\+\d+ assert state money \d+$/gm, '').replace(/^advance text$/gm, 'advance text 6000');
         const result = await runReplay(anchoredDriver(gameDriver(game), start), text, { registries: game.registries, seed: 1, name: file, repeat: false });
         if (!result.ok) wrong.push(`${file} from ${tag}'s ${parent}: ${result.error}`);
       }

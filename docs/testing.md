@@ -46,7 +46,7 @@ Packs: `packs/fixture` (original content, built by `pnpm fixtures`) and the othe
   a load repairs. Every public beta that saves in its own way is taken out of git, plays its own replays (the story, the systems,
   and with HeartGold's ROM its Johto and a mod) and saves on the way (`tests/old-saves.ts`, kept in `.opensinnoh-cache/old-saves`).
   Each save must load here with all it held, save again to the same, and be played on from. Making them takes a minute or two for each
-  release, once; then only a new release's are made. `OPENSINNOH_OLD_SAVES=v0.9.0-beta,v0.18.0-beta` tests those tags, `=all` every tag.
+  release, once; then only a new release's are made, and the test takes about ten minutes. `OPENSINNOH_OLD_SAVES=v0.9.0-beta,v0.18.0-beta` tests those tags, `=all` every tag.
 
 What each run plays (`tests/soak.ts`, `tests/replay.ts`, `PHONE_ROM_SPECS` in `playwright.config.ts`):
 
