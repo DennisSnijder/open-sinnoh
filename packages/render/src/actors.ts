@@ -6,7 +6,7 @@ import { disposeGeometries, disposeTree, type AssetCache } from './assets.ts';
 import { meshesOf } from './lit.ts';
 import type { Figure, Standing } from './cutaway.ts';
 import { REFLECTION } from './water.ts';
-import { billboardMaterial, feetOnGround, figureOf, type Footing, footings, reflectionMaterial, slopeDepthLift, type Upright, uprightAt } from './billboard.ts';
+import { BILLBOARD_BACK, billboardMaterial, feetOnGround, figureOf, type Footing, footings, reflectionMaterial, slopeDepthLift, type Upright, uprightAt } from './billboard.ts';
 import { DEG } from './camera.ts';
 import { ceilingsFor, climbTop, type Ceiling } from './ceilings.ts';
 import { fieldOutputs } from './composite.ts';
@@ -603,7 +603,7 @@ export class Actors {
         action.time = at.time;
         a.clips!.mixer.update(0);
       }
-      if (this.field.enhancedCamera && v.visible) this.others.set(id, { feet: a.object.position.clone().setZ(a.object.position.z + a.front), figure: a.figure, lift: new THREE.Vector3() });
+      if (this.field.enhancedCamera && v.visible) this.others.set(id, { feet: a.object.position.clone().setZ(a.object.position.z + a.front), figure: a.figure, lift: new THREE.Vector3(), back: 0 });
       return stats;
     }
     // The Distortion World turns the player's sprite as it changes surfaces (DistWorldMapObjectRotator).
@@ -622,7 +622,7 @@ export class Actors {
     a.object.center.set(0.5, a.plain.value ? 0.5 : 0);
     if (a.plain.value) a.object.position.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(this.field.camera.quaternion), a.record.frameSize / 2);
     if (this.field.enhancedCamera && v.visible) {
-      const standing = { feet: feet.clone().setY(feet.y + (v.sink ?? 0)), figure: shapeOf(a.texture, a.record).figure, lift: a.depthLift.value };
+      const standing = { feet: feet.clone().setY(feet.y + (v.sink ?? 0)), figure: shapeOf(a.texture, a.record).figure, lift: a.depthLift.value, back: BILLBOARD_BACK };
       if (v.localId === LOCALID_PLAYER && v.home === undefined && kind === 'live') this.player = standing;
       else if (standing.figure.top) this.others.set(id, standing);
     }

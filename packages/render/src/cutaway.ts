@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BILLBOARD_BACK, BILLBOARD_LEAN } from './billboard.ts';
+import { BILLBOARD_LEAN } from './billboard.ts';
 import { clearFieldTarget, fieldTarget } from './field-target.ts';
 
 /**
@@ -25,7 +25,7 @@ export const CUTAWAY_GLSL = /* glsl */ `
   vec3 cutawayAt = vec3(gl_FragCoord.xy, 1.0);
   if (gl_FragCoord.z < min(dot(uCutaway[0], cutawayAt), min(dot(uCutaway[1], cutawayAt), dot(uCutaway[2], cutawayAt)))) discard;`;
 
-/** What is no nearer the camera than so high over a character's feet (world units), a person's head, stays: the ground before it, a fence, a rock. They hide its feet on the DS too. */
+/** What is no nearer the camera than a character's head, at most so high over its feet (world units), stays: the ground before it, a fence, a rock. They hide its feet on the DS too. */
 const HEAD = 24;
 /** How far the hole is clear past the sprite, and how far its edge is soft from there (world units). */
 const CLEAR = 2;
@@ -39,13 +39,15 @@ export interface Figure {
 }
 
 /**
- * A character the hole shows: its billboard's anchor (world), its figure and its depth lift (`slopeDepthLift`).
+ * A character the hole shows: its billboard's anchor (world), its figure and its depth lift (`slopeDepthLift`), and how far
+ * north of the anchor its depth stands upright: `BILLBOARD_BACK`, or 0 for a model, whose anchor is its front.
  * `feet` stays on the ground where the sprite sinks into mud or snow: the hole must not open in what it sank into.
  */
 export interface Standing {
   feet: THREE.Vector3;
   figure: Figure;
   lift: THREE.Vector3;
+  back: number;
 }
 
 /** `open`: how far, 0 to 1. */
@@ -56,10 +58,10 @@ export interface Hole extends Standing {
 /** A plane in the world. */
 export type Plane = readonly [normal: THREE.Vector3, point: THREE.Vector3];
 
-/** The planes a sprite takes its depth from (billboard.ts), whichever is the nearer. */
-export const spritePlanes = (feet: THREE.Vector3, lift: THREE.Vector3): Plane[] => [
+/** The planes a character takes its depth from (billboard.ts), whichever is the nearer. */
+export const spritePlanes = ({ feet, lift, back }: Omit<Standing, 'figure'>): Plane[] => [
   [new THREE.Vector3(0, BILLBOARD_LEAN, 1), feet.clone().add(lift)],
-  [new THREE.Vector3(0, 0, 1), feet.clone().setZ(feet.z - BILLBOARD_BACK)],
+  [new THREE.Vector3(0, 0, 1), feet.clone().setZ(feet.z - back)],
 ];
 
 /**
@@ -67,10 +69,10 @@ export const spritePlanes = (feet: THREE.Vector3, lift: THREE.Vector3): Plane[] 
  * head. On a stair down to the north the lift brings that over the landing, which is the ground at its feet and has nothing
  * under it to show.
  */
-export function cutPlanes({ feet, lift }: Standing, facing: THREE.Vector3): Plane[] {
-  const head = feet.clone().add(lift);
-  head.y += HEAD;
-  return [...spritePlanes(feet, lift), [facing, head]];
+export function cutPlanes(standing: Standing, facing: THREE.Vector3): Plane[] {
+  const head = standing.feet.clone().add(standing.lift);
+  head.y += Math.min(HEAD, standing.figure.top);
+  return [...spritePlanes(standing), [facing, head]];
 }
 
 /** A world plane as `CUTAWAY` has it, for `camera` drawing into a `width`×`height` buffer. */

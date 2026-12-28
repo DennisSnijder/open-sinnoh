@@ -74,7 +74,7 @@ export class Sight {
       if (!s || s.tick !== tick) {
         const now = hidden(standing, angled, cutPlanes(standing, angled.facing), chunkAt);
         // Under the DS's camera no sprite is lifted over a stair (actors.ts).
-        const wants = now >= HIDDEN && now - hidden(standing, ds, spritePlanes(feet, new THREE.Vector3()), chunkAt) >= HIDDEN;
+        const wants = now >= HIDDEN && now - hidden(standing, ds, spritePlanes({ ...standing, lift: new THREE.Vector3() }), chunkAt) >= HIDDEN;
         const step = s ? Math.max(0, tick - s.tick) / TICKS : 1;
         s = { tick, wants, open: THREE.MathUtils.clamp((s?.open ?? 0) + (wants ? step : -step), 0, 1) };
         this.by.set(key, s);

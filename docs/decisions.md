@@ -902,13 +902,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   tree was the other way, but chunks merge their meshes by material, and translucent canopies would need sorting under the
   DS's translucency rules. Dots along the edge, the first form, crawled as one walked.
   A cliff is a shell with nothing behind it, and neither has the ground: a pixel that is empty in the hole's picture keeps the
-  rock, and what is no nearer than the sprite's head stays (the ground, a fence, a stair's landing). A decal on the ground is
+  rock, and what is no nearer than the character's head stays (the ground, a fence, a stair's landing). A decal on the ground is
   no stair: lifting the sprite over one left the nearest canopy over the player's body.
-- **People, items and signs get such a hole when the angled camera hides them and the DS's does not** (`sight.ts`): 55 of them
-  in Sinnoh, half of them items one would walk past. Nine points of the figure are looked at from both cameras against the
-  chunks' own faces, so what the DS hides stays hidden, and a sheet's empty texels count as leaf for both. A hole opens as the
-  DS's picture comes to reach it, and over ten ticks when someone walks behind a tree. Counting them in the map's angle was the
-  other way: a single item would have brought whole routes up to a town's angle.
+- **People, items and signs get such a hole when the angled camera hides them and the DS's does not** (`sight.ts`): nine
+  points of the figure are looked at from both cameras against the chunks' own faces and the texels of the trees' cards, so
+  what the DS hides stays hidden. A hole opens as the DS's picture comes to reach it, and over ten ticks when someone walks
+  behind a tree. Counting them in the map's angle was the other way: a single item would have brought whole routes up to a
+  town's angle.
 - **The glints' sheets are turned noise:** value noise is a square grid, so sheets cut from it ended in straight edges
   along the screen. The lookup is turned and two sizes of the noise are mixed (`GLINT_SHEET`), from the same one texel.
 - **Phones take a cheaper post chain** (`lowPower`, a coarse pointer): the bloom at a quarter of the pixels, half the

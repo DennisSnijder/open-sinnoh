@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { figureOf, slopeDepthLift } from './billboard.ts';
+import { BILLBOARD_BACK, figureOf, slopeDepthLift } from './billboard.ts';
 import { fieldOutputs } from './composite.ts';
 import { CUTAWAY, Cutaway, cutPlanes, holeOnScreen, type Hole, type Standing, windowPlane } from './cutaway.ts';
 import { Sight } from './sight.ts';
@@ -10,7 +10,7 @@ const DEG = Math.PI / 180;
 const [LOW, DS] = [45, 59];
 const PERSON = { low: 0, top: 24, half: 10 };
 const BALL = { low: 1, top: 13, half: 6 };
-const standing = (z = 0, over: Partial<Standing> = {}): Standing => ({ feet: new THREE.Vector3(0, 0, z + 6), figure: PERSON, lift: new THREE.Vector3(), ...over });
+const standing = (z = 0, over: Partial<Standing> = {}): Standing => ({ feet: new THREE.Vector3(0, 0, z + 6), figure: PERSON, lift: new THREE.Vector3(), back: BILLBOARD_BACK, ...over });
 
 /** A camera that looks at (0, `y`, 0) from the south, `pitch` degrees down. */
 function camera(pitch: number, y = 0): THREE.PerspectiveCamera {
@@ -49,12 +49,23 @@ describe("the angled camera's cutaway", () => {
     for (const [y, z] of [[0, 12], [0, 24], [8, 12], [30, -10], [0, -20]] as const) expect(cuts(standing(), c, new THREE.Vector3(0, y, z)), `${y} over the ground, ${z} south`).toBe(false);
   });
 
+  it('cuts a bush before an item, and never a sign out of its own picture', () => {
+    const c = camera(LOW);
+    const bush = new THREE.Vector3(0, 10, 18);
+    expect(cuts(standing(), c, bush)).toBe(false);
+    expect(cuts(standing(0, { figure: BALL }), c, bush)).toBe(true);
+    // A signpost: a model, whose anchor is its front.
+    const sign = { figure: { low: 0, top: 40, half: 12 }, back: 0 };
+    for (const y of [2, 26, 32, 40]) expect(cuts(standing(0, sign), c, new THREE.Vector3(0, y, 5.9)), `its board at ${y}`).toBe(false);
+    expect(cuts(standing(0, sign), c, new THREE.Vector3(0, 30, 20))).toBe(true);
+  });
+
   it('keeps the landing at the feet of someone on a stair down to the north', () => {
     // Halfway up the last step (Route 209): the landing is 8 units higher.
     const c = camera(38, 8);
     const feet = new THREE.Vector3(0, 8, 6);
     const lift = slopeDepthLift(feet, c.position.clone().sub(feet).normalize(), 8, (_x, z) => [Math.min(16, Math.max(0, 8 + z))]);
-    const on = { feet, figure: PERSON, lift };
+    const on = { feet, figure: PERSON, lift, back: BILLBOARD_BACK };
     const { y, radius } = holeOnScreen(on, c, 1280, 720);
     let inHole = 0;
     for (let z = 8; z < 60; z++) {
@@ -129,6 +140,16 @@ describe('whom the cutaway opens for', () => {
     expect(open(44, 30)).toEqual([1]);
     expect(open(120, 30)).toEqual([]);
     expect(open(10, 30)).toEqual([]);
+  });
+
+  it('sees past the empty places of a tree card', () => {
+    const card = (top: number) => {
+      const group = land(44, 30);
+      const map = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255, 0, 0, 0, top]), 1, 2);
+      (group.children[0] as THREE.Mesh).material = new THREE.MeshBasicMaterial({ map, alphaTest: 0.5 });
+      return new Sight().holes(one(), 0, seen(group)).length;
+    };
+    expect([card(255), card(0)]).toEqual([1, 0]);
   });
 
   it('opens softly: by the way to the player, and by the ticks when something comes between', () => {
