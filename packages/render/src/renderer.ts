@@ -73,6 +73,11 @@ export function stillBetweenTicks(view: FieldView): boolean {
   return true;
 }
 
+/** The view holds something of its own that may look different in the next tick: only a frame without one can repeat it. */
+function animates(view: FieldView): boolean {
+  return !!(view.distortion || view.viewCamera || view.doors?.length || view.features || view.elevatorLights || view.healMachine || view.platformLift);
+}
+
 /** Frame timings and scene sizes, for perf runs (`window.openSinnohRenderStats`). */
 export interface RenderStats {
   frames: number;
@@ -193,6 +198,8 @@ class Field implements FieldRenderer {
   private parked: EnhancedPipeline | null = null;
   /** The last frame's view (`render`). */
   private lastView: FieldView | null = null;
+  /** What the field's target holds (`fieldAs`); empty: not this field. */
+  private drawnAs: unknown[] = [];
   private enhancedConfig: EnhancedConfig | null = null;
   private enhancedLoading = false;
   /** The enhanced camera replaced the DS camera's projection last frame. */
@@ -268,7 +275,13 @@ class Field implements FieldRenderer {
     this.fadeScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.fadeMaterial));
     this.chunks = new Chunks(this);
     this.actors = new Actors(this);
+    canvas.addEventListener('webglcontextrestored', this.restored);
   }
+
+  /** The browser gave the graphics back, the field's target empty. */
+  private readonly restored = () => {
+    this.drawnAs = [];
+  };
 
   /** The texture animations a map feature poses (`FeaturesView.propPoses`): each prop's model's own, at the pose's tick. */
   private posedAnimations(poses: { prop: Id; tick: number }[] | undefined): Map<Id, number> {
@@ -814,9 +827,13 @@ class Field implements FieldRenderer {
     const player = this.enhancedCamera && !photo && this.actors.player?.visible ? this.actors.player : null;
     const { width, height } = this.composite.target;
     placeCutaway(this.camera, player, width, height, this.dsPixel);
-    if (player) this.cutawayView.draw(this.renderer, this.scene, this.camera as THREE.PerspectiveCamera, width, height);
-    this.composite.clear(this.renderer);
-    this.renderer.render(this.scene, this.camera);
+    const as = this.fieldAs(view, alpha);
+    if (as.length !== this.drawnAs.length || as.some((v, i) => v !== this.drawnAs[i])) {
+      if (player) this.cutawayView.draw(this.renderer, this.scene, this.camera as THREE.PerspectiveCamera, width, height);
+      this.composite.clear(this.renderer);
+      this.renderer.render(this.scene, this.camera);
+      this.drawnAs = as;
+    }
     placeCutaway(this.camera, null, 0, 0, 1);
     // Enhanced post: the composite goes to the pipeline's buffer, which draws it to the screen with its effects.
     const post = enhanced && needsPost(this.enhancedConfig!) ? enhanced : null;
@@ -889,8 +906,24 @@ class Field implements FieldRenderer {
     s.enhancedFrame = enhanced ? { angled: this.enhancedCamera, lamps: this.enhancedConfig!.lamps ? this.lightSources(place, lit).length : 0, quality: enhanced.quality } : null;
   }
 
+  /**
+   * What the field is drawn as this frame, in values that are the same as long as its picture is: while nothing moves, the
+   * field's target keeps it, and only what the look adds to it (water, clouds, particles) is drawn again. Whatever this
+   * misses waits for the next change at most: what moves by itself is here by its tick (`animates`).
+   */
+  private fieldAs(view: FieldView, alpha: number): unknown[] {
+    const still = !animates(view) && !this.chunks.looping();
+    return [
+      still || this.state.tick, still || alpha,
+      ...this.camera.matrixWorld.elements, ...this.camera.projectionMatrix.elements,
+      this.stats.chunkBuilds, this.scene.children.length, this.lightKey, this.enhancedConfig, this.materials.changes, this.debug.spritesOnly,
+      ...this.actors.drawnAs, ...this.effects.drawnAs, ...this.worldProps.drawnAs, ...(this.enhanced?.shadowsDrawnAs ?? []),
+    ];
+  }
+
   /** Draws a scene in place of the whole field (the ships, Spear Pillar's, the Distortion World's warp), without fog. */
   private fullScene(pass: { scene: THREE.Scene; camera: THREE.Camera }): void {
+    this.drawnAs = [];
     this.composite.configure(null, true);
     this.composite.clear(this.renderer);
     this.renderer.render(pass.scene, pass.camera);
@@ -948,12 +981,14 @@ class Field implements FieldRenderer {
     const buffer = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     this.dsPixel = buffer.y / this.viewHeight;
     this.composite.setSize(buffer.x, buffer.y, this.dsPixel);
+    this.drawnAs = [];
     (this.enhanced ?? this.parked)?.setSize(buffer.x, buffer.y, this.dsPixel);
     this.weather.setSize(buffer.x / this.dsPixel, buffer.y / this.dsPixel);
   }
 
   dispose(): void {
     this.disposed = true;
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.restored);
     this.chunks.clear();
     this.actors.dispose();
     this.effects.clear();

@@ -38,6 +38,8 @@ const MOON = new THREE.Vector2(0.42, -0.42);
 const FAINT = 0.1;
 /** The farthest a foot's shadow may lie south or north of the foot (world units). */
 const SPREAD = 3;
+/** A shadow that has turned this near to its light's way (heights of the sprite) stands. */
+const SETTLED = 1e-6;
 /** Over the ground, clear of the kerbs and paving that maps lay on it (world units). */
 const LIFT = 1.2;
 /** A ground step the shadow does not climb (world units). */
@@ -97,11 +99,14 @@ export class CastShadows {
   private readonly casts = new Map<string, Cast>();
   private readonly group = new THREE.Group();
   private readonly retired = new LastMaterials<'shadow'>();
+  /** What the last `update` laid out, in values that are the same as long as the shadows are; their characters are the actors'. */
+  readonly drawnAs: unknown[] = [];
 
   /** Places the shadows in the field's `scene`; `fall` gives each character's, `ground` the height at a place near `y`. */
   update(scene: THREE.Scene, casters: readonly Caster[], fall: (at: THREE.Vector3) => Fall, ground: (x: number, z: number, y: number) => number): void {
     if (this.group.parent !== scene) scene.add(this.group);
     const seen = new Set<string>();
+    this.drawnAs.length = 0;
     for (const c of casters) {
       seen.add(c.key);
       let cast = this.casts.get(c.key);
@@ -114,6 +119,7 @@ export class CastShadows {
       const alpha = f.alpha * shows(f);
       if (!cast) this.casts.set(c.key, (cast = this.cast(c.texture, away)));
       cast.away.lerp(away, 0.18);
+      if (cast.away.distanceTo(away) < SETTLED) cast.away.copy(away);
       // A short one is squashed to a lump: it stays faint.
       cast.dark.value = alpha * THREE.MathUtils.mapLinear(Math.min(1.2, cast.away.length()), 0, 1.2, 0.45, 1);
       cast.mesh.visible = c.visible && alpha > FAINT;
@@ -121,6 +127,7 @@ export class CastShadows {
       cast.drawn = true;
       c.round.visible = false;
       cast.rows.value = c.size;
+      this.drawnAs.push(cast, cast.away.x, cast.away.y, cast.dark.value);
       lay(cast.mesh.geometry.attributes.position as THREE.BufferAttribute, c, cast.away, ground);
     }
     for (const [key, cast] of this.casts) if (!seen.has(key)) this.drop(key, cast);

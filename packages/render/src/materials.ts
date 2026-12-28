@@ -194,6 +194,8 @@ export class Materials {
   private cache = new Map<string, Promise<THREE.Material>>();
   private animated: Animated[] = [];
   private fading: Fading[] = [];
+  /** Counts what `animate` changed. */
+  changes = 0;
   /** Textures made here (an animated material's own copy, blended pattern frames); the others are the AssetCache's. */
   private readonly made: THREE.Texture[] = [];
 
@@ -368,20 +370,25 @@ export class Materials {
   animate(simTick: number, held: readonly string[] = [], posed: ReadonlyMap<Id, number> = new Map(), stopped: ReadonlySet<Id> = new Set()): void {
     for (const { opaque, part, partial, rest, anim } of this.fading) {
       const tick = posed.get(anim.id);
-      showAlpha(opaque, part, partial, tick === undefined ? rest : anim.alpha[tick]!);
+      const alpha = tick === undefined ? rest : anim.alpha[tick]!;
+      if (part.opacity !== alpha / 31) this.changes++;
+      showAlpha(opaque, part, partial, alpha);
     }
     for (const { material, anim, frames } of this.animated) {
       const tick = posed.get(anim.id) ?? (held.includes(anim.id) ? 0 : simTick);
       if (anim.kind === 'scroll') {
         if (!material.map) continue;
+        const { offset: { x, y }, rotation } = material.map;
         if (stopped.has(anim.id) && anim.stopped) material.map.offset.set(...anim.stopped);
         else moveTexture(material.map, anim, tick % anim.frames);
+        if (material.map.offset.x !== x || material.map.offset.y !== y || material.map.rotation !== rotation) this.changes++;
       } else if (frames) {
         const { shown } = frames[patternAt(frames, tick)]!;
         if (material.map !== shown) {
           // Another program only where a frame has no texture.
           if (!material.map !== !shown) material.needsUpdate = true;
           material.map = shown;
+          this.changes++;
         }
       }
     }

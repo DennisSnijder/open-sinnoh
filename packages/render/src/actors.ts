@@ -298,6 +298,8 @@ export class Actors {
   /** Emote bubbles (`ActorView.bubble`, follower talk) by actor key, and their atlases by sprite (null while loading). */
   private readonly bubbles = new Map<string, THREE.Sprite>();
   private readonly bubbleAtlases = new Map<Id, THREE.Texture | null>();
+  /** What the last `draw` put on the screen, in values that are the same as long as the picture of it is. */
+  readonly drawnAs: unknown[] = [];
   /** The camera's view this frame, for `onScreen`. */
   private readonly frustum = new THREE.Frustum();
   /** Departed and preview objects drawn by `draw`, by `objectKey`; their drawables are `ghost:<object>` in `byKey`. */
@@ -504,6 +506,8 @@ export class Actors {
     this.field.camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(this.field.camera.projectionMatrix, this.field.camera.matrixWorldInverse));
     this.player = null;
+    this.drawnAs.length = 0;
+    this.drawnAs.push(this.shadowModel, this.shadowLook.alpha, this.shadowLook.x, this.shadowLook.z);
     const live = new Set<string>();
     const keys = actorKeys(view.actors);
     const drawn: DrawnActor[] = [];
@@ -593,7 +597,9 @@ export class Actors {
     // A jump (ActorView.jump) moves the sprite alone too.
     const jump = jumpAt(v, alpha);
     a.object.visible = v.visible;
+    this.drawnAs.push(a, p.x, p.y, p.z, air, jump.x, jump.y, jump.z, v.visible, v.facing, v.roll, v.sink, v.noShadow, v.paletteDarkness);
     if (a.kind === 'model') {
+      if (a.clips) this.drawnAs.push(v.anim, v.animTick, v.pose);
       a.object.position.copy(p).add(jump).setY(p.y + jump.y + air);
       // A 3D character in place of a billboard: turned to its facing, its clip at the walk loop's frame.
       if (a.record.turns) a.object.rotation.y = FACING_YAW[v.facing];
@@ -633,6 +639,7 @@ export class Actors {
       frame = spriteFrame(a.record, 'stand', v.facing, 0);
     } else frame = spriteFrame(a.record, v.anim, v.facing, v.animTick, v.pose);
     stats.frame = a.frame = frame;
+    this.drawnAs.push(frame);
     frameUv(a.texture, a.record, frame);
     this.drawReflection(a, v, p, air);
     return stats;
@@ -716,6 +723,7 @@ export class Actors {
     if (!reflects) return;
     const t = this.field.state.tick % 32;
     const sx = reflects.wobble ? 0.875 + (t < 16 ? t : 32 - t) / 64 : 1;
+    this.drawnAs.push(sx);
     a.reflection.position.set(p.x + REFLECTION.x, p.y - reflects.depth - REFLECTION.lower, p.z + REFLECTION.z);
     (a.reflection.userData.groundY as { value: number }).value = p.y - REFLECTION_PLANE;
     a.reflection.scale.set(a.record.frameSize * sx, a.record.frameSize, 1);
@@ -742,6 +750,7 @@ export class Actors {
       this.field.scene.add(object);
       this.emotes.set(id, (e = { object, start: this.field.state.tick, double }));
     }
+    this.drawnAs.push(e, p.x, p.y, p.z, emoteBounce(this.field.state.tick - e.start));
     const anchor = p.clone().add(new THREE.Vector3(EMOTE_OFFSET[0], EMOTE_OFFSET[1] + emoteBounce(this.field.state.tick - e.start), EMOTE_OFFSET[2]));
     placeBillboard(e.object, anchor, art.size);
   }
@@ -772,6 +781,7 @@ export class Actors {
       this.field.scene.add(b);
       this.bubbles.set(id, b);
     }
+    this.drawnAs.push(b, p.x, p.y, p.z, atlas, want.frame, want.rise);
     const map = b.material.map!;
     if (map.image !== atlas.image) {
       map.dispose();

@@ -29,6 +29,8 @@ const DEG = Math.PI / 180;
 const FOLLOW_LAG = 0.2;
 const LOOKAHEAD_TICKS = 10;
 const LEASH = 30;
+/** The camera stands once it is this near to where it goes (world units: far less than a pixel). */
+const ARRIVED = 1e-4;
 
 export interface Reach {
   minX: number;
@@ -232,7 +234,10 @@ export class EnhancedPipeline {
       const k = photoMode() ? 0 : 1 - Math.exp(-Math.min(0.1, (now - f.last) / 1000) / FOLLOW_LAG);
       f.last = now;
       f.ahead.lerp(ahead, k * 0.5);
-      f.aim.lerp(target.clone().add(f.ahead), k);
+      if (f.ahead.distanceTo(ahead) < ARRIVED) f.ahead.copy(ahead);
+      const goal = target.clone().add(f.ahead);
+      f.aim.lerp(goal, k);
+      if (f.aim.distanceTo(goal) < ARRIVED) f.aim.copy(goal);
       // The leash: the player never leaves the middle of the frame.
       const off = f.aim.clone().sub(target);
       if (off.length() > LEASH) f.aim.copy(target).add(off.setLength(LEASH));
@@ -258,6 +263,11 @@ export class EnhancedPipeline {
     if (place !== 'open' || !fair) sky.alpha = 0;
     const lamps = night > 0 ? (this.pools?.lamps ?? []) : [];
     this.casts.update(scene, casters, (at) => fallByLamps(at, sky, lamps, night), ground);
+  }
+
+  /** What the shadows were last drawn as (cast-shadows.ts). */
+  get shadowsDrawnAs(): readonly unknown[] {
+    return this.config.casts ? this.casts.drawnAs : [];
   }
 
   /** Before frames without the enhanced look (the Distortion World, the binoculars). */
