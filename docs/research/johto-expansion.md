@@ -2,7 +2,7 @@
 
 A plan for Johto as an optional post-game expansion on top of Platinum: a trip from Sinnoh to New Bark Town, then
 Johto's towns, routes, trainers, gyms and wild Pokémon, played with the player's Platinum team and save. It starts
-small (New Bark to Violet) and grows a few towns at a time. J1 to J10 are built (see *As built* in §4).
+small (New Bark to Violet) and grows a few towns at a time. J1 to J11 are built (see *As built* in §4).
 
 **Framing (owner).** OpenSinnoh is a Platinum engine, and the full Platinum game is the product. HeartGold content,
 mods and expansions are optional extras for players who want more post-game. Johto opens after the Hall of Fame,
@@ -934,8 +934,8 @@ defeat or a flight; the ring closing by Dark Cave long before Blackthorn for an 
 ### J11. Johto's League, the finale (medium to large, ~10 days)
 
 **Scope:**
-- **Routes 27 and 26** from New Bark's shore, their houses (TM37, the woman who heals, the Week Siblings' notes), **Tohjo Falls**, and the **Reception Gate**,
-  where the officer looks at the eight Badges;
+- **Routes 27 and 26** from New Bark's shore, their houses (TM37, the woman who heals, the Week Siblings' notes), **Tohjo Falls**, and the **Reception Gate**
+  (its officer greets and looks at nothing: without the Rising Badge there is no Waterfall, and no way past Tohjo Falls);
 - **Victory Road**, three floors with boulders, breakable rocks and five holes in the floor, and the **rival's** last word before the League;
 - **the Indigo Plateau:** the Center in the League's hall with its mart, **Will, Koga, Bruno, Karen and Lance**, and the **Hall of Fame**;
 - **HeartGold's credits** in its own drawing: the staff pages between two borders of dancing Pokémon, the small scenes, THE END;
@@ -950,9 +950,8 @@ The Hall of Fame's script brings back each legend whose "caught" flag is not set
 
 **Decisions:**
 1. **The zones:** `hgss-16` keeps eighteen Kanto zones by name (Routes 26 and 27, their three houses, Tohjo Falls, the gate, Victory Road, the Plateau and the
-   League's seven rooms). Left out: Routes 22 and 28, the League's Wi-Fi room and Tohjo Falls' hidden room (an event's), whose doors the import drops.
-2. **Levels** (decision 5): trainers at the band for eight Badges, 60, wild Pokémon at 55. The Elite Four and Lance use their second parties (58 to 64 and
-   68 to 75), the top of the ladder; the rival his Plateau party, raised by the band. Swaps and `above` are `data.json`'s.
+   League's seven rooms). Left out: Routes 22 and 28 and Tohjo Falls' hidden room (an event's), whose doors the import drops.
+2. **Levels** (decision 5): trainers at the band for eight Badges, 60, wild Pokémon at 55. The Elite Four and Lance use their second parties, the top of the ladder; the rival his Plateau party, raised by the band. Swaps and `above` are `data.json`'s.
 3. **The clear** is the same task as Sinnoh's (record screen, save, credits, reset) told which League it is: `hof_credits` names the running game. See
    "Two Leagues" below.
 4. **The credits** come from HeartGold's overlay and archive (`a/2/6/3`): pages, times, borders, dancers and the sixteen small scenes. The DS shows the
@@ -994,6 +993,29 @@ rival's three teams; the ending's var left halfway when a player walks away from
 - a second clear adds a second entry, its credits can be skipped, and nothing of the ending plays twice;
 - the walk search covers J1 to J11; the talk sweep passes before, during and after, all over Johto once the flag is set; a J10 save goes on;
 - the browser spec shows the new places and the credits on desktop and phone.
+
+*As built* (the `johto` pack at 0.11.0; one import bump, `hgss-16`; contracts 0.131.0, no save bump; Platinum's import does not change):
+
+- **Played by HeartGold's own scripts** from the shore to the Hall of Fame, and in the Den and the hall after it. Ours (`packs/johto/scripts/league.ts`) are
+  the lab after the credits, where the friend and Elm have heard and Elm passes on Lance's word, one word of the sailor's, Barry on Canalave's dock,
+  and the rankings machine's line. `johto:VAR_LEAGUE` counts them: 1 won, 2 told, 3 on the dock, 4 home.
+- **Levels:** the road's twelve trainers and the rival at 60, Will 65, Koga 66, Bruno 67, Karen 68, Lance 75; after it Lance 75 again in the Den, Clair and
+  the rival beside the player 60 there, and the rival in the hall 72.
+- **The second League:** `clear-game.ts` runs one task for both, told by `league` which it is. `GameTables.league` (the pack's patch) names Johto's
+  clear flag and the place to go on; `GameState.leagues.hgss` keeps its entries, and Johto's PCs show those. A test compares the whole state before and
+  after the clear for a player with Sinnoh's clear and without, and lets Sinnoh's own clear follow.
+- **The credits** (`hgss/credits.ts`, `menus/src/league-credits.ts`, `ui/hall-of-fame.ts`): the staff pages and the small scenes on HeartGold's own ticks,
+  beside each other or, upright, one above the other. From the second clear on Start skips them.
+- **Tohjo Falls has two levels.** Its brink is the water above for a surfer and, 88 lower, the ground of the way behind the falls for a walker. Waterfall
+  climbs to the highest plate there, as HeartGold's does; nothing starts from the brink (`FALLS_BRINK`).
+- **Low walls:** Victory Road needed HeartGold's names for the tiles that shut one side only. They also stand in Whitney's Gym, where one
+  could walk through them before; J5's replay goes round now.
+- **The legends** come back by the Hall of Fame's own script. The Den's second visit opens by Elm's word, not by Mt. Moon's scene.
+- **Tests.** `johto-league.rom.test.ts` (`j11-coast`, `j11-victory`, `j11-league`, `j11-four`, a save in every zone, the levels, each boss lost to, a J10 save),
+  `johto-ending.rom.test.ts` (`j11-ending`, `j11-home`, `j11-shrine`, `j11-rematch`, the two Leagues, a second clear, the legends, a loss in the Den, the
+  talk sweep at four points) and `johto-ring.rom.test.ts` (the walk over J1 to J11 with Victory Road's holes). `johto.rom.spec.ts` shows the new places, the
+  credits and the lab.
+- **Left:** the photos and the phone numbers, and what *Later* lists.
 
 ### Later (each about 1–2 weeks, outline only)
 

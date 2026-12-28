@@ -49,13 +49,13 @@ Hall of Fame and the credits, then on into the post-game:
 - **Mobile:** a single-screen layout made for phones in portrait and landscape, touch controls, offline play
   after the first visit.
 - **Johto (optional, early):** after the Hall of Fame, a boat from Canalave to New Bark Town, with your own team and
-  save. Johto comes from your own HeartGold ROM (see [Johto](#johto) below); so far New Bark to
-  Goldenrod, Ecruteak, Olivine and Cianwood City to Mahogany Town and the Ice Path, with the first seven Johto badges and the
-  end of Team Rocket.
+  save. Johto comes from your own HeartGold ROM (see [Johto](#johto) below); its
+  whole story, from New Bark Town over the eight Johto badges and Team Rocket's end to Ho-Oh, Lugia, the Indigo Plateau
+  and the credits.
 - **Mods (optional):** installed from a .zip in Options › Data, and made with the tools and guide in
   [docs/modding.md](docs/modding.md).
 
-Still to come: the rest of Johto. Wireless and Wi-Fi features are out of scope: they answer as "no connection". See
+Still to come: Johto's side trips. Wireless and Wi-Fi features are out of scope: they answer as "no connection". See
 [STATUS.md](STATUS.md) for the current state and [ROADMAP.md](ROADMAP.md) for what's next.
 
 ## Supported ROMs

@@ -146,6 +146,10 @@ Waterfall and the Kimono Girl, to the way out to Blackthorn City. J8 saves go on
 the Dratini; Routes 45 and 46 and Elm's Master Ball; the five Kimono Girls, the Clear Bell, Bell Tower and Ho-Oh with HeartGold's own
 scenes; the Silver Wing from the Radio Tower's director, and Lugia. J9 saves go on into it.
 
+**Johto, J11.** Routes 27 and 26, Tohjo Falls and Victory Road with the rival; the Elite Four, Lance and a Hall of Fame of Johto's own, which
+leaves Sinnoh's untouched; HeartGold's credits; an ending at Elm's and on Canalave's dock; the Dragon's Den with Lance and Clair, the rival at the
+Plateau, and the legends that got away back in their places. J10 saves go on into it.
+
 **HeartGold add-on.** An optional second import adds the HGSS follower set for Platinum's following
 Pokémon, follower talk and the HGSS look.
 
@@ -186,9 +190,10 @@ version of the ROM. The Johto expansion stays experimental and does not hold 1.0
 - **Platinum first.** The full Platinum experience is the product; HeartGold/SoulSilver content, mods and expansion
   packs are optional extras for players who want more after it.
 - **The Johto expansion** (plan: docs/research/johto-expansion.md): postgame Johto on top of a Platinum save, from
-  the player's HeartGold ROM through the `hgss` add-on, opt-in. J1 to J10 are done: the boat from Canalave, Elm's
+  the player's HeartGold ROM through the `hgss` add-on, opt-in. J1 to J11 are done: the boat from Canalave, Elm's
   partner and errand, the rival, the eight Gym Leaders from Falkner to Clair, Kurt's balls, the roaming beasts, Team Rocket's hideout
-  and its end in the Radio Tower, Ho-Oh and Lugia, all of Johto's ring, with level bands. Next Johto's League.
+  and its end in the Radio Tower, Ho-Oh and Lugia, all of Johto's ring, with level bands, and Johto's League with
+  its ending. What is left are side trips: the National Park, the Game Corner, the Safari Zone.
 - **HeartGold as its own game is paused** (plan: docs/research/heartgold-1.md). H1–H4 are built and stay behind
   `?heartgold`, unextended: New Bark, the scripts and Oak's intro, the story to the starter, battles, menus on Modern
   and sounds. Its readers feed the Johto expansion.
