@@ -11,8 +11,11 @@ describe("Cinematic's light on battles", () => {
     const [day, dusk, dawn, night] = [light(), light({ hour: 18 }), light({ hour: 6.2 }), light({ hour: 23 })];
     expect(warmth(dusk.picture.rim)).toBeGreaterThan(warmth(day.picture.rim));
     expect(warmth(night.picture.rim)).toBeLessThan(1);
-    expect(dusk.pool.x).toBeGreaterThan(dawn.pool.x);
-    expect(dusk.picture.from).toBe(-dawn.picture.from);
+    // Over the field too the morning sun comes from the right, the evening's from the left.
+    for (const [l, side] of [[dawn, 1], [dusk, -1]] as const) {
+      expect(Math.sign(l.pool.x - 128)).toBe(side);
+      expect(l.picture.from).toBe(side);
+    }
     expect(night.pool.dark[1]).toBeLessThan(day.pool.dark[1]);
   });
 
@@ -30,6 +33,18 @@ describe("Cinematic's light on battles", () => {
     expect(rain.picture.amount).toBeLessThan(light().picture.amount / 2);
   });
 
+  it('falling ash and sand are warm, not a rain cloud', () => {
+    const [ash, sand, rain] = ['ash', 'sand', 'rain'].map((kind) => light({ weather: { particles: { kind }, layer: { follow: {} }, fog: {} } as unknown as Weather }));
+    for (const l of [ash!, sand!]) expect(warmth(l.ground.gain)).toBeGreaterThan(warmth(light().ground.gain));
+    expect(warmth(rain!.ground.gain)).toBeLessThan(warmth(light().ground.gain));
+    expect(warmth(ash!.picture.rim)).toBeGreaterThan(warmth(sand!.picture.rim));
+  });
+
+  it("fog greys the scene, the fog of the DS's clearest skies does not", () => {
+    expect(light({ weather: { fog: {}, layer: { under: true }, fair: true } as unknown as Weather })).toEqual(light());
+    expect(light({ weather: { fog: {} } as unknown as Weather }).picture.amount).toBeLessThan(light().picture.amount / 2);
+  });
+
   it('never adds to the bright greens and whites of the day', () => {
     const px = new Uint8ClampedArray([90, 255, 70, 255, 255, 255, 255, 255]);
     lightGround(px, light());
@@ -43,7 +58,7 @@ describe("Cinematic's light on battles", () => {
     const w = 14;
     const px = new Uint8ClampedArray(w * w * 4);
     for (let y = 2; y < 12; y++) for (let x = 2; x < 12; x++) px.set([40, 80, 160, 255], (y * w + x) * 4);
-    lightPicture(px, w, light({ hour: 18 }));
+    lightPicture(px, w, light({ hour: 6.5 }));
     const red = (x: number, y: number) => px[(y * w + x) * 4]!;
     expect(red(10, 6)).toBeGreaterThan(red(6, 7));
     expect(red(2, 7)).toBeLessThan(red(6, 7));
