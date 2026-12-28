@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { FIELD_VARS, loadPacks, Prng, readSystemVar, SEEKER_SPIN, SEEKER_USED, systemFlag, writeSystemVar, type Id } from '@opensinnoh/core';
-import { REGISTRIES, type NewGame, type Registries } from '@opensinnoh/contracts';
+import { REGISTRIES, type NewGame, type Registries, type Zone } from '@opensinnoh/contracts';
 import { fieldPack, f } from '../../../tests/fixtures/field-systems.ts';
 import { newState, setup } from './testing.ts';
 import { VS_SEEKER_RESULT } from './vs-seeker.ts';
 
-function harness() {
+function harness(trainerEvent = {}) {
   const pack = fieldPack();
+  const town = pack.registries.zones!.find((z) => z.id === f('TOWN')) as unknown as Zone;
+  Object.assign(town.events.objects.find((o) => o.localId === 70)!, trainerEvent);
   const ng = pack.registries.newGame![0] as unknown as NewGame;
   // The fixture has no Vs. Seeker art: a second sprite set stands in.
   ng.playerVsSeekerSprite = { ...ng.playerCycleSprite };
@@ -83,5 +85,14 @@ describe('Vs. Seeker task (decomp VsSeeker_ExecuteTask)', () => {
     expect(seen.some((s) => s.trainer.emoteDouble)).toBe(true);
     expect(trainer().movementType).toBe(SEEKER_SPIN);
     expect(g.state.flags[systemFlag(regs, SEEKER_USED)]).toBe(true);
+  });
+
+  it('a trainer who walks back and forth ends their step and stands still for the task', () => {
+    const { g, regs, run, trainer } = harness({ movementType: 20, range: { x: 2, z: 2 } });
+    writeSystemVar(regs, g.state, FIELD_VARS.battery, 100);
+    const from = { x: trainer().x, z: trainer().z };
+    for (let i = 0; i < 20; i++) g.tick();
+    expect({ x: trainer().x, z: trainer().z }).not.toEqual(from);
+    expect(run().result).toBe(VS_SEEKER_RESULT.ok);
   });
 });
