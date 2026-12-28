@@ -16,6 +16,7 @@ import { dexOf, type BattleKind, type BattleWeather, type Move, type Registries,
 import { accuracyAbilities, accuracyItems, accuracyMoves, accuracyScripts } from './accuracy.ts';
 import { itemAbilities, itemItems, itemMoves, plainItem, type ItemParents } from './items.ts';
 import { beatUpHits, damageAbilities, damageItems, damageScripts } from './damage.ts';
+import { weatherHeal, wish } from './heals.ts';
 import { lockedmove, rampageScripts } from './rampage.ts';
 import { substitute } from './substitute.ts';
 import { endAction, moveMemoryScripts, sketch, torment } from './move-memory.ts';
@@ -345,13 +346,7 @@ function build(reg: Registries, log: StubLog): SimData {
     weatherBall.apply(this, args);
     if (args[1].effectiveWeather() === 'fog') args[0].basePower *= 2;
   } };
-  for (const id of ['moonlight', 'morningsun', 'synthesis']) {
-    const recover = gen4.moves.get(id).onHit as typeof defog;
-    Moves[id] = { inherit: true, ...(Moves[id] as object | undefined), onHit(this: Battle, ...args: Parameters<typeof recover>) {
-      if (this.field.isWeather('fog')) this.heal(args[0].baseMaxhp / 4);
-      else return recover.apply(this, args);
-    } };
-  }
+  for (const id of ['moonlight', 'morningsun', 'synthesis']) Moves[id] = { ...(Moves[id] as object | undefined), ...weatherHeal(gen4.moves.get(id).onHit as never) };
   // Only a hail that ends fails the move: over lasting hail it starts one (effect_script_0164; rain, sun and sand fail over both).
   Moves['hail'] = { inherit: true, ...(Moves['hail'] as object | undefined), onTry(this: Battle) {
     if (this.field.weather === 'hail' && !this.field.weatherState.duration) this.field.weather = '' as never;
@@ -367,7 +362,7 @@ function build(reg: Registries, log: StubLog): SimData {
   const itemParents = { fling: gen4.moves.get('fling').onPrepareHit, knockoff: gen4.moves.get('knockoff').onAfterHit, stickybarb: (gen4.items.get('stickybarb') as { onHit?: unknown }).onHit } as unknown as ItemParents;
   const pursuitPatch = pursuit(gen4.moves.get('pursuit').condition!.onBeforeSwitchOut!);
   const drawn = Object.fromEntries(['disable', 'encore'].map((id) => [id, drawnTurns((gen4.moves.get(id).condition as { onStart: unknown }).onStart)]));
-  for (const [id, patch] of Object.entries({ ...accuracyMoves, ...fleeMoves, ...hazards, ...terrainMoves, ...drawn, ...itemMoves(itemParents, mails), substitute, pursuit: pursuitPatch, sketch, torment })) Moves[id] = { ...(Moves[id] as object | undefined), ...patch };
+  for (const [id, patch] of Object.entries({ ...accuracyMoves, ...fleeMoves, ...hazards, ...terrainMoves, ...drawn, ...itemMoves(itemParents, mails), substitute, wish, pursuit: pursuitPatch, sketch, torment })) Moves[id] = { ...(Moves[id] as object | undefined), ...patch };
 
   // The lines the sim keeps to itself (reasons.ts).
   const parents = {
@@ -564,9 +559,17 @@ function battleScripts(gen4: unknown, chartRow: (attacking: string, defending: s
         return slot ?? this.moveSlots.find((s) => behaves.get(s.id) === toID(typeof move === 'string' ? move : move.id)) ?? null;
       },
     },
-    // Belly Drum has a line of its own for its boost.
+    // Belly Drum has a line of its own for its boost. A line of fewer stages than the change was for, as the end was near,
+    // says how many: they choose its words (decomp BtlCmd_ChangeStatStage).
     boost(this: Battle, ...args: Parameters<Battle['boost']>) {
-      return asLender(behaves, args[3] ?? this.effect, () => Battle.prototype.boost.apply(this, args));
+      const from = this.log.length;
+      const result = asLender(behaves, args[3] ?? this.effect, () => Battle.prototype.boost.apply(this, args));
+      for (let i = from; i < this.log.length; i++) {
+        const [, cmd, , stat, told] = this.log[i]!.split('|');
+        const stages = Math.abs(args[0][stat as keyof typeof args[0]] ?? 0);
+        if ((cmd === '-boost' || cmd === '-unboost') && told !== '0' && stages > Number(told)) this.log[i] += `|[stages] ${stages}`;
+      }
+      return result;
     },
     actions: {
       inherit: true,

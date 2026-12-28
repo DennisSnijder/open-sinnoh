@@ -13,7 +13,7 @@ import type { SimData } from '../sim/dex.ts';
 import { FLED } from '../sim/flee.ts';
 import { simTypes } from '../sim/mods.ts';
 import { WHY } from '../sim/reasons.ts';
-import { afterHit, dsOrder, ENDS, EXP_DUE, isBlocked, isHit, isStuck } from './ds-order.ts';
+import { afterHit, dsOrder, ENDS, EXP_DUE, isBlocked, isFlung, isHit, isStuck } from './ds-order.ts';
 import { DISOBEY, type DISOBEY_STRINGS } from './obedience.ts';
 import { SE } from './sounds.ts';
 import { bare, STATUS_FROM_SIM, type BattleHost, type Side, type SimMon, type Tick } from './host.ts';
@@ -39,6 +39,8 @@ interface UsedItem {
   battler: string;
   item: string;
   told: boolean;
+  /** It cures a status and confusion together: the Lum Berry's own words. */
+  both: boolean;
 }
 /** The lines a used item's effects come as. */
 const AFTER_ITEM = new Set(['-enditem', '-curestatus', '-end', '-boost', '-start', '-activate', '-heal', '-clearnegativeboost']);
@@ -287,6 +289,13 @@ export class ProtocolPlayback {
             break;
           }
           const at = i;
+          // What Fling throws is told before the hit, or before what stops it (decomp effect_script_0233).
+          if (isFlung(lines[i + 1])) {
+            const [, , thrower = ''] = lines[++i]!;
+            aiRevealHeldItem(this.host.memory, this.host.battlerOf(thrower), 0);
+            yield* this.itemLine(lines[i]!, 'move: Fling');
+            held = true;
+          }
           // A spread move's first targets it does nothing to are told before its animation, which plays at the first hit.
           // So is Magnitude's number.
           const first = this.reaches(lines, at) && !parts.some((x) => x.startsWith('[spread]'));
@@ -376,7 +385,8 @@ export class ProtocolPlayback {
         case '-boost':
         case '-unboost': {
           const target = this.sideOf(a);
-          const n = Number(c);
+          // The change's own stages choose the words, also where the end was nearer (decomp BtlCmd_ChangeStatStage).
+          const n = Number(parts.find((x) => x.startsWith('[stages] '))?.slice(9) ?? c);
           if (this.abilityStat) {
             // decomp subscript_intimidate / Speed Boost: one message names the ability and the stat.
             const { user, ability } = this.abilityStat;
@@ -439,7 +449,7 @@ export class ProtocolPlayback {
           const target = this.sideOf(a);
           target.view.status = 'none';
           // A berry's cure comes right after its eaten line, with no source of its own (the sim's cureStatus).
-          yield* this.cureStatus(target, b, !from && used ? `item: ${used.item}` : from, parts);
+          yield* this.cureStatus(target, b, !from && used ? `item: ${used.item}` : from, parts, used?.both);
           if (used) used.told = true;
           break;
         }
@@ -459,7 +469,7 @@ export class ProtocolPlayback {
           }
           const target = this.sideOf(a);
           aiRevealHeldItem(this.host.memory, this.host.battlerOf(a), cmd === '-item' ? runningNumbers(this.host.deps.registries.items).of(this.itemRecord(b).id)! : 0);
-          if (cmd === '-enditem' && !from) used = { battler: a, item: b, told: false };
+          if (cmd === '-enditem' && !from) used = { battler: a, item: b, told: false, both: lines[i + 1]?.[1] === '-curestatus' && lines[i + 2]?.[1] === '-end' && lines[i + 2]![3] === 'confusion' };
           // The hit shows, then its berry weakens it, then the bar falls (decomp subscript_update_hp).
           if (parts.includes('[weaken]')) {
             yield* this.hit(target, lines, i);
@@ -744,6 +754,8 @@ export class ProtocolPlayback {
       if (WISHES[from]) this.wish = null;
       if (WISHES[from]) yield* this.say(this.text.get(WISHES[from]));
       else yield* say('PokemonsWishCameTrue', [parts.find((x) => x.startsWith('[wisher] '))!.slice(9)]);
+      if (parts.includes('[blocked]')) return yield* say('PokemonWasPreventedFromHealingDueToMove', [name, this.moveName('Heal Block')]);
+      if (parts.includes('[full]')) return yield* say('PokemonsHPIsFull', [name]);
       yield* this.host.animateCommon('restore_hp', target);
       yield* bar();
       yield* say('PokemonRegainedHealth', [name]);
@@ -869,7 +881,7 @@ export class ProtocolPlayback {
   }
 
   /** A status cured: on waking or thawing, or by a held berry (decomp subscript_wake_up, _thaw_out, _held_item_*_restore). */
-  private *cureStatus(target: Side, status: string, from: string | undefined, parts: string[]): Tick {
+  private *cureStatus(target: Side, status: string, from: string | undefined, parts: string[], both = false): Tick {
     const name = target.view.name;
     // An ability's cure is announced by the `-activate` line before it.
     if (this.abilityCure) {
@@ -880,7 +892,7 @@ export class ProtocolPlayback {
     }
     if (from?.startsWith('item: ')) {
       const item = from.slice(6);
-      const message = item === 'Lum Berry' ? 'PokemonNormalizedItsStatusUsingItsItem' : ({ par: 'PokemonsItemCuredItsParalysis', psn: 'PokemonsItemCuredItsPoison', tox: 'PokemonsItemCuredItsPoison', brn: 'PokemonsItemCuredItsBurn', frz: 'PokemonsItemDefrostedIt', slp: 'PokemonsItemWokeItUp' } as Record<string, string>)[status];
+      const message = both ? 'PokemonNormalizedItsStatusUsingItsItem' : ({ par: 'PokemonsItemCuredItsParalysis', psn: 'PokemonsItemCuredItsPoison', tox: 'PokemonsItemCuredItsPoison', brn: 'PokemonsItemCuredItsBurn', frz: 'PokemonsItemDefrostedIt', slp: 'PokemonsItemWokeItUp' } as Record<string, string>)[status];
       if (!message) throw new Error(`battle: ${item} cured an unknown status ${status}`);
       yield* this.host.animateCommon('held_item_use', target);
       yield* this.say(this.text.get(message, [name, this.itemName(item)], this.host.who(target)));
@@ -1144,8 +1156,8 @@ export class ProtocolPlayback {
           yield* sided(t, 'PokemonCuredItsStatusWithItsAbility', [n, this.abilityName(this.abilityCure), this.text.condition(e.toLowerCase())]);
           this.abilityCure = null;
         } else if (e === 'confusion' && used) {
-          // Lum Berry tells its cures once.
-          if (!used.told) yield* sided(t, used.item === 'Lum Berry' ? 'PokemonNormalizedItsStatusUsingItsItem' : 'PokemonsItemSnappedItOutOfConfusion', [n, this.itemName(used.item)]);
+          // With a status, both cures are told at once.
+          if (!used.told) yield* sided(t, 'PokemonsItemSnappedItOutOfConfusion', [n, this.itemName(used.item)]);
         } else if (e === 'confusion') yield* sided(t, 'PokemonSnappedOutOfConfusion', [n]);
         else if (e === 'Attract' && from?.startsWith('item: ')) yield* sided(t, 'PokemonCuredItsStatusUsingItsItem', [n, this.itemName(from), this.text.condition('attract')]);
         else if (from === 'move: Rapid Spin' && parts.includes('[partiallytrapped]')) {

@@ -110,12 +110,17 @@ function uproarWakes(lines: string[][]): string[][] {
   return out;
 }
 
+/** What a Pokémon threw with Fling. */
+export const isFlung = (l: string[] | undefined) => l?.[1] === '-enditem' && source(l) === 'move: Fling';
+
 /** What some moves tell in an order, or in words, of their own (the decomp's scripts of each). */
 function ownOrder(lines: string[][]): string[][] {
   const [move, ...rest] = lines as [string[], ...string[][]];
   const user = move[2]!;
   const name = move[3]!;
   if (CRASHES.has(name)) return lines.map((l) => (l[1] === '-damage' && l[2] === user && !source(l) ? [...l, '[from] crash'] : l));
+  // Fling: what it throws, then the hit.
+  if (rest.some(isFlung)) return [move, ...rest.filter(isFlung), ...rest.filter((l) => !isFlung(l))];
   // What Stockpile raised goes without a word.
   if (name === 'Spit Up' || name === 'Swallow') return lines.filter((l) => l[1] !== '-unboost' || l[2] !== user);
   if (name === 'Trick' || name === 'Switcheroo') return reorder(lines, (l) => l[1] === '-item', (l) => (l[2] === user ? 0 : 1));
