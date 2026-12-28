@@ -69,7 +69,7 @@ export function starterScene(r: Runner, c: Context, picked: (species: ReturnType
     } else if (step === 'talk') print(r.textOf(text(TEXT.intro)), r.textSpeed());
     else if (step === 'ask') {
       r.audio.playCry(species[scene.cursor]!.id);
-      print(scene.ask!, TEXT_SPEED.instant);
+      print(askMarkup(asks, scene.cursor, species[scene.cursor]!.name), TEXT_SPEED.instant);
       r.ui.yesNo = { cursor: 0 };
     }
   };
@@ -91,7 +91,6 @@ export function starterScene(r: Runner, c: Context, picked: (species: ReturnType
       if (scene.cursor !== before) r.ui.panel = { ...r.ui.panel, cursor: scene.cursor } as typeof r.ui.panel;
       return;
     }
-    scene.ask = askMarkup(asks, scene.cursor, species[scene.cursor]!.name);
     enter('preview');
   };
 

@@ -396,7 +396,8 @@ class DanceScene {
         return t;
       }),
     );
-    const talk = sceneContext(ctx, l.text / (devicePixelRatio || 1));
+    const base = sceneContext(ctx, l.text / (devicePixelRatio || 1));
+    const talk: DrawContext = { ...base, flow: (s, lines, palette = 'contest', k) => base.flow(s, lines, palette, k) };
     const parts: HTMLElement[] = [];
     if (v.banner) {
       const b = messageBox(talk, { text: v.banner, waiting: false });

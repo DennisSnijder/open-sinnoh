@@ -8,6 +8,7 @@
 import type { AssetSource, LoadedFont, MapPopupView, Registries, Ui2dSheet } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { drawText } from '@opensinnoh/text';
+import { tint } from './tint.ts';
 
 /** Where the name starts on the board (decomp MapNamePopUp_DrawWindowFrame: centred by its own rule). */
 export function mapPopupTextX(width: number): number {
@@ -59,7 +60,7 @@ export class MapPopupLayer {
         .get(sheet.atlas)
         .then((blob) => createImageBitmap(blob))
         .then((image) => {
-          const board = { image, sheet, font: tint(this.font(), colors) };
+          const board = { image, sheet, font: tint(this.font(), [colors.fg, colors.shadow]) };
           this.ready.set(window, board);
           return board;
         });
@@ -88,25 +89,4 @@ export class MapPopupLayer {
     drawText(ctx, b.font, view.name, mapPopupTextX(width) * scale, y + TEXT_Y * scale, scale);
     ctx.restore();
   }
-}
-
-/** The font atlas (dark foreground, light shadow inks) recoloured to the board's text colours. */
-export function tint(font: LoadedFont, colors: { fg: string; shadow: string }): LoadedFont {
-  const src = font.image as ImageBitmap | HTMLImageElement | HTMLCanvasElement;
-  const canvas = document.createElement('canvas');
-  canvas.width = src.width;
-  canvas.height = src.height;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-  ctx.drawImage(src, 0, 0);
-  const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
-  const fg = rgb(colors.fg);
-  const shadow = rgb(colors.shadow);
-  const px = img.data;
-  for (let i = 0; i < px.length; i += 4) {
-    if (px[i + 3] === 0) continue;
-    px.set(px[i]! < 140 ? fg : shadow, i);
-  }
-  ctx.putImageData(img, 0, 0);
-  return { ...font, image: canvas };
 }

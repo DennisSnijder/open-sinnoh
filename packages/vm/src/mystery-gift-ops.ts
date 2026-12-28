@@ -6,9 +6,9 @@
  * (ScrCmd_GetWallpaperFromCustomMessageWords).
  */
 import type { Id } from '@opensinnoh/core';
-import { canReceiveMysteryGift, DEV_EVENTS, giveMysteryGift, MYSTERY_GIFTS, type AppResult } from '@opensinnoh/contracts';
+import { canReceiveMysteryGift, DEV_EVENTS, giveMysteryGift, MYSTERY_GIFTS, withoutMarks, type AppResult } from '@opensinnoh/contracts';
 import { easyChatWordText, firstDelivery, mysteryGiftOf, passwordWallpaper, takeFirstDelivery, WORD_NONE } from '@opensinnoh/services';
-import { plainMarkup, TEXT_SPEED, toPrintOps } from '@opensinnoh/text';
+import { markedText, plainMarkup, TEXT_SPEED } from '@opensinnoh/text';
 import type { Handler, Runner, Thread } from './runner.ts';
 
 /** Decomp generated/mystery_gift_delivery_stages.txt. */
@@ -34,10 +34,7 @@ export function mysteryGiftHandlers(r: Runner): Record<string, Handler> {
   };
   const item = (g: keyof typeof RECEIVED_ITEM_TEXT) => r.source('items', DEV_EVENTS[g].item)!;
   /** The chars of a text with its slots, line breaks kept (decomp String_Compare of two expanded strings). */
-  const chars = (markup: string, slots: string[]) =>
-    toPrintOps(markup, slots)
-      .map((op) => (op.kind === 'char' ? op.c : op.kind === 'newline' || op.kind === 'scroll' ? '\n' : ''))
-      .join('');
+  const chars = (markup: string, slots: string[]) => withoutMarks(markedText(markup, slots));
   const chooseWords =
     (count: 1 | 2): Handler =>
     (t, c, a) => {

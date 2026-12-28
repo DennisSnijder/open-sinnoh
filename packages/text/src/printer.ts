@@ -16,7 +16,7 @@
  * and the callback runs after every render call; while it returns true the printer waits (decomp
  * SysTask_RunTextPrinter: callbackResult). Without one, {wait n} is skipped like other formatting.
  */
-import { parseTextMarkup, type TextToken } from '@opensinnoh/contracts';
+import { columnMark, parseTextMarkup, styleMark, withoutMarks, type TextStyle, type TextToken } from '@opensinnoh/contracts';
 
 export type PrintOp =
   | { kind: 'char'; c: string }
@@ -24,7 +24,7 @@ export type PrintOp =
   | { kind: 'clear' }
   | { kind: 'scroll' }
   | { kind: 'pause'; frames: number }
-  /** Formatting commands (colour, size, cursor, …): consumed without printing; a {cursor_x N} leaves its column mark. */
+  /** Formatting commands (colour, size, cursor, …): consumed without printing; a {cursor_x N} leaves its column mark, a colour or size its mark on the next letter. */
   | { kind: 'format'; token: TextToken };
 
 export const TEXT_SPEED = { instant: 0, fast: 1, quick: 2, normal: 4, slow: 8 } as const;
@@ -55,30 +55,54 @@ export function plainMarkup(s: string): string {
   return s.replace(/\{/g, '{{').replace(/\}/g, '}}');
 }
 
-/**
- * Plain text keeps a {cursor_x N} as one private-use character: the next glyph is drawn N px from the window's left
- * edge (decomp CHAR_CONTROL_CURSOR_X). `drawText` and the width functions read it; no font has a glyph for it.
- */
-const COLUMN_MARKS = 0xf0000;
-export const columnMark = (x: number): string => String.fromCodePoint(COLUMN_MARKS + x);
-/** The column a mark holds; undefined for any other character. */
-export function columnOf(c: string): number | undefined {
-  const x = c.codePointAt(0)! - COLUMN_MARKS;
-  return x >= 0 && x <= 0xffff ? x : undefined;
-}
-/** Text without its column marks, a space in each one's place (screen readers). */
-export const withoutColumns = (s: string): string => Array.from(s, (c) => (columnOf(c) === undefined ? c : ' ')).join('');
+/** Text for a screen reader: without its marks and the bag pockets' pictures, the PK and MN letters as letters. */
+export const spokenText = (s: string): string => withoutMarks(s).replace(/[\u2648-\u264f]/g, '').replace(/₧₦/g, 'PKMN');
 
 /** What an op adds to a line of plain text. */
 export const opText = (op: PrintOp): string => (op.kind === 'char' ? op.c : op.kind === 'format' && op.token.kind === 'cursor_x' ? columnMark(op.token.value) : '');
 
+/** Markup as one plain text with its marks, for a label or window that shows it at once. */
+export const markedText = (markup: string, slots: readonly (string | undefined)[] = []): string =>
+  toPrintOps(markup, slots)
+    .map((op) => (op.kind === 'newline' ? '\n' : opText(op)))
+    .join('');
+
+/** {color 255}: back to the colour a {color 100 + N} kept (render_text.c: names with an article, whose article is not coloured). */
+const COLOR_KEPT = 255;
+const COLOR_KEEP = 100;
+
 export function toPrintOps(markup: string, slots: readonly (string | undefined)[] = []): PrintOp[] {
   const ops: PrintOp[] = [];
+  let style: TextStyle = { color: 0, tall: false };
+  let kept: number | null = null;
+  let marked = style;
+  let lineStart = true;
   for (const t of expandTemplate(parseTextMarkup(markup), slots)) {
-    if (t.kind === 'chars') for (const c of t.value) ops.push({ kind: 'char', c });
-    else if (t.kind === 'newline' || t.kind === 'clear' || t.kind === 'scroll') ops.push({ kind: t.kind });
-    else if (t.kind === 'pause') ops.push({ kind: 'pause', frames: t.value });
-    else ops.push({ kind: 'format', token: t });
+    if (t.kind === 'chars') {
+      for (const c of t.value) {
+        // A line's first letter says its style; a space has none to show.
+        const mark = c !== ' ' && (style.color !== marked.color || style.tall !== marked.tall || (lineStart && (style.color !== 0 || style.tall)));
+        ops.push({ kind: 'char', c: mark ? styleMark(style) + c : c });
+        if (mark) marked = style;
+        if (c !== ' ') lineStart = false;
+      }
+    } else if (t.kind === 'newline' || t.kind === 'clear' || t.kind === 'scroll') {
+      ops.push({ kind: t.kind });
+      lineStart = true;
+    } else if (t.kind === 'pause') ops.push({ kind: 'pause', frames: t.value });
+    else {
+      // The style outlasts a line and a page: only another code changes it.
+      if (t.kind === 'size') style = { ...style, tall: t.value === 200 };
+      else if (t.kind === 'color') {
+        if (t.value === COLOR_KEPT) {
+          const back = kept;
+          kept = style.color;
+          if (back !== null) style = { ...style, color: back };
+        } else if (t.value >= COLOR_KEEP) kept = t.value - COLOR_KEEP;
+        else style = { ...style, color: t.value };
+      }
+      ops.push({ kind: 'format', token: t });
+    }
   }
   return ops;
 }

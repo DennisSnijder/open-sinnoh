@@ -6,8 +6,8 @@
  * The battle commands are in m2a-ops.ts.
  */
 import { dayOfWeek, type Arg, type Id } from '@opensinnoh/core';
-import { MENU_TEXT_X, PLATINUM_BADGES, SAVING_TICKS, type Facing, type InputFrame, type SaveWrite } from '@opensinnoh/contracts';
-import { TEXT_SPEED, TextPrinter, columnOf, opText, plainMarkup, toPrintOps } from '@opensinnoh/text';
+import { MENU_TEXT_X, PLATINUM_BADGES, SAVING_TICKS, columnOf, styleOf, type Facing, type InputFrame, type SaveWrite } from '@opensinnoh/contracts';
+import { TEXT_SPEED, TextPrinter, opText, plainMarkup, toPrintOps } from '@opensinnoh/text';
 import { LIST_HEADER, MENU_RESULT, NO_ALT_TEXT, ScriptMenu, type MenuKind } from './menu.ts';
 import type { Context, Handler, Result, Runner, Thread } from './runner.ts';
 
@@ -358,6 +358,7 @@ export function measureText(r: Runner, s: string): number {
     if (!font) throw new Error('menus need the new-game message font');
     const widths = new Map(Array.from(font.chars).map((ch, i) => [ch, font.widths[i]!]));
     measure = (x) => Array.from(x).reduce((w, ch) => {
+      if (styleOf(ch)) return w;
       // A column counts from the window's edge, the text from the cursor's room (FontManager_CalcStringWidthWithCursorControl).
       const column = columnOf(ch);
       return column === undefined ? w + (widths.get(ch) ?? font.cellWidth) : column - MENU_TEXT_X;

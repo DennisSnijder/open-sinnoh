@@ -20,7 +20,8 @@ import { baseNs, baseSequence, CONTEST_COMPETITION, dexOf, type ContestDanceRoun
 import { contestTables, npcOutfit, roundWeights, visualRaw } from '@opensinnoh/services';
 import { contestDialog } from '../context.ts';
 import type { Dialog, Text } from '../dialog.ts';
-import { plainText, printed } from '../strings.ts';
+import { markedText, plainMarkup } from '@opensinnoh/text';
+import { printed } from '../strings.ts';
 import { contestPicture } from './picture.ts';
 import { backupStep, DanceClock, DanceLog, danceTiming, gradeStep, leadStep, newDanceAi, planLead, resetDanceAi, roundStart, songTicks, stepPoints, type DanceAi, type DanceStep, type DanceTiming } from './dance-rules.ts';
 
@@ -258,7 +259,7 @@ class DanceRound implements ContestRound {
   }
 
   private text(name: string, ...slots: string[]): string {
-    return plainText(this.ctx.registries.texts.get(this.id(name))!.text, slots);
+    return markedText(this.ctx.registries.texts.get(this.id(name))!.text, slots.map(plainMarkup));
   }
 
   private print(name: string, ...slots: string[]): Text {

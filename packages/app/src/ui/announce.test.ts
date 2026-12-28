@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BattlerView } from '@opensinnoh/contracts';
 import type { Game } from '@opensinnoh/game';
 import { setLanguage } from '../strings/index.ts';
+import { markedText } from '@opensinnoh/text';
 import { Announcer, announceFrame, healthLines, spokenName } from './announce.ts';
 
 const make = () => {
@@ -75,6 +76,12 @@ describe('the game', () => {
     announceFrame(a, field({ yesNo: { yes: 'YES', no: 'NO', cursor: 1 } }), null, 2);
     announceFrame(a, field({ menu: { entries: ['Bag', 'Party'], cursor: 1 } }), null, 3);
     expect(said).toEqual(['Will you go?', 'YES', 'NO', 'Party, 2 of 2']);
+  });
+
+  it('reads a coloured text as its words, without the pocket\'s picture, and PKMN as letters', () => {
+    const { a, said } = make();
+    announceFrame(a, field({ message: { text: markedText('In the {color 2}♈{color 0}ITEMS\nPocket, {color 1}₧₦ Trainer{color 0}.'), waitingForInput: true } }), null, 0);
+    expect(said).toEqual(['In the ITEMS Pocket, PKMN Trainer.']);
   });
 
   it('reads the battle message when it is complete and the command card cursor', () => {

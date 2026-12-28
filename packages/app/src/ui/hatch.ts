@@ -7,6 +7,7 @@
  * frame). Packs without the art (the fixture) get flat placeholder shapes.
  */
 import type { HatchView } from '@opensinnoh/contracts';
+import { spokenText } from '@opensinnoh/text';
 import { capFlash } from '@opensinnoh/render/flash';
 import { framed, messageBox, stop, type DrawContext } from './apps.ts';
 import { el } from './core.ts';
@@ -30,7 +31,7 @@ export function hatch(ctx: DrawContext, v: HatchView): HTMLElement {
   const boxes = el('div', 'ds-scene-boxes');
   const stage = el('div', 'ds-scene-stage', canvas, boxes);
   const root = el('section', 'ds-scene hatch-scene', stage);
-  root.setAttribute('aria-label', v.message?.text ?? S.aria.egg);
+  root.setAttribute('aria-label', v.message ? spokenText(v.message.text) : S.aria.egg);
   const d = sceneContext(ctx, layoutScene(ctx, root, stage));
   void paint(d, v, canvas);
   if (v.message) {

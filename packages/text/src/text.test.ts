@@ -1,14 +1,84 @@
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import type { LoadedFont, NineSliceArt, OverlayFrames, ScriptView } from '@opensinnoh/contracts';
-import { opText, TextPrinter, toPrintOps, TEXT_SPEED, withoutColumns, type PrinterInput } from './printer.ts';
+import { styleOf, withoutMarks, type LoadedFont, type NineSliceArt, type OverlayFrames, type ScriptView } from '@opensinnoh/contracts';
+import { markedText, opText, spokenText, TextPrinter, toPrintOps, TEXT_SPEED, type PrinterInput } from './printer.ts';
 import { layoutMessage, overflow, measureWith } from './layout.ts';
 import { readNfgr, importFont } from './nfgr.ts';
 import { encodePng } from './png.ts';
-import { drawScriptOverlay, loadFont, choiceRects, hitChoice } from './overlay.ts';
+import { drawScriptOverlay, drawText, loadFont, textWidth, choiceRects, hitChoice } from './overlay.ts';
 
 const idle = { pressed: false, held: false };
 const press = { pressed: true, held: true };
+
+/** A text's letters with the colour each is drawn in, and `*` for one of twice the height. */
+const styled = (s: string) => {
+  let [style, out] = ['', ''];
+  for (const c of s) {
+    const mark = styleOf(c);
+    if (mark) style = `${mark.color}${mark.tall ? '*' : ''}`;
+    else if (c === '\n') [style, out] = ['', `${out}/`];
+    else out += c === ' ' ? ' ' : `${c}${style === '0' ? '' : style}`;
+  }
+  return out;
+};
+
+describe('colours and sizes', () => {
+  it('a colour holds until the next code, over lines and pages, and every line carries its own', () => {
+    const p = new TextPrinter(toPrintOps('a {color 2}{var 0}{color 0}!\nb{clear}{color 1}c\nd{scroll}e{color 0}f', ['X Y']), { speed: TEXT_SPEED.instant });
+    const pages = [styled(p.text())];
+    while (!p.done) {
+      p.subStep(press);
+      if (p.waiting || p.done) pages.push(styled(p.text()));
+    }
+    expect([...new Set(pages)]).toEqual(['a X2 Y2!/b', 'c1/d1', 'd1/e1f']);
+  });
+
+  it('no mark stands alone: not on a space, nor at a text\'s end', () => {
+    expect(markedText('{color 2} a{color 0} b{color 1}')).toHaveLength(' a b'.length + 2 * 2);
+    expect(markedText('{color 1}{color 0}ab')).toBe('ab');
+  });
+
+  it('{color 101} keeps a colour for the {color 255} inside a name with its article, which takes none by itself', () => {
+    expect(styled(markedText('{color 101}{var 0}!', ['a {color 255}Gem{color 0}']))).toBe('a G1e1m1!');
+    expect(styled(markedText('{var 0}!', ['a {color 255}Gem{color 0}']))).toBe('a Gem!');
+  });
+
+  it('print in the time any code takes, and the page to come is what is printed in the end', () => {
+    const ticks = (markup: string) => {
+      const p = new TextPrinter(toPrintOps(markup));
+      const page = p.page();
+      let n = 0;
+      for (; !p.done; n++) {
+        p.subStep(idle);
+        expect(page.startsWith(p.text())).toBe(true);
+      }
+      expect(p.text()).toBe(page);
+      return n;
+    };
+    expect(ticks('a{color 1}bc{color 0}d')).toBe(ticks('a{cursor_y 0}bc{cursor_y 0}d'));
+    expect(ticks('{size 200}ab{size 100}')).toBe(ticks('{cursor_y 0}ab{cursor_y 0}'));
+  });
+
+  it('take no width, and are drawn from the colour\'s atlas; twice the height is the first two rows once and the rest doubled', () => {
+    const image = (name: string) => ({ name, width: 16 }) as unknown as CanvasImageSource;
+    const font = { ...loadFont({ chars: 'ab', widths: [6, 5], cellWidth: 8, cellHeight: 16 }, image('own')), ink: (n: number) => image(`ink ${n}`) };
+    expect(textWidth(font, markedText('{color 1}a{size 200}b'))).toBe(11);
+    const calls: unknown[][] = [];
+    const ctx = fakeCtx([]);
+    ctx.drawImage = ((img: { name: string }, ...rest: number[]) => calls.push([img.name, ...rest])) as never;
+    drawText(ctx, font, markedText('a{color 2}b{color 0}{size 200}a'), 10, 20, 2);
+    expect(calls).toEqual([
+      ['own', 0, 0, 8, 16, 10, 20, 16, 32],
+      ['ink 2', 8, 0, 8, 16, 22, 20, 16, 32],
+      ['own', 0, 0, 8, 2, 32, 20, 16, 4],
+      ['own', 0, 2, 8, 14, 32, 24, 16, 56],
+    ]);
+  });
+
+  it('are not read out, nor are the pockets\' pictures; PKMN is', () => {
+    expect(spokenText(markedText('A {color 2}♈{color 0}ITEMS Pocket\nof ₧₦ Trainer{cursor_x 9}B'))).toBe('A ITEMS Pocket\nof PKMN Trainer B');
+  });
+});
 
 describe('TextPrinter', () => {
   it('prints one char per 4 render calls at normal speed (first char at once)', () => {
@@ -348,7 +418,7 @@ describe('drawScriptOverlay', () => {
     const wide = loadFont({ chars: 'ab$1', widths: [6, 6, 6, 6], cellWidth: 8, cellHeight: 16 }, { width: 32 } as never);
     const page = toPrintOps('ab{cursor_x 40}$1').map(opText).join('');
     expect(measureWith(wide)(page)).toBe(52);
-    expect(withoutColumns(page)).toBe('ab $1');
+    expect(withoutMarks(page)).toBe('ab $1');
     const printer = new TextPrinter(toPrintOps('ab{cursor_x 40}$1'), { speed: TEXT_SPEED.instant });
     expect(printer.text()).toBe(page);
     const steps = (markup: string) => {
