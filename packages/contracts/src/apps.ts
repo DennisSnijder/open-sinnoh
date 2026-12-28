@@ -1830,6 +1830,12 @@ export interface RowanIntroView {
   menu: { entries: string[]; cursor: number; rect: { x: number; y: number; w: number; h: number } } | null;
   /** The gender choice is up, with the picked one: taps `boy` and `girl` pick, a tap on the picked one confirms. */
   gender: 'male' | 'female' | null;
+  /**
+   * 0.120.0. What Rowan shows while he asks how the game should look (packages/menus `IntroLook`), in place of his
+   * picture: `place`, a place of the game that the host draws under this screen; `party`, the party page in one of the
+   * menu styles. It fills the view, with the message box and the choice window at its foot.
+   */
+  stage?: { kind: 'place' } | { kind: 'party'; party: PartyView; modern: boolean };
 }
 
 /**

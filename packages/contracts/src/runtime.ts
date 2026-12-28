@@ -539,8 +539,11 @@ export interface FieldRenderer {
 
 export type MountFieldRenderer = (
   canvas: HTMLCanvasElement,
-  /** `log` takes the renderer's stubs (things it does not draw yet). */
-  deps: { world: Pick<World, 'view' | 'fadeState'>; registries: Registries; state: GameState; assets: AssetSource; log: StubLog },
+  /**
+   * `log` takes the renderer's stubs (things it does not draw yet). `everyLook` (0.120.0): the visual styles are changed
+   * back and forth on this picture, so what one of them needs stays ready while another is drawn.
+   */
+  deps: { world: Pick<World, 'view' | 'fadeState'>; registries: Registries; state: GameState; assets: AssetSource; log: StubLog; everyLook?: boolean },
 ) => Promise<FieldRenderer>;
 
 /**
