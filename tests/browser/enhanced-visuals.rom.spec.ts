@@ -490,8 +490,13 @@ test('light and shade fall where and when they belong', async () => {
   // The woods' light replaces the DS's leaf shade; a town has none.
   expect((await at('ETERNA_FOREST', 28, 80, '12:00', 'woods')).lit).toBeGreaterThan(0.05);
   expect((await at('SANDGEM_TOWN', 177, 843, '12:00', 'woods')).lit).toBeLessThan(0.02);
-  // Rain wets the ground.
-  expect((await at('ROUTE_212_SOUTH', 470, 846, '12:00', 'glints')).shaded).toBeGreaterThan(0.1);
+  // The volcano's lava lights the rock around it, by day too.
+  expect((await at('STARK_MOUNTAIN_OUTSIDE', 750, 232, '12:00', 'pools')).lit).toBeGreaterThan(0.1);
+  expect((await at('STARK_MOUNTAIN_OUTSIDE', 750, 232, '22:00', 'pools')).lit).toBeGreaterThan(0.1);
+  // Rain leaves puddles on open ground, a few small ones.
+  const puddles = await at('ROUTE_215', 646, 580, '12:00', 'glints');
+  expect(puddles.shaded).toBeGreaterThan(0.005);
+  expect(puddles.shaded).toBeLessThan(0.1);
   // Clouds: over a fair day, not at night or in a gym.
   expect((await at('ROUTE_213', 703, 829, '12:00', 'clouds')).shaded).toBeGreaterThan(0.02);
   expect((await at('SANDGEM_TOWN', 177, 843, '22:00', 'clouds')).shaded).toBeLessThan(0.02);
