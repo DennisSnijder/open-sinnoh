@@ -218,7 +218,8 @@ export class TitleScreens {
   /** The boy or the girl: right and A on desktop, two taps on the phone. */
   async gender(flow: Locator, gender: 'boy' | 'girl'): Promise<void> {
     const avatars = flow.locator('.intro-avatar');
-    await this.advance(flow, async () => (await avatars.count()) === 2);
+    // Rowan's question first: until it is read the figures take a tap, and show no pick.
+    await this.advance(flow, async () => (await flow.locator('.intro-avatar[aria-pressed]').count()) === 2);
     const pick = flow.locator(`.intro-avatar[data-tap="${gender}"]`);
     if (this.touch)
       await inRealTime(this.page, async () => {

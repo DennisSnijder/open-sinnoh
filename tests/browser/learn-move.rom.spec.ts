@@ -12,6 +12,7 @@ import { pageDriver } from '../../packages/cli/src/browser.ts';
 import { romSlice } from '../rom.ts';
 import { resetRomDevice, romContext } from './rom-context.ts';
 import { runReplay } from './replay.ts';
+import { saveSlot } from './save.ts';
 import { settle } from './settle.ts';
 
 const MOVES = ['MOVE_POUND', 'MOVE_GROWL', 'MOVE_BUBBLE', 'MOVE_WATER_SPORT'].map((m) => `platinum:${m}`);
@@ -27,28 +28,14 @@ test.skip(!process.env.OPENSINNOH_NDS_ROM, 'OPENSINNOH_NDS_ROM is not set');
 
 const app = (page: Page) => page.evaluate(() => window.openSinnohApp!.game.app()) as Promise<SummaryView | null>;
 const moves = (page: Page) => page.evaluate(() => window.openSinnohApp!.game.state.party[0]!.moves);
-async function press(page: Page, ...buttons: ('a' | 'b' | 'up' | 'down')[]): Promise<void> {
-  await page.evaluate((buttons) => {
-    const g = window.openSinnohGame!;
-    for (const b of buttons) {
-      g.press(b);
-      g.advance(1);
-      g.release(b);
-      g.advance(1);
-    }
-  }, buttons);
+async function press(page: Page, ...keys: string[]): Promise<void> {
+  for (const key of keys) {
+    const tick = await page.evaluate(() => window.openSinnohApp!.ticks);
+    await page.keyboard.press(key, { delay: 60 });
+    await page.waitForFunction((t) => window.openSinnohApp!.ticks > t + 4, tick);
+  }
   await settle(page);
 }
-/** Presses A through the battle until the moves page or the battle's end. */
-const toMovesPage = (page: Page) =>
-  page.evaluate(() => {
-    const g = window.openSinnohGame!;
-    for (let t = 0; t < 6000 && !window.openSinnohApp!.game.app(); t++) {
-      if (t % 6 === 0) g.press('a');
-      g.advance(1);
-      g.release('a');
-    }
-  });
 
 for (const style of ['original', 'modern']) {
   test(`${style}: the move to forget is picked on the moves page, and FORGET is asked for`, async ({ browser }, info) => {
@@ -59,26 +46,38 @@ for (const style of ['original', 'modern']) {
     page.on('pageerror', (e) => errors.push(e.message));
     await resetRomDevice(page);
     await page.goto('/?replay');
-    await page.evaluate((style) => localStorage.setItem('lantern-nds:menu-style', style), style);
-    await page.reload();
     await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 60_000 });
     const result = await runReplay(pageDriver(page, 'test-artifacts/learn-move', style), SETUP, { registries: loadGamePacks([romSlice().pack]).registries, name: 'learn-move setup', seed: 1, repeat: false });
     expect(result.error).toBeUndefined();
+    await saveSlot(page);
+    // Normal play: a replay page always draws the Original menus.
+    await page.evaluate((style) => localStorage.setItem('lantern-nds:menu-style', style), style);
+    await page.goto('/');
+    await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title' && !window.openSinnohTitle.inputBlocked, undefined, { timeout: 60_000 });
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => window.openSinnohTitle?.focused === 'continue', undefined, { timeout: 60_000 });
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#title')).toHaveCount(0, { timeout: 30_000 });
+    await page.waitForFunction(() => (window.openSinnohApp?.ticks ?? 0) > 30 && !window.openSinnohApp!.sceneLoading(), undefined, { timeout: 60_000 });
     await page.evaluate(async (species) => {
       await window.openSinnohApp!.game.loadBattleEngine();
       window.openSinnohApp!.game.world.startBattle({ kind: 'wild', trainers: [], wild: [{ species, level: 4 }] });
     }, 'platinum:SPECIES_SHINX' as Id);
-    await toMovesPage(page);
+    // A through the battle (its first command is FIGHT, the first move) and YES, to the moves page.
+    await expect(async () => {
+      await page.keyboard.press('KeyZ', { delay: 60 });
+      expect(await app(page)).toMatchObject({ app: 'summary' });
+    }).toPass({ timeout: 180_000, intervals: [150] });
     const v = (await app(page))!;
     expect(v).toMatchObject({ app: 'summary', page: 'moves', mode: 'teach' });
     expect(v.moves.rows.map((r) => r.move)).toEqual([...MOVES, 'platinum:MOVE_PECK']);
 
     // A again and again: FORGET and CANCEL come and go, and all four moves stay.
-    await press(page, 'a', 'a', 'a', 'a', 'a', 'a');
+    await press(page, ...Array<string>((await app(page))!.moves.forget ? 5 : 6).fill('KeyZ'));
     expect(await moves(page)).toEqual(MOVES);
     expect((await app(page))?.moves.forget).toBeNull();
 
-    await press(page, 'down', 'a');
+    await press(page, 'ArrowDown', 'KeyZ');
     expect((await app(page))?.moves.forget?.cursor).toBe(1);
     const root = page.locator('[data-screen="summary"]');
     for (const size of SIZES) {
@@ -104,8 +103,7 @@ for (const style of ['original', 'modern']) {
 
     // FORGET takes the second move, and the new one stands in its place.
     await root.locator('[data-tap="yes"]').click();
-    await page.evaluate(() => window.openSinnohGame!.advance(200));
-    expect(await moves(page)).toEqual(['platinum:MOVE_POUND', 'platinum:MOVE_PECK', 'platinum:MOVE_BUBBLE', 'platinum:MOVE_WATER_SPORT']);
+    await expect.poll(() => moves(page), { timeout: 60_000 }).toEqual(['platinum:MOVE_POUND', 'platinum:MOVE_PECK', 'platinum:MOVE_BUBBLE', 'platinum:MOVE_WATER_SPORT']);
     expect(errors).toEqual([]);
     await page.close();
   });

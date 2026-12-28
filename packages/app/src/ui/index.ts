@@ -125,6 +125,9 @@ export function scriptBusy(game: Pick<Game, 'scripts'>): boolean {
   return game.scripts.running() || v.panel.kind !== 'idle' || !!v.message || !!v.yesNo || !!v.menu;
 }
 
+/** Whether the menu and the Pokétch are out of reach: a script's or a battle's (one met in the grass runs no script). */
+const menusShut = (game: Game): boolean => scriptBusy(game) || game.inBattle();
+
 /** The margin around a sheet on wide screens (CSS px). */
 const SHEET_MARGIN = 16;
 
@@ -631,7 +634,7 @@ export function mountUi(deps: UiDeps): InGameUi {
     input(frame) {
       if (frame.held.length || frame.pressed.length) followCursor = true;
       const game = deps.game();
-      if (poketch.shown && (scriptBusy(game) || game.app() || !game.poketch())) poketch.show(false);
+      if (poketch.shown && (menusShut(game) || game.app() || !game.poketch())) poketch.show(false);
       const view = game.app();
       hints(game, view, frame);
       keyHints(game, view, frame);
@@ -655,7 +658,7 @@ export function mountUi(deps: UiDeps): InGameUi {
         return true;
       }
       const game = deps.game();
-      if (game.app() || !game.poketch() || scriptBusy(game)) return false;
+      if (game.app() || !game.poketch() || menusShut(game)) return false;
       poketch.show(true);
       return true;
     },
@@ -707,8 +710,8 @@ export function mountUi(deps: UiDeps): InGameUi {
       moveRegistered(screens.host, view, deps.caughtAt);
       letters.show(screens.host, still?.printing ?? null);
       announceFrame(announcer, game, spokenName(deps.root.querySelector('.battle-card:not([hidden]) .bc-button.is-cursor')), performance.now());
-      // Only a script makes the menus unavailable; walking does not (presses are queued), so the HUD doesn't flicker per step.
-      const busy = scriptBusy(game);
+      // Walking does not make the menus unavailable (presses are queued), so the HUD doesn't flicker per step.
+      const busy = menusShut(game);
       hud.classList.toggle('busy', busy || !!view);
       menuButton.disabled = busy;
       watchButton.hidden = !game.poketch();

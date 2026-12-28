@@ -240,6 +240,9 @@ test('pointer Fight restores the last move and keyboard arrows keep controlling 
     for (let tick = 0; tick < 5000 && bridge.battleView()?.prompt?.kind !== 'command'; tick++) bridge.advance(1);
   });
   expect((await battleView())?.prompt?.kind).toBe('command');
+  // The menu and the Pokétch are out of reach in a battle met in the grass, as in a trainer's.
+  await expect(page.locator('.ui-hud')).toHaveClass(/busy/);
+  await expect(page.locator('.hud-menu')).toBeDisabled();
   await page.locator('.bc-fight').click();
   await expect(page.locator('.battle-card')).toHaveAttribute('data-kind', 'fight');
   expect((await battleView())?.prompt).toMatchObject({ kind: 'fight', cursor: 1 });
