@@ -10,17 +10,17 @@ const REACH = 8 * TILE;
 /** A face's numbers: its corners in the order of the side it is drawn from, their places in its texture, and that one's in `Faces.maps` (-1: drawn whole). */
 const FACE = 16;
 
-/** The opaque faces of a built chunk by the columns of tiles they are over: the camera looks north, so what stands before something is over one or two of them. */
+/** The opaque faces of a built chunk by the tiles they are over, row by row, each with its highest point. */
 interface Faces {
-  columns: number[][];
+  tiles: { faces: number[]; top: number }[];
   maps: THREE.Texture[];
 }
 
 function facesOf(group: THREE.Group): Faces {
-  const columns = Array.from({ length: COLUMNS }, (): number[] => []);
+  const tiles = Array.from({ length: COLUMNS * COLUMNS }, () => ({ faces: [] as number[], top: -Infinity }));
   const maps: THREE.Texture[] = [];
   group.updateWorldMatrix(true, true);
-  const west = group.position.x - CHUNK_SIZE / 2;
+  const { x: midX, z: midZ } = group.position;
   const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   for (const mesh of meshesOf(group)) {
     const { transparent, visible, side, alphaTest, map } = mesh.material as THREE.MeshBasicMaterial;
@@ -35,15 +35,23 @@ function facesOf(group: THREE.Group): Faces {
       corner(b, i + 1);
       corner(c, i + 2);
       const [ta, tb, tc] = [place(i), place(i + 1), place(i + 2)];
-      const column = (x: number) => THREE.MathUtils.clamp(Math.floor((x - west) / TILE), 0, COLUMNS - 1);
-      for (let k = column(Math.min(a.x, b.x, c.x)); k <= column(Math.max(a.x, b.x, c.x)); k++) {
-        if (side !== THREE.BackSide) columns[k]!.push(...a, ...b, ...c, ...ta, ...tb, ...tc, sheet);
-        if (side !== THREE.FrontSide) columns[k]!.push(...a, ...c, ...b, ...ta, ...tc, ...tb, sheet);
-      }
+      const numbers = [
+        ...(side === THREE.BackSide ? [] : [...a, ...b, ...c, ...ta, ...tb, ...tc, sheet]),
+        ...(side === THREE.FrontSide ? [] : [...a, ...c, ...b, ...ta, ...tc, ...tb, sheet]),
+      ];
+      for (let z = tileIn(Math.min(a.z, b.z, c.z), midZ); z <= tileIn(Math.max(a.z, b.z, c.z), midZ); z++)
+        for (let x = tileIn(Math.min(a.x, b.x, c.x), midX); x <= tileIn(Math.max(a.x, b.x, c.x), midX); x++) {
+          const tile = tiles[z * COLUMNS + x]!;
+          tile.faces.push(...numbers);
+          tile.top = Math.max(tile.top, a.y, b.y, c.y);
+        }
     }
   }
-  return { columns, maps };
+  return { tiles, maps };
 }
+
+/** Which of a chunk's tiles, from its west or north edge, a place is over; the nearest for what stands out over the edge. */
+const tileIn = (at: number, middle: number): number => THREE.MathUtils.clamp(Math.floor((at - middle) / TILE) + COLUMNS / 2, 0, COLUMNS - 1);
 
 const sheets = new WeakMap<object, ReturnType<typeof texels>>();
 
@@ -83,24 +91,26 @@ function meets(maps: readonly THREE.Texture[], f: readonly number[], i: number, 
   return opaqueAt(map, uv.set(at(0), at(1)));
 }
 
-/** Whether land that is drawn stands between a point and a camera. `chunkAt`: the built chunk over a tile. */
+/** Whether land that is drawn stands between a point and a camera south of it. `chunkAt`: the built chunk over a tile. */
 export function landBetween(from: THREE.Vector3, eye: THREE.Vector3, chunkAt: (tileX: number, tileZ: number) => THREE.Group | null | undefined): boolean {
   const along = eye.clone().sub(from);
   if (along.z > REACH) along.multiplyScalar(REACH / along.z);
-  const end = from.clone().add(along);
-  const seen = new Set<THREE.Group>();
-  for (const x of [from.x, end.x])
-    for (const z of [from.z, end.z]) {
-      const group = chunkAt(Math.floor(x / TILE), Math.floor(z / TILE));
-      if (!group || seen.has(group)) continue;
-      seen.add(group);
-      let faces = built.get(group);
-      if (!faces) built.set(group, (faces = facesOf(group)));
-      const { columns, maps } = faces;
-      const west = group.position.x - CHUNK_SIZE / 2;
-      const first = Math.max(0, Math.floor((Math.min(from.x, end.x) - west) / TILE));
-      const last = Math.min(COLUMNS - 1, Math.floor((Math.max(from.x, end.x) - west) / TILE));
-      for (let k = first; k <= last; k++) for (let i = 0; i < columns[k]!.length; i += FACE) if (meets(maps, columns[k]!, i, from.x, from.y, from.z, along.x, along.y, along.z)) return true;
+  // The tiles under the way there, row by row. It rises, so land lower than where it comes over a tile is under it.
+  const last = Math.floor((from.z + along.z) / TILE);
+  for (let z = Math.floor(from.z / TILE); z <= last; z++) {
+    const enters = Math.max(0, (z * TILE - from.z) / along.z);
+    const leaves = Math.min(1, ((z + 1) * TILE - from.z) / along.z);
+    const y = from.y + along.y * enters;
+    const [x0, x1] = [from.x + along.x * enters, from.x + along.x * leaves];
+    for (let x = Math.floor(Math.min(x0, x1) / TILE); x <= Math.floor(Math.max(x0, x1) / TILE); x++) {
+      const group = chunkAt(x, z);
+      if (!group) continue;
+      let land = built.get(group);
+      if (!land) built.set(group, (land = facesOf(group)));
+      const { faces, top } = land.tiles[tileIn((z + 0.5) * TILE, group.position.z) * COLUMNS + tileIn((x + 0.5) * TILE, group.position.x)]!;
+      if (top < y) continue;
+      for (let i = 0; i < faces.length; i += FACE) if (meets(land.maps, faces, i, from.x, from.y, from.z, along.x, along.y, along.z)) return true;
     }
+  }
   return false;
 }
