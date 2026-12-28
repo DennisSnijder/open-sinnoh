@@ -1,0 +1,20 @@
+# VsSeeker_WaitForNPCsToPause: on a route where trainers walk back and forth without a rest, the scan waits for their
+# step to end and then runs; a walking trainer beaten before spins, and the player can walk again.
+party 0 platinum:SPECIES_CHARIZARD 80 platinum:MOVE_FLAMETHROWER
+give item platinum:ITEM_VS_SEEKER 1
+set state registeredItem "platinum:ITEM_VS_SEEKER"
+set state fieldRng {"seed":0}
+set var platinum:VAR_VS_SEEKER_BATTERY_LEVEL 100
+set flag platinum:FLAG_DEFEATED_TRAINER_BATTLE_GIRL_HELEN true
+warp platinum:MAP_HEADER_ROUTE_207 343 725 right
+until idle
++40 press y
++1 release y
+until state objects[localId=5].movementType 49 300
++0 assert var platinum:VAR_VS_SEEKER_BATTERY_LEVEL 0
+until idle
++0 press left
+until position 342 725
++0 release left
+until idle
++0 assert var platinum:VAR_VS_SEEKER_BATTERY_LEVEL 1

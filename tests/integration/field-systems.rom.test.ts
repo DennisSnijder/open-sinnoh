@@ -20,7 +20,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('field items and daily events (
     expect(tiles.length).toBeGreaterThanOrEqual(4);
     expect(Math.floor(tiles.length / 4)).toBeLessThan(256);
   });
-  for (const file of ['sys-vs-seeker', 'sys-fishing', 'sys-escape-rope', 'sys-escape-rope-north', 'svc-daily-events']) for (const seed of SEEDS) {
+  for (const file of ['sys-vs-seeker', 'sys-vs-seeker-walker', 'sys-fishing', 'sys-escape-rope', 'sys-escape-rope-north', 'svc-daily-events']) for (const seed of SEEDS) {
     it(`${file} on seed ${seed}, save round trip`, async () => {
       const { pack } = romSlice();
       const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
