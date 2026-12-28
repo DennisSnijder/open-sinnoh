@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import { countOf, floats, meant, type Geometry } from './bake/geometry.ts';
 
 /**
  * Walls under a chunk's edges. Neighbouring chunks do not always meet at one height: the filler land round Sinnoh stands
@@ -46,23 +46,23 @@ interface Piece {
  * (`clear`) crosses with nothing under it has none: every wall there would show through the water (the ponds round the
  * lakefronts, which the DS draws over black).
  */
-export function withSkirts(land: readonly THREE.BufferGeometry[], sides: readonly Side[], clear: readonly boolean[] = []): THREE.BufferGeometry[] {
+export function withSkirts(land: readonly Geometry[], sides: readonly Side[], clear: readonly boolean[] = []): Geometry[] {
   const walls: number[][][][] = land.map(() => []);
   for (const side of sides) {
     const { out, right } = SIDES[side];
     const lowest: (Piece | undefined)[] = [];
     land.forEach((geometry, g) => {
-      const p = geometry.attributes.position!;
-      const onEdge = (i: number) => Math.abs(p.getX(i) * out[0] + p.getZ(i) * out[1] - EDGE) < 0.5;
-      const along = (i: number) => p.getX(i) * right[0] + p.getZ(i) * right[1];
-      for (let corner = 0; corner < p.count; corner += 3)
+      const p = geometry.position!.array;
+      const onEdge = (i: number) => Math.abs(p[i * 3]! * out[0] + p[i * 3 + 2]! * out[1] - EDGE) < 0.5;
+      const along = (i: number) => p[i * 3]! * right[0] + p[i * 3 + 2]! * right[1];
+      for (let corner = 0; corner < p.length / 3; corner += 3)
         for (const [a, b] of [[0, 1], [1, 2], [2, 0]] as const) {
           let [from, to] = [corner + a, corner + b];
           if (!onEdge(from) || !onEdge(to)) continue;
           if (along(from) > along(to)) [from, to] = [to, from];
           const [start, length] = [along(from), along(to) - along(from)];
           if (length < 1) continue;
-          const y = (t: number) => p.getY(from) + (p.getY(to) - p.getY(from)) * t;
+          const y = (t: number) => p[from * 3 + 1]! + (p[to * 3 + 1]! - p[from * 3 + 1]!) * t;
           for (let k = Math.max(0, Math.floor((start + EDGE) / PIECE)); k < PIECES && k * PIECE - EDGE < start + length; k++) {
             const [t0, t1] = [Math.max(0, (k * PIECE - EDGE - start) / length), Math.min(1, ((k + 1) * PIECE - EDGE - start) / length)];
             const low = Math.min(y(t0), y(t1));
@@ -88,39 +88,40 @@ export function withSkirts(land: readonly THREE.BufferGeometry[], sides: readonl
   return land.map((geometry, g) => {
     const added = walls[g]!;
     if (!added.length) return geometry;
-    const out = new THREE.BufferGeometry();
-    Object.entries(geometry.attributes).forEach(([name, from], n) => {
-      const { count, itemSize } = from;
-      const all = new Float32Array((count + added.length) * itemSize);
-      for (let i = 0; i < count; i++) for (let k = 0; k < itemSize; k++) all[i * itemSize + k] = from.getComponent(i, k);
-      added.forEach((vertex, i) => all.set(vertex[n]!, (count + i) * itemSize));
-      out.setAttribute(name, new THREE.BufferAttribute(all, itemSize));
-    });
-    geometry.dispose();
-    return out;
+    return Object.fromEntries(Object.entries(geometry).map(([name, from], n) => {
+      const { array, itemSize } = from;
+      const at = meant(from);
+      const all = new Float32Array(array.length + added.length * itemSize);
+      for (let i = 0; i < array.length; i++) all[i] = at(i);
+      added.forEach((vertex, i) => all.set(vertex[n]!, (countOf(from) + i) * itemSize));
+      return [name, floats(all, itemSize)];
+    }));
   });
 }
 
 /** The six corners of a wall, each with its values in the geometry's attributes (in their order). */
-function wallOf(geometry: THREE.BufferGeometry, { corner, from, to, start, end }: Piece, side: Side): number[][][] {
+function wallOf(geometry: Geometry, { corner, from, to, start, end }: Piece, side: Side): number[][][] {
   const { out } = SIDES[side];
-  const { position, uv } = geometry.attributes;
+  const p = geometry.position!.array;
+  const { uv } = geometry;
   // The texture's way out of the chunk, on the ground: the wall is the ground folded down, so it takes that way down.
   const down = [0, 0];
   if (uv) {
     const [a, b, c] = [corner, corner + 1, corner + 2] as const;
-    const [ax, az] = [position!.getX(b) - position!.getX(a), position!.getZ(b) - position!.getZ(a)];
-    const [bx, bz] = [position!.getX(c) - position!.getX(a), position!.getZ(c) - position!.getZ(a)];
+    const uvAt = meant(uv);
+    const [ax, az] = [p[b * 3]! - p[a * 3]!, p[b * 3 + 2]! - p[a * 3 + 2]!];
+    const [bx, bz] = [p[c * 3]! - p[a * 3]!, p[c * 3 + 2]! - p[a * 3 + 2]!];
     const area = ax * bz - bx * az;
     // Not from an upright face: its texture runs along the wall alone.
     if (Math.abs(area) > 1) for (const k of [0, 1]) {
-      const [du, dv] = [uv.getComponent(b, k) - uv.getComponent(a, k), uv.getComponent(c, k) - uv.getComponent(a, k)];
+      const [du, dv] = [uvAt(b * uv.itemSize + k) - uvAt(a * uv.itemSize + k), uvAt(c * uv.itemSize + k) - uvAt(a * uv.itemSize + k)];
       down[k] = (out[0] * (du * bz - dv * az) + out[1] * (dv * ax - du * bx)) / area;
     }
   }
-  const at = (t: number, depth: number) => Object.entries(geometry.attributes).map(([name, attribute]) => {
+  const at = (t: number, depth: number) => Object.entries(geometry).map(([name, attribute]) => {
     if (name === 'normal') return [out[0], 0, out[1]];
-    const v = Array.from({ length: attribute.itemSize }, (_, k) => attribute.getComponent(from, k) + (attribute.getComponent(to, k) - attribute.getComponent(from, k)) * t);
+    const [value, n] = [meant(attribute), attribute.itemSize];
+    const v = Array.from({ length: n }, (_, k) => value(from * n + k) + (value(to * n + k) - value(from * n + k)) * t);
     if (name === 'position') return [v[0]! - out[0] * INSET, v[1]! - depth, v[2]! - out[1] * INSET];
     if (name === 'uv') return v.map((x, k) => x + down[k]! * depth);
     if (name === 'color') return v.map((x, k) => (k < 3 ? x * SHADE : x));

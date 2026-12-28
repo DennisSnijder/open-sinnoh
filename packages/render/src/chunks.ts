@@ -1,21 +1,22 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Id } from '@opensinnoh/core';
 import type { Area, AssetRef, Camera as CameraRecord, DoorView, GameState, Matrix, Prop, Registries, TextureAnimation } from '@opensinnoh/contracts';
 import { CHUNK_SIZE, TILE, type FieldView, type Vec3 } from '@opensinnoh/world';
 import { disposeGeometries, type AssetCache } from './assets.ts';
+import type { BakeJob } from './bake/bake.ts';
+import type { AnimationTarget } from './bake/material-key.ts';
 import { cameraOffset, DEG } from './camera.ts';
 import type { Land } from './camera-hold.ts';
-import { cardFoot, restCards } from './cards.ts';
+import { keepCeilings } from './ceilings.ts';
 import { fieldOutputs } from './composite.ts';
 import { enhancedVisuals } from './enhanced/config.ts';
-import { caveLight, type CaveLight, glowKind, type GlowKind } from './enhanced/light-sources.ts';
+import { glowKind } from './enhanced/light-sources.ts';
 import { capFlash } from './flash.ts';
 import type { LightTemplate } from './lighting.ts';
-import { lightMesh, meshesOf, relight, singleMaterial, type Lit, type MaterialSource } from './lit.ts';
+import { lightMesh, meshesOf, relight, singleMaterial, type MaterialSource } from './lit.ts';
 import { Materials, patternAt, withTranslucentParts } from './materials.ts';
 import { need } from './records.ts';
-import { withSkirts, type Side } from './skirts.ts';
+import type { Side } from './skirts.ts';
 import { patch } from './patch.ts';
 
 /** DS animation frames per second (joint animations play one frame per tick). */
@@ -42,24 +43,19 @@ function setMap(material: THREE.MeshBasicMaterial, map: THREE.Texture | null): v
 }
 
 const WHOLE_CELL: Land = { minX: 0, maxX: CHUNK_SIZE, minZ: 0, maxZ: CHUNK_SIZE };
-/** A few chunks are smaller than their cell (Mt. Coronet's slopes). Plain black land is a cave's dark, not ground (Turnback Cave's rooms). */
-export function landOf(land: readonly THREE.BufferGeometry[]): Land {
-  const { min, max } = land.filter((g) => !black(g)).reduce((all, g) => all.union(new THREE.Box3().setFromBufferAttribute(g.attributes.position as THREE.BufferAttribute)), new THREE.Box3());
-  const from = (v: number) => THREE.MathUtils.clamp(v + CHUNK_SIZE / 2, 0, CHUNK_SIZE);
-  return { minX: from(min.x), maxX: from(max.x), minZ: from(min.z), maxZ: from(max.z) };
-}
-
-function black({ attributes: { color } }: THREE.BufferGeometry): boolean {
-  if (!color) return false;
-  for (let i = 0; i < color.count; i++) if (color.getX(i) || color.getY(i) || color.getZ(i)) return false;
-  return true;
-}
 
 /** Where a cell's land folds down: beside a chunk, and to the south always, where a view may reach just under trees at the map's end. */
 function foldedSides({ width, chunks }: Matrix, cell: number): Side[] {
   const x = cell % width;
   return ['south', ...(x + 1 < width && chunks[cell + 1] ? ['east' as const] : []), ...(x > 0 && chunks[cell - 1] ? ['west' as const] : [])];
 }
+
+/** What the map's worker needs of a texture animation. */
+const animationTarget = (a: TextureAnimation): AnimationTarget => ({
+  id: a.id,
+  kind: a.kind,
+  ...(a.kind === 'frames' ? { texture: a.texture, frames: a.frames.map((f) => ({ texture: f.texture })) } : { material: a.material }),
+});
 
 /** A door clip: poses the door at a frame (0..ticks-1, fractional between ticks). */
 interface DoorClip {
@@ -158,6 +154,9 @@ export class Chunks {
   /** Builds under way (MAX_BUILDS). */
   private builds = 0;
 
+  /** The texture animations of every model, as the map's worker takes them. */
+  private everywhere: AnimationTarget[] | null = null;
+
   constructor(private readonly field: ChunkField) {}
 
   /** A floor or a chunk in view still builds; the ones around may too (they come into view only as the camera moves). */
@@ -180,18 +179,17 @@ export class Chunks {
   }
 
   /**
-   * Chunk model + props, merged per material in chunk-local coordinates; doors stay separate objects. `sides`: where the
-   * land's edge folds down (skirts.ts).
+   * Chunk model + props, merged per material in chunk-local coordinates (bake/bake.ts); what moves stays separate objects.
+   * `sides`: where the land's edge folds down (skirts.ts).
    */
   private async buildChunk(chunkId: Id, area: Area, view: THREE.Quaternion, origin: THREE.Vector3, own: Area | null, sides: readonly Side[]): Promise<{ group: THREE.Group; doors: Door[]; loops: LoopingProp[]; posed: PosedProp[]; healBalls: HealPart[]; elevators: ElevatorLights[] }> {
-    const chunk = need(this.field.reg.chunks, chunkId, 'chunk');
+    const { reg, assets, materials, modelAnimations } = this.field;
+    const chunk = need(reg.chunks, chunkId, 'chunk');
     const template = this.field.lightTemplate;
     const lightKey = this.field.lightKey;
-    const parts: { geometry: THREE.BufferGeometry; material: THREE.Material; lit: Lit | null; glow: GlowKind | null; cave: CaveLight | null; said: boolean }[] = [];
     // Texture cards (cards.ts) slide over the ground only under a perspective camera.
-    const cards: { geometry: THREE.BufferGeometry; foot: THREE.Vector3 }[] = [];
     const camera = this.field.fieldCamera!;
-    const viewDirection = cameraOffset(camera, new THREE.Vector3()).negate().normalize();
+    const cards = camera.projection === 'perspective' ? cameraOffset(camera, new THREE.Vector3()).negate().normalize().toArray() : null;
     const out = new THREE.Group();
     const doors: Door[] = [];
     const loops: LoopingProp[] = [];
@@ -201,52 +199,48 @@ export class Chunks {
     // Enhanced visuals' night glows (enhanced/): the light-source parts, found only with a config on, so the DS path
     // does no work. By the source material: one converted material can serve a light and a roof that share a texture
     // (Materials.convert keys by texture), and only the light glows.
-    const glowing = !!enhancedVisuals() || this.field.everyLook;
-    const glowOf = (src: THREE.Material) => (glowing ? glowKind(src.name, Materials.textureName(src), (src.userData.lantern as { lights?: number } | undefined)?.lights, Materials.glow(src)) : null);
+    const glows = !!enhancedVisuals() || this.field.everyLook;
     // Where no hour changes the light, what lights the cave.
-    const caves = !!enhancedVisuals()?.caves && !need(this.field.reg.lights, area.light, 'light').schedule;
-    const machine = [...this.field.reg.newGame.values()][0]?.healMachine;
-    const lifts = [...this.field.reg.newGame.values()][0]?.platformLiftProps;
-    const boat = [...this.field.reg.newGame.values()][0]?.boat;
+    const caves = !!enhancedVisuals()?.caves && !need(reg.lights, area.light, 'light').schedule;
+    const machine = [...reg.newGame.values()][0]?.healMachine;
+    const lifts = [...reg.newGame.values()][0]?.platformLiftProps;
+    const boat = [...reg.newGame.values()][0]?.boat;
     // Platform lifts and the boat's props are drawn by the world's view (they move).
-    const containment = [...this.field.reg.newGame.values()][0]?.containment;
+    const containment = [...reg.newGame.values()][0]?.containment;
     // The honey trees too: they shake (FieldView.props).
-    const honeyTree = [...this.field.reg.newGame.values()][0]?.specialEncounters?.honeyTrees.prop;
+    const honeyTree = [...reg.newGame.values()][0]?.specialEncounters?.honeyTrees.prop;
     const liftProps = new Set<Id>([...(honeyTree ? [honeyTree] : []), ...(containment ? [containment.prop] : []),...(lifts ? [lifts.ironIsland, lifts.pokemonLeague] : []), ...(boat ? [boat.ship, ...boat.bridges, ...(boat.snowpointShip ? [boat.snowpointShip] : [])] : [])]);
     // Outdoors the land and the props the map places take the template's material colours (land_data.c
     // AreaLight_UseGlobalModelAttributes, map_prop.c MapPropManager_Render); indoors both keep their own.
-    const indoor = need(this.field.reg.lights, area.light, 'light').indoor === true;
+    const indoor = need(reg.lights, area.light, 'light').indoor === true;
     const propColours: MaterialSource = indoor ? 'own' : 'stamped';
-    const lit = (mesh: THREE.Mesh, geometry: THREE.BufferGeometry, world: THREE.Matrix4 | null, source: MaterialSource) => lightMesh(singleMaterial(mesh, 'model'), geometry, world, template, view, source);
-    /** Lit prop meshes keep their normals for a relight (`Lit`). */
-    const litMesh = (mesh: THREE.Mesh, geometry: THREE.BufferGeometry) => {
-      const l = lit(mesh, geometry, mesh.matrixWorld, propColours);
-      if (l) mesh.userData.lit = l;
+
+    // What never moves is built off the page's thread (bake/bake.ts). The land and its props bind the loaded area's
+    // textures, then their own zone's area's (Materials.setTexture).
+    const models: BakeJob['models'] = {};
+    const model = (id: Id): string => {
+      models[id] ??= { gltf: need(reg.models, id, 'model').gltf, animations: modelAnimations.get(id)?.map(animationTarget) ?? [] };
+      return id;
     };
-    const add = async (modelId: Id, set: AssetRef | undefined, placement: THREE.Matrix4, once: boolean, source: MaterialSource, ownSet?: AssetRef) => {
-      const ref = need(this.field.reg.models, modelId, 'model').gltf;
-      const { scene: root } = await this.field.assets.model(ref);
-      root.updateMatrixWorld(true);
-      const meshes = meshesOf(root);
-      const placed = meshes.map((mesh) => (mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone()).applyMatrix4(new THREE.Matrix4().multiplyMatrices(placement, mesh.matrixWorld)));
-      if (modelId === chunk.model) {
-        const land = landOf(placed);
-        if (land.maxX - land.minX < CHUNK_SIZE || land.maxZ - land.minZ < CHUNK_SIZE) out.userData.land = land;
-      }
-      for (const [i, geometry] of (modelId === chunk.model ? withSkirts(placed, sides, meshes.map((m) => singleMaterial(m, modelId).transparent)) : placed).entries()) {
-        const mesh = meshes[i]!;
-        const src = singleMaterial(mesh, modelId);
-        // First the light: it is the vertex colours of a model that brings none (a mod's).
-        const l = lit(mesh, geometry, null, source);
-        const material = await this.field.materials.convert(src, set, 'color' in geometry.attributes, this.field.modelAnimations.get(modelId), ownSet);
-        const glow = glowOf(src);
-        // A card is a whole prop model; one quad of a larger model belongs to that model's shape.
-        const foot = camera.projection === 'perspective' && meshes.length === 1 ? cardFoot(geometry, material) : null;
-        if (foot) cards.push({ geometry, foot });
-        parts.push({ geometry, material, lit: l, glow, cave: caves ? caveLight(src.name, Materials.textureName(src)) : null, said: !!Materials.glow(src) });
-      }
-      if (once) this.field.assets.copied(ref);
-    };
+    const props = chunk.props.map((p) => ({ ...p, prop: need(reg.props, p.prop, 'prop') })).filter((p) => !liftProps.has(p.prop.id));
+    const moves = ({ id, animations }: Prop) => machine?.screen === id || !!animations && !!(animations.open || animations['pc-on'] || animations['elevator-up'] || Object.values(animations).some((a) => a.loop) || animations['pose-0']);
+    const landSets = { set: area.mapTextures, own: own?.mapTextures };
+    const propSets = { set: area.propTextures, own: own?.propTextures };
+    this.everywhere ??= materials.textureAnimations.map(animationTarget);
+    const baking = assets.worker!.bake({
+      chunk: chunkId,
+      origin: origin.toArray(),
+      land: { model: model(chunk.model), sets: landSets, colours: indoor ? 'own' : 'global', sides },
+      props: { sets: propSets, colours: propColours, placed: props.filter((p) => !moves(p.prop)).map((p) => ({ model: model(p.prop.model), position: p.position, rotation: p.rotation, scale: p.scale })) },
+      models,
+      animations: this.everywhere,
+      light: template,
+      view: { x: view.x, y: view.y, z: view.z, w: view.w },
+      cards,
+      glows,
+      caves,
+    });
+
     /** A prop drawn as its own object (doors, looping props): joints can move. */
     const animatedProp = async (prop: Prop, set: AssetRef | undefined, placement: THREE.Matrix4) => {
       const { scene, animations } = await this.field.assets.model(need(this.field.reg.models, prop.model, 'model').gltf);
@@ -257,10 +251,12 @@ export class Chunks {
       for (const mesh of meshesOf(root)) {
         const src = singleMaterial(mesh, prop.model);
         const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
-        litMesh(mesh, geometry);
+        // Lit meshes keep their normals for a relight (`Lit`).
+        const lit = lightMesh(src, geometry, mesh.matrixWorld, template, view, propColours);
+        if (lit) mesh.userData.lit = lit;
         // The window panes of a building with a moving part (Veilstone's store); its lamps are left as drawn, but for a mod's.
         const said = Materials.glow(src);
-        const glow = glowOf(src);
+        const glow = glows ? glowKind(src.name, Materials.textureName(src), (src.userData.lantern as { lights?: number } | undefined)?.lights, said) : null;
         if (glow === 'window' || (glow && said)) Object.assign(mesh.userData, { glow, said: !!said });
         mesh.geometry = geometry;
         mesh.material = await this.field.materials.convert(src, set, 'color' in geometry.attributes, this.field.modelAnimations.get(prop.model), own?.propTextures);
@@ -433,74 +429,58 @@ export class Chunks {
       healBalls.push(part);
       return part;
     };
-    // Load the prop models and their materials together first (cached by ref and key): one after another,
+    // Load the moving props' models and their materials together first (cached by ref and key): one after another,
     // each pays several frames of fetch and decode. The build below then runs in placement order.
     const warm = async (modelId: Id) => {
-      const { scene } = await this.field.assets.model(need(this.field.reg.models, modelId, 'model').gltf);
-      await Promise.all(meshesOf(scene).map((mesh) => this.field.materials.convert(singleMaterial(mesh, modelId), area.propTextures, 'color' in mesh.geometry.attributes, this.field.modelAnimations.get(modelId), own?.propTextures)));
+      const { scene } = await assets.model(need(reg.models, modelId, 'model').gltf);
+      await Promise.all(meshesOf(scene).map((mesh) => materials.convert(singleMaterial(mesh, modelId), area.propTextures, 'color' in mesh.geometry.attributes, modelAnimations.get(modelId), own?.propTextures)));
     };
-    const propModels = new Set<Id>();
-    for (const p of chunk.props) {
-      const prop = need(this.field.reg.props, p.prop, 'prop');
-      if (liftProps.has(prop.id)) continue;
-      propModels.add(prop.model);
-      if (machine && (prop.id === machine.machine || prop.id === machine.hallOfFame)) propModels.add(need(this.field.reg.props, machine.ball, 'prop').model);
+    const isMachine = (prop: Prop) => !!machine && (prop.id === machine.machine || prop.id === machine.hallOfFame);
+    const moving = new Set<Id>();
+    for (const { prop } of props) {
+      if (moves(prop)) moving.add(prop.model);
+      if (machine && isMachine(prop)) moving.add(need(reg.props, machine.ball, 'prop').model);
     }
-    // The land and its props bind the loaded area's textures, then their own zone's area's (Materials.setTexture).
-    await Promise.all([add(chunk.model, area.mapTextures, new THREE.Matrix4(), true, indoor ? 'own' : 'global', own?.mapTextures), ...[...propModels].map(warm)]);
-    for (const p of chunk.props) {
-      const position = new THREE.Vector3(...p.position);
-      const placement = new THREE.Matrix4().compose(position, new THREE.Quaternion().setFromEuler(new THREE.Euler(p.rotation[0] * DEG, p.rotation[1] * DEG, p.rotation[2] * DEG)), new THREE.Vector3(...p.scale));
-      const prop = need(this.field.reg.props, p.prop, 'prop');
-      // Platform lifts move: drawn on their own at FieldView.platformLift (updateLift).
-      if (liftProps.has(prop.id)) continue;
+    const [baked] = await Promise.all([baking, ...[...moving].map(warm)]);
+    for (const { prop, position: at, rotation, scale } of props) {
+      const position = new THREE.Vector3(...at);
+      const placement = new THREE.Matrix4().compose(position, new THREE.Quaternion().setFromEuler(new THREE.Euler(rotation[0] * DEG, rotation[1] * DEG, rotation[2] * DEG)), new THREE.Vector3(...scale));
       if (prop.animations?.open || prop.animations?.['pc-on']) await addDoor(prop, area.propTextures, placement, position);
       else if (prop.animations?.['elevator-up']) await addElevatorLights(prop, area.propTextures, placement);
       else if (machine?.screen === prop.id) await addHealPattern(prop, area.propTextures, placement, false);
       else if (prop.animations && Object.values(prop.animations).some((a) => a.loop)) await addLooping(prop, area.propTextures, placement);
       else if (prop.animations?.['pose-0']) await addPosed(prop, area.propTextures, placement);
-      else await add(prop.model, area.propTextures, placement, false, propColours, own?.propTextures);
       // The Pokémon Center's machine, or the Hall of Fame's (the same balls and offsets, decomp hall_of_fame.c).
-      if (machine && (prop.id === machine.machine || prop.id === machine.hallOfFame)) {
-        const ball = need(this.field.reg.props, machine.ball, 'prop');
+      if (machine && isMachine(prop)) {
+        const ball = need(reg.props, machine.ball, 'prop');
         for (const offset of HEAL_BALL_OFFSETS) {
           const at = new THREE.Matrix4().compose(position.clone().add(new THREE.Vector3(...offset)), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1));
           (await addHealPattern(ball, area.propTextures, at, true)).root.visible = false;
         }
       }
     }
-    // Texture cards rest their art on the map (cards.ts), on any other static geometry of the chunk.
-    const cardGeometries = new Set(cards.map((c) => c.geometry));
-    const { rested, unrested } = restCards(cards, parts.map((p) => p.geometry).filter((g) => !cardGeometries.has(g)), viewDirection);
-    for (const foot of unrested) this.field.reportOnce(`card:${chunkId}`, 'render:card', `chunk ${chunkId}: a texture card at ${foot.toArray().map(Math.round).join(',')} has no map surface beyond it (drawn as placed)`);
-    out.userData.cardFeet = rested;
-    // One mesh per material, attribute set, light mask and glow; a lit mesh keeps its parts' normals in order.
-    const groups = new Map<string, { material: THREE.Material; geometries: THREE.BufferGeometry[]; lits: Lit[]; glow: GlowKind | null; cave: CaveLight | null; said: boolean }>();
-    for (const { geometry, material, lit: l, glow, cave, said } of parts) {
-      const key = `${material.uuid}|${Object.keys(geometry.attributes).sort().join(',')}|${l ? `${l.mask}|${JSON.stringify(l.own ?? null)}` : '-'}|${glow ?? '-'}|${cave ?? '-'}|${said}`;
-      let g = groups.get(key);
-      if (!g) groups.set(key, (g = { material, geometries: [], lits: [], glow, cave, said }));
-      g.geometries.push(geometry);
-      if (l) g.lits.push(l);
-    }
-    for (const { material, geometries, lits, glow, cave, said } of groups.values()) {
-      const merged = geometries.length === 1 ? geometries[0]! : mergeGeometries(geometries);
-      if (!merged) throw new Error(`render: could not merge chunk ${chunkId} geometry for ${material.name}`);
-      for (const g of geometries) if (g !== merged) g.dispose();
-      const mesh = new THREE.Mesh(merged, material);
+    const { rested, unrested } = baked.cardFeet;
+    for (const foot of unrested) this.field.reportOnce(`card:${chunkId}`, 'render:card', `chunk ${chunkId}: a texture card at ${foot.map(Math.round).join(',')} has no map surface beyond it (drawn as placed)`);
+    out.userData.cardFeet = rested.map((foot) => new THREE.Vector3(...foot));
+    if (baked.land) out.userData.land = baked.land;
+    keepCeilings(out, baked.overhead);
+    const converted = await Promise.all(baked.meshes.map((m) => {
+      const { set, own } = m.of === 'land' ? landSets : propSets;
+      return materials.convert(m.material, set, 'color' in m.geometry, modelAnimations.get(m.model as Id), own);
+    }));
+    for (const [i, { geometry, sphere: [x, y, z, radius], lit, glow, cave, said }] of baked.meshes.entries()) {
+      const g = new THREE.BufferGeometry();
+      for (const [name, { array, itemSize, normalized }] of Object.entries(geometry)) g.setAttribute(name, new THREE.BufferAttribute(array, itemSize, normalized));
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), radius);
+      const mesh = new THREE.Mesh(g, converted[i]!);
       if (glow) Object.assign(mesh.userData, { glow, said });
       if (cave) mesh.userData.cave = cave;
-      if (lits.length) {
-        const normals = new Float32Array(lits.reduce((n, l) => n + l.normals.length, 0));
-        lits.reduce((at, l) => (normals.set(l.normals, at), at + l.normals.length), 0);
-        const { mask, own } = lits[0]!;
-        mesh.userData.lit = { mask, normals, ...(own ? { own } : {}) } satisfies Lit;
-      }
+      if (lit) mesh.userData.lit = lit;
       out.add(mesh);
     }
     withTranslucentParts(out);
     out.userData.lightKey = lightKey;
-    if (glowing) out.userData.glows = meshesOf(out).filter((m) => !!m.userData.glow || !!m.userData.cave);
+    if (glows) out.userData.glows = meshesOf(out).filter((m) => !!m.userData.glow || !!m.userData.cave);
     return { group: out, doors, loops, posed, healBalls, elevators };
   }
 

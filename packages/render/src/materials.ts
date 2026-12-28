@@ -1,29 +1,14 @@
 import * as THREE from 'three';
 import type { AssetRef, StubLog, TextureAnimation } from '@opensinnoh/contracts';
-import type { Id } from '@opensinnoh/core';
-import { pixelTexture, splitRef, type AssetCache } from './assets.ts';
+import { loadOnce, type Id } from '@opensinnoh/core';
+import { pixelTexture, texelAlphas as scanned, type AssetCache } from './assets.ts';
+import type { MapRecord, MaterialRecord } from './bake/gltf.ts';
+import { setTexture } from './bake/set-files.ts';
+import { boundTexture, fadeOf, materialKey, textureAnimation, type OpenSinnohExtras } from './bake/material-key.ts';
+import { alphasOf, pixelsOf, type TexelAlphas } from './bake/texels.ts';
 import { fieldOutputs, translucentId } from './composite.ts';
 import type { GlowKind } from './enhanced/light-sources.ts';
 import { WATER, waterOf } from './water.ts';
-
-/**
- * DS material state carried in glTF `materials[].extras.lantern` (contracts records.ts, Model). Every field
- * is optional, so a glTF from Blender without extras renders as a plain model: alpha 31 (opaque), cull from
- * the glTF material side (doubleSided → none, else back), lit false (no DS vertex lighting, colours as
- * exported), the texture from the glTF image, fog false, polygon ID 0 (read by the composite pass:
- * DS fog and edge marking).
- */
-interface OpenSinnohExtras {
-  alpha?: number;
-  cull?: 'back' | 'front' | 'none';
-  fog?: boolean;
-  lit?: boolean;
-  polygonId?: number;
-  depthUpdate?: boolean;
-  texture?: string;
-  palette?: string;
-  glow?: GlowKind;
-}
 
 const SIDES = { back: THREE.FrontSide, front: THREE.BackSide, none: THREE.DoubleSide } as const;
 
@@ -40,36 +25,35 @@ const SIDES = { back: THREE.FrontSide, front: THREE.BackSide, none: THREE.Double
  */
 export const TRANSLUCENT_DEPTH = (translucent: boolean) => (translucent ? { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -256 } : {});
 
-/** Which texel alphas a texture holds: 31 (opaque) and 1..30 (translucent), as 8-bit 255 and 1..254. */
-interface TexelAlphas {
-  opaque: boolean;
-  partial: boolean;
-}
-
 /** A texture's pixels, RGBA. */
 export function texels(texture: THREE.Texture): { data: ArrayLike<number>; width: number; height: number } {
   const image = texture.image as ImageBitmap | { data: ArrayLike<number>; width: number; height: number };
-  if ('data' in image) return image;
-  // A canvas in memory, not on the GPU: a GPU one read each texture back, 780 ms of a first visit at 4x CPU throttling.
-  const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d', { willReadFrequently: true })!;
-  ctx.drawImage(image, 0, 0);
-  return ctx.getImageData(0, 0, image.width, image.height);
+  return 'data' in image ? image : pixelsOf(image);
 }
-
-const scanned = new WeakMap<object, TexelAlphas>();
 
 function texelAlphas(texture: THREE.Texture): TexelAlphas {
   const known = scanned.get(texture.image as object);
   if (known) return known;
-  const { data } = texels(texture);
-  const out = { opaque: false, partial: false };
-  for (let i = 3; i < data.length; i += 4) {
-    const a = data[i]!;
-    if (a === 255) out.opaque = true;
-    else if (a > 0) out.partial = true;
-  }
+  const out = alphasOf(texels(texture).data);
   scanned.set(texture.image as object, out);
   return out;
+}
+
+/** What `convert` reads of a source material: a loaded glTF's, or one the map's worker read. */
+interface Source {
+  name: string;
+  color: THREE.Color;
+  transparent: boolean;
+  side: THREE.Side;
+  ex: OpenSinnohExtras;
+  map: THREE.Texture | MapRecord | null;
+}
+function sourceOf(src: THREE.Material | MaterialRecord): Source {
+  if (src instanceof THREE.Material) {
+    const { map, color } = src as THREE.MeshStandardMaterial;
+    return { name: src.name, color: color?.clone() ?? new THREE.Color(1, 1, 1), transparent: src.transparent, side: src.side, ex: (src.userData.lantern ?? {}) as OpenSinnohExtras, map: map ?? null };
+  }
+  return { name: src.name, color: new THREE.Color().setRGB(...src.color, THREE.LinearSRGBColorSpace), transparent: src.blend, side: src.doubleSided ? THREE.DoubleSide : THREE.FrontSide, ex: src.extras, map: src.map ?? null };
 }
 
 /**
@@ -156,13 +140,8 @@ function blendTextures(a: THREE.Texture, b: THREE.Texture): THREE.Texture {
   const ia = a.image as ImageBitmap;
   const ib = b.image as ImageBitmap;
   if (ia.width !== ib.width || ia.height !== ib.height) throw new Error(`pattern frames ${a.name} and ${b.name} differ in size`);
-  const pixels = (img: ImageBitmap) => {
-    const ctx = new OffscreenCanvas(img.width, img.height).getContext('2d', { willReadFrequently: true })!;
-    ctx.drawImage(img, 0, 0);
-    return ctx.getImageData(0, 0, img.width, img.height).data;
-  };
-  const pa = pixels(ia);
-  const pb = pixels(ib);
+  const pa = pixelsOf(ia).data;
+  const pb = pixelsOf(ib).data;
   const out = new Uint8Array(pa.length);
   for (let i = 0; i < pa.length; i += 4) {
     const oa = pa[i + 3]! >= 128;
@@ -192,16 +171,14 @@ export class Materials {
    */
   constructor(
     private readonly assets: AssetCache,
-    private readonly textureAnimations: readonly TextureAnimation[],
+    readonly textureAnimations: readonly TextureAnimation[],
     private readonly log: StubLog,
   ) {}
 
   /**
    * A texture bound by name from a set, or null when the set does not list it (`index.json`): the DS
    * binds the names its texture set holds and leaves the others unbound, so those polygons draw
-   * untextured (logged once). It binds textures and palettes apart, so a texture the set lists under other
-   * palettes only still shows: in the first of those here (a corner in Iron Island's B2F asks for a palette
-   * its set does not have, and stood there white). A listed texture that fails to load is an error.
+   * untextured (logged once; `boundTexture`). A listed texture that fails to load is an error.
    *
    * `own`: the set of the area of the chunk's own zone, for a chunk of another area than the loaded one
    * (the matrix cell's zone). A name the loaded set does not list binds from it: the DS binds the loaded
@@ -215,17 +192,10 @@ export class Materials {
       this.log.stub('render:unbound-texture', `${texture}/${palette}: the area has no texture set (drawn untextured)`);
       return null;
     }
-    let name = `${texture}__${palette}`;
-    const listed = await this.assets.textureSet(set);
-    let from = listed.has(name) ? set : own && (await this.assets.textureSet(own)).has(name) ? own : null;
-    if (!from) {
-      const other = [...listed].find((n) => n.startsWith(`${texture}__`));
-      this.log.stub('render:unbound-texture', `${set} does not list ${name} (drawn ${other ? `as ${other}` : 'untextured'})`);
-      if (!other) return null;
-      [name, from] = [other, set];
-    }
-    const { pack, path } = splitRef(from);
-    return this.assets.texture(`${pack}:${path}/${name}.png`);
+    const name = `${texture}__${palette}`;
+    const at = boundTexture(name, texture, set, await this.assets.textureSet(set), own, own && (await this.assets.textureSet(own)));
+    if (!at || at.other) this.log.stub('render:unbound-texture', `${set} does not list ${name} (drawn ${at ? `as ${at.name}` : 'untextured'})`);
+    return at && this.assets.texture(setTexture(at.from, at.name));
   }
 
   /** The textures of a pattern's frames for a material binding them by name (null = unbound in the set). */
@@ -244,44 +214,34 @@ export class Materials {
     return ((src.userData.lantern ?? {}) as OpenSinnohExtras).glow;
   }
 
-  convert(src: THREE.Material, set: AssetRef | undefined, vertexColors: boolean, modelAnimations: readonly TextureAnimation[] = [], own?: AssetRef): Promise<THREE.Material> {
+  convert(from: THREE.Material | MaterialRecord, set: AssetRef | undefined, vertexColors: boolean, modelAnimations: readonly TextureAnimation[] = [], own?: AssetRef): Promise<THREE.Material> {
     if (own === set) own = undefined;
-    const ex = (src.userData.lantern ?? {}) as OpenSinnohExtras;
-    const glMap = (src as THREE.MeshStandardMaterial).map;
-    const textureName = Materials.textureName(src);
-    const matches = (a: TextureAnimation): a is Animated['anim'] => (a.kind === 'frames' ? a.texture === textureName : a.kind === 'scroll' && a.material === src.name);
-    const anim = modelAnimations.find(matches) ?? this.textureAnimations.find(matches);
-    const fade = modelAnimations.find((a) => a.kind === 'alpha' && a.material === src.name) as Fading['anim'] | undefined;
-    const color = (src as THREE.MeshStandardMaterial).color?.getHexString() ?? 'ffffff';
-    const key = [glMap?.uuid ?? `${set}/${own ?? ''}/${ex.texture}__${ex.palette}`, color, ex.alpha ?? 31, ex.cull ?? 'back', ex.lit ?? false, vertexColors, ex.fog ?? false, ex.polygonId ?? 0, anim?.id ?? '', fade?.id ?? '', waterOf(src.name)].join('|');
-    let p = this.cache.get(key);
-    if (!p) {
-      p = this.build(src, ex, glMap, set, vertexColors, anim, fade, own);
-      this.cache.set(key, p);
-    }
-    return p;
+    const src = sourceOf(from);
+    const { map, name, ex } = src;
+    const anim = textureAnimation(name, ex.texture ?? map?.name ?? '', modelAnimations, this.textureAnimations);
+    const fade = fadeOf(name, modelAnimations);
+    const key = materialKey(name, ex, map ? ('id' in map && typeof map.id === 'string' ? map.id : (map as THREE.Texture).uuid) : undefined, src.color.getHexString(), { set, own }, vertexColors, anim, fade);
+    return loadOnce(this.cache, key, () => this.build(src, set, vertexColors, anim, fade, own));
   }
 
   private async build(
-    src: THREE.Material,
-    ex: OpenSinnohExtras,
-    glMap: THREE.Texture | null,
+    { name, color, transparent, side, ex, map: glMap }: Source,
     set: AssetRef | undefined,
     vertexColors: boolean,
     anim: Animated['anim'] | undefined,
     fade: Fading['anim'] | undefined,
     own: AssetRef | undefined,
   ): Promise<THREE.Material> {
-    let map = glMap ? pixelTexture(glMap) : ex.texture ? await this.setTexture(set, ex.texture, ex.palette, src.name, own) : null;
+    let map = glMap ? (glMap instanceof THREE.Texture ? pixelTexture(glMap) : await this.assets.texture(glMap.id)) : ex.texture ? await this.setTexture(set, ex.texture, ex.palette, name, own) : null;
     if (map && anim) this.made.push((map = map.clone()));
     const alpha = ex.alpha ?? 31;
     const opacity = alpha === 0 ? 1 : alpha / 31; // DS alpha 0 = wireframe; drawn opaque for now
     // A frame the set lacks is unbound like the base texture: that frame draws untextured.
-    const frameTextures = anim?.kind === 'frames' && map ? await Promise.all(anim.frames.map((f) => this.setTexture(set, f.texture, ex.palette, src.name, own))) : [];
+    const frameTextures = anim?.kind === 'frames' && map ? await Promise.all(anim.frames.map((f) => this.setTexture(set, f.texture, ex.palette, name, own))) : [];
     // Per-texel alpha (glTF BLEND at polygon alpha 31: a3i5/a5i3): the DS sorts the polygon as translucent, but draws
     // its alpha-31 pixels as opaque ones (depth, polygon ID and fog flag), its alpha-0 pixels not at all.
     let texels: TexelAlphas | null = null;
-    if (src.transparent && alpha === 31 && map) {
+    if (transparent && alpha === 31 && map) {
       texels = { opaque: false, partial: false };
       for (const t of [map, ...frameTextures]) {
         if (!t) continue;
@@ -292,14 +252,14 @@ export class Materials {
     }
     const base = {
       map,
-      color: (src as THREE.MeshStandardMaterial).color?.clone() ?? new THREE.Color(1, 1, 1),
+      color,
       vertexColors,
-      side: ex.cull ? SIDES[ex.cull] : src.side,
+      side: ex.cull ? SIDES[ex.cull] : side,
       opacity,
     };
     const polygonId = ex.polygonId ?? 0;
     const fog = ex.fog ?? false;
-    const water = waterOf(src.name);
+    const water = waterOf(name);
     const marks = water === WATER.none ? {} : { water };
     // Lit materials are lit per vertex when the chunk is built (lighting.ts), so every material is unlit here.
     const opaque = (texelsOnly: boolean) =>
@@ -313,7 +273,7 @@ export class Materials {
     let material: THREE.MeshBasicMaterial;
     let part: THREE.MeshBasicMaterial | null = null;
     if (fade) {
-      if (alpha !== 0 && alpha !== 31) throw new Error(`render: material ${src.name} is translucent before ${fade.id} fades it`);
+      if (alpha !== 0 && alpha !== 31) throw new Error(`render: material ${name} is translucent before ${fade.id} fades it`);
       const partial = texels?.partial ?? false;
       material = opaque(partial);
       part = translucent();
@@ -331,8 +291,8 @@ export class Materials {
       part = translucent();
       parts.set(material, part);
     } else material = opaque(false);
-    material.name = src.name;
-    if (part) part.name = `${src.name}:translucent`;
+    material.name = name;
+    if (part) part.name = `${name}:translucent`;
     if (anim && map) {
       const frames =
         anim.kind === 'frames'

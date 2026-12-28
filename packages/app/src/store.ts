@@ -9,6 +9,8 @@
  * Saves are not here: they live in packages/game's IndexedDbSaveStore, database `lantern-nds-saves`. (Version 1 of this
  * database had an unused `saves` store; version 2 drops it.)
  */
+import type { StoredFiles } from '@opensinnoh/contracts';
+
 const DB_NAME = 'lantern-nds'; // pre-rename name, kept: players' stored data uses it
 const DB_VERSION = 2;
 
@@ -251,6 +253,9 @@ export async function changeImport(db: IDBDatabase, from: ImportMeta, to: Import
   };
   await written;
 }
+
+/** Where the files of the import `key` are, for a worker that reads them itself. */
+export const storedFiles = (key: string): StoredFiles => ({ database: DB_NAME, store: 'files', key });
 
 /** One stored file, as the app's assets are handed out (contracts `AssetSource`). */
 async function fileIn(files: IDBObjectStore, key: string, path: string): Promise<Blob | undefined> {

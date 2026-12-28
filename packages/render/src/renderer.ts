@@ -8,6 +8,7 @@ import type { Id } from '@opensinnoh/core';
 import type { Area, Camera as CameraRecord, FieldRenderer, GameState, MountFieldRenderer, Registries, StubLog, TextureAnimation } from '@opensinnoh/contracts';
 import { MapGrid, TILE, gridOffset, type FieldView, type OpenSinnohWorld, type Vec3 } from '@opensinnoh/world';
 import { Actors, lerp3, type DrawnActor } from './actors.ts';
+import { MapWorker } from './bake/client.ts';
 import { AssetCache, disposeGeometries, disposeTree } from './assets.ts';
 import { Chunks } from './chunks.ts';
 import { billboardMatrix, faceCameraNodes, nodeBillboard } from './billboard.ts';
@@ -977,7 +978,7 @@ class Field implements FieldRenderer {
 export const mountFieldRenderer: MountFieldRenderer = async (canvas, deps) => {
   const world = deps.world as OpenSinnohWorld;
   if (typeof world.view !== 'function') throw new Error('render: the world has no view() (needs @opensinnoh/world)');
-  const field = new Field(canvas, world, deps.registries, deps.state, new AssetCache(deps.assets), deps.log, deps.everyLook ?? false);
+  const field = new Field(canvas, world, deps.registries, deps.state, new AssetCache(deps.assets, new MapWorker(deps.assets)), deps.log, deps.everyLook ?? false);
   field.resize(canvas.clientWidth || 256, canvas.clientHeight || 192, globalThis.devicePixelRatio ?? 1);
   // Perf runs read frame timings and scene sizes here (the latest mounted renderer).
   (globalThis as { openSinnohRenderStats?: RenderStats }).openSinnohRenderStats = field.stats;
