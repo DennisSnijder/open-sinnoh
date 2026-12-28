@@ -417,6 +417,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   stand between the player and the save: it never replaces the last minute's point with the moment just before the
   crash, and a second crash before a minute of play makes the point an earlier save, so CONTINUE is the save. A game
   that crashes before its first idle moment keeps the place CONTINUE took it from, by the same rule.
+- **CONTINUE says when it goes on from before a battle or a scene.** A battle cannot be kept, so who leaves in one comes
+  back before it, which looked like lost play: one toast says so ("Back to just before the battle"). What the player left in
+  is noted beside the point, by that point's own time, and only for a battle since it or a scene of ten seconds.
 - **The minute's point is spread over three ticks:** copied, checked, then sorted and written, each from the one copy. The
   copy taken every three seconds is not sorted. A page that hides writes at once and whole, and drops the one on its way.
 - **CONTINUE leaves the point in its slot** until the run writes its own: a phone short of memory kills the tab while the

@@ -399,6 +399,7 @@ export const DE: Strings = {
       registered: (key) => `Drück ${key} für das registrierte Item`,
       gear: (key) => `Drück ${key}, um den Gang zu wechseln`,
     },
+    backBefore: { battle: 'Weiter kurz vor dem Kampf', scene: 'Weiter kurz bevor du aufgehört hast' },
   },
 
   title: {

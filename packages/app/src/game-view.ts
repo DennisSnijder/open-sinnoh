@@ -51,7 +51,7 @@ import { mountBattle, type BattleSceneInfo } from './battle/index.ts';
 import { createDevice, OPENSINNOH_OPTIONS } from './ui/options.ts';
 import { savedOptions } from './ui/options-store.ts';
 import { otherAdventure, readPoint, readSave, SAVE_SLOT, SAVES_DB, SUSPEND_SLOT } from './saved-game.ts';
-import { createSuspend, suspendOn } from './suspend.ts';
+import { createSuspend, suspendOn, type LeftIn } from './suspend.ts';
 import type { LookPreview } from './look-preview.ts';
 import { showTitle, type ContinueInfo } from './title/index.ts';
 import { isLookQuestion, PREVIEW_ZONE, type LookDeps } from './title/look-questions.ts';
@@ -206,7 +206,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   /** The save as CONTINUE would load it (`checkSave`, migrated) and what its mods lose; throws when it would not load. */
   const fits = (save: unknown) => checkSave(save, session.game.registries, session.game.loadOrder, session.game.labels);
   const loadable = (save: unknown) => fits(save).env;
-  const suspend = createSuspend({ game: () => session.game, store: saves, on: () => !opts.replay && !quitting && !resetKept && suspendOn(), slot: suspendSlot, check: (point) => void loadable(point), canonical: canonicalSave, aside: (point) => copy.aside(point) });
+  const suspend = createSuspend({ game: () => session.game, store: saves, on: () => !opts.replay && !quitting && !resetKept && suspendOn(), slot: suspendSlot, busy: () => (session.game.inBattle() ? 'battle' : session.game.scripts.running() ? 'scene' : null), check: (point) => void loadable(point), canonical: canonicalSave, aside: (point) => copy.aside(point) });
   /** Every mod's name, by id (`refreshKnownMods`). */
   let modNames: ReadonlyMap<string, string> = new Map();
   /** The mods that are on, for the crash screen, a failed start and the reports (mods-on.ts). */
@@ -670,6 +670,8 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     relayout();
   };
 
+  /** CONTINUE went on from before what the player had stopped in: said at the first moment the field is the player's. */
+  let backBefore: LeftIn | null = null;
   const recorderModule = import.meta.env.DEV ? await import('./recorder.ts') : null;
   const tick = () => {
     if (!opts.replay && gamepadPoketch()) ui!.togglePoketch();
@@ -682,6 +684,10 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     session.tick(lastInput);
     fieldStill = session.game.world === world && world.steps() === steps;
     if (!opts.replay) suspend.tick()?.catch(notKept);
+    if (backBefore && session.game.canSave()) {
+      ui!.toast(S.game.backBefore[backBefore], 4000);
+      backBefore = null;
+    }
     if (import.meta.env.DEV && recorder) recorder.observe(session.game);
     ticks++;
     // After the clear's credits the DS resets to the title (decomp OS_ResetSystem): once the clear's save is
@@ -1371,6 +1377,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         if (!(await agreed(json))) throw new Stayed(S.modSaves.stayed);
         await suspend.loaded(loadable(saveFromJson(json)), json !== save);
         await session.load(json);
+        backBefore = suspend.before();
         // The title's CONTINUE (not a plain load): the roamers scatter, as on the DS.
         session.game.onContinue();
         ticks = 0;

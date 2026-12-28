@@ -415,6 +415,8 @@ export const EN = {
       registered: (key: string) => `Press ${key} for the registered item`,
       gear: (key: string) => `Press ${key} to change gear`,
     },
+    /** After a CONTINUE from before the battle or the scene the player had stopped in. */
+    backBefore: { battle: 'Back to just before the battle', scene: 'Back to a little before you stopped' },
   },
 
   title: {
