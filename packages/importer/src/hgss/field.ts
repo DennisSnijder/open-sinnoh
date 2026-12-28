@@ -114,10 +114,23 @@ const GYM_MODELS: ReadonlySet<number> = new Set([115, 116, 117, 118, 122, 175]);
 /** Cianwood Gym's waterfall takes the drying waterfall's animations when the winch turns (CianwoodGymmick_RebindAnimationObjectsAndGetCount). */
 const BORROWED_ANIMATIONS: ReadonlyMap<number, number> = new Map([[173, 174]]);
 /**
- * Behaviours the decomp leaves numbered that the shared field reads by Platinum's name: 0x80 is the counter the facing
- * object is talked to across (FieldSystem_GetFacingObject's sub_0205B700), Platinum's TABLE.
+ * Behaviours the decomp leaves numbered that the shared field reads by name, Platinum's where it has one: the counter
+ * the facing object is talked to across (FieldSystem_GetFacingObject's sub_0205B700), the low walls that stop a step one
+ * way (sub_0205B8F4 to sub_0205B960) and the bridges with what is under them (sub_0205BA24 to sub_0205BA54). 0x22 is
+ * HeartGold's own, the brink of Tohjo Falls (sub_0205B78C): water to a surfer, ground to anyone on foot.
  */
-const BEHAVIOUR_NAMES: Readonly<Record<number, string>> = { 0x80: 'TABLE' };
+const BEHAVIOUR_NAMES: Readonly<Record<number, string>> = {
+  0x22: 'FALLS_BRINK',
+  0x30: 'BLOCK_EASTWARD',
+  0x31: 'BLOCK_WESTWARD',
+  0x32: 'BLOCK_NORTHWARD',
+  0x33: 'BLOCK_SOUTHWARD',
+  0x70: 'BRIDGE_START',
+  0x71: 'BRIDGE',
+  0x72: 'BRIDGE_OVER_CAVE',
+  0x73: 'BRIDGE_OVER_WATER',
+  0x80: 'TABLE',
+};
 /** Background event types (BgEvent.type): 2 is a hidden item (script_manager.c AllocAndFetchNearbyHiddenItems). */
 const BG_KINDS: BgEvent['kind'][] = ['interact', 'sign', 'hidden-item'];
 const BG_HIDDEN_ITEM = 2;

@@ -167,6 +167,44 @@ describe("HeartGold's Whirlpool", () => {
   });
 });
 
+describe("HeartGold's brink of a waterfall (Tohjo Falls)", () => {
+  const brink = (x: number, z: number, facing: Facing, edit?: (s: GameState) => void) => {
+    const regs = { ...structuredClone(registries), tileBehaviors: new Map(registries.tileBehaviors) };
+    regs.tileBehaviors.set(f('FALLS_BRINK'), { id: f('FALLS_BRINK'), sourceIndex: 0xf8, name: 'FALLS_BRINK' });
+    const chunk = regs.chunks.get(regs.matrices.get(regs.zones.get(f('TERRAIN'))!.matrix)!.chunks[0]!)!;
+    for (const tx of [4, 5, 6]) chunk.tiles[tx + 2 * 32] = 0xf8;
+    const s = newState('TERRAIN', x, z, facing);
+    s.party = [SURFER];
+    s.badges = [f('BADGE_ID_FEN')];
+    edit?.(s);
+    return setup(s, { regs });
+  };
+
+  it('is water to a surfer, who swims along it and slides down the falls again', () => {
+    const g = brink(5, 4, 'up', (s) => (s.playerState = 'surf'));
+    g.world.waterfall(0);
+    until(g, () => g.world.waterfallDone());
+    expect([pos(g.state), g.state.playerState]).toEqual([[f('TERRAIN'), 5, 2, 'up'], 'surf']);
+    g.hold(['left'], 4);
+    g.hold(['right'], 4);
+    expect([pos(g.state), g.state.playerState]).toEqual([[f('TERRAIN'), 5, 2, 'right'], 'surf']);
+    g.hold([], 8);
+    g.hold(['down'], 8);
+    until(g, () => g.world.idle());
+    expect(pos(g.state)).toEqual([f('TERRAIN'), 5, 4, 'down']);
+  });
+
+  it('is ground to a walker, who cannot start to surf from it', () => {
+    const g = brink(6, 2, 'left');
+    g.hold(['left'], 8);
+    expect([pos(g.state), g.state.playerState]).toEqual([[f('TERRAIN'), 5, 2, 'left'], 'walk']);
+    g.hold(['up'], 4);
+    g.hold([], 8);
+    g.tick(['a']);
+    expect(g.scripts.starts).toEqual([]);
+  });
+});
+
 describe('waterfall and rock climb', () => {
   it('A facing the waterfall starts its script; use_waterfall climbs two tiles in 96 ticks after the cut-in', () => {
     const g = terrain(5, 4, 'up', (s) => (s.playerState = 'surf'));

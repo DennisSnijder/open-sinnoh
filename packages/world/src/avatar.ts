@@ -293,7 +293,8 @@ export class Avatar {
     // DistWorld_IsBlockedByCynthia: after Giratina's battle, Cynthia's tile takes no double jump.
     if (next === `${LEDGES[dir]}_TWICE` && !this.h.distortion()?.blockedByCynthia(nx, nz, dir)) c |= C.JUMP_TWICE;
     if ((dir === 'right' && next === 'BIKE_RAMP_EASTWARD') || (dir === 'left' && next === 'BIKE_RAMP_WESTWARD')) c |= C.BIKE_RAMP;
-    if (onWater(next, this.elevated)) c |= C.WATER;
+    // HeartGold's brink of a waterfall is water to a surfer only.
+    if (onWater(next, this.elevated) || (this.surfing && next === 'FALLS_BRINK')) c |= C.WATER;
     if (this.cycling) {
       if ((onBikeBridgeNS(next, this.elevated) && !vertical(dir)) || (onBikeBridgeEW(next, this.elevated) && vertical(dir))) c |= C.BIKE_BRIDGE | C.WILL_COLLIDE;
       // PlayerAvatar_CheckBikeCollision: no riding into water, snow, very tall grass or mud.
@@ -1225,13 +1226,14 @@ export class Avatar {
   /**
    * The `FIELD_MOVES` script for the facing tile, if its behaviour carries one and the DS would start it:
    * a waterfall always, Rock Climb along its axis, Surf when not surfing, not from an elevated bridge,
-   * with the Fen Badge and a party Pokémon that knows the move. In Johto only with Johto's badge for the move.
+   * with the Fen Badge and a party Pokémon that knows the move. In Johto only with Johto's badge for the move, and
+   * nothing from the brink of a waterfall (GetInteractedMetatileScript).
    */
   fieldMoveScript(fx: number, fz: number, behaviour?: string): Id | null {
     const p = this.p;
     const b = behaviour ?? this.h.behaviour(fx, fz);
     const fm = this.behaviourRecord(b)?.fieldMove;
-    if (!fm) return null;
+    if (!fm || this.h.behaviour(p.x, p.z) === 'FALLS_BRINK') return null;
     const { badges } = this.h.state;
     const johto = johtoHmBadge(this.h.reg, p, fm.move);
     if (johto && !badges.includes(johto)) return null;
