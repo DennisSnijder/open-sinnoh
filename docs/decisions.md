@@ -1210,7 +1210,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   keys too, but each of its screens looks at one of them. Two directions still go together (the Modern party sends the two
   that reach its next row), and a key on a focused Options row comes with the tap that puts the cursor there. A free cursor (mining, dress-up, a trap's screen) still moves and
   acts in one tick.
-- **The player may pick.** MENUS (Options › Device, a setup question on a new device, `lantern-nds:menu-style`, Original
+- **The player may pick.** MENUS (Options › Device, a question of Rowan's on a new device, `lantern-nds:menu-style`, Original
   by default) swaps a recreated screen for a second drawing of the same app view in the design system, for the party,
   bag, summary, PC and Pokédex. Same model, taps and sounds, no new state; not in the save, and replays keep the original
   drawing. The party and bag a battle opens follow it, like everywhere else: the battle screen itself stays ROM-drawn.
@@ -1373,6 +1373,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   screens keep pinch zoom. iOS's loupe and double-tap zoom are cancelled on the game surfaces.
 - **Title:** the finished scene from the ROM with our wordmark over it, no intro. CONTINUE, NEW GAME,
   OPTIONS. NEW GAME is Rowan's intro from the ROM, after a one-time setup.
+- **Rowan asks how the game should look,** once per device, after he has said who he is: the text speed on a line typed at
+  it, the look on a corner of Twinleaf Town drawn live, the menus on the real party page. The ROM page asks only about error
+  reports. The town is a world of its own beside the session's (`look-preview.ts`), so his song and the new game are not
+  touched; every look is drawn once behind him first, so a switch costs no frame, and its memory goes when the town does.
+  Who skips the intro or continues a save keeps the usual answers and is asked at the next full intro. A base without
+  the town asks in the title's setup.
 - **One Options screen** from the title and in game: Game, Device, Controls, Data, Privacy. What does not
   work where it is open stays listed, muted, with a reason. Destructive actions confirm, defaulting to No.
   It takes the room: two columns of grouped rows in a wide window, so the longest page shows whole from about
