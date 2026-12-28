@@ -1,0 +1,34 @@
+from j11-shrine.replay
+date 2009-03-23 12:00
+warp hgss:MAP_INDIGO_PLATEAU 912 202 up
+party 0 platinum:SPECIES_INFERNAPE 90 platinum:MOVE_FLAMETHROWER platinum:MOVE_CLOSE_COMBAT platinum:MOVE_THUNDER_PUNCH
+party 1 platinum:SPECIES_LUXRAY 90 platinum:MOVE_THUNDER_FANG platinum:MOVE_CRUNCH platinum:MOVE_ICE_FANG platinum:MOVE_FIRE_FANG
+party 3 platinum:SPECIES_WEAVILE 90 platinum:MOVE_NIGHT_SLASH platinum:MOVE_ICE_PUNCH platinum:MOVE_SURF platinum:MOVE_ROCK_SMASH
+party 5 platinum:SPECIES_GARCHOMP 92 platinum:MOVE_DRAGON_CLAW platinum:MOVE_EARTHQUAKE platinum:MOVE_CRUNCH platinum:MOVE_FIRE_FANG
++0 evolve cancel
++0 wild flee
+# Johto J11: a Monday after the Den: the friend is back in the hall of the League, and fights again.
+advance text 6000
++0 press up
+until position 912 201 1200
++0 release up
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_POKEMON_LEAGUE_ENTRANCE" 1200
++0 release up
+advance text 6000
++0 press up
+until position 11 15 1200
++0 release up
+advance text 6000
++0 press up
+until position 11 14 1200
++0 release up
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press up
+until position 11 9 1200
++0 release up
+advance text 6000
++0 assert map hgss:MAP_POKEMON_LEAGUE_ENTRANCE

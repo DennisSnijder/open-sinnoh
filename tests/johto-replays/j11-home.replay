@@ -1,0 +1,45 @@
+from j11-ending.replay
++0 evolve cancel
++0 wild flee
+# Johto J11: home by the boat: the sailor on New Bark's shore has heard, and so has Barry on Canalave's dock.
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
++0 press down
+until position 4 13 1200
++0 release down
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_NEW_BARK" 1200
++0 release down
+advance text 6000
++0 press down
+until position 684 399 1200
++0 release down
+advance text 6000
++0 press right
+until position 686 399 1200
++0 release right
+advance text 6000
++0 press down
+until position 686 400 1200
++0 release down
+advance text 6000
++0 press right
+until position 699 400 1200
++0 release right
+advance text 6000
++0 press right
++2 release right
+until idle
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 assert map platinum:MAP_HEADER_CANALAVE_CITY

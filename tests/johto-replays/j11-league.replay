@@ -1,0 +1,186 @@
+from j11-victory.replay
+party 0 platinum:SPECIES_INFERNAPE 90 platinum:MOVE_FLAMETHROWER platinum:MOVE_CLOSE_COMBAT platinum:MOVE_THUNDER_PUNCH
+party 1 platinum:SPECIES_LUXRAY 90 platinum:MOVE_THUNDER_FANG platinum:MOVE_CRUNCH platinum:MOVE_ICE_FANG platinum:MOVE_FIRE_FANG
+party 3 platinum:SPECIES_WEAVILE 90 platinum:MOVE_NIGHT_SLASH platinum:MOVE_ICE_PUNCH platinum:MOVE_SURF platinum:MOVE_ROCK_SMASH
+party 5 platinum:SPECIES_GARCHOMP 92 platinum:MOVE_DRAGON_CLAW platinum:MOVE_EARTHQUAKE platinum:MOVE_CRUNCH platinum:MOVE_FIRE_FANG
++0 evolve cancel
++0 wild flee
+# Johto J11: the Indigo Plateau's League: its hall, the Elite Four, Lance, and the Hall of Fame.
+# The set team raised for the League, as Sinnoh's is (cp24).
+advance text 6000
++0 press up
+until position 912 212 1200
++0 release up
+advance text 6000
++0 press up
+until position 912 201 1200
++0 release up
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_POKEMON_LEAGUE_ENTRANCE" 1200
++0 release up
+advance text 6000
++0 press up
+until position 11 21 1200
++0 release up
+advance text 6000
++0 press left
+until position 6 21 1200
++0 release left
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press right
+until position 9 21 1200
++0 release right
+advance text 6000
++0 press up
+until position 9 20 1200
++0 release up
+advance text 6000
++0 press right
+until position 10 20 1200
++0 release right
+advance text 6000
++0 press up
+until position 10 9 1200
++0 release up
+advance text 6000
++0 press right
+until position 11 9 1200
++0 release right
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
++0 press up
+until position 11 8 1200
++0 release up
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_POKEMON_LEAGUE_WILL_ROOM" 1200
++0 release up
+advance text 6000
++0 press up
+until position 6 11 1200
++0 release up
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press left
+until position 5 11 1200
++0 release left
+advance text 6000
++0 press up
+until position 5 3 1200
++0 release up
+advance text 6000
++0 press right
+until position 6 3 1200
++0 release right
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_POKEMON_LEAGUE_KOGA_ROOM" 1200
++0 release up
+advance text 6000
++0 press up
+until position 6 12 1200
++0 release up
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press left
+until position 5 12 1200
++0 release left
+advance text 6000
++0 press up
+until position 5 3 1200
++0 release up
+advance text 6000
++0 press right
+until position 6 3 1200
++0 release right
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_POKEMON_LEAGUE_BRUNO_ROOM" 1200
++0 release up
+advance text 6000
++0 press up
+until position 6 11 1200
++0 release up
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press left
+until position 5 11 1200
++0 release left
+advance text 6000
++0 press up
+until position 5 3 1200
++0 release up
+advance text 6000
++0 press right
+until position 6 3 1200
++0 release right
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_POKEMON_LEAGUE_KAREN_ROOM" 1200
++0 release up
+advance text 6000
++0 press up
+until position 6 11 1200
++0 release up
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press left
+until position 5 11 1200
++0 release left
+advance text 6000
++0 press up
+until position 5 3 1200
++0 release up
+advance text 6000
++0 press right
+until position 6 3 1200
++0 release right
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_POKEMON_LEAGUE_LANCE_ROOM" 1200
++0 release up
+advance text 6000
++0 assert map hgss:MAP_POKEMON_LEAGUE_LANCE_ROOM
