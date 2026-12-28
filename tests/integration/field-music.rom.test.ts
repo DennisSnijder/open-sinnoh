@@ -17,6 +17,21 @@ import { romSlice } from '../rom.ts';
 const P = (name: string) => `platinum:${name}` as Id;
 const SEQ = (name: string) => P(`SEQ_${name}`);
 
+/** The rows of the alternative music table for one game's zones, each checked against the ROM's records. */
+function altMusicRows(game: Game, namespace: 'platinum' | 'hgss'): number {
+  const { zones, flags, sequences } = game.registries;
+  let n = 0;
+  for (const [zone, rows] of ALT_MUSIC) {
+    if (!zone.startsWith(`${namespace}:`)) continue;
+    expect(zones.has(zone), zone).toBe(true);
+    for (const { flag, day, night } of rows) {
+      expect([flags.has(flag), sequences.has(day), sequences.has(night)], flag).toEqual([true, true, true]);
+      n++;
+    }
+  }
+  return n;
+}
+
 /** A game with its music's starts, and the player put into a zone as a map change or a continued save does. */
 function player(game: Game) {
   const played: { tick: number; seq: Id }[] = [];
@@ -109,18 +124,9 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)("the field's music (OPENSINNOH_
     expect(played.at(-1)!.seq).toBe(city.music.day);
   });
 
-  it('every zone, flag and piece of the alternative music table is in the ROM, and plays by day and by night', () => {
+  it("every zone, flag and piece of Platinum's alternative music is in the ROM, and plays by day and by night", () => {
     const { game, played, enter } = platinum();
-    const { zones, flags, sequences } = game.registries;
-    let n = 0;
-    for (const [zone, rows] of ALT_MUSIC) {
-      expect(zones.has(zone), zone).toBe(true);
-      for (const { flag, day, night } of rows) {
-        expect([flags.has(flag), sequences.has(day), sequences.has(night)], flag).toEqual([true, true, true]);
-        n++;
-      }
-    }
-    expect(n).toBe(23);
+    expect(altMusicRows(game, 'platinum')).toBe(23);
     const music = (zone: string, set: string[]) => {
       enter(P(`MAP_HEADER_${zone}`), 8, 8, (s) => {
         for (const f of Object.keys(s.flags)) if (f.includes('ALT_MUSIC')) delete s.flags[f as Id];
@@ -138,7 +144,11 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)("the field's music (OPENSINNOH_
   });
 });
 
-describe.skipIf(!JOHTO_ROMS)("Johto's rides (both ROMs)", () => {
+describe.skipIf(!JOHTO_ROMS)("Johto's music (both ROMs)", () => {
+  it('every zone, flag and piece of the Radio Tower under Team Rocket is in the ROM', () => {
+    expect(altMusicRows(johtoGame(1), 'hgss')).toBe(7);
+  });
+
   it("Surf and the Bicycle have HeartGold's own themes there, on CONTINUE too", () => {
     const { game, played, enter, reload } = player(johtoGame(1));
     const door = game.registries.zones.get('hgss:MAP_ROUTE_30' as Id)!.events.warps[0]!;
