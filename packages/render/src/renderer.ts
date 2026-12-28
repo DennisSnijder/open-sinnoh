@@ -820,7 +820,11 @@ class Field implements FieldRenderer {
       this.camera.updateMatrixWorld();
       const depth = -aim.clone().applyMatrix4(this.camera.matrixWorldInverse).z;
       const ds = fogCamera ?? rec;
-      this.composite.linearFog({ near: this.camera.near, far: this.camera.far, dsNear: ds.near, dsFar: ds.far, shift: ds.distance + (view.cameraDistance ?? 0) - depth, flat: !!photo && !(this.camera instanceof THREE.PerspectiveCamera), bareRear: !fogCamera && (!underSky(place) || this.weather.under()), ...(!fogCamera && this.weather.under() ? { reach: topDepth(rec.distance + (view.cameraDistance ?? 0), rec.angle[0], rec.fovY) } : {}) });
+      // A weather's layer behind the land: its fog is the DS's picture's, and no more of it past that.
+      const past = fogCamera || !this.weather.under() ? {}
+        : photo || this.enhancedCamera ? { reach: topDepth(rec.distance + (view.cameraDistance ?? 0), rec.angle[0], rec.fovY) }
+        : { above: { tall: this.viewHeight / 192 / this.camera.zoom, half: Math.tan((rec.fovY / 2) * DEG), down: Math.tan(-rec.angle[0] * DEG) } };
+      this.composite.linearFog({ near: this.camera.near, far: this.camera.far, dsNear: ds.near, dsFar: ds.far, shift: ds.distance + (view.cameraDistance ?? 0) - depth, flat: !!photo && !(this.camera instanceof THREE.PerspectiveCamera), bareRear: !fogCamera && (!underSky(place) || this.weather.under()), ...past });
     }
 
     // The 3D field into colour + polygon ID/fog flag + depth, then edge marking and fog to the screen,

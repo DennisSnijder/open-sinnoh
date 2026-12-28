@@ -885,8 +885,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   would give up the look ahead that camera is for. The white haze that some weathers lay behind the land (Route 206, Iron
   Island) gives way to it too, being white at night as well, and the DS never shows it as a sky. A fog stays.
 - **Fog the DS never draws is not drawn in a taller picture either.** Those maps' white fog starts just past the top of the
-  DS's own picture, so a phone held upright and the angled camera were white at the top. Land past that depth takes the fog
-  of the DS's top row (`LinearFog.reach`), whichever camera draws it.
+  DS's own picture, so a phone held upright and the angled camera were white at the top. Above the DS's top row its camera now
+  gives land the fog that land as high has in that row (`LinearFog.above`), so the haze the DS does draw, over the sea under
+  the League's or Iron Island's cliffs, stays as it is. The angled camera's fog ends at that row's depth (`reach`).
 - **The angled camera has one angle for each place** (`camera-rise.ts`): the more of a map's ground trees, roofs and cliffs
   hide at the low angle and not at the DS's, the nearer the DS's it stands, up to three quarters of the way. It follows
   from the built chunks' own heights, worked out once a chunk, over the map's chunks around the player (all of a town's),

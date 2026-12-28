@@ -61,12 +61,24 @@ export interface LinearFog {
   /** Where there is no land takes no fog, as the DS's rear plane does not: a room's dark stays dark. */
   bareRear?: boolean;
   /**
-   * The view depth at the top of the DS's own picture: ground past it takes no more fog than this. For a weather whose clear
-   * rear plane shows a layer (Route 206's haze): the DS never draws its white fog, and a taller or an angled picture was
-   * white at the top, at night too.
+   * For a weather whose clear rear plane shows a layer (Route 206's haze), whose white fog starts about where the DS's
+   * picture ends: a taller or an angled picture was white at the top, at night too. The angled camera's ground takes no more
+   * fog than at this view depth, the one at the top of the DS's own picture.
    */
   reach?: number;
+  /** The same for a taller picture of the DS's own camera: past the DS's top row, land takes the fog that land as high has in that row. */
+  above?: Rows;
 }
+
+/** A taller picture of the DS's camera: how many times as tall, and the tangents of half the DS's FOV and of how far it looks down. */
+export interface Rows {
+  tall: number;
+  half: number;
+  down: number;
+}
+
+/** How much farther land at `row` (-1 the picture's bottom, 1 its top) is than land as high in the DS's top row, inverted; 1 inside the DS's picture. */
+const rowScale = ({ tall, half, down }: Rows, row: number): number => (down - Math.max(row * tall, 1) * half) / (down - half);
 
 /** The view depth of the ground at the top of the picture of a camera that looks down by `pitch`, infinite over the horizon. */
 export function topDepth(distance: number, pitch: number, fovY: number): number {
@@ -76,9 +88,9 @@ export function topDepth(distance: number, pitch: number, fovY: number): number 
 }
 
 /** The DS window depth (0..1) linear fog gives a drawn window depth (the shader's formula; exported for tests). */
-export function linearFogDepth(depth: number, l: LinearFog): number {
+export function linearFogDepth(depth: number, l: LinearFog, row = 0): number {
   if (l.flat) return Math.min(1, Math.max(0, (l.near + depth * (l.far - l.near) + l.shift - l.dsNear) / (l.dsFar - l.dsNear)));
-  const z = Math.min((l.near * l.far) / (l.far - depth * (l.far - l.near)) + l.shift, l.reach ?? Infinity);
+  const z = Math.min(((l.near * l.far) / (l.far - depth * (l.far - l.near)) + l.shift) * (l.above ? rowScale(l.above, row) : 1), l.reach ?? Infinity);
   return Math.min(1, Math.max(0, (l.dsFar * (z - l.dsNear)) / (z * (l.dsFar - l.dsNear))));
 }
 
@@ -243,6 +255,7 @@ uniform bool uFogRear;
 uniform vec4 uFogPlanes;
 uniform float uFogShift;
 uniform float uFogReach;
+uniform vec3 uFogAbove;
 uniform float uWobble;
 
 // A pixel's colour, and how much of it is there where the rear plane is clear: a translucent polygon alone over it is its
@@ -258,7 +271,9 @@ int fieldId(vec4 field) { return int(field.r * 63.0 + 0.5); }
 // LinearFog: x, y the drawing camera's near and far, z, w the DS camera's.
 float linearFogDepth(float depth) {
   if (uFogFlat) return clamp((uFogPlanes.x + depth * (uFogPlanes.y - uFogPlanes.x) + uFogShift - uFogPlanes.z) / (uFogPlanes.w - uFogPlanes.z), 0.0, 1.0);
-  float z = min(uFogPlanes.x * uFogPlanes.y / (uFogPlanes.y - depth * (uFogPlanes.y - uFogPlanes.x)) + uFogShift, uFogReach);
+  float z = uFogPlanes.x * uFogPlanes.y / (uFogPlanes.y - depth * (uFogPlanes.y - uFogPlanes.x)) + uFogShift;
+  if (uFogAbove.x > 1.0) z *= max(uFogAbove.z - max((vUv.y * 2.0 - 1.0) * uFogAbove.x, 1.0) * uFogAbove.y, 0.01) / (uFogAbove.z - uFogAbove.y);
+  z = min(z, uFogReach);
   return clamp(uFogPlanes.w * (z - uFogPlanes.z) / (z * (uFogPlanes.w - uFogPlanes.z)), 0.0, 1.0);
 }
 
@@ -360,6 +375,7 @@ export class Composite {
         uFogPlanes: { value: new THREE.Vector4(1, 2, 1, 2) },
         uFogShift: { value: 0 },
         uFogReach: { value: 1e9 },
+        uFogAbove: { value: new THREE.Vector3() },
         uWobble: { value: 0 },
       },
     });
@@ -411,6 +427,7 @@ export class Composite {
     u.uFogFlat!.value = !!l.flat;
     u.uFogRear!.value = !l.bareRear;
     u.uFogReach!.value = Math.min(1e9, l.reach ?? 1e9);
+    (u.uFogAbove!.value as THREE.Vector3).set(l.above?.tall ?? 0, l.above?.half ?? 0, l.above?.down ?? 0);
   }
 
   /**

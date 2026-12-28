@@ -125,7 +125,7 @@ test("no white over the land at night where the weather's haze lies behind it", 
   test.setTimeout(120_000);
   const size = page.viewportSize()!;
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const [zone, x, z] of [['ROUTE_206', 307, 577], ['IRON_ISLAND', 117, 490]] as const) {
+  for (const [zone, x, z] of [['ROUTE_206', 307, 577], ['IRON_ISLAND', 102, 488]] as const) {
     await arrive(zone, x, z, 'up', '21:30');
     for (const angled of [false, true]) {
       if (angled) await look('follow', true);

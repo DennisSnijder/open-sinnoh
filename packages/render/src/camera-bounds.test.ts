@@ -69,15 +69,27 @@ describe('Zone.fogCamera', () => {
   /** The window depth (0..1) of a view distance under a camera's planes. */
   const window = (z: number, near: number, far: number) => (far * (z - near)) / (z * (far - near));
 
-  it("a fog that starts past the top of the DS's picture stays out of a taller one", () => {
+  it("a fog that starts past the top of the DS's picture stays out of a taller one, and low land keeps the DS's", () => {
     // CLEAR_8's numbers.
     const haze = { ...fog, slope: 5, offset: 31247 };
-    const [distance, near, far] = [666.92, 150, 900];
-    const at = (z: number, reach?: number) => fogDensity(Math.round(linearFogDepth(window(z, near, 2000), { near, far: 2000, dsNear: near, dsFar: far, shift: 0, ...(reach ? { reach } : {}) }) * 32767), haze);
-    const top = topDepth(distance, -59.05, 16.18);
-    expect(at(top)).toBe(0);
-    expect(at(topDepth(distance, -59.05, 30))).toBeGreaterThan(40);
-    expect(at(topDepth(distance, -59.05, 30), top)).toBe(0);
+    const [distance, near, far, down, half] = [666.92, 150, 900, 59.05, 8.09].map((v, i) => (i < 3 ? v : Math.tan((v * Math.PI) / 180))) as [number, number, number, number, number];
+    const above = { tall: 2, half, down };
+    /** The fog on land `low` world units under the player's in a row of the picture; -1 to 1. */
+    const at = (row: number, low: number, more = {}) => {
+      const eye = (distance * down) / Math.hypot(1, down);
+      const z = ((eye + low) * Math.hypot(1, down)) / (down - row * above.tall * half);
+      return fogDensity(Math.round(linearFogDepth(window(z, near, 4000), { near, far: 4000, dsNear: near, dsFar: far, shift: 0, ...more }, row) * 32767), haze);
+    };
+    expect(at(0.5, 0)).toBe(0);
+    expect(at(1, 0)).toBeGreaterThan(40);
+    for (const row of [0.6, 0.8, 1]) {
+      expect(at(row, 0, { above })).toBe(0);
+      expect(at(row, 0, { reach: topDepth(distance, -59.05, 16.18) })).toBe(0);
+    }
+    // The sea under the League's cliffs: hazed in the DS's own rows, and no more above them.
+    expect(at(0.4, 100, { above })).toBeCloseTo(at(0.4, 100), 6);
+    expect(at(0.5, 100)).toBeGreaterThan(20);
+    for (const row of [0.6, 1]) expect(at(row, 100, { above })).toBeCloseTo(at(0.5, 100), 0);
   });
 
   it("measured against the default camera, the zoomed-in camera's field has the default camera's fog at the same distance from the player", () => {
