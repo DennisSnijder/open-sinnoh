@@ -24,6 +24,7 @@ import {
   styleMark,
 } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
+import { FIELD_USE } from '@opensinnoh/services';
 import { createApp } from '../../../tests/fixtures/settled.ts';
 
 const root = join(import.meta.dirname, '../../../packs/fixture');
@@ -563,6 +564,23 @@ describe('bag pockets', () => {
   });
 });
 
+describe("the soil's bag (bag-pick)", () => {
+  it('takes only mulch of the items: anything else is refused and the bag stays; any berry goes', () => {
+    const s = fresh();
+    const [oil, repel] = [id('ITEM_LAMP_OIL'), id('ITEM_REPEL')];
+    const reg = { ...registries, items: new Map([...registries.items, [oil, { ...registries.items.get(oil)!, fieldUse: FIELD_USE.mulch }]]) };
+    s.bag.items = [{ item: repel, count: 1 }, { item: oil, count: 1 }];
+    const app = open(s, { app: 'bag-pick', pocket: 'items' }, {}, reg);
+    expect(press(app, 'a')).toBeNull();
+    expect(bag(app)).toMatchObject({ app: 'bag', cursor: 0, message: { text: expect.stringContaining(s.names.player) as string } });
+    dismiss(app);
+    expect(bag(app).message).toBeNull();
+    expect(tap(app, 'row:1')).toEqual({ app: 'bag-pick', item: oil });
+    s.bag.berries = [{ item: id('ITEM_TONIC'), count: 1 }];
+    expect(tap(open(s, { app: 'bag-pick', pocket: 'berries' }), 'row:0')).toEqual({ app: 'bag-pick', item: id('ITEM_TONIC') });
+  });
+});
+
 describe('the item wheel (OpenSinnoh option itemWheel)', () => {
   it('REGISTER adds to the wheel (the oldest leaves a full one) and Y keeps the newest; DESELECT takes one off', () => {
     const s = fresh();
@@ -707,6 +725,30 @@ describe('PC boxes (storage)', () => {
     expect(s.party.map((m) => m.species)).toEqual([id('SPECIES_MOSSLET'), id('SPECIES_DRIPLING')]);
     // Pokemon_FromBoxPokemon: out of a box a Pokémon is well again.
     expect(s.party[1]).toMatchObject({ hp: s.party[1]!.stats.hp, status: 'none' });
+  });
+
+  it('shows a boxed Pokémon as it comes out, well and with the stats of its EVs, and leaves it as it is', () => {
+    const s = fresh();
+    s.party[1]!.status = 'poison';
+    const mon = setupPokemon(s, registries, 0, id('SPECIES_MOSSLET'), 50);
+    Object.assign(mon, { hp: 1, status: 'poison' });
+    mon.evs.attack = 252;
+    s.boxes[0]!.slots[0] = mon;
+    const as = structuredClone(mon);
+    const app = open(s, { app: 'storage', mode: 'move' });
+    tap(app, 'slot:0');
+    const attack = view(app).preview!.sheet!.stats[0]!.value;
+    expect(Number(attack)).toBeGreaterThan(mon.stats.attack);
+    tap(app, 'menu:1'); // DETAILS
+    const { mon: shown, skills } = app.view() as SummaryView;
+    expect(shown.status).toBe('none');
+    expect([skills.hpNow, skills.stats[0]!.value]).toEqual([mon.stats.hp, attack]);
+    expect(s.boxes[0]!.slots[0]).toEqual(as);
+    // One of the party's keeps its own.
+    press(app, 'b');
+    tap(app, 'party:1');
+    tap(app, 'menu:1');
+    expect((app.view() as SummaryView).mon.status).toBe('poison');
   });
 
   it('gives an item from the Bag and takes one off: ITEM in the move menu, A on a bare Pokémon with the items', () => {

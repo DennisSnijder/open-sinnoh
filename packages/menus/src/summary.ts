@@ -10,7 +10,7 @@
  */
 import { CONDITIONS, eggWatchMessage, isShiny, MAX_CONDITION, MAX_LEVEL, monGender, natureIndex, type Button, type Id, type Pokemon, type StatName } from '@opensinnoh/core';
 import { dexOf, isHmMove, newGameRecord, type Poffin, type SummaryPageId, type SummaryView } from '@opensinnoh/contracts';
-import { feedPoffin, flavorPreference, wontEat } from '@opensinnoh/services';
+import { feedPoffin, flavorPreference, takenOut, wontEat } from '@opensinnoh/services';
 import { INSTANT, menuDialog, menuSe, type MenuContext } from './context.ts';
 import { FrontAnim } from './front-anim.ts';
 import { monSheet, moveRow, SKILL_STATS } from './mon-sheet.ts';
@@ -78,7 +78,8 @@ const summaryMessage = (n: number) => `pl_msg_00000455_${String(n).padStart(5, '
  */
 export const SUMMARY_MESSAGES = [...Array.from({ length: 27 }, (_, i) => 24 + i), 52, 53, ...Array.from({ length: 38 }, (_, i) => 65 + i), 105, 106, 107, 108].map(summaryMessage);
 
-export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slot: number; mode: SummaryMode }): Screen {
+/** `boxed`: they are in a PC box (decomp SUMMARY_DATA_BOX_MON). */
+export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slot: number; mode: SummaryMode; boxed?: boolean }): Screen {
   const t = ctx.text;
   const dex = dexOf(ctx.registries);
   const dialog = menuDialog(ctx, INSTANT);
@@ -367,7 +368,7 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
       return;
     },
     view(): SummaryView {
-      const m = mon();
+      const m = o.boxed ? takenOut(ctx.registries, mon()) : mon();
       const entrance = anim?.view;
       const sp = ctx.registries.species.get(m.species)!;
       const data = dex.form(m.species, m.form);

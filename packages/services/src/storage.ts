@@ -22,6 +22,9 @@ function outOfBox(registries: Registries, mon: Pokemon): Pokemon {
   return mon;
 }
 
+/** A boxed Pokémon as the PC's screens show it: what it would be on being taken out. The one in the box stays as it is. */
+export const takenOut = (registries: Registries, mon: Pokemon): Pokemon => outOfBox(registries, { ...mon, stats: { ...mon.stats } });
+
 export type MonPlace = { area: 'box'; box: number; slot: number } | { area: 'party'; slot: number };
 
 /** Decomp PCBoxes name length (the naming screen's box limit). */
