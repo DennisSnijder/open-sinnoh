@@ -60,13 +60,14 @@ export interface LinearFog {
   /** Where there is no land takes no fog, as the DS's rear plane does not: a room's dark stays dark. */
   bareRear?: boolean;
   /**
-   * The DS camera's view depth at its picture's top: ground past it takes no more fog than this. For a weather whose clear
-   * rear plane shows a layer (Route 206's haze), white fog the DS never draws filled the angled picture's far corners.
+   * The view depth at the top of the DS's own picture: ground past it takes no more fog than this. For a weather whose clear
+   * rear plane shows a layer (Route 206's haze): the DS never draws its white fog, and a taller or an angled picture was
+   * white at the top, at night too.
    */
   reach?: number;
 }
 
-/** The view depth of the ground at a DS camera's picture's top (`fovY` as drawn), infinite over the horizon. */
+/** The view depth of the ground at the top of the picture of a camera that looks down by `pitch`, infinite over the horizon. */
 export function topDepth(distance: number, pitch: number, fovY: number): number {
   const p = (Math.abs(pitch) * Math.PI) / 180;
   const half = (fovY / 2) * (Math.PI / 180);

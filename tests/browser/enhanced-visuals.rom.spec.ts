@@ -120,6 +120,24 @@ test('the angled camera keeps the fog on a fogged route', async () => {
   expect(errors).toEqual([]);
 });
 
+/** A clear night's haze (CLEAR_8) is behind the DS's picture and past its top: a taller or an angled one drew its white. */
+test("no white over the land at night where the weather's haze lies behind it", async () => {
+  test.setTimeout(120_000);
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const [zone, x, z] of [['ROUTE_206', 307, 577], ['IRON_ISLAND', 117, 490]] as const) {
+    await arrive(zone, x, z, 'up', '21:30');
+    for (const angled of [false, true]) {
+      if (angled) await look('follow', true);
+      const top = await band(0, 0.08);
+      await page.screenshot({ path: `${SHOTS}/${project}-${zone.toLowerCase().replace('_', '-')}-night-${angled ? 'angled' : 'ds'}.png` });
+      expect.soft(Math.min(...top), `${zone}, ${angled ? 'angled' : 'DS'} camera: ${top.map(Math.round).join()}`).toBeLessThan(110);
+    }
+  }
+  await page.setViewportSize(size);
+  expect(errors).toEqual([]);
+});
+
 test('lamps and lit windows glow at night in SUBTLE and CINEMATIC', async () => {
   test.setTimeout(120_000);
   for (const [zone, x, z, facing] of [

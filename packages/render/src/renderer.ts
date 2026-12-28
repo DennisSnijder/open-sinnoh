@@ -792,19 +792,21 @@ class Field implements FieldRenderer {
     this.stats.weather = this.weather.stats();
     this.stats.camera = { id: rec.id, distance: rec.distance, pitch: rec.angle[0], fovY: rec.fovY, zoom: this.camera.zoom };
     const fog = view.features?.fog ?? this.weather.fog();
+    const backdrop = this.weather.under() && !(this.enhancedCamera && underSky(place));
     if (dw) this.composite.configure(DISTORTION_FOG, false, { edges: this.debug.edges, ids: this.debug.polygonIds }, true);
-    // A weather BG behind the field (CLEAR_8, CLEAR_13) shows through its clear rear plane.
-    else this.composite.configure(fog && enhanced ? enhanced.woodsFog(fog, place, view.clock.seconds) : fog, zone.mapType !== 'outdoors' && zone.mapType !== 'town', { edges: this.debug.edges, ids: this.debug.polygonIds }, this.weather.under());
+    // A weather BG behind the field (CLEAR_8, CLEAR_13) shows through its clear rear plane. Past the land under the sky the
+    // angled camera sees the hour's sky instead: that haze is white, at night too, and never in the DS's picture.
+    else this.composite.configure(fog && enhanced ? enhanced.woodsFog(fog, place, view.clock.seconds) : fog, zone.mapType !== 'outdoors' && zone.mapType !== 'town', { edges: this.debug.edges, ids: this.debug.polygonIds }, backdrop);
     // The sprites alone (a test's picture) stand on black.
     this.composite.rear(enhanced && this.enhancedCamera && !this.debug.spritesOnly ? enhanced.sky(view.clock.seconds, this.weather.overGround().rain) : [0, 0, 0]);
     // The angled camera's fog reads linear view depth; at the target it is the DS camera's (composite.ts LinearFog). A
     // zone's fog camera (Zone.fogCamera): the fog is that camera's at the same distance from the target, whatever draws.
     const fogCamera = zone.fogCamera && !dw ? need(this.reg.cameras, zone.fogCamera, 'camera') : null;
-    if (fogCamera || photo || farther) {
+    if (fogCamera || photo || farther || this.enhancedCamera) {
       this.camera.updateMatrixWorld();
       const depth = -aim.clone().applyMatrix4(this.camera.matrixWorldInverse).z;
       const ds = fogCamera ?? rec;
-      this.composite.linearFog({ near: this.camera.near, far: this.camera.far, dsNear: ds.near, dsFar: ds.far, shift: ds.distance + (view.cameraDistance ?? 0) - depth, flat: !!photo && !(this.camera instanceof THREE.PerspectiveCamera), bareRear: !fogCamera && !underSky(place), ...(!fogCamera && (photo || this.enhancedCamera) && this.weather.under() ? { reach: topDepth(rec.distance + (view.cameraDistance ?? 0), rec.angle[0], this.dsFov) } : {}) });
+      this.composite.linearFog({ near: this.camera.near, far: this.camera.far, dsNear: ds.near, dsFar: ds.far, shift: ds.distance + (view.cameraDistance ?? 0) - depth, flat: !!photo && !(this.camera instanceof THREE.PerspectiveCamera), bareRear: !fogCamera && (!underSky(place) || this.weather.under()), ...(!fogCamera && this.weather.under() ? { reach: topDepth(rec.distance + (view.cameraDistance ?? 0), rec.angle[0], rec.fovY) } : {}) });
     }
 
     // The 3D field into colour + polygon ID/fog flag + depth, then edge marking and fog to the screen,
@@ -827,7 +829,7 @@ class Field implements FieldRenderer {
     else this.renderer.setRenderTarget(null);
     this.renderer.clear();
     if (dw) this.dwSky!.draw(this.renderer, dw.sky, this.viewHeight * this.aspect, this.viewHeight);
-    else if (this.weather.under()) this.weather.drawUnder(this.renderer);
+    else if (backdrop) this.weather.drawUnder(this.renderer);
     this.composite.wobble((view.wobble ?? 0) / (192 * this.aspect));
     this.composite.draw(this.renderer);
     if (view.storyScene?.kind === 'spear-field') {

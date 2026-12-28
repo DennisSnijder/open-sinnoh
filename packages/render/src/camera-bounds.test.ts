@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { keepInBounds, shiftInto } from './camera-bounds.ts';
-import { fogDensity, linearFogDepth } from './composite.ts';
+import { fogDensity, linearFogDepth, topDepth } from './composite.ts';
 
 describe('Zone.cameraBounds', () => {
   it('a span moves inside the bounds by the least, or onto their middle when it is wider', () => {
@@ -68,6 +68,17 @@ describe('Zone.fogCamera', () => {
   const fog = { slope: 6, offset: 30037, color: [1, 1, 1] as [number, number, number], alpha: 31, densities: Array.from({ length: 32 }, (_, i) => i * 4) };
   /** The window depth (0..1) of a view distance under a camera's planes. */
   const window = (z: number, near: number, far: number) => (far * (z - near)) / (z * (far - near));
+
+  it("a fog that starts past the top of the DS's picture stays out of a taller one", () => {
+    // CLEAR_8's numbers.
+    const haze = { ...fog, slope: 5, offset: 31247 };
+    const [distance, near, far] = [666.92, 150, 900];
+    const at = (z: number, reach?: number) => fogDensity(Math.round(linearFogDepth(window(z, near, 2000), { near, far: 2000, dsNear: near, dsFar: far, shift: 0, ...(reach ? { reach } : {}) }) * 32767), haze);
+    const top = topDepth(distance, -59.05, 16.18);
+    expect(at(top)).toBe(0);
+    expect(at(topDepth(distance, -59.05, 30))).toBeGreaterThan(40);
+    expect(at(topDepth(distance, -59.05, 30), top)).toBe(0);
+  });
 
   it("measured against the default camera, the zoomed-in camera's field has the default camera's fog at the same distance from the player", () => {
     const zoomed = { distance: 515.46, near: 150, far: 900 };

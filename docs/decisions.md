@@ -882,7 +882,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   walks away from the camera there walks out of sight. The far plane goes out with it: from a height the DS's cut the low land off just past its own picture
   (Valor Lakefront's woods, Route 216), and the fog still reads the DS's depth.
 - **Over the map's far edge the angled camera sees a plain sky** of the hour, the colour water shows; holding the view there
-  would give up the look ahead that camera is for. Where the weather has a fog or a layer of its own, that stays.
+  would give up the look ahead that camera is for. The white haze that some weathers lay behind the land (Route 206, Iron
+  Island) gives way to it too, being white at night as well, and the DS never shows it as a sky. A fog stays.
+- **Fog the DS never draws is not drawn in a taller picture either.** Those maps' white fog starts just past the top of the
+  DS's own picture, so a phone held upright and the angled camera were white at the top. Land past that depth takes the fog
+  of the DS's top row (`LinearFog.reach`), whichever camera draws it.
 - **The angled camera has one angle for each place** (`camera-rise.ts`): the more of a map's ground trees, roofs and cliffs
   hide at the low angle and not at the DS's, the nearer the DS's it stands, up to three quarters of the way. It follows
   from the built chunks' own heights, worked out once a chunk, over the map's chunks around the player (all of a town's),
