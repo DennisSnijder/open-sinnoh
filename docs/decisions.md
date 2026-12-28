@@ -821,6 +821,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   worked out at about half a DS pixel and put on at full size from the texel of the same surface (nearest in depth), so
   no light smears over a sprite's edge. Light multiplies the DS's own colour, moves in steps of a whole map texel, and
   ends in a soft shoulder under the text boxes' white.
+- **A wall is shaded only by what touches it** (`scene-light.ts` `occlusion`). The contact shade goes by depth from the camera, and
+  furniture a few units before a wall lies as deep as the wall higher up: it left blocky stains there. So on a wall each
+  shaded pair looks for where the nearer side's edge crosses the wall, and does not count if there is a gap. Floors keep the
+  shade of all that stands on them. Thin relief on a wall (a sign, a door frame) counts as a gap, so its faint rim is gone.
 - **Lamps light by a map from above** (`lamp-light.ts`): every lamp and window is walked once against the heights of the
   built chunks, so walls stop it; the map is drawn again only when the chunks or the place change. A frame pays one
   look-up, however many lamps there are. What counts as lit glass, and its colours, is one table (`PANE`,

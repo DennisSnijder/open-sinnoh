@@ -162,17 +162,45 @@ float torch(vec3 p, vec3 n, bool card) {
 }
 #endif
 
-/** Contact shade by unsharp-masking the depth (Luft et al. 2006): pairs of opposite places cancel on a flat slope. */
-float occlusion(ivec2 pixel, float z) {
+/** The contact shade's places around a pixel, one of each pair. */
+const vec2 PLACES[PAIRS] = SPIRAL;
+/**
+ * Contact shade by unsharp-masking the depth (Luft et al. 2006): pairs of opposite places cancel on a flat slope. On a wall
+ * only what touches it shades it: furniture that stands free of it lies as deep as the wall higher up, and left stains there.
+ * \`slope\` is the wall's own depth by the pixel.
+ */
+float occlusion(ivec2 pixel, float z, vec2 slope, bool wall) {
   float r = clamp(12.0 * uProjScale / (uPersp ? z : 1.0), 2.0, 48.0);
   ivec2 last = textureSize(tDepth, 0) - 1;
   float occ = 0.0;
   for (int i = 0; i < PAIRS; i++) {
-    float a = float(i) * 2.39996;
-    ivec2 o = ivec2(round(vec2(cos(a), sin(a)) * r * sqrt((float(i) + 0.5) / float(PAIRS))));
-    float za = linearDepth(texelFetch(tDepth, clamp(pixel + o, ivec2(0), last), 0).r);
-    float zb = linearDepth(texelFetch(tDepth, clamp(pixel - o, ivec2(0), last), 0).r);
-    occ += clamp((z - 0.5 * (za + zb)) / 6.0, 0.0, 1.0) * (1.0 - smoothstep(6.0, 16.0, abs(z - min(za, zb))));
+    vec2 o = round(PLACES[i] * r);
+    float za = linearDepth(texelFetch(tDepth, clamp(pixel + ivec2(o), ivec2(0), last), 0).r);
+    float zb = linearDepth(texelFetch(tDepth, clamp(pixel - ivec2(o), ivec2(0), last), 0).r);
+    float hit = clamp((z - 0.5 * (za + zb)) / 6.0, 0.0, 1.0) * (1.0 - smoothstep(6.0, 16.0, abs(z - min(za, zb))));
+    if (wall && hit > 0.02) {
+      // How far off the wall the nearer side is, followed back to where its edge crosses the way there: about 0 if it touches.
+      float gap = z + dot(slope, o) - za;
+      float other = z - dot(slope, o) - zb;
+      if (other > gap) {
+        o = -o;
+        gap = other;
+      }
+      float on = 0.0;
+      float over = 1.0;
+      for (int k = 0; k < 5; k++) {
+        float m = 0.5 * (on + over);
+        vec2 at = round(o * m);
+        float off = z + dot(slope, at) - linearDepth(texelFetch(tDepth, clamp(pixel + ivec2(at), ivec2(0), last), 0).r);
+        if (off < 0.5) on = m;
+        else {
+          over = m;
+          gap = off;
+        }
+      }
+      hit *= 1.0 - smoothstep(1.75, 3.5, gap);
+    }
+    occ += hit;
   }
   return occ / float(PAIRS);
 }
@@ -243,12 +271,14 @@ void main() {
   vec3 mx = p - worldAt(centre - vec2(1.0, 0.0), texelFetch(tDepth, max(pixel - ivec2(1, 0), ivec2(0)), 0).r);
   vec3 py = worldAt(centre + vec2(0.0, 1.0), texelFetch(tDepth, min(pixel + ivec2(0, 1), last), 0).r) - p;
   vec3 my = p - worldAt(centre - vec2(0.0, 1.0), texelFetch(tDepth, max(pixel - ivec2(0, 1), ivec2(0)), 0).r);
-  vec3 n = normalize(cross(dot(px, px) < dot(mx, mx) ? px : mx, dot(py, py) < dot(my, my) ? py : my));
+  vec3 dx = dot(px, px) < dot(mx, mx) ? px : mx;
+  vec3 dy = dot(py, py) < dot(my, my) ? py : my;
+  vec3 n = normalize(cross(dx, dy));
   vec2 art = floor(p.xz + 0.01) + 0.5;
 
   vec3 light = vec3(1.0);
   float air = 0.0;
-  if (uAO > 0.0) light *= 1.0 - uAO * occlusion(pixel, linearDepth(d));
+  if (uAO > 0.0) light *= 1.0 - uAO * occlusion(pixel, linearDepth(d), vec2(dot(dx, uForward), dot(dy, uForward)), abs(n.y) < 0.3);
 
   if (uClouds > 0.0) {
     // Small enough that sun and shade are in view at once; the sun between them makes up for the shade.
@@ -330,6 +360,10 @@ void main() {
   }
 #endif
 }`;
+
+/** `PLACES` for GLSL. Worked out per pixel it cost a quarter of the pass. */
+const spiral = (pairs: number): string =>
+  `vec2[](${Array.from({ length: pairs }, (_, i) => [Math.cos, Math.sin].map((f) => (f(i * 2.39996) * Math.sqrt((i + 0.5) / pairs)).toFixed(5)).join(', ')).map((at) => `vec2(${at})`).join(', ')})`;
 
 /** The turn of the glints' sheets, column by column. */
 const GLINT_TURN = [GLINT_SHEET.turn[0], -GLINT_SHEET.turn[1], GLINT_SHEET.turn[1], GLINT_SHEET.turn[0]].map((v) => v.toFixed(3)).join(', ');
@@ -622,7 +656,8 @@ export class SceneLightPass extends Pass {
   configure(options: { mirror: boolean; low: boolean; caves: boolean }): void {
     if (this.target && options.mirror === this.options.mirror && options.low === this.options.low && options.caves === this.options.caves) return;
     this.options = options;
-    const defines = { PAIRS: options.low ? 4 : 8, SHAFT: options.low ? 6 : 12, ...(options.mirror ? { MIRROR: '' } : {}), ...(options.caves ? { CAVE: '', ...HORIZON[options.low ? 'low' : 'full'] } : {}) };
+    const pairs = options.low ? 4 : 8;
+    const defines = { PAIRS: pairs, SPIRAL: spiral(pairs), SHAFT: options.low ? 6 : 12, ...(options.mirror ? { MIRROR: '' } : {}), ...(options.caves ? { CAVE: '', ...HORIZON[options.low ? 'low' : 'full'] } : {}) };
     for (const m of [this.lightMaterial, this.applyMaterial, this.horizonMaterial]) {
       m.defines = { ...defines };
       m.needsUpdate = true;
