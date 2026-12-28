@@ -33,7 +33,9 @@
 .mm-plate { display: grid; gap: 8px; width: min(100%, 440px); box-sizing: border-box; padding: 4px 8px 8px; align-content: start; }
 /* At a desk and on a tablet the stage's rows: the picture, its plate, the room under it. */
 .mm:is([data-layout='desk'], [data-layout='tall']) .mm-stage > :is(.mm-pic, .mm-dexopen) { grid-area: 1 / 1; align-self: end; }
+/* A name stands whole: one too wide for its plate goes on over a second line. */
 .mm-name { flex-wrap: wrap; }
+.mm .mm-name .lab { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 .mm-plate.is-covered { visibility: hidden; }
 .mm .mm-name .lab { font-size: 32px; line-height: 32px; }
 .mm-prompt { display: grid; grid-template-rows: auto minmax(0, 1fr); }
@@ -161,8 +163,7 @@
 .is-moving { outline: 2px dashed var(--os-accent); outline-offset: -4px; }
 .mm-bagrow { grid-template-columns: 24px 32px minmax(0, 1fr) auto auto; min-height: 44px; padding-block: 2px; }
 /* An item's name stands whole: where a phone's row is too narrow for a machine's, on two lines of the same row. */
-.mm-bag :is(.mm-bagrow, .mm-name) .lab { white-space: normal; overflow-wrap: anywhere; }
-.mm-bag .mm-bagrow .lab { line-height: 20px; }
+.mm-bag .mm-bagrow .lab { white-space: normal; overflow-wrap: anywhere; line-height: 20px; }
 /* Where a moved item would go: a line before the row, or after the last; the moved row alone looks chosen. */
 .mm .mm-bagrow:is(.mm-drop, .mm-drop-end).is-cursor:not(.is-selected) { background: none; }
 .mm .mm-bagrow:is(.mm-drop, .mm-drop-end):not(.is-selected) > .cur { visibility: hidden; }
@@ -377,11 +378,16 @@ span.mm-sectname { cursor: default; }
 /* The ROM's icons (32 × 32, their Pokémon about half of it) at a whole scale that fills most of the cell. */
 .mm .mm-cell .mon-icon-box { --i: calc(32px * var(--cell-k, 2)); width: var(--i); height: var(--i); margin: -32px; pointer-events: none; }
 .mm .mm-cell .mon-icon-sprite { width: var(--i); height: var(--i); background-size: 100% 200%; }
-/* Between touch controls each fact is two lines, and the marks have a line of their own. */
+/* Between touch controls each fact is two lines, and the species and the marks have a line of their own. */
 @container os-screen (max-width: 640px) {
   .mm-pc[data-layout='side'] .mm-info .mm-kv, .mm-sum[data-layout='side'] .mm-plate .mm-kv { display: block; }
-  .mm.mm-pc[data-layout='side']:not(.mm-sum) .mm-stage > .mm-plate > .mm-marks { grid-column: 1 / -1; }
-  .mm.mm-pc[data-layout='side']:not(.mm-sum) .mm-stage > .mm-pic { grid-row: 2 / 4; }
+  .mm.mm-pc[data-layout='side']:not(.mm-sum) .mm-stage > .mm-plate > :is(.mm-species, .mm-marks) { grid-column: 1 / -1; }
+  .mm.mm-pc[data-layout='side']:not(.mm-sum) .mm-stage > .mm-pic { grid-row: auto; }
+  .mm.mm-pc[data-layout='side']:not(.mm-sum) .mm-stage:has(> .mm-plate > .mm-species) > .mm-pic { grid-row: 3; }
+  .mm-pc[data-layout='side'] .mm-markrow { grid-template-columns: 16px auto minmax(0, 1fr) auto; padding-inline: 0 4px; }
+  /* The preview keeps its height and scrolls; the message has a line of its own over the button. */
+  .mm-pc[data-layout='side'] > .mm-right:not(:has(.mm-prompt)) { grid-auto-rows: max-content; }
+  .mm-pc[data-layout='side'] > .mm-main > .os-foot > .mm-prompt-line { flex-basis: 100%; }
 }
 /* A phone's preview prints the game's words from two banks (NATURE, Item): in one case. */
 .mm-pc:is([data-layout='side'], [data-layout='phone']) .mm-kv dt { text-transform: uppercase; }
@@ -389,14 +395,13 @@ span.mm-sectname { cursor: default; }
 .mm .mm-cell.selecting:not(.is-cursor) { background: var(--os-sel); }
 /* The box list, in the box's place: six across, each a finger's size. */
 .mm-boxlist { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; width: 100%; }
-.mm-boxpick { display: grid; justify-items: center; align-content: center; gap: 4px; min-width: 0; min-height: 96px; padding: 8px 2px; border: 0; background: var(--os-face-alt); color: var(--os-ink); font: 500 16px/20px var(--os-font-px); cursor: pointer; }
+.mm-boxpick { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; gap: 4px; min-width: 0; min-height: 96px; padding: 8px 0; border: 0; background: var(--os-face-alt); color: var(--os-ink); font: 500 16px/20px var(--os-font-px); cursor: pointer; }
 .mm .mm-boxpick.is-cursor { background: var(--os-sel); box-shadow: inset 0 0 0 2px var(--os-sel-line); }
-.mm-boxpick .lab { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A narrow cell breaks the name at its number. */
+.mm-boxpick .lab { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; }
 .mm-boxpick .os-num { color: var(--os-muted); }
 .mm-boxthumb canvas { display: block; image-rendering: pixelated; }
-/* Phones: a narrow cell breaks the name at its number. */
 .mm-pc:is([data-layout='side'], [data-layout='phone']) .mm-boxpick { align-content: start; padding: 4px 0; gap: 0; }
-.mm-pc:is([data-layout='side'], [data-layout='phone']) .mm-boxpick .lab { white-space: normal; overflow-wrap: anywhere; text-align: center; }
 .mm-pc[data-layout='side'] .mm-boxpick { min-height: 88px; }
 .mm-iteminfo { gap: 8px; }
 .mm-iteminfo > .lab { color: var(--os-accent); }
@@ -408,6 +413,7 @@ span.mm-sectname { cursor: default; }
 .mm-markcss { width: 16px; height: 16px; box-shadow: inset 0 0 0 2px var(--os-edge); }
 .mm-markcss.on { background: var(--os-accent); box-shadow: none; }
 .mm-markrow { grid-template-columns: 24px auto minmax(0, 1fr) auto; }
+.mm-markrow .lab { overflow: visible; white-space: normal; line-height: 20px; }
 .mm-compare { border-collapse: collapse; width: 100%; font: var(--os-type-px); }
 .mm-compare :is(th, td) { padding: 4px; text-align: center; }
 .mm-compare tr > th:nth-child(2) { color: var(--os-muted); font-weight: 500; }

@@ -865,7 +865,7 @@ export const EN = {
     boxFast: 'Quick cursor',
     boxFilter: 'Filter by mark',
     boxFilterOff: 'Filter off',
-    boxFilterItem: 'Holding an item',
+    boxFilterItem: 'Has an item',
     /** HeartGold's POKéGEAR until it is built (H5). */
     pokegearSoon: 'The Pokégear isn’t ready in this preview yet.',
   },

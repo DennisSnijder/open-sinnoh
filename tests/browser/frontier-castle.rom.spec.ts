@@ -47,7 +47,7 @@ facilitySpec(
         const { registries, view } = { registries: window.openSinnohApp!.game.registries, view: window.openSinnohGame!.snapshot().app as CastleView };
         const e = document.querySelector('.frontier-item-text')!;
         const [glass, canvas] = [document.querySelector('.frontier-app .ds-scene-stage')!.getBoundingClientRect(), e.querySelector('canvas')!.getBoundingClientRect()];
-        return { text: e.textContent, about: registries.texts.get(registries.items.get(view.items!.item!)!.description)!.text, right: canvas.right <= glass.right && canvas.bottom <= glass.bottom };
+        return { text: e.textContent, about: registries.texts.get(registries.items.get(view.items!.item!)!.description)!.text.replaceAll('\n', ' '), right: canvas.right <= glass.right && canvas.bottom <= glass.bottom };
       });
       expect(text, name).toBe(about);
       expect(right, name).toBe(true);

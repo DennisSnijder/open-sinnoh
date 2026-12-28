@@ -362,6 +362,7 @@ test('the PC: the ROM icons, front picture, types and marks; the d-pad on the gr
   const boxed = [setupPokemon(state, registries, 0, 'platinum:SPECIES_BUDEW' as Id, 8), setupPokemon(state, registries, 1, 'platinum:SPECIES_KRICKETOT' as Id, 5)];
   boxed[0]!.markings = 0b100101;
   boxed[1]!.heldItem = 'platinum:ITEM_POTION' as Id;
+  boxed[1]!.nickname = 'M'.repeat(10);
   await page.evaluate((boxed) => {
     const g = window.openSinnohApp!.game;
     g.state.boxes[0]!.slots[0] = boxed[0]!;
@@ -426,6 +427,43 @@ test('the PC: the ROM icons, front picture, types and marks; the d-pad on the gr
   await shot('pc-actions');
   await page.keyboard.press('KeyX');
   await expect(root.locator('.mm-prompt')).toHaveCount(0);
+  // Every word whole at every size: the widest nickname and its species, the filter's rows, the box list's names.
+  const room = page.viewportSize()!;
+  const whole = async (what: string) => {
+    for (const [width, height] of test.info().project.name === 'phone' ? [[375, 812], [844, 390], [667, 375]] : [[820, 1180], [1024, 768], [1280, 720], [1920, 1080]]) {
+      await page.setViewportSize({ width: width!, height: height! });
+      await settle(page);
+      const cut = await root.evaluate((e) => {
+        const off = (n: HTMLElement) => {
+          const [word, box] = [n.getBoundingClientRect(), n.closest('.mm-boxpick, .mm-markrow')?.getBoundingClientRect()];
+          return !!box && (word.right > box.right + 1 || word.bottom > box.bottom + 1);
+        };
+        const words = [...e.querySelectorAll<HTMLElement>('.lab, .mm-species')].filter((n) => n.offsetParent);
+        return words.filter((n) => n.scrollWidth > n.clientWidth + 1 || off(n)).map((n) => n.textContent);
+      });
+      expect(cut, `${what} at ${width}x${height}`).toEqual([]);
+      // The preview's parts stand under each other: the marks clear of the facts.
+      const over = await root.evaluate((e) => {
+        const [marks, facts] = ['.mm-right .mm-marks', '.mm-right .mm-kv'].map((q) => e.querySelector(q)?.getBoundingClientRect());
+        return !!marks?.height && !!facts?.height && marks.bottom > facts.top + 1 && marks.top < facts.bottom - 1;
+      });
+      expect(over, `the marks over the facts, ${what} at ${width}x${height}`).toBe(false);
+    }
+    await page.setViewportSize(room);
+    await settle(page);
+  };
+  await whole('the preview');
+  await tap(root.locator('[data-tap="filter"]'));
+  await expect(root.locator('.mm-markrow')).toHaveCount(8);
+  await whole('the filter');
+  await page.keyboard.press('KeyX');
+  await expect(root.locator('.mm-markrow')).toHaveCount(0);
+  await tap(root.locator('[data-tap="header"]'));
+  await tap(root.locator('.mm-prompt .os-item').first());
+  await expect(root.locator('.mm-boxpick')).toHaveCount(18);
+  await whole('the box list');
+  await page.keyboard.press('KeyX');
+  await expect(root.locator('.mm-boxpick')).toHaveCount(0);
   await tap(root.locator('[data-tap="party:1"]'));
   await expect(root.locator('.mm-prompt')).toBeVisible();
   await page.keyboard.press('KeyX');
