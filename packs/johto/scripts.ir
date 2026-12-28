@@ -189,16 +189,6 @@ johto:Ecruteak_Dowsing::
   release_all
   end
 
-johto:Edge_Route27::
-  lock_all
-  message text(johto:Text_Route27Closed)
-  wait_button
-  close_message
-  apply_movement 255, movement(johto:MV_StepWest)
-  wait_movement
-  release_all
-  end
-
 johto:Edge_AlphChambers::
   lock_all
   message text(johto:Text_AlphChambersClosed)
@@ -571,6 +561,243 @@ johto:Kurt_Granddaughter/1::
   release_all
   end
 
+hgss:scr_seq_T23GYM0102/off_6c::
+  clear_flag flag(hgss:FLAG_HIDE_AZALEA_GYM_BUGSY)
+  end
+
+hgss:scr_seq_T25GYM0101_004::
+  go_to label(hgss:scr_seq_T25GYM0101/off_100)
+
+hgss:scr_seq_T27GYM0101/off_83::
+  clear_flag flag(hgss:FLAG_HIDE_ECRUTEAK_GYM_MORTY)
+  end
+
+hgss:scr_seq_T26GYM0101_007::
+  go_to label(hgss:scr_seq_T26GYM0101/off_15a)
+
+hgss:scr_seq_T28GYM0101/off_1b::
+  go_to label(hgss:scr_seq_T28GYM0101/off_b2)
+
+hgss:scr_seq_T28GYM0101/off_198::
+  message text(hgss:msg_0622_T28GYM0101_00005)
+  wait_button
+  close_message
+  release_all
+  end
+
+hgss:scr_seq_T30GYM0101/off_44::
+  clear_flag flag(hgss:FLAG_HIDE_BLACKTHORN_GYM_CLAIR)
+  end
+
+hgss:scr_seq_D17R1101/off_1b::
+  go_to label(hgss:scr_seq_D17R1101/off_a5)
+
+hgss:scr_seq_T25R1006/off_33::
+  go_to label(hgss:scr_seq_T25R1006/off_11d)
+
+hgss:scr_seq_T26R0701/off_4e::
+  go_to label(hgss:scr_seq_T26R0701/off_c3)
+
+hgss:scr_seq_T29/off_139::
+  go_to label(hgss:scr_seq_T29/off_1a7)
+
+hgss:scr_seq_R47/off_b2::
+  go_to label(hgss:scr_seq_R47/off_e6)
+
+hgss:scr_seq_D44R0102/off_7d::
+  set_flag flag(hgss:FLAG_HIDE_VICTORY_ROAD_CLAIR)
+  end
+
+hgss:scr_seq_T24/off_276::
+  go_to label(hgss:scr_seq_T24/off_26b)
+
+hgss:scr_seq_P01R0101_000::
+  play_se 1500
+  lock_all
+  face_player
+  go_to label(hgss:scr_seq_P01R0101/off_361)
+
+hgss:scr_seq_W40R0101_001::
+  end
+
+hgss:scr_seq_W40R0101/off_b1::
+  message text(hgss:msg_0745_W40R0101_00000)
+  close_message
+  release_all
+  end
+
+hgss:scr_seq_W40R0101/off_108::
+  message text(hgss:msg_0745_W40R0101_00003)
+  wait_button
+  close_message
+  release_all
+  end
+
+hgss:scr_seq_T10R0701/off_1b4::
+  go_to label(johto:HallOfFame_First)
+
+johto:HallOfFame_First::
+  check_flag flag(hgss:FLAG_GAME_CLEAR)
+  go_to_if "ne", label(johto:HallOfFame_First/1)
+  go_to label(johto:HallOfFame_First/2)
+
+johto:HallOfFame_First/1::
+  set_flag flag(hgss:FLAG_UNK_998)
+  set_flag flag(hgss:FLAG_HIDE_OLIVINE_PORT_OAK)
+  set_var_from_value var(hgss:VAR_UNK_411A), 0
+  clear_flag flag(hgss:FLAG_HIDE_ELMS_LAB_FRIEND)
+  set_var_from_value var(johto:VAR_LEAGUE), 1
+  go_to label(johto:HallOfFame_First/2)
+
+johto:HallOfFame_First/2::
+  clear_flag flag(hgss:FLAG_UNK_25F)
+  return
+
+johto:ElmsLab_OnResume::
+  compare_var_to_value var(johto:VAR_LEAGUE), 1
+  go_to_if "eq", label(johto:ElmsLab_OnResume/1)
+  go_to label(johto:ElmsLab_OnResume/3)
+
+johto:ElmsLab_OnResume/1::
+  compare_var_to_value var(hgss:VAR_SCENE_ELMS_LAB), 8
+  go_to_if "ne", label(johto:ElmsLab_OnResume/2)
+  go_to label(johto:ElmsLab_OnResume/3)
+
+johto:ElmsLab_OnResume/2::
+  set_position 0, 4, 0, 5, 1
+  set_position 3, 5, 0, 6, 1
+  go_to label(johto:ElmsLab_OnResume/3)
+
+johto:ElmsLab_OnResume/3::
+  go_to label(hgss:scr_seq_T20R0101_010)
+
+johto:ElmsLab_Champion::
+  lock_all
+  buffer_player_name 0
+  check_flag flag(hgss:FLAG_HIDE_ELMS_LAB_FRIEND)
+  go_to_if "ne", label(johto:ElmsLab_Champion/1)
+  go_to label(johto:ElmsLab_Champion/2)
+
+johto:ElmsLab_Champion/1::
+  apply_movement 3, movement(johto:MV_Spots)
+  wait_movement
+  message text(johto:Text_FriendChampion)
+  wait_button
+  close_message
+  apply_movement 255, movement(johto:MV_LabToElm)
+  wait_movement
+  go_to label(johto:ElmsLab_Champion/2)
+
+johto:ElmsLab_Champion/2::
+  message text(johto:Text_ElmChampion)
+  wait_button
+  message text(johto:Text_ElmChampionRowan)
+  wait_button
+  message text(johto:Text_ElmChampionLance)
+  wait_button
+  message text(johto:Text_ElmChampionShip)
+  wait_button
+  close_message
+  check_flag flag(hgss:FLAG_HIDE_ELMS_LAB_FRIEND)
+  go_to_if "ne", label(johto:ElmsLab_Champion/3)
+  go_to label(johto:ElmsLab_Champion/4)
+
+johto:ElmsLab_Champion/3::
+  message text(johto:Text_FriendTells)
+  wait_button
+  close_message
+  apply_movement 3, movement(johto:MV_FriendLeavesLab)
+  wait_movement
+  remove_object 3
+  set_flag flag(hgss:FLAG_HIDE_ELMS_LAB_FRIEND)
+  play_se 1538
+  go_to label(johto:ElmsLab_Champion/4)
+
+johto:ElmsLab_Champion/4::
+  set_var_from_value var(johto:VAR_LEAGUE), 2
+  clear_flag flag(hgss:FLAG_HIDE_DRAGONS_DEN_RIVAL)
+  set_var_from_value var(hgss:VAR_UNK_40FC), 1
+  release_all
+  end
+
+hgss:scr_seq_T20R0101/off_526::
+  go_to label(johto:ElmsLab_AfterLeague)
+
+johto:ElmsLab_AfterLeague::
+  check_flag flag(hgss:FLAG_UNK_072)
+  go_to_if "ne", label(johto:ElmsLab_AfterLeague/1)
+  go_to label(johto:ElmsLab_AfterLeague/6)
+
+johto:ElmsLab_AfterLeague/1::
+  check_flag flag(hgss:FLAG_SYS_HATCHED_TOGEPI_EGG)
+  go_to_if "eq", label(johto:ElmsLab_AfterLeague/2)
+  go_to label(johto:ElmsLab_AfterLeague/6)
+
+johto:ElmsLab_AfterLeague/2::
+  get_first_non_egg_in_party var(platinum:VAR_RESULT)
+  get_party_mon_species var(platinum:VAR_RESULT), var(platinum:VAR_RESULT)
+  compare_var_to_value var(platinum:VAR_RESULT), 175
+  go_to_if "eq", label(johto:ElmsLab_AfterLeague/3)
+  compare_var_to_value var(platinum:VAR_RESULT), 176
+  go_to_if "eq", label(johto:ElmsLab_AfterLeague/4)
+  compare_var_to_value var(platinum:VAR_RESULT), 468
+  go_to_if "eq", label(johto:ElmsLab_AfterLeague/5)
+  go_to label(johto:ElmsLab_AfterLeague/6)
+
+johto:ElmsLab_AfterLeague/3::
+  go_to label(hgss:scr_seq_T20R0101/off_599)
+
+johto:ElmsLab_AfterLeague/4::
+  go_to label(hgss:scr_seq_T20R0101/off_599)
+
+johto:ElmsLab_AfterLeague/5::
+  go_to label(hgss:scr_seq_T20R0101/off_599)
+
+johto:ElmsLab_AfterLeague/6::
+  buffer_player_name 0
+  message text(johto:Text_ElmLater)
+  wait_button
+  close_message
+  release_all
+  end
+
+johto:Canalave_Barry::
+  lock_all
+  buffer_player_name 0
+  buffer_rival_name 1
+  clear_flag flag(johto:FLAG_HIDE_CANALAVE_BARRY)
+  add_object 161
+  call_common_script label(platinum:CommonScript_SetRivalBGM)
+  apply_movement 161, movement(johto:MV_BarryRunsIn)
+  wait_movement
+  message text(johto:Text_BarryHeard)
+  wait_button
+  message text(johto:Text_BarryTwo)
+  wait_button
+  message text(johto:Text_BarryFine)
+  wait_button
+  close_message
+  apply_movement 161, movement(johto:MV_BarryRunsOff)
+  wait_movement
+  remove_object 161
+  set_flag flag(johto:FLAG_HIDE_CANALAVE_BARRY)
+  fade_out_bgm 0, 30
+  stop_music 0
+  play_default_music
+  set_var_from_value var(johto:VAR_LEAGUE), 4
+  release_all
+  end
+
+hgss:scr_seq_T10R0101_007::
+  play_se 1500
+  lock_all
+  face_player
+  message text(johto:Text_RankingsOff)
+  wait_button
+  close_message
+  release_all
+  end
+
 johto:Route42_Hiker::
   check_item item(platinum:ITEM_HM04), 1, var(platinum:VAR_RESULT)
   compare_var_to_value var(platinum:VAR_RESULT), 0
@@ -697,10 +924,20 @@ johto:NewBark_Sailor::
   play_se 1500
   lock_all
   face_player
+  compare_var_to_value var(johto:VAR_LEAGUE), 2
+  go_to_if "eq", label(johto:NewBark_Sailor/1)
+  go_to label(johto:NewBark_Sailor/2)
+
+johto:NewBark_Sailor/1::
+  message text(johto:Text_NewBarkSailorChampion)
+  wait_button
+  go_to label(johto:NewBark_Sailor/2)
+
+johto:NewBark_Sailor/2::
   message text(johto:Text_NewBarkSailorAsk)
   show_yes_no_menu var(platinum:VAR_RESULT)
   compare_var_to_value var(platinum:VAR_RESULT), 0
-  go_to_if "ne", label(johto:NewBark_Sailor/1)
+  go_to_if "ne", label(johto:NewBark_Sailor/3)
   message text(johto:Text_NewBarkSailorAboard)
   wait_button
   close_message
@@ -708,13 +945,22 @@ johto:NewBark_Sailor::
   message text(johto:Text_CanalaveHome)
   wait_button
   close_message
-  release_all
-  end
+  compare_var_to_value var(johto:VAR_LEAGUE), 2
+  go_to_if "eq", label(johto:NewBark_Sailor/4)
+  go_to label(johto:NewBark_Sailor/5)
 
-johto:NewBark_Sailor/1::
+johto:NewBark_Sailor/3::
   message text(johto:Text_NewBarkSailorStay)
   wait_button
   close_message
+  release_all
+  end
+
+johto:NewBark_Sailor/4::
+  set_var_from_value var(johto:VAR_LEAGUE), 3
+  go_to label(johto:NewBark_Sailor/5)
+
+johto:NewBark_Sailor/5::
   release_all
   end
 

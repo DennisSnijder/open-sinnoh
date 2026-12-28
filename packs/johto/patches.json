@@ -9,7 +9,13 @@
         "op": "add",
         "path": "/events/objects/-",
         "value": { "localId": 160, "sprite": "platinum:OBJ_EVENT_GFX_SAILOR", "movementType": 16, "trainerType": 0, "hideFlag": "johto:FLAG_HIDE_CANALAVE_SAILOR", "label": "johto:Canalave_Sailor", "facing": "left", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 45, "z": 751, "y": 16 }
-      }
+      },
+      {
+        "op": "add",
+        "path": "/events/objects/-",
+        "value": { "localId": 161, "sprite": "platinum:OBJ_EVENT_GFX_BARRY", "movementType": 0, "trainerType": 0, "hideFlag": "johto:FLAG_HIDE_CANALAVE_BARRY", "facing": "right", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 36, "z": 751, "y": 16 }
+      },
+      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "johto:VAR_LEAGUE", "value": 3, "label": "johto:Canalave_Barry" } }
     ]
   },
   {
@@ -26,8 +32,7 @@
         "value": { "localId": 160, "sprite": "platinum:OBJ_EVENT_GFX_SAILOR", "movementType": 16, "trainerType": 0, "label": "johto:NewBark_Sailor", "facing": "left", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 700, "z": 400, "y": 0 }
       },
       { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "johto:VAR_JOHTO", "value": 2, "label": "johto:Call_ErrandReady" } },
-      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "hgss:VAR_MIDGAME_BADGES", "value": 4, "label": "johto:Call_ElmRadioTower" } },
-      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_Route27", "x": 702, "z": 398, "width": 1, "length": 5, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } }
+      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "hgss:VAR_MIDGAME_BADGES", "value": 4, "label": "johto:Call_ElmRadioTower" } }
     ]
   },
   {
@@ -36,7 +41,10 @@
     "operations": [
       { "op": "test", "path": "/events/objects/0/label", "value": "hgss:scr_seq_T20R0101_000" },
       { "op": "replace", "path": "/events/objects/0/label", "value": "johto:ElmsLab_Elm" },
-      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "hgss:VAR_SCENE_ROUTE_30_PHONE_CALL", "value": 1, "label": "johto:ElmsLab_ErrandDone" } }
+      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "hgss:VAR_SCENE_ROUTE_30_PHONE_CALL", "value": 1, "label": "johto:ElmsLab_ErrandDone" } },
+      { "op": "test", "path": "/mapScripts/onResume", "value": "hgss:scr_seq_T20R0101_010" },
+      { "op": "replace", "path": "/mapScripts/onResume", "value": "johto:ElmsLab_OnResume" },
+      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "johto:VAR_LEAGUE", "value": 1, "label": "johto:ElmsLab_Champion" } }
     ]
   },
   {
@@ -447,6 +455,25 @@
       { "op": "test", "path": "/props/0", "value": { "prop": "hgss:prop/outdoor/187", "position": [8, 64, -304], "rotation": [0, 0, 0], "scale": [1, 1, 1] } },
       { "op": "add", "path": "/props/-", "value": { "prop": "hgss:prop/outdoor/187", "position": [-1080, 64, -304], "rotation": [0, 0, 0], "scale": [1, 1, 1] } },
       { "op": "add", "path": "/props/-", "value": { "prop": "hgss:prop/outdoor/187", "position": [1096, 64, -304], "rotation": [0, 0, 0], "scale": [1, 1, 1] } }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_ROUTE_26",
+    "operations": [
+      { "op": "test", "path": "/events/objects/8/label", "value": "hgss:scr_seq_R26_000" },
+      { "op": "replace", "path": "/events/objects/8/label", "value": "johto:Cameron" }
+    ]
+  },
+  {
+    "registry": "gameTables",
+    "id": "hgss:GAME",
+    "operations": [
+      {
+        "op": "add",
+        "path": "/league",
+        "value": { "cleared": "hgss:FLAG_GAME_CLEAR", "resume": "johto:FLAG_LEAGUE_RESUME", "start": { "zone": "hgss:MAP_NEW_BARK_ELMS_LAB_1F", "x": 4, "z": 14, "facing": "up" } }
+      }
     ]
   }
 ]
