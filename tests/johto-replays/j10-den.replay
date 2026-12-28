@@ -1,0 +1,504 @@
+from j10-gym.replay
+party 5 platinum:SPECIES_GYARADOS 65 platinum:MOVE_WATERFALL platinum:MOVE_WHIRLPOOL
++0 evolve cancel
++0 wild flee
+# Johto J10 (docs/research/johto-expansion.md): Clair will not give her Badge: the Dragon's Den, the shrine and its five questions, the Rising Badge, TM59 and the Dratini.
+# The bare tile on the ledge: over the edge, and out by the front.
+advance text 6000
++0 press down
+until position 12 9 1200
++0 release down
+advance text 6000
++0 press left
+until position 10 9 1200
++0 release left
+advance text 6000
++0 press left
+until position 5 9 1200
++0 release left
+advance text 6000
++0 press down
+until position 8 87 1200
++0 release down
+advance text 6000
++0 press right
+until position 12 87 1200
++0 release right
+advance text 6000
++0 press right
+until position 13 87 1200
++0 release right
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_BLACKTHORN" 1200
++0 release down
+advance text 6000
++0 press down
+until position 668 157 1200
++0 release down
+advance text 6000
++0 press left
+until position 663 157 1200
++0 release left
+advance text 6000
++0 press down
+until position 663 162 1200
++0 release down
+advance text 6000
++0 press right
+until position 665 162 1200
++0 release right
+advance text 6000
++0 press down
+until position 665 164 1200
++0 release down
+advance text 6000
++0 press right
+until position 667 164 1200
++0 release right
+advance text 6000
++0 press down
+until position 667 167 1200
++0 release down
+advance text 6000
++0 press left
+until position 663 167 1200
++0 release left
+advance text 6000
++0 press down
+until position 663 176 1200
++0 release down
+advance text 6000
++0 press down
+until position 663 177 1200
++0 release down
+advance text 6000
++0 press right
+until position 674 177 1200
++0 release right
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_BLACKTHORN_POKECENTER_1F" 1200
++0 release up
+advance text 6000
++0 press up
+until position 8 13 1200
++0 release up
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press down
+until position 8 18 1200
++0 release down
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_BLACKTHORN" 1200
++0 release down
+advance text 6000
+# The Den behind the Gym.
+advance text 6000
++0 press left
+until position 671 177 1200
++0 release left
+advance text 6000
++0 press up
+until position 671 169 1200
++0 release up
+advance text 6000
++0 press left
+until position 663 169 1200
++0 release left
+advance text 6000
++0 press up
+until position 663 166 1200
++0 release up
+advance text 6000
++0 press right
+until position 667 166 1200
++0 release right
+advance text 6000
++0 press up
+until position 667 159 1200
++0 release up
+advance text 6000
++0 press left
+until position 663 159 1200
++0 release left
+advance text 6000
++0 press up
+until position 663 154 1200
++0 release up
+advance text 6000
++0 press right
+until position 667 154 1200
++0 release right
+advance text 6000
++0 press up
+until position 667 153 1200
++0 release up
+advance text 6000
++0 press right
+until position 668 153 1200
++0 release right
+advance text 6000
++0 press right
+until position 670 153 1200
++0 release right
+advance text 6000
++0 press up
+until position 670 152 1200
++0 release up
+advance text 6000
++0 press right
+until position 672 152 1200
++0 release right
+advance text 6000
++0 press up
+until position 672 151 1200
++0 release up
+advance text 6000
++0 press right
+until position 676 151 1200
++0 release right
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press up
+until position 676 144 1200
++0 release up
+advance text 6000
++0 press left
+until position 674 144 1200
++0 release left
+advance text 6000
++0 press up
+until position 674 143 1200
++0 release up
+advance text 6000
++0 press left
+until position 670 143 1200
++0 release left
+advance text 6000
++0 press up
+until position 670 136 1200
++0 release up
+advance text 6000
++0 press right
+until position 671 136 1200
++0 release right
+advance text 6000
++0 press up
+until position 671 135 1200
++0 release up
+advance text 6000
++0 press right
+until position 672 135 1200
++0 release right
+advance text 6000
++0 press up
+until position 672 133 1200
++0 release up
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_DRAGONS_DEN_ENTRANCE" 1200
++0 release up
+advance text 6000
++0 press up
+until position 6 6 1200
++0 release up
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_DRAGONS_DEN" 1200
++0 release up
+advance text 6000
++0 press down
+until message 6000
++0 release down
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press down
+until position 28 16 1200
++0 release down
+advance text 6000
++0 press left
+until position 27 16 1200
++0 release left
+advance text 6000
++0 press left
++2 release left
+until idle
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press down
+until position 26 23 1200
++0 release down
+advance text 6000
++0 press left
+until position 25 23 1200
++0 release left
+advance text 6000
++0 press down
+until position 25 24 1200
++0 release down
+advance text 6000
++0 press left
+until position 20 24 1200
++0 release left
+advance text 6000
++0 press down
+until position 20 26 1200
++0 release down
+advance text 6000
++0 press left
+until position 18 26 1200
++0 release left
+advance text 6000
++0 press down
+until position 18 28 1200
++0 release down
+advance text 6000
++0 press left
+until position 17 28 1200
++0 release left
+advance text 6000
++0 press down
+until position 17 29 1200
++0 release down
+advance text 6000
++0 press left
+until position 15 29 1200
++0 release left
+advance text 6000
++0 press down
+until position 15 31 1200
++0 release down
+advance text 6000
++0 press left
+until position 14 31 1200
++0 release left
+advance text 6000
++0 press down
+until position 14 35 1200
++0 release down
+advance text 6000
++0 press down
++2 release down
+until idle
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press down
+until position 14 51 1200
++0 release down
+advance text 6000
++0 press right
+until position 28 51 1200
++0 release right
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_DRAGONS_DEN_SHRINE" 1200
++0 release up
+advance text 6000
+advance text 6000
++6 press a
++3 release a
+advance text 6000
++6 press a
++3 release a
+advance text 6000
++6 press down
++3 release down
++6 press a
++3 release a
+advance text 6000
++6 press a
++3 release a
+advance text 6000
++6 press down
++3 release down
++6 press a
++3 release a
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
++0 assert state flags.hgss:FLAG_UNK_0EA true
+advance text 6000
++0 press down
+until position 6 18 1200
++0 release down
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_DRAGONS_DEN" 1200
++0 release down
+advance text 6000
+# Clair at the way out: TM59.
+advance text 6000
++0 press left
+until position 27 51 1200
++0 release left
+advance text 6000
++0 press left
++2 release left
+until idle
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press left
+until position 20 51 1200
++0 release left
+advance text 6000
++0 press up
+until position 20 50 1200
++0 release up
+advance text 6000
++0 press left
+until position 19 50 1200
++0 release left
+advance text 6000
++0 press up
+until position 19 49 1200
++0 release up
+advance text 6000
++0 press left
+until position 17 49 1200
++0 release left
+advance text 6000
++0 press up
+until position 17 47 1200
++0 release up
+advance text 6000
++0 press left
+until position 16 47 1200
++0 release left
+advance text 6000
++0 press up
+until position 16 46 1200
++0 release up
+advance text 6000
++0 press left
+until position 15 46 1200
++0 release left
+advance text 6000
++0 press up
+until position 15 39 1200
++0 release up
+advance text 6000
++0 press left
+until position 14 39 1200
++0 release left
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press up
+until position 14 25 1200
++0 release up
+advance text 6000
++0 press right
+until position 15 25 1200
++0 release right
+advance text 6000
++0 press up
+until position 15 24 1200
++0 release up
+advance text 6000
++0 press right
+until position 16 24 1200
++0 release right
+advance text 6000
++0 press up
+until position 16 23 1200
++0 release up
+advance text 6000
++0 press right
+until position 18 23 1200
++0 release right
+advance text 6000
++0 press up
+until position 18 22 1200
++0 release up
+advance text 6000
++0 press right
+until position 19 22 1200
++0 release right
+advance text 6000
++0 press up
+until position 19 16 1200
++0 release up
+advance text 6000
++0 press right
+until position 26 16 1200
++0 release right
+advance text 6000
++0 press right
+until position 27 16 1200
++0 release right
+advance text 6000
++0 press up
+until position 27 15 1200
++0 release up
+advance text 6000
++0 press right
+until position 28 15 1200
++0 release right
+advance text 6000
++0 press up
+until position 28 14 1200
++0 release up
+advance text 6000
++0 assert state flags.hgss:FLAG_GOT_TM59_FROM_CLAIR true
+advance text 6000
++0 press up
+until position 27 6 1200
++0 release up
+advance text 6000
++0 press right
+until position 28 6 1200
++0 release right
+advance text 6000
++0 press down
+until position 6 8 1200
++0 release down
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_BLACKTHORN" 1200
++0 release down
+advance text 6000
++0 assert state vars.hgss:VAR_UNK_407B 2
+advance text 6000
++0 assert map hgss:MAP_BLACKTHORN

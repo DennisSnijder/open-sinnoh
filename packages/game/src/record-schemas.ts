@@ -1423,6 +1423,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     headbuttTutor: opt(arr(ref('species'))),
     npcTrades: opt(arr(npcTrade)),
     lowWater: opt(obj({ zones: arr(ref('zones')), day: int(0, 6), flag: ref('flags'), var: ref('vars'), value: int(0, 0xffff), clear: ref('weathers') })),
+    legendScenes: opt(obj({ models: dict(str(), shipScene), backgrounds: dict(str(), ref('assets')) })),
   }),
   // 0.64.0: an expansion's level bands (johto-expansion.md decision 5).
   levelRules: obj(

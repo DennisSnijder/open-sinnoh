@@ -87,6 +87,7 @@ describe("the legends' scenes", () => {
   it('the bird comes down 120 units, spreads its wings, cries and stands', () => {
     const { d, views } = run(['legend_cutscene_bird_final_approach']);
     d.until(() => !d.vm.running(), 400);
+    expect(d.field.calls).toContain('setObjectVisible 5 true');
     const poses = d.field.calls.filter((c) => c.startsWith('poseObject'));
     expect([poses[0], poses[119], ...poses.slice(120)]).toEqual([
       'poseObject 5 hg-seq-27-0 120', 'poseObject 5 hg-seq-27-0 1', 'poseObject 5 hg-seq-27-0 0', 'poseObject 5 hg-seq-27-1 0', 'poseObject 5  0',

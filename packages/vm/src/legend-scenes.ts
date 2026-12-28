@@ -151,6 +151,8 @@ function* landing(r: Runner, scene: LegendField): Generator<void> {
   const se = r.source('sequences', SE.flap)!;
   for (let above = 120; above > 0; above--) {
     r.field.poseObject(localId, HO_OH.beat, above);
+    // The script has placed it hidden (its hide_object).
+    if (above === 120) r.field.setObjectVisible(localId, true);
     if ((120 - above) % 24 === 0) r.audio.playSe(se);
     yield;
   }
