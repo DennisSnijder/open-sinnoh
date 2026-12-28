@@ -37,6 +37,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
+- 0.121.0 (no save bump; no importer change): Team Rocket's uniform in Johto: `wearsUniform(state)` (HeartGold's own flag, `UNIFORM_FLAG`, in
+  an `hgss:` zone), which refuses what a walking partner refuses, and `UNIFORM_SPRITES`, which the walking player is drawn with.
 - 0.120.0 (no save bump; no importer change): `RowanIntroView.stage?` (a place of the game, or the party page over it, in
   Rowan's place while he asks how the game should look) and `menu.about?` (his words about the choice, for screen readers); `MountFieldRenderer` deps `everyLook?` (the visual styles change back and
   forth on one picture without building the map again).
