@@ -893,20 +893,21 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   so it stands still while one walks around a town, and goes to the next map's angle over some seconds, by the game's
   ticks. Before, it followed the trees and houses within seven tiles: that hid about as much, and in a city it never
   stood still (Pastoria: 45 turns a minute). What an angle for a whole map leaves hidden is some ground behind roofs;
-  the player is cut free (below). A camera region's angle is its author's and stays; with reduced motion the camera stays
+  whoever stands there is cut free (below). A camera region's angle is its author's and stays; with reduced motion the camera stays
   low. The simulation knows nothing of it.
-- **The angled camera cuts away what hides the player** (`cutaway.ts`): it looks down less steeply than the DS
-  camera, so canopies and roofs south of the player cover it. Map and prop pixels nearer the camera than the player's
-  sprite, inside a circle around it on screen, are discarded: one shared uniform and one test in shaders that
-  already discard for the alpha test, so no extra pass, no sorting and no per-object state on phones. A fade per tree
-  was the other way, but chunks merge their meshes by material, and translucent canopies would need sorting under the
-  DS's translucency rules. The hole is edge-marked like any polygon edge. The DS camera never sets it.
-  The ground has nothing under it, so the hole starts at the depth the sprite is drawn at (over a stair's landing,
-  `slopeDepthLift`) and from the ground the player sank into, not from its sunk feet: both cut the ground at the feet to
-  black. A cliff is a shell: past its face there is no ground, and a hole in it showed the void around the player (Routes
-  206, 208 and 211, north of Mt. Coronet, Johto's Route 47). So the hole alone is drawn first, with everything nearer cut,
-  and a pixel that is empty there keeps the rock: the player's own shape shows, and the rock around it stays. The
-  first draw covers only the hole's square, so few chunks are in it.
+- **The angled camera cuts away what hides a character** (`cutaway.ts`): it looks down less steeply than the DS camera, so
+  canopies and roofs to the south cover what the DS shows. Over the player, the field is drawn once more, only as large as
+  the hole, without the map and prop pixels nearer than the sprite, and laid over the picture with a soft edge. A fade per
+  tree was the other way, but chunks merge their meshes by material, and translucent canopies would need sorting under the
+  DS's translucency rules. Dots along the edge, the first form, crawled as one walked.
+  A cliff is a shell with nothing behind it, and neither has the ground: a pixel that is empty in the hole's picture keeps the
+  rock, and what is no nearer than the sprite's head stays (the ground, a fence, a stair's landing). A decal on the ground is
+  no stair: lifting the sprite over one left the nearest canopy over the player's body.
+- **People, items and signs get such a hole when the angled camera hides them and the DS's does not** (`sight.ts`): 55 of them
+  in Sinnoh, half of them items one would walk past. Nine points of the figure are looked at from both cameras against the
+  chunks' own faces, so what the DS hides stays hidden, and a sheet's empty texels count as leaf for both. A hole opens as the
+  DS's picture comes to reach it, and over ten ticks when someone walks behind a tree. Counting them in the map's angle was the
+  other way: a single item would have brought whole routes up to a town's angle.
 - **The glints' sheets are turned noise:** value noise is a square grid, so sheets cut from it ended in straight edges
   along the screen. The lookup is turned and two sizes of the noise are mixed (`GLINT_SHEET`), from the same one texel.
 - **Phones take a cheaper post chain** (`lowPower`, a coarse pointer): the bloom at a quarter of the pixels, half the

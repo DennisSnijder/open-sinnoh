@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { disposeTree } from './assets.ts';
-import { CUTAWAY, CUTAWAY_CORNER, CUTAWAY_GLSL, CUTAWAY_PIXEL, CUTAWAY_RIM_GLSL, CUTAWAY_SHOWS } from './cutaway.ts';
+import { CUTAWAY, CUTAWAY_GLSL, CUTAWAY_UNIFORM } from './cutaway.ts';
+import { fieldTarget } from './field-target.ts';
 import { BED_GLSL, BED_SHIFT, WATER, type Water } from './water.ts';
 import type { Weather } from '@opensinnoh/contracts';
 import { patch } from './patch.ts';
@@ -111,13 +112,13 @@ export interface FieldOutput {
   texels?: 'opaque' | 'blend';
   /** A character: its fog flag is `actorsFogged`'s, shared by all of them. */
   actor?: boolean;
-  /** Map and prop parts: the angled camera's cutaway can leave the pixels out (cutaway.ts). */
+  /** Map and prop parts: left out of what the angled camera's cutaway shows where they hide a character (cutaway.ts). */
   cutaway?: boolean;
   /** Water, for the enhanced visuals (green, in `WATER_STEP`s); a pond's bed also moves under the angled camera (water.ts). */
   water?: Water;
 }
 
-/** What marks a character in the field's second target, for the enhanced visuals (blue; the cutaway's rim is 1 there). */
+/** What marks a character in the field's second target, for the enhanced visuals (blue; land seen through the cutaway is 1 there). */
 export const ACTOR_MARK = 0.25;
 /** Every character's outputs: polygon ID 0, the mark, the fog flag on unless a map feature keeps them clear of its fog. */
 const ACTOR_FIELD_ID = new THREE.Vector4(0, 0, ACTOR_MARK, 1);
@@ -164,13 +165,13 @@ export function fieldOutputs<M extends THREE.Material>(material: M, out: FieldOu
     if (out.texels) {
       shader.fragmentShader = patch(shader.fragmentShader, '#include <alphatest_fragment>', `#include <alphatest_fragment>${TEXEL_ALPHA[out.texels]}`);
     }
-    if (out.cutaway) Object.assign(shader.uniforms, { uCutaway: CUTAWAY, uCutawayPixel: CUTAWAY_PIXEL, uCutawayShows: CUTAWAY_SHOWS, uCutawayCorner: CUTAWAY_CORNER });
+    if (out.cutaway) shader.uniforms.uCutaway = CUTAWAY;
     if (out.water === WATER.bed) {
       shader.uniforms.uBedShift = BED_SHIFT;
       shader.vertexShader = patch(patch(shader.vertexShader, 'void main() {', 'uniform vec2 uBedShift;\nvoid main() {'), '#include <begin_vertex>', `#include <begin_vertex>${BED_GLSL}`);
     }
-    const declared = patch(shader.fragmentShader, 'void main() {', `layout(location = 1) out highp vec4 pc_fragField;\nuniform vec4 uFieldId;\n${out.cutaway ? 'uniform vec4 uCutaway;\nuniform float uCutawayPixel;\nuniform sampler2D uCutawayShows;\nuniform vec3 uCutawayCorner;\n' : ''}void main() {${out.cutaway ? CUTAWAY_GLSL : ''}`);
-    shader.fragmentShader = patch(declared, /}\s*$/, `\tpc_fragField = uFieldId;\n${out.cutaway ? CUTAWAY_RIM_GLSL : ''}}\n`);
+    const declared = patch(shader.fragmentShader, 'void main() {', `layout(location = 1) out highp vec4 pc_fragField;\nuniform vec4 uFieldId;\n${out.cutaway ? CUTAWAY_UNIFORM : ''}void main() {${out.cutaway ? CUTAWAY_GLSL : ''}`);
+    shader.fragmentShader = patch(declared, /}\s*$/, '\tpc_fragField = uFieldId;\n}\n');
   };
   material.customProgramCacheKey = () => `${key}|field${out.texels ? `|${out.texels}` : ''}${out.cutaway ? '|cutaway' : ''}${out.water === WATER.bed ? '|bed' : ''}`;
   return material;
@@ -306,8 +307,8 @@ void main() {
     vec4 nField = texture(tField, n);
     float nDepth = texture(tDepth, n).r;
     if (fieldId(nField) == id || nDepth <= depth) continue;
-    // The cutaway's rim (cutaway.ts): no line around each of its pixels.
-    if (field.b > 0.5) break;
+    // The cutaway (cutaway.ts) ends softly: no line around it.
+    if (nField.b > 0.5 && field.b < 0.5) continue;
     // Fog runs on both layers before the anti-aliasing blend (melonDS ScanlineFinalPass).
     vec3 edge = fogged(uEdgeColors[id / 8], field, depth);
     // The pixel below the edge is the far polygon, as drawn next to it; the rear plane (cleared depth) is alpha 0.
@@ -330,10 +331,7 @@ export class Composite {
   private readonly material: THREE.ShaderMaterial;
 
   constructor() {
-    // Stencil: the polygon ID of the last translucent pixel (`translucentId`).
-    const depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedInt248Type);
-    depthTexture.format = THREE.DepthStencilFormat;
-    this.target = new THREE.WebGLRenderTarget(1, 1, { count: 2, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, stencilBuffer: true, depthTexture });
+    this.target = fieldTarget();
     this.material = new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3,
       vertexShader: VERTEX,
@@ -421,18 +419,6 @@ export class Composite {
    */
   clearAlpha(): void {
     if (!this.material.transparent) this.material.uniforms.uFogAlpha!.value = 0;
-  }
-
-  /**
-   * Clears the field target: colour black at alpha 0, and the rear plane's polygon ID 63 with no fog (the
-   * field's G3X_SetClearColor(black, 0, max depth, 63, FALSE)), so polygons get edges against it.
-   */
-  clear(renderer: THREE.WebGLRenderer): void {
-    renderer.setRenderTarget(this.target);
-    renderer.clear();
-    const gl = renderer.getContext() as WebGL2RenderingContext;
-    gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
-    gl.clearBufferfv(gl.COLOR, 1, [1, 0, 0, 0]);
   }
 
   /** The poison's wobble, as a fraction of the view's width (0: none). */

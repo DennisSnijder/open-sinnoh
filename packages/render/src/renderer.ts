@@ -13,7 +13,9 @@ import { Chunks } from './chunks.ts';
 import { billboardMatrix, faceCameraNodes, nodeBillboard } from './billboard.ts';
 import { actorsFogged, Composite, topDepth } from './composite.ts';
 import { angledPitch, type EnhancedConfig, enhancedVisuals, FOV_SCALE, lightsLamps, needsPost } from './enhanced/config.ts';
-import { CutawayView, placeCutaway } from './cutaway.ts';
+import { Cutaway, type Hole } from './cutaway.ts';
+import { clearFieldTarget } from './field-target.ts';
+import { Sight } from './sight.ts';
 import type { EnhancedPipeline } from './enhanced/pipeline.ts';
 import { endsHeld, isCavern, placeOf, underSky, type Place } from './enhanced/place.ts';
 import { FieldEffects } from './effects.ts';
@@ -143,7 +145,8 @@ class Field implements FieldRenderer {
   /** Texture animations by model (`Model.animations`). */
   readonly modelAnimations = new Map<Id, TextureAnimation[]>();
   private readonly composite = new Composite();
-  private readonly cutawayView = new CutawayView();
+  private readonly cutaway = new Cutaway();
+  private readonly sight = new Sight();
   private readonly weather: WeatherOverlay;
   private readonly effects: FieldEffects;
   /** Models the map's dynamic features place (gyms/). */
@@ -532,6 +535,16 @@ class Field implements FieldRenderer {
     return low + (ds - low) * rise;
   }
 
+  /** Whom the angled camera's cutaway opens for: the player, and who else it hides from a DS camera that looks at `target` (sight.ts). */
+  private holes(target: THREE.Vector3, zoom: number): Hole[] {
+    const rec = this.cameraRecord!;
+    const eye = (at: THREE.Vector3, turn: THREE.Quaternion) => ({ at, up: new THREE.Vector3(0, 1, 0).applyQuaternion(turn), facing: new THREE.Vector3(0, 0, 1).applyQuaternion(turn) });
+    const ds = eye(cameraOffset(rec, new THREE.Vector3(), zoom).add(target), viewToWorld(rec));
+    const angled = eye(this.camera.position, this.camera.quaternion);
+    const others = this.sight.holes(this.actors.others, this.state.tick, { middle: target, ds, angled, chunkAt: this.chunkAt });
+    return this.actors.player ? [{ ...this.actors.player, open: 1 }, ...others] : others;
+  }
+
   /** How far the camera's target moves so that a view larger than the DS's stays on the map (camera-hold.ts). `angled`: the angled camera's pitch. */
   private viewShift(aim: THREE.Vector3, above: number, angled: number | null, far: boolean): THREE.Vector3 {
     const { angle, distance, fovY } = this.cameraRecord!;
@@ -645,6 +658,7 @@ class Field implements FieldRenderer {
     const zone = need(this.reg.zones, view.zone, 'zone');
     if (view.loads !== this.loads) {
       this.actors.clear();
+      this.sight.clear();
       this.loads = view.loads;
       const area = need(this.reg.areas, view.area, 'area');
       if (this.area && this.area.id !== area.id) this.chunks.clear();
@@ -812,14 +826,9 @@ class Field implements FieldRenderer {
     // The 3D field into colour + polygon ID/fog flag + depth, then edge marking and fog to the screen,
     // then the 2D layers (weather, darkness). The app draws the world's fade over the field and the boxes on it.
     for (const c of this.chunks.byCell.values()) if (c.group) c.group.visible = !this.debug.spritesOnly;
-    // The angled camera cuts away what stands between it and the player (cutaway.ts), for this render only.
-    const player = this.enhancedCamera && !photo && this.actors.player?.visible ? this.actors.player : null;
-    const { width, height } = this.composite.target;
-    placeCutaway(this.camera, player, width, height, this.dsPixel);
-    if (player) this.cutawayView.draw(this.renderer, this.scene, this.camera as THREE.PerspectiveCamera, width, height);
-    this.composite.clear(this.renderer);
+    clearFieldTarget(this.renderer, this.composite.target);
     this.renderer.render(this.scene, this.camera);
-    placeCutaway(this.camera, null, 0, 0, 1);
+    if (this.enhancedCamera && !photo && !this.debug.spritesOnly) this.cutaway.draw(this.renderer, this.scene, this.camera as THREE.PerspectiveCamera, this.composite.target, this.holes(target.clone().add(new THREE.Vector3(...view.cameraOffset)), view.cameraDistance ?? 0));
     // Enhanced post: the composite goes to the pipeline's buffer, which draws it to the screen with its effects.
     const post = enhanced && needsPost(this.enhancedConfig!) ? enhanced : null;
     if (post) {
@@ -894,7 +903,7 @@ class Field implements FieldRenderer {
   /** Draws a scene in place of the whole field (the ships, Spear Pillar's, the Distortion World's warp), without fog. */
   private fullScene(pass: { scene: THREE.Scene; camera: THREE.Camera }): void {
     this.composite.configure(null, true);
-    this.composite.clear(this.renderer);
+    clearFieldTarget(this.renderer, this.composite.target);
     this.renderer.render(pass.scene, pass.camera);
     this.renderer.setRenderTarget(null);
     this.renderer.clear();
@@ -963,7 +972,7 @@ class Field implements FieldRenderer {
     this.dwWarp.dispose();
     this.stories.dispose();
     this.composite.dispose();
-    this.cutawayView.dispose();
+    this.cutaway.dispose();
     (this.enhanced ?? this.parked)?.dispose();
     this.weather.dispose();
     this.dwSky?.dispose();

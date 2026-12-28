@@ -1,110 +1,200 @@
 import * as THREE from 'three';
+import { BILLBOARD_BACK, BILLBOARD_LEAN } from './billboard.ts';
+import { clearFieldTarget, fieldTarget } from './field-target.ts';
 
 /**
  * The angled camera's cutaway (enhanced visuals, enhanced/config.ts): it looks down less steeply than the DS camera,
- * so a tree's canopy, a roof or a ledge south of the player stands between the camera and the player and hides it.
- * Map and prop pixels (Materials.convert) that are nearer the camera than the player's sprite and over it on screen
- * are not drawn: a hole the size of the sprite, whose rim thins out in whole DS pixels (an ordered pattern) and takes no
- * edge marking. One shared uniform; the DS camera leaves it off (radius 0) and draws every pixel as before.
+ * so a tree's canopy, a roof or a ledge stands between the camera and a character that the DS shows. Over the player, and
+ * over whoever else it hides (sight.ts), the field is seen through what is in the way: the field is drawn once more, only
+ * as large as the hole and without the land in the way, and laid over the picture with a soft edge.
  *
- * A cliff is a shell: it has no ground under it, and many a ledge ends where the DS camera no longer sees it. So the
- * hole is first drawn alone (`CutawayView`), and a pixel that shows nothing there is not cut: the player stands before
- * the rock then, and not before the void.
+ * A cliff is a shell: it has no ground under it, and many a ledge ends where the DS camera no longer sees it. A pixel that
+ * shows nothing in the hole's picture stays as it was: the character stands before the rock then, and not before the void.
  */
-export const CUTAWAY = { value: new THREE.Vector4(0, 0, 0, 0) };
-/** Buffer pixels per DS pixel, the rim pattern's grain. */
-export const CUTAWAY_PIXEL = { value: 1 };
-/** What the hole shows (alpha below 1: nothing, or a shadow on nothing), and the drawing-buffer pixel of its corner; z 0 while that is being drawn. */
-export const CUTAWAY_SHOWS = { value: null as THREE.Texture | null };
-export const CUTAWAY_CORNER = { value: new THREE.Vector3() };
-
-/** How far out the hole and its rim reach, in its radius. */
-const REACH = 1.4;
-
-/** Fragment code: the hole (x, y: centre in drawing-buffer pixels; z: radius, 0 off; w: the sprite's window depth). */
-export const CUTAWAY_GLSL = /* glsl */ `
-  bool cutawayRim = false;
-  if (uCutaway.z > 0.0 && gl_FragCoord.z < uCutaway.w) {
-    vec2 cell = floor(gl_FragCoord.xy / uCutawayPixel);
-    float out_ = distance((cell + 0.5) * uCutawayPixel, uCutaway.xy) / uCutaway.z;
-    ivec2 b = ivec2(mod(cell, 4.0));
-    int bayer = ((b.x ^ b.y) & 1) * 8 + (b.y & 1) * 4 + ((b.x >> 1 ^ b.y >> 1) & 1) * 2 + (b.y >> 1 & 1);
-    bool shows = uCutawayCorner.z == 0.0 || texelFetch(uCutawayShows, ivec2(gl_FragCoord.xy - uCutawayCorner.xy), 0).a > 0.99;
-    if (shows && out_ < 0.72 + 0.5 * (float(bayer) + 0.5) / 16.0) discard;
-    cutawayRim = shows && out_ < ${REACH.toFixed(1)};
-  }`;
-
-/** Fragment code after the outputs: the rim's pixels carry the mark the composite's edge marking reads. */
-export const CUTAWAY_RIM_GLSL = /* glsl */ `\tif (cutawayRim) pc_fragField.b = 1.0;
-`;
-
-/** The hole drawn alone, as large as it is on the screen: the field as the camera sees it past everything nearer than the player. */
-export class CutawayView {
-  private readonly target = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-
-  /** Draws it for the hole `placeCutaway` has placed; `camera` draws into a `width`×`height` buffer. */
-  draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, width: number, height: number): void {
-    const hole = CUTAWAY.value;
-    const placed = hole.clone();
-    // In steps, so a walking player's hole keeps its buffer.
-    const size = Math.ceil((2 * REACH * placed.z) / 64) * 64;
-    if (this.target.width < size) this.target.setSize(size, size);
-    const { width: side } = this.target;
-    const [x, y] = [Math.round(placed.x - side / 2), Math.round(placed.y - side / 2)];
-    CUTAWAY_CORNER.value.set(x, y, 0);
-    CUTAWAY_SHOWS.value = null;
-    // Everything nearer than the player is cut, all over it.
-    hole.set(side / 2, side / 2, side * 4, placed.w);
-    camera.setViewOffset(width, height, x, height - y - side, side, side);
-    renderer.setRenderTarget(this.target);
-    const alpha = renderer.getClearAlpha();
-    renderer.setClearAlpha(0);
-    renderer.clear();
-    renderer.render(scene, camera);
-    renderer.setClearAlpha(alpha);
-    camera.clearViewOffset();
-    hole.copy(placed);
-    CUTAWAY_CORNER.value.z = 1;
-    CUTAWAY_SHOWS.value = this.target.texture;
-  }
-
-  dispose(): void {
-    this.target.dispose();
-  }
-}
-
-/** The hole's radius, in the sprite's frame sizes, around the frame's middle (a little past its feet). */
-const RADIUS = 0.6;
-/** The depth the hole starts at: the frame's height at this share, the sprite's upper part (its head). */
-const DEPTH_AT = 0.75;
 
 /**
- * The sprite the hole shows: its billboard's anchor (world), its frames' height and its depth lift (`slopeDepthLift`).
+ * What the hole's picture leaves out of map and prop parts (Materials.convert): the pixels nearer than all three of these
+ * planes, each a window depth over the drawing buffer's pixels (x, y, and at the corner). `OFF` outside that picture.
+ */
+export const CUTAWAY = { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] };
+const OFF = new THREE.Vector3(0, 0, -1);
+for (const plane of CUTAWAY.value) plane.copy(OFF);
+
+export const CUTAWAY_UNIFORM = 'uniform vec3 uCutaway[3];\n';
+export const CUTAWAY_GLSL = /* glsl */ `
+  vec3 cutawayAt = vec3(gl_FragCoord.xy, 1.0);
+  if (gl_FragCoord.z < min(dot(uCutaway[0], cutawayAt), min(dot(uCutaway[1], cutawayAt), dot(uCutaway[2], cutawayAt)))) discard;`;
+
+/** What is no nearer the camera than so high over a character's feet (world units), a person's head, stays: the ground before it, a fence, a rock. They hide its feet on the DS too. */
+const HEAD = 24;
+/** How far the hole is clear past the sprite, and how far its edge is soft from there (world units). */
+const CLEAR = 2;
+const SOFT = 7;
+
+/** The rows and half the width of what is drawn in a sprite's frame (world units: its pixels), from its bottom edge. */
+export interface Figure {
+  low: number;
+  top: number;
+  half: number;
+}
+
+/**
+ * A character the hole shows: its billboard's anchor (world), its figure and its depth lift (`slopeDepthLift`).
  * `feet` stays on the ground where the sprite sinks into mud or snow: the hole must not open in what it sank into.
  */
-export interface CutawaySprite {
+export interface Standing {
   feet: THREE.Vector3;
-  frameSize: number;
+  figure: Figure;
   lift: THREE.Vector3;
 }
 
+/** `open`: how far, 0 to 1. */
+export interface Hole extends Standing {
+  open: number;
+}
+
+/** A plane in the world. */
+export type Plane = readonly [normal: THREE.Vector3, point: THREE.Vector3];
+
+/** The planes a sprite takes its depth from (billboard.ts), whichever is the nearer. */
+export const spritePlanes = (feet: THREE.Vector3, lift: THREE.Vector3): Plane[] => [
+  [new THREE.Vector3(0, BILLBOARD_LEAN, 1), feet.clone().add(lift)],
+  [new THREE.Vector3(0, 0, 1), feet.clone().setZ(feet.z - BILLBOARD_BACK)],
+];
+
 /**
- * Places the hole over a sprite for `camera` drawing into a `width`×`height` buffer (`dsPixel` of its pixels per DS
- * pixel); null turns it off. The hole starts at the depth the sprite is drawn at: on a stair down to the north its lift
- * brings it over the landing, which is the ground at its feet and has nothing under it to show.
+ * The planes a character's hole is cut to, for a camera whose picture faces `facing`: its sprite's, and the depth of its
+ * head. On a stair down to the north the lift brings that over the landing, which is the ground at its feet and has nothing
+ * under it to show.
  */
-export function placeCutaway(camera: THREE.Camera, sprite: CutawaySprite | null, width: number, height: number, dsPixel: number): void {
-  CUTAWAY_PIXEL.value = Math.max(1, Math.round(dsPixel));
-  const c = CUTAWAY.value;
-  if (!sprite) {
-    c.set(0, 0, 0, 0);
-    return;
+export function cutPlanes({ feet, lift }: Standing, facing: THREE.Vector3): Plane[] {
+  const head = feet.clone().add(lift);
+  head.y += HEAD;
+  return [...spritePlanes(feet, lift), [facing, head]];
+}
+
+/** A world plane as `CUTAWAY` has it, for `camera` drawing into a `width`×`height` buffer. */
+export function windowPlane([normal, point]: Plane, camera: THREE.Camera, width: number, height: number, out: THREE.Vector3): THREE.Vector3 {
+  const toWorld = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert();
+  const p = new THREE.Vector4(normal.x, normal.y, normal.z, -normal.dot(point)).applyMatrix4(toWorld.transpose());
+  return out.set(-p.x / p.z / width, -p.y / p.z / height, 0.5 - (0.5 * (p.w - p.x - p.y)) / p.z);
+}
+
+/** The hole on the screen: its middle and its radius to the end of its edge, in pixels, and the clear part of that radius. */
+export function holeOnScreen({ feet, figure }: Standing, camera: THREE.Camera, width: number, height: number): { x: number; y: number; radius: number; clear: number } {
+  const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+  const at = (rows: number) => {
+    const p = feet.clone().addScaledVector(up, rows).project(camera);
+    return new THREE.Vector2((p.x * 0.5 + 0.5) * width, (p.y * 0.5 + 0.5) * height);
+  };
+  const middle = (figure.low + figure.top) / 2;
+  const clear = Math.max(figure.half, middle - figure.low) + CLEAR;
+  const { x, y } = at(middle);
+  return { x, y, radius: at(middle + clear + SOFT).distanceTo(at(middle)), clear: clear / (clear + SOFT) };
+}
+
+const VERTEX = /* glsl */ `
+uniform vec4 uRect;
+void main() {
+  gl_Position = vec4(uRect.xy + position.xy * uRect.zw, 0.0, 1.0);
+}`;
+
+/** The picture's edge blends the colours; its middle also takes over what the composite and the enhanced visuals read. */
+const FRAGMENT = /* glsl */ `
+precision highp float;
+layout(location = 0) out highp vec4 outColor;
+layout(location = 1) out highp vec4 outField;
+uniform sampler2D tColor;
+uniform sampler2D tField;
+uniform highp sampler2D tDepth;
+uniform vec2 uCorner;
+uniform vec4 uHole;
+uniform float uOpen;
+void main() {
+  ivec2 at = ivec2(gl_FragCoord.xy - uCorner);
+  vec4 color = texelFetch(tColor, at, 0);
+  float there = uOpen * (1.0 - smoothstep(uHole.w, 1.0, distance(gl_FragCoord.xy, uHole.xy) / uHole.z));
+  // Below 1: nothing is there, or a shadow on nothing.
+  if (color.a < 0.99 || there <= 0.0) discard;
+  outColor = vec4(color.rgb, there);
+#ifdef MIDDLE
+  if (there < 0.5) discard;
+  vec4 field = texelFetch(tField, at, 0);
+  // Land carries the mark that the composite's edge marking reads; a character keeps its own.
+  outField = vec4(field.rg, field.b > 0.0 ? field.b : 1.0, 1.0);
+  gl_FragDepth = texelFetch(tDepth, at, 0).r;
+#else
+  if (there >= 0.5) discard;
+  outField = vec4(0.0);
+#endif
+}`;
+
+export class Cutaway {
+  private readonly picture = fieldTarget();
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.Camera();
+  private readonly uniforms = {
+    tColor: { value: this.picture.textures[0]! },
+    tField: { value: this.picture.textures[1]! },
+    tDepth: { value: this.picture.depthTexture! },
+    uCorner: { value: new THREE.Vector2() },
+    uRect: { value: new THREE.Vector4() },
+    uHole: { value: new THREE.Vector4() },
+    uOpen: { value: 0 },
+  };
+
+  constructor() {
+    const quad = new THREE.PlaneGeometry(2, 2);
+    for (const middle of [false, true]) {
+      const material = new THREE.ShaderMaterial({
+        glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: this.uniforms, transparent: true, depthTest: middle, depthFunc: THREE.AlwaysDepth, depthWrite: middle,
+        ...(middle ? { defines: { MIDDLE: 1 } } : {}),
+      });
+      const mesh = new THREE.Mesh(quad, material);
+      mesh.frustumCulled = false;
+      this.scene.add(mesh);
+    }
   }
-  const { feet, frameSize, lift } = sprite;
-  const middle = feet.clone().setY(feet.y + frameSize / 2).project(camera);
-  const edge = feet.clone().setY(feet.y + frameSize / 2 + frameSize * RADIUS).project(camera);
-  const head = feet.clone().setY(feet.y + frameSize * DEPTH_AT).add(lift).project(camera);
-  const px = (ndc: THREE.Vector3) => new THREE.Vector2((ndc.x * 0.5 + 0.5) * width, (ndc.y * 0.5 + 0.5) * height);
-  const centre = px(middle);
-  c.set(centre.x, centre.y, centre.distanceTo(px(edge)), head.z * 0.5 + 0.5);
+
+  /** Opens the holes in the field `camera` has just drawn into `into`. */
+  draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, into: THREE.WebGLRenderTarget, holes: readonly Hole[]): void {
+    const { width, height } = into;
+    const depth = (h: Hole) => h.feet.distanceToSquared(camera.position);
+    // What a farther hole shows has less in the way than a nearer one's, so it goes over it where they meet.
+    const order = [...holes].sort((a, b) => depth(a) - depth(b));
+    // The scene is as it was drawn a moment ago.
+    scene.matrixWorldAutoUpdate = false;
+    for (const hole of order) {
+      const { x, y, radius, clear } = holeOnScreen(hole, camera, width, height);
+      const side = 2 * Math.ceil(radius);
+      const [left, bottom] = [Math.round(x - side / 2), Math.round(y - side / 2)];
+      if (left >= width || bottom >= height || left + side <= 0 || bottom + side <= 0) continue;
+      if (this.picture.width < side) this.picture.setSize(side, side);
+      this.picture.viewport.set(0, 0, side, side);
+      this.picture.scissor.set(0, 0, side, side);
+      this.picture.scissorTest = true;
+      camera.setViewOffset(width, height, left, height - bottom - side, side, side);
+      const planes = cutPlanes(hole, new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 2));
+      CUTAWAY.value.forEach((plane, i) => windowPlane(planes[i]!, camera, side, side, plane));
+      clearFieldTarget(renderer, this.picture);
+      renderer.render(scene, camera);
+      camera.clearViewOffset();
+      this.uniforms.uCorner.value.set(left, bottom);
+      this.uniforms.uRect.value.set((2 * left + side) / width - 1, (2 * bottom + side) / height - 1, side / width, side / height);
+      this.uniforms.uHole.value.set(x, y, radius, clear);
+      this.uniforms.uOpen.value = hole.open;
+      renderer.setRenderTarget(into);
+      renderer.render(this.scene, this.camera);
+    }
+    for (const plane of CUTAWAY.value) plane.copy(OFF);
+    scene.matrixWorldAutoUpdate = true;
+  }
+
+  dispose(): void {
+    this.picture.dispose();
+    for (const mesh of this.scene.children as THREE.Mesh[]) {
+      mesh.geometry.dispose();
+      (mesh.material as THREE.Material).dispose();
+    }
+  }
 }

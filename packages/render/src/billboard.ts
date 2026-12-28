@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Figure } from './cutaway.ts';
 import { patch } from './patch.ts';
 
 /**
@@ -88,6 +89,8 @@ const SLOPE_REACH = 96;
 /** The ground's sample spacing for `slopeDepthLift`, and the most a sample may rise or fall past the last one. */
 const SLOPE_STEP = 4;
 const SLOPE_RISE = 8;
+/** What lies this low on an actor's own ground is no step: a shadow, a patch of snow. */
+const SHEET = 1.5;
 
 /**
  * Where a billboard's depth anchor moves on ground that rises toward the camera (a stair down to the north under the
@@ -114,7 +117,7 @@ export function slopeDepthLift(anchor: THREE.Vector3, toCamera: THREE.Vector3, s
     for (const y of heightsAt(anchor.x + (toCamera.x / flat) * s, anchor.z + (toCamera.z / flat) * s, ground)) if (Math.abs(y - ground) <= reach && y > next) next = y;
     if (next === -Infinity) break;
     ground = next;
-    if (ground > anchor.y + rise * s + 0.5) last = s;
+    if (ground > anchor.y + (s === 0 ? SHEET : rise * s + 0.5)) last = s;
   }
   if (last < 0) return lift;
   return lift.copy(toCamera).multiplyScalar((last + SLOPE_STEP) / flat);
@@ -306,6 +309,20 @@ export function footings(rgba: ArrayLike<number>, width: number, height: number,
     }
   const reach = Math.max(0, ...out.map((f) => f.reach));
   return out.map(({ empty }) => ({ empty, reach }));
+}
+
+/** What is drawn in the frames of an atlas of `size` squares (`rgba`: its bytes), all of them together: one figure for a character, whatever step it is at. */
+export function figureOf(rgba: ArrayLike<number>, width: number, height: number, size: number): Figure {
+  const out = { low: size, top: 0, half: 0 };
+  for (let y = 0; y < height - (height % size); y++)
+    for (let x = 0; x < width - (width % size); x++) {
+      if (rgba[(y * width + x) * 4 + 3]! <= 127) continue;
+      const row = size - 1 - (y % size);
+      out.low = Math.min(out.low, row);
+      out.top = Math.max(out.top, row + 1);
+      out.half = Math.max(out.half, Math.abs((x % size) + 0.5 - size / 2) + 0.5);
+    }
+  return out;
 }
 
 /**
