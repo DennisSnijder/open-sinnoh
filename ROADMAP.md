@@ -98,7 +98,7 @@ cries, battle music by encounter, the title and app music.
 - Modern menus (MENUS in Options): the party, bag, summary, PC and Pokédex in OpenSinnoh's own style, Original by default.
 
 **Enhanced visuals (opt-in).** Options › Device's VISUAL STYLE (DS, Subtle, Cinematic) and ANGLED CAMERA, also asked
-once in the setup (DS by default): bloom, grading by the hour, particles, depth of field, ambient occlusion, golden-hour
+once by Rowan in the introduction (DS by default): bloom, grading by the hour, particles, depth of field, ambient occlusion, golden-hour
 sun; the angled camera on fogged routes too (fog from linear depth); night glows on the map's lamps, signs and windows, street lamps drawn as land included,
 and their light on the street, walls and people; light through the leaves of woods; water that mirrors its banks, with
 glints, and puddles in the rain; characters' shadows in their own shape and clouds' shadows; Cinematic's dark caves with a pool of light around the
