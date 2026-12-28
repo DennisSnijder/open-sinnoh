@@ -192,8 +192,11 @@ const tabbed = new Set<EventTarget>();
 /** Whether this key moves the page's focus, not the game's: Shift+Tab, and Tab from a control it has reached. */
 export const movesFocus = (e: KeyboardEvent): boolean => e.code === 'Tab' && (e.shiftKey || tabbed.has(e.target!));
 
-/** Keyboard → InputState. Returns a detach function. Keys with modifiers (shortcuts) are left alone. */
-export function attachKeyboard(target: Window, input: InputState): () => void {
+/**
+ * Keyboard → InputState. Returns a detach function. Keys with modifiers (shortcuts) are left alone. `enterIsA`: Start
+ * would do nothing now (input-wiring.ts), so Enter is A. It stays that until it is let go: held on, it opens no menu.
+ */
+export function attachKeyboard(target: Window, input: InputState, enterIsA: () => boolean = () => false): () => void {
   let tabbing = false;
   const focusin = (e: FocusEvent) => {
     if (tabbing && e.target instanceof HTMLElement && !e.target.closest('[data-screen]')) tabbed.add(e.target);
@@ -213,7 +216,7 @@ export function attachKeyboard(target: Window, input: InputState): () => void {
     if (on) {
       if (!on.matches(APP_FOCUS)) return;
       if (button === 'start') button = 'a';
-    }
+    } else if (e.code === 'Enter' && button === 'start' && enterIsA()) button = 'a';
     if (tabbed.has(e.target!)) {
       if (e.code === 'Space' || e.code === 'Enter') return;
       if (DIRS.includes(button as StickDir)) {

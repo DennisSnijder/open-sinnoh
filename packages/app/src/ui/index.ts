@@ -120,7 +120,7 @@ function escapes(game: Game): boolean {
 }
 
 /** A script or one of its boxes owns the screen: menus are unavailable (not just mid-step). */
-export function scriptBusy(game: Game): boolean {
+export function scriptBusy(game: Pick<Game, 'scripts'>): boolean {
   const v = game.scripts.view();
   return game.scripts.running() || v.panel.kind !== 'idle' || !!v.message || !!v.yesNo || !!v.menu;
 }

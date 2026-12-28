@@ -3,16 +3,34 @@
  * the battle scene, the on-screen buttons and d-pad, and the desktop's zoom and fast-forward shortcuts.
  */
 import { BUTTONS, type Button } from '@opensinnoh/core';
+import type { AppView } from '@opensinnoh/contracts';
+import { BUTTON_MODE, type Game } from '@opensinnoh/game';
 import type { Session } from './boot.ts';
 import { attachGamepadEvents, attachKeyboard, controls, FAST_FORWARD_TOGGLE, movesFocus, type InputState } from './input.ts';
 import { toOverlayPoint, toPanelPoint, type DsFrame } from './panel.ts';
 import { dpadDirection, HAPTIC_MS, hapticsSupported, type Direction } from './phone.ts';
 import type { FastForward } from './speed.ts';
+import { scriptBusy } from './ui/index.ts';
 import type { BattleSceneInfo } from './battle/index.ts';
 import { WheelSteps } from './zoom.ts';
 
 /** Ctrl/⌘ + these keys zoom the field: in (+1), out (−1) or back to Auto (0). */
 const ZOOM_KEYS: Readonly<Record<string, 1 | -1 | 0>> = { Equal: 1, NumpadAdd: 1, Minus: -1, NumpadSubtract: -1, Digit0: 0, Numpad0: 0 };
+
+/** The menu apps in which START does something of its own. */
+const START_APPS: ReadonlySet<AppView['app']> = new Set(['start-menu', 'naming', 'easy-chat', 'mail', 'journal', 'capsule-editor', 'slots', 'credits', 'contest', 'trainer-card']);
+
+/** Whether START does nothing now, so that Enter may be A: a script's messages, a battle, a menu without a use for it. */
+export function startIsIdle(game: Pick<Game, 'app' | 'inBattle' | 'battle' | 'scripts' | 'state'>): boolean {
+  const app = game.app();
+  if (!app && !game.inBattle()) return scriptBusy(game);
+  // BUTTON MODE's START=X: it is X there.
+  if (game.state.options.buttonMode === BUTTON_MODE.startIsX) return false;
+  if (app) return !START_APPS.has(app.app);
+  // In a double battle START turns the HP numbers on and off at the choice of a command.
+  const view = game.battle?.view();
+  return !(view?.prompt?.kind === 'command' && view.battlers.length > 2);
+}
 
 export interface InputHost {
   input: InputState;
@@ -50,7 +68,7 @@ export function wireInputs(host: InputHost): WiredInputs {
   const { input, root, panel, mainCanvas, overlay, battleCanvas, dpad, fastForward } = host;
   let panelTouch: { x: number; y: number } | null = null;
   let touchedAt = -Infinity;
-  attachKeyboard(window, input);
+  attachKeyboard(window, input, () => !root.hidden && !host.atTitle() && startIsIdle(host.session().game));
   attachGamepadEvents(window, input, host.gamepadGone);
   panel.addEventListener('pointerdown', (e) => {
     panel.setPointerCapture(e.pointerId);

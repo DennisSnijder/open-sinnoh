@@ -1333,7 +1333,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   Options › Controls rebinds keys and pad buttons; replays use logical buttons only.
 - **One press is one step, whatever sends it.** Pads are read every display frame, so a press between two ticks counts; the
   system's key repeat never does (menus have the DS's own, `core/src/repeat.ts`: 8 ticks, then every 4, the bag's 3). Space
-  and Enter are A on what the app keeps focused under the game's cursor, as the key goes down, and the browser's own
+  and Enter are A on what the app keeps focused under the game's cursor, as the key goes down (Enter, the key a new player
+  tries first, is A wherever Start has no use: messages, battles, YES/NO, until it is let go, so held on it opens no menu), and the browser's own
   activation where the player moved the focus. While a direction is held in a menu or a script's list the game runs at
   normal speed: the repeat counts ticks, and at 8x a tap was several rows. So it does while Y is held on the field and the item
   wheel has items. The field's extra tiles are what fast-forward means.
