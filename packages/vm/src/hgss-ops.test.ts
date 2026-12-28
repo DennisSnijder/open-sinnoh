@@ -280,4 +280,26 @@ describe("HeartGold's own ops", () => {
     expect(d.field.calls).toEqual(['stopProp fixture:prop/room/149 false', 'stopProp fixture:prop/room/152 true', 'stopProp fixture:prop/room/153 false']);
     expect([d.state.vars['fixture:VAR_EDITED_0' as Id], d.state.vars['fixture:VAR_EDITED_1' as Id] ?? 0]).toEqual([0x6208, 0]);
   });
+
+  it("the Hall of Fame's commands belong to the running script's game: its own League beside the base game's", () => {
+    const edit = (s: ReturnType<typeof newState>) => {
+      s.hallOfFame.total = 3;
+      s.leagues = { hgss: { first: '2009-03-22', total: 1, entries: [] } };
+    };
+    const count = (ns: string, change = edit) => {
+      const d = run(['get_league_victories var(fixture:VAR_SCENE)'], change, ns);
+      d.until(() => !d.vm.running(), 5);
+      return d.state.vars['fixture:VAR_SCENE' as Id] ?? 0;
+    };
+    expect([count('fixture'), count('hgss'), count('hgss', (s) => void (s.hallOfFame.total = 3))]).toEqual([3, 1, 0]);
+    const opened = (ns: string, body: string) => {
+      const d = run([body], edit, ns);
+      d.until(() => !!d.vm.view().app, 5);
+      return d.vm.view().app;
+    };
+    expect(opened('fixture', 'open_pc_hall_of_fame_screen')).toEqual({ app: 'hall-of-fame', mode: 'pc' });
+    expect(opened('hgss', 'open_pc_hall_of_fame_screen')).toEqual({ app: 'hall-of-fame', mode: 'pc', league: 'hgss' });
+    // A game without a League of its own has nothing to record.
+    expect(() => opened('fixture', 'hof_credits 0')).toThrow(/no League of its own/);
+  });
 });
