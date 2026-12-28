@@ -413,8 +413,14 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   stand between the player and the save: it never replaces the last minute's point with the moment just before the
   crash, and a second crash before a minute of play makes the point an earlier save, so CONTINUE is the save. A game
   that crashes before its first idle moment keeps the place CONTINUE took it from, by the same rule.
-- **The minute's point is spread over three ticks:** copied, checked, then sorted and written, each from the one copy. The
-  copy taken every three seconds is not sorted. A page that hides writes at once and whole, and drops the one on its way.
+- **The minute's point is its own text, read a little each tick** (game `save-moment.ts`): a copy, its check and its sorting
+  took 8 ms of one tick with full PC boxes, now 0.2. What changes by itself is read at once. The boxes and the other parts
+  only an app, a script or a battle can change follow over a second; the game reads the rest before it runs one, so it is
+  still one moment. A part with the text it had a minute ago has passed already; a new one is checked from its text, as a
+  load reads it. That check only ever says yes: `checkSave` decides about the rest. A page that hides does it all at once,
+  and drops the one on its way. The text is stored without indents, 40% smaller. What is left is the browser's own
+  `put`, about 1 ms for a full save: a worker's database connection could write an older point over a newer one, and a
+  record for each box would be a new save format.
 - **CONTINUE leaves the point in its slot** until the run writes its own: a phone short of memory kills the tab while the
   map loads, and says nothing. A mark in localStorage from the load to the first idle moment tells the next start, which
   counts it as a crash. A new game puts the older game's point in the save slot first (or, beside another adventure's

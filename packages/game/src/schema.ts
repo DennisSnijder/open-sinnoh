@@ -107,8 +107,11 @@ export function validate(s: Schema, v: unknown, path = ''): void {
   throw new Error(`schema: explain() found nothing wrong with a value valid() refused, at ${path || '(root)'}`);
 }
 
-/** Whether `v` passes `s`: `explain` without paths or errors. */
-function valid(s: Schema, v: unknown): boolean {
+/** Whether there is something for a `ref` to name. */
+export type KnownRef = (to: RefTarget, id: Id) => boolean;
+
+/** Whether `v` passes `s`: `explain` without paths or errors. With `known`, also whether every `ref` in it names something. */
+export function valid(s: Schema, v: unknown, known?: KnownRef): boolean {
   switch (s.t) {
     case 'json':
       return isJson(v);
@@ -123,15 +126,16 @@ function valid(s: Schema, v: unknown): boolean {
     case 'lit':
       return s.values.includes(v as string | number | boolean);
     case 'id':
-    case 'ref':
       return typeof v === 'string' && isId(v);
+    case 'ref':
+      return typeof v === 'string' && isId(v) && (!known || known(s.to, v));
     case 'arr':
       if (!Array.isArray(v)) return false;
-      for (const x of v) if (!valid(s.of, x)) return false;
+      for (const x of v) if (!valid(s.of, x, known)) return false;
       return true;
     case 'tuple':
       if (!Array.isArray(v) || v.length !== s.of.length) return false;
-      for (let i = 0; i < s.of.length; i++) if (!valid(s.of[i]!, v[i])) return false;
+      for (let i = 0; i < s.of.length; i++) if (!valid(s.of[i]!, v[i], known)) return false;
       return true;
     case 'obj': {
       if (!isObj(v)) return false;
@@ -139,25 +143,28 @@ function valid(s: Schema, v: unknown): boolean {
       for (const k in s.fields) {
         const f = s.fields[k]!;
         if (f.t === 'opt') {
-          if (v[k] !== undefined && !valid(f.of, v[k])) return false;
-        } else if (!has(v, k) || !valid(f, v[k])) return false;
+          if (v[k] !== undefined && !valid(f.of, v[k], known)) return false;
+        } else if (!has(v, k) || !valid(f, v[k], known)) return false;
       }
       return !s.check?.(v);
     }
     case 'opt':
-      return v === undefined || valid(s.of, v);
+      return v === undefined || valid(s.of, v, known);
     case 'nullable':
-      return v === null || valid(s.of, v);
+      return v === null || valid(s.of, v, known);
     case 'dict':
       if (!isObj(v)) return false;
-      for (const k in v) if (k === '__proto__' || !valid(s.key, k) || !valid(s.of, v[k])) return false;
+      for (const k in v) if (k === '__proto__' || !valid(s.key, k, known) || !valid(s.of, v[k], known)) return false;
       return true;
-    case 'union':
-      return s.of.some((u) => valid(u, v));
+    case 'union': {
+      // The first that fits is what the value is, as in `collectRefs`.
+      const u = s.of.find((c) => valid(c, v));
+      return u !== undefined && (!known || valid(u, v, known));
+    }
     case 'tagged': {
       if (!isObj(v)) return false;
       const tag = v[s.tag] as string;
-      return has(s.cases, tag) && valid(s.cases[tag]!, v);
+      return has(s.cases, tag) && valid(s.cases[tag]!, v, known);
     }
   }
 }
