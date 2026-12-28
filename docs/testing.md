@@ -42,6 +42,11 @@ Packs: `packs/fixture` (original content, built by `pnpm fixtures`) and the othe
   ROM `pnpm test` runs both kinds in one go.
 - **Soak, for what the gate no longer repeats:** ROM `pnpm test:soak`. Run it after a change to the PRNG, the tick
   order, saves, the replay runner or the battle controller, and before a release. It takes about four minutes.
+- **The releases' saves:** ROM `pnpm test:old-saves`, before a release and after a change to saves, the importer's ids or what
+  a load repairs. Every public beta that saves in its own way is taken out of git, plays its own replays (the story, the systems,
+  and with HeartGold's ROM its Johto and a mod) and saves on the way (`tests/old-saves.ts`, kept in `.opensinnoh-cache/old-saves`).
+  Each save must load here with all it held, save again to the same, and be played on from. Making them takes a minute or two for each
+  release, once; then only a new release's are made. `OPENSINNOH_OLD_SAVES=v0.9.0-beta,v0.18.0-beta` tests those tags, `=all` every tag.
 
 What each run plays (`tests/soak.ts`, `tests/replay.ts`, `PHONE_ROM_SPECS` in `playwright.config.ts`):
 

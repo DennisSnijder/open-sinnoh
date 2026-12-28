@@ -346,6 +346,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Saves happen only between scripts.** The DS saves only from the field menu, so nothing is lost, and
   there are no continuation stacks to persist. Saves are refused while an app is open or the field is
   mid-slide.
+- **Old saves are proved with real ones.** A migration's unit test has the save its writer imagined. `pnpm test:old-saves` has each
+  public beta's own code write its saves and plays on from them here (docs/testing.md). It found what no migration knew:
+  v0.9.0-beta gave the Journal without its flag, and the item stopped the game. A repair like that (`journalOfOldSave`,
+  `formDetectionOfOldSave`) runs at every load, not as a version's step, since a later release may have saved the game again.
 - **Add-ons come and go as mods do** (Johto J1): a non-cosmetic add-on may be added to any save, updated within its
   major, and removed while nothing in the save refers to its namespace. A cosmetic one stays out of the pack set.
 - **A save records its pack set,** and loads only by the pack-set rule (game `savePackChange`), never a silent

@@ -64,6 +64,6 @@ describe.skipIf(!ROM)('an upgraded import is a fresh one (OPENSINNOH_NDS_ROM)', 
   const steps: readonly Upgrade[] = UPGRADES;
   for (const { from } of steps.filter((s) => upgradePath(s.from, IMPORTER_VERSION)))
     it(`from ${from}`, async () => {
-      await compare(oldImport(from), upgradePath(from, IMPORTER_VERSION)!);
+      await compare(await oldImport(from), upgradePath(from, IMPORTER_VERSION)!);
     }, 900_000);
 });
