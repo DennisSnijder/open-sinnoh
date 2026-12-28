@@ -1368,6 +1368,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   key. Each is a sentence as a toast, off the DS's art, gone once used, and only in a game's first ten minutes. Touch
   shows its controls and a pad its buttons, so neither gets one. Not the DS's CONTROL INFO, which names DS buttons.
   The naming screen says in the same way that the keyboard types, once, while no letter is in it.
+- **The ROM's words stay, and the right button is said after them.** Its messages name the DS's buttons (the Running
+  Shoes' B, the notice's X for the menu, a sign's B and Y, the bicycle's B): on a keyboard the key marked B does nothing,
+  and with auto-run B walks. Once such a message has closed, a toast says what is true on the device in use, once each a
+  visit (`key-hint.ts` `messageHint`, by the message's text id), with the player's own keys; nothing where the DS's name is right.
 - **Any key goes on at PRESS START** (`title/any-key.ts`), as a new player tries; not Tab, the F keys, media keys or a
   shortcut, which are the browser's.
 - **The update toast can be put away** until the page opens again (Options › Data keeps the action). It stands beside the

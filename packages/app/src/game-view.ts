@@ -529,6 +529,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     },
     // The message box frame is saved with the game (GameState v6 options).
     frame: () => session.game.state.options.frame,
+    autoRun: () => device.options().autoRun === 0,
     settings: appSettings,
     fastForward: opts.replay ? null : { toggle: toggleFast, speed: () => fastForward.speed() },
     // Where the browser has page fullscreen (not iPhone Safari: the installed app is its fullscreen) and the app is not installed already.

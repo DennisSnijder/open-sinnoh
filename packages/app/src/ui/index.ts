@@ -4,12 +4,12 @@
  * The game view calls `input` once per tick before stepping the game (the Pokétch and Pokédex wheel sample frames),
  * `layout` on resize and `frame` once per rendered frame that follows a tick.
  */
-import type { Button } from '@opensinnoh/core';
+import type { Button, Id } from '@opensinnoh/core';
 import { baseNs, type AppView, type AssetSource, type StartMenuView, type InputFrame, type LoadedFont } from '@opensinnoh/contracts';
 import type { Game } from '@opensinnoh/game';
 import { smallerStartMenu, startMenuScale, watchCorner, type Layout, type Rect } from '../layout.ts';
 import { controls } from '../input.ts';
-import { KeyHint, nameTyped, TYPE_AFTER, typeHint } from '../key-hint.ts';
+import { KeyHint, messageHint, nameTyped, TYPE_AFTER, typeHint } from '../key-hint.ts';
 import { drawApp, type DrawContext } from './apps.ts';
 import { dexInput } from './dex.ts';
 import { Art, runOn } from './art.ts';
@@ -67,6 +67,8 @@ export interface UiDeps {
   fieldTile?(clientX: number, clientY: number): { x: number; z: number } | null;
   /** The device's message box frame option (0–19). */
   frame(): number;
+  /** The option Auto-run is on: B walks instead of running. */
+  autoRun(): boolean;
   /** The app's own settings (volume, zoom, fast-forward speed, error reports, the data actions), shown in OPTIONS. */
   settings(): AppSettings;
   /** Fast-forward on and off (the HUD button on touch screens) and the speed it asks for (1 is off); null in replay mode. */
@@ -608,6 +610,20 @@ export function mountUi(deps: UiDeps): InGameUi {
     if (controls.device === 'keys' && key) api.toast(S.game.menuHint(key), HINT_MS * 1.5);
   };
 
+  // The ROM's messages name the DS's buttons: once such a message has closed, that button's name here, once each.
+  let said: Id | null = null;
+  const told = new Set<string>();
+  const messageHints = (game: Game, view: AppView | null) => {
+    said = game.scripts.view().message?.id ?? said;
+    if (!said || view || scriptBusy(game)) return;
+    const about = messageHint(said, { device: controls.device, name: (b) => controls.buttonName(b), autoRun: deps.autoRun() });
+    said = null;
+    if (deps.replay || !about || told.has(about.about) || (about.about === 'menu' && menuOpened)) return;
+    told.add(about.about);
+    if (about.about === 'menu') menuOpened = true;
+    api.toast(about.words, HINT_MS);
+  };
+
   const api: InGameUi = {
     get state() {
       return { menu: deps.game().app()?.app ?? null, poketch: poketch.shown, fractionalFits };
@@ -619,6 +635,7 @@ export function mountUi(deps: UiDeps): InGameUi {
       const view = game.app();
       hints(game, view, frame);
       keyHints(game, view, frame);
+      messageHints(game, view);
       if (view?.app === 'trainer-card') pen.input(frame, view);
       frame = turnInput(frame, view, modern(), deps.tap);
       if (view?.app === 'party' && modern()) frame = partyListInput(frame, view);

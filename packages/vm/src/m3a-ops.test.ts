@@ -70,7 +70,7 @@ describe('message_instant (decomp ScriptMessage_ShowInstant)', () => {
     const d = driver('fixture:Instant::\n  message_instant text(fixture:Text_Long)\n  wait_time 5, var(fixture:VAR_A)\n  end\n');
     d.vm.start({ label: 'fixture:Instant' as Id, zone: 'fixture:TOWN', source: 'test' });
     d.tick();
-    expect(d.vm.view().message).toEqual({ text: 'A long line printed at once.', waitingForInput: false });
+    expect(d.vm.view().message).toEqual({ id: 'fixture:Text_Long', text: 'A long line printed at once.', waitingForInput: false });
     expect(d.log.keys.size).toBe(0);
   });
 });

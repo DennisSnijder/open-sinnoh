@@ -161,7 +161,8 @@ Always beside a label; an icon-only button has an accessible name and a tooltip.
   the box shows only a result, `is-status`). A mouse never switches; the row it points at has its description in the box.
 - **No key hints.** Screens show no key caps or key lists: the cursor and real controls say what to do. The one
   exception is a sentence as a toast, to a player who is stuck without a key: the keyboard's in a new game's first
-  minutes and on an empty naming screen (`key-hint.ts`, gone once the key is used), a sign's and the Underground radar's (`ui/index.ts`).
+  minutes and on an empty naming screen (`key-hint.ts`, gone once the key is used), a sign's and the Underground radar's (`ui/index.ts`),
+  and the right button once after a message of the ROM's that names the DS's (`messageHint`: "Hold X to run").
 - **Focus.** One mark per place. A screen's cursor (the ▶ row, the tab fill and underline, an outlined button) is
   the mark; focus that follows the cursor draws no second ring. Any other control gets the 2-px gold ring with a
   2-px offset, never clipped; on a sheet's title bar, an on-tone backing keeps the ring at 3:1. Focus a gamepad
