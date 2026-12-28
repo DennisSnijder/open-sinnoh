@@ -4,9 +4,9 @@ import type { BillboardSprite, Facing, GameState, ModelSprite, Registries } from
 import { TILE, type ActorView, type FieldView, type MapGrid, type Vec3 } from '@opensinnoh/world';
 import { disposeGeometries, disposeTree, type AssetCache } from './assets.ts';
 import { meshesOf } from './lit.ts';
-import type { CutawaySprite } from './cutaway.ts';
+import type { Figure, Standing } from './cutaway.ts';
 import { REFLECTION } from './water.ts';
-import { billboardMaterial, feetOnGround, type Footing, footings, reflectionMaterial, slopeDepthLift, type Upright, uprightAt } from './billboard.ts';
+import { BILLBOARD_BACK, billboardMaterial, feetOnGround, figureOf, type Footing, footings, reflectionMaterial, slopeDepthLift, type Upright, uprightAt } from './billboard.ts';
 import { DEG } from './camera.ts';
 import { ceilingsFor, climbTop, type Ceiling } from './ceilings.ts';
 import { fieldOutputs } from './composite.ts';
@@ -190,6 +190,9 @@ interface ModelActor {
   sprite: Id;
   record: ModelSprite;
   object: THREE.Object3D;
+  /** Its size, and how far its front is from its middle. */
+  figure: Figure;
+  front: number;
   /** Its clips (`ModelSprite.clips`) and their mixer; null without clips. */
   clips: { mixer: THREE.AnimationMixer; byUse: ModelClips } | null;
 }
@@ -259,17 +262,18 @@ function frameUv(texture: THREE.Texture, record: BillboardSprite, frame: number)
   texture.offset.set(((frame % cols) * size) / img.width, ((Math.floor(frame / cols) + 1) * size) / img.height);
 }
 
-/** What an atlas's frames stand on (billboard.ts `footings`), read once per picture. */
-const footingsByAtlas = new WeakMap<object, Footing[]>();
-function footingOf(texture: THREE.Texture, { frameSize }: BillboardSprite, frame: number): Footing {
+/** What an atlas's frames stand on and how much of them is drawn (billboard.ts), read once per picture. */
+const shapes = new WeakMap<object, { footings: Footing[]; figure: Figure }>();
+function shapeOf(texture: THREE.Texture, { frameSize }: BillboardSprite): { footings: Footing[]; figure: Figure } {
   const img = texture.image as ImageBitmap;
-  let all = footingsByAtlas.get(img);
-  if (!all) {
+  let shape = shapes.get(img);
+  if (!shape) {
     const g = new OffscreenCanvas(img.width, img.height).getContext('2d', { willReadFrequently: true })!;
     g.drawImage(img, 0, 0);
-    footingsByAtlas.set(img, (all = footings(g.getImageData(0, 0, img.width, img.height).data, img.width, img.height, frameSize)));
+    const { data } = g.getImageData(0, 0, img.width, img.height);
+    shapes.set(img, (shape = { footings: footings(data, img.width, img.height, frameSize), figure: figureOf(data, img.width, img.height, frameSize) }));
   }
-  return all[frame]!;
+  return shape;
 }
 
 /** Places a camera-facing quad whose bottom edge sits at `anchor` (world). */
@@ -319,8 +323,9 @@ export class Actors {
   /** The DS shadow model, once loaded (packs without FIELD_EFFECT_SHADOW keep the ellipse). */
   shadowModel: THREE.Object3D | null = null;
   private shadowPending = false;
-  /** The player's sprite this frame (its billboard's), for the angled camera's cutaway. */
-  player: (CutawaySprite & { visible: boolean }) | null = null;
+  /** The player and everyone else under the angled camera this frame, by actor key, for its cutaway (cutaway.ts). */
+  player: Standing | null = null;
+  readonly others = new Map<string, Standing>();
   /** The shadow's eased look (alpha of 31, x/z scale) and the tick it was last stepped at (-1: snap). */
   private shadowLook: { alpha: number; x: number; z: number; tick: number } = { ...SHADOW_BY_PERIOD.day, tick: -1 };
   /** Goes up with every `clear`: a sprite whose load a clear overtakes is dropped. */
@@ -470,8 +475,9 @@ export class Actors {
       void (async () => {
         const object = await this.field.modelObject(record.model!, billboardModel(record) ? 'global' : 'own');
         const byUse = record.clips ? modelClips(record, (await this.field.assets.model(need(this.field.reg.models, record.model!, 'model').gltf)).animations) : null;
+        const { min, max } = new THREE.Box3().setFromObject(object);
         this.field.scene.add(object);
-        done({ kind: 'model', sprite: v.sprite, record, object, clips: byUse ? { mixer: new THREE.AnimationMixer(object), byUse } : null });
+        done({ kind: 'model', sprite: v.sprite, record, object, figure: { low: min.y, top: max.y, half: Math.max(max.x, -min.x) }, front: max.z, clips: byUse ? { mixer: new THREE.AnimationMixer(object), byUse } : null });
       })().catch(this.field.failed(`model object ${v.sprite}`));
     }
     return null;
@@ -500,6 +506,7 @@ export class Actors {
     this.field.camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(this.field.camera.projectionMatrix, this.field.camera.matrixWorldInverse));
     this.player = null;
+    this.others.clear();
     const live = new Set<string>();
     const keys = actorKeys(view.actors);
     const drawn: DrawnActor[] = [];
@@ -596,6 +603,7 @@ export class Actors {
         action.time = at.time;
         a.clips!.mixer.update(0);
       }
+      if (this.field.enhancedCamera && v.visible) this.others.set(id, { feet: a.object.position.clone().setZ(a.object.position.z + a.front), figure: a.figure, lift: new THREE.Vector3(), back: 0 });
       return stats;
     }
     // The Distortion World turns the player's sprite as it changes surfaces (DistWorldMapObjectRotator).
@@ -613,7 +621,11 @@ export class Actors {
     // The DS turns the picture inside its quad (fldeff 197, a texture animation): clockwise, about its middle.
     a.object.center.set(0.5, a.plain.value ? 0.5 : 0);
     if (a.plain.value) a.object.position.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(this.field.camera.quaternion), a.record.frameSize / 2);
-    if (v.localId === LOCALID_PLAYER && v.home === undefined && kind === 'live') this.player = { feet: feet.clone().setY(feet.y + (v.sink ?? 0)), lift: a.depthLift.value, frameSize: a.record.frameSize, visible: v.visible };
+    if (this.field.enhancedCamera && v.visible) {
+      const standing = { feet: feet.clone().setY(feet.y + (v.sink ?? 0)), figure: shapeOf(a.texture, a.record).figure, lift: a.depthLift.value, back: BILLBOARD_BACK };
+      if (v.localId === LOCALID_PLAYER && v.home === undefined && kind === 'live') this.player = standing;
+      else if (standing.figure.top) this.others.set(id, standing);
+    }
     a.anchorZ.value = feet.z;
     // The angled camera looks down less steeply than a stair rises: the steps above a character on a stair down to
     // the north hide its lower half (or all of it), where the DS camera shows it whole.
@@ -790,7 +802,7 @@ export class Actors {
       if (a.kind !== 'billboard') return [];
       const { x, y, z } = a.shadow.position;
       const at = new THREE.Vector3(x - SHADOW_X, y, z - SHADOW_Z);
-      const footing = footingOf(a.texture, a.record, a.frame);
+      const footing = shapeOf(a.texture, a.record).footings[a.frame]!;
       const feet = feetOnGround(this.field.camera, at.clone().setZ(at.z + BILLBOARD_ANCHOR_Z), footing.empty);
       return [{ key, texture: a.texture, at, size: a.record.frameSize, footing, feet, visible: a.shadow.visible, round: a.shadow }];
     });
