@@ -332,9 +332,10 @@ export class EnhancedPipeline {
 
     const { rain, ash } = frame.weather;
     this.ash = ash;
-    const wants = outdoors && this.config.water !== 'off' ? rain : 0;
+    // The rain wets the ground whatever the look draws of it, so a look chosen in the rain finds it wet.
+    const wants = outdoors ? rain : 0;
     clock.wet = clock.wet === null ? wants : wants > clock.wet ? Math.min(wants, clock.wet + dt / WET.fill) : Math.max(wants, clock.wet - dt / WET.dry);
-    const wet = clock.wet;
+    const wet = this.config.water !== 'off' ? clock.wet : 0;
     if (frame.place === 'open' && (this.config.particles || wet > 0)) this.ground.update(frame.ground, frame.target);
 
     const cavern = this.config.caves && frame.cavern;
