@@ -110,6 +110,20 @@ describe.skipIf(!JOHTO_ROMS)("Johto J10: Blackthorn City, the Dragon's Den and t
     }
   }, 300_000);
 
+  it('Waterfall up the falls of Mt. Mortar with the Rising Badge, not without it, and Kiyo with his Tyrogue behind them', async () => {
+    const climb = 'until idle\n+1 press a\n+1 release a\nadvance text 6000\n+1 press a\n+1 release a\nadvance text 6000\nuntil idle 3000';
+    for (const [file, z] of [['j10-gym.replay', 23], ['j10-den.replay', 21]] as const) {
+      const save = at(savedGame(await playedEnd(file)), 'MOUNT_MORTAR_1F_ENTRANCE', 45, 23, 'up');
+      save.state.party[5] = setupPokemon(save.state, johtoGame(1).registries, 5, 'platinum:SPECIES_GYARADOS' as Id, 65, ['platinum:MOVE_SURF' as Id, 'platinum:MOVE_WATERFALL' as Id]);
+      save.state.playerState = 'surf';
+      expect((await playedFrom(save, climb, 'arrival')).game.state.player, file).toMatchObject({ x: 45, z });
+    }
+    const kiyo = at(savedGame(await playedEnd('j10-ring.replay')), 'MOUNT_MORTAR_B1F', 41, 19, 'up');
+    kiyo.state.party.length = 5;
+    const { game } = await playedFrom(kiyo, 'until idle\n+1 press a\n+1 release a\nadvance text 6000\nbattle auto 90000\nadvance text 6000\n+6 press b\n+3 release b\nadvance text 6000\nuntil idle 1200', 'arrival');
+    expect(game.state.party[5]).toMatchObject({ species: 'platinum:SPECIES_TYROGUE', level: 10 });
+  }, 300_000);
+
   it("New Bark's shore: Mom, then the friend, then the sailor hold the player back", async () => {
     const save = savedGame(await playedEnd('j10-ring.replay'));
     const go = 'until idle\n+0 press right\nuntil message 900\n+0 release right\nadvance text 6000\nuntil idle 1200';

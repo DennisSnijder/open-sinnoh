@@ -239,7 +239,7 @@ export const at = (save: Save, zone: string, x: number, z: number, facing: 'up' 
 
 /** A replay's timed lines (not its setup) from one of its comments (or its start) up to another (or its end). */
 export function part(file: string, from?: string, to?: string): string {
-  const lines = readJohtoReplay(file).split('\n').filter((l) => !/^(from|set|party) /.test(l));
+  const lines = readJohtoReplay(file).split('\n').filter((l) => !/^(from|set|party|warp) /.test(l));
   const find = (mark: string) => {
     const i = lines.findIndex((l) => l.startsWith(`# ${mark}`));
     if (i < 0) throw new Error(`${file} has no "# ${mark}"`);

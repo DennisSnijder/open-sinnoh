@@ -9,8 +9,8 @@ const STEPS = [[0, -1, 'JUMP_NORTH'], [0, 1, 'JUMP_SOUTH'], [-1, 0, 'JUMP_WEST']
 
 /**
  * Every tree, boulder and person is gone; an edge's tiles (`johto:Edge_*`, and `closed`: the labels of coord
- * events that push the player back, and of people who stay in the way) are walls. A tile is `space|x|z`: `main` for the
- * zones on Johto's matrix, else the zone's id. `falls`: tiles whose script takes the player to another one.
+ * events that push the player back, and of people who stay in the way) are walls. A tile is `space|x|z|height`: `main` for
+ * the zones on Johto's matrix, else the zone's id. `falls`: tiles (`space|x|z`) whose script takes the player to another one.
  */
 export function johtoWalk(registries: Registries, closed: readonly string[] = [], falls: Readonly<Record<string, string>> = {}) {
   const main = registries.zones.get('hgss:MAP_GOLDENROD' as Id)!.matrix;
@@ -32,37 +32,46 @@ export function johtoWalk(registries: Registries, closed: readonly string[] = []
   };
   const spaces = new Map<string, ReturnType<typeof load>>();
   const space = (name: string) => spaces.get(name) ?? (spaces.set(name, load(name)), spaces.get(name)!);
+  /** A tile with its height, the plate nearest to where the player stands. */
+  const tileAt = (name: string, x: number, z: number, from: number) => `${name}|${x}|${z}|${Math.round(space(name).grid.heightAt(x * 16 + 8, z * 16 + 8, from))}`;
   const next = (tile: string, surf: Surf): string[] => {
-    const [name, x, z] = [tile.split('|')[0]!, +tile.split('|')[1]!, +tile.split('|')[2]!];
+    const [name, x, z, y] = [tile.split('|')[0]!, +tile.split('|')[1]!, +tile.split('|')[2]!, +tile.split('|')[3]!];
     const { grid, edges, zoneAt, warps } = space(name);
-    if (falls[tile]) return [falls[tile]];
+    const fall = falls[`${name}|${x}|${z}`]?.split('|');
+    if (fall) return [tileAt(fall[0]!, +fall[1]!, +fall[2]!, 0)];
     const out: string[] = [];
     const warp = warps.get(`${x},${z}`);
     const to = warp && warp.toZone !== 'dynamic' ? registries.zones.get(warp.toZone) : undefined;
     const door = to?.events.warps[warp!.toWarp];
-    if (door) out.push(`${spaceOf(to!)}|${door.x}|${door.z}`);
+    if (door) out.push(tileAt(spaceOf(to!), door.x, door.z, 0));
     for (const [dx, dz, jump] of STEPS) {
       const [nx, nz] = [x + dx, z + dz];
       if (zoneAt(nx, nz) === null) continue;
       const b = grid.behaviour(nx, nz);
       if (b.startsWith('JUMP_')) {
-        if (b === jump) out.push(`${name}|${nx + dx}|${nz + dz}`);
+        if (b === jump) out.push(tileAt(name, nx + dx, nz + dz, y));
         continue;
       }
-      const crossed = (b === 'WHIRLPOOL' && (surf === 'whirlpools' || surf === 'waterfalls')) || (b === 'WATERFALL' && surf === 'waterfalls' && dx === 0);
+      // Waterfall: two tiles up or down.
+      if (b === 'WATERFALL') {
+        if (surf === 'waterfalls' && dx === 0) out.push(tileAt(name, nx, nz + dz, y));
+        continue;
+      }
       // Blackthorn Gym's lava: a gondola may lie there (johto-ring.rom.test.ts rides them).
-      if (crossed || (b === 'MAGMA' && name === 'hgss:MAP_BLACKTHORN_GYM')) {
-        out.push(`${name}|${nx}|${nz}`);
+      if ((b === 'WHIRLPOOL' && (surf === 'whirlpools' || surf === 'waterfalls')) || (b === 'MAGMA' && name === 'hgss:MAP_BLACKTHORN_GYM')) {
+        out.push(tileAt(name, nx, nz, y));
         continue;
       }
       if ((grid.blocked(nx, nz) && !warps.has(`${nx},${nz}`)) || edges.has(`${nx},${nz}`) || (!surf && isSurfable(b))) continue;
-      out.push(`${name}|${nx}|${nz}`);
+      // A step of 20 units or more is a wall.
+      const to = tileAt(name, nx, nz, y);
+      if (Math.abs(+to.split('|')[3]! - y) < 20) out.push(to);
     }
     return out;
   };
   /** Every tile reached from New Bark's west road, on foot or also over water. */
   const flood = (surf: Surf, ways = (tile: string) => next(tile, surf)) => {
-    const seen = new Set(['main|468|420']);
+    const seen = new Set([tileAt('main', 468, 420, 0)]);
     for (const tile of seen) for (const n of ways(tile)) seen.add(n);
     return seen;
   };
@@ -78,5 +87,5 @@ export function johtoWalk(registries: Registries, closed: readonly string[] = []
     const home = flood(surf, (t) => back.get(t) ?? []);
     return [...reached].filter((t) => !home.has(t) && !/ELEVATOR/.test(t));
   };
-  return { flood, zonesOf, stranded, space };
+  return { flood, zonesOf, stranded, space, next };
 }
