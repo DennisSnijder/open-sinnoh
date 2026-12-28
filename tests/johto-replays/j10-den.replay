@@ -317,6 +317,7 @@ advance text 6000
 until position 28 51 1200
 +0 release right
 advance text 6000
+# the shrine
 +0 press up
 until state player.zone "hgss:MAP_DRAGONS_DEN_SHRINE" 1200
 +0 release up

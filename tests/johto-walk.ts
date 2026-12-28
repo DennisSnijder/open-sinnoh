@@ -3,8 +3,8 @@ import type { Registries, Zone } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { isSurfable, MapGrid } from '@opensinnoh/world';
 
-/** Whether the search takes to the water, and with Whirlpool over the whirlpools too. */
-type Surf = boolean | 'whirlpools';
+/** Whether the search takes to the water, with Whirlpool over the whirlpools too, and with Waterfall up and down the falls as well. */
+type Surf = boolean | 'whirlpools' | 'waterfalls';
 const STEPS = [[0, -1, 'JUMP_NORTH'], [0, 1, 'JUMP_SOUTH'], [-1, 0, 'JUMP_WEST'], [1, 0, 'JUMP_EAST']] as const;
 
 /**
@@ -49,7 +49,9 @@ export function johtoWalk(registries: Registries, closed: readonly string[] = []
         if (b === jump) out.push(`${name}|${nx + dx}|${nz + dz}`);
         continue;
       }
-      if (surf === 'whirlpools' && b === 'WHIRLPOOL') {
+      const crossed = (b === 'WHIRLPOOL' && (surf === 'whirlpools' || surf === 'waterfalls')) || (b === 'WATERFALL' && surf === 'waterfalls' && dx === 0);
+      // Blackthorn Gym's lava: a gondola may lie there (johto-ring.rom.test.ts rides them).
+      if (crossed || (b === 'MAGMA' && name === 'hgss:MAP_BLACKTHORN_GYM')) {
         out.push(`${name}|${nx}|${nz}`);
         continue;
       }
@@ -58,7 +60,7 @@ export function johtoWalk(registries: Registries, closed: readonly string[] = []
     }
     return out;
   };
-  /** Every tile reached from New Bark's west road, on foot or also by Surf. */
+  /** Every tile reached from New Bark's west road, on foot or also over water. */
   const flood = (surf: Surf, ways = (tile: string) => next(tile, surf)) => {
     const seen = new Set(['main|468|420']);
     for (const tile of seen) for (const n of ways(tile)) seen.add(n);

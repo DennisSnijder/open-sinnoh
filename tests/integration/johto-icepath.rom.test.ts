@@ -3,25 +3,21 @@
  *
  * - `j9-route44`: from Goldenrod to Mahogany and over Route 44 into the Ice Path.
  * - `j9-icepath`: its ice, the four boulders and their holes, Waterfall, the Kimono Girl, the way out to Blackthorn City.
- * - Falling after a boulder, the HM for a trainer who has it from Sinnoh, Bell Tower with the Rainbow Wing.
- * - A search on foot and by Surf over all of J1 to J9, with every tree and boulder gone: no way past the edges, and always
- *   a way back.
- * - Every person and sign of the zones J9 opens or changes runs to its end, before, during and after.
+ * - Falling after a boulder, the HM for a trainer who has it from Sinnoh.
+ * - Every person and sign of the zones J9 opens or changes runs to its end, before, during and after. (The walk search is in
+ *   johto-ring.rom.test.ts.)
  */
 import { describe, expect, it } from 'vitest';
 import { levelledTrainer } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { expectJohtoStubs, johtoGame, playedEnd, playedFrom, playJohto, savedGame, talkSweep } from '../johto-game.ts';
 import { JOHTO_ROMS } from '../johto-rom.ts';
-import { johtoWalk } from '../johto-walk.ts';
 import { DETERMINISM } from '../replay.ts';
 import { SEEDS } from '../soak.ts';
 
 const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490', 'duplicate-local-id'];
 /** What J9 opens or changes. */
 const ZONES = /^hgss:MAP_(GOLDENROD($|_(BIKE|FLOWER|POKECENTER_1F|RADIO_TOWER|DEPARTMENT_STORE|MAGNET_TRAIN_STATION_1F|TUNNEL|BILLS|FRIENDSHIP|NORTHEAST|NAME_RATER))|ROUTE_44$|ICE_PATH|MAHOGANY($|_SOUVENIR)|BELL_TOWER_1F|NEW_BARK$|OLIVINE$|CIANWOOD$)/;
-/** HeartGold's own people at the edges: Bell Tower's sage, the Cliff Edge Gate's workmen, the Battle Frontier's man and the port's sailor. */
-const EDGES = ['D17R0101_001', 'D48R0101_001', 'D48R0101_002', 'W40R0101_000', 'P01R0101_000'].map((l) => `hgss:scr_seq_${l}`);
 const SEVEN = ['ZEPHYR', 'HIVE', 'PLAIN', 'FOG', 'STORM', 'MINERAL', 'GLACIER'].map((b) => `hgss:BADGE_${b}` as Id);
 const HM07 = 'platinum:ITEM_HM07' as Id;
 
@@ -76,40 +72,6 @@ describe.skipIf(!JOHTO_ROMS)('Johto J9: Route 44 and the Ice Path (OPENSINNOH_ND
     // Its owner stops nobody any more.
     const { game: past } = await playedFrom(at(savedGame(own), 'ICE_PATH_1F', 46, 6, 'right'), 'until idle\n+0 press right\nuntil position 49 6 600\n+0 release right\nuntil idle', 'arrival');
     expect(past.state.player.x).toBeGreaterThanOrEqual(49);
-  }, 300_000);
-
-  it('no way past the edges on foot or by Surf, with every tree and boulder gone, and a way back from every place reached', () => {
-    const lighthouse = (tile: string) => `hgss:MAP_OLIVINE_LIGHTHOUSE_${tile}`;
-    const ice = (tile: string) => `hgss:MAP_ICE_PATH_${tile}`;
-    const walk = johtoWalk(johtoGame(1).registries, EDGES, {
-      [lighthouse('4F|16|9')]: lighthouse('EXTERIOR|15|3'),
-      [lighthouse('LIGHT_ROOM|8|4')]: lighthouse('1F|8|5'),
-      // The boulders' holes.
-      [ice('B1F|11|10')]: ice('B2F|12|12'),
-      [ice('B1F|10|18')]: ice('B2F|10|21'),
-      [ice('B1F|18|7')]: ice('B2F|20|10'),
-      [ice('B1F|19|19')]: ice('B2F|21|23'),
-    });
-    for (const surf of [false, true, 'whirlpools'] as const) {
-      const tiles = walk.flood(surf);
-      const zones = [...walk.zonesOf(tiles)];
-      console.log(`J9 walk: ${tiles.size} tiles${surf === true ? ' with Surf' : surf ? ' with Whirlpool too' : ' on foot'}`);
-      const reached = ['GOLDENROD_RADIO_TOWER_5F', 'GOLDENROD_TUNNEL_WAREHOUSE', 'GOLDENROD_DEPARTMENT_STORE_BASEMENT', 'MAHOGANY_GYM_LEADER_ROOM', 'TEAM_ROCKET_HEADQUARTERS_B3F', ...(surf ? ['CIANWOOD_GYM', 'ROUTE_44', 'ICE_PATH_1F', 'ICE_PATH_B1F', 'ICE_PATH_B2F', 'ICE_PATH_B3F'] : []), ...(surf === 'whirlpools' ? ['WHIRL_ISLANDS_B3F'] : [])];
-      expect(zones).toEqual(expect.arrayContaining(reached.map((n) => `hgss:MAP_${n}`)));
-      expect(zones.filter((z) => /ROUTE_4[5-8]$|BLACKTHORN|DRAGONS_DEN|SS_AQUA_\d|MAP_BATTLE_FRONTIER|SAFARI|NATIONAL_PARK|POKEATHLON|BELL_TOWER_\d*[02-9]F|GAME_CORNER|GLOBAL_TERMINAL/.test(z))).toEqual([]);
-      expect(walk.stranded(tiles, surf)).toEqual([]);
-    }
-  }, 300_000);
-
-  it("Bell Tower's sage keeps the stairs shut, with the Rainbow Wing too", async () => {
-    for (const [file, text] of [['j8-glacier.replay', ''], ['j9-takeover.replay', '+0 assert text johto:Text_BellTowerWing 0\n']] as const) {
-      const save = savedGame(await playedEnd(file));
-      const game = johtoGame(1);
-      game.load(save);
-      const stair = game.registries.zones.get('hgss:MAP_BELL_TOWER_1F' as Id)!.events.coords.find((c) => c.label === 'johto:Edge_BellTowerNorth')!;
-      const { game: shut } = await playedFrom(at(save, 'BELL_TOWER_1F', stair.x, stair.z + 1, 'up'), `until idle\n+0 press up\nuntil message 600\n+0 release up\n${text}advance text 3000\nuntil idle 900`, 'arrival');
-      expect(shut.state.player, file).toMatchObject({ x: stair.x, z: stair.z + 1 });
-    }
   }, 300_000);
 
   it('every person and sign of the zones J9 opens or changes runs to its end, before, during and after: no throw, no scene stuck', async () => {

@@ -543,6 +543,7 @@ until position 397 174 1200
 advance text 6000
 +0 assert state vars.hgss:VAR_UNK_4079 4
 advance text 6000
+# the five Kimono Girls
 +0 press up
 until state player.zone "hgss:MAP_ECRUTEAK_DANCE_THEATER" 1200
 +0 release up

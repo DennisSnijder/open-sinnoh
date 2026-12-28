@@ -13,7 +13,7 @@
 import { describe, expect, it } from 'vitest';
 import { levelledTrainer, setupPokemon, wearsUniform, type AppView } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
-import { expectJohtoStubs, johtoGame, playedEnd, playedFrom, playJohto, readJohtoReplay, savedGame } from '../johto-game.ts';
+import { at, expectJohtoStubs, johtoGame, part, playedEnd, playedFrom, playJohto, savedGame, upToBattle } from '../johto-game.ts';
 import { JOHTO_ROMS } from '../johto-rom.ts';
 import { DETERMINISM } from '../replay.ts';
 import { SEEDS } from '../soak.ts';
@@ -27,26 +27,6 @@ const SEVEN = ['ZEPHYR', 'HIVE', 'PLAIN', 'FOG', 'STORM', 'MINERAL', 'GLACIER'].
 const TOWER_MUSIC = 'hgss:SEQ_GS_SENKYO';
 
 type Save = ReturnType<typeof savedGame>;
-const at = (save: Save, zone: string, x: number, z: number, facing: 'up' | 'down' | 'left' | 'right'): Save => {
-  const s = structuredClone(save);
-  s.state.player = { zone: `hgss:MAP_${zone}` as Id, x, z, y: 0, facing };
-  delete s.state.partyFollower;
-  return s;
-};
-
-/** A replay's timed lines from one of its comments (or its start) up to another (or its end). */
-function part(file: string, from?: string, to?: string): string {
-  const lines = readJohtoReplay(file).split('\n').filter((l) => !/^(from|set) /.test(l));
-  const find = (mark: string) => {
-    const i = lines.findIndex((l) => l.startsWith(`# ${mark}`));
-    if (i < 0) throw new Error(`${file} has no "# ${mark}"`);
-    return i;
-  };
-  return lines.slice(from ? find(from) : 0, to ? find(to) : undefined).join('\n');
-}
-
-const upToBattle = (lines: string) => lines.slice(0, lines.indexOf('battle auto')).replace(/advance text \d+\n$/, 'advance text 6000\n');
-
 /** Whoever ends a part of the takeover: the replay, the comment before them, the one after, and what winning leaves. */
 const BOSSES: { who: string; file: string; before: string; after?: string; from: string; done: (s: Save['state']) => boolean }[] = [
   { who: 'the Grunt the rival calls', file: 'j9-petrel.replay', before: 'the guard at the stairs', after: 'Petrel', from: 'j9-call.replay', done: (s) => s.vars[TAKEOVER] === 4 },
@@ -173,7 +153,7 @@ describe.skipIf(!JOHTO_ROMS)("Johto J9: Team Rocket's takeover of the Radio Towe
     delete save.state.flags['hgss:FLAG_ROCKET_TAKEOVER_ACTIVE' as Id];
     for (const [zone, x, z] of [['MAHOGANY', 530, 176], ['OLIVINE', 298, 238], ['CIANWOOD', 172, 356], ['NEW_BARK', 695, 402]] as const) {
       const { game, change } = await playedFrom(at(save, zone, x, z, 'down'), 'until message 600\nadvance text 6000\nuntil idle 900', 'arrival');
-      expect(change.updated, zone).toEqual(['johto@0.8.0→0.9.0']);
+      expect(change.updated, zone).toEqual(['johto@0.8.0→0.10.0']);
       expect([game.state.vars[TAKEOVER], game.state.flags['hgss:FLAG_ROCKET_TAKEOVER_ACTIVE' as Id]], zone).toEqual([2, true]);
       const { game: quiet } = await playedFrom(savedGame(game), 'until idle 600\n+60 assert message closed', 'arrival');
       expect(quiet.state.vars['hgss:VAR_MIDGAME_BADGES' as Id]).toBe(5);

@@ -620,6 +620,7 @@ advance text 6000
 until position 15 24 1200
 +0 release right
 advance text 6000
+# the dance
 +0 press up
 until position 15 20 1200
 +0 release up
@@ -631,6 +632,7 @@ advance text 6000
 +0 press up
 +2 release up
 until idle
+# Ho-Oh
 +1 press a
 +1 release a
 advance text 6000
