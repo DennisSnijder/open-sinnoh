@@ -1,27 +1,53 @@
 import * as THREE from 'three';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MapGrid } from '@opensinnoh/world';
-import { CameraRise, riseAt, type RisePlace, type TopAt } from './camera-rise.ts';
+import { CameraRise, type RisePlace } from './camera-rise.ts';
 
 const lens = { low: 38, ds: 59, distance: 486 };
 const TILE = 16;
-/** Level ground, with something `high` over the tiles from `z0` to `z1` (tiles south). */
-const row = (z0: number, z1: number, high: number): TopAt => (_x, z) => (z >= z0 * TILE && z < z1 * TILE ? high : 0);
+const CHUNK = 32;
 
-/** A field of one chunk (32×32 tiles) with a wood on its rows from `south` on, 48 high. */
-function field(south: number): RisePlace {
-  const group = new THREE.Group();
-  const add = (z0: number, z1: number, y: number) => {
-    const plane = new THREE.PlaneGeometry(512, (z1 - z0) * TILE).rotateX(-Math.PI / 2).translate(0, y, ((z0 + z1) / 2) * TILE - 256);
-    group.add(new THREE.Mesh(plane, new THREE.MeshBasicMaterial()));
-  };
-  add(0, south, 0);
-  add(south, 32, 48);
-  group.position.set(256, 0, 256);
-  const grid = { matrix: { id: 't:m' }, blocked: (x: number, z: number) => x < 0 || z < 0 || x > 31 || z >= south, heightAt: () => 0 } as unknown as MapGrid;
-  return { grid, lens, chunkAt: (x, z) => (x >= 0 && z >= 0 && x < 32 && z < 32 ? group : undefined) };
+/** What stands on every chunk of a zone: rows of tiles (from, to) and how high (world units) it is over them. */
+type Land = readonly (readonly [z0: number, z1: number, high: number])[];
+const OPEN: Land = [];
+/** Rows of houses with a street between them. */
+const TOWN: Land = [[5, 8, 64], [13, 16, 64], [21, 24, 64]];
+
+/** Chunks side by side from west to east, two rows of them, one zone (its land) for each letter: `aab`. */
+function world(zones: string, lands: Record<string, Land>): RisePlace & { missing: Set<number> } {
+  const row = [...zones];
+  const width = row.length;
+  const missing = new Set<number>();
+  const groups = [...row, ...row].map((zone, cell) => {
+    const group = new THREE.Group();
+    const plane = (z0: number, z1: number, y: number) => {
+      const g = new THREE.PlaneGeometry(CHUNK * TILE, (z1 - z0) * TILE).rotateX(-Math.PI / 2).translate(0, y, ((z0 + z1) / 2 - CHUNK / 2) * TILE);
+      group.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial()));
+    };
+    plane(0, CHUNK, 0);
+    for (const [z0, z1, high] of lands[zone]!) plane(z0, z1, high);
+    group.position.set(((cell % width) + 0.5) * CHUNK * TILE, 0, (Math.floor(cell / width) + 0.5) * CHUNK * TILE);
+    return group;
+  });
+  const cellAt = (x: number, z: number) => (x < 0 || z < 0 || x >= width * CHUNK || z >= 2 * CHUNK ? null : Math.floor(z / CHUNK) * width + Math.floor(x / CHUNK));
+  const grid = {
+    matrix: { id: 't:m', chunks: groups.map((_, i) => `t:${zones}${i}`), zones: [...row, ...row] },
+    cell: cellAt,
+    blocked: (x: number, z: number) => cellAt(x, z) === null || lands[row[Math.floor(x / CHUNK)]!]!.some(([z0, z1]) => z % CHUNK >= z0 && z % CHUNK < z1),
+    heightAt: () => 0,
+  } as unknown as MapGrid;
+  return { grid, lens, missing, chunkAt: (x, z) => { const cell = cellAt(x, z); return cell === null ? undefined : missing.has(cell) ? null : groups[cell]!; } };
 }
 const at = (x: number, z: number) => new THREE.Vector3((x + 0.5) * TILE, 0, (z + 0.5) * TILE);
+const riseOf = (land: Land) => new CameraRise().at(at(16, 16), 0, 1, 0, world('a', { a: land }));
+/** The rises of a walk from `from` to `to`, a tile in 4 ticks, drawn every `every` ticks, then `after` ticks more on the spot. */
+function walk(camera: CameraRise, place: RisePlace, from: THREE.Vector3, to: THREE.Vector3, { every = 1, after = 0 } = {}): Map<number, number> {
+  const ticks = Math.round(from.distanceTo(to) / 4);
+  const out = new Map<number, number>();
+  for (let tick = 0; tick <= ticks + after; tick += every) out.set(tick, camera.at(from.clone().lerp(to, Math.min(1, tick / ticks)), tick, 1, 0, place));
+  return out;
+}
+
 let calm = false;
 beforeEach(() => {
   calm = false;
@@ -29,56 +55,65 @@ beforeEach(() => {
 });
 
 describe("the angled camera's rise", () => {
-  it('stays down in the open and before what is low, far or no lower from the DS angle', () => {
-    expect(riseAt(8, 0, 8, () => 0, 0, lens)).toBe(0);
-    expect(riseAt(8, 0, 8, row(3, 4, 10), 10, lens)).toBe(0);
-    expect(riseAt(8, 0, 8, row(12, 14, 40), 40, lens)).toBe(0);
-    // A wall so near and high that the DS camera sees no more.
-    expect(riseAt(8, 0, 8, row(1, 20, 400), 400, lens)).toBe(0);
+  it('is low in the open and where little or nothing more shows from the DS angle, and higher in a town, never at the DS angle', () => {
+    expect(riseOf(OPEN)).toBe(0);
+    expect(riseOf([[10, 11, 10]])).toBe(0);
+    const one = riseOf([[20, 23, 64]]);
+    expect(one).toBeGreaterThan(0);
+    expect(riseOf(TOWN)).toBeGreaterThan(one);
+    expect(riseOf(TOWN)).toBeLessThan(0.8);
   });
 
-  it('goes up behind trees and a house', () => {
-    expect(riseAt(8, 0, 8, row(2, 10, 48), 48, lens)).toBeGreaterThan(0.5);
-    expect(riseAt(8, 0, 8, row(4, 8, 64), 64, lens)).toBeGreaterThan(0.5);
-  });
-
-  it('is level along a row of trees, higher towards it, and the same on the way back', () => {
-    const place = field(20);
-    const rise = (x: number, z: number) => new CameraRise().at(at(x, z), 0, 1, 0, place);
-    // Each place is worked out whole, so a few of them, on and between the tiles.
-    const along = [10, 12.25, 14.5, 16.75, 19].map((x) => rise(x, 18));
-    expect(along[0]).toBeGreaterThan(0.6);
-    for (const r of along) expect(r).toBeCloseTo(along[0]!, 2);
-    const towards = Array.from({ length: 13 }, (_, i) => rise(16, 6 + i * 0.95));
-    expect(towards).toEqual([...towards].sort((a, b) => a - b));
-    expect(towards[0]).toBe(0);
-  });
-
-  it('follows the ticks, whatever frames were drawn, and never jumps while walking', () => {
-    const place = field(20);
-    const walk = (every: number) => {
-      const camera = new CameraRise();
-      const out = new Map<number, number>();
-      for (let tick = 0; tick <= 120; tick += every) out.set(tick, camera.at(at(16, 4 + tick / 8), tick, 1, 0, place));
-      return out;
-    };
-    const [every, third] = [walk(1), walk(3)];
-    for (const [tick, rise] of third) expect(rise).toBeCloseTo(every.get(tick)!, 9);
-    for (let t = 1; t <= 120; t++) expect(Math.abs(every.get(t)! - every.get(t - 1)!)).toBeLessThan(0.05);
-    expect(every.get(120)).toBeGreaterThan(0.5);
-  });
-
-  it('a new map starts at its own height, once its land is built', () => {
-    const place = field(20);
+  it('stands still all over a town, before its houses and between them', () => {
     const camera = new CameraRise();
-    camera.at(at(16, 4), 0, 1, 0, place);
-    const there = new CameraRise().at(at(16, 18), 0, 1, 0, place);
-    expect(camera.at(at(16, 18), 1, 1, 1, { ...place, chunkAt: () => null })).toBe(0);
-    expect(camera.at(at(16, 18), 2, 0.5, 1, place)).toBe(there);
+    const place = world('aa', { a: TOWN });
+    const start = camera.at(at(1, 1), 0, 1, 0, place);
+    expect(start).toBeGreaterThan(0.3);
+    let tick = 0;
+    for (const [x, z] of [[60, 1], [60, 62], [30, 40], [3, 62], [1, 1]] as const) {
+      const from = camera['now']!.at.clone();
+      const ticks = Math.round(from.distanceTo(at(x, z)) / 4);
+      for (let i = 1; i <= ticks; i++) expect(camera.at(from.clone().lerp(at(x, z), i / ticks), ++tick, 1, 0, place)).toBeCloseTo(start, 9);
+    }
+  });
+
+  it('goes slowly to the next map\'s own angle, softly at both ends, whatever frames were drawn, and back to the same', () => {
+    const place = world('aabb', { a: OPEN, b: TOWN });
+    const there = new CameraRise().at(at(100, 16), 0, 1, 0, place);
+    const camera = new CameraRise();
+    const [every, third] = [walk(camera, place, at(34, 16), at(94, 16), { after: 600 }), walk(new CameraRise(), place, at(34, 16), at(94, 16), { every: 3, after: 600 })];
+    for (const [tick, rise] of third) expect(rise).toBeCloseTo(every.get(tick)!, 9);
+    const rises = [...every.values()];
+    expect(rises[0]).toBe(0);
+    expect(rises).toEqual([...rises].sort((a, b) => a - b));
+    expect(rises.at(-1)).toBeCloseTo(there, 2);
+    // At most 3 degrees a second, and no jolt.
+    const steps = rises.slice(1).map((r, i) => (r - rises[i]!) * (lens.ds - lens.low) * 30);
+    expect(Math.max(...steps)).toBeLessThan(3);
+    for (let i = 1; i < steps.length; i++) expect(Math.abs(steps[i]! - steps[i - 1]!)).toBeLessThan(0.15);
+    expect([...walk(new CameraRise(), place, at(94, 16), at(34, 16), { after: 900 }).values()].at(-1)).toBeCloseTo(0, 2);
+  });
+
+  it('a new map starts at its own angle, once the chunks of it around are built, and is known from then on', () => {
+    const place = world('ab', { a: OPEN, b: TOWN });
+    const camera = new CameraRise();
+    camera.at(at(16, 16), 0, 1, 0, place);
+    expect(camera.waits).toBe(false);
+    const there = new CameraRise().at(at(40, 16), 0, 1, 0, place);
+    place.missing.add(3);
+    camera.at(at(40, 16), 1, 1, 1, place);
+    expect(camera.waits).toBe(true);
+    // Another map's chunk is not waited for.
+    place.missing.clear();
+    place.missing.add(0);
+    expect(camera.at(at(40, 16), 2, 0.5, 1, place)).toBe(there);
+    expect(camera.waits).toBe(false);
+    for (const cell of [0, 1, 2, 3]) place.missing.add(cell);
+    expect(camera.at(at(40, 48), 3, 1, 2, place)).toBe(there);
   });
 
   it('stays down under "reduce motion"', () => {
     calm = true;
-    expect(new CameraRise().at(at(16, 18), 0, 1, 0, field(20))).toBe(0);
+    expect(riseOf(TOWN)).toBe(0);
   });
 });

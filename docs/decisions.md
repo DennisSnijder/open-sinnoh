@@ -860,6 +860,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   bloomed Jubilife's pale fountain) and the golden-hour shafts are a
   fan from the sun's side, not a radial scatter of the frame's bright pixels. A top-down view has no sky to scatter
   from: the scatter washed beaches out to white and dragged lit windows and white roofs into streaks.
+  Where the fan starts goes by the hour alone, always outside the picture. The sun's own place, projected, is no guide: the
+  camera looks down with the sun behind it, so around noon it fell inside the picture (a star that hung there), and it moved
+  with the camera's angle. Plain day has no shafts at all: they were a faint veil.
 - **A chunk's land folds down at its edges** (`skirts.ts`): two chunks do not always meet at one height. Filler land stands
   up to 128 units over a route's, with nothing between, and a tall or wide view saw the haze or black through the gap
   (Route 208). The walls take the edge's own texture and light, in the land's own meshes, so they add no draw call.
@@ -876,12 +879,14 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (Valor Lakefront's woods, Route 216), and the fog still reads the DS's depth.
 - **Over the map's far edge the angled camera sees a plain sky** of the hour, the colour water shows; holding the view there
   would give up the look ahead that camera is for. Where the weather has a fog or a layer of its own, that stays.
-- **The angled camera rises where the low angle would show mostly trees and roofs** (`camera-rise.ts`), towards the DS's
-  angle and never past it. How far follows from the place alone: for each tile, how much of the ground around it (and of
-  the player) the DS's angle shows and the low one hides, from the built chunks' own heights; the camera takes the mean
-  over the tiles around it and follows it softly by the game's ticks. A rule with an on and an off switch would have
-  gone up and down at every gap in a row of trees, and one on the clock or the frames would have drawn a replay differently
-  each time. A camera region's angle is its author's and stays; with reduced motion the camera stays low. The simulation knows nothing of it.
+- **The angled camera has one angle for each place** (`camera-rise.ts`): the more of a map's ground trees, roofs and cliffs
+  hide at the low angle and not at the DS's, the nearer the DS's it stands, up to three quarters of the way. It follows
+  from the built chunks' own heights, worked out once a chunk, over the map's chunks around the player (all of a town's),
+  so it stands still while one walks around a town, and goes to the next map's angle over some seconds, by the game's
+  ticks. Before, it followed the trees and houses within seven tiles: that hid about as much, and in a city it never
+  stood still (Pastoria: 45 turns a minute). What an angle for a whole map leaves hidden is some ground behind roofs;
+  the player is cut free (below). A camera region's angle is its author's and stays; with reduced motion the camera stays
+  low. The simulation knows nothing of it.
 - **The angled camera cuts away what hides the player** (`cutaway.ts`): it looks down less steeply than the DS
   camera, so canopies and roofs south of the player cover it. Map and prop pixels nearer the camera than the player's
   sprite, inside a circle around it on screen, are discarded: one shared uniform and one test in shaders that

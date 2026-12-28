@@ -14,7 +14,7 @@ import { LampLight } from './lamp-light.ts';
 import { SceneLightPass } from './scene-light.ts';
 import { photoMode } from '../photo.ts';
 import { reduceFlashing } from '../flash.ts';
-import { bloomAt, goldenAt, gradeAt, nightAt, skyAt, sunDirection, woodsAt } from './time.ts';
+import { bloomAt, goldenAt, gradeAt, nightAt, skyAt, sunSide, woodsAt } from './time.ts';
 
 /**
  * Enhanced visuals (prototype; config.ts): a lazy chunk, loaded only once a config turns an effect on. The field
@@ -354,22 +354,16 @@ export class EnhancedPipeline {
       this.bloom.threshold = frame.fog ? Math.max(b.threshold, 0.99) : b.threshold;
       this.bloom.radius = b.radius;
     }
-    this.sun.enabled = sunOn;
-    if (sunOn) {
-      const dir = sunDirection(hour);
-      const p = camera.position.clone().addScaledVector(new THREE.Vector3(dir.x, Math.max(0.05, dir.y), dir.z), camera.far * 0.9).project(camera);
-      // The sun behind the camera (noon, in this top-down view) mirrors to the frame's edge on its side.
-      const sx = p.z > 1 ? 0.5 - p.x * 0.5 : 0.5 + p.x * 0.5;
-      const sy = p.z > 1 ? 0.5 - p.y * 0.5 : 0.5 + p.y * 0.5;
-      // Kept just outside the frame: the shafts then cross the whole picture from the sun's side.
-      const c = new THREE.Vector2(sx - 0.5, sy - 0.5);
-      const edge = Math.max(Math.abs(c.x), Math.abs(c.y));
-      if (edge > 0.75) c.multiplyScalar(0.75 / edge);
+    // Shafts and a flare at the low sun only: by day they were a faint veil that hung on the picture.
+    this.sun.enabled = sunOn && golden > 0;
+    if (this.sun.enabled) {
+      const side = sunSide(hour, w / h);
       const u = uniforms(this.sun);
-      (u.uSun!.value as THREE.Vector2).set(c.x + 0.5, c.y + 0.5);
-      u.uIntensity!.value = (0.15 + golden * 0.85) * (1 - night);
+      (u.uSun!.value as THREE.Vector2).set(side.x + 0.5, side.y + 0.5);
+      u.uIntensity!.value = golden * (1 - night);
       u.uAspect!.value = w / h;
-      u.uFlare!.value = golden;
+      // The flare's discs stand still on the picture: only at the lowest sun.
+      u.uFlare!.value = golden * golden;
       (u.uColor!.value as THREE.Color).setRGB(1, 0.78 + 0.2 * (1 - golden), 0.45 + 0.4 * (1 - golden));
     }
     // Rooms are too small to be a miniature: there the blur ate half the furniture.
