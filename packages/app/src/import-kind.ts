@@ -7,7 +7,7 @@ import type { ImportMeta } from './store.ts';
 export type ImportKind = 'addon' | ImportedGame;
 export const kindOf = (m: ImportMeta): ImportKind => (m.addon ? 'addon' : (m.base ?? 'platinum'));
 
-/** The importer version an import of each kind must have. The build's own are in its service worker too (vite.config.ts). */
+/** The importer version an import of each kind must have. The build's service worker tells the versions before it (vite.config.ts, `announce`). */
 export type ImporterVersions = Record<ImportKind, string>;
 export const VERSIONS: ImporterVersions = { addon: ADDON_VERSION, platinum: IMPORTER_VERSION, heartgold: HEARTGOLD_VERSION };
 

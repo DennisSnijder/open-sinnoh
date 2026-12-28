@@ -111,59 +111,59 @@ advance text
 until idle 20000
 until idle
 +0 press left
-until state objects[localId=9].x 17 240
+until state objects[localId=9].x 17 3000
 +0 release left
 until idle
 +0 press left
-until position 18 9 240
+until position 18 9 3000
 +0 release left
 until idle
 +0 press left
-until state objects[localId=9].x 16 240
+until state objects[localId=9].x 16 3000
 +0 release left
 until idle
 +0 press left
-until position 17 9 240
+until position 17 9 3000
 +0 release left
 until idle
 +0 press left
-until state objects[localId=9].x 15 240
+until state objects[localId=9].x 15 3000
 +0 release left
 until idle
 +0 press left
-until position 16 9 240
+until position 16 9 3000
 +0 release left
 until idle
 +0 press left
-until state objects[localId=9].x 14 240
+until state objects[localId=9].x 14 3000
 +0 release left
 until idle
 +0 press left
-until position 15 9 240
+until position 15 9 3000
 +0 release left
 until idle
 +0 press left
-until state objects[localId=9].x 13 240
+until state objects[localId=9].x 13 3000
 +0 release left
 until idle
 +0 press left
-until position 14 9 240
+until position 14 9 3000
 +0 release left
 until idle
 +0 press left
-until state objects[localId=9].x 12 240
+until state objects[localId=9].x 12 3000
 +0 release left
 until idle
 +0 press left
-until position 13 9 240
+until position 13 9 3000
 +0 release left
 until idle
 +0 press left
-until state objects[localId=9].x 11 240
+until state objects[localId=9].x 11 3000
 +0 release left
 until idle
 +0 press left
-until position 12 9 240
+until position 12 9 3000
 +0 release left
 +0 press down
 until position 12 11 6000
@@ -204,27 +204,27 @@ until position 26 13 6000
 +0 release right
 until idle
 +0 press right
-until state objects[localId=8].x 28 240
+until state objects[localId=8].x 28 3000
 +0 release right
 until idle
 +0 press right
-until position 27 13 240
+until position 27 13 3000
 +0 release right
 until idle
 +0 press right
-until state objects[localId=8].x 29 240
+until state objects[localId=8].x 29 3000
 +0 release right
 until idle
 +0 press right
-until position 28 13 240
+until position 28 13 3000
 +0 release right
 until idle
 +0 press right
-until state objects[localId=8].x 30 240
+until state objects[localId=8].x 30 3000
 +0 release right
 until idle
 +0 press right
-until position 29 13 240
+until position 29 13 3000
 +0 release right
 +0 press up
 until position 29 9 6000
@@ -246,35 +246,35 @@ until position 27 16 6000
 +0 release left
 until idle
 +0 press left
-until state objects[localId=6].x 25 240
+until state objects[localId=6].x 25 3000
 +0 release left
 until idle
 +0 press left
-until position 26 16 240
+until position 26 16 3000
 +0 release left
 until idle
 +0 press left
-until state objects[localId=6].x 24 240
+until state objects[localId=6].x 24 3000
 +0 release left
 until idle
 +0 press left
-until position 25 16 240
+until position 25 16 3000
 +0 release left
 until idle
 +0 press left
-until state objects[localId=6].x 23 240
+until state objects[localId=6].x 23 3000
 +0 release left
 until idle
 +0 press left
-until position 24 16 240
+until position 24 16 3000
 +0 release left
 until idle
 +0 press left
-until state objects[localId=6].x 22 240
+until state objects[localId=6].x 22 3000
 +0 release left
 until idle
 +0 press left
-until position 23 16 240
+until position 23 16 3000
 +0 release left
 +0 press down
 until position 23 17 6000

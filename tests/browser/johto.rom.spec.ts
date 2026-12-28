@@ -176,7 +176,11 @@ test("the police ask the thief's name on Platinum's naming screen: he has his ow
       await expect(page.locator('.naming-icon')).toHaveCount(0);
     },
   });
-  expect(await page.evaluate(() => window.openSinnohApp!.game.state.names)).toMatchObject({ rival: 'Barry', extra: { 'hgss:rival': 'Soren' } });
+  const { names, rival } = await page.evaluate(() => {
+    const { game } = window.openSinnohApp!;
+    return { names: game.state.names, rival: game.registries.texts.get('platinum:RowanIntro_Text_RivalChoiceBarry' as never)!.text };
+  });
+  expect(names).toMatchObject({ rival, extra: { 'hgss:rival': 'Soren' } });
 });
 
 test('Violet City: the gatehouse, the town and its Pokémon Center, and Sprout Tower', async () => {

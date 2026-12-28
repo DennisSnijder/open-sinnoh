@@ -36,7 +36,7 @@ Copyright (c) the pkmn/ps contributors (MIT per package.json; the packages ship 
 
 ### fflate
 
-fflate 0.8.3, https://github.com/101arrowz/fflate
+fflate 0.8.3, https://github.com/101arrowz/fflate (changed: `patches/fflate@0.8.3.patch`)
 
 Copyright (c) 2026 Arjun Barrett
 

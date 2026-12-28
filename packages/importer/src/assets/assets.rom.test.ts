@@ -118,9 +118,9 @@ describe.skipIf(!romPath)('asset import on the real ROM (OPENSINNOH_NDS_ROM)', (
   });
 
   it('imports everything within the storage budget', async () => {
-    const full = await keptImport('assets-size', () => {
+    const full = await keptImport('assets-size', async () => {
       const t0 = performance.now();
-      const { assets, records } = importAssets(fs);
+      const { assets, records } = await importAssets(fs);
       return {
         ms: performance.now() - t0,
         bytes: [...assets.values()].reduce((n, b) => n + b.length, 0),

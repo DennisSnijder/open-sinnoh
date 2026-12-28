@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LastMaterials } from '../last-materials.ts';
 import { PANE, type CaveLight, type GlowKind } from './light-sources.ts';
 
 /**
@@ -88,6 +89,9 @@ export class LampGlows {
   /** One stand-in per light-source mesh (its geometry, its place), by the source mesh. */
   private proxies = new Map<THREE.Mesh, THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>>();
   private source: readonly THREE.Mesh[] = [];
+  private readonly drawn = new WeakSet<THREE.Material>();
+  /** By whether they are a crystal's: another program. */
+  private readonly retired = new LastMaterials<boolean>();
 
   draw(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera | THREE.OrthographicCamera, glows: readonly THREE.Mesh[], depth: THREE.Texture, width: number, height: number, persp: boolean, night: number): void {
     if (glows !== this.source) this.rebuild(glows);
@@ -96,6 +100,7 @@ export class LampGlows {
       const map = (mesh.material as THREE.MeshBasicMaterial).map;
       proxy.visible = !!map && mesh.visible && !!mesh.parent?.visible;
       if (!map) continue;
+      if (proxy.visible) this.drawn.add(proxy.material);
       map.updateMatrix();
       proxy.matrixWorld.copy(mesh.matrixWorld);
       const u = proxy.material.uniforms;
@@ -117,7 +122,8 @@ export class LampGlows {
     for (const [mesh, proxy] of this.proxies) {
       if (keep.has(mesh)) continue;
       this.scene.remove(proxy);
-      proxy.material.dispose();
+      if (this.drawn.has(proxy.material)) this.retired.retire('CRYSTAL' in proxy.material.defines, [proxy.material]);
+      else proxy.material.dispose();
       this.proxies.delete(mesh);
     }
     for (const mesh of glows) {
@@ -140,6 +146,7 @@ export class LampGlows {
   dispose(): void {
     for (const proxy of this.proxies.values()) proxy.material.dispose();
     this.proxies.clear();
+    this.retired.clear();
     this.base.dispose();
   }
 }

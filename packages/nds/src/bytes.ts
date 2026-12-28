@@ -40,3 +40,11 @@ export class Reader {
     if (o < 0 || o + n > this.bytes.length) throw new RangeError(`read of ${n} bytes at 0x${o.toString(16)} outside ${this.bytes.length} bytes`);
   }
 }
+
+/**
+ * Gives the buffers' memory back at once: transferred to a buffer of no bytes, they are empty here. Browsers without
+ * `transfer` (before Safari 17.4 and Chrome 114) leave it to the garbage collector.
+ */
+export function release(buffers: ArrayBufferLike[]): void {
+  for (const b of buffers as { transfer?(size: number): ArrayBuffer }[]) b.transfer?.(0);
+}

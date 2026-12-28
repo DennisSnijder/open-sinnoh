@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Zone } from '@opensinnoh/contracts';
+import { LastMaterials } from '../last-materials.ts';
 import type { Place } from './place.ts';
 import { goldenAt, nightAt } from './time.ts';
 
@@ -139,6 +140,7 @@ void main() {
 
 interface Layer {
   kind: ParticleKind;
+  caves: boolean;
   points: THREE.Points;
   material: THREE.ShaderMaterial;
 }
@@ -146,6 +148,8 @@ interface Layer {
 export class Particles {
   private readonly scene = new THREE.Scene();
   private readonly layers = new Map<string, Layer>();
+  /** By whether they are a cave's: another program. */
+  private readonly retired = new LastMaterials<boolean>();
 
   draw(renderer: THREE.WebGLRenderer, camera: THREE.Camera, target: THREE.Vector3, kinds: readonly ParticleKind[], depth: THREE.Texture, width: number, height: number, projScale: number, persp: boolean, time: number, dark: { cave: number; picture: THREE.Texture } | null): void {
     const id = (k: ParticleKind) => `${k.name}:${k.count}:${!!dark}`;
@@ -154,7 +158,7 @@ export class Particles {
       if (!wanted.has(key)) {
         this.scene.remove(layer.points);
         layer.points.geometry.dispose();
-        layer.material.dispose();
+        this.retired.retire(layer.caves, [layer.material]);
         this.layers.delete(key);
       }
     if (!kinds.length) return;
@@ -219,7 +223,7 @@ export class Particles {
     });
     const points = new THREE.Points(geometry, material);
     points.frustumCulled = false;
-    return { kind, points, material };
+    return { kind, caves, points, material };
   }
 
   dispose(): void {
@@ -228,5 +232,6 @@ export class Particles {
       layer.material.dispose();
     }
     this.layers.clear();
+    this.retired.clear();
   }
 }

@@ -4,6 +4,7 @@
  */
 import type { Ui2dAnimation, Ui2dSheet } from '@opensinnoh/contracts';
 import { asId, type Id } from '@opensinnoh/core';
+import { release } from '@opensinnoh/nds';
 import { pack, renderCell, type CellImage, type Image } from './compose.ts';
 import type { AnimSequence } from './nanr.ts';
 import { readNanr } from './nanr.ts';
@@ -45,6 +46,7 @@ export class Sheets {
     const packed = pack(cells);
     const asset = `ui2d/${path}.png`;
     this.assets.set(asset, encodeImage(packed.image));
+    release([packed.image.rgba.buffer]);
     const record: Ui2dSheet = { id: asId(`${this.ns}:ui2d/${path}`), atlas: asId(`${this.ns}:${asset}`), cells: packed.cells, ...extra };
     this.records.push(record);
     return record.id;

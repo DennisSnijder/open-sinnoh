@@ -115,8 +115,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   The European English build needs neither: its tables are in their US places (an empty layout); only its Game Corner
   differs (no playable slot machines, as in every European build), which the slot replays already skip on.
   The text ids hold because every bank has the same messages. Our own texts in the game's screens (the modern options,
-  the objectives) are written per language at import; the pack's `NewGame.language` (decomp `LANGUAGE_*`) is the
-  language new Pokémon get.
+  the objectives) are in each language too, chosen by the pack's `NewGame.language` (decomp `LANGUAGE_*`), which is also
+  the language new Pokémon get.
 - **Packs:** `pack.json` manifest, `PackData` registries, `RecordPatch` (RFC 6902 JSON Patch), load order
   base, then add-ons, then mods; later packs win. Records are strictly validated on every load; dangling
   references are reported by `opensinnoh check`, not by `createGame`.
@@ -145,10 +145,16 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Import in a worker.** The worker gets the `File`, hashes it once, then reads ranges (`RomSource`), so
   the ROM buffer is not live for the whole run; the pack JSON is encoded in pieces. It writes IndexedDB
   itself; the meta row is written last, so an interrupted import never counts.
-- **The import gives memory back itself.** The browser's garbage collector runs about once in an import, so buffers nobody
-  read any more made up a third of its peak. The worker empties them (`ArrayBuffer.transfer(0)`; `structuredClone` with a
-  transfer list does not free them in Chromium): the whole-file read after its SHA-1, the ROM's ranges before saving, each
-  asset once stored. A range asked for again is not read again, and the pack's JSON is made last. Peak 680 → 575 MB.
+- **The import gives memory back itself.** The browser's garbage collector runs a few times in an import, so buffers nobody
+  reads any more pile up. `release` (nds) empties them (`ArrayBuffer.transfer(0)`; `structuredClone` with a transfer list
+  does not free them in Chromium): the pieces read for the SHA-1, the encoders' scratch, the ROM's ranges before saving,
+  each asset once stored. A range asked for again is not read again, and the pack's JSON is made last.
+- **Platinum's assets are stored during the import** (`ImportOptions.save`), not held to its end: Safari lets its heap grow
+  to two or three times what is alive, so a megabyte let go is worth more than one there. The meta row is still last, and
+  over the same import already stored nothing is written early, so a killed one leaves the old one whole. HeartGold and the
+  Johto add-on still hold theirs. With the above, the peak went from 580 to 490 MB (Chromium).
+- **fflate is patched** (`patches/`): it made new tables, 200 KB, for each of the import's 12,500 pictures, 2.6 GB in all.
+  A call that compresses all of its data now uses the last one's, cleared. The bytes are the same.
 - **Import integrity:** at boot each import's file count and pack data are checked against its meta row. A partial base import returns to the ROM page and keeps the saves; a file lost later
   throws `ImportIncompleteError`; the next start repairs it from the kept ROM, or asks for the file. An import needs 250 MB free
   (checked with `estimate()` before the ROM is read); a quota error removes the partial pack.
@@ -161,7 +167,21 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   player imports. A conversion starts by itself once per importer version (marked before it starts); one that was cut off
   waits for the player's button, so a phone short of memory cannot loop. HeartGold's ROM is not kept: it is optional, and
   would double the room. There is no way to save the ROM back to a file.
-- **Re-import notice:** without a kept ROM, an import from an older `IMPORTER_VERSION` asks for a re-import with a calm
+- **A small change of the importer upgrades the stored import** (`import-upgrades.ts`, `import-steps.ts`, `upgrade-import.ts`) with
+  steps from one version to the next, so it costs the player neither the ROM nor the minutes of a conversion. A list and no
+  more: not every bump has a step, and without a whole chain the bullets before and after this one hold.
+  - *Whole at every moment.* The import is changed where it is, in one transaction of the browser's database that holds the
+    records, the changed assets and the row that says its version. Closed tab, killed page, full disk: the browser applies
+    all of it or none, so what is stored is the old import or the new one, and the next start sees which. Only what changes is
+    written (the records are 28 MB), never a second copy of the 120 MB. A second tab that did the same first is found inside
+    the transaction, by the row. Saves are in another database, which it does not open.
+  - *The key stays* `romSha1:` and the version that first made the import, as a new key would mean a copy of every file. The
+    row's `importerVersion` is what counts. The "checked by this build" stamp goes by the key, so it is dropped first.
+  - *When it fails.* A step that throws is a bug: it is reported, and the start goes on as if there were no step. Storage that
+    refuses (a full disk) is not: the old import stays, and the page asks to try again, since removing it would cost the
+    ROM. An upgrade that never came to an end three times (the page dies of it) is not tried a fourth.
+  - *Proof.* A test runs the old importer out of git and compares every byte with a fresh import (`docs/development.md`).
+- **Re-import notice:** without a kept ROM or steps, an import from an older `IMPORTER_VERSION` asks for a re-import with a calm
   notice. Saves live in their own database that no import touches, and the base pack's version is fixed,
   so the save still loads. Once that old import is gone the page would be the stranger's: a save alone is enough for
   "Welcome back" and "your save is safe" (`saved-game.ts`), and while a game is stored the page has a way back to it.
@@ -173,8 +193,16 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   and a mark in `sessionStorage` tells the next page that it was cut off (iOS has no such question).
 - **Cosmetic packs** (`cosmetic: true`) may touch only `sprites` and `followers` and bind no scripts.
   Saves ignore them when checking the pack set, so adding or removing the HGSS add-on keeps progress.
-- **Engine text** our additions need (option labels, QoL prompts) lives in the base pack as `Lantern_*`
-  text records, never in source. Game UI strings always come from the imported text banks.
+- **What we wrote ourselves comes from the app, not from the import** (`packages/game/src/own-records.ts`: the `Lantern_*`
+  and `OpenSinnoh_*` texts, the objective table, HeartGold's missing menu words). `loadGamePacks` lays these records over
+  the imported base game, before any mod, so the browser, the command line and the tests all get them, mods patch them as
+  any record of the game, and correcting one is a normal update that makes nobody import again. They replace what an older
+  import has and are added to one without them. They are checked at every start, the new-game record they sit in too: some
+  ten milliseconds. Platinum's importer writes none of them since `platinum-125`, the first version with an upgrade step;
+  HeartGold's still does. Game UI strings always come from the imported text banks.
+- **The names a new game starts with are the game's own** (`platinum-125`): the boy's of the counterpart texts and the first
+  of Rowan's for the rival, so the German game has Lucius and Lutz where it had Lucas and Barry. The player's choice in the
+  intro replaces them; a game started without the intro has them.
 - **HeartGold is a base game of its own** (docs/research/heartgold-1.md; H1, New Bark): one base pack per edition
   (`heartgold`; SoulSilver later), its own importer (`importer/src/hgss/base.ts`, version `HEARTGOLD_VERSION`) beside
   Platinum's, reusing Platinum's readers where the formats match (matrices, events, BDHC, textures, text, SDAT, the land
@@ -318,6 +346,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Saves happen only between scripts.** The DS saves only from the field menu, so nothing is lost, and
   there are no continuation stacks to persist. Saves are refused while an app is open or the field is
   mid-slide.
+- **Old saves are proved with real ones.** A migration's unit test has the save its writer imagined. `pnpm test:old-saves` has each
+  public beta's own code write its saves and plays on from them here (docs/testing.md). It found what no migration knew:
+  v0.9.0-beta gave the Journal without its flag, and the item stopped the game. A repair like that (`journalOfOldSave`,
+  `formDetectionOfOldSave`) runs at every load, not as a version's step, since a later release may have saved the game again.
 - **Add-ons come and go as mods do** (Johto J1): a non-cosmetic add-on may be added to any save, updated within its
   major, and removed while nothing in the save refers to its namespace. A cosmetic one stays out of the pack set.
 - **A save records its pack set,** and loads only by the pack-set rule (game `savePackChange`), never a silent
@@ -1455,8 +1487,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   reloads the page to the title without `?continue`. The suspend point is cleared and not written on the way out, so
   NO really leaves the unsaved play behind.
 - **The objective:** the start menu shows the next story beat in a field window beside it (above it on phones), on
-  by default. It is derived, never tracked: an ordered table in the pack (`NewGame.objectives`, our words, written by
-  the importer) whose first step with no check holding is shown; each step also lists a later beat that proves it
+  by default. It is derived, never tracked: an ordered table (`NewGame.objectives`, our words, laid
+  over the import) whose first step with no check holding is shown; each step also lists a later beat that proves it
   (the next badge, the Champion's clear), so a skipped or reset marker never brings an old step back. With every
   step done it says "Explore Sinnoh." The ROM test checks it at every story checkpoint's end. A step names only what the
   game has told the player by then (no Elite Four or Champion by name).
@@ -2261,7 +2293,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A start never waits on the network** once the build is cached: only dev builds ask for a dev server's packs
   (`opensinnoh dev` always serves one). A request that never answered held the splash, and a proxy's error page stopped it.
 - **An update says before the restart when it needs a ROM again**, or that it converts the kept one: each build's service worker carries its importer
-  versions, the running page asks the waiting one and compares them with the stored imports (`update-roms.ts`).
+  versions, the running page asks the waiting one and compares them with the stored imports (`update-roms.ts`). It also lists
+  the older versions it upgrades, for which nothing is said. Pages up to v0.33.0 only compare one version for each game, so
+  they are told the oldest one that is upgraded without a ROM (`announce`): theirs, and they say nothing either.
 - **The demo is for development and tests, not production** (owner): the dev server and the browser-test build have
   it, `pnpm build` does not (no files, no button, `?demo` opens the app as usual), and the production service worker
   deletes a demo an earlier version cached. A demo player's save stays in the browser, unused.

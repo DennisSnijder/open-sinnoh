@@ -101,7 +101,9 @@
 .mart-board .pocket-bar { min-height: var(--row); grid-template-columns: var(--row) 1fr var(--row); background: none; }
 .mart-board .pocket-arrow { width: var(--row); height: var(--row); }
 .qty-window { display: flex; align-items: center; justify-content: space-between; gap: var(--dot); }
-.qty-step { width: calc(var(--dot) * 10); height: var(--row); display: grid; place-items: center; }
+.qty-step { position: relative; width: calc(var(--dot) * 10); height: var(--row); display: grid; place-items: center; }
+/* The room above and below in the window takes the touch too. */
+.qty-step::after { content: ''; position: absolute; inset: calc(var(--dot) * -12) 0; }
 .qty-step::before { content: ''; width: calc(var(--dot) * 7); height: calc(var(--dot) * 4); background: var(--cursor); }
 .qty-step.up::before, .qty-step.up10::before { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .qty-step.down::before, .qty-step.down10::before { clip-path: polygon(0 0, 100% 0, 50% 100%); }

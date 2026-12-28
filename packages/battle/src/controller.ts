@@ -107,9 +107,13 @@ const FADE_OUT = 12;
 const THROW_SEND_OUT = 28;
 const THROW_SLIDE_FROM = 24;
 const THROW_SLIDE_STEP = 8;
-/** The enemy trainer leaves to the right after its first send-out (DS px per tick). */
-const TRAINER_SLIDE_STEP = 8;
-const TRAINER_OFF = 128;
+/**
+ * The enemy trainer leaves to the right at its first send-out (Task_ThrowTrainerBall: DS px per tick), past the edge of a
+ * view wider than the DS's, while its ball lies at the Pokémon's place and opens this many ticks after the throw's start.
+ */
+const TRAINER_SLIDE_STEP = 5;
+const TRAINER_OFF = 280;
+const FOE_LEAD_OPENS = 23;
 /** subscript_trainer_message's WaitButtonABTime 60: one battle-script step per frame, one frame per tick. */
 const TRAINER_MESSAGE_WAIT = 60;
 /**
@@ -1266,16 +1270,24 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     } else yield* this.announce(sides[0]!, message);
     // Two enemy trainers leave together, each from its own spot.
     const leaving = first ? [this.enemyTrainer, this.enemyTrainer2].filter((t) => t !== null) : [];
-    while (leaving.some((t) => t.dx < TRAINER_OFF)) {
+    const slideOff = () => {
       for (const t of leaving) t.dx = Math.min(TRAINER_OFF, t.dx + TRAINER_SLIDE_STEP);
+    };
+    for (let t = 0; first && t < FOE_LEAD_OPENS; t++) {
+      if (t > 0) slideOff();
+      this.printStep();
+      yield;
+    }
+    for (const s of sides) this.revealFoe(s);
+    if (!first) this.slideBoxes(sides, BOX_AFTER.later);
+    yield* this.comeOut(sides, { each: slideOff, apart: first ? SECOND_LEAD : 0 });
+    while (leaving.some((t) => t.dx < TRAINER_OFF)) {
+      slideOff();
       this.printStep();
       yield;
     }
     this.enemyTrainer = null;
     this.enemyTrainer2 = null;
-    for (const s of sides) this.revealFoe(s);
-    if (!first) this.slideBoxes(sides, BOX_AFTER.later);
-    yield* this.comeOut(sides, { apart: first ? SECOND_LEAD : 0 });
     yield* this.sentOut(sides);
   }
 

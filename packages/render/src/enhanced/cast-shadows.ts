@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Footing } from '../billboard.ts';
 import { fieldOutputs, translucentId } from '../composite.ts';
+import { LastMaterials } from '../last-materials.ts';
 import { patch } from '../patch.ts';
 import type { SceneLamp } from './lamp-light.ts';
 import { nightAt, sunDirection } from './time.ts';
@@ -95,8 +96,7 @@ interface Cast {
 export class CastShadows {
   private readonly casts = new Map<string, Cast>();
   private readonly group = new THREE.Group();
-  /** The last shadow's material: three.js frees a program with its last material, and the next shadow uses the same one. */
-  private retired: THREE.Material | null = null;
+  private readonly retired = new LastMaterials<'shadow'>();
 
   /** Places the shadows in the field's `scene`; `fall` gives each character's, `ground` the height at a place near `y`. */
   update(scene: THREE.Scene, casters: readonly Caster[], fall: (at: THREE.Vector3) => Fall, ground: (x: number, z: number, y: number) => number): void {
@@ -152,17 +152,14 @@ export class CastShadows {
   private drop(key: string, cast: Cast): void {
     this.group.remove(cast.mesh);
     cast.mesh.geometry.dispose();
-    if (cast.drawn) {
-      this.retired?.dispose();
-      this.retired = cast.mesh.material;
-    } else cast.mesh.material.dispose();
+    if (cast.drawn) this.retired.retire('shadow', [cast.mesh.material]);
+    else cast.mesh.material.dispose();
     this.casts.delete(key);
   }
 
   dispose(): void {
     for (const [key, cast] of this.casts) this.drop(key, cast);
-    this.retired?.dispose();
-    this.retired = null;
+    this.retired.clear();
     this.group.removeFromParent();
   }
 }

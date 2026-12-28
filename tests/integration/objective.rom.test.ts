@@ -1,11 +1,11 @@
 /**
- * The start menu's objective (OpenSinnoh option `objective`, the importer's objectives.ts) on the real ROM
+ * The start menu's objective (OpenSinnoh option `objective`, game own-objectives.ts) on the real ROM
  * (OPENSINNOH_NDS_ROM): a new game, then the end of every story checkpoint (its chain anchor on seed 1), each with
  * the objective the player has next.
  */
 import { describe, expect, it } from 'vitest';
-import { GERMAN, type Id } from '@opensinnoh/core';
-import { objectiveTexts } from '@opensinnoh/importer';
+import type { Id } from '@opensinnoh/core';
+import { ownTexts } from '@opensinnoh/game';
 import { currentObjective } from '@opensinnoh/menus';
 import { gameLanguage } from '@opensinnoh/services';
 import { ROM } from '../rom.ts';
@@ -48,8 +48,8 @@ describe.skipIf(!ROM)('the objective through the story (OPENSINNOH_NDS_ROM)', ()
     const game = storyGame(1);
     const o = currentObjective(game.state, game.registries)!;
     expect(o.text).toBe(objective('VisitBarry'));
-    // The importer's words in the ROM's language.
-    const own = objectiveTexts(gameLanguage(game.registries) === GERMAN ? 'de' : 'en');
+    // Our words in the ROM's language.
+    const own = ownTexts('platinum', gameLanguage(game.registries));
     const words = (id: Id) => own[id.replace(/^platinum:/, '')];
     expect(game.registries.texts.get(o.title)?.text).toBe(words(o.title));
     expect(game.registries.texts.get(o.text)?.text).toBe(words(o.text));

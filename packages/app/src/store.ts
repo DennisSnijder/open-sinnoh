@@ -1,7 +1,8 @@
 /**
  * IndexedDB storage (main thread and the import worker).
  * - `imports`: one meta row per imported pack (the base, and the optional HGSS asset pack with
- *   `addon` set), keyed `romSha1:importerVersion`. Written last, so an interrupted import never looks complete.
+ *   `addon` set), keyed `romSha1:importerVersion` of the importer that made it: an upgrade (upgrade-import.ts) keeps the
+ *   key, and the row's `importerVersion` says what it is now. Written last, so an interrupted import never looks complete.
  * - `files`: the pack's files as bytes keyed [key, path]: its PackData JSON at PACK_DATA_PATH and its
  *   assets (models, textures, fonts) at their pack paths. Bytes, not Blobs: browsers keep each Blob in a file of its
  *   own on the disk, and most of the 16,000 are smaller than a disk block.
@@ -225,6 +226,30 @@ export async function putMeta(db: IDBDatabase, meta: ImportMeta): Promise<void> 
   const tx = db.transaction('imports', 'readwrite');
   tx.objectStore('imports').put(meta);
   await committed(tx);
+}
+
+/**
+ * Changes a stored import where it is, in one transaction: all of it is written or nothing is. `files`: what changes (null:
+ * removed); the rest is not touched. Nothing happens when the import is not as `from` says any more (another tab).
+ */
+export async function changeImport(db: IDBDatabase, from: ImportMeta, to: ImportMeta, files: ReadonlyMap<string, Uint8Array | null>): Promise<void> {
+  const tx = db.transaction(['imports', 'files'], 'readwrite');
+  const [imports, store] = [tx.objectStore('imports'), tx.objectStore('files')];
+  // Not `committed`: of a transaction that a failed request ends, only its abort knows the reason.
+  const written = new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error ?? new StorageAbortedError());
+  });
+  const row = imports.get(from.key) as IDBRequest<ImportMeta | undefined>;
+  row.onsuccess = () => {
+    if (row.result?.importerVersion !== from.importerVersion) return;
+    for (const [path, data] of files) {
+      if (data) store.put(whole(data), [from.key, path]);
+      else store.delete([from.key, path]);
+    }
+    imports.put(to);
+  };
+  await written;
 }
 
 /** One stored file, as the app's assets are handed out (contracts `AssetSource`). */

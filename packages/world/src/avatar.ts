@@ -258,6 +258,18 @@ export class Avatar {
     }
   }
 
+  /**
+   * PlayerAvatar_ClearMoveState and _ForceStopMovement, when the field input starts anything: the walk or ride that ran
+   * into it is over, so the bike does not roll on after it, the next step turns first, and a bump or a turn on the spot
+   * leaves no frame of its own under the text or the menu.
+   */
+  stop(): void {
+    this.moving = false;
+    this.brake = false;
+    this.speed = 0;
+    if (this.p.motion?.source === 'input' && this.p.motion.kind === 'onspot') this.p.motion = null;
+  }
+
   // ---------- collision (PlayerAvatar_CheckCollision) ----------
 
   collision(dir: Facing): number {

@@ -24,6 +24,7 @@
     "test": "vitest run",
     "test:rom": "vitest run --mode rom",
     "test:soak": "vitest run --mode soak",
+    "test:old-saves": "vitest run --mode old-saves",
     "test:changed": "vitest run --changed main",
     "test:replays": "pnpm -s opensinnoh test packs/fixture > /dev/null && pnpm -s opensinnoh test packs/demo-mod > /dev/null && pnpm -s opensinnoh test packs/demo > /dev/null",
     "test:browser": "playwright test",

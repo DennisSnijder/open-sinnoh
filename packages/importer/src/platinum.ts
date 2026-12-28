@@ -1,11 +1,10 @@
 import { doorSounds } from './assets/door-sounds.ts';
-import { objectiveTables, objectiveTexts } from './objectives.ts';
 import { importSpearPillar } from './spear-pillar.ts';
 import { animationFrames } from './gyms/index.ts';
 import { readSunyshoreTables, SUNYSHORE_REGION } from './gyms/sunyshore.ts';
 import type { Area, BgEvent, Model, Light, Camera, MapPopup, Chunk, CoordEvent, EncounterSlot, EncounterTable, Facing, Flag, Item, Matrix, NewGame, ObjectEvent, Prop, Sprite, SpriteGround, Text, TextBank, TileBehavior, Var, WarpEvent, Weather, WeatherSprites, Zone } from '@opensinnoh/contracts';
 import { EASY_CHAT_BANKS, GAME_RECORDS } from '@opensinnoh/contracts';
-import { asId, type Id, type PackData, type RegistryRecord } from '@opensinnoh/core';
+import { asId, ENGLISH, GERMAN, type Id, type PackData, type RegistryRecord } from '@opensinnoh/core';
 import { importFont } from '@opensinnoh/text';
 import { decodeScripts, MOVEMENT_ACTIONS, SCRIPT_FILES } from '@opensinnoh/vm';
 import { ASSET_STEPS, importAssets } from './assets/index.ts';
@@ -70,6 +69,11 @@ export interface ImportOptions {
   gender?: 'male' | 'female';
   /** Convert only the v0.1 slice's chunk models and texture sets (faster; other zones lack models). */
   slice?: boolean;
+  /**
+   * Called between stages with the assets that are finished: a caller that stores them may put an empty array in the place
+   * of each, so that they are not all in memory until the end. Every path stays in the map.
+   */
+  save?: (assets: Map<string, Uint8Array>) => Promise<void>;
 }
 
 /** Counts and anything the importer could not map exactly; printed by tools/import-local.ts. */
@@ -389,107 +393,6 @@ const DW_TABLES: Overlay9Layout = {
   elevatorPaths: 0x9ed0, // sElevatorPlatformPaths
 };
 
-/** The modern options' labels (original wording, ours): the OPTIONS row and its description; the QoL additions' texts.
- * The `Lantern_` ids are the pre-rename names, kept: stored imports and mods use them. */
-export const MODERN_OPTION_TEXTS_EN = {
-  Lantern_Options_TradeEvolution: 'TRADE EVOS',
-  Lantern_Options_TradeEvolutionDescription: 'Pokémon that evolve by trading\nevolve by leveling up instead.',
-  Lantern_Options_FollowerStyle: 'FOLLOWER STYLE',
-  Lantern_Options_FollowerStyleDescription: 'When you stop, your follower stands\nstill or walks in place.',
-  Lantern_Options_FollowerStill: 'Still',
-  Lantern_Options_FollowerWalk: 'Walk in place',
-  Lantern_Options_Followers: 'FOLLOWING',
-  Lantern_Options_AutoLowercase: 'AUTO LOWERCASE',
-  Lantern_Options_AutoLowercaseDescription: 'The naming keyboard switches to\nlowercase after the first letter.',
-  Lantern_Options_FollowersDescription: 'The first Pokémon in your party\nwalks behind you.',
-  // The quality-of-life options and the texts their additions show in the game's own screens (ROM font, our words).
-  Lantern_Options_AutoRun: 'AUTO-RUN',
-  Lantern_Options_AutoRunDescription: 'With the Running Shoes you run\nwithout holding B. Hold B to walk.',
-  Lantern_Options_RepelPrompt: 'REPEL PROMPT',
-  Lantern_Options_RepelPromptDescription: 'When a Repel wears off, asks to\nuse another one from the Bag.',
-  Lantern_Options_ItemWheel: 'ITEM WHEEL',
-  Lantern_Options_ItemWheelDescription: 'REGISTER up to four items. Hold Y\nto choose one; a tap uses the last.',
-  Lantern_Options_FollowerTalk: 'FOLLOWER TALK',
-  Lantern_Options_FollowerTalkDescription: 'Talk to the Pokémon following you.\nNeeds the HGSS add-on.',
-  Lantern_Options_StatView: 'EV/IV VIEW',
-  Lantern_Options_StatViewDescription: 'A on the summary\'s SKILLS page\nshows effort and individual values.',
-  Lantern_Options_Rename: 'RENAME',
-  Lantern_Options_RenameDescription: 'Rename your own Pokémon from\nthe summary\'s INFO page.',
-  Lantern_Options_DexNameSearch: 'NAME SEARCH',
-  Lantern_Options_DexNameSearchDescription: 'The Pokédex search can look for\na name you type.',
-  Lantern_Options_Character: 'CHARACTER',
-  Lantern_Options_CharacterDescription: 'Your look in the field. HGSS uses\nthe add-on\'s Ethan or Lyra.',
-  Lantern_Options_CharacterPlatinum: 'PLATINUM',
-  Lantern_Options_CharacterHgss: 'HGSS',
-  Lantern_Repel_UseAnother: 'Use another {var 0}?',
-  Lantern_Pokedex_ByName: 'TYPE A NAME',
-  Lantern_Naming_DexSearch: 'Look for which name?',
-  Lantern_Summary_Rename: 'RENAME',
-  Lantern_Summary_CantRename: '{var 0} came from another\nTrainer, so it can\'t be renamed.',
-  Lantern_Summary_Stats: 'STATS',
-  Lantern_Summary_Evs: 'EV',
-  Lantern_Summary_Ivs: 'IV',
-  Lantern_Options_SpiritombVendors: 'SPIRITOMB',
-  Lantern_Options_SpiritombVendorsDescription: 'Underground vendors you talk to\ncount as people met for Spiritomb.',
-  Lantern_Contest_Placeholder: '{var 0}\nPlaceholder: scored by condition.',
-  Lantern_Contest_Visual: 'VISUAL',
-  Lantern_Contest_Dance: 'DANCE',
-  Lantern_Contest_Acting: 'ACTING',
-  Lantern_Contest_Total: 'TOTAL',
-  Lantern_StartMenu_QuitAsk: 'Return to the title screen?',
-};
-
-/** The same in German (our words; labels in capitals and terms as the German game has them). */
-const MODERN_OPTION_TEXTS: Record<RomLanguage, Record<keyof typeof MODERN_OPTION_TEXTS_EN, string>> = {
-  en: MODERN_OPTION_TEXTS_EN,
-  de: {
-    Lantern_Options_TradeEvolution: 'TAUSCH-ENTW.',
-    Lantern_Options_TradeEvolutionDescription: 'Tausch-Entwicklungen geschehen\nstattdessen durch Level-Aufstieg.',
-    Lantern_Options_FollowerStyle: 'BEGLEITSTIL',
-    Lantern_Options_FollowerStyleDescription: 'Wenn du stehst, steht dein Begleiter\nstill oder läuft auf der Stelle.',
-    Lantern_Options_FollowerStill: 'Stehen',
-    Lantern_Options_FollowerWalk: 'Auf der Stelle',
-    Lantern_Options_Followers: 'BEGLEITER',
-    Lantern_Options_AutoLowercase: 'KLEINSCHREIBUNG',
-    Lantern_Options_AutoLowercaseDescription: 'Nach dem ersten Buchstaben schreibt\ndie Tastatur klein weiter.',
-    Lantern_Options_FollowersDescription: 'Das erste Pokémon in deinem Team\nläuft hinter dir her.',
-    Lantern_Options_AutoRun: 'AUTO-RENNEN',
-    Lantern_Options_AutoRunDescription: 'Mit Turbotretern rennst du, ohne B\nzu halten. Halte B, um zu gehen.',
-    Lantern_Options_RepelPrompt: 'SCHUTZ-FRAGE',
-    Lantern_Options_RepelPromptDescription: 'Wirkt Schutz nicht mehr, kannst du\ngleich einen neuen einsetzen.',
-    Lantern_Options_ItemWheel: 'ITEM-RAD',
-    Lantern_Options_ItemWheelDescription: 'Registriere bis zu vier Items. Halte\nY zum Wählen, tippe für das letzte.',
-    Lantern_Options_FollowerTalk: 'ANSPRECHEN',
-    Lantern_Options_FollowerTalkDescription: 'Sprich dein folgendes Pokémon an.\nBraucht das HGSS-Add-on.',
-    Lantern_Options_StatView: 'EV/IV-ANSICHT',
-    Lantern_Options_StatViewDescription: 'A auf der Seite POKéMON-FÄHIG. zeigt\nFleißpunkte und Individualwerte.',
-    Lantern_Options_Rename: 'UMBENENNEN',
-    Lantern_Options_RenameDescription: 'Benenne deine eigenen Pokémon auf\nder Seite POKéMON-INFO um.',
-    Lantern_Options_DexNameSearch: 'NAMENSSUCHE',
-    Lantern_Options_DexNameSearchDescription: 'Die Pokédex-Suche findet auch\neinen Namen, den du eingibst.',
-    Lantern_Options_Character: 'FIGUR',
-    Lantern_Options_CharacterDescription: 'Dein Aussehen im Feld. HGSS nutzt\ndie Figuren aus dem Add-on.',
-    Lantern_Options_CharacterPlatinum: 'PLATIN',
-    Lantern_Options_CharacterHgss: 'HGSS',
-    Lantern_Repel_UseAnother: 'Noch einmal {var 0} einsetzen?',
-    Lantern_Pokedex_ByName: 'NAME EINGEBEN',
-    Lantern_Naming_DexSearch: 'Nach welchem Namen suchen?',
-    Lantern_Summary_Rename: 'UMBENENNEN',
-    Lantern_Summary_CantRename: '{var 0} stammt von einem anderen\nTrainer und behält seinen Namen.',
-    Lantern_Summary_Stats: 'WERTE',
-    Lantern_Summary_Evs: 'EV',
-    Lantern_Summary_Ivs: 'IV',
-    Lantern_Options_SpiritombVendors: 'KRYPPUK',
-    Lantern_Options_SpiritombVendorsDescription: 'Händler im Untergrund, die du\nansprichst, zählen für Kryppuk.',
-    Lantern_Contest_Placeholder: '{var 0}\nPlatzhalter: nach Zustand bewertet.',
-    Lantern_Contest_Visual: 'MODEL',
-    Lantern_Contest_Dance: 'TANZ',
-    Lantern_Contest_Acting: 'AKTION',
-    Lantern_Contest_Total: 'GESAMT',
-    Lantern_StartMenu_QuitAsk: 'Zurück zum Titelbildschirm?',
-  },
-};
-
 /** Offsets inside a pinned region, moved with it (the region matched whole, so its insides kept their places). */
 function shiftLayout<L extends { [K in keyof L]: number }>(offsets: L, by: number): L {
   return Object.fromEntries((Object.entries(offsets) as [string, number][]).map(([k, o]) => [k, o + by])) as L;
@@ -613,11 +516,12 @@ const SPECIAL_ENCOUNTERS = {
   scripts: { honeyTree: 'CommonScript_HoneyTree', faded: 'CommonScript_SweetScentFaded', nothing: 'CommonScript_SweetScentNothingHere', noCharge: 'PokeRadar_BatteryHasRunDry', quiet: 'PokeRadar_GrassyPatchRemainedQUiet' },
   sounds: { radar: 'SEQ_KUSAGASA', sweetScent: 'SEQ_SE_DP_FW230' },
 };
-const DEFAULT_NAMES = { player: 'Lucas', rival: 'Barry' };
+/** The texts with the names a new game has before the player chooses: the boy's (TEXT_BANK_COUNTERPART_NAMES), and the first of Rowan's for the rival. */
+const DEFAULT_NAMES = { player: 'platinum:pl_msg_00000553_00000', rival: 'platinum:RowanIntro_Text_RivalChoiceBarry' };
 /** The keys of a keyboard row (naming_screen.c). */
 const KEYBOARD_COLUMNS = 13;
 /** Decomp LANGUAGE_ENGLISH, LANGUAGE_GERMAN: the game's language id by ROM language. */
-const GAME_LANGUAGES: Record<RomLanguage, number> = { en: 2, de: 5 };
+const GAME_LANGUAGES: Record<RomLanguage, number> = { en: ENGLISH, de: GERMAN };
 /** decomp SEQ_EYE_KID: FieldBGM_GetEyesMeetForTrainer's default. */
 const SEQ_EYE_KID = 1101;
 /** pl_font.narc member of the message font (decomp FONT_MESSAGE). */
@@ -749,14 +653,15 @@ export async function importPlatinum(
     if (b % 50 === 0) onProgress('text', b, bankMembers.length);
   });
   for (const [c, n] of textStats.unknownChars) unknown('char', `0x${c.toString(16)} ×${n}`);
-  // Our own labels for the modern options (not in the ROM; docs/decisions.md: trade-only evolutions in single player).
-  for (const [name, text] of Object.entries(MODERN_OPTION_TEXTS[supported.language])) texts.push({ id: asId(`platinum:${name}`), text });
-  // The start menu's objectives and their option (our words; objectives.ts).
-  for (const [name, text] of Object.entries(objectiveTexts(supported.language))) texts.push({ id: asId(`platinum:${name}`), text });
   const bankText = (bank: number, msg: number) => {
     const t = bankTexts[bank]?.[msg];
     if (t === undefined) throw new ImportError(`text bank ${bank} has no message ${msg}`);
     return t;
+  };
+  const textOf = (id: string) => {
+    const t = texts.find((t) => t.id === id);
+    if (!t) throw new ImportError(`names: no text ${id}`);
+    return t.text;
   };
   onProgress('text', bankMembers.length, bankMembers.length);
 
@@ -995,16 +900,16 @@ export async function importPlatinum(
     };
     matrices.push(...matrixVariants(matrices[0]!, (land) => names.chunk(land), { springPath: hidden('VAR_HIDDEN_LOCATION_SPRING_PATH'), seabreakPath: hidden('VAR_HIDDEN_LOCATION_SEABREAK_PATH') }));
   }
-  const landMembers = readNarc(fs.file('/fielddata/land_data/land_data.narc'));
+  const landCount = readNarc(fs.file('/fielddata/land_data/land_data.narc')).length;
   const buildCount = readNarc(fs.file('/fielddata/build_model/build_model.narc')).length;
-  const chunks: Chunk[] = landMembers.map((m, i) => {
+  const chunks: Chunk[] = readNarc(fs.file('/fielddata/land_data/land_data.narc')).map((m, i) => {
     let land;
     try {
       land = readLandData(m);
     } catch (e) {
       throw new ImportError(`land_data ${i}: ${(e as Error).message}`);
     }
-    if (i % 100 === 0) onProgress('maps', i, landMembers.length);
+    if (i % 100 === 0) onProgress('maps', i, landCount);
     return {
       id: names.chunk(i),
       sourceIndex: i,
@@ -1017,7 +922,7 @@ export async function importPlatinum(
       terrain: land.terrain,
     };
   });
-  onProgress('maps', landMembers.length, landMembers.length);
+  onProgress('maps', landCount, landCount);
   // Area lights (formats/area-light.ts). AreaDataManager_IsOutdoorsLighting: land models take the template's colours
   // under arealight 0 and 3 only.
   const lights: Light[] = readNarc(fs.file('/data/arealight.narc')).map((m, i) => {
@@ -1245,7 +1150,7 @@ export async function importPlatinum(
     facing: NEW_GAME.facing,
     money: NEW_GAME.money,
     ...(newGameLabel ? { label: newGameLabel } : {}),
-    names: options.names ?? DEFAULT_NAMES,
+    names: options.names ?? { player: textOf(DEFAULT_NAMES.player), rival: textOf(DEFAULT_NAMES.rival) },
     gender: options.gender ?? 'male',
     language: GAME_LANGUAGES[supported.language],
     keyboard: await readKeyboard(),
@@ -1361,7 +1266,7 @@ export async function importPlatinum(
   onProgress('assets', 0, ASSET_STEPS);
   const doorTable = new Reader(await table('doorModels'));
   const doorModels = new Set(Array.from({ length: T.doorModels.count }, (_, i) => doorTable.i32(i * 4)));
-  const converted = importAssets(fs, { slice: options.slice ?? false, onProgress: (done) => onProgress('assets', done, ASSET_STEPS), objectGfx, doorModels, sliceModels: new Set([...Object.values(HEAL_MACHINE), ...Object.values(PLATFORM_LIFT_PROPS), ...Object.values(PASTORIA_PROPS), ...CANALAVE_PROPS, 458, 459, 460, 461, 462, 463, 464, 496, ...VILLA_FURNITURE_MODELS, BOAT_PROPS.ship, BOAT_PROPS.snowpointShip, ...BOAT_PROPS.bridges, SPECIAL_ENCOUNTERS.honeyTreeProp]) });
+  const converted = await importAssets(fs, { slice: options.slice ?? false, save: options.save, onProgress: (done) => onProgress('assets', done, ASSET_STEPS), objectGfx, doorModels, sliceModels: new Set([...Object.values(HEAL_MACHINE), ...Object.values(PLATFORM_LIFT_PROPS), ...Object.values(PASTORIA_PROPS), ...CANALAVE_PROPS, 458, 459, 460, 461, 462, 463, 464, 496, ...VILLA_FURNITURE_MODELS, BOAT_PROPS.ship, BOAT_PROPS.snowpointShip, ...BOAT_PROPS.bridges, SPECIAL_ENCOUNTERS.honeyTreeProp]) });
   for (const w of converted.warnings) unknown('asset', w);
   const assets = new Map(converted.assets);
   const font = importFont(readNarc(fs.file('/graphic/pl_font.narc'))[MESSAGE_FONT] as Uint8Array, chars, { id: asId('platinum:FONT_MESSAGE'), atlas: asId('platinum:fonts/message.png') });
@@ -1374,7 +1279,8 @@ export async function importPlatinum(
   const title = importTitle(fs);
   const creditsRide = importCreditsRide(fs, assets, await table('creditsRows'), await table('creditsTrees'));
   newGame.creditsRide = creditsRide.ride;
-  for (const [path, bytes] of title.assets) assets.set(path, bytes);
+  for (const [path, bytes] of [...title.assets, ...sound.assets]) assets.set(path, bytes);
+  await options.save?.(assets);
   onProgress('assets', ASSET_STEPS, ASSET_STEPS);
   const art = await importUi2d(
     fs,
@@ -1384,8 +1290,8 @@ export async function importPlatinum(
     (done) => onProgress('pictures', done, PICTURE_STEPS),
   );
   for (const [path, bytes] of art.assets) assets.set(path, bytes);
+  await options.save?.(assets);
   const ui2dIds = new Set(art.ui2d.map((u) => u.id));
-  for (const [path, bytes] of sound.assets) assets.set(path, bytes);
   // Battle animations: the scripts, the particle files (textures as ui2d sheets) and the VM's tables.
   const animSheets = new Sheets();
   const anims = await importBattleAnims(fs, build.layout, new Map(mon.moves.map((m) => [m.sourceIndex!, m.id])), animSheets, (done) => onProgress('pictures', UI2D_STEPS + done, PICTURE_STEPS));
@@ -1414,6 +1320,7 @@ export async function importPlatinum(
   // The Pokédex: entries on the species, the area map on the new-game record, footprints as assets.
   const dex = importPokedex(fs, (bank, msg) => names.text(bank, msg));
   for (const [path, bytes] of dex.assets) assets.set(path, bytes);
+  await options.save?.(assets);
   for (const s of species) {
     const entry = s.sourceIndex !== undefined ? dex.entries.get(s.sourceIndex) : undefined;
     if (entry) s.dex = entry;
@@ -1554,12 +1461,6 @@ export async function importPlatinum(
     const visited = [...names.flagNames].find(([, n]) => n === 'FLAG_CONTEST_HALL_VISITED');
     if (!visited) throw new ImportError('names: no FLAG_CONTEST_HALL_VISITED');
     newGame.contestHallFlag = names.flag(visited[0]);
-    const flagByName = (name: string) => {
-      const e = [...names.flagNames].find(([, n]) => n === name);
-      if (!e) throw new ImportError(`names: no ${name}`);
-      return names.flag(e[0]);
-    };
-    newGame.objectives = objectiveTables({ flag: flagByName, var: varByName }, newGame.townMap.locations.map((l) => l.zone));
     const gfxNumber = (name: string) => {
       const gfx = [...names.gfxNames].find(([, n]) => n === name)?.[0];
       if (gfx === undefined) throw new ImportError(`names: no ${name}`);

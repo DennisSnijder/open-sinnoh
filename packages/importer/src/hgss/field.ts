@@ -606,7 +606,7 @@ export async function importHgssField(ctx: HgssFieldContext): Promise<HgssField>
   const mapSetMembers = readNarc(fs.file(HGSS_PATHS.mapTextures));
   const mapSets: Tex0[] = [];
   for (const i of mapSetIds) mapSets[i] = must(readTex0(must(mapSetMembers[i], `map texture set ${i}`)), `map texture set ${i}: no TEX0`);
-  const land = importLandAssets({
+  const land = await importLandAssets({
     ns,
     land: landMembers,
     landModel: (member) => readHgssLandData(member).model,
@@ -632,7 +632,7 @@ export async function importHgssField(ctx: HgssFieldContext): Promise<HgssField>
     unknown('prop-texture-placeholder', `areabm_texset ${set}: a ${b.length}-byte placeholder, the props use their own textures`);
     return null;
   };
-  const build = importBuildAssets({
+  const build = await importBuildAssets({
     ns,
     anime: readNarc(fs.file(HGSS_PATHS.anime)),
     archives: (['outdoor', 'room'] as const).map((kind) => ({ archive: archives[kind], ids: [...listed.get(kind)!].sort((a, b) => a - b) })),

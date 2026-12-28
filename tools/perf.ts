@@ -245,17 +245,22 @@ async function writeSave(page: Page, json: string): Promise<void> {
   );
 }
 
-/** A save once the game can save (a new game's bedroom after a reset), or after `ticks` more. */
+/** A save once the game can save, reading what a scene says till then (a new game opens with one). */
 async function bridgeSave(page: Page): Promise<string> {
   return page.evaluate(() => {
+    let why: unknown;
     for (let i = 0; i < 1800; i++) {
       try {
         return window.openSinnohGame!.save();
-      } catch {
-        window.openSinnohGame!.advance(1);
+      } catch (e) {
+        why = e;
+        const bridge = window.openSinnohGame!;
+        if (i % 8 === 0) bridge.press('a');
+        bridge.advance(1);
+        bridge.release('a');
       }
     }
-    throw new Error('the game never became saveable');
+    throw new Error(`the game never became saveable: ${(why as Error).message}`);
   });
 }
 

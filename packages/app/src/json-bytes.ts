@@ -1,26 +1,23 @@
+import { release } from '@opensinnoh/nds';
+
 /**
  * `JSON.stringify(value)` as UTF-8 bytes, built piece by piece: the members of the top `depth` levels of plain
  * objects and arrays are stringified one at a time and encoded in about 1 MB runs. The base pack's JSON is 28 MB,
  * and stringifying it whole (the string, its builder and the encoder's copy) set the import's memory peak.
- * It is written twice, first only to count the bytes, then into an array of that size: the runs are never held beside it.
+ * Each run gives its memory back as soon as it is in the whole.
  * The bytes are the same as `new TextEncoder().encode(JSON.stringify(value))` (json-bytes.test.ts).
  */
 export function jsonBytes(value: unknown, depth = 2): Uint8Array<ArrayBuffer> {
   const encoder = new TextEncoder();
-  const scratch = new Uint8Array(1 << 20);
-  let size = 0;
-  eachRun(value, depth, (text) => {
-    for (let from = 0; from < text.length; ) {
-      const { read, written } = encoder.encodeInto(from ? text.slice(from) : text, scratch);
-      from += read;
-      size += written;
-    }
-  });
-  const out = new Uint8Array(size);
+  const runs: Uint8Array[] = [];
+  eachRun(value, depth, (text) => runs.push(encoder.encode(text)));
+  const out = new Uint8Array(runs.reduce((n, r) => n + r.length, 0));
   let at = 0;
-  eachRun(value, depth, (text) => {
-    at += encoder.encodeInto(text, out.subarray(at)).written;
-  });
+  for (const run of runs) {
+    out.set(run, at);
+    at += run.length;
+    release([run.buffer]);
+  }
   return out;
 }
 

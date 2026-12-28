@@ -501,6 +501,14 @@ describe('map load', () => {
     expect(g.state.objects.map((o) => [o.localId, o.x, o.z])).toEqual([[0, 44, 16]]);
   });
 
+  it('removing an object that is not there is logged and does nothing, as on the DS', () => {
+    const g = setup(newState('TOWN', 20, 16));
+    const before = structuredClone(g.state);
+    g.world.removeObject(99);
+    expect(g.state).toEqual(before);
+    expect(g.stubs.filter((s) => s.startsWith('remove-object:'))).toEqual([`remove-object:${f('TOWN')}:99`]);
+  });
+
   it('spawns both objects of a duplicated local id; the id names the first', () => {
     const room = registries.zones.get(f('ROOM'))!;
     const helper = room.events.objects[0]!;
@@ -679,6 +687,41 @@ describe('triggers', () => {
     g.state.vars[f('VAR_SCENE')] = 1;
     g.hold(['down'], 2 + 8 + 1);
     expect(g.scripts.starts).toHaveLength(1);
+  });
+
+  it('an event ends the walk or the ride that ran into it (PlayerAvatar_ClearMoveState)', () => {
+    // Fourth gear, at speed: once the scene is over, the bike stands where it stopped.
+    const ride = newState('TOWN', 36, 14);
+    ride.playerState = 'cycle';
+    ride.cyclingGear = 1;
+    const bike = setup(ride);
+    bike.scripts.hold = true;
+    for (let i = 0; i < 30 && !bike.scripts.running(); i++) bike.tick(['right']);
+    expect(bike.scripts.starts.map((s) => s.source)).toEqual(['coord']);
+    expect(bike.state.player.x).toBe(38);
+    bike.hold([], 5);
+    bike.scripts.finish();
+    bike.hold([], 20);
+    expect(bike.state.player.x).toBe(38);
+    // On foot, another way held as the scene ends: the player turns before the first step.
+    const walk = setup(newState('TOWN', 37, 14));
+    walk.scripts.hold = true;
+    walk.hold(['right'], 2 + 8 + 1);
+    expect(walk.scripts.running()).toBe(true);
+    walk.hold(['down'], 5);
+    walk.scripts.finish();
+    walk.tick(['down']);
+    expect(pos(walk.state).slice(1)).toEqual([38, 14, 'down']);
+  });
+
+  it('A against a wall ends the walk on the spot: the player stands while the text shows', () => {
+    const g = setup(newState('ROOM', 12, 13, 'up'));
+    g.scripts.hold = true;
+    g.hold(['up'], 4);
+    expect(g.world.view().actors.find((a) => a.localId === LOCALID_PLAYER)!.anim).toBe('walk');
+    g.tick(['a']);
+    expect(g.scripts.running()).toBe(true);
+    expect(g.world.view().actors.find((a) => a.localId === LOCALID_PLAYER)!.anim).toBe('stand');
   });
 
   it('ignores movement input while a script runs', () => {

@@ -7,23 +7,14 @@
  *
  * It is read through a sync access handle: in Safari, reading it as a File cost 250 MB more at the peak.
  */
-import { sha1Hex } from '@opensinnoh/nds';
-import { release } from './buffers.ts';
 import { MIN_FREE_BYTES } from './platform.ts';
-import { cartridgeSize, HEADER_BYTES } from './rom-check.ts';
+import { cartridgeSize, hashImage, HEADER_BYTES, piecesOf, type RomImage } from './rom-check.ts';
 import { S } from './strings/index.ts';
 
 export interface KeptRom {
   /** Of the whole cartridge image, as SUPPORTED_ROMS has it. */
   sha1: string;
   bytes: number;
-}
-
-/** A cartridge's whole image, read a range at a time (synchronously: the importers are). */
-export interface RomImage {
-  size: number;
-  read(start: number, end: number): ArrayBuffer;
-  close(): void;
 }
 
 /** Workers only (not in the DOM lib). */
@@ -34,10 +25,9 @@ interface SyncHandle {
   close(): void;
 }
 const syncHandle = (file: FileSystemFileHandle): Promise<SyncHandle> => (file as unknown as { createSyncAccessHandle(): Promise<SyncHandle> }).createSyncAccessHandle();
-declare const FileReaderSync: new () => { readAsArrayBuffer(blob: Blob): ArrayBuffer };
 
 const FOLDER = 'kept-rom';
-const CHUNK = 8 * 1024 * 1024;
+const PIECE = 8 * 1024 * 1024;
 const nameOf = (rom: KeptRom): string => `${rom.sha1}-${rom.bytes}.nds`;
 const folder = async (create = false): Promise<FileSystemDirectoryHandle> => (await navigator.storage.getDirectory()).getDirectoryHandle(FOLDER, { create });
 
@@ -70,13 +60,6 @@ export async function removeKeptRom(): Promise<void> {
   });
 }
 
-/** How much of an image is in use: all but the 0xff at its end. */
-export function bytesInUse(image: Uint8Array): number {
-  let end = image.length;
-  while (end > 0 && image[end - 1] === 0xff) end--;
-  return end;
-}
-
 /**
  * Whether the browser has room for the ROM and leaves `MIN_FREE_BYTES` after it: for saves, and for the next conversion.
  * What the import will give back then is not counted: a browser may store it in less than half its bytes (Chromium does).
@@ -98,11 +81,10 @@ export async function keepRom(file: Blob, rom: KeptRom): Promise<string | null> 
     if (!(await hasRoom(rom.bytes))) return 'no room';
     const handle = await syncHandle(await (await folder(true)).getFileHandle(nameOf(rom), { create: true }));
     try {
-      const reader = new FileReaderSync();
-      for (let at = 0; at < rom.bytes; at += CHUNK) {
-        const bytes = reader.readAsArrayBuffer(file.slice(at, Math.min(at + CHUNK, rom.bytes)));
-        if (handle.write(new Uint8Array(bytes), { at }) !== bytes.byteLength) throw new Error('the browser wrote only a part of it');
-        release([bytes]);
+      let at = 0;
+      for await (const piece of piecesOf(file.slice(0, rom.bytes))) {
+        if (handle.write(piece, { at }) !== piece.length) throw new Error('the browser wrote only a part of it');
+        at += piece.length;
       }
       handle.flush();
     } finally {
@@ -134,17 +116,28 @@ export async function openKeptRom(rom: KeptRom): Promise<RomImage> {
   } catch (e) {
     throw new KeptRomError(S.rom.keptUnreadable, (e as Error).message);
   }
-  const read = (start: number, end: number): ArrayBuffer => {
-    const out = new Uint8Array(end - start);
+  const fill = (out: Uint8Array, start: number): void => {
+    const end = start + out.length;
     const stored = Math.max(0, Math.min(end, rom.bytes) - start);
     if (stored && handle.read(out.subarray(0, stored), { at: start }) !== stored) throw new Error(`the kept ROM could not be read at ${start}`);
     out.fill(0xff, stored);
+  };
+  const read = (start: number, end: number): ArrayBuffer => {
+    const out = new Uint8Array(end - start);
+    fill(out, start);
     return out.buffer;
   };
   const size = cartridgeSize(new Uint8Array(read(0, HEADER_BYTES)));
-  const image = read(0, size);
-  const sha1 = await sha1Hex(new Uint8Array(image));
-  release([image]);
+  /** The cartridge in pieces, each in the place of the one before. */
+  function* pieces(): Generator<Uint8Array> {
+    const room = new Uint8Array(Math.min(PIECE, size));
+    for (let at = 0; at < size; at += room.length) {
+      const piece = room.subarray(0, Math.min(room.length, size - at));
+      fill(piece, at);
+      yield piece;
+    }
+  }
+  const { sha1 } = await hashImage(pieces());
   if (sha1 === rom.sha1) return { size, read, close: () => handle.close() };
   handle.close();
   await removeKeptRom();

@@ -13,7 +13,8 @@ export function narrowRowHits(page: Page): Promise<{ tap: string | undefined; si
     for (const win of document.querySelectorAll<HTMLElement>('.ui-host .window')) {
       if (win.offsetParent === null) continue;
       const rows = [...win.querySelectorAll<HTMLElement>('[data-nav]')].filter((e) => e.offsetWidth && e.closest('.window') === win);
-      const rects = rows.map((e) => e.getBoundingClientRect());
+      const buttons = [...win.querySelectorAll<HTMLElement>('button:not([data-nav])')].filter((e) => e.offsetWidth && e.closest('.window') === win);
+      const rects = [...rows, ...buttons].map((e) => e.getBoundingClientRect());
       const w = win.getBoundingClientRect();
       rows.forEach((row, i) => {
         // Rows behind an open prompt are inert (ui/focus.ts isolatePrompt): not tappable at all.

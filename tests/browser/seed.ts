@@ -35,6 +35,21 @@ export async function seedRomImport(page: Page, options: { stored?: boolean } = 
   }, SETUP_DONE);
 }
 
+/** Puts what importer `version` made of the ROM (tests/old-import.ts) in the place of the import, stored as a player's is. Navigates the page. */
+export async function seedOldImport(page: Page, version: string, files: [string, Uint8Array][]): Promise<void> {
+  const sha1 = romSha1();
+  await writeImport(page, files, { romSha1: sha1, romName: SUPPORTED_ROMS[sha1]!.name, importerVersion: version });
+  await page.evaluate(
+    async ({ version, STORE }) => {
+      const store = (await new Function('u', 'return import(u)')(STORE)) as Store;
+      const db = await store.openDb();
+      for (const m of await store.listImports(db)) if (m.importerVersion !== version) await store.deleteImport(db, m.key);
+      db.close();
+    },
+    { version, STORE },
+  );
+}
+
 /**
  * Seeds the HeartGold base game (OPENSINNOH_HGSS_ROM; the run's cached full import, tests/hgss-rom.ts) as the game's
  * picker leaves it with the HeartGold preview on, and the setup answered. Navigates the page.

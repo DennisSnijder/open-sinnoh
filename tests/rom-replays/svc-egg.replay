@@ -4,6 +4,7 @@ from svc-daycare.replay
 # map script, check_daycare_has_egg) gives it: a Pichu egg (the mother's base species, pms.narc) with the
 # offspring PID, Volt Tackle (she holds a Light Ball), 10 egg cycles in its friendship. Walking runs the
 # egg-cycle step counter; the summary shows the egg's memo and "The Egg Watch".
+set state names.player "Lucas"
 set state daycare.offspring 2018915346
 # Out of the door to the old man (from below, facing up)
 +0 press down

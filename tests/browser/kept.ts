@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto';
 import { test as base, type Page } from '@playwright/test';
 import type { KeptRom } from '../../packages/app/src/kept-rom.ts';
+import { bytesInUse } from '../../packages/app/src/rom-check.ts';
 
 const MODULE = '/__test/kept-rom.js';
 
@@ -44,16 +45,16 @@ export async function putKept(page: Page, image: Buffer, sha1: string): Promise<
   const own = await page.context().newPage();
   await own.goto('/__opensinnoh/packs.json');
   const why = await own.evaluate(
-    async ({ base64, sha1, url }) => {
-      const code = `onmessage = async ({ data }) => { const m = await import(data.url); postMessage(await m.keepRom(data.file, { sha1: data.sha1, bytes: m.bytesInUse(new Uint8Array(await data.file.arrayBuffer())) })); };`;
+    async ({ base64, sha1, bytes, url }) => {
+      const code = `onmessage = async ({ data }) => { const m = await import(data.url); postMessage(await m.keepRom(data.file, { sha1: data.sha1, bytes: data.bytes })); };`;
       const worker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), { type: 'module' });
       return new Promise<string | null>((resolve, reject) => {
         worker.onmessage = (e) => resolve(e.data as string | null);
         worker.onerror = (e) => reject(new Error(`kept ROM worker: ${e.message}`));
-        worker.postMessage({ url: new URL(url, location.href).href, sha1, file: new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))]) });
+        worker.postMessage({ url: new URL(url, location.href).href, sha1, bytes, file: new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))]) });
       });
     },
-    { base64: image.toString('base64'), sha1, url: MODULE },
+    { base64: image.toString('base64'), sha1, bytes: bytesInUse(image), url: MODULE },
   );
   await own.close();
   if (why !== null) throw new Error(`the ROM is not kept: ${why}`);

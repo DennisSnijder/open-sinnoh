@@ -1,3 +1,4 @@
+import { release } from '@opensinnoh/nds';
 import { decodeShape, type Envelope, type Material, type Model } from './mdl0.ts';
 import { triangulate } from './gx.ts';
 import { decodeTexture, findPalette, findTexture, type Tex0, type TexelFormat } from './tex0.ts';
@@ -340,6 +341,7 @@ export function modelToGltf(model: Model, opts: ConvertOptions = {}): ConvertRes
     data.set(b, o);
     o += b.length;
   }
+  release(bin.map((b) => b.buffer));
   const gltf: Record<string, unknown> = {
     asset: { version: '2.0', generator: 'lantern-nds g3d' },
     scene: 0,
@@ -354,6 +356,7 @@ export function modelToGltf(model: Model, opts: ConvertOptions = {}): ConvertRes
   if (textures.length) Object.assign(gltf, { textures, images: gltfImages, samplers });
   if (animations.length) gltf.animations = animations;
   if (skins) gltf.skins = skins;
+  release([data.buffer]);
   return { gltf, images, warnings: [...warnings], vertexCount };
 }
 

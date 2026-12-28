@@ -10,11 +10,11 @@ export interface ImportProgress {
 }
 
 /** Bump whenever the importer's output changes (records, assets, file layout): cached imports are then redone. */
-export const IMPORTER_VERSION = 'platinum-124';
+export const IMPORTER_VERSION = 'platinum-125';
 
-/** The ROM → the base pack's PackData and its assets (pack path → bytes). */
-export async function runImporter(rom: HashedRom, onProgress: (p: ImportProgress) => void): Promise<{ pack: PackData; assets: Map<string, Uint8Array> }> {
-  const { pack, assets } = await importPlatinum(rom, (stage, done, total) => onProgress({ stage, done, total }), {});
+/** The ROM → the base pack's PackData and its assets (pack path → bytes). `save`: importer `ImportOptions.save`. */
+export async function runImporter(rom: HashedRom, onProgress: (p: ImportProgress) => void, save?: (assets: Map<string, Uint8Array>) => Promise<void>): Promise<{ pack: PackData; assets: Map<string, Uint8Array> }> {
+  const { pack, assets } = await importPlatinum(rom, (stage, done, total) => onProgress({ stage, done, total }), save ? { save } : {});
   return { pack, assets };
 }
 

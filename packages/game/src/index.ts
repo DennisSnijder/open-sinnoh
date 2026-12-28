@@ -1,5 +1,6 @@
 export * from './schema.ts';
 export * from './record-schemas.ts';
+export * from './own-records.ts';
 export * from './packs.ts';
 export * from './mod-files.ts';
 export * from './save.ts';

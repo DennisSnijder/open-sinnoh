@@ -70,6 +70,29 @@ export async function saveSlot(page: Page): Promise<void> {
   );
 }
 
+/** A save in the slot, made in the game; the page is left on the replay bridge. */
+export async function makeSave(page: Page): Promise<void> {
+  await page.goto('/?replay');
+  await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 60_000 });
+  // The replay page does not tick on its own: tick to the idle field after the opening message, which waits for A (the
+  // field is idle for a moment before it too).
+  const idle = await page.evaluate(() => {
+    const g = window.openSinnohGame!;
+    let read = false;
+    for (let i = 0; i < 3000 && !(read && window.openSinnohApp!.game.canSave()); i++) {
+      if (g.snapshot().view.message?.waitingForInput) {
+        g.press('a');
+        read = true;
+      }
+      g.advance(1);
+      g.release('a');
+    }
+    return read && window.openSinnohApp!.game.canSave();
+  });
+  expect(idle).toBe(true);
+  await saveSlot(page);
+}
+
 /** A replay-bridge page: the field to idle, the start menu, then OPTIONS on its DATA page; each click is taken by a tick. */
 export async function openData(page: Page): Promise<void> {
   const advance = (n: number) => page.evaluate((k) => window.openSinnohGame!.advance(k), n);

@@ -359,11 +359,11 @@ describe("the enemy trainer's picture", () => {
       textSpeed: 4,
       log: new CountingStubLog(() => {}),
     });
-    const seen: { tick: number; dx: number; introAt: number | undefined }[] = [];
+    const seen: { tick: number; dx: number; introAt: number | undefined; out: boolean }[] = [];
     for (let i = 0; i < 5000 && !b.done(); i++) {
       b.step(idle(b));
       const v = b.view();
-      if (v.enemyTrainer) seen.push({ tick: v.tick, dx: v.enemyTrainer.dx, introAt: v.enemyTrainer.introAt });
+      if (v.enemyTrainer) seen.push({ tick: v.tick, dx: v.enemyTrainer.dx, introAt: v.enemyTrainer.introAt, out: v.battlers[1]!.visible });
       if (v.prompt?.kind === 'command') b.choose({ kind: 'move', slot: 0 });
     }
     expect(b.done()?.outcome).toBe('won');
@@ -371,6 +371,11 @@ describe("the enemy trainer's picture", () => {
     const arrived = start.find((t) => t.dx === 0)!.tick;
     expect(start.every((t) => t.introAt === arrived)).toBe(true);
     expect(start.every((t) => (t.tick < arrived ? t.dx < 0 : t.dx >= 0))).toBe(true);
+    // It leaves at 5 px a tick, and its ball opens 23 ticks after the throw's start, as it is off the DS's screen (Task_ThrowTrainerBall).
+    const off = start.slice(start.findIndex((t) => t.dx > 0));
+    expect(off.map((t) => t.dx)).toEqual(Array.from({ length: 56 }, (_, i) => 5 * (i + 1)));
+    expect(off.findIndex((t) => t.out)).toBe(22);
+    expect(start.filter((t) => t.dx < 5 && t.out)).toEqual([]);
     const back = seen.slice(start.length);
     expect(back[0]!.tick).toBeGreaterThan(start.at(-1)!.tick + 1);
     // From DS x 336 to 224, 5 px a tick (Task_SlideTrainerIn); it stood at 192.

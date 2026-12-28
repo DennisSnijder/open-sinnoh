@@ -13,14 +13,14 @@
  * The field, the scripts and the texts are the `hgss` add-on's too (field.ts, texts.ts: one reader, two namespaces).
  */
 import type { Mart, NewGame, Text, TitleScreen } from '@opensinnoh/contracts';
-import { asId, type Id, type PackData, type RegistryRecord } from '@opensinnoh/core';
+import { asId, ENGLISH, type Id, type PackData, type RegistryRecord } from '@opensinnoh/core';
+import { ownTexts } from '@opensinnoh/game/own-records';
 import { NitroFs, readNarc, romsOfBase, sha1Hex, SUPPORTED_ROMS, type HashedRom } from '@opensinnoh/nds';
 import { importFont } from '@opensinnoh/text';
 import charmapFile from '../../data/charmap.json' with { type: 'json' };
 import namesFile from '../../data/hgss-names.json' with { type: 'json' };
 import { charTable, type CharmapFile } from '../names.ts';
-import { objectiveTexts } from '../objectives.ts';
-import { MODERN_OPTION_TEXTS_EN, type ImportProgress } from '../platinum.ts';
+import type { ImportProgress } from '../platinum.ts';
 import { importSound } from '../sound.ts';
 import { ARM9_RAM, HGSS_PATHS, HGSS_TABLES, HgssRomTables, importHgssField, LOCATION_BANK } from './field.ts';
 import { HgssNames, type HgssNamesFile } from './names.ts';
@@ -57,33 +57,6 @@ export interface HeartGoldImportReport {
 /** ScrCmd_MartBuy: the tier the badge count reaches (0 → 1, 1–2 → 2, 3–4 → 3, 5–6 → 4, 7 → 5, 8+ → 6), as the fewest badges per tier. */
 export const MART_TIER_BADGES = [0, 0, 1, 3, 5, 7, 8];
 
-/**
- * OpenSinnoh's own words for the menus' labels HeartGold has no message for (H4): pocket names it draws as pictures,
- * the bag's close row, three of the Box's questions,
- * the options' descriptions (its options screen has none), the mart's count in the bag (two messages there) and the
- * trainer card's date layout.
- */
-const HEARTGOLD_OWN_TEXTS: Record<string, string> = {
-  pl_msg_00000395_00001: 'MEDICINE',
-  pl_msg_00000395_00003: 'TMs & HMs',
-  pl_msg_00000395_00007: 'KEY ITEMS',
-  Bag_Text_CloseBag: 'CLOSE BAG',
-  Bag_Text_CloseBagDescription: 'Close the Bag.',
-  Bag_Text_CannotUseNoFishing: 'Nothing seems to be biting here.',
-  BoxText_JumpToBox: 'Go to which Box?',
-  BoxText_PickTheme: 'Pick a theme.',
-  BoxText_GiveToMon: 'Give it to a Pokémon?',
-  OptionsMenu_Text_TextSpeedDescription: 'How fast messages are printed.',
-  OptionsMenu_Text_BattleSceneDescription: 'Show or skip the move animations\nin battle.',
-  OptionsMenu_Text_BattleStyleDescription: 'SHIFT asks whether to switch when\na foe’s next Pokémon comes out.',
-  OptionsMenu_Text_SoundModeDescription: 'Stereo or mono sound.',
-  OptionsMenu_Text_ButtonModeDescription: 'How the buttons are assigned.',
-  OptionsMenu_Text_ButtonModeStartIs_x: 'START = X',
-  OptionsMenu_Text_MessageBoxStyleDescription: 'The message window’s frame.',
-  OptionsMenu_Text_CloseDescription: 'Back to the game.',
-  pl_msg_00000543_00020: 'In Bag: {var 0}',
-  TrainerCard_Text_Format_MMDD20YY: '{var 3} {var 4}, 20{var 2}',
-};
 /** The menus' messages for Platinum's own systems, which HeartGold has none of (reported apart from the empty ones). */
 const PLATINUM_ONLY_TEXT = /^(Contest|ContestCommon|ContestResults|Lantern_Contest|Poffin|PoffinCase|PoffinCutscene|RowanIntro|Ribbon_|pl_msg_00000457_|pl_msg_00000464_|pl_msg_00000465_|pl_msg_00000542_|pl_msg_00000543_0001[123]|Bag_Text_(Poffin|Open|Plant|CheckTag)|PartyMenu_Text_PromptCustomBall|PokemonSummary_Text_(Beauty|Coolness|Cuteness|Smartness|Toughness)Enhanced|PokemonSummary_Text_(EatsAnything|FavoriteFood|LabelSheen|LikesIt|NothingChanged|PokemonWontEatMore))/;
 /** start_menu.c sStartMenuActions: POKéGEAR's label. */
@@ -202,7 +175,7 @@ export async function importHeartGold(
   // The menus name Platinum's messages in the base namespace (packages/menus strings.ts): HeartGold's message with the
   // same English text, OpenSinnoh's own option and objective words, else an empty text (in the report).
   // A message HeartGold words with its slots in another order takes the menu's arguments by `uiTextSlots`.
-  const own: Record<string, string> = { ...MODERN_OPTION_TEXTS_EN, ...objectiveTexts('en'), ...HEARTGOLD_OWN_TEXTS };
+  const own = ownTexts('heartgold', ENGLISH);
   for (const [name, text] of Object.entries(own)) texts.push({ id: asId(`${ns}:${name}`), text });
   for (const [name, hg] of Object.entries(names.file.uiTexts)) {
     if (name in own) continue;

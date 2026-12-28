@@ -42,6 +42,11 @@ Packs: `packs/fixture` (original content, built by `pnpm fixtures`) and the othe
   ROM `pnpm test` runs both kinds in one go.
 - **Soak, for what the gate no longer repeats:** ROM `pnpm test:soak`. Run it after a change to the PRNG, the tick
   order, saves, the replay runner or the battle controller, and before a release. It takes about four minutes.
+- **The releases' saves:** ROM `pnpm test:old-saves`, before a release and after a change to saves, the importer's ids or what
+  a load repairs. Every public beta that saves in its own way is taken out of git, plays its own replays (the story, the systems,
+  and with HeartGold's ROM its Johto and a mod) and saves on the way (`tests/old-saves.ts`, kept in `.opensinnoh-cache/old-saves`).
+  Each save must load here with all it held, save again to the same, and be played on from. Making them takes a minute or two for each
+  release, once; then only a new release's are made, and the test takes about ten minutes. `OPENSINNOH_OLD_SAVES=v0.9.0-beta,v0.18.0-beta` tests those tags, `=all` every tag.
 
 What each run plays (`tests/soak.ts`, `tests/replay.ts`, `PHONE_ROM_SPECS` in `playwright.config.ts`):
 
@@ -67,7 +72,8 @@ Rules:
   Call `importPlatinum` directly only to test the importer.
 - Vitest runs files in parallel and the tests in a file in order, so spread long ROM work over files.
 - Any change to what the importer writes bumps `IMPORTER_VERSION` in `packages/app/src/importer.ts`, or browsers keep
-  a stale cached import.
+  a stale cached import. A small one can have an upgrade step, tested against the old importer
+  ([development.md](development.md#a-change-of-what-the-importer-writes)).
 - Look at screenshots. A test can pass on a black screen.
 - ROM tests and specs hold on every supported ROM: name the words they expect by text or record id, or take them
   from the app's string tables for the game's language (`tests/browser/words.ts`), never as English literals.
