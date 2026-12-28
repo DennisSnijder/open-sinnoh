@@ -1228,7 +1228,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   `menuLayout`; `modern.css` reads `data-layout`): `desk` (three columns), `tall` (a tablet: the list beside the stage, the
   facts under it), `side` (a phone on its side: two columns on one full-bleed face) and `phone` (one column). A phone's
   detail shows only what the list does not: the party has none, the bag's is the description. A list that goes on fades
-  at that edge. The facts are ones the game prints a button away (contracts 0.69.1), computed by the menus, never here.
+  at that edge. A name in the bag's list is never cut: the list is as wide as the longest names need, and breaks one over
+  two lines where the screen has no room. The facts are ones the game prints a button away (contracts 0.69.1), computed by the menus, never here.
   The action window takes the place of the Pokémon's plate; on a phone it is a bottom sheet.
   The party list is one column over the game's 2-column cursor: the app turns up and down into the presses that reach the
   next stop. The summary with room is one sheet with every page a section, in the DS's order down its columns: the open

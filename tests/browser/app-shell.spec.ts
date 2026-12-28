@@ -320,7 +320,7 @@ test('picker shows without an import; Options > DATA exports and toggles the dem
   await mod.click();
   await expect(mod).toHaveAttribute('aria-checked', 'false');
   await page.locator('[data-tap="settings:answer:yes"]').click();
-  await expect(page.locator('.ui-notice.is-info')).toContainText('Enabled Demo mod. Back at your last save.', { timeout: 60_000 });
+  await expect(page.locator('.ui-notice.is-info')).toContainText('Demo mod is on. Back at your last save.', { timeout: 60_000 });
   expect(await order()).toEqual(['fixture', 'demo-mod']);
   expect(await page.evaluate(() => window.openSinnohApp!.game.state.packs.map((p) => p.id))).toEqual(['fixture', 'demo-mod']);
   await page.waitForFunction(() => window.openSinnohApp!.game.canSave());
