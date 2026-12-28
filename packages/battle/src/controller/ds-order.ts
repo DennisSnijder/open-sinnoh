@@ -110,12 +110,17 @@ function uproarWakes(lines: string[][]): string[][] {
   return out;
 }
 
+/** What a Pokémon threw with Fling. */
+export const isFlung = (l: string[] | undefined) => l?.[1] === '-enditem' && source(l) === 'move: Fling';
+
 /** What some moves tell in an order, or in words, of their own (the decomp's scripts of each). */
 function ownOrder(lines: string[][]): string[][] {
   const [move, ...rest] = lines as [string[], ...string[][]];
   const user = move[2]!;
   const name = move[3]!;
   if (CRASHES.has(name)) return lines.map((l) => (l[1] === '-damage' && l[2] === user && !source(l) ? [...l, '[from] crash'] : l));
+  // Fling: what it throws, then the hit.
+  if (rest.some(isFlung)) return [move, ...rest.filter(isFlung), ...rest.filter((l) => !isFlung(l))];
   // What Stockpile raised goes without a word.
   if (name === 'Spit Up' || name === 'Swallow') return lines.filter((l) => l[1] !== '-unboost' || l[2] !== user);
   if (name === 'Trick' || name === 'Switcheroo') return reorder(lines, (l) => l[1] === '-item', (l) => (l[2] === user ? 0 : 1));
@@ -152,12 +157,13 @@ function hitsFirst(lines: string[][]): string[][] {
   return out;
 }
 
-/** What a Pokémon goes through before its own move (confusion, love, waking up): no longer the move before. */
+/** What a Pokémon goes through before its own move (confusion, love, waking up): no longer the move before. A berry's cure is still its. */
 const beforeMove = (l: string[], move: string) =>
-  (l[1] === '-activate' && (l[3] === 'confusion' || l[3] === 'move: Attract')) ||
-  (l[1] === '-end' && l[3] === 'confusion') ||
-  (l[1] === '-damage' && source(l) === 'confusion') ||
-  (l[1] === '-curestatus' && (l[3] === 'slp' || l[3] === 'frz') && l.includes('[msg]') && move !== 'Wake-Up Slap');
+  !source(l)?.startsWith('item: ') &&
+  ((l[1] === '-activate' && (l[3] === 'confusion' || l[3] === 'move: Attract')) ||
+    (l[1] === '-end' && l[3] === 'confusion') ||
+    (l[1] === '-damage' && source(l) === 'confusion') ||
+    (l[1] === '-curestatus' && (l[3] === 'slp' || l[3] === 'frz') && l.includes('[msg]') && move !== 'Wake-Up Slap'));
 
 /** One move's lines, from its `move` line on. `rank`: a battler's place in the turn's speed order. */
 function moveOrder(lines: string[][], rank: (ident: string) => number): string[][] {

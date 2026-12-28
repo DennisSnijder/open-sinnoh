@@ -1144,7 +1144,14 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   "Is this your answer?" and the chosen word show at once, not after the fades. With reduced motion there are none.
 - **In window mode a battle's DS screens lie on its window**, not in the middle of the view: the window sits higher, as
   the command card's band hangs under it.
-- **Items the sim lacks** are known inert (their effect acts outside the battle), not stubs.
+- **Every item is held in a battle**, also one the sim's gen 4 does not know (`sim/items.ts`: an Exp. Share, a Pearl, each Mail, a mod's
+  own): an entry with nothing but its power for Fling and Natural Gift. So it can be stolen, swapped, thrown and knocked off, and
+  fills its holder's hands. The party gets what the DS writes to it as it happens: what a Pokémon holds, or the first item
+  knocked off it. Outside the Frontier no enemy, a trainer's or wild, takes an item.
+- **A rampage (Thrash, Petal Dance, Outrage) is our own condition** (`sim/rampage.ts`): it counts its turns whether or not they hit, and
+  one lost to paralysis, flinching or the target's type ends it without confusion. The sim's ends at a miss.
+- **The Frontier's battle rules** come with `BattleSetup.frontier`: no switch offered after a foe's fall, Soul Dew does nothing, its
+  trainers steal, and a partner fights on when the player's own Pokémon are out (in a story battle that is the loss).
 - **A turn outside the sim is no move:** a bag item, a trainer's item or a failed run gives the battler the hidden pass
   move, whose before-turn callback takes it out of the sim's queue, so no move-time effect sees it (Taunt, a Choice
   lock, sleep, paralysis, confusion, Encore) and it never becomes a last move (Spite, Encore, Disable, Mimic, Sketch,

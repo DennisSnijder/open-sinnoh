@@ -11,6 +11,18 @@ const none = { inherit: true, onModifyDamage: undefined, onSourceModifyDamage: u
 export const damageAbilities = { filter: none, solidrock: none, sniper: none, tintedlens: none };
 export const damageItems = { expertbelt: none };
 
+type BeatUp = ActiveMove & { allies?: Pokemon[]; openSinnohHitter?: Pokemon };
+/** Each hit of Beat Up is a party member's, by its own Attack and level (decomp BtlCmd_BeatUp; `modifyDamage` below). */
+export const beatUpHits = {
+  inherit: true,
+  onModifyAtk(this: Battle, atk: number, pokemon: Pokemon, _target: Pokemon, move: BeatUp) {
+    move.openSinnohHitter = move.allies!.shift()!;
+    this.add('-activate', pokemon, 'move: Beat Up', `[of] ${move.openSinnohHitter.name}`);
+    return atk;
+  },
+  onFoeModifyDef: undefined,
+};
+
 const times = (n: number, mul: number, div: number) => Math.floor((n * mul) / div);
 /** BattleSystem_Divide: never to 0. */
 const divide = (n: number, mul: number, div: number) => Math.max(1, times(n, mul, div));
@@ -18,11 +30,21 @@ const divide = (n: number, mul: number, div: number) => Math.max(1, times(n, mul
 /** `chartRow`: the place of a matchup in the ROM's type chart, which the DS walks in order. */
 export function damageScripts(chartRow: (attacking: string, defending: string) => number) {
   return {
-    modifyDamage(this: { battle: Battle }, base: number, source: Pokemon, target: Pokemon, move: ActiveMove & { openSinnohGone?: Set<Pokemon> }, suppressMessages = false): number {
+    modifyDamage(this: { battle: Battle }, base: number, source: Pokemon, target: Pokemon, move: BeatUp & { openSinnohGone?: Set<Pokemon> }, suppressMessages = false): number {
       const { battle } = this;
       const hit = target.getMoveHitData(move);
       const { type } = move;
       let damage = base;
+
+      if (move.openSinnohHitter) {
+        const { level, set } = move.openSinnohHitter;
+        damage = battle.dex.species.get(set.species).baseStats.atk * move.basePower * (Math.floor(level * 2 / 5) + 2);
+        damage = Math.floor(Math.floor(damage / target.species.baseStats.def) / 50) + 2;
+        if (hit.crit) damage *= source.hasAbility('sniper') ? 3 : 2;
+        if (source.volatiles['helpinghand']) damage = times(damage, 15, 10);
+        if (hit.crit && !suppressMessages) battle.add('-crit', target);
+        return Math.max(1, battle.randomizer(damage));
+      }
 
       const standing = battle.getAllActive().filter((p) => p.hp > 0 && !move.openSinnohGone?.has(p));
       const twoDefenders = standing.filter((p) => p === target || p.isAlly(target)).length === 2;
