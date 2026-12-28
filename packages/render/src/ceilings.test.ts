@@ -86,3 +86,19 @@ it('finds how high a stair leads and that an actor off the ground passes all, bu
   // Carried up the ledge's face, as on a waterfall.
   expect(climbTop(8, 12, 56, heightAt)).toBe(Infinity);
 });
+
+it('stands nobody on a card: flowers, a patch of snow, a shadow', () => {
+  const group = new THREE.Group();
+  const floor = (y: number, material: THREE.Material) => {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(16, 16).rotateX(-Math.PI / 2), material);
+    mesh.position.set(8, y, 8);
+    group.add(mesh);
+  };
+  const sheet = (alpha: number) => new THREE.MeshBasicMaterial({ map: new THREE.DataTexture(new Uint8Array([0, 0, 0, 255, 0, 0, 0, alpha]), 1, 2), alphaTest: 0.5 });
+  floor(0, sheet(255));
+  floor(1, new THREE.MeshBasicMaterial({ transparent: true }));
+  floor(6, sheet(0));
+  const heights: number[] = [];
+  new Ceilings(group).heightsAt(6, 7, heights);
+  expect(heights.map(Math.round)).toEqual([0]);
+});

@@ -638,8 +638,6 @@ it('moves a billboard depth anchor past a stair that rises toward a camera looki
   expect(new THREE.Vector3(0, 0, 6).add(slopeDepthLift(new THREE.Vector3(0, 0, 6), toward(35), 0, model)).z).toBeGreaterThan(40);
   // Flat ground, a stair rising away from the camera, and a camera straight above: no lift.
   expect(slopeDepthLift(new THREE.Vector3(0, 0, 6), toward(35), 0, () => [0]).length()).toBe(0);
-  // Nor on a shadow or a patch of snow at the feet: lifted over that, a character's cutaway left the tree before it standing.
-  expect(slopeDepthLift(new THREE.Vector3(0, 0, 6), toward(35), 0, () => [0, 1]).length()).toBe(0);
   expect(slopeDepthLift(new THREE.Vector3(0, -2, 8), toward(35), -2, (_x, z) => [-z]).length()).toBe(0);
   expect(slopeDepthLift(anchor, new THREE.Vector3(0, 1, 0), 2, stair).length()).toBe(0);
   // A cliff or a bridge deck right in front still hides the character.

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { texelAlphas } from './materials.ts';
 
 const CELL = 16;
 /** Faces this close above the floor touch it: ramps, or what stands on the floor (see `above`). */
@@ -9,6 +10,8 @@ interface Surface {
   a: THREE.Vector3; b: THREE.Vector3; c: THREE.Vector3;
   denominator: number;
   low: number;
+  /** A picture with nothing in some places (flowers, a patch of snow, a shadow): it lies on the ground or stands on it. */
+  card: boolean;
   neighbours: Surface[];
   /** The ceiling found at this surface, by floor level (see `level`); each built once. */
   ceilings?: Map<number, Ceiling>;
@@ -47,6 +50,8 @@ export class Ceilings {
     for (const object of group.children) {
       if (!(object as THREE.Mesh).isMesh) continue;
       const geometry = (object as THREE.Mesh).geometry as THREE.BufferGeometry;
+      const { map, transparent } = (object as THREE.Mesh).material as THREE.MeshBasicMaterial;
+      const card = transparent || (!!map && texelAlphas(map).clear);
       const positions = geometry.getAttribute('position');
       const index = geometry.index;
       const count = index?.count ?? positions.count;
@@ -60,7 +65,7 @@ export class Ceilings {
         const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
         const overhead = Math.abs(ny * (1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1))) >= 0.5;
         const denominator = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
-        const surface: Surface = { a, b, c, denominator, low: Math.min(a.y, b.y, c.y), neighbours: [] };
+        const surface: Surface = { a, b, c, denominator, low: Math.min(a.y, b.y, c.y), card, neighbours: [] };
         lows.add(surface.low);
         for (const v of [a, b, c]) {
           const adjacent = sharing(v);
@@ -106,11 +111,12 @@ export class Ceilings {
     return found ? this.ceiling(found, ground) : null;
   }
 
-  /** Pushes the heights of the level and sloped faces at x/z (floors, steps, decks) to `out`. */
+  /** Pushes the heights of the level and sloped faces at x/z that one can stand on (floors, steps, decks; no cards) to `out`. */
   heightsAt(x: number, z: number, out: number[]): void {
     const cell = this.cells.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL)));
     if (!cell) return;
-    for (const { a, b, c, denominator } of cell) {
+    for (const { a, b, c, denominator, card } of cell) {
+      if (card) continue;
       const u = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / denominator;
       const v = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / denominator;
       if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue;

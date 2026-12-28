@@ -902,8 +902,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   tree was the other way, but chunks merge their meshes by material, and translucent canopies would need sorting under the
   DS's translucency rules. Dots along the edge, the first form, crawled as one walked.
   A cliff is a shell with nothing behind it, and neither has the ground: a pixel that is empty in the hole's picture keeps the
-  rock, and what is no nearer than the character's head stays (the ground, a fence, a stair's landing). A decal on the ground is
-  no stair: lifting the sprite over one left the nearest canopy over the player's body.
+  rock, and what is no nearer than the character's head stays (the ground, a fence, a stair's landing). Flowers, snow
+  and shadows are cards, no steps of a stair: lifting the sprite over one left the nearest canopy over the player's body.
 - **People, items and signs get such a hole when the angled camera hides them and the DS's does not** (`sight.ts`): nine
   points of the figure are looked at from both cameras against the chunks' own faces and the texels of the trees' cards, so
   what the DS hides stays hidden. A hole opens as the DS's picture comes to reach it, and over ten ticks when someone walks

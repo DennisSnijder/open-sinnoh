@@ -89,8 +89,6 @@ const SLOPE_REACH = 96;
 /** The ground's sample spacing for `slopeDepthLift`, and the most a sample may rise or fall past the last one. */
 const SLOPE_STEP = 4;
 const SLOPE_RISE = 8;
-/** What lies this low on an actor's own ground is no step: a shadow, a patch of snow. */
-const SHEET = 1.5;
 
 /**
  * Where a billboard's depth anchor moves on ground that rises toward the camera (a stair down to the north under the
@@ -117,7 +115,7 @@ export function slopeDepthLift(anchor: THREE.Vector3, toCamera: THREE.Vector3, s
     for (const y of heightsAt(anchor.x + (toCamera.x / flat) * s, anchor.z + (toCamera.z / flat) * s, ground)) if (Math.abs(y - ground) <= reach && y > next) next = y;
     if (next === -Infinity) break;
     ground = next;
-    if (ground > anchor.y + (s === 0 ? SHEET : rise * s + 0.5)) last = s;
+    if (ground > anchor.y + rise * s + 0.5) last = s;
   }
   if (last < 0) return lift;
   return lift.copy(toCamera).multiplyScalar((last + SLOPE_STEP) / flat);
