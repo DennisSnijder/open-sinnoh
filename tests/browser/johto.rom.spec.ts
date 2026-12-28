@@ -1,6 +1,6 @@
 /**
  * Johto J1 to J10 in the app (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM; docs/research/johto-expansion.md), on
- * desktop and phone: with the `hgss` add-on imported, Options › DATA lists Johto; turned on over a post-game save, the
+ * desktop and phone: with the `hgss` add-on imported, Options › Data lists Johto; turned on over a post-game save, the
  * Canalave sailor sails to New Bark (Platinum's boat scene), the town is drawn from the player's HeartGold ROM, and a
  * wild battle on Route 29 plays in Platinum's scene with Johto's music, at the band. The police ask the thief's name on
  * the naming screen, and the walk goes on through Violet City to Sprout Tower and into Dark Cave's dark, up Violet Gym's
@@ -101,7 +101,7 @@ test.beforeAll(async ({ browser }, info) => {
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await seedRomImport(page);
   await seedHgssAddon(page);
-  // Johto on, as Options › DATA leaves it.
+  // Johto on, as Options › Data leaves it.
   await page.evaluate(() => localStorage.setItem('lantern-nds:mods', JSON.stringify(['johto'])));
   const t0 = Date.now();
   await page.goto('/?replay');
@@ -114,7 +114,7 @@ test.afterAll(async () => {
   await page?.context().close();
 });
 
-test('with the add-on, Options › DATA lists Johto, on', async () => {
+test('with the add-on, Options › Data lists Johto, on', async () => {
   await openData(page);
   await expect(page.locator('[data-setting="mod/johto"]')).toHaveCount(1);
   await expect(page.locator('[data-setting="mod/johto"] .options-value')).not.toHaveText('');
@@ -702,7 +702,7 @@ for (const style of ['original', 'modern'] as const)
     expect(errors).toEqual([]);
   });
 
-test('without the add-on, Options › DATA shows no Johto row (the Fogbound Valley is there, muted)', async ({ browser }, info) => {
+test('without the add-on, Options › Data shows no Johto row (the Fogbound Valley is there, muted)', async ({ browser }, info) => {
   test.setTimeout(300_000);
   const use = info.project.use;
   const context = await browser.newContext({ baseURL: use.baseURL, viewport: use.viewport, hasTouch: use.hasTouch, isMobile: use.isMobile, deviceScaleFactor: use.deviceScaleFactor });
@@ -735,7 +735,7 @@ test('HeartGold added before the ROM page offered Johto: Johto stays off, its ro
   const old = await context.newPage();
   const loadOrder = () => old.evaluate(() => window.openSinnohApp!.game.loadOrder.map((p) => p.id));
   const stored = () => old.evaluate(() => [localStorage.getItem('lantern-nds:johto'), localStorage.getItem('lantern-nds:mods')]);
-  /** Options › DATA, Johto's row, YES. */
+  /** Options › Data, Johto's row, YES. */
   const flip = async () => {
     await old.locator('[data-setting="mod/johto"] .options-value').click();
     await old.evaluate(() => window.openSinnohGame!.advance(2));

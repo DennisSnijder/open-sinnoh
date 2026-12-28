@@ -5,6 +5,7 @@
  * class `printing` and not `waiting`: no arrow yet, if it gets one (`arrow`: more text follows).
  */
 import type { AppMessage, AppView } from '@opensinnoh/contracts';
+import { spokenText } from '@opensinnoh/text';
 
 /** What messages are drawn in: the box (or its text) that says `text`. */
 export function says(box: HTMLElement, text: string): HTMLElement {
@@ -98,7 +99,7 @@ export class Letters {
  */
 function highlightAfter(box: HTMLElement, page: string, text: string): void {
   if (!('highlights' in CSS)) return;
-  const joined = (s: string) => s.replace(/\s*\n\s*/g, ' ');
+  const joined = (s: string) => spokenText(s).replace(/\s*\n\s*/g, ' ');
   let left = joined(text).length;
   const range = document.createRange();
   range.selectNodeContents(box);

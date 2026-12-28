@@ -21,6 +21,7 @@
  */
 import { newGameRecord, type ArcadeView, type CastleMonView, type CastleView, type FactoryView, type FrontierRecordsView, type HallBoardView, type Ui2dSheet } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
+import { spokenText } from '@opensinnoh/text';
 import { framed, messageBox, stop, type DrawContext } from './apps.ts';
 import type { Art } from './art.ts';
 import { hpColor, ICON_ANIM } from './art.ts';
@@ -440,7 +441,8 @@ const CASTLE_AT = {
  * 16 on), the gender at 80 + 64i — and the HP (0, 9) at 36 + 64i (the current HP right-aligned to 24, the slash, the
  * maximum from 32), all one row down; the item list (12, 2) six 16-px rows, the price right-aligned at 128; the player
  * window (1, 1) with the name at 1, 1 and the CP at 16, 16; the renting Pokémon's level (1, 7) at 4 and gender at 48, its
- * HP (1, 13) at 4; the item's name (5, 16) at 0, 6; the summary and moves panel (5, 10).
+ * HP (1, 13) at 4; the item's description (5, 16) 27 × 7 at 0, 6 (self_app.c PrintItemName
+ * reads the bank of the descriptions); the summary and moves panel (5, 10).
  */
 const CASTLE_TEXT = {
   header: { x: 16, y: 8, name: 28, cp: 132 },
@@ -451,7 +453,7 @@ const CASTLE_TEXT = {
   info: { x: 8, y: 8 },
   monLevel: { x: 12, y: 56, gender: 56 },
   monHp: { x: 12, y: 104 },
-  itemName: { x: 40, y: 134 },
+  itemText: { x: 40, y: 134, w: 216, h: 48 },
   panel: { x: 40, y: 80 },
 };
 /** Taps over the art: the slots, EXIT's window, the panels' side strips and their body. */
@@ -614,7 +616,11 @@ class CastleScene extends FrontierScene<CastleView> {
         place(row, { x: L.x, y: L.y + 16 * r, w: L.w, h: 16 });
         parts.push(row);
       });
-      if (it.item) parts.push(line(d, it.entries[it.cursor]!.name, CASTLE_TEXT.itemName.x, CASTLE_TEXT.itemName.y));
+      if (it.item) {
+        const about = el('div', 'frontier-label frontier-item-text', d.text(d.registries.texts.get(d.registries.items.get(it.item)!.description)!.text));
+        place(about, CASTLE_TEXT.itemText);
+        parts.push(about);
+      }
     } else {
       const hd = CASTLE_TEXT.header;
       parts.push(line(d, v.playerName, hd.x + hd.name, hd.y, playerInk), line(d, v.cp, hd.x + hd.cp, hd.y, 'ink', 'right'));
@@ -626,7 +632,7 @@ class CastleScene extends FrontierScene<CastleView> {
       if (v.panel === 'main') parts.push(line(d, v.exit, CASTLE_TEXT.exit.x, CASTLE_TEXT.exit.y, 'ink', 'centre'));
       else {
         const P = CASTLE_TEXT.panel;
-        for (const l of v.lines ?? []) parts.push(line(d, l.text, P.x + l.x, P.y + l.y, 'ink', l.align));
+        for (const l of v.lines ?? []) parts.push(line(d, l.text, P.x + l.x, P.y + l.y, 'menu', l.align));
         // The panel's taps: the side strips page through the Pokémon (left, right), the body goes back (A, B).
         tap('page:-1', words.aria.previousMon, CASTLE_TAPS.pageLeft);
         tap('page:1', words.aria.nextMon, CASTLE_TAPS.pageRight);
@@ -845,7 +851,7 @@ export function frontierRecords(d: DrawContext, v: FrontierRecordsView): HTMLEle
   if (key !== s.boxesKey) {
     s.boxesKey = key;
     const text = el('div', 'sr-only');
-    text.textContent = v.lines.map((l) => l.text.trim()).join('. ');
+    text.textContent = v.lines.map((l) => spokenText(l.text).trim()).join('. ');
     const back = el('button', 'diploma-next');
     back.type = 'button';
     back.tabIndex = -1;

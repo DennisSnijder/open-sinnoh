@@ -127,7 +127,7 @@ test('one that the page never lives through is given up after three starts', asy
     await expect(updating(page)).toBeVisible();
   }
   await page.goto('/');
-  await expect(page.locator('#rom-notice')).toContainText('We need to re-import your ROM for the updated engine.');
+  await expect(page.locator('#rom-notice')).toContainText('This update needs your ROM again.');
 });
 
 test('a full disk leaves the old game whole and says so; with room again it goes on', async ({ page, baseURL }, info) => {
@@ -182,7 +182,7 @@ test('a step that throws is reported, and the page asks for the ROM as without s
     localStorage.setItem('lantern-nds:error-reports', 'true');
   }, `${url.protocol}//public@${url.host}/1`);
   await page.goto('/');
-  await expect(page.locator('#rom-notice')).toContainText('We need to re-import your ROM for the updated engine.');
+  await expect(page.locator('#rom-notice')).toContainText('This update needs your ROM again.');
   await expect(page.locator('#rom-input')).toBeEnabled();
   await expect.poll(() => reports.length, { timeout: 20_000 }).toBe(1);
   expect(reports[0]).toContain('a step of the tests that throws');
@@ -211,7 +211,7 @@ test('a step that reads the ROM takes the kept one, and is no way for a game wit
 test('a game whose step reads the ROM asks for it when none is kept', async ({ page }) => {
   await stored(page, READS_ROM);
   await page.goto('/');
-  await expect(page.locator('#rom-notice')).toContainText('We need to re-import your ROM for the updated engine.');
+  await expect(page.locator('#rom-notice')).toContainText('This update needs your ROM again.');
 });
 
 test('a second tab that takes over in the middle goes on, and the game is upgraded once', async ({ page, context }) => {

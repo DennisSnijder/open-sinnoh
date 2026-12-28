@@ -98,7 +98,8 @@ function quantity(d: DrawContext, count: string): HTMLElement {
 }
 
 export function modernBag(d: DrawContext, v: BagView): HTMLElement {
-  const f = frameOf(d, { desk: 0.42, tall: 0.62, side: 0.6, info: false, max: 800 });
+  // `min` and `tall`: room for the widest rail and the longest name (a TM's) with its count.
+  const f = frameOf(d, { desk: 0.42, tall: 0.67, side: 0.6, info: false, min: 552, max: 800 });
   const phone = f.layout === 'phone';
   const rows = v.rows.map((_, i) => row(d, v, i, phone));
   const moving = v.moving !== undefined;

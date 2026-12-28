@@ -10,13 +10,12 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createBattle } from '@opensinnoh/battle';
 import { ENGLISH, type Id, type PackData } from '@opensinnoh/core';
-import { dexOf, type HatchView, type SummaryView } from '@opensinnoh/contracts';
+import { columnMark, dexOf, type HatchView, type SummaryView } from '@opensinnoh/contracts';
 import { CountingStubLog, createGame, gameDriver, type Game, type ReplayResolver } from '@opensinnoh/game';
 import { DETERMINISM, runReplay } from '../replay.ts';
 import { createApp, MenuText } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { columnMark } from '../../packages/text/src/index.ts';
 import { romPacks, romSlice } from '../rom.ts';
 import { MORE_SEEDS, SOAK } from '../soak.ts';
 

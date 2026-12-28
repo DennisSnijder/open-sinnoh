@@ -13,7 +13,7 @@ import type { Id } from '@opensinnoh/core';
 import { capFlash } from '@opensinnoh/render/flash';
 import { drawText } from '@opensinnoh/text';
 import type { Corner } from './layout.ts';
-import { tint } from './map-popup.ts';
+import { tint } from './tint.ts';
 
 /** MAP_MIN_X/Y, MAP_WIDTH/HEIGHT and the main area's size (UNDERGROUND_MAIN_AREA_WIDTH/DEPTH + 1). */
 const MAP = { x: 7 * 8 + 4, y: 8 + 1, w: 17 * 8 + 2, h: 16 * 8, areaW: 448, areaD: 416 };
@@ -37,7 +37,6 @@ export function drawTrapCover(ctx: CanvasRenderingContext2D, view: AppView | nul
 
 export function createRadarDrawer(assets: AssetSource, registries: () => Registries) {
   const images = new Map<Id, ImageBitmap | null>();
-  const fonts = new WeakMap<LoadedFont, LoadedFont>();
   const sheet = (path: string): Ui2dSheet | undefined => registries().ui2d.get(`platinum:ui2d/${path}` as Id);
   const image = (s: Ui2dSheet | undefined): ImageBitmap | null => {
     if (!s) return null;
@@ -120,8 +119,7 @@ export function createRadarDrawer(assets: AssetSource, registries: () => Registr
     };
     for (const b of view.blips) mark(b.x, b.z, b.anim);
     if (view.player) mark(view.player.x, view.player.z, UNDERGROUND_MARKER.player);
-    let white = fonts.get(font);
-    if (!white) fonts.set(font, (white = tint(font, { fg: '#f8f8f8', shadow: '#686868' })));
+    const white = tint(font, ['#f8f8f8', '#686868']);
     view.log.forEach((line, i) => drawText(ctx, white, line, tx + TICKER.x * text, ty + (TICKER.y + i * TICKER.line) * text, text));
     ctx.restore();
   };

@@ -189,10 +189,10 @@ describe('a mod that is off and in the save', () => {
     await s.install(zip('quest', 'Old quest'));
     await s.mods.set('quest', true, s.ask);
     await s.save('quest:FLAG_LIT');
-    expect(await s.mods.set('quest', false, s.ask)).toBe('Disabled Old quest. Back at your last save.');
+    expect(await s.mods.set('quest', false, s.ask)).toBe('Old quest is off. Back at your last save.');
     await s.save();
     expect(s.session().game.state.flags['quest:FLAG_LIT' as Id]).toBeUndefined();
-    expect(await s.mods.set('quest', true, s.ask)).toBe('Enabled Old quest. Back at your last save, with what you did in the mod before.');
+    expect(await s.mods.set('quest', true, s.ask)).toBe('Old quest is on. Back at your last save, with what you did in the mod before.');
     expect([s.session().game.state.flags['quest:FLAG_LIT' as Id], s.says]).toEqual([true, []]);
   });
 });

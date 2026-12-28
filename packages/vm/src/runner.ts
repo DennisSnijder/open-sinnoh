@@ -18,8 +18,8 @@ import type { BattleTower } from '@opensinnoh/services';
  */
 import { bySharedSource, bySource, DAY_PERIODS, dayPeriod, scriptNumber, unnumberedRecord, type Arg, type Command, type Id, type Numbered, type Rng } from '@opensinnoh/core';
 import type { Button } from '@opensinnoh/core';
-import { baseNs, engineSequence, gameTables, LOCALID_FOLLOWER, hitYesNo, newGameRecord, scriptGame, scriptGameOf, SHARED_NUMBERS, WAIT_DIAL, type AppRequest, type AppResult, type CreateScriptRunner, type Facing, type FadeShape, type FieldHost, type GameState, type InputFrame, type Labels, type PanelView, type Registries, type ScriptGame, type ScriptRunner, type ScriptSaves, type ScriptStart, type ScriptView, type SignpostKind, type StarterSceneView, type StubLog } from '@opensinnoh/contracts';
-import { TEXT_SPEED, TextPrinter, hitChoice, plainMarkup, toPrintOps } from '@opensinnoh/text';
+import { baseNs, engineSequence, gameTables, LOCALID_FOLLOWER, hitYesNo, newGameRecord, scriptGame, scriptGameOf, SHARED_NUMBERS, WAIT_DIAL, withoutMarks, type AppRequest, type AppResult, type CreateScriptRunner, type Facing, type FadeShape, type FieldHost, type GameState, type InputFrame, type Labels, type PanelView, type Registries, type ScriptGame, type ScriptRunner, type ScriptSaves, type ScriptStart, type ScriptView, type SignpostKind, type StarterSceneView, type StubLog } from '@opensinnoh/contracts';
+import { TEXT_SPEED, TextPrinter, hitChoice, markedText, plainMarkup, toPrintOps } from '@opensinnoh/text';
 import { classifyOp, stubDefault } from './classify.ts';
 import { COMMAND_BY_NAME, CONDITIONS } from './commands.ts';
 import type { ScriptMenu } from './menu.ts';
@@ -511,16 +511,16 @@ export class Runner implements ScriptRunner {
 
   /** A text as one plain line (line breaks become spaces, format codes dropped), for panel titles. */
   plainText(id: Id): string {
-    return toPrintOps(this.textOf(id))
-      .map((op) => (op.kind === 'char' ? op.c : op.kind === 'newline' || op.kind === 'scroll' ? ' ' : ''))
-      .join('');
+    return withoutMarks(
+      toPrintOps(this.textOf(id))
+        .map((op) => (op.kind === 'char' ? op.c : op.kind === 'newline' || op.kind === 'scroll' ? ' ' : ''))
+        .join(''),
+    );
   }
 
-  /** A message as one plain line with slots (windows that print at TEXT_SPEED_NO_TRANSFER). */
+  /** A message as one line with slots, its colours kept (windows that print at TEXT_SPEED_NO_TRANSFER). */
   plainSlots(markup: string, slots: (string | undefined)[]): string {
-    return toPrintOps(markup, slots)
-      .map((op) => (op.kind === 'char' ? op.c : ''))
-      .join('');
+    return markedText(markup, slots).replace(/\n/g, '');
   }
 
   /** A text's message number in the bank that holds it (scripts store message numbers in vars). */

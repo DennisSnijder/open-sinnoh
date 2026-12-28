@@ -137,7 +137,7 @@ describe('the HGSS asset pack (an add-on)', () => {
     expect(await needs([addon('1.1.0')])).toEqual([]);
   });
 
-  it('the bundled Johto expansion is not listed without it, and listed with it (Options › DATA shows no Johto row to a Platinum-only player)', async () => {
+  it('the bundled Johto expansion is not listed without it, and listed with it (Options › Data shows no Johto row to a Platinum-only player)', async () => {
     const johto = BUNDLED_MODS.find((m) => m.manifest.id === 'johto')!;
     const valley = BUNDLED_MODS.find((m) => m.manifest.id === 'fogbound-valley')!;
     const listed = async (addons: PackData[]) => (await modSource(base, [johto, valley], async () => [], addons).mods()).map((m) => [m.id, m.hidden ?? false]);

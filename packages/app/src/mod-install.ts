@@ -1,5 +1,5 @@
 /**
- * Installing a mod from a file (Options › DATA): a .zip (unzipped with fflate) or a folder the browser lets the player
+ * Installing a mod from a file (Options › Data): a .zip (unzipped with fflate) or a folder the browser lets the player
  * pick, read as a pack folder and checked as strictly as the game loads it, against the packs this game runs (its base
  * and add-ons): the manifest, its base, the mod API version (`engine`), every record and patch, the namespace rule, and
  * that every file its records and models name is in the mod. A refusal is a `ModRefused` whose message says why in the
@@ -38,7 +38,7 @@ export const MAX_MOD_MB = MOD_LIMITS.megabytes;
 export const MAX_MOD_FILES = MOD_LIMITS.files;
 
 /**
- * The add-ons the player can add to this game later (Options › DATA): the HeartGold asset pack (importer
+ * The add-ons the player can add to this game later (Options › Data): the HeartGold asset pack (importer
  * `HGSS_PACK`). A mod that needs one installs without it and stays off until it is added.
  */
 export const IMPORTABLE_ADDONS: readonly string[] = ['hgss'];

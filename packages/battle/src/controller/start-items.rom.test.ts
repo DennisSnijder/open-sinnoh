@@ -2,8 +2,8 @@
  * The battle's start lines and held items on the real ROM (OPENSINNOH_NDS_ROM):
  * - the switch-in effects the sim runs at the start (Intimidate, a berry eaten on entry) print their battle
  *   strings after the player's send-out line, before the first command;
- * - held items follow the battle into the party (decomp BtlIOCmd_UpdatePartyMon): an eaten berry is gone, a
- *   stolen item stays, a knocked-off item comes back (knockedOffItemsMask);
+ * - held items follow the battle into the party (decomp BtlIOCmd_UpdatePartyMon): an eaten berry is gone (stolen and
+ *   knocked-off ones: held-items.rom.test.ts);
  * - the enemy side cannot take items (decomp BtlCmd_TryStealItem / BtlCmd_TrySwapItems).
  */
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -89,19 +89,6 @@ describe.skipIf(!ROM)('battle start lines and held items (OPENSINNOH_NDS_ROM)', 
     const r = fight(b);
     expect(r.party[0]!.heldItem).toBeNull();
     expect(r.party[1]!.heldItem).toBe(P('ITEM_EVERSTONE'));
-  });
-
-  it('a stolen item stays with the thief; a knocked-off item comes back after the battle', () => {
-    const b = wild([shinx({ item: 'ITEM_SITRUS_BERRY' }), shinx()], 2);
-    toCommand(b);
-    // The sim's own state, as Thief and Knock Off leave it (the moves' own checks are the sim's).
-    const sims = (b as unknown as { own: { sims: { item: string; itemKnockedOff: boolean }[] } }).own.sims;
-    sims[0]!.item = '';
-    sims[0]!.itemKnockedOff = true;
-    sims[1]!.item = 'leftovers';
-    const r = fight(b);
-    expect(r.party[0]!.heldItem).toBe(P('ITEM_SITRUS_BERRY'));
-    expect(r.party[1]!.heldItem).toBe(P('ITEM_LEFTOVERS'));
   });
 
   it('the enemy side cannot steal or swap items; the player can', () => {

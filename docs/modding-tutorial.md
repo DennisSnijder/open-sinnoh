@@ -458,7 +458,7 @@ pnpm opensinnoh pack mods/my-mod
 ```
 
 This checks the mod once more and writes `mods/my-mod-0.1.0.zip`. To play it as others will, open OpenSinnoh with your
-game imported, go to Options › DATA › INSTALL A MOD, pick the .zip and turn the mod on in the list below. (Stop the
+game imported, go to Options › Data › INSTALL A MOD, pick the .zip and turn the mod on in the list below. (Stop the
 `dev` command first, or use opensinnoh.com: while `dev` serves the mod, its copy is the one that plays.)
 
 Before you give it to somebody: raise `version` in `pack.json` with every new .zip, and read

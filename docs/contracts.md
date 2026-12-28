@@ -40,6 +40,10 @@ A number that is not here was never used.
 - 0.129.0 (no save bump; `hgss` add-on hgss-15): HeartGold's legends' scenes: `GameTables.legendScenes` (`StoryAssets`, which `SpearPillarAssets`
   extends), `StorySceneView.kind` `legend-field` and `legend-app`, its `overlays` (pictures scrolled over the field) and `fieldCamera`,
   `storyOnField(view)`; `FieldHost.poseObject` (an object's pose and height, held by a script). The map feature `blackthorn-gym` (its gondolas).
+- 0.122.0 (no save bump; no importer change): printed text carries its colour and its double height as marks (text.ts:
+  `TextStyle`, `styleMark`, `styleOf`, beside `columnMark`; `withoutMarks` for the plain words), so every message and label
+  that a view hands over may hold them; `LoadedFont.ink?` (the font's sheet in a window's colour); `TEXT_COLORS` (a
+  text's `{color n}` is 0 to 6, 100 to 106 or 255); `StarterSceneView.ask` is gone, its message carries the colours.
 - 0.121.0 (no save bump; no importer change): Team Rocket's uniform in Johto: `wearsUniform(state)` (HeartGold's own flag, `UNIFORM_FLAG`, in
   an `hgss:` zone), which refuses what a walking partner refuses, and `UNIFORM_SPRITES`, which the walking player is drawn with.
 - 0.120.0 (no save bump; no importer change): `RowanIntroView.stage?` (a place of the game, or the party page over it, in

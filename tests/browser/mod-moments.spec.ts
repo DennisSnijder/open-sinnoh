@@ -37,7 +37,7 @@ test("a mod's script runs after a catch, back on the field", async ({ page }) =>
   await sheetIn(page);
   await data.locator('.options-sheet [data-tap="settings:choose:0"]').click();
   await page.locator('[data-tap="settings:answer:yes"]').click();
-  await expect(page.locator('.ui-notice.is-info')).toContainText('Enabled catch club.', { timeout: 60_000 });
+  await expect(page.locator('.ui-notice.is-info')).toContainText('catch club is on.', { timeout: 60_000 });
   await idle();
 
   const reg = loadGamePacks([readPack('fixture')]).registries;

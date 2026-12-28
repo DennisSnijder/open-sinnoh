@@ -40,10 +40,11 @@ const SIDES = { back: THREE.FrontSide, front: THREE.BackSide, none: THREE.Double
  */
 export const TRANSLUCENT_DEPTH = (translucent: boolean) => (translucent ? { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -256 } : {});
 
-/** Which texel alphas a texture holds: 31 (opaque) and 1..30 (translucent), as 8-bit 255 and 1..254. */
+/** Which texel alphas a texture holds: 31 (opaque), 1..30 (translucent) and 0, as 8-bit 255, 1..254 and 0. */
 interface TexelAlphas {
   opaque: boolean;
   partial: boolean;
+  clear: boolean;
 }
 
 /** A texture's pixels, RGBA. */
@@ -58,15 +59,16 @@ export function texels(texture: THREE.Texture): { data: ArrayLike<number>; width
 
 const scanned = new WeakMap<object, TexelAlphas>();
 
-function texelAlphas(texture: THREE.Texture): TexelAlphas {
+export function texelAlphas(texture: THREE.Texture): TexelAlphas {
   const known = scanned.get(texture.image as object);
   if (known) return known;
   const { data } = texels(texture);
-  const out = { opaque: false, partial: false };
+  const out = { opaque: false, partial: false, clear: false };
   for (let i = 3; i < data.length; i += 4) {
     const a = data[i]!;
     if (a === 255) out.opaque = true;
     else if (a > 0) out.partial = true;
+    else out.clear = true;
   }
   scanned.set(texture.image as object, out);
   return out;
@@ -282,7 +284,7 @@ export class Materials {
     // its alpha-31 pixels as opaque ones (depth, polygon ID and fog flag), its alpha-0 pixels not at all.
     let texels: TexelAlphas | null = null;
     if (src.transparent && alpha === 31 && map) {
-      texels = { opaque: false, partial: false };
+      texels = { opaque: false, partial: false, clear: false };
       for (const t of [map, ...frameTextures]) {
         if (!t) continue;
         const k = texelAlphas(t);

@@ -198,6 +198,27 @@ Always beside a label; an icon-only button has an accessible name and a tooltip.
   in 6, toasts 6 in, 80 held, 4 out; a press drops a button one dot. Hover and cursor moves are instant. Reduced
   motion makes everything instant and nothing loops.
 
+## Words
+
+Our own words (`packages/app/src/strings/en.ts` and `de.ts`, the website): one word for one thing.
+`strings.test.ts` checks the ones that slipped before.
+
+| Thing | English | German |
+| --- | --- | --- |
+| What you hold (never gamepad or pad) | controller | Controller, Controller-Taste |
+| Keeping the game | save | sichern (the game's menu word; `speichern` is for photos, settings and data) |
+| The kept game, the one before it | save, earlier save | Spielstand, früherer Stand |
+| Giving the ROM file again | add your ROM again | ROM neu hinzufügen (in a sentence: füge dein ROM noch einmal hinzu) |
+| Switching a mod or an option | turn on, turn off; it is on, it is off | einschalten, ausschalten; an, aus |
+| A new version | update | Update (the thing), aktualisieren (the act) |
+| The way to an option | Options › Data › Import save | Optionen › Daten › Spielstand importieren |
+
+- A row, a section or a tab is named as it shows (sentence case, whatever the case of its string); a value or a button
+  shown in capitals (AUTO, KEEP DATA) and the ROM's menu entries (CONTINUE, NEW GAME) keep theirs.
+- Names that count more than one get the plural in the whole sentence (a `many` argument), not only in the first verb.
+- German says "du" and uses the short imperative where one says it (drück, tipp, versuch, geh, such, probier, spiel, zieh,
+  grab) and the -e elsewhere (wähle, öffne, lade, füge hinzu, sichere).
+
 ## Review checklist
 
 Contrast ≥ 4.5 for text (3 for parts) in both themes; touch targets ≥ 44 px on touch; visible focus (the cursor's

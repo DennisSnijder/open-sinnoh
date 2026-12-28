@@ -457,8 +457,6 @@ export interface StarterSceneView {
   tick: number;
   /** Frames the ball under the hand has rocked. */
   rocked: number;
-  /** The question's text markup, coloured (`message.text` is the same without its colours): from the first ball picked up. */
-  ask?: string;
 }
 
 /** What the VM puts on screen: the message/yes-no boxes (main surface) and the touch panel. */

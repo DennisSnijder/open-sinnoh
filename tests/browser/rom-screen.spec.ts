@@ -441,7 +441,7 @@ test('Back to the game: while one is stored, and gone when an import that failed
   await keep(page, { game: true });
   await page.goto('/?reimport');
   await expect(back).toBeVisible();
-  await expect(page.locator('#rom-notice .os-banner.info')).toContainText('Import your ROM again.');
+  await expect(page.locator('#rom-notice .os-banner.info')).toContainText('Add your ROM again.');
   await expect(page.locator('#rom-notice .os-banner.info')).toContainText('your save is safe');
   await page.locator('#rom-input').setInputFiles(file('504b0304', 4096));
   await expect(page.locator('#picker-error')).toContainText('Unpack it first');

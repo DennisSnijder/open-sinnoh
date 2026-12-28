@@ -87,7 +87,7 @@ were kept.
 
 ## 2. The target
 
-A player who has entered the Hall of Fame and added their HeartGold ROM (which turns on **Johto**; Options › DATA) talks
+A player who has entered the Hall of Fame and added their HeartGold ROM (which turns on **Johto**; Options › Data) talks
 to a sailor at Canalave's harbour and sails to New Bark Town. Professor Elm welcomes a trainer from Sinnoh and gives a
 Johto partner. The player then walks Johto's routes with their own team, among Johto's NPCs, wild Pokémon by time of day,
 and trainers at post-game strength. They earn Johto's badges beside Sinnoh's eight, and can sail home at any time. The
@@ -301,7 +301,7 @@ A player with only Platinum sees no Johto row, no sailor and no change.
 
 10. **On with the ROM, invisible in play without it.** Adding HeartGold on the ROM page or in Options turns Johto on
     (docs/decisions.md, First run); a player who added it before that keeps it off until they turn it on.
-    The `johto` row in Options › DATA shows only when the `hgss`
+    The `johto` row in Options › Data shows only when the `hgss`
     add-on is imported. This differs from the Fogbound Valley, whose row is muted with how to add the add-on. A Platinum-only
     player sees nothing in the game; the ROM page offers it. The sailor appears only after the
     Hall of Fame and only with Johto on. Turning Johto off follows

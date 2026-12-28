@@ -16,7 +16,8 @@ import { drawScriptOverlay, loadFont } from '@opensinnoh/text';
 import { cutInView } from './battle/cut-ins.ts';
 import { drawBlackOut } from './black-out.ts';
 import { calmFade, calmView } from './calm-view.ts';
-import { tint } from './map-popup.ts';
+import { tint } from './tint.ts';
+import { PALETTES, UNDERGROUND_INKS } from './ui/pixel-font.ts';
 import type { Corner } from './layout.ts';
 import { createRadarDrawer, drawTrapCover } from './underground-radar.ts';
 import { loadChunk } from './chunk.ts';
@@ -117,10 +118,11 @@ async function loadFrames(game: Game, assets: AssetSource, font: LoadedFont): Pr
   for (const [row, kind] of (['map', 'arrow', 'landmark', 'scrolling'] as const).entries()) {
     const board = await art(`signpost/${kind}`);
     if (!board) continue;
+    const own = game.registries.ui2d.get(`${ns}:ui2d/signpost/${kind}` as Id)!.textColors![0]!;
     const pictures = game.registries.ui2d.get(`${ns}:ui2d/signpost/${kind}_pictures` as Id);
     signs[kind] = {
       board,
-      font: tint(font, game.registries.ui2d.get(`${ns}:ui2d/signpost/${kind}` as Id)!.textColors![0]!),
+      font: tint(font, [own.fg, own.shadow]),
       arrow: signArrows!(row),
       ...(pictures ? { pictures: { image: await createImageBitmap(await assets.get(pictures.atlas)), cells: pictures.cells } } : {}),
     };
@@ -172,11 +174,11 @@ export async function createSession(
   const unownRecord = unownFontRecord(game);
   // Asked for together: the stored reads share one transaction (store.ts batchedReader).
   const bitmap = async (atlas: AssetRef) => createImageBitmap(await assets.get(atlas));
-  const fontLoading = bitmap(fontRecord.atlas).then((image) => loadFont(fontRecord, image));
+  const fontLoading = bitmap(fontRecord.atlas).then((image) => tint(loadFont(fontRecord, image), PALETTES.ink));
   const [font, unownImage, frameArt] = await Promise.all([fontLoading, unownRecord ? bitmap(unownRecord.atlas) : undefined, fontLoading.then((f) => loadFrames(game, assets, f))]);
-  const unownFont = unownRecord ? loadFont(unownRecord, unownImage!) : undefined;
+  const unownFont = unownRecord ? tint(loadFont(unownRecord, unownImage!), PALETTES.ink) : undefined;
   const underground = frameArt?.underground;
-  const undergroundFont = underground ? tint(font, underground.text) : font;
+  const undergroundFont = underground ? tint(font, [underground.text.fg, underground.text.shadow, ...UNDERGROUND_INKS]) : font;
   /** The FRAME option (saved with the game) picks the message box frame, but in the Underground, which has its own window style (UndergroundTextPrinter). */
   const frames = (): OverlayFrames | undefined => {
     if (!frameArt) return undefined;

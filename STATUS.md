@@ -57,7 +57,7 @@ Versions: contracts 0.129.0, importer `platinum-125`, HeartGold importer `heartg
 - The TV's group and link segments.
 - Wireless and Wi-Fi features: they answer as "no connection".
 - Mods beyond the pack format, TypeScript scripts (run by themselves after a step, a catch or a battle too), the modder's commands (`opensinnoh new`, `eject`, `pack`, the guide
-  in docs/modding.md), installing from a file (Options › DATA), mod Pokétch apps in a sandbox (a Worker in the browser)
+  in docs/modding.md), installing from a file (Options › Data), mod Pokétch apps in a sandbox (a Worker in the browser)
   and camera regions: no code camera hooks or editor yet. Mods may need an add-on (the HGSS asset pack); the Fogbound
   Valley expansion needs it, and plays its whole quest through five areas. Aurora Isle, the second bundled quest, needs
   no add-on and is made of its own land and models.

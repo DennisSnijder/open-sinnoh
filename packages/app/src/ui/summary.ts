@@ -19,13 +19,15 @@ import { at, atTiles, board, boardContext, smallText } from './board.ts';
 import { el } from './core.ts';
 import { summaryPicture } from './front-picture.ts';
 import { STATUS_CELLS, sprite, textColor } from './party.ts';
-import type { Palette } from './pixel-font.ts';
+import { inksOf, type Palette } from './pixel-font.ts';
 import { baseText, levelMark } from './strings.ts';
 import './summary.css';
 import { S } from '../strings/index.ts';
 
 /** The moves page's PP label (decomp PrintMoveNameAndPP: PokemonSummary_Text_LabelPp of the base pack). */
 const ppLabel = (d: DrawContext): string => baseText(d.registries, 'PokemonSummary_Text_LabelPp');
+/** The bag's word for it: HeartGold's import does not name the summary's own (`PokemonSummary_Text_LabelMoveCategory`, the same word). */
+const categoryLabel = (d: DrawContext): string => baseText(d.registries, 'Bag_Text_Category');
 
 /** Decomp enum SummaryPage (INFO, MEMO, SKILLS, BATTLE_MOVES, CONDITION, CONTEST_MOVES, RIBBONS, EXIT): each page's tab animation (unselected; selected is + 8), EXIT's. */
 const TAB_ANIM: Record<SummaryPageId, number> = { info: 0, memo: 1, skills: 2, moves: 3, condition: 4, ribbons: 6 };
@@ -101,7 +103,10 @@ type Rect = readonly [number, number, number, number];
 type Colors = Record<'black' | 'white' | 'blue' | 'red', Palette>;
 
 function colors(d: DrawContext): Colors {
-  return { black: textColor(d, 'summary/text', 'black', 'ink'), white: textColor(d, 'summary/text', 'white', 'light'), blue: textColor(d, 'summary/text', 'blue', 'male'), red: textColor(d, 'summary/text', 'red', 'female') };
+  const blue = textColor(d, 'summary/text', 'blue', 'male');
+  const red = textColor(d, 'summary/text', 'red', 'female');
+  // The window's colours 1 and 2: the memo's and the liked flavour's red words.
+  return { black: [textColor(d, 'summary/text', 'black', 'ink'), blue, red].flatMap(inksOf), white: textColor(d, 'summary/text', 'white', 'light'), blue, red };
 }
 
 /** Text in a window rect (tiles); `align` within it. */
@@ -122,6 +127,7 @@ function typeIcon(d: DrawContext, type: Id | 'physical' | 'special' | 'status', 
   const icon = d.art.typeIcon(type, d.unit);
   const e = icon ? el('span', 'type-icon', icon) : el('span', `type-chip t-${type.slice(type.indexOf(':') + 1).toLowerCase()}`, d.text(name || (d.registries.types.get(type as Id)?.name ?? ''), 'light'));
   e.title = name;
+  if (icon && name) e.append(el('span', 'sr-only', name));
   return at(e, cx - 16, cy - 8, 32, 16);
 }
 
@@ -176,6 +182,7 @@ function page(d: DrawContext, v: SummaryView, c: Colors): Node[] {
   switch (v.page) {
     case 'info': {
       const f = v.info.fields;
+      const types = v.info.types;
       f.forEach((field, i) => {
         const [x, y, w] = W.info.labels[i]!;
         out.push(label(d, field.label, c.white, [x, y, w, 2]));
@@ -183,9 +190,9 @@ function page(d: DrawContext, v: SummaryView, c: Colors): Node[] {
         // DrawInfoPageWindows: a shiny one's number is red, the OT's name blue or red by gender.
         const color = i === 0 && v.mon.shiny ? c.red : i === OT_FIELD ? (v.mon.otGender === 'male' ? c.blue : c.red) : c.black;
         if (at) out.push(label(d, field.value, color, [at[0], at[1], at[2], 2], i >= 5 ? 'right' : 'center'));
+        // The Type row's value is its pictures.
+        else types.forEach((t, k) => out.push(typeIcon(d, t.id, t.name, types.length === 1 ? INFO_TYPES.solo : INFO_TYPES.pair[k]!, INFO_TYPES.y)));
       });
-      const types = v.info.types;
-      types.forEach((t, k) => out.push(typeIcon(d, t.id, t.name, types.length === 1 ? INFO_TYPES.solo : INFO_TYPES.pair[k]!, INFO_TYPES.y)));
       out.push(bar(d, 'exp_', EXP_BAR.tiles, Math.round(v.info.exp * EXP_BAR.px), EXP_BAR.x, EXP_BAR.y, 'exp-bar', ''));
       break;
     }
@@ -225,9 +232,11 @@ function moves(d: DrawContext, v: SummaryView, c: Colors): Node[] {
   const out: Node[] = [];
   m.rows.forEach((r, i) => {
     const y = MOVES.top + i * MOVES.step;
-    const row = stop(d, `move:${i}`, [at(el('span', 'sum-text', d.text(r.name, c.white)), 41, 2), at(el('span', 'sum-text', d.text(ppLabel(d), c.black)), 56, 16), at(el('span', 'sum-text center', d.text(r.pp, c.black)), MOVES.ppX + 40 - 24, 16, 48)], `move-row${r.isNew ? ' new' : ''}${m.swapping === i ? ' swapping' : ''}`, m.cursor === i);
+    const type = typeIcon(d, r.type, '', MOVES.typeX, MOVES.typeY + i * MOVES.step);
+    type.setAttribute('aria-hidden', 'true');
+    const row = stop(d, `move:${i}`, [at(el('span', 'sum-text', d.text(r.name, c.white)), 41, 2), at(el('span', 'sum-text', d.text(ppLabel(d), c.black)), 56, 16), at(el('span', 'sum-text center', d.text(r.pp, c.black)), MOVES.ppX + 40 - 24, 16, 48), el('span', 'sr-only', d.registries.types.get(r.type)?.name ?? '')], `move-row${r.isNew ? ' new' : ''}${m.swapping === i ? ' swapping' : ''}`, m.cursor === i);
     out.push(at(row, 128, y, 128, MOVES.step));
-    out.push(typeIcon(d, r.type, '', MOVES.typeX, MOVES.typeY + i * MOVES.step));
+    out.push(type);
   });
   // Empty slots (decomp PrintMoveNameAndPP, MOVE_NONE): move name 0 and "--" where the PP goes, nothing to pick.
   for (let i = m.rows.length; i < 4; i++) {
@@ -249,7 +258,7 @@ function moves(d: DrawContext, v: SummaryView, c: Colors): Node[] {
     out.push(detailPanel(d, 'move_info'));
     out.push(at(el('span', 'sum-mon-icon', d.art.pokemonIcon(v.mon.species, v.mon.form, ICON_ANIM.hpMax, v.mon.egg)), MOVE_MON_ICON.x - 16, MOVE_MON_ICON.y - 16, 32, 32));
     v.info.types.forEach((t, k) => out.push(typeIcon(d, t.id, t.name, MOVE_MON_TYPES[k]!, MOVE_MON_TYPE_Y)));
-    out.push(label(d, dt.categoryName, c.white, md.category), typeIcon(d, dt.category, dt.categoryName, MOVES.category.x, MOVES.category.y));
+    out.push(label(d, categoryLabel(d), c.white, md.category), typeIcon(d, dt.category, dt.categoryName, MOVES.category.x, MOVES.category.y));
     out.push(label(d, dt.power.label, c.white, md.power), label(d, dt.power.value, c.black, md.powerValue, 'right'));
     out.push(label(d, dt.accuracy.label, c.white, md.accuracy), label(d, dt.accuracy.value, c.black, md.accuracyValue, 'right'));
     out.push(atTiles(el('div', 'move-desc', d.flow(dt.description, false, c.black)), ...md.description));

@@ -6,7 +6,7 @@
  * lacks is known inert there (hold effect NONE or one that acts outside the sim), so none is a stub.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { PRNG, toID } from '@pkmn/sim';
+import { PRNG } from '@pkmn/sim';
 import { createTrainerPokemon, type Id, type PackData } from '@opensinnoh/core';
 import { dexOf, type Registries } from '@opensinnoh/contracts';
 import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
@@ -63,7 +63,7 @@ describe.skipIf(!ROM)('ROM battle data in the sim (OPENSINNOH_NDS_ROM)', () => {
         expect(s.species.types.map((x) => x.toLowerCase()), where).toEqual([...new Set(types)]);
         expect(s.baseMoveSlots.map((x) => x.id), where).toEqual(m.moves.map((x) => data.move(x)));
         expect(s.baseAbility, where).toBe(sim.dex.abilities.get(data.ability(m.ability)).id);
-        if (m.heldItem) expect(s.item, where).toBe(data.item(m.heldItem) ? sim.dex.items.get(data.item(m.heldItem)).id : '');
+        if (m.heldItem) expect(data.packItem(s.item), where).toBe(m.heldItem);
         // The sim's own stats from the pack's base stats, IVs and EVs are ours (the controller writes ours over them anyway).
         expect([s.maxhp, s.storedStats.atk, s.storedStats.def, s.storedStats.spa, s.storedStats.spd, s.storedStats.spe], where).toEqual([m.stats.hp, m.stats.attack, m.stats.defense, m.stats.spAttack, m.stats.spDefense, m.stats.speed]);
         mons++;
@@ -73,18 +73,18 @@ describe.skipIf(!ROM)('ROM battle data in the sim (OPENSINNOH_NDS_ROM)', () => {
     expect(log.report().map((s) => s.key)).toEqual([]);
   });
 
-  it('knows every ROM item: the sim has it, or it is inert in the sim (no stub), and maps back', () => {
-    for (const i of reg.items.values()) {
-      const name = data.item(i.id);
-      // The sim has one Mail for the twelve; a mail never changes hands, so its item is never read back.
-      if (i.pocket === 'mail') {
-        expect(name).toBe('Mail');
-        continue;
-      }
-      if (name) expect(data.packItem(toID(name)), i.id).toBe(i.id);
+  it('has an entry for every ROM item, also one without an effect in battle, with the ROM\'s numbers for Fling and Natural Gift', () => {
+    const sim = data.createBattle('wild', 'singles', {});
+    const items = [...reg.items.values()].filter((i) => i.id !== P('ITEM_NONE'));
+    for (const i of items) {
+      const item = sim.dex.items.get(data.item(i.id));
+      expect(data.packItem(item.id), i.id).toBe(i.id);
+      expect(item.fling?.basePower ?? 0, i.id).toBe(i.fling.power);
+      expect(item.naturalGift?.basePower ?? 0, i.id).toBe(i.naturalGift?.power ?? 0);
     }
+    expect(new Set(items.map((i) => data.item(i.id))).size).toBe(items.length);
+    expect(data.item(P('ITEM_NONE'))).toBe('');
     expect(log.report()).toEqual([]);
-    expect(data.item(P('ITEM_EVERSTONE'))).toBe('');
   });
 
   it('reports how each move animates: the 468 entries less MOVE_NONE, every one real', () => {

@@ -1,5 +1,5 @@
 /** Strict schemas for every registry in contracts `records.ts` (the pack boundary). */
-import { ACCESSORIES, VILLA_FURNITURE_COUNT, DW_PLATFORM_FLAGS, DW_PROP_KINDS, DW_PUZZLE_FLAGS, DW_SUPPORT_KINDS, GAME_RECORDS, parseTextMarkup, REGISTRIES, SEALS, TRAINER_SCORE_MAX, type RegistryName } from '@opensinnoh/contracts';
+import { ACCESSORIES, VILLA_FURNITURE_COUNT, DW_PLATFORM_FLAGS, DW_PROP_KINDS, DW_PUZZLE_FLAGS, DW_SUPPORT_KINDS, GAME_RECORDS, parseTextMarkup, REGISTRIES, SEALS, TEXT_COLORS, TRAINER_SCORE_MAX, type RegistryName } from '@opensinnoh/contracts';
 import { STATS, type RegistryRecord } from '@opensinnoh/core';
 import { arr, bool, collectRefs, dict, id, int, lit, nullable, num, obj, opt, ref, str, tagged, tuple, union, validate, type RefUse, type Schema } from './schema.ts';
 
@@ -1043,8 +1043,8 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
   movements: obj({ id, steps: arr(obj({ op: str(/^[a-z0-9][a-z0-9_]*$/), count: int(1), altitude: opt(int(0, 1024)) })) }),
   texts: obj({ id, text: str() }, (v) => {
     try {
-      parseTextMarkup(v.text as string);
-      return undefined;
+      const color = parseTextMarkup(v.text as string).find((t) => t.kind === 'color' && t.value !== 255 && (t.value % 100 > TEXT_COLORS || t.value >= 200));
+      return color && `text markup: {color ${(color as { value: number }).value}} is not a colour of a window (0 to ${TEXT_COLORS})`;
     } catch (e) {
       return (e as Error).message;
     }

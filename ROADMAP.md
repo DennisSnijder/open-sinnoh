@@ -107,7 +107,7 @@ player, and battles lit by the place, hour and weather they are met in; a cheape
 **Johto, J1** (docs/research/johto-expansion.md). With the player's HeartGold ROM, the `hgss` add-on imports Johto
 beside Platinum, and the bundled `johto` expansion sails there from Canalave after the Hall of Fame: Elm's partner,
 New Bark, Route 29, Cherrygrove and Route 30 with Johto's people, music, wild Pokémon by time of day and trainers at
-level bands; a blackout returns to Cherrygrove; the boat home. Options › DATA lists it only with the add-on.
+level bands; a blackout returns to Cherrygrove; the boat home. Options › Data lists it only with the add-on.
 
 **Johto, J2.** Elm's errand: Mr. Pokémon and Professor Oak, the Mystery Egg, the theft at the lab, the rival in
 Cherrygrove and his name for the police (beside Barry's, not over it), Route 31, Dark Cave's near room, Violet City and

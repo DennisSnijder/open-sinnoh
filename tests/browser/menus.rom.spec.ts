@@ -279,6 +279,13 @@ for (const name of ['svc-pc-storage', 'svc-pc-compare', 'svc-naming', 'svc-bag',
         if (!beat) throw new Error(`no checks for the beat ${shot}`);
         if (beat.screen) await expect(page.locator(`[data-screen="${beat.screen}"]`)).toBeVisible({ timeout: 30_000 });
         await expect.poll(async () => beat.art(await art()), { timeout: 30_000, message: `${line.action.name}: ${JSON.stringify(await art())}` }).toBe(true);
+        if (shot === 'summary') {
+          // The moves' types are pictures with their words for a screen reader; the category's word stands before its picture.
+          const moves = await page.evaluate(() => window.openSinnohApp!.game.state.party[0]!.moves);
+          const words = await page.locator('.move-row').allTextContents();
+          moves.forEach((m, i) => expect(words[i], m).toContain(registries.types.get(registries.moves.get(m)!.type)!.name));
+          await expect(page.locator('.summary-screen .sum-text', { hasText: new RegExp(`^${registries.texts.get('platinum:Bag_Text_Category')!.text}$`) })).toHaveCount(1);
+        }
         await onEveryScreen(page, test.info(), async (screen) => {
           await layoutChecks(project === 'phone' ? 48 : 40);
           if (beat.screen === 'naming') {

@@ -131,7 +131,7 @@ systems, and in the single-base plumbing. The classes:
    dev and tests.
    - `main.ts`'s replacement rule becomes "replace the older import of the same base".
    - `SUPPORTED_ROMS` gains `base: 'platinum' | 'heartgold'`.
-   - A dropped HeartGold ROM becomes the `heartgold` base. Options › DATA's "add the HGSS assets" still makes the
+   - A dropped HeartGold ROM becomes the `heartgold` base. Options › Data's "add the HGSS assets" still makes the
      add-on from the same file.
    - The imported Platinum stays unscoped. HeartGold is scoped like the demo (`main:heartgold`,
      `lantern-nds:mods:heartgold`), so no stored name changes.

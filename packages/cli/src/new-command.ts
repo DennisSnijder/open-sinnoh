@@ -127,7 +127,7 @@ From the OpenSinnoh checkout:
 \`\`\`sh
 pnpm opensinnoh dev ${folder}      # play it: open the ${id} link it prints; edits show as you save
 pnpm opensinnoh check ${folder}    # check its records and references
-pnpm opensinnoh pack ${folder}     # a .zip to install in Options › DATA
+pnpm opensinnoh pack ${folder}     # a .zip to install in Options › Data
 \`\`\`
 
 The guide: docs/modding.md in the checkout.

@@ -45,9 +45,11 @@ async function start(page: Page, touch: boolean) {
     take: async () => {
       // A press right as the choice opens was meant for the words before it (packages/menus `LOOK_GUARD`).
       await ticks(page, 12);
+      const menu = await intro.locator('.intro-menu').elementHandle();
       if (touch) await cursor.tap();
       else await press(page, 'KeyZ');
-      await expect(intro.locator('.intro-menu')).toHaveCount(0);
+      // This one goes; the next may be there already.
+      await page.waitForFunction((m) => !m!.isConnected, menu);
     },
   };
 }

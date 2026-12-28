@@ -18,7 +18,7 @@ new map, a short quest and a scripted Dragonite encounter. The original no-ROM d
 - **Namespaces were a convention only** (before M1). Both demo mods use their pack id (`demo-mod:Text_GuideRemix`); M1
   made the loader check that a mod's new records live in its own namespace.
 - **In the app**: original mods are bundled into the build (`app/src/bundled-mods.ts`, JSON and IR only, "assets
-  are not bundled yet"); a running dev server can serve more. Options › DATA shows one ON/OFF row per mod whose
+  are not bundled yet"); a running dev server can serve more. Options › Data shows one ON/OFF row per mod whose
   `base` is loaded (`ui/settings.ts` `modSettings`). There is no way for a player to install a mod.
 - **Saves pin the exact pack set** (game `save.ts`): any non-cosmetic pack added, removed or at another version
   raises `PackMismatchError`, and toggling a mod then starts a new game (`game-view.ts` `setMods`,
@@ -53,7 +53,7 @@ new map, a short quest and a scripted Dragonite encounter. The original no-ROM d
 
 ## 2. The target
 
-A player with an imported Platinum turns on the expansion in Options › DATA on an existing save, walks into a new
+A player with an imported Platinum turns on the expansion in Options › Data on an existing save, walks into a new
 map from Sinnoh, plays a short quest with new dialog, and ends it in a battle against a Dragonite with set moves.
 Turning it off later works when the save does not stand in or hold anything of it. A modder writes the quest's
 scripts in TypeScript that compiles to the same IR, can eject any label to TypeScript to start from, installs a
@@ -173,7 +173,7 @@ The visible goal: the whole expansion, playable on an existing save.
 
 ### M3. Mods for players: install, assets, eject and the docs (medium, ~7 days)
 
-- **Install from a file**: a `.zip` or folder picked in Options › DATA is validated as a pack (manifest, records,
+- **Install from a file**: a `.zip` or folder picked in Options › Data is validated as a pack (manifest, records,
   the namespace rule, its base present) and stored in IndexedDB beside the imports (a new store; no rename of
   the `lantern-nds` database); the DATA rows show name, version and source (bundled, installed, dev) and an
   installed mod can be removed. Mods are data only, so installing one runs no code.
@@ -197,7 +197,7 @@ The visible goal: the whole expansion, playable on an existing save.
   the sliced base in memory and compile back to identical IR (nothing written); install tests on a fixture mod
   zip (bad manifest, wrong namespace, missing base: refused with the reason); a render test with an original
   glTF replacing a fixture model and a turning model sprite; a browser spec (fixture) installing a mod from a file.
-- **Done: mods for players (the first half).** Options › DATA installs a mod from a `.zip` (fflate) or a folder (desktop
+- **Done: mods for players (the first half).** Options › Data installs a mod from a `.zip` (fflate) or a folder (desktop
   browsers), checks it as the game loads it against this game's packs (`mod-install.ts` `checkMod`: manifest, base,
   `engine` range, records, patches, the namespace rule, the files its records and glTF models name) and keeps it in
   `lantern-nds-mods` (`mods-db.ts`); refusals in plain words (en, de). Each mod's row says its version, author, origin
