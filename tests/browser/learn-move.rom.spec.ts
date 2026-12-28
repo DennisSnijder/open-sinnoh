@@ -49,6 +49,9 @@ for (const style of ['original', 'modern']) {
     await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 60_000 });
     const result = await runReplay(pageDriver(page, 'test-artifacts/learn-move', style), SETUP, { registries: loadGamePacks([romSlice().pack]).registries, name: 'learn-move setup', seed: 1, repeat: false });
     expect(result.error).toBeUndefined();
+    await page.evaluate(() => {
+      for (let i = 0; i < 600 && !window.openSinnohApp!.game.canSave(); i++) window.openSinnohGame!.advance(1);
+    });
     await saveSlot(page);
     // Normal play: a replay page always draws the Original menus.
     await page.evaluate((style) => localStorage.setItem('lantern-nds:menu-style', style), style);
