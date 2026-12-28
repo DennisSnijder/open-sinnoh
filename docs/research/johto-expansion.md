@@ -916,6 +916,8 @@ defeat or a flight; the ring closing by Dark Cave long before Blackthorn for an 
   them back. From every state a player can bring them to there is a way to the door or to one of the hall's three pads.
 - **The legends' scenes** (`packages/vm/src/legend-scenes.ts`) run on the Spear Pillar's drawing: the feather, the bell over the dancers, the leaves,
   the cameras and Ho-Oh's flight. Its landing raises the roof's own sprite and beats its wings.
+- **The skies by the time of day** (`PropAnimation.periods`): Bell Tower's roof, the Lighthouse and the Radio Tower's deck stand before a backdrop with four
+  animations, one a time of day; all four had played at once (at half size, in mixed colours). The roof's goes on at a wide view's sides.
 - **Ho-Oh stands at 55**, the wild band; Lugia at its own 70. Fled from or defeated, both are gone, as in HeartGold, where the League brings them
   back: J11's. After a loss they wait where they were.
 - **The ring** closes as in HeartGold: Route 46 by its gatehouse from the start, Dark Cave and Route 45 with Surf. Past the seventh Badge's band only
@@ -925,7 +927,8 @@ defeat or a flight; the ring closing by Dark Cave long before Blackthorn for an 
   J9 save), `johto-hooh.rom.test.ts` (`j10-bell`, `j10-hooh`, the theater lost halfway, Ho-Oh caught, fled from and lost to), `johto-lugia.rom.test.ts`
   (`j10-wing`, `j10-lugia`, the same for Lugia) and `johto-ring.rom.test.ts` (the walk search over J1 to J10, which now knows heights and waterfalls, the
   gondolas' states, the talk sweep at nine points). `johto.rom.spec.ts` shows the new places.
-- **Left:** Lance in the shrine and the Den's second visit (after the League, J11), the photos and the phone numbers.
+- **Left:** Lance in the shrine and the Den's second visit (after the League, J11), the photos and the phone numbers. Buildings whose
+  textures change with the time of day (`bm_anime_list` flag 8 on patterns: about 30 models) still keep their morning ones.
 
 ### J11. Johto's League, the finale (outline; medium to large, ~10 days)
 
