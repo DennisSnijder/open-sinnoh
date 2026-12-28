@@ -584,11 +584,11 @@ until idle
 +0 assert flag platinum:FLAG_STRENGTH_ACTIVE true
 until idle
 +0 press right
-until state objects[localId=5].x 27 240
+until state objects[localId=5].x 27 3000
 +0 release right
 until idle
 +0 press right
-until position 26 15 240
+until position 26 15 3000
 +0 release right
 +0 press left
 until position 25 15 6000
@@ -598,11 +598,11 @@ until position 25 17 6000
 +0 release down
 until idle
 +0 press right
-until state objects[localId=7].x 27 240
+until state objects[localId=7].x 27 3000
 +0 release right
 until idle
 +0 press right
-until position 26 17 240
+until position 26 17 3000
 +0 release right
 until idle
 +0 press up
@@ -610,7 +610,7 @@ until state objects[localId=6].z 15 6000
 +0 release up
 until idle
 +0 press up
-until position 26 16 240
+until position 26 16 3000
 +0 release up
 +0 press right
 until position 29 16 6000
@@ -635,35 +635,35 @@ until position 28 13 6000
 +0 release left
 until idle
 +0 press left
-until state objects[localId=8].x 26 240
+until state objects[localId=8].x 26 3000
 +0 release left
 until idle
 +0 press left
-until position 27 13 240
+until position 27 13 3000
 +0 release left
 until idle
 +0 press left
-until state objects[localId=8].x 25 240
+until state objects[localId=8].x 25 3000
 +0 release left
 until idle
 +0 press left
-until position 26 13 240
+until position 26 13 3000
 +0 release left
 until idle
 +0 press left
-until state objects[localId=8].x 24 240
+until state objects[localId=8].x 24 3000
 +0 release left
 until idle
 +0 press left
-until position 25 13 240
+until position 25 13 3000
 +0 release left
 until idle
 +0 press left
-until state objects[localId=8].x 23 240
+until state objects[localId=8].x 23 3000
 +0 release left
 until idle
 +0 press left
-until position 24 13 240
+until position 24 13 3000
 +0 release left
 +0 press up
 until position 24 11 6000
@@ -707,27 +707,27 @@ until position 17 9 6000
 +0 release right
 until idle
 +0 press right
-until state objects[localId=9].x 19 240
+until state objects[localId=9].x 19 3000
 +0 release right
 until idle
 +0 press right
-until position 18 9 240
+until position 18 9 3000
 +0 release right
 until idle
 +0 press right
-until state objects[localId=9].x 20 240
+until state objects[localId=9].x 20 3000
 +0 release right
 until idle
 +0 press right
-until position 19 9 240
+until position 19 9 3000
 +0 release right
 until idle
 +0 press right
-until state objects[localId=9].x 21 240
+until state objects[localId=9].x 21 3000
 +0 release right
 until idle
 +0 press right
-until position 20 9 240
+until position 20 9 3000
 +0 release right
 +0 press up
 until position 20 7 6000
@@ -774,59 +774,59 @@ advance text
 until idle 20000
 until idle
 +0 press up
-until state objects[localId=3].z 51 240
+until state objects[localId=3].z 51 3000
 +0 release up
 until idle
 +0 press up
-until position 53 52 240
+until position 53 52 3000
 +0 release up
 until idle
 +0 press up
-until state objects[localId=3].z 50 240
+until state objects[localId=3].z 50 3000
 +0 release up
 until idle
 +0 press up
-until position 53 51 240
+until position 53 51 3000
 +0 release up
 until idle
 +0 press up
-until state objects[localId=3].z 49 240
+until state objects[localId=3].z 49 3000
 +0 release up
 until idle
 +0 press up
-until position 53 50 240
+until position 53 50 3000
 +0 release up
 until idle
 +0 press up
-until state objects[localId=3].z 48 240
+until state objects[localId=3].z 48 3000
 +0 release up
 until idle
 +0 press up
-until position 53 49 240
+until position 53 49 3000
 +0 release up
 until idle
 +0 press up
-until state objects[localId=3].z 47 240
+until state objects[localId=3].z 47 3000
 +0 release up
 until idle
 +0 press up
-until position 53 48 240
+until position 53 48 3000
 +0 release up
 until idle
 +0 press up
-until state objects[localId=3].z 46 240
+until state objects[localId=3].z 46 3000
 +0 release up
 until idle
 +0 press up
-until position 53 47 240
+until position 53 47 3000
 +0 release up
 until idle
 +0 press up
-until state objects[localId=3].z 45 240
+until state objects[localId=3].z 45 3000
 +0 release up
 until idle
 +0 press up
-until position 53 46 240
+until position 53 46 3000
 +0 release up
 +0 press right
 until position 60 46 6000

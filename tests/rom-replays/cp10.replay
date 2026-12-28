@@ -334,6 +334,7 @@ until printed
 +1 tap qty:+1
 +1 tap qty:+1
 +1 tap qty:+1
++1 tap qty:+1
 +1 tap ok
 until printed
 +1 tap yes
@@ -341,7 +342,7 @@ until printed
 +1 press a
 +1 release a
 until printed
-+1 assert state bag.medicine [{"item":"platinum:ITEM_HYPER_POTION","count":5}]
++1 assert state bag.medicine [{"item":"platinum:ITEM_HYPER_POTION","count":6}]
 +1 press a
 +1 release a
 # and three Full Heals: Ace Trainer Ernest's Probopass knows Thunder Wave
@@ -721,6 +722,20 @@ until printed
 +1 assert app bag
 +1 tap row:1
 +1 tap menu:2
++1 tap qty:-1
++1 tap ok
+until printed
++1 tap yes
+until printed
++1 press a
++1 release a
++1 assert app bag
+# the Hyper Potion had no effect either on a seed whose Pokémon was not hurt: down from 1 to all and three more leaves three
++1 tap row:0
++1 tap menu:2
++1 tap qty:-1
++1 tap qty:-1
++1 tap qty:-1
 +1 tap qty:-1
 +1 tap ok
 until printed
