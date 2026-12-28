@@ -369,6 +369,7 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     bind_ecruteak_gym_candle_to_trainer_sprite: () => 'continue',
     unbind_ecruteak_gym_candle_from_trainer_sprite: () => 'continue',
     // Cianwood's Gym (gymmick/cianwood.c). ScrCmd_CianwoodGymTurnWinch: 1 when the winch turned, and the waterfall runs dry.
+    blackthorn_gym_init: () => (r.field.initMapFeatures('blackthorn-gym'), 'continue'),
     cianwood_gym_init: () => (r.field.initMapFeatures('cianwood-gym'), 'continue'),
     cianwood_gym_turn_winch: (t, c, a) => {
       r.setVar(t, r.ref(a[0], 'var'), r.field.turnCianwoodGymWinch() ? 1 : 0);

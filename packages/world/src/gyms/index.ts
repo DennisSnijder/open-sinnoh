@@ -8,6 +8,7 @@ import { CanalaveGym } from './canalave.ts';
 import { AzaleaGym } from './azalea.ts';
 import { EcruteakGym } from './ecruteak.ts';
 import { CianwoodGym } from './cianwood.ts';
+import { BLACKTHORN_START, BlackthornGym } from './blackthorn.ts';
 import { GreatMarshTram } from './great-marsh.ts';
 import { newGameRecord } from '@opensinnoh/contracts';
 import { gymTables, type FeatureHost, type MapFeature } from './feature.ts';
@@ -23,6 +24,7 @@ export { CanalaveGym } from './canalave.ts';
 export { AzaleaGym } from './azalea.ts';
 export { EcruteakGym } from './ecruteak.ts';
 export { CianwoodGym } from './cianwood.ts';
+export { BlackthornGym } from './blackthorn.ts';
 export { GreatMarshTram } from './great-marsh.ts';
 export { FEATURE_EFFECT_KEYS, type FeatureHost, type MapFeature } from './feature.ts';
 
@@ -66,6 +68,10 @@ export function initMapFeatures(state: GameState, registries: Registries, kind: 
       // InitCianwoodGym (gymmick_init.c): the water falls again.
       state.mapFeatures = { kind, winch: false };
       return;
+    case 'blackthorn-gym':
+      // InitBlackthornGym (gymmick_init.c): the gondolas are back where they wait.
+      state.mapFeatures = { kind, gondolas: BLACKTHORN_START.map((g) => ({ ...g })) };
+      return;
     case 'villa':
       state.mapFeatures = { kind };
       return;
@@ -88,6 +94,7 @@ export function createMapFeature(host: FeatureHost): MapFeature | null {
   if (kind === 'azalea-gym') return new AzaleaGym(host);
   if (kind === 'ecruteak-gym') return new EcruteakGym(host);
   if (kind === 'cianwood-gym') return new CianwoodGym(host);
+  if (kind === 'blackthorn-gym') return new BlackthornGym(host);
   if (kind === 'distortion-world') return new DistortionWorld(host);
   if (kind === 'villa') return new Villa(host);
   if (kind === 'great-marsh') return new GreatMarshTram(host, newGameRecord(host.reg).greatMarsh?.tram ?? null);

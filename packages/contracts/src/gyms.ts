@@ -62,7 +62,9 @@ export type MapFeatures =
   /** 0.78.0. HeartGold's Ecruteak Gym (ecruteak.c): the Mediums whose candle has gone out, in their objects' order. */
   | { kind: 'ecruteak-gym'; candles: [boolean, boolean, boolean, boolean] }
   /** 0.80.0. HeartGold's Cianwood Gym (cianwood.c): whether the winch has stopped the waterfall. */
-  | { kind: 'cianwood-gym'; winch: boolean };
+  | { kind: 'cianwood-gym'; winch: boolean }
+  /** 0.129.0. HeartGold's Blackthorn Gym (gymmick 6): the three gondolas' middle tiles and quarter turns. */
+  | { kind: 'blackthorn-gym'; gondolas: { x: number; z: number; turn: number }[] };
 
 /** Eterna Gym's flower clock (gym_features.c, EternaGym_*). States index every table (ETERNA_CLOCK_MAX = 5). */
 export interface EternaGymTables {
