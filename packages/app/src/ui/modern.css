@@ -241,8 +241,10 @@
 .mm .mm-type.os-chip, .mm-pokerus { --c: var(--os-face-alt); --t: var(--os-ink); }
 .mm-sum .mm-left { grid-template-rows: minmax(0, 1fr); gap: 8px; }
 .mm-sum .mm-left:has(> .mm-prompt-line) { grid-template-rows: auto minmax(0, 1fr); }
-.mm-sum .mm-left:has(> .mm-pager) { grid-template-rows: auto minmax(0, 1fr); padding: 8px 12px 0; }
-.mm-sum .mm-left:has(> .mm-pager):has(> .mm-prompt-line) { grid-template-rows: auto auto minmax(0, 1fr); }
+.mm-sum .mm-left:has(> .mm-pager), .mm-sum:is([data-layout='side'], [data-layout='phone']) .mm-left:has(> .mm-question) { grid-template-rows: auto minmax(0, 1fr); padding: 8px 12px 0; }
+/* What the screen asks (the move to forget): the game's words, over the columns and in line with them. */
+.mm .mm-question { font: var(--os-type-px); color: var(--os-ink); text-shadow: var(--os-tsd); }
+.mm:is([data-layout='desk'], [data-layout='tall']) .mm-question { padding: 8px 24px 0; }
 /* The Pokémon stands before its sheet: at a desk in the first column, on a tablet in a band over it. */
 .mm-sum[data-layout='desk'] { grid-template-columns: minmax(0, 1fr) var(--main); }
 .mm-sum:is([data-layout='desk'], [data-layout='tall']) > .mm-right { order: -1; }
@@ -313,6 +315,10 @@ span.mm-sectname { cursor: default; }
 .mm-move { grid-template-columns: 24px 64px minmax(0, 1fr) auto; min-height: 44px; }
 .mm-move .mm-pp { justify-self: end; }
 .mm-move.is-new .lab { color: var(--os-accent); }
+/* On a phone the list and a move's details do not fit together: with FORGET and CANCEL the picked move stands alone over its details. */
+.mm:is([data-layout='side'], [data-layout='phone']) .mm-moves.is-asking > :not(.is-asked) { display: none; }
+/* The move that waits to be learned: a broken line around it, as in the Original drawing. */
+.mm-move.is-new { outline: 1px dashed var(--os-accent); outline-offset: -4px; }
 .mm-move-empty { display: grid; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; color: var(--os-ink-off); }
 .mm-move-empty .lab { text-shadow: none; }
 .mm-movedetail { display: grid; gap: 8px; padding-top: 8px; border-top: 2px solid var(--os-line); }

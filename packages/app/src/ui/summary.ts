@@ -53,7 +53,7 @@ const EXP_BAR = { x: 23, y: 23, tiles: 7, px: 56 };
 /** Window rects (tiles, window.c). */
 const W = {
   title: [1, 0, 13, 2],
-  question: [1, 0, 26, 2],
+  question: [1, 0, 30, 2],
   prompt: [14, 0, 17, 2],
   name: [3, 3, 9, 2],
   level: [1, 5, 6, 2],
@@ -68,6 +68,9 @@ const W = {
   /** CONDITION (window.c): SHEEN, FAVORITE FOOD and its line (y 16), the feed mode's OK, the feed message. */
   condition: { sheen: [14, 20, 5, 2], food: [1, 20, 12, 4], prompt: [26, 0, 5, 2], feedMessage: [2, 21, 27, 2] },
 } as const;
+
+/** The widest question (DS px) that leaves the page hint its place. */
+const QUESTION_WITH_HINT = 200;
 
 /**
  * CONDITION's spider graph (3d_anim.c sConditionRectBounds, the camera's view of z = 0: 97.06 fx16 units a DS px about
@@ -428,10 +431,12 @@ export function summary(wide: DrawContext, v: SummaryView): HTMLElement {
   if (d.art.sheet('summary/pages')) root.dataset.backdrop = `summary/pages#${pageArt}`;
   const bg = d.art.cells('summary/pages', [pageArt], d.unit);
   root.append(at(bg ? el('span', 'sum-bg', bg) : el('span', `sum-bg css page-${v.page}`), 0, 0, 256, 192));
-  // The question the DS asks before this page stays on it, in the page name's place.
-  const title = v.moves.question ?? v.pages.find((p) => p.id === v.page)!.label;
-  root.append(label(d, title, c.white, v.moves.question ? W.question : W.title));
-  const hint = v.page === 'moves' ? v.moves.hint : v.page === 'ribbons' ? v.ribbons.hint : '';
+  // The question the DS asks before this page stays on it, on one line in the page name's place (a long one takes the hint's).
+  const question = v.moves.question?.replace('\n', ' ');
+  const title = question ?? v.pages.find((p) => p.id === v.page)!.label;
+  root.append(label(d, title, c.white, question ? W.question : W.title, 'left', 'sum-title'));
+  const roomForHint = !question || d.measure(question) <= QUESTION_WITH_HINT;
+  const hint = v.page === 'moves' ? (roomForHint ? v.moves.hint : '') : v.page === 'ribbons' ? v.ribbons.hint : '';
   if (hint) root.append(label(d, hint, c.white, W.prompt, 'right', 'sum-hint'));
   // The OpenSinnoh additions (options summaryRename, statView) sit where the DS prints its page hints, in the ROM font.
   const extra = v.page === 'info' && v.info.rename ? { id: 'rename', text: v.info.rename } : v.page === 'skills' && v.skills.values ? { id: 'values', text: v.skills.values.label } : null;

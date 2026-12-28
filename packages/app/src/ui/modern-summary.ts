@@ -146,13 +146,13 @@ function condition(d: DrawContext, v: SummaryView): Node[] {
 function moves(d: DrawContext, v: SummaryView): Node[] {
   const m = v.moves;
   const rows: HTMLElement[] = m.rows.map((r, i) => {
-    const b = item(d, `move:${i}`, moveParts(d, r), `mm-move${r.isNew ? ' is-new' : ''}${m.swapping === i ? ' is-moving' : ''}`, m.cursor === i && !m.forget, m.cursor === i && !!m.forget);
+    const b = item(d, `move:${i}`, moveParts(d, r), `mm-move${r.isNew ? ' is-new' : ''}${m.swapping === i ? ' is-moving' : ''}${m.forget && m.cursor === i ? ' is-asked' : ''}`, m.cursor === i && !m.forget, m.cursor === i && !!m.forget);
     b.dataset.move = r.move;
     return b;
   });
   // Empty slots (decomp PrintMoveNameAndPP with MOVE_NONE): the name and "--", nothing to pick.
   for (let i = m.rows.length; i < 4; i++) rows.push(h('div', 'mm-move mm-move-empty', h('span'), h('span'), line('lab', m.empty.name), h('span', 'os-num mm-pp', m.empty.pp)));
-  const list = h('div', 'os-list mm-moves', ...rows);
+  const list = h('div', `os-list mm-moves${m.forget ? ' is-asking' : ''}`, ...rows);
   const out: Node[] = [list];
   const dt = m.detail;
   if (dt) {
@@ -249,9 +249,9 @@ function sheet(d: DrawContext, v: SummaryView, wide: boolean): HTMLElement {
 export function modernSummary(d: DrawContext, v: SummaryView): HTMLElement {
   const f = frameOf(d, { desk: 0.7, tall: 1, side: 0.66, info: false, max: 1600 });
   const choosing = v.moves.cursor !== null || v.ribbons.cursor !== null;
-  const hint = v.moves.question ? h('p', 'mm-prompt-line', ...gameText(v.moves.question)) : null;
+  const hint = v.moves.question ? h('p', 'mm-prompt-line mm-question', ...gameText(v.moves.question)) : null;
   const paged = f.layout === 'phone' || f.layout === 'side';
-  const main = paged ? [pager(d, v), hint, openPage(v, scrolls(h('div', '', ...page(d, v, v.page))), v.pages.find((p) => p.id === v.page)!.label)] : [hint, sheet(d, v, f.main >= THREE_COLUMNS)];
+  const main = paged ? [hint ?? pager(d, v), openPage(v, scrolls(h('div', '', ...page(d, v, v.page))), v.pages.find((p) => p.id === v.page)!.label)] : [hint, sheet(d, v, f.main >= THREE_COLUMNS)];
   const steps = (v.mode === 'view' || v.mode === 'feed') && !choosing ? [tapButton(d, 'prev', [icon('up')], 'os-btn icon', S.aria.previousMon), tapButton(d, 'next', [icon('down')], 'os-btn icon', S.aria.nextMon)] : [];
   return screen({
     className: `mm-sum mm-sum-${v.mode}`,
