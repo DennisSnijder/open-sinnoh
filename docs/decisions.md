@@ -350,6 +350,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   public beta's own code write its saves and plays on from them here (docs/testing.md). It found what no migration knew:
   v0.9.0-beta gave the Journal without its flag, and the item stopped the game. A repair like that (`journalOfOldSave`,
   `formDetectionOfOldSave`) runs at every load, not as a version's step, since a later release may have saved the game again.
+- **A blackout ends a walk with a partner** (Cheryl, Mira, Riley, Marley, Buck; FieldSystem_ClearPartnerTrainer), and they
+  wait where they were met. Up to v0.35.0-beta it did not, and the player had an unseen partner for good. A save that has
+  this (`partnerOfOldSave`): it says that one of these five walks along, and nobody follows. The walks' scripts set the
+  partner and the follower together, so a walk under way, Amity Square and Route 201's rival always have the follower.
 - **Add-ons come and go as mods do** (Johto J1): a non-cosmetic add-on may be added to any save, updated within its
   major, and removed while nothing in the save refers to its namespace. A cosmetic one stays out of the pack set.
 - **A save records its pack set,** and loads only by the pack-set rule (game `savePackChange`), never a silent
@@ -1498,7 +1502,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (HGSS's prompt); a registered-item wheel of four on a held Y; Pokédex name search; intro skip once a
   device has seen Rowan's intro; a suspend point when the page hides; follower talk with the HGSS add-on
   (its global interaction rules; mood is not saved); auto lowercase after the first capital on the naming
-  keyboard (not Platinum's); trade evolutions without a trade (labelled, off is faithful).
+  keyboard (not Platinum's); trade evolutions without a trade (labelled, off is faithful; the held
+  item decides before a level, so a Slowpoke with the King's Rock becomes Slowking at any level).
 - **The start menu's EXIT goes back to the title** (not the DS's, where it only closes the menu, as B still does): it
   asks first in the save window (our words; NO stays), then the DS's save question; YES saves, and either answer
   reloads the page to the title without `?continue`. The suspend point is cleared and not written on the way out, so
@@ -1692,6 +1697,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **The Villa's furniture** is a map feature built from its flags on each map load (props, player collision, a talk
   hook after bg events), not hidden props: a purchase warps into the Villa again, so the new piece appears with that
   load, as on the DS. The daily visitor uses the field stream after the daily level.
+- **Hidden items that come back** (`restoreHiddenItems`): each day two draws of Iron Island's four Star Pieces and two of Floaroma
+  Meadow's six Honeys, on the field stream after the Villa's visitor, as the DS orders them; not on the player's own map.
 - **The journal** rules are shared state edits in contracts, called at the decomp's hooks (map changes, battle ends,
   marts, the PC, the Safari Game, field moves, `create_journal_event` for its few real types). Nothing is recorded
   before FLAG_JOURNAL_ACQUIRED. The page rolls only at a load or at `give_journal`, never at midnight; the auto-open on
