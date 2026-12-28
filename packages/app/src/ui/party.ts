@@ -176,13 +176,18 @@ function contextMenu(d: DrawContext, menu: AppMenu): HTMLElement {
 }
 
 /** CANCEL: the tall button cell (selected: the next one) with its text window. */
+/** A button's words, centred in their text window (tiles x, y, w, h; decomp windows.c CalcCenterXPos), on the button at `left`, `top`. */
+function buttonText(d: DrawContext, label: string, [x, y, w, h]: readonly [number, number, number, number], left: number, top: number): HTMLElement {
+  const inset = Math.floor((w * 8 - d.measure(label)) / 2);
+  return at(el('span', 'party-cancel-text', d.text(label, textColor(d, 'party/text', 'name', 'ink'))), x * 8 + inset - left, y * 8 - top, w * 8 - inset, h * 8);
+}
+
 function cancelButton(d: DrawContext, v: PartyView, place: boolean): HTMLElement {
   const c = d.art.sheet('party/cancel')?.cells[0];
   const left = CANCEL.x - (c?.ox ?? 32);
   const top = CANCEL.y - (c?.oy ?? 16);
-  const [tx, ty, tw, th] = CANCEL.text;
   const art = c ? [at(el('span', 'party-cancel-art', d.art.cells('party/cancel', [v.cursor === 6 ? 1 : 0], d.unit)!), 0, 0, c.w, c.h)] : [];
-  const text = at(el('span', 'party-cancel-text', d.text(v.cancel, textColor(d, 'party/text', 'name', 'ink'))), tx * 8 - left, ty * 8 - top, tw * 8, th * 8);
+  const text = buttonText(d, v.cancel, CANCEL.text, left, top);
   const b = stop(d, 'cancel', [...art, text], `party-cancel${c ? '' : ' css'}`, v.cursor === 6);
   b.style.setProperty('--w', String(c?.w ?? 56));
   b.style.setProperty('--h', String(c?.h ?? 32));
@@ -201,9 +206,7 @@ function orderButtons(d: DrawContext, v: PartyView, place: boolean): HTMLElement
     const left = 232 - (c?.ox ?? 32);
     const top = y - (c?.oy ?? 8);
     const art = c && cellIndex !== undefined ? [at(el('span', 'party-cancel-art', d.art.cells('party/cancel', [cellIndex], d.unit)!), 0, 0, c.w, c.h)] : [];
-    const [tx, ty, tw, th] = text;
-    const t = at(el('span', 'party-cancel-text', d.text(label, textColor(d, 'party/text', 'name', 'ink'))), tx * 8 - left, ty * 8 - top, tw * 8, th * 8);
-    const b = stop(d, tap, [...art, t], `party-cancel party-order-button${c ? '' : ' css'}`, selected);
+    const b = stop(d, tap, [...art, buttonText(d, label, text, left, top)], `party-cancel party-order-button${c ? '' : ' css'}`, selected);
     b.style.setProperty('--w', String(c?.w ?? 56));
     b.style.setProperty('--h', String(c?.h ?? 16));
     return place ? at(b, left, top, c?.w ?? 56, c?.h ?? 16) : b;

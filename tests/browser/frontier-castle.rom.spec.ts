@@ -7,7 +7,7 @@
  * scenes drawn, each in its frame.
  */
 import { expect } from '@playwright/test';
-import type { PartyView } from '@opensinnoh/contracts';
+import type { CastleView, PartyView } from '@opensinnoh/contracts';
 import { screenProblems } from './fit.ts';
 import { frame } from './frontier-scene.ts';
 import { appView, dsAppDrawn, facilityBattle, facilityRoom, facilitySpec } from './frontier-facility.ts';
@@ -40,7 +40,18 @@ facilitySpec(
       expect(lines.map((l) => l.text.replace(/\d+/g, '9')), name).toEqual([...Array(3).fill(['Lv.9', '9/9']).flat()]);
       for (const l of lines) expect(l.h, name).toBeCloseTo(8 * k, 1);
     },
-    'castle-rental': (page, name) => dsAppDrawn(page, name, 'castle', '.frontier-row', 6),
+    'castle-rental': async (page, name) => {
+      await dsAppDrawn(page, name, 'castle', '.frontier-row', 6);
+      // Under the list, what the item does, whole.
+      const { text, about, right } = await page.evaluate(() => {
+        const { registries, view } = { registries: window.openSinnohApp!.game.registries, view: window.openSinnohGame!.snapshot().app as CastleView };
+        const e = document.querySelector('.frontier-item-text')!;
+        const [glass, canvas] = [document.querySelector('.frontier-app .ds-scene-stage')!.getBoundingClientRect(), e.querySelector('canvas')!.getBoundingClientRect()];
+        return { text: e.textContent, about: registries.texts.get(registries.items.get(view.items!.item!)!.description)!.text, right: canvas.right <= glass.right && canvas.bottom <= glass.bottom };
+      });
+      expect(text, name).toBe(about);
+      expect(right, name).toBe(true);
+    },
     'castle-battle': (page, name) => facilityBattle(page, name, 'CASTLE'),
     'castle-after': (page, name) => facilityRoom(page, name, CORRIDOR),
   },
