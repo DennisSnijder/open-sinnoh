@@ -889,7 +889,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   gives land the fog that land as high has in that row (`LinearFog.above`), so the haze the DS does draw, over the sea under
   the League's or Iron Island's cliffs, stays as it is. The angled camera's fog ends at that row's depth (`reach`).
 - **The angled camera has one angle for each place** (`camera-rise.ts`): the more of a map's ground trees, roofs and cliffs
-  hide at the low angle and not at the DS's, the nearer the DS's it stands, up to three quarters of the way. It follows
+  hide at the low angle and not at the DS's, the nearer the DS's it stands, up to three quarters of the way, and in a town or
+  city up to half (its house fronts are what one comes to see; whoever a roof hides is cut free). It follows
   from the built chunks' own heights, worked out once a chunk, over the map's chunks around the player (all of a town's),
   so it stands still while one walks around a town, and goes to the next map's angle over some seconds, by the game's
   ticks. Before, it followed the trees and houses within seven tiles: that hid about as much, and in a city it never
