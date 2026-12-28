@@ -532,7 +532,7 @@ class Field implements FieldRenderer {
     const low = angledPitch(ds);
     // The place is looked at with the zone's own camera, so a blend to a region's does not work it out anew each frame.
     const { angle: [own], distance } = this.fieldCamera!;
-    const place = { grid: this.grid!, chunkAt: this.chunkAt, lens: { low: -angledPitch(own), ds: -own, distance: distance / FOV_SCALE } };
+    const place = { grid: this.grid!, chunkAt: this.chunkAt, lens: { low: -angledPitch(own), ds: -own, distance: distance / FOV_SCALE }, town: need(this.reg.zones, view.zone, 'zone').mapType === 'town' };
     const rise = this.cameraRise.at(new THREE.Vector3(...view.camera.cur), this.state.tick, alpha, view.loads, place) * (1 - this.cameraRegions.share);
     return low + (ds - low) * rise;
   }
