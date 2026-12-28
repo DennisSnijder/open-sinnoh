@@ -316,7 +316,11 @@ test('the Modern menus make room for a notch once, with and without the touch co
         const plain = await measure(none);
         await page.evaluate((i) => window.openSinnohSafeArea!(i), notch);
         await settle(page);
-        expect(await measure(notch)).toEqual({ ...plain, out: [] });
+        const now = await measure(notch);
+        expect(now.out).toEqual([]);
+        // Upright the bars and the sheet are as high as without a notch; on its side the narrower room may only make them lower.
+        if (layout === 'side') now.heights.forEach((h, i) => expect(h).toBeLessThanOrEqual(plain.heights[i]!));
+        else expect(now).toEqual({ ...plain, out: [] });
         // All six are in view, whole.
         const rows = root.locator('.mm-party-list');
         if (await rows.count()) expect(await rows.evaluate((l) => l.scrollHeight - l.clientHeight), 'rows out of view').toBeLessThanOrEqual(1);
@@ -598,7 +602,7 @@ test('an action window over the Modern bag and party names what it is for, and t
   });
   /** Scrolls the list so the row is in its middle, opens its actions and closes them again: where the list stood each time. */
   const through = async (list: Locator, row: Locator, back: () => Promise<void>) => {
-    await list.evaluate((l, r) => (l.scrollTop += r!.getBoundingClientRect().top - l.getBoundingClientRect().top - l.clientHeight / 2), await row.elementHandle());
+    await list.evaluate((l, r) => (l.scrollTop += r!.getBoundingClientRect().top - l.getBoundingClientRect().top - (l.clientHeight - r!.clientHeight) / 2), await row.elementHandle());
     const top = () => list.evaluate((l) => Math.round(l.scrollTop));
     const before = await top();
     await press(page, row, touch);
@@ -628,8 +632,8 @@ test('an action window over the Modern bag and party names what it is for, and t
   await expect(root.locator('.mm-bagrow')).toHaveCount(40);
   await close(page);
 
-  // The party's rows scroll in a low view only.
-  await page.setViewportSize({ width: touch ? 402 : 900, height: touch ? 560 : 420 });
+  // The party's six rows fit nearly every view: a low list stands for the ones where they scroll.
+  await page.addStyleTag({ content: '.mm .mm-party-list { max-height: 160px; }' });
   await open(page, 'pokemon', touch);
   const rows = party(page).locator('.mm-slot');
   const list = party(page).locator('.mm-party-list');
@@ -647,6 +651,7 @@ test('the Modern party: the level-up numbers stand without the question the scre
   await open(page, 'pokemon', touch);
   await press(page, party(page).locator('.mm-slot').first(), touch);
   // The other windows keep theirs.
+  await expect(party(page).locator('.mm-prompt')).toBeVisible();
   const prompt = ((await app(page)) as PartyView).prompt;
   await expect(party(page).locator('.mm-prompt > .mm-prompt-line')).toHaveText(prompt);
   // The model's level-up window (party.ts `stats`): rows without a cursor under the message.

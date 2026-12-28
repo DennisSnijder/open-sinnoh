@@ -82,6 +82,11 @@
 .mm[data-layout='side'] .mm-stage > .mm-prompt { grid-column: 1 / -1; border: 0; border-image: none; padding: 0; width: 100%; }
 .mm[data-layout='side'] .mm-stage:has(> .mm-prompt) > :is(.mm-pic, .mm-plate), .mm[data-layout='side'] .mm-stage:has(> .mm-prompt) + .mm-info { display: none; }
 .mm[data-layout='side'].mm .mm-name .lab { font-size: 20px; line-height: 24px; }
+/* The bag's two buttons stay in the room of a phone on its side: narrower first, then one under the other. */
+.mm-bag[data-layout='side'] > .mm-main > .os-foot { flex-wrap: wrap; }
+@container os-screen (max-width: 860px) {
+  .mm-bag[data-layout='side'] > .mm-main > .os-foot .os-btn { padding-inline: 8px; }
+}
 /* Between touch controls the detail's column is narrow: the name has a line of its own. */
 @container os-screen (max-width: 640px) {
   .mm[data-layout='side'] > .mm-right { padding-inline: 8px; }
