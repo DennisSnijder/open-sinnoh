@@ -146,7 +146,7 @@ function condition(d: DrawContext, v: SummaryView): Node[] {
 function moves(d: DrawContext, v: SummaryView): Node[] {
   const m = v.moves;
   const rows: HTMLElement[] = m.rows.map((r, i) => {
-    const b = item(d, `move:${i}`, moveParts(d, r), `mm-move${r.isNew ? ' is-new' : ''}${m.swapping === i ? ' is-moving' : ''}`, m.cursor === i);
+    const b = item(d, `move:${i}`, moveParts(d, r), `mm-move${r.isNew ? ' is-new' : ''}${m.swapping === i ? ' is-moving' : ''}`, m.cursor === i && !m.forget, m.cursor === i && !!m.forget);
     b.dataset.move = r.move;
     return b;
   });
@@ -260,7 +260,10 @@ export function modernSummary(d: DrawContext, v: SummaryView): HTMLElement {
     icon: 'party',
     frame: f,
     main: main.filter((n) => n !== null),
-    foot: [footButton(d, 'back', S.ui.back, false)],
+    // FORGET and CANCEL for the picked move stand where BACK does: always in view, under its details.
+    foot: v.moves.forget
+      ? [stop(d, 'yes', gameText(v.moves.forget.yes), 'os-btn big', v.moves.forget.cursor === 0), stop(d, 'no', gameText(v.moves.forget.no), 'os-btn big', v.moves.forget.cursor === 1)]
+      : [footButton(d, 'back', S.ui.back, false)],
     stage: hero(d, v, f, steps),
     stageScrolls: true,
     extras: prompts(d, { message: v.message, yesNo: null }),

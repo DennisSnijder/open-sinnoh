@@ -1435,6 +1435,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   The objective is said when it changes, not at every opening of the menu.
 - **Menus are lists of buttons, not `role="menu"`:** that role promises arrow keys the reader handles itself, and takes
   away the reader's own ways through buttons.
+- **A move is forgotten on one screen, in battle and out of it, and only by FORGET.** A fifth move opens the summary's move
+  page (the battle hosts it as it hosts the bag), where every move, the new one too, shows its type, category, power,
+  accuracy, PP and words. A pick opens FORGET and CANCEL beside them, as the DS's battle does (battle_party.c), and the
+  cursor starts on CANCEL: A pressed too often only goes back and forth. The DS's own summary (TMs, Rare Candies,
+  evolution) takes the pick at once, and its battle hides the cursor at first; the tutors and the move reminder ask
+  "Is it OK…?" after the pick, so there the pick stands. The question stays on the page.
 - **YES/NO boxes take a tap** as scripted menus do (`hitYesNo`, contracts); a tap beside the box does nothing.
 - **Tab is fast-forward until the player goes to a button:** Shift+Tab goes there from the field, and from then on Tab moves the
   focus, until a direction key or a click gives the keys back. Over an open menu Ctrl and +/- zoom the page, not the field.

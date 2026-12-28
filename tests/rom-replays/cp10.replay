@@ -986,7 +986,7 @@ until printed
 +1 release a
 +1 assert app summary
 +1 tap move:2
-+1 tap move:2
++1 tap yes
 until printed
 +1 assert state party[0].moves ["platinum:MOVE_ROCK_SMASH","platinum:MOVE_GRASS_KNOT","platinum:MOVE_SURF","platinum:MOVE_CUT"]
 advance message 1200

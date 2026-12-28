@@ -104,7 +104,7 @@ describe('Exp. Points for a Pokémon with copied moves', () => {
     b.choose({ kind: 'forget', slot: 2 });
     const said = untilPrompt(b);
     expect(said[0]).toBe(reg.texts.get(f('PokemonSummary_Text_HmMovesCantBeForgotten'))!.text.replaceAll('{clear}', '\n'));
-    expect(b.view().prompt).toMatchObject({ kind: 'learn', cursor: 2 });
+    expect(b.view().prompt).toMatchObject({ kind: 'learn' });
     b.choose({ kind: 'forget', slot: 3 });
     untilPrompt(b);
     expect(b.teams[0]!.party[0]!.moves).toEqual(['TRANSFORM', 'QUICK_ATTACK', 'WATER_GUN', 'SYNTHESIS'].map((n) => f(`MOVE_${n}`)));

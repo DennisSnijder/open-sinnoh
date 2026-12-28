@@ -593,6 +593,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
           mode: {
             kind: 'teach',
             move,
+            confirm: true,
             done: (forget) => {
               if (forget === null) {
                 askStopLearning(slot, move, then);
@@ -639,6 +640,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
           mode: {
             kind: 'teach',
             move,
+            confirm: true,
             done: (forget) => {
               if (forget === null) {
                 askStop(slot, item, move);

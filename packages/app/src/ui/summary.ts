@@ -12,9 +12,9 @@
  * Packs without the art (the fixture) get CSS stand-ins in the same rects.
  */
 import type { Id } from '@opensinnoh/core';
-import { type SummaryPageId, type SummaryView } from '@opensinnoh/contracts';
+import type { AppYesNo, SummaryPageId, SummaryView } from '@opensinnoh/contracts';
 import { ICON_ANIM, MARK_COUNT, hpColor, hpPixels, markCell, marksLabel } from './art.ts';
-import { messageBox, stop, type DrawContext } from './apps.ts';
+import { framed, messageBox, stop, type DrawContext } from './apps.ts';
 import { at, atTiles, board, boardContext, smallText } from './board.ts';
 import { el } from './core.ts';
 import { summaryPicture } from './front-picture.ts';
@@ -53,6 +53,7 @@ const EXP_BAR = { x: 23, y: 23, tiles: 7, px: 56 };
 /** Window rects (tiles, window.c). */
 const W = {
   title: [1, 0, 13, 2],
+  question: [1, 0, 26, 2],
   prompt: [14, 0, 17, 2],
   name: [3, 3, 9, 2],
   level: [1, 5, 6, 2],
@@ -225,7 +226,7 @@ function moves(d: DrawContext, v: SummaryView, c: Colors): Node[] {
   const out: Node[] = [];
   m.rows.forEach((r, i) => {
     const y = MOVES.top + i * MOVES.step;
-    const row = stop(d, `move:${i}`, [at(el('span', 'sum-text', d.text(r.name, c.white)), 41, 2), at(el('span', 'sum-text', d.text(ppLabel(d), c.black)), 56, 16), at(el('span', 'sum-text center', d.text(r.pp, c.black)), MOVES.ppX + 40 - 24, 16, 48)], `move-row${r.isNew ? ' new' : ''}${m.swapping === i ? ' swapping' : ''}`, m.cursor === i);
+    const row = stop(d, `move:${i}`, [at(el('span', 'sum-text', d.text(r.name, c.white)), 41, 2), at(el('span', 'sum-text', d.text(ppLabel(d), c.black)), 56, 16), at(el('span', 'sum-text center', d.text(r.pp, c.black)), MOVES.ppX + 40 - 24, 16, 48)], `move-row${r.isNew ? ' new' : ''}${m.swapping === i ? ' swapping' : ''}`, m.cursor === i && !m.forget);
     out.push(at(row, 128, y, 128, MOVES.step));
     out.push(typeIcon(d, r.type, '', MOVES.typeX, MOVES.typeY + i * MOVES.step));
   });
@@ -239,6 +240,7 @@ function moves(d: DrawContext, v: SummaryView, c: Colors): Node[] {
     const s = sprite(d, 'summary/move_cursor', 1, MOVES.cursorX, MOVES.cursorY + m.swapping * MOVES.step, 'move-cursor');
     if (s) out.push(s);
   }
+  if (m.forget) out.push(forget(d, m.forget, m.cursor!));
   if (m.cursor !== null) {
     const s = sprite(d, 'summary/move_cursor', 0, MOVES.cursorX, MOVES.cursorY + m.cursor * MOVES.step, 'move-cursor') ?? at(el('span', 'move-cursor css'), 130, MOVES.top + m.cursor * MOVES.step, 128, 32);
     out.push(s);
@@ -255,6 +257,12 @@ function moves(d: DrawContext, v: SummaryView, c: Colors): Node[] {
     out.push(atTiles(el('div', 'move-desc', d.flow(dt.description, false, c.black)), ...md.description));
   }
   return out;
+}
+
+/** FORGET and CANCEL for the move at row `i`, in a window that leaves it and its details to read. */
+function forget(d: DrawContext, yn: AppYesNo, i: number): HTMLElement {
+  const box = framed(d, 'yes-no', stop(d, 'yes', [d.text(yn.yes)], 'choice', yn.cursor === 0), stop(d, 'no', [d.text(yn.no)], 'choice', yn.cursor === 1));
+  return atTiles(box, 20, 4 + 4 * (i < 3 ? i + 1 : i - 2) + 1, 11, 6);
 }
 
 /** A vertex of the spider graph at a condition's value (SetConditionVecFromStat), in DS px. */
@@ -420,8 +428,9 @@ export function summary(wide: DrawContext, v: SummaryView): HTMLElement {
   if (d.art.sheet('summary/pages')) root.dataset.backdrop = `summary/pages#${pageArt}`;
   const bg = d.art.cells('summary/pages', [pageArt], d.unit);
   root.append(at(bg ? el('span', 'sum-bg', bg) : el('span', `sum-bg css page-${v.page}`), 0, 0, 256, 192));
-  const title = v.pages.find((p) => p.id === v.page)!.label;
-  root.append(label(d, title, c.white, W.title));
+  // The question the DS asks before this page stays on it, in the page name's place.
+  const title = v.moves.question ?? v.pages.find((p) => p.id === v.page)!.label;
+  root.append(label(d, title, c.white, v.moves.question ? W.question : W.title));
   const hint = v.page === 'moves' ? v.moves.hint : v.page === 'ribbons' ? v.ribbons.hint : '';
   if (hint) root.append(label(d, hint, c.white, W.prompt, 'right', 'sum-hint'));
   // The OpenSinnoh additions (options summaryRename, statView) sit where the DS prints its page hints, in the ROM font.

@@ -108,7 +108,7 @@ const ADDITIONS_DE: Record<keyof typeof ADDITIONS_EN, string> = {
 
 /**
  * OpenSinnoh's own words for the menus' labels HeartGold has no message for (H4): pocket names it draws as pictures,
- * the bag's close row, three of the Box's questions,
+ * the bag's close row, the FORGET of the move screen, three of the Box's questions,
  * the options' descriptions (its options screen has none), the mart's count in the bag (two messages there) and the
  * trainer card's date layout.
  */
@@ -116,6 +116,7 @@ const HEARTGOLD_TEXTS: Record<string, string> = {
   pl_msg_00000395_00001: 'MEDICINE',
   pl_msg_00000395_00003: 'TMs & HMs',
   pl_msg_00000395_00007: 'KEY ITEMS',
+  BattleParty_Text_ForgetMoveButton: 'FORGET',
   Bag_Text_CloseBag: 'CLOSE BAG',
   Bag_Text_CloseBagDescription: 'Close the Bag.',
   Bag_Text_CannotUseNoFishing: 'Nothing seems to be biting here.',

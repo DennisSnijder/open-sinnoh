@@ -107,6 +107,58 @@ describe('a Pokémon\'s facts beside a list (MonSheetView)', () => {
   });
 });
 
+describe('the move to forget in a battle (request summary-teach with the battle\'s party)', () => {
+  const four = ['BOP', 'STARE', 'LEAF_TAP', 'SURF'].map((m) => id(`MOVE_${m}`));
+  const teach = (fieldMove = false) => {
+    const s = fresh();
+    const party = [s.party[0]!, setupPokemon(s, registries, 1, id('SPECIES_DRIPLING'), 9, four)];
+    party[1]!.pp[0] = 3;
+    const surf = registries.moves.get(id('MOVE_SURF'))!;
+    const reg = fieldMove ? { ...registries, items: new Map([...registries.items, [id('ITEM_HM03'), { ...[...registries.items.values()].find((i) => i.tm)!, id: id('ITEM_HM03'), tm: surf.id }]]) } : registries;
+    return open(s, { app: 'summary-teach', slot: 1, move: id('MOVE_DIG_PAW'), party }, {}, reg);
+  };
+  const moves = (app: AppModel) => (app.view() as SummaryView).moves;
+
+  it('shows the battle\'s own Pokémon, every move\'s details, and forgets only on FORGET', () => {
+    const app = teach();
+    expect(moves(app).rows.map((r) => r.pp.split('/')[0])).toEqual(['3', expect.any(String), expect.any(String), expect.any(String), expect.any(String)]);
+    // However often A is pressed, no move goes.
+    for (let i = 0; i < 30; i++) expect(press(app, 'a')).toBeNull();
+    // B leaves the question for the moves, not the screen.
+    if (!moves(app).forget) press(app, 'a');
+    expect(press(app, 'b')).toBeNull();
+    expect(moves(app).forget).toBeNull();
+    // The new move's details, and the way back from its question.
+    press(app, 'up');
+    expect(moves(app)).toMatchObject({ cursor: 4, detail: { power: { value: String(registries.moves.get(id('MOVE_DIG_PAW'))!.power) } } });
+    press(app, 'down', 'down', 'a', 'up');
+    expect(moves(app)).toMatchObject({ cursor: 1, forget: { cursor: 0 } });
+    expect(press(app, 'a')).toEqual({ app: 'summary-teach', forget: 1 });
+  });
+
+  it('by touch: a tap shows the move with FORGET and CANCEL, a tap on another move shows that one', () => {
+    const app = teach();
+    tap(app, 'move:2');
+    expect(moves(app)).toMatchObject({ cursor: 2, forget: { cursor: 1 } });
+    tap(app, 'move:0');
+    expect(moves(app)).toMatchObject({ cursor: 0, forget: { cursor: 1 } });
+    tap(app, 'no');
+    expect(moves(app)).toMatchObject({ cursor: 0, forget: null });
+    tap(app, 'move:4');
+    expect(tap(app, 'yes')).toEqual({ app: 'summary-teach', forget: null });
+    expect(tap(teach(), 'back')).toEqual({ app: 'summary-teach', forget: null });
+  });
+
+  it('refuses FORGET on an HM\'s move, and goes back to the moves (CheckSelectedMoveIsHM)', () => {
+    const app = teach(true);
+    tap(app, 'move:3');
+    expect(tap(app, 'yes')).toBeNull();
+    expect((app.view() as SummaryView).message?.text).toBe('Field skills stay\nfor now.');
+    dismiss(app);
+    expect(moves(app)).toMatchObject({ cursor: 3, forget: null });
+  });
+});
+
 describe('party menu (field)', () => {
   it('lists SUMMARY, the field moves, SWITCH, ITEM and CANCEL; SWITCH swaps two members', () => {
     const s = fresh();
@@ -409,7 +461,12 @@ describe('bag use (field)', () => {
     expect(sv.moves.rows.map((r) => r.isNew)).toEqual([false, false, false, false, true]);
     expect(sv.moves).toMatchObject({ hint: 'OK', question: 'Drop which skill?' });
     const old = s.party[0]!.moves[0]!;
+    // A opens DROP IT / BACK on BACK: A again goes back to the moves, and nothing is forgotten.
     press(app, 'a');
+    expect((app.view() as SummaryView).moves).toMatchObject({ cursor: 0, question: 'Drop which skill?', forget: { yes: 'DROP IT', no: 'BACK', cursor: 1 }, detail: { description: expect.any(String) } });
+    press(app, 'a');
+    expect((app.view() as SummaryView).moves).toMatchObject({ cursor: 0, forget: null });
+    press(app, 'a', 'up', 'a');
     expect(party(app).message!.text).toBe('One, two... done!');
     dismiss(app);
     expect(s.party[0]!.moves[0]).toBe(id('MOVE_DIG_PAW'));

@@ -152,7 +152,7 @@ export const createApp: CreateApp = (request, deps) => {
     case 'frontier-records':
       return new AppStack(frontierRecordsScreen(ctx, request), { app: 'frontier-records' });
     case 'summary-teach':
-      return new AppStack(summaryScreen(ctx, { party: () => deps.state.party, slot: request.slot, mode: { kind: 'teach', move: request.move, done: (forget) => ({ close: { app: 'summary-teach', forget } }) } }), { app: 'summary-teach', forget: null });
+      return new AppStack(summaryScreen(ctx, { party: () => request.party ?? deps.state.party, slot: request.slot, mode: { kind: 'teach', move: request.move, confirm: !!request.party, done: (forget) => ({ close: { app: 'summary-teach', forget } }) } }), { app: 'summary-teach', forget: null });
   }
 };
 

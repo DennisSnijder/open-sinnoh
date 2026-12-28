@@ -252,9 +252,10 @@ export type AppRequest =
    * 0.28.1. Decomp ScrCmd_OpenSummaryScreenTeachMove (FieldSystem_OpenSummaryScreenTeachMove): the summary of party
    * slot `slot` in SUMMARY_MODE_SELECT_MOVE with `move` as the fifth row (Rotom's appliance move, the move
    * tutors). The result is the move slot picked to forget, or null for the new move or B (the script reads
-   * LEARNED_MOVES_MAX, `get_summary_selected_move_slot`).
+   * LEARNED_MOVES_MAX, `get_summary_selected_move_slot`). 0.128.0 `party`: a battle's own party (HP and PP as they are
+   * now), for its fifth move; the script asks after the pick, a battle does not, so there FORGET is on the screen.
    */
-  | { app: 'summary-teach'; slot: number; move: Id | null }
+  | { app: 'summary-teach'; slot: number; move: Id | null; party?: Pokemon[] }
   /**
    * 0.32.1. The registered-item wheel (OpenSinnoh option `itemWheel`; not a DS screen): Y held on the idle field opens
    * it over the field with `GameState.registeredWheel`. The d-pad or a tap picks an item; letting go of Y (or A) with
@@ -885,8 +886,9 @@ export type SummaryPageId = 'info' | 'memo' | 'skills' | 'condition' | 'moves' |
  * The summary screen (decomp pokemon_summary_screen): pages INFO, MEMO, SKILLS, BATTLE MOVES and RIBBONS
  * (contest pages later), the front sprite, type and category icons. Mode `teach` is the forget-a-move
  * flow (decomp SUMMARY_MODE_SELECT_MOVE): the moves page with the new move as a fifth row; picking one
- * forgets it (HMs refused), picking the new move gives up. Taps: `page:<id>`, `prev`, `next` (the
- * previous/next party member), `move:<i>`, `ribbon:<i>` and `ribbons:up`/`ribbons:down` (0.20.0), `back`.
+ * forgets it (HMs refused), picking the new move gives up. 0.128.0: where nothing asks after the pick, the pick opens
+ * FORGET / CANCEL first (`moves.forget`; decomp battle_party.c). Taps: `page:<id>`, `prev`, `next` (the
+ * previous/next party member), `move:<i>`, `yes`, `no`, `ribbon:<i>` and `ribbons:up`/`ribbons:down` (0.20.0), `back`.
  */
 export interface SummaryView {
   app: 'summary';
@@ -943,6 +945,8 @@ export interface SummaryView {
     hint: string;
     /** 0.72.0. Teach mode: "Which move should be forgotten?", which the DS asks before the page opens; else null. */
     question: string | null;
+    /** 0.128.0. Teach mode: FORGET and CANCEL for the move at `cursor`, whose `detail` stays shown; else null. */
+    forget: AppYesNo | null;
     /**
      * 0.27.10. What an empty move slot shows (decomp PrintMoveNameAndPP with MOVE_NONE): move name 0 (the name)
      * and "--" (centred where the PP goes); no PP label, no type icon.
