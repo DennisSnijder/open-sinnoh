@@ -70,6 +70,8 @@ import {
   journalEvent,
   levelledTrainers,
   blackOutZone,
+  gameTables,
+  scriptGame,
 } from '@opensinnoh/contracts';
 import { countBattle, elapseBerryMinutes, newBerryPatches, recordBattle, shayminClockRevert, shayminToLand, tarnishBadges } from '@opensinnoh/services';
 import { repelPrompt } from './repel-prompt.ts';
@@ -90,7 +92,7 @@ import { battleBgm, redHp, SEQ_SE_DP_HINSI, victoryBgm, type BattleMusic } from 
 import { clockChanged, newGameTime, updateGameTime } from './game-time.ts';
 import { CountingStubLog } from './stub-log.ts';
 import { ModApps, type ModFileReader, type SandboxLoader } from './mod-apps.ts';
-import { clearGameSave, continueAtStart, formDetectionOfOldSave, journalOfOldSave, SAVED_AT, saveScreenStep, startClearGame, type ClearPhase } from './clear-game.ts';
+import { clearGameSave, continueAtStart, formDetectionOfOldSave, journalOfOldSave, SAVED_AT, saveScreenStep, startClearGame, startLeagueClear, type ClearPhase } from './clear-game.ts';
 
 export interface NewGameOptions {
   names: { player: string; rival: string };
@@ -514,7 +516,7 @@ export function createGame(options: GameOptions): Game {
    */
   let app: { model: AppModel; name: string; script: boolean; evolution?: true; underground?: true; journalRoll?: JournalDate } | null = null;
   /** The game clear (clear-game.ts): its phase and whether its credits may be skipped. Not saved (it ends in a reset). */
-  let clear: (ClearPhase & { skippable: boolean }) | null = null;
+  let clear: ClearPhase | null = null;
   /** The save the clear wrote (kept across the reset for CONTINUE; null when it failed its check); also the Battle Tower's save before its reset. */
   let clearSave: SaveEnvelope | null = null;
   /** A save exists for this game (loaded from one, or written since): `check_save_type`'s answer. */
@@ -1132,11 +1134,11 @@ export function createGame(options: GameOptions): Game {
    * save written to the device on its tick (CONTINUE loads it after the reset) while its message shows with the waiting
    * dial, "saved" and the save sound, then the credits.
    */
-  const clearSaveStep = (c: Extract<ClearPhase, { phase: 'save' }> & { skippable: boolean }) => {
+  const clearSaveStep = (c: Extract<ClearPhase, { phase: 'save' }>) => {
     const act = saveScreenStep(++c.t);
     if (c.t < SAVED_AT) scripts.clearMessage(`${ns}:CommonStrings_Text_SavingDontTurnOffThePower` as Id, [], c.t);
     if (act === 'save') {
-      clearGameSave(registries, state, clock());
+      clearGameSave(registries, state, clock(), c.league);
       const env = envelope();
       try {
         persist(env, 'clear');
@@ -1153,11 +1155,14 @@ export function createGame(options: GameOptions): Game {
       else log.stub('clear-game:save-se', `the pack has no ${se}: the clear's save plays no sound`);
     } else if (act === 'done') {
       scripts.clearMessage(null, [], null);
-      clear = { phase: 'credits', skippable: c.skippable };
-      if (newGameRecord(registries).credits) openApp({ app: 'credits', skippable: c.skippable }, false);
+      const { skippable, league } = c;
+      const which = { skippable, ...(league === undefined ? {} : { league }) };
+      clear = { phase: 'credits', ...which };
+      const rows = league === undefined ? newGameRecord(registries).credits : gameTables(registries, scriptGame(league)).staffCredits;
+      if (rows) openApp({ app: 'credits', ...which }, false);
       else {
-        log.stub('clear-game:credits', 'the pack has no NewGame.credits: the clear resets without credits');
-        clear = { phase: 'reset', skippable: c.skippable };
+        log.stub('clear-game:credits', 'the League\'s game has no credits: the clear resets without them');
+        clear = { phase: 'reset', ...which };
       }
     }
   };
@@ -1313,8 +1318,8 @@ export function createGame(options: GameOptions): Game {
             if (result.app === 'ug-menu' && result.goUp) world.exitUnderground();
           }
           // The clear's record screen goes on to the save screen, its credits to the reset.
-          if (clear?.phase === 'record') clear = { phase: 'save', t: 0, skippable: clear.skippable };
-          else if (clear?.phase === 'credits') clear = { phase: 'reset', skippable: clear.skippable };
+          if (clear?.phase === 'record') clear = { ...clear, phase: 'save', t: 0 };
+          else if (clear?.phase === 'credits') clear = { ...clear, phase: 'reset' };
           if (script) scripts.appDone(result);
           // StartMenu_SelectRetire: RETIRE closes the menu and starts SAFARI_GAME 21.
           if (result.app === 'start-menu' && result.retire) {
@@ -1422,8 +1427,8 @@ export function createGame(options: GameOptions): Game {
       countTick();
       const request = scripts.running() ? scripts.view().app : null;
       if (request?.app === 'hall-of-fame' && request.mode === 'record') {
-        // `clear_game`: the clear task takes over; the script never resumes (the DS resets).
-        clear = { phase: 'record', ...startClearGame(registries, state, clock()) };
+        // `clear_game` and `hof_credits`: the clear task takes over; the script never resumes (the DS resets).
+        clear = { phase: 'record', ...(request.league === undefined ? startClearGame(registries, state, clock()) : startLeagueClear(registries, state, request.league)) };
         openApp(request, false);
       } else if (request) openApp(request, true);
     },

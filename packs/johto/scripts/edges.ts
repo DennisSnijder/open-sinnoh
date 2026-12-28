@@ -15,8 +15,6 @@ const turnBack = (name: string, back: string, why: string) =>
   });
 
 export default [
-  // New Bark's shore, east over the water to Route 27 (HeartGold's Mom and friend hold the player before that, once).
-  turnBack('Edge_Route27', 'MV_StepWest', 'Text_Route27Closed'),
   // The Ruins of Alph: the chambers and the hall with their puzzles (one of them by Union Cave's back door); the
   // Research Center (HeartGold's own event on its doorstep, the Arceus one, waits with them).
   turnBack('Edge_AlphChambers', 'MV_StepSouth', 'Text_AlphChambersClosed'),

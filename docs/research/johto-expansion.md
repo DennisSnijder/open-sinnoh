@@ -2,7 +2,7 @@
 
 A plan for Johto as an optional post-game expansion on top of Platinum: a trip from Sinnoh to New Bark Town, then
 Johto's towns, routes, trainers, gyms and wild Pokémon, played with the player's Platinum team and save. It starts
-small (New Bark to Violet) and grows a few towns at a time. J1 to J10 are built (see *As built* in §4).
+small (New Bark to Violet) and grows a few towns at a time. J1 to J11 are built (see *As built* in §4).
 
 **Framing (owner).** OpenSinnoh is a Platinum engine, and the full Platinum game is the product. HeartGold content,
 mods and expansions are optional extras for players who want more post-game. Johto opens after the Hall of Fame,
@@ -931,12 +931,91 @@ defeat or a flight; the ring closing by Dark Cave long before Blackthorn for an 
 - **Left:** Lance in the shrine and the Den's second visit (after the League, J11), the photos and the phone numbers. Buildings whose
   textures change with the time of day (`bm_anime_list` flag 8 on patterns: about 30 models) still keep their morning ones.
 
-### J11. Johto's League, the finale (outline; medium to large, ~10 days)
+### J11. Johto's League, the finale (medium to large, ~10 days)
 
-- **Routes 27 and 26** from New Bark's shore, Tohjo Falls, **Victory Road** with the rival's last battle.
-- **The Indigo Plateau:** the Elite Four and Lance on their `_2` parties at the bands' top.
-- **An ending of its own:** a Hall of Fame entry beside Sinnoh's, and the way home. The save and the record must take a second League
-  without touching the first one.
+**Scope:**
+- **Routes 27 and 26** from New Bark's shore, their houses (TM37, the woman who heals, the Week Siblings' notes), **Tohjo Falls**, and the **Reception Gate**
+  (its officer greets and looks at nothing: without the Rising Badge there is no Waterfall, and no way past Tohjo Falls);
+- **Victory Road**, three floors with boulders, breakable rocks and five holes in the floor, and the **rival's** last word before the League;
+- **the Indigo Plateau:** the Center in the League's hall with its mart, **Will, Koga, Bruno, Karen and Lance**, and the **Hall of Fame**;
+- **HeartGold's credits** in its own drawing: the staff pages between two borders of dancing Pokémon, the small scenes, THE END;
+- **an ending of its own:** the player goes on in New Bark, where Elm and the friend have heard; the ship home, and one word on Canalave's dock;
+- **after it:** the Dragon's Den's second visit (the rival and the player against Lance and Clair), what it opens (the stolen partner's story ends at Elm's,
+  the rival trains in the Den and challenges the player again at the Plateau), and the legends that fled or were defeated, back where they were.
+
+**What HeartGold's scripts do.** All of it but the ending, once its zones are there. They are Kanto's by their header's region bit, so `hgss-15` left all
+of them out. The Reception Gate keeps its two side doors shut in HeartGold's own words ("this path's blocked for the time being"): Route 22 and Mt. Silver
+need no line of ours. The League's hall sets the four doors again at each visit; a loss anywhere inside is a blackout to that hall, and the four start over.
+The Hall of Fame's script brings back each legend whose "caught" flag is not set. The Den's second visit waits for a var that a scene in Mt. Moon sets.
+
+**Decisions:**
+1. **The zones:** `hgss-16` keeps eighteen Kanto zones by name (Routes 26 and 27, their three houses, Tohjo Falls, the gate, Victory Road, the Plateau and the
+   League's seven rooms). Left out: Routes 22 and 28 and Tohjo Falls' hidden room (an event's), whose doors the import drops.
+2. **Levels** (decision 5): trainers at the band for eight Badges, 60, wild Pokémon at 55. The Elite Four and Lance use their second parties, the top of the ladder; the rival his Plateau party, raised by the band. Swaps and `above` are `data.json`'s.
+3. **The clear** is the same task as Sinnoh's (record screen, save, credits, reset) told which League it is: `hof_credits` names the running game. See
+   "Two Leagues" below.
+4. **The credits** come from HeartGold's overlay and archive (`a/2/6/3`): pages, times, borders, dancers and the sixteen small scenes. The DS shows the
+   text on one screen and the scenes on the other. Here they are one picture: beside each other on a wide screen, above each other on an upright phone,
+   between the same two borders. The OpenSinnoh card closes them, as Sinnoh's.
+5. **CONTINUE** after the clear puts the player in **Elm's lab**, not in the player's bedroom of HeartGold (a neighbour's house here).
+6. **The Den** opens by Elm's word at the end: he passes on Lance's invitation, and sets the var that Mt. Moon sets in HeartGold.
+7. **The Gym Leaders stay in their Gyms.** After HeartGold's clear they go out on some days to trade phone numbers and ask for rematches by phone.
+   There is no phone here (decision 8), so the pack keeps their halls as before the League. Elm's S.S. Ticket is for Kanto: not given.
+8. **The League's rankings machine** (friends and Wi-Fi) is switched off, in a line of ours.
+9. **No Kanto** beyond this: no Route 22, no S.S. Aqua, no Mt. Silver.
+
+**Two Leagues.** A player comes with Sinnoh cleared (the sailor shows only then); a state without it must work too.
+
+| Sinnoh's clear writes | Johto's clear |
+|---|---|
+| `platinum:FLAG_GAME_COMPLETED` (the sailor, the card's star, TV, contests, the National Pokédex path, the Azure Flute …) | not touched, set or not; `hgss:FLAG_GAME_CLEAR` instead |
+| `records.hallOfFame`, the debut date on the trainer card | not touched |
+| `hallOfFame` (the entries, `get_league_victories`, Sinnoh's PC) | not touched; the entry goes to `leagues.hgss`, a new optional field, which Johto's PCs show |
+| record 73, times in the Hall of Fame (the Resort Area's piano) | not touched |
+| the Sinnoh Champion Ribbon | not given (HeartGold's clear gives none) |
+| the respawn place and Escape Rope's place (Twinleaf) | not touched: the last Center stays |
+| the continue place with its one-time flag, cleared by the load | the same mechanism, with the League's own place |
+
+The save's version stays: a save without the field has no Johto League, as every older one. What the pack knows of its League (the clear flag, the place to
+go on) is a `league` part of the add-on's game tables, which the `johto` pack sets.
+
+**Risks:** something of Platinum's that reads "a clear" where Johto's writes it (the table above, tested field by field); a save made between the
+save screen and the reset; the holes and boulders of Victory Road (a way without a way back); a blackout inside the League with a door left shut; the
+rival's three teams; the ending's var left halfway when a player walks away from Elm; the add-on's size (18 zones more).
+
+**Done when:**
+- the J11 replays go from New Bark's shore to the Hall of Fame, through the credits and the reset to Elm, home to Canalave, and on to the Den and the
+  Plateau's rematch, on seeds 1 to 3 with save round trips;
+- the state after the clear differs from the one before it in Johto's own fields only, for a player with Sinnoh cleared and for one without, and a
+  Sinnoh clear after it still writes all of its own;
+- losing to the rival, to each of the Elite Four and to Lance leads back to the League's hall (the rival: the last Center) and the way in works again;
+- Ho-Oh and Lugia, fled from or defeated, are back after the League; caught, they are not;
+- a second clear adds a second entry, its credits can be skipped, and nothing of the ending plays twice;
+- the walk search covers J1 to J11; the talk sweep passes before, during and after, all over Johto once the flag is set; a J10 save goes on;
+- the browser spec shows the new places and the credits on desktop and phone.
+
+*As built* (the `johto` pack at 0.11.0; one import bump, `hgss-16`; contracts 0.131.0, no save bump; Platinum's import does not change):
+
+- **Played by HeartGold's own scripts** from the shore to the Hall of Fame, and in the Den and the hall after it. Ours (`packs/johto/scripts/league.ts`) are
+  the lab after the credits, where the friend and Elm have heard and Elm passes on Lance's word, one word of the sailor's, Barry on Canalave's dock,
+  and the rankings machine's line. `johto:VAR_LEAGUE` counts them: 1 won, 2 told, 3 on the dock, 4 home.
+- **Levels:** the road's twelve trainers and the rival at 60, Will 65, Koga 66, Bruno 67, Karen 68, Lance 75; after it Lance 75 again in the Den, Clair and
+  the rival beside the player 60 there, and the rival in the hall 72.
+- **The second League:** `clear-game.ts` runs one task for both, told by `league` which it is. `GameTables.league` (the pack's patch) names Johto's
+  clear flag and the place to go on; `GameState.leagues.hgss` keeps its entries, and Johto's PCs show those. A test compares the whole state before and
+  after the clear for a player with Sinnoh's clear and without, and lets Sinnoh's own clear follow.
+- **The credits** (`hgss/credits.ts`, `menus/src/league-credits.ts`, `ui/hall-of-fame.ts`): the staff pages and the small scenes on HeartGold's own ticks,
+  beside each other or, upright, one above the other. From the second clear on Start skips them.
+- **Tohjo Falls has two levels.** Its brink is the water above for a surfer and, 88 lower, the ground of the way behind the falls for a walker. Waterfall
+  climbs to the highest plate there, as HeartGold's does; nothing starts from the brink (`FALLS_BRINK`).
+- **Low walls:** Victory Road needed HeartGold's names for the tiles that shut one side only. They also stand in Whitney's Gym, where one
+  could walk through them before; J5's replay goes round now.
+- **The legends** come back by the Hall of Fame's own script. The Den's second visit opens by Elm's word, not by Mt. Moon's scene.
+- **Tests.** `johto-league.rom.test.ts` (`j11-coast`, `j11-victory`, `j11-league`, `j11-four`, a save in every zone, the levels, each boss lost to, a J10 save),
+  `johto-ending.rom.test.ts` (`j11-ending`, `j11-home`, `j11-shrine`, `j11-rematch`, the two Leagues, a second clear, the legends, a loss in the Den, the
+  talk sweep at four points) and `johto-ring.rom.test.ts` (the walk over J1 to J11 with Victory Road's holes). `johto.rom.spec.ts` shows the new places, the
+  credits and the lab.
+- **Left:** the photos and the phone numbers, and what *Later* lists.
 
 ### Later (each about 1–2 weeks, outline only)
 

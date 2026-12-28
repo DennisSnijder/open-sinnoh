@@ -35,7 +35,7 @@ import { capsuleEditor } from './capsule.ts';
 import { slots } from './slots.ts';
 import { scratchOff } from './scratch-off.ts';
 import { arcadeApp, frontierRecords, castleApp, factoryApp, hallBoard } from './frontier.ts';
-import { credits, hallOfFame } from './hall-of-fame.ts';
+import { credits, hallOfFame, leagueCredits } from './hall-of-fame.ts';
 import { icon, type IconName } from './icons.ts';
 import { says } from './letters.ts';
 import { longList, still, type LongRow } from './long-list.ts';
@@ -191,6 +191,8 @@ export function drawApp(d: DrawContext, v: AppView): Drawn {
       return { kind: 'scene', root: hallOfFame(d, v) };
     case 'credits':
       return { kind: 'scene', root: credits(d, v) };
+    case 'league-credits':
+      return { kind: 'scene', root: leagueCredits(d, v) };
     case 'rowan-intro':
     case 'oak-intro':
       return { kind: 'scene', root: rowanIntro(d, v) };

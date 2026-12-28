@@ -28,9 +28,9 @@ export const OPENSINNOH_CARD: Readonly<Record<number, { title: string; lines: re
   },
 };
 /** The card fades in and out over 15 ticks and waits for A or Start (at least 60 ticks, at most 300). */
-const CARD_FADE = 15;
-const CARD_MIN = 60;
-const CARD_MAX = 300;
+export const CARD_FADE = 15;
+export const CARD_MIN = 60;
+export const CARD_MAX = 300;
 
 /** Decomp EndCreditsStrings_CreateManager: the first manager's screen starts at y −240 of the rows. */
 const SCROLL_START = -240;

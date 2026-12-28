@@ -1,5 +1,5 @@
 /**
- * Johto J1 to J10 in the app (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM; docs/research/johto-expansion.md), on
+ * Johto J1 to J11 in the app (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM; docs/research/johto-expansion.md), on
  * desktop and phone: with the `hgss` add-on imported, Options › Data lists Johto; turned on over a post-game save, the
  * Canalave sailor sails to New Bark (Platinum's boat scene), the town is drawn from the player's HeartGold ROM, and a
  * wild battle on Route 29 plays in Platinum's scene with Johto's music, at the band. The police ask the thief's name on
@@ -11,7 +11,8 @@
  * after the winch; Mahogany Town with the Lake of Rage and Team Rocket's hideout; Goldenrod and its Radio Tower held by
  * Team Rocket, the player in their uniform, the underground, Route 44 and the Ice Path; Blackthorn City, a gondola of its
  * Gym, the Dragon's Den and its shrine, Routes 45 and 46, Bell Tower, the dance on its roof with Ho-Oh's flight and
- * landing, and Lugia in its cave; the trainer card's Johto page, in both menu styles. Without the add-on, Options shows no Johto row at all. Screenshots go to test-artifacts/johto
+ * landing, and Lugia in its cave; Routes 27 and 26, Tohjo Falls, Victory Road, the Indigo Plateau with the League's hall
+ * and rooms, the Hall of Fame, HeartGold's credits and Elm's lab after them; the trainer card's Johto page, in both menu styles. Without the add-on, Options shows no Johto row at all. Screenshots go to test-artifacts/johto
  * (gitignored: ROM content, never commit).
  */
 import { readFileSync } from 'node:fs';
@@ -84,9 +85,9 @@ let registries: Registries;
 const boot = { addon: 0, base: 0 };
 /**
  * The add-on's budget (docs/performance.md): its PackData JSON (read and checked at every boot, Johto on or off) and
- * its assets in the browser's storage. Measured at hgss-8: 20.8 MB of JSON, 64.6 MB of assets.
+ * its assets in the browser's storage. Measured at hgss-16: 21.9 MB of JSON, 75.5 MB of assets.
  */
-const BUDGET = { jsonMB: 24, assetsMB: 72, bootExtraMs: 4000 };
+const BUDGET = { jsonMB: 24, assetsMB: 80, bootExtraMs: 4000 };
 const errors: string[] = [];
 
 test.beforeAll(async ({ browser }, info) => {
@@ -637,6 +638,50 @@ test("Blackthorn City, its Gym's gondolas, the Dragon's Den, Routes 45 and 46, B
   await play('johto-bell-tower.replay', place('hgss:MAP_BELL_TOWER_1F', 9, 12, 'bell-tower-1f'));
   await play('johto-ho-oh.replay', HO_OH);
   await play('johto-lugia.replay', place('hgss:MAP_WHIRL_ISLANDS_B3F_LUGIA_CAVE', 16, 24, 'lugia').replace('24 down', '24 up'));
+});
+
+/** The Hall of Fame, whose scene starts by itself; the credits' pages, a border's change, a small scene, THE END and the card; CONTINUE. */
+const CREDITS = `${START}set var johto:VAR_JOHTO 4
+set flag hgss:FLAG_HIDE_ELMS_LAB_OFFICER true
+warp hgss:MAP_POKEMON_LEAGUE_HALL_OF_FAME 6 20 up
++0 wild flee
+until message 3000
+advance text 9000
++0 assert app hall-of-fame
++1500 press a
++1 release a
+until app league-credits 600
++60 screenshot credits-title
+until state app.scene 1 4000
++3 screenshot credits-clouds
++200 screenshot credits-staff
+until state app.scene 3 4000
++400 screenshot credits-scene
+until state app.end 1 9000
++30 screenshot credits-end
++30 press a
++1 release a
++150 screenshot credits-card
+until app none 1200
++0 reset
+until message 1200
++0 screenshot elms-lab-champion
+advance text 6000
+until idle
++0 assert state leagues["hgss"].total 1
+`;
+test("Routes 27 and 26, Tohjo Falls, Victory Road, the League, HeartGold's credits and Elm's lab after them", async () => {
+  test.setTimeout(900_000);
+  await play('johto-r27.replay', place('hgss:MAP_ROUTE_27', 830, 398, 'route-27'));
+  await play('johto-tohjo.replay', place('hgss:MAP_TOHJO_FALLS', 27, 22, 'tohjo-falls'));
+  await play('johto-r26.replay', place('hgss:MAP_ROUTE_26', 918, 330, 'route-26'));
+  await play('johto-gate.replay', place('hgss:MAP_ROUTE_22_POKEMON_LEAGUE_RECEPTION_GATE', 11, 18, 'reception-gate'));
+  await play('johto-road-1f.replay', place('hgss:MAP_VICTORY_ROAD_1F', 43, 53, 'victory-road-1f'));
+  await play('johto-road-3f.replay', place('hgss:MAP_VICTORY_ROAD_3F', 38, 24, 'victory-road-3f'));
+  await play('johto-plateau.replay', place('hgss:MAP_INDIGO_PLATEAU', 912, 204, 'indigo-plateau'));
+  await play('johto-hall.replay', place('hgss:MAP_POKEMON_LEAGUE_ENTRANCE', 11, 15, 'league-hall'));
+  for (const [who, z] of [['WILL', 22], ['KOGA', 22], ['BRUNO', 22], ['KAREN', 22], ['LANCE', 28]] as const) await play(`johto-${who.toLowerCase()}.replay`, place(`hgss:MAP_POKEMON_LEAGUE_${who}_ROOM`, 6, z, `league-${who.toLowerCase()}`).replace('down', 'up'));
+  await play('johto-credits.replay', CREDITS);
 });
 
 const SINNOH = ['COAL', 'FOREST', 'COBBLE', 'FEN', 'RELIC', 'MINE', 'ICICLE', 'BEACON'].map((b) => `platinum:BADGE_ID_${b}`);

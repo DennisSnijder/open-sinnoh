@@ -85,14 +85,14 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1: the trip to New Bark and Cherrygrove (OP
     expect(game.loaded.order.map((p) => p.id)).toEqual(['platinum', 'hgss', 'johto']);
   });
 
-  it("every line of the expansion's text fits the message box in the ROM font, a 7-letter name included", () => {
+  it("every line of the expansion's text fits the message box in the ROM font, 7-letter names included", () => {
     const { registries } = loadGamePacks([platinum, hgss, johto]);
     const font = registries.fonts.get('platinum:FONT_MESSAGE' as Id)!;
     const glyph = new Map([...font.chars].map((c, i) => [c, { index: i, width: font.widths[i]! }]));
     const measure = measureWith({ cellWidth: font.cellWidth, glyph });
     const texts = (johto.registries.texts ?? []) as unknown as { id: Id; text: string }[];
     expect(texts.length).toBeGreaterThan(30);
-    expect(texts.flatMap((t) => overflow(layoutMessage(t.text, ['WWWWWWW'], measure)).map((o) => `${t.id}: ${o}`))).toEqual([]);
+    expect(texts.flatMap((t) => overflow(layoutMessage(t.text, ['WWWWWWW', 'WWWWWWW'], measure)).map((o) => `${t.id}: ${o}`))).toEqual([]);
     // Every glyph is in the font.
     expect(texts.flatMap((t) => [...t.text.replace(/\{[^}]*\}|\n/g, '')].filter((c) => !glyph.has(c)).map((c) => `${t.id}: ${c}`))).toEqual([]);
   });
@@ -116,7 +116,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1: the trip to New Bark and Cherrygrove (OP
     const plain = savedGame(newGame(1, [platinum]));
     // Without Johto made, with Johto loaded: the add-on and the expansion are added.
     const withJohto = newGame(1);
-    expect(withJohto.load(structuredClone(plain)).added.sort()).toEqual(['hgss@1.1.0', 'johto@0.10.0']);
+    expect(withJohto.load(structuredClone(plain)).added.sort()).toEqual(['hgss@1.1.0', 'johto@0.11.0']);
     // In New Bark, with a Johto partner and Apricorn Box: refused without them, the refusal naming what still uses them.
     const game = await arrived();
     const inJohto = savedGame(game);
@@ -128,7 +128,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1: the trip to New Bark and Cherrygrove (OP
     const r = await runReplay(gameDriver(sinnoh), 'party 0 platinum:SPECIES_INFERNAPE 70\nset flag platinum:FLAG_GAME_COMPLETED true\nwarp platinum:MAP_HEADER_CANALAVE_CITY 44 751 right\nuntil idle', { registries: sinnoh.registries, seed: 1 });
     expect(r.error).toBeUndefined();
     const back = newGame(1, [platinum]);
-    expect(back.load(structuredClone(savedGame(sinnoh))).removed.sort()).toEqual(['hgss@1.1.0', 'johto@0.10.0']);
+    expect(back.load(structuredClone(savedGame(sinnoh))).removed.sort()).toEqual(['hgss@1.1.0', 'johto@0.11.0']);
     expect(back.state.player.zone).toBe('platinum:MAP_HEADER_CANALAVE_CITY');
   }, 300_000);
 

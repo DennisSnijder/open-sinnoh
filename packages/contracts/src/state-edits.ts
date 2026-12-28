@@ -27,8 +27,8 @@ export function newRoamerState(): RoamerState {
  * Decomp HallOfFame_AddEntry (0.27.19): the party without its Eggs, in order, dated `date`; nothing once
  * `total` reached HALL_OF_FAME_TOTAL_MAX. Only the last HALL_OF_FAME_ENTRIES stay.
  */
-export function addHallOfFameEntry(state: GameState, date: string): void {
-  const hof = state.hallOfFame;
+export function addHallOfFameEntry(state: GameState, date: string, league?: string): void {
+  const hof = league === undefined ? state.hallOfFame : ((state.leagues ??= {})[league] ??= { first: date, total: 0, entries: [] });
   if (hof.total >= HALL_OF_FAME_TOTAL_MAX) return;
   const party = state.party.filter((m) => !m.isEgg).map((m): HallOfFameMon => ({ species: m.species, form: m.form, level: m.level, pid: m.pid, otId: m.otId, nickname: m.nickname, otName: m.otName, moves: [...m.moves] }));
   hof.entries.push({ date, party });

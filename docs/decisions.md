@@ -2138,6 +2138,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A boulder's hole is a fixed list** (J9; `boulder-holes.ts`): HeartGold has the Ice Path's four in its code, not in the map's data, and so do we.
 - **The Silver Wing comes after Ho-Oh** (J10): HeartGold gives it in Kanto. Here the Radio Tower's director has it, who has it in SoulSilver, and
   only once Ho-Oh has been met: HeartGold's scripts take either legend for the end of the Kimono Girls' story.
+- **Two Leagues, one clear task** (J11): an add-on's League writes its own flag and `GameState.leagues`, an optional field, and nothing that Platinum reads
+  as "the game is cleared", nor the respawn place, records or ribbons. A shared Hall of Fame would have given Johto's Champion Sinnoh's post-game.
+- **The Gym Leaders stay in their Gyms after Johto's League** (J11): HeartGold sends them out to trade phone numbers, and there is no phone here.
 - **HeartGold's legends' scenes share the Spear Pillar's drawing** (J10; `legendScenes`): a flight on black like the lakes' scenes, and actors, leaves
   and a camera of the scene's own over the field. The scenes' timings are HeartGold's, read from its code; the ROM gives the models.
 - **The ice blocks of Mahogany's Gym belong to the avatar** (J8), beside the ice's own slide: a push starts from a slide only.

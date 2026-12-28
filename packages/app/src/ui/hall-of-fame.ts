@@ -10,9 +10,11 @@
  * - Credits: one DS screen: the scene's ROM art (the bicycle rides' sky, the gender's memories and Twinleaf
  *   pictures), the ROM staff rows rising over it, the final line, then the OpenSinnoh card.
  *
+ * - HeartGold's credits: the whole screen (`leagueCredits`).
+ *
  * Each scene is one root kept across ticks (redrawn in place); pictures draw once loaded.
  */
-import { baseNs, type AssetRef, type CreditsView, type HallOfFamePcView, type HallOfFameRecordView, type HallOfFameSprite, type HallOfFameView, type SceneLine } from '@opensinnoh/contracts';
+import { baseNs, scriptGame, type AssetRef, type CreditsView, type HallOfFamePcView, type HallOfFameRecordView, type HallOfFameSprite, type HallOfFameView, type LeagueCreditsView, type SceneLine } from '@opensinnoh/contracts';
 import { CreditsScenery } from '@opensinnoh/render';
 import type { Id } from '@opensinnoh/core';
 import { wordmark } from '@opensinnoh/ui';
@@ -96,8 +98,8 @@ class Scene {
     return this.image(this.art.sheet(path)?.atlas);
   }
 
-  /** NANR advances two frames per application tick (Sprite.animSpeed); positions use the cell origin. */
-  sprite(path: string, sequence: number, tick: number, x: number, y: number, opacity = 1, tint?: readonly number[]): void {
+  /** NANR advances two frames per application tick (Sprite.animSpeed); positions use the cell origin. `once`: it stays on its last frame. */
+  sprite(path: string, sequence: number, tick: number, x: number, y: number, opacity = 1, tint?: readonly number[], once = false): void {
     const sheet = this.art.sheet(path);
     const anim = sheet?.animations?.[sequence];
     const loaded = sheet && this.image(sheet.atlas);
@@ -125,7 +127,7 @@ class Scene {
       image = colored;
     }
     const total = anim.frames.reduce((sum, f) => sum + f.ticks, 0);
-    let t = (tick * 2 + 1) % total;
+    let t = once ? Math.min(tick * 2 + 1, total - 1) : (tick * 2 + 1) % total;
     const frame = anim.frames.find(f => (t -= f.ticks) < 0)!;
     const c = sheet!.cells[frame.cell]!;
     this.g.save();
@@ -295,6 +297,88 @@ function place(e: HTMLElement, r: { x: number; y: number; w: number; h: number }
   e.style.height = `calc(var(--k) * ${r.h})`;
 }
 
+/**
+ * The OpenSinnoh card (engine text, not the ROM's): the brand's wordmark (×3 per DS pixel, dark tokens) and its lines in
+ * the page's font. Static: the card's own fade is its timing.
+ */
+function openSinnohCard(s: Scene, { title, lines }: { title: string; lines: string[] }): void {
+  if (s.boxes.querySelector('.credits-card')) return;
+  const mark = wordmark(3, { label: title });
+  mark.classList.add('credits-card-mark');
+  const card = el('div', 'credits-card', mark, ...lines.map((l) => el('p', '', l)));
+  card.dataset.theme = 'dark';
+  s.boxes.replaceChildren(card);
+  s.textKey = 'card';
+}
+
+/** HeartGold's credits: a border's width, the part between the two of a DS screen, and the step its picture and its dancers repeat at. */
+const BORDER = 32;
+const INNER = W - 2 * BORDER;
+const REPEAT = 80;
+const DANCER = { x: BORDER / 2, y: 16 };
+/** The staff window's left edge on the DS screen. */
+const PAGE_X = 24;
+
+/**
+ * HeartGold's credits on the whole screen: the borders with their dancers down both of its edges, and between them the
+ * staff page and the small scene, beside each other or on an upright screen above each other.
+ */
+export function leagueCredits(d0: DrawContext, v: LeagueCreditsView): HTMLElement {
+  const data = d0.registries.gameTables.get(scriptGame(v.league).tables)!.staffCredits!;
+  const size = d0.size ?? { width: innerWidth, height: innerHeight };
+  const upright = size.height > size.width;
+  const least = { w: 2 * BORDER + INNER * (upright ? 1 : 2), h: upright ? 2 * H : H };
+  const dpr = devicePixelRatio || 1;
+  const k = Math.max(1, Math.floor(Math.min(size.width / least.w, size.height / least.h) * dpr)) / dpr;
+  const w = Math.max(least.w, Math.floor(size.width / k));
+  const h = Math.max(least.h, Math.floor(size.height / k));
+  const s = scene(d0, `league-credits:${w}x${h}`, w, h, S.aria.credits);
+  const d = s.layout(d0);
+  // The two DS screens' places, their inner parts centred together.
+  const [left, top] = [Math.floor((w - least.w) / 2), Math.floor((h - least.h) / 2)];
+  const page = { x: left, y: top };
+  const stage = upright ? { x: left, y: top + H } : { x: left + INNER, y: top };
+  const draw = () => {
+    const g = s.g;
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, w, h);
+    if (v.end !== null) {
+      const end = s.sheet(data.end);
+      if (end) g.drawImage(end, Math.floor((w - W) / 2), Math.floor((h - H) / 2));
+      return s.dim(v.end);
+    }
+    if (v.level === 0) return;
+    g.save();
+    g.beginPath();
+    g.rect(upright ? 0 : stage.x + BORDER, stage.y, upright ? w : w, H);
+    g.clip();
+    // The first of a scene's sprites is in front.
+    for (const p of [...v.sprites].reverse()) s.sprite(p.sheet, p.sequence, p.tick, stage.x + p.x, stage.y + p.y, 1, undefined, true);
+    g.restore();
+    const { border, dancer } = data.scenes[v.scene]!;
+    const img = s.sheet(border);
+    // The pattern goes on past the DS screen at both ends, in step with the first screen's.
+    for (let y = (top % REPEAT) - REPEAT; y < h; y += REPEAT) {
+      if (img) {
+        g.drawImage(img, 0, 0, BORDER, REPEAT, 0, y, BORDER, REPEAT);
+        g.drawImage(img, W - BORDER, 0, BORDER, REPEAT, w - BORDER, y, BORDER, REPEAT);
+      }
+    }
+    for (let y = (top % REPEAT) - REPEAT; y < h + REPEAT; y += REPEAT)
+      for (const x of [DANCER.x, w - DANCER.x]) {
+        s.sprite(data.dancers, dancer, v.frame, x, y + DANCER.y);
+        if (v.cloud !== null) s.sprite(data.dancers, data.cloud, v.cloud, x, y + DANCER.y, 1, undefined, true);
+      }
+    s.dim(v.level);
+  };
+  s.redraw = draw;
+  draw();
+  if (v.card) openSinnohCard(s, v.card);
+  else s.text(d, v.lines.map((l) => ({ ...l, x: page.x + PAGE_X + l.x, y: page.y + l.y })), 'credits');
+  s.boxes.style.opacity = String(v.card?.level ?? v.level);
+  return s.root;
+}
+
 /** Decomp EndCredits final screen: the last row centred at y 80. */
 const FINAL_Y = 80;
 /** The bicycle scenes' sky pictures by time. */
@@ -353,18 +437,8 @@ export function credits(d0: DrawContext, v: CreditsView): HTMLElement {
   };
   s.redraw = draw;
   draw();
-  if (v.card) {
-    // The OpenSinnoh card (engine text, not the ROM's): the brand's wordmark (×3 per DS pixel, dark tokens) and its
-    // lines in the page's font. Static: the card's own fade is its timing.
-    if (!s.boxes.querySelector('.credits-card')) {
-      const mark = wordmark(3, { label: v.card.title });
-      mark.classList.add('credits-card-mark');
-      const card = el('div', 'credits-card', mark, ...v.card.lines.map((l) => el('p', '', l)));
-      card.dataset.theme = 'dark';
-      s.boxes.replaceChildren(card);
-      s.textKey = 'card';
-    }
-  } else s.text(d, v.final !== null ? [{ text: v.final, x: 0, y: FINAL_Y, width: W }] : v.lines, 'credits');
+  if (v.card) openSinnohCard(s, v.card);
+  else s.text(d, v.final !== null ? [{ text: v.final, x: 0, y: FINAL_Y, width: W }] : v.lines, 'credits');
   s.boxes.style.opacity = String(v.screen);
   s.canvas.style.opacity = String(v.screen);
   return s.root;

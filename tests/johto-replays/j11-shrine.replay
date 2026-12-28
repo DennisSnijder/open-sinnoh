@@ -1,0 +1,27 @@
+from j11-ending.replay
+warp hgss:MAP_DRAGONS_DEN 24 41 down
+party 0 platinum:SPECIES_INFERNAPE 100 platinum:MOVE_FLAMETHROWER platinum:MOVE_CLOSE_COMBAT platinum:MOVE_THUNDER_PUNCH
+party 1 platinum:SPECIES_LUXRAY 100 platinum:MOVE_THUNDER_FANG platinum:MOVE_CRUNCH platinum:MOVE_ICE_FANG platinum:MOVE_FIRE_FANG
+party 3 platinum:SPECIES_WEAVILE 100 platinum:MOVE_NIGHT_SLASH platinum:MOVE_ICE_PUNCH platinum:MOVE_SURF platinum:MOVE_ROCK_SMASH
+party 5 platinum:SPECIES_GARCHOMP 100 platinum:MOVE_DRAGON_CLAW platinum:MOVE_EARTHQUAKE platinum:MOVE_CRUNCH platinum:MOVE_FIRE_FANG
++0 evolve cancel
++0 wild flee
+# Johto J11: the Dragon's Den again on Lance's word: the friend and the player against Lance and Clair.
+advance text 6000
++0 press down
+until position 24 42 1200
++0 release down
+advance text 6000
++0 press down
+until position 24 43 1200
++0 release down
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press up
+until position 25 44 1200
++0 release up
+advance text 6000
++0 assert var hgss:VAR_UNK_40FC 2
+advance text 6000
++0 assert map hgss:MAP_DRAGONS_DEN

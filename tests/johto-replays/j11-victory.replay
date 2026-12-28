@@ -1,0 +1,402 @@
+from j11-coast.replay
+party 0 platinum:SPECIES_INFERNAPE 90 platinum:MOVE_FLAMETHROWER platinum:MOVE_CLOSE_COMBAT platinum:MOVE_THUNDER_PUNCH
+party 1 platinum:SPECIES_LUXRAY 90 platinum:MOVE_THUNDER_FANG platinum:MOVE_CRUNCH platinum:MOVE_ICE_FANG platinum:MOVE_FIRE_FANG
+party 3 platinum:SPECIES_WEAVILE 90 platinum:MOVE_NIGHT_SLASH platinum:MOVE_ICE_PUNCH platinum:MOVE_SURF platinum:MOVE_ROCK_SMASH
+party 5 platinum:SPECIES_GARCHOMP 92 platinum:MOVE_DRAGON_CLAW platinum:MOVE_EARTHQUAKE platinum:MOVE_CRUNCH platinum:MOVE_FIRE_FANG
++0 evolve cancel
++0 wild flee
+# Johto J11: past the League's gate, Victory Road and the friend at its end, to the Indigo Plateau.
+# The set team raised for the League, as Sinnoh's is (cp24).
+advance text 6000
++0 press up
+until position 11 16 1200
++0 release up
+advance text 6000
++0 press up
+until position 11 14 1200
++0 release up
+advance text 6000
++0 press up
+until position 11 3 1200
++0 release up
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_VICTORY_ROAD_1F" 1200
++0 release up
+advance text 6000
+# Victory Road, 1F to 3F, by two of its holes
+advance text 6000
++0 press up
+until position 46 54 1200
++0 release up
+advance text 6000
++0 press left
+until position 44 54 1200
++0 release left
+advance text 6000
++0 press up
+until position 44 53 1200
++0 release up
+advance text 6000
++0 press left
+until position 43 53 1200
++0 release left
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press up
++12 release up
+advance text 6000
++0 press up
+until position 43 52 1200
++0 release up
+advance text 6000
++0 press left
+until position 41 52 1200
++0 release left
+advance text 6000
++0 press up
+until position 41 50 1200
++0 release up
+advance text 6000
++0 press left
+until position 32 50 1200
++0 release left
+advance text 6000
++0 press up
+until position 32 49 1200
++0 release up
+advance text 6000
++0 press left
+until position 23 49 1200
++0 release left
+advance text 6000
++0 press up
+until position 23 44 1200
++0 release up
+advance text 6000
++0 press right
+until position 29 44 1200
++0 release right
+advance text 6000
++0 press down
+until position 29 45 1200
++0 release down
+advance text 6000
++0 press right
+until position 32 45 1200
++0 release right
+advance text 6000
++0 press up
+until position 32 44 1200
++0 release up
+advance text 6000
++0 press right
+until position 40 44 1200
++0 release right
+advance text 6000
++0 press up
+until position 40 38 1200
++0 release up
+advance text 6000
++0 press left
+until position 35 38 1200
++0 release left
+advance text 6000
++0 press up
+until position 35 37 1200
++0 release up
+advance text 6000
++0 press left
+until position 34 37 1200
++0 release left
+advance text 6000
++0 press up
+until position 34 24 1200
++0 release up
+advance text 6000
++0 press left
+until position 27 24 1200
++0 release left
+advance text 6000
++0 press down
+until position 27 29 1200
++0 release down
+advance text 6000
++0 press left
+until position 21 29 1200
++0 release left
+advance text 6000
++0 press up
+until position 21 28 1200
++0 release up
+advance text 6000
++0 press left
+until position 20 28 1200
++0 release left
+advance text 6000
++0 press up
+until position 20 27 1200
++0 release up
+advance text 6000
++0 press left
+until position 19 27 1200
++0 release left
+advance text 6000
++0 press up
+until position 19 24 1200
++0 release up
+advance text 6000
++0 press right
+until position 20 24 1200
++0 release right
+advance text 6000
++0 press up
+until position 20 7 1200
++0 release up
+advance text 6000
++0 press left
+until position 19 7 1200
++0 release left
+advance text 6000
++0 press down
+until position 7 40 1200
++0 release down
+advance text 6000
++0 press right
+until position 14 40 1200
++0 release right
+advance text 6000
++0 press up
+until position 14 32 1200
++0 release up
+advance text 6000
++0 press right
+until position 22 32 1200
++0 release right
+advance text 6000
++0 press down
+until position 22 33 1200
++0 release down
+advance text 6000
++0 press right
+until position 34 33 1200
++0 release right
+advance text 6000
++0 press down
+until position 34 39 1200
++0 release down
+advance text 6000
++0 press right
+until position 51 39 1200
++0 release right
+advance text 6000
++0 press down
+until position 49 41 1200
++0 release down
+advance text 6000
++0 press right
+until position 50 41 1200
++0 release right
+advance text 6000
++0 press down
+until position 50 42 1200
++0 release down
+advance text 6000
++0 press right
+until position 55 42 1200
++0 release right
+advance text 6000
++0 press up
+until position 57 31 1200
++0 release up
+advance text 6000
++0 press left
+until position 54 31 1200
++0 release left
+advance text 6000
++0 press up
+until position 54 28 1200
++0 release up
+advance text 6000
++0 press left
+until position 51 28 1200
++0 release left
+advance text 6000
++0 press left
++2 release left
+until idle
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press left
++12 release left
+advance text 6000
++0 press left
+until position 50 28 1200
++0 release left
+advance text 6000
++0 press left
++12 release left
+advance text 6000
++0 press left
+until position 49 28 1200
++0 release left
+advance text 6000
++0 press up
+until position 49 26 1200
++0 release up
+advance text 6000
++0 press right
+until position 52 26 1200
++0 release right
+advance text 6000
++0 press up
+until position 52 22 1200
++0 release up
+advance text 6000
++0 press right
+until position 56 22 1200
++0 release right
+advance text 6000
++0 press down
+until position 54 23 1200
++0 release down
+advance text 6000
++0 press right
+until position 58 23 1200
++0 release right
+advance text 6000
++0 press down
+until position 58 27 1200
++0 release down
+advance text 6000
++0 press left
+until position 55 27 1200
++0 release left
+advance text 6000
++0 press down
+until position 55 32 1200
++0 release down
+advance text 6000
++0 press left
+until position 47 32 1200
++0 release left
+advance text 6000
++0 press up
+until position 47 30 1200
++0 release up
+advance text 6000
++0 press left
+until position 37 30 1200
++0 release left
+advance text 6000
++0 press down
+until position 37 39 1200
++0 release down
+advance text 6000
++0 press left
+until position 31 39 1200
++0 release left
+advance text 6000
++0 press up
+until position 31 38 1200
++0 release up
+advance text 6000
++0 press left
+until position 26 38 1200
++0 release left
+advance text 6000
++0 press down
+until position 28 40 1200
++0 release down
+advance text 6000
++0 press down
+until position 28 42 1200
++0 release down
+advance text 6000
++0 press down
+until position 28 45 1200
++0 release down
+advance text 6000
++0 press left
+until position 27 45 1200
++0 release left
+advance text 6000
++0 press up
+until position 25 42 1200
++0 release up
+advance text 6000
++0 press left
+until position 22 42 1200
++0 release left
+advance text 6000
++0 press up
+until position 22 39 1200
++0 release up
+advance text 6000
++0 press left
+until position 16 39 1200
++0 release left
+advance text 6000
++0 press up
+until position 16 30 1200
++0 release up
+advance text 6000
++0 press right
+until position 27 30 1200
++0 release right
+advance text 6000
++0 press up
+until position 27 28 1200
++0 release up
+advance text 6000
++0 press right
+until position 31 28 1200
++0 release right
+advance text 6000
++0 press up
+until position 31 23 1200
++0 release up
+advance text 6000
++0 press right
+until position 37 23 1200
++0 release right
+advance text 6000
++0 press up
+until position 37 22 1200
++0 release up
+advance text 6000
++0 press right
+until position 38 22 1200
++0 release right
+advance text 6000
+# the friend
++0 press up
+until position 38 21 1200
++0 release up
+advance text 6000
+battle auto 90000
+advance text 6000
++0 assert battle trainer hgss:TRAINER_RIVAL_SILVER_13 won
+# out to the Plateau
+advance text 6000
++0 press up
+until position 38 15 1200
++0 release up
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_INDIGO_PLATEAU" 1200
++0 release up
+advance text 6000
++0 assert map hgss:MAP_INDIGO_PLATEAU
