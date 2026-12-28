@@ -252,6 +252,7 @@ export const createFakeWorld: CreateWorld = ({ registries, state, scripts }) => 
     shakeCamera() {},
     trainerPostBattleMovement: () => false,
     enter: loadMap,
+    stopMoving() {},
     eventDue: () => arrived,
     checkStep() {
       if (!world.idle()) return false;

@@ -23,6 +23,11 @@
 .naming-keys.page-1:not(.rom-picture) { background-color: #f8dca0; box-shadow: inset 0 0 0 var(--unit) #a08048; }
 .naming-keys.page-2:not(.rom-picture) { background-color: #c0d8f0; box-shadow: inset 0 0 0 var(--unit) #5878a0; }
 .naming-key { display: block; padding: 0; }
+/* The keys lie against each other, too small for a finger on a phone: the outer ones also take the touches past the grid's edge. */
+.naming-key::after { content: ''; position: absolute; inset: 0; }
+.naming-key[data-tap$=':0']::after { left: calc(var(--unit) * -16); }
+.naming-key[data-tap$=':12']::after { right: calc(var(--unit) * -16); }
+.naming-key[data-tap^='key:4:']::after { bottom: calc(var(--unit) * -16); }
 /* The ROM's page row, cursors and marks (naming/sprites): the stops only take the touches. */
 .naming-home { pointer-events: none; }
 .naming-home > [data-nav] { pointer-events: auto; }

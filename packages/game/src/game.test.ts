@@ -131,9 +131,11 @@ describe('createGame', () => {
     let took = true;
     let unchecked = true;
     const inputs: string[] = [];
+    let stopped = 0;
     const world: CreateWorld = (deps) => ({
       ...createFakeWorld(deps),
       enter: () => {},
+      stopMoving: () => void stopped++,
       idle: () => true,
       eventDue: () => unchecked,
       checkStep: () => ((unchecked = false), took),
@@ -150,6 +152,8 @@ describe('createGame', () => {
     game.press('start');
     game.tick();
     expect([game.app()?.app, inputs]).toEqual(['start-menu', ['start']]);
+    // The menu ends the player's walk or ride.
+    expect(stopped).toBe(1);
   });
 
   it("hands over the start menu's EXIT once", () => {

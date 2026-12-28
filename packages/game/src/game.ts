@@ -1398,6 +1398,7 @@ export function createGame(options: GameOptions): Game {
           pendingMenu = false;
           popup.hide();
         } else if (!held && (registeredItem(frame) || startMenu(frame))) {
+          world.stopMoving();
           popup.hide();
           countTick();
           return;
