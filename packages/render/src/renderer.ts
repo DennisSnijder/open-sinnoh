@@ -759,7 +759,7 @@ class Field implements FieldRenderer {
     this.chunks.updateFloors(dw?.floors ?? [], this.area!);
     this.dwProps?.update(dw?.props ?? [], view.loads, alpha);
     this.chunks.updateDoors(view.doors ?? [], alpha);
-    this.chunks.updateLoops(alpha);
+    this.chunks.updateLoops(alpha, view.clock.period);
     this.chunks.updatePosed(view.features?.propPoses);
     this.chunks.updateElevators(view.elevatorLights);
     this.updateLift(view);

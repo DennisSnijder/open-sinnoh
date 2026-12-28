@@ -10,7 +10,7 @@ import type { GymTables } from './gyms.ts';
 import type { DistortionRoom, DistortionWorldTables } from './distortion.ts';
 import type { Cry, Sequence, SoundBank, SoundPlayer, WaveArchive } from './audio.ts';
 import type { FrontierTables } from './frontier.ts';
-import type { BagPocket, GrowthRateData, HeldItemData, Id, MoveData, NatureData, SpeciesData, StatName, TrainerMonData } from '@opensinnoh/core';
+import type { BagPocket, DayPeriod, GrowthRateData, HeldItemData, Id, MoveData, NatureData, SpeciesData, StatName, TrainerMonData } from '@opensinnoh/core';
 
 /** `<pack>:<path>`, a file inside a pack, e.g. `platinum:models/land/0.gltf`. */
 export type AssetRef = Id;
@@ -466,6 +466,8 @@ export interface PropAnimation {
   clip: string;
   ticks: number;
   loop?: boolean;
+  /** 0.129.0. A loop that plays only at these times of the day (HeartGold's skies: bm_anime_list flag 8). */
+  periods?: DayPeriod[];
 }
 
 /**

@@ -141,4 +141,11 @@ describe.skipIf(!JOHTO_ROMS)('Johto J10: the Kimono Girls, Bell Tower and Ho-Oh 
       expect(game.state.player.zone, file).toBe('hgss:MAP_BELL_TOWER_1F');
     }
   }, 300_000);
+
+  it("the sky behind the roof is one of four by the time of day, and goes on at a wide view's sides", () => {
+    const { registries } = johtoGame(1);
+    const sky = registries.props.get('hgss:prop/outdoor/187' as Id)!;
+    expect(Object.values(sky.animations!).map((a) => a.periods)).toEqual([['morning'], ['day'], ['twilight'], ['night', 'lateNight']]);
+    expect(registries.chunks.get('hgss:chunk/445' as Id)!.props.filter((p) => p.prop === sky.id).map((p) => p.position[0])).toEqual([8, -1080, 1096]);
+  });
 });

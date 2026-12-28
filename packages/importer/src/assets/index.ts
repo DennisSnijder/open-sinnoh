@@ -16,7 +16,7 @@
  * them from the area's texture set. Prop textures come from the area prop set (what the game renders),
  * with the model's embedded TEX0 filling names the set lacks.
  */
-import { asId, type Id } from '@opensinnoh/core';
+import { asId, type DayPeriod, type Id } from '@opensinnoh/core';
 import type { Model, BillboardSprite, FieldEffect, Prop, TextureAnimation } from '@opensinnoh/contracts';
 import { NitroFs, Reader, readNarc } from '@opensinnoh/nds';
 import {
@@ -527,7 +527,7 @@ export async function importBuildAssets(o: {
     } else if (elevator.length) {
       textureAnimations.push(...elevator);
       propAnimations.set(name.id, Object.fromEntries(elevator.map((a, k) => [ELEVATOR_USES[k], { clip: a.id, ticks: a.frames }])));
-    } else if (joints.length) propAnimations.set(name.id, Object.fromEntries(joints.map((j) => [j.clip, { clip: j.clip, ticks: j.animation.frames, ...(j.clip === 'bridge' || j.clip === 'opening' || j.clip === 'tram' || j.clip.startsWith('shake-') || j.clip.startsWith('pose-') ? {} : { loop: true }) }])));
+    } else if (joints.length) propAnimations.set(name.id, Object.fromEntries(joints.map((j) => [j.clip, { clip: j.clip, ticks: j.animation.frames, ...(j.clip === 'bridge' || j.clip === 'opening' || j.clip === 'tram' || j.clip.startsWith('shake-') || j.clip.startsWith('pose-') ? {} : { loop: true }), ...(j.periods ? { periods: j.periods } : {}) }])));
     if (animations.length) {
       // The healing machine's ball and screen: their one-shot patterns (healing_machine_animation/pokecenter.c).
       if (HEAL_ONE_SHOTS.has(specials)) {
@@ -687,6 +687,9 @@ const GREAT_MARSH_TRAM_MODEL = 475;
 /** map_prop_models.order: honey_tree. Its three on-demand clips are the shakes (HoneyTree DoTreeShakingAnimation: animation 0–2). */
 export const HONEY_TREE_MODEL = 26;
 
+/** When each of a prop's four animations by the time of day plays (ov01_022095EC). */
+const PERIODS: DayPeriod[][] = [['morning'], ['day'], ['twilight'], ['night', 'lateNight']];
+
 /** A door clip: a BCA0 joint animation, or a BTP0 pattern played once (`ticks` = the pattern's frame count). */
 type DoorClip = { joint: JointAnimation } | { pattern: TextureAnimation; ticks: number };
 
@@ -697,7 +700,7 @@ type DoorClip = { joint: JointAnimation } | { pattern: TextureAnimation; ticks: 
  * patterns, BCA0 joint loops). Doors (the ROM's door models) carry their open and close clips as
  * entries 0 and 1 (DoorAnimation_PlayOpenAnimation/PlayCloseAnimation): BCA0 joint animations, or BTP0
  * texture patterns (the elevator door). Everything else is scripted (gym puzzles, lifts, bike slopes)
- * and not converted.
+ * and not converted. Flags 8 (HeartGold): one of the four by the time of day (ov01_02204834); of textures the first is kept.
  */
 function buildAnimations(
   model: number,
@@ -712,15 +715,16 @@ function buildAnimations(
 ): {
   texture: TextureAnimation[];
   patterns: PatternFrames[];
-  joints: { clip: string; animation: JointAnimation }[];
+  joints: { clip: string; animation: JointAnimation; periods?: DayPeriod[] }[];
   door: { open: DoorClip; close: DoorClip } | null;
   elevator: Extract<TextureAnimation, { kind: 'scroll' }>[];
 } {
   const r = new Reader(list);
   const loops = (r.u8(1) & 3) === 0 && r.u8(2) === 0;
+  const byTime = r.u8(1) === 8;
   const out: TextureAnimation[] = [];
   const patterns: PatternFrames[] = [];
-  const joints: { clip: string; animation: JointAnimation }[] = [];
+  const joints: ReturnType<typeof buildAnimations>['joints'] = [];
   const doorClips: DoorClip[] = [];
   const elevator: Extract<TextureAnimation, { kind: 'scroll' }>[] = [];
   const idOf = (material: string): Id => asId(`${texanim}_${material.replace(/[^A-Za-z0-9_.-]/g, '_')}`);
@@ -817,7 +821,7 @@ function buildAnimations(
       continue;
     }
     if (magic === 'BCA0') {
-      joints.push({ clip: joints.length ? `loop-${joints.length + 1}` : 'loop', animation: oneJoint(file, id) });
+      joints.push({ clip: joints.length ? `loop-${joints.length + 1}` : 'loop', animation: oneJoint(file, id), ...(byTime ? { periods: PERIODS[k]! } : {}) });
     } else if (magic === 'BTA0') {
       for (const a of readSrtAnimations(file)) {
         for (const m of a.materials) {
