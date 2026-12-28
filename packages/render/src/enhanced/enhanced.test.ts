@@ -8,7 +8,7 @@ import { feetOnGround, footings } from '../billboard.ts';
 import { fallAt, fallByLamps, lay, shows } from './cast-shadows.ts';
 import { lampsOf } from './lamp-light.ts';
 import { GLINT_SHEET, noiseTexture } from './noise.ts';
-import { goldenAt, gradeAt, nightAt, skyAt, sunDirection, woodsAt } from './time.ts';
+import { goldenAt, gradeAt, nightAt, skyAt, sunDirection, sunSide, woodsAt } from './time.ts';
 
 describe('enhanced visuals config', () => {
   it('is off unless asked for', () => {
@@ -124,6 +124,21 @@ describe('enhanced visuals by the hour', () => {
     expect(sunDirection(17.5).x).toBeLessThan(-0.9);
     expect(sunDirection(12).y).toBeGreaterThan(0.8);
     expect(sunDirection(23).y).toBeLessThan(0);
+  });
+
+  it("lets the sun's light in from outside the frame at any hour and shape, right in the morning, left in the evening, without a jump", () => {
+    for (const aspect of [390 / 844, 4 / 3, 16 / 9, 21 / 9]) {
+      let last = sunSide(5, aspect);
+      for (let h = 5; h < 20; h += 1 / 60) {
+        const side = sunSide(h, aspect);
+        expect(Math.max(Math.abs(side.x), Math.abs(side.y))).toBeCloseTo(0.75, 9);
+        expect(Math.hypot(side.x - last.x, side.y - last.y)).toBeLessThan(0.05);
+        last = side;
+      }
+      expect(sunSide(6.2, aspect).x).toBeCloseTo(0.75, 9);
+      expect(sunSide(18, aspect)).toMatchObject({ x: -0.75 });
+      expect(Math.abs(sunSide(18, aspect).y)).toBeLessThan(0.01);
+    }
   });
 
   it('grades neutrally when grading and the sun are off', () => {
