@@ -6,6 +6,8 @@ export interface BattleSetting {
   wild: boolean;
   /** The terrain by its decomp name (`GRASS`), null when the packs have none. */
   terrain: string | null;
+  /** In the Battle Frontier (decomp BATTLE_TYPE_FRONTIER). */
+  frontier: boolean;
 }
 
 export const settings = new WeakMap<Battle, BattleSetting>();

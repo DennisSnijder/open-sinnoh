@@ -40,6 +40,7 @@ import { CAUGHT, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './ca
 import { BattleText, plainText, type PartyString, type Who } from './messages.ts';
 import { ESCAPE_MOVE, Lcrng, PASS_MOVE, pauseEndEffects, simData, simOwners, simSet, type SimData, type SimGameType } from './sim/dex.ts';
 import { FORCE_OUT, trapper } from './sim/flee.ts';
+import { itemAfter } from './sim/items.ts';
 import { BATTLE_TYPE, BATTLE_TYPE_AI_PARTNER, BATTLE_TYPE_TAG_DOUBLES, BATTLE_TYPE_TRAINER_DOUBLES, BATTLE_TYPE_TRAINER_WITH_AI_PARTNER, ITEM_AI_CATEGORY, NO_SLOT } from './ai/constants.ts';
 import { createTrainerAi, type TrainerAi } from './ai/choose.ts';
 import { aiForgetBattler, aiResetSwitches, createAiMemory } from './ai/memory.ts';
@@ -529,6 +530,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.sim = this.data.createBattle(setup.kind, this.format, { prng: simPrng, strictChoices: true }, {
       weather: setup.weather,
       terrain: setup.terrain,
+      frontier: !!setup.frontier,
       rules: {
         // Snapshot native HP before later moves/residuals, including KOs without HP log lines (Self-Destruct).
         // Run after the other faint callbacks, which may themselves KO a participant (e.g. Destiny Bond).
@@ -1559,13 +1561,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     }
   }
 
-  /** The item a battler holds now: its record learns of one knocked off, swapped or stolen only after the battle. */
+  /** The item a battler holds now: its record learns of one swapped or stolen only after the battle. */
   private itemNow(battler: number): Id | null {
     const team = this.teams[battler]!;
-    const mon = team.party[team.active]!;
-    const sim = this.activeSim(team);
-    if (sim.item !== toID(this.data.item(mon.heldItem))) return sim.item ? this.data.packItem(sim.item) : null;
-    return sim.itemKnockedOff ? null : mon.heldItem;
+    const { item } = this.activeSim(team);
+    return item ? this.data.packItem(item) : null;
   }
 
   /**
@@ -2592,7 +2592,9 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private onSwitchIn(battler: number): void {
     aiForgetBattler(this.memory, battler);
     this.commandCursor.delete(battler);
-    if (this.dex.holdEffect(this.itemNow(battler)).holdEffect === 'MONEY_UP') this.prizeMul = 2;
+    // The sim has played the turn: what was knocked off since still counted as it came in.
+    const held = itemAfter(this.activeSim(this.teams[battler]!));
+    if (held && this.dex.holdEffect(this.data.packItem(held)).holdEffect === 'MONEY_UP') this.prizeMul = 2;
   }
 
   private revealFoe(side: Side): void {
@@ -3721,11 +3723,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   /**
    * The held item follows the battle (decomp BtlIOCmd_UpdatePartyMon): an eaten berry or a used-up item is
    * gone, a stolen or tricked one stays. A knocked-off item is not written back (knockedOffItemsMask), so
-   * the Pokémon has it again after the battle. An item the sim lacks (inert there, `simData.item`) stays. A sketched
+   * the Pokémon has it again after the battle. A sketched
    * move takes Sketch's place (BtlCmd_TrySketch updates the party too).
    */
   pull(mon: Pokemon, sim: SimMon): void {
-    if (sim.item !== toID(this.data.item(mon.heldItem)) && !sim.itemKnockedOff) mon.heldItem = sim.item ? this.data.packItem(sim.item) : null;
+    const held = itemAfter(sim);
+    mon.heldItem = held ? this.data.packItem(held) : null;
     mon.hp = sim.hp;
     mon.status = STATUS_FROM_SIM[sim.status] ?? 'none';
     mon.moves.forEach((id, i) => {

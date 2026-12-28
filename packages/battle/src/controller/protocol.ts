@@ -458,7 +458,7 @@ export class ProtocolPlayback {
             break;
           }
           const target = this.sideOf(a);
-          aiRevealHeldItem(this.host.memory, this.host.battlerOf(a), cmd === '-item' ? this.itemNumber(target.mon) : 0);
+          aiRevealHeldItem(this.host.memory, this.host.battlerOf(a), cmd === '-item' ? runningNumbers(this.host.deps.registries.items).of(this.itemRecord(b).id)! : 0);
           if (cmd === '-enditem' && !from) used = { battler: a, item: b, told: false };
           // The hit shows, then its berry weakens it, then the bar falls (decomp subscript_update_hp).
           if (parts.includes('[weaken]')) {
@@ -664,7 +664,7 @@ export class ProtocolPlayback {
   }
 
   /** A pack record's name by its sim name (protocol lines name abilities, items and moves the sim's way). */
-  private recordName(kind: 'abilities' | 'items' | 'types', prefix: string, simName: string): string {
+  private recordName(kind: 'abilities' | 'types', prefix: string, simName: string): string {
     const id = toID(simName);
     if (kind === 'types') {
       const names = simTypes(this.host.deps.registries.types);
@@ -681,15 +681,13 @@ export class ProtocolPlayback {
     return this.recordName('abilities', 'ABILITY_', simName.replace(/^ability: /, ''));
   }
 
-  itemName(simName: string, holder?: Side): string {
-    // The sim has one Mail for every stationery: its holder's names it.
-    if (toID(simName) === 'mail') {
-      const mails = (holder ? [holder] : this.host.battlers).map((b) => (b.mon.heldItem ? this.host.deps.registries.items.get(b.mon.heldItem) : undefined));
-      const mail = mails.find((i) => i?.pocket === 'mail');
-      if (!mail) throw new Error('battle: no battler holds the Mail the sim names');
-      return mail.name;
-    }
-    return this.recordName('items', 'ITEM_', simName.replace(/^item: /, ''));
+  private itemRecord(simName: string): Item {
+    const id = toID(simName.replace(/^item: /, ''));
+    return (this.named.get(id) as Item | undefined) ?? this.host.item(this.host.data.packItem(id));
+  }
+
+  itemName(simName: string): string {
+    return this.itemRecord(simName).name;
   }
 
   moveName(simName: string): string {
@@ -951,7 +949,7 @@ export class ProtocolPlayback {
       return;
     }
     if (!from && (parts.includes('[weaken]') || b === 'White Herb' || b === 'Power Herb' || (b === 'Micle Berry' && parts.includes('[eat]')))) yield* this.host.animateCommon('held_item_use', t);
-    if (from === 'move: Knock Off') yield* this.say(this.text.get('PokemonKnockedOffPokemonsItem', [this.ofSide(parts).view.name, n, this.itemName(b, t)], this.pair(this.ofSide(parts), t)));
+    if (from === 'move: Knock Off') yield* this.say(this.text.get('PokemonKnockedOffPokemonsItem', [this.ofSide(parts).view.name, n, this.itemName(b)], this.pair(this.ofSide(parts), t)));
     else if (from === 'stealeat') yield* sided(this.ofSide(parts), 'PokemonStoleAndAteItsFoesItem', [this.ofSide(parts).view.name, this.itemName(b)]);
     else if (from === 'move: Fling') yield* sided(t, 'PokemonFlungItsItem', [n, this.itemName(b)]);
     else if (parts.includes('[weaken]')) yield* this.say(this.text.get('TheItemWeakenedMovesPower', [this.itemName(b), this.lastMove!.name]));
@@ -1570,11 +1568,6 @@ export class ProtocolPlayback {
     const rec = this.host.deps.registries.abilities.get(mon.ability);
     if (!rec) throw new Error(`battle: unknown ability ${mon.ability}`);
     return runningNumbers(this.host.deps.registries.abilities).of(rec.like ?? rec.id)!;
-  }
-
-  /** The decomp number of a Pokémon's held item, likewise. */
-  private itemNumber(mon: Pokemon): number {
-    return mon.heldItem ? runningNumbers(this.host.deps.registries.items).of(mon.heldItem)! : 0;
   }
 
   private parseHp(s: string): number {
