@@ -1113,6 +1113,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   a particle without scatter that the SPL port moves beside it, no random number drawn), so jaws, rings and debris stay
   whole however far they reach; the particles of a shower over the screen go each by their own place. The timing, the animation VM and landscape are untouched. The other way
   (a larger DS frame centred under a sky, no battler moved) left the foe small and the height unused.
+- **A trainer who comes back to speak stands further in in portrait** (`Stage.speaker`): the DS has it 32 px right of its
+  Pokémon's place, past the narrower view's edge. Its slide ends where its picture meets the edge, and it still leaves whole.
 - **A copy beside its battler that portrait would cut stands on the other side.** Role Play's copy is 32 px behind the
   player's Pokémon, where a portrait phone's view ends. The animation marks it (`AnimSpriteView.beside`) and the scene
   mirrors it only when its picture would cross the edge; the stage keeps its scale.
@@ -1278,7 +1280,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   detail shows only what the list does not: the party has none, the bag's is the description. A list that goes on fades
   at that edge. A name in the bag's list is never cut: the list is as wide as the longest names need, and breaks one over
   two lines where the screen has no room. The facts are ones the game prints a button away (contracts 0.69.1), computed by the menus, never here.
-  The action window takes the place of the Pokémon's plate; on a phone it is a bottom sheet.
+  The action window takes the place of the Pokémon's plate; on a phone it is a bottom sheet that names what it is for, over a
+  list that stays where it was scrolled to (`data-keeps`). In the game the room is already clear of the notch and the home
+  indicator (`layout.ts`), so these screens add no safe area of their own.
   The party list is one column over the game's 2-column cursor: the app turns up and down into the presses that reach the
   next stop. The summary with room is one sheet with every page a section, in the DS's order down its columns: the open
   page is the section with the cursor, left and right move it, and a tap in another section opens that page first. On a
@@ -1569,7 +1573,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   over the import) whose first step with no check holding is shown; each step also lists a later beat that proves it
   (the next badge, the Champion's clear), so a skipped or reset marker never brings an old step back. With every
   step done it says "Explore Sinnoh." The ROM test checks it at every story checkpoint's end. A step names only what the
-  game has told the player by then (no Elite Four or Champion by name).
+  game has told the player by then (no Elite Four or Champion by name), and the shown step can always be done now: what bars
+  the way (a closed Gym, a road that needs an item) is a step of its own before it.
   A step that leads to a town or city names it (`to`, a Town Map fly location's zone); the Town Map marks that block
   in its own hovered palette, blinking at half the hover's speed and drawn even while locked. The Pokétch's Marking
   Map has no sprite that reads as a destination (its markers are the player's, the roamer dot means a roamer), so it
