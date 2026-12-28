@@ -13,6 +13,7 @@ import { setupPokemon, type Registries } from '@opensinnoh/contracts';
 import { loadGamePacks } from '@opensinnoh/game';
 import { romSlice } from '../rom.ts';
 import { runReplay } from './replay.ts';
+import { itemIconsShown } from './canvas.ts';
 import { narrowRowHits } from './row-hits.ts';
 import { seedRomImport } from './seed.ts';
 import { settle } from './settle.ts';
@@ -396,7 +397,7 @@ test('party and bag sheets: Pokémon icons, HP bars, status, held items, item ic
   const description = registries.texts.get(potion.description)!.text.replace(/\s+/g, ' ');
   expect((await bag.locator('.item-panel-text').textContent())!.replace(/\s+/g, ' ').trim()).toBe(description);
   // The DS bag shows the selected item's icon (beside its description).
-  await page.waitForFunction(() => [...document.querySelectorAll<HTMLElement>('.ui-host .item-icon:not(.blank)')].filter((e) => e.style.backgroundImage.startsWith('url(')).length === 1);
+  await expect.poll(() => itemIconsShown(page)).toBe(1);
   await layoutChecks(project === 'phone' ? 48 : 40);
   await settle(page);
   await page.screenshot({ path: `${SHOTS}/${project}-bag.png` });

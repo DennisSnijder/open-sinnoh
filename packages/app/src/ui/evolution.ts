@@ -198,7 +198,7 @@ export function layoutScene(d: DrawContext, root: HTMLElement, stage: HTMLElemen
 
 /** Labels, flowed text and frames at the scene's scale `k` (one --dot per DS pixel). */
 export function sceneContext(ctx: DrawContext, k: number): DrawContext {
-  return { ...ctx, scale: k, text: (s, palette, className, scale) => ctx.text(s, palette, className, scale ?? k), flow: (s, lines, palette, scale) => ctx.flow(s, lines, palette, scale ?? k) };
+  return { ...ctx, scale: k, text: (s, palette, className, scale) => ctx.text(s, palette, className, scale ?? k), flow: (s, lines, palette, scale) => ctx.flow(s, lines, palette, scale ?? k), panel: (s, palette, width, height, scale) => ctx.panel(s, palette, width, height, scale ?? k) };
 }
 
 /** The scene's root, redrawn in place (the layer keeps it while the view changes every tick). */
