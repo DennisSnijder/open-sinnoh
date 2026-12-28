@@ -854,6 +854,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   is darkest there, and a short one is faint.
 - **SUBTLE is the DS's picture in better light:** lamplight at 0.6, shaped shadows, glints and rain puddles. It has no
   mirror on real water, clouds, leaf light, contact shade or blur: those change what a place looks like.
+- **CINEMATIC's noon is as bright as the DS's.** The clouds' shadows were wider than the screen, so a cloud dulled the whole
+  picture for a while; now they are about a third of that, with edges so wide that a small one stays faint, and the sun
+  between them is a little brighter than the DS's light. Over eleven places the median is 0.99 of the DS's brightness (0.88
+  before), and the vignette at noon is half what it was.
 - **Reduced motion slows what the look moves to about an eighth** (clouds, leaves, water, particles); reduced flashing
   slows the glints alone. The look runs on the wall clock and its own fixed noise, never on the game's random numbers.
 - **Characters stand over stairs under the angled camera too.** It looks down less steeply than a stair rises, so the

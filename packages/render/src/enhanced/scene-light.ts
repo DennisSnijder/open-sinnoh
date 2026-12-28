@@ -251,11 +251,12 @@ void main() {
   if (uAO > 0.0) light *= 1.0 - uAO * occlusion(pixel, linearDepth(d));
 
   if (uClouds > 0.0) {
-    vec2 w = art / 3400.0 + vec2(uTime * 0.0028, uTime * 0.0011);
+    // Small enough that sun and shade are in view at once; the sun between them makes up for the shade.
+    vec2 w = art / 1300.0 + vec2(uTime * 0.0062, uTime * 0.0025);
     vec4 c = texture(tNoise, w);
-    float shade = smoothstep(0.55, 0.69, c.r * 0.62 + texture(tNoise, w * 2.3 + 0.37).r * 0.28 + c.b * 0.1);
+    float shade = smoothstep(0.5, 0.82, c.r * 0.84 + texture(tNoise, w * 2.3 + 0.37).r * 0.16);
     // Not on a sky that a mod's map paints far off: it stands upright, and would show them as stripes.
-    light *= mix(vec3(1.0), vec3(0.78, 0.83, 0.91), shade * uClouds * (1.0 - smoothstep(1100.0, 1700.0, distance(p.xz, uTarget.xz))));
+    light *= mix(vec3(1.0), mix(vec3(1.19, 1.175, 1.13), vec3(0.8, 0.85, 0.92), shade), uClouds * (1.0 - smoothstep(1100.0, 1700.0, distance(p.xz, uTarget.xz))));
   }
 
   if (uCanopy > 0.0) {

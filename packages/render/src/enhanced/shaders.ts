@@ -136,7 +136,7 @@ void main() {
   c = clamp((c - 0.5) * uContrast + 0.5, 0.0, 1.0);
   float top = max(c.r, max(c.g, c.b));
   float calm = uCalm * (top - min(c.r, min(c.g, c.b))) * smoothstep(0.6, 1.0, top);
-  c = mix(c, vec3(dot(c, vec3(0.299, 0.587, 0.114))), 0.16 * calm) * (1.0 - 0.1 * calm);
+  c = mix(c, vec3(dot(c, vec3(0.299, 0.587, 0.114))), 0.08 * calm);
   c += uLift * (1.0 - c);
   c = mix(c, c * uSunset, uSunsetAmt * (0.45 + 0.55 * vUv.y));
   float v = smoothstep(0.95, 0.3, length((vUv - 0.5) * vec2(1.0, 0.85)) * 1.15);
