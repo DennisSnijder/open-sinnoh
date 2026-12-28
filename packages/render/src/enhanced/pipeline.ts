@@ -237,11 +237,6 @@ export class EnhancedPipeline {
     this.casts.dispose();
   }
 
-  /** Water mirrors the people by it here, so the DS's own mirrored sprites would show them twice. */
-  mirrors(place: Place): boolean {
-    return this.config.water === 'mirror' && !this.config.lowPower && underSky(place);
-  }
-
   /** The leaves over woods are light and shade on the ground, not the DS's layer over the picture. */
   lightsWoods(place: Place): boolean {
     return this.config.woods && place === 'woods';

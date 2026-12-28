@@ -784,11 +784,6 @@ export class Actors {
     });
   }
 
-  /** For this frame, where the enhanced visuals' water mirrors the characters itself. */
-  hideReflections(): void {
-    for (const a of this.byKey.values()) if (a.kind === 'billboard') a.reflection.visible = false;
-  }
-
   /** The characters that cast a shadow, for the enhanced visuals' shaped ones (enhanced/cast-shadows.ts). */
   casters(): Caster[] {
     return [...this.byKey].flatMap(([key, a]) => {
