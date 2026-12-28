@@ -285,7 +285,7 @@ const three = (name: string, first: number) => ['Ally', 'Wild', 'Foe'].map((w, i
  * hgss-names.json lists the ones known when it was made): their places in its bank 197, the same as in Platinum's 368.
  * The next change of HeartGold's import names them all, and this list goes.
  */
-const HEARTGOLD_PLACES = new Map<string, number>([
+const heartgoldPlaces = () => new Map<string, number>([
   ['ButItFailedToSpitUpAThing', 814], ['ButItFailedToSwallowAThing', 815], ['MirrorMoveFailed', 798], ['ButItHadNoEffect', 607], ['MoveTurnedIntoMove', 490],
   ...three('PokemonTransformed', 721), ...three('PokemonsStatusReturnedToNormal', 491), ...three('PokemonsRageIsBuilding', 363),
   ...three('PokemonLostSomeHPBecauseOfItsAbility', 1096), ...three('PokemonsAbilityMadeItType', 641), ...three('PokemonTwistedTheDimensions', 1070),
@@ -316,13 +316,18 @@ const STAT_INDEX: Record<string, number> = { atk: 1, def: 2, spe: 3, spa: 4, spd
 /** Condition names bank order (decomp TEXT_BANK_STATUS_CONDITION_NAMES): sleep, poison, burn, paralysis, frozen, confusion, infatuation. */
 const CONDITION_INDEX: Record<string, number> = { slp: 0, psn: 1, tox: 1, brn: 2, par: 3, frz: 4, confusion: 5, attract: 6 };
 
+/** The packs' texts that were found whole: looking for all 400 takes a while, so once will do. */
+const whole = new WeakSet<Registries['texts']>();
+
 export class BattleText {
   private readonly ns: string;
+  private places: Map<string, number> | undefined;
 
   constructor(private readonly reg: Registries) {
     const record = [...reg.newGame.keys()][0];
     if (!record) throw new Error('battle: no newGame record (its namespace names the battle texts)');
     this.ns = nsOf(record);
+    if (whole.has(reg.texts)) return;
     const missing = battleStringNames().filter((n) => !reg.texts.has(this.stringId(n)));
     if (missing.length) throw new Error(`battle: the packs lack battle texts ${missing.map((n) => `${this.ns}:BattleStrings_Text_${n}`).join(', ')}`);
     const party = PARTY_STRINGS.filter((n) => !reg.texts.has(`${this.ns}:BattleParty_Text_${n}` as Id));
@@ -331,6 +336,7 @@ export class BattleText {
     this.bank('TEXT_BANK_POKEMON_STAT_NAMES');
     this.bank('TEXT_BANK_STATUS_CONDITION_NAMES');
     this.bank('TEXT_BANK_FLAVOR_NAMES');
+    whole.add(reg.texts);
   }
 
   /** One of the `UNEVEN` messages in the side's wording. */
@@ -341,8 +347,9 @@ export class BattleText {
   /** A battle string's text id. */
   private stringId(name: string): Id {
     const id = `${this.ns}:BattleStrings_Text_${name}` as Id;
-    const place = HEARTGOLD_PLACES.get(name);
-    return this.ns === 'heartgold' && place && !this.reg.texts.has(id) ? (`heartgold:msg_0197_${String(place).padStart(5, '0')}` as Id) : id;
+    if (this.ns !== 'heartgold' || this.reg.texts.has(id)) return id;
+    const place = (this.places ??= heartgoldPlaces()).get(name);
+    return place ? (`heartgold:msg_0197_${String(place).padStart(5, '0')}` as Id) : id;
   }
 
   private text(id: Id): string {

@@ -1,10 +1,10 @@
 /**
- * Warms the battle engine ahead of the first battle: builds the packs' dex (`simData`) and plays one throwaway
- * turn on it, so the sim's data tables are loaded and its turn code compiled. Cold, the tick that starts a
- * session's first battle took about 110 ms and its first turn about 21 ms at 4x CPU throttling (6 ms each warm).
+ * Warms the battle engine ahead of the first battle: builds the packs' dex (`simData`), looks through their battle texts
+ * and, unless the browser has compiled the engine already (`compiled`), plays one throwaway turn, so its code is.
  * The throwaway battle has its own PRNG and touches no game state.
  */
 import type { Registries, StubLog } from '@opensinnoh/contracts';
+import { BattleText } from '../messages.ts';
 import { simData } from './dex.ts';
 
 const set = (species: string, ability: string) => ({
@@ -20,8 +20,11 @@ const set = (species: string, ability: string) => ({
   level: 50,
 });
 
-export function warmBattleEngine(reg: Registries, log: StubLog): void {
-  const battle = simData(reg, log).createBattle('wild', 'singles', {});
+export function warmBattleEngine(reg: Registries, log: StubLog, compiled: boolean): void {
+  const data = simData(reg, log);
+  new BattleText(reg);
+  if (compiled) return;
+  const battle = data.createBattle('wild', 'singles', {});
   battle.setPlayer('p1', { name: 'p1', team: [set('Bidoof', 'Simple')] });
   battle.setPlayer('p2', { name: 'p2', team: [set('Starly', 'Keen Eye')] });
   battle.choose('p1', 'move 1');
