@@ -396,19 +396,26 @@ until idle
 +1 release a
 advance text 6000
 +0 press down
-until position 557 175 1200
+until position 557 176 1200
 +0 release down
 advance text 6000
-+0 press right
-until position 558 175 1200
-+0 release right
-advance text 6000
-until message 6000
+# the Psychic who looks about: the last step is beside him, and he is spoken to unless he saw it
++0 press down
+until position 557 177 1200
++0 release down
++20 press right
++3 release right
++20 press a
++1 release a
 advance text 6000
 battle auto 90000
 advance text 6000
++0 press up
+until position 557 176 1200
++0 release up
+advance text 6000
 +0 press right
-until position 559 175 1200
+until position 559 176 1200
 +0 release right
 advance text 6000
 +0 press down
