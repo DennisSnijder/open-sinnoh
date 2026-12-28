@@ -44,6 +44,7 @@ export default mergeConfig(app, defineConfig({
         '__test/kept-rom': 'packages/app/src/kept-rom.ts',
         '__test/pack-source': 'packages/app/src/pack-source.ts',
         '__test/renderer': 'packages/render/src/renderer.ts',
+        '__test/scene-light': 'packages/render/src/enhanced/scene-light.ts',
         '__test/distortion': 'packages/render/src/distortion/index.ts',
         '__test/replay': 'tests/browser/page-replay.ts',
         '__test/world': 'packages/world/src/index.ts',
