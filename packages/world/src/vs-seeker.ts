@@ -35,8 +35,8 @@ export interface VsSeekerHost {
   readonly state: GameState;
   /** The map's own objects (MapObjMan_LocalMapObjByIndex). */
   objects(): Actor[];
-  /** MapObject_SetPauseMovementOn / Off. */
-  pause(a: Actor, paused: boolean): void;
+  /** MapObject_SetPauseMovementOn. */
+  pause(a: Actor): void;
   /** MapObject_StartAnimation with a movement list, and whether it has ended. */
   animate(a: Actor, steps: { op: string; count: number }[]): void;
   animationDone(a: Actor): boolean;
@@ -68,14 +68,11 @@ export class VsSeekerTask {
     const h = this.h;
     switch (this.phase) {
       case 'wait-npcs': {
-        // VsSeeker_WaitForNPCsToPause: a moving object finishes its step, the others pause.
-        let moving = false;
-        for (const a of h.objects()) {
-          const busy = a.motion !== null;
-          h.pause(a, !busy);
-          moving ||= busy;
-        }
-        if (!moving) this.phase = 'check';
+        // VsSeeker_WaitForNPCsToPause: a moving object finishes its step, and all pause. Pausing one that moves lets
+        // its step end but no next one start: a back-and-forth walker starts it in the same tick, so it never looks still.
+        const objects = h.objects();
+        for (const a of objects) h.pause(a);
+        if (objects.every((a) => a.motion === null)) this.phase = 'check';
         return false;
       }
       case 'check': {
