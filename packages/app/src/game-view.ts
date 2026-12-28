@@ -684,7 +684,8 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     session.tick(lastInput);
     fieldStill = session.game.world === world && world.steps() === steps;
     if (!opts.replay) suspend.tick()?.catch(notKept);
-    if (backBefore && session.game.canSave()) {
+    // Once the place's name has gone: on a phone both stand at the top.
+    if (backBefore && session.game.canSave() && !session.game.mapPopup()) {
       ui!.toast(S.game.backBefore[backBefore], 4000);
       backBefore = null;
     }
