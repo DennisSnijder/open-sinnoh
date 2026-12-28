@@ -83,7 +83,7 @@ test('an outdated HeartGold import: the game opens without Johto; CONTINUE goes 
   });
   await saveSlot(page);
   const sinnoh = (await slots(page)).main!;
-  sinnoh.state.packs.push({ id: 'hgss', version: '1.1.0' }, { id: 'johto', version: '0.8.0', name: 'Johto' });
+  sinnoh.state.packs.push({ id: 'hgss', version: '1.1.0' }, { id: 'johto', version: '0.9.0', name: 'Johto' });
   Object.assign(sinnoh.state.flags, { 'hgss:FLAG_HIDE_NEW_BARK_RIVAL': true, 'johto:FLAG_ARRIVED': true });
   const there = structuredClone(sinnoh);
   there.state.player.zone = 'hgss:MAP_NEW_BARK' as never;

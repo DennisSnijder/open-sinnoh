@@ -11,6 +11,7 @@
 import { bySharedSource, bySource, nsOf, numberIndex, runningNumbers, type Id, type Numbered } from '@opensinnoh/core';
 import type { GameTables, NewGame, RegistryName } from './records.ts';
 import type { Registries } from './runtime.ts';
+import type { GameState } from './state.ts';
 
 /** Registries whose numbers every game shares: an HGSS label's species, move or item number is Platinum's. */
 export const SHARED_NUMBERS: readonly RegistryName[] = ['species', 'moves', 'abilities', 'items', 'types', 'natures', 'growthRates'];
@@ -203,3 +204,14 @@ export function johtoHmBadge(registries: Pick<Registries, 'zones'>, at: { zone: 
   const free = registries.zones.get(at.zone)!.sinnohHms?.some((r) => at.x >= r.x && at.x < r.x + r.width && at.z >= r.z && at.z < r.z + r.length);
   return free ? null : (JOHTO_HM_BADGES[move.slice(move.indexOf(':') + 1)] ?? null);
 }
+
+/** 0.121.0. HeartGold's player in Team Rocket's uniform (SPRITE_RHERO, SPRITE_RHEROINE). */
+export const UNIFORM_SPRITES = { male: 'hgss:SPRITE_RHERO', female: 'hgss:SPRITE_RHEROINE' } as const;
+/** FLAG_SYS_ROCKET_COSTUME. */
+export const UNIFORM_FLAG = 'hgss:FLAG_SYS_ROCKET_COSTUME' as Id;
+/**
+ * 0.121.0. Whether the player goes about in Team Rocket's uniform (docs/research/johto-expansion.md, J9): in Johto only.
+ * The Bicycle, the rods, the Escape Rope and the moves that leave the land are not for now then (HeartGold's
+ * Save_VarsFlags_CheckRocketCostumeFlag).
+ */
+export const wearsUniform = (state: Pick<GameState, 'player' | 'flags'>): boolean => nsOf(state.player.zone) === 'hgss' && state.flags[UNIFORM_FLAG] === true;

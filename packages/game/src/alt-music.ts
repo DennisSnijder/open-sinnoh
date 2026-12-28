@@ -4,6 +4,7 @@ import type { Id } from '@opensinnoh/core';
  * Platinum's places whose music changes once a flag is set: what Team Galactic held gets its own music back, Pal Park's
  * starts with its game (decomp system_flags.c SystemFlag_GetAltMusicForHeader). The table is code on the DS too; a mod's
  * zones have `Zone.altMusic`. `night`: the piece at night, when it has its own.
+ * HeartGold's own table (sys_flags.c sMusicOverrideMap) gives the Radio Tower the Rockets' piece while they hold it.
  */
 interface AltMusic {
   flag: string;
@@ -40,5 +41,7 @@ export const ALT_MUSIC: ReadonlyMap<Id, { flag: Id; day: Id; night: Id }[]> = ((
       byZone.set(key, [...(byZone.get(key) ?? []), music]);
     }
   }
+  for (const floor of ['1F', '2F', '3F', '4F', '5F', 'OBSERVATION_DECK', 'ELEVATOR'])
+    byZone.set(`hgss:MAP_GOLDENROD_RADIO_TOWER_${floor}` as Id, [{ flag: 'hgss:FLAG_ROCKET_TAKEOVER_ACTIVE' as Id, day: 'hgss:SEQ_GS_SENKYO' as Id, night: 'hgss:SEQ_GS_SENKYO' as Id }]);
   return byZone;
 })();

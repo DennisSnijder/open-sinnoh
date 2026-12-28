@@ -31,13 +31,14 @@ export function johtoGame(seed: number, use: PackData[] = Object.values(johtoPac
   return createGame({ packs: use, createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z', ...(audio ? { audio } : {}) });
 }
 
-/** Plays a replay; the battles' enemy levels and the music started while each is up, by battle. */
-export async function playJohto(file: string, seed: number) {
+/** Plays a replay; the battles' enemy levels and the music started while each is up, by battle. `look` sees the game before each line. */
+export async function playJohto(file: string, seed: number, look?: (game: Game) => void) {
   const started: Id[] = [];
   const game = johtoGame(seed, undefined, { send: (c) => void (c.op === 'start' && started.push(c.seq)) });
   const battles: { levels: number[]; species: Id[]; music: Id[] }[] = [];
   let open: (typeof battles)[number] | null = null;
   const beforeLine = (_line: ReplayLine) => {
+    look?.(game);
     const b = game.snapshot().battle;
     if (!b) return void (open = null);
     if (!open) battles.push((open = { levels: [], species: [], music: [...started.slice(-3)] }));

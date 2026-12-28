@@ -24,7 +24,17 @@ const speaks = (name: string, what: string) =>
 export default [
   // Cameron the photographer, about on some days: he has no film, so there are no photos.
   speaks('Cameron', 'Text_Cameron'),
-  speaks('RadioTower_Buena', 'Text_Buena'),
+  // Buena has HeartGold's own line while Team Rocket holds the tower.
+  label('johto:RadioTower_Buena', (s) => {
+    greet(s);
+    s.if(
+      hf('FLAG_ROCKET_TAKEOVER_ACTIVE'),
+      (s) => say(s, text('hgss:msg_0066_D23R0102_00009')),
+      (s) => say(s, t('Text_Buena')),
+    );
+    s.releaseAll();
+    s.end();
+  }),
   speaks('Tunnel_DressUp', 'Text_DressUpClosed'),
   speaks('Tunnel_PhotoStudio', 'Text_PhotoStudioClosed'),
   speaks('Tunnel_Drawing', 'Text_DrawingClosed'),

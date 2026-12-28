@@ -29,6 +29,8 @@ export const trainerMessageKind = (type: number): string => {
 };
 /** Player request bits (decomp generated/player_transitions.txt, 1 << index). */
 const PLAYER_TRANSITION = { walking: 1 << 0, cycling: 1 << 1, surfing: 1 << 2, healing: 1 << 8 } as const;
+/** HeartGold's PLAYER_TRANSITION_ROCKET: Team Rocket's uniform, which the world draws by its flag (contracts wearsUniform). */
+const UNIFORM_TRANSITION = 1 << 10;
 /** Decomp MOVEMENT_TYPE_LOOK_NORTH..EAST (VsSeeker_SetMoveCodeForFacingDirection). */
 const LOOK_TYPE: Record<Facing, number> = { up: 14, down: 15, left: 16, right: 17 };
 const DIRS: Facing[] = ['up', 'down', 'left', 'right'];
@@ -243,7 +245,8 @@ export function m1aHandlers(r: Runner): Record<string, Handler> {
       if (bits & PLAYER_TRANSITION.cycling) r.field.setPlayerState('cycle');
       if (bits & PLAYER_TRANSITION.surfing) r.field.setPlayerState('surf');
       if (bits & PLAYER_TRANSITION.healing) r.field.setPlayerAvatar('heal');
-      const rest = bits & ~(PLAYER_TRANSITION.walking | PLAYER_TRANSITION.cycling | PLAYER_TRANSITION.surfing | PLAYER_TRANSITION.healing);
+      const uniform = r.game.ns === 'hgss' ? UNIFORM_TRANSITION : 0;
+      const rest = bits & ~(uniform | PLAYER_TRANSITION.walking | PLAYER_TRANSITION.cycling | PLAYER_TRANSITION.surfing | PLAYER_TRANSITION.healing);
       if (rest) stub('player-pose', `player avatar request 0x${rest.toString(16)} (Pokétch, save, fishing, …) is not drawn`);
       return 'continue';
     },

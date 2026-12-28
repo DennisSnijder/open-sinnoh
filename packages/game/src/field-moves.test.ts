@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Id, PackData } from '@opensinnoh/core';
 import { setupPokemon, type CreateScriptRunner, type ScriptStart } from '@opensinnoh/contracts';
-import { fieldMoveError, fieldMoveStart } from './field-moves.ts';
+import { fieldMoveError, fieldMoveStart, taskMoveCheck } from './field-moves.ts';
 import { createGame } from './game.ts';
 import { CountingStubLog } from './stub-log.ts';
 import { createFakeScriptRunner, createFakeWorld } from '../test/fakes.ts';
@@ -137,6 +137,16 @@ describe('Fly and Teleport (FieldMoves_CheckFly, FieldMoves_CheckTeleport)', () 
     game.state.hasPartner = true;
     expect(() => game.useFieldMove(0, 'fixture:MOVE_FLY', 0)).toThrow('(partner)');
     game.state.hasPartner = false;
+    // Team Rocket's uniform waits for nothing in Sinnoh; in Johto Fly is not for now (FIELD_MOVE_RESPONSE_NOT_NOW).
+    const uniform = 'hgss:FLAG_SYS_ROCKET_COSTUME' as Id;
+    game.state.flags[uniform] = true;
+    expect(taskMoveCheck(game.registries, game.state, 'fixture:MOVE_FLY' as Id)).toBeNull();
+    const johto = { ...game.registries.zones.get('fixture:TERRAIN' as Id)!, id: 'hgss:MAP_GOLDENROD' as Id };
+    const registries = { ...game.registries, zones: new Map([...game.registries.zones, [johto.id, johto]]) } as typeof game.registries;
+    const there = { ...game.state, player: { ...game.state.player, zone: johto.id } };
+    expect(taskMoveCheck(registries, there, 'fixture:MOVE_FLY' as Id)).toBe('location');
+    expect(taskMoveCheck(registries, { ...there, flags: {} }, 'fixture:MOVE_FLY' as Id)).toBeNull();
+    delete game.state.flags[uniform];
     game.state.flags['fixture:FLAG_SAFARI_GAME_ACTIVE' as Id] = true;
     expect(() => game.useFieldMove(0, 'fixture:MOVE_FLY', 0)).toThrow('(location)');
     game.state.flags['fixture:FLAG_SAFARI_GAME_ACTIVE' as Id] = false;
@@ -207,6 +217,9 @@ describe('Fly and Teleport (FieldMoves_CheckFly, FieldMoves_CheckTeleport)', () 
     state.badges.push('hgss:BADGE_HIVE' as Id);
     expect(fieldMoveError(registries, state, 0, 'fixture:MOVE_CUT' as Id)).toBeNull();
     expect(fieldMoveStart(registries, state, 0, 'fixture:MOVE_CUT' as Id)).toMatchObject({ label: 'hgss:scr_seq_0146_007', lastTalked: 5 });
+    // Team Rocket's uniform is no matter for Cut.
+    state.flags['hgss:FLAG_SYS_ROCKET_COSTUME' as Id] = true;
+    expect(fieldMoveError(registries, state, 0, 'fixture:MOVE_CUT' as Id)).toBeNull();
     // The zone's `sinnohHms`: Sinnoh's badges count at those tiles only.
     state.badges = ['fixture:BADGE_ID_FOREST' as Id];
     zone.sinnohHms = [{ x: 5, z: 1, width: 1, length: 1 }];
