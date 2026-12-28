@@ -27,6 +27,7 @@ top of each file says what it takes. The mod commands (`pnpm opensinnoh …`) ar
 | Tool | What it does |
 |---|---|
 | `perf.ts`, `perf-check.ts`, `perf-budgets.json` | `pnpm perf`: measures the game against its budgets ([performance.md](../docs/performance.md)) |
+| `map-bench/` | `run.ts` measures what loading maps and walking into them costs the main thread, on the repository's own maps and a made-up city; `--check` compares two builds' meshes and pictures |
 | `bundle-size.ts` | Prints the size of each built script, after `pnpm build` |
 
 ## Looking at the game
