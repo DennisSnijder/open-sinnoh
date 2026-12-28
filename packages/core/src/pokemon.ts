@@ -646,7 +646,7 @@ export function gainEvs(dex: Dex, mon: Pokemon, foeYield: Stats): void {
  * a battle (the members that levelled), a Rare Candy, or the daycare; `isNight` is decomp IsNight (the
  * clock's night or late night), `mapEvolution` the zone's special method (decomp
  * MapHeader_GetMapEvolutionMethod). `tradeSubstitute` is our modern option (docs/decisions.md: trade-only
- * evolutions in single player): a level-up also matches `TRADE`, and `TRADE_WITH_HELD_ITEM` with the item held.
+ * evolutions in single player): a level-up also matches `TRADE`, and first of all `TRADE_WITH_HELD_ITEM` with the item held.
  */
 export type EvolutionTrigger =
   | { kind: 'level'; isNight: boolean; partySpecies: readonly Id[]; mapEvolution?: string; tradeSubstitute?: boolean }
@@ -668,7 +668,13 @@ export function evolutionTarget(dex: Dex, mon: Pokemon, trigger: EvolutionTrigge
   if (trigger.kind !== 'item' && local !== EVERSTONE_EXEMPT && dex.holdEffect(mon.heldItem).holdEffect === 'NO_EVOLVE') return null;
   const gender = monGender(dex, mon);
   const atLevel = (e: Evolution) => e.level !== undefined && e.level <= mon.level;
-  for (const e of dex.species(mon.species).evolutions) {
+  const { evolutions } = dex.species(mon.species);
+  // The substitute's held item decides before a level does, as a trade would (Slowpoke's level row stands first in its table).
+  if (trigger.kind === 'level' && trigger.tradeSubstitute) {
+    const held = evolutions.find((e) => e.method === 'TRADE_WITH_HELD_ITEM' && e.item === mon.heldItem);
+    if (held) return { target: held.target, method: held.method };
+  }
+  for (const e of evolutions) {
     let ok: boolean;
     if (trigger.kind === 'level') {
       const happy = mon.friendship >= EVOLVE_FRIENDSHIP;
@@ -694,8 +700,7 @@ export function evolutionTarget(dex: Dex, mon: Pokemon, trigger: EvolutionTrigge
         case 'LEVEL_ICE_ROCK': ok = trigger.mapEvolution === e.method; break;
         case 'LEVEL_BEAUTY': ok = e.beauty !== undefined && e.beauty <= mon.condition.beauty; break;
         case 'TRADE': ok = trigger.tradeSubstitute === true; break;
-        case 'TRADE_WITH_HELD_ITEM': ok = trigger.tradeSubstitute === true && e.item === mon.heldItem; break;
-        default: ok = false; // LEVEL_SHEDINJA, the item methods
+        default: ok = false; // LEVEL_SHEDINJA, TRADE_WITH_HELD_ITEM (above), the item methods
       }
     } else if (trigger.kind === 'trade') {
       ok = e.method === 'TRADE' || (e.method === 'TRADE_WITH_HELD_ITEM' && e.item === mon.heldItem);
