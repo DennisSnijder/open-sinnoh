@@ -170,7 +170,8 @@ export type AppRequest =
    * Pokémon (the battle party, "Use on which Pokémon?") and is refused when it would do nothing; a battle
    * item applies to the active Pokémon. `party` and `bag` are the battle's own (they change during the
    * battle); `active` is the party slot in battle; `noRoomForBall`: the party and the PC are full (a ball is
-   * refused); `noEffect`: the battle items that would do nothing on the active Pokémon now (refused).
+   * refused); `noEffect`: the battle items that would do nothing on the active Pokémon now, and the balls while
+   * the wild Pokémon is out of sight (refused).
    * 0.27.1: `twoWild`, two wild Pokémon stand (a wild double with an AI partner, type 74): a ball is refused
    * (decomp BattleBag_Text_CantUseBallTwoPokemon).
    * 0.84.0: `lesson`, the catching tutorial's bag (decomp BattleBagTask_CatchTutorial): it takes no input, a hand

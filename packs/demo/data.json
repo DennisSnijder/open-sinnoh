@@ -12163,6 +12163,10 @@
    "text": "Two stand there: no clear\nthrow!"
   },
   {
+   "id": "demo:BattleBag_Text_CantUseBallPokemonHidden",
+   "text": "Nothing there to throw at!"
+  },
+  {
    "id": "demo:BattleParty_Text_MovePPLabel",
    "text": "PP"
   },

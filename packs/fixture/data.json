@@ -11328,6 +11328,10 @@
    "text": "Two stand there: no clear\nthrow!"
   },
   {
+   "id": "fixture:BattleBag_Text_CantUseBallPokemonHidden",
+   "text": "Nothing there to throw at!"
+  },
+  {
    "id": "fixture:BattleParty_Text_MovePPLabel",
    "text": "PP"
   },

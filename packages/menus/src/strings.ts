@@ -58,6 +58,7 @@ export const MENU_TEXT = {
   battleBagNoUse: 'BattleBag_Text_ItemHasNoUse',
   battleBagNoRoom: 'BattleBag_Text_CantUseBallNoRoomLeft',
   battleBagTwoWild: 'BattleBag_Text_CantUseBallTwoPokemon',
+  battleBagUnseen: 'BattleBag_Text_CantUseBallPokemonHidden',
   /** The battle party's prompts and refusals; {var 0} = the Pokémon. */
   battlePartyChoose: 'BattleParty_Text_ChooseAPokemon',
   battlePartyUseOn: 'BattleParty_Text_UseOnWhichPokemon',

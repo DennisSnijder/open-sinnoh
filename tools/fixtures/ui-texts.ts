@@ -133,6 +133,7 @@ export const UI_TEXTS: Record<string, string> = {
   BattleBag_Text_ItemHasNoUse: 'That will not help now!',
   BattleBag_Text_CantUseBallNoRoomLeft: 'The archive is full!',
   BattleBag_Text_CantUseBallTwoPokemon: 'Two stand there: no clear\nthrow!',
+  BattleBag_Text_CantUseBallPokemonHidden: 'Nothing there to throw at!',
   BattleParty_Text_MovePPLabel: 'PP',
   BattleStrings_Text_Fight: 'ACT',
   BattleStrings_Text_Bag: 'PACK',
