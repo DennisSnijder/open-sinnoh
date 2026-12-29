@@ -293,7 +293,7 @@ export type BattlePrompt =
    * `move` directly.
    */
   | { kind: 'target'; cursor: number; slot: number; move: BattleMoveView; actor: number }
-  /** The forget screen, for party slot `slot`: the game hosts it like the bag (0.128.0; `app()`: `summary-teach`). */
+  /** The forget screen, for party slot `slot`: the game hosts it like the bag (0.132.0; `app()`: `summary-teach`). */
   | { kind: 'learn'; slot: number; move: BattleMoveView; moves: BattleMoveView[] }
   /**
    * 0.27.6. The move-learn questions (decomp battle_script.c SEQ_GET_EXP_*): `forget`, "Make it forget another move?"

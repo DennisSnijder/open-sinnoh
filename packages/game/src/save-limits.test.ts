@@ -161,5 +161,6 @@ describe('a save with every list full', () => {
     // A new list joins here: fill it in `fullGame`, or say in `OPEN` that it has no limit.
     expect([...empty].filter((p) => !limited.has(p))).toEqual(NEVER);
     expect([...limited].filter(([, refused]) => !refused).map(([p]) => p).sort()).toEqual([...OPEN].sort());
-  });
+  // Under a second alone; it checks a full save hundreds of times, so a busy machine needs more than the usual 5 s.
+  }, 20_000);
 });

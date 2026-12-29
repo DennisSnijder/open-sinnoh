@@ -467,7 +467,7 @@ export interface ScriptView {
    * its cell in `ui2d/signpost/<kind>_pictures`. `font: 'unown'` (0.41.0) prints it with
    * `NewGame.unownFont`. `arrow` (0.77.0): the box's waiting arrow shows, this picture of it (the text waits for a button to go
    * on: a {clear} or {scroll}); `waitingForInput` also covers a script that waits for one, which the DS does not show.
-   * `id` (0.128.0): the text it prints, where a script's message command named one.
+   * `id` (0.132.0): the text it prints, where a script's message command named one.
    */
   message: { id?: Id; text: string; waitingForInput: boolean; arrow?: 0 | 1 | 2; signpost?: { kind: SignpostKind; offset: number; picture?: number }; font?: 'unown' } | null;
   /** The YES/NO box: its labels (the base pack's `MenuEntries_Text_Yes`/`_No`, decomp Menu_MakeYesNoChoice) and the cursor. */
