@@ -90,6 +90,35 @@ describe.skipIf(!romPath)('Route 205 north / Eterna City border (OPENSINNOH_NDS_
     return [...view.actors, ...(view.departed?.actors ?? []), ...view.previews].filter((a) => a.sprite === GRUNT);
   }
 
+  it('the map sign by the border is itself, and the first berry patch, which has its local id, is its plant from both sides', () => {
+    const SIGN = P('OBJ_EVENT_GFX_MAP_SIGNPOST');
+    const PATCH = 14;
+    const planted = (zone: Id, x: number) => {
+      const state = base();
+      state.player = { zone, x, z: 531, y: 0, facing: 'left' };
+      state.party = [setupPokemon(state, reg, 0, P('SPECIES_PIPLUP'), 5)];
+      const tree = { ...state.berryPatches[PATCH]!, berry: P('ITEM_PECHA_BERRY'), stage: 'fruit' as const };
+      state.berryPatches[PATCH] = tree;
+      return boot(state);
+    };
+    const tables = [...reg.newGame.values()][0]!.berries!;
+    const tree = tables.berries.find((b) => b.item === P('ITEM_PECHA_BERRY'))!.sprites.fruit;
+    const drawn = (g: ReturnType<typeof boot>, at: string) => {
+      const view = g.world.view();
+      const live = [...view.actors, ...view.previews].filter((a) => tile(a).join() === at).map((a) => [a.sprite, a.visible]);
+      return { live, soil: view.effects.filter((e) => tables.moisture.includes(e.effect) && [Math.floor(e.cur[0] / 16), Math.floor(e.cur[2] / 16)].join() === at).length };
+    };
+    const g = planted(ROUTE, 286);
+    const all = () => [drawn(g, '293,530'), drawn(g, '277,519')];
+    const right = [{ live: [[SIGN, true]], soil: 0 }, { live: [[tree, true]], soil: 1 }];
+    expect(all(), 'on the route').toEqual(right);
+    g.walk('right', 4);
+    expect(g.state.player.zone).toBe(ETERNA);
+    expect(all(), 'from Eterna City').toEqual(right);
+    // What the crossing left behind is the tree too: the renderer goes on with the one it has.
+    expect(g.world.view().departed!.actors.filter((a) => tile(a).join() === '277,519').map((a) => a.sprite)).toEqual([tree]);
+  });
+
   for (const hidden of [true, false]) {
     describe(hidden ? 'grunts hidden' : 'grunts shown', () => {
       it('eastbound: Route 205 north → Eterna, save and load in Eterna, then west again', () => {

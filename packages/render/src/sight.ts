@@ -22,16 +22,16 @@ const UPWARD = [0.15, 0.5, 0.85] as const;
 const HIDDEN = 2;
 
 /** Where the ray from `eye` through `through` first meets a sprite's planes, or comes to where a hole's end the cut. */
-function firstMet(eye: THREE.Vector3, through: THREE.Vector3, planes: [Plane, Plane] | [Plane, Plane, Plane, Plane]): THREE.Vector3 {
+function firstMet(eye: THREE.Vector3, through: THREE.Vector3, planes: readonly Plane[]): THREE.Vector3 {
   const along = through.clone().sub(eye);
-  const [lean, upright, head = Infinity, deck = Infinity] = planes.map(([normal, point]) => normal.dot(point.clone().sub(eye)) / normal.dot(along)) as [number, number, number?, number?];
-  return eye.clone().addScaledVector(along, cutAt([lean, upright, head, deck]));
+  const [lean, upright, head = Infinity, deck] = planes.map(([normal, point]) => normal.dot(point.clone().sub(eye)) / normal.dot(along));
+  return eye.clone().addScaledVector(along, cutAt([lean!, upright!, head, ...(deck === undefined ? [] : [deck])]));
 }
 
 type ChunkAt = Parameters<typeof landBetween>[2];
 
 /** How many of a figure's points land hides from a camera; `planes`: where its sprite is, or up to where the hole cuts. */
-function hidden({ feet, figure }: Standing, { at: eye, up }: Eye, planes: Parameters<typeof firstMet>[2], chunkAt: ChunkAt): number {
+function hidden({ feet, figure }: Standing, { at: eye, up }: Eye, planes: readonly Plane[], chunkAt: ChunkAt): number {
   let n = 0;
   for (const u of UPWARD)
     for (const x of ACROSS) {

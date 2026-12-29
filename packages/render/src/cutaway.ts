@@ -24,9 +24,9 @@ for (const plane of CUTAWAY.value) plane.copy(OFF);
 export const CUTAWAY_UNIFORM = 'uniform vec3 uCutaway[4];\n';
 export const CUTAWAY_GLSL = /* glsl */ `
   vec3 cutawayAt = vec3(gl_FragCoord.xy, 1.0);
-  if (gl_FragCoord.z < min(min(dot(uCutaway[0], cutawayAt), dot(uCutaway[1], cutawayAt)), max(dot(uCutaway[2], cutawayAt), dot(uCutaway[3], cutawayAt)))) discard;`;
-/** How near a pixel must be to be cut, by its four planes' depths there (or distances along a ray): as the shader has it. */
-export const cutAt = ([lean, upright, head, deck]: readonly [number, number, number, number]): number => Math.min(lean, upright, Math.max(head, deck));
+  if (gl_FragCoord.z < max(min(dot(uCutaway[0], cutawayAt), min(dot(uCutaway[1], cutawayAt), dot(uCutaway[2], cutawayAt))), dot(uCutaway[3], cutawayAt))) discard;`;
+/** How near a pixel must be to be cut, by its planes' depths there (or distances along a ray): as the shader has it. */
+export const cutAt = ([lean, upright, head, deck = -Infinity]: readonly number[]): number => Math.max(Math.min(lean!, upright!, head!), deck);
 
 /** What is no nearer the camera than a character's head, at most so high over its feet (world units), stays: the ground before it, a fence, a rock. They hide its feet on the DS too. */
 const HEAD = 24;
@@ -64,7 +64,7 @@ export interface Hole extends Standing {
 export type Plane = readonly [normal: THREE.Vector3, point: THREE.Vector3];
 
 /** The planes a character takes its depth from (billboard.ts), whichever is the nearer. */
-export const spritePlanes = ({ feet, lift, back }: Omit<Standing, 'figure' | 'ceiling'>): [Plane, Plane] => [
+export const spritePlanes = ({ feet, lift, back }: Omit<Standing, 'figure' | 'ceiling'>): Plane[] => [
   [new THREE.Vector3(0, BILLBOARD_LEAN, 1), feet.clone().add(lift)],
   [new THREE.Vector3(0, 0, 1), feet.clone().setZ(feet.z - back)],
 ];
@@ -72,13 +72,15 @@ export const spritePlanes = ({ feet, lift, back }: Omit<Standing, 'figure' | 'ce
 /**
  * The planes a character's hole is cut to, for a camera whose picture faces `facing`: its sprite's, and the depth of its
  * head. On a stair down to the north the lift brings that over the landing, which is the ground at its feet and has nothing
- * under it to show. And the deck over it, which may be lower than its head (Cycling Road): all above that goes too.
+ * under it to show. Under a deck, the fourth is where the sprite is drawn no higher than (billboard.ts): the deck may be lower
+ * than its head (Cycling Road), and all above it goes.
  */
-export function cutPlanes(standing: Standing, facing: THREE.Vector3): [Plane, Plane, Plane, Plane] {
+export function cutPlanes(standing: Standing, facing: THREE.Vector3): Plane[] {
   const head = standing.feet.clone().add(standing.lift);
   head.y += Math.min(HEAD, standing.figure.top);
-  const above: Plane = [facing, head];
-  return [...spritePlanes(standing), above, standing.ceiling < Infinity ? [new THREE.Vector3(0, 1, 0), standing.feet.clone().setY(standing.ceiling)] : above];
+  const planes: Plane[] = [...spritePlanes(standing), [facing, head]];
+  if (standing.ceiling < Infinity) planes.push([new THREE.Vector3(0, 1, 0), standing.feet.clone().setY(standing.ceiling)]);
+  return planes;
 }
 
 /** A world plane as `CUTAWAY` has it, for `camera` drawing into a `width`×`height` buffer. */
@@ -194,7 +196,7 @@ export class Cutaway {
       this.picture.scissorTest = true;
       camera.setViewOffset(width, height, left, height - bottom - side, side, side);
       const planes = cutPlanes(hole, new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 2));
-      CUTAWAY.value.forEach((plane, i) => windowPlane(planes[i]!, camera, side, side, plane));
+      CUTAWAY.value.forEach((plane, i) => (planes[i] ? windowPlane(planes[i], camera, side, side, plane) : plane.copy(OFF)));
       clearFieldTarget(renderer, this.picture);
       renderer.render(scene, camera);
       camera.clearViewOffset();
