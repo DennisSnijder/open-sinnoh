@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import type { BattleChoice, BattleDeps } from '@opensinnoh/contracts';
 import { pages } from '../messages.ts';
 import { ROM } from '../../../../tests/rom.ts';
-import { romBattle, romRecords, tell, type RomBattle, type RomMon } from './rom-battle.ts';
+import { P, romBattle, romRecords, tell, type RomBattle, type RomMon } from './rom-battle.ts';
 
 const move = (slot = 0): BattleChoice => ({ kind: 'move', slot });
 type Shown = { id: number; view: { visible: boolean; substitute?: true } };
@@ -46,6 +46,20 @@ describe.skipIf(!ROM)("the substitute's doll", () => {
     expect(own(w.b)).toMatchObject({ visible: true });
     expect(own(w.b).substitute).toBeUndefined();
   });
+
+  it('takes its Pokémon out of Bind, which is not told', () => {
+    const w = watch([{ species: 'SNORLAX', moves: ['SPLASH', 'SUBSTITUTE'] }], [{ species: 'STEELIX', moves: ['BIND'] }]);
+    const { text, reg } = romRecords();
+    const name = reg.species.get(P('SPECIES_SNORLAX'))!.name;
+    const me = w.b.sim.p1.active[0]!;
+    // Bind misses one time in four.
+    for (let i = 0; i < 5 && !me.volatiles['partiallytrapped']; i++) tell(w.b, move(0));
+    expect(me.volatiles['partiallytrapped']).toBeDefined();
+    const said = tell(w.b, move(1));
+    expect(said).toEqual(expect.arrayContaining(pages(text.get('PokemonMadeASubstitute', [name], 'Ally'), [])));
+    expect(me.volatiles['partiallytrapped']).toBeUndefined();
+    expect(w.b.view().battlers.find((x) => x.side === 'player')!.hp).toBe(me.hp);
+  }, 60_000);
 
   it('a hit on it sounds and is told, without the HP; what it costs neither sounds nor counts as a hit', () => {
     const played: number[] = [];

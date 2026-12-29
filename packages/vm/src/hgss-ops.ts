@@ -3,13 +3,14 @@
  * Platinum op of the same meaning (tools/hgss-aliases.ts maps those). Each was read from its pokeheartgold handler; the
  * file and function are named per op. Shared ops run Platinum's handlers by name.
  */
-import { baseNs, dexOf, giveItem, levelledWild, markCaught, newGameRecord, pokeBallOf, UNIFORM_FLAG } from '@opensinnoh/contracts';
+import { baseNs, dexOf, giveItem, levelledWild, markCaught, newGameRecord, objectById, pokeBallOf, UNIFORM_FLAG } from '@opensinnoh/contracts';
 import { plainMarkup } from '@opensinnoh/text';
 import { createEgg, createRandomPokemon, jsonEqual, monGender, PARTY_SIZE, setMoveSlot, type Id, type Mail } from '@opensinnoh/core';
-import { bySource, cardStars, createTradeMon, giveOrTakeSeal, isMail, npcTrade, revertForm, scoreCatch, sealsOwned } from '@opensinnoh/services';
+import { bySource, cardStars, createTradeMon, giveOrTakeSeal, isMail, npcTrade, revertForm, scoreCatch, sealsOwned, wirelessCornerKind } from '@opensinnoh/services';
 import movementActions from './data/hgss-movements.json' with { type: 'json' };
 import { floorEntry, showFloorWindow } from './m1b-ops.ts';
 import { battleOutcome, scriptBattle } from './m2a-ops.ts';
+import { groupConnection } from './npc-ops.ts';
 import type { Handler, Runner } from './runner.ts';
 
 /** Platinum's species-with-article bank (M1B_BANKS.speciesNameWithArticles), HeartGold's msg_0238 through `ScriptGame.banks`. */
@@ -156,7 +157,7 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     // Pokémon (drawn only, so no script may follow its place) counts as under the player.
     unused_06_a: (t, _c, a) => {
       const id = r.val(t, a[0]);
-      const o = id === r.game.partnerObject ? r.state.player : r.state.objects.find((x) => x.localId === id);
+      const o = id === r.game.partnerObject ? r.state.player : objectById(r.state.objects, id);
       if (!o) throw new Error(`get_person_coords: no object ${id} on the map`);
       r.setVar(t, r.ref(a[1], 'var'), o.x);
       r.setVar(t, r.ref(a[2], 'var'), o.z);
@@ -564,7 +565,7 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     unset_phone_call_trigger: () => 'continue',
     // ScrCmd_622: the way an object faces, up without it.
     hg_cmd_622: (t, _c, a) => {
-      const o = r.state.objects.find((x) => x.localId === r.int(a[0]));
+      const o = objectById(r.state.objects, r.int(a[0]));
       r.setVar(t, r.ref(a[1], 'var'), o ? DIRS.indexOf(o.facing) : 0);
       return 'continue';
     },
@@ -653,6 +654,11 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
       delete mon.mail;
       return 'continue';
     },
+    // --- the wireless corners, without wireless ---
+    // scrcmd_c.c ScrCmd_840 (map, var): a Pokémon Center, the League's entrance or neither. The way out of the Union Room asks it.
+    hg_cmd_840: (t, _c, a) => (r.setVar(t, r.ref(a[1], 'var'), wirelessCornerKind(r.source('zones', r.val(t, a[0]))!)), 'continue'),
+    // scrcmd_8.c ScrCmd_465: Platinum's group connection, with typed operands.
+    hg_cmd_465: (t, _c, a) => (groupConnection(r, t, r.int(a[0]), (i) => r.val(t, a[i]), (i, v) => r.setVar(t, r.ref(a[i], 'var'), v)), 'continue'),
     toggle_following_pokemon_movement: () => 'continue',
     wait_following_pokemon_movement: () => 'continue',
     hg_cmd_605: () => 'continue',

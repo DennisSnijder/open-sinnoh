@@ -73,7 +73,7 @@ import {
   gameTables,
   scriptGame,
 } from '@opensinnoh/contracts';
-import { countBattle, elapseBerryMinutes, newBerryPatches, recordBattle, shayminClockRevert, shayminToLand, tarnishBadges } from '@opensinnoh/services';
+import { countBattle, elapseBerryMinutes, leaveUnionRoomOfOldSave, newBerryPatches, recordBattle, shayminClockRevert, shayminToLand, tarnishBadges } from '@opensinnoh/services';
 import { repelPrompt } from './repel-prompt.ts';
 import { followerTalk } from './follower-talk.ts';
 import { clearPartnerTrainer, partnerOfOldSave } from './partner.ts';
@@ -1529,6 +1529,7 @@ export function createGame(options: GameOptions): Game {
       formDetectionOfOldSave(registries, next);
       journalOfOldSave(registries, next, clock());
       partnerOfOldSave(registries, next);
+      leaveUnionRoomOfOldSave(next);
       // Decomp GameStartLoadSave_Main: a changed clock starts the penalty and turns Sky Forme Shaymin back to Land.
       if (clockChanged(next.gameTime, clock())) shayminToLand(registries, next.party);
       // The days and minutes the game was closed for.

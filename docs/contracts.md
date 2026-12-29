@@ -37,8 +37,11 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
-- 0.136.0 (no save bump; no importer change): `GameTables.objectives?`: an add-on game's own objectives, which the start menu shows while
+- 0.137.0 (no save bump; no importer change): `GameTables.objectives?`: an add-on game's own objectives, which the start menu shows while
   the player is in that game's zones (`currentObjective`); the base game's are shown everywhere else.
+- 0.136.0 (no save bump; no importer change): `FlySceneView.hgssLook?` and `UndergroundTransitionView.hgssLook?`: the player in
+  Fly's and the HM cut-ins and in the jump to the Underground is Ethan or Lyra in the HeartGold look. `objectById(objects, localId, cloneOf?)`: the
+  one lookup of an object by its local id.
 - 0.135.0 (no save bump; no importer change): `PackManifest.opens?` (core): the add-on whose places a mod lets the player into (Johto:
   `hgss`); with the mod off a save that stands in one is refused (`PackMismatchError.closed`). `World.enter` takes `newcomers`: the
   people mods brought to the map since the save, placed from their events. The mod API (`ENGINE_VERSION`) is 1.3.0.

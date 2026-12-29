@@ -90,7 +90,7 @@ export class Camera {
     private readonly browser: Browser,
     private readonly baseURL: string,
     private readonly subject: Subject,
-    private readonly options: Pick<FilmOptions, 'look' | 'menus'>,
+    private readonly options: Pick<FilmOptions, 'look' | 'angled' | 'menus'>,
   ) {}
 
   /** A page with the game open, its clock the film's. */
@@ -110,9 +110,10 @@ export class Camera {
     await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 120_000 }).catch((e: Error) => {
       throw new Error(`the game did not open: ${[...errors.page, ...errors.console].join('; ') || e.message}`);
     });
-    await page.evaluate(({ look, menus }) => {
+    await page.evaluate(({ look, angled, menus }) => {
       const dev = window as unknown as { openSinnohEnhanced?: (look: string | null) => void; openSinnohMenus?: (style: string) => void };
-      if (look !== 'ds') dev.openSinnohEnhanced!(look);
+      const seen = [...(look === 'ds' ? [] : [look]), ...(angled ? ['follow'] : [])];
+      if (seen.length) dev.openSinnohEnhanced!(seen.join(','));
       if (menus === 'original') return;
       if (!dev.openSinnohMenus) throw new Error('this commit cannot show the modern menus in a replay (no openSinnohMenus in packages/app/src/ui/index.ts)');
       dev.openSinnohMenus(menus);

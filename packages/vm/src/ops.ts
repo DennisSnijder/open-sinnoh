@@ -6,7 +6,7 @@
  * The battle commands are in m2a-ops.ts.
  */
 import { dayOfWeek, type Arg, type Id } from '@opensinnoh/core';
-import { MENU_TEXT_X, PLATINUM_BADGES, SAVING_TICKS, columnOf, styleOf, type Facing, type InputFrame, type SaveWrite } from '@opensinnoh/contracts';
+import { MENU_TEXT_X, objectById, PLATINUM_BADGES, SAVING_TICKS, columnOf, styleOf, type Facing, type InputFrame, type SaveWrite } from '@opensinnoh/contracts';
 import { TEXT_SPEED, TextPrinter, opText, plainMarkup, toPrintOps } from '@opensinnoh/text';
 import { LIST_HEADER, MENU_RESULT, NO_ALT_TEXT, ScriptMenu, type MenuKind } from './menu.ts';
 import type { Context, Handler, Result, Runner, Thread } from './runner.ts';
@@ -57,7 +57,7 @@ export function m1aHandlers(r: Runner): Record<string, Handler> {
    */
   const scriptTrainerRef = (t: Thread) => {
     const zone = r.registries.zones.get(t.zone);
-    const ev = t.lastTalked === undefined ? undefined : zone?.events.objects.find((o) => o.localId === t.lastTalked);
+    const ev = objectById(zone?.events.objects ?? [], t.lastTalked);
     if (!ev?.trainer) throw new Error(`script ${t.label}: object ${t.lastTalked ?? '(none)'} of ${t.zone} is not a trainer`);
     return ev.trainer;
   };
@@ -72,7 +72,7 @@ export function m1aHandlers(r: Runner): Record<string, Handler> {
     if (id === undefined) throw new Error(`no approaching trainer ${n} (the script was started without a trainer context)`);
     return sourceOf(id);
   };
-  const liveObject = (localId: number) => r.state.objects.find((o) => o.localId === localId && o.zone === r.state.player.zone);
+  const liveObject = (localId: number) => objectById(r.state.objects.filter((o) => o.zone === r.state.player.zone), localId);
 
   const showText = (t: Thread, c: Context, text: Id): Result => {
     const p = r.showMessage(t, text, r.textSpeed());

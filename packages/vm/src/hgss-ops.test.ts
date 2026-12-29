@@ -302,4 +302,17 @@ describe("HeartGold's own ops", () => {
     // A game without a League of its own has nothing to record.
     expect(() => opened('fixture', 'hof_credits 0')).toThrow(/no League of its own/);
   });
+
+  it("hg_cmd_465 is Platinum's group connection: no group is known, the names are empty and none is given", () => {
+    const d = run([
+      'set_var_from_value var(fixture:VAR_SCENE), 9',
+      'hg_cmd_465 0, 1, var(fixture:VAR_SCENE)',
+      'hg_cmd_465 1, 1, var(fixture:VAR_ROOM_INTRO)',
+      'hg_cmd_465 2, 1, 0',
+      'hg_cmd_465 4, var(fixture:VAR_PLAYER_STARTER)',
+    ]);
+    d.until(() => !d.vm.running(), 5);
+    expect(['VAR_SCENE', 'VAR_ROOM_INTRO', 'VAR_PLAYER_STARTER'].map((v) => d.state.vars[`fixture:${v}` as Id] ?? 0)).toEqual([0, 1, 1]);
+    expect([...d.log.keys.keys()]).toEqual(['stub:do_group_connection_action']);
+  });
 });

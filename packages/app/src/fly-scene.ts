@@ -5,11 +5,12 @@
  * the DS frame, spanning the view once it reaches both DS edges (it widens from the right edge as on the DS); the
  * pattern and the wind repeat every 256 DS px across it. The Pokémon's front picture (it comes from and leaves past the
  * view's edges, `monX`), the player and the bird (which does so above and below, `flyShift`) are scaled and turned about
- * their centres. Those two stand where the player does: at a map's edge a tall or wide view's camera stops short of them
- * (render camera-hold.ts).
+ * their centres; in the HeartGold look the player is Ethan or Lyra (player-picture.ts). Those two stand where the player
+ * does: at a map's edge a tall or wide view's camera stops short of them (render camera-hold.ts).
  */
 import { baseNs, type AssetRef, type AssetSource, type FlySceneView, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
+import { hgssPlayerPicture } from './player-picture.ts';
 
 const W = 256;
 const H = 192;
@@ -121,11 +122,11 @@ export function createFlyDrawer(assets: AssetSource, registries: () => Registrie
         sprite(img, 0, face.y, PICTURE, PICTURE, PICTURE / 2, PICTURE / 2, { x: monX(fly.mon.x, cw / k), y: fly.mon.y, scale: 1, rotation: 0 });
       }
     }
-    const cell = (path: string, index: number, at: { x: number; y: number; scale: number; rotation: number }) => {
+    const cell = (path: string, index: number, at: { x: number; y: number; scale: number; rotation: number }, own?: { atlas: AssetRef; x: number }) => {
       const s = sheet(path);
-      const img = s ? image(s.atlas) : null;
+      const img = s ? image(own?.atlas ?? s.atlas) : null;
       const c = s?.cells[index];
-      if (img && c) sprite(img, c.x, c.y, c.w, c.h, c.ox, c.oy, at);
+      if (img && c) sprite(img, own?.x ?? c.x, own ? 0 : c.y, c.w, c.h, c.ox, c.oy, at);
     };
     const down = (y: number) => flyShift(y, ch / k, player.y / k);
     const bird = fly.bird && { ...fly.bird, y: fly.bird.y + down(fly.bird.y) };
@@ -142,7 +143,7 @@ export function createFlyDrawer(assets: AssetSource, registries: () => Registrie
       }
       // The bird carries the player away from the middle, and leaves the player's sprite where it was hidden itself.
       const carried = fly.player.x !== W / 2;
-      cell(`field_cutin/player_${fly.gender}`, index, carried ? { ...fly.player, y: fly.player.y + down((fly.bird ?? fly.player).y) } : fly.player);
+      cell(`field_cutin/player_${fly.gender}`, index, carried ? { ...fly.player, y: fly.player.y + down((fly.bird ?? fly.player).y) } : fly.player, fly.hgssLook && hgssPlayerPicture(registries(), fly.gender, 'cutIn', index));
     }
     if (bird) cell('field_cutin/bird', 0, bird);
 

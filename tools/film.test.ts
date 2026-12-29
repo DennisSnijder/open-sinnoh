@@ -95,11 +95,11 @@ describe('the summary', () => {
 
 describe('the options', () => {
   it('films the desktop in the DS look with the original menus', () =>
-    expect(parseFilmArgs(['a.replay'])).toEqual({ replay: 'a.replay', views: ['desktop'], look: 'ds', menus: 'original', shot: false, video: false }));
+    expect(parseFilmArgs(['a.replay'])).toEqual({ replay: 'a.replay', views: ['desktop'], look: 'ds', angled: false, menus: 'original', shot: false, video: false }));
 
   it('reads every option, and several views once each', () => {
-    const args = '--view phone --view tablet-side --view phone --look cinematic --menus modern --from cp4:2 --video --compare HEAD~1 --out /tmp/x --port 5199 a.replay';
-    expect(parseFilmArgs(args.split(' '))).toEqual({ replay: 'a.replay', views: ['phone', 'tablet-side'], look: 'cinematic', menus: 'modern', from: 'cp4:2', shot: false, video: true, compare: 'HEAD~1', out: '/tmp/x', port: 5199 });
+    const args = '--view phone --view tablet-side --view phone --look cinematic --angled --menus modern --from cp4:2 --video --compare HEAD~1 --out /tmp/x --port 5199 a.replay';
+    expect(parseFilmArgs(args.split(' '))).toEqual({ replay: 'a.replay', views: ['phone', 'tablet-side'], look: 'cinematic', angled: true, menus: 'modern', from: 'cp4:2', shot: false, video: true, compare: 'HEAD~1', out: '/tmp/x', port: 5199 });
   });
 
   it.each([

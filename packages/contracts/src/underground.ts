@@ -145,6 +145,8 @@ export const UNDERGROUND_MARKER = { player: 1, base: 3, sphere: 9, trap: 11, spo
  */
 export interface UndergroundTransitionView {
   gender: 'male' | 'female';
+  /** 0.136.0. The player is drawn in the HeartGold look (`HGSS_PLAYER_SPRITES`), not from `transition_<gender>`. */
+  hgssLook?: true;
   player: { anim: number; frame: number; x: number; y: number } | null;
   hole: { anim: number; frame: number; x: number; y: number } | null;
 }

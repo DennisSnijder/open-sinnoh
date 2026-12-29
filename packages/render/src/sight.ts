@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { TILE } from '@opensinnoh/world';
-import { cutPlanes, type Hole, type Plane, spritePlanes, type Standing } from './cutaway.ts';
+import { cutAt, cutPlanes, type Hole, holeOver, type Plane, spritePlanes, type Standing } from './cutaway.ts';
 import { landBetween } from './land-between.ts';
 
 /**
  * Whom the angled camera's cutaway opens for besides the player: a person, an item or a sign that land hides from the
- * angled camera and not from the DS's. What the DS hides too stays hidden, and what the DS's picture of the place does not
- * reach is left alone.
+ * angled camera and not from the DS's. What the DS hides too stays hidden, but beside the player: their own hole shows part of
+ * whoever is next to them under a bridge, so it opens for all of them. What the DS's picture of the place does not reach is
+ * left alone.
  */
 
 /** The DS's picture around the player (world units, to the sides and north or south), and how far past it a hole starts to open. */
@@ -20,10 +21,11 @@ const UPWARD = [0.15, 0.5, 0.85] as const;
 /** So many of the nine points more hidden than on the DS open the hole: a leaf over a shoulder does not. */
 const HIDDEN = 2;
 
-/** Where the ray from `eye` through `through` first meets one of `planes`. */
+/** Where the ray from `eye` through `through` first meets a sprite's planes, or comes to where a hole's end the cut. */
 function firstMet(eye: THREE.Vector3, through: THREE.Vector3, planes: readonly Plane[]): THREE.Vector3 {
   const along = through.clone().sub(eye);
-  return eye.clone().addScaledVector(along, Math.min(...planes.map(([normal, point]) => normal.dot(point.clone().sub(eye)) / normal.dot(along))));
+  const [lean, upright, head = Infinity, deck] = planes.map(([normal, point]) => normal.dot(point.clone().sub(eye)) / normal.dot(along));
+  return eye.clone().addScaledVector(along, cutAt([lean!, upright!, head, ...(deck === undefined ? [] : [deck])]));
 }
 
 type ChunkAt = Parameters<typeof landBetween>[2];
@@ -40,6 +42,13 @@ function hidden({ feet, figure }: Standing, { at: eye, up }: Eye, planes: readon
   return n;
 }
 
+/** Whether the holes over two characters meet in a camera's picture. */
+function meet(a: Standing, b: Standing, { up, facing }: Eye): boolean {
+  const [one, other] = [holeOver(a.figure), holeOver(b.figure)];
+  const apart = a.feet.clone().addScaledVector(up, one.middle).sub(b.feet).addScaledVector(up, -other.middle);
+  return apart.addScaledVector(facing, -apart.dot(facing)).length() < one.radius + other.radius;
+}
+
 /** A camera as it looks at the field: where it is, its picture's up, and the way back to it. */
 export interface Eye {
   at: THREE.Vector3;
@@ -50,6 +59,8 @@ export interface Eye {
 export interface Seen {
   /** The camera's target. */
   middle: THREE.Vector3;
+  /** The player, for whom the cutaway is always open. */
+  player: Standing | null;
   ds: Eye;
   angled: Eye;
   chunkAt: ChunkAt;
@@ -60,7 +71,7 @@ export class Sight {
   /** By character: whether it wants a hole, and how open that is, at the last tick. */
   private readonly by = new Map<string, { tick: number; wants: boolean; open: number }>();
 
-  holes(others: ReadonlyMap<string, Standing>, tick: number, { middle, ds, angled, chunkAt }: Seen): Hole[] {
+  holes(others: ReadonlyMap<string, Standing>, tick: number, { middle, player, ds, angled, chunkAt }: Seen): Hole[] {
     const out: Hole[] = [];
     for (const key of this.by.keys()) if (!others.has(key)) this.by.delete(key);
     for (const [key, standing] of others) {
@@ -74,7 +85,7 @@ export class Sight {
       if (!s || s.tick !== tick) {
         const now = hidden(standing, angled, cutPlanes(standing, angled.facing), chunkAt);
         // Under the DS's camera no sprite is lifted over a stair (actors.ts).
-        const wants = now >= HIDDEN && now - hidden(standing, ds, spritePlanes({ ...standing, lift: new THREE.Vector3() }), chunkAt) >= HIDDEN;
+        const wants = now >= HIDDEN && ((player && meet(player, standing, angled)) || now - hidden(standing, ds, spritePlanes({ ...standing, lift: new THREE.Vector3() }), chunkAt) >= HIDDEN);
         const step = s ? Math.max(0, tick - s.tick) / TICKS : 1;
         s = { tick, wants, open: THREE.MathUtils.clamp((s?.open ?? 0) + (wants ? step : -step), 0, 1) };
         this.by.set(key, s);

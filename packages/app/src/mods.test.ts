@@ -31,6 +31,8 @@ describe('mods', () => {
     expect(johto.manifest.dependencies).toEqual({ platinum: '^0.1.0', hgss: '^1.1.0' });
     expect(Object.keys(johto.scripts.labels).filter((l) => !l.startsWith('johto:')).map((l) => l.slice('hgss:scr_seq_'.length)).sort()).toEqual(
       [
+        // The Colosseum's desk without wireless: its two menus of rule sets.
+        '0004/off_4af', '0004/off_59a',
         // Floria without the Berry Pots, Oak's part at Mr. Pokémon's house, Fly's giver without the Radio Tower's story, Baoba without a phone number.
         'R36/off_1c6', 'R30R0201/off_2e8', 'T24/off_f0', 'R39/off_156',
         // J11: the Gym Leaders stay in their halls after Johto's League, whose scripts would send them out.

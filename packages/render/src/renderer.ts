@@ -406,9 +406,10 @@ class Field implements FieldRenderer {
   /**
    * A model that carries its textures: the glTF with DS materials under the area light's lights. The DS draws them
    * with Simple3D, which keeps their materials' own colours (signposts, field effects, the Distortion World's and
-   * the gyms' pieces); `global`: a model in a billboard's place takes the area light's.
+   * the gyms' pieces); `global`: a model in a billboard's place takes the area light's. `whole`:
+   * the cutaway leaves it whole, as it does a billboard (a signpost).
    */
-  async modelObject(modelId: Id, source: MaterialSource = 'own', fades: readonly TextureAnimation[] = []): Promise<THREE.Object3D> {
+  async modelObject(modelId: Id, source: MaterialSource = 'own', fades: readonly TextureAnimation[] = [], whole = false): Promise<THREE.Object3D> {
     const { scene } = await this.assets.model(need(this.reg.models, modelId, 'model').gltf);
     const root = scene.clone(true);
     root.updateMatrixWorld(true);
@@ -424,7 +425,7 @@ class Field implements FieldRenderer {
       const lit = lightMesh(src, geometry, world, template, view, source);
       if (lit) mesh.userData.lit = lit;
       mesh.geometry = geometry;
-      mesh.material = await this.materials.convert(src, undefined, 'color' in geometry.attributes, fades);
+      mesh.material = await this.materials.convert(src, undefined, 'color' in geometry.attributes, fades, undefined, whole);
       const glow = said(src).glow;
       if (glow) Object.assign(mesh.userData, { glow, said: true });
     }
@@ -585,7 +586,7 @@ class Field implements FieldRenderer {
     const eye = (at: THREE.Vector3, turn: THREE.Quaternion) => ({ at, up: new THREE.Vector3(0, 1, 0).applyQuaternion(turn), facing: new THREE.Vector3(0, 0, 1).applyQuaternion(turn) });
     const ds = eye(cameraOffset(rec, new THREE.Vector3(), zoom).add(target), viewToWorld(rec));
     const angled = eye(this.camera.position, this.camera.quaternion);
-    const others = this.sight.holes(this.actors.others, this.state.tick, { middle: target, ds, angled, chunkAt: this.chunkAt });
+    const others = this.sight.holes(this.actors.others, this.state.tick, { middle: target, player: this.actors.player, ds, angled, chunkAt: this.chunkAt });
     return this.actors.player ? [{ ...this.actors.player, open: 1 }, ...others] : others;
   }
 

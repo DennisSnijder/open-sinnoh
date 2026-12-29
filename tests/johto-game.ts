@@ -183,6 +183,41 @@ export function savedGame(game: Game) {
   return game.save();
 }
 
+/**
+ * Plays what runs to its end: A on messages, B out of apps, and `answers` in turn to the menus and YES/NOs that come (an
+ * entry's index; B once they are used up). What was asked (how many entries each had), and whether it ended.
+ */
+export function playAnswers(game: Game, answers: readonly number[], ticks = 6000): { asked: number[]; ended: boolean } {
+  const asked: number[] = [];
+  let held: Parameters<Game['press']>[0] = 'a';
+  let open = '';
+  let down = 0;
+  for (let t = 0, beat = 0; t < ticks; t++, beat++) {
+    if (!game.scripts.running() && !game.app() && !game.inBattle()) {
+      game.release(held);
+      return { asked, ended: true };
+    }
+    const { menu, yesNo, message } = game.scripts.view();
+    const now = menu ? `${menu.entries.join('|')}\n${message?.text}` : yesNo ? `yes/no\n${message?.text}` : '';
+    if (now !== open) {
+      open = now;
+      down = 0;
+      // A menu hears nothing in its first ticks.
+      beat = -4;
+      game.release(held);
+      if (now) asked.push(menu ? menu.entries.length : 2);
+    }
+    if (beat >= 0 && beat % 8 === 0) {
+      const answer = answers[asked.length - 1];
+      held = game.app() || (open && answer === undefined) ? 'b' : open && down++ < answer! ? 'down' : 'a';
+      game.press(held);
+    }
+    if (beat % 8 === 1) game.release(held);
+    game.tick();
+  }
+  return { asked, ended: false };
+}
+
 /** Starts every person's and sign's script in the zones from the game's state: how many ran, and which threw or stuck. */
 export function talkSweep(game: Game, zones: RegExp, skip: readonly string[] = []): { talked: number; stuck: string[] } {
   const save = savedGame(game);
