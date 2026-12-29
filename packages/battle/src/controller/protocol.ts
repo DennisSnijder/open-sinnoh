@@ -564,7 +564,18 @@ export class ProtocolPlayback {
             yield* this.host.gauge(user, 0);
           } else if (cmd === '-activate' && b === 'item: Focus Band') yield* this.afterHitLine(parts);
           else if (isHit(parts)) yield* this.hitSubstitute(this.sideOf(a), cmd === '-end', lines, i);
-          else yield* this.effectLine(parts, from, used);
+          else if (cmd === '-end' && (b === 'move: Future Sight' || b === 'move: Doom Desire')) {
+            // It lands at the turn's end, when perhaps no move was used: a miss is not the last move's (decomp
+            // subscript_future_sight_damage).
+            const target = this.sideOf(a);
+            const move = b.slice('move: '.length);
+            yield* this.say(this.text.get('PokemonTookTheMoveAttack', [target.view.name, this.moveName(move)], this.host.who(target)));
+            if (lines[i + 1]?.[1] === '-miss') {
+              i++;
+              yield* this.say(this.text.get('ButItFailed'));
+              // The second half of its animation, by the one who foresaw it.
+            } else yield* this.host.animateMove(this.packMove(parts, move).id, this.opposite(target), target, 1);
+          } else yield* this.effectLine(parts, from, used);
         }
       }
     }
@@ -1168,12 +1179,6 @@ export class ProtocolPlayback {
           if (!trapper) throw new Error(`battle: nobody trapped ${a}`);
           yield* this.say(this.text.get('PokemonGotFreeOfPokemonsMove', [n, trapper.view.name, this.moveName(e)], this.pair(t, trapper)));
         } else if (from === 'move: Rapid Spin') yield* sided(this.ofSide(parts), 'PokemonBlewAwayHazards', [this.ofSide(parts).view.name, this.moveName(e)]);
-        else if (e === 'Future Sight' || e === 'Doom Desire') {
-          // The second half of its animation, by the one who foresaw it (decomp subscript_future_sight_damage).
-          yield* sided(t, 'PokemonTookTheMoveAttack', [n, this.moveName(e)]);
-          const { id } = this.packMove(parts, e);
-          yield* this.host.animateMove(id, this.opposite(t), t, 1);
-        }
         else if (parts.includes('[partiallytrapped]')) yield* sided(t, 'PokemonWasFreedFromMove', [n, this.moveName(e)]);
         else if (e === 'Disable') yield* sided(t, 'PokemonIsNoLongerDisabled', [n]);
         else if (e === 'Encore') yield* sided(t, 'PokemonsEncoreEnded', [n]);
