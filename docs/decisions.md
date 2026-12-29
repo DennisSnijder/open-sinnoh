@@ -1292,6 +1292,17 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   that look the same (the pocket's tabs, a title bar) stay too, the rest is still drawn anew. All rows stay on the page,
   not only those in view: screen readers and touch scrolling have the whole list. Options, whose rows are few but dear,
   moves its cursor in place.
+- **A cursor step changes only what moved** (`ui/steps.ts`, `ui/cursor-layer.ts`: the start menu, the bag, the shop, saving,
+  the Underground's menu, and the DS windows with an item's or a Pokémon's actions and YES/NO). A screen names
+  the places in its view that a step changes and what each does on the page; any other change draws the screen anew. The
+  browser styles, lays out, paints and layers again for almost any change to an element, which cost more than our script,
+  so a step draws on canvases that are there already: the cursor on the list's own, the description on one with its words
+  inside for screen readers, the item's icon. Only the focus and the row's marks (`aria-current`, the Tab stop) touch
+  elements. A step costs 0.4–0.7 ms where it cost 3–7 (`tools/menu-steps.ts`; desktop, CI-like Linux), and half of that is
+  `focus()`, which no drawing can avoid: moving the focus later, or only naming the row to screen readers
+  (`aria-activedescendant`), would change what they hear. The style sheet draws the cursor until the first step, and again
+  after a new drawing; `cursor-steps.spec.ts` holds the two to the same pixels. The party's slots, the PC's boxes and
+  the Modern menus still draw their screens anew.
 - **Naming keyboard:** the DS layout at its 16 × 19 cells, with physical typing through a hidden text
   field on fine-pointer devices. A touch hides the cursor and the next button only brings it back, as on the DS; unlike
   there it is shown from the start. The page row, cursors and key mark are the ROM's sprites. The mark takes no input
@@ -2248,11 +2259,25 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **What a tick did not change is not drawn again.** The game changes 30 times a second, a display shows 60 to 120
   frames. On a wall-clock frame no tick came before: the overlay and the battle scene keep their canvases, and the DS
   look's field keeps its picture when nothing in the view moves between ticks (`stillBetweenTicks`) or the field is
-  held at its last tick (a menu, an app). The enhanced styles always draw: their particles and follow camera run on wall
+  held at its last tick (a menu, an app). The enhanced styles always draw a frame: their particles and follow camera run on wall
   time. A miss can only cost smoothness, never freshness: every tick redraws. Replays and bridge pages draw every frame:
   they step the game by hand and read the canvases at any time. `redraw` (a layout, showing a hidden page) forces a full
   frame; art that arrives during a hold is drawn as it comes. `tests/browser/frame-skips.rom.spec.ts` plays them on the
   wall clock.
+- **A field that looks the same is not drawn again, in any look** (`renderer.ts` `fieldAs`). The styles always draw a
+  frame, but the map, its people and the cutaway go to a target of their own first, which keeps its picture: while what it
+  was drawn from (camera, light, chunks, moved textures, each character's place and frame) is the same, only what the look
+  adds is drawn. Each part lists what it put on the screen (`drawnAs`), so a new thing in the field that moves must be in
+  one of those lists or it stands still. A place where something loops by itself, and a view with an animation of its own
+  (`animates`), are drawn every frame. A test that hides objects or patches code turns `RenderDebug.kept` off first.
+- **The enhanced styles' passes are few because each full-size one costs**: at 3456×2000 an M1 Max takes about 0.4 ms for a
+  bare copy to a half-float buffer. So the depth of field ends in the last pass (`FOCUS`), the bloom's halos are added where
+  the picture is next read (`uBlooms`), not by a pass, and nothing blooms while no lamp or particle glows.
+  Fewer half-float buffers round less often: a colour may differ by one step in 255 from what more passes gave.
+- **Three.js draws a double-sided translucent mesh twice and sets its program up again for each**, a third of a field
+  frame's CPU time: `BothSidesMaterial` (materials.ts) leaves that out, as an unlit material's program is the same for both.
+- **Left out: all of the map in a few draws.** With no map drawn at all, a walking Cinematic frame still took two thirds of
+  its CPU time, and the order of coplanar trees and signs, which shows, would have to be kept by hand.
 - **An empty canvas is not cleared.** A `clearRect` a frame on the empty overlay handed the compositor a new canvas frame
   each time. `clearsWhenWritten` sees every call that puts pixels on it, so no drawer has to say whether it drew.
 - **A windowed battle, and a screen in the map's place (`Game.mapReplaced`: the bag, the party, the Pokédex), draw the

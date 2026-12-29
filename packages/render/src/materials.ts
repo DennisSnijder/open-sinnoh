@@ -10,6 +10,17 @@ import { fieldOutputs, translucentId } from './composite.ts';
 import type { GlowKind } from './enhanced/light-sources.ts';
 import { WATER, waterOf } from './water.ts';
 
+/**
+ * A translucent material seen from both sides. three.js draws its mesh twice, back faces first, and asks for the
+ * material's program again before each: a third of a field frame's CPU time. An unlit material's program is the same for
+ * both sides, so what it asks between the two draws is left out.
+ */
+class BothSidesMaterial extends THREE.MeshBasicMaterial {
+  override set needsUpdate(value: boolean) {
+    if (this.side === THREE.DoubleSide) super.needsUpdate = value;
+  }
+}
+
 const SIDES = { back: THREE.FrontSide, front: THREE.BackSide, none: THREE.DoubleSide } as const;
 
 /**
@@ -168,6 +179,8 @@ export class Materials {
   private cache = new Map<string, Promise<THREE.Material>>();
   private animated: Animated[] = [];
   private fading: Fading[] = [];
+  /** Counts what `animate` changed. */
+  changes = 0;
   /** Textures made here (an animated material's own copy, blended pattern frames); the others are the AssetCache's. */
   private readonly made: THREE.Texture[] = [];
 
@@ -263,7 +276,7 @@ export class Materials {
     // Translucent pixels keep the depth under them unless the material sets depth update.
     const translucent = () =>
       translucentId(
-        fieldOutputs(new THREE.MeshBasicMaterial({ ...base, transparent: true, depthWrite: ex.depthUpdate ?? false, ...TRANSLUCENT_DEPTH(true) }), { polygonId, fog, texels: 'blend', cutaway: true }),
+        fieldOutputs(new (base.side === THREE.DoubleSide ? BothSidesMaterial : THREE.MeshBasicMaterial)({ ...base, transparent: true, depthWrite: ex.depthUpdate ?? false, ...TRANSLUCENT_DEPTH(true) }), { polygonId, fog, texels: 'blend', cutaway: true }),
         polygonId,
       );
     let material: THREE.MeshBasicMaterial;
@@ -313,19 +326,25 @@ export class Materials {
   animate(simTick: number, held: readonly string[] = [], posed: ReadonlyMap<Id, number> = new Map(), stopped: ReadonlySet<Id> = new Set()): void {
     for (const { opaque, part, partial, rest, anim } of this.fading) {
       const tick = posed.get(anim.id);
-      showAlpha(opaque, part, partial, tick === undefined ? rest : anim.alpha[tick]!);
+      const alpha = tick === undefined ? rest : anim.alpha[tick]!;
+      if (part.opacity !== alpha / 31) this.changes++;
+      showAlpha(opaque, part, partial, alpha);
     }
     for (const { material, anim, frames } of this.animated) {
       const tick = posed.get(anim.id) ?? (held.includes(anim.id) ? 0 : simTick);
       if (anim.kind === 'scroll') {
         if (!material.map) continue;
+        const { offset: { x, y }, rotation } = material.map;
         if (stopped.has(anim.id) && anim.stopped) material.map.offset.set(...anim.stopped);
         else moveTexture(material.map, anim, tick % anim.frames);
+        if (material.map.offset.x !== x || material.map.offset.y !== y || material.map.rotation !== rotation) this.changes++;
       } else if (frames) {
         const { shown } = frames[patternAt(frames, tick)]!;
         if (material.map !== shown) {
+          // Another program only where a frame has no texture.
+          if (!material.map !== !shown) material.needsUpdate = true;
           material.map = shown;
-          material.needsUpdate = true;
+          this.changes++;
         }
       }
     }

@@ -73,6 +73,7 @@ export class LampGlows {
     blendDst: THREE.OneMinusSrcAlphaFactor,
     defines: { PANE_DIM: vec(PANE.dim), PANE_BRIGHT: vec(PANE.bright), PANE_GLASS: vec(PANE.glass) },
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     uniforms: {
       tMap: { value: null },
       tDepth: { value: null },
@@ -93,9 +94,10 @@ export class LampGlows {
   /** By whether they are a crystal's: another program. */
   private readonly retired = new LastMaterials<boolean>();
 
-  draw(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera | THREE.OrthographicCamera, glows: readonly THREE.Mesh[], depth: THREE.Texture, width: number, height: number, persp: boolean, night: number): void {
+  /** Whether there was any to draw. */
+  draw(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera | THREE.OrthographicCamera, glows: readonly THREE.Mesh[], depth: THREE.Texture, width: number, height: number, persp: boolean, night: number): boolean {
     if (glows !== this.source) this.rebuild(glows);
-    if (!this.proxies.size) return;
+    if (!this.proxies.size) return false;
     for (const [mesh, proxy] of this.proxies) {
       const map = (mesh.material as THREE.MeshBasicMaterial).map;
       proxy.visible = !!map && mesh.visible && !!mesh.parent?.visible;
@@ -114,6 +116,7 @@ export class LampGlows {
       u.uNight!.value = night;
     }
     renderer.render(this.scene, camera);
+    return true;
   }
 
   private rebuild(glows: readonly THREE.Mesh[]): void {

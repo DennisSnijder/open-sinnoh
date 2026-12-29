@@ -491,6 +491,8 @@ export class Chunks {
       const { glow, cave, said } = baking;
       const { geometry, lit } = geometryOf(baking);
       const mesh = new THREE.Mesh(geometry, converted[i]!);
+      // It stands where the chunk does.
+      mesh.matrixAutoUpdate = false;
       if (glow) Object.assign(mesh.userData, { glow, said });
       if (cave) mesh.userData.cave = cave;
       if (lit) mesh.userData.lit = lit;

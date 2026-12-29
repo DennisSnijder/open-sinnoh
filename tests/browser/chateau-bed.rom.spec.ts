@@ -39,8 +39,9 @@ test('walking behind an Old Chateau bed preserves normal furniture occlusion', a
     const view = world.view.bind(world);
     const hero = () => ({ ...view(), actors: view().actors.slice(0, 1), previews: [], departed: undefined });
     world.view = hero;
-    const debug = (globalThis as unknown as { openSinnohRenderDebug: { edges: boolean; spritesOnly: boolean } }).openSinnohRenderDebug;
+    const debug = (globalThis as unknown as { openSinnohRenderDebug: { edges: boolean; kept: boolean; spritesOnly: boolean } }).openSinnohRenderDebug;
     debug.edges = false;
+    debug.kept = false;
     const capture = async () => {
       await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
       const src = document.getElementById('main-canvas') as HTMLCanvasElement;
@@ -62,7 +63,7 @@ test('walking behind an Old Chateau bed preserves normal furniture occlusion', a
         if (natural[i] === sprite[i] && natural[i + 1] === sprite[i + 1] && natural[i + 2] === sprite[i + 2]) naturalVisible++;
       }
       return { full, visible, naturalVisible };
-    } finally { Ceilings.prototype.above = above; world.view = view; debug.edges = true; debug.spritesOnly = false; }
+    } finally { Ceilings.prototype.above = above; world.view = view; debug.edges = true; debug.kept = true; debug.spritesOnly = false; }
   });
   expect(pixels.full).toBeGreaterThan(0);
   expect(pixels.naturalVisible).toBeGreaterThan(pixels.full / 2);

@@ -26,7 +26,12 @@ let watch: MutationObserver | null = null;
  * through here: the browser keeps a running one, and with it its node, after a redraw has replaced the node.
  */
 export function endless(node: HTMLElement, frames: Keyframe[], ms: number): Animation {
-  const a = node.animate(frames, { duration: ms, iterations: Infinity });
+  return again(node.animate(frames, { duration: ms, iterations: Infinity }));
+}
+
+/** Plays an `endless` animation that was ended (`finish`) from its start: much less than a new one. */
+export function again(a: Animation): Animation {
+  a.play();
   running.add(a);
   watch ??= new MutationObserver(() => {
     for (const a of running) {
@@ -38,6 +43,12 @@ export function endless(node: HTMLElement, frames: Keyframe[], ms: number): Anim
   });
   watch.observe(document, { childList: true, subtree: true });
   return a;
+}
+
+/** Ends an `endless` animation whose node stays on the page. */
+export function finish(a: Animation): void {
+  a.cancel();
+  running.delete(a);
 }
 
 export interface Move<V, K> {

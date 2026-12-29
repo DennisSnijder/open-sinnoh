@@ -33,6 +33,7 @@
 .px { display: inline-flex; flex: none; align-items: center; }
 /* Wrapping text (PixelFont.flow): words a space apart, wrapped to the box. */
 .px-flow { display: flex; flex-direction: column; min-width: 0; }
+.px-panel { display: block; }
 .px-flow-line { display: flex; flex-wrap: wrap; column-gap: var(--space); }
 .ui-icon { width: calc(var(--dot) * 12); height: calc(var(--dot) * 12); flex: none; }
 .ui-icon.dim { --icon-ink: #c4c9d2; --icon-accent: #d8dce3; }
@@ -95,10 +96,19 @@
   background: var(--cursor);
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
+/* A list whose cursor is drawn on canvases of its own (cursor-layer.ts). Its rows, and the start menu's
+   in the ROM's art, have one outline whether the focus is there or not: an outline that changes, a hidden one too, has the browser paint. */
+:where(.cursor-drawn) { position: relative; }
+.cursor-drawn { isolation: isolate; }
+.cursor-layer { display: contents; }
+.cursor-layer canvas { position: absolute; pointer-events: none; }
+.cursor-drawn [data-nav].is-cursor { background: none !important; box-shadow: none !important; }
+.cursor-drawn [data-nav].is-cursor::before { display: none !important; }
 @media (hover: hover) { [data-nav]:hover:not(.is-cursor) { background: rgb(217 227 245 / 0.5); } }
 /* Focus that follows the game cursor shows as the cursor; a stop or button Tab reaches off the cursor gets an outline
    (`data-placed`: the app put the focus there, focus.ts). */
 .ui-layer :is(.is-cursor, .msg-box, .ug-records, [data-screen], [data-placed]):focus-visible { outline: none; }
+.ui-layer :is(.cursor-drawn, .start-list.rom) [data-nav]:is(.is-cursor, [data-placed], :not(:focus-visible)) { outline: 0 none transparent; outline-offset: 0; }
 .ui-layer :is(button, [tabindex]):focus-visible:not(.is-cursor, .msg-box, .ug-records, .hud-button, [data-screen], [data-placed]) { outline: var(--dot) dashed var(--cursor); outline-offset: var(--dot); }
 @media (forced-colors: active) { .ui-layer :focus-visible { outline: 2px solid Highlight !important; } }
 
@@ -146,7 +156,7 @@
 .start-list.rom .start-entry.is-cursor, .start-list.rom .start-entry:hover { background: none; box-shadow: none; }
 .start-list.rom .start-entry.is-cursor::before { display: none; }
 .start-list.rom .start-icon, .start-list.rom .start-cursor { position: absolute; top: calc(50% - var(--dot) * 16); line-height: 0; pointer-events: none; }
-.start-list.rom .start-icon { left: calc(var(--dot) * -2); }
+.start-list.rom .start-icon { left: calc(var(--dot) * -2); will-change: transform; }
 .start-list.rom .start-cursor { left: calc(var(--dot) * -4); right: calc(var(--dot) * -4); display: flex; }
 .start-cursor-middle { flex: 1; min-width: 0; }
 .start-cursor canvas { image-rendering: pixelated; }

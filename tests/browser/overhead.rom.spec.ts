@@ -23,8 +23,9 @@ test('Oreburgh Mine entrance conveyor covers the player’s hat at the upper lev
     const above = Ceilings.prototype.above;
     const world = window.openSinnohApp!.game.world;
     const view = world.view.bind(world);
-    const debug = (globalThis as unknown as { openSinnohRenderDebug: { edges: boolean } }).openSinnohRenderDebug;
+    const debug = (globalThis as unknown as { openSinnohRenderDebug: { edges: boolean; kept: boolean } }).openSinnohRenderDebug;
     debug.edges = false;
+    debug.kept = false;
     const capture = async () => {
       await new Promise(requestAnimationFrame);
       await new Promise(requestAnimationFrame);
@@ -49,7 +50,7 @@ test('Oreburgh Mine entrance conveyor covers the player’s hat at the upper lev
         if (fixed[i] === background[i] && fixed[i + 1] === background[i + 1] && fixed[i + 2] === background[i + 2]) repaired++;
       }
       return { originalLeaks, fixedLeaks, repaired };
-    } finally { Ceilings.prototype.above = above; world.view = view; debug.edges = true; }
+    } finally { Ceilings.prototype.above = above; world.view = view; debug.edges = true; debug.kept = true; }
   });
   expect(pixels.originalLeaks, 'the reported pose reproduces hat pixels over the belt').toBeGreaterThan(0);
   expect(pixels.fixedLeaks, 'the hat stays behind the belt').toBe(0);
