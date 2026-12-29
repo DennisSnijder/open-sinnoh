@@ -165,21 +165,40 @@ export function resolvePackOrder(packs: readonly PackData[], engineVersion: stri
   return out;
 }
 
+/** The places in a record a patch writes; `end`: it only adds to the end of the list there. A place in a list that moves the others is the list. */
+function placesWritten(operations: readonly PatchOp[]): { path: string; end: boolean }[] {
+  return operations.flatMap((o) => {
+    if (o.op === 'test') return [];
+    return (o.op === 'move' ? [o.from, o.path] : [o.path]).map((path) => {
+      const list = o.op === 'replace' ? null : /^(.*)\/(?:-|\d+)$/.exec(path);
+      return { path: list ? list[1]! : path, end: o.op !== 'replace' && path.endsWith('/-') };
+    });
+  });
+}
+
 /**
- * What two mods both change: how many records of each registry (`scripts`: script labels) both of them replace, patch or
- * override, the base game's own or one of the two's. Where they differ, the one that loads later wins.
+ * What two mods both change: how many records of each registry (`scripts`: script labels) come out differently with the
+ * other one last, which then wins. Both write the same place in them, or one replaces the whole record. Two mods that
+ * write other places of one record, or both add to the end of one list (a person each on one map), both have their way.
  */
 export function bothChange(a: PackData, b: PackData): Record<string, number> {
-  const touched = (p: PackData) =>
-    new Set([
-      ...Object.entries(p.registries).flatMap(([name, records]) => records.map((r) => `${name} ${r.id}`)),
-      ...p.patches.map((r) => `${r.registry} ${r.id}`),
-      ...Object.keys(p.scripts.labels).map((label) => `scripts ${label}`),
-    ]);
-  const of = touched(b);
+  /** What a pack writes, by record: its places, or null for all of it. */
+  const written = (p: PackData) => {
+    const out = new Map<string, ReturnType<typeof placesWritten> | null>();
+    for (const r of p.patches) out.set(`${r.registry} ${r.id}`, [...(out.get(`${r.registry} ${r.id}`) ?? []), ...placesWritten(r.operations)]);
+    for (const [name, records] of Object.entries(p.registries)) for (const r of records) out.set(`${name} ${r.id}`, null);
+    for (const label of Object.keys(p.scripts.labels)) out.set(`scripts ${label}`, null);
+    return out;
+  };
+  const holds = (outer: string, inner: string) => inner === outer || inner.startsWith(`${outer}/`);
+  type Place = ReturnType<typeof placesWritten>[number];
+  const differ = (x: Place, y: Place) => (!x.end && holds(x.path, y.path)) || (!y.end && holds(y.path, x.path));
+  const of = written(b);
   const counts: Record<string, number> = {};
-  for (const key of touched(a)) {
-    if (!of.has(key)) continue;
+  for (const [key, mine] of written(a)) {
+    const theirs = of.get(key);
+    if (theirs === undefined) continue;
+    if (mine && theirs && !mine.some((x) => theirs.some((y) => differ(x, y)))) continue;
     const name = key.slice(0, key.indexOf(' '));
     counts[name] = (counts[name] ?? 0) + 1;
   }

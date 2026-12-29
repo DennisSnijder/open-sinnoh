@@ -4,6 +4,7 @@ import { parseIR, printIR } from './ir.ts';
 import { jsonEqual, parseReplay, parseStateArg, parseStatePath, readStatePath, resolveStateArg, UNTIL_MAX } from './replay.ts';
 import { bothChange, loadPacks, PackError, unmetAddons, validateManifest, type PackData } from './packs.ts';
 import type { Id } from './ids.ts';
+import type { PatchOp } from './json-patch.ts';
 
 describe('versions', () => {
   it('matches ranges', () => {
@@ -379,6 +380,22 @@ describe('packs', () => {
     const b = mod('b', { registries: { species: [{ id: 'base:MOSS' }, { id: 'b:EMBER' }] }, scripts: { labels: { 'base:Sign': [] } } });
     expect(bothChange(a, b)).toEqual({ species: 1, scripts: 1 });
     expect(bothChange(a, mod('c', { registries: { species: [{ id: 'c:EMBER' }] } }))).toEqual({});
+  });
+
+  it('two mods that both only add to a list, or write other places of one record, change nothing of each other', () => {
+    const value = 1;
+    const mod = (id: string, ...operations: PatchOp[]): PackData => ({ ...pack(id, { patches: [{ registry: 'species', id: 'base:MOSS' as Id, operations }] }, { base: '*' }) });
+    const guest = mod('a', { op: 'test', path: '/hp', value }, { op: 'add', path: '/people/-', value });
+    const both = (b: PackData) => [bothChange(guest, b), bothChange(b, guest)];
+    expect(both(mod('b', { op: 'add', path: '/people/-', value }, { op: 'replace', path: '/hp', value }))).toEqual([{}, {}]);
+    expect(both(mod('b', { op: 'replace', path: '/people/0/x', value }))).toEqual([{}, {}]);
+    // The list itself in another's place, or its places moved.
+    expect(both(mod('b', { op: 'replace', path: '/people', value }))).toEqual([{ species: 1 }, { species: 1 }]);
+    expect(both(mod('b', { op: 'remove', path: '/people/0' }))).toEqual([{ species: 1 }, { species: 1 }]);
+    // A place and one inside it; a name that only starts the same is another place.
+    const stats = mod('c', { op: 'replace', path: '/stats', value });
+    expect(bothChange(stats, mod('d', { op: 'add', path: '/stats/hp', value }))).toEqual({ species: 1 });
+    expect(bothChange(stats, mod('d', { op: 'add', path: '/statsMax', value }))).toEqual({});
   });
 
   it('a mod may depend on an add-on (0.56.0): loaded with it, refused without it or at another version', () => {
