@@ -5,7 +5,6 @@ import type { AssetCache } from './assets.ts';
 import { disposeGeometries, splitRef } from './assets.ts';
 import { billboardMaterial, type Upright, uprightAt } from './billboard.ts';
 import { fieldOutputs, type FieldOutput } from './composite.ts';
-import { LastMaterials } from './last-materials.ts';
 import { Materials, moveTexture, showAlpha } from './materials.ts';
 
 /**
@@ -87,8 +86,6 @@ interface Instance {
   sprite?: { record: BillboardSprite; texture: THREE.Texture; anchorZ: { value: number }; upright: { value: Upright } };
   /** Model: per-instance materials (fades, patterns), the pattern frames, and the lift to the ground. */
   materials: THREE.MeshBasicMaterial[];
-  /** Those that have been drawn. */
-  drawn: Set<THREE.Material>;
   pattern?: { frames: { texture: THREE.Texture; ticks: number }[]; total: number; materials: THREE.MeshBasicMaterial[] };
   /** Model: its glTF joint clip (the destroy-obstacle animations), posed at the effect's tick. */
   joint?: { mixer: THREE.AnimationMixer; action: THREE.AnimationAction; ticks: number };
@@ -109,9 +106,9 @@ const lerp = (a: Vec3, b: Vec3, t: number) => new THREE.Vector3(a[0] + (b[0] - a
 
 export class FieldEffects {
   private readonly live = new Map<number, Instance | null>();
+  /** What the last `update` placed, in values that are the same as long as the picture of it is. */
+  readonly drawnAs: unknown[] = [];
   private generation = 0;
-  /** Each effect's last materials, until the next `clear`: the next footprint uses their program. */
-  private readonly retired = new LastMaterials<Id>();
   /** Effects that could not be drawn, reported once. */
   private readonly reported = new Set<string>();
 
@@ -134,7 +131,6 @@ export class FieldEffects {
 
   clear(): void {
     this.generation++;
-    this.retired.clear();
     for (const i of this.live.values()) if (i) this.remove(i);
     this.live.clear();
   }
@@ -144,9 +140,7 @@ export class FieldEffects {
     i.sprite?.texture.dispose();
     // A billboard's quad is every sprite's (three.js).
     if (!i.sprite) disposeGeometries(i.object);
-    // Someone walking far out of view leaves tracks that are never drawn.
-    for (const m of i.materials) if (!i.drawn.has(m)) m.dispose();
-    this.retired.retire(i.effect.id, i.materials.filter((m) => i.drawn.has(m)));
+    for (const m of i.materials) m.dispose();
     for (const s of i.scrolls) s.map.dispose();
   }
 
@@ -156,6 +150,7 @@ export class FieldEffects {
    */
   update(effects: readonly EffectView[], alpha: number, light: THREE.Color, camera: THREE.Camera): void {
     const seen = new Set<number>();
+    this.drawnAs.length = 0;
     for (const e of effects) {
       seen.add(e.key);
       if (!this.live.has(e.key)) this.create(e);
@@ -199,7 +194,7 @@ export class FieldEffects {
     const object = new THREE.Sprite(fieldOutputs(material, { polygonId: 0, fog: true }));
     object.center.set(0.5, 0);
     object.scale.set(record.frameSize, record.frameSize, 1);
-    return { effect, object, sprite: { record, texture, anchorZ, upright }, materials: [], drawn: new Set(), fades: [], scrolls: [], lift: 0 };
+    return { effect, object, sprite: { record, texture, anchorZ, upright }, materials: [], fades: [], scrolls: [], lift: 0 };
   }
 
   private async modelInstance(effect: FieldEffect, modelId: Id): Promise<Instance> {
@@ -208,7 +203,6 @@ export class FieldEffects {
     // Flat models are lifted to just above the anchor; models with volume (surf blob, mount) keep their DS height.
     const lift = box.max.y - box.min.y < 0.01 && !DS_HEIGHT.test(effect.name) ? 0.5 - box.min.y : 0;
     const materials: THREE.MeshBasicMaterial[] = [];
-    const drawn = new Set<THREE.Material>();
     object.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
@@ -222,13 +216,8 @@ export class FieldEffects {
       }
       mesh.material = m;
       materials.push(m);
-      const before = mesh.onBeforeRender;
-      mesh.onBeforeRender = (...args) => {
-        drawn.add(m);
-        before.apply(mesh, args);
-      };
     });
-    const inst: Instance = { effect, object, materials, drawn, fades: [], scrolls: [], lift };
+    const inst: Instance = { effect, object, materials, fades: [], scrolls: [], lift };
     const anim = Object.values(effect.animations ?? {})[0];
     // A clip names a texture animation, or a glTF joint clip; a joint clip plays the model's own pattern
     // (`Model.animations`) on the same tick (Rock Smash's dust).
@@ -306,6 +295,7 @@ export class FieldEffects {
       texture.offset.set((frame * record.frameSize) / img.width, 1);
       inst.object.position.copy(p);
       anchorZ.value = p.z;
+      this.drawnAs.push(inst, p.x, p.y, p.z, frame);
       return;
     }
     if (name === 'SURF_BLOB' && !e.rotation) p.y += surfBob(e.tick);
@@ -319,7 +309,11 @@ export class FieldEffects {
     if (facingCamera) inst.object.quaternion.copy(camera.quaternion).multiply(STAND_UP);
     else if (e.rotation) inst.object.rotation.set(...e.rotation.map(v => v * Math.PI / 180) as [number, number, number], 'ZYX');
     else if (ROTATED.test(name) && e.facing) inst.object.rotation.set(0, (YAW[e.facing] * Math.PI) / 180, 0);
-    if (FADES.test(name)) for (const m of inst.materials) m.opacity = fadeAlpha(e.tick);
+    const opacity = FADES.test(name) ? fadeAlpha(e.tick) : 1;
+    if (FADES.test(name)) for (const m of inst.materials) m.opacity = opacity;
+    // Past the end of its animations its tick changes nothing.
+    const last = Math.max(0, inst.joint?.ticks ?? 0, ...inst.fades.map((f) => f.alpha.length), ...inst.scrolls.map((s) => s.anim.frames), inst.pattern?.total ?? 0);
+    this.drawnAs.push(inst, ...inst.object.position, ...inst.object.quaternion, inst.object.scale.x, opacity, Math.min(e.tick, last));
     if (inst.joint) {
       inst.joint.action.time = Math.min(e.tick, inst.joint.ticks - 1) / FRAME_RATE;
       inst.joint.mixer.update(0);

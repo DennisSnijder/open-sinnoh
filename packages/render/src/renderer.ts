@@ -33,6 +33,8 @@ import { FlashLimiter } from './flash.ts';
 import { billboardLight, lightAt, type LightTemplate } from './lighting.ts';
 import { lightMesh, meshesOf, relight, singleMaterial, type MaterialSource } from './lit.ts';
 import { Materials, withTranslucentParts } from './materials.ts';
+import { fieldPrograms } from './field-programs.ts';
+import { Programs } from './programs.ts';
 import { setBedShift } from './water.ts';
 import { need } from './records.ts';
 
@@ -53,6 +55,8 @@ export interface RenderDebug {
   polygonIds: boolean;
   /** The weather's 2D layers over the field (default); off lets a test find the particle pixels. */
   weather: boolean;
+  /** A field that looks the same is kept between frames (default, `fieldAs`); off lets a test change its objects or its code by hand. */
+  kept: boolean;
   /**
    * Perf runs: each frame waits for the GPU (a one-pixel read) before `RenderStats.renderMs` times it, and the field's
    * GPU time is measured with a timer query where the browser has one (`RenderStats.gpuMs`).
@@ -73,6 +77,11 @@ export function stillBetweenTicks(view: FieldView): boolean {
   // An effect's frame, fade and bob follow its tick; between two ticks only its position moves.
   for (const e of view.effects) if (!sameVec(e.prev, e.cur)) return false;
   return true;
+}
+
+/** The view holds something of its own that may look different in the next tick: only a frame without one can repeat it. */
+function animates(view: FieldView): boolean {
+  return !!(view.distortion || view.viewCamera || view.doors?.length || view.features || view.elevatorLights || view.healMachine || view.platformLift);
 }
 
 /** Frame timings and scene sizes, for perf runs (`window.openSinnohRenderStats`). */
@@ -111,12 +120,16 @@ export interface RenderStats {
  * those are never disposed: each disposed renderer stayed reachable through them with all its programs and GL
  * state (heap and GL objects grew with every load). A kept renderer also reuses its compiled programs.
  */
-const renderers = new WeakMap<HTMLCanvasElement, THREE.WebGLRenderer>();
-function rendererFor(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
+const renderers = new WeakMap<HTMLCanvasElement, { renderer: THREE.WebGLRenderer; programs: Programs }>();
+function rendererFor(canvas: HTMLCanvasElement): { renderer: THREE.WebGLRenderer; programs: Programs } {
   let r = renderers.get(canvas);
   if (!r) {
-    r = new THREE.WebGLRenderer({ canvas, antialias: false });
-    renderers.set(canvas, r);
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+    // DS colour maths happens on display values: textures, vertex colours and lighting are not gamma-decoded.
+    renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+    renderer.autoClear = false;
+    renderer.setClearColor(0x000000, 1);
+    renderers.set(canvas, (r = { renderer, programs: new Programs(renderer) }));
   }
   return r;
 }
@@ -129,6 +142,7 @@ const FARTHER = 1.8;
 
 class Field implements FieldRenderer {
   private readonly renderer: THREE.WebGLRenderer;
+  readonly programs: Programs;
   readonly scene = new THREE.Scene();
   /** The map's geometry around the camera target (chunks.ts). */
   readonly chunks: Chunks;
@@ -197,8 +211,13 @@ class Field implements FieldRenderer {
   private parked: EnhancedPipeline | null = null;
   /** The last frame's view (`render`). */
   private lastView: FieldView | null = null;
+  /** What the field's target holds (`fieldAs`); empty: not this field. */
+  private drawnAs: unknown[] = [];
   private enhancedConfig: EnhancedConfig | null = null;
-  private enhancedLoading = false;
+  /** `enhancedVisuals` as last seen: the look being made ready, or the one drawn. */
+  private wantedConfig: EnhancedConfig | null = null;
+  private pipeline: typeof import('./enhanced/pipeline.ts') | null = null;
+  private pipelineLoading = false;
   /** The enhanced camera replaced the DS camera's projection last frame. */
   enhancedCamera = false;
   /** Photo mode drew the last frame (photo.ts), and what its view was last checked against. */
@@ -226,7 +245,7 @@ class Field implements FieldRenderer {
   /** A chunk build that threw: `loading()` rethrows it, so a broken scene fails instead of loading forever. */
   private failure: Error | null = null;
   private disposed = false;
-  readonly debug: RenderDebug = { spritesOnly: false, heldTextureAnimations: [], edges: true, polygonIds: false, weather: true, syncTiming: false };
+  readonly debug: RenderDebug = { spritesOnly: false, heldTextureAnimations: [], edges: true, polygonIds: false, weather: true, kept: true, syncTiming: false };
   readonly stats: RenderStats = { frames: 0, renderMs: [], gpuMs: [], enhanced: null, enhancedFrame: null, chunks: 0, chunkBuilds: 0, doors: 0, doorsPosed: 0, geometries: 0, textures: 0, cachedModels: 0, actors: [], weather: [], camera: null };
 
   constructor(
@@ -239,11 +258,9 @@ class Field implements FieldRenderer {
     /** The visual styles are changed back and forth here (`MountFieldRenderer`). */
     readonly everyLook: boolean,
   ) {
-    this.renderer = rendererFor(canvas);
-    // DS colour maths happens on display values: textures, vertex colours and lighting are not gamma-decoded.
-    this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
-    this.renderer.autoClear = false;
-    this.renderer.setClearColor(0x000000, 1);
+    ({ renderer: this.renderer, programs: this.programs } = rendererFor(canvas));
+    // The browser links them while the map loads.
+    this.programs.ask('field', fieldPrograms);
     const byId = new Map([...reg.textureAnimations.values()].map((a) => [a.id, a]));
     const owned = new Set<Id>();
     // Door pattern clips (a clip naming a texture animation) play only through their door, never by texture name.
@@ -273,7 +290,13 @@ class Field implements FieldRenderer {
     this.fadeScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.fadeMaterial));
     this.chunks = new Chunks(this);
     this.actors = new Actors(this);
+    canvas.addEventListener('webglcontextrestored', this.restored);
   }
+
+  /** The browser gave the graphics back, the field's target empty. */
+  private readonly restored = () => {
+    this.drawnAs = [];
+  };
 
   /** The texture animations a map feature poses (`FeaturesView.propPoses`): each prop's model's own, at the pose's tick. */
   private posedAnimations(poses: { prop: Id; tick: number }[] | undefined): Map<Id, number> {
@@ -448,20 +471,26 @@ class Field implements FieldRenderer {
     this.camera.updateProjectionMatrix();
   }
 
-  /** Follows the enhanced config: loads the pipeline on first use, drops it (and its camera) when it is off. */
+  /**
+   * Follows the enhanced config. Its look is drawn once its code (loaded on first use) and its programs are there; until
+   * then the one before stays. The DS look drops the pipeline and its camera.
+   */
   private syncEnhanced(): void {
     const config = enhancedVisuals();
-    if (config === this.enhancedConfig) return;
-    const before = this.enhancedConfig;
-    this.enhancedConfig = config;
+    if (config !== this.wantedConfig) {
+      const before = this.wantedConfig;
+      this.wantedConfig = config;
+      // The night's lights read the chunks' light sources, found only while a config is on: build the chunks again.
+      if (!this.everyLook && ((lightsLamps(config) && !lightsLamps(before)) || (config?.caves && !before?.caves))) this.chunks.clear();
+    }
+    if (config === this.enhancedConfig || (config && !this.lookReady(config))) return;
     // The DS camera again: rebuilt from its record on this frame.
-    if (before && before.camera !== 'off' && (config?.camera ?? 'off') === 'off') {
+    if ((this.enhancedConfig?.camera ?? 'off') !== 'off' && (config?.camera ?? 'off') === 'off') {
       this.cameraRecord = null;
       this.enhancedCamera = false;
     }
+    this.enhancedConfig = config;
     this.reach = this.baseReach;
-    // The night's lights read the chunks' light sources, found only while a config is on: build the chunks again.
-    if (!this.everyLook && ((lightsLamps(config) && !lightsLamps(before)) || (config?.caves && !before?.caves))) this.chunks.clear();
     if (!config) {
       if (this.everyLook) {
         this.enhanced?.dropShadows();
@@ -473,22 +502,27 @@ class Field implements FieldRenderer {
     this.enhanced ??= this.parked;
     this.parked = null;
     if (this.enhanced) return this.enhanced.setConfig(config);
-    if (this.enhancedLoading) return;
-    this.enhancedLoading = true;
+    this.enhanced = new this.pipeline!.EnhancedPipeline(this.renderer, config);
+    const buffer = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    this.enhanced.setSize(buffer.x, buffer.y, this.dsPixel);
+  }
+
+  private lookReady(config: EnhancedConfig): boolean {
+    const { pipeline } = this;
+    if (pipeline) {
+      const key = JSON.stringify(config);
+      this.programs.ask(key, () => pipeline.enhancedPrograms(this.renderer, config));
+      return this.programs.ready(key);
+    }
+    if (this.pipelineLoading) return false;
+    this.pipelineLoading = true;
     // A dropped connection gets a second try (as app chunk.ts).
     const load = () => import('./enhanced/pipeline.ts');
     void load()
       .catch(load)
-      .then(({ EnhancedPipeline }) => {
-        this.enhancedLoading = false;
-        const now = enhancedVisuals();
-        if (this.disposed || !now) return;
-        this.enhanced = new EnhancedPipeline(this.renderer, now);
-        this.enhancedConfig = now;
-        const buffer = this.renderer.getDrawingBufferSize(new THREE.Vector2());
-        this.enhanced.setSize(buffer.x, buffer.y, this.dsPixel);
-      })
+      .then((module) => (this.pipeline = module))
       .catch(this.failed('enhanced visuals'));
+    return false;
   }
 
   /**
@@ -652,7 +686,8 @@ class Field implements FieldRenderer {
     // The world moves only in a tick: a frame without one sees the same view, and may not need to draw it at all.
     const view = (repeat && this.lastView) || this.world.view();
     this.lastView = view;
-    if (repeat && this.repeatsPicture(view, alpha)) return;
+    if (repeat && this.programs.ready() && this.repeatsPicture(view, alpha)) return;
+    this.programs.work((this.world.fadeState()?.alpha ?? 0) >= 1);
     if (view.matrix !== this.matrix) {
       this.chunks.clear();
       this.matrix = view.matrix;
@@ -739,7 +774,7 @@ class Field implements FieldRenderer {
     }
     const target = view.viewCamera ? new THREE.Vector3(...view.viewCamera.target) : lerp3(view.camera.prev, view.camera.cur, alpha);
     // Enhanced visuals stay out of the Distortion World (its own camera and sky) and the binoculars' view.
-    const enhanced = dw || view.viewCamera || (this.everyLook && !this.enhanced?.linked()) ? null : this.enhanced;
+    const enhanced = dw || view.viewCamera ? null : this.enhanced;
     const weather = need(this.reg.weathers, view.weather, 'weather');
     const place = placeOf(zone, need(this.reg.lights, this.area!.light, 'light'), weather);
     const dsPitch = this.cameraRecord!.angle[0];
@@ -834,9 +869,15 @@ class Field implements FieldRenderer {
     // The 3D field into colour + polygon ID/fog flag + depth, then edge marking and fog to the screen,
     // then the 2D layers (weather, darkness). The app draws the world's fade over the field and the boxes on it.
     for (const c of this.chunks.byCell.values()) if (c.group) c.group.visible = !this.debug.spritesOnly;
-    clearFieldTarget(this.renderer, this.composite.target);
-    this.renderer.render(this.scene, this.camera);
-    if (this.enhancedCamera && !photo && !this.debug.spritesOnly) this.cutaway.draw(this.renderer, this.scene, this.camera as THREE.PerspectiveCamera, this.composite.target, this.holes(target.clone().add(new THREE.Vector3(...view.cameraOffset)), view.cameraDistance ?? 0));
+    // The angled camera sees through what stands between it and a character (cutaway.ts).
+    const holes = this.enhancedCamera && !photo && !this.debug.spritesOnly ? this.holes(target.clone().add(new THREE.Vector3(...view.cameraOffset)), view.cameraDistance ?? 0) : [];
+    const as = this.fieldAs(view, holes);
+    if (!this.debug.kept || as.length !== this.drawnAs.length || as.some((v, i) => v !== this.drawnAs[i])) {
+      clearFieldTarget(this.renderer, this.composite.target);
+      this.renderer.render(this.scene, this.camera);
+      if (holes.length) this.cutaway.draw(this.renderer, this.scene, this.camera as THREE.PerspectiveCamera, this.composite.target, holes);
+      this.drawnAs = as;
+    }
     // Enhanced post: the composite goes to the pipeline's buffer, which draws it to the screen with its effects.
     const post = enhanced && needsPost(this.enhancedConfig!) ? enhanced : null;
     if (post) {
@@ -909,8 +950,27 @@ class Field implements FieldRenderer {
     s.enhancedFrame = enhanced ? { angled: this.enhancedCamera, lamps: this.enhancedConfig!.lamps ? this.lightSources(place, lit).length : 0, quality: enhanced.quality } : null;
   }
 
+  /**
+   * What the field is drawn as this frame, in values that are the same as long as its picture is: while nothing moves, the
+   * field's target keeps it, and only what the look adds to it (water, clouds, particles) is drawn again. Whatever this
+   * misses waits for the next change at most: with something that moves by itself (`animates`) every frame is drawn.
+   */
+  private fieldAs(view: FieldView, holes: readonly Hole[]): unknown[] {
+    // Never equal to itself: drawn every frame.
+    const still = !animates(view) && !this.chunks.looping() ? true : NaN;
+    return [
+      still,
+      ...this.camera.matrixWorld.elements, ...this.camera.projectionMatrix.elements,
+      this.stats.chunkBuilds, this.scene.children.length, this.lightKey, this.enhancedConfig, this.materials.changes, this.debug.spritesOnly,
+      ...this.actors.drawnAs, ...this.effects.drawnAs, ...this.worldProps.drawnAs, ...(this.enhanced?.shadowsDrawnAs ?? []),
+      // Where they are is where the characters are.
+      ...holes.map((h) => h.open),
+    ];
+  }
+
   /** Draws a scene in place of the whole field (the ships, Spear Pillar's, the Distortion World's warp), without fog. */
   private fullScene(pass: { scene: THREE.Scene; camera: THREE.Camera }): void {
+    this.drawnAs = [];
     this.composite.configure(null, true);
     clearFieldTarget(this.renderer, this.composite.target);
     this.renderer.render(pass.scene, pass.camera);
@@ -940,7 +1000,7 @@ class Field implements FieldRenderer {
 
   loading(): boolean {
     if (this.failure) throw this.failure;
-    if (this.everyLook && (this.enhancedLoading || this.enhanced?.linked() === false)) return true;
+    if (enhancedVisuals() !== this.enhancedConfig || !this.programs.ready()) return true;
     // Not yet rebuilt for the world's current map load (e.g. freshly mounted, or a warp just happened).
     const view = this.world.view();
     if (this.loads !== view.loads) return true;
@@ -968,12 +1028,14 @@ class Field implements FieldRenderer {
     const buffer = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     this.dsPixel = buffer.y / this.viewHeight;
     this.composite.setSize(buffer.x, buffer.y, this.dsPixel);
+    this.drawnAs = [];
     (this.enhanced ?? this.parked)?.setSize(buffer.x, buffer.y, this.dsPixel);
     this.weather.setSize(buffer.x / this.dsPixel, buffer.y / this.dsPixel);
   }
 
   dispose(): void {
     this.disposed = true;
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.restored);
     this.chunks.clear();
     this.actors.dispose();
     this.effects.clear();

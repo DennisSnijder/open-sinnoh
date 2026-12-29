@@ -23,15 +23,13 @@ export function idiv(a: number, b: number): number {
   return Math.trunc(a / b);
 }
 
-const SIN = Int16Array.from({ length: 4096 }, (_, i) => Math.round(Math.sin((i * 2 * Math.PI) / 4096) * 4096));
-
-/** FX_SinIdx: the 4096-entry table at idx >> 4. */
+/** FX_SinIdx: the DS's 4096-entry table at idx >> 4, worked out (`| 0`: its zeros have no sign). */
 export function sinIdx(idx: number): number {
-  return SIN[((idx & 0xffff) >> 4) & 4095]!;
+  return Math.round(Math.sin((((idx & 0xffff) >> 4) * 2 * Math.PI) / 4096) * 4096) | 0;
 }
 
 export function cosIdx(idx: number): number {
-  return SIN[(((idx & 0xffff) >> 4) + 1024) & 4095]!;
+  return sinIdx(idx + 0x4000);
 }
 
 /** Degrees to index units (DEG_TO_IDX: deg · 0xFFFF / 360). */

@@ -1,16 +1,9 @@
-/** The patches to three.js's own shaders find their text in the version installed, and what comes and goes keeps its program. */
+/** The patches to three.js's own shaders find their text in the version installed, and few programs come of them. */
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
-import type { Id } from '@opensinnoh/core';
-import type { EffectView, Registries } from '@opensinnoh/contracts';
-import type { AssetCache } from './assets.ts';
 import { billboardMaterial, reflectionMaterial } from './billboard.ts';
 import { fieldOutputs } from './composite.ts';
-import { FieldEffects } from './effects.ts';
 import { CastShadows, type Caster } from './enhanced/cast-shadows.ts';
-import { GroundMap } from './enhanced/ground-map.ts';
-import { LampGlows } from './enhanced/lamps.ts';
-import { Particles, type ParticleKind } from './enhanced/particles.ts';
 import { patch } from './patch.ts';
 import { WATER } from './water.ts';
 
@@ -58,98 +51,14 @@ it("every patch finds its text in three.js's shaders", () => {
   }
 });
 
-const disposed = (m: THREE.Material) => {
-  const seen = { yes: false };
-  m.addEventListener('dispose', () => (seen.yes = true));
-  return seen;
-};
-
-it('a footprint keeps the program for the next one: the last material goes only when another has it, or with the map', async () => {
-  const id = 'fixture:FLDEFF_FOOTPRINT' as Id;
-  const model = 'fixture:footprint' as Id;
-  const reg = {
-    fieldEffects: new Map([[id, { id, name: 'FOOTPRINT_SAND_NORTH', model }]]),
-    models: new Map([[model, { id: model, gltf: 'fixture:footprint.gltf' }]]),
-    textureAnimations: new Map(),
-  } as unknown as Registries;
-  const scene = new THREE.Scene();
-  const source = fieldOutputs(new THREE.MeshBasicMaterial(), { polygonId: 0, fog: true });
-  const mesh = () => Promise.resolve(new THREE.Mesh(new THREE.PlaneGeometry(16, 16), source));
-  const assets = { model: () => Promise.resolve({ scene: new THREE.Group(), animations: [] }) } as unknown as AssetCache;
-  const effects = new FieldEffects(scene, reg, assets, mesh, { stub: () => {} }, (what) => (e) => {
-    throw new Error(what, { cause: e });
-  });
-  const camera = new THREE.PerspectiveCamera();
-  const show = async (...keys: number[]) => add(keys, true);
-  const add = async (keys: number[], inView: boolean) => {
-    effects.update(keys.map((key) => ({ key, effect: id, prev: [0, 0, 0], cur: [0, 0, 0], tick: 0, facing: 'down' }) as unknown as EffectView), 1, new THREE.Color(1, 1, 1), camera);
-    for (let i = 0; i < 20; i++) await Promise.resolve();
-    const meshes = scene.children as THREE.Mesh[];
-    if (inView) for (const m of meshes) m.onBeforeRender({} as THREE.WebGLRenderer, scene, camera, m.geometry, m.material as THREE.Material, null as unknown as THREE.Group);
-    return meshes.map((m) => m.material as THREE.Material);
-  };
-  const first = disposed((await show(1))[0]!);
-  await show();
-  expect(scene.children).toHaveLength(0);
-  expect(first.yes).toBe(false);
-  const second = disposed((await show(2))[0]!);
-  await show();
-  // One is enough to hold the program.
-  expect([first.yes, second.yes]).toEqual([true, false]);
-  // Tracks of someone out of view have no program to keep, and do not take the place of one that has.
-  const unseen = disposed((await add([3], false))[0]!);
-  await show();
-  expect([second.yes, unseen.yes]).toEqual([false, true]);
-  effects.clear();
-  expect(second.yes).toBe(true);
-});
-
-it("a character's shadow keeps the program as its sprite sheet changes and while nobody casts one", () => {
-  const { casts, show } = shadows();
-  const walking = disposed(show([new THREE.Texture()])[0]!);
-  const cycling = disposed(show([new THREE.Texture()])[0]!);
-  expect(walking.yes).toBe(false);
-  expect(show([])).toEqual([]);
-  expect([walking.yes, cycling.yes]).toEqual([true, false]);
-  casts.dispose();
-  expect(cycling.yes).toBe(true);
-});
-
-it('the particles in the air and the lamps keep their programs from one place to the next', () => {
-  const renderer = { render: () => {} } as unknown as THREE.WebGLRenderer;
-  const camera = new THREE.PerspectiveCamera();
-  const depth = new THREE.Texture();
-  const last = (of: Particles | LampGlows) => ((of as unknown as { scene: THREE.Scene }).scene.children.at(-1) as THREE.Mesh).material as THREE.Material;
-
-  const air = new Particles();
-  const ground = new GroundMap();
-  const kind = (name: string) => ({ name, count: 4, color: [1, 1, 1], drift: [0, 0, 0], wander: 0, size: 1, alpha: 1, shape: 0, additive: false }) as unknown as ParticleKind;
-  const fly = (...kinds: ParticleKind[]) => air.draw(renderer, { camera, target: new THREE.Vector3(), kinds, depth, picture: depth, ground, width: 1, height: 1, projScale: 1, persp: true, time: 0, cave: 0 });
-  fly(kind('petals'));
-  const petals = disposed(last(air));
-  fly();
-  expect(petals.yes).toBe(false);
-  fly(kind('dust'));
-  const dust = disposed(last(air));
-  fly(kind('petals'));
-  expect([petals.yes, dust.yes]).toEqual([true, false]);
-  air.dispose();
-  expect(dust.yes).toBe(true);
-
-  const lamps = new LampGlows();
-  const lamp = (visible: boolean) => {
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({ map: new THREE.Texture() }));
-    mesh.visible = visible;
-    new THREE.Group().add(mesh);
-    return [mesh];
-  };
-  const shine = (glows: THREE.Mesh[]) => lamps.draw(renderer, camera, glows, depth, 1, 1, true, 1);
-  shine(lamp(true));
-  const street = disposed(last(lamps));
-  shine(lamp(false));
-  const hidden = disposed(last(lamps));
-  shine([]);
-  expect([street.yes, hidden.yes]).toEqual([false, true]);
-  lamps.dispose();
-  expect(street.yes).toBe(true);
+it('the map, props and effects draw with one shader, whatever their texels, colours, water and cutaway are', () => {
+  const map = new THREE.Texture();
+  const outputs = [{}, { texels: 'opaque' }, { texels: 'blend' }, { cutaway: true }, { water: WATER.bed }, { water: WATER.sea, cutaway: true }] as const;
+  const materials = outputs.flatMap((o) => [true, false].map((vertexColors) => fieldOutputs(new THREE.MeshBasicMaterial({ map, vertexColors, alphaTest: 0.5 }), { polygonId: 1, fog: true, ...o })));
+  // What three.js reads of a material for its program, and the shader itself.
+  expect(new Set(materials.map((m) => [m.customProgramCacheKey(), m.vertexColors, m.alphaTest > 0].join())).size).toBe(1);
+  expect(new Set(materials.map((m) => { const { vertexShader, fragmentShader } = compile(m); return vertexShader + fragmentShader; })).size).toBe(1);
+  // A blended one is alpha-tested too, and an own patch is a program of its own.
+  expect(fieldOutputs(new THREE.MeshBasicMaterial({ transparent: true }), { polygonId: 1, fog: true }).alphaTest).toBeGreaterThan(0);
+  expect(shadows().show([map])[0]!.customProgramCacheKey()).not.toBe(materials[0]!.customProgramCacheKey());
 });

@@ -35,13 +35,13 @@ const barred = (battle: Battle, source: Pokemon) => (source.side.n & 1) === 1 &&
 /** Arceus and Giratina keep what they hold, and what touches the first. */
 const kept = (target: Pokemon, source: Pokemon) => source.hasAbility('multitype') || target.hasAbility('multitype') || target.item === 'griseousorb';
 
-const steal = (name: string, mails: ReadonlySet<string>) => ({
+const steal = (name: string, isMail: (item: string) => boolean) => ({
   inherit: true,
   onAfterHit(this: Battle, target: Pokemon, source: Pokemon) {
     if (barred(this, source) || source.itemKnockedOff || kept(target, source) || !target.item) return;
     // Told even when the thief's hands are full.
     if (target.hasAbility('stickyhold') && !this.suppressingAbility(target)) return void this.add('-activate', target, 'ability: Sticky Hold');
-    if (source.item || mails.has(target.item)) return;
+    if (source.item || isMail(target.item)) return;
     const item = target.takeItem(source);
     if (!item) return;
     source.setItem(item);
@@ -50,12 +50,12 @@ const steal = (name: string, mails: ReadonlySet<string>) => ({
   },
 });
 
-const swap = (mails: ReadonlySet<string>) => ({
+const swap = (isMail: (item: string) => boolean) => ({
   inherit: true,
   onTryImmunity: undefined,
   onTryHit(this: Battle, target: Pokemon, source: Pokemon) {
     const fails = barred(this, source) || target.volatiles['substitute'] || kept(target, source) || source.item === 'griseousorb'
-      || source.itemKnockedOff || target.itemKnockedOff || (!source.item && !target.item) || mails.has(source.item) || mails.has(target.item);
+      || source.itemKnockedOff || target.itemKnockedOff || (!source.item && !target.item) || isMail(source.item) || isMail(target.item);
     if (fails) return false;
     if (!target.hasAbility('stickyhold') || this.suppressingAbility(target)) return;
     this.add('-immune', target);
@@ -63,12 +63,12 @@ const swap = (mails: ReadonlySet<string>) => ({
   },
 });
 
-/** `mails`: the sim ids of the packs' Mail. */
-export const itemMoves = (parents: ItemParents, mails: ReadonlySet<string>) => ({
-  thief: steal('Thief', mails),
-  covet: steal('Covet', mails),
-  trick: swap(mails),
-  switcheroo: swap(mails),
+/** `isMail`: whether a sim id is a Mail of the packs'. */
+export const itemMoves = (parents: ItemParents, isMail: (item: string) => boolean) => ({
+  thief: steal('Thief', isMail),
+  covet: steal('Covet', isMail),
+  trick: swap(isMail),
+  switcheroo: swap(isMail),
   knockoff: {
     inherit: true,
     onAfterHit(this: Battle, target: Pokemon, source: Pokemon, move: ActiveMove) {
@@ -106,12 +106,12 @@ function soulDew(this: Battle, _stat: number, pokemon: Pokemon) {
 export const CURES = ['cheriberry', 'chestoberry', 'pechaberry', 'rawstberry', 'aspearberry', 'persimberry', 'lumberry'];
 type OnEat = (this: Battle, pokemon: Pokemon) => void;
 /** A cure names its berry, which Bug Bite and Fling feed to another Pokémon than its holder. */
-export const cure = (name: string, onEat: OnEat) => ({
+export const cure = (id: string, onEat: OnEat) => ({
   inherit: true,
   onEat(this: Battle, pokemon: Pokemon) {
     const from = this.log.length;
     onEat.call(this, pokemon);
-    for (let i = from; i < this.log.length; i++) this.log[i] += `|[from] item: ${name}`;
+    for (let i = from; i < this.log.length; i++) this.log[i] += `|[from] item: ${this.dex.items.get(id).name}`;
   },
 });
 

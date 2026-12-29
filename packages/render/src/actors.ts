@@ -181,6 +181,8 @@ interface BillboardActor {
   ceilingY: { value: number };
   ceilingMin: { value: THREE.Vector3 };
   ceilingMax: { value: THREE.Vector3 };
+  /** What `coverActor` last looked up its lift and ceiling for. */
+  covered: { at: THREE.Vector3; eye: THREE.Vector3 | null; air: boolean; grid: MapGrid; builds: number } | null;
   shadow: THREE.Object3D;
   reflection: THREE.Sprite;
 }
@@ -237,9 +239,11 @@ export interface ActorField {
   readonly reg: Registries;
   readonly state: GameState;
   readonly assets: AssetCache;
-  readonly debug: { readonly spritesOnly: boolean };
+  readonly debug: { readonly spritesOnly: boolean; readonly kept: boolean };
   readonly chunks: { readonly byCell: ReadonlyMap<number, { group: THREE.Group | null }> };
   readonly grid: MapGrid | null;
+  /** `chunkBuilds` counts the built chunks: the map's surfaces change with it alone. */
+  readonly stats: { readonly chunkBuilds: number };
   readonly camera: THREE.Camera;
   /** The enhanced visuals' angled camera is drawing. */
   readonly enhancedCamera: boolean;
@@ -298,6 +302,8 @@ export class Actors {
   /** Emote bubbles (`ActorView.bubble`, follower talk) by actor key, and their atlases by sprite (null while loading). */
   private readonly bubbles = new Map<string, THREE.Sprite>();
   private readonly bubbleAtlases = new Map<Id, THREE.Texture | null>();
+  /** What the last `draw` put on the screen, in values that are the same as long as the picture of it is. */
+  readonly drawnAs: unknown[] = [];
   /** The camera's view this frame, for `onScreen`. */
   private readonly frustum = new THREE.Frustum();
   /** Departed and preview objects drawn by `draw`, by `objectKey`; their drawables are `ghost:<object>` in `byKey`. */
@@ -318,7 +324,7 @@ export class Actors {
    * translucent dark ellipse on the ground under the feet, offset like the DS draws its model (x −0.5, z +1;
    * decomp ov5_021F134C.c). With the model it stands in until that has loaded, behind the black of the map load.
    */
-  private readonly shadowGeometry = new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2).scale(SHADOW_SIZE[0] / 2, 1, SHADOW_SIZE[1] / 2);
+  private readonly shadowGeometry = new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2).scale(SHADOW_SIZE[0] / 2, 1, SHADOW_SIZE[1] / 2).deleteAttribute('normal');
   private readonly shadowMaterial = fieldOutputs(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: SHADOW_OPACITY, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), { polygonId: 0, fog: true });
   /** The DS shadow model, once loaded (packs without FIELD_EFFECT_SHADOW keep the ellipse). */
   shadowModel: THREE.Object3D | null = null;
@@ -332,8 +338,6 @@ export class Actors {
   private playerDrawn: { view: ActorView; id: string } | null = null;
   /** Goes up with every `clear`: a sprite whose load a clear overtakes is dropped. */
   private clears = 0;
-  /** Materials of removed sprites, kept until the next `clear`: three.js frees a shader with its last material, and the next map's sprites use the same ones. */
-  private readonly retired: THREE.Material[] = [];
 
   constructor(private readonly field: ActorField) {
     void this.loadExclamation().catch(field.failed('the exclamation sprite'));
@@ -394,16 +398,13 @@ export class Actors {
       this.field.scene.remove(a.object, a.shadow, a.reflection);
       a.texture.dispose();
       a.reflection.material.map?.dispose();
-      this.retired.push(a.object.material, a.reflection.material);
+      a.object.material.dispose();
+      a.reflection.material.dispose();
     } else {
       this.field.scene.remove(a.object);
       a.clips?.mixer.uncacheRoot(a.object);
       disposeGeometries(a.object);
     }
-  }
-
-  private disposeRetired(): void {
-    for (const m of this.retired.splice(0)) m.dispose();
   }
 
   private removeBubble(id: string, b: THREE.Sprite): void {
@@ -423,7 +424,6 @@ export class Actors {
     this.playerDrawn = null;
     // A map load sets the shadow look at once (the effect's init).
     this.shadowLook.tick = -1;
-    this.disposeRetired();
     for (const a of this.byKey.values()) this.removeActor(a);
     this.byKey.clear();
     this.ghosts.clear();
@@ -472,7 +472,7 @@ export class Actors {
         // Before the translucent map polygons (water drawn over it).
         reflection.renderOrder = -1;
         this.field.scene.add(object, shadow, reflection);
-        done({ kind: 'billboard', sprite: v.sprite, record, object, texture, frame: 0, anchorZ, depthLift, plain, upright, paletteDarkness, ceilingY, ceilingMin, ceilingMax, shadow, reflection });
+        done({ kind: 'billboard', sprite: v.sprite, record, object, texture, frame: 0, anchorZ, depthLift, plain, upright, paletteDarkness, ceilingY, ceilingMin, ceilingMax, covered: null, shadow, reflection });
       }, this.field.failed(`sprite ${v.sprite}`));
     } else {
       void (async () => {
@@ -510,6 +510,8 @@ export class Actors {
     this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(this.field.camera.projectionMatrix, this.field.camera.matrixWorldInverse));
     this.player = null;
     this.others.clear();
+    this.drawnAs.length = 0;
+    this.drawnAs.push(this.shadowModel, this.shadowLook.alpha, this.shadowLook.x, this.shadowLook.z);
     const live = new Set<string>();
     const keys = actorKeys(view.actors);
     const drawn: DrawnActor[] = [];
@@ -604,12 +606,19 @@ export class Actors {
     const stats: DrawnActor = { key: id, sprite: v.sprite, at: v.cur, visible: v.visible, object: a?.object.uuid ?? null, kind, onScreen: this.onScreen(v) };
     if (!a) return stats;
     const p = lerp3(v.prev, v.cur, alpha);
+    // Most of a map's actors stand far off the screen: nothing of them is worked out, their shadows and reflections neither.
+    if (a.kind === 'billboard' && !stats.onScreen && !v.altitude && !v.jump && !this.frustum.intersectsSphere(new THREE.Sphere(p, 4 * a.record.frameSize))) {
+      a.object.visible = a.shadow.visible = a.reflection.visible = false;
+      return stats;
+    }
     // A flight (ActorView.altitude) raises the sprite; its shadow stays on the ground below.
     const air = altitudeAt(v, alpha);
     // A jump (ActorView.jump) moves the sprite alone too.
     const jump = jumpAt(v, alpha);
     a.object.visible = v.visible;
+    this.drawnAs.push(a, p.x, p.y, p.z, air, jump.x, jump.y, jump.z, v.visible, v.facing, v.roll, v.sink, v.noShadow, v.paletteDarkness);
     if (a.kind === 'model') {
+      if (a.clips) this.drawnAs.push(v.anim, v.animTick, v.pose);
       a.object.position.copy(p).add(jump).setY(p.y + jump.y + air);
       // A 3D character in place of a billboard: turned to its facing, its clip at the walk loop's frame.
       if (a.record.turns) a.object.rotation.y = FACING_YAW[v.facing];
@@ -645,11 +654,34 @@ export class Actors {
       else if (standing.figure.top) this.others.set(id, standing);
     }
     a.anchorZ.value = feet.z;
+    this.coverActor(a, p, air > 0);
+
+    this.drawShadow(a, v, p);
+    let frame: number;
+    if (v.pose && !a.record.animations[`pose-${v.pose}-${v.facing}`] && !a.record.animations[`pose-${v.pose}`]) {
+      this.field.reportOnce(`${v.sprite}|${v.pose}`, 'render:pose', `sprite ${v.sprite} has no pose-${v.pose} (drawn standing)`);
+      frame = spriteFrame(a.record, 'stand', v.facing, 0);
+    } else frame = spriteFrame(a.record, v.anim, v.facing, v.animTick, v.pose);
+    stats.frame = a.frame = frame;
+    this.drawnAs.push(frame);
+    frameUv(a.texture, a.record, frame);
+    this.drawReflection(a, v, p, air);
+    return stats;
+  }
+
+  /** What of the map the sprite at `p` is drawn over (its depth lift) and under (its ceiling); `air`: it flies. */
+  private coverActor(a: BillboardActor, p: THREE.Vector3, air: boolean): void {
+    const eye = this.field.enhancedCamera || photoMode() ? this.field.camera.position : null;
+    const grid = this.field.grid!;
+    const builds = this.field.stats.chunkBuilds;
+    const c = a.covered;
+    if (this.field.debug.kept && c && c.at.equals(p) && c.air === air && c.grid === grid && c.builds === builds && (eye ? !!c.eye?.equals(eye) : !c.eye)) return;
+    a.covered = { at: p.clone(), eye: eye?.clone() ?? null, air, grid, builds };
     // The angled camera looks down less steeply than a stair rises: the steps above a character on a stair down to
     // the north hide its lower half (or all of it), where the DS camera shows it whole.
-    if (this.field.enhancedCamera || photoMode()) {
+    if (eye) {
       const anchor = new THREE.Vector3(p.x, p.y, a.anchorZ.value);
-      const toCamera = this.field.camera.position.clone().sub(anchor).normalize();
+      const toCamera = eye.clone().sub(anchor).normalize();
       const heights: number[] = [];
       const heightsAt = (x: number, z: number, y: number) => {
         heights.length = 0;
@@ -665,7 +697,7 @@ export class Actors {
     // half tile on each side is margin, not the character: sampled there, the raised floor in the Hearthome
     // east gate's doorway capped the whole sprites of the Route 209 blockade standing on its threshold ramp.
     // In the air (a flight), no deck over the ground caps the sprite.
-    const reach = air > 0 ? -1 : Math.max(0, a.record.frameSize / 2 - TILE / 2);
+    const reach = air ? -1 : Math.max(0, a.record.frameSize / 2 - TILE / 2);
     const heightAt = (x: number, z: number, y: number) => this.field.grid!.heightAt(x, z, y);
     const top = reach < 0 ? 0 : climbTop(p.x, p.y, p.z, heightAt);
     for (let dx = -reach; dx <= reach; dx += TILE / 2) {
@@ -689,17 +721,6 @@ export class Actors {
       a.ceilingMin.value.copy(ceiling.bounds.min);
       a.ceilingMax.value.copy(ceiling.bounds.max);
     }
-
-    this.drawShadow(a, v, p);
-    let frame: number;
-    if (v.pose && !a.record.animations[`pose-${v.pose}-${v.facing}`] && !a.record.animations[`pose-${v.pose}`]) {
-      this.field.reportOnce(`${v.sprite}|${v.pose}`, 'render:pose', `sprite ${v.sprite} has no pose-${v.pose} (drawn standing)`);
-      frame = spriteFrame(a.record, 'stand', v.facing, 0);
-    } else frame = spriteFrame(a.record, v.anim, v.facing, v.animTick, v.pose);
-    stats.frame = a.frame = frame;
-    frameUv(a.texture, a.record, frame);
-    this.drawReflection(a, v, p, air);
-    return stats;
   }
 
   private drawShadow(a: BillboardActor, v: ActorView, p: THREE.Vector3): void {
@@ -726,6 +747,7 @@ export class Actors {
     if (!reflects) return;
     const t = this.field.state.tick % 32;
     const sx = reflects.wobble ? 0.875 + (t < 16 ? t : 32 - t) / 64 : 1;
+    this.drawnAs.push(sx);
     a.reflection.position.set(p.x + REFLECTION.x, p.y - reflects.depth - REFLECTION.lower, p.z + REFLECTION.z);
     (a.reflection.userData.groundY as { value: number }).value = p.y - REFLECTION_PLANE;
     a.reflection.scale.set(a.record.frameSize * sx, a.record.frameSize, 1);
@@ -752,6 +774,7 @@ export class Actors {
       this.field.scene.add(object);
       this.emotes.set(id, (e = { object, start: this.field.state.tick, double }));
     }
+    this.drawnAs.push(e, p.x, p.y, p.z, emoteBounce(this.field.state.tick - e.start));
     const anchor = p.clone().add(new THREE.Vector3(EMOTE_OFFSET[0], EMOTE_OFFSET[1] + emoteBounce(this.field.state.tick - e.start), EMOTE_OFFSET[2]));
     placeBillboard(e.object, anchor, art.size);
   }
@@ -782,6 +805,7 @@ export class Actors {
       this.field.scene.add(b);
       this.bubbles.set(id, b);
     }
+    this.drawnAs.push(b, p.x, p.y, p.z, atlas, want.frame, want.rise);
     const map = b.material.map!;
     if (map.image !== atlas.image) {
       map.dispose();
@@ -828,7 +852,6 @@ export class Actors {
 
   dispose(): void {
     this.clear();
-    this.disposeRetired();
     this.exclamation?.texture.dispose();
     this.doubleExclamation?.texture.dispose();
     if (this.shadowModel) disposeTree(this.shadowModel);

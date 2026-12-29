@@ -4,6 +4,9 @@
  * behaviour by move, ability and item id. Records the sim does not know (the fixture's original creatures,
  * mod additions) become custom entries. What mods add and change is in `mods.ts`.
  *
+ * Building it only pairs ids: a ROM record no mod touched is written over the sim's entry when a battle first asks for
+ * it (`lazy.ts`). Any other record is dealt with at once, since what it becomes depends on the ones before it.
+ *
  * Also the hidden "pass" move, which the controller gives a battler for a turn spent outside the sim (a failed run, a
  * bag item, a trainer's item), so the others still act. It never runs: its before-turn callback takes it out of the
  * queue, so no move-time effect sees it (Taunt, a Choice lock, sleep, paralysis or confusion would stop or hurt it,
@@ -27,7 +30,9 @@ import { drawnTurns, shedskin } from './lasting.ts';
 import { hazards, runSwitch } from './switch-in.ts';
 import { settings } from './setting.ts';
 import { terrainMoves } from './terrain.ts';
-import { asLender, bare, kingsRockItems, lentLocks, modded, modMoves, numbersOf, plainMove, ROM_NAMESPACES, simTypes, typeChart, type BattleGap } from './mods.ts';
+import { joined, patchedTable, type Table } from './lazy.ts';
+import { asLender, bare, hasMods, kingsRockItems, lentLocks, modded, modMoves, numbersOf, plainMove, ROM_NAMESPACES, simTypes, typeChart, type BattleGap } from './mods.ts';
+import { lacksLaterGames, loadLaterGames } from './tables.ts';
 import { reasonAbilities, reasonConditions, reasonMoves, type Parents } from './reasons.ts';
 
 export const PASS_MOVE = 'opensinnohpass';
@@ -92,6 +97,12 @@ let mods = 0;
  * The factory below supplies only this dex's formats. Parent-generation lookups stay shared.
  */
 class PackDex extends Dex.ModdedDex {
+  /** `tables`: the pack's own, already over gen 4's (the sim's `loadData` would join, and so make, every entry). */
+  constructor(modid: string, gen4: typeof Dex, tables: Table<Table>) {
+    super(modid);
+    const data = { ...gen4.data, ...tables } as unknown as typeof gen4.data;
+    Object.assign(this, { parentMod: gen4.currentMod, gen: gen4.gen, dataCache: Object.assign(data, { Types: data.TypeChart, Species: data.Pokedex }) });
+  }
   override forFormat(): this { return this; }
   override mod(mod: string | undefined, modData?: Parameters<typeof Dex.mod>[1]): typeof Dex {
     if (mod === this.currentMod) return this;
@@ -114,29 +125,46 @@ export function simData(reg: Registries, log: StubLog): SimData {
   return data;
 }
 
+/** Loads what these packs' battles need beside this module: nothing, or with mods the sim's data of later games. */
+export const loadBattleData = async (reg: Registries): Promise<void> => (hasMods(reg) ? loadLaterGames() : undefined);
+
 /** Everything the packs' moves, abilities, items and types ask of battles that these do not do, without a battle. */
 export const battleGaps = (reg: Registries): readonly BattleGap[] => build(reg, { stub: () => {} }).gaps;
 
 function build(reg: Registries, log: StubLog): SimData {
+  if (lacksLaterGames() && hasMods(reg)) throw new Error('battle: these packs need the data of later games (loadBattleData)');
   const gen4 = Dex.forGen(4);
+  const sim = gen4.data as unknown as Record<string, Table<{ num: number; baseSpecies?: string }>>;
   const types = simTypes(reg.types);
   const typeName = (id: Id) => types.get(id)!;
   const gaps: BattleGap[] = [];
   const stats = (s: Record<keyof typeof STAT_KEYS, number>) => Object.fromEntries(Object.entries(STAT_KEYS).map(([k, v]) => [v, s[k as keyof typeof STAT_KEYS]]));
 
   const fromRom = (id: Id) => ROM_NAMESPACES.has(nsOf(id));
+  /** The sim's id for a ROM record no mod touched, which can wait until a battle asks for it. Undefined: deal with it now. */
+  const plainId = (records: ReadonlyMap<Id, { id: Id }>, id: Id, table: string, name: string) => {
+    if (!fromRom(id) || modded(records, id)) return undefined;
+    const known = name in sim[table]! ? name : gen4.getAlias(name as never);
+    return known && known in sim[table]! ? known : undefined;
+  };
+  const numberedId = (known: { exists: boolean; num: number; id: string }) => (known.exists && known.num > 0 ? known.id : undefined);
   const Pokedex: Record<string, unknown> = {};
   const speciesIds = new Map<Id, string>();
   /** `species#form` → the sim forme, for forms that are formes in the sim. */
   const formIds = new Map<string, string>();
   let customNum = 10000;
   const custom = (name: string, s: Pick<Species, 'types' | 'baseStats'>, weightkg: number) => ({ num: customNum++, name, types: [...new Set(s.types.map(typeName))], baseStats: stats(s.baseStats), abilities: { 0: 'No Ability' }, heightm: 1, weightkg, color: 'Gray', eggGroups: ['Undiscovered'] });
-  for (const s of reg.species.values()) {
-    const simId = toID(bare(s.id, 'SPECIES_'));
-    const known = gen4.species.get(simId);
+  /** The species still to be written over the sim's, by its id for them. */
+  const waiting = new Map<string, Species>();
+  const settle = (simId: string) => {
+    const s = waiting.get(simId);
+    if (s && waiting.delete(simId)) addSpecies(s);
+  };
+  const addSpecies = (s: Species) => {
+    const known = gen4.species.get(toID(bare(s.id, 'SPECIES_')));
     const base = baseRecord(reg.species, s.id);
     const types = [...new Set(s.types.map(typeName))];
-    if (known.exists && known.num > 0 && (base || !Pokedex[known.id])) {
+    if (known.exists && known.num > 0 && (base || !(Pokedex[known.id] || waiting.has(known.id)))) {
       Pokedex[known.id] = { inherit: true, baseStats: stats(s.baseStats), types };
       speciesIds.set(s.id, known.id);
       for (const f of s.forms ?? []) {
@@ -176,7 +204,23 @@ function build(reg: Registries, log: StubLog): SimData {
       Pokedex[toID(name)] = custom(name, s, 10);
       speciesIds.set(s.id, toID(name));
     }
+  };
+  for (const s of reg.species.values()) {
+    const simId = plainId(reg.species, s.id, 'Pokedex', toID(bare(s.id, 'SPECIES_')));
+    if (!simId) addSpecies(s);
+    else {
+      settle(simId);
+      waiting.set(simId, s);
+      speciesIds.set(s.id, simId);
+    }
   }
+  const speciesPatch = (simId: string) => {
+    settle(simId);
+    // A forme is written with its species.
+    const base = sim.Pokedex![simId]?.baseSpecies;
+    if (base) settle(toID(base));
+    return Pokedex[simId] as object | undefined;
+  };
 
   const Moves: Record<string, unknown> = {
     [PASS_MOVE]: {
@@ -207,23 +251,29 @@ function build(reg: Registries, log: StubLog): SimData {
   };
   const moveIds = new Map<Id, string>();
   const packMoves = new Map<string, Move>();
-  /** The base game's moves the sim knows, and mods' own that need an entry of their own (with the sim move of that name, if taken). */
+  /** The base game's moves the sim knows (their records' numbers go over the sim's), and mods' own that need an entry of their own (with the sim move of that name, if taken). */
   const gameMoves = new Map<string, Id>();
+  /** Every move with the numbers of its record, in the records' order: Metronome picks by the order of the dex. */
+  const numbered = new Map<string, Move | null>([[PASS_MOVE, null], [ESCAPE_MOVE, null]]);
   const ownMoves: [move: Move, id: string, later: string | undefined][] = [];
   for (const m of reg.moves.values()) {
     const name = bare(m.id, 'MOVE_');
     const simId = MOVE_RENAMES[name] ?? toID(name);
-    const known = gen4.moves.get(simId);
+    const known = plainId(reg.moves, m.id, 'Moves', simId) ?? numberedId(gen4.moves.get(simId));
     const own = !baseRecord(reg.moves, m.id);
-    let id = known.id;
-    if (known.exists && known.num > 0 && !(own && packMoves.has(known.id))) {
-      Moves[id] = { inherit: true, ...numbersOf(m, types) };
+    let id = known ?? '';
+    if (known && !(own && packMoves.has(known))) {
+      delete Moves[id];
+      numbered.set(id, m);
       if (!own) gameMoves.set(id, m.id);
     } else {
       if (fromRom(m.id)) throw new Error(`battle: the ROM move ${m.id} maps to no sim move`);
       id = own ? toID(m.id) : toID(m.name);
-      if (own) ownMoves.push([m, id, known.exists && known.num > 0 ? known.id : undefined]);
-      else Moves[id] = { num: -1 - moveIds.size, ...plainMove(m, types, gaps) };
+      if (own) ownMoves.push([m, id, known]);
+      else {
+        Moves[id] = { num: -1 - moveIds.size, ...plainMove(m, types, gaps) };
+        numbered.set(id, null);
+      }
     }
     moveIds.set(m.id, id);
     packMoves.set(id, m);
@@ -237,7 +287,6 @@ function build(reg: Registries, log: StubLog): SimData {
   const party = (target: Team, source: Ally) => [...target.side.pokemon, ...(target.side.allySide?.active ?? [])].filter((p) => sameOwner(p, source));
   Moves['healbell'] = {
     inherit: true,
-    ...(Moves['healbell'] as object | undefined),
     onHit(this: { add(...a: unknown[]): void; suppressingAbility(p: Ally): boolean }, target: Team, source: Ally) {
       this.add('-activate', source, 'move: Heal Bell');
       for (const ally of party(target, source)) {
@@ -251,7 +300,6 @@ function build(reg: Registries, log: StubLog): SimData {
   };
   Moves['aromatherapy'] = {
     inherit: true,
-    ...(Moves['aromatherapy'] as object | undefined),
     onHit(this: { add(...a: unknown[]): void }, target: Team, source: Ally) {
       this.add('-cureteam', source, '[from] move: Aromatherapy');
       for (const ally of party(target, source)) ally.clearStatus();
@@ -261,7 +309,6 @@ function build(reg: Registries, log: StubLog): SimData {
   type Mon = { side: { pokemon: Mon[] }; fainted: boolean; status: string; moveSlots: { id: string }[]; volatiles: Record<string, unknown>; addVolatile(id: string): void };
   Moves['beatup'] = {
     inherit: true,
-    ...(Moves['beatup'] as object | undefined),
     onModifyMove(move: { type: string; category: string; allies?: Mon[]; multihit?: number }, pokemon: Mon) {
       pokemon.addVolatile('beatup');
       move.type = '???';
@@ -273,7 +320,6 @@ function build(reg: Registries, log: StubLog): SimData {
   };
   Moves['assist'] = {
     inherit: true,
-    ...(Moves['assist'] as object | undefined),
     onHit(this: { dex: { moves: { get(id: string): { flags: Record<string, number> } } }; field: { pseudoWeather: Record<string, unknown> }; sample<T>(a: T[]): T; actions: { useMove(m: string, p: Mon): void } }, target: Mon) {
       const moves: string[] = [];
       for (const pokemon of target.side.pokemon) {
@@ -289,31 +335,40 @@ function build(reg: Registries, log: StubLog): SimData {
       this.actions.useMove(pick, target);
     },
   };
-  const dexOfItems = dexOf(reg);
-  const packItems = new Map<string, Id>();
-  const itemIds = new Map<Id, string>();
-  /** Mods' items with a name another record has already: an entry of their own that does the same. */
-  const ownItems = new Map<string, string>();
-  /** The items the sim lacks: held all the same (sim/items.ts). */
-  const plain: Record<string, object> = {};
-  const mails = new Set<string>();
+
   const simItem = (id: string) => (id === 'smokeball' ? { ...smokeball, id, exists: true } : gen4.items.get(id));
-  for (const i of reg.items.values()) {
-    if (bare(i.id, 'ITEM_') === 'NONE') continue;
-    const known = simItem(toID(bare(i.id, 'ITEM_')));
-    const has = known.exists && known.num > 0;
-    let id: string = has ? known.id : toID(bare(i.id, 'ITEM_'));
-    if (packItems.has(id) && !baseRecord(reg.items, i.id)) {
-      id = toID(i.id);
-      if (has) ownItems.set(id, known.id);
+  const hasOwnItems = [...reg.items.keys()].some((id) => !baseRecord(reg.items, id));
+  const readItems = () => {
+    const ids = new Map<Id, string>();
+    /** The pack item by its sim id. */
+    const pack = new Map<string, Id>();
+    /** Mods' items with a name another record has already: an entry of their own that does the same. */
+    const own = new Map<string, string>();
+    /** The items the sim lacks: held all the same (sim/items.ts). */
+    const plain: Record<string, object> = {};
+    const mails = new Set<string>();
+    for (const i of reg.items.values()) {
+      const name = toID(bare(i.id, 'ITEM_'));
+      if (name === 'none') continue;
+      const known = plainId(reg.items, i.id, 'Items', name) ?? numberedId(simItem(name));
+      let id = known ?? name;
+      if (pack.has(id) && !baseRecord(reg.items, i.id)) {
+        id = toID(i.id);
+        if (known) own.set(id, known);
+      }
+      if (!known) {
+        plain[id] = plainItem(id, i, types);
+        if (i.pocket === 'mail') mails.add(id);
+      }
+      ids.set(i.id, id);
+      pack.set(id, i.id);
     }
-    if (!has) {
-      plain[id] = plainItem(id, i, types);
-      if (i.pocket === 'mail') mails.add(id);
-    }
-    itemIds.set(i.id, id);
-    packItems.set(id, i.id);
-  }
+    return { ids, pack, own, plain, mails };
+  };
+  let itemsRead: ReturnType<typeof readItems> | undefined;
+  /** Every item paired with the sim's, once a battle first has one. */
+  const items = () => (itemsRead ??= readItems());
+  const ownItems = hasOwnItems ? items().own : new Map<string, string>();
 
   // Fog is a weather condition so the sim's Cloud Nine/Air Lock suppression applies to its hooks.
   const Conditions = {
@@ -332,8 +387,8 @@ function build(reg: Registries, log: StubLog): SimData {
       onFieldEnd(this: Battle) { this.add('-weather', 'none'); },
     },
   };
-  const defog = gen4.moves.get('defog').onHit as Exclude<NonNullable<ReturnType<typeof gen4.moves.get>['onHit']>, boolean>;
-  Moves['defog'] = { inherit: true, ...(Moves['defog'] as object | undefined), onHit(this: Battle, ...args: Parameters<typeof defog>) {
+  const defog = later(() => gen4.moves.get('defog').onHit) as Exclude<NonNullable<ReturnType<typeof gen4.moves.get>['onHit']>, boolean>;
+  Moves['defog'] = { inherit: true, onHit(this: Battle, ...args: Parameters<typeof defog>) {
     const result = defog.apply(this, args);
     if (this.field.weather === 'fog') {
       this.add('-message', 'opensinnoh-defog', args[1], 'Defog');
@@ -341,59 +396,87 @@ function build(reg: Registries, log: StubLog): SimData {
     }
     return result;
   } };
-  const weatherBall = gen4.moves.get('weatherball').onModifyMove!;
-  Moves['weatherball'] = { inherit: true, ...(Moves['weatherball'] as object | undefined), onModifyMove(this: Battle, ...args: Parameters<typeof weatherBall>) {
+  const weatherBall = later(() => gen4.moves.get('weatherball').onModifyMove) as NonNullable<ReturnType<typeof gen4.moves.get>['onModifyMove']>;
+  Moves['weatherball'] = { inherit: true, onModifyMove(this: Battle, ...args: Parameters<typeof weatherBall>) {
     weatherBall.apply(this, args);
     if (args[1].effectiveWeather() === 'fog') args[0].basePower *= 2;
   } };
-  for (const id of ['moonlight', 'morningsun', 'synthesis']) Moves[id] = { ...(Moves[id] as object | undefined), ...weatherHeal(gen4.moves.get(id).onHit as never) };
+  for (const id of ['moonlight', 'morningsun', 'synthesis']) Moves[id] = weatherHeal(later(() => gen4.moves.get(id).onHit) as never);
   // Only a hail that ends fails the move: over lasting hail it starts one (effect_script_0164; rain, sun and sand fail over both).
-  Moves['hail'] = { inherit: true, ...(Moves['hail'] as object | undefined), onTry(this: Battle) {
+  Moves['hail'] = { inherit: true, onTry(this: Battle) {
     if (this.field.weather === 'hail' && !this.field.weatherState.duration) this.field.weather = '' as never;
   } };
   // Focus Energy comes along (decomp BtlCmd_CopyStatStages).
-  const psychUp = gen4.moves.get('psychup').onHit as typeof defog;
-  Moves['psychup'] = { inherit: true, ...(Moves['psychup'] as object | undefined), onHit(this: Battle, ...args: Parameters<typeof psychUp>) {
+  const psychUp = later(() => gen4.moves.get('psychup').onHit) as typeof defog;
+  Moves['psychup'] = { inherit: true, onHit(this: Battle, ...args: Parameters<typeof psychUp>) {
     const [target, source] = args;
     if (target.volatiles['focusenergy']) source.volatiles['focusenergy'] ??= this.initEffectState({ id: 'focusenergy', target: source });
     return psychUp.apply(this, args);
   } };
 
-  const itemParents = { fling: gen4.moves.get('fling').onPrepareHit, knockoff: gen4.moves.get('knockoff').onAfterHit, stickybarb: (gen4.items.get('stickybarb') as { onHit?: unknown }).onHit } as unknown as ItemParents;
-  const pursuitPatch = pursuit(gen4.moves.get('pursuit').condition!.onBeforeSwitchOut!);
-  const drawn = Object.fromEntries(['disable', 'encore'].map((id) => [id, drawnTurns((gen4.moves.get(id).condition as { onStart: unknown }).onStart)]));
-  for (const [id, patch] of Object.entries({ ...accuracyMoves, ...fleeMoves, ...hazards, ...terrainMoves, ...drawn, ...itemMoves(itemParents, mails), substitute, wish, pursuit: pursuitPatch, sketch, torment })) Moves[id] = { ...(Moves[id] as object | undefined), ...patch };
+  const itemParents = {
+    fling: later(() => gen4.moves.get('fling').onPrepareHit),
+    knockoff: later(() => gen4.moves.get('knockoff').onAfterHit),
+    stickybarb: later(() => (gen4.items.get('stickybarb') as { onHit?: unknown }).onHit),
+  } as unknown as ItemParents;
+  const pursuitPatch = pursuit(later(() => gen4.moves.get('pursuit').condition!.onBeforeSwitchOut) as never);
+  const drawn = Object.fromEntries(['disable', 'encore'].map((id) => [id, drawnTurns(later(() => (gen4.moves.get(id).condition as { onStart: unknown }).onStart))]));
+  for (const [id, patch] of Object.entries({ ...accuracyMoves, ...fleeMoves, ...hazards, ...terrainMoves, ...drawn, ...itemMoves(itemParents, (id) => items().mails.has(id)), substitute, wish, pursuit: pursuitPatch, sketch, torment })) Moves[id] = { ...(Moves[id] as object | undefined), ...patch };
 
   // The lines the sim keeps to itself (reasons.ts).
   const parents = {
-    opposite: { attract: gen4.moves.get('attract').onTryImmunity, captivate: gen4.moves.get('captivate').onTryImmunity },
-    rage: gen4.moves.get('rage').condition!.onHit,
-    forewarn: (gen4.abilities.get('forewarn') as { onStart?: unknown }).onStart,
+    opposite: { attract: later(() => gen4.moves.get('attract').onTryImmunity), captivate: later(() => gen4.moves.get('captivate').onTryImmunity) },
+    rage: later(() => gen4.moves.get('rage').condition!.onHit),
+    forewarn: later(() => (gen4.abilities.get('forewarn') as { onStart?: unknown }).onStart),
   } as unknown as Parents;
   for (const [id, patch] of Object.entries(reasonMoves(parents))) Moves[id] = { ...(Moves[id] as object | undefined), ...patch };
   Object.assign(Conditions, reasonConditions, { lockedmove });
 
+  /** What is written over the sim's move: the numbers of its record, and the DS's way of it. */
+  const movePatch = (id: string) => {
+    const m = numbered.get(id);
+    return m ? { inherit: true, ...numbersOf(m, types), ...(Moves[id] as object | undefined) } : (Moves[id] as object | undefined);
+  };
   // Last, so that a mod's move takes the DS's way of the move it behaves like.
-  const patched = { ...Moves };
-  const mod = modMoves(reg.moves, gameMoves, patched, types, gaps);
-  for (const [i, [m, id, later]] of ownMoves.entries()) Moves[id] = { num: -2000 - i, ...mod.own(m, id, later) };
-  for (const [id, m] of packMoves) if (gen4.moves.get(id).exists && modded(reg.moves, m.id)) Moves[id] = mod.changed(m, id);
-  for (const [id, patch] of Object.entries(lentLocks(mod.behaves))) Moves[id] = { ...(Moves[id] as object), ...patch, condition: { inherit: true, ...(Moves[id] as { condition?: object }).condition, ...patch.condition } };
+  const mod = modMoves(reg.moves, gameMoves, movePatch, types, gaps);
+  const modPatches: [id: string, patch: object][] = ownMoves.map(([m, id, later], i) => [id, { num: -2000 - i, ...mod.own(m, id, later) }]);
+  for (const [id, m] of packMoves) if (modded(reg.moves, m.id) && gen4.moves.get(id).exists) modPatches.push([id, mod.changed(m, id)]);
+  const write = ([id, patch]: [string, object]) => {
+    Moves[id] = patch;
+    if (numbered.has(id)) numbered.set(id, null);
+  };
+  modPatches.forEach(write);
+  for (const [id, patch] of Object.entries(lentLocks(mod.behaves))) {
+    const was = movePatch(id) as { condition?: object } | undefined;
+    write([id, { ...was, ...patch, condition: { inherit: true, ...was?.condition, ...patch.condition } }]);
+  }
   const chart = typeChart(reg.types, gaps);
 
   // The rows of one attacking type, in table order.
-  const rows = new Map([...reg.types.values()].map((t) => [toID(typeName(t.id)), t.matchups.map((m) => toID(typeName(m.type)))]));
-  const chartRow = (attacking: string, defending: string) => rows.get(toID(attacking))?.indexOf(toID(defending)) ?? -1;
+  let rows: Map<string, string[]> | undefined;
+  const chartRow = (attacking: string, defending: string) => {
+    rows ??= new Map([...reg.types.values()].map((t) => [toID(typeName(t.id)), t.matchups.map((m) => toID(typeName(m.type)))]));
+    return rows.get(toID(attacking))?.indexOf(toID(defending)) ?? -1;
+  };
 
-  const cures = Object.fromEntries(CURES.map((id) => [id, cure(gen4.items.get(id).name, gen4.items.get(id).onEat as Parameters<typeof cure>[1])]));
-  const Items: Record<string, unknown> = { smokeball, ...cures, ...accuracyItems, ...damageItems, ...kingsRockItems(mod.kingsRock), ...itemItems(itemParents), ...plain };
-  const gameItems = (gen4 as unknown as { data: { Items: Record<string, object> } }).data.Items;
-  for (const [id, like] of ownItems) Items[id] = { ...gameItems[like], ...(Items[like] as object | undefined), inherit: undefined, name: id };
+  const cures = Object.fromEntries(CURES.map((id) => [id, cure(id, later(() => gen4.items.get(id).onEat) as Parameters<typeof cure>[1])]));
+  const Items: Record<string, unknown> = { smokeball, ...cures, ...accuracyItems, ...damageItems, ...kingsRockItems(mod.kingsRock), ...itemItems(itemParents) };
+  for (const [id, like] of ownItems) Items[id] = { ...sim.Items![like], ...(Items[like] as object | undefined), inherit: undefined, name: id };
+  const Abilities: Record<string, unknown> = { ...accuracyAbilities, ...damageAbilities, ...itemAbilities, shedskin, skilllink, ...reasonAbilities(parents) };
 
   const modid = `gen4os${mods++}`;
-  const dex = new PackDex(modid);
-  // loadData consumes inheritance markers, including nested conditions. Every pack needs its own patch data.
-  dex.loadData(dex.deepClone({ Scripts: { inherit: 'gen4', gen: 4, ...battleScripts(gen4, chartRow, mod.behaves) }, ...(chart ? { TypeChart: chart } : {}), Pokedex, Moves, Conditions, Abilities: { ...accuracyAbilities, ...damageAbilities, ...itemAbilities, shedskin, skilllink, ...reasonAbilities(parents) }, Items }) as never);
+  const over = (table: string, patches: Record<string, unknown>) => patchedTable(sim[table]!, () => Object.keys(patches), (id) => patches[id] as object | undefined);
+  const scripts: Record<string, unknown> = battleScripts(gen4, chartRow, mod.behaves);
+  const gen4Scripts = sim.Scripts as Record<string, unknown>;
+  const dex = new PackDex(modid, gen4, {
+    Scripts: { ...gen4Scripts, ...Object.fromEntries(Object.entries(scripts).map(([key, own]) => [key, typeof own === 'function' ? own : joined(gen4Scripts[key] as object, own as object)])) } as Table,
+    ...(chart ? { TypeChart: over('TypeChart', chart) } : {}),
+    Pokedex: patchedTable(sim.Pokedex!, () => [...speciesIds.values(), ...Object.keys(Pokedex)], speciesPatch),
+    Moves: patchedTable(sim.Moves!, () => [...numbered.keys(), ...Object.keys(Moves)], movePatch),
+    Conditions: over('Conditions', Conditions),
+    Abilities: over('Abilities', Abilities),
+    Items: patchedTable(sim.Items!, () => [...Object.keys(Items), ...Object.keys(items().plain)], (id) => (Items[id] ?? items().plain[id]) as object | undefined),
+  });
   const formats = new Map<string, unknown>();
   const formatFor = (kind: BattleKind, gameType: SimGameType = 'singles', weather?: BattleWeather) => {
     const key = kind === 'first' || kind === 'tutorial' ? kind : 'normal';
@@ -422,18 +505,21 @@ function build(reg: Registries, log: StubLog): SimData {
     const a = dex.abilities.get(toID(bare(reg.abilities.get(id)?.like ?? id, 'ABILITY_')));
     return a.exists && a.num > 0 ? a.name : null;
   };
-  for (const { id } of reg.abilities.values()) if (bare(id, 'ABILITY_') !== 'NONE' && !simAbility(id)) gaps.push({ registry: 'abilities', id, message: 'no ability of the game is like it (`like`): it has no effect in battle' });
-  for (const { id } of reg.items.values()) if (plain[itemIds.get(id) ?? ''] && !OUTSIDE_SIM.has(dexOfItems.holdEffect(id).holdEffect)) gaps.push({ registry: 'items', id, message: `held, its effect ${dexOfItems.holdEffect(id).holdEffect} does nothing in battle` });
-  /** Logs what a record asks for in vain: moves and types as the dex is built, abilities and items when a battle meets one. */
-  const report = (registry: BattleGap['registry'], id?: Id) => {
-    for (const g of gaps) if (g.registry === registry && (!id || g.id === id)) log.stub(`battle:${registry}:${g.id}`, gaps.filter((x) => x.registry === registry && x.id === g.id).map((x) => x.message).join('; '));
+  /** What an ability or item asks for in vain: known once it is looked up. */
+  const abilityGap = (id: Id): BattleGap[] => (bare(id, 'ABILITY_') === 'NONE' || simAbility(id) ? [] : [{ registry: 'abilities', id, message: 'no ability of the game is like it (`like`): it has no effect in battle' }]);
+  const itemGap = (id: Id): BattleGap[] => {
+    const { holdEffect } = dexOf(reg).holdEffect(id);
+    return OUTSIDE_SIM.has(holdEffect) || !items().plain[items().ids.get(id) ?? ''] ? [] : [{ registry: 'items', id, message: `held, its effect ${holdEffect} does nothing in battle` }];
   };
-  report('moves');
-  report('types');
+  /** Logs them, once a record: moves and types as the dex is built, abilities and items when a battle meets one. */
+  const report = (found: readonly BattleGap[]) => {
+    for (const g of found) log.stub(`battle:${g.registry}:${g.id}`, found.filter((x) => x.registry === g.registry && x.id === g.id).map((x) => x.message).join('; '));
+  };
+  report(gaps.filter((g) => g.registry === 'moves'));
+  report(gaps.filter((g) => g.registry === 'types'));
 
   const behaves = new Map([...[...mod.behaves].map(([id, like]) => [id, gen4.moves.get(like).name] as const), ...[...ownItems].map(([id, like]) => [id, dex.items.get(like).name] as const)]);
 
-  const natures = [...dex.natures.all()];
   return {
     createBattle: (kind, gameType, options, { weather, terrain, rules, frontier = false } = {}) => {
       const format = formatFor(kind, gameType, weather);
@@ -442,11 +528,10 @@ function build(reg: Registries, log: StubLog): SimData {
       return battle;
     },
     species(id, form = 0) {
-      const f = form ? formIds.get(`${id}#${form}`) : undefined;
-      if (f) return f;
       const s = speciesIds.get(id);
       if (!s) throw new Error(`battle: unknown species ${id}`);
-      return s;
+      if (form) settle(s);
+      return formIds.get(`${id}#${form}`) ?? s;
     },
     move(id) {
       const m = moveIds.get(id);
@@ -454,7 +539,9 @@ function build(reg: Registries, log: StubLog): SimData {
       return m;
     },
     behaves,
-    gaps,
+    get gaps() {
+      return [...gaps, ...[...reg.abilities.keys()].flatMap(abilityGap), ...[...reg.items.keys()].flatMap(itemGap)];
+    },
     packMove(simName) {
       const m = packMoves.get(toID(simName));
       if (!m) throw new Error(`battle: the sim used ${simName}, which is no pack move`);
@@ -463,25 +550,25 @@ function build(reg: Registries, log: StubLog): SimData {
     ability(id) {
       if (!id) return 'No Ability';
       const name = simAbility(id);
-      if (!name) report('abilities', id);
+      if (!name) report(abilityGap(id));
       return name ?? 'No Ability';
     },
     item(id) {
       if (!id || bare(id, 'ITEM_') === 'NONE') return '';
-      const known = itemIds.get(id);
+      const known = items().ids.get(id);
       if (!known) throw new Error(`battle: unknown item ${id}`);
-      report('items', id);
+      report(itemGap(id));
       return dex.items.get(known).name;
     },
     packItem(simId) {
-      const id = packItems.get(simId);
+      const id = items().pack.get(simId);
       if (!id) throw new Error(`battle: the sim item ${simId} is no pack item`);
       return id;
     },
     nature(up, down) {
       const plus = up && STAT_KEYS[up as keyof typeof STAT_KEYS];
       const minus = down && STAT_KEYS[down as keyof typeof STAT_KEYS];
-      const n = natures.find((x) => (plus && minus && plus !== minus ? x.plus === plus && x.minus === minus : !x.plus));
+      const n = dex.natures.all().find((x) => (plus && minus && plus !== minus ? x.plus === plus && x.minus === minus : !x.plus));
       if (!n) throw new Error(`battle: no sim nature for +${up} -${down}`);
       return n.name;
     },
@@ -489,6 +576,10 @@ function build(reg: Registries, log: StubLog): SimData {
 }
 
 type Fn = (this: unknown, ...a: unknown[]) => unknown;
+/** A handler of gen 4's that a patch runs, looked up when it runs: looking one up makes its entry. */
+const later = (get: () => unknown): Fn => function (...args) {
+  return (get() as Fn).apply(this, args);
+};
 type SpreadMove = ActiveMove & { openSinnohGone?: Set<SimPokemon> };
 
 /** Endure and Focus Sash leave it 1 HP (Focus Band's roll comes later, so that one still counts as knocked out). */

@@ -100,7 +100,7 @@ export class TitleFlow {
     this.root.style.setProperty('--dot', `${scale}px`);
     this.root.style.setProperty('--unit', `${unit}px`);
     this.root.dataset.mode = box.width < 700 && box.height > box.width ? 'compact' : 'wide';
-    const d: DrawContext = { text: (t, palette = 'ink', className, k = scale) => this.deps.font.label(t, palette, k, className), flow: (t, lines, palette = 'ink', k = scale) => this.deps.font.flow(t, palette, k, lines), measure: (t) => this.deps.font.measure(t), tap: (id) => this.deps.tap(id), art: this.art, registries: this.deps.registries, frame: this.deps.frame(), scale, unit, compact: this.root.dataset.mode === 'compact', size: box };
+    const d: DrawContext = { text: (t, palette = 'ink', className, k = scale) => this.deps.font.label(t, palette, k, className), flow: (t, lines, palette = 'ink', k = scale) => this.deps.font.flow(t, palette, k, lines), panel: (t, palette, width, height, k = scale) => this.deps.font.panel(t, palette, k, width * k, height), measure: (t) => this.deps.font.measure(t), tap: (id) => this.deps.tap(id), art: this.art, registries: this.deps.registries, frame: this.deps.frame(), scale, unit, compact: this.root.dataset.mode === 'compact', size: box };
     if (view.app !== 'naming') {
       // The intros redraw themselves in place (their canvas changes every frame); the other screens (Mystery Gift, its
       // Easy Chat) only when their view changes, so a tap's target stays in place.

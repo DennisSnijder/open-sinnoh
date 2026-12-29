@@ -16,6 +16,7 @@ import { berryTagScreen, hasBerryTag } from './berry-tag.ts';
 import { poffinCaseScreen } from './poffin-case.ts';
 import { checkMailScreen, mailText } from './mail.ts';
 import { menuDialog, menuSe, sePlaying, type MenuContext } from './context.ts';
+import { keptRows } from './kept-rows.ts';
 import { partyScreen } from './party.ts';
 import { numbered } from './numbered.ts';
 import { moveCursor, stepCount, tapIndex, type Screen, type Step } from './stack.ts';
@@ -244,12 +245,14 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
     }
   };
 
+  const viewRows = keptRows<BagView['rows'][number]>();
   const pocketLabels = (): string[] => (onePocket ? [t.pocket(onePocket)] : pocketIds.map((p) => t.pocket(p)));
 
   return {
     view(): BagView {
       const keyPocket = pocketIds[pocket] === 'key_items';
-      const list = rows().map(({ item: id, count }) => ({ item: id, label: rowLabel(item(id)), count: keyPocket || isHmItem(ctx.registries, id) ? null : `${t.t('bagCountX')}${count}`, registered: isRegistered(ctx.state, id, ctx.host.options().itemWheel === 0), numbered: numbered(ctx.registries, item(id)) }));
+      const wheel = ctx.host.options().itemWheel === 0;
+      const list = viewRows(String(keyPocket), rows(), (id) => isRegistered(ctx.state, id, wheel), ({ item: id, count }, registered) => ({ item: id, label: rowLabel(item(id)), count: keyPocket || isHmItem(ctx.registries, id) ? null : `${t.t('bagCountX')}${count}`, registered, numbered: numbered(ctx.registries, item(id)) }));
       const selected = list[moving ?? cursor()];
       const machine = menu && selected ? item(selected.item).tm : undefined;
       return {

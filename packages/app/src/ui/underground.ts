@@ -14,12 +14,14 @@
  */
 import type { AppMessage, MiningView, Ui2dSheet, UndergroundBaseView, UndergroundMenuView, UndergroundPcView, UndergroundTrapView, UndergroundVendorView } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
-import { messageBox, startCursor, startIcon, stop, type DrawContext } from './apps.ts';
+import { messageBox, startList, startPlace, startRow, stop, type DrawContext, type StartRow } from './apps.ts';
 import type { Art } from './art.ts';
 import { at, atTiles, board, boardContext, DS_HEIGHT, DS_WIDTH } from './board.ts';
 import { el } from './core.ts';
+import { windowPlaces } from './cursor-layer.ts';
 import { layoutScene, place, sceneContext } from './evolution.ts';
 import { UNDERGROUND_INKS } from './pixel-font.ts';
+import { takesSteps } from './steps.ts';
 import './underground.css';
 import { S } from '../strings/index.ts';
 
@@ -46,7 +48,7 @@ function ugContext(d: DrawContext, root: HTMLElement): DrawContext {
   root.classList.add('ug-rom');
   root.style.setProperty('--cursor', colors.fg);
   const ink = [colors.fg, colors.shadow, ...UNDERGROUND_INKS];
-  return { ...d, messageFrame: MESSAGE_FRAME, text: (s, palette = ink, className, k) => d.text(s, palette, className, k), flow: (s, lines, palette = ink, k) => d.flow(s, lines, palette, k) };
+  return { ...d, messageFrame: MESSAGE_FRAME, text: (s, palette = ink, className, k) => d.text(s, palette, className, k), flow: (s, lines, palette = ink, k) => d.flow(s, lines, palette, k), panel: (s, palette, width, height, k) => d.panel(s, palette, width, height, k) };
 }
 
 /** A board over the field and its context. */
@@ -76,15 +78,14 @@ function description(d: DrawContext, text: string): HTMLElement {
   return atTiles(box, ...MESSAGE_TILES);
 }
 
-/** The Underground's menu (UndergroundMenu_InitStartMenu): three tile rows an entry, its icons and cursor sprite as the start menu's. */
-function startMenu(d: DrawContext, entries: { label: string }[], cursor: number): HTMLElement {
+/** The rows of the Underground's menu (UndergroundMenu_InitStartMenu): three tile rows an entry, its icons and cursor sprite as the start menu's. */
+function startRows(d: DrawContext, entries: { label: string }[], cursor: number): StartRow[] {
   const rom = !!d.art.sheet('underground/menu_icons');
-  const rows = entries.map((e, i) => {
-    const b = stop(d, `entry:${i}`, rom ? [startIcon(d, 'underground/menu_icons', i, i === cursor), d.text(e.label)] : [d.text(e.label)], rom ? 'start-entry' : 'menu-entry', i === cursor);
-    if (rom && i === cursor) b.prepend(startCursor(d, 'underground/menu_cursor'));
-    return b;
-  });
-  return atTiles(ugFramed(d, 'ug-start', el('div', `start-list${rom ? ' rom' : ''}`, ...rows)), 19, 0, 13, 2 + entries.length * 3);
+  return entries.map((e, i) =>
+    rom
+      ? startRow(d, `entry:${i}`, e.label, { icons: 'underground/menu_icons', cursor: 'underground/menu_cursor' }, i, i === cursor)
+      : { node: stop(d, `entry:${i}`, [d.text(e.label)], 'menu-entry', i === cursor) },
+  );
 }
 
 /** A list window: six rows from `top`, CLOSE last (taps `row:<i>`, `close`). */
@@ -102,7 +103,9 @@ function listWindow(d: DrawContext, l: { rows: { name: string; right: string | n
 /** UndergroundMenu_* (menus.c): the start menu (20, 1, 11 × 21), a list (19, 3, 12 × 12), the item menu, the records. */
 export function undergroundMenu(wide: DrawContext, v: UndergroundMenuView): HTMLElement {
   const { root, d } = ugBoard(wide, 'ug-menu');
-  if (v.entries) root.append(startMenu(d, v.entries, v.cursor));
+  const rows = v.entries && startRows(d, v.entries, v.cursor);
+  const start = rows && startList(rows);
+  if (start) root.append(atTiles(ugFramed(d, 'ug-start', start), 19, 0, 13, 2 + rows.length * 3));
   if (v.list) root.append(listWindow(d, v.list, [18, 2, 14, 2 + v.list.visible * 2], 'ug-items'));
   if (v.menu) {
     // UndergroundMenu_InitItemSelectedMenu: 6 tiles wide, 11 for a treasure's (its PUT IN BAG), from tile row 11 (a good's two entries 13).
@@ -118,7 +121,7 @@ export function undergroundMenu(wide: DrawContext, v: UndergroundMenuView): HTML
   if (v.message) root.append(message(d, v.message));
   else if (v.list) root.append(description(d, v.list.description));
   if (v.yesNo) root.append(yesNo(d, v.yesNo));
-  return root;
+  return takesSteps(root, (page) => ({ ...(start ? { cursor: startPlace(start, rows) } : {}), ...windowPlaces(page) }));
 }
 
 /** UndergroundVendors_ShopMenuTask (vendors.c): the options (19, 3, 12 × n·2), the list, the price (1, 12, 12 × 4), the heading (1, 1, 7 × 4). */

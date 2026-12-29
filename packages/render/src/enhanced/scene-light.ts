@@ -737,18 +737,18 @@ export class SceneLightPass extends Pass {
   override render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget): void {
     const target = this.target!;
     this.shared.tDiffuse.value = readBuffer.texture;
-    if (this.horizon && this.shared.uCave.value > 0) {
-      renderer.setRenderTarget(this.horizon);
-      this.quad.material = this.horizonMaterial;
-      this.quad.render(renderer);
-    }
-    renderer.setRenderTarget(target);
-    this.quad.material = this.lightMaterial;
-    this.quad.render(renderer);
+    if (this.horizon && this.shared.uCave.value > 0) this.fill(renderer, this.horizon, this.horizonMaterial);
+    this.fill(renderer, target, this.lightMaterial);
     this.apply.tLight.value = target.textures[0]!;
     this.apply.tMirror.value = target.textures[1] ?? null;
-    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
-    this.quad.material = this.applyMaterial;
+    this.fill(renderer, this.renderToScreen ? null : writeBuffer, this.applyMaterial);
+  }
+
+  /** Draws all of a target. Cleared first: what it held is not read back to be drawn over. */
+  private fill(renderer: THREE.WebGLRenderer, target: THREE.WebGLRenderTarget | null, material: THREE.Material): void {
+    renderer.setRenderTarget(target);
+    renderer.clear();
+    this.quad.material = material;
     this.quad.render(renderer);
   }
 

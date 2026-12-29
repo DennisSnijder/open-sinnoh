@@ -7,7 +7,7 @@ import { disposeGeometries, type AssetCache } from './assets.ts';
 import { cameraOffset, DEG } from './camera.ts';
 import type { Land } from './camera-hold.ts';
 import { cardFoot, restCards } from './cards.ts';
-import { fieldOutputs } from './composite.ts';
+import { Composite, fieldOutputs } from './composite.ts';
 import { enhancedVisuals } from './enhanced/config.ts';
 import { caveLight, type CaveLight, glowKind, type GlowKind } from './enhanced/light-sources.ts';
 import { capFlash } from './flash.ts';
@@ -17,6 +17,7 @@ import { Materials, patternAt, withTranslucentParts } from './materials.ts';
 import { need } from './records.ts';
 import { withSkirts, type Side } from './skirts.ts';
 import { patch } from './patch.ts';
+import { drawnWith, type Programs } from './programs.ts';
 
 /** DS animation frames per second (joint animations play one frame per tick). */
 const FRAME_RATE = 30;
@@ -39,6 +40,26 @@ function setMap(material: THREE.MeshBasicMaterial, map: THREE.Texture | null): v
   if (material.map === map) return;
   material.map = map;
   material.needsUpdate = true;
+}
+
+/** A healing machine's part, `amount` of the way from its resting texture to the pattern's. */
+function healing(shared: THREE.MeshBasicMaterial, amount: { value: number }): THREE.MeshBasicMaterial {
+  const material = fieldOutputs(shared.clone(), shared.userData.fieldOutput);
+  const before = material.onBeforeCompile.bind(material);
+  material.onBeforeCompile = (shader, renderer) => {
+    before(shader, renderer);
+    shader.uniforms.healRest = { value: shared.map };
+    shader.uniforms.healAmount = amount;
+    shader.fragmentShader = 'uniform sampler2D healRest;\nuniform float healAmount;\n' + patch(shader.fragmentShader, '#include <map_fragment>', `
+      #ifdef USE_MAP
+      vec4 resting = texture2D(healRest, vMapUv);
+      vec4 flashing = texture2D(map, vMapUv);
+      diffuseColor *= mix(resting, flashing, healAmount);
+      #endif
+    `);
+  };
+  material.customProgramCacheKey = () => 'field-healing-pattern';
+  return material;
 }
 
 const WHOLE_CELL: Land = { minX: 0, maxX: CHUNK_SIZE, minZ: 0, maxZ: CHUNK_SIZE };
@@ -127,6 +148,7 @@ export interface ChunkField {
   readonly state: GameState;
   readonly assets: AssetCache;
   readonly materials: Materials;
+  readonly programs: Programs;
   /** Light sources are found whatever style is drawn (`MountFieldRenderer`). */
   readonly everyLook: boolean;
   /** Texture animations by model (`Model.animations`). */
@@ -402,24 +424,14 @@ export class Chunks {
       if (!clip || !anim || anim.kind !== 'frames') throw new Error(`render: healing machine part ${prop.id} has no flash pattern`);
       const targets = await Promise.all(meshes.filter(({ src }) => Materials.textureName(src) === anim.texture).map(async ({ mesh, src }) => {
         const shared = mesh.material as THREE.MeshBasicMaterial;
-        const material = fieldOutputs(shared.clone(), shared.userData.fieldOutput);
         const amount = { value: 1 };
-        const before = material.onBeforeCompile.bind(material);
-        material.onBeforeCompile = (shader, renderer) => {
-          before(shader, renderer);
-          shader.uniforms.healRest = { value: shared.map };
-          shader.uniforms.healAmount = amount;
-          shader.fragmentShader = 'uniform sampler2D healRest;\nuniform float healAmount;\n' + patch(shader.fragmentShader, '#include <map_fragment>', `
-            #ifdef USE_MAP
-            vec4 resting = texture2D(healRest, vMapUv);
-            vec4 flashing = texture2D(map, vMapUv);
-            diffuseColor *= mix(resting, flashing, healAmount);
-            #endif
-          `);
-        };
-        // With `fieldOutputs`'s own parts: two parts whose outputs differ are two programs.
-        const key = material.customProgramCacheKey();
-        material.customProgramCacheKey = () => `${key}|field-healing-pattern`;
+        const material = healing(shared, amount);
+        const { side, transparent } = shared;
+        this.field.programs.ask(`healing ${side} ${transparent}`, () => {
+          const like = shared.clone();
+          like.map = new THREE.Texture();
+          return [{ target: new Composite().target, objects: [drawnWith(healing(like, amount))] }];
+        });
         mesh.material = material;
         return { material, rest: shared.map, amount, frames: await this.field.materials.patternTextures(src, set, anim) };
       }));
@@ -488,6 +500,8 @@ export class Chunks {
       if (!merged) throw new Error(`render: could not merge chunk ${chunkId} geometry for ${material.name}`);
       for (const g of geometries) if (g !== merged) g.dispose();
       const mesh = new THREE.Mesh(merged, material);
+      // It stands where the chunk does.
+      mesh.matrixAutoUpdate = false;
       if (glow) Object.assign(mesh.userData, { glow, said });
       if (cave) mesh.userData.cave = cave;
       if (lits.length) {

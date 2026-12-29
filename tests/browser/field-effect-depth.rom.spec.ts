@@ -61,6 +61,7 @@ test('berry soil keeps its look while the player walks down and up past the plot
     const canvas = document.createElement('canvas');
     const field = await mountFieldRenderer(canvas, { world: game.world, registries: game.registries, state: game.state, assets: source.assets, log: game.log });
     field.resize(1280, 720, 1);
+    (field as unknown as { debug: { kept: boolean } }).debug.kept = false;
     type Live = Map<number, { effect: { name: string }; object: { visible: boolean } } | null>;
     const live = (field as unknown as { effects: { live: Live } }).effects.live;
     const copy = document.createElement('canvas');
@@ -186,6 +187,7 @@ for (const scene of SCENES) {
         const canvas = document.createElement('canvas');
         const field = await mountFieldRenderer(canvas, { world: game.world, registries: game.registries, state: game.state, assets: source.assets, log: game.log });
         field.resize(1280, 720, 1);
+        (field as unknown as { debug: { kept: boolean } }).debug.kept = false;
         const internals = field as unknown as {
           actors: { byKey: Map<string, { kind: string; reflection?: THREE.Sprite }> };
           grid: { behaviour(x: number, z: number): string };

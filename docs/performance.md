@@ -53,6 +53,10 @@ reading that archive takes 0.1 ms, and the worst block of the music measured 0.5
   not depend on the machine's load; frame work and CPU do, so compare them only between runs on an equally quiet machine.
   `--cpu` writes self time by function instead (one run; its frames are slower).
 
+- `tsx tools/menu-steps.ts`: what one step of the cursor costs the main thread in the start menu, the bag and an item's
+  actions, script to layers, on `packs/fixture`. It needs a server (see its head) and no ROM, and judges no budget: run it
+  on two builds to compare them.
+
 The ROM run writes `test-artifacts/perf/<section>.json`, prints each budget row and exits 1 on any miss, naming the
 number and the budget. It is not part of `pnpm check`: frame numbers need a quiet machine and the real GPU.
 

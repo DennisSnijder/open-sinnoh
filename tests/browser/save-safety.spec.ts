@@ -16,7 +16,7 @@
  * - a file missing from the import, however the renderer wraps it, leads to the import again;
  * - a lost WebGL context holds the game until it is back, and past five seconds asks for a reload.
  */
-import { readdirSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { createPokemon, type Id } from '@opensinnoh/core';
@@ -29,10 +29,10 @@ import { fastOpening, fastTitle, skipSetup } from './intro.ts';
 import { saveGame } from './save.ts';
 import { pageStrings } from './words.ts';
 
-/** The battle engine's chunk in this run's build (`browserArtifacts`): the one with the sim in it. */
+/** The battle engine's chunk in this run's build (`browserArtifacts`): the one with the sim's dex mod in it. */
 const engineChunk = () => {
   const assets = join(import.meta.dirname, '../../test-artifacts/browser-build/assets');
-  const found = readdirSync(assets).filter((f) => f.startsWith('src-') && f.endsWith('.js') && statSync(join(assets, f)).size > 1_000_000);
+  const found = readdirSync(assets).filter((f) => f.startsWith('src-') && f.endsWith('.js') && readFileSync(join(assets, f), 'utf8').includes('opensinnohpass'));
   if (found.length !== 1) throw new Error(`the battle engine's chunk is one of [${found.join(', ')}]`);
   return `**/assets/${found[0]!}`;
 };

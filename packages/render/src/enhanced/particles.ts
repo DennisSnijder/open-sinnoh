@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import type { Zone } from '@opensinnoh/contracts';
-import { LastMaterials } from '../last-materials.ts';
 import { GROUND_SPAN, type GroundMap } from './ground-map.ts';
 import type { Place } from './place.ts';
 import { goldenAt, nightAt } from './time.ts';
@@ -182,7 +181,6 @@ interface Layer {
 export class Particles {
   private readonly scene = new THREE.Scene();
   private readonly layers = new Map<string, Layer>();
-  private readonly retired = new LastMaterials<'particles'>();
 
   draw(renderer: THREE.WebGLRenderer, f: ParticleFrame): void {
     const { camera, target, kinds } = f;
@@ -192,7 +190,7 @@ export class Particles {
       if (!wanted.has(key)) {
         this.scene.remove(layer.points);
         layer.points.geometry.dispose();
-        this.retired.retire('particles', [layer.material]);
+        layer.material.dispose();
         this.layers.delete(key);
       }
     if (!kinds.length) return;
@@ -219,6 +217,11 @@ export class Particles {
       (u.uColor!.value as THREE.Vector3).set(...kind.color);
     }
     renderer.render(this.scene, camera);
+  }
+
+  /** Particles, for the programs asked for ahead (programs.ts). */
+  static rehearsal(): THREE.Object3D {
+    return new Particles().layer(KINDS.leaves).points;
   }
 
   private layer(kind: ParticleKind): Layer {
@@ -270,6 +273,5 @@ export class Particles {
       layer.material.dispose();
     }
     this.layers.clear();
-    this.retired.clear();
   }
 }

@@ -18,8 +18,9 @@ top of each file says what it takes. The mod commands (`pnpm opensinnoh …`) ar
 | `flaky.ts` | `pnpm flaky`: runs one test many times and counts how it fails ([development.md](../docs/development.md#flaky-tests)) |
 | `timing-vitest.ts`, `timing-playwright.ts`, `timing-summary.ts` | Record how long each test takes (`OPENSINNOH_TIMING_DIR`), and print the slowest |
 | `cpu-top.ts` | Sums `.cpuprofile` files: which functions a test run spends its time in |
+| `battle-sim.ts` | The build's battle simulator, its gen 4 data worked out ahead (used by `vite.config.ts`) |
 | `battle-soak.ts` | Plays hundreds of seeded Battle Frontier battles and groups what goes wrong. ROM |
-| `battle-chunk-check.ts` | Plays a battle with the built battle bundle, whose simulator is trimmed |
+| `battle-chunk-check.ts` | Plays a battle with the built battle bundle, whose simulator's data `battle-sim.ts` writes out |
 | `sweep-browser.ts` | `pnpm sweep:browser`: draws every zone of an imported pack in the browser. ROM |
 
 ## Speed and size
@@ -27,6 +28,7 @@ top of each file says what it takes. The mod commands (`pnpm opensinnoh …`) ar
 | Tool | What it does |
 |---|---|
 | `perf.ts`, `perf-check.ts`, `perf-budgets.json` | `pnpm perf`: measures the game against its budgets ([performance.md](../docs/performance.md)) |
+| `menu-steps.ts` | Measures what one step of the cursor costs in the start menu, the bag and an item's actions ([performance.md](../docs/performance.md)) |
 | `bundle-size.ts` | Prints the size of each built script, after `pnpm build` |
 
 ## Looking at the game

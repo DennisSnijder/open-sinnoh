@@ -32,7 +32,8 @@ driven turn by turn through `battle.choose()`.
 | Doubles (`gameType: 'doubles'`) and multi (`'multi'`, 4 players) in gen 4 | both run to the end |
 
 Learnsets (2.7 MB) are only used for team validation, which we do not need, so they can always be
-dropped. The battle chunk loads lazily the first time a battle starts.
+dropped. The build has since gone further (`tools/battle-sim.ts`): it writes gen 4's finished tables out, so the
+other generations' data goes too.
 
 ### 1.3 Driving it from our controller
 

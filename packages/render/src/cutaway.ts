@@ -158,6 +158,11 @@ export class Cutaway {
     }
   }
 
+  /** What it draws with, for the programs asked for ahead (programs.ts). */
+  get quads(): THREE.Object3D[] {
+    return [...this.scene.children];
+  }
+
   /** Opens the holes in the field `camera` has just drawn into `into`. */
   draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, into: THREE.WebGLRenderTarget, holes: readonly Hole[]): void {
     const { width, height } = into;

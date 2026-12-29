@@ -23,6 +23,17 @@ export const markCell = (markings: number, i: number) => ((markings >> i) & 1 ? 
 /** The marks set, named for a screen reader. */
 export const marksLabel = (markings: number) => S.modern.marks.filter((_, i) => (markings >> i) & 1).join(', ') || S.aria.noMarks;
 
+/** An item icon's side in DS px. */
+const ITEM_PX = 32;
+
+/** Device pixels for a DS px at `scale` CSS px: whole ones. */
+export const wholePixels = (scale: number): number => Math.max(1, Math.round(scale * (devicePixelRatio || 1)));
+
+/** Draws pieces of `cell` with their DS px `k` device pixels wide, from (left, top). */
+export function drawParts(g: CanvasRenderingContext2D, img: HTMLImageElement, cell: { x: number; y: number }, parts: readonly Piece[], k: number, left = 0, top = 0): void {
+  for (const { from: [sx, sy, sw, sh], to: [x, y, w, h] } of parts) g.drawImage(img, cell.x + sx, cell.y + sy, sw, sh, left + x * k, top + y * k, w * k, h * k);
+}
+
 /** A DS screen's edge colours (`edgeColors`). */
 export interface EdgeColors {
   top: string;
@@ -71,6 +82,9 @@ export function hpColor(hp: number, max: number): 'max' | 'green' | 'yellow' | '
 export class Art {
   private readonly urls = new Map<string, Promise<string>>();
   private readonly images = new Map<string, Promise<HTMLImageElement>>();
+  private readonly ready = new Map<string, HTMLImageElement>();
+  /** What was asked of a canvas last (`paint`). */
+  private readonly asked = new WeakMap<HTMLCanvasElement, symbol>();
   private readonly edges = new Map<string, Promise<EdgeColors>>();
   private readonly failed = new Set<string>();
 
@@ -109,11 +123,61 @@ export class Art {
       const src = await this.url(ref);
       return new Promise<HTMLImageElement>((resolve, reject) => {
         const img = new Image();
-        img.onload = () => resolve(img);
+        img.onload = () => {
+          this.ready.set(ref, img);
+          resolve(img);
+        };
         img.onerror = () => reject(new Error(`ui: cannot decode ${ref}`));
         img.src = src;
       }).catch(this.report(ref));
     });
+  }
+
+  /** The picture if it has loaded; else null, and `then` once it has. */
+  loaded(ref: AssetRef, then: () => void): HTMLImageElement | null {
+    const img = this.ready.get(ref);
+    if (!img) void this.image(ref).then(then);
+    return img ?? null;
+  }
+
+  /** An empty canvas of `width` × `height` DS px, for `drawPieces`. */
+  blank(width: number, height: number, scale: number): HTMLCanvasElement {
+    return this.canvas(width, height, wholePixels(scale));
+  }
+
+  /** A canvas of `width` × `height` DS px, each of them `k` device pixels. */
+  private canvas(width: number, height: number, k: number): HTMLCanvasElement {
+    const dpr = devicePixelRatio || 1;
+    const canvas = document.createElement('canvas');
+    canvas.width = width * k;
+    canvas.height = height * k;
+    canvas.style.width = `${(width * k) / dpr}px`;
+    canvas.style.height = `${(height * k) / dpr}px`;
+    canvas.setAttribute('aria-hidden', 'true');
+    return canvas;
+  }
+
+  /**
+   * Draws a picture on `canvas` in place of what is there: before the next frame when it has loaded, else once it has,
+   * unless something else is asked of the canvas by then. `readBack`: the drawing is read (`recolour`), which is said with
+   * the first context, or the read waits for the GPU.
+   */
+  private paint(canvas: HTMLCanvasElement, ref: AssetRef, draw: (g: CanvasRenderingContext2D, img: HTMLImageElement) => void, readBack = false): void {
+    if (this.asked.has(canvas)) this.wipe(canvas);
+    const turn = Symbol();
+    this.asked.set(canvas, turn);
+    void this.image(ref).then((img) => {
+      if (this.asked.get(canvas) !== turn) return;
+      const g = canvas.getContext('2d', { willReadFrequently: readBack })!;
+      g.imageSmoothingEnabled = false;
+      draw(g, img);
+    });
+  }
+
+  /** Takes a drawing off its canvas. */
+  wipe(canvas: HTMLCanvasElement): void {
+    this.asked.set(canvas, Symbol());
+    canvas.getContext('2d')!.clearRect(0, 0, canvas.width, canvas.height);
   }
 
   /** An element whose background is the asset (set once it loads); sized by CSS. */
@@ -168,11 +232,30 @@ export class Art {
     return this.background(el, rec.icon);
   }
 
+  /** A big item icon on a canvas, for a list that shows the item under its cursor there (`drawItem`). */
+  itemPicture(item: Id, scale: number): HTMLElement {
+    const el = document.createElement('span');
+    el.className = 'item-icon big';
+    el.setAttribute('aria-hidden', 'true');
+    el.append(this.canvas(ITEM_PX, ITEM_PX, wholePixels(scale)));
+    this.drawItem(el, item);
+    return el;
+  }
+
+  /** Shows another item in an `itemPicture`. */
+  drawItem(picture: HTMLElement, item: Id): void {
+    const rec = this.registries().items.get(item);
+    if (!rec) throw new Error(`ui: unknown item ${item}`);
+    const canvas = picture.querySelector('canvas')!;
+    this.paint(canvas, rec.icon, (g, img) => g.drawImage(img, 0, 0, canvas.width, canvas.height));
+  }
+
   /**
    * Draws cells of a sheet (by name, or by index) left to right on a canvas (one DS px = `scale` CSS px,
-   * whole device pixels), recoloured with `ink`. Returns null when the pack has no such sheet.
+   * whole device pixels), recoloured with `ink`. Returns null when the pack has no such sheet. `over`: a canvas this made
+   * for cells of the same size, to draw them on.
    */
-  cells(path: string, names: (string | number)[], scale: number, ink?: Palette): HTMLCanvasElement | null {
+  cells(path: string, names: (string | number)[], scale: number, ink?: Palette, over?: HTMLCanvasElement): HTMLCanvasElement | null {
     const sheet = this.sheet(path);
     if (!sheet || (names.some((n) => typeof n === 'string') && !sheet.names)) return null;
     const cells = names.map((n) => {
@@ -182,25 +265,16 @@ export class Art {
     });
     const width = cells.reduce((w, c) => w + c.w, 0);
     const height = Math.max(...cells.map((c) => c.h));
-    const dpr = devicePixelRatio || 1;
-    const k = Math.max(1, Math.round(scale * dpr));
-    const canvas = document.createElement('canvas');
-    canvas.width = width * k;
-    canvas.height = height * k;
-    canvas.style.width = `${(width * k) / dpr}px`;
-    canvas.style.height = `${(height * k) / dpr}px`;
-    canvas.setAttribute('aria-hidden', 'true');
-    void this.image(sheet.atlas).then((img) => {
-      // `recolour` reads it back: asked for with the first context, or the read waits for the GPU.
-      const g = canvas.getContext('2d', { willReadFrequently: !!ink })!;
-      g.imageSmoothingEnabled = false;
+    const k = wholePixels(scale);
+    const canvas = over ?? this.canvas(width, height, k);
+    this.paint(canvas, sheet.atlas, (g, img) => {
       let x = 0;
       for (const c of cells) {
         g.drawImage(img, c.x, c.y, c.w, c.h, x * k, 0, c.w * k, c.h * k);
         x += c.w;
       }
       if (ink) recolour(canvas, inksOf(ink)[0]!, inksOf(ink)[1]!);
-    });
+    }, !!ink);
     return canvas;
   }
 
@@ -209,23 +283,16 @@ export class Art {
    * place: a DS screen or bar made longer in its plain parts. Null without the sheet.
    */
   pieces(path: string, width: number, height: number, parts: Piece[], scale: number, cell = 0): HTMLCanvasElement | null {
-    const sheet = this.sheet(path);
-    if (!sheet) return null;
-    const c = sheet.cells[cell]!;
-    const dpr = devicePixelRatio || 1;
-    const k = Math.max(1, Math.round(scale * dpr));
-    const canvas = document.createElement('canvas');
-    canvas.width = width * k;
-    canvas.height = height * k;
-    canvas.style.width = `${(width * k) / dpr}px`;
-    canvas.style.height = `${(height * k) / dpr}px`;
-    canvas.setAttribute('aria-hidden', 'true');
-    void this.image(sheet.atlas).then((img) => {
-      const g = canvas.getContext('2d')!;
-      g.imageSmoothingEnabled = false;
-      for (const { from: [sx, sy, sw, sh], to: [x, y, w, h] } of parts) g.drawImage(img, c.x + sx, c.y + sy, sw, sh, x * k, y * k, w * k, h * k);
-    });
+    if (!this.sheet(path)) return null;
+    const canvas = this.blank(width, height, scale);
+    this.drawPieces(canvas, path, parts, scale, cell);
     return canvas;
+  }
+
+  /** Draws `pieces` on a canvas it made, in place of what is there (`wipe` leaves it empty). */
+  drawPieces(canvas: HTMLCanvasElement, path: string, parts: Piece[], scale: number, cell = 0): void {
+    const sheet = this.sheet(path)!;
+    this.paint(canvas, sheet.atlas, (g, img) => drawParts(g, img, sheet.cells[cell]!, parts, wholePixels(scale)));
   }
 
   /**

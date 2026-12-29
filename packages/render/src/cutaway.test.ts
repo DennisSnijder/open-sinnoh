@@ -29,17 +29,16 @@ function cuts(s: Standing, c: THREE.PerspectiveCamera, at: THREE.Vector3, width 
 }
 
 describe("the angled camera's cutaway", () => {
-  it('is in map and prop shaders alone, and off but for the picture of a hole', () => {
-    const compile = (cutaway: boolean) => {
+  it('is open to map and prop parts alone, and off but for the picture of a hole', () => {
+    const planes = (cutaway: boolean) => {
       const material = fieldOutputs(new THREE.MeshBasicMaterial(), { polygonId: 0, fog: true, cutaway });
-      const shader = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: '', fragmentShader: 'void main() {\n}' };
+      const shader = { ...THREE.ShaderLib.basic, uniforms: {} as Record<string, { value: unknown }> };
       material.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, {} as THREE.WebGLRenderer);
-      return { shader, key: material.customProgramCacheKey() };
+      return shader.uniforms.uCutaway as typeof CUTAWAY;
     };
-    expect(compile(false).shader.fragmentShader).not.toContain('uCutaway');
-    expect(compile(true).shader.uniforms.uCutaway).toBe(CUTAWAY);
-    expect(compile(true).key).not.toBe(compile(false).key);
-    for (const { x, y, z } of CUTAWAY.value) expect([x, y, z]).toEqual([0, 0, -1]);
+    expect(planes(true)).toBe(CUTAWAY);
+    expect(planes(false)).not.toBe(CUTAWAY);
+    for (const { x, y, z } of [...planes(true).value, ...planes(false).value]) expect([x, y, z]).toEqual([0, 0, -1]);
   });
 
   it('cuts a tree straight to the south away from head to feet, and leaves the ground, a fence and what is behind', () => {

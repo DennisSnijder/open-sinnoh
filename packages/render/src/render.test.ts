@@ -567,7 +567,7 @@ it('gives edge-marking IDs to opaque materials only: translucent ones keep the I
   const materials = new Materials(new AssetCache(source), [], { stub: () => {} });
   const field = async (opensinnoh: object) => {
     const m = await materials.convert(Object.assign(new THREE.MeshStandardMaterial(), { userData: { lantern: opensinnoh } }), undefined, false);
-    const shader = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: '', fragmentShader: 'void main() {\n#include <alphatest_fragment>\n}' };
+    const shader = { ...THREE.ShaderLib.basic, uniforms: {} as Record<string, { value: unknown }> };
     m.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, {} as THREE.WebGLRenderer);
     const v = shader.uniforms.uFieldId!.value as THREE.Vector4;
     // Opaque materials write without blending; translucent ones blend by the second target's alpha (the fog flag), 0.

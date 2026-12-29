@@ -41,6 +41,11 @@ export const UNDERGROUND_INKS = ['#ff8c8c', '#ad6384', '#73bdff', '#637bbd', '#8
 export type Palette = keyof typeof PALETTES | Inks;
 export const inksOf = (p: Palette): Inks => (typeof p === 'string' ? PALETTES[p] : p);
 
+/** What writes on a `panel`. */
+const writers = new WeakMap<HTMLCanvasElement, (text: string) => void>();
+/** Puts another text on a `PixelFont.panel`. */
+export const rewrite = (panel: HTMLCanvasElement, text: string): void => writers.get(panel)!(text);
+
 export class PixelFont {
   constructor(private readonly font: LoadedFont) {}
 
@@ -108,6 +113,63 @@ export class PixelFont {
     hidden.textContent = spokenText(text).replace(/\n/g, ' ');
     span.append(hidden);
     return span;
+  }
+
+  /**
+   * `flow` for a text that changes while the page stays (the description of the item under the cursor): it breaks the
+   * lines as `flow` does in a box `width` CSS px wide, and draws all of them on one canvas, so another text (`rewrite`)
+   * changes no element's size. The words are the canvas's content, which a screen reader reads.
+   */
+  panel(text: string, palette: Palette, scale: number, width: number, height: number): HTMLCanvasElement {
+    const dpr = devicePixelRatio || 1;
+    const k = Math.max(1, Math.round(scale * dpr));
+    const canvas = document.createElement('canvas');
+    canvas.className = 'px-panel';
+    canvas.setAttribute('role', 'none');
+    const words = document.createTextNode('');
+    canvas.append(words);
+    const font = tint(this.font, inksOf(palette));
+    const space = this.measure(' ');
+    // As wide as the box to a 64th of a px, the browser's smallest length.
+    const room = ((width + 1 / 64) * dpr) / k;
+    const size = (h: number) => {
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = h * k;
+      canvas.style.width = `${canvas.width / dpr}px`;
+      canvas.style.height = `${canvas.height / dpr}px`;
+    };
+    size(height);
+    writers.set(canvas, (s) => {
+      words.data = spokenText(s).replace(/\n/g, ' ');
+      // A word is drawn by itself, as `flow` does.
+      let mark = '';
+      const lines: [word: string, x: number][][] = [];
+      for (const paragraph of s.split('\n')) {
+        let line: [string, number][] = [];
+        let x = 0;
+        lines.push(line);
+        for (const word of paragraph.split(' ')) {
+          if (!word) continue;
+          const w = this.measure(word);
+          if (line.length && x + w > room) {
+            lines.push((line = []));
+            x = 0;
+          }
+          line.push([mark + word, x]);
+          mark = Array.from(word).filter(styleOf).at(-1) ?? mark;
+          x += w + space;
+        }
+      }
+      const ctx = canvas.getContext('2d')!;
+      // A text longer than its box runs on under it.
+      const needed = Math.max(height, lines.length * LINE_HEIGHT);
+      if (canvas.height !== needed * k) size(needed);
+      else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.imageSmoothingEnabled = false;
+      lines.forEach((line, i) => line.forEach(([word, x]) => drawText(ctx, font, word, x * k, i * LINE_HEIGHT * k, k)));
+    });
+    rewrite(canvas, text);
+    return canvas;
   }
 
   /** A label element: the pixel canvas plus the same text for assistive technology. */

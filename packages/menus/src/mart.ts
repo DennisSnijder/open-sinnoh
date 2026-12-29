@@ -12,6 +12,7 @@ import { battlePoints, bpPrice, buy, buyWithBp, canSell, martStock, maxBuy, maxB
 import { plainMarkup, toPrintOps } from '@opensinnoh/text';
 import { menuDialog, menuSe, type MenuContext } from './context.ts';
 import type { Text } from './dialog.ts';
+import { keptRows } from './kept-rows.ts';
 import { numbered } from './numbered.ts';
 import { MENU_TEXT } from './strings.ts';
 import { moveCursor, stepCount, tapIndex, type Screen, type Step } from './stack.ts';
@@ -218,10 +219,12 @@ export function martScreen(ctx: MenuContext, request: { mart: Id; countVar: Id |
     return;
   };
 
+  const viewRows = keptRows<MartView['rows'][number]>();
+
   return {
     view(): MartView {
       const p = phase;
-      const list = rows().map((r) => ({
+      const list = viewRows(`${mode} ${pocket}`, rows(), () => false, (r) => ({
         item: r.item,
         label: item(r.item).name,
         numbered: numbered(ctx.registries, item(r.item)),

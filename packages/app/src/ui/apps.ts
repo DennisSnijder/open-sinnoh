@@ -5,13 +5,15 @@
  * where the pack has them. Layout: docs/ui/design.md §3 and docs/research/menus-and-services.md §3.
  */
 import { reducedMotion } from '@opensinnoh/render/motion';
-import type { AppMessage, AppView, MartView, PokegearView, Registries, SaveView, StartMenuView } from '@opensinnoh/contracts';
+import type { Id } from '@opensinnoh/core';
+import type { AppMessage, AppView, MartView, PokegearView, Registries, SaveView, StartMenuView, Ui2dFrame } from '@opensinnoh/contracts';
 import { trainerCard } from './apps-m3a.ts';
 import { bag, numberedName } from './bag.ts';
 import { naming } from './naming.ts';
 import { storage } from './storage.ts';
-import type { Art } from './art.ts';
+import type { Art, Piece } from './art.ts';
 import { el } from './core.ts';
+import { cursorIn, cursorPlace, dropCursor, windowPlaces } from './cursor-layer.ts';
 import { drawPokedex } from './dex.ts';
 import { evolution } from './evolution.ts';
 import { hatch } from './hatch.ts';
@@ -50,8 +52,9 @@ import { footButton, frameOf, screen } from './modern.ts';
 import { summary } from './summary.ts';
 import { at, atTiles, board, boardContext } from './board.ts';
 import { bgPicture, playing, sprite } from './sprites.ts';
-import { endless } from './transition.ts';
-import type { Palette } from './pixel-font.ts';
+import { takesSteps, type Change } from './steps.ts';
+import { again, endless, finish } from './transition.ts';
+import { rewrite, type Palette } from './pixel-font.ts';
 import type { OptionsScreen } from './options-screen.ts';
 import { S } from '../strings/index.ts';
 
@@ -60,6 +63,8 @@ export interface DrawContext {
   text(s: string, palette?: Palette, className?: string, scale?: number): HTMLSpanElement;
   /** Text that wraps to its box (PixelFont.flow): `lines` keeps its line breaks (messages), else it reflows (descriptions). */
   flow(s: string, lines: boolean, palette?: Palette, scale?: number): HTMLSpanElement;
+  /** A description's text for a box `width` × `height` (font px) that other texts are put in (PixelFont.panel). */
+  panel(s: string, palette: Palette, width: number, height: number, scale?: number): HTMLCanvasElement;
   tap(id: string): void;
   /** 0.37.0. The field's tile under a page point (the secret base's decoration takes touches on the floor). */
   fieldTile?(clientX: number, clientY: number): { x: number; z: number } | null;
@@ -157,7 +162,7 @@ export function drawApp(d: DrawContext, v: AppView): Drawn {
     case 'save':
       return { kind: 'window', root: save(d, v) };
     case 'party':
-      return d.modern ? { kind: 'os', root: modernParty(d, v) } : { kind: 'sheet', root: party(d, v) };
+      return d.modern ? { kind: 'os', root: modernParty(d, v) } : { kind: 'sheet', root: takesSteps(party(d, v), windowPlaces) };
     case 'bag':
       return d.modern ? { kind: 'os', root: modernBag(d, v) } : { kind: 'sheet', root: bag(d, v) };
     case 'summary':
@@ -172,7 +177,7 @@ export function drawApp(d: DrawContext, v: AppView): Drawn {
     case 'mart':
       return { kind: 'mart', root: mart(d, v) };
     case 'storage':
-      return d.modern ? { kind: 'os', root: modernStorage(d, v) } : { kind: 'sheet', root: storage(d, v) };
+      return d.modern ? { kind: 'os', root: modernStorage(d, v) } : { kind: 'sheet', root: takesSteps(storage(d, v), windowPlaces) };
     case 'naming':
       return { kind: 'sheet', root: naming(d, v) };
     case 'evolution':
@@ -223,13 +228,13 @@ export function drawApp(d: DrawContext, v: AppView): Drawn {
     case 'ug-menu':
       return { kind: 'mart', root: undergroundMenu(d, v) };
     case 'ug-vendor':
-      return { kind: 'mart', root: undergroundVendor(d, v) };
+      return { kind: 'mart', root: takesSteps(undergroundVendor(d, v), windowPlaces) };
     case 'ug-trap':
-      return { kind: 'mart', root: undergroundTrap(d, v) };
+      return { kind: 'mart', root: takesSteps(undergroundTrap(d, v), windowPlaces) };
     case 'ug-base':
-      return { kind: 'mart', root: undergroundBase(d, v) };
+      return { kind: 'mart', root: takesSteps(undergroundBase(d, v), windowPlaces) };
     case 'ug-pc':
-      return { kind: 'mart', root: undergroundPc(d, v) };
+      return { kind: 'mart', root: takesSteps(undergroundPc(d, v), windowPlaces) };
     case 'contest':
       if (v.round?.round === 'dance' && !v.round.placeholder) return { kind: 'scene', root: contestDance(d, v.round) };
       return contestApp(d, v);
@@ -272,16 +277,16 @@ const TICK_MS = 1000 / 30;
  * without the art (the fixture) get our stand-in icons and selection band.
  */
 function startMenu(d: DrawContext, v: StartMenuView): HTMLElement {
-  const list = el('div', 'start-list');
   const rom = !!d.art.sheet('start_menu/icons');
-  list.classList.toggle('rom', rom);
-  v.entries.forEach((e, i) => {
+  const rows = v.entries.map((e, i): StartRow => {
     const cursor = i === v.cursor;
-    const b = stop(d, `entry:${i}`, [rom ? startIcon(d, 'start_menu/icons', e.id === 'bag' && d.gender === 'female' ? 9 : START_OPTION[e.id], cursor) : icon(START_ICONS[e.id]), d.text(e.label)], 'start-entry', cursor);
-    if (rom && cursor) b.prepend(startCursor(d, 'start_menu/cursor'));
-    b.dataset.entry = e.id;
-    list.append(b);
+    const row = rom
+      ? startRow(d, `entry:${i}`, e.label, { icons: 'start_menu/icons', cursor: 'start_menu/cursor' }, e.id === 'bag' && d.gender === 'female' ? 9 : START_OPTION[e.id], cursor)
+      : { node: stop(d, `entry:${i}`, [icon(START_ICONS[e.id]), d.text(e.label)], 'start-entry', cursor) };
+    row.node.dataset.entry = e.id;
+    return row;
   });
+  const list = startList(rows);
   const root = framed(d, 'start-menu', list);
   root.setAttribute('aria-label', v.title);
   // In a Safari Game, StartMenu_PrintBallCount's window (12×4 tiles): the label over the stock.
@@ -289,38 +294,89 @@ function startMenu(d: DrawContext, v: StartMenuView): HTMLElement {
   // OpenSinnoh, not Platinum: the current objective in a field window beside the menu (above it on phones). The UI
   // layer reads it out once when the menu opens (index.ts).
   if (v.objective) root.append(framed(d, 'start-objective', el('h3', 'start-objective-title', d.text(v.objective.title)), el('p', 'start-objective-text', d.flow(v.objective.text, false))));
-  return root;
+  return takesSteps(root, () => ({ cursor: startPlace(list, rows) }));
 }
 
-/** A start menu's cursor sprite (`start_menu/cursor`, 96 × 32) as wide as the row (a phone's are wider than the DS's 88 px): its ends, and a column between them stretched. */
-export function startCursor(d: DrawContext, sheet: string): HTMLElement {
-  const part = (x: number, w: number) => d.art.pieces(sheet, w, 32, [{ from: [x, 0, w, 32], to: [0, 0, w, 32] }], d.scale)!;
-  const middle = part(48, 1);
-  middle.style.width = '100%';
-  return el('span', 'start-cursor', part(0, 16), el('span', 'start-cursor-middle', middle), part(80, 16));
+/** A row of a start menu; with the ROM's art, `show` draws it with the cursor or without. */
+export interface StartRow {
+  node: HTMLElement;
+  show?: (cursor: boolean) => void;
 }
 
-/** Option `option`'s icon of a start menu's sheet (`<icons>_gray` off the cursor). */
-export function startIcon(d: DrawContext, icons: string, option: number, cursor: boolean): HTMLElement {
-  const path = cursor ? icons : `${icons}_gray`;
-  const sheet = d.art.sheet(path)!;
+export function startList(rows: readonly StartRow[]): HTMLElement {
+  return el('div', `start-list${rows.some((r) => r.show) ? ' rom' : ''}`, ...rows.map((r) => r.node));
+}
+
+/** The place of a start menu's cursor (steps.ts). */
+export function startPlace(list: HTMLElement, rows: readonly StartRow[]) {
+  const place = cursorPlace(list, rows.map((r) => r.node), rows.some((r) => r.show));
+  return (to: number, from: number): Change | null => {
+    const step = place(to, from);
+    return step && {
+      ...step,
+      apply() {
+        step.apply();
+        rows[from]!.show?.(false);
+        rows[to]!.show?.(true);
+      },
+    };
+  };
+}
+
+/** A start menu's row in the ROM's art: option `option`'s icon (`icons`, `<icons>_gray` off the cursor), the label, and the cursor sprite. */
+export function startRow(d: DrawContext, id: string, label: string, sheets: { icons: string; cursor: string }, option: number, cursor: boolean): StartRow {
+  const sheet = d.art.sheet(sheets.icons)!;
   const base = option * 3;
-  const node = el('span', 'start-icon', d.art.cells(path, [sheet.animations![base]!.frames[0]!.cell], d.scale)!);
+  const cell = sheet.animations![base]!.frames[0]!.cell;
+  const picture = (on: boolean, over?: HTMLCanvasElement) => d.art.cells(on ? sheets.icons : `${sheets.icons}_gray`, [cell], d.scale, undefined, over)!;
+  const canvas = picture(cursor);
+  const node = el('span', 'start-icon', canvas);
   node.setAttribute('aria-hidden', 'true');
-  const wiggle = sheet.animations![base + ICON_ANIM_WIGGLE]!;
-  if (cursor && !reducedMotion().matches) {
-    // The wiggle (an affine sequence: rotation about the icon's centre), frame by frame.
-    const total = wiggle.frames.reduce((n, f) => n + f.ticks, 0);
-    let at = 0;
-    const keyframes = wiggle.frames.map((f) => {
-      const k = { offset: at / total, transform: `rotate(${-(f.rotation ?? 0)}turn) scale(${f.scaleX ?? 1}, ${f.scaleY ?? 1})`, easing: 'steps(1, end)' };
-      at += f.ticks;
-      return k;
-    });
-    keyframes.push({ ...keyframes[0]!, offset: 1 });
-    endless(node, keyframes, total * TICK_MS);
-  }
-  return node;
+  const sprite = startCursor(d, sheets.cursor);
+  let wiggles: Animation | null = null;
+  const point = (on: boolean) => {
+    sprite.show(on);
+    if (!on) {
+      if (wiggles) finish(wiggles);
+    } else if (!reducedMotion().matches) wiggles = wiggles ? again(wiggles) : wiggle(node, sheet.animations![base + ICON_ANIM_WIGGLE]!.frames);
+  };
+  if (cursor) point(true);
+  return {
+    node: stop(d, id, [sprite.node, node, d.text(label)], 'start-entry', cursor),
+    show(on) {
+      picture(on, canvas);
+      point(on);
+    },
+  };
+}
+
+/** A start menu's cursor sprite (`start_menu/cursor`, 96 × 32) as wide as the row (a phone's are wider than the DS's 88 px): its ends, and a column between them stretched. It is blank until it is shown. */
+function startCursor(d: DrawContext, sheet: string): { node: HTMLElement; show(on: boolean): void } {
+  const parts = ([[0, 16], [48, 1], [80, 16]] as const).map(([x, w]) => ({ canvas: d.art.blank(w, 32, d.scale), piece: { from: [x, 0, w, 32], to: [0, 0, w, 32] } satisfies Piece }));
+  const [left, middle, right] = parts.map((p) => p.canvas) as [HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasElement];
+  middle.style.width = '100%';
+  return {
+    node: el('span', 'start-cursor', left, el('span', 'start-cursor-middle', middle), right),
+    show(on) {
+      for (const { canvas, piece } of parts) {
+        if (on) d.art.drawPieces(canvas, sheet, [piece], d.scale);
+        else d.art.wipe(canvas);
+      }
+    },
+  };
+}
+
+/** The wiggle (an affine sequence: rotation about the icon's centre), frame by frame. */
+function wiggle(node: HTMLElement, frames: Ui2dFrame[]): Animation {
+  const total = frames.reduce((n, f) => n + f.ticks, 0);
+  let at = 0;
+  const keyframes = frames.map((f) => {
+    const k = { offset: at / total, transform: `rotate(${-(f.rotation ?? 0)}turn) scale(${f.scaleX ?? 1}, ${f.scaleY ?? 1})`, easing: 'steps(1, end)' };
+    at += f.ticks;
+    return k;
+  });
+  keyframes.push({ ...keyframes[0]!, offset: 1 });
+  return endless(node, keyframes, total * TICK_MS);
 }
 
 /** HeartGold's POKéGEAR until it is built (H5): its name over our line, in a field window; A, B or the line closes it. */
@@ -357,7 +413,7 @@ function save(d: DrawContext, v: SaveView): HTMLElement {
   box.setAttribute('aria-live', 'polite');
   const root = framed(d, 'save-window', framed(d, 'save-info-window', info), box);
   root.setAttribute('aria-label', S.aria.save);
-  return root;
+  return takesSteps(root, (page) => cursorIn(page, 'cursor', '.choices'));
 }
 
 /**
@@ -395,6 +451,7 @@ const MART_NUMBER = { x: 8, buy: 4, sell: 5 };
 function mart(wide: DrawContext, v: MartView): HTMLElement {
   const d = boardContext(wide);
   const place = (node: HTMLElement, at: keyof typeof MART_TILES) => atTiles(node, MART_TILES[at][0], MART_TILES[at][1], MART_TILES[at][2], MART_TILES[at][3]);
+  const description = (s: string, at: 'description' | 'descriptionSeal') => place(el('div', 'item-panel-text mart-description', d.panel(s, 'light', MART_TILES[at][2] * 8, MART_TILES[at][3] * 8)), at);
   const listing = v.mode !== 'menu' && v.mode !== 'exit';
   const root = board(`mart mart-${v.mode} mart-board${listing ? ' mart-screen' : ''}`);
   root.setAttribute('aria-label', S.aria.shop);
@@ -403,7 +460,7 @@ function mart(wide: DrawContext, v: MartView): HTMLElement {
     // The clerk's text prints before the menu is there (Shop_ReinitContextMenu).
     if (v.menu.length) root.append(place(framed(d, 'mart-menu', ...v.menu.map((m, i) => stop(d, `menu:${i}`, [d.text(m)], 'menu-entry', i === v.menuCursor))), v.seals || v.goods ? 'menuSeal' : 'menu'));
     if (message) root.append(message);
-    return root;
+    return takesSteps(root, (page) => cursorIn(page, 'menuCursor', '.mart-menu'));
   }
   // A pack without the shop's art (the fixture): a CSS stand-in.
   const bp = v.currency === 'bp';
@@ -422,8 +479,8 @@ function mart(wide: DrawContext, v: MartView): HTMLElement {
     return row;
   };
   longList(list, [
-    ...v.rows.map((r, i): LongRow => ({ key: JSON.stringify([r, v.mode, v.cursor === i]), make: () => itemRow(r, i) })),
-    { key: JSON.stringify([v.cancel, v.cursor === v.rows.length]), make: () => stop(d, 'cancel', [d.text(v.cancel)], 'item-row cancel', v.cursor === v.rows.length) },
+    ...v.rows.map((r, i): LongRow => ({ key: JSON.stringify([r, v.mode]), mark: String(v.cursor === i), make: () => itemRow(r, i) })),
+    { key: v.cancel, mark: String(v.cursor === v.rows.length), make: () => stop(d, 'cancel', [d.text(v.cancel)], 'item-row cancel', v.cursor === v.rows.length) },
   ]);
   const listWindow = place(el('div', 'mart-list-window'), 'list');
   if (v.pockets.length) {
@@ -444,11 +501,11 @@ function mart(wide: DrawContext, v: MartView): HTMLElement {
   root.append(shop, listWindow);
   // The DS draws the message box over the description and the icon.
   if (message) root.append(message);
-  else if (v.item && (v.seals || v.goods)) root.append(place(el('div', 'item-panel-text mart-description', d.flow(v.item.description, true, 'light')), 'descriptionSeal'));
+  else if (v.item && (v.seals || v.goods)) root.append(description(v.item.description, 'descriptionSeal'));
   else if (v.item) {
     root.append(
-      at(el('span', 'mart-item-icon', d.art.itemIcon(v.item.id as never, true)), MART_ICON.x - 16, MART_ICON.y - 16, 32, 32),
-      place(el('div', 'item-panel-text mart-description', d.flow(v.item.description, true, 'light')), 'description'),
+      at(el('span', 'mart-item-icon', d.art.itemPicture(v.item.id as Id, d.unit)), MART_ICON.x - 16, MART_ICON.y - 16, 32, 32),
+      description(v.item.description, 'description'),
     );
   } else if (!v.seals && !v.goods) {
     const arrow = sprite(d, 'items/return', 0, MART_ICON.x, MART_ICON.y);
@@ -482,5 +539,17 @@ function mart(wide: DrawContext, v: MartView): HTMLElement {
     );
   }
   if (v.yesNo) root.append(place(framed(d, 'yes-no', stop(d, 'yes', [d.text(v.yesNo.yes)], 'choice', v.yesNo.cursor === 0), stop(d, 'no', [d.text(v.yesNo.no)], 'choice', v.yesNo.cursor === 1)), 'yesNo'));
-  return root;
+  return takesSteps(
+    root,
+    (page) => {
+      const icon = page.querySelector<HTMLElement>('.mart-item-icon > .item-icon');
+      const description = page.querySelector<HTMLCanvasElement>('.mart-description > canvas');
+      return {
+        ...cursorIn(page, 'cursor', '.mart-list'),
+        ...(description ? { 'item.id': (id: Id) => ({ apply: () => icon && d.art.drawItem(icon, id) }), 'item.name': () => ({ apply() {} }), 'item.description': (s: string) => ({ apply: () => rewrite(description, s) }) } : {}),
+        ...windowPlaces(page),
+      };
+    },
+    (page) => dropCursor(page.querySelector<HTMLElement>('.mart-list')!),
+  );
 }

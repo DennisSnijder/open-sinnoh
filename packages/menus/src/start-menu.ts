@@ -124,10 +124,11 @@ export function startMenu(ctx: MenuContext): Screen {
       }
       const b = i.button;
       if (b === 'up' || b === 'down') {
-        const next = moveCursor(cursor, entries().length, 1, b);
+        const list = entries();
+        const next = moveCursor(cursor, list.length, 1, b);
         if (next !== cursor) menuSe(ctx, 1504);
         cursor = next;
-        ctx.memory.startEntry = entries()[cursor]!.id;
+        ctx.memory.startEntry = list[cursor]!.id;
       } else if (b === 'a') return select(cursor);
       else if (b === 'b' || b === 'x' || b === 'start') { menuSe(ctx, 1500, 'start-cancel'); return CLOSE; }
       return;
