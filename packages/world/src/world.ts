@@ -3601,12 +3601,17 @@ export class FieldWorld implements OpenSinnohWorld {
     const shown = this.shownCutIn;
     if (shown) {
       const view = shown.view(this.state.gender, { species: shown.mon.species, form: shown.mon.form, shiny: isShiny(shown.mon.otId, shown.mon.pid), female: monGender(dexOf(this.reg), shown.mon) === 'female' });
-      if (view) return view;
+      if (view) return this.inLook(view);
       this.shownCutIn = null;
     }
     if (!this.flyTask) return null;
     const mon = this.state.party[this.flyTask.slot]!;
-    return this.flyTask.task.view(this.state.gender, { species: mon.species, form: mon.form, shiny: isShiny(mon.otId, mon.pid), female: monGender(dexOf(this.reg), mon) === 'female' });
+    return this.inLook(this.flyTask.task.view(this.state.gender, { species: mon.species, form: mon.form, shiny: isShiny(mon.otId, mon.pid), female: monGender(dexOf(this.reg), mon) === 'female' }));
+  }
+
+  /** `view` in the look the player has on the field: what is drawn over it has pictures of the player of its own. */
+  private inLook<T extends { hgssLook?: true }>(view: T | null): T | null {
+    return view && this.hgssLook() ? { ...view, hgssLook: true } : view;
   }
 
   /**
@@ -4171,7 +4176,7 @@ export class FieldWorld implements OpenSinnohWorld {
 
   /** The way down or up while it draws (`World.undergroundTransition`). */
   undergroundTransition() {
-    return this.ugTransit.view();
+    return this.inLook(this.ugTransit.view());
   }
 
   undergroundTrapShadow(size: number | null): void {

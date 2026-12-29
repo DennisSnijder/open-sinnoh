@@ -151,6 +151,8 @@ export interface EffectView {
  */
 export interface FlySceneView {
   gender: 'male' | 'female';
+  /** 0.136.0. The player is drawn in the HeartGold look (`HGSS_PLAYER_SPRITES`), not from `player_<gender>`. */
+  hgssLook?: true;
   band: { x1: number; y1: number; x2: number; y2: number; pattern: boolean } | null;
   wind: { x: number; y: number; anim: number }[];
   mon: { species: Id; form: number; shiny: boolean; female: boolean; x: number; y: number } | null;
