@@ -10,7 +10,7 @@ const idOf = (pack: string) => pack.slice(0, pack.lastIndexOf('@'));
 export function whereUsed(uses: readonly string[], pokemon: readonly UsedPokemon[] = []): string {
   const mons = pokemon.map((p) => S.saveErrors.pokemonIn(p.name, typeof p.in === 'string' ? p.in : p.in.name));
   const words = uses.flatMap((u) =>
-    /^state\.(player|previousZone|specialLocation|blackOut|objects|follower)\b/.test(u) ? S.saveErrors.usePlace
+    /^state\.(player|objects|follower)\b/.test(u) ? S.saveErrors.usePlace
     : /^state\.(party|boxes|daycare)\b/.test(u) ? (mons.length ? mons : S.saveErrors.usePokemon)
     : /^state\.(bag|registeredItem)\b/.test(u) ? S.saveErrors.useItem
     : u,
@@ -28,7 +28,8 @@ export function saveWriteMessage(e: Error): string {
  * not about the save are rethrown.
  */
 export function savedGameMessage(e: unknown, known?: ReadonlyMap<string, string>): string {
-  if (e instanceof PackMismatchError) return saveImportMessage(e, known);
+  // HeartGold's ROM is the one add-on, and Johto what opens it.
+  if (e instanceof PackMismatchError) return e.closed ? S.johtoSave.saved(e.closed.place) : saveImportMessage(e, known);
   if (e instanceof NewerSaveError) return S.saveErrors.savedNewer;
   if (e instanceof SaveError) return S.saveErrors.savedUnreadable;
   throw e;
@@ -41,6 +42,7 @@ export function savedGameMessage(e: unknown, known?: ReadonlyMap<string, string>
 export function saveImportMessage(e: unknown, known: ReadonlyMap<string, string> = new Map()): string {
   if (e instanceof NotASaveError) return S.saveErrors.notASave;
   if (e instanceof NewerSaveError) return S.saveErrors.newer;
+  if (e instanceof PackMismatchError && e.closed) return S.johtoSave.file(e.closed.place);
   if (e instanceof PackMismatchError) {
     const extraIds = new Set(e.extra.map(idOf));
     const neededIds = new Set(e.needed.map(idOf));

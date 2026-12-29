@@ -10,7 +10,7 @@ import { cannotPlay } from './sound.ts';
  * minor when mods can use something new (a record field, a registry, a script command), so a mod can ask for it
  * (`^1.2.0`). Raising the major locks out every mod made before: tests/integration/old-mods.test.ts loads some.
  */
-export const ENGINE_VERSION = '1.2.0';
+export const ENGINE_VERSION = '1.3.0';
 
 export interface GamePacks {
   loaded: LoadedPacks;
@@ -146,20 +146,24 @@ function checkRecords(ordered: readonly PackData[], registries: Registries, labe
   }
 }
 
+/** The local ids of the objects `pack` puts into the zone: in a zone record of its own, or by a patch. */
+export function objectsOf(pack: PackData, zone: Id): Set<number> {
+  const ids = new Set<number>();
+  const add = (v: unknown): void => {
+    if (Array.isArray(v)) v.forEach(add);
+    else if (isRecord(v) && typeof v.localId === 'number') ids.add(v.localId);
+  };
+  for (const z of pack.registries.zones ?? []) if (z.id === zone) add((z as { events?: { objects?: unknown } }).events?.objects);
+  for (const p of pack.patches) if (p.registry === 'zones' && p.id === zone) for (const op of p.operations) if (op.op === 'add' || op.op === 'replace') add(op.value);
+  return ids;
+}
+
 /**
  * A zone's objects have distinct local ids (scripts, hide flags and saved places name an object by it). Two packs that
  * put an object with the same id into a zone (two mods patching one in, a mod reusing a base object's id) are refused,
  * naming both; duplicates of the base game's own data alone are its import's business and pass.
  */
 function checkObjectIds(ordered: readonly PackData[], registries: Registries): void {
-  /** Whether `pack` adds an object with this local id to the zone: in a zone record of its own, or by a patch. */
-  const adds = (pack: PackData, zone: Id, localId: number) => {
-    const has = (v: unknown): boolean => (Array.isArray(v) ? v.some(has) : isRecord(v) && v.localId === localId);
-    return (
-      (pack.registries.zones ?? []).some((z) => z.id === zone && has((z as { events?: { objects?: unknown } }).events?.objects)) ||
-      pack.patches.some((p) => p.registry === 'zones' && p.id === zone && p.operations.some((op) => (op.op === 'add' || op.op === 'replace') && has(op.value)))
-    );
-  };
   for (const zone of registries.zones.values()) {
     const seen = new Set<number>();
     for (const { localId } of zone.events.objects) {
@@ -167,7 +171,7 @@ function checkObjectIds(ordered: readonly PackData[], registries: Registries): v
         seen.add(localId);
         continue;
       }
-      const from = ordered.filter((p) => adds(p, zone.id, localId));
+      const from = ordered.filter((p) => objectsOf(p, zone.id).has(localId));
       if (!from.some((p) => p.manifest.base !== undefined)) continue;
       const names = from.map((p) => p.manifest.id);
       const message = `zones ${zone.id}: two objects have localId ${localId} (${names.length > 1 ? `from ${names.join(' and ')}` : `both from ${names[0]}`}): each object of a zone needs a localId of its own`;

@@ -417,4 +417,10 @@ describe('packs', () => {
     expect(() => validateManifest({ ...m, addon: 'yes' }, 'pack.json')).toThrow('pack.json: addon must be a boolean');
     expect(() => validateManifest({ ...m, base: 'platinum' }, 'pack.json')).toThrow('pack.json: an add-on has no base');
   });
+
+  it("a mod names the add-on whose places it opens, one it depends on", () => {
+    const m = { id: 'boat', name: 'Boat', version: '1.0.0', engine: '^1.0.0', base: 'base', dependencies: { base: '*', land: '^1.0.0' }, opens: 'land' };
+    expect(validateManifest(m, 'pack.json')).toEqual({ ...m, loadAfter: [] });
+    for (const opens of ['sea', 'base', true]) expect(() => validateManifest({ ...m, opens }, 'pack.json')).toThrow('pack.json: opens must be an add-on of its dependencies');
+  });
 });

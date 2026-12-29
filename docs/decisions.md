@@ -372,8 +372,18 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   `collectRefs` walk: where the player stands or came from, a Pokémon's met zone, items, labels). A removed mod's flags
   and vars are put away (below), saved objects it patched into a base zone go (their event is gone), and its weather over a
   base zone gives way to the zone's own; anything else is a
-  `PackMismatchError` that says where the save still uses the mod. A mod added while the player stands in a zone it
-  patched shows its new objects on the next entry: a loaded save spawns only its saved objects, as on the DS.
+  `PackMismatchError` that says where the save still uses the mod.
+- **A mod's people are there as soon as it is on** (or has a new version): a loaded save has only its saved objects and runs no
+  transition script, as on the DS, so Canalave's dock was empty right after "Johto is on". Game `load` enters the map on a
+  copy, as if the player came back, and takes from it only the hide flags of the people the mods put there; the world adds
+  those missing. A real arrival would also reset the map (its flags, puzzles, everyone's place) and could set off its scenes
+  again. An updated mod's flags that the save has stay: a scene may have sent that person away.
+- **Johto's places need Johto** (`PackManifest.opens`): its maps are the add-on's, which stays loaded, so nothing of `johto:` was
+  in use and Johto could be turned off in Olivine City. The rule asks only where the save knows a mod that is off, so a mod
+  made before `opens` that goes to the add-on's places still saves and loads. The save does not say who opened them (older
+  ones could not), so the words name Johto.
+- **A last Pokémon Center or lift that is gone refuses nothing:** the lift's way back is set again on the way in, and a blackout
+  goes to the Pokémon Center of the town the player is in, else to the start's.
 - **A mod that is off waits in the save** (0.99.0, `GameState.modsOff`, game `mods-off.ts`): its flags, vars, names and
   Pokétch apps are put away with the version and the day, and are back when it is on again within the major. It is apart
   from the live state, so nothing that walks the state meets an id without a record. No schema bump, as with the mods'

@@ -180,7 +180,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
         result.text = change.dropped ? S.game.backAtSaveDropped(change.dropped) : result.restored ? S.game.backAtSaveRestored : saved === undefined ? S.game.backAtPlace : S.game.backAtSave;
       } catch (e) {
         fresh.dispose();
-        if (e instanceof PackMismatchError) throw new Error(kept(saveImportMessage(e, host.modNames())), { cause: e });
+        if (e instanceof PackMismatchError) throw new Error(kept(e.closed ? S.johtoSave.turnOff(e.closed.place) : saveImportMessage(e, host.modNames())), { cause: e });
         throw e;
       }
     }
