@@ -9,12 +9,17 @@ import { loadedMatrix, type Facing, type GameState, type SaveEnvelope } from '@o
 import { canonicalSave, canonicalState, type Game } from '@opensinnoh/game';
 import { blocksMovement, onWater } from '../../packages/world/src/behaviours.ts';
 import { DELTA, OPPOSITE } from '../../packages/world/src/movement.ts';
+import { cardChoices } from '../card-choices.ts';
 import { gridOffset, MapGrid } from '../../packages/world/src/tiles.ts';
 
 const STUCK = 4000;
 const WAYS: readonly Facing[] = ['up', 'down', 'left', 'right'];
-/** Names the screens give what can be tapped (AppView); `#` is a small number. */
-const TAPS = ['menu:#', 'row:#', 'slot:#', 'entry:#', 'pocket:#', 'move:#', 'box:#', 'yes', 'no', 'next', 'prev', 'back', 'ok', 'confirm', 'cancel', 'close', 'done', 'switch', 'party-toggle'];
+/** Names the screens give what can be tapped (AppView): `#` is a small number, `@` a point of the DS's touch screen. */
+const TAPS = [
+  ...['menu:#', 'row:#', 'slot:#', 'entry:#', 'pocket:#', 'move:#', 'box:#', 'yes', 'no', 'next', 'prev', 'back', 'ok', 'confirm', 'cancel', 'close', 'done', 'switch', 'party-toggle'],
+  ...['judge:#', 'item:#', 'filter:#', 'capsule:#', 'word:#', 'ball:#', 'party:#', 'mon:#', 'group:#', 'form:#', 'field:#', 'answer:#', 'jump:#', 'ribbon:#', 'town:#', 'page:#', 'time:#', 'wheel:#', 'select:#:#', 'key:#:#', 'value:#:#', 'type1:#', 'order:#'],
+  ...['hit:@', 'hit:@', 'hit:@', 'rub:@', 'pen:@', 'tile:@', 'pickaxe', 'hammer', 'dress-up', 'case', 'skip', 'stop', 'search', 'values', 'open', 'quit', 'flip', 'card', 'sign', 'erase', 'clear', 'del', 'up', 'down', 'header', 'rename', 'blow:on', 'blow:off', 'rub-end', 'pen-up', 'wheel-end', 'spoon-up'],
+];
 
 /** What it is up to for a while: mostly A, mostly B, or anything. */
 const MOODS: Record<string, readonly Button[]> = {
@@ -28,6 +33,9 @@ export class CarelessPlayer {
   private t = 0;
   /** The buttons down, each until its tick. */
   private readonly down = new Map<Button, number>();
+  /** When the player last could take a step. */
+  private idleAt = 0;
+  private touchUntil: number | null = null;
   private mood = MOODS.on!;
   private aims = true;
   /** The way to walk, and since when and where the step under way began. */
@@ -48,6 +56,7 @@ export class CarelessPlayer {
       for (; this.t < ticks && !this.game.hasReset(); this.t++) {
         this.input();
         this.game.tick();
+        this.draw();
         if (this.t % 32 === 0) this.look();
       }
       this.met.battles = this.game.battles.length - battles;
@@ -73,6 +82,14 @@ export class CarelessPlayer {
     this.down.set(button, this.t + ticks);
     this.note(button);
   }
+  /** A click on the battle's card. */
+  private card(): void {
+    const choices = cardChoices(this.game.battle!.view());
+    if (!choices.length) return;
+    const choice = this.one(choices);
+    this.note(JSON.stringify(choice));
+    this.game.battleChoose(choice);
+  }
   private letGo(all = true): void {
     for (const [button, until] of this.down) {
       if (!all && until > this.t) continue;
@@ -84,6 +101,10 @@ export class CarelessPlayer {
   private input(): void {
     const { game } = this;
     this.letGo(false);
+    if (this.touchUntil !== null && this.t >= this.touchUntil) {
+      game.untouch();
+      this.touchUntil = null;
+    }
     game.takeQuitRequest();
     if (this.chance(400)) {
       this.mood = MOODS[this.one(Object.keys(MOODS))]!;
@@ -93,7 +114,9 @@ export class CarelessPlayer {
     if (this.chance(500)) this.goOnFromSave();
     const asked = game.app() !== null || game.inBattle() || game.scripts.running() || game.blackOutScreen() !== null;
     if (asked) this.way = [];
-    if (!asked && this.aims && !this.chance(100)) this.walk();
+    this.idleAt = game.world.idle() ? this.t : this.idleAt;
+    // Stuck in the mud, or on a slope: any key.
+    if (!asked && this.aims && this.t - this.idleAt < 60 && !this.chance(100)) this.walk();
     else if (this.t % 3 === 0) this.mash(asked ? 1 : 1 + this.rng.below(12));
   }
 
@@ -101,10 +124,17 @@ export class CarelessPlayer {
     this.press(this.one(this.mood), ticks);
     // Two fingers in one tick.
     if (this.chance(3)) this.press(this.one(BUTTONS), ticks);
-    if (this.game.app() && this.chance(5)) {
-      const id = this.one(TAPS).replace('#', () => String(this.rng.below(6)));
+    if (this.game.app()) {
+      if (!this.chance(5)) return;
+      const id = this.one(TAPS).replace(/#/g, () => String(this.rng.below(6))).replace('@', () => `${this.rng.below(256)},${this.rng.below(192)}`);
       this.game.tap(id);
       this.note(id);
+    } else if (this.game.battle && this.chance(8)) this.card();
+    else if (this.chance(8)) {
+      const [x, y] = [this.rng.below(256), this.rng.below(192)];
+      this.game.touch(x, y);
+      this.touchUntil = this.t + ticks;
+      this.note(`touch:${x},${y}`);
     }
   }
 
@@ -163,7 +193,9 @@ export class CarelessPlayer {
         queue.push({ x: nx, z: nz });
       }
     }
-    return [];
+    // No way there: anywhere.
+    const way = this.one(WAYS);
+    return Array.from({ length: 1 + this.rng.below(6) }, () => way);
   }
 
   /** Goes on from the moment the app would keep (Game.moment): a save, or a place between two steps. */
@@ -183,13 +215,30 @@ export class CarelessPlayer {
     if (!before.partyFollower || !after.partyFollower) before.partyFollower = after.partyFollower = null;
     // A map with a resume script runs it on a load (decomp INIT_SCRIPT_ON_RESUME): it may show or hide someone.
     const resumed = this.game.registries.zones.get(after.player.zone)!.mapScripts.onResume !== undefined;
+    // The first load of a day starts a new page of the journal.
+    const newDay = JSON.stringify(before.journal[0]?.date) !== JSON.stringify(this.game.clock().date);
     for (const part of new Set([...Object.keys(before), ...Object.keys(after)]) as Set<keyof GameState>) {
       if (resumed && (part === 'flags' || part === 'vars' || part === 'objects')) continue;
+      if (newDay && part === 'journal') continue;
       const [a, b] = [JSON.stringify(before[part]), JSON.stringify(after[part])];
       if (a !== b) throw new Error(`the save loads as another state: ${part}\n${a}\n${b}`);
     }
     if (this.chance(2)) this.game.onContinue();
     this.met.saves++;
+  }
+
+  /** What the app draws of it at every tick. */
+  private draw(): void {
+    const { game } = this;
+    if (game.app()) return;
+    if (game.battle) game.battle.view();
+    else {
+      game.scripts.view();
+      game.world.view();
+      game.poketch();
+      game.mapPopup();
+      game.blackOutScreen();
+    }
   }
 
   private look(): void {
