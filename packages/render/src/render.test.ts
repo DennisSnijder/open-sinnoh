@@ -643,6 +643,13 @@ it('moves a billboard depth anchor past a stair that rises toward a camera looki
   // A cliff or a bridge deck right in front still hides the character.
   expect(slopeDepthLift(new THREE.Vector3(0, 0, 6), toward(35), 0, (_x, z) => (z > 10 ? [64] : [0])).length()).toBe(0);
   expect(slopeDepthLift(new THREE.Vector3(0, 0, 6), toward(35), 0, (_x, z) => (z > 10 ? [0, 40] : [0])).length()).toBe(0);
+  // The cliff at the end of a bridge, under its deck (Route 205), or right under its beam (Route 228): what holds the deck up is no stair.
+  const cliff = (_x: number, z: number) => [Math.min(32, Math.max(0, 2 * (z - 6)))];
+  const under = new THREE.Vector3(0, 0, 6);
+  expect(slopeDepthLift(under, toward(35), 0, cliff).length()).toBeGreaterThan(0);
+  for (const deck of [32, 34]) expect(slopeDepthLift(under, toward(35), 0, cliff, deck).length()).toBe(0);
+  // Under a deck far over it, a stair is one.
+  expect(slopeDepthLift(anchor, toward(35), 2, stair, 90)).toEqual(slopeDepthLift(anchor, toward(35), 2, stair));
 });
 
 it('lights a model by whose colours the DS gives it: its own, the global ones, or the area light\'s stamped into it', () => {

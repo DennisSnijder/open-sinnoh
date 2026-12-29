@@ -100,8 +100,12 @@ const SLOPE_RISE = 8;
  * walls and cliffs still hide the sprite. The DS camera looks down steeper than any stair rises, and on the DS the
  * sprite stands over the stair it is on: the lifted depth keeps it in front of the steps under the angled camera too
  * (the renderer lifts only there).
+ *
+ * Ground that runs up to just below `ceiling`, the height of a deck over the sprite, is no stair it stands on but what holds the deck up (the
+ * cliff at the end of Route 205's bridge): nothing is lifted. Lifted, the sprite counted as over the deck it is drawn under,
+ * and the cutaway left that deck in place.
  */
-export function slopeDepthLift(anchor: THREE.Vector3, toCamera: THREE.Vector3, startY: number, heightsAt: (x: number, z: number, current: number) => readonly number[]): THREE.Vector3 {
+export function slopeDepthLift(anchor: THREE.Vector3, toCamera: THREE.Vector3, startY: number, heightsAt: (x: number, z: number, current: number) => readonly number[], ceiling = Infinity): THREE.Vector3 {
   const lift = new THREE.Vector3();
   const flat = Math.hypot(toCamera.x, toCamera.z);
   if (flat < 1e-6) return lift;
@@ -114,6 +118,7 @@ export function slopeDepthLift(anchor: THREE.Vector3, toCamera: THREE.Vector3, s
     let next = -Infinity;
     for (const y of heightsAt(anchor.x + (toCamera.x / flat) * s, anchor.z + (toCamera.z / flat) * s, ground)) if (Math.abs(y - ground) <= reach && y > next) next = y;
     if (next === -Infinity) break;
+    if (next >= ceiling - SLOPE_RISE) return lift;
     ground = next;
     if (ground > anchor.y + rise * s + 0.5) last = s;
   }

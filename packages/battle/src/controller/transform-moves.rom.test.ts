@@ -59,4 +59,47 @@ describe.skipIf(!ROM)('the move list after Transform (OPENSINNOH_NDS_ROM)', () =
     for (let i = 0; i < 30000 && !b.done() && !b.view().prompt; i++) b.step(IDLE);
     expect(b.sim.log.slice(before).join('\n')).toMatch(/\|move\|p1a: DITTO\|Struggle/);
   }, 60_000);
+
+  it('the cursor is never where there is no move: fewer copied than its own, and its own again after a switch', () => {
+    const reg: Registries = loadGamePacks([(romSlice() as { pack: PackData }).pack]).registries;
+    const mon = (species: string, moves: string[]) => createTrainerPokemon(dexOf(reg), { species: P(`SPECIES_${species}`), level: 100, ivs: 31, pid: 0x10, otId: 1, moves: moves.map((m) => P(`MOVE_${m}`)) }, 'Lucas', P('ITEM_POKE_BALL'));
+    const battle = (foe: { species: string; level: number }, party: ReturnType<typeof mon>[]) => {
+      const b = createBattle(
+        { kind: 'wild', trainers: [], wild: [{ species: P(`SPECIES_${foe.species}`), level: foe.level }], background: null, terrain: null, time: 'day' },
+        { registries: reg, party, bag: {}, pc: { current: { box: 0, name: 'BOX 1' }, free: { box: 0, name: 'BOX 1' }, metBebe: false }, met: { zone: null, date: null }, player: { name: 'Lucas', gender: 'male', trainerId: 1, rival: 'Barry' }, money: 0, badges: 8, caught: [], seed: 3, textSpeed: 1, log: new CountingStubLog(() => {}) },
+      );
+      const command = () => {
+        b.step(IDLE);
+        for (let i = 0; i < 30000 && b.view().prompt?.kind !== 'command'; i++) b.step(IDLE);
+        expect(b.view().prompt).toMatchObject({ kind: 'command' });
+      };
+      const press = (button: 'a' | 'right') => b.step({ held: [button], pressed: [button], touch: null });
+      command();
+      return { b, command, press };
+    };
+    // Magikarp at level 5 knows Splash alone; Mew's Transform is its fourth move.
+    let { b, command, press } = battle({ species: 'MAGIKARP', level: 5 }, [mon('MEW', ['SPLASH', 'SWORDS_DANCE', 'AMNESIA', 'TRANSFORM'])]);
+    b.choose({ kind: 'move', slot: 3 });
+    command();
+    press('a');
+    b.step(IDLE);
+    expect(b.view().prompt).toMatchObject({ kind: 'fight', cursor: 0 });
+    press('a');
+    command();
+    // Ditto uses its second copied move, goes and comes back with Transform alone.
+    ({ b, command, press } = battle({ species: 'MAGIKARP', level: 30 }, [mon('DITTO', ['TRANSFORM']), mon('LUCARIO', ['SPLASH'])]));
+    b.choose({ kind: 'move', slot: 0 });
+    command();
+    b.choose({ kind: 'move', slot: 1 });
+    command();
+    b.choose({ kind: 'switch', slot: 1 });
+    command();
+    b.choose({ kind: 'switch', slot: 0 });
+    command();
+    press('a');
+    b.step(IDLE);
+    expect(b.view().prompt).toMatchObject({ kind: 'fight', cursor: 0 });
+    press('a');
+    command();
+  }, 60_000);
 });

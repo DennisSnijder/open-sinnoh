@@ -41,6 +41,8 @@
     "operations": [
       { "op": "test", "path": "/events/objects/0/label", "value": "hgss:scr_seq_T20R0101_000" },
       { "op": "replace", "path": "/events/objects/0/label", "value": "johto:ElmsLab_Elm" },
+      { "op": "test", "path": "/events/bgs/9/label", "value": "hgss:scr_seq_T20R0101_012" },
+      { "op": "replace", "path": "/events/bgs/9/label", "value": "johto:ElmsLab_Machine" },
       { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "hgss:VAR_SCENE_ROUTE_30_PHONE_CALL", "value": 1, "label": "johto:ElmsLab_ErrandDone" } },
       { "op": "test", "path": "/mapScripts/onResume", "value": "hgss:scr_seq_T20R0101_010" },
       { "op": "replace", "path": "/mapScripts/onResume", "value": "johto:ElmsLab_OnResume" },

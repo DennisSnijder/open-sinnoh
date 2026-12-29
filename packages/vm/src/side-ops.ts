@@ -4,7 +4,7 @@
  * the move deleter (scrcmd_party_mon_moves.c, scrcmd_party.c), and the in-game trades (scrcmd.c ScrCmd_*NPCTrade).
  * The rules are services' (berries.ts, tutors.ts, trades.ts); 'yield' where the decomp handler returns TRUE.
  */
-import { addPoketchHistory, dexOf, giveItem, markCaught, saveTvSegment, type BerryTables } from '@opensinnoh/contracts';
+import { addPoketchHistory, dexOf, giveItem, markCaught, objectById, saveTvSegment, type BerryTables } from '@opensinnoh/contracts';
 import { dayPeriod, setMoveSlot, type Arg, type Id, type Pokemon } from '@opensinnoh/core';
 import {
   addToGameRecord, berryPatch, berryStageIndex, canAffordTutorMove, createTradeMon, harvestBerryPatch, incrementTrainerScore, mulchBerryPatch, npcTrade, patchMoisture,
@@ -48,7 +48,7 @@ export function sideHandlers(r: Runner): Record<string, Handler> {
   };
   /** Decomp SCRIPT_MANAGER_TARGET_OBJECT's patch: the talked-to soil object's first data value (MapObject_GetDataAt 0). */
   const patchOf = (t: Thread, op: string) => {
-    const ev = t.lastTalked === undefined ? undefined : r.registries.zones.get(t.zone)?.events.objects.find((o) => o.localId === t.lastTalked);
+    const ev = objectById(r.registries.zones.get(t.zone)?.events.objects ?? [], t.lastTalked);
     if (!ev || ev.sprite !== tables(op).soil) throw new Error(`${op}: object ${t.lastTalked ?? '(none)'} of ${t.zone} is not berry soil`);
     return berryPatch(r.state.berryPatches, ev.data[0]!);
   };

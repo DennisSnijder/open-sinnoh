@@ -67,6 +67,28 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the Great Marsh and the Safari
         expect([...log.counts.keys()].filter((k) => OPS.some((op) => k.includes(op)))).toEqual([]);
       }, 300_000);
 
+  it('the last Safari Ball in a battle met on a step into deep mud ends the game: the player is led out of the mud to the gate', async () => {
+    const log = new CountingStubLog(() => {});
+    const game = createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, createApp, seed: 1, log, now: () => '2009-03-22T12:00:00Z' });
+    // The seed's first roll meets a wild Pokémon.
+    const text = `from parts/safari-enter.replay
+set state safari {"balls":1,"steps":0,"caught":0}
+set state encounterRng {"seed":103}
+warp platinum:MAP_HEADER_GREAT_MARSH_6 82 112 right
+until idle
++0 press right
+until battle 900
++0 release right
++0 battle safari ball
+until state player.zone "platinum:MAP_HEADER_PASTORIA_CITY_OBSERVATORY_GATE_1F" 3000
+advance text 3000
+until idle
++0 assert flag platinum:FLAG_SAFARI_GAME_ACTIVE false
+`;
+    const result = await runReplay(gameDriver(game), text, { name: 'sys-safari-last-ball.replay', registries: game.registries, resolve: resolveReplay, seed: 1 });
+    expect(result.error).toBeUndefined();
+  });
+
   it('the daily species change with the day, and the National Pokédex swaps the table', () => {
     const game = createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, createApp, seed: 1, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
     const g = newGameRecord(game.registries).greatMarsh!;

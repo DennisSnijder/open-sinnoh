@@ -2,10 +2,11 @@
  * Draws the way down to the Underground and back up (`World.undergroundTransition`, world underground-transition.ts) on
  * the overlay canvas over the field: the 256×192 DS frame centred on the view at the field's own scale, as Fly's
  * cut-in is (its centre on the player, as there), the hole (`ui2d/underground/transition_hole`) under the player
- * (`transition_<gender>`), each at its animation's frame.
+ * (`transition_<gender>`; Ethan or Lyra in the HeartGold look, player-picture.ts), each at its animation's frame.
  */
 import type { AssetSource, Registries, Ui2dSheet, UndergroundTransitionView } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
+import { hgssPlayerPicture } from './player-picture.ts';
 
 const W = 256;
 const H = 192;
@@ -28,15 +29,15 @@ export function transitionCell(sheet: Pick<Ui2dSheet, 'animations'>, anim: numbe
 export function createUndergroundTransitionDrawer(assets: AssetSource, registries: () => Registries) {
   const images = new Map<Id, ImageBitmap | null>();
   const sheet = (path: string): Ui2dSheet | undefined => registries().ui2d.get(`platinum:ui2d/${path}` as Id);
-  const image = (s: Ui2dSheet): ImageBitmap | null => {
-    if (!images.has(s.atlas)) {
-      images.set(s.atlas, null);
+  const image = (atlas: Id): ImageBitmap | null => {
+    if (!images.has(atlas)) {
+      images.set(atlas, null);
       void assets
-        .get(s.atlas)
+        .get(atlas)
         .then((blob) => createImageBitmap(blob))
-        .then((img) => images.set(s.atlas, img));
+        .then((img) => images.set(atlas, img));
     }
-    return images.get(s.atlas) ?? null;
+    return images.get(atlas) ?? null;
   };
 
   return (g: CanvasRenderingContext2D, view: UndergroundTransitionView | null, k: number, player: { x: number; y: number }) => {
@@ -50,10 +51,12 @@ export function createUndergroundTransitionDrawer(assets: AssetSource, registrie
     const put = (path: string, s: { anim: number; frame: number; x: number; y: number }) => {
       const sh = sheet(path);
       if (!sh) throw new Error(`underground transition: no sheet ui2d/${path}`);
-      const img = image(sh);
-      const c = sh.cells[transitionCell(sh, s.anim, s.frame)]!;
+      const cell = transitionCell(sh, s.anim, s.frame);
+      const c = sh.cells[cell]!;
+      const own = s === view.player && view.hgssLook ? hgssPlayerPicture(registries(), view.gender, 'underground', cell) : null;
+      const img = image(own?.atlas ?? sh.atlas);
       if (!img || !c.w) return;
-      g.drawImage(img, c.x, c.y, c.w, c.h, ox + (Math.trunc(s.x) - c.ox) * k, oy + (Math.trunc(s.y) - c.oy) * k, c.w * k, c.h * k);
+      g.drawImage(img, own?.x ?? c.x, own ? 0 : c.y, c.w, c.h, ox + (Math.trunc(s.x) - c.ox) * k, oy + (Math.trunc(s.y) - c.oy) * k, c.w * k, c.h * k);
     };
     // The hole's priority is under the player's (UndergroundMapTransition_GetSprite: 1 and 0).
     if (view.hole) put('underground/transition_hole', view.hole);

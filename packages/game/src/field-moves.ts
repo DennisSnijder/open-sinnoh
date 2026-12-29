@@ -14,7 +14,7 @@
  * the link rooms.
  */
 import { bySource, nsOf, secondsSinceMidnight, type Id } from '@opensinnoh/core';
-import { baseNs, blackOutZone, gameOf, johtoHmBadge, loadedMatrix, newGameRecord, SCRIPT_GAMES, wearsUniform, weatherAt, type Facing, type GameState, type Registries } from '@opensinnoh/contracts';
+import { baseNs, blackOutZone, gameOf, johtoHmBadge, loadedMatrix, newGameRecord, objectById, SCRIPT_GAMES, wearsUniform, weatherAt, type DwObject, type Facing, type GameState, type ObjectEvent, type ObjectState, type Registries } from '@opensinnoh/contracts';
 
 /** Why a move cannot be used now (decomp enum FieldMoveError). */
 export type FieldMoveError = 'location' | 'badge' | 'partner' | 'state';
@@ -112,7 +112,7 @@ export function fieldMoveContext(registries: Registries, state: GameState): Fiel
   let object: FieldMoveContext['object'] = null;
   if (o) {
     object = { localId: o.localId };
-    const sprite = objectSprite(registries, state, o.zone, o.localId);
+    const sprite = objectSprite(registries, state, o);
     const spec = sprite && fieldMovesIn(o.zone).find((m) => m.object === split(sprite).name);
     if (spec) usable.add(spec.move);
   }
@@ -136,8 +136,8 @@ export function fieldMoveContext(registries: Registries, state: GameState): Fiel
  * The object's sprite from its zone's event (null for an object with no event there, e.g. a follower); a Distortion
  * World room's objects are its own records.
  */
-function objectSprite(registries: Registries, state: GameState, zone: Id, localId: number): Id | null {
-  const ev = (registries.distortionRooms.get(zone)?.objects ?? registries.zones.get(zone)!.events.objects).find((e) => e.localId === localId);
+function objectSprite(registries: Registries, state: GameState, { zone, localId, cloneOf }: ObjectState): Id | null {
+  const ev = objectById<ObjectEvent | DwObject>(registries.distortionRooms.get(zone)?.objects ?? registries.zones.get(zone)!.events.objects, localId, cloneOf);
   if (!ev) return null;
   if (typeof ev.sprite === 'string') return ev.sprite;
   // A sprite var holds a sprite number of the zone's game (world spriteFor).

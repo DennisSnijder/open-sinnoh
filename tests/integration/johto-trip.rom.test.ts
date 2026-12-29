@@ -9,6 +9,7 @@
  * - `j1-blackout`: a blackout on Route 30 returns to Cherrygrove's Pokémon Center.
  * - The stubs met on the way are exactly `STUBS`.
  * - Every J1 zone loads; every person and sign there runs to its end (no throw, no stuck scene).
+ * - The machine beside Elm starts no choice of a first Pokémon, whatever the party's size.
  * - Saves: a Platinum save without Johto loads with it, a save in Sinnoh loads without it, a save in New Bark refuses.
  * - Without the add-on the expansion does not load; its text fits the message box.
  */
@@ -18,7 +19,7 @@ import { gameDriver, loadGamePacks, PackMismatchError } from '@opensinnoh/game';
 import { DETERMINISM, runReplay } from '../replay.ts';
 import { levelledTrainer } from '@opensinnoh/contracts';
 import { layoutMessage, measureWith, overflow } from '../../packages/text/src/layout.ts';
-import { expectJohtoStubs, johtoGame, johtoPacks, playedTo, playJohto, readJohtoReplay, savedGame, talkSweep } from '../johto-game.ts';
+import { at, expectJohtoStubs, johtoGame, johtoPacks, part, playedFrom, playedTo, playJohto, readJohtoReplay, savedGame, talkSweep } from '../johto-game.ts';
 import { JOHTO_ROMS } from '../johto-rom.ts';
 import { SEEDS } from '../soak.ts';
 
@@ -107,6 +108,58 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1: the trip to New Bark and Cherrygrove (OP
     console.log(`J1 talk sweep: ${talked} scripts; stubs ${game.log.report().map((s) => `${s.key}×${s.count}`).join(', ')}`);
     expect(talked).toBeGreaterThan(50);
     expect(stuck).toEqual([]);
+  }, 600_000);
+
+  /** Walks from one lab tile to the next; each leg one straight line. */
+  const walk = (...legs: ['up' | 'down' | 'left' | 'right', number, number][]) => legs.map(([dir, x, z]) => `+0 press ${dir}\nuntil position ${x} ${z} 600\n+0 release ${dir}\nuntil idle\n`).join('');
+  /** From the lab's row before Elm (z 6) to the machine beside him, and what it says. */
+  const machine = (text: string) => `${walk(['right', 8, 6], ['up', 8, 5])}+1 press a\n+1 release a\nuntil message\n+0 assert text ${text} 0\nadvance text\nuntil idle\n${walk(['down', 8, 6], ['left', 6, 6])}`;
+  const talkToElm = '+0 press up\n+2 release up\nuntil idle\n+1 press a\n+1 release a\nuntil message\nadvance text\n';
+  const takesChikorita = `${talkToElm}until yesno\n+0 assert text johto:Text_ElmAskChikorita 0\n+1 press a\n+1 release a\nadvance text\nuntil idle\n+0 assert var johto:VAR_JOHTO 3\n`;
+  /** In Elm's lab, just off the boat, with this many Pokémon. */
+  const inLab = async (size: number) => {
+    const trip = readJohtoReplay('j1-trip.replay');
+    const party = ['INFERNAPE 70', 'STARAPTOR 65', 'BIDOOF 20', 'SHINX 20', 'BUDEW 20', 'ZUBAT 20'].slice(0, size).map((p, i) => `party ${i} platinum:SPECIES_${p}`);
+    return playedTo(`${party.join('\n')}\n${trip.slice(trip.indexOf('set flag'), trip.indexOf('+0 press right\nuntil position 6 6'))}`);
+  };
+
+  for (const size of [1, 5, 6])
+    it(`the machine beside Elm gives no Pokémon before his partner, with ${size} in the party`, async () => {
+      const start = savedGame(await inLab(size));
+      const { game: before } = await playedFrom(start, `until idle\n${machine('johto:Text_ElmMachine')}`);
+      expect(before.state.party.map((m) => m.species)).toEqual(start.state.party.map((m) => m.species));
+      expect(before.state.flags['hgss:FLAG_GOT_STARTER' as Id]).toBeFalsy();
+      const talked = savedGame(before);
+      if (size === 6) return void (await playedFrom(talked, `until idle\n${talkToElm}until idle\n+0 assert var johto:VAR_JOHTO 1`));
+      // After Elm's gift the machine says what HeartGold's says.
+      const { game: after } = await playedFrom(talked, `until idle\n${takesChikorita}${machine('hgss:msg_0543_T20R0101_00015')}`);
+      expect(after.state.party).toHaveLength(size + 1);
+      expect(after.state.party.at(-1)).toMatchObject({ species: 'platinum:SPECIES_CHIKORITA', level: 45 });
+    }, 300_000);
+
+  it("a save whose player took the machine's Turtwig (0.37.1 and before) keeps it, and Elm's errand goes on to its end", async () => {
+    const { game } = await playedFrom(savedGame(await inLab(1)), `until idle\n${walk(['right', 8, 6], ['up', 8, 5])}`);
+    // What the machine ran until then: its scene ends with the player at 4,7.
+    game.scripts.start({ label: 'hgss:scr_seq_T20R0101_012' as Id, zone: game.state.player.zone, source: 'bg' });
+    // The first choice, and no nickname.
+    let button: 'a' | 'b' = 'a';
+    for (let i = 0; i < 3000 && !game.canSave(); i++) {
+      if (i % 8 === 0) button = game.state.party.length > 1 ? 'b' : 'a';
+      if (i % 8 === 0) game.press(button);
+      if (i % 8 === 1) game.release(button);
+      game.tick();
+    }
+    const wrong = savedGame(game);
+    const own = ['platinum:SPECIES_INFERNAPE', 'platinum:SPECIES_TURTWIG'];
+    expect(wrong.state.party.map((m) => m.species)).toEqual(own);
+    // The machine points to Elm, who gives his partner. On the way out HeartGold's scenes after a first Pokémon play: the aide's Potions, and the friend.
+    const out = `${walk(['left', 4, 6])}+0 press down\nuntil message 600\n+0 release down\nadvance text 6000\nuntil idle\n+0 press down\nuntil state player.zone "hgss:MAP_NEW_BARK" 600\n+0 release down\nuntil message 600\nadvance text 6000\nuntil idle\n`;
+    const { game: town } = await playedFrom(wrong, `until idle\n${walk(['up', 4, 6])}${machine('johto:Text_ElmMachine')}${takesChikorita}${out}`);
+    expect(town.state.party.map((m) => m.species)).toEqual([...own, 'platinum:SPECIES_CHIKORITA']);
+    expect(town.state.vars).toMatchObject({ 'hgss:VAR_PLAYER_STARTER': 152, 'hgss:VAR_SCENE_ELMS_LAB': 2, 'hgss:VAR_SCENE_NEW_BARK_TOWN_OW': 2 });
+    // Mr. Pokémon, the rival with the starter strong against Chikorita, and the police.
+    const errand = part('j2-errand.replay', "HeartGold's meeting", 'north again').replace('TRAINER_PASSERBY_BOY_3', 'TRAINER_PASSERBY_BOY_2');
+    await playedFrom(at(savedGame(town), 'ROUTE_30', 568, 297, 'up'), `until idle\n+0 press up\nuntil state player.zone "hgss:MAP_ROUTE_30_MR_POKEMON_HOUSE" 600\n+0 release up\n${errand}`, 'arrival');
   }, 600_000);
 
   it('saves: a Platinum save loads with Johto; a save in Sinnoh loads without it; a save in New Bark refuses', async () => {

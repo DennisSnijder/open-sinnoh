@@ -22,7 +22,7 @@ test.afterAll(() => server?.close());
 
 test('a door films the same twice, on every tick, and its sheet is drawn', async ({ browser }, info) => {
   test.setTimeout(180_000);
-  const camera = new Camera(browser, server.url, subjectOf(REPLAY), { look: 'ds', menus: 'original' });
+  const camera = new Camera(browser, server.url, subjectOf(REPLAY), { look: 'ds', angled: false, menus: 'original' });
   const recording = await camera.record(REPLAY, { shot: false });
   const [first, last] = recording.marks.map((m) => m.tick) as [number, number];
   const one = await camera.film('phone', recording, false, info.outputPath('one'));

@@ -960,9 +960,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   A cliff is a shell with nothing behind it, and neither has the ground: a pixel that is empty in the hole's picture keeps the
   rock, and what is no nearer than the character's head stays (the ground, a fence, a stair's landing). Flowers, snow
   and shadows are cards, no steps of a stair: lifting the sprite over one left the nearest canopy over the player's body.
+  The hole is cut by the very planes the sprite takes its depth from, the deck over it among them (`Standing`): worked out
+  apart, they disagreed under a bridge, and the deck stayed (the last row of Route 205's, most of Cycling Road). It opens in
+  land alone: a sign, like any character, is there or hidden whole, never half eaten.
 - **People, items and signs get such a hole when the angled camera hides them and the DS's does not** (`sight.ts`): nine
   points of the figure are looked at from both cameras against the chunks' own faces and the texels of the trees' cards, so
-  what the DS hides stays hidden. A hole opens as the DS's picture comes to reach it, and over ten ticks when someone walks
+  what the DS hides stays hidden, but beside the player, whose hole would show half of them (the partner under a bridge). A hole opens as the DS's picture comes to reach it, and over ten ticks when someone walks
   behind a tree. Counting them in the map's angle was the other way: a single item would have brought whole routes up to a
   town's angle.
 - **The glints' sheets are turned noise:** value noise is a square grid, so sheets cut from it ended in straight edges
@@ -1993,6 +1996,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   add-on are checked when it is turned on with it), its DATA row is muted with how to add it, turning it on is refused,
   and a remembered one turns off when the game opens with a notice, before the other mods load. The Fogbound Valley
   needs the HGSS asset pack; its tests load a stand-in (the manifest, no records).
+- **A local id alone names no object**: a zone may list a neighbour's object as a clone under a local id of its own (Route 205's
+  map sign and its first berry patch are both 7). `objectById` (contracts) is the one lookup, by id and `cloneOf`. What an object
+  draws is worked out in one place too (`objectViews`), whether it is here, across a border or just left behind: a
+  neighbouring route's berry trees were bare soil until one crossed over.
 - **A zone's objects have distinct local ids across packs**: two packs that put one local id into a zone do not load
   together, and the error names both. Scripts, hide flags and saved places name an object by it. `opensinnoh new`
   picks one from the mod's id (100–255) that no pack in the checkout uses there.
@@ -2175,6 +2182,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   town's and Elm's first scenes); Route 30's battle demonstration is over (Joey on the road), since a champion needs
   none and Route 30's trainers are J1's. Elm gives one of the three partners at the band (45) to the party; with a full
   party he keeps it until there is room (no PC hand-off yet).
+  The machine beside him, HeartGold's choice of a first Pokémon, only points to him until then, and says HeartGold's lines after.
 - **Elm's errand is HeartGold's own story, cut where it is a beginner's** (J2): its scenes run as decoded; Oak's part,
   the phone calls (on the Pokétch) and the close are the expansion's. A save made at J1 is called by Elm where it stands
   in Johto, so a new milestone never needs a new trip.

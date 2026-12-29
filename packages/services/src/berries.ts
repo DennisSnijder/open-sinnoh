@@ -4,7 +4,7 @@
  * `elapseBerryMinutes` with whole minutes (game `updateGameTime`), the scripts and the world call the rest.
  */
 import type { Id } from '@opensinnoh/core';
-import { BERRY_STAGES, newGameRecord, type BerryPatch, type BerryStage, type BerryTables, type GameState, type Registries } from '@opensinnoh/contracts';
+import { BERRY_STAGES, newGameRecord, objectById, type BerryPatch, type BerryStage, type BerryTables, type GameState, type Registries } from '@opensinnoh/contracts';
 
 /** Decomp BASE_HARVEST_STAGES, BASE_MAX_REPLANT_COUNT, MAX_MOISTURE_RATING, MAX_YIELD_RATING. */
 const HARVEST_STAGES = 4;
@@ -214,7 +214,7 @@ export function facingSoil(registries: Registries, state: GameState): { localId:
   const [dx, dz] = FACING_DELTA[p.facing];
   const o = state.objects.find((x) => x.zone === p.zone && x.x === p.x + dx && x.z === p.z + dz);
   if (!o) return null;
-  const ev = registries.zones.get(p.zone)?.events.objects.find((e) => e.localId === o.localId);
+  const ev = objectById(registries.zones.get(p.zone)?.events.objects ?? [], o.localId, o.cloneOf);
   if (!ev || ev.sprite !== tables.soil) return null;
   return { localId: o.localId, patch: berryPatch(state.berryPatches, ev.data[0]!) };
 }

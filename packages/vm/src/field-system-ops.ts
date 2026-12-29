@@ -1,7 +1,7 @@
 /** Native command semantics: scrcmd_jubilife_lottery.c, scrcmd.c (1C1..1C5, 277..27B,
  * 2B5), overlay005/size_contest.c, overlay005/vs_seeker.c, revision 1dc13dc. */
 import { FIELD_VARS, initDailyLevel, lotteryWinner, nextFieldRandom, randomizeLottery, readSystemVar, rematchTrainer, sizeFactor, sizeInMillimetres, sizeInTenths, type Id } from '@opensinnoh/core';
-import { newGameRecord, saveTvSegment } from '@opensinnoh/contracts';
+import { newGameRecord, objectById, saveTvSegment } from '@opensinnoh/contracts';
 import type { Handler, Runner, Thread } from './runner.ts';
 
 export function fieldSystemHandlers(r: Runner): Record<string, Handler> {
@@ -69,7 +69,7 @@ export function fieldSystemHandlers(r: Runner): Record<string, Handler> {
       buffer(t.slots, r.val(t, a[0]), r.val(t, a[1]), sizeOf(mon.species, sizeFactor(mon))); return 'continue';
     },
     get_rematch_trainer_id: (t, _c, a) => {
-      const o = r.state.objects.find((o) => o.zone === t.zone && o.localId === t.lastTalked);
+      const o = objectById(r.state.objects.filter((o) => o.zone === t.zone), t.lastTalked);
       if (!o) throw new Error(`rematch: no talked-to object ${t.lastTalked} in ${t.zone}`);
       r.setVar(t, r.ref(a[1], 'var'), rematchTrainer(r.registries, r.state, r.source('trainers', r.val(t, a[0]))!, o.movementType));
       return 'continue';

@@ -3,7 +3,7 @@
  * Platinum op of the same meaning (tools/hgss-aliases.ts maps those). Each was read from its pokeheartgold handler; the
  * file and function are named per op. Shared ops run Platinum's handlers by name.
  */
-import { baseNs, dexOf, giveItem, levelledWild, markCaught, newGameRecord, pokeBallOf, UNIFORM_FLAG } from '@opensinnoh/contracts';
+import { baseNs, dexOf, giveItem, levelledWild, markCaught, newGameRecord, objectById, pokeBallOf, UNIFORM_FLAG } from '@opensinnoh/contracts';
 import { plainMarkup } from '@opensinnoh/text';
 import { createEgg, createRandomPokemon, jsonEqual, monGender, PARTY_SIZE, setMoveSlot, type Id, type Mail } from '@opensinnoh/core';
 import { bySource, cardStars, createTradeMon, giveOrTakeSeal, isMail, npcTrade, revertForm, scoreCatch, sealsOwned, wirelessCornerKind } from '@opensinnoh/services';
@@ -160,7 +160,7 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     // Pokémon (drawn only, so no script may follow its place) counts as under the player.
     unused_06_a: (t, _c, a) => {
       const id = r.val(t, a[0]);
-      const o = id === r.game.partnerObject ? r.state.player : r.state.objects.find((x) => x.localId === id);
+      const o = id === r.game.partnerObject ? r.state.player : objectById(r.state.objects, id);
       if (!o) throw new Error(`get_person_coords: no object ${id} on the map`);
       r.setVar(t, r.ref(a[1], 'var'), o.x);
       r.setVar(t, r.ref(a[2], 'var'), o.z);
@@ -569,7 +569,7 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     unset_phone_call_trigger: () => 'continue',
     // ScrCmd_622: the way an object faces, up without it.
     hg_cmd_622: (t, _c, a) => {
-      const o = r.state.objects.find((x) => x.localId === r.int(a[0]));
+      const o = objectById(r.state.objects, r.int(a[0]));
       r.setVar(t, r.ref(a[1], 'var'), o ? DIRS.indexOf(o.facing) : 0);
       return 'continue';
     },

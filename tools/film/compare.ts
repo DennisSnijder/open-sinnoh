@@ -63,7 +63,7 @@ export async function filmCommit(commit: string, options: FilmOptions, out: stri
     replay = join(tree, inside);
   }
   const from = options.from !== undefined && existsSync(options.from) ? resolve(options.from) : options.from;
-  const args = [replay, ...options.views.flatMap((v) => ['--view', v]), '--look', options.look, '--menus', options.menus, ...(from === undefined ? [] : ['--from', from]), ...(options.shot ? ['--shot'] : []), '--out', out];
+  const args = [replay, ...options.views.flatMap((v) => ['--view', v]), '--look', options.look, ...(options.angled ? ['--angled'] : []), '--menus', options.menus, ...(from === undefined ? [] : ['--from', from]), ...(options.shot ? ['--shot'] : []), '--out', out];
   const rom = process.env.OPENSINNOH_NDS_ROM;
   await run(process.execPath, ['--import', 'tsx', 'tools/film/index.ts', ...args], tree, mine, { ...process.env, ...(rom ? { OPENSINNOH_NDS_ROM: resolve(rom) } : {}) });
 }

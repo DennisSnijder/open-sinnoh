@@ -56,6 +56,7 @@ What each run plays (`tests/soak.ts`, `tests/replay.ts`, `PHONE_ROM_SPECS` in `p
 | Story, and Johto's replays | each from its saved start | seeds 2 and 3, starts 1, 2, 5 and 15 ticks late, and the whole story from a new game twice |
 | Battles over the ROM's trainers | a sample | three to six times as many |
 | A careless player (`careless-player.ts`) | – | random play from sixteen checkpoints and ten desks, two buttons in one tick too: an exception, a softlock or a save that loads as another state fails. `OPENSINNOH_CARELESS_SEED=1000` plays other seeds, `OPENSINNOH_CARELESS_TICKS` longer |
+| Random presses (`random-*.rom.test.ts`, `menu-monkey.rom.test.ts`) | every kind of battle, some fifty moments of the replays (contests, the Frontier, the Underground, side games, the map) and the menus, once each | the moments on forty seeds, the menus on three, and forty battles of each kind |
 | Imported data | one shared copy per worker | the same, frozen, so a test that writes to it fails |
 | ROM browser specs | desktop; the phone too for specs with their own touch input or phone layout | `OPENSINNOH_SOAK=1 pnpm test:browser`: every spec on the phone too, the frame-time measurements, and the first battle at 1x |
 
@@ -128,7 +129,7 @@ pnpm film tools/film/replays/wild-battle.replay --video --compare main    # agai
   filming twice gives identical files. Frames of two computers, or of two GL backends, are not comparable.
 - `--compare <ref>` films the same replay on that commit in a temporary worktree and marks the frames that differ. It pairs
   them by their number from the first mark. Commits from before 23 December 2026 lack the replay runner it needs.
-- `pnpm film --help` lists the other options: tablet and sideways views, `--look`, `--menus`, `--shot`, `--port`, `--out`.
+- `pnpm film --help` lists the other options: tablet and sideways views, `--look`, `--angled`, `--menus`, `--shot`, `--port`, `--out`.
 
 ## Story checkpoints
 
