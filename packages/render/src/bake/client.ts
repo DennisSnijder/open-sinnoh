@@ -11,25 +11,34 @@ interface Waiting<T> {
 
 /** One worker for the page, kept from one field to the next. */
 let worker: Worker | null = null;
+/** All that was asked of a worker that has not answered yet; null once it has: its script is there. */
+let unanswered: Ask[] | null = null;
 let fields = 0;
 const open = new Map<number, MapWorker>();
 
-function started(): Worker {
-  if (worker) return worker;
-  worker = new Worker(new URL('./map-worker.ts', import.meta.url), { type: 'module', name: 'opensinnoh-maps' });
-  worker.onmessage = ({ data }: MessageEvent<Answer>) => open.get(data.field)?.answered(data);
-  // It did not start, or something in it went wrong outside a build: nothing it owes comes any more.
-  worker.onerror = (e) => {
-    worker = null;
-    for (const field of open.values()) field.lost(new Error(`the map worker failed: ${e.message || 'it did not start'}`));
+/** `asked`: what the one before was asked, which did not start (a dropped request): this is the second try. */
+function start(asked?: Ask[]): void {
+  const started = (worker = new Worker(new URL('./map-worker.ts', import.meta.url), { type: 'module', name: 'opensinnoh-maps' }));
+  unanswered = asked ?? [];
+  started.onmessage = ({ data }: MessageEvent<Answer>) => {
+    unanswered = null;
+    open.get(data.field)?.answered(data);
   };
-  return worker;
+  started.onerror = (e) => {
+    started.terminate();
+    if (unanswered && !asked) return start(unanswered);
+    // It does not start, or something in it went wrong outside a build: nothing it owes comes any more.
+    worker = null;
+    const lost = [...open.values()];
+    open.clear();
+    for (const field of lost) field.lost(new Error(`the map worker failed: ${e.message || 'it did not start'}`));
+  };
+  for (const ask of unanswered) started.postMessage(ask);
 }
 
 /** The map's worker (map-worker.ts) for one field's files: builds its chunks and reads its textures off the page's thread. */
 export class MapWorker {
   private readonly field = ++fields;
-  private readonly worker = started();
   private readonly builds = new Map<number, Waiting<Baked>>();
   private asked = 0;
   /** Textures, set lists and rigs by ref: those waited for, and those that came before anyone asked. */
@@ -41,6 +50,7 @@ export class MapWorker {
   private closing = false;
 
   constructor(private readonly source: AssetSource) {
+    if (!worker) start();
     open.set(this.field, this);
     this.post({ field: this.field, open: source.stored ?? {} });
   }
@@ -119,6 +129,8 @@ export class MapWorker {
 
   private post(ask: Ask): void {
     // The worker has forgotten a closed field: what the field still loads goes no further, and nobody waits for it.
-    if (open.has(this.field)) this.worker.postMessage(ask);
+    if (!open.has(this.field)) return;
+    unanswered?.push(ask);
+    worker!.postMessage(ask);
   }
 }

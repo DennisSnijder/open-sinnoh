@@ -21,6 +21,7 @@ export async function fakeImportWorker(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const w = window as unknown as FakeWindow;
     w.fakeImports = [];
+    const RealWorker = window.Worker;
     class FakeWorker {
       request: Fake['request'] = null;
       onmessage: Fake['onmessage'] = null;
@@ -33,7 +34,10 @@ export async function fakeImportWorker(page: Page): Promise<void> {
       }
       terminate(): void {}
     }
-    (window as unknown as { Worker: unknown }).Worker = FakeWorker;
+    // The map's and the mods' workers have names.
+    (window as unknown as { Worker: unknown }).Worker = function (url: URL, options?: WorkerOptions) {
+      return options?.name ? new RealWorker(url, options) : new FakeWorker();
+    };
   });
 }
 

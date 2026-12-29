@@ -166,6 +166,9 @@ shop, zones follow the clock, flags can be daily, and what a mod kept in a save 
 expansion, the Fogbound Valley, and an original no-ROM demo, *The Lantern of Mossbrook*, for
 development and tests (not in the production build).
 
+**Lighter on the device.** Maps are built in a worker, shaders are linked while a map loads, an autosave is read and checked a little
+each tick, the battle engine reads its data as a battle asks for it, and a cursor step changes only what moved.
+
 **Aurora Isle.** A bundled mod, off by default, that needs no add-on: from Canalave City a boat sails to a snowy island
 whose great lamp has gone dark. Its land, models, light and weather are its own, made by the generator beside it.
 

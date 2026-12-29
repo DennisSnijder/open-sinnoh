@@ -198,7 +198,9 @@ function measure(page: Page, mode: Mode): Promise<Measure> {
           ...new Set(
             lit.flatMap((m) => {
               const a = m.geometry.getAttribute('color');
-              return Array.from({ length: a.count }, (_, i) => JSON.stringify([a.getX(i), a.getY(i), a.getZ(i)].map((v) => Math.round(v * 1000) / 1000)));
+              // The meshes of a chunk share their buffers.
+              const { start, count } = m.geometry.drawRange;
+              return Array.from({ length: Math.min(count, a.count - start) }, (_, k) => start + k).map((i) => JSON.stringify([a.getX(i), a.getY(i), a.getZ(i)].map((v) => Math.round(v * 1000) / 1000)));
             }),
           ),
         ];
