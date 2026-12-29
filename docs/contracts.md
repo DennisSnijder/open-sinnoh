@@ -37,6 +37,9 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
+- 0.135.0 (no save bump; no importer change): `PackManifest.opens?` (core): the add-on whose places a mod lets the player into (Johto:
+  `hgss`); with the mod off a save that stands in one is refused (`PackMismatchError.closed`). `World.enter` takes `newcomers`: the
+  people mods brought to the map since the save, placed from their events. The mod API (`ENGINE_VERSION`) is 1.3.0.
 - 0.134.0 (no save bump; no importer change): `AssetSource.stored?` (where a pack's files lie in the browser's storage, so that the
   renderer's map worker reads them there itself).
 - 0.133.0 (no save bump; `hgss` add-on hgss-17, HeartGold base heartgold-14): `HGSS_PLAYER_SPRITES` has `surf`, `heal`,
