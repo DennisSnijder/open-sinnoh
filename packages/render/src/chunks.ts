@@ -488,6 +488,8 @@ export class Chunks {
       if (!merged) throw new Error(`render: could not merge chunk ${chunkId} geometry for ${material.name}`);
       for (const g of geometries) if (g !== merged) g.dispose();
       const mesh = new THREE.Mesh(merged, material);
+      // It stands where the chunk does.
+      mesh.matrixAutoUpdate = false;
       if (glow) Object.assign(mesh.userData, { glow, said });
       if (cave) mesh.userData.cave = cave;
       if (lits.length) {

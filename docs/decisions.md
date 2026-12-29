@@ -2234,11 +2234,25 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **What a tick did not change is not drawn again.** The game changes 30 times a second, a display shows 60 to 120
   frames. On a wall-clock frame no tick came before: the overlay and the battle scene keep their canvases, and the DS
   look's field keeps its picture when nothing in the view moves between ticks (`stillBetweenTicks`) or the field is
-  held at its last tick (a menu, an app). The enhanced styles always draw: their particles and follow camera run on wall
+  held at its last tick (a menu, an app). The enhanced styles always draw a frame: their particles and follow camera run on wall
   time. A miss can only cost smoothness, never freshness: every tick redraws. Replays and bridge pages draw every frame:
   they step the game by hand and read the canvases at any time. `redraw` (a layout, showing a hidden page) forces a full
   frame; art that arrives during a hold is drawn as it comes. `tests/browser/frame-skips.rom.spec.ts` plays them on the
   wall clock.
+- **A field that looks the same is not drawn again, in any look** (`renderer.ts` `fieldAs`). The styles always draw a
+  frame, but the map, its people and the cutaway go to a target of their own first, which keeps its picture: while what it
+  was drawn from (camera, light, chunks, moved textures, each character's place and frame) is the same, only what the look
+  adds is drawn. Each part lists what it put on the screen (`drawnAs`), so a new thing in the field that moves must be in
+  one of those lists or it stands still. A place where something loops by itself, and a view with an animation of its own
+  (`animates`), are drawn every frame. A test that hides objects or patches code turns `RenderDebug.kept` off first.
+- **The enhanced styles' passes are few because each full-size one costs**: at 3456×2000 an M1 Max takes about 0.4 ms for a
+  bare copy to a half-float buffer. So the depth of field ends in the last pass (`FOCUS`), the bloom's halos are added where
+  the picture is next read (`uBlooms`), not by a pass, and nothing blooms while no lamp or particle glows.
+  Fewer half-float buffers round less often: a colour may differ by one step in 255 from what more passes gave.
+- **Three.js draws a double-sided translucent mesh twice and sets its program up again for each**, a third of a field
+  frame's CPU time: `BothSidesMaterial` (materials.ts) leaves that out, as an unlit material's program is the same for both.
+- **Left out: all of the map in a few draws.** With no map drawn at all, a walking Cinematic frame still took two thirds of
+  its CPU time, and the order of coplanar trees and signs, which shows, would have to be kept by hand.
 - **An empty canvas is not cleared.** A `clearRect` a frame on the empty overlay handed the compositor a new canvas frame
   each time. `clearsWhenWritten` sees every call that puts pixels on it, so no drawer has to say whether it drew.
 - **A windowed battle, and a screen in the map's place (`Game.mapReplaced`: the bag, the party, the Pokédex), draw the
