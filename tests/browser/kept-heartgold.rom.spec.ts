@@ -163,11 +163,10 @@ test('kept with Platinum, converted by itself after an update, deleted alone and
   // Options › Data: the copy goes by itself, and the storage line with it.
   await options(page);
   await expect(row(page, 'keptHeartGold')).toContainText(`${(heartgold!.bytes / 1048576).toFixed(1)} MB`);
-  await row(page, 'keptHeartGold').scrollIntoViewIfNeeded();
   await row(page, 'keptHeartGold').hover();
   await page.screenshot({ path: `${SHOTS}/options-${info.project.name}.png` });
   await page.setViewportSize({ width: 390, height: 844 });
-  await row(page, 'keptHeartGold').scrollIntoViewIfNeeded();
+  await row(page, 'keptHeartGold').hover();
   await page.screenshot({ path: `${SHOTS}/options-narrow.png` });
   await page.setViewportSize({ width: 1280, height: 720 });
   const before = await usage(page);
