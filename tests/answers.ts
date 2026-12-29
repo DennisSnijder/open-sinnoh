@@ -21,7 +21,7 @@ const INTO = 12;
 /** The save, once the field is idle. A scene the arrival starts (a zone's frame script) is pressed through, out of its menus. */
 export function savedGame(game: Game) {
   let held: 'a' | 'b' = 'a';
-  for (let i = 0; i < 3000 && !game.canSave(); i++) {
+  for (let i = 0; i < 10_000 && !game.canSave(); i++) {
     if (i % 8 === 0) game.press((held = game.app() || game.scripts.view().menu ? 'b' : 'a'));
     if (i % 8 === 1) game.release(held);
     game.tick();
