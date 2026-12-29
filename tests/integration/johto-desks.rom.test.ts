@@ -102,4 +102,10 @@ describe.skipIf(!JOHTO_ROMS)('Johto: the desks for playing with others (OPENSINN
         expect([asked.length, ended, ...place(game)], `${zone} ${answers}`).toEqual([answers.length, true, ...from]);
       }
   }, 300_000);
+
+  it("Violet's Pokémon School: a group of one's own gets no name, as in Jubilife", async () => {
+    const game = johtoGame(1);
+    const save = savedGame(await playedEnd('j11-home.replay'));
+    for (const answers of [[0], [1, 0], [2]]) expect(talk(game, save, 'VIOLET_POKEMON_SCHOOL', [13, 9], answers), String(answers)).toEqual({ asked: answers.map(() => 3), ended: true });
+  }, 300_000);
 });

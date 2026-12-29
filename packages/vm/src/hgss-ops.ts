@@ -10,6 +10,7 @@ import { bySource, cardStars, createTradeMon, giveOrTakeSeal, isMail, npcTrade, 
 import movementActions from './data/hgss-movements.json' with { type: 'json' };
 import { floorEntry, showFloorWindow } from './m1b-ops.ts';
 import { battleOutcome, scriptBattle } from './m2a-ops.ts';
+import { groupConnection } from './npc-ops.ts';
 import type { Handler, Runner } from './runner.ts';
 
 /** Platinum's species-with-article bank (M1B_BANKS.speciesNameWithArticles), HeartGold's msg_0238 through `ScriptGame.banks`. */
@@ -656,6 +657,8 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     // --- the wireless corners, without wireless ---
     // scrcmd_c.c ScrCmd_840 (map, var): a Pokémon Center, the League's entrance or neither. The way out of the Union Room asks it.
     hg_cmd_840: (t, _c, a) => (r.setVar(t, r.ref(a[1], 'var'), wirelessCornerKind(r.source('zones', r.val(t, a[0]))!)), 'continue'),
+    // scrcmd_8.c ScrCmd_465: Platinum's group connection, with typed operands.
+    hg_cmd_465: (t, _c, a) => (groupConnection(r, t, r.int(a[0]), (i) => r.val(t, a[i]), (i, v) => r.setVar(t, r.ref(a[i], 'var'), v)), 'continue'),
     toggle_following_pokemon_movement: () => 'continue',
     wait_following_pokemon_movement: () => 'continue',
     hg_cmd_605: () => 'continue',

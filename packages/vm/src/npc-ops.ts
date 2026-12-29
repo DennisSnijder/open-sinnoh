@@ -18,6 +18,22 @@ const REGULAR = 5;
 /** Decomp GC_ACTION_* (scrcmd_group_connection.c); JOIN_GROUP (5) and MAKE_NEW_GROUP (6) need a group. */
 const GC_ACTION = { checkValid: 0, checkOverride: 1, bufferGroupName: 2, bufferLeaderName: 3, openNaming: 4 } as const;
 
+/**
+ * ScrCmd_DoGroupConnectionAction (the Jubilife City groups man; HeartGold's ScrCmd_465 in Violet's Pokémon School), a logged
+ * stand-in: the record-mixing groups (RecordMixedRNG) are not kept, so the collection stays as a new game has it (every entry
+ * empty). The checks give FALSE (no entry is valid) and TRUE (an empty entry equals the empty override), the names buffer
+ * empty, and the group naming screen is not offered: it reads as left empty (returnCode 1, "That's too bad"). Joining and
+ * making a group are then unreachable. `value` reads an operand, `set` writes the var it names.
+ */
+export function groupConnection(r: Runner, t: Thread, action: number, value: (operand: number) => number, set: (operand: number, v: number) => void): void {
+  r.log.stub('stub:do_group_connection_action', 'record-mixing groups are not kept: no group exists and none can be named');
+  if (action === GC_ACTION.checkValid) set(2, 0);
+  else if (action === GC_ACTION.checkOverride) set(2, 1);
+  else if (action === GC_ACTION.bufferGroupName || action === GC_ACTION.bufferLeaderName) t.slots[value(2)] = '';
+  else if (action === GC_ACTION.openNaming) set(1, 1);
+  else throw new Error(`do_group_connection_action: action ${action} needs a group, and none exists`);
+}
+
 export function npcHandlers(r: Runner): Record<string, Handler> {
   const dest = (t: Thread, a: Parameters<Runner['ref']>[0], v: number) => r.setVar(t, r.ref(a, 'var'), v);
   const sysVar = (n: number): Id => r.source('vars', n)!;
@@ -100,25 +116,11 @@ export function npcHandlers(r: Runner): Record<string, Handler> {
       t.slots[r.val(t, a[1])] = r.textOf(easyChatWordText(r.registries, easyChatWord(r.registries, 'TEXT_BANK_TOUGH_WORDS', picked.entry)));
       return 'continue';
     },
-    /**
-     * ScrCmd_DoGroupConnectionAction (the Jubilife City groups man), a logged stand-in: the record-mixing groups
-     * (RecordMixedRNG) are not kept, so the collection stays as a new game has it (every entry empty). The checks give
-     * FALSE (no entry is valid) and TRUE (an empty entry equals the empty override), the names buffer empty, and the
-     * group naming screen is not offered: it reads as left empty (returnCode 1, "That's too bad"). Joining and making
-     * a group are then unreachable.
-     */
+    // The extra operands are raw u16s (the decoder gives them no kind): a var at 0x4000 and up, else a value.
     do_group_connection_action: (t, _c, a) => {
-      // The extra operands are raw u16s (the decoder gives them no kind): a var at 0x4000 and up, else a value.
       const raw = (i: number) => r.int(a[i]);
       const value = (i: number) => (raw(i) >= 0x4000 ? r.getVar(t, r.source('vars', raw(i))!) : raw(i));
-      const set = (i: number, v: number) => r.setVar(t, r.source('vars', raw(i))!, v);
-      const action = raw(0);
-      r.log.stub('stub:do_group_connection_action', 'record-mixing groups are not kept: no group exists and none can be named');
-      if (action === GC_ACTION.checkValid) set(2, 0);
-      else if (action === GC_ACTION.checkOverride) set(2, 1);
-      else if (action === GC_ACTION.bufferGroupName || action === GC_ACTION.bufferLeaderName) t.slots[value(2)] = '';
-      else if (action === GC_ACTION.openNaming) set(1, 1);
-      else throw new Error(`do_group_connection_action: action ${action} needs a group, and none exists`);
+      groupConnection(r, t, raw(0), value, (i, v) => r.setVar(t, r.source('vars', raw(i))!, v));
       return 'continue';
     },
   };
