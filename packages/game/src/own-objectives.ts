@@ -194,10 +194,71 @@ const GERMAN_STEPS: Record<string, string> = {
   StarkDepths: 'Kehre in die Tiefen des Kahlbergs zurück.',
 };
 
-const OWN_TEXTS: Record<number, { title: string; explore: string; option: string; optionDescription: string; step(name: string, english: string): string }> = {
+/**
+ * The words of Johto's objectives, English and German: the steps with their checks are the expansion's data
+ * (packs/johto/patches.json, `hgss:GAME`'s `objectives`), by the same rules as Platinum's. They stand here since a pack has
+ * one language and these follow the player's. Johto itself speaks English only (its ROM is the US HeartGold), so the
+ * German lines keep the names of places, people and items as the player reads them there.
+ */
+const JOHTO_STEPS: Record<string, [english: string, german: string]> = {
+  Elm: ["Visit Professor Elm's lab in New Bark Town.", 'Besuche Professor Elms Labor in New Bark Town.'],
+  MrPokemon: ['Visit Mr. Pokémon on Route 30, north of Cherrygrove City.', 'Besuche Mr. Pokémon auf Route 30 nördlich von Cherrygrove City.'],
+  ElmReturn: ["Return to Professor Elm's lab in New Bark Town.", 'Kehre in Professor Elms Labor in New Bark Town zurück.'],
+  Violet: ['Head for Violet City, north of Route 30.', 'Reise nach Violet City, nördlich von Route 30.'],
+  SproutTower: ['Climb to the top of Sprout Tower in Violet City.', 'Steig in Violet City auf die Spitze des Sprout Tower.'],
+  Falkner: ['Beat Falkner at the Violet Gym.', 'Besiege Falkner in der Arena von Violet City.'],
+  VioletOutside: ['Leave the Violet Gym.', 'Verlass die Arena von Violet City.'],
+  Egg: ["See Professor Elm's assistant at the Poké Mart in Violet City.", 'Triff Professor Elms Assistenten im Pokémon-Supermarkt von Violet City.'],
+  Azalea: ['Head south through Union Cave to Azalea Town.', 'Reise durch die Union Cave nach Süden bis Azalea Town.'],
+  Kurt: ['Ask Kurt, the Poké Ball maker in Azalea Town, about Team Rocket.', 'Frag Kurt, der in Azalea Town Pokébälle macht, nach Team Rocket.'],
+  SlowpokeWell: ['Drive Team Rocket out of the Slowpoke Well.', 'Vertreibe Team Rocket aus dem Slowpoke Well.'],
+  Bugsy: ['Beat Bugsy at the Azalea Gym.', 'Besiege Bugsy in der Arena von Azalea Town.'],
+  Goldenrod: ['Head west through Ilex Forest to Goldenrod City.', 'Reise durch den Ilex Forest bis Goldenrod City.'],
+  RadioQuiz: ['Take the quiz at the Radio Tower in Goldenrod City.', 'Mach beim Quiz im Radio Tower von Goldenrod City mit.'],
+  Whitney: ['Beat Whitney at the Goldenrod Gym.', 'Besiege Whitney in der Arena von Goldenrod City.'],
+  OddTree: ["Use the SquirtBottle from Goldenrod's Flower Shop on the odd tree on Route 36.", 'Gieß den seltsamen Baum auf Route 36 mit der SquirtBottle des Blumenladens.'],
+  Ecruteak: ['Head north to Ecruteak City and find its Gym Leader.', 'Reise nach Norden bis Ecruteak City und such den Arenaleiter.'],
+  BurnedTower: ['Look around the Burned Tower in Ecruteak City.', 'Sieh dich im Burned Tower von Ecruteak City um.'],
+  Morty: ['Beat Morty at the Ecruteak Gym.', 'Besiege Morty in der Arena von Ecruteak City.'],
+  Olivine: ['Head west to Olivine City.', 'Reise nach Westen bis Olivine City.'],
+  Lighthouse: ["Find the Gym Leader at the top of Olivine City's Lighthouse.", 'Such die Arenaleiterin oben im Leuchtturm von Olivine City.'],
+  SecretPotion: ['Surf to Cianwood City and get medicine at the pharmacy.', 'Surfe nach Cianwood City und hol Medizin aus der Apotheke.'],
+  Chuck: ['Beat Chuck at the Cianwood Gym.', 'Besiege Chuck in der Arena von Cianwood City.'],
+  Amphy: ["Take the SecretPotion to Olivine City's Lighthouse.", 'Bring die SecretPotion zum Leuchtturm von Olivine City.'],
+  Jasmine: ['Beat Jasmine at the Olivine Gym.', 'Besiege Jasmine in der Arena von Olivine City.'],
+  LakeOfRage: ['See what is wrong at the Lake of Rage, north of Mahogany Town.', 'Sieh nach, was am Lake of Rage nördlich von Mahogany Town los ist.'],
+  LakeStranger: ['Talk to the man on the shore of the Lake of Rage.', 'Sprich mit dem Mann am Ufer des Lake of Rage.'],
+  SouvenirShop: ['Meet Lance at the souvenir shop in Mahogany Town.', 'Triff Lance im Souvenirladen von Mahogany Town.'],
+  Hideout: ["Stop Team Rocket in the hideout under Mahogany Town's souvenir shop.", 'Halte Team Rocket im Versteck unter dem Souvenirladen von Mahogany Town auf.'],
+  Pryce: ['Beat Pryce at the Mahogany Gym.', 'Besiege Pryce in der Arena von Mahogany Town.'],
+  GymOutside: ['Leave the Gym.', 'Verlass die Arena.'],
+  Uniform: ["Find a way into Goldenrod City's Radio Tower, maybe in the Tunnel.", 'Such einen Weg in den Radio Tower von Goldenrod City, vielleicht im Tunnel.'],
+  RadioTower: ["Enter Goldenrod City's Radio Tower in Team Rocket's uniform.", 'Betritt den Radio Tower von Goldenrod City in der Uniform von Team Rocket.'],
+  Petrel: ['Climb the Radio Tower and stop Team Rocket.', 'Steig den Radio Tower hinauf und halte Team Rocket auf.'],
+  Director: ['Free the Director from the underground warehouse in Goldenrod City.', 'Befreie den Direktor aus dem unterirdischen Lagerhaus in Goldenrod City.'],
+  Archer: ['Take the Card Key to the Radio Tower and drive out Team Rocket.', 'Bring den Card Key zum Radio Tower und vertreibe Team Rocket.'],
+  Blackthorn: ['Head east from Mahogany Town through the Ice Path to Blackthorn City.', 'Reise von Mahogany Town durch den Ice Path nach Osten bis Blackthorn City.'],
+  Clair: ['Beat Clair at the Blackthorn Gym.', 'Besiege Clair in der Arena von Blackthorn City.'],
+  DragonsDen: ["Visit the shrine in the Dragon's Den, behind the Blackthorn Gym.", "Besuche den Schrein im Dragon's Den hinter der Arena von Blackthorn City."],
+  DenOutside: ["Leave the Dragon's Den.", "Verlass den Dragon's Den."],
+  ElmPresent: ["Visit Professor Elm's lab in New Bark Town.", 'Besuche Professor Elms Labor in New Bark Town.'],
+  KimonoGirls: ['Meet the Kimono Girls at the Dance Theater in Ecruteak City.', 'Triff die Kimono Girls im Dance Theater von Ecruteak City.'],
+  BellTower: ['Climb to the roof of the Bell Tower in Ecruteak City.', 'Steig in Ecruteak City auf das Dach des Bell Tower.'],
+  Route27: ['Surf east from New Bark Town and head for Victory Road.', 'Surfe von New Bark Town nach Osten und reise zur Victory Road.'],
+  VictoryRoad: ['Make it through Victory Road to the Pokémon League.', 'Durchquere die Victory Road bis zur Pokémon Liga.'],
+  Will: ['Take on the Elite Four.', 'Fordere die Top Vier heraus.'],
+  Koga: ['Beat the second of the Elite Four.', 'Besiege den Zweiten der Top Vier.'],
+  Bruno: ['Beat the third of the Elite Four.', 'Besiege den Dritten der Top Vier.'],
+  Karen: ['Beat the last of the Elite Four.', 'Besiege die Letzte der Top Vier.'],
+  Lance: ['Beat the Champion.', 'Besiege den Champ.'],
+  LanceDen: ["Meet Lance at the Dragon's Den in Blackthorn City.", "Triff Lance im Dragon's Den in Blackthorn City."],
+};
+
+const OWN_TEXTS: Record<number, { title: string; explore: string; exploreJohto: string; option: string; optionDescription: string; step(name: string, english: string): string }> = {
   [ENGLISH]: {
     title: 'OBJECTIVE',
     explore: 'Explore Sinnoh.',
+    exploreJohto: 'Explore Johto.',
     option: 'OBJECTIVE',
     optionDescription: 'The START menu shows what to\ndo next in the story.',
     step: (_, english) => english,
@@ -205,6 +266,7 @@ const OWN_TEXTS: Record<number, { title: string; explore: string; option: string
   [GERMAN]: {
     title: 'ZIEL',
     explore: 'Erkunde Sinnoh.',
+    exploreJohto: 'Erkunde Johto.',
     option: 'ZIEL',
     optionDescription: 'Das START-Menü zeigt, was in der\nGeschichte als Nächstes kommt.',
     step: (name) => {
@@ -215,7 +277,7 @@ const OWN_TEXTS: Record<number, { title: string; explore: string; option: string
   },
 };
 
-/** Our texts for the table and its option (text id without its namespace → words) in the game's language. */
+/** Our texts for the tables and their option (text id without its namespace → words) in the game's language. */
 export function objectiveTexts(language: number): Record<string, string> {
   const own = forLanguage(language, OWN_TEXTS);
   return {
@@ -224,6 +286,8 @@ export function objectiveTexts(language: number): Record<string, string> {
     [textId('Title')]: own.title,
     [textId('Explore')]: own.explore,
     ...Object.fromEntries(STEPS.map(([name, words]) => [textId(name), own.step(name, words)])),
+    [textId('Johto_Explore')]: own.exploreJohto,
+    ...Object.fromEntries(Object.entries(JOHTO_STEPS).map(([name, [english, german]]) => [textId(`Johto_${name}`), forLanguage(language, { [ENGLISH]: english, [GERMAN]: german })])),
   };
 }
 
