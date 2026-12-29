@@ -13,33 +13,16 @@ import type { FeatureHost } from '../../packages/world/src/gyms/feature.ts';
 import { BlackthornGym, initMapFeatures } from '../../packages/world/src/gyms/index.ts';
 import { johtoGame, playedEnd, talkSweep } from '../johto-game.ts';
 import { JOHTO_ROMS } from '../johto-rom.ts';
-import { johtoWalk } from '../johto-walk.ts';
+import { JOHTO_EDGES, JOHTO_FALLS, johtoWalk } from '../johto-walk.ts';
 
-const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490', 'duplicate-local-id'];
+const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'duplicate-local-id'];
 /** What J10 opens or changes. */
 const ZONES = /^hgss:MAP_(BLACKTHORN(?!_POKECENTER_B1F)|DRAGONS_DEN|ROUTE_4[56]|DARK_CAVE|NEW_BARK($|_ELMS)|ECRUTEAK($|_DANCE|_BELL|_POKECENTER_1F)|BELLCHIME|BELL_TOWER|MOUNT_MORTAR|WHIRL_ISLANDS|GOLDENROD_RADIO_TOWER_5F)/;
-/** HeartGold's own people at the edges: the Cliff Edge Gate's workmen, the Battle Frontier's man and the port's sailor. */
-const EDGES = ['D48R0101_001', 'D48R0101_002', 'W40R0101_000', 'P01R0101_000'].map((l) => `hgss:scr_seq_${l}`);
 
 describe.skipIf(!JOHTO_ROMS)('Johto J1 to J11: the whole map (OPENSINNOH_NDS_ROM, OPENSINNOH_HGSS_ROM)', () => {
   it('no way past the edges on foot or over water, with every tree and boulder gone, and a way back from every place reached', () => {
-    const lighthouse = (tile: string) => `hgss:MAP_OLIVINE_LIGHTHOUSE_${tile}`;
-    const road = (tile: string) => `hgss:MAP_VICTORY_ROAD_${tile}`;
-    const ice = (tile: string) => `hgss:MAP_ICE_PATH_${tile}`;
     const { registries } = johtoGame(1);
-    const walk = johtoWalk(registries, EDGES, {
-      [lighthouse('4F|16|9')]: lighthouse('EXTERIOR|15|3'),
-      [lighthouse('LIGHT_ROOM|8|4')]: lighthouse('1F|8|5'),
-      [ice('B1F|11|10')]: ice('B2F|12|12'),
-      [ice('B1F|10|18')]: ice('B2F|10|21'),
-      [ice('B1F|18|7')]: ice('B2F|20|10'),
-      [ice('B1F|19|19')]: ice('B2F|21|23'),
-      [road('3F|55|42')]: road('2F|57|42'),
-      [road('3F|26|38')]: road('2F|28|38'),
-      [road('3F|29|44')]: road('2F|31|44'),
-      [road('3F|20|18')]: road('2F|22|17'),
-      [road('3F|56|28')]: road('2F|58|28'),
-    });
+    const walk = johtoWalk(registries, JOHTO_EDGES, JOHTO_FALLS);
     for (const surf of [false, true, 'whirlpools', 'waterfalls'] as const) {
       const tiles = walk.flood(surf);
       const zones = [...walk.zonesOf(tiles)];

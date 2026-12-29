@@ -8,7 +8,7 @@ import { plainMarkup } from '@opensinnoh/text';
 import { createEgg, createRandomPokemon, jsonEqual, monGender, PARTY_SIZE, setMoveSlot, type Id, type Mail } from '@opensinnoh/core';
 import { bySource, cardStars, createTradeMon, giveOrTakeSeal, isMail, npcTrade, revertForm, scoreCatch, sealsOwned, wirelessCornerKind } from '@opensinnoh/services';
 import movementActions from './data/hgss-movements.json' with { type: 'json' };
-import { floorEntry, showFloorWindow } from './m1b-ops.ts';
+import { floorEntry, M1B_BANKS, showFloorWindow } from './m1b-ops.ts';
 import { battleOutcome, scriptBattle } from './m2a-ops.ts';
 import { groupConnection } from './npc-ops.ts';
 import type { Handler, Runner } from './runner.ts';
@@ -78,6 +78,9 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     if (!m) throw new Error(`${op}: no Pokémon in party slot ${slot}`);
     return m;
   };
+  const sealName =
+    (bank: number): Handler =>
+    (t, _c, a) => ((t.slots[r.int(a[0])] = r.textOf(r.bankText(r.baseBank(bank), r.val(t, a[1])))), 'continue');
   const kenyaMail = (): Mail => {
     const { heldItem, otName, otId, otGender, species } = npcTrade(r.tables(), KENYA);
     const sentences = KENYA_LETTER.map(([s, w]) => ({ template: r.baseBankText(s[0], s[1]), words: [r.baseBankText(w[0], w[1])] }));
@@ -485,8 +488,9 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
       return 'continue';
     },
     // --- Olivine and Cianwood (docs/research/johto-expansion.md J7) ---
-    buffer_seal_name: (t, c, a) => h('buffer_ball_seal_name')(t, c, a),
-    buffer_seal_name_plural: (t, c, a) => h('buffer_ball_seal_name_plural')(t, c, a),
+    // scrcmd_strbuf.c ScrCmd_BufferSealName, ScrCmd_BufferSealNamePlural: a seal's number is its name's in the bank (Platinum's are one lower).
+    buffer_seal_name: sealName(M1B_BANKS.ballSealNames),
+    buffer_seal_name_plural: sealName(M1B_BANKS.ballSealNamesPlural),
     // scrcmd_pokemon_misc.c ScrCmd_GiveRandomSeal: up to three seals into the case, and their ids (0 for none) to the vars.
     give_random_seal: (t, _c, a) => {
       const lacking = Array.from({ length: RANDOM_SEALS.kinds }, (_, i) => RANDOM_SEALS.max - sealsOwned(r.state.sealCase, i + 1));
@@ -660,6 +664,33 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     // scrcmd_8.c ScrCmd_465: Platinum's group connection, with typed operands.
     hg_cmd_465: (t, _c, a) => (groupConnection(r, t, r.int(a[0]), (i) => r.val(t, a[i]), (i, v) => r.setVar(t, r.ref(a[i], 'var'), v)), 'continue'),
     toggle_following_pokemon_movement: () => 'continue',
+    // --- the in-script save (std_prompt_save) ---
+    // scrcmd_c.c ScrCmd_HideSaveStats: the window open_save_info (ShowSaveStats) put up. ScrCmd_WaitButtonOrDelay: A or B, or the frames run out.
+    hide_save_stats: (t, c, a) => h('close_save_info')(t, c, a),
+    wait_button_or_delay: (t, c, a) => h('wait_ab_press_time')(t, c, a),
+    // scrcmd_pokemon_misc.c ScrCmd_GetShinyLeafCount (slot, var): 0, no Pokémon finds a Shiny Leaf here.
+    get_shiny_leaf_count: (t, _c, a) => (r.setVar(t, r.ref(a[1], 'var'), 0), 'continue'),
+    // --- the player's room, Primo, the marts' deliverymen ---
+    // scrcmd_c.c ScrCmd_377: how many letters the PC's Mailbox holds; ScrCmd_376: the Mailbox. Both games share one.
+    hg_cmd_377: (t, _c, a) => (r.setVar(t, r.ref(a[0], 'var'), r.state.mailbox.length), 'continue'),
+    hg_cmd_376: (t, c, a) => h('scr_cmd_1b3')(t, c, a),
+    // scrcmd_c.c ScrCmd_PromptEasyChat (result, word, word): Platinum's, whose first operand is unused.
+    prompt_easy_chat: (t, c, a) => h('choose_two_custom_message_words')(t, c, [{ kind: 'int', value: 0 }, ...a]),
+    // ScrCmd_PrimoPasswordCheck2: the words as a password for one of Primo's Eggs. Not read yet, so no words are one.
+    primo_password_check2: (t, _c, a) => {
+      r.log.stub('scripts:primo-eggs', "Primo's passwords for Eggs are not read: no words are one");
+      r.setVar(t, r.ref(a[0], 'var'), 0xff);
+      return 'continue';
+    },
+    // scrcmd_12.c ScrCmd_MomGiftCheck: Mom sends nothing here, there is no phone. scrcmd_mystery_gift.c ScrCmd_MysteryGift
+    // (stage 1, var): no gift waits; Platinum's deliveryman hands out the save's. So neither of the two is in a Johto mart.
+    mom_gift_check: (t, _c, a) => (r.setVar(t, r.ref(a[0], 'var'), 0), 'continue'),
+    mystery_gift: (t, _c, a) => {
+      if (r.int(a[0]) === 1) r.setVar(t, r.ref(a[1], 'var'), 0);
+      return 'continue';
+    },
+    // scrcmd_20.c ScrCmd_NopVar490 does nothing.
+    nop_var490: () => 'continue',
     wait_following_pokemon_movement: () => 'continue',
     hg_cmd_605: () => 'continue',
     hg_cmd_608: () => 'continue',

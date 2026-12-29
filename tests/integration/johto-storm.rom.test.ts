@@ -18,7 +18,7 @@ import { JOHTO_ROMS } from '../johto-rom.ts';
 import { SEEDS } from '../soak.ts';
 
 /** The stubs on J7's path: J1's (see johto-trip.rom.test.ts). */
-const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490'];
+const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599'];
 /** What J7 opens: Routes 38 to 41, Olivine City and its pier, Cianwood City, and the gate the workmen keep shut. */
 const ZONES = /^hgss:MAP_(ROUTE_38($|_ECRUTEAK)|ROUTE_39|ROUTE_4[01]$|(OLIVINE|CIANWOOD)(?!_POKECENTER_B1F)|SS_AQUA_OLIVINE_PORT_EXTERIOR|CLIFF_EDGE_GATE)/;
 const FOUR = ['ZEPHYR', 'HIVE', 'PLAIN', 'FOG'].map((b) => `hgss:BADGE_${b}` as Id);

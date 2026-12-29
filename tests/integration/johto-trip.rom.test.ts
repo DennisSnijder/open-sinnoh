@@ -27,12 +27,9 @@ import { SEEDS } from '../soak.ts';
  * The stubs on J1's path (docs/research/johto-expansion.md, J1 as built), each a HeartGold command logged once and
  * counted, none on the story's path:
  * - `battle:wild-flee`: the walks' wild encounters flee (`wild flee`), as in every system replay.
- * - `cmd:mystery_gift`, `cmd:nop_var490`, `cmd:hg_cmd_599`: Cherrygrove's Pokémon Center's wireless corner and its
- *   Mystery Gift deliveryman check (no wireless features; the deliveryman stays away).
- * - `cmd:mom_gift_check`: the mart's check for a gift Mom bought with the player's savings (HeartGold's bank is not
- *   part of Johto in Platinum; no deliveryman comes).
+ * - `cmd:hg_cmd_599`: the following Pokémon steps aside for the Pokémon Center's nurse. Ours is drawn only.
  */
-const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490'];
+const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599'];
 const BLACKOUT_STUBS = ['battle:wild-flee'];
 
 /** The zones J1 opens (and the gatehouse and Route 46 at its edge). */

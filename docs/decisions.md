@@ -1627,6 +1627,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   step done it says "Explore Sinnoh." The ROM test checks it at every story checkpoint's end. A step names only what the
   game has told the player by then (no Elite Four or Champion by name), and the shown step can always be done now: what bars
   the way (a closed Gym, a road that needs an item) is a step of its own before it.
+  Each region has its own table, and the zone the player stands in says whose is shown: in Johto the expansion's
+  (`GameTables.objectives`, data of the `johto` pack, from Elm's lab to Lance in the Dragon's Den), in Sinnoh Sinnoh's again. A region without a
+  table shows none. Its words stand beside Platinum's, in English and German, as a pack has one language; the German ones keep
+  Johto's English names, which its ROM (the US HeartGold) shows. What is optional there (Lugia, the Dance Theater's Grunt, Ilex Forest's Farfetch'd) is no step.
   A step that leads to a town or city names it (`to`, a Town Map fly location's zone); the Town Map marks that block
   in its own hovered palette, blinking at half the hover's speed and drawn even while locked. The Pokétch's Marking
   Map has no sprite that reads as a destination (its markers are the player's, the roamer dot means a roamer), so it

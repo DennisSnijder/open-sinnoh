@@ -13,7 +13,7 @@ import { JOHTO_ROMS } from '../johto-rom.ts';
 import { DETERMINISM } from '../replay.ts';
 import { SEEDS } from '../soak.ts';
 
-const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490', 'duplicate-local-id'];
+const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'duplicate-local-id'];
 const LUGIA = 'platinum:SPECIES_LUGIA' as Id;
 const WING = 'hgss:ITEM_SILVER_WING' as Id;
 const CAVE = 'WHIRL_ISLANDS_B3F_LUGIA_CAVE';

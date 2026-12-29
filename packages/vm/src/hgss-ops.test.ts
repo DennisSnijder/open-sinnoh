@@ -9,6 +9,9 @@ const LOCAL_BANK = 900;
 function registries(fixture: ReturnType<typeof loadFixture>): Registries {
   const out: Record<string, Map<Id, unknown>> = Object.fromEntries(Object.entries(fixture.registries).map(([k, m]) => [k, new Map(m as Map<Id, unknown>)]));
   out.textBanks!.set('fixture:LOCAL' as Id, { id: 'fixture:LOCAL', sourceIndex: LOCAL_BANK, messages: ['fixture:Rest', 'fixture:Stay'] });
+  // The seals' names, singular and plural.
+  for (const [n, messages] of [[12, ['fixture:Rest', 'fixture:Stay']], [13, ['fixture:Stay', 'fixture:Rest']]] as const) out.textBanks!.set(`fixture:SEALS_${n}` as Id, { id: `fixture:SEALS_${n}`, sourceIndex: n, messages: [...messages] });
+  out.texts!.set('fixture:Slot' as Id, { id: 'fixture:Slot', text: '{var 0}' });
   const naming = ['', '', '', 'HisName'];
   out.textBanks!.set('hgss:NAMING' as Id, { id: 'hgss:NAMING', sourceIndex: 249, messages: naming.map((t) => `hgss:${t || 'Blank'}`) });
   for (const t of new Set(naming)) out.texts!.set(`hgss:${t || 'Blank'}` as Id, { id: `hgss:${t || 'Blank'}`, text: t && 'His name?' });
@@ -314,5 +317,42 @@ describe("HeartGold's own ops", () => {
     d.until(() => !d.vm.running(), 5);
     expect(['VAR_SCENE', 'VAR_ROOM_INTRO', 'VAR_PLAYER_STARTER'].map((v) => d.state.vars[`fixture:${v}` as Id] ?? 0)).toEqual([0, 1, 1]);
     expect([...d.log.keys.keys()]).toEqual(['stub:do_group_connection_action']);
+  });
+
+  it("wait_button_or_delay waits for A or B, or for its frames; hide_save_stats takes the save's window away", () => {
+    const d = run(['wait_button_or_delay 30', 'wait_button_or_delay 30', 'hide_save_stats']);
+    const idle = (ticks: number) => { for (let i = 0; i < ticks; i++) d.tick(); };
+    idle(25);
+    expect(d.vm.running()).toBe(true);
+    d.press('b');
+    idle(25);
+    expect(d.vm.running()).toBe(true);
+    idle(10);
+    expect(d.vm.running()).toBe(false);
+    expect([...d.log.keys.keys()]).toEqual([]);
+  });
+
+  it('get_shiny_leaf_count is 0: no Pokémon finds one here', () => {
+    const d = run(['set_var_from_value var(fixture:VAR_SCENE), 1', 'get_shiny_leaf_count 0, var(fixture:VAR_SCENE)']);
+    d.until(() => !d.vm.running(), 5);
+    expect(d.state.vars['fixture:VAR_SCENE' as Id] ?? 0).toBe(0);
+  });
+
+  it("a seal's number is its name's in HeartGold's banks", () => {
+    const d = run(['buffer_seal_name 0, 1', 'message text(fixture:Slot)', 'wait_button', 'buffer_seal_name_plural 0, 1', 'message text(fixture:Slot)', 'wait_button']);
+    d.until(() => d.vm.view().message?.text === 'Stay', 100);
+    for (let i = 0; i < 20; i++) d.tick();
+    d.press('a');
+    d.until(() => d.vm.view().message?.text === 'Rest', 100);
+  });
+
+  it("the Mailbox's letters are counted; no gift waits with a mart's deliverymen", () => {
+    const d = run(
+      ['VAR_SCENE', 'VAR_ROOM_INTRO', 'VAR_PLAYER_STARTER'].map((v) => `set_var_from_value var(fixture:${v}), 7`).concat(['hg_cmd_377 var(fixture:VAR_SCENE)', 'mom_gift_check var(fixture:VAR_ROOM_INTRO)', 'nop_var490 var(fixture:VAR_ROOM_INTRO)', 'mystery_gift 0', 'mystery_gift 1, var(fixture:VAR_PLAYER_STARTER)', 'mystery_gift 7']),
+      (s) => void (s.mailbox = [{} as (typeof s.mailbox)[number], {} as (typeof s.mailbox)[number]]),
+    );
+    d.until(() => !d.vm.running(), 5);
+    expect(['VAR_SCENE', 'VAR_ROOM_INTRO', 'VAR_PLAYER_STARTER'].map((v) => d.state.vars[`fixture:${v}` as Id] ?? 0)).toEqual([2, 0, 0]);
+    expect([...d.log.keys.keys()]).toEqual([]);
   });
 });

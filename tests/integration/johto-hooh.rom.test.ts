@@ -14,7 +14,7 @@ import { JOHTO_ROMS } from '../johto-rom.ts';
 import { DETERMINISM } from '../replay.ts';
 import { SEEDS } from '../soak.ts';
 
-const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490', 'duplicate-local-id'];
+const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'duplicate-local-id'];
 const EIGHT = ['ZEPHYR', 'HIVE', 'PLAIN', 'FOG', 'STORM', 'MINERAL', 'GLACIER', 'RISING'].map((b) => `hgss:BADGE_${b}` as Id);
 const GIRLS = ['ZUKI', 'NAOKO', 'MIKI', 'SAYO', 'KUNI'];
 const HO_OH = 'platinum:SPECIES_HO_OH' as Id;

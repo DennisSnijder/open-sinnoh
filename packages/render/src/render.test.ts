@@ -680,6 +680,24 @@ it('lights a model by whose colours the DS gives it: its own, the global ones, o
   expect(light(unlit, 0.5, 'stamped')).toEqual([0.5, 0.5]);
 });
 
+it('keeps two characters under one deck in order: the follower stays behind the hat of who walks before it', () => {
+  // Floaroma Town's flowers: a surface 12 units over the ground, over the player and the follower a tile north of it.
+  const camera = new THREE.PerspectiveCamera(40, 16 / 9, 10, 2000);
+  camera.position.set(0, 230, 230);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+  const player = new THREE.Vector3(0, 0, 6);
+  const follower = new THREE.Vector3(0, 0, -10);
+  for (let row = 20; row < 32; row++) {
+    const view = player.clone().addScaledVector(up, row).applyMatrix4(camera.matrixWorldInverse);
+    const depth = (anchor: THREE.Vector3, ceiling: number) => billboardDepth(view, anchor, camera.matrixWorldInverse, camera.projectionMatrix, false, ceiling);
+    expect(depth(player, 8), `row ${row}`).toBeLessThan(depth(follower, 8));
+    // Both are still under the deck itself.
+    expect(depth(player, 8), `row ${row}`).toBeGreaterThan(depth(player, 12));
+  }
+});
+
 it('no wall or ceiling of the Distortion World hides the sprite that stands on it', () => {
   const p = new THREE.Vector3(184, 100, 920);
   const upright = { normal: new THREE.Vector3(), at: 0 };
