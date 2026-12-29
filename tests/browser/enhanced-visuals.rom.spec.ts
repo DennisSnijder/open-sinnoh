@@ -69,7 +69,8 @@ test.beforeAll(async ({ browser }, info) => {
   context = await browser.newContext({ baseURL: use.baseURL, viewport: use.viewport, deviceScaleFactor: use.deviceScaleFactor, isMobile: use.isMobile, hasTouch: use.hasTouch });
   page = await context.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  // After the graphics were lost (a test below), WebKit logs what three.js still lets go of them as errors.
+  page.on('console', (m) => m.type() === 'error' && !m.text().includes('object does not belong to this context') && errors.push(m.text()));
   await seedRomImport(page);
   await page.goto('/?replay');
   await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 60_000 });
