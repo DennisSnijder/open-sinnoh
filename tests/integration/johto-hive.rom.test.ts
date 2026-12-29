@@ -23,7 +23,7 @@ import { JOHTO_ROMS } from '../johto-rom.ts';
 import { SEEDS } from '../soak.ts';
 
 /** The stubs on J4's path: J1's (see johto-trip.rom.test.ts). */
-const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490'];
+const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599'];
 const ZONES = /^hgss:MAP_(UNION_CAVE|ROUTE_33$|AZALEA|SLOWPOKE_WELL|ILEX_FOREST$|ROUTE_34_ILEX_FOREST_GATEHOUSE$)/;
 const CLERKS = ['hgss:scr_seq_T23FS0101_000', 'hgss:scr_seq_T23FS0101_001'];
 const HIVE = 'hgss:BADGE_HIVE' as Id;

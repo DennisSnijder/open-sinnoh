@@ -18,7 +18,7 @@ import { JOHTO_ROMS } from '../johto-rom.ts';
 import { SEEDS } from '../soak.ts';
 
 /** The stubs on J6's path: J1's (see johto-trip.rom.test.ts). */
-const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490'];
+const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599'];
 /** What J6 opens, and where Bill and Floria are back home in Goldenrod. Bell Tower's upper floors wait for the Rainbow Wing. */
 const ZONES = /^hgss:MAP_(ROUTE_36($|_RUINS)|ROUTE_37$|ECRUTEAK($|_(GYM|POKECENTER_1F|POKEMART|DANCE|DOWSING|SOUTHWEST|BELL_TOWER))|BURNED_TOWER|BELLCHIME_TOWER$|BELL_TOWER_1F$|ROUTE_(38|42)_ECRUTEAK|GOLDENROD_(BILLS|FLOWER))/;
 const FOG = 'hgss:BADGE_FOG' as Id;

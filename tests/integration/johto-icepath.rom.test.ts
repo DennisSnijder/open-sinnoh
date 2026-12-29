@@ -15,7 +15,7 @@ import { JOHTO_ROMS } from '../johto-rom.ts';
 import { DETERMINISM } from '../replay.ts';
 import { SEEDS } from '../soak.ts';
 
-const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490', 'duplicate-local-id'];
+const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'duplicate-local-id'];
 /** What J9 opens or changes. */
 const ZONES = /^hgss:MAP_(GOLDENROD($|_(BIKE|FLOWER|POKECENTER_1F|RADIO_TOWER|DEPARTMENT_STORE|MAGNET_TRAIN_STATION_1F|TUNNEL|BILLS|FRIENDSHIP|NORTHEAST|NAME_RATER))|ROUTE_44$|ICE_PATH|MAHOGANY($|_SOUVENIR)|BELL_TOWER_1F|NEW_BARK$|OLIVINE$|CIANWOOD$)/;
 const SEVEN = ['ZEPHYR', 'HIVE', 'PLAIN', 'FOG', 'STORM', 'MINERAL', 'GLACIER'].map((b) => `hgss:BADGE_${b}` as Id);

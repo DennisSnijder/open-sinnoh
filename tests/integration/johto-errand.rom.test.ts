@@ -18,7 +18,7 @@ import { JOHTO_ROMS } from '../johto-rom.ts';
 import { SEEDS, SOAK } from '../soak.ts';
 
 /** The stubs on J2's path: J1's (see johto-trip.rom.test.ts), none on the story's path. */
-const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490'];
+const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599'];
 
 /** The zones J1 and J2 open. */
 const ZONES = /^hgss:MAP_(NEW_BARK|CHERRYGROVE|ROUTE_29|ROUTE_30|ROUTE_31|VIOLET_(NORTHWEST|BELLSPROUT|POKEMART|POKEMON_SCHOOL|POKECENTER_B?1F|ROUTE_36_GATEHOUSE)|VIOLET$|DARK_CAVE_ROUTE_31_SIDE|SPROUT_TOWER_[123]F)/;
