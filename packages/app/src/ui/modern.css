@@ -319,7 +319,7 @@ span.mm-sectname { cursor: default; }
 .mm-info .mm-stats { max-width: none; }
 .mm-stats dd { justify-content: end; }
 .mm-stats dd .os-hpl { flex: 1 1 auto; justify-content: end; }
-.mm-stats dd .os-hp { min-width: 8px; }
+.mm-stats dd .os-hp { min-width: 0; }
 .mm-nature { display: inline-flex; color: var(--os-accent); }
 .mm-nature.down { color: var(--os-muted); }
 .mm-exp { flex: none; display: block; height: 8px; margin: 2px; background: var(--os-bg); box-shadow: 0 0 0 2px var(--os-edge); }
