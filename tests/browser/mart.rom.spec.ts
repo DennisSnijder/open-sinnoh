@@ -5,6 +5,7 @@
  * And by touch: the count's four arrows, each hit on its own picture.
  */
 import { expect, test, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
+import { boxOf } from './box.ts';
 import { romContext, resetRomDevice } from './rom-context.ts';
 import { saveSlot } from './save.ts';
 
@@ -82,7 +83,7 @@ test("the mart's count by touch: each arrow changes it, and only the count confi
   /** A finger on the middle of what is drawn, whatever lies over it. */
   const tap = async (selector: string) => {
     await expect(page.locator(selector)).toBeVisible();
-    const box = (await page.locator(selector).boundingBox())!;
+    const box = await boxOf(page.locator(selector));
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
   };
   await page.keyboard.press('KeyZ');

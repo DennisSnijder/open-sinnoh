@@ -12,6 +12,7 @@ import { loadGamePacks } from '@opensinnoh/game';
 import { GIFT_CODE_PROMPT } from '@opensinnoh/menus';
 import { gameLanguage } from '@opensinnoh/services';
 import { romSlice } from '../rom.ts';
+import { boxOf } from './box.ts';
 import { saveSlot } from './save.ts';
 import { seedRomImport } from './seed.ts';
 import { appStrings } from './words.ts';
@@ -89,7 +90,7 @@ async function toMenu(): Promise<void> {
 
 /** The board fits the viewport, whole. */
 async function fits(board: Locator): Promise<void> {
-  const box = (await board.boundingBox())!;
+  const box = await boxOf(board);
   const view = page.viewportSize()!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.y).toBeGreaterThanOrEqual(0);

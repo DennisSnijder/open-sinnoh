@@ -193,7 +193,7 @@ test('an engine update on a full device: the old import the browser will not rem
   await page.evaluate(() => ((window as unknown as { refuseDeletes: boolean }).refuseDeletes = false));
   await page.locator('#rom-input').setInputFiles(fakeRom());
   await expect(page.locator('#importing')).toBeVisible();
-  expect(await fakeImports(page)).toEqual([{ name: 'platinum.nds', addon: false }]);
+  await expect.poll(() => fakeImports(page)).toEqual([{ name: 'platinum.nds', addon: false }]);
   const imports = await page.evaluate(async () => {
     const store = (await new Function('u', 'return import(u)')('/__test/store.js')) as Store;
     const db = await store.openDb();
