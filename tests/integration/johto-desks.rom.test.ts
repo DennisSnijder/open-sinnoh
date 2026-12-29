@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { at, johtoGame, johtoPacks, playAnswers, playedEnd, savedGame } from '../johto-game.ts';
 import { JOHTO_ROMS } from '../johto-rom.ts';
 
-/** Cherrygrove's Union Room has no attendant yet when a trip begins. */
+/** Cherrygrove's desks stay closed: what opens them in HeartGold is part of Oak's scene at Mr. Pokémon's, which Johto plays without. */
 const CENTERS = ['VIOLET', 'ROUTE_32', 'AZALEA', 'GOLDENROD', 'ECRUTEAK', 'OLIVINE', 'CIANWOOD', 'MAHOGANY', 'BLACKTHORN'].map((n) => `${n}_POKECENTER_1F`);
 const LEAGUE = 'POKEMON_LEAGUE_ENTRANCE';
 const DESK_FLAG = 'hgss:FLAG_UNK_966' as Id;
