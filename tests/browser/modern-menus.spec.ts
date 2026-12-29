@@ -602,6 +602,9 @@ test('an action window over the Modern bag and party names what it is for, and t
   });
   /** Scrolls the list so the row is in its middle, opens its actions and closes them again: where the list stood each time. */
   const through = async (list: Locator, row: Locator, back: () => Promise<void>) => {
+    // A finger after keys brings the touch controls back: the screen is drawn again for its new room, at the cursor.
+    if (touch) await expect(page.locator('.ui-layer')).not.toHaveAttribute('data-controls', 'none');
+    await settle(page);
     await list.evaluate((l, r) => (l.scrollTop += r!.getBoundingClientRect().top - l.getBoundingClientRect().top - (l.clientHeight - r!.clientHeight) / 2), await row.elementHandle());
     const top = () => list.evaluate((l) => Math.round(l.scrollTop));
     const before = await top();
