@@ -8,7 +8,7 @@ import { plainMarkup } from '@opensinnoh/text';
 import { createEgg, createRandomPokemon, jsonEqual, monGender, PARTY_SIZE, setMoveSlot, type Id, type Mail } from '@opensinnoh/core';
 import { bySource, cardStars, createTradeMon, giveOrTakeSeal, isMail, npcTrade, revertForm, scoreCatch, sealsOwned, wirelessCornerKind } from '@opensinnoh/services';
 import movementActions from './data/hgss-movements.json' with { type: 'json' };
-import { floorEntry, showFloorWindow } from './m1b-ops.ts';
+import { floorEntry, M1B_BANKS, showFloorWindow } from './m1b-ops.ts';
 import { battleOutcome, scriptBattle } from './m2a-ops.ts';
 import { groupConnection } from './npc-ops.ts';
 import type { Handler, Runner } from './runner.ts';
@@ -78,6 +78,9 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     if (!m) throw new Error(`${op}: no Pokémon in party slot ${slot}`);
     return m;
   };
+  const sealName =
+    (bank: number): Handler =>
+    (t, _c, a) => ((t.slots[r.int(a[0])] = r.textOf(r.bankText(r.baseBank(bank), r.val(t, a[1])))), 'continue');
   const kenyaMail = (): Mail => {
     const { heldItem, otName, otId, otGender, species } = npcTrade(r.tables(), KENYA);
     const sentences = KENYA_LETTER.map(([s, w]) => ({ template: r.baseBankText(s[0], s[1]), words: [r.baseBankText(w[0], w[1])] }));
@@ -485,8 +488,9 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
       return 'continue';
     },
     // --- Olivine and Cianwood (docs/research/johto-expansion.md J7) ---
-    buffer_seal_name: (t, c, a) => h('buffer_ball_seal_name')(t, c, a),
-    buffer_seal_name_plural: (t, c, a) => h('buffer_ball_seal_name_plural')(t, c, a),
+    // scrcmd_strbuf.c ScrCmd_BufferSealName, ScrCmd_BufferSealNamePlural: a seal's number is its name's in the bank (Platinum's are one lower).
+    buffer_seal_name: sealName(M1B_BANKS.ballSealNames),
+    buffer_seal_name_plural: sealName(M1B_BANKS.ballSealNamesPlural),
     // scrcmd_pokemon_misc.c ScrCmd_GiveRandomSeal: up to three seals into the case, and their ids (0 for none) to the vars.
     give_random_seal: (t, _c, a) => {
       const lacking = Array.from({ length: RANDOM_SEALS.kinds }, (_, i) => RANDOM_SEALS.max - sealsOwned(r.state.sealCase, i + 1));
