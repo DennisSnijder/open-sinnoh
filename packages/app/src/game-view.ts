@@ -4,7 +4,7 @@
  */
 import { DEFAULT_CLOCK, PackError, type Button, type ClockTime } from '@opensinnoh/core';
 import { baseBadgeCount, baseNs, CONTRACTS_VERSION, DEFAULT_DEVICE_OPTIONS, HGSS_PLAYER_SPRITES, newGameRecord, PANEL_HEIGHT, PANEL_WIDTH, type DeviceOptions, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
-import { checkSave, IndexedDbSaveStore, loadGamePacks, NewerSaveError, PackMismatchError, recordsPassed, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, trustPack, type Game, type NewGameOptions, type PackChange, type TextSpeedOption } from '@opensinnoh/game';
+import { checkSave, loadGamePacks, NewerSaveError, PackMismatchError, recordsPassed, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, trustPack, type Game, type NewGameOptions, type PackChange, type TextSpeedOption } from '@opensinnoh/game';
 import { checkNewGame, randomSeed, readNewGame, storeNewGame } from './new-game.ts';
 import { scoped } from './game-scope.ts';
 import { readStored, store } from './device-store.ts';
@@ -27,6 +27,7 @@ import { isChunkError, loadChunk } from './chunk.ts';
 import { packProblem } from './mod-words.ts';
 import { savedGameMessage, saveWriteMessage } from './save-errors.ts';
 import { agreeToLoss, COPY_SLOTS, createSaveCopy } from './save-copy.ts';
+import { RoomySaveStore } from './save-room.ts';
 import { askOver, askRetry } from './save-retry.ts';
 import { setKnownMods } from './mods-on.ts';
 import { beforeTaken } from './one-tab.ts';
@@ -91,9 +92,10 @@ export interface GameOptions {
    * OPTIONS > DATA's imported-game actions; null in fixture mode (no re-import/delete). `reimport` goes to the ROM
    * page (the crash screen's button); `importRom` imports the chosen file (`addon`: the HGSS follower add-on) and
    * offers Start playing when it is done (the ROM page's session); `addAddon` is the setup's ADD HEARTGOLD; `addon` is the add-on's ROM name, or null when none;
-   * `keptRom`: the size of the Platinum ROM kept on this device (kept-rom.ts), or null, which `forgetRom` deletes.
+   * `keptRom`: the size of the Platinum ROM kept on this device (kept-rom.ts), or null, which `forgetRom` deletes;
+   * `keptHeartGold` and `forgetHeartGold`: the same for HeartGold's, which `convertHeartGold` imports again.
    */
-  imported: { keptRom: number | null; forgetRom(): Promise<void>; reimport(): void; importRom(file: File, addon: boolean): void; remove(): Promise<void>; addon: string | null; removeAddon(): Promise<void>; addAddon(file: File): void } | null;
+  imported: { keptRom: number | null; forgetRom(): Promise<void>; keptHeartGold: number | null; forgetHeartGold(): Promise<void>; convertHeartGold(): void; reimport(): void; importRom(file: File, addon: boolean): void; remove(): Promise<void>; addon: string | null; removeAddon(): Promise<void>; addAddon(file: File): void } | null;
   /** The demo (main.ts `?demo`): OPTIONS > DATA's way to the ROM page, for the player's own game. */
   demo?: { leave(): void };
   /** Dev packs' `?at=` (`zone,x,z[,facing]`): the new game starts at this tile (dev-start.ts); never with the title or a replay. */
@@ -200,7 +202,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       return undefined;
     }
   };
-  const saves = new IndexedDbSaveStore(SAVES_DB);
+  const saves = new RoomySaveStore(SAVES_DB);
   // The suspend point (suspend.ts): kept when the page hides, outside the title; never in replays.
   const suspendSlot = scoped(SUSPEND_SLOT, source.scope);
   const copy = createSaveCopy({ store: saves, slots: COPY_SLOTS.map((slot) => scoped(slot, source.scope)), saveSlot, suspendSlot });
@@ -1283,6 +1285,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         stored(q);
       },
       pickAddon(): boolean {
+        if (opts.imported!.keptHeartGold !== null) return opts.imported!.convertHeartGold(), true;
         // The add-on import path (main.ts): the ROM page's session, then Start playing; the setup goes on after it.
         const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.nds,application/octet-stream', hidden: true });
         // In the page while its dialog is open: Safari can drop one that is not, with the file.

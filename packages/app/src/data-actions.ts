@@ -240,6 +240,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
   };
   if (imported) void refreshStorage();
   let keptRom = imported?.keptRom ?? null;
+  let keptHeartGold = imported?.keptHeartGold ?? null;
   const actions: DataActions = {
     async exportSave() {
       // At the title nothing is played: what CONTINUE goes on from, a place never saved too.
@@ -314,6 +315,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
         return '';
       },
       async addAddon() {
+        if (keptHeartGold !== null) return imported.convertHeartGold(), '';
         const file = await pickFile('.nds,application/octet-stream');
         if (file) await imported.importRom(file, true);
         return '';
@@ -329,6 +331,15 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
           keptRom = null;
           await refreshStorage();
           return S.game.romForgotten;
+        },
+      },
+      keptHeartGold: {
+        size: () => (keptHeartGold === null ? null : formatBytes(keptHeartGold)),
+        async remove() {
+          await imported.forgetHeartGold();
+          keptHeartGold = null;
+          await refreshStorage();
+          return S.heartGoldCopy.forgotten;
         },
       },
       async remove() {

@@ -71,7 +71,9 @@ export interface DataActions {
     removeAddon(): Promise<string>;
     /** The Platinum ROM kept on this device, for updates: its size (null: none is kept), and its deletion. */
     kept: { size(): string | null; remove(): Promise<string> };
-    /** Deletes the imported game data and the kept ROM (the saves stay). */
+    /** The same for the HeartGold ROM. One that is kept without its add-on is what `addAddon` imports, with no file. */
+    keptHeartGold: { size(): string | null; remove(): Promise<string> };
+    /** Deletes the imported game data and the kept ROMs (the saves stay). */
     remove(): Promise<string>;
   } | null;
   /**
@@ -802,12 +804,20 @@ export const SETTINGS: readonly Setting[] = [
     (env) => env.data.rom!.kept.remove(),
     { group: 'gameData', available: hasRom, disabled: (env) => (env.data.rom!.kept.size() ? null : S.options.keptRomText(null)), danger: () => true, confirm: () => S.options.keptRomConfirm },
   ),
+  action(
+    'keptHeartGold',
+    () => S.heartGoldCopy.row,
+    () => S.options.delete,
+    (env) => S.heartGoldCopy.rowText(env.data.rom!.keptHeartGold.size()),
+    (env) => env.data.rom!.keptHeartGold.remove(),
+    { group: 'gameData', available: (env) => !!env.data.rom && (!!env.data.rom.addon || !!env.data.rom.keptHeartGold.size()), disabled: (env) => (env.data.rom!.keptHeartGold.size() ? null : S.heartGoldCopy.rowText(null)), danger: () => true, confirm: () => S.heartGoldCopy.confirm },
+  ),
   action('reimport', () => S.options.reimport, () => S.options.chooseRom, () => S.options.reimportText, (env) => env.data.rom!.reimport(), { group: 'gameData', available: hasRom }),
   action(
     'addon',
     () => S.options.addon,
     (env) => (env.data.rom!.addon ? S.options.remove : S.options.add),
-    (env) => (env.data.rom!.addon ? S.options.addonOn(env.data.mods.list().some((m) => m.id === JOHTO && m.on)) : S.options.addonOff),
+    (env) => (env.data.rom!.addon ? S.options.addonOn(env.data.mods.list().some((m) => m.id === JOHTO && m.on)) : env.data.rom!.keptHeartGold.size() ? S.heartGoldCopy.addText : S.options.addonOff),
     (env) => (env.data.rom!.addon ? env.data.rom!.removeAddon() : env.data.rom!.addAddon()),
     { group: 'gameData', available: hasRom, danger: (env) => !!env.data.rom!.addon, confirm: (env) => (env.data.rom!.addon ? S.options.addonConfirm : null) },
   ),

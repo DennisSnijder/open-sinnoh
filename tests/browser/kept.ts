@@ -1,10 +1,10 @@
 /**
- * The kept ROM (packages/app/src/kept-rom.ts) for specs: puts one in the browser's private file storage with the app's own
+ * The kept ROMs (packages/app/src/kept-rom.ts) for specs: puts one in the browser's private file storage with the app's own
  * code, in a worker as the app does, and looks for it.
  */
 import { createHash } from 'node:crypto';
 import { test as base, type Page } from '@playwright/test';
-import type { KeptRom } from '../../packages/app/src/kept-rom.ts';
+import type { KeptGame, KeptRom } from '../../packages/app/src/kept-rom.ts';
 import { bytesInUse } from '../../packages/app/src/rom-check.ts';
 
 const MODULE = '/__test/kept-rom.js';
@@ -22,7 +22,11 @@ export const test = base.extend({
     const empty = async () => {
       const page = await own.newPage();
       await page.goto('/__opensinnoh/packs.json');
-      await page.evaluate(async (url) => ((await new Function('u', 'return import(u)')(url)) as typeof import('../../packages/app/src/kept-rom.ts')).removeKeptRom(), MODULE);
+      await page.evaluate(async (url) => {
+        const { removeKeptRom } = (await new Function('u', 'return import(u)')(url)) as typeof import('../../packages/app/src/kept-rom.ts');
+        await removeKeptRom('platinum');
+        await removeKeptRom('heartgold');
+      }, MODULE);
       await page.close();
     };
     await empty();
@@ -40,21 +44,21 @@ export function cartridge(text: string): Buffer {
   return image;
 }
 
-/** Keeps `image` as the ROM with this SHA-1 (another one than its own: a damaged copy). In a page of its own: a spec may have stood in for the Worker of its page (fake-import.ts). */
-export async function putKept(page: Page, image: Buffer, sha1: string): Promise<void> {
+/** Keeps `image` as the game's ROM with this SHA-1 (another one than its own: a damaged copy). In a page of its own: a spec may have stood in for the Worker of its page (fake-import.ts). */
+export async function putKept(page: Page, image: Buffer, sha1: string, game: KeptGame = 'platinum'): Promise<void> {
   const own = await page.context().newPage();
   await own.goto('/__opensinnoh/packs.json');
   const why = await own.evaluate(
-    async ({ base64, sha1, bytes, url }) => {
-      const code = `onmessage = async ({ data }) => { const m = await import(data.url); postMessage(await m.keepRom(data.file, { sha1: data.sha1, bytes: data.bytes })); };`;
+    async ({ base64, sha1, bytes, url, game }) => {
+      const code = `onmessage = async ({ data }) => { const m = await import(data.url); postMessage(await m.keepRom(data.file, { game: data.game, sha1: data.sha1, bytes: data.bytes })); };`;
       const worker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), { type: 'module' });
       return new Promise<string | null>((resolve, reject) => {
         worker.onmessage = (e) => resolve(e.data as string | null);
         worker.onerror = (e) => reject(new Error(`kept ROM worker: ${e.message}`));
-        worker.postMessage({ url: new URL(url, location.href).href, sha1, bytes, file: new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))]) });
+        worker.postMessage({ url: new URL(url, location.href).href, sha1, bytes, game, file: new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))]) });
       });
     },
-    { base64: image.toString('base64'), sha1, bytes: bytesInUse(image), url: MODULE },
+    { base64: image.toString('base64'), sha1, bytes: bytesInUse(image), url: MODULE, game },
   );
   await own.close();
   if (why !== null) throw new Error(`the ROM is not kept: ${why}`);
@@ -67,6 +71,6 @@ export async function keepInBrowser(page: Page, image: Buffer, sha1 = createHash
   return { sha1 };
 }
 
-/** The ROM this browser keeps. */
-export const keptInBrowser = (page: Page): Promise<KeptRom | null> =>
-  page.evaluate(async (url) => ((await new Function('u', 'return import(u)')(url)) as typeof import('../../packages/app/src/kept-rom.ts')).findKeptRom(), MODULE);
+/** The game's ROM this browser keeps. */
+export const keptInBrowser = (page: Page, game: KeptGame = 'platinum'): Promise<KeptRom | null> =>
+  page.evaluate(async ({ url, game }) => ((await new Function('u', 'return import(u)')(url)) as typeof import('../../packages/app/src/kept-rom.ts')).findKeptRom(game), { url: MODULE, game });

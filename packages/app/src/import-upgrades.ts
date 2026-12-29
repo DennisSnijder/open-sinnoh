@@ -10,7 +10,7 @@ export interface Upgrade {
   /** The importer version it starts from and the one it gives (packages/app/src/importer.ts). One step each. */
   from: string;
   to: string;
-  /** It reads the ROM: it runs only where the ROM is kept (kept-rom.ts), which HeartGold's never is. */
+  /** It reads the ROM: it runs only where the ROM is kept (kept-rom.ts). */
   rom: boolean;
 }
 

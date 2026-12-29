@@ -15,6 +15,7 @@
 import { banner, button, filePicker, h, icon, progress, snapPixels, titleTab, wordmark as brandWordmark } from '@opensinnoh/ui';
 import { openFileDialog } from './file-dialog.ts';
 import { canInstall, dismissIosHint, iosHintDue, MIN_FREE_BYTES, onInstallChange, promptInstall } from './platform.ts';
+import type { KeptGame } from './kept-rom.ts';
 import type { Refusal } from './rom-check.ts';
 import { S } from './strings/index.ts';
 import { readReports, reportsAnswered } from './telemetry/settings.ts';
@@ -170,25 +171,25 @@ function startButton(why: string | null): HTMLButtonElement {
 
 type Step = 'picker' | 'importing' | 'ready' | 'choose';
 
-/** The game converts again from the kept ROM: for a new version, or because a part of it is missing. */
+/** The game (or HeartGold beside it) converts again from the kept ROM: for a new version, or because a part of it is missing. */
 let converting: 'updating' | 'repairing' | null = null;
 
 /**
  * What the session's import is: the game converts again from the kept ROM, or a file is imported (null). `alone`: the
- * player has nothing to do here, so Johto's place and Start playing stay away and the page goes on by itself (main.ts).
- * `keep`: how long it takes.
+ * player has nothing to do here, so Start playing stays away, and Johto's place unless HeartGold converts too (`johto`),
+ * and the page goes on by itself (main.ts). `keep`: how long it takes.
  */
-export function setConverting(what: 'updating' | 'repairing' | null, alone: boolean, keep = S.rom.keepOpen): void {
+export function setConverting(what: 'updating' | 'repairing' | null, alone: boolean, { johto = !alone, keep = S.rom.keepOpen } = {}): void {
   converting = what;
   $('rom-keep').textContent = what ? `${S.rom.saveSafe} ${keep}` : keep;
   $('importing').setAttribute('aria-label', what ? S.rom[what] : S.rom.settingUp);
-  $('johto').hidden = alone;
+  $('johto').hidden = !johto;
   $('start-row').hidden = alone;
 }
 
-/** The game is imported, but its ROM is not kept: said beside it. */
-export function showNotKept(): void {
-  $('rom-not-kept').hidden = false;
+/** The game is imported, but its ROM is not kept: said beside it. HeartGold's: in Johto's place. */
+export function showNotKept(game: KeptGame): void {
+  $(game === 'platinum' ? 'rom-not-kept' : 'johto-not-kept').hidden = false;
 }
 
 /** The window's title tab: what the window is about now. */
@@ -241,9 +242,10 @@ export function clearRomNotice(): void {
   $('rom-notice').hidden = true;
 }
 
-/** What went wrong with an import. Without a `heading` it is the file. */
+/** What went wrong with an import. Without a `heading` it is the file. `calm`: nothing did, it only waits. */
 export interface RomError extends Refusal {
   heading?: string;
+  calm?: boolean;
 }
 
 /** What only a bug report needs (the file's SHA-1), folded away. */
@@ -324,10 +326,11 @@ export function setImportDone(game: 'platinum' | 'heartgold'): void {
  * Johto's place:
  * - `offer`: what adding HeartGold gives, and its picker; `again` after an update that needs the ROM once more; `error`
  *   why the last file could not be used (the game itself is unaffected), `note` a calm line (the file went elsewhere);
- * - `job`: HeartGold waits for the other import, or imports (`value` 0 to 1);
+ *   `copy` when it was the kept ROM: the button that tries it again, or null when it is gone;
+ * - `job`: HeartGold waits for the other import, or imports (`value` 0 to 1); `keep`: the page is there for it alone;
  * - `added`: HeartGold is stored, and whether Johto is on (off: the offer to turn it on).
  */
-export type JohtoState = { is: 'offer'; again?: boolean; error?: RomError; note?: string } | { is: 'job'; stage: string; value: number } | { is: 'added'; on: boolean };
+export type JohtoState = { is: 'offer'; again?: boolean; error?: RomError; note?: string; copy?: HTMLElement | null } | { is: 'job'; stage: string; value: number; keep?: boolean } | { is: 'added'; on: boolean };
 
 /** Johto's place, once: the parts every state shows some of (`setJohto`). The file input stays, so a pick lands whatever is drawn. */
 function buildJohto(): HTMLElement {
@@ -352,14 +355,21 @@ function buildJohto(): HTMLElement {
   stage.setAttribute('role', 'status');
   const bar = progress(S.rom.heartgold, 0);
   bar.id = 'addon-progress';
-  const job = h('div', 'rom-jobline', bar, stage);
+  const keep = h('p', 'rom-keep', `${S.rom.saveSafe} ${S.rom.keepOpen}`);
+  keep.id = 'addon-keep';
+  const job = h('div', 'rom-jobline', bar, stage, keep);
   job.id = 'addon-job';
 
   const added = h('div', 'johto-added');
   added.id = 'johto-added';
   added.setAttribute('role', 'status');
 
-  const slot = h('section', 'rom-johto', icon('ship', 32), h('div', 'johto-body', offer, job, added));
+  const notKept = h('p', 'rom-stage', S.heartGoldCopy.notKept);
+  notKept.id = 'johto-not-kept';
+  notKept.setAttribute('role', 'status');
+  notKept.hidden = true;
+
+  const slot = h('section', 'rom-johto', icon('ship', 32), h('div', 'johto-body', offer, job, added, notKept));
   slot.id = 'johto';
   slot.setAttribute('aria-labelledby', title.id);
   drawJohto(slot, { is: 'offer' });
@@ -371,16 +381,18 @@ function drawJohto(slot: HTMLElement, s: JohtoState): void {
   slot.dataset.state = s.is;
   for (const [id, is] of [['johto-offer', 'offer'], ['addon-job', 'job'], ['johto-added', 'added']] as const) part(id).hidden = s.is !== is;
   if (s.is === 'offer') {
-    if (s.again) part('johto-text').textContent = S.johto.again;
+    if (s.copy) part('johto-text').textContent = S.heartGoldCopy.still;
+    else if (s.again) part('johto-text').textContent = S.johto.again;
     const error = part('addon-error');
     error.hidden = !s.error;
-    error.replaceChildren(...(s.error ? [banner(s.error.heading ?? S.rom.addonUnusable, [s.error.message, S.rom.addLater, ...folded(s.error.details)])] : []));
+    error.replaceChildren(...(s.error ? [banner(s.error.heading ?? S.rom.addonUnusable, [s.error.message, s.copy === undefined ? S.rom.addLater : S.heartGoldCopy.later, ...folded(s.error.details)], { ...(s.copy ? { action: s.copy } : {}), ...(s.error.calm ? { tone: 'info' } : {}) })] : []));
     part('johto-note').textContent = s.note ?? '';
   } else if (s.is === 'job') {
     const bar = progress(S.rom.heartgold, s.value * 100);
     bar.id = 'addon-progress';
     part('addon-progress').replaceWith(bar);
     part('addon-stage').textContent = s.stage;
+    part('addon-keep').hidden = !s.keep;
   } else {
     const turnOn = s.on ? null : button(S.johto.turnOn, { onClick: () => deps.onJohto() });
     if (turnOn) turnOn.id = 'johto-turn-on';

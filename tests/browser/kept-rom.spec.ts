@@ -156,7 +156,7 @@ test('a ROM that is not kept is said beside the import, which counts', async ({ 
   await fakeImportWorker(page);
   await skipSetup(page);
   await page.goto('/');
-  await expect(picker(page)).toContainText('OpenSinnoh keeps your Platinum ROM on this device');
+  await expect(picker(page)).toContainText('OpenSinnoh keeps your ROMs on this device');
   await page.screenshot({ path: `test-artifacts/kept-rom/rom-page-${info.project.name}.png` });
   await page.locator('#rom-input').setInputFiles(fakeRom());
   const note = page.locator('#rom-not-kept');
