@@ -994,7 +994,7 @@ rival's three teams; the ending's var left halfway when a player walks away from
 - the walk search covers J1 to J11; the talk sweep passes before, during and after, all over Johto once the flag is set; a J10 save goes on;
 - the browser spec shows the new places and the credits on desktop and phone.
 
-*As built* (the `johto` pack at 0.11.0; one import bump, `hgss-16`; contracts 0.131.0, no save bump; Platinum's import does not change):
+*As built* (the `johto` pack at 0.11.0, 0.11.1 with Barry's number on Canalave's dock changed for Aurora Isle's Halvard; one import bump, `hgss-16`; contracts 0.131.0, no save bump; Platinum's import does not change):
 
 - **Played by HeartGold's own scripts** from the shore to the Hall of Fame, and in the Den and the hall after it. Ours (`packs/johto/scripts/league.ts`) are
   the lab after the credits, where the friend and Elm have heard and Elm passes on Lance's word, one word of the sailor's, Barry on Canalave's dock,

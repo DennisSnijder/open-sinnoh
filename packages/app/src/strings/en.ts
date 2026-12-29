@@ -788,7 +788,7 @@ export const EN = {
         ? `${name} needs ${addonAt(need.id, need.range)}, and this game has ${need.have}. Look for a version of the mod made for it.`
         : `${name} needs ${addonName(need.id)}, which this game does not have yet.${need.id === 'hgss' ? ' Add it under Options › Data › HeartGold ROM.' : ''}`,
     /** Remembered mods whose add-on is gone (game-view.ts): the game opened without them. */
-    leftOffAddon: (names: string, many: boolean, addon: string) => `The game opened without ${names}: ${many ? 'they need' : 'it needs'} ${addon}. Add it again under Options › Data › HeartGold ROM, and turn the ${many ? 'mods' : 'mod'} on there if ${many ? 'they are' : 'it is'} still off.`,
+    leftOffAddon: (names: string, many: boolean, addon: string) => `The game opened without ${names}: ${many ? 'they need' : 'it needs'} ${addon}. Add it again under Options › Data › HeartGold ROM, and ${many ? 'they turn' : 'it turns'} on again.`,
     updated: (name: string, from: string, to: string) => `Updated ${name} from ${from} to ${to}.`,
     /** A new version of a mod that is on. */
     updateAsk: (name: string, from: string, to: string) => ({ title: `Update ${name} from ${from} to ${to}?`, text: 'The game restarts from your last save, with the new version.', loss: SINCE_SAVE, yes: 'Update', no: `Keep ${from}` }),

@@ -13,7 +13,7 @@
       {
         "op": "add",
         "path": "/events/objects/-",
-        "value": { "localId": 161, "sprite": "platinum:OBJ_EVENT_GFX_BARRY", "movementType": 0, "trainerType": 0, "hideFlag": "johto:FLAG_HIDE_CANALAVE_BARRY", "facing": "right", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 36, "z": 751, "y": 16 }
+        "value": { "localId": 162, "sprite": "platinum:OBJ_EVENT_GFX_BARRY", "movementType": 0, "trainerType": 0, "hideFlag": "johto:FLAG_HIDE_CANALAVE_BARRY", "facing": "right", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 36, "z": 751, "y": 16 }
       },
       { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "johto:VAR_LEAGUE", "value": 3, "label": "johto:Canalave_Barry" } }
     ]
