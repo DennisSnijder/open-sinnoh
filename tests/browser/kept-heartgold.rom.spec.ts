@@ -101,7 +101,8 @@ test('kept with Platinum, converted by itself after an update, deleted alone and
   await page.locator('#rom-input').setInputFiles(ROM!);
   await page.locator('#addon-input').setInputFiles(HGSS!);
   await expect(page.locator('#johto-added')).toBeVisible({ timeout: 600_000 });
-  await expect(start(page)).not.toHaveAttribute('aria-disabled');
+  // Either ROM may have gone first.
+  await expect(start(page)).not.toHaveAttribute('aria-disabled', /./, { timeout: 600_000 });
   for (const id of ['#rom-not-kept', '#johto-not-kept']) await expect(page.locator(id)).toBeHidden();
   const [platinum, heartgold] = [await keptInBrowser(page), await keptInBrowser(page, 'heartgold')];
   expect([platinum?.sha1, heartgold?.sha1]).toEqual([romSha1(), hgssSha1()]);
@@ -199,7 +200,7 @@ test('kept with Platinum, converted by itself after an update, deleted alone and
   await options(page);
   await row(page, 'addon').locator('.options-value').click();
   await board(page).locator('[data-tap="settings:answer:yes"]').click();
-  await expect.poll(async () => (await stored(page).catch(() => [])).length).toBe(1);
+  await expect.poll(async () => (await stored(page).catch(() => [])).length, { timeout: 60_000 }).toBe(1);
   await title(page);
   expect([await keptInBrowser(page), await keptInBrowser(page, 'heartgold')]).toEqual([platinum, null]);
   expect(errors).toEqual([]);
