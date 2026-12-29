@@ -251,6 +251,17 @@ test.describe('iPhone touch', () => {
     expect(await selection(page)).toBe('');
   });
 
+  test('a touch the browser has already taken for a scroll or a zoom is left to it, without an error', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    await page.goto('/?packs=fixture&replay');
+    await page.waitForFunction(() => window.openSinnohGame?.ready === true);
+    await page.locator('#dpad [data-button="up"]').evaluate((e) => e.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: false, view: window })));
+    // Console messages come in order: what the touch said is here before this one.
+    await Promise.all([page.waitForEvent('console', (m) => m.text() === 'after the touch'), page.evaluate(() => console.log('after the touch'))]);
+    expect(errors).toEqual([]);
+  });
+
   test('a thumb slides round the d-pad without lifting, beside a held button', async ({ page }) => {
     test.skip(inWebKit(page), 'two fingers');
     await page.goto('/?packs=fixture&replay');
