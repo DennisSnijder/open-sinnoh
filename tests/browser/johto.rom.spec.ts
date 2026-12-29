@@ -122,9 +122,15 @@ test('with the add-on, Options › Data lists Johto, on, with what it is', async
   // What it is shows on its row on a phone too, and is what its switch is described by.
   const words = appStrings().options;
   await expect(page.locator('[data-setting="mod/johto"] .desc')).toHaveText(words.adventures.johto!);
-  await expect(page.locator('[data-setting="mod/johto"] .desc')).toHaveCSS('position', 'static');
+  const size = page.viewportSize()!;
+  for (const viewport of [{ width: 402, height: 874 }, size]) {
+    await page.setViewportSize(viewport);
+    await page.evaluate(() => window.openSinnohGame!.advance(2));
+    await expect(page.locator('.os-options[data-layout]')).toHaveCount(viewport === size ? 0 : 1);
+    await expect(page.locator('[data-setting="mod/johto"] .desc')).toHaveCSS('position', 'static');
+  }
   await expect(page.locator('[data-setting="mod/johto"]').getByRole('switch', { name: 'Johto' })).toHaveAccessibleDescription(words.adventures.johto!);
-  await expect(page.locator('section', { has: page.locator('[data-setting="mod/johto"]') })).toHaveAccessibleDescription(words.adventuresNote);
+  await expect(page.getByRole('region', { name: words.groups.adventures })).toHaveAccessibleDescription(words.adventuresNote);
   await page.keyboard.press('Escape');
 });
 
