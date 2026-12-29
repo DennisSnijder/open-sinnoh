@@ -128,7 +128,7 @@ pnpm film tools/film/replays/wild-battle.replay --video --compare main    # agai
   filming twice gives identical files. Frames of two computers, or of two GL backends, are not comparable.
 - `--compare <ref>` films the same replay on that commit in a temporary worktree and marks the frames that differ. It pairs
   them by their number from the first mark. Commits from before 23 December 2026 lack the replay runner it needs.
-- `pnpm film --help` lists the other options: tablet and sideways views, `--look`, `--menus`, `--shot`, `--port`, `--out`.
+- `pnpm film --help` lists the other options: tablet and sideways views, `--look`, `--angled`, `--menus`, `--shot`, `--port`, `--out`.
 
 ## Story checkpoints
 

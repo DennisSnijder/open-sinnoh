@@ -36,6 +36,14 @@ export function addHallOfFameEntry(state: GameState, date: string, league?: stri
   hof.total++;
 }
 
+/**
+ * The object a local id means in a zone's events or in `GameState.objects`: the zone's own, or with `cloneOf` its copy of that
+ * zone's. A zone may list both under one local id (`ObjectEvent.cloneOf`), so never look for the local id alone.
+ */
+export function objectById<T extends { localId: number }>(objects: readonly T[], localId: number | undefined, cloneOf?: Id): T | undefined {
+  return objects.find((o) => o.localId === localId && (o as { cloneOf?: Id }).cloneOf === cloneOf);
+}
+
 export function newGameRecord(registries: Registries): NewGame {
   const records = [...registries.newGame.values()];
   if (records.length !== 1) throw new Error(`expected exactly one newGame record, found ${records.length}`);

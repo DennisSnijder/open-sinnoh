@@ -8,7 +8,7 @@
  * (`PoketchState.appsOff`, 0.55.0: saved, the same on every run; the host tells the player), and the LCD says so.
  */
 import { RECORD_STEPS, type Id, type JsonValue } from '@opensinnoh/core';
-import { POKETCH_APP_STATE_CHARS, type Flag, type PoketchAppRecord, type PoketchModCode, type PoketchModHost, type PoketchModInput, type PoketchModView, type PoketchRect, type Registries, type Var } from '@opensinnoh/contracts';
+import { objectById, POKETCH_APP_STATE_CHARS, type Flag, type PoketchAppRecord, type PoketchModCode, type PoketchModHost, type PoketchModInput, type PoketchModView, type PoketchRect, type Registries, type Var } from '@opensinnoh/contracts';
 import { layers, type AppCtx, type AppLayers, type AppTick, type PoketchApp } from './common.ts';
 
 const namespaceOf = (id: string) => id.slice(0, id.indexOf(':'));
@@ -43,7 +43,7 @@ export function modInput(ctx: AppCtx, app: PoketchAppRecord, tick: AppTick): Pok
   const objects = zone.events.objects
     .filter((o) => ownZone || (o.label !== undefined && namespaceOf(o.label) === ns))
     .map((o) => {
-      const live = state.objects.find((s) => s.zone === zone.id && s.localId === o.localId && !s.cloneOf);
+      const live = objectById(state.objects.filter((s) => s.zone === zone.id), o.localId);
       return { localId: o.localId, x: live?.x ?? o.x, z: live?.z ?? o.z, shown: !(o.hideFlag && flag(o.hideFlag)) };
     });
   const clock = ctx.deps.clock();

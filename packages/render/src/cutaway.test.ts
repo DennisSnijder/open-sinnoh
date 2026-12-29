@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BILLBOARD_BACK, figureOf, slopeDepthLift } from './billboard.ts';
 import { fieldOutputs } from './composite.ts';
-import { CUTAWAY, Cutaway, cutPlanes, holeOnScreen, type Hole, type Standing, windowPlane } from './cutaway.ts';
+import { cutAt, CUTAWAY, Cutaway, cutPlanes, holeOnScreen, type Hole, type Standing, windowPlane } from './cutaway.ts';
 import { Sight } from './sight.ts';
 
 const TILE = 16;
@@ -10,7 +10,7 @@ const DEG = Math.PI / 180;
 const [LOW, DS] = [45, 59];
 const PERSON = { low: 0, top: 24, half: 10 };
 const BALL = { low: 1, top: 13, half: 6 };
-const standing = (z = 0, over: Partial<Standing> = {}): Standing => ({ feet: new THREE.Vector3(0, 0, z + 6), figure: PERSON, lift: new THREE.Vector3(), back: BILLBOARD_BACK, ...over });
+const standing = (z = 0, over: Partial<Standing> = {}): Standing => ({ feet: new THREE.Vector3(0, 0, z + 6), figure: PERSON, lift: new THREE.Vector3(), back: BILLBOARD_BACK, ceiling: Infinity, ...over });
 
 /** A camera that looks at (0, `y`, 0) from the south, `pitch` degrees down. */
 function camera(pitch: number, y = 0): THREE.PerspectiveCamera {
@@ -25,7 +25,7 @@ function camera(pitch: number, y = 0): THREE.PerspectiveCamera {
 function cuts(s: Standing, c: THREE.PerspectiveCamera, at: THREE.Vector3, width = 1280, height = 720): boolean {
   const on = at.clone().project(c).multiplyScalar(0.5).addScalar(0.5);
   const planes = cutPlanes(s, new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 2)).map((p) => windowPlane(p, c, width, height, new THREE.Vector3()));
-  return planes.every((p) => on.z < p.x * on.x * width + p.y * on.y * height + p.z);
+  return on.z < cutAt(planes.map((p) => p.x * on.x * width + p.y * on.y * height + p.z));
 }
 
 describe("the angled camera's cutaway", () => {
@@ -64,7 +64,7 @@ describe("the angled camera's cutaway", () => {
     const c = camera(38, 8);
     const feet = new THREE.Vector3(0, 8, 6);
     const lift = slopeDepthLift(feet, c.position.clone().sub(feet).normalize(), 8, (_x, z) => [Math.min(16, Math.max(0, 8 + z))]);
-    const on = { feet, figure: PERSON, lift, back: BILLBOARD_BACK };
+    const on = { feet, figure: PERSON, lift, back: BILLBOARD_BACK, ceiling: Infinity };
     const { y, radius } = holeOnScreen(on, c, 1280, 720);
     let inHole = 0;
     for (let z = 8; z < 60; z++) {
@@ -76,6 +76,15 @@ describe("the angled camera's cutaway", () => {
     expect(inHole).toBeGreaterThan(4);
     // A canopy or a roof two tiles south still is.
     expect(cuts(on, c, new THREE.Vector3(0, 48, 40))).toBe(true);
+  });
+
+  it('cuts all of a deck that is lower than the head of someone under it, and none of the ground there', () => {
+    // Cycling Road: the deck begins 14 units over the feet, and lies behind the upright plane where the head is drawn.
+    const c = camera(LOW);
+    const deck = [8, 0, -8, -14].map((z) => new THREE.Vector3(0, 16, z));
+    expect(deck.map((at) => cuts(standing(), c, at))).not.toEqual([true, true, true, true]);
+    for (const at of deck) expect(cuts(standing(0, { ceiling: 10 }), c, at), `the deck at ${at.z}`).toBe(true);
+    for (const z of [-20, 0, 12, 20]) expect(cuts(standing(0, { ceiling: 10 }), c, new THREE.Vector3(0, 0, z)), `the ground at ${z}`).toBe(false);
   });
 
   it('is as large as what is drawn of the sprite', () => {
@@ -131,7 +140,7 @@ describe('whom the cutaway opens for', () => {
     const axis = (i: number) => new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, i);
     return { at: c.position, up: axis(1), facing: axis(2) };
   };
-  const seen = (group: THREE.Group, middle = new THREE.Vector3()) => ({ middle, ds: eye(DS), angled: eye(LOW), chunkAt: () => group });
+  const seen = (group: THREE.Group, middle = new THREE.Vector3()) => ({ middle, player: null, ds: eye(DS), angled: eye(LOW), chunkAt: () => group });
   const one = (over: Partial<Standing> = {}) => new Map([['a', standing(0, over)]]);
 
   it('is someone whom only the angled camera hides, and no one whom the DS hides too or whom nothing hides', () => {
@@ -139,6 +148,13 @@ describe('whom the cutaway opens for', () => {
     expect(open(44, 30)).toEqual([1]);
     expect(open(120, 30)).toEqual([]);
     expect(open(10, 30)).toEqual([]);
+  });
+
+  it('is whoever the DS hides too, right beside the player: their own hole would show half of them', () => {
+    const under = (x: number) => new Sight().holes(one(), 0, { ...seen(land(120, 30)), player: { ...standing(), feet: new THREE.Vector3(x * TILE, 0, 6) } }).length;
+    expect([under(1), under(-1), under(4)]).toEqual([1, 1, 0]);
+    // Nothing in the way: no hole.
+    expect(new Sight().holes(one(), 0, { ...seen(land(4, 30)), player: standing() })).toEqual([]);
   });
 
   it('sees past the empty places of a tree card', () => {

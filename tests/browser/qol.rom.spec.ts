@@ -58,10 +58,10 @@ async function replayPage(): Promise<void> {
   await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 60_000 });
 }
 
-/** Runs a replay up to (not including) the first line starting with `stop`, or whole. */
-async function play(name: string, file: string, stop?: string): Promise<void> {
+/** Runs a replay up to (not including) `stop`, or whole; with `before`, up to its last place ahead of `stop`. */
+async function play(name: string, file: string, stop?: string, before = stop): Promise<void> {
   const text = readReplay(file);
-  const upTo = stop ? text.indexOf(stop) : -1;
+  const upTo = stop ? text.lastIndexOf(before!, text.indexOf(stop)) : -1;
   const r = await runReplay(pageDriver(page, SHOTS, `${test.info().project.name}-${name}`), upTo < 0 ? text : text.slice(0, upTo), { registries, seed: 1, name, resolve: resolveReplay, repeat: false });
   expect(r.error).toBeUndefined();
 }
@@ -257,6 +257,46 @@ test('the HGSS look keeps Ethan in every pose: at the counter, fishing, surfing 
   expect(gone).toBe(0);
   expect(await seen()).toContain('hgss:SPRITE_SAVEHERO');
   await shot('hgss-save');
+  expect(errors).toEqual([]);
+});
+
+test('the HGSS look keeps Ethan in the jump to the Underground and back, and in Fly', async () => {
+  test.skip(!HGSS, 'OPENSINNOH_HGSS_ROM is not set');
+  test.setTimeout(400_000);
+  await seedHgssAddon(page);
+  await replayPage();
+  await setOption('character', 1);
+  /** `ticks` more, each drawn: the frames with Ethan's cap over the field, and with Lucas's (their own colours); a picture at `at`. */
+  const caps = async (name: string, ticks: number, at: readonly number[]) => {
+    const total = { ethan: 0, lucas: 0 };
+    for (let n = 0; n <= ticks; n++) {
+      const seen = await page.evaluate(async () => {
+        window.openSinnohGame!.advance(1);
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const c = document.querySelector<HTMLCanvasElement>('#overlay-canvas')!;
+        const px = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+        const has = (r: number, g: number, b: number) => {
+          for (let i = 0; i < px.length; i += 4) if (px[i] === r && px[i + 1] === g && px[i + 2] === b && px[i + 3] === 255) return true;
+          return false;
+        };
+        return { ethan: has(255, 181, 33), lucas: has(222, 107, 123) };
+      });
+      total.ethan += Number(seen.ethan);
+      total.lucas += Number(seen.lucas);
+      if (at.includes(n)) await page.screenshot({ path: `${SHOTS}/${test.info().project.name}-${name}-${n}.png` });
+    }
+    return total;
+  };
+  const only = (c: { ethan: number; lucas: number }) => {
+    expect(c.lucas).toBe(0);
+    expect(c.ethan).toBeGreaterThan(10);
+  };
+  await play('hgss-down', 'sys-underground-enter.replay', '+10 screenshot ug-hole');
+  only(await caps('hgss-down', 110, [6, 12, 18, 80, 90]));
+  await play('hgss-up', 'sys-underground-enter.replay', '# Back to the Underground Man', 'until state player.zone "platinum:MAP_HEADER_ETERNA_CITY"\nuntil idle\n+0 assert state player.facing "down"');
+  only(await caps('hgss-up', 170, [20, 40, 60, 110, 120, 130, 140]));
+  await play('hgss-fly', 'sys-fly.replay', 'until idle 600');
+  only(await caps('hgss-fly', 420, [40, 60, 80, 100, 120, 330, 350, 370, 390, 410]));
   expect(errors).toEqual([]);
 });
 
