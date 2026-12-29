@@ -22,11 +22,10 @@ const services = readFileSync(join(import.meta.dirname, '../hgss-replays/hg-h4-s
 const daycare = readFileSync(join(import.meta.dirname, '../hgss-replays/hg-h4-daycare.replay'), 'utf8');
 /**
  * The logs on the services' path: the follower command before the nurse's (ScrCmd_599, the follower lane's), the
- * healing machine timed without its art (no NewGame.healMachine yet), HeartGold's game records (not read), and the
- * mart's delivery men's checks (Mystery Gift and Mom's gifts, not built).
+ * healing machine timed without its art (no NewGame.healMachine yet), and HeartGold's game records (not read).
  */
 /** fldeff: HeartGold's import alone has no records for Platinum's step effects (the ripple, the exit mats' arrow). */
-const SERVICE_STUBS = ['cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490', 'fldeff:0x15', 'fldeff:0xe', 'game-records:none', 'heal-machine'];
+const SERVICE_STUBS = ['cmd:hg_cmd_599', 'fldeff:0x15', 'fldeff:0xe', 'game-records:none', 'heal-machine'];
 
 describe.skipIf(!HGSS_ROM)('HeartGold H4: menus and services (OPENSINNOH_HGSS_ROM)', () => {
   it("plays the engine's own sounds as HeartGold's, by its numbers in its own data, with its cries", () => {

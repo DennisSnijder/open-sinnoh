@@ -308,7 +308,7 @@ export type AppRequest =
   | { app: 'poffin-cooking' }
   /** 0.31.0. The Poffin Case from the field (decomp UsePoffinCaseInField, the registered item on Y); the bag's OPEN opens the same screens. */
   | { app: 'poffin-case' }
-  /** 0.137.0. HeartGold's Apricorn Box `item` from the field (the registered item on Y); the bag's USE opens the same screen. */
+  /** 0.138.0. HeartGold's Apricorn Box `item` from the field (the registered item on Y); the bag's USE opens the same screen. */
   | { app: 'apricorn-box'; item: Id }
   /**
    * 0.33.0. The Underground's mining game for the mining spot at `spot` in `UndergroundState.spots` (decomp
@@ -462,7 +462,7 @@ export type AppResult =
   | { app: 'poffin-cooking' }
   /** 0.31.0. The Poffin Case closed. */
   | { app: 'poffin-case' }
-  /** 0.137.0. The Apricorn Box closed. */
+  /** 0.138.0. The Apricorn Box closed. */
   | { app: 'apricorn-box' }
   /** 0.33.0. The mining game ended (`dug`: YES was picked and the board played). */
   | { app: 'mining'; dug: boolean }
@@ -541,7 +541,7 @@ export interface AppHost {
    * The bag's USE check of a field item (0.27.5; decomp ItemActionFunc_Use: the item's canUseItemFunc,
    * CanUseBicycle and the like): null, or why not, printed in the bag by BagContext_FormatErrorMessage
    * (`dismount` Bag_Text_CannotDismount, `partner` Bag_Text_CannotUseWithPartner, `fish`
-   * Bag_Text_CannotUseNoFishing, `generic` CommonStrings_Text_CantDoThatRightNow; 0.137.0 `elsewhere`, ours: the Town
+   * Bag_Text_CannotUseNoFishing, `generic` CommonStrings_Text_CantDoThatRightNow; 0.138.0 `elsewhere`, ours: the Town
    * Map in a place that is not on it, OpenSinnoh_TownMap_Elsewhere with the place's name). The registered item on Y
    * runs the same check.
    */
@@ -843,7 +843,7 @@ export interface BagView {
   app: 'bag';
   /**
    * 0.29.0 `pick`: a script's `bag-pick` (one pocket; A on an item picks it). 0.31.0 `poffin`: the cooking's berry
-   * (BAG_MODE_POFFIN_SINGLEPLAYER: A opens CONFIRM / CHECK TAG / CANCEL). 0.137.0 `apricorns`: HeartGold's Apricorn Box as
+   * (BAG_MODE_POFFIN_SINGLEPLAYER: A opens CONFIRM / CHECK TAG / CANCEL). 0.138.0 `apricorns`: HeartGold's Apricorn Box as
    * one pocket, to look at (A does nothing but on the close row).
    */
   mode: 'field' | 'give' | 'battle' | 'pick' | 'poffin' | 'apricorns';
@@ -1693,7 +1693,7 @@ export interface TownMapView {
    * on): drawn even where the DS hides a locked block, blinking in the hovered palette at half the hover's speed.
    */
   blocks: { location: number; palette: number; shape: number; x: number; y: number; unlocked: boolean; objective?: true }[];
-  /** 0.137.0. Null in a place that is not on the map (Fly from Johto, which leads home). */
+  /** 0.138.0. Null in a place that is not on the map (Fly from Johto, which leads home). */
   player: { x: number; y: number; gender: 'male' | 'female' } | null;
   cursor: { x: number; y: number };
   tick: number;

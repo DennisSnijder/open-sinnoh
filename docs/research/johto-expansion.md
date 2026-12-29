@@ -444,9 +444,8 @@ import came with merge 2, below):*
   Route 29 by morning and night, Cherrygrove's guide, Center and mart, Route 30's three trainers at the band with
   Johto's music, the edge, the boat home) and `j1-blackout`, twice on seeds 1–3 with save round trips; the talk sweep
   (every person and sign of J1's zones runs to its end); the saves; the text in the ROM font; no load without the add-on.
-  The stub allowlist: `battle:wild-flee` (the walks' fleeing encounters), `cmd:mystery_gift`, `cmd:nop_var490` and
-  `cmd:hg_cmd_599` (the Center's wireless corner and Mystery Gift deliveryman), `cmd:mom_gift_check` (the mart's check
-  for Mom's gifts). `OPENSINNOH_WITH_JOHTO=1` plays every Platinum ROM test with the add-on and the expansion loaded
+  The stub allowlist: `battle:wild-flee` (the walks' fleeing encounters) and `cmd:hg_cmd_599` (the following Pokémon
+  at the nurse's). `OPENSINNOH_WITH_JOHTO=1` plays every Platinum ROM test with the add-on and the expansion loaded
   (tests/rom.ts `romPacks`). `tests/browser/johto.rom.spec.ts` (desktop, phone). `seedHgssAddon` seeds the cached
   add-on import.
 
@@ -499,8 +498,7 @@ import came with merge 2, below):*
   into J2, one through the whole errand; the gatehouse with a Vs. Recorder; Dark Cave; the talk sweep over J1's and J2's
   zones after the errand. The stubs on the path are J1's. The browser spec adds the naming screen, Violet City, Sprout
   Tower and Dark Cave.
-- **Left:** the Violet Center's profile corner (`prompt_easy_chat`) and a few of the houses' and Center's side ops are
-  logged and counted; the naming screen without a face (HeartGold's icon is not in the add-on).
+- **Left:** Primo's passwords for Eggs (`primo_password_check2`); the naming screen without a face (HeartGold's icon is not in the add-on).
 
 ### J3. Falkner and the first Johto badge (medium, ~8 days)
 

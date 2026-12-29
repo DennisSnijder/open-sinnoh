@@ -37,10 +37,11 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
+- 0.138.0 (no save bump; no importer change): the app `apricorn-box` (HeartGold's box on Y) and `BagView.mode` `apricorns` (the box as
+  one pocket, to look at). `AppHost.fieldItemCheck` answers `elsewhere` for the Town Map in a place that is not on it, and
+  `TownMapView.player` is null there.
 - 0.137.0 (no save bump; no importer change): `GameTables.objectives?`: an add-on game's own objectives, which the start menu shows while
-  the player is in that game's zones (`currentObjective`); the base game's are shown everywhere else. The app `apricorn-box`
-  (HeartGold's box on Y) and `BagView.mode` `apricorns` (the box as one pocket, to look at). `AppHost.fieldItemCheck` answers
-  `elsewhere` for the Town Map in a place that is not on it, and `TownMapView.player` is null there.
+  the player is in that game's zones (`currentObjective`); the base game's are shown everywhere else.
 - 0.136.0 (no save bump; no importer change): `FlySceneView.hgssLook?` and `UndergroundTransitionView.hgssLook?`: the player in
   Fly's and the HM cut-ins and in the jump to the Underground is Ethan or Lyra in the HeartGold look. `objectById(objects, localId, cloneOf?)`: the
   one lookup of an object by its local id.

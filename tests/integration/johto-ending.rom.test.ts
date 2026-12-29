@@ -16,7 +16,7 @@ import { johtoWalk } from '../johto-walk.ts';
 import { DETERMINISM } from '../replay.ts';
 import { SEEDS } from '../soak.ts';
 
-const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490', 'duplicate-local-id'];
+const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'duplicate-local-id'];
 const LEAGUE = 'johto:VAR_LEAGUE' as Id;
 const CLEAR = 'hgss:FLAG_GAME_CLEAR' as Id;
 const COMPLETED = 'platinum:FLAG_GAME_COMPLETED' as Id;
