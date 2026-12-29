@@ -236,7 +236,7 @@ export interface ActorField {
   readonly reg: Registries;
   readonly state: GameState;
   readonly assets: AssetCache;
-  readonly debug: { readonly spritesOnly: boolean };
+  readonly debug: { readonly spritesOnly: boolean; readonly kept: boolean };
   readonly chunks: { readonly byCell: ReadonlyMap<number, { group: THREE.Group | null }> };
   readonly grid: MapGrid | null;
   /** `chunkBuilds` counts the built chunks: the map's surfaces change with it alone. */
@@ -651,7 +651,7 @@ export class Actors {
     const grid = this.field.grid!;
     const builds = this.field.stats.chunkBuilds;
     const c = a.covered;
-    if (c && c.at.equals(p) && c.air === air && c.grid === grid && c.builds === builds && (eye ? !!c.eye?.equals(eye) : !c.eye)) return;
+    if (this.field.debug.kept && c && c.at.equals(p) && c.air === air && c.grid === grid && c.builds === builds && (eye ? !!c.eye?.equals(eye) : !c.eye)) return;
     a.covered = { at: p.clone(), eye: eye?.clone() ?? null, air, grid, builds };
     // The angled camera looks down less steeply than a stair rises: the steps above a character on a stair down to
     // the north hide its lower half (or all of it), where the DS camera shows it whole.
