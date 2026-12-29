@@ -68,6 +68,8 @@ export interface DataActions {
     /** The HGSS add-on's ROM name, or null when none is imported. */
     addon: string | null;
     addAddon(): Promise<string>;
+    /** What goes with it: the names of the mods that are on and need it, and where the save CONTINUE loads is or what it uses of it (null: it goes on without). */
+    addonHolds(): Promise<{ mods: string[]; save: { place: string } | { uses: string } | null }>;
     removeAddon(): Promise<string>;
     /** The Platinum ROM kept on this device, for updates: its size (null: none is kept), and its deletion. */
     kept: { size(): string | null; remove(): Promise<string> };
@@ -120,13 +122,13 @@ export interface ModRow {
   description?: string;
   source: 'bundled' | 'installed' | 'dev';
   on: boolean;
-  /** Its place among the mods that are on, in load order, and whether it can change places with the one before and after it. */
+  /** Its place among the player's own mods that are on, in load order, and whether it can change places with the one before and after it (none for a bundled one: those load first). */
   order?: { at: number; of: number; up: boolean; down: boolean };
   /** What it changes that other mods that are on change too, and who wins: a sentence for each. */
   also?: string[];
   /** The add-ons it needs that this game lacks or has at another version (core `AddonNeed`): it cannot be turned on. */
   needs: { id: string; range: string; have: string | null }[];
-  /** Not for this player (pack-source.ts `ModInfo`): no row, unless it is on. */
+  /** Not for players (pack-source.ts `ModInfo`): no row, unless it is on. */
   hidden?: true;
 }
 
@@ -208,6 +210,8 @@ export interface Setting {
   label(env: SettingsEnv): string;
   /** The message window's text while the row is focused (`\n` breaks lines). */
   description(env: SettingsEnv): string;
+  /** What the row always shows under its label, on a phone too (an adventure of OpenSinnoh's: what it is). */
+  told?(env: SettingsEnv): string;
   /** The value names (not for sliders). */
   values(env: SettingsEnv): string[];
   /** The value: an index into `values`, or the slider's number. */
@@ -818,8 +822,13 @@ export const SETTINGS: readonly Setting[] = [
     () => S.options.addon,
     (env) => (env.data.rom!.addon ? S.options.remove : S.options.add),
     (env) => (env.data.rom!.addon ? S.options.addonOn(env.data.mods.list().some((m) => m.id === JOHTO && m.on)) : env.data.rom!.keptHeartGold.size() ? S.heartGoldCopy.addText : S.options.addonOff),
-    (env) => (env.data.rom!.addon ? env.data.rom!.removeAddon() : env.data.rom!.addAddon()),
-    { group: 'gameData', available: hasRom, danger: (env) => !!env.data.rom!.addon, confirm: (env) => (env.data.rom!.addon ? S.options.addonConfirm : null) },
+    async (env) => {
+      const rom = env.data.rom!;
+      if (!rom.addon) return rom.addAddon();
+      const { mods, save } = await rom.addonHolds();
+      return (await env.ask(S.options.addonConfirm(S.mods.list(mods), mods.length > 1, save))) ? rom.removeAddon() : '';
+    },
+    { group: 'gameData', available: hasRom, danger: (env) => !!env.data.rom!.addon },
   ),
   action(
     'deleteRom',
@@ -856,19 +865,36 @@ const askLoss =
   (q) =>
     env.ask(q, true);
 
+/** A row per mod that comes with OpenSinnoh, always in one order: a switch, which asks first, with what the adventure is under its name. */
+function adventureSettings(env: SettingsEnv, toggle: (e: SettingsEnv, id: string) => Promise<string>, fixed: (e: SettingsEnv) => string | null): Setting[] {
+  const ours = env.data.mods.list().filter((m) => m.source === 'bundled').sort((a, b) => (a.id < b.id ? -1 : 1));
+  return ours.map((mod) =>
+    action(`mod/${mod.id}`, () => mod.name, () => '', () => S.options.adventureText(mod.version), (e) => toggle(e, mod.id), {
+      group: 'adventures',
+      kind: 'toggle',
+      values: () => [S.options.on, S.options.off],
+      get: (e) => (e.data.mods.list().find((m) => m.id === mod.id)!.on ? 0 : 1),
+      told: () => S.options.adventures[mod.id] ?? mod.description ?? '',
+      available: () => !mod.hidden || mod.on,
+      disabled: (e) => (mod.needs[0] ? S.options.modNeeds(mod.needs[0]) : fixed(e)),
+    }),
+  );
+}
+
 /**
- * The Mods rows, after the fixed ones: installing a mod from a .zip (and a folder, where the browser picks one), then
- * per mod its row (`mod/<id>`: a tap id splits on colons) with its origin, version, author and what it adds. One with only
+ * The rows after the fixed ones: the adventures that come with OpenSinnoh, then the player's own mods: installing one
+ * from a .zip (and a folder, where the browser picks one), then
+ * per mod its row (`mod/<id>`: a tap id splits on colons) with its origin, version, author and what it adds. A dev server's with only
  * turning it on or off to do is a switch, which asks first. Any other says ON or OFF beside MANAGE, which opens a sheet of
- * what can be done with it (TURN ON/OFF; MOVE UP and MOVE DOWN while another mod is on, which stand in load order; REMOVE
+ * what can be done with it (TURN ON/OFF; MOVE UP and MOVE DOWN while another of them is on, which stand in load order; REMOVE
  * for an installed one) and says what it changes that another mod changes too. At the title the same rows change only which mods are on (`DataActions`); dev
  * packs, whose mods the page's address names, are changed in a game only. A mod that needs an add-on this game lacks
- * is muted and says which and how to add it: a bundled or dev server one does nothing, an installed one's sheet only
+ * is muted and says which and how to add it: one of ours or a dev server's does nothing, an installed one's sheet only
  * removes it.
  */
 function modSettings(env: SettingsEnv): Setting[] {
   const now = (e: SettingsEnv, id: string) => e.data.mods.list().find((m) => m.id === id)!;
-  const rows: Setting[] = [
+  const install: Setting[] = [
     action('installMod', () => S.options.installMod, () => S.options.chooseZip, () => S.options.installModText, (e) => e.data.mods.install('zip', askLoss(e)), { group: 'mods' }),
     action('installModFolder', () => S.options.installFolder, () => S.options.chooseFolder, () => S.options.installFolderText, (e) => e.data.mods.install('folder', askLoss(e)), {
       group: 'mods',
@@ -891,8 +917,10 @@ function modSettings(env: SettingsEnv): Setting[] {
     return (await e.ask(question, true)) ? e.data.mods.remove(id, askLoss(e)) : '';
   };
   const fixed = (e: SettingsEnv) => (e.where === 'title' && !e.data.mods.atTitle ? S.options.modTitle : null);
+  const rows = [...adventureSettings(env, toggle, fixed), ...install];
   for (const mod of env.data.mods.list()) {
-    const line = () => S.options.modLine(mod.version, mod.author, mod.source, mod.description);
+    if (mod.source === 'bundled') continue;
+    const line = () => S.options.modLine(mod.version, mod.author, mod.source as 'installed' | 'dev', mod.description);
     const state = (e: SettingsEnv) => {
       const { on, order } = now(e, mod.id);
       return !on ? S.options.off : order && order.of > 1 ? S.options.onAt(order.at, order.of) : S.options.on;
@@ -908,7 +936,7 @@ function modSettings(env: SettingsEnv): Setting[] {
         ...(inOrder && order!.down ? [{ label: S.options.moveDown, run: move(false) }] : []),
         ...(installed ? [{ label: S.options.remove, danger: true, run: remove }] : []),
       ];
-      const text = [line(), ...(needs ? [needs.replace(/\s*\n\s*/g, ' ')] : []), ...(inOrder ? [S.options.modOrder(order!.at, order!.of, order!.up || order!.down), ...(also ?? [])] : [])].join(' ');
+      const text = [line(), ...(needs ? [needs.replace(/\s*\n\s*/g, ' ')] : []), ...(inOrder ? [S.options.modOrder(order!.at, order!.of, order!.up || order!.down)] : []), ...(also ?? [])].join(' ');
       const picked = await e.choose(mod.name, text, actions);
       return picked === null ? '' : actions[picked]!.run(e, mod.id);
     };
@@ -918,7 +946,6 @@ function modSettings(env: SettingsEnv): Setting[] {
       action(`mod/${mod.id}`, () => mod.name, () => S.options.manage, line, managed ? manage : (e) => toggle(e, mod.id), {
         group: 'mods',
         ...(managed ? { state } : switched),
-        available: () => !mod.hidden || mod.on,
         // An installed one that is on is turned off before it is removed, so where the title cannot do that the row does nothing.
         disabled: (e) => (installed ? (now(e, mod.id).on ? fixed(e) : null) : (needs ?? fixed(e))),
         ...(installed ? { muted: () => needs } : {}),
@@ -956,13 +983,13 @@ export function pages(env: SettingsEnv, all: readonly Setting[] = allSettings(en
   return SECTIONS.map((section) => ({ section, settings: settings.filter((s) => s.section === section.id && s.available(env)) })).filter((p) => p.settings.length);
 }
 
-/** A page's rows under their headings, in page order; '' is no heading (a page of one row needs none). */
-export function grouped(settings: readonly Setting[]): { label: string; settings: Setting[] }[] {
-  const out: { id: GroupId | undefined; label: string; settings: Setting[] }[] = [];
+/** A page's rows under their headings, in page order, with a line under a heading that has one; '' is none (a page of one row needs no heading). */
+export function grouped(settings: readonly Setting[]): { label: string; note: string; settings: Setting[] }[] {
+  const out: { id: GroupId | undefined; label: string; note: string; settings: Setting[] }[] = [];
   for (const s of settings) {
     const last = out.at(-1);
     if (last && (s.group === undefined || s.group === last.id)) last.settings.push(s);
-    else out.push({ id: s.group, label: s.group ? S.options.groups[s.group] : '', settings: [s] });
+    else out.push({ id: s.group, label: s.group ? S.options.groups[s.group] : '', note: s.group === 'adventures' ? S.options.adventuresNote : '', settings: [s] });
   }
   return out;
 }

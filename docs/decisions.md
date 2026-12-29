@@ -2021,6 +2021,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   v0.36.0 dropped one of Johto and Aurora Isle without a trace but the save and `lantern-nds:johto`.
 - **The title says HeartGold is needed for as long as something waits for it**, the followers and the look included, until the player adds
   it, removes it or asks not to be told. A notice shown once was missed, and everything looked switched off.
+- **The mods that come with OpenSinnoh are "Extra adventures"** in Options › Data, apart from what the player installed: always
+  in one order, each a plain switch with what it is, where and when it starts and what it needs on its row, on a phone too. A
+  player asked what they were and whether they go together. They load before the player's own mods, which win where they differ.
+- **"Remove HeartGold?" says what goes for this player**: the mods that are on and need it, and whether the save CONTINUE
+  would load is in Johto or uses HeartGold, found by checking that save without it.
 - **The bundled mods are tested on together**: every number they give a person on one map is checked, and Aurora Isle's quest and
   Johto's way home play with all of them on.
 - **A remembered mod that does not load is left off alone**: the others stay on (ours before installed ones, each unless it
@@ -2048,9 +2053,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   first, and what it would lose is part of the question. Then the files are swapped and a game is opened with them;
   whatever fails puts the old files back, read whole before the swap, and the old game goes on. Turning it off first was
   no way: a save that uses a mod keeps it on, so the fixed version could never go in.
-- **The player sees and sets the order of mods** (Options › Data: those that are on first, in load order, MOVE UP and MOVE
-  DOWN in their sheet). The later one wins, as in the loader. What two mods both change is counted by record (core
-  `bothChange`), without looking whether their changes meet, and said in the sheet and when one is turned on or moved.
+- **The player sees and sets the order of the mods they installed** (Options › Data: those that are on first, in load order,
+  MOVE UP and MOVE DOWN in their sheet). The later one wins, as in the loader. What two mods both change is counted by record
+  (core `bothChange`), only where their changes meet: two that each add a person to one map do not differ, and saying they
+  did read as a clash. It is said in the sheet and when one is turned on or moved.
   `loadAfter` comes before the player's order. The order is not in the save.
 - **A mod's files are served from where the mod came from:** the build for bundled mods (PNG, glTF and buffers built
   as files, fetched by URL), the mods database for installed ones, the dev server otherwise. An AssetRef names its
@@ -2160,9 +2166,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 
 - **The Johto expansion is a bundled mod on the add-on** (J1; packs/johto, base `platinum`, `hgss ^1.1.0`): its own
   words in TypeScript (the sailors, Elm's welcome, the friend, the neighbour, the edges), patches into Canalave and the
-  add-on's zones, a `levelRules` record. Options › Data lists it only once the add-on is imported (app
-  `ADDON_EXPANSIONS`), unlike the Fogbound Valley's muted row: until then only the row that adds HeartGold
-  names it. The Canalave
+  add-on's zones, a `levelRules` record. Without the add-on Options › Data lists it muted, with what it needs, as it does
+  the Fogbound Valley. The Canalave
   sailor's hide flag follows `FLAG_GAME_COMPLETED` in a wrapper of Canalave's transition script (patched in), which then
   runs Canalave's own.
 - **Johto starts where a Sinnoh trainer joins it** (J1, decision 6): the first trip sets HeartGold's story as a new

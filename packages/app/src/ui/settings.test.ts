@@ -37,7 +37,7 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean;
   const calls: string[] = [];
   /** The answers to the questions and sheets, in turn (YES and the first action when none is left); each is recorded in `calls`. */
   const answers: (boolean | number | null)[] = [];
-  const app = { audio: { volume: 80, muted: false }, zoom: 'auto' as Zoom, renderScale: 'auto' as RenderScale, visuals: { style: 'ds', angledCamera: false } as Visuals, speed: 2, sharper: true, heartGold: true, reports: true, addon: 'HeartGold (US, rev 0)' as string | null, keptRom: '105.0 MB' as string | null, keptHeartGold: '120.8 MB' as string | null, phone: { size: 1, opacity: 100, haptics: true, keepAwake: true } };
+  const app = { audio: { volume: 80, muted: false }, zoom: 'auto' as Zoom, renderScale: 'auto' as RenderScale, visuals: { style: 'ds', angledCamera: false } as Visuals, speed: 2, sharper: true, heartGold: true, reports: true, addon: 'HeartGold (US, rev 0)' as string | null, holds: { mods: [], save: null } as Awaited<ReturnType<NonNullable<DataActions['rom']>['addonHolds']>>, keptRom: '105.0 MB' as string | null, keptHeartGold: '120.8 MB' as string | null, phone: { size: 1, opacity: 100, haptics: true, keepAwake: true } };
   const mods: ModRow[] = [
     { id: 'demo', name: 'Demo', version: '0.1.0', author: 'OpenSinnoh', description: 'A demo.', source: 'bundled', on: false, needs: [] },
     { id: 'folk', name: 'Lantern folk', version: '1.2.0', source: 'installed', on: false, needs: [] },
@@ -56,6 +56,7 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean;
           keptHeartGold: { size: () => app.keptHeartGold, remove: async () => (calls.push('forgetHeartGold'), '') },
           reimport: async () => (calls.push('reimport'), ''),
           addAddon: async () => (calls.push('addAddon'), ''),
+          addonHolds: async () => app.holds,
           removeAddon: async () => (calls.push('removeAddon'), ''),
           remove: async () => (calls.push('remove'), ''),
         }
@@ -105,7 +106,7 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean;
 }
 
 const byId = (id: string) => allSettings(fakeEnv().env).find((s) => s.id === id)!;
-const MOD_ROWS = ['installMod', 'installModFolder', 'mod/demo', 'mod/folk'];
+const MOD_ROWS = ['mod/demo', 'installMod', 'installModFolder', 'mod/folk'];
 
 describe('the settings registry', () => {
   it('has unique ids, a known section each, and every DS option once', () => {
@@ -133,7 +134,7 @@ describe('the settings registry', () => {
   it('grouped: each page in page order under its headings; a row without a group stays under the row before it', () => {
     const { env } = fakeEnv();
     const p = pages(env);
-    expect(p.map((x) => grouped(x.settings).map((g) => g.label))).toEqual([['Platinum', 'Followers', 'Additions'], ['Touch', 'Display', 'Sound', 'Play', 'Appearance'], ['Play', 'D-pad', 'Face buttons', 'Other buttons', 'Setup'], ['Saves', 'Game data', 'Mods'], ['']]);
+    expect(p.map((x) => grouped(x.settings).map((g) => g.label))).toEqual([['Platinum', 'Followers', 'Additions'], ['Touch', 'Display', 'Sound', 'Play', 'Appearance'], ['Play', 'D-pad', 'Face buttons', 'Other buttons', 'Setup'], ['Saves', 'Game data', 'Extra adventures', 'Mods'], ['']]);
     for (const x of p) expect(grouped(x.settings).flatMap((g) => g.settings)).toEqual(x.settings);
     const rows = pages(env)[2]!.settings;
     expect(grouped(rows).find((g) => g.label === 'Other buttons')!.settings.map((s) => s.id)).toEqual(['l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => `bind/${a}`));
@@ -451,7 +452,7 @@ describe('the data actions', () => {
     const addon = byId('addon');
     expect(addon.values(env)).toEqual(['REMOVE']);
     // Whether Johto is on with it: a player who has it off is told where to turn it on.
-    expect(addon.description(env)).toContain('Turn on Johto under Mods');
+    expect(addon.description(env)).toContain('Turn on Johto under Extra adventures');
     env.data.mods.list().push({ id: 'johto', name: 'Johto', version: '1.0.0', source: 'bundled', on: true, needs: [] });
     expect(addon.description(env)).toContain('Johto is on');
     env.data.mods.list().pop();
@@ -459,7 +460,7 @@ describe('the data actions', () => {
     app.addon = null;
     expect(addon.values(env)).toEqual(['ADD']);
     await addon.run!(env);
-    expect(calls.slice(4)).toEqual(['removeAddon', 'addAddon']);
+    expect(calls.slice(4)).toEqual([expect.stringMatching(/^ask: Remove HeartGold\?/), 'removeAddon', 'addAddon']);
   });
 
   it('KEPT ROM says how large it is and deletes it after its question; without one it is listed, off, with why', async () => {
@@ -493,11 +494,8 @@ describe('the data actions', () => {
   });
 
   it('the destructive ones ask first; a mod flips by what is on', async () => {
-    const { env, calls, app } = fakeEnv();
+    const { env, calls } = fakeEnv();
     expect(said(byId('deleteRom').confirm!(env)!)).toMatch(/^Delete the imported game\? .* and every kept ROM .* Your saves are kept/);
-    expect(said(byId('addon').confirm!(env)!)).toMatch(/^Remove HeartGold\? .* Johto and the mods that need it turn off/);
-    app.addon = null;
-    expect(byId('addon').confirm!(env)).toBeNull();
     expect(byId('exportSave').confirm).toBeUndefined();
     // A mod that comes with OpenSinnoh is a switch: a step of it does nothing on its own, its run asks first.
     const mod = byId('mod/demo');
@@ -508,13 +506,43 @@ describe('the data actions', () => {
     expect(calls).toEqual([expect.stringMatching(/^ask: Turn this mod on\? The game restarts/), 'mod demo true']);
   });
 
+  it('Remove HeartGold? says what goes for this player, and that a save that uses it waits', async () => {
+    const { env, calls, answers, app } = fakeEnv();
+    const asked = async (holds: typeof app.holds) => {
+      app.holds = holds;
+      answers.push(false);
+      expect(await byId('addon').run!(env)).toBe('');
+      return calls.splice(0);
+    };
+    const goes = 'ask: Remove HeartGold? It and its kept ROM are deleted from this browser, and with them most followers and the looks of Ethan and Lyra.';
+    expect(await asked({ mods: [], save: null })).toEqual([`${goes} Your saves are kept.`]);
+    expect(await asked({ mods: ['Johto'], save: { place: 'Johto' } })).toEqual([`${goes} Johto turns off until you add it again. Your saves are kept. Your save is in Johto. You cannot continue it until you add HeartGold again.`]);
+    expect(await asked({ mods: ['Johto', 'A mod'], save: { uses: 'Kong in your party' } })).toEqual([`${goes} Johto and A mod turn off until you add it again. Your saves are kept. Your save uses HeartGold (Kong in your party). You cannot continue it until you add HeartGold again.`]);
+  });
+
+  it('what comes with OpenSinnoh stands apart, in one order, each with what it is on its row; the group says they go together', () => {
+    const { env } = fakeEnv();
+    const mods = env.data.mods.list();
+    const hgss = { id: 'hgss', range: '^1.0.0', have: null };
+    mods.splice(0, 1, ...['johto', 'aurora-isle', 'fogbound-valley'].map((id, i): ModRow => ({ id, name: id, version: '1.0.0', source: 'bundled', on: i === 0, needs: id === 'aurora-isle' ? [] : [hgss] })));
+    const groups = grouped(pages(env).find((p) => p.section.id === 'data')!.settings);
+    const ours = groups.find((g) => g.label === 'Extra adventures')!;
+    expect(ours.note).toBe('They come with OpenSinnoh, and all of them can be on together.');
+    expect(ours.settings.map((s) => [s.id, s.kind, s.state])).toEqual([['mod/aurora-isle', 'toggle', undefined], ['mod/fogbound-valley', 'toggle', undefined], ['mod/johto', 'toggle', undefined]]);
+    // Without HeartGold too: what it is stays on the row, how to add the ROM is its help.
+    const johto = ours.settings[2]!;
+    expect(johto.told!(env)).toMatch(/^The Johto region.* After the Hall of Fame.* Canalave City's dock\. Needs your HeartGold ROM\.$/);
+    expect(johto.disabled!(env)).toContain('Add it under Data › HeartGold ROM.');
+    expect([groups.at(-1)!.label, groups.at(-1)!.note, groups.at(-1)!.settings.map((s) => [s.id, s.told])]).toEqual(['Mods', '', [['installMod', undefined], ['installModFolder', undefined], ['mod/folk', undefined]]]);
+  });
+
   it('installs a mod from a .zip or a folder; each mod says what it is; an installed one opens a sheet to turn it on or off, or remove it', async () => {
     const { env, calls, answers } = fakeEnv();
     await byId('installMod').run!(env);
     await byId('installModFolder').run!(env);
     expect(calls.splice(0)).toEqual(['install zip', 'install folder']);
     expect(byId('mod/demo').label(env)).toBe('Demo');
-    expect(byId('mod/demo').description(env)).toBe('Comes with OpenSinnoh. Version 0.1.0 by OpenSinnoh. A demo.');
+    expect(byId('mod/demo').description(env)).toBe('Version 0.1.0. What you did in it stays in your save while it is off.');
     expect(byId('mod/folk').description(env)).toBe('Installed by you. Version 1.2.0.');
     const folk = byId('mod/folk');
     expect([folk.kind, folk.label(env), folk.state!(env), folk.values(env)]).toEqual(['action', 'Lantern folk', 'OFF', ['MANAGE']]);
@@ -539,9 +567,10 @@ describe('the data actions', () => {
     expect(calls.splice(0)).toEqual(['choose Lantern folk: TURN ON, REMOVE (danger)']);
   });
 
-  it('with two mods on, their rows say the order and their sheets move them, also a bundled one; the sheet says what both change', async () => {
+  it('with two installed mods on, their rows say the order and their sheets move them; the sheet says what both change', async () => {
     const { env, calls, answers } = fakeEnv();
     const [demo, folk] = env.data.mods.list() as [ModRow, ModRow];
+    demo.source = 'installed';
     Object.assign(demo, { on: true, order: { at: 1, of: 2, up: false, down: true }, also: ['It changes some of the same things as Lantern folk: 1 map.'] });
     Object.assign(folk, { on: true, order: { at: 2, of: 2, up: true, down: false }, also: [] });
     let text = '';
@@ -554,10 +583,15 @@ describe('the data actions', () => {
     expect(text).toMatch(/ It loads 1 of 2: where mods change the same thing, the lower one in the list wins\. It changes some of the same things as Lantern folk: 1 map\.$/);
     answers.push(1);
     await row('mod/folk').run!(env);
-    expect(calls).toEqual(['choose Demo: TURN OFF, MOVE DOWN', expect.stringMatching(/^ask: Move this mod\? The game restarts/), 'move demo down', 'choose Lantern folk: TURN OFF, MOVE UP, REMOVE (danger)', expect.stringMatching(/^ask: Move/), 'move folk up']);
+    expect(calls).toEqual(['choose Demo: TURN OFF, MOVE DOWN, REMOVE (danger)', expect.stringMatching(/^ask: Move this mod\? The game restarts/), 'move demo down', 'choose Lantern folk: TURN OFF, MOVE UP, REMOVE (danger)', expect.stringMatching(/^ask: Move/), 'move folk up']);
     demo.order!.down = false;
     await row('mod/demo').run!(env);
     expect(text).toContain('Its place is set by the mods themselves.');
+    // One alone among the player's own has no order; what it and one of ours both change is still said.
+    delete demo.order;
+    expect(row('mod/demo').state!(env)).toBe('ON');
+    await row('mod/demo').run!(env);
+    expect(text).toBe('Installed by you. Version 0.1.0 by OpenSinnoh. A demo. It changes some of the same things as Lantern folk: 1 map.');
   });
 
   it('removing a mod that is off says when a save was made with it', async () => {
@@ -640,10 +674,9 @@ describe('the data actions', () => {
     expect([row('mod/demo').disabled!(env), row('mod/folk').muted!(env)]).toEqual([null, null]);
   });
 
-  it("an add-on's bundled expansion without the add-on has no row (Johto for a Platinum-only player)", () => {
+  it('a mod that is not for players has no row', () => {
     const { env } = fakeEnv();
     const demo = env.data.mods.list()[0]!;
-    demo.needs = [{ id: 'hgss', range: '^1.1.0', have: null }];
     demo.hidden = true;
     expect(allSettings(env).find((s) => s.id === 'mod/demo')!.available(env)).toBe(false);
     delete demo.hidden;

@@ -174,6 +174,8 @@ Always beside a label; an icon-only button has an accessible name and a tooltip.
   not fit, the chosen row's description in the box under the list, in Figtree and at once, by touch too. Back stands at
   the end of the header, not in a footer; on its side the title, the tabs and Back share one row, and from 720 px the
   rows take two columns. A tap never moves the list under the finger, and no control size changes the header's rows.
+  The one exception to one line: a row whose name says nothing by itself (OpenSinnoh's Extra adventures) keeps what it is
+  under its label at every size (`Setting.told`), and the box says something else.
 - **Window size:** a window of a few controls stays capped near 600 × 424 (`.os-panel`). A list window sizes by the
   room: Options is 720 × 720 at most up to a 1120-px container; from there 1240 × 760 with two columns of rows and the
   description box beside Back; from 1800 px 1440 × 840 or 60 % of the room, whichever is larger, with 48-px rows.

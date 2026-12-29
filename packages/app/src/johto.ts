@@ -1,6 +1,6 @@
 /**
- * Johto's switch as the ROM page sets it. Johto is a bundled mod on the player's HeartGold (pack-source.ts
- * `ADDON_EXPANSIONS`), so whether it is on is the mods' list (mods-store.ts, Platinum's), and Options › Data turns it on
+ * Johto's switch as the ROM page sets it. Johto is a bundled mod on the player's HeartGold (bundled-mods.ts),
+ * so whether it is on is the mods' list (mods-store.ts, Platinum's), and Options › Data turns it on
  * and off as any mod. The ROM page offers HeartGold for Johto, so adding HeartGold there turns it on.
  *
  * The list alone cannot say what a player chose: an importer update asks for the HeartGold ROM again, and a game opened
