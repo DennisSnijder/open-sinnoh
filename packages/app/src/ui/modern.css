@@ -75,6 +75,8 @@
 .mm:is([data-layout='side'], [data-layout='phone']) :is(.mm-plate, .mm-info) { border: 0; border-image: none; background: none; padding: 0; width: 100%; }
 .mm[data-layout='side'] { grid-template: 'tab right' auto 'left right' minmax(0, 1fr) 'left foot' auto / var(--main) minmax(0, 1fr); }
 .mm[data-layout='side'] > .mm-right { border-left: 2px solid var(--os-line); padding: 8px 12px 0; gap: 8px; align-content: start; overflow: auto; scrollbar-width: none; }
+/* What scrolls in one column keeps its height: squeezed, the plate would lie over the facts. */
+.mm[data-layout='side'] > .mm-right.os-scroll:not(:has(.mm-prompt)) { grid-auto-rows: max-content; }
 .mm[data-layout='side'] > .mm-main > .os-foot { border-left: 2px solid var(--os-line); padding: 8px 12px; }
 .mm[data-layout='side'] > .mm-main > .os-tab { padding: 4px 12px; min-height: 36px; }
 [data-hud='corner'] .mm[data-layout='side'] > .mm-right { padding-top: 60px; }
@@ -87,6 +89,9 @@
 @container os-screen (max-width: 860px) {
   .mm-bag[data-layout='side'] > .mm-main > .os-foot .os-btn { padding-inline: 8px; }
 }
+/* A Battle Frontier's team pick has CONFIRM beside CANCEL: the line stands over them. */
+.mm-party[data-layout='side'] > .mm-main > .os-foot:has(> .os-btn + .os-btn) { flex-wrap: wrap; }
+.mm-party[data-layout='side'] > .mm-main > .os-foot:has(> .os-btn + .os-btn) > .mm-prompt-line { flex-basis: 100%; }
 /* Between touch controls the detail's column is narrow: the name has a line of its own. */
 @container os-screen (max-width: 640px) {
   .mm[data-layout='side'] > .mm-right { padding-inline: 8px; }
@@ -406,8 +411,7 @@ span.mm-sectname { cursor: default; }
   .mm.mm-pc[data-layout='side']:not(.mm-sum) .mm-stage > .mm-pic { grid-row: auto; }
   .mm.mm-pc[data-layout='side']:not(.mm-sum) .mm-stage:has(> .mm-plate > .mm-species) > .mm-pic { grid-row: 3; }
   .mm-pc[data-layout='side'] .mm-markrow { grid-template-columns: 16px auto minmax(0, 1fr) auto; padding-inline: 0 4px; }
-  /* The preview keeps its height and scrolls; the message has a line of its own over the button. */
-  .mm-pc[data-layout='side'] > .mm-right:not(:has(.mm-prompt)) { grid-auto-rows: max-content; }
+  /* The message has a line of its own over the button. */
   .mm-pc[data-layout='side'] > .mm-main > .os-foot > .mm-prompt-line { flex-basis: 100%; }
 }
 /* A phone's preview prints the game's words from two banks (NATURE, Item): in one case. */

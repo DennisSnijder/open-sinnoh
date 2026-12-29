@@ -129,10 +129,15 @@ async function fitsModern(page: Page, min: number): Promise<void> {
   expect(r).toEqual({ scroll: 0, out: [], small: [], under: [], cut: [], veil: await page.locator('.mm:not(.mm-pc):is([data-layout="desk"], [data-layout="tall"])').count() > 0 });
 }
 
-/** What is wrong with the detail beside a list: a word or a number of its facts on two lines. */
+/**
+ * What is wrong with the detail beside a list: a word or a number of its facts on two lines, or the plate over the facts
+ * (tried with two lines more on it: a status, and the place in a Battle Frontier's team).
+ */
 const detailProblems = (page: Page) =>
   page.evaluate(() => {
     const out: string[] = [];
+    const more = ['FIRST', 'FIRST'].map((text) => Object.assign(document.createElement('p'), { className: 'mm-note', textContent: text }));
+    document.querySelector('.mm-plate')?.append(...more);
     const word = document.createRange();
     for (const e of document.querySelectorAll('.mm-right .mm-kv :is(dt, dd)')) {
       const texts = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
@@ -144,6 +149,12 @@ const detailProblems = (page: Page) =>
         }
       }
     }
+    const info = document.querySelector('.mm-info')?.getBoundingClientRect();
+    for (const e of info ? document.querySelectorAll('.mm-plate > *') : []) {
+      const b = e.getBoundingClientRect();
+      if (b.bottom > info!.top + 0.5 && b.top < info!.bottom && b.right > info!.left && b.left < info!.right) out.push(`over the facts: ${e.className}`);
+    }
+    more.forEach((e) => e.remove());
     return out;
   });
 
