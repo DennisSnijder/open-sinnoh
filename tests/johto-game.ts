@@ -184,20 +184,29 @@ export function savedGame(game: Game) {
 }
 
 /**
- * Plays what runs to its end: A on messages, B out of apps, and `answers` in turn to the menus and YES/NOs that come (an
- * entry's index; B once they are used up). What was asked (how many entries each had), and whether it ended.
+ * Plays what runs until the field rests: A on messages, B out of apps, and `answers` to the menus and YES/NOs that come: a
+ * list of entries in turn, or what gives the entry for a menu (B for none). What was asked (how many entries each had),
+ * what was said, and whether it ended.
  */
-export function playAnswers(game: Game, answers: readonly number[], ticks = 6000): { asked: number[]; ended: boolean } {
+export function playAnswers(game: Game, answers: readonly number[] | ((menu: string, entries: number) => number | undefined), ticks = 6000): { asked: number[]; said: string[]; ended: boolean } {
   const asked: number[] = [];
+  const said: string[] = [];
   let held: Parameters<Game['press']>[0] = 'a';
   let open = '';
+  let answer: number | undefined;
   let down = 0;
+  let idle = 0;
   for (let t = 0, beat = 0; t < ticks; t++, beat++) {
-    if (!game.scripts.running() && !game.app() && !game.inBattle()) {
+    // A frame script starts a tick after the script before it.
+    idle = game.canSave() ? idle + 1 : 0;
+    if (idle > 0) {
       game.release(held);
-      return { asked, ended: true };
+      if (idle > 10) return { asked, said, ended: true };
+      game.tick();
+      continue;
     }
     const { menu, yesNo, message } = game.scripts.view();
+    if (message && message.text !== said.at(-1)) said.push(message.text);
     const now = menu ? `${menu.entries.join('|')}\n${message?.text}` : yesNo ? `yes/no\n${message?.text}` : '';
     if (now !== open) {
       open = now;
@@ -205,17 +214,23 @@ export function playAnswers(game: Game, answers: readonly number[], ticks = 6000
       // A menu hears nothing in its first ticks.
       beat = -4;
       game.release(held);
-      if (now) asked.push(menu ? menu.entries.length : 2);
+      if (now) {
+        const entries = menu ? menu.entries.length : 2;
+        answer = typeof answers === 'function' ? answers(now, entries) : answers[asked.length];
+        asked.push(entries);
+      }
     }
     if (beat >= 0 && beat % 8 === 0) {
-      const answer = answers[asked.length - 1];
-      held = game.app() || (open && answer === undefined) ? 'b' : open && down++ < answer! ? 'down' : 'a';
+      const app = game.app();
+      // The words' screen asks whether to stop; the naming screen ends with START, then A on its OK.
+      const leave = app?.app === 'easy-chat' && app.yesNo ? 'a' : app?.app === 'naming' ? (beat % 16 ? 'a' : 'start') : 'b';
+      held = app ? leave : open && answer === undefined ? 'b' : open && down++ < answer! ? 'down' : 'a';
       game.press(held);
     }
     if (beat % 8 === 1) game.release(held);
     game.tick();
   }
-  return { asked, ended: false };
+  return { asked, said, ended: false };
 }
 
 /** Starts every person's and sign's script in the zones from the game's state: how many ran, and which threw or stuck. */

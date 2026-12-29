@@ -315,4 +315,17 @@ describe("HeartGold's own ops", () => {
     expect(['VAR_SCENE', 'VAR_ROOM_INTRO', 'VAR_PLAYER_STARTER'].map((v) => d.state.vars[`fixture:${v}` as Id] ?? 0)).toEqual([0, 1, 1]);
     expect([...d.log.keys.keys()]).toEqual(['stub:do_group_connection_action']);
   });
+
+  it("wait_button_or_delay waits for A or B, or for its frames; hide_save_stats takes the save's window away", () => {
+    const d = run(['wait_button_or_delay 30', 'wait_button_or_delay 30', 'hide_save_stats']);
+    const idle = (ticks: number) => { for (let i = 0; i < ticks; i++) d.tick(); };
+    idle(25);
+    expect(d.vm.running()).toBe(true);
+    d.press('b');
+    idle(25);
+    expect(d.vm.running()).toBe(true);
+    idle(10);
+    expect(d.vm.running()).toBe(false);
+    expect([...d.log.keys.keys()]).toEqual([]);
+  });
 });

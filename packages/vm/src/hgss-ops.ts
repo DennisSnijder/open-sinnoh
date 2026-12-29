@@ -660,6 +660,10 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     // scrcmd_8.c ScrCmd_465: Platinum's group connection, with typed operands.
     hg_cmd_465: (t, _c, a) => (groupConnection(r, t, r.int(a[0]), (i) => r.val(t, a[i]), (i, v) => r.setVar(t, r.ref(a[i], 'var'), v)), 'continue'),
     toggle_following_pokemon_movement: () => 'continue',
+    // --- the in-script save (std_prompt_save) ---
+    // scrcmd_c.c ScrCmd_HideSaveStats: the window open_save_info (ShowSaveStats) put up. ScrCmd_WaitButtonOrDelay: A or B, or the frames run out.
+    hide_save_stats: (t, c, a) => h('close_save_info')(t, c, a),
+    wait_button_or_delay: (t, c, a) => h('wait_ab_press_time')(t, c, a),
     wait_following_pokemon_movement: () => 'continue',
     hg_cmd_605: () => 'continue',
     hg_cmd_608: () => 'continue',
