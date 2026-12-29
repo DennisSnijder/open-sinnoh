@@ -183,6 +183,13 @@ export function savedGame(game: Game) {
   return game.save();
 }
 
+/** The button that gets out of the app that is open, at tick `beat`: B. The words' screen then asks whether to stop; the naming screen ends with START, then A on its OK. */
+function leaving(app: NonNullable<ReturnType<Game['app']>>, beat: number): 'a' | 'b' | 'start' {
+  if (app.app === 'easy-chat') return app.yesNo ? 'a' : 'b';
+  if (app.app === 'naming') return beat % 16 ? 'a' : 'start';
+  return 'b';
+}
+
 /**
  * Plays what runs until the field rests: A on messages, B out of apps, and `answers` to the menus and YES/NOs that come: a
  * list of entries in turn, or what gives the entry for a menu (B for none). What was asked (how many entries each had),
@@ -222,9 +229,7 @@ export function playAnswers(game: Game, answers: readonly number[] | ((menu: str
     }
     if (beat >= 0 && beat % 8 === 0) {
       const app = game.app();
-      // The words' screen asks whether to stop; the naming screen ends with START, then A on its OK.
-      const leave = app?.app === 'easy-chat' && app.yesNo ? 'a' : app?.app === 'naming' ? (beat % 16 ? 'a' : 'start') : 'b';
-      held = app ? leave : open && answer === undefined ? 'b' : open && down++ < answer! ? 'down' : 'a';
+      held = app ? leaving(app, beat) : open && answer === undefined ? 'b' : open && down++ < answer! ? 'down' : 'a';
       game.press(held);
     }
     if (beat % 8 === 1) game.release(held);
@@ -260,10 +265,11 @@ export function talkSweep(game: Game, zones: RegExp, skip: readonly string[] = [
       try {
         game.scripts.start({ ...s, zone: zone.id });
         let t = 0;
-        let held: 'a' | 'b' = 'a';
+        let held: Parameters<Game['press']>[0] = 'a';
         for (; t < 6000 && (game.scripts.running() || game.app() || game.inBattle()); t++) {
           // A on messages, B out of menus and apps (a mart's BUY would loop): every scene ends.
-          if (t % 8 === 0) game.press((held = game.app() || game.scripts.view().menu ? 'b' : 'a'));
+          const app = game.app();
+          if (t % 8 === 0) game.press((held = app ? leaving(app, t) : game.scripts.view().menu ? 'b' : 'a'));
           if (t % 8 === 1) game.release(held);
           game.tick();
         }
