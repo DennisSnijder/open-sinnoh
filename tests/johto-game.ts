@@ -5,12 +5,13 @@ import { join } from 'node:path';
 import { expect } from 'vitest';
 import { createBattle } from '@opensinnoh/battle';
 import type { AudioCommand, GameState } from '@opensinnoh/contracts';
-import { parseReplay, type Id, type PackData, type ReplayLine } from '@opensinnoh/core';
+import { parseReplay, type Button, type Id, type PackData, type ReplayLine } from '@opensinnoh/core';
 import { CountingStubLog, createGame, gameDriver, SAVE_SCHEMA_VERSION, type Game, type ReplayResult } from '@opensinnoh/game';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { spawnPoint } from '../packages/cli/src/sweep.ts';
+import { leave, playAnswers, savedGame } from './answers.ts';
 import { hgssImport } from './hgss-rom.ts';
 import { anchorDir, engineKey, readAnchor, type Anchor } from './integration/anchor-key.ts';
 import { anchoredDriver, saveHash, writeAnchor } from './integration/checkpoints-anchors.ts';
@@ -18,6 +19,8 @@ import { johtoPack, johtoSlice } from './johto-rom.ts';
 import { runReplay } from './replay.ts';
 import { romCacheDir, romSlice } from './rom.ts';
 import { SOAK } from './soak.ts';
+
+export { playAnswers, savedGame };
 
 const dir = join(import.meta.dirname, 'johto-replays');
 export const readJohtoReplay = (file: string): string => readFileSync(join(dir, file), 'utf8');
@@ -172,72 +175,6 @@ export async function playedFrom(save: ReturnType<Game['save']>, text: string, h
   return { game, change: change! };
 }
 
-/** The save, once the field is idle. A scene the arrival starts (a zone's frame script) is pressed through, out of its menus. */
-export function savedGame(game: Game) {
-  let held: 'a' | 'b' = 'a';
-  for (let i = 0; i < 3000 && !game.canSave(); i++) {
-    if (i % 8 === 0) game.press((held = game.app() || game.scripts.view().menu ? 'b' : 'a'));
-    if (i % 8 === 1) game.release(held);
-    game.tick();
-  }
-  return game.save();
-}
-
-/** The button that gets out of the app that is open, at tick `beat`: B. The words' screen then asks whether to stop; the naming screen ends with START, then A on its OK. */
-function leaving(app: NonNullable<ReturnType<Game['app']>>, beat: number): 'a' | 'b' | 'start' {
-  if (app.app === 'easy-chat') return app.yesNo ? 'a' : 'b';
-  if (app.app === 'naming') return beat % 16 ? 'a' : 'start';
-  return 'b';
-}
-
-/**
- * Plays what runs until the field rests: A on messages, B out of apps, and `answers` to the menus and YES/NOs that come: a
- * list of entries in turn, or what gives the entry for a menu (B for none). What was asked (how many entries each had),
- * what was said, and whether it ended.
- */
-export function playAnswers(game: Game, answers: readonly number[] | ((menu: string, entries: number) => number | undefined), ticks = 6000): { asked: number[]; said: string[]; ended: boolean } {
-  const asked: number[] = [];
-  const said: string[] = [];
-  let held: Parameters<Game['press']>[0] = 'a';
-  let open = '';
-  let answer: number | undefined;
-  let down = 0;
-  let idle = 0;
-  for (let t = 0, beat = 0; t < ticks; t++, beat++) {
-    // A frame script starts a tick after the script before it.
-    idle = game.canSave() ? idle + 1 : 0;
-    if (idle > 0) {
-      game.release(held);
-      if (idle > 10) return { asked, said, ended: true };
-      game.tick();
-      continue;
-    }
-    const { menu, yesNo, message } = game.scripts.view();
-    if (message && message.text !== said.at(-1)) said.push(message.text);
-    const now = menu ? `${menu.entries.join('|')}\n${message?.text}` : yesNo ? `yes/no\n${message?.text}` : '';
-    if (now !== open) {
-      open = now;
-      down = 0;
-      // A menu hears nothing in its first ticks.
-      beat = -4;
-      game.release(held);
-      if (now) {
-        const entries = menu ? menu.entries.length : 2;
-        answer = typeof answers === 'function' ? answers(now, entries) : answers[asked.length];
-        asked.push(entries);
-      }
-    }
-    if (beat >= 0 && beat % 8 === 0) {
-      const app = game.app();
-      held = app ? leaving(app, beat) : open && answer === undefined ? 'b' : open && down++ < answer! ? 'down' : 'a';
-      game.press(held);
-    }
-    if (beat % 8 === 1) game.release(held);
-    game.tick();
-  }
-  return { asked, said, ended: false };
-}
-
 /** Starts every person's and sign's script in the zones from the game's state: how many ran, and which threw or stuck. */
 export function talkSweep(game: Game, zones: RegExp, skip: readonly string[] = []): { talked: number; stuck: string[] } {
   const save = savedGame(game);
@@ -265,12 +202,12 @@ export function talkSweep(game: Game, zones: RegExp, skip: readonly string[] = [
       try {
         game.scripts.start({ ...s, zone: zone.id });
         let t = 0;
-        let held: Parameters<Game['press']>[0] = 'a';
+        let held: Button | null = 'a';
         for (; t < 6000 && (game.scripts.running() || game.app() || game.inBattle()); t++) {
           // A on messages, B out of menus and apps (a mart's BUY would loop): every scene ends.
           const app = game.app();
-          if (t % 8 === 0) game.press((held = app ? leaving(app, t) : game.scripts.view().menu ? 'b' : 'a'));
-          if (t % 8 === 1) game.release(held);
+          if (t % 8 === 0 && (held = app ? leave(game, app, t) : game.scripts.view().menu ? 'b' : 'a')) game.press(held);
+          if (t % 8 === 1 && held) game.release(held);
           game.tick();
         }
         if (t >= 6000) stuck.push(`${zone.id} ${s.label}: ${JSON.stringify({ message: game.scripts.view().message?.text, menu: !!game.scripts.view().menu, app: game.app()?.app, battle: game.inBattle() })}`);
