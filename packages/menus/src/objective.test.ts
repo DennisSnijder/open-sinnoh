@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CLOCK, readPackFolder, type Id, type RegistryRecord } from '@opensinnoh/core';
-import { DEFAULT_DEVICE_OPTIONS, type AppHost, type GameState, type NewGame, type StartMenuView } from '@opensinnoh/contracts';
+import { DEFAULT_DEVICE_OPTIONS, type AppHost, type GameState, type GameTables, type NewGame, type StartMenuView } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
 import { createApp, createOptions, currentObjective } from './index.ts';
 
@@ -63,6 +63,31 @@ describe('the objective (OpenSinnoh option `objective`, NewGame.objectives)', ()
     const r = loadGamePacks([structuredClone(pack)]).registries;
     delete ([...r.newGame.values()][0]! as RegistryRecord & NewGame).objectives;
     expect(currentObjective(fresh(), r)).toBeNull();
+  });
+
+  it("an add-on game's own table is shown in its zones, the base game's everywhere else", () => {
+    const r = loadGamePacks([structuredClone(pack)]).registries;
+    const s = fresh();
+    s.vars[id('VAR_ROOM_INTRO')] = 1;
+    const home = s.player.zone;
+    const tables: GameTables = { id: 'hgss:GAME' as Id };
+    (r.gameTables as Map<Id, GameTables>).set(tables.id, tables);
+    s.player.zone = 'hgss:MAP_NEW_BARK' as Id;
+    // Its own has none: not the other region's.
+    expect(currentObjective(s, r)).toBeNull();
+    tables.objectives = {
+      title: id('OpenSinnoh_Objective_Title'),
+      explore: id('OpenSinnoh_Objective_Explore'),
+      steps: [{ text: id('OpenSinnoh_Objective_CoalToken'), done: [{ kind: 'var', var: 'hgss:VAR_ERRAND' as Id, atLeast: 1 }] }],
+    };
+    expect(currentObjective(s, r)).toEqual({ title: id('OpenSinnoh_Objective_Title'), text: id('OpenSinnoh_Objective_CoalToken'), to: null });
+    s.vars['hgss:VAR_ERRAND' as Id] = 1;
+    expect(currentObjective(s, r)?.text).toBe(id('OpenSinnoh_Objective_Explore'));
+    // A mod's own place belongs to the base game.
+    for (const zone of [home, 'mod:MAP_ISLAND' as Id]) {
+      s.player.zone = zone;
+      expect(currentObjective(s, r)?.text, zone).toBe(id('OpenSinnoh_Objective_FindGuide'));
+    }
   });
 
   it('the start menu shows it with the option on, in the pack words, and not with it off (the DS default)', () => {

@@ -1474,7 +1474,8 @@ export interface NewGame {
  * when any of its `done` checks holds (a step lists the later beats that prove it too, so a skipped or reset marker
  * never brings it back). With every step done, `explore` is shown. `title` heads the window. 0.48.0: a step's `to` is
  * the zone of the Town Map fly location it leads to, which the Town Map marks. 0.71.0: a step's text may name the rival,
- * as `{var 0}`.
+ * as `{var 0}`. 0.136.0: an expansion's game has a table of its own (`GameTables.objectives`), shown while the player is
+ * in that game's zones.
  */
 export interface ObjectiveTables {
   title: Id;
@@ -2062,6 +2063,8 @@ export interface GameTables {
    * leaves every field of the base game's clear alone; the load after it goes on at `start`, once (`resume` is set until then).
    */
   league?: { cleared: Id; resume: Id; start: { zone: Id; x: number; z: number; facing: Facing } };
+  /** 0.136.0. The start menu's objectives in the add-on game's own zones, an expansion's data; without one none is shown there. */
+  objectives?: ObjectiveTables;
 }
 
 /**

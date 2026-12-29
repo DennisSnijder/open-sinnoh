@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { baseRecord, ENGLISH, GERMAN, type Id, type PackData, type RegistryRecord } from '@opensinnoh/core';
+import type { ObjectiveTables } from '@opensinnoh/contracts';
 import { readPack } from '../test/packs.ts';
 import { OBJECTIVES, ownTexts } from './own-records.ts';
 import { loadGamePacks, recordsPassed, trustPack } from './packs.ts';
@@ -39,6 +40,12 @@ describe('our own words', () => {
     for (const id of objectives) expect(en[id]! + de[id]!).not.toContain('Barry');
     for (const { text } of OBJECTIVES.steps) expect(en).toHaveProperty(text.replace('platinum:', ''));
   });
+});
+
+it("the Johto expansion's objectives and our words for them are the same steps", () => {
+  const words = Object.keys(ownTexts('platinum', ENGLISH)).filter((name) => name.includes('_Johto_')).map((name) => `platinum:${name}`);
+  const { explore, steps } = (readPack('johto').patches.flatMap((p) => p.operations).find((o) => o.path === '/objectives') as unknown as { value: ObjectiveTables }).value;
+  expect([explore, ...steps.map((s) => s.text)]).toEqual(words);
 });
 
 describe("our own records over the player's import", () => {
