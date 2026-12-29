@@ -83,7 +83,8 @@ export function battleBagScreen(ctx: MenuContext, req: BagRequest): Screen {
       if (req.twoWild) return dialog.say(ctx.text.print('battleBagTwoWild'));
       return req.noRoomForBall ? dialog.say(ctx.text.print('battleBagNoRoom')) : done;
     }
-    if (rec.battleUse === ESCAPE) return done;
+    // Decomp battle_bag.c: a trainer's battle cannot be left.
+    if (rec.battleUse === ESCAPE) return req.noEffect.includes(rec.id) ? dialog.say(ctx.text.print('bagCantDoThat', ctx.state.names.player)) : done;
     if (rec.battlePocket & BATTLE_ITEMS) {
       return req.noEffect.includes(rec.id) ? dialog.say(ctx.text.print('battleBagNoUse')) : done;
     }

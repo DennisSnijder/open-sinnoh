@@ -1042,7 +1042,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const noEffect = Object.values(this.bag)
       .flat()
       .map((s) => this.item(s.item))
-      .filter((rec) => rec.battlePocket & POCKET_BATTLE_ITEMS && !(rec.battlePocket & POCKET_BALLS) && rec.battleUse !== BATTLE_USE_ESCAPE && !this.battleItemWorks(rec))
+      .filter((rec) => rec.battlePocket & POCKET_BATTLE_ITEMS && !(rec.battlePocket & POCKET_BALLS) && (rec.battleUse === BATTLE_USE_ESCAPE ? this.trainer : !this.battleItemWorks(rec)))
       .map((rec) => rec.id);
     const conditions = this.playerBattlers().flatMap((b) => {
       const slot = this.teams[b]!.active;
@@ -3142,7 +3142,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       if (this.twoWild()) throw new Error('battle: a ball cannot be used while two wild Pokémon stand (decomp BattleBag_Text_CantUseBallTwoPokemon)');
       return;
     }
-    if (rec.battleUse === BATTLE_USE_ESCAPE) return;
+    if (rec.battleUse === BATTLE_USE_ESCAPE) {
+      if (this.trainer) throw new Error(`battle: ${rec.name} does not end a trainer battle`);
+      return;
+    }
     if (rec.battlePocket & POCKET_BATTLE_ITEMS) {
       if (!this.battleItemWorks(rec)) throw new Error(`battle: ${rec.name} won't do any good`);
       return;
