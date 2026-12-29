@@ -6,7 +6,7 @@
 import { baseNs, dexOf, giveItem, levelledWild, markCaught, newGameRecord, pokeBallOf, UNIFORM_FLAG } from '@opensinnoh/contracts';
 import { plainMarkup } from '@opensinnoh/text';
 import { createEgg, createRandomPokemon, jsonEqual, monGender, PARTY_SIZE, setMoveSlot, type Id, type Mail } from '@opensinnoh/core';
-import { bySource, cardStars, createTradeMon, giveOrTakeSeal, isMail, npcTrade, revertForm, scoreCatch, sealsOwned } from '@opensinnoh/services';
+import { bySource, cardStars, createTradeMon, giveOrTakeSeal, isMail, npcTrade, revertForm, scoreCatch, sealsOwned, wirelessCornerKind } from '@opensinnoh/services';
 import movementActions from './data/hgss-movements.json' with { type: 'json' };
 import { floorEntry, showFloorWindow } from './m1b-ops.ts';
 import { battleOutcome, scriptBattle } from './m2a-ops.ts';
@@ -653,6 +653,9 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
       delete mon.mail;
       return 'continue';
     },
+    // --- the wireless corners, without wireless ---
+    // scrcmd_c.c ScrCmd_840 (map, var): a Pokémon Center, the League's entrance or neither. The way out of the Union Room asks it.
+    hg_cmd_840: (t, _c, a) => (r.setVar(t, r.ref(a[1], 'var'), wirelessCornerKind(r.source('zones', r.val(t, a[0]))!)), 'continue'),
     toggle_following_pokemon_movement: () => 'continue',
     wait_following_pokemon_movement: () => 'continue',
     hg_cmd_605: () => 'continue',

@@ -2225,6 +2225,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Two Leagues, one clear task** (J11): an add-on's League writes its own flag and `GameState.leagues`, an optional field, and nothing that Platinum reads
   as "the game is cleared", nor the respawn place, records or ribbons. A shared Hall of Fame would have given Johto's Champion Sinnoh's post-game.
 - **The Gym Leaders stay in their Gyms after Johto's League** (J11): HeartGold sends them out to trade phone numbers, and there is no phone here.
+- **Johto's desks for playing with others end as Sinnoh's do**, without wireless: the Union Room lets the player in and walks them
+  straight out by HeartGold's own return script, the Colosseum's desk says goodbye where it would ask for a set of rules, and the
+  groups man in Violet's school gets no name for a group. Up to 0.37.1 the way out of the Union Room did not run: a save from behind
+  a desk walks out as it loads (services `leaveUnionRoomOfOldSave`).
 - **HeartGold's legends' scenes share the Spear Pillar's drawing** (J10; `legendScenes`): a flight on black like the lakes' scenes, and actors, leaves
   and a camera of the scene's own over the field. The scenes' timings are HeartGold's, read from its code; the ROM gives the models.
 - **The ice blocks of Mahogany's Gym belong to the avatar** (J8), beside the ice's own slide: a push starts from a slide only.
