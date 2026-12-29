@@ -129,6 +129,24 @@ async function fitsModern(page: Page, min: number): Promise<void> {
   expect(r).toEqual({ scroll: 0, out: [], small: [], under: [], cut: [], veil: await page.locator('.mm:not(.mm-pc):is([data-layout="desk"], [data-layout="tall"])').count() > 0 });
 }
 
+/** What is wrong with the detail beside a list: a word or a number of its facts on two lines. */
+const detailProblems = (page: Page) =>
+  page.evaluate(() => {
+    const out: string[] = [];
+    const word = document.createRange();
+    for (const e of document.querySelectorAll('.mm-right .mm-kv :is(dt, dd)')) {
+      const texts = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+      for (let t = texts.nextNode() as Text | null; t; t = texts.nextNode() as Text | null) {
+        for (const m of t.data.matchAll(/\S+/g)) {
+          word.setStart(t, m.index);
+          word.setEnd(t, m.index + m[0].length);
+          if (new Set([...word.getClientRects()].map((r) => Math.round(r.top))).size > 1) out.push(m[0]);
+        }
+      }
+    }
+    return out;
+  });
+
 test('MENUS: Original by default, Modern from Options, kept across a reload, and replays stay original', async ({ page }, info) => {
   test.setTimeout(180_000);
   const touch = info.project.name === 'phone';
@@ -191,8 +209,11 @@ test('the Modern menus fit every size: a full party, long names, the corner butt
   await page.addInitScript(() => localStorage.setItem('lantern-nds:menu-style', 'modern'));
   await skipSetup(page);
   await toField(page, '', touch);
-  await page.evaluate(() => {
+  // Three digits in every stat.
+  const grown = setupPokemon((await page.evaluate(() => window.openSinnohApp!.game.state)) as GameState, registries, 0, 'fixture:SPECIES_EMBERKIT' as Id, 90);
+  await page.evaluate((grown) => {
     const s = window.openSinnohApp!.game.state;
+    s.party[0] = grown;
     while (s.party.length < 6) s.party.push(structuredClone(s.party[s.party.length % 3]!));
     s.party[1]!.nickname = 'WWWWWWWWWW';
     const orb = [...window.openSinnohApp!.game.registries.items.values()][0]!;
@@ -201,7 +222,7 @@ test('the Modern menus fit every size: a full party, long names, the corner butt
     s.pokedex.obtained = true;
     s.pokedex.seen.push('fixture:SPECIES_EMBERKIT' as never, 'fixture:SPECIES_SKYLET' as never);
     s.pokedex.caught.push('fixture:SPECIES_SKYLET' as never);
-  });
+  }, grown);
   // Not the screen before, which stays a moment under the black.
   const root = page.locator('.mm[data-screen]');
   const sizes = async (name: string, check?: (layout: string) => Promise<void>) => {
@@ -226,6 +247,7 @@ test('the Modern menus fit every size: a full party, long names, the corner butt
       return { rows: [...l.children].filter((e) => { const b = e.getBoundingClientRect(); return b.top >= box.top - 1 && b.bottom <= box.bottom + 1; }).length, faded: l.matches('.more-up, .more-down'), whole: name.scrollWidth <= name.clientWidth + 1 };
     });
     expect(r).toEqual({ rows: 6, faded: false, whole: true });
+    expect(await detailProblems(page)).toEqual([]);
   });
   await press(page, root.locator('.mm-slot').first(), touch);
   await sizes('party-actions', async () => {
@@ -268,7 +290,11 @@ test('the Modern menus fit every size: a full party, long names, the corner butt
   await sizes('bag');
   await close(page, touch);
   await open(page, 'pokedex', touch);
-  await sizes('dex');
+  await sizes('dex', async () => {
+    // As with a Sinnoh Pokédex filled in.
+    await root.locator('.mm-dexcounts dd').evaluateAll((all) => all.forEach((dd) => (dd.textContent = '210')));
+    expect(await detailProblems(page)).toEqual([]);
+  });
   await close(page, touch);
   expect(errors).toEqual([]);
 });

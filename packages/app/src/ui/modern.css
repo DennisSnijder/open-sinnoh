@@ -90,18 +90,25 @@
 /* Between touch controls the detail's column is narrow: the name has a line of its own. */
 @container os-screen (max-width: 640px) {
   .mm[data-layout='side'] > .mm-right { padding-inline: 8px; }
+  .mm[data-layout='side'] .mm-info .mm-fact { padding-inline: 0; }
+  .mm[data-layout='side'] .mm-kv { column-gap: 8px; }
   .mm[data-layout='side'] > .mm-main > .os-foot { padding-inline: 4px; flex-wrap: wrap; }
   .mm[data-layout='side'] > .mm-main > .os-foot .os-btn { padding-inline: 4px; }
   .mm[data-layout='side']:not(.mm-sum, .mm-bag) .mm-stage:not(:has(> .mm-prompt)) > .mm-plate { display: contents; }
   .mm[data-layout='side']:not(.mm-sum, .mm-bag) .mm-stage > .mm-plate > * { grid-column: 2; }
   .mm[data-layout='side']:not(.mm-sum, .mm-bag) .mm-stage > .mm-plate > .mm-name { grid-area: 1 / 1 / 2 / -1; }
   .mm[data-layout='side']:not(.mm-sum, .mm-bag) .mm-stage > :is(.mm-pic, .mm-dexopen) { grid-area: 2 / 1 / 5 / 2; }
-  .mm-dex-list[data-layout='side'] .mm-stage > .mm-plate > :is(.mm-dexsize, .mm-dextext) { grid-column: 1 / -1; }
-  .mm.mm-dex-list[data-layout='side'] .mm-stage > :is(.mm-pic, .mm-dexopen) { grid-row: 2 / 4; }
+  .mm-dex-list[data-layout='side'] .mm-stage > .mm-plate > :is(.mm-species, .mm-dexsize, .mm-dextext) { grid-column: 1 / -1; }
+  .mm.mm-dex-list[data-layout='side'] .mm-stage > :is(.mm-pic, .mm-dexopen) { grid-row: 3; }
+  /* The counts before the size, which the entry has too: what does not fit scrolls. */
+  .mm-dex-list[data-layout='side'] .mm-dexcounts { grid-row: 4; }
+  .mm-dex-list[data-layout='side'] .mm-stage > .mm-plate > :is(.mm-dexsize, .mm-dextext) { order: 1; }
   .mm[data-layout='side']:not(.mm-sum, .mm-bag) .mm-plate .mm-lv { display: none; }
 }
 /* The narrowest (a 740-px phone): what the list's row or the title says goes first. */
 @container os-screen (max-width: 460px) {
+  .mm[data-layout='side'] > .mm-right { padding-inline: 4px; }
+  .mm[data-layout='side'] .mm-kv { column-gap: 4px; }
   .mm[data-layout='side'] > .mm-main > .os-foot > .mm-prompt-line, .mm-party[data-layout='side'] .mm-plate > .os-hpl { display: none; }
   .mm.mm-party[data-layout='side']:not(.mm-sum) .mm-stage > .mm-plate > :not(.mm-name) { grid-column: 1 / -1; }
   .mm.mm-party[data-layout='side']:not(.mm-sum) .mm-stage > .mm-pic { grid-row: 2 / 3; }
@@ -299,13 +306,15 @@ span.mm-sectname { cursor: default; }
 .mm-sect .mm-graph { width: 120px; height: 120px; }
 .mm-sect .mm-cond { gap: 12px; }
 
-.mm-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0; align-items: center; }
-.mm-kv dt { display: inline-flex; align-items: center; gap: 4px; color: var(--os-muted); font: var(--os-type-px); }
-.mm-kv dd { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; font: var(--os-type-px); overflow-wrap: anywhere; }
+/* A word or a number stands whole: a long label gives way to its value, and an HP bar to its label. */
+.mm-kv { display: grid; grid-template-columns: minmax(0, max-content) minmax(min-content, 1fr); gap: 4px 16px; margin: 0; align-items: center; }
+.mm-kv dt { display: inline-flex; align-items: center; gap: 4px; color: var(--os-muted); font: var(--os-type-px); overflow-wrap: anywhere; }
+.mm-kv dd { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; font: var(--os-type-px); overflow-wrap: break-word; }
 .mm-stats { max-width: 480px; }
 .mm-info .mm-stats { max-width: none; }
 .mm-stats dd { justify-content: end; }
 .mm-stats dd .os-hpl { flex: 1 1 auto; justify-content: end; }
+.mm-stats dd .os-hp { min-width: 8px; }
 .mm-nature { display: inline-flex; color: var(--os-accent); }
 .mm-nature.down { color: var(--os-muted); }
 .mm-exp { flex: none; display: block; height: 8px; margin: 2px; background: var(--os-bg); box-shadow: 0 0 0 2px var(--os-edge); }
@@ -392,7 +401,7 @@ span.mm-sectname { cursor: default; }
 .mm .mm-cell .mon-icon-sprite { width: var(--i); height: var(--i); background-size: 100% 200%; }
 /* Between touch controls each fact is two lines, and the species and the marks have a line of their own. */
 @container os-screen (max-width: 640px) {
-  .mm-pc[data-layout='side'] .mm-info .mm-kv, .mm-sum[data-layout='side'] .mm-plate .mm-kv { display: block; }
+  .mm-pc[data-layout='side'] .mm-info .mm-kv, .mm-sum[data-layout='side'] .mm-plate .mm-kv, .mm-party[data-layout='side']:not(.mm-sum) .mm-info .mm-kv:not(.mm-stats) { display: block; }
   .mm.mm-pc[data-layout='side']:not(.mm-sum) .mm-stage > .mm-plate > :is(.mm-species, .mm-marks) { grid-column: 1 / -1; }
   .mm.mm-pc[data-layout='side']:not(.mm-sum) .mm-stage > .mm-pic { grid-row: auto; }
   .mm.mm-pc[data-layout='side']:not(.mm-sum) .mm-stage:has(> .mm-plate > .mm-species) > .mm-pic { grid-row: 3; }
