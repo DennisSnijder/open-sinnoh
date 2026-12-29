@@ -1,5 +1,5 @@
 /**
- * A mod that needs an add-on this game does not have, on the fixture (no ROM): Options › DATA's INSTALL A MOD takes the
+ * A mod that needs an add-on this game does not have, on the fixture (no ROM): Options › Data's INSTALL A MOD takes the
  * original test mod (tests/fixtures/mod.ts) made to need the HGSS asset pack (`"hgss": "^1.0.0"`). It installs, saying it
  * needs the asset pack first; its row is muted and says so; its sheet offers only REMOVE, which removes it.
  * Screenshots of the muted row go to OPENSINNOH_ADDON_SHOTS, else test-artifacts/mod-addon (original art only).
@@ -14,7 +14,7 @@ import { fastOpening } from './intro.ts';
 const SHOTS = process.env.OPENSINNOH_ADDON_SHOTS ?? 'test-artifacts/mod-addon';
 const data = (page: Page) => page.locator('[data-screen="options"]');
 const sheet = (page: Page) => data(page).locator('.options-sheet');
-const NEEDS = 'Needs your HeartGold ROM. Add it under Game data › HeartGold ROM.';
+const NEEDS = 'Needs your HeartGold ROM. Add it under Data › HeartGold ROM.';
 
 test('a mod that needs the HGSS asset pack installs, is muted with how to add it, and can only be removed', async ({ page }) => {
   test.setTimeout(120_000);

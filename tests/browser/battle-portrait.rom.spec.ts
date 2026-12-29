@@ -7,6 +7,7 @@
  */
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import type { BattleView, Registries } from '@opensinnoh/contracts';
+import type { Id } from '@opensinnoh/core';
 import { loadGamePacks, runReplay } from '@opensinnoh/game';
 import { romSlice } from '../rom.ts';
 import { seedRomImport } from './seed.ts';
@@ -259,6 +260,52 @@ test("Ember's flames are drawn on the foe", async () => {
   expect(Math.abs(hit!.drawn.x - hit!.foe.x) / hit!.k, JSON.stringify(hit)).toBeLessThan(28);
   expect(Math.abs(hit!.drawn.y - hit!.foe.y) / hit!.k, JSON.stringify(hit)).toBeLessThan(36);
   expect(Math.abs(hit!.drawn.y - hit!.expected.y) / hit!.k, JSON.stringify(hit)).toBeLessThan(16);
+});
+
+test('a trainer who comes back to speak stands whole in the view', async () => {
+  test.setTimeout(300_000);
+  await commandPrompt(WILD, 'portrait-trainer');
+  for (const view of VIEWS) {
+    await page.setViewportSize(view);
+    // The battle as it stands, but for the trainer where the controller has it speak (32 px right of the foe's place), and without it.
+    const edges = await page.evaluate(async () => {
+      const battle = window.openSinnohApp!.game.battle as unknown as { view(): BattleView };
+      const own = battle.view.bind(battle);
+      const canvas = document.getElementById('battle-canvas') as HTMLCanvasElement;
+      const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const read = async (speaker: BattleView['enemyTrainer'], foe = false) => {
+        battle.view = () => {
+          const v = own();
+          return { ...v, battlers: v.battlers.filter((b) => foe || b.side !== 'enemy'), enemyTrainer: speaker };
+        };
+        await frame();
+        while (window.openSinnohApp!.sceneLoading()) await frame();
+        await frame();
+        return canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+      };
+      const drawn = async (foe: boolean) => {
+        const shown = await read({ class: 'platinum:TRAINER_CLASS_LEADER_ROARK' as Id, dx: 32 }, foe);
+        const plain = await read(null, foe);
+        let [left, right] = [Infinity, -1];
+        for (let p = 0; p < shown.length; p += 4)
+          if (shown[p] !== plain[p] || shown[p + 1] !== plain[p + 1] || shown[p + 2] !== plain[p + 2]) {
+            left = Math.min(left, (p / 4) % canvas.width);
+            right = Math.max(right, (p / 4) % canvas.width);
+          }
+        return { left, right };
+      };
+      const [alone, beside] = [await drawn(false), await drawn(true)];
+      battle.view = own;
+      return { ...alone, beside, width: canvas.width, k: window.openSinnohApp!.battleScene().scale };
+    });
+    expect(edges.right - edges.left, `${view.width}×${view.height}: ${JSON.stringify(edges)}`).toBeGreaterThan(24 * edges.k);
+    // The picture's own margin is left between it and the edge.
+    expect(edges.right, `${view.width}×${view.height}: ${JSON.stringify(edges)}`).toBeLessThan(edges.width - edges.k);
+    // With its Pokémon out it stays beside it, where the DS has it.
+    if (view === VIEWS[0]) expect(edges.beside.left, JSON.stringify(edges)).toBeGreaterThan(edges.left + 16 * edges.k);
+  }
+  await page.setViewportSize(VIEWS[0]!);
+  expect(errors).toEqual([]);
 });
 
 test("the battle's bag and party fill the view", async () => {

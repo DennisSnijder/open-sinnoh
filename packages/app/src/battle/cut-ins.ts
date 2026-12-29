@@ -14,7 +14,7 @@ import type { Id } from '@opensinnoh/core';
 import { ParticleCamera, ParticleManager, SplRandom } from '@opensinnoh/battle/particles';
 import { capFlash, reduceFlashing } from '@opensinnoh/render/flash';
 import { drawText } from '@opensinnoh/text';
-import { tint } from '../map-popup.ts';
+import { tint } from '../tint.ts';
 import { mosaicImage, ParticleTextures } from './anim/draw.ts';
 
 type Img = CanvasImageSource & { width: number; height: number };
@@ -564,7 +564,6 @@ export interface CutInDeps {
 export class CutIns implements CutInArt {
   readonly textures: ParticleTextures;
   private readonly shadows = new WeakMap<Img, HTMLCanvasElement>();
-  private readonly fonts = new WeakMap<LoadedFont, LoadedFont>();
   private past: { canvas: HTMLCanvasElement; tick: number } | null = null;
   private running: { system: string; manager: ParticleManager; frame: number; drawn: AnimParticle[] } | null = null;
 
@@ -638,10 +637,8 @@ export class CutIns implements CutInArt {
   }
 
   font(): LoadedFont {
-    const font = this.deps.font();
-    let named = this.fonts.get(font);
-    if (!named) this.fonts.set(font, (named = tint(font, this.deps.registries().ui2d.get(this.deps.ns('ui2d/cut_in/name'))!.textColors![0]!)));
-    return named;
+    const { fg, shadow } = this.deps.registries().ui2d.get(this.deps.ns('ui2d/cut_in/name'))!.textColors![0]!;
+    return tint(this.deps.font(), [fg, shadow]);
   }
 
   gender(): 'male' | 'female' {

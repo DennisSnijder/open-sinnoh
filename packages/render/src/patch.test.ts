@@ -41,7 +41,7 @@ it("every patch finds its text in three.js's shaders", () => {
     ['reflection', fieldOutputs(reflectionMaterial(map).material, { polygonId: 0, fog: true, actor: true }), ['gl_FragDepth', 'pc_fragField = uFieldId']],
     ['opaque texels', fieldOutputs(basic(), { polygonId: 1, fog: true, texels: 'opaque' }), ['254.5', 'pc_fragField = uFieldId']],
     ['blended texels', fieldOutputs(basic(), { polygonId: 1, fog: true, texels: 'blend' }), ['dsTexelAlpha', 'pc_fragField = uFieldId']],
-    ['cutaway', fieldOutputs(basic(), { polygonId: 1, fog: true, cutaway: true }), ['uniform vec4 uCutaway', 'pc_fragField = uFieldId']],
+    ['cutaway', fieldOutputs(basic(), { polygonId: 1, fog: true, cutaway: true }), ['uniform vec3 uCutaway[3]', 'pc_fragField = uFieldId']],
     ['water bed', fieldOutputs(basic(), { polygonId: 1, fog: true, water: WATER.bed }), ['uBedShift', 'pc_fragField = uFieldId']],
     ['cast shadow', shadows().show([map])[0]!, ['uDark *', 'pc_fragField = uFieldId']],
   ];

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { disposeTree } from './assets.ts';
-import { CUTAWAY, CUTAWAY_CORNER, CUTAWAY_GLSL, CUTAWAY_PIXEL, CUTAWAY_RIM_GLSL, CUTAWAY_SHOWS } from './cutaway.ts';
+import { CUTAWAY, CUTAWAY_GLSL, CUTAWAY_UNIFORM } from './cutaway.ts';
+import { fieldTarget } from './field-target.ts';
 import { BED_GLSL, BED_SHIFT, WATER, type Water } from './water.ts';
 import type { Weather } from '@opensinnoh/contracts';
 import { patch } from './patch.ts';
@@ -60,13 +61,26 @@ export interface LinearFog {
   /** Where there is no land takes no fog, as the DS's rear plane does not: a room's dark stays dark. */
   bareRear?: boolean;
   /**
-   * The DS camera's view depth at its picture's top: ground past it takes no more fog than this. For a weather whose clear
-   * rear plane shows a layer (Route 206's haze), white fog the DS never draws filled the angled picture's far corners.
+   * For a weather whose clear rear plane shows a layer (Route 206's haze), whose white fog starts about where the DS's
+   * picture ends: a taller or an angled picture was white at the top, at night too. The angled camera's ground takes no more
+   * fog than at this view depth, the one at the top of the DS's own picture.
    */
   reach?: number;
+  /** The same for a taller picture of the DS's own camera: past the DS's top row, land takes the fog that land as high has in that row. */
+  above?: Rows;
 }
 
-/** The view depth of the ground at a DS camera's picture's top (`fovY` as drawn), infinite over the horizon. */
+/** A taller picture of the DS's camera: how many times as tall, and the tangents of half the DS's FOV and of how far it looks down. */
+export interface Rows {
+  tall: number;
+  half: number;
+  down: number;
+}
+
+/** How much farther land at `row` (-1 the picture's bottom, 1 its top) is than land as high in the DS's top row, inverted; 1 inside the DS's picture. */
+const rowScale = ({ tall, half, down }: Rows, row: number): number => (down - Math.max(row * tall, 1) * half) / (down - half);
+
+/** The view depth of the ground at the top of the picture of a camera that looks down by `pitch`, infinite over the horizon. */
 export function topDepth(distance: number, pitch: number, fovY: number): number {
   const p = (Math.abs(pitch) * Math.PI) / 180;
   const half = (fovY / 2) * (Math.PI / 180);
@@ -74,9 +88,9 @@ export function topDepth(distance: number, pitch: number, fovY: number): number 
 }
 
 /** The DS window depth (0..1) linear fog gives a drawn window depth (the shader's formula; exported for tests). */
-export function linearFogDepth(depth: number, l: LinearFog): number {
+export function linearFogDepth(depth: number, l: LinearFog, row = 0): number {
   if (l.flat) return Math.min(1, Math.max(0, (l.near + depth * (l.far - l.near) + l.shift - l.dsNear) / (l.dsFar - l.dsNear)));
-  const z = Math.min((l.near * l.far) / (l.far - depth * (l.far - l.near)) + l.shift, l.reach ?? Infinity);
+  const z = Math.min(((l.near * l.far) / (l.far - depth * (l.far - l.near)) + l.shift) * (l.above ? rowScale(l.above, row) : 1), l.reach ?? Infinity);
   return Math.min(1, Math.max(0, (l.dsFar * (z - l.dsNear)) / (z * (l.dsFar - l.dsNear))));
 }
 
@@ -110,13 +124,13 @@ export interface FieldOutput {
   texels?: 'opaque' | 'blend';
   /** A character: its fog flag is `actorsFogged`'s, shared by all of them. */
   actor?: boolean;
-  /** Map and prop parts: the angled camera's cutaway can leave the pixels out (cutaway.ts). */
+  /** Map and prop parts: left out of what the angled camera's cutaway shows where they hide a character (cutaway.ts). */
   cutaway?: boolean;
   /** Water, for the enhanced visuals (green, in `WATER_STEP`s); a pond's bed also moves under the angled camera (water.ts). */
   water?: Water;
 }
 
-/** What marks a character in the field's second target, for the enhanced visuals (blue; the cutaway's rim is 1 there). */
+/** What marks a character in the field's second target, for the enhanced visuals (blue; land seen through the cutaway is 1 there). */
 export const ACTOR_MARK = 0.25;
 /** Every character's outputs: polygon ID 0, the mark, the fog flag on unless a map feature keeps them clear of its fog. */
 const ACTOR_FIELD_ID = new THREE.Vector4(0, 0, ACTOR_MARK, 1);
@@ -147,14 +161,14 @@ const TEXEL_ALPHA = /* glsl */ `
   }`;
 
 /** No hole, and a bed that stays: what the materials without them read. */
-const NO_CUTAWAY = { value: new THREE.Vector4(0, 0, 0, 0) };
+const NO_CUTAWAY = { value: CUTAWAY.value.map((plane) => plane.clone()) };
 const NO_SHIFT = { value: new THREE.Vector2() };
 /** Of a geometry without vertex colours (three.js reads this of any material). */
 const DEFAULT_ATTRIBUTES = { color: [1, 1, 1] };
 /** An alpha test that only a texel of alpha 0 fails, which no blend draws. */
 const LEAST_ALPHA = 1e-5;
 
-const write = (shader: string, outputs = '') => patch(shader, /}\s*$/, `\tpc_fragField = uFieldId;\n${outputs}}\n`);
+const write = (shader: string) => patch(shader, /}\s*$/, '\tpc_fragField = uFieldId;\n}\n');
 const FIELD_OUT = 'layout(location = 1) out highp vec4 pc_fragField;\nuniform vec4 uFieldId;\n';
 
 /** The one shader of the plain materials below, patched once. */
@@ -164,10 +178,10 @@ function plain(from: { vertexShader: string; fragmentShader: string }): { vertex
   const vertex = patch(from.vertexShader, 'void main() {', 'attribute vec4 color;\nvarying vec4 vFieldColor;\nuniform vec2 uBedShift;\nvoid main() {\n\tvFieldColor = color;');
   const colored = patch(from.fragmentShader, '#include <color_fragment>', '\tdiffuseColor *= vFieldColor;');
   const texels = patch(colored, '#include <alphatest_fragment>', `#include <alphatest_fragment>${TEXEL_ALPHA}`);
-  const declared = patch(texels, 'void main() {', `${FIELD_OUT}varying vec4 vFieldColor;\nuniform int uTexels;\nuniform vec4 uCutaway;\nuniform float uCutawayPixel;\nuniform sampler2D uCutawayShows;\nuniform vec3 uCutawayCorner;\nvoid main() {${CUTAWAY_GLSL}`);
+  const declared = patch(texels, 'void main() {', `${FIELD_OUT}varying vec4 vFieldColor;\nuniform int uTexels;\n${CUTAWAY_UNIFORM}void main() {${CUTAWAY_GLSL}`);
   return (plainShader = {
     vertexShader: patch(vertex, '#include <begin_vertex>', `#include <begin_vertex>${BED_GLSL}`),
-    fragmentShader: write(declared, CUTAWAY_RIM_GLSL),
+    fragmentShader: write(declared),
   });
 }
 
@@ -189,9 +203,7 @@ export function fieldOutputs<M extends THREE.Material>(material: M, out: FieldOu
     if (material.transparent) material.alphaTest ||= LEAST_ALPHA;
     Object.assign(material, { defaultAttributeValues: DEFAULT_ATTRIBUTES });
     material.onBeforeCompile = (shader) => {
-      const cutaway = out.cutaway ? CUTAWAY : NO_CUTAWAY;
-      Object.assign(shader.uniforms, { uFieldId: id(), uTexels: { value: TEXELS[out.texels ?? 'all'] }, uBedShift: out.water === WATER.bed ? BED_SHIFT : NO_SHIFT });
-      Object.assign(shader.uniforms, { uCutaway: cutaway, uCutawayPixel: CUTAWAY_PIXEL, uCutawayShows: CUTAWAY_SHOWS, uCutawayCorner: CUTAWAY_CORNER });
+      Object.assign(shader.uniforms, { uFieldId: id(), uTexels: { value: TEXELS[out.texels ?? 'all'] }, uBedShift: out.water === WATER.bed ? BED_SHIFT : NO_SHIFT, uCutaway: out.cutaway ? CUTAWAY : NO_CUTAWAY });
       Object.assign(shader, plain(shader));
     };
     material.customProgramCacheKey = () => 'field';
@@ -277,6 +289,7 @@ uniform bool uFogRear;
 uniform vec4 uFogPlanes;
 uniform float uFogShift;
 uniform float uFogReach;
+uniform vec3 uFogAbove;
 uniform float uWobble;
 
 // A pixel's colour, and how much of it is there where the rear plane is clear: a translucent polygon alone over it is its
@@ -292,7 +305,9 @@ int fieldId(vec4 field) { return int(field.r * 63.0 + 0.5); }
 // LinearFog: x, y the drawing camera's near and far, z, w the DS camera's.
 float linearFogDepth(float depth) {
   if (uFogFlat) return clamp((uFogPlanes.x + depth * (uFogPlanes.y - uFogPlanes.x) + uFogShift - uFogPlanes.z) / (uFogPlanes.w - uFogPlanes.z), 0.0, 1.0);
-  float z = min(uFogPlanes.x * uFogPlanes.y / (uFogPlanes.y - depth * (uFogPlanes.y - uFogPlanes.x)) + uFogShift, uFogReach);
+  float z = uFogPlanes.x * uFogPlanes.y / (uFogPlanes.y - depth * (uFogPlanes.y - uFogPlanes.x)) + uFogShift;
+  if (uFogAbove.x > 1.0) z *= max(uFogAbove.z - max((vUv.y * 2.0 - 1.0) * uFogAbove.x, 1.0) * uFogAbove.y, 0.01) / (uFogAbove.z - uFogAbove.y);
+  z = min(z, uFogReach);
   return clamp(uFogPlanes.w * (z - uFogPlanes.z) / (z * (uFogPlanes.w - uFogPlanes.z)), 0.0, 1.0);
 }
 
@@ -341,8 +356,8 @@ void main() {
     vec4 nField = texture(tField, n);
     float nDepth = texture(tDepth, n).r;
     if (fieldId(nField) == id || nDepth <= depth) continue;
-    // The cutaway's rim (cutaway.ts): no line around each of its pixels.
-    if (field.b > 0.5) break;
+    // The cutaway (cutaway.ts) ends softly: no line around it.
+    if (nField.b > 0.5 && field.b < 0.5) continue;
     // Fog runs on both layers before the anti-aliasing blend (melonDS ScanlineFinalPass).
     vec3 edge = fogged(uEdgeColors[id / 8], field, depth);
     // The pixel below the edge is the far polygon, as drawn next to it; the rear plane (cleared depth) is alpha 0.
@@ -366,10 +381,7 @@ export class Composite {
   readonly quad: THREE.Mesh;
 
   constructor() {
-    // Stencil: the polygon ID of the last translucent pixel (`translucentId`).
-    const depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedInt248Type);
-    depthTexture.format = THREE.DepthStencilFormat;
-    this.target = new THREE.WebGLRenderTarget(1, 1, { count: 2, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, stencilBuffer: true, depthTexture });
+    this.target = fieldTarget();
     this.material = new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3,
       vertexShader: VERTEX,
@@ -398,6 +410,7 @@ export class Composite {
         uFogPlanes: { value: new THREE.Vector4(1, 2, 1, 2) },
         uFogShift: { value: 0 },
         uFogReach: { value: 1e9 },
+        uFogAbove: { value: new THREE.Vector3() },
         uWobble: { value: 0 },
       },
     });
@@ -449,6 +462,7 @@ export class Composite {
     u.uFogFlat!.value = !!l.flat;
     u.uFogRear!.value = !l.bareRear;
     u.uFogReach!.value = Math.min(1e9, l.reach ?? 1e9);
+    (u.uFogAbove!.value as THREE.Vector3).set(l.above?.tall ?? 0, l.above?.half ?? 0, l.above?.down ?? 0);
   }
 
   /**
@@ -457,18 +471,6 @@ export class Composite {
    */
   clearAlpha(): void {
     if (!this.material.transparent) this.material.uniforms.uFogAlpha!.value = 0;
-  }
-
-  /**
-   * Clears the field target: colour black at alpha 0, and the rear plane's polygon ID 63 with no fog (the
-   * field's G3X_SetClearColor(black, 0, max depth, 63, FALSE)), so polygons get edges against it.
-   */
-  clear(renderer: THREE.WebGLRenderer): void {
-    renderer.setRenderTarget(this.target);
-    renderer.clear();
-    const gl = renderer.getContext() as WebGL2RenderingContext;
-    gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
-    gl.clearBufferfv(gl.COLOR, 1, [1, 0, 0, 0]);
   }
 
   /** The poison's wobble, as a fraction of the view's width (0: none). */

@@ -153,6 +153,15 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the Villa, the journal and the
     let closed = null;
     for (let i = 0; i < 6 && !closed; i++) closed = frame();
     expect(closed).toEqual({ app: 'journal' });
+    // A on the last page and a tap on the page close it only where it opened by itself (a CONTINUE two days on).
+    const closes = (opened: boolean, last: { pressed?: Button[]; tap?: string }) => {
+      const j = createApp({ app: 'journal', ...(opened ? { opened } : {}) }, { registries: game.registries, state: { ...game.state, journal: pages.slice(0, 1) }, log: new CountingStubLog(() => {}), host: { sound: undefined } as never });
+      for (let i = 0; i < 6; i++) j.step({ held: [], pressed: [], touch: null });
+      j.step({ held: [], pressed: [], touch: null, ...last });
+      for (let i = 0; i < 6; i++) if (j.step({ held: [], pressed: [], touch: null })) return true;
+      return false;
+    };
+    expect([closes(true, { pressed: ['a'] }), closes(true, { tap: 'page' }), closes(false, { pressed: ['a'] }), closes(false, { tap: 'page' })]).toEqual([true, true, false, false]);
     expect(journalDate({ date: '2009-03-22', hour: 0, minute: 0, second: 0 })).toEqual({ year: 9, month: 3, day: 22, weekday: 0 });
   });
 

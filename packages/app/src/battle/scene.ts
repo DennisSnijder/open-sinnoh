@@ -25,6 +25,7 @@ import { type AnimBattlerView, type AnimBgMonView, type AnimParticle, type AnimP
 import { barColor, gaugeCells } from '@opensinnoh/battle/formulas';
 import { drawText, textWidth } from '@opensinnoh/text';
 import { plainText } from '@opensinnoh/menus';
+import { tint, type Inks } from '../tint.ts';
 import { PALETTES } from '../ui/pixel-font.ts';
 import { levelMark } from '../ui/strings.ts';
 import { capFade, capFlash, FadeLimiter } from '@opensinnoh/render/flash';
@@ -493,8 +494,10 @@ export class BattleScene {
     // Trainers: a lone one at its side's solo spot; two enemy trainers and every trainer of a 2vs2 at their battlers'
     // spots (decomp BattleDisplay_InitTaskSetTrainerEncounter), the back slot drawn first.
     const spots = trainerSpots(view.topology);
-    if (view.enemyTrainer2 && !waiting) this.shifted(spots.enemy2.x, spots.enemy2.y, () => this.drawEnemyTrainer(view.enemyTrainer2!, spots.enemy2, view.tick));
-    if (view.enemyTrainer && !waiting) this.shifted(spots.enemy.x, spots.enemy.y, () => this.drawEnemyTrainer(view.enemyTrainer!, spots.enemy, view.tick));
+    // With its Pokémon out (a leader's words at its last one) a trainer keeps its place beside it, not behind it.
+    const alone = !view.battlers.some((b) => b.side === 'enemy' && b.visible);
+    if (view.enemyTrainer2 && !waiting) this.shifted(spots.enemy2.x, spots.enemy2.y, () => this.drawEnemyTrainer(view.enemyTrainer2!, spots.enemy2, view.tick, alone));
+    if (view.enemyTrainer && !waiting) this.shifted(spots.enemy.x, spots.enemy.y, () => this.drawEnemyTrainer(view.enemyTrainer!, spots.enemy, view.tick, alone));
     // The terrain's flash, under the Pokémon.
     if (view.opening) this.layer('source-over', css555(view.opening.color), view.opening.white ? capFlash(view.opening.amount / 16) : view.opening.amount / 16);
     const battlers = waiting ? [] : view.battlers;
@@ -862,11 +865,14 @@ export class BattleScene {
   }
 
   /** An opposing trainer's front sprite on its spot, slid by `dx`, in its animation's frame. */
-  private drawEnemyTrainer(t: NonNullable<BattleView['enemyTrainer']>, at: { x: number; y: number }, tick: number): void {
+  private drawEnemyTrainer(t: NonNullable<BattleView['enemyTrainer']>, at: { x: number; y: number }, tick: number, alone: boolean): void {
     const s = this.litSheet(this.deps.registries().trainerSprites.get(t.class)?.front, litPicture);
     if (!s) return;
     const f = trainerFrame(s.sheet.animations, t.introAt, tick, this.calm.matches);
-    this.cell(s, f.cell, at.x + t.dx + (f.dx ?? 0), at.y + (f.dy ?? 0));
+    const x = at.x + t.dx;
+    // One that comes back to speak has no intro (`introAt`).
+    const inward = alone && t.introAt === undefined ? (this.stage?.speaker(x) ?? 0) : 0;
+    this.cell(s, f.cell, x - inward + (f.dx ?? 0), at.y + (f.dy ?? 0));
   }
 
   /** A trainer's back sprite (the player's, an AI partner's) on its spot: its throw frame while it throws. */
@@ -1286,15 +1292,15 @@ export class BattleScene {
     });
   }
 
-  /** One line of the message font at DS (x, y), recoloured to fg / shadow. */
-  private text(s: string, x: number, y: number, colors: readonly [string, string]): void {
-    const font = tinted(this.deps.font(), colors);
+  /** One line of the message font at DS (x, y), in a window's inks. */
+  private text(s: string, x: number, y: number, colors: Inks): void {
+    const font = tint(this.deps.font(), colors);
     drawText(this.ctx, font, s, this.origin.x + x * this.scale, this.origin.y + y * this.scale, this.scale);
   }
 
   /** The level-up window (decomp Window_Add 17, 7, 14 × 12 tiles): names, and the values to their right edge; above it, a benched Pokémon. */
   private drawLevelUp({ stats, mon }: NonNullable<BattleView['levelUp']>): void {
-    const { ink, male, female } = PALETTES;
+    const { ink } = PALETTES;
     const { x, y, width, height } = LEVEL_UP;
     this.window(x, y, width, height);
     stats.forEach((s, i) => {
@@ -1306,15 +1312,7 @@ export class BattleScene {
     const sprites = this.deps.registries().pokemonSprites.get(mon.species);
     const icon = sprites && this.image((sprites.forms[mon.form] ?? sprites.forms[0]!).icon);
     if (icon) this.blit(icon, 0, 0, 32, 32, x - 4, 6);
-    mon.text.split('\n').forEach((line, i) => {
-      let at = x + 32;
-      // `{color 1}♂{color 0}`: the split's odd parts are the colours.
-      line.split(/\{color (\d)\}/).forEach((part, n, parts) => {
-        if (n % 2) return;
-        this.text(part, at, 8 + 16 * i, [ink, male, female][Number(parts[n - 1] ?? 0)]!);
-        at += textWidth(this.deps.font(), part);
-      });
-    });
+    mon.text.split('\n').forEach((line, i) => this.text(line, x + 32, 8 + 16 * i, PALETTES.gender));
   }
 
   /** A window in the field's standard frame around an interior rect. */
@@ -1412,33 +1410,4 @@ function starParticles(f: number): { x: number; y: number; angle: number; alpha:
     }
     return { x, y: -y, angle: (i / STARS.count + f * STARS.spin[i]!) * 2 * Math.PI, alpha, color };
   });
-}
-
-const tintCache = new WeakMap<LoadedFont, Map<string, LoadedFont>>();
-
-/** The font atlas recoloured (its dark ink → fg, its light shadow → shadow). */
-function tinted(font: LoadedFont, [fg, shadow]: readonly [string, string]): LoadedFont {
-  let byFont = tintCache.get(font);
-  if (!byFont) tintCache.set(font, (byFont = new Map()));
-  const key = `${fg}/${shadow}`;
-  const hit = byFont.get(key);
-  if (hit) return hit;
-  const src = font.image as ImageBitmap;
-  const c = document.createElement('canvas');
-  c.width = src.width;
-  c.height = src.height;
-  const g = c.getContext('2d', { willReadFrequently: true })!;
-  g.drawImage(src, 0, 0);
-  const img = g.getImageData(0, 0, c.width, c.height);
-  const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-  const [f, s] = [rgb(fg), rgb(shadow)];
-  for (let i = 0; i < img.data.length; i += 4) {
-    if (!img.data[i + 3]) continue;
-    const col = img.data[i]! < 140 ? f : s;
-    img.data.set(col, i);
-  }
-  g.putImageData(img, 0, 0);
-  const out = { ...font, image: c };
-  byFont.set(key, out);
-  return out;
 }

@@ -256,7 +256,7 @@ describe('before a save loses what mods kept in it', () => {
   it('names HeartGold as the ROM to add again, a new version as one, and a mod nobody knows by its id', () => {
     const johto = lossQuestion(change(['hgss', 'johto'], { dropped: 12 }), NAMES, true);
     expect(johto.title).toBe('Go on without HeartGold and Johto?');
-    expect(johto.text).toMatch(/^Your save holds 12 things you did there, .* add your HeartGold ROM again under Options › DATA\.$/);
+    expect(johto.text).toMatch(/^Your save holds 12 things you did there, .* add your HeartGold ROM again under Options › Data\.$/);
     const updated = lossQuestion(change(['a'], { removed: [], updated: ['a@1.0.0→1.1.0'] }), NAMES, true);
     expect(updated.title).toBe('Go on with this version of Lantern folk?');
     expect(updated.text).toMatch(/^Your save holds 1 thing .* install the older version again\.$/);

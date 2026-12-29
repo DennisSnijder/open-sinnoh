@@ -27,6 +27,7 @@ import { mainCanvasStats } from '../../packages/cli/src/browser.ts';
 import { inWebKit } from './engine.ts';
 import { fastOpening, fastTitle, skipSetup } from './intro.ts';
 import { saveGame } from './save.ts';
+import { pageStrings } from './words.ts';
 
 /** The battle engine's chunk in this run's build (`browserArtifacts`): the one with the sim's dex mod in it. */
 const engineChunk = () => {
@@ -448,6 +449,19 @@ test("the battle engine still missing at the battle: the reload screen keeps the
   await expect(screen).toContainText('Your place is kept: reload, and CONTINUE goes on from there.');
   await page.screenshot({ path: `test-artifacts/save-safety/reload-${info.project.name}.png` });
   expect(seedOf(await slot(page, 'suspend'))).toBe(seed);
+});
+
+test('a page left in a battle: CONTINUE goes on from before it, and says so once the field is back', async ({ page }) => {
+  test.setTimeout(120_000);
+  await toField(page);
+  await toTrainer(page);
+  // The last idle moment is kept every three seconds.
+  await page.waitForTimeout(3500);
+  await startBattle(page);
+  await page.goto('/?packs=fixture&title&continue');
+  await expect(page.locator('.ui-toast')).toHaveText((await pageStrings(page)).game.backBefore.battle, { timeout: 30_000 });
+  // It is over the field, with the place's name gone (on a phone both stand at the top).
+  expect(await page.evaluate(() => [window.openSinnohApp!.game.canSave(), window.openSinnohApp!.game.mapPopup()])).toEqual([true, null]);
 });
 
 /** The game's own SAVE, then some ticks more: what the suspend point must hold and the save does not. */

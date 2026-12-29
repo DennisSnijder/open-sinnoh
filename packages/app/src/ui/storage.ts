@@ -477,6 +477,7 @@ function previewStrip(d: DrawContext, p: NonNullable<StorageView['preview']>, lo
         const name = d.registries.types.get(t)!.name;
         const chip = icon ? el('span', 'type-icon', icon) : el('span', `type-chip t-${t.slice(t.indexOf(':') + 1).toLowerCase()}`, d.text(name, 'light'));
         chip.title = name;
+        if (icon) chip.append(el('span', 'sr-only', name));
         e.append(at(chip, STRIP_TYPES.x + i * STRIP_TYPES.dx - 16, STRIP_TYPES.y - 8, 32, 16));
       });
     else e.append(el('span', 'box-preview-info', d.text(p.fields[k]!.value)));

@@ -22,6 +22,13 @@ facilitySpec(
       await page.waitForSelector('.party-order-button', { timeout: 20_000 });
       await settle(page);
       expect(await screenProblems(page), name).toEqual([]);
+      // CONFIRM and CANCEL stand in the middle of their text windows (tiles 25 and 26, 7 and 5 wide), on their plates.
+      const words = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.party-order-button')].map((b) => {
+        const [plate, text] = [b.getBoundingClientRect(), b.querySelector('.party-cancel-text canvas')!.getBoundingClientRect()];
+        const unit = parseFloat(getComputedStyle(b).getPropertyValue('--unit'));
+        return [(text.left - plate.left) / unit, (plate.right - text.right) / unit];
+      }));
+      expect(words.map(([left, right]) => Math.abs(left! - right!) <= 1 && left! > 4), JSON.stringify(words)).toEqual([true, true]);
     },
     'hall-corridor': async (page, name) => {
       await frame(page);

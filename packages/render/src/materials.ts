@@ -42,7 +42,7 @@ export function texels(texture: THREE.Texture): { data: ArrayLike<number>; width
   return 'data' in image ? image : pixelsOf(image);
 }
 
-function texelAlphas(texture: THREE.Texture): TexelAlphas {
+export function texelAlphas(texture: THREE.Texture): TexelAlphas {
   const known = scanned.get(texture.image as object);
   if (known) return known;
   const out = alphasOf(texels(texture).data);
@@ -250,7 +250,7 @@ export class Materials {
     // its alpha-31 pixels as opaque ones (depth, polygon ID and fog flag), its alpha-0 pixels not at all.
     let texels: TexelAlphas | null = null;
     if (transparent && alpha === 31 && map) {
-      texels = { opaque: false, partial: false };
+      texels = { opaque: false, partial: false, clear: false };
       for (const t of [map, ...frameTextures]) {
         if (!t) continue;
         const k = texelAlphas(t);

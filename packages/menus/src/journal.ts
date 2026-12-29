@@ -106,7 +106,8 @@ export function printJournalPage(ctx: MenuContext, t: JournalTables, page: Journ
   };
 }
 
-export function journalScreen(ctx: MenuContext): Screen {
+/** `opened`: by itself on CONTINUE, so whoever did not ask for it leaves by pressing on: A on the last page, a tap on the page. */
+export function journalScreen(ctx: MenuContext, opened?: true): Screen {
   const t = journalTables(ctx.registries);
   if (!t) throw new Error('journal: the pack has no journal (NewGame.journal)');
   const pages = ctx.state.journal;
@@ -146,7 +147,7 @@ export function journalScreen(ctx: MenuContext): Screen {
           top = { step: phase.step, page: print(page) };
         }
       }
-      return { app: 'journal', gender: ctx.state.gender, page: shown, turn: top, newer: exists(page - 1), older: exists(page + 1), black };
+      return { app: 'journal', gender: ctx.state.gender, page: shown, turn: top, newer: exists(page - 1), older: exists(page + 1), ...(opened ? { opened } : {}), black };
     },
     tick(): Step {
       if (phase.kind === 'fade-in') {
@@ -162,12 +163,13 @@ export function journalScreen(ctx: MenuContext): Screen {
       return undefined;
     },
     input(i): Step {
-      if ('tap' in i) return i.tap === 'prev' ? act('newer') : i.tap === 'next' ? act('older') : i.tap === 'back' ? act('back') : undefined;
+      if ('tap' in i) return i.tap === 'prev' ? act('newer') : i.tap === 'next' ? act('older') : i.tap === 'back' ? act('back') : i.tap === 'page' && opened ? act('close') : undefined;
       switch (i.button) {
         case 'left':
           return act('newer');
-        case 'right':
         case 'a':
+          return act(opened && !exists(page + 1) ? 'close' : 'older');
+        case 'right':
           return act('older');
         case 'b':
           return act('back');

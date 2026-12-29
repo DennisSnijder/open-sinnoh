@@ -293,7 +293,8 @@ export type BattlePrompt =
    * `move` directly.
    */
   | { kind: 'target'; cursor: number; slot: number; move: BattleMoveView; actor: number }
-  | { kind: 'learn'; cursor: number; move: BattleMoveView; moves: BattleMoveView[] }
+  /** The forget screen, for party slot `slot`: the game hosts it like the bag (0.132.0; `app()`: `summary-teach`). */
+  | { kind: 'learn'; slot: number; move: BattleMoveView; moves: BattleMoveView[] }
   /**
    * 0.27.6. The move-learn questions (decomp battle_script.c SEQ_GET_EXP_*): `forget`, "Make it forget another move?"
    * (YES: the forget screen, `learn`; NO: "Well, then…" and `give-up`); `give-up`, "Should this Pokémon give up on
@@ -510,7 +511,7 @@ export interface BattleView {
   /**
    * 0.70.0. The window after "X grew to Lv. N!" (decomp SEQ_GET_EXP_LEVEL_UP_SUMMARY_*), open until a button closes it:
    * the six stats' names with what each gained, then, after a first button, with its new total. `mon`: a Pokémon that
-   * is not in battle shows its icon, and its name and level (two lines, `{color n}` for the gender's sign), too. Absent otherwise.
+   * is not in battle shows its icon, and its name and level (two lines, the gender's sign coloured), too. Absent otherwise.
    */
   levelUp?: { stats: { name: string; value: string }[]; mon: { species: Id; form: number; text: string } | null };
 }

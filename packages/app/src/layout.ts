@@ -338,15 +338,18 @@ export function watchCorner(l: Layout, height: number): { top: number; right: nu
   return { top: l.safe.y + Math.min(EDGE, Math.max(0, Math.floor(free / 2))), right: Math.max(EDGE, l.main.width - l.safe.x - l.safe.width) };
 }
 
-/** The Underground's map with the landscape controls: the top right corner, clear of the HUD's buttons and the d-pad, and its height over X. Null without them (the top left one). */
-export function rightCorner(l: Layout): Corner | null {
-  if (l.mode !== 'landscape' || !l.controls) return null;
+/**
+ * The Underground's map: with the landscape controls in the top right corner, clear of the HUD's buttons and the d-pad, and
+ * at most its height over X; without them in the top left one (`right` null). `top`: clear of the safe area either way.
+ */
+export function cardCorner(l: Layout): Corner {
   const top = l.safe.y + CARD_MARGIN;
+  if (l.mode !== 'landscape' || !l.controls) return { top, right: null, height: Infinity };
   return { top, right: l.main.width - l.safe.x - l.safe.width + CARD_MARGIN, height: l.controls.buttons.y - top };
 }
 export interface Corner {
   top: number;
-  right: number;
+  right: number | null;
   height: number;
 }
 

@@ -177,6 +177,8 @@ export function rowanIntroScreen(o: RowanIntroOptions, done: (result: { names: {
   let state = 'first-fade';
   let buffered = '';
   let gender: 'male' | 'female' = 'male';
+  /** The figure tapped while the question about it still waits. */
+  let tapped: 'male' | 'female' | null = null;
   let player = '';
   let rival = '';
   let screen: 'main' | 'touch' = 'main';
@@ -503,8 +505,10 @@ export function rowanIntroScreen(o: RowanIntroOptions, done: (result: { names: {
       flash.step();
       flashValue = flash.value;
     }
+    const figure = f.tap === 'boy' ? 'male' : f.tap === 'girl' ? 'female' : null;
+    if (state === 'gender-ask') tapped = figure ?? tapped;
     if (printer && !printer.done && messageState === 'print') {
-      const ab = { pressed: f.pressed.includes('a') || f.pressed.includes('b') || f.tap === 'next', held: f.held.includes('a') || f.held.includes('b') };
+      const ab = { pressed: f.pressed.includes('a') || f.pressed.includes('b') || f.tap === 'next' || tapped !== null, held: f.held.includes('a') || f.held.includes('b') || tapped !== null };
       // SE_CONFIRM for each press that ends a {clear}/{scroll} wait (decomp TextPrinter_Continue).
       for (let i = 0; i < 2; i++) if (printer.subStep(ab)) se(SE_CONFIRM);
     }
@@ -756,17 +760,16 @@ export function rowanIntroScreen(o: RowanIntroOptions, done: (result: { names: {
         if (fadeLayer(bg2, 'in')) state = 'gender-ask';
         break;
       case 'gender-ask':
-        if (message('GenderDialogue')) [gender, state] = ['male', 'gender'];
+        if (message('GenderDialogue')) [gender, tapped, state] = [tapped ?? 'male', null, 'gender'];
         break;
       case 'gender': {
-        const tap = f.tap === 'boy' ? 'male' : f.tap === 'girl' ? 'female' : null;
-        if (pressed('a') || (tap !== null && tap === gender)) {
+        if (pressed('a') || (figure !== null && figure === gender)) {
           // The other one fades out from its dimmed 6/16.
           [fadeAlpha, fadeState] = [6, 'out'];
           state = 'gender-picked';
           break;
         }
-        if (pressed('left') || pressed('right') || (tap !== null && tap !== gender)) {
+        if (pressed('left') || pressed('right') || (figure !== null && figure !== gender)) {
           gender = gender === 'male' ? 'female' : 'male';
           se(SE_CONFIRM);
         }
@@ -991,6 +994,7 @@ export function rowanIntroScreen(o: RowanIntroOptions, done: (result: { names: {
       block: block ? { ...block, alpha: bg0.alpha, waiting: blockState === 'wait' } : null,
       menu: choice ? { entries: choice.entries, cursor: choice.cursor, rect: choice.rect, ...(choice.about ? { about: choice.about } : {}) } : null,
       gender: state === 'gender' ? gender : null,
+      ...(state === 'gender-ask' ? { figures: true as const } : {}),
       ...(stage === 'place' ? { stage: { kind: 'place' } } : stage === 'party' ? { stage: partyStage() } : {}),
     };
   };

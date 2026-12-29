@@ -174,6 +174,7 @@ export const createFakeWorld: CreateWorld = ({ registries, state, scripts }) => 
     },
     platformLiftDone: () => true,
     setStoryScene() {},
+    poseObject: () => {},
     objectPosition: () => [0, 0, 0],
     faceObject() {},
     initContainmentUnits() {},

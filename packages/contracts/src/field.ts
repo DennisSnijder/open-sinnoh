@@ -347,6 +347,8 @@ export interface FieldHost {
   cianwoodGymDone(): boolean;
   setStoryScene(view: import('./story-scenes.ts').StorySceneView | null): void;
   objectPosition(localId: number): [number, number, number];
+  /** 0.129.0. An object's one-shot pose (`pose-<pose>`; null: it stands) and its height in the air, held by the script. */
+  poseObject(localId: number, pose: string | null, altitude: number): void;
   faceObject(localId: number, facing: Facing): void;
   initContainmentUnits(freed: boolean): void;
   deactivateContainmentUnits(): void;
@@ -455,8 +457,6 @@ export interface StarterSceneView {
   tick: number;
   /** Frames the ball under the hand has rocked. */
   rocked: number;
-  /** The question's text markup, coloured (`message.text` is the same without its colours): from the first ball picked up. */
-  ask?: string;
 }
 
 /** What the VM puts on screen: the message/yes-no boxes (main surface) and the touch panel. */
@@ -467,8 +467,9 @@ export interface ScriptView {
    * its cell in `ui2d/signpost/<kind>_pictures`. `font: 'unown'` (0.41.0) prints it with
    * `NewGame.unownFont`. `arrow` (0.77.0): the box's waiting arrow shows, this picture of it (the text waits for a button to go
    * on: a {clear} or {scroll}); `waitingForInput` also covers a script that waits for one, which the DS does not show.
+   * `id` (0.132.0): the text it prints, where a script's message command named one.
    */
-  message: { text: string; waitingForInput: boolean; arrow?: 0 | 1 | 2; signpost?: { kind: SignpostKind; offset: number; picture?: number }; font?: 'unown' } | null;
+  message: { id?: Id; text: string; waitingForInput: boolean; arrow?: 0 | 1 | 2; signpost?: { kind: SignpostKind; offset: number; picture?: number }; font?: 'unown' } | null;
   /** The YES/NO box: its labels (the base pack's `MenuEntries_Text_Yes`/`_No`, decomp Menu_MakeYesNoChoice) and the cursor. */
   yesNo: { yes: string; no: string; cursor: 0 | 1 } | null;
   /** Scripted multichoice / list menu (VM-owned box over the field). */

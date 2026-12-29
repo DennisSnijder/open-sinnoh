@@ -1,0 +1,643 @@
+from j10-bell.replay
++0 evolve cancel
++0 wild flee
+# Johto J10 (docs/research/johto-expansion.md): Bell Tower with the Rainbow Wing, its ten floors, the dance on the roof and Ho-Oh, defeated.
+advance text 6000
++0 press left
+until position 3 7 1200
++0 release left
+advance text 6000
++0 press down
+until position 3 17 1200
++0 release down
+advance text 6000
++0 press right
+until position 6 17 1200
++0 release right
+advance text 6000
++0 press right
+until position 7 17 1200
++0 release right
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_ECRUTEAK" 1200
++0 release down
+advance text 6000
++0 press down
+until position 397 177 1200
++0 release down
+advance text 6000
++0 press left
+until position 394 177 1200
++0 release left
+advance text 6000
++0 press down
+until position 394 184 1200
++0 release down
+advance text 6000
++0 press right
+until position 397 184 1200
++0 release right
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_ECRUTEAK_POKECENTER_1F" 1200
++0 release up
+advance text 6000
++0 press up
+until position 8 13 1200
++0 release up
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press down
+until position 8 18 1200
++0 release down
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_ECRUTEAK" 1200
++0 release down
+advance text 6000
++0 press left
+until position 394 184 1200
++0 release left
+advance text 6000
++0 press up
+until position 394 174 1200
++0 release up
+advance text 6000
++0 press left
+until position 393 174 1200
++0 release left
+advance text 6000
++0 press up
+until position 393 154 1200
++0 release up
+advance text 6000
++0 press left
+until position 392 154 1200
++0 release left
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_ECRUTEAK_BELL_TOWER_BARRIER_STATION" 1200
++0 release up
+advance text 6000
++0 press up
+until position 9 8 1200
++0 release up
+advance text 6000
++0 press right
+until position 15 8 1200
++0 release right
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
++0 press up
+until position 15 4 1200
++0 release up
+advance text 6000
++0 press up
+until position 15 3 1200
++0 release up
+advance text 6000
++0 press right
+until state player.zone "hgss:MAP_ECRUTEAK_BELL_TOWER_BARRIER_STATION_CORRIDOR" 1200
++0 release right
+advance text 6000
++0 press up
+until position 3 3 1200
++0 release up
+advance text 6000
++0 press right
+until position 5 3 1200
++0 release right
+advance text 6000
++0 press right
+until state player.zone "hgss:MAP_BELLCHIME_TOWER" 1200
++0 release right
+advance text 6000
++0 press right
+until position 10 9 1200
++0 release right
+advance text 6000
++0 press down
+until position 10 11 1200
++0 release down
+advance text 6000
++0 press right
+until position 24 11 1200
++0 release right
+advance text 6000
++0 press down
+until position 24 13 1200
++0 release down
+advance text 6000
++0 press right
+until position 31 13 1200
++0 release right
+advance text 6000
++0 press down
+until position 31 17 1200
++0 release down
+advance text 6000
++0 press right
+until position 37 17 1200
++0 release right
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_BELL_TOWER_1F" 1200
++0 release up
+advance text 6000
++0 press up
+until position 15 23 1200
++0 release up
+advance text 6000
++0 press left
+until position 9 23 1200
++0 release left
+advance text 6000
++0 press up
+until message 6000
++0 release up
+advance text 6000
++0 press up
+until position 9 11 1200
++0 release up
+advance text 6000
++0 press left
+until position 8 11 1200
++0 release left
+advance text 6000
++0 press up
+until position 8 8 1200
++0 release up
+advance text 6000
++0 press right
+until position 9 8 1200
++0 release right
+advance text 6000
++0 assert state vars.hgss:VAR_UNK_40F3 1
+advance text 6000
++0 press down
+until position 9 10 1200
++0 release down
+advance text 6000
++0 press right
+until position 13 10 1200
++0 release right
+advance text 6000
++0 press down
+until position 13 24 1200
++0 release down
+advance text 6000
++0 press right
+until position 14 24 1200
++0 release right
+advance text 6000
++0 press right
+until position 15 24 1200
++0 release right
+advance text 6000
++0 press up
+until position 15 22 1200
++0 release up
+advance text 6000
++0 press right
+until position 19 22 1200
++0 release right
+advance text 6000
++0 press right
+until position 21 22 1200
++0 release right
+advance text 6000
++0 press right
+until position 23 22 1200
++0 release right
+advance text 6000
++0 press up
+until position 23 16 1200
++0 release up
+advance text 6000
++0 press left
+until position 22 16 1200
++0 release left
+advance text 6000
++0 press left
+until position 20 16 1200
++0 release left
+advance text 6000
++0 press left
+until position 18 16 1200
++0 release left
+advance text 6000
++0 press up
+until position 18 14 1200
++0 release up
+advance text 6000
++0 press left
+until position 13 14 1200
++0 release left
+advance text 6000
++0 press down
+until position 13 16 1200
++0 release down
+advance text 6000
++0 press left
+until position 11 16 1200
++0 release left
+advance text 6000
++0 press left
+until position 9 16 1200
++0 release left
+advance text 6000
++0 press left
+until position 7 16 1200
++0 release left
+advance text 6000
++0 press up
+until position 7 11 1200
++0 release up
+advance text 6000
++0 press right
+until position 9 11 1200
++0 release right
+advance text 6000
++0 press right
+until position 11 11 1200
++0 release right
+advance text 6000
++0 press right
+until position 13 11 1200
++0 release right
+advance text 6000
++0 press up
+until position 13 8 1200
++0 release up
+advance text 6000
++0 press right
+until position 15 8 1200
++0 release right
+advance text 6000
++0 press right
+until position 17 8 1200
++0 release right
+advance text 6000
++0 press down
+until position 17 11 1200
++0 release down
+advance text 6000
++0 press right
+until position 18 11 1200
++0 release right
+advance text 6000
++0 press right
+until position 20 11 1200
++0 release right
+advance text 6000
++0 press right
+until position 22 11 1200
++0 release right
+advance text 6000
++0 press up
+until position 22 8 1200
++0 release up
+advance text 6000
++0 press right
+until position 23 8 1200
++0 release right
+advance text 6000
++0 press right
+until position 24 8 1200
++0 release right
+advance text 6000
++0 press down
+until position 24 10 1200
++0 release down
+advance text 6000
++0 press left
+until position 22 10 1200
++0 release left
+advance text 6000
++0 press left
+until position 20 10 1200
++0 release left
+advance text 6000
++0 press down
+until position 20 12 1200
++0 release down
+advance text 6000
++0 press left
+until position 18 12 1200
++0 release left
+advance text 6000
++0 press down
+until position 18 14 1200
++0 release down
+advance text 6000
++0 press left
+until position 11 14 1200
++0 release left
+advance text 6000
++0 press left
+until position 9 14 1200
++0 release left
+advance text 6000
++0 press left
+until position 7 14 1200
++0 release left
+advance text 6000
++0 press up
+until position 7 8 1200
++0 release up
+advance text 6000
++0 press left
+until position 6 8 1200
++0 release left
+advance text 6000
++0 press up
+until position 6 6 1200
++0 release up
+advance text 6000
++0 press right
+until position 8 6 1200
++0 release right
+advance text 6000
++0 press right
+until position 10 6 1200
++0 release right
+advance text 6000
++0 press right
+until position 12 6 1200
++0 release right
+advance text 6000
++0 press right
+until position 17 6 1200
++0 release right
+advance text 6000
++0 press down
+until position 17 8 1200
++0 release down
+advance text 6000
++0 press left
+until position 11 8 1200
++0 release left
+advance text 6000
++0 press left
+until position 9 8 1200
++0 release left
+advance text 6000
++0 press down
+until position 9 10 1200
++0 release down
+advance text 6000
++0 press down
+until position 9 12 1200
++0 release down
+advance text 6000
++0 press down
+until position 9 14 1200
++0 release down
+advance text 6000
++0 press right
+until position 10 14 1200
++0 release right
+advance text 6000
++0 press down
+until position 10 16 1200
++0 release down
+advance text 6000
++0 press down
+until position 10 18 1200
++0 release down
+advance text 6000
++0 press down
+until position 10 20 1200
++0 release down
+advance text 6000
++0 press down
+until position 10 22 1200
++0 release down
+advance text 6000
++0 press down
+until position 10 26 1200
++0 release down
+advance text 6000
++0 press right
+until position 12 26 1200
++0 release right
+advance text 6000
++0 press up
+until position 12 25 1200
++0 release up
+advance text 6000
++0 press right
+until position 13 25 1200
++0 release right
+advance text 6000
++0 press up
+until position 13 18 1200
++0 release up
+advance text 6000
++0 press right
+until position 24 18 1200
++0 release right
+advance text 6000
++0 press up
+until position 24 12 1200
++0 release up
+advance text 6000
++0 press left
+until position 5 12 1200
++0 release left
+advance text 6000
++0 press down
+until position 5 13 1200
++0 release down
+advance text 6000
++0 press down
+until position 5 15 1200
++0 release down
+advance text 6000
++0 press down
+until position 5 18 1200
++0 release down
+advance text 6000
++0 press right
+until position 6 18 1200
++0 release right
+advance text 6000
++0 press up
+until position 6 11 1200
++0 release up
+advance text 6000
++0 press right
+until position 10 11 1200
++0 release right
+advance text 6000
++0 press right
+until position 12 11 1200
++0 release right
+advance text 6000
++0 press right
+until position 14 11 1200
++0 release right
+advance text 6000
++0 press right
+until position 16 11 1200
++0 release right
+advance text 6000
++0 press right
+until position 18 11 1200
++0 release right
+advance text 6000
++0 press right
+until position 20 11 1200
++0 release right
+advance text 6000
++0 press right
+until position 22 11 1200
++0 release right
+advance text 6000
++0 press down
+until position 22 13 1200
++0 release down
+advance text 6000
++0 press down
+until position 22 15 1200
++0 release down
+advance text 6000
++0 press down
+until position 22 17 1200
++0 release down
+advance text 6000
++0 press down
+until position 22 19 1200
++0 release down
+advance text 6000
++0 press down
+until position 22 21 1200
++0 release down
+advance text 6000
++0 press down
+until position 22 23 1200
++0 release down
+advance text 6000
++0 press left
+until position 16 23 1200
++0 release left
+advance text 6000
++0 press down
+until position 16 26 1200
++0 release down
+advance text 6000
++0 press left
+until state player.zone "hgss:MAP_BELL_TOWER_8F" 1200
++0 release left
+advance text 6000
++0 press down
+until position 7 19 1200
++0 release down
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_BELL_TOWER_9F" 1200
++0 release down
+advance text 6000
++0 press down
+until position 20 8 1200
++0 release down
+advance text 6000
++0 press left
+until position 9 8 1200
++0 release left
+advance text 6000
++0 press down
+until position 9 11 1200
++0 release down
+advance text 6000
++0 press left
+until position 7 11 1200
++0 release left
+advance text 6000
++0 press down
+until position 7 12 1200
++0 release down
+advance text 6000
++0 press left
+until state player.zone "hgss:MAP_BELL_TOWER_8F" 1200
++0 release left
+advance text 6000
++0 press up
+until position 23 9 1200
++0 release up
+advance text 6000
++0 press left
+until position 17 9 1200
++0 release left
+advance text 6000
++0 press left
+until state player.zone "hgss:MAP_BELL_TOWER_9F" 1200
++0 release left
+advance text 6000
++0 press up
+until position 18 14 1200
++0 release up
+advance text 6000
++0 press left
+until position 13 14 1200
++0 release left
+advance text 6000
++0 press down
+until position 13 16 1200
++0 release down
+advance text 6000
++0 press left
+until position 12 16 1200
++0 release left
+advance text 6000
++0 press down
+until position 11 18 1200
++0 release down
+advance text 6000
++0 press right
+until position 14 18 1200
++0 release right
+advance text 6000
++0 press down
+until position 14 24 1200
++0 release down
+advance text 6000
++0 press right
+until position 15 24 1200
++0 release right
+advance text 6000
+# the dance
++0 press up
+until position 15 20 1200
++0 release up
+advance text 6000
++0 press up
+until position 15 17 1200
++0 release up
+advance text 6000
++0 press up
++2 release up
+until idle
+# Ho-Oh
++1 press a
++1 release a
+advance text 6000
+battle auto 90000
+advance text 6000
++0 assert state flags.hgss:FLAG_UNK_108 true
+advance text 6000
++0 assert map hgss:MAP_BELL_TOWER_ROOF

@@ -437,6 +437,8 @@ export interface GameState {
    * `records.hallOfFame` stays the debut date.
    */
   hallOfFame: { total: number; entries: HallOfFameEntry[] };
+  /** 0.131.0. The add-on games' own Leagues by namespace (`GameTables.league`): the first clear's date, and entries as `hallOfFame`'s. Absent until one is cleared. */
+  leagues?: Record<string, { first: string; total: number; entries: HallOfFameEntry[] }>;
   /**
    * The word written on Route 224's tablet (schema v17; decomp MiscSaveBlock tabletName, at most
    * TABLET_NAME_LENGTH characters): `open_shaymin_tablet_naming_screen` writes it, `buffer_tablet_name` reads it.

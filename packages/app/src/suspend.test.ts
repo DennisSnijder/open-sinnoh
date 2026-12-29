@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SaveEnvelope } from '@opensinnoh/contracts';
 import type { Game, SaveMoment } from '@opensinnoh/game';
 import { LEFT_KEY, otherAdventure, SUSPEND_SLOT } from './saved-game.ts';
-import { createSuspend } from './suspend.ts';
+import { createSuspend, type LeftIn } from './suspend.ts';
 
 /** A game whose state is its tick, saveable when `idle`; `walking`, only between two of its steps. */
 function fake(slots = new Map<string, string>(), from = 0) {
-  const g = { tick: from, idle: true, walking: false, sound: true };
+  const g = { tick: from, idle: true, walking: false, sound: true, busy: null as LeftIn | null };
   /** What the point goes through, in order. */
   const did: string[] = [];
   /** A moment takes two ticks to read and two to write. */
@@ -38,7 +38,7 @@ function fake(slots = new Map<string, string>(), from = 0) {
     if (!g.sound) throw new Error('would not load');
   };
   const aside = async (point: string) => void (slots.set('aside', point), slots.delete(SUSPEND_SLOT));
-  const suspend = createSuspend({ game: () => game, store, on: () => on, slot: SUSPEND_SLOT, check, aside });
+  const suspend = createSuspend({ game: () => game, store, on: () => on, slot: SUSPEND_SLOT, busy: () => g.busy, check, aside });
   const tick = (n: number) => {
     for (let i = 0; i < n; i++) {
       g.tick++;
@@ -76,6 +76,49 @@ describe('the suspend point (OpenSinnoh)', () => {
     off.off();
     off.tick(4000);
     expect(off.stored()).toBeNull();
+  });
+
+  it('tells a CONTINUE that it goes on from before the battle or the scene the player left in, and only then', async () => {
+    const leftIn = async (play: (f: ReturnType<typeof fake>) => void) => {
+      const f = fake();
+      f.tick(200);
+      play(f);
+      await f.suspend.hide();
+      const next = fake(f.slots);
+      await next.suspend.loaded(JSON.parse((await next.suspend.pick(save(1)))!) as SaveEnvelope, true);
+      const before = next.suspend.before();
+      await next.suspend.hide();
+      return before;
+    };
+    const busy = (f: ReturnType<typeof fake>, what: LeftIn | null, ticks: number) => {
+      Object.assign(f.g, { idle: false, busy: what });
+      f.tick(ticks);
+    };
+    expect(await leftIn((f) => busy(f, 'battle', 5))).toBe('battle');
+    // The words after a battle still go on from before it.
+    expect(await leftIn((f) => (busy(f, 'battle', 600), busy(f, 'scene', 5)))).toBe('battle');
+    expect(await leftIn((f) => busy(f, 'scene', 600))).toBe('scene');
+    // A sign just opened, a step, a menu, the idle field.
+    expect(await leftIn((f) => busy(f, 'scene', 30))).toBeNull();
+    expect(await leftIn((f) => busy(f, null, 900))).toBeNull();
+    expect(await leftIn(() => {})).toBeNull();
+  });
+
+  it('forgets it once a later point is in the slot, or the game goes on from the save', async () => {
+    const f = fake();
+    f.tick(200);
+    Object.assign(f.g, { idle: false, busy: 'battle' });
+    f.tick(300);
+    await f.suspend.hide();
+    const old = JSON.parse(f.slots.get(SUSPEND_SLOT)!) as SaveEnvelope;
+    // Played on, and the tab was killed: the minute's point is the newer one, and the note is of the old.
+    Object.assign(f.g, { idle: true, busy: null });
+    f.tick(2000);
+    const next = fake(f.slots);
+    await next.suspend.loaded(JSON.parse(f.slots.get(SUSPEND_SLOT)!) as SaveEnvelope, true);
+    expect(next.suspend.before()).toBeNull();
+    await next.suspend.loaded(old, false);
+    expect(next.suspend.before()).toBeNull();
   });
 
   it('reads, checks and writes a little each tick, the moment it began with; writes only the minute\'s', () => {

@@ -10,6 +10,8 @@ export const CELL = 16;
 export interface Overhead {
   positions: Float32Array | Float64Array;
   origin: Vec3;
+  /** Which faces are a picture with nothing in some places (flowers, a patch of snow, a shadow): it lies on the ground or stands on it. */
+  cards: Uint8Array;
   /** The tiles covered: the first one's place (in tiles) and how many. */
   minX: number;
   minZ: number;
@@ -26,7 +28,7 @@ export interface Overhead {
   lows: Float64Array;
 }
 
-export function indexOverhead(positions: Float32Array | Float64Array, origin: Vec3): Overhead {
+export function indexOverhead(positions: Float32Array | Float64Array, origin: Vec3, cards: Uint8Array): Overhead {
   const corners = positions.length / 3;
   const faces = corners / 3;
   const [ox, oy, oz] = origin;
@@ -67,7 +69,7 @@ export function indexOverhead(positions: Float32Array | Float64Array, origin: Ve
   lows.sort();
   let distinct = 0;
   for (let f = 0; f < faces; f++) if (f === 0 || lows[f] !== lows[f - 1]) lows[distinct++] = lows[f]!;
-  return { positions, origin, minX: n ? minX : 0, minZ: n ? minZ : 0, width, depth, cellStart, cellFaces, points, pointStart, pointFaces, lows: lows.slice(0, distinct) };
+  return { positions, origin, cards, minX: n ? minX : 0, minZ: n ? minZ : 0, width, depth, cellStart, cellFaces, points, pointStart, pointFaces, lows: lows.slice(0, distinct) };
 }
 
 /** `count` lists in one array, each in the order its items are added: where each starts (and the last one ends), and all of them. */

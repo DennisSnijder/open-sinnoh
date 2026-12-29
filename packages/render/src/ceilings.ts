@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { cornersOf } from './lit.ts';
+import { texelAlphas } from './materials.ts';
 import { CELL, indexOverhead, type Overhead } from './bake/overhead.ts';
 
 /** Faces this close above the floor touch it: ramps, or what stands on the floor (see `above`). */
@@ -21,7 +22,7 @@ export class Ceilings {
 
   /** `of`: the index the map's worker made, or a group to make one of. */
   constructor(of: Overhead | THREE.Group) {
-    this.index = of instanceof THREE.Group ? indexOverhead(placed(of), [0, 0, 0]) : of;
+    this.index = of instanceof THREE.Group ? placed(of) : of;
   }
 
   /**
@@ -51,13 +52,15 @@ export class Ceilings {
     return found < 0 ? null : this.ceiling(found, ground);
   }
 
-  /** Pushes the heights of the level and sloped faces at x/z (floors, steps, decks) to `out`. */
+  /** Pushes the heights of the level and sloped faces at x/z that one can stand on (floors, steps, decks; no cards) to `out`. */
   heightsAt(x: number, z: number, out: number[]): void {
-    const { cellStart, cellFaces } = this.index;
+    const { cellStart, cellFaces, cards } = this.index;
     const cell = this.cell(x, z);
     if (cell < 0) return;
     for (let i = cellStart[cell]!; i < cellStart[cell + 1]!; i++) {
-      const y = this.heightOn(cellFaces[i]!, x, z);
+      const face = cellFaces[i]!;
+      if (cards[face]) continue;
+      const y = this.heightOn(face, x, z);
       if (y !== Infinity) out.push(y);
     }
   }
@@ -136,20 +139,24 @@ export class Ceilings {
   }
 }
 
-/** The corners of a group's static faces in the world. The chunk's merged static meshes are direct children; animated props have their own groups. */
-function placed(group: THREE.Group): Float64Array {
+/** The index of a group's static faces in the world. The chunk's merged static meshes are direct children; animated props have their own groups. */
+function placed(group: THREE.Group): Overhead {
   group.updateWorldMatrix(true, true);
   const out: number[] = [];
+  const cards: number[] = [];
   for (const object of group.children) {
     if (!(object as THREE.Mesh).isMesh) continue;
-    const { geometry } = object as THREE.Mesh;
+    const { geometry, material } = object as THREE.Mesh;
+    const { map, transparent } = material as THREE.MeshBasicMaterial;
+    const card = transparent || (!!map && texelAlphas(map).clear);
     const { index, attributes } = geometry;
     const [from, to] = cornersOf(geometry);
     const positions = attributes.position!;
     const v = new THREE.Vector3();
     for (let i = from; i < to; i++) out.push(...v.fromBufferAttribute(positions, index ? index.getX(i) : i).applyMatrix4(object.matrixWorld).toArray());
+    for (let i = from; i < to; i += 3) cards.push(Number(card));
   }
-  return Float64Array.from(out);
+  return indexOverhead(Float64Array.from(out), [0, 0, 0], Uint8Array.from(cards));
 }
 
 /** How far apart `climbTop` looks, and the most a stair or slope rises between two looks (they rise one unit in one). */

@@ -19,7 +19,7 @@
 
 OpenSinnoh is an engine, not an emulator. It reimplements the game's systems in TypeScript (the
 overworld, the script engine, battles, menus, audio) and runs them on the data of Pokémon Platinum. It plays
-in any modern browser on desktop and phone, with keyboard, gamepad or touch, and can be installed as an app.
+in any modern browser on desktop and phone, with keyboard, controller or touch, and can be installed as an app.
 
 **Bring your own ROM.** This repository and the website hold no game files, and nothing extracted from one; the
 website shows pictures and a video of the game running. You choose a dump of a cartridge you own; the importer
@@ -49,12 +49,13 @@ Hall of Fame and the credits, then on into the post-game:
 - **Mobile:** a single-screen layout made for phones in portrait and landscape, touch controls, offline play
   after the first visit.
 - **Johto (optional, early):** after the Hall of Fame, a boat from Canalave to New Bark Town, with your own team and
-  save. Johto comes from your own HeartGold ROM (see [Johto](#johto) below); so far New Bark to
-  Goldenrod, Ecruteak, Olivine and Cianwood City to Mahogany Town and the Lake of Rage, with the first seven Johto badges.
-- **Mods (optional):** installed from a .zip in Options › DATA, and made with the tools and guide in
+  save. Johto comes from your own HeartGold ROM (see [Johto](#johto) below); its
+  whole story, from New Bark Town over the eight Johto badges and Team Rocket's end to Ho-Oh, Lugia, the Indigo Plateau
+  and the credits.
+- **Mods (optional):** installed from a .zip in Options › Data, and made with the tools and guide in
   [docs/modding.md](docs/modding.md).
 
-Still to come: the rest of Johto. Wireless and Wi-Fi features are out of scope: they answer as "no connection". See
+Still to come: Johto's side trips. Wireless and Wi-Fi features are out of scope: they answer as "no connection". See
 [STATUS.md](STATUS.md) for the current state and [ROADMAP.md](ROADMAP.md) for what's next.
 
 ## Supported ROMs
@@ -74,9 +75,9 @@ Other dumps are refused with a message. The list lives in `packages/nds/src/supp
 Johto is an optional expansion for after the story, for players who also own Pokémon HeartGold:
 
 1. Add your HeartGold ROM under **Sail on to Johto** on the ROM page, before, while or after Platinum imports, or later
-   in **Options › DATA › HeartGold ROM**. Nothing from it is uploaded; what is imported stays in your browser like
+   in **Options › Data › HeartGold ROM**. Nothing from it is uploaded; what is imported stays in your browser like
    Platinum's (about 85 MB more), the ROM file itself is not kept. It also gives every Pokémon its HeartGold sprite to follow you with.
-2. That turns Johto on. **Options › DATA** has the switch (if you added HeartGold in an earlier version, turn it on there).
+2. That turns Johto on. **Options › Data** has the switch (if you added HeartGold in an earlier version, turn it on there).
 3. After you have entered the Hall of Fame, a sailor waits on Canalave City's dock, beside Eldritch. He sails to
    New Bark Town, and the sailor on New Bark's shore takes you home at any time.
 
@@ -106,7 +107,7 @@ Add `?debug=1` to the URL for the developer tools overlay (warp, flags and vars,
 
 [Your first mod](docs/modding-tutorial.md) goes from an empty folder to a place, a battle and a Pokémon of your own.
 [docs/modding.md](docs/modding.md) is the modder's guide: a five-minute start (`pnpm opensinnoh new my-mod`, play it
-with `opensinnoh dev`, zip it with `opensinnoh pack` and install it in Options › DATA), then records, patches,
+with `opensinnoh dev`, zip it with `opensinnoh pack` and install it in Options › Data), then records, patches,
 scripts in TypeScript, static encounters, saves, models, and what of the game may never be shared.
 
 ### Tests

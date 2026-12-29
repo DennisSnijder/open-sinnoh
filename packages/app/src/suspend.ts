@@ -8,7 +8,8 @@
  * steps for a player who never stops), which is asked for every IDLE_EVERY ticks. While the game is played, a moment is
  * read, checked and written a little each tick (game save-moment.ts), so that no frame has all of it; a page that hides
  * does what is left at once.
- * Changeable in Options (DATA): `lantern-nds:suspend`, on by default. Never in replays.
+ * Changeable in Options (DATA): `lantern-nds:suspend`, on by default. Never in replays. A player who left in a battle or a
+ * scene goes on from before it, which `before` tells after the CONTINUE (kept beside the point, for that very point).
  *
  * A crash keeps the place too, but a place that crashes again must not come between the player and the save. So a crash
  * never replaces a point this run already wrote (it is up to a minute old, a moment the game got past), and when the
@@ -17,7 +18,7 @@
  */
 import type { SaveEnvelope } from '@opensinnoh/contracts';
 import { NewerSaveError, PackMismatchError, saveFromJson, type Game, type SaveMoment } from '@opensinnoh/game';
-import { readStored, store } from './device-store.ts';
+import { forget, readStored, store } from './device-store.ts';
 import { forgetLeft, LEFT_KEY, otherAdventure, pointWins, readPoint, readSave } from './saved-game.ts';
 
 const KEY = 'lantern-nds:suspend'; // pre-rename name, kept: players' stored data uses it
@@ -29,6 +30,14 @@ const MINUTE = 1800;
 const CRASHED_KEY = 'lantern-nds:suspend-crashed';
 /** Set while the point loads: still there at the next start, the tab was gone before the game's first idle moment. */
 const LOADING_KEY = 'lantern-nds:suspend-loading';
+
+/** With the slot after it: the point written last is from before this, `<savedAt>|<tick>|battle` (or `scene`); none when it is where the player stopped. */
+const BEFORE_KEY = 'opensinnoh:suspend-before:';
+/** Ticks a scene may have run when the player leaves for its point to be worth a word: ten seconds. */
+const SCENE_LONG = 300;
+
+/** What the player was in when the page went away, which no point can hold. */
+export type LeftIn = 'battle' | 'scene';
 
 const marked = (key: string): boolean => readStored(key) !== null;
 
@@ -62,6 +71,8 @@ export interface SuspendDeps {
   game: () => Game;
   store: SuspendStore;
   on(): boolean;
+  /** What the game is in now that no point can hold, or null. */
+  busy(): LeftIn | null;
   /** This game's suspend slot (saved-game.ts `SUSPEND_SLOT`, scoped to the game: game-scope.ts). */
   slot: string;
   /** Throws when a stored point would not load (`checkSave`): it is not picked. */
@@ -102,6 +113,23 @@ export function createSuspend(deps: SuspendDeps) {
     if (onlyLeft) forgetLeft(deps.slot);
     onlyLeft = false;
   };
+  /** When the last idle moment was taken (`played`), and whether a battle was fought since. */
+  let idleAt = 0;
+  let fought = false;
+  /** What the point CONTINUE took was from before, or null. */
+  let from: LeftIn | null = null;
+  const nameOf = (point: SaveMoment): string => `${point.savedAt}|${point.tick}|`;
+  /** Notes what the player leaves in, when the point is from before it. */
+  const note = (point: SaveMoment | null): SaveMoment | null => {
+    const before = !point || point !== last() ? null : fought || deps.busy() === 'battle' ? 'battle' : deps.busy() === 'scene' && played - idleAt >= SCENE_LONG ? 'scene' : null;
+    if (!before) {
+      forget(BEFORE_KEY + deps.slot);
+      return point;
+    }
+    const refused = store(BEFORE_KEY + deps.slot, nameOf(point!) + before);
+    if (refused) console.error(`suspend: what the point is from before is not remembered (${refused})`);
+    return point;
+  };
   /** One that would not load again is not written (`SaveMoment.text` throws). */
   const write = async (point: SaveMoment): Promise<void> => put(point, point.text());
   /** One tick's share of the minute's point; the last one writes it. */
@@ -128,6 +156,7 @@ export function createSuspend(deps: SuspendDeps) {
     /** Once a field tick, after it: keeps the last idle moment fresh. Resolves once a due point is a step further (most ticks: null). */
     tick(): Promise<void> | null {
       played++;
+      if (deps.busy() === 'battle') fought = true;
       since++;
       if (due) return goOn(due);
       if (!reading) {
@@ -135,6 +164,8 @@ export function createSuspend(deps: SuspendDeps) {
         const next = since < IDLE_EVERY ? null : deps.game().readMoment(minute);
         if (!next) return null;
         since = 0;
+        idleAt = played;
+        fought = false;
         doneLoading();
         if (minute) {
           wroteAt = played;
@@ -151,6 +182,8 @@ export function createSuspend(deps: SuspendDeps) {
       reading = null;
       return null;
     },
+    /** What the place this game went on from was left in, a moment later than it: null when it is where the player stopped. */
+    before: (): LeftIn | null => from,
     /** The last idle moment as JSON, or null. */
     place(): string | null {
       const point = last();
@@ -159,7 +192,7 @@ export function createSuspend(deps: SuspendDeps) {
     /** The page hides: the suspend point is written, when it is on in Options. */
     async hide(): Promise<void> {
       doneLoading();
-      const point = deps.on() && !over ? moment() : null;
+      const point = deps.on() && !over ? note(moment()) : null;
       if (point) await write(point);
     },
     /**
@@ -169,7 +202,7 @@ export function createSuspend(deps: SuspendDeps) {
     async handOver(): Promise<void> {
       const there = await readPoint(deps.store, deps.slot);
       const own = there === undefined ? stored === null : stored !== null && sameMoment(there, stored);
-      const point = own && deps.on() && !over ? moment() : null;
+      const point = own && deps.on() && !over ? note(moment()) : null;
       over = true;
       if (point) await write(point);
     },
@@ -179,7 +212,7 @@ export function createSuspend(deps: SuspendDeps) {
      */
     leave(): void {
       doneLoading();
-      const point = deps.on() && !over ? moment() : null;
+      const point = deps.on() && !over ? note(moment()) : null;
       if (!point) return;
       const refused = store(LEFT_KEY + deps.slot, point.text());
       if (refused) throw new Error(refused);
@@ -210,7 +243,7 @@ export function createSuspend(deps: SuspendDeps) {
      */
     async keep(): Promise<boolean> {
       over = true;
-      const point = moment();
+      const point = note(moment());
       if (point) await write(point);
       return point !== null;
     },
@@ -232,15 +265,19 @@ export function createSuspend(deps: SuspendDeps) {
       return true;
     },
     /**
-     * A game is loaded (`from`) or started: the old moment is gone, and the stored point is cleared, unless it is what
-     * CONTINUE loads (`point`): then it stays until this run writes one. `from` is the first moment: a game that crashes
+     * A game is loaded (`first`) or started: the old moment is gone, and the stored point is cleared, unless it is what
+     * CONTINUE loads (`point`): then it stays until this run writes one. `first` is the first moment: a game that crashes
      * before the next (a mod's broken map) still has the place CONTINUE took it from.
      */
-    async loaded(from: SaveEnvelope | null = null, point = false): Promise<void> {
-      idle = from && deps.game().momentOf(from);
+    async loaded(first: SaveEnvelope | null = null, point = false): Promise<void> {
+      idle = first && deps.game().momentOf(first);
       // All of it is new to the game, and a load is the time for that: the first minute's point costs no more than the next.
       idle?.text();
       reading = due = null;
+      idleAt = 0;
+      fought = false;
+      const noted = point && idle ? readStored(BEFORE_KEY + deps.slot) : null;
+      from = noted === null ? null : ((['battle', 'scene'] as const).find((b) => noted === nameOf(idle!) + b) ?? null);
       since = IDLE_EVERY;
       played = wroteAt = 0;
       stored = point && idle ? { savedAt: idle.savedAt, tick: idle.tick } : null;

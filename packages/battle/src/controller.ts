@@ -40,6 +40,7 @@ import { CAUGHT, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './ca
 import { BattleText, plainText, type PartyString, type Who } from './messages.ts';
 import { ESCAPE_MOVE, Lcrng, PASS_MOVE, pauseEndEffects, simData, simOwners, simSet, type SimData, type SimGameType } from './sim/dex.ts';
 import { FORCE_OUT, trapper } from './sim/flee.ts';
+import { itemAfter } from './sim/items.ts';
 import { BATTLE_TYPE, BATTLE_TYPE_AI_PARTNER, BATTLE_TYPE_TAG_DOUBLES, BATTLE_TYPE_TRAINER_DOUBLES, BATTLE_TYPE_TRAINER_WITH_AI_PARTNER, ITEM_AI_CATEGORY, NO_SLOT } from './ai/constants.ts';
 import { createTrainerAi, type TrainerAi } from './ai/choose.ts';
 import { aiForgetBattler, aiResetSwitches, createAiMemory } from './ai/memory.ts';
@@ -58,7 +59,7 @@ import { TARGET_CANCEL, targetCursor } from './controller/target-screen.ts';
 import { SCENE_BACK, TerrainFlash } from './controller/terrain-flash.ts';
 import { AnimVm, animSupport, commonAnimation, moveAnimation, type AnimSound } from './anim/index.ts';
 import { chooseCutIn, cutInTicks } from './cut-in.ts';
-import { TEXT_SPEED, TextPrinter, toPrintOps } from '@opensinnoh/text';
+import { markedText, TEXT_SPEED, TextPrinter, toPrintOps } from '@opensinnoh/text';
 
 /** The player's trainer class by base (male, female); other namespaces name Platinum's TRAINER_CLASS_PLAYER_*. */
 const PLAYER_CLASSES: Record<string, [string, string]> = { heartgold: ['TRAINERCLASS_PKMN_TRAINER_ETHAN', 'TRAINERCLASS_PKMN_TRAINER_LYRA'] };
@@ -87,6 +88,10 @@ const SHOWN_BEHIND_DOLL = /^(weather_|escape_item$)/;
 const HIDES_SHADOWS = new Set(['damage_magma_storm', 'damage_whirlpool']);
 const HIDES_HEALTHBOXES = /^(weather_|damage_(nightmare|leech_seed|wrap|fire_spin|clamp|sand_tomb|magma_storm|whirlpool)$)/;
 const FADE_IN = 8;
+const local = (id: Id) => id.slice(id.indexOf(':') + 1);
+/** Where Burmy's cloak is of sand, and where of rubbish; elsewhere of leaves. */
+const SANDY = new Set(['PLAIN', 'SAND', 'MOUNTAIN', 'CAVE', 'DISTORTION_WORLD', 'GIRATINA'].map((t) => `TERRAIN_${t}`));
+const TRASHY = /^TERRAIN_(BUILDING|BRIDGE|AARON|BERTHA|FLINT|LUCIAN|CYNTHIA|BATTLE_)/;
 /** Both sides slide in, 8 px a frame, once the terrain's flash has gone white. */
 const SLIDE_IN = 34;
 const HEALTHBOX_SLIDE = 160;
@@ -334,6 +339,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private defeated = 0;
   /** Party slots that levelled up (decomp leveledUpMonsMask). */
   private readonly levelled = new Set<number>();
+  /** Party slots the first battler sent out (decomp battleParticipantMask[0]). */
+  private readonly sent = new Set<number>();
   /** decomp battleCtx->hpTemp: the foe's HP when the player's Pokémon came in (the recall message). */
   private foeHpAtSwitch = 0;
   /** The battle animation playing, and how many have played (each seeds its particles). */
@@ -529,6 +536,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.sim = this.data.createBattle(setup.kind, this.format, { prng: simPrng, strictChoices: true }, {
       weather: setup.weather,
       terrain: setup.terrain,
+      frontier: !!setup.frontier,
       rules: {
         // Snapshot native HP before later moves/residuals, including KOs without HP log lines (Self-Destruct).
         // Run after the other faint callbacks, which may themselves KO a participant (e.g. Destiny Bond).
@@ -550,7 +558,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     // The sim's start (inside the last setPlayer) counts every team member as left; one that entered the battle
     // fainted is not, or the side never runs out and a lost battle asks the fainted Pokémon for a command.
     for (const side of this.sim.sides) side.pokemonLeft = (side.pokemon as SimMon[]).filter((m) => !m.fainted).length;
-    if (this.format === 'multi') this.storyResult();
+    if (this.format === 'multi' && !frontier) this.storyResult();
     if (this.battleType === BATTLE_TYPE_ROAMER) this.roamerEscape();
     this.stopBetween();
     // The sim ran the battle's start inside setPlayer: both send-outs, then the switch-in effects (Intimidate,
@@ -661,7 +669,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   }
 
   /**
-   * Decomp BattleControllerPlayer_CheckBattleOver for an AI partner (74, 75): the battle is lost once the player's own
+   * Decomp BattleControllerPlayer_CheckBattleOver for an AI partner (74, 75; not the Frontier's, whose partner fights on alone): the battle is lost once the player's own
    * party is out, even with the partner still standing, and won once both enemy parties are out; both at once is a
    * draw (BATTLE_RESULT_WIN | LOSE). The sim's own check (the combined allied parties) never decides it. A wild
    * double (74) is won the same way: both wild Pokémon fainted.
@@ -1003,10 +1011,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       return { app: 'pokedex-entry', species, form, shiny, gender };
     }
     // A sheet answered directly (`choose`: replays, the card) is closed: its answer waits for the next step.
-    if ((p?.kind !== 'bag' && p?.kind !== 'party') || this.answer || this.cancelled) return null;
+    if ((p?.kind !== 'bag' && p?.kind !== 'party' && p?.kind !== 'learn') || this.answer || this.cancelled) return null;
     // The sheets show the battle's own party: HP, status and PP as the sim has them now.
     this.own.sims.forEach((sm, i) => sm && this.pullSim(this.own, i));
     const party = copyPlain(this.party);
+    if (p.kind === 'learn') return { app: 'summary-teach', slot: p.slot, move: p.move.move, party };
     // An empty battler (`emptySlot`) has no slot: one past the party (the DS's 6).
     const out = this.teams[this.actor]!.active;
     const active = out < 0 ? party.length : out;
@@ -1065,7 +1074,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       } else if (result.slot !== null) this.choose({ kind: 'switch', slot: result.slot });
       else if (p.forced) throw new Error('battle: the party after a faint cannot be cancelled');
       else this.cancelled = true;
-    } else throw new Error(`battle: ${result.app} result while the prompt is ${p?.kind ?? 'none'}`);
+    } else if (result.app === 'summary-teach' && p?.kind === 'learn') this.choose(result.forget === null ? { kind: 'keep' } : { kind: 'forget', slot: result.forget });
+    else throw new Error(`battle: ${result.app} result while the prompt is ${p?.kind ?? 'none'}`);
     // The sheet's last tick is not the battle's (`Game.step`): what follows it stands in that tick already, or the scene
     // would show for a frame with neither the sheet nor the card.
     this.input = { held: [], pressed: [], touch: null };
@@ -1083,6 +1093,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       if (this.setup.kind === 'tutorial') yield* this.tutorialTurn();
       else if (this.safari) yield* this.safariTurn();
       else if (this.format === 'doubles') yield* this.doublesTurn();
+      // The player's Pokémon are out: the partner of a Frontier battle fights on.
+      else if (this.activeSim(this.own).hp === 0) yield* this.simTurn(this.aiActions());
       else {
         // A Pokémon locked into its move (Uproar, Outrage, Bide, a recharge or a charged second turn) gets no
         // command: the DS skips its selection and the move goes on.
@@ -1107,7 +1119,6 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
 
   private cutIn(): NonNullable<BattleView['transition']> {
     const { registries: reg } = this.deps;
-    const local = (id: Id) => id.slice(id.indexOf(':') + 1);
     const cutIn = chooseCutIn({
       trainerClass: this.trainer && local(this.trainer.class),
       species: this.trainer ? null : local(this.setup.wild[0]!.species),
@@ -1559,13 +1570,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     }
   }
 
-  /** The item a battler holds now: its record learns of one knocked off, swapped or stolen only after the battle. */
+  /** The item a battler holds now: its record learns of one swapped or stolen only after the battle. */
   private itemNow(battler: number): Id | null {
     const team = this.teams[battler]!;
-    const mon = team.party[team.active]!;
-    const sim = this.activeSim(team);
-    if (sim.item !== toID(this.data.item(mon.heldItem))) return sim.item ? this.data.packItem(sim.item) : null;
-    return sim.itemKnockedOff ? null : mon.heldItem;
+    const { item } = this.activeSim(team);
+    return item ? this.data.packItem(item) : null;
   }
 
   /**
@@ -2590,9 +2599,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    * (BattlerData_ClearSavedCursorPosition), Amulet Coin doubles the prize.
    */
   private onSwitchIn(battler: number): void {
+    if (battler === 0) this.sent.add(this.teams[0]!.active);
     aiForgetBattler(this.memory, battler);
     this.commandCursor.delete(battler);
-    if (this.dex.holdEffect(this.itemNow(battler)).holdEffect === 'MONEY_UP') this.prizeMul = 2;
+    // The sim has played the turn: what was knocked off since still counted as it came in.
+    const held = itemAfter(this.activeSim(this.teams[battler]!));
+    if (held && this.dex.holdEffect(this.data.packItem(held)).holdEffect === 'MONEY_UP') this.prizeMul = 2;
   }
 
   private revealFoe(side: Side): void {
@@ -2696,7 +2708,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   /** The window with what a level-up gave, then the new totals, each until a button (decomp SEQ_GET_EXP_LEVEL_UP_SUMMARY_*). */
   private *levelUpWindow(mon: Pokemon, level: number, old: Stats, now: Stats, benched: boolean): Tick {
     const gender = { male: 'PokemonMaleLevel', female: 'PokemonFemaleLevel', none: 'PokemonGenderlessLevel' } as const;
-    const shown = benched ? { species: mon.species, form: mon.form, text: this.text.get(gender[monGender(this.dex, mon) ?? 'none'], [this.nameOf(mon), String(level)]) } : null;
+    const shown = benched ? { species: mon.species, form: mon.form, text: markedText(this.text.get(gender[monGender(this.dex, mon) ?? 'none'], [this.nameOf(mon), String(level)])) } : null;
     const values = [
       (s: keyof Stats) => this.text.get('PlusStatIncrease', [String(now[s] - old[s])]),
       (s: keyof Stats) => this.text.get('StatValue', [String(now[s])]),
@@ -2750,11 +2762,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       yield* this.print(this.text.get('ButPokemonCantLearnMoreThanFourMoves2', [name]));
       const forget = yield* this.ask({ kind: 'learn-ask', cursor: 0, ask: 'forget' }, this.text.get('MakeItForgetAnotherMoveYesNo'));
       if (forget.kind === 'answer' && forget.yes) {
-        const which = (cursor: number) => this.ask({ kind: 'learn', cursor, move: this.moveView(move, move.pp, move.pp), moves: mon.moves.map((_, i) => this.partyMoveView(mon, i)) }, this.text.get('WhichMoveShouldBeForgotten2'));
-        let pick = yield* which(0);
+        const which = () => this.ask({ kind: 'learn', slot: index, move: this.moveView(move, move.pp, move.pp), moves: mon.moves.map((_, i) => this.partyMoveView(mon, i)) }, this.text.get('WhichMoveShouldBeForgotten2'));
+        let pick = yield* which();
         while (pick.kind === 'forget' && isHmMove(this.deps.registries, mon.moves[pick.slot]!)) {
           yield* this.alert(this.text.hmMove());
-          pick = yield* which(pick.slot);
+          pick = yield* which();
         }
         if (pick.kind === 'forget') {
           const old = this.move(mon.moves[pick.slot]!);
@@ -2912,12 +2924,20 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     return this.text.markup(text.text, [this.deps.player.name]);
   }
 
+  /** Decomp BattleSystem_SetBurmyForm: a Burmy that fought wears what the battle's place is made of. */
+  private burmyCloaks(party: Pokemon[]): void {
+    const terrain = this.setup.terrain && local(this.setup.terrain);
+    if (!terrain) return;
+    for (const i of this.sent) if (local(party[i]!.species) === 'SPECIES_BURMY') party[i]!.form = SANDY.has(terrain) ? 1 : TRASHY.test(terrain) ? 2 : 0;
+  }
+
   private *exit(): Tick {
     this.own.sims.forEach((s, i) => s && this.pullSim(this.own, i));
     // A frontier battle's enemy party comes back too (the Arcade's SWAP_MONS keeps its Pokémon's held items from it).
     if (this.frontier) this.foe.sims.forEach((s, i) => s && this.pullSim(this.foe, i));
     // The tutorial's party and bag are the counterpart's: the player's come back untouched.
     const [party, bag] = this.setup.kind === 'tutorial' ? [this.deps.party, this.deps.bag] : [this.own.party, this.bag];
+    if (this.setup.kind !== 'tutorial' && !this.frontier) this.burmyCloaks(party);
     // BattleControllerPlayer_EndFight, on the player's own party.
     if (this.setup.kind !== 'tutorial' && !this.frontier) battlePokerus(party, () => this.rng.next16());
     const levelled = this.setup.kind === 'tutorial' ? [] : [...this.levelled].sort((a, b) => a - b);
@@ -2972,11 +2992,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   /**
    * Decomp subscript_replace_fainted in SHIFT style (BattleControllerPlayer_ReplaceFainted): the trainer's next
    * Pokémon is announced and the player may switch first (YES: the party, which can be cancelled), before the
-   * foe's send-out. Not in SET style, nor in doubles (they force SET), nor when the player has no other Pokémon
+   * foe's send-out. Not in SET style, nor in doubles or the Frontier (BATTLE_TYPE_FORCED_SET_MODE), nor when the player has no other Pokémon
    * that can fight (BattleSystem_AnyReplacementMons).
    */
   private *shiftOffer(next: Pokemon): Tick {
-    if ((this.deps.options?.style ?? 'shift') !== 'shift' || this.doubles) return;
+    if ((this.deps.options?.style ?? 'shift') !== 'shift' || this.doubles || this.frontier) return;
     if (!this.own.party.some((_, i) => this.canSendOut(i))) return;
     const answer = yield* this.ask({ kind: 'shift', cursor: 0 }, this.text.get('WillYouSwitchYourPokemon', [...this.trainerVars(), this.nameOf(next), this.deps.player.name]));
     const pick = answer.kind === 'party' ? yield* this.sheet({ kind: 'party', forced: false }) : answer;
@@ -3457,7 +3477,6 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       else if (press('a')) this.choose({ kind: p.cursor === 0 ? 'party' : 'run' });
       return;
     }
-    if (p.kind === 'bag' || p.kind === 'party' || p.kind === 'pokedex') return;
     if (p.kind === 'fight') {
       const n = p.moves.length;
       if (press('b')) {
@@ -3473,18 +3492,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       if (c < n) p.cursor = c;
       // A move that can't be used now is refused with its message (`choose`).
       if (press('a')) this.choose({ kind: 'move', slot: p.cursor });
-      return;
     }
-    // The known moves form the same 2×2 grid as Fight. The new move is beside the grid on
-    // wide screens and below it on phones, so either edge leads to it; B also selects it.
-    const keep = p.moves.length;
-    let c = p.cursor;
-    if (press('left')) c = c === keep ? keep - 1 : c % 2 ? c - 1 : c;
-    if (press('right') && c !== keep) c = c % 2 ? keep : c + 1;
-    if (press('up')) c = c === keep ? 2 : c >= 2 ? c - 2 : c;
-    if (press('down') && c !== keep) c = c < 2 ? c + 2 : keep;
-    p.cursor = press('b') ? keep : c;
-    if (press('a')) this.choose(p.cursor === keep ? { kind: 'keep' } : { kind: 'forget', slot: p.cursor });
   }
 
   // ---------- helpers ----------
@@ -3721,11 +3729,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   /**
    * The held item follows the battle (decomp BtlIOCmd_UpdatePartyMon): an eaten berry or a used-up item is
    * gone, a stolen or tricked one stays. A knocked-off item is not written back (knockedOffItemsMask), so
-   * the Pokémon has it again after the battle. An item the sim lacks (inert there, `simData.item`) stays. A sketched
+   * the Pokémon has it again after the battle. A sketched
    * move takes Sketch's place (BtlCmd_TrySketch updates the party too).
    */
   pull(mon: Pokemon, sim: SimMon): void {
-    if (sim.item !== toID(this.data.item(mon.heldItem)) && !sim.itemKnockedOff) mon.heldItem = sim.item ? this.data.packItem(sim.item) : null;
+    const held = itemAfter(sim);
+    mon.heldItem = held ? this.data.packItem(held) : null;
     mon.hp = sim.hp;
     mon.status = STATUS_FROM_SIM[sim.status] ?? 'none';
     mon.moves.forEach((id, i) => {

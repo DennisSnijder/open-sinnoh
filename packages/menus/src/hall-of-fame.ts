@@ -290,13 +290,14 @@ export function hallOfFameRecordScreen(ctx: MenuContext): Screen {
   };
 }
 
-export function hallOfFamePcScreen(ctx: MenuContext): Screen {
+/** `league`: the entries of that add-on game's League, else the base game's. */
+export function hallOfFamePcScreen(ctx: MenuContext, league?: string): Screen {
   checkTexts(ctx, PC_TEXT);
   const t = ctx.text;
   const sound = ctx.host.sound;
-  const hof = ctx.state.hallOfFame;
+  const hof = league === undefined ? ctx.state.hallOfFame : ctx.state.leagues?.[league];
   // Decomp: the PC menu offers it only after the game is completed, so a valid team is there.
-  if (!hof.entries.length) throw new Error('hall of fame PC: no entry (the PC offers it only after a clear)');
+  if (!hof?.entries.length) throw new Error('hall of fame PC: no entry (the PC offers it only after a clear)');
   /** UI entry 0 is the newest. */
   let entry = 0;
   let member = 0;
@@ -318,7 +319,7 @@ export function hallOfFamePcScreen(ctx: MenuContext): Screen {
   const line = (text: string, x: number, y: number): SceneLine => ({ text, x: 8 + x, y: 152 + y });
   const info = (m: HallOfFameMon): SceneLine[] => {
     const gender = genderOf(dexOf(ctx.registries).form(m.species, m.form).genderRatio, m.pid);
-    const sign = gender === 'male' ? t.message('PCHallOfFame_Text_MaleSign') : gender === 'female' ? t.message('PCHallOfFame_Text_FemaleSign') : '';
+    const sign = gender === 'male' ? t.marked('PCHallOfFame_Text_MaleSign') : gender === 'female' ? t.marked('PCHallOfFame_Text_FemaleSign') : '';
     return [
       line(nickname(ctx, m), 0, 0),
       line(t.message('PCHallOfFame_Text_Slash'), 72, 0),

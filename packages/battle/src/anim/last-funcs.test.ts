@@ -132,6 +132,14 @@ describe('BG2 pictures', () => {
     expect(views.every((x) => x.sprites.every((s) => s.kind !== 'pokemon'))).toBe(true);
   });
 
+  it('Spite on a picture that starts above the screen shows it still', () => {
+    const v = vm([...cmd('InitPokemonSpriteManager'), ...cmd('AddPokemonSprite', 1, 0, 0, 0), ...call('Spite'), ...cmd('LoadPokemonSpriteIntoBg', 1, 0), ...cmd('WaitForAnimTasks'), ...cmd('RemovePokemonSpriteFromBg', 0), ...cmd('End')], { float: 16 });
+    const views = run(v).filter((x) => x.bgMon?.lines);
+    expect(views.length).toBeGreaterThan(48);
+    // The frame's corner is at (152, -4).
+    expect(new Set(views.flatMap((x) => x.bgMon!.lines!.map(String)))).toEqual(new Set(['-152,4']));
+  });
+
   it('Extrasensory bends the hidden defender picture three times and shows the defender again', () => {
     const v = vm([...cmd('LoadPokemonSpriteIntoBg', 1, 0), ...call('Extrasensory'), ...cmd('WaitForAnimTasks'), ...cmd('RemovePokemonSpriteFromBg', 0), ...cmd('End')]);
     const views = run(v);

@@ -5,7 +5,7 @@ import { Ships, shipFade } from './ships.ts';
 import { DistortionWarp, warpFade } from './distortion/warp.ts';
 import * as THREE from 'three';
 import type { Id } from '@opensinnoh/core';
-import type { Area, Camera as CameraRecord, FieldRenderer, GameState, MountFieldRenderer, Registries, StubLog, TextureAnimation } from '@opensinnoh/contracts';
+import { storyOnField, type Area, type Camera as CameraRecord, type FieldRenderer, type GameState, type MountFieldRenderer, type Registries, type StubLog, type TextureAnimation } from '@opensinnoh/contracts';
 import { MapGrid, TILE, gridOffset, type FieldView, type OpenSinnohWorld, type Vec3 } from '@opensinnoh/world';
 import { Actors, lerp3, type DrawnActor } from './actors.ts';
 import { MapWorker } from './bake/client.ts';
@@ -14,7 +14,9 @@ import { Chunks } from './chunks.ts';
 import { billboardMatrix, faceCameraNodes, nodeBillboard } from './billboard.ts';
 import { actorsFogged, Composite, topDepth } from './composite.ts';
 import { angledPitch, type EnhancedConfig, enhancedVisuals, FOV_SCALE, lightsLamps, needsPost } from './enhanced/config.ts';
-import { CutawayView, placeCutaway } from './cutaway.ts';
+import { Cutaway, type Hole } from './cutaway.ts';
+import { clearFieldTarget } from './field-target.ts';
+import { Sight } from './sight.ts';
 import type { EnhancedPipeline } from './enhanced/pipeline.ts';
 import { endsHeld, isCavern, placeOf, underSky, type Place } from './enhanced/place.ts';
 import { FieldEffects } from './effects.ts';
@@ -158,7 +160,8 @@ class Field implements FieldRenderer {
   /** Texture animations by model (`Model.animations`). */
   readonly modelAnimations = new Map<Id, TextureAnimation[]>();
   private readonly composite = new Composite();
-  private readonly cutawayView = new CutawayView();
+  private readonly cutaway = new Cutaway();
+  private readonly sight = new Sight();
   private readonly weather: WeatherOverlay;
   private readonly effects: FieldEffects;
   /** Models the map's dynamic features place (gyms/). */
@@ -174,6 +177,7 @@ class Field implements FieldRenderer {
   /** The player sprite's roll this frame (degrees; the map object rotator), 0 outside the Distortion World. */
   playerRoll = 0;
   private readonly stories: StoryScenes;
+  private readonly legends: StoryScenes;
   grid: MapGrid | null = null;
   /** Device pixels per DS pixel. */
   private dsPixel = 1;
@@ -281,7 +285,8 @@ class Field implements FieldRenderer {
     this.worldProps = new FeatureModels(this.scene, (prop, zone) => this.loadProp(prop, this.area!, need(this.reg.lights, this.area!.light, 'light').indoor ? 'own' : 'stamped', zone), (id) => this.modelObject(id), (what) => this.failed(what));
     this.ships = new Ships(reg, assets, this.failed('ship cinematics'));
     this.dwWarp = new DistortionWarp(reg, assets, this.failed('DW warp'));
-    this.stories = new StoryScenes(reg, assets, this.failed('story scenes'));
+    this.stories = new StoryScenes(reg, assets, this.failed('story scenes'), [...reg.newGame.values()][0]?.spearPillar);
+    this.legends = new StoryScenes(reg, assets, this.failed('the legends\' scenes'), [...reg.gameTables.values()].find((t) => t.legendScenes)?.legendScenes);
     this.weather = new WeatherOverlay((ref) => assets.texture(ref), (what) => this.failed(what));
     this.fadeScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.fadeMaterial));
     this.chunks = new Chunks(this);
@@ -365,7 +370,13 @@ class Field implements FieldRenderer {
       mesh.material = await this.materials.convert(src, area.propTextures, 'color' in geometry.attributes, this.modelAnimations.get(prop.model), own);
     }
     withTranslucentParts(root);
+    this.relit(root, template);
     return root;
+  }
+
+  /** The light may have changed while a model lit by `template` loaded: the scene's relight did not reach it. */
+  private relit(root: THREE.Object3D, template: LightTemplate): void {
+    if (template !== this.lightTemplate) relight(root, this.lightTemplate, this.viewToWorld());
   }
 
   reportOnce(key: string, stub: string, detail: string): void {
@@ -419,6 +430,7 @@ class Field implements FieldRenderer {
     }
     withTranslucentParts(root);
     faceCameraNodes(root);
+    this.relit(root, template);
     return root;
   }
 
@@ -562,9 +574,19 @@ class Field implements FieldRenderer {
     const low = angledPitch(ds);
     // The place is looked at with the zone's own camera, so a blend to a region's does not work it out anew each frame.
     const { angle: [own], distance } = this.fieldCamera!;
-    const place = { grid: this.grid!, chunkAt: this.chunkAt, lens: { low: -angledPitch(own), ds: -own, distance: distance / FOV_SCALE } };
+    const place = { grid: this.grid!, chunkAt: this.chunkAt, lens: { low: -angledPitch(own), ds: -own, distance: distance / FOV_SCALE }, town: need(this.reg.zones, view.zone, 'zone').mapType === 'town' };
     const rise = this.cameraRise.at(new THREE.Vector3(...view.camera.cur), this.state.tick, alpha, view.loads, place) * (1 - this.cameraRegions.share);
     return low + (ds - low) * rise;
+  }
+
+  /** Whom the angled camera's cutaway opens for: the player, and who else it hides from a DS camera that looks at `target` (sight.ts). */
+  private holes(target: THREE.Vector3, zoom: number): Hole[] {
+    const rec = this.cameraRecord!;
+    const eye = (at: THREE.Vector3, turn: THREE.Quaternion) => ({ at, up: new THREE.Vector3(0, 1, 0).applyQuaternion(turn), facing: new THREE.Vector3(0, 0, 1).applyQuaternion(turn) });
+    const ds = eye(cameraOffset(rec, new THREE.Vector3(), zoom).add(target), viewToWorld(rec));
+    const angled = eye(this.camera.position, this.camera.quaternion);
+    const others = this.sight.holes(this.actors.others, this.state.tick, { middle: target, ds, angled, chunkAt: this.chunkAt });
+    return this.actors.player ? [{ ...this.actors.player, open: 1 }, ...others] : others;
   }
 
   /** How far the camera's target moves so that a view larger than the DS's stays on the map (camera-hold.ts). `angled`: the angled camera's pitch. */
@@ -681,6 +703,7 @@ class Field implements FieldRenderer {
     const zone = need(this.reg.zones, view.zone, 'zone');
     if (view.loads !== this.loads) {
       this.actors.clear();
+      this.sight.clear();
       this.loads = view.loads;
       const area = need(this.reg.areas, view.area, 'area');
       if (this.area && this.area.id !== area.id) this.chunks.clear();
@@ -730,13 +753,15 @@ class Field implements FieldRenderer {
       this.drawFade(0x000000, warpFade(view.storyScene.tick));
       return;
     }
-    if (view.storyScene?.kind === 'spear-app') {
-      const pass = this.stories.pose(view.storyScene, this.aspect, this.lightTemplate);
+    const story = view.storyScene;
+    const cast = story?.kind.startsWith('legend') ? this.legends : this.stories;
+    if (story && !storyOnField(story)) {
+      const pass = cast.pose(story, this.aspect, this.lightTemplate);
       if (!pass) return;
       this.fullScene(pass);
-      this.stories.feedback(this.renderer, view.storyScene);
-      const white = view.storyScene.brightness >= 0;
-      this.drawFade(white ? 0xffffff : 0x000000, this.storyFlash.fade(white ? 'white' : 'black', Math.abs(view.storyScene.brightness) / 16));
+      cast.feedback(this.renderer, story);
+      const white = story.brightness >= 0;
+      this.drawFade(white ? 0xffffff : 0x000000, this.storyFlash.fade(white ? 'white' : 'black', Math.abs(story.brightness) / 16));
       return;
     }
     if (view.shipScene) {
@@ -777,7 +802,7 @@ class Field implements FieldRenderer {
     this.chunks.updateFloors(dw?.floors ?? [], this.area!);
     this.dwProps?.update(dw?.props ?? [], view.loads, alpha);
     this.chunks.updateDoors(view.doors ?? [], alpha);
-    this.chunks.updateLoops(alpha);
+    this.chunks.updateLoops(alpha, view.clock.period);
     this.chunks.updatePosed(view.features?.propPoses);
     this.chunks.updateElevators(view.elevatorLights);
     this.updateLift(view);
@@ -828,39 +853,39 @@ class Field implements FieldRenderer {
     this.stats.weather = this.weather.stats();
     this.stats.camera = { id: rec.id, distance: rec.distance, pitch: rec.angle[0], fovY: rec.fovY, zoom: this.camera.zoom };
     const fog = view.features?.fog ?? this.weather.fog();
+    const backdrop = this.weather.under() && !(this.enhancedCamera && underSky(place));
     if (dw) this.composite.configure(DISTORTION_FOG, false, { edges: this.debug.edges, ids: this.debug.polygonIds }, true);
-    // A weather BG behind the field (CLEAR_8, CLEAR_13) shows through its clear rear plane.
-    else this.composite.configure(fog && enhanced ? enhanced.woodsFog(fog, place, view.clock.seconds) : fog, zone.mapType !== 'outdoors' && zone.mapType !== 'town', { edges: this.debug.edges, ids: this.debug.polygonIds }, this.weather.under());
+    // A weather BG behind the field (CLEAR_8, CLEAR_13) shows through its clear rear plane. Past the land under the sky the
+    // angled camera sees the hour's sky instead: that haze is white, at night too, and never in the DS's picture.
+    else this.composite.configure(fog && enhanced ? enhanced.woodsFog(fog, place, view.clock.seconds) : fog, zone.mapType !== 'outdoors' && zone.mapType !== 'town', { edges: this.debug.edges, ids: this.debug.polygonIds }, backdrop);
     // The sprites alone (a test's picture) stand on black.
     this.composite.rear(enhanced && this.enhancedCamera && !this.debug.spritesOnly ? enhanced.sky(view.clock.seconds, this.weather.overGround().rain) : [0, 0, 0]);
     // The angled camera's fog reads linear view depth; at the target it is the DS camera's (composite.ts LinearFog). A
     // zone's fog camera (Zone.fogCamera): the fog is that camera's at the same distance from the target, whatever draws.
     const fogCamera = zone.fogCamera && !dw ? need(this.reg.cameras, zone.fogCamera, 'camera') : null;
-    if (fogCamera || photo || farther) {
+    if (fogCamera || photo || farther || this.enhancedCamera) {
       this.camera.updateMatrixWorld();
       const depth = -aim.clone().applyMatrix4(this.camera.matrixWorldInverse).z;
       const ds = fogCamera ?? rec;
-      this.composite.linearFog({ near: this.camera.near, far: this.camera.far, dsNear: ds.near, dsFar: ds.far, shift: ds.distance + (view.cameraDistance ?? 0) - depth, flat: !!photo && !(this.camera instanceof THREE.PerspectiveCamera), bareRear: !fogCamera && !underSky(place), ...(!fogCamera && (photo || this.enhancedCamera) && this.weather.under() ? { reach: topDepth(rec.distance + (view.cameraDistance ?? 0), rec.angle[0], this.dsFov) } : {}) });
+      // A weather's layer behind the land: its fog is the DS's picture's, and no more of it past that.
+      const past = fogCamera || !this.weather.under() ? {}
+        : photo || this.enhancedCamera ? { reach: topDepth(rec.distance + (view.cameraDistance ?? 0), rec.angle[0], rec.fovY) }
+        : { above: { tall: this.viewHeight / 192 / this.camera.zoom, half: Math.tan((rec.fovY / 2) * DEG), down: Math.tan(-rec.angle[0] * DEG) } };
+      this.composite.linearFog({ near: this.camera.near, far: this.camera.far, dsNear: ds.near, dsFar: ds.far, shift: ds.distance + (view.cameraDistance ?? 0) - depth, flat: !!photo && !(this.camera instanceof THREE.PerspectiveCamera), bareRear: !fogCamera && (!underSky(place) || this.weather.under()), ...past });
     }
 
     // The 3D field into colour + polygon ID/fog flag + depth, then edge marking and fog to the screen,
     // then the 2D layers (weather, darkness). The app draws the world's fade over the field and the boxes on it.
     for (const c of this.chunks.byCell.values()) if (c.group) c.group.visible = !this.debug.spritesOnly;
-    // The angled camera cuts away what stands between it and the player (cutaway.ts), for this render only.
-    const player = this.enhancedCamera && !photo && this.actors.player?.visible ? this.actors.player : null;
-    const { width, height } = this.composite.target;
-    placeCutaway(this.camera, player, width, height, this.dsPixel);
-    const as = this.fieldAs(view);
+    // The angled camera sees through what stands between it and a character (cutaway.ts).
+    const holes = this.enhancedCamera && !photo && !this.debug.spritesOnly ? this.holes(target.clone().add(new THREE.Vector3(...view.cameraOffset)), view.cameraDistance ?? 0) : [];
+    const as = this.fieldAs(view, holes);
     if (!this.debug.kept || as.length !== this.drawnAs.length || as.some((v, i) => v !== this.drawnAs[i])) {
-      if (player) this.cutawayView.draw(this.renderer, this.scene, this.camera as THREE.PerspectiveCamera, width, height);
-      this.composite.clear(this.renderer);
-      // The cutaway's draw has placed everything already.
-      this.scene.matrixWorldAutoUpdate = !player;
+      clearFieldTarget(this.renderer, this.composite.target);
       this.renderer.render(this.scene, this.camera);
-      this.scene.matrixWorldAutoUpdate = true;
+      if (holes.length) this.cutaway.draw(this.renderer, this.scene, this.camera as THREE.PerspectiveCamera, this.composite.target, holes);
       this.drawnAs = as;
     }
-    placeCutaway(this.camera, null, 0, 0, 1);
     // Enhanced post: the composite goes to the pipeline's buffer, which draws it to the screen with its effects.
     const post = enhanced && needsPost(this.enhancedConfig!) ? enhanced : null;
     if (post) {
@@ -870,12 +895,13 @@ class Field implements FieldRenderer {
     else this.renderer.setRenderTarget(null);
     this.renderer.clear();
     if (dw) this.dwSky!.draw(this.renderer, dw.sky, this.viewHeight * this.aspect, this.viewHeight);
-    else if (this.weather.under()) this.weather.drawUnder(this.renderer);
+    else if (backdrop) this.weather.drawUnder(this.renderer);
     this.composite.wobble((view.wobble ?? 0) / (192 * this.aspect));
     this.composite.draw(this.renderer);
-    if (view.storyScene?.kind === 'spear-field') {
-      const pass = this.stories.pose(view.storyScene, this.aspect, this.lightTemplate);
+    if (story) {
+      const pass = cast.pose(story, this.aspect, this.lightTemplate);
       if (pass) this.renderer.render(pass.scene, this.camera);
+      cast.overlay(this.renderer, story, this.aspect, this.viewHeight);
     }
     if (post) {
       const player = view.actors.find((a) => a.localId === 255);
@@ -898,9 +924,9 @@ class Field implements FieldRenderer {
       });
     }
     if (this.weather.active() && this.debug.weather) this.weather.draw(this.renderer, !post?.lightsWoods(place), post?.cave, view.weatherLayerOff);
-    if (view.storyScene?.kind === 'spear-field' && view.storyScene.brightness !== 0) {
-      const white = view.storyScene.brightness > 0;
-      this.drawFade(white ? 0xffffff : 0x000000, this.storyFlash.fade(white ? 'white' : 'black', Math.abs(view.storyScene.brightness) / 16));
+    if (story && story.brightness !== 0) {
+      const white = story.brightness > 0;
+      this.drawFade(white ? 0xffffff : 0x000000, this.storyFlash.fade(white ? 'white' : 'black', Math.abs(story.brightness) / 16));
     } else this.storyFlash.apply(0);
     // Sweet Scent's pink over the field (FieldView.tint).
     if (view.tint) {
@@ -937,7 +963,7 @@ class Field implements FieldRenderer {
    * field's target keeps it, and only what the look adds to it (water, clouds, particles) is drawn again. Whatever this
    * misses waits for the next change at most: with something that moves by itself (`animates`) every frame is drawn.
    */
-  private fieldAs(view: FieldView): unknown[] {
+  private fieldAs(view: FieldView, holes: readonly Hole[]): unknown[] {
     // Never equal to itself: drawn every frame.
     const still = !animates(view) && !this.chunks.looping() ? true : NaN;
     return [
@@ -945,6 +971,8 @@ class Field implements FieldRenderer {
       ...this.camera.matrixWorld.elements, ...this.camera.projectionMatrix.elements,
       this.stats.chunkBuilds, this.scene.children.length, this.lightKey, this.enhancedConfig, this.materials.changes, this.debug.spritesOnly,
       ...this.actors.drawnAs, ...this.effects.drawnAs, ...this.worldProps.drawnAs, ...(this.enhanced?.shadowsDrawnAs ?? []),
+      // Where they are is where the characters are.
+      ...holes.map((h) => h.open),
     ];
   }
 
@@ -952,7 +980,7 @@ class Field implements FieldRenderer {
   private fullScene(pass: { scene: THREE.Scene; camera: THREE.Camera }): void {
     this.drawnAs = [];
     this.composite.configure(null, true);
-    this.composite.clear(this.renderer);
+    clearFieldTarget(this.renderer, this.composite.target);
     this.renderer.render(pass.scene, pass.camera);
     this.renderer.setRenderTarget(null);
     this.renderer.clear();
@@ -986,7 +1014,7 @@ class Field implements FieldRenderer {
     if (this.loads !== view.loads) return true;
     if (view.shipScene && !this.ships.ready()) return true;
     if (view.storyScene?.kind === 'dw-warp' && !this.dwWarp.ready()) return true;
-    if (view.storyScene && view.storyScene.kind !== 'dw-warp' && !this.stories.ready()) return true;
+    if (view.storyScene && view.storyScene.kind !== 'dw-warp' && !(view.storyScene.kind.startsWith('legend') ? this.legends : this.stories).ready()) return true;
     if (this.actors.loading() || this.effects.pending() > 0 || this.weather.loading()) return true;
     if (this.lift && !this.lift.root) return true;
     if (this.featureModels.loading() || this.worldProps.loading()) return true;
@@ -1022,8 +1050,9 @@ class Field implements FieldRenderer {
     this.ships.dispose();
     this.dwWarp.dispose();
     this.stories.dispose();
+    this.legends.dispose();
     this.composite.dispose();
-    this.cutawayView.dispose();
+    this.cutaway.dispose();
     (this.enhanced ?? this.parked)?.dispose();
     this.weather.dispose();
     this.dwSky?.dispose();

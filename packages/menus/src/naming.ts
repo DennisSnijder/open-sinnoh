@@ -55,6 +55,8 @@ export function namingScreen(ctx: NamingContext, request: NamingRequest, done: (
   const keys = keyboardPages(ctx.registries);
   let text = request.kind === 'box' ? request.initial : '';
   let page = 0;
+  /** The lowercase page came by itself (`autoLowercase`): it goes with the last character. */
+  let lowered = false;
   /** The cursor's cell: row -1 is the home row, with the same 13 columns as the keys. */
   let row = 0;
   let col = 0;
@@ -71,19 +73,20 @@ export function namingScreen(ctx: NamingContext, request: NamingRequest, done: (
     if (length() >= request.maxLength) return false;
     const first = text === '';
     text += c;
-    if (first && page === 0 && request.kind !== 'gift-code' && autoLowercase()) page = 1;
+    if (first && page === 0 && request.kind !== 'gift-code' && autoLowercase()) [page, lowered] = [1, true];
     if (length() >= request.maxLength) [row, col] = [-1, OK_COL];
     return true;
   };
   const del = (): boolean => {
     if (!text) return false;
     text = [...text].slice(0, -1).join('');
+    if (!text && lowered) [page, lowered] = [0, false];
     se(SE_CONFIRM);
     return true;
   };
   const toPage = (p: number): boolean => {
     if (p === page) return false;
-    page = p;
+    [page, lowered] = [p, false];
     sliding = PAGE_TICKS;
     se(SE_PAGE);
     return true;

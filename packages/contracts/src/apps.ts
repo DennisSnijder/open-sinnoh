@@ -100,11 +100,17 @@ export type SavedOptionKey = (typeof SAVED_OPTIONS)[number];
 export const isSavedOption = (key: keyof DeviceOptions): key is SavedOptionKey => (SAVED_OPTIONS as readonly string[]).includes(key);
 /**
  * 0.32.1. The HGSS asset pack's player sprites (`DeviceOptions.character` 1): Ethan's and Lyra's on foot (walk, run) and on the
- * bicycle (walk, its poses). Any other look, or none of these in the packs, stays Platinum's (`NewGame.player*Sprite`).
+ * bicycle (walk, its poses); since 0.133.0 surfing, handing over Pokémon, saving and fishing too, with the poses of
+ * Platinum's (`NewGame.player*Sprite`). HeartGold has no picture of them for the other poses (the Pokétch, the Sprayduck, the
+ * Vs. Seeker): they stand as they are. Without these in the packs the player stays Platinum's.
  */
 export const HGSS_PLAYER_SPRITES = {
   walk: { male: 'hgss:SPRITE_PLAYER_ETHAN', female: 'hgss:SPRITE_PLAYER_LYRA' },
   cycle: { male: 'hgss:SPRITE_PLAYER_ETHAN_BIKE', female: 'hgss:SPRITE_PLAYER_LYRA_BIKE' },
+  surf: { male: 'hgss:SPRITE_SWIMHERO', female: 'hgss:SPRITE_SWIMHEROINE' },
+  heal: { male: 'hgss:SPRITE_BANZAIHERO', female: 'hgss:SPRITE_BANZAIHEROINE' },
+  save: { male: 'hgss:SPRITE_SAVEHERO', female: 'hgss:SPRITE_SAVEHEROINE' },
+  fishing: { male: 'hgss:SPRITE_FISHINGHERO', female: 'hgss:SPRITE_FISH_HEROINE' },
 } as const;
 /** 0.32.1. The registered-item wheel's slots (`GameState.registeredWheel`). */
 export const ITEM_WHEEL_SIZE = 4;
@@ -230,9 +236,10 @@ export type AppRequest =
   | { app: 'library-tv' }
   /**
    * 0.37.0. The journal (decomp journal_display, ITEM_USE_FUNC_JOURNAL and the auto-open on CONTINUE): today's page
-   * first, Left/B to newer pages, A/Right to older ones, B on page 0 or START closes.
+   * first, Left/B to newer pages, A/Right to older ones, B on page 0 or START closes. 0.132.0 `opened`: it opened by
+   * itself on CONTINUE, so A on the last page and a tap on the page (`page`) close it too.
    */
-  | { app: 'journal' }
+  | { app: 'journal'; opened?: true }
   /** 0.37.0. A diploma (decomp ScrCmd_ShowDiplomaSinnoh / ShowDiplomaNationalDex → applications/diploma.c). */
   | { app: 'diploma'; national: boolean }
   /** 0.37.0. The Town Map to look at, no flying; B closes. 0.73.0: `wall`, a map on a wall (decomp ScrCmd_OpenRegionMap → TOWN_MAP_MODE_WALL_MAP), else the item. */
@@ -240,21 +247,23 @@ export type AppRequest =
   /**
    * 0.27.19. The Hall of Fame (docs/research/hall-of-fame-credits.md §3): `record` is the Champion's induction
    * (decomp HallOfFameManager, opened by `clear_game` over the live party), `pc` the PC's viewer of the saved
-   * entries (decomp PCHallOfFameManager, `open_pc_hall_of_fame_screen`; read only).
+   * entries (decomp PCHallOfFameManager, `open_pc_hall_of_fame_screen`; read only). 0.131.0: `league`, an add-on
+   * game's namespace, for its own League (`GameState.leagues`); without it the base game's.
    */
-  | { app: 'hall-of-fame'; mode: 'record' | 'pc' }
+  | { app: 'hall-of-fame'; mode: 'record' | 'pc'; league?: string }
   /**
    * 0.27.19. The end credits (decomp end_credits/main.c), opened by the game's clear task after the save:
    * `skippable` is the game's prior completion (decomp gameCompleted, captured before `clear_game` set it).
    */
-  | { app: 'credits'; skippable: boolean }
+  | { app: 'credits'; skippable: boolean; league?: string }
   /**
    * 0.28.1. Decomp ScrCmd_OpenSummaryScreenTeachMove (FieldSystem_OpenSummaryScreenTeachMove): the summary of party
    * slot `slot` in SUMMARY_MODE_SELECT_MOVE with `move` as the fifth row (Rotom's appliance move, the move
    * tutors). The result is the move slot picked to forget, or null for the new move or B (the script reads
-   * LEARNED_MOVES_MAX, `get_summary_selected_move_slot`).
+   * LEARNED_MOVES_MAX, `get_summary_selected_move_slot`). 0.132.0 `party`: a battle's own party (HP and PP as they are
+   * now), for its fifth move; the script asks after the pick, a battle does not, so there FORGET is on the screen.
    */
-  | { app: 'summary-teach'; slot: number; move: Id | null }
+  | { app: 'summary-teach'; slot: number; move: Id | null; party?: Pokemon[] }
   /**
    * 0.32.1. The registered-item wheel (OpenSinnoh option `itemWheel`; not a DS screen): Y held on the idle field opens
    * it over the field with `GameState.registeredWheel`. The d-pad or a tap picks an item; letting go of Y (or A) with
@@ -660,6 +669,7 @@ export type AppView =
   | TownMapView
   | HallOfFameView
   | CreditsView
+  | LeagueCreditsView
   | RowanIntroView
   | OakIntroView
   | MoveReminderView
@@ -885,8 +895,9 @@ export type SummaryPageId = 'info' | 'memo' | 'skills' | 'condition' | 'moves' |
  * The summary screen (decomp pokemon_summary_screen): pages INFO, MEMO, SKILLS, BATTLE MOVES and RIBBONS
  * (contest pages later), the front sprite, type and category icons. Mode `teach` is the forget-a-move
  * flow (decomp SUMMARY_MODE_SELECT_MOVE): the moves page with the new move as a fifth row; picking one
- * forgets it (HMs refused), picking the new move gives up. Taps: `page:<id>`, `prev`, `next` (the
- * previous/next party member), `move:<i>`, `ribbon:<i>` and `ribbons:up`/`ribbons:down` (0.20.0), `back`.
+ * forgets it (HMs refused), picking the new move gives up. 0.132.0: where nothing asks after the pick, the pick opens
+ * FORGET / CANCEL first (`moves.forget`; decomp battle_party.c). Taps: `page:<id>`, `prev`, `next` (the
+ * previous/next party member), `move:<i>`, `yes`, `no`, `ribbon:<i>` and `ribbons:up`/`ribbons:down` (0.20.0), `back`.
  */
 export interface SummaryView {
   app: 'summary';
@@ -943,6 +954,8 @@ export interface SummaryView {
     hint: string;
     /** 0.72.0. Teach mode: "Which move should be forgotten?", which the DS asks before the page opens; else null. */
     question: string | null;
+    /** 0.132.0. Teach mode: FORGET and CANCEL for the move at `cursor`, whose `detail` stays shown; else null. */
+    forget: AppYesNo | null;
     /**
      * 0.27.10. What an empty move slot shows (decomp PrintMoveNameAndPP with MOVE_NONE): move name 0 (the name)
      * and "--" (centred where the PP goes); no PP label, no type icon.
@@ -1621,7 +1634,8 @@ export interface LibraryTvView {
  * its text in the system font (colours 1/2): `title` at (16, 16) and `weekday` 12 px after it; `rows` in the events window
  * at (32, 32) + (0, y). While a page turns, `turn` names the page on top and the wipe step (0–8) of
  * `JournalTables.pageTurn`: destination tile column i shows the top page's column `pageTurn[step][i]`, or the page under
- * it where that is 0xFF. `black` is the screen fade (0 shown, 16 black). Taps: `prev` (newer), `next` (older), `back`.
+ * it where that is 0xFF. `black` is the screen fade (0 shown, 16 black). Taps: `prev` (newer), `next` (older), `back`,
+ * and with `opened` (0.132.0) `page`, the page itself, which closes.
  */
 export interface JournalView {
   app: 'journal';
@@ -1632,6 +1646,7 @@ export interface JournalView {
   /** Newer and older pages exist (the taps' targets). */
   newer: boolean;
   older: boolean;
+  opened?: true;
   black: number;
 }
 
@@ -1802,6 +1817,27 @@ export interface CreditsView {
 }
 
 /**
+ * 0.131.0. HeartGold's credits (`GameTables.staffCredits`) as one picture on the whole screen: the staff page and the small
+ * scene, each 192 px wide, beside or above each other between the two borders. `page` indexes `pages` (null between two),
+ * `scene` its border and dancers, `cloud` the ticks since the border changed while the clouds are up, `sprites` the small
+ * scene's (`tick`: since each appeared). `level` is their brightness; `end` THE END's, in place of all that; then `card`,
+ * the OpenSinnoh card. Taps: as `CreditsView`.
+ */
+export interface LeagueCreditsView {
+  app: 'league-credits';
+  league: string;
+  frame: number;
+  page: number | null;
+  lines: SceneLine[];
+  scene: number;
+  cloud: number | null;
+  sprites: { sheet: Id; sequence: number; x: number; y: number; tick: number }[];
+  level: number;
+  end: number | null;
+  card: { title: string; lines: string[]; level: number } | null;
+}
+
+/**
  * 0.27.30. Rowan's intro (decomp applications/rowan_intro, one DS frame per tick) on one screen: the DS main
  * screen, or its touch screen while the Poké Ball waits for a touch. Pictures are cells of the base pack's
  * `intro/*` sheets (a pack without them gets stand-ins). Positions are DS px of the 256×192 screen; opacities
@@ -1830,6 +1866,8 @@ export interface RowanIntroView {
   menu: { entries: string[]; cursor: number; rect: { x: number; y: number; w: number; h: number }; about?: string } | null;
   /** The gender choice is up, with the picked one: taps `boy` and `girl` pick, a tap on the picked one confirms. */
   gender: 'male' | 'female' | null;
+  /** 0.132.0. The question before it waits with both figures up: a tap on one (`boy`, `girl`) closes it and picks that one. */
+  figures?: true;
   /**
    * 0.120.0. What Rowan shows while he asks how the game should look (packages/menus `IntroLook`), in place of his
    * picture: `place`, a place of the game that the host draws under this screen; `party`, the party page in one of the

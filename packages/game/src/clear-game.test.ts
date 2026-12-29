@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addHallOfFameEntry, HALL_OF_FAME_ENTRIES, HALL_OF_FAME_TOTAL_MAX, journalDate, journalOpensOnContinue, journalOwned, setupPokemon, type Registries } from '@opensinnoh/contracts';
 import { DEFAULT_CLOCK, type Id } from '@opensinnoh/core';
-import { journalOfOldSave } from './clear-game.ts';
+import { clearGameSave, continueAtStart, journalOfOldSave, startLeagueClear } from './clear-game.ts';
 import { createGame } from './game.ts';
 import { CountingStubLog } from './stub-log.ts';
 import { createFakeScriptRunner, createFakeWorld } from '../test/fakes.ts';
@@ -26,6 +26,54 @@ describe('Hall of Fame history (decomp HallOfFame_AddEntry)', () => {
     addHallOfFameEntry(s, '2010-01-01');
     expect(s.hallOfFame.total).toBe(HALL_OF_FAME_TOTAL_MAX);
     expect(s.hallOfFame.entries.at(-1)!.date).not.toBe('2010-01-01');
+  });
+});
+
+describe("an add-on game's own League (HeartGold's CallTask_GameClear, GameTables.league)", () => {
+  const cleared = 'hgss:FLAG_CLEAR' as Id;
+  const resume = 'johto:FLAG_RESUME' as Id;
+  const start = { zone: 'fixture:TOWN' as Id, x: 3, z: 4, facing: 'up' as const };
+  const withLeague = () => {
+    const game = newGame();
+    const registries = { ...game.registries, gameTables: new Map([['hgss:GAME', { id: 'hgss:GAME', league: { cleared, resume, start } }]]) } as unknown as Registries;
+    const s = game.state;
+    s.party = [setupPokemon(s, registries, 0, 'fixture:SPECIES_EMBERKIT' as Id, 50)];
+    return { game, registries, s };
+  };
+  const clock = { ...DEFAULT_CLOCK, date: '2009-03-22' };
+
+  it("writes its own flag, history and place to go on, and nothing of the base game's clear", () => {
+    const { registries, s } = withLeague();
+    const before = structuredClone(s);
+    expect(startLeagueClear(registries, s, 'hgss')).toEqual({ skippable: false, league: 'hgss' });
+    clearGameSave(registries, s, clock, 'hgss');
+    const { leagues, specialLocation } = s;
+    const old = before.flags;
+    expect(s).toEqual({ ...before, leagues, specialLocation, flags: { ...old, [cleared]: true, [resume]: true } });
+    expect(before.leagues).toBeUndefined();
+    expect(leagues).toMatchObject({ hgss: { first: '2009-03-22', total: 1, entries: [{ party: [{ level: 50 }] }] } });
+    expect(specialLocation).toEqual({ ...start, warp: -1 });
+    // The load after it goes on there, once.
+    expect(continueAtStart(registries, s)).toBe(true);
+    expect(s.player).toMatchObject(start);
+    expect(s.flags).toEqual({ ...old, [cleared]: true });
+    expect(continueAtStart(registries, s)).toBe(false);
+  });
+
+  it('a second clear adds an entry, keeps the first date and may be skipped', () => {
+    const { registries, s } = withLeague();
+    startLeagueClear(registries, s, 'hgss');
+    clearGameSave(registries, s, clock, 'hgss');
+    expect(startLeagueClear(registries, s, 'hgss').skippable).toBe(true);
+    clearGameSave(registries, s, { ...clock, date: '2009-04-01' }, 'hgss');
+    expect(s.leagues!.hgss).toMatchObject({ first: '2009-03-22', total: 2, entries: [{ date: '2009-03-22' }, { date: '2009-04-01' }] });
+    expect(s.hallOfFame).toEqual({ total: 0, entries: [] });
+  });
+
+  it('a game without a League of its own stops the clear', () => {
+    const { registries, s } = withLeague();
+    const bare = { ...registries, gameTables: new Map([['hgss:GAME', { id: 'hgss:GAME' }]]) } as unknown as Registries;
+    expect(() => startLeagueClear(bare, s, 'hgss')).toThrow(/no League/);
   });
 });
 

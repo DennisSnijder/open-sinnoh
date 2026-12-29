@@ -31,13 +31,14 @@ export function johtoGame(seed: number, use: PackData[] = Object.values(johtoPac
   return createGame({ packs: use, createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z', ...(audio ? { audio } : {}) });
 }
 
-/** Plays a replay; the battles' enemy levels and the music started while each is up, by battle. */
-export async function playJohto(file: string, seed: number) {
+/** Plays a replay; the battles' enemy levels and the music started while each is up, by battle. `look` sees the game before each line. */
+export async function playJohto(file: string, seed: number, look?: (game: Game) => void) {
   const started: Id[] = [];
   const game = johtoGame(seed, undefined, { send: (c) => void (c.op === 'start' && started.push(c.seq)) });
   const battles: { levels: number[]; species: Id[]; music: Id[] }[] = [];
   let open: (typeof battles)[number] | null = null;
   const beforeLine = (_line: ReplayLine) => {
+    look?.(game);
     const b = game.snapshot().battle;
     if (!b) return void (open = null);
     if (!open) battles.push((open = { levels: [], species: [], music: [...started.slice(-3)] }));
@@ -226,3 +227,26 @@ export function talkSweep(game: Game, zones: RegExp, skip: readonly string[] = [
   }
   return { talked, stuck };
 }
+
+type Save = ReturnType<Game['save']>;
+/** The save with its player moved. */
+export const at = (save: Save, zone: string, x: number, z: number, facing: 'up' | 'down' | 'left' | 'right'): Save => {
+  const s = structuredClone(save);
+  s.state.player = { zone: `hgss:MAP_${zone}` as Id, x, z, y: 0, facing };
+  delete s.state.partyFollower;
+  return s;
+};
+
+/** A replay's timed lines (not its setup) from one of its comments (or its start) up to another (or its end). */
+export function part(file: string, from?: string, to?: string): string {
+  const lines = readJohtoReplay(file).split('\n').filter((l) => !/^(from|set|party|warp) /.test(l));
+  const find = (mark: string) => {
+    const i = lines.findIndex((l) => l.startsWith(`# ${mark}`));
+    if (i < 0) throw new Error(`${file} has no "# ${mark}"`);
+    return i;
+  };
+  return lines.slice(from ? find(from) : 0, to ? find(to) : undefined).join('\n');
+}
+
+/** Those lines up to their (first) battle. */
+export const upToBattle = (lines: string) => lines.slice(0, lines.indexOf('battle auto')).replace(/advance text \d+\n$/, 'advance text 6000\n');

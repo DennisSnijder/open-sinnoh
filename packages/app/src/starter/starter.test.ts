@@ -1,21 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { answerAt, starterLayout } from './layout.ts';
-import { colourLines } from './text.ts';
-
-describe('starter scene words', () => {
-  it('splits markup into lines of colour runs', () => {
-    expect(colourLines('{color 2}Penguin Pokémon{color 0} {color 2}PIPLUP{color 0}!\nIs this Pokémon the one for you?')).toEqual([
-      [
-        { text: 'Penguin Pokémon', color: 2 },
-        { text: ' ', color: 0 },
-        { text: 'PIPLUP', color: 2 },
-        { text: '!', color: 0 },
-      ],
-      [{ text: 'Is this Pokémon the one for you?', color: 0 }],
-    ]);
-    expect(colourLines('Look!\nThere is one!{clear}')).toEqual([[{ text: 'Look!', color: 0 }], [{ text: 'There is one!', color: 0 }]]);
-  });
-});
 
 describe('starter scene layout', () => {
   it.each([

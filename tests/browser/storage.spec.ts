@@ -80,7 +80,7 @@ test('a partial import leads to the ROM page with the reason', async ({ page }) 
   await expect(page.locator('#picker')).toBeVisible();
   // A calm notice (the info tone, not an error): what happened, and that the save is safe.
   const notice = page.locator('#rom-notice .os-banner.info');
-  await expect(notice).toContainText('We need to re-import your ROM');
+  await expect(notice).toContainText('OpenSinnoh needs your ROM again');
   await expect(notice).toContainText('1 of 3 files');
   await expect(notice).toContainText('your save is safe');
   await expect(notice).toHaveAttribute('role', 'status');
@@ -118,7 +118,7 @@ test('an engine update: the re-import notice, no setup for a player who answered
   await storeOldImportAndSave(page);
   await page.goto('/');
   const notice = page.locator('#rom-notice .os-banner.info');
-  await expect(notice).toContainText('We need to re-import your ROM for the updated engine.');
+  await expect(notice).toContainText('This update needs your ROM again.');
   await expect(notice).toContainText("Don't worry, your save is safe.");
   await page.locator('#rom-input').setInputFiles(fakeRom());
   // Answered before: no setup, only the import and Start playing.
@@ -178,7 +178,7 @@ test('an engine update on a full device: the old import the browser will not rem
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const warned = page.waitForEvent('console', (m) => m.type() === 'warning' && m.text().includes('did not remove the old imported game'));
   await page.goto('/');
-  await expect(page.locator('#rom-notice .os-banner.info')).toContainText('We need to re-import your ROM for the updated engine.');
+  await expect(page.locator('#rom-notice .os-banner.info')).toContainText('This update needs your ROM again.');
   // The removal as the page comes up is refused: no crash, no report; the ROM page stays as it is.
   await warned;
   await page.locator('#rom-input').setInputFiles(fakeRom());
@@ -193,7 +193,7 @@ test('an engine update on a full device: the old import the browser will not rem
   await page.evaluate(() => ((window as unknown as { refuseDeletes: boolean }).refuseDeletes = false));
   await page.locator('#rom-input').setInputFiles(fakeRom());
   await expect(page.locator('#importing')).toBeVisible();
-  expect(await fakeImports(page)).toEqual([{ name: 'platinum.nds', addon: false }]);
+  await expect.poll(() => fakeImports(page)).toEqual([{ name: 'platinum.nds', addon: false }]);
   const imports = await page.evaluate(async () => {
     const store = (await new Function('u', 'return import(u)')('/__test/store.js')) as Store;
     const db = await store.openDb();

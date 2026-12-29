@@ -396,6 +396,19 @@ describe('the Hall of Fame (v16)', () => {
     expect(() => game.load(save({ total: 1, entries: [{ date: '2009-03-22', party: [] }] }))).toThrow(/1–6/);
     expect(() => game.load(save({ total: 99, entries: Array.from({ length: 31 }, () => ({ date: '2009-03-22', party: [mon] })) }))).toThrow(/more than 30/);
     expect(() => game.load(save({ total: 1, entries: [{ date: '2009-03-22', party: [{ ...mon, species: 'fixture:SPECIES_NOPE' }] }] }))).toThrow(/unknown species/);
+    // 0.131.0: an add-on game's own League, a field of its own that older saves do not have.
+    const league = (hgss: unknown) => {
+      const s = save({ total: 0, entries: [] }) as { state: { leagues?: unknown } };
+      s.state.leagues = { hgss };
+      return s as never;
+    };
+    game.load(save({ total: 0, entries: [] }) as never);
+    expect('leagues' in game.save().state).toBe(false);
+    const own = { first: '2009-03-22', total: 2, entries: [{ date: '2009-03-22', party: [mon] }] };
+    game.load(league(own));
+    expect((game.save().state as unknown as { leagues: unknown }).leagues).toEqual({ hgss: own });
+    expect(() => game.load(league({ ...own, total: 0 }))).toThrow(/more entries than the total/);
+    expect(() => game.load(league({ ...own, entries: [{ date: '2009-03-22', party: [{ ...mon, species: 'fixture:SPECIES_NOPE' }] }] }))).toThrow(/unknown species/);
   });
 });
 

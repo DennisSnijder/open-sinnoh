@@ -20,6 +20,7 @@ import { summaryScreen } from './summary.ts';
 import { hatchScreen } from './hatch.ts';
 import { libraryTvScreen } from './library-tv.ts';
 import { hallOfFamePcScreen, hallOfFameRecordScreen } from './hall-of-fame.ts';
+import { leagueCreditsScreen } from './league-credits.ts';
 import { creditsScreen } from './credits.ts';
 import { rowanIntroScreen, type RowanIntroOptions } from './rowan-intro.ts';
 import { oakIntroScreen, type OakIntroOptions } from './oak-intro.ts';
@@ -84,15 +85,15 @@ export const createApp: CreateApp = (request, deps) => {
     case 'library-tv':
       return new AppStack(libraryTvScreen(), { app: 'library-tv' });
     case 'journal':
-      return new AppStack(journalScreen(ctx), { app: 'journal' });
+      return new AppStack(journalScreen(ctx, request.opened), { app: 'journal' });
     case 'diploma':
       return new AppStack(diplomaScreen(ctx, request.national), { app: 'diploma' });
     case 'town-map':
       return new AppStack(townMapScreen(ctx, () => undefined, () => 'pop', request.wall ? 'wall' : 'item'), { app: 'town-map' });
     case 'hall-of-fame':
-      return new AppStack(request.mode === 'record' ? hallOfFameRecordScreen(ctx) : hallOfFamePcScreen(ctx), { app: 'hall-of-fame' });
+      return new AppStack(request.mode === 'record' ? hallOfFameRecordScreen(ctx) : hallOfFamePcScreen(ctx, request.league), { app: 'hall-of-fame' });
     case 'credits':
-      return new AppStack(creditsScreen(ctx, request.skippable), { app: 'credits' });
+      return new AppStack(request.league === undefined ? creditsScreen(ctx, request.skippable) : leagueCreditsScreen(ctx, request.league, request.skippable), { app: 'credits' });
     case 'bag-pick':
       return new AppStack(bagScreen(ctx, { kind: 'pick', pocket: request.pocket, done: (item) => ({ close: { app: 'bag-pick', item } }) }), { app: 'bag-pick', item: null });
     case 'move-reminder':
@@ -152,7 +153,7 @@ export const createApp: CreateApp = (request, deps) => {
     case 'frontier-records':
       return new AppStack(frontierRecordsScreen(ctx, request), { app: 'frontier-records' });
     case 'summary-teach':
-      return new AppStack(summaryScreen(ctx, { party: () => deps.state.party, slot: request.slot, mode: { kind: 'teach', move: request.move, done: (forget) => ({ close: { app: 'summary-teach', forget } }) } }), { app: 'summary-teach', forget: null });
+      return new AppStack(summaryScreen(ctx, { party: () => request.party ?? deps.state.party, slot: request.slot, mode: { kind: 'teach', move: request.move, confirm: !!request.party, done: (forget) => ({ close: { app: 'summary-teach', forget } }) } }), { app: 'summary-teach', forget: null });
   }
 };
 

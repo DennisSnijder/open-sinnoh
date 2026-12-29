@@ -1,0 +1,320 @@
+from j9-call.replay
++0 evolve cancel
++0 wild flee
+# Johto J9: Goldenrod's tunnel, a Rocket's uniform, the rival who pulls it off in the Radio Tower, and up to the director's office with Petrel in it.
+advance text 6000
++0 press down
+until position 8 18 1200
++0 release down
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_GOLDENROD" 1200
++0 release down
+advance text 6000
++0 press down
+until position 352 370 1200
++0 release down
+advance text 6000
++0 press right
+until position 356 370 1200
++0 release right
+advance text 6000
++0 press up
+until position 356 362 1200
++0 release up
+advance text 6000
++0 press left
+until position 349 362 1200
++0 release left
+advance text 6000
++0 press down
+until position 349 363 1200
++0 release down
+advance text 6000
++0 press left
+until position 345 363 1200
++0 release left
+advance text 6000
++0 press down
+until position 345 375 1200
++0 release down
+advance text 6000
++0 press right
+until position 347 375 1200
++0 release right
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_GOLDENROD_TUNNEL_1F" 1200
++0 release up
+advance text 6000
++0 press up
+until position 5 24 1200
++0 release up
+advance text 6000
++0 press right
+until position 7 24 1200
++0 release right
+advance text 6000
++0 press right
+until state player.zone "hgss:MAP_GOLDENROD_TUNNEL_B1F" 1200
++0 release right
+advance text 6000
+# the photo studio's Rocket with a uniform to spare
+advance text 6000
++0 press right
+until position 5 36 1200
++0 release right
+advance text 6000
++0 press up
+until position 5 10 1200
++0 release up
+advance text 6000
++0 press right
+until position 14 10 1200
++0 release right
+advance text 6000
++0 press right
+until position 15 10 1200
++0 release right
+advance text 6000
++0 assert state flags.hgss:FLAG_SYS_ROCKET_COSTUME true
++0 assert state vars.hgss:VAR_SCENE_ROCKET_TAKEOVER 3
+advance text 6000
++0 press down
+until position 15 11 1200
++0 release down
+advance text 6000
++0 press left
+until position 10 11 1200
++0 release left
+advance text 6000
++0 press down
+until position 10 13 1200
++0 release down
+advance text 6000
++0 press left
+until position 9 13 1200
++0 release left
+advance text 6000
++0 press down
+until position 9 14 1200
++0 release down
+advance text 6000
++0 press left
+until position 8 14 1200
++0 release left
+advance text 6000
++0 press down
+until position 8 35 1200
++0 release down
+advance text 6000
++0 press left
+until position 5 35 1200
++0 release left
+advance text 6000
++0 press left
+until state player.zone "hgss:MAP_GOLDENROD_TUNNEL_1F" 1200
++0 release left
+advance text 6000
++0 press left
+until position 7 25 1200
++0 release left
+advance text 6000
++0 press down
+until position 7 28 1200
++0 release down
+advance text 6000
++0 press left
+until position 6 28 1200
++0 release left
+advance text 6000
++0 press down
+until position 6 30 1200
++0 release down
+advance text 6000
++0 press left
+until position 5 30 1200
++0 release left
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_GOLDENROD" 1200
++0 release down
+advance text 6000
++0 press left
+until position 345 375 1200
++0 release left
+advance text 6000
++0 press up
+until position 345 362 1200
++0 release up
+advance text 6000
++0 press right
+until position 355 362 1200
++0 release right
+advance text 6000
++0 press up
+until position 355 351 1200
++0 release up
+advance text 6000
++0 press left
+until position 345 351 1200
++0 release left
+advance text 6000
++0 press up
+until position 345 350 1200
++0 release up
+advance text 6000
++0 press left
+until position 342 350 1200
++0 release left
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_1F" 1200
++0 release up
+advance text 6000
+# the guard at the stairs steps aside for the uniform; the rival does not
+advance text 6000
++0 press up
+until position 2 6 1200
++0 release up
+advance text 6000
++0 press right
+until position 13 6 1200
++0 release right
+advance text 6000
++0 press up
+until position 13 5 1200
++0 release up
+advance text 6000
++0 press right
+until position 22 5 1200
++0 release right
+advance text 6000
++0 press right
++2 release right
+until idle
++1 press a
++1 release a
+advance text 6000
++0 press right
+until message 6000
++0 release right
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press right
+until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_2F" 1200
++0 release right
+advance text 6000
++0 assert state vars.hgss:VAR_SCENE_ROCKET_TAKEOVER 4
+advance text 6000
++0 press down
+until position 23 6 1200
++0 release down
+advance text 6000
++0 press left
+until message 6000
++0 release left
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press left
+until position 12 6 1200
++0 release left
+advance text 6000
++0 press up
+until position 12 5 1200
++0 release up
+advance text 6000
++0 press left
+until position 4 5 1200
++0 release left
+advance text 6000
++0 press left
+until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_3F" 1200
++0 release left
+advance text 6000
++0 press down
+until position 3 6 1200
++0 release down
+advance text 6000
++0 press right
+until message 6000
++0 release right
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press right
+until position 10 6 1200
++0 release right
+advance text 6000
++0 press up
+until position 10 5 1200
++0 release up
+advance text 6000
++0 press right
+until position 11 5 1200
++0 release right
+advance text 6000
++0 press right
+until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_4F" 1200
++0 release right
+advance text 6000
++0 press down
+until position 12 6 1200
++0 release down
+advance text 6000
++0 press left
+until message 6000
++0 release left
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press left
+until position 7 6 1200
++0 release left
+advance text 6000
++0 press up
+until position 7 5 1200
++0 release up
+advance text 6000
++0 press left
+until position 4 5 1200
++0 release left
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press left
+until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_5F" 1200
++0 release left
+advance text 6000
+# Petrel, dressed as the director: the Basement Key
+advance text 6000
++0 press down
+until position 3 7 1200
++0 release down
+advance text 6000
++0 press left
+until position 2 7 1200
++0 release left
+advance text 6000
++0 press down
+until position 2 13 1200
++0 release down
+advance text 6000
++0 press right
+until position 4 13 1200
++0 release right
+advance text 6000
++0 press right
++2 release right
+until idle
++1 press a
++1 release a
+advance text 6000
+battle auto 90000
+advance text 6000
++0 assert state vars.hgss:VAR_UNK_40E7 2
++0 assert map hgss:MAP_GOLDENROD_RADIO_TOWER_5F
+advance text 6000
++0 assert map hgss:MAP_GOLDENROD_RADIO_TOWER_5F

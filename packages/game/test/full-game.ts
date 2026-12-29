@@ -26,6 +26,7 @@ export function fullGame() {
   s.registeredWheel = ids('items').slice(0, ITEM_WHEEL_SIZE);
   s.poketch.history = list(POKETCH_HISTORY_MAX, () => ({ species, form: 0 }));
   s.hallOfFame = { total: HALL_OF_FAME_ENTRIES, entries: list(HALL_OF_FAME_ENTRIES, () => ({ date: '2009-01-01', party: list(PARTY_SIZE, () => ({ species, form: 0, level: 50, pid: 1, otId: 2, nickname: 'Nick', otName: 'Ada', moves })) })) };
+  s.leagues = { hgss: { first: '2009-01-01', ...structuredClone(s.hallOfFame) } };
   s.poffins = list(POFFIN_CASE_SIZE, () => ({ type: 1, flavors: [1, 2, 3, 4, 5], smoothness: 9 }));
   s.fashionCase = { accessories: list(ACCESSORIES.count, (i) => (i < ACCESSORIES.nonUnique ? ACCESSORIES.maxNonUnique : ACCESSORIES.maxUnique)), backdrops: list(ACCESSORIES.backdrops, (i) => i) };
   s.sealCase = { counts: list(SEALS.count, () => SEALS.max), capsules: list(SEALS.capsules, () => seals) };

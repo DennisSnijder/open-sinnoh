@@ -124,6 +124,18 @@ describe('battle bag (bag-select)', () => {
     expect((app.view() as BagView).rows.map((r) => r.label)).toEqual(['Spark Charm']);
   });
 
+  it('opens the first time on a pocket with something in it, and from then on where it was left', () => {
+    const own = { ...state };
+    const at = (b: Bag) => createApp({ app: 'bag-select', mode: 'battle', party: party(), active: 0, bag: b, noRoomForBall: false, noEffect: [] }, { registries, state: own, log: { stub: () => {} }, host });
+    const balls: Bag = { poke_balls: [{ item: id('ITEM_CAPTURE_ORB'), count: 5 }] };
+    // Nothing for a battle yet: the first pocket, and the next opening still looks.
+    expect(at({}).view()).toMatchObject({ pocket: 0 });
+    const app = at(balls);
+    expect(app.view()).toMatchObject({ pocket: 2, rows: [{ item: id('ITEM_CAPTURE_ORB') }] });
+    tap(app, 'pocket:1');
+    expect(at(balls).view()).toMatchObject({ pocket: 1, rows: [] });
+  });
+
   it('a medicine asks for a Pokémon; one it would not help is refused and the bag comes back; the pick closes with item and target', () => {
     const app = open();
     tap(app, 'pocket:0');

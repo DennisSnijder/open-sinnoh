@@ -16,7 +16,7 @@ import { createBridge, type AppBridge } from './bridge.ts';
 import type { ReplayRecorder } from './recorder.ts';
 import { openFileDialog } from './file-dialog.ts';
 import { controls, gamepadFastForward, gamepadPoketch, InputState, onPadGesture, pollGamepads } from './input.ts';
-import { computeLayout, easedPixelRatio, readRenderScale, RENDER_SCALES, renderPixelRatio, rightCorner, storeRenderScale, type Insets, type Layout, type Rect, type RenderScale } from './layout.ts';
+import { computeLayout, easedPixelRatio, readRenderScale, RENDER_SCALES, renderPixelRatio, cardCorner, storeRenderScale, type Insets, type Layout, type Rect, type RenderScale } from './layout.ts';
 import { createDataActions } from './data-actions.ts';
 import { wireInputs } from './input-wiring.ts';
 import { newLoopStats, startLoop, type LoopStats } from './loop.ts';
@@ -51,7 +51,7 @@ import { mountBattle, type BattleSceneInfo } from './battle/index.ts';
 import { createDevice, OPENSINNOH_OPTIONS } from './ui/options.ts';
 import { savedOptions } from './ui/options-store.ts';
 import { otherAdventure, readPoint, readSave, SAVE_SLOT, SAVES_DB, SUSPEND_SLOT } from './saved-game.ts';
-import { createSuspend, suspendOn } from './suspend.ts';
+import { createSuspend, suspendOn, type LeftIn } from './suspend.ts';
 import type { LookPreview } from './look-preview.ts';
 import { showTitle, type ContinueInfo } from './title/index.ts';
 import { isLookQuestion, PREVIEW_ZONE, type LookDeps } from './title/look-questions.ts';
@@ -206,7 +206,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   /** The save as CONTINUE would load it (`checkSave`, migrated) and what its mods lose; throws when it would not load. */
   const fits = (save: unknown) => checkSave(save, session.game.registries, session.game.loadOrder, session.game.labels);
   const loadable = (save: unknown) => fits(save).env;
-  const suspend = createSuspend({ game: () => session.game, store: saves, on: () => !opts.replay && !quitting && !resetKept && suspendOn(), slot: suspendSlot, check: (point) => void loadable(point), aside: (point) => copy.aside(point) });
+  const suspend = createSuspend({ game: () => session.game, store: saves, on: () => !opts.replay && !quitting && !resetKept && suspendOn(), slot: suspendSlot, busy: () => (session.game.inBattle() ? 'battle' : session.game.scripts.running() ? 'scene' : null), check: (point) => void loadable(point), aside: (point) => copy.aside(point) });
   /** Every mod's name, by id (`refreshKnownMods`). */
   let modNames: ReadonlyMap<string, string> = new Map();
   /** The mods that are on, for the crash screen, a failed start and the reports (mods-on.ts). */
@@ -304,7 +304,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     if (lacking.length) {
       mods = mods.filter((id) => !lacking.some((m) => m.id === id));
       source.remember(mods);
-      modsProblem = S.mods.leftOffAddon(lacking.map((m) => m.name).join(', '), S.mods.addonName(lacking[0]!.needs[0]!.id));
+      modsProblem = S.mods.leftOffAddon(S.mods.list(lacking.map((m) => m.name)), lacking.length > 1, S.mods.addonName(lacking[0]!.needs[0]!.id));
     }
   }
   await refreshKnownMods();
@@ -529,6 +529,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     },
     // The message box frame is saved with the game (GameState v6 options).
     frame: () => session.game.state.options.frame,
+    autoRun: () => device.options().autoRun === 0,
     settings: appSettings,
     fastForward: opts.replay ? null : { toggle: toggleFast, speed: () => fastForward.speed() },
     // Where the browser has page fullscreen (not iPhone Safari: the installed app is its fullscreen) and the app is not installed already.
@@ -669,6 +670,8 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     relayout();
   };
 
+  /** CONTINUE went on from before what the player had stopped in: said at the first moment the field is the player's. */
+  let backBefore: LeftIn | null = null;
   const recorderModule = import.meta.env.DEV ? await import('./recorder.ts') : null;
   const tick = () => {
     if (!opts.replay && gamepadPoketch()) ui!.togglePoketch();
@@ -681,6 +684,11 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     session.tick(lastInput);
     fieldStill = session.game.world === world && world.steps() === steps;
     if (!opts.replay) suspend.tick()?.catch(notKept);
+    // Once the place's name has gone: on a phone both stand at the top.
+    if (backBefore && session.game.canSave() && !session.game.mapPopup()) {
+      ui!.toast(S.game.backBefore[backBefore], 4000);
+      backBefore = null;
+    }
     if (import.meta.env.DEV && recorder) recorder.observe(session.game);
     ticks++;
     // After the clear's credits the DS resets to the title (decomp OS_ResetSystem): once the clear's save is
@@ -925,7 +933,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     if ((fresh && (redraw || boxes === null || boxes !== drawnBoxes)) || session.game.world.undergroundView() || session.game.world.fadeState()) {
       drawnBoxes = boxes;
       clearOverlay();
-      if (!starter) session.drawOverlay(overlayCtx, overlayFrame(), zoomScale * (devicePixelRatio || 1), rightCorner(layout));
+      if (!starter) session.drawOverlay(overlayCtx, overlayFrame(), zoomScale * (devicePixelRatio || 1), cardCorner(layout));
       if (!battleCovers) {
         // The landscape HUD sits above the d-pad, and may be wider than its column: the signboard starts after both.
         const left = layout.mode === 'landscape' && layout.controls ? Math.max(layout.room.left, layout.safe.x + ui.hudWidth() + 4) : layout.room.left;
@@ -933,7 +941,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         const popup = session.game.mapPopup();
         // On a narrow phone the corner buttons reach over it: it comes in under them.
         const under = layout.mode === 'portrait' && popupLayer().width(popup) * popupScale > (layout.main.width - ui.hudWidth()) * (devicePixelRatio || 1);
-        overlayCtx.translate(Math.round(left * (devicePixelRatio || 1)), under ? Math.round(layout.room.top * (devicePixelRatio || 1)) : 0);
+        overlayCtx.translate(Math.round(left * (devicePixelRatio || 1)), Math.round((under ? layout.room.top : layout.safe.y) * (devicePixelRatio || 1)));
         popupLayer().draw(overlayCtx, popup, popupScale);
         overlayCtx.restore();
       }
@@ -1370,6 +1378,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         if (!(await agreed(json))) throw new Stayed(S.modSaves.stayed);
         await suspend.loaded(loadable(saveFromJson(json)), json !== save);
         await session.load(json);
+        backBefore = suspend.before();
         // The title's CONTINUE (not a plain load): the roamers scatter, as on the DS.
         session.game.onContinue();
         ticks = 0;

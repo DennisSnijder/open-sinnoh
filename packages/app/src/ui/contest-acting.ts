@@ -26,8 +26,8 @@ import { S } from '../strings/index.ts';
 
 const W = 256;
 const H = 192;
-/** Phones in portrait: the menu card's place under the stage (a gap, then the DS touch screen). */
-const CARD = { gap: 4, height: 192 };
+/** Phones in portrait: the menu card (the DS touch screen) right under the stage. A gap there cost a tall phone a whole step of scale. */
+const CARD_HEIGHT = 192;
 /** The message window's text (BG1's text box, two 16 px lines). */
 const MESSAGE = { x: 88, y: 152, w: 160, h: 32 };
 /** The touch screen's buttons (Unk_ov17_022532D0, Unk_ov17_022532A8: left, top, width, height). */
@@ -132,7 +132,7 @@ class ActingScene {
   private layout(d: DrawContext, compact: boolean): number {
     const size = d.size ?? { width: innerWidth, height: innerHeight };
     const dpr = devicePixelRatio || 1;
-    const tall = compact ? H + CARD.gap + CARD.height : H;
+    const tall = compact ? H + CARD_HEIGHT : H;
     const panel = compact ? 0 : panelScale(size.width, size.height, false);
     const k = panel || Math.max(1, Math.floor(Math.min(size.width / W, size.height / tall) * dpr)) / dpr;
     this.root.classList.toggle('is-window', panel > 0);
@@ -388,7 +388,7 @@ class ActingScene {
         }
       });
     if (v.message !== null) {
-      const box = el('div', 'acting-message', d.flow(v.message, true));
+      const box = el('div', 'acting-message', d.flow(v.message, true, 'contest'));
       box.setAttribute('aria-live', 'polite');
       place(box, MESSAGE);
       parts.push(box);

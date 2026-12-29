@@ -8,7 +8,7 @@
  * The rest of the app sees `Session`.
  */
 import type { ClockTime, Id, PackData } from '@opensinnoh/core';
-import { baseNs, WAIT_DIAL, type ArrowArt, type AssetRef, type AssetSource, type PoketchAppRecord, type FieldRenderer, type Font, type InputFrame, type LoadedFont, type MapEntry, type NineSliceArt, type OverlayFrames } from '@opensinnoh/contracts';
+import { baseNs, storyOnField, WAIT_DIAL, type ArrowArt, type AssetRef, type AssetSource, type PoketchAppRecord, type FieldRenderer, type Font, type InputFrame, type LoadedFont, type MapEntry, type NineSliceArt, type OverlayFrames } from '@opensinnoh/contracts';
 import { createGame, saveFromJson, saveToJson, type Game, type GameDevice, type NewGameOptions, type PackChange } from '@opensinnoh/game';
 import { createApp, createPoketch } from '@opensinnoh/menus';
 import { mountFieldRenderer } from '@opensinnoh/render';
@@ -16,7 +16,8 @@ import { drawScriptOverlay, loadFont } from '@opensinnoh/text';
 import { cutInView } from './battle/cut-ins.ts';
 import { drawBlackOut } from './black-out.ts';
 import { calmFade, calmView } from './calm-view.ts';
-import { tint } from './map-popup.ts';
+import { tint } from './tint.ts';
+import { PALETTES, UNDERGROUND_INKS } from './ui/pixel-font.ts';
 import type { Corner } from './layout.ts';
 import { createRadarDrawer, drawTrapCover } from './underground-radar.ts';
 import { loadChunk } from './chunk.ts';
@@ -67,7 +68,7 @@ export interface Session {
    * frame while a frontier scene runs; its scale is device px per DS px, an integer).
    * `fieldScale`: device px per DS px of the field (Fly's cut-in stands over the player).
    */
-  drawOverlay(ctx: CanvasRenderingContext2D, frame: DsFrame, fieldScale: number, corner: Corner | null): void;
+  drawOverlay(ctx: CanvasRenderingContext2D, frame: DsFrame, fieldScale: number, corner: Corner): void;
   /** The screen's fade over the field and all that is on the overlay, drawn after it (screen-fade.ts); takes `drawOverlay`'s arguments. */
   drawFade(ctx: CanvasRenderingContext2D, frame: DsFrame, fieldScale: number): void;
   /** The field boxes' frames as the options have them now; undefined for a base without them. */
@@ -129,10 +130,11 @@ async function loadFrames(game: Game, assets: AssetSource, font: LoadedFont): Pr
   for (const [row, kind] of (['map', 'arrow', 'landmark', 'scrolling'] as const).entries()) {
     const board = await art(`signpost/${kind}`);
     if (!board) continue;
+    const own = game.registries.ui2d.get(`${ns}:ui2d/signpost/${kind}` as Id)!.textColors![0]!;
     const pictures = game.registries.ui2d.get(`${ns}:ui2d/signpost/${kind}_pictures` as Id);
     signs[kind] = {
       board,
-      font: tint(font, game.registries.ui2d.get(`${ns}:ui2d/signpost/${kind}` as Id)!.textColors![0]!),
+      font: tint(font, [own.fg, own.shadow]),
       arrow: signArrows!(row),
       ...(pictures ? { pictures: { image: await createImageBitmap(await assets.get(pictures.atlas)), cells: pictures.cells } } : {}),
     };
@@ -182,11 +184,11 @@ export async function createSession(
   const unownRecord = unownFontRecord(game);
   // Asked for together: the stored reads share one transaction (store.ts batchedReader).
   const bitmap = async (atlas: AssetRef) => createImageBitmap(await assets.get(atlas));
-  const fontLoading = bitmap(fontRecord.atlas).then((image) => loadFont(fontRecord, image));
+  const fontLoading = bitmap(fontRecord.atlas).then((image) => tint(loadFont(fontRecord, image), PALETTES.ink));
   const [font, unownImage, frameArt] = await Promise.all([fontLoading, unownRecord ? bitmap(unownRecord.atlas) : undefined, fontLoading.then((f) => loadFrames(game, assets, f))]);
-  const unownFont = unownRecord ? loadFont(unownRecord, unownImage!) : undefined;
+  const unownFont = unownRecord ? tint(loadFont(unownRecord, unownImage!), PALETTES.ink) : undefined;
   const underground = frameArt?.underground;
-  const undergroundFont = underground ? tint(font, underground.text) : font;
+  const undergroundFont = underground ? tint(font, [underground.text.fg, underground.text.shadow, ...UNDERGROUND_INKS]) : font;
   /** The FRAME option (saved with the game) picks the message box frame, but in the Underground, which has its own window style (UndergroundTextPrinter). */
   const frames = (): OverlayFrames | undefined => {
     if (!frameArt) return undefined;
@@ -238,7 +240,7 @@ export async function createSession(
   const ownScreen = (): boolean => {
     if (game.blackOutScreen()) return true;
     const { shipScene, storyScene } = game.world.view();
-    return !!shipScene || (!!storyScene && storyScene.kind !== 'spear-field');
+    return !!shipScene || (!!storyScene && !storyOnField(storyScene));
   };
 
   return {

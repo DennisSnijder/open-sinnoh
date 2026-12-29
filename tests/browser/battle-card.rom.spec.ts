@@ -185,7 +185,6 @@ test('the card fits every viewport: commands, moves, forget-a-move, YES/NO', asy
       const prompts: [string, BattlePrompt][] = [
         ['command', command],
         ['fight', { kind: 'fight', cursor: 1, moves: command.moves, actor: 0 }],
-        ['learn', { kind: 'learn', cursor: 4, move: command.moves[2]!, moves: [...command.moves, command.moves[0]!] }],
         ['next', { kind: 'next', cursor: 0 }],
         ['learn-ask', { kind: 'learn-ask', cursor: 0, ask: 'forget' }],
       ];
@@ -204,13 +203,13 @@ test('the card fits every viewport: commands, moves, forget-a-move, YES/NO', asy
             const shot = (await cdp.send('Page.captureScreenshot', { format: 'png' })) as { data: string };
             writeFileSync(join(SHOTS, `${vp.width}x${vp.height}-${name}.png`), Buffer.from(shot.data, 'base64'));
           }
-          if (name === 'fight' || name === 'learn') {
+          if (name === 'fight') {
             const moves = m.buttons.filter((b) => b.cls.includes('bc-move'));
-            expect.soft(moves.length, `${label}: four move buttons`).toBe(name === 'fight' ? 4 : 5);
+            expect.soft(moves.length, `${label}: four move buttons`).toBe(4);
             const sizes = new Set(moves.slice(0, 4).map((b) => `${Math.round(b.rect.width)}x${Math.round(b.rect.height)}`));
             expect.soft([...sizes], `${label}: one button size`).toHaveLength(1);
             // The empty fourth slot is a blank button; Ember's 6/25 PP is a quarter or less (orange).
-            if (name === 'fight') expect.soft(moves[3]!.cls, `${label}: the empty slot`).toContain('is-empty');
+            expect.soft(moves[3]!.cls, `${label}: the empty slot`).toContain('is-empty');
             expect.soft(m.pp.slice(0, 3), `${label}: PP colours`).toEqual(['normal', 'normal', 'orange']);
           }
           checkFits(m, label);
@@ -241,6 +240,9 @@ test('pointer Fight restores the last move and keyboard arrows keep controlling 
     for (let tick = 0; tick < 5000 && bridge.battleView()?.prompt?.kind !== 'command'; tick++) bridge.advance(1);
   });
   expect((await battleView())?.prompt?.kind).toBe('command');
+  // The menu and the Pokétch are out of reach in a battle met in the grass, as in a trainer's.
+  await expect(page.locator('.ui-hud')).toHaveClass(/busy/);
+  await expect(page.locator('.hud-menu')).toBeDisabled();
   await page.locator('.bc-fight').click();
   await expect(page.locator('.battle-card')).toHaveAttribute('data-kind', 'fight');
   expect((await battleView())?.prompt).toMatchObject({ kind: 'fight', cursor: 1 });

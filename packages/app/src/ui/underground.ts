@@ -20,6 +20,7 @@ import { at, atTiles, board, boardContext, DS_HEIGHT, DS_WIDTH } from './board.t
 import { el } from './core.ts';
 import { windowPlaces } from './cursor-layer.ts';
 import { layoutScene, place, sceneContext } from './evolution.ts';
+import { UNDERGROUND_INKS } from './pixel-font.ts';
 import { takesSteps } from './steps.ts';
 import './underground.css';
 import { S } from '../strings/index.ts';
@@ -46,7 +47,7 @@ function ugContext(d: DrawContext, root: HTMLElement): DrawContext {
   if (!colors) return d;
   root.classList.add('ug-rom');
   root.style.setProperty('--cursor', colors.fg);
-  const ink = [colors.fg, colors.shadow] as const;
+  const ink = [colors.fg, colors.shadow, ...UNDERGROUND_INKS];
   return { ...d, messageFrame: MESSAGE_FRAME, text: (s, palette = ink, className, k) => d.text(s, palette, className, k), flow: (s, lines, palette = ink, k) => d.flow(s, lines, palette, k), panel: (s, palette, width, height, k) => d.panel(s, palette, width, height, k) };
 }
 

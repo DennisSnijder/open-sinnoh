@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig, mergeConfig, type Plugin } from 'vite';
-import app from './vite.config.ts';
+import app, { isolated } from './vite.config.ts';
 import { openSinnohPacksPlugin } from './packages/cli/src/plugin.ts';
 import { browserArtifacts } from './tools/browser-options.ts';
 import { demoPack } from './tools/demo-pack.ts';
@@ -20,10 +20,21 @@ function testUpgrades(): Plugin {
   };
 }
 
+/** The isolation headers on a 304 too, which Vite's preview leaves out: WebKit then refuses a worker it had cached. */
+const isolatedAlways: Plugin = {
+  name: 'opensinnoh-isolated-always',
+  configurePreviewServer(server) {
+    server.middlewares.use((_req, res, next) => {
+      for (const [name, value] of Object.entries(isolated)) res.setHeader(name, value);
+      next();
+    });
+  },
+};
+
 // Browser-only entries replace source URLs used by renderer probes and ROM seeding. They share the
 // app's built chunks, so tests exercise the same modules; none enter the public production build.
 export default mergeConfig(app, defineConfig({
-  plugins: [openSinnohPacksPlugin(['packs/fixture', 'packs/demo-mod', 'packs/demo']), demoPack(), testImports(), testUpgrades()],
+  plugins: [openSinnohPacksPlugin(['packs/fixture', 'packs/demo-mod', 'packs/demo']), demoPack(), testImports(), testUpgrades(), isolatedAlways],
   worker: { plugins: () => [testUpgrades()] },
   // The app sees a dev build, as under the dev server: the dev-only hooks the specs use (the debug panel,
   // the recorder, the test report DSN) stay in, and the production service worker stays out unless a spec opts in
@@ -45,6 +56,7 @@ export default mergeConfig(app, defineConfig({
         '__test/kept-rom': 'packages/app/src/kept-rom.ts',
         '__test/pack-source': 'packages/app/src/pack-source.ts',
         '__test/renderer': 'packages/render/src/renderer.ts',
+        '__test/scene-light': 'packages/render/src/enhanced/scene-light.ts',
         '__test/distortion': 'packages/render/src/distortion/index.ts',
         '__test/replay': 'tests/browser/page-replay.ts',
         '__test/world': 'packages/world/src/index.ts',

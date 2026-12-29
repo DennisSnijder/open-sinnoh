@@ -18,8 +18,8 @@ import type { BattleTower } from '@opensinnoh/services';
  */
 import { bySharedSource, bySource, DAY_PERIODS, dayPeriod, scriptNumber, unnumberedRecord, type Arg, type Command, type Id, type Numbered, type Rng } from '@opensinnoh/core';
 import type { Button } from '@opensinnoh/core';
-import { baseNs, engineSequence, gameTables, LOCALID_FOLLOWER, hitYesNo, newGameRecord, scriptGame, scriptGameOf, SHARED_NUMBERS, WAIT_DIAL, type AppRequest, type AppResult, type CreateScriptRunner, type Facing, type FadeShape, type FieldHost, type GameState, type InputFrame, type Labels, type PanelView, type Registries, type ScriptGame, type ScriptRunner, type ScriptSaves, type ScriptStart, type ScriptView, type SignpostKind, type StarterSceneView, type StubLog } from '@opensinnoh/contracts';
-import { TEXT_SPEED, TextPrinter, hitChoice, plainMarkup, toPrintOps } from '@opensinnoh/text';
+import { baseNs, engineSequence, gameTables, LOCALID_FOLLOWER, hitYesNo, newGameRecord, scriptGame, scriptGameOf, SHARED_NUMBERS, WAIT_DIAL, withoutMarks, type AppRequest, type AppResult, type CreateScriptRunner, type Facing, type FadeShape, type FieldHost, type GameState, type InputFrame, type Labels, type PanelView, type Registries, type ScriptGame, type ScriptRunner, type ScriptSaves, type ScriptStart, type ScriptView, type SignpostKind, type StarterSceneView, type StubLog } from '@opensinnoh/contracts';
+import { TEXT_SPEED, TextPrinter, hitChoice, markedText, plainMarkup, toPrintOps } from '@opensinnoh/text';
 import { classifyOp, stubDefault } from './classify.ts';
 import { COMMAND_BY_NAME, CONDITIONS } from './commands.ts';
 import type { ScriptMenu } from './menu.ts';
@@ -57,6 +57,7 @@ import { villaHandlers } from './villa-ops.ts';
 import { journalHandlers } from './journal-ops.ts';
 import { tvHandlers } from './tv-ops.ts';
 import { hgssHandlers } from './hgss-ops.ts';
+import { legendHandlers } from './legend-scenes.ts';
 import { apricornHandlers } from './apricorn-ops.ts';
 import { npcHandlers } from './npc-ops.ts';
 import { townFieldHandlers } from './town-field-ops.ts';
@@ -155,7 +156,7 @@ export class Runner implements ScriptRunner {
   input: InputFrame = { held: [], pressed: [], touch: null };
   ui: {
     /** `font`: `message_unown`'s FONT_UNOWN. `waited`: the ticks its text has waited for a button to go on. */
-    message: { printer: TextPrinter; font?: 'unown'; waited?: number } | null;
+    message: { printer: TextPrinter; id?: Id; font?: 'unown'; waited?: number } | null;
     buttonWait: boolean;
     /** wait_ab_press / wait_ab_pad_press: a wait for A or B without the arrow (`ScriptView.waitsForAB`). */
     abWait: boolean;
@@ -418,7 +419,7 @@ export class Runner implements ScriptRunner {
     const m = this.ui.message;
     const sp = this.ui.signpost;
     return {
-      message: m ? { text: m.printer.text(), waitingForInput: m.printer.waiting || this.ui.buttonWait, ...(m.waited === undefined ? {} : { arrow: ARROW_FRAMES[Math.floor((m.waited * 2) / ARROW_CALLS) % ARROW_FRAMES.length]! }), ...(sp ? { signpost: { kind: sp.kind, offset: sp.offset, ...(sp.picture !== undefined ? { picture: sp.picture } : {}) } } : {}), ...(m.font ? { font: m.font } : {}) } : null,
+      message: m ? { ...(m.id ? { id: m.id } : {}), text: m.printer.text(), waitingForInput: m.printer.waiting || this.ui.buttonWait, ...(m.waited === undefined ? {} : { arrow: ARROW_FRAMES[Math.floor((m.waited * 2) / ARROW_CALLS) % ARROW_FRAMES.length]! }), ...(sp ? { signpost: { kind: sp.kind, offset: sp.offset, ...(sp.picture !== undefined ? { picture: sp.picture } : {}) } } : {}), ...(m.font ? { font: m.font } : {}) } : null,
       yesNo: this.ui.yesNo ? { ...this.yesNoLabels(), cursor: this.ui.yesNo.cursor } : null,
       menu: this.ui.menu?.shown ? this.ui.menu.view() : null,
       ...(this.ui.floorWindow ? { floorWindow: this.ui.floorWindow.view } : {}),
@@ -510,16 +511,16 @@ export class Runner implements ScriptRunner {
 
   /** A text as one plain line (line breaks become spaces, format codes dropped), for panel titles. */
   plainText(id: Id): string {
-    return toPrintOps(this.textOf(id))
-      .map((op) => (op.kind === 'char' ? op.c : op.kind === 'newline' || op.kind === 'scroll' ? ' ' : ''))
-      .join('');
+    return withoutMarks(
+      toPrintOps(this.textOf(id))
+        .map((op) => (op.kind === 'char' ? op.c : op.kind === 'newline' || op.kind === 'scroll' ? ' ' : ''))
+        .join(''),
+    );
   }
 
-  /** A message as one plain line with slots (windows that print at TEXT_SPEED_NO_TRANSFER). */
+  /** A message as one line with slots, its colours kept (windows that print at TEXT_SPEED_NO_TRANSFER). */
   plainSlots(markup: string, slots: (string | undefined)[]): string {
-    return toPrintOps(markup, slots)
-      .map((op) => (op.kind === 'char' ? op.c : ''))
-      .join('');
+    return markedText(markup, slots).replace(/\n/g, '');
   }
 
   /** A text's message number in the bank that holds it (scripts store message numbers in vars). */
@@ -830,7 +831,7 @@ export class Runner implements ScriptRunner {
     const rec = this.registries.texts.get(text);
     if (!rec) throw new Error(`unknown text ${text}`);
     const printer = new TextPrinter(toPrintOps(rec.text, t.slots), { speed, canSpeedUp: opts.canSpeedUp ?? true, ...(opts.autoScroll ? { autoScroll: opts.autoScroll } : {}) });
-    this.ui.message = { printer };
+    this.ui.message = { printer, id: text };
     return printer;
   }
 
@@ -1216,6 +1217,7 @@ export class Runner implements ScriptRunner {
       ...rankingsHandlers(this),
       ...accessoryShopHandlers(this),
       ...hgssHandlers(this),
+      ...legendHandlers(this),
       ...apricornHandlers(this),
       ...npcHandlers(this),
       ...townFieldHandlers(this),

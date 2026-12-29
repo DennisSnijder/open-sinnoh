@@ -23,7 +23,7 @@ type Field = keyof GameState;
 type Of<T extends Schema['t']> = Schema & { t: T };
 
 /** Large, and changed by apps, scripts and battles alone. The boxes are too, each a part of the reading by itself. */
-const LATER: ReadonlySet<string> = new Set<Field>(['hallOfFame', 'pokedex', 'mailbox', 'contestPhotos', 'dressUpPhotos', 'poffins', 'sealCase']);
+const LATER: ReadonlySet<string> = new Set<Field>(['hallOfFame', 'leagues', 'pokedex', 'mailbox', 'contestPhotos', 'dressUpPhotos', 'poffins', 'sealCase']);
 /** Records of a flag or a number by id, which `canonicalSave` sorts by id. */
 const SORTED: ReadonlySet<string> = new Set<Field>(['flags', 'vars']);
 /** How much a tick checks: so many values, an object checked in one go (a Pokémon) or a field counting as more. */

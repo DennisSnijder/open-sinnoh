@@ -612,6 +612,8 @@ export type DrawScriptOverlay = (ctx: CanvasRenderingContext2D, view: ScriptView
 
 export interface LoadedFont {
   image: CanvasImageSource;
+  /** 0.122.0. The atlas in the window's colour N (`{color N}`, 1 to `TEXT_COLORS`): its letters and their shadow. */
+  ink?: (color: number) => CanvasImageSource;
   cellWidth: number;
   cellHeight: number;
   glyph: Map<string, { index: number; width: number }>;

@@ -1,0 +1,596 @@
+from j10-lugia.replay
+warp hgss:MAP_NEW_BARK 699 400 right
++0 evolve cancel
++0 wild flee
+# Johto J11 (docs/research/johto-expansion.md): east over the sea from New Bark's shore to Route 27, Tohjo Falls and Route 26, to the League's gate.
+advance text 6000
++0 press up
+until position 699 399 1200
++0 release up
+advance text 6000
++0 press right
+until position 700 399 1200
++0 release right
+advance text 6000
++0 press right
++2 release right
+until idle
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press up
+until position 701 398 1200
++0 release up
+advance text 6000
++0 press right
+until position 726 398 1200
++0 release right
+advance text 6000
++0 press down
+until position 726 399 1200
++0 release down
+advance text 6000
++0 press right
+until position 728 399 1200
++0 release right
+advance text 6000
++0 press down
+until position 728 402 1200
++0 release down
+advance text 6000
++0 press right
+until position 733 402 1200
++0 release right
+advance text 6000
++0 press right
+until message 6000
++0 release right
+advance text 6000
++0 press down
+until position 734 403 1200
++0 release down
+advance text 6000
++0 press right
+until position 736 403 1200
++0 release right
+advance text 6000
++0 press up
+until position 736 402 1200
++0 release up
+advance text 6000
++0 press right
+until position 737 402 1200
++0 release right
+advance text 6000
++0 press up
+until position 737 397 1200
++0 release up
+advance text 6000
++0 press right
+until position 740 397 1200
++0 release right
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_TOHJO_FALLS" 1200
++0 release up
+advance text 6000
+# Tohjo Falls: up the one waterfall, over the water above and down the other
+advance text 6000
++0 press up
+until position 30 21 1200
++0 release up
+advance text 6000
++0 press left
+until position 28 21 1200
++0 release left
+advance text 6000
++0 press left
++2 release left
+until idle
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press up
+until position 27 14 1200
++0 release up
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press right
+until position 28 12 1200
++0 release right
+advance text 6000
++0 press up
+until position 28 11 1200
++0 release up
+advance text 6000
++0 press right
+until position 29 11 1200
++0 release right
+advance text 6000
++0 press up
+until position 29 5 1200
++0 release up
+advance text 6000
++0 press right
+until position 37 5 1200
++0 release right
+advance text 6000
++0 press down
+until position 37 11 1200
++0 release down
+advance text 6000
++0 press right
+until position 39 11 1200
++0 release right
+advance text 6000
++0 press down
+until position 39 14 1200
++0 release down
+advance text 6000
++0 press down
+until position 39 18 1200
++0 release down
+advance text 6000
++0 press right
+until position 46 18 1200
++0 release right
+advance text 6000
++0 press down
+until position 46 20 1200
++0 release down
+advance text 6000
++0 press left
+until position 45 20 1200
++0 release left
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_ROUTE_27" 1200
++0 release down
+advance text 6000
+# Route 27, its trainers one by one
+advance text 6000
++0 press down
+until message 6000
++0 release down
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press down
+until position 755 397 1200
++0 release down
+advance text 6000
++0 press right
+until position 759 397 1200
++0 release right
+advance text 6000
++0 press right
++2 release right
+until idle
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press up
+until position 760 395 1200
++0 release up
+advance text 6000
++0 press right
+until position 770 395 1200
++0 release right
+advance text 6000
++0 press up
+until position 770 394 1200
++0 release up
+advance text 6000
++0 press right
+until position 771 394 1200
++0 release right
+advance text 6000
++0 press up
+until position 771 392 1200
++0 release up
+advance text 6000
++0 press right
+until position 774 392 1200
++0 release right
+advance text 6000
++0 press right
+until position 776 392 1200
++0 release right
+advance text 6000
++0 press down
+until position 776 394 1200
++0 release down
+advance text 6000
++0 press right
+until position 777 394 1200
++0 release right
+advance text 6000
++0 press right
+until position 778 394 1200
++0 release right
+until message 6000
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press right
+until position 779 394 1200
++0 release right
+advance text 6000
++0 press down
+until position 779 397 1200
++0 release down
+advance text 6000
++0 press right
+until position 802 397 1200
++0 release right
+advance text 6000
++0 press down
+until position 802 398 1200
++0 release down
+advance text 6000
++0 press right
+until position 803 398 1200
++0 release right
+advance text 6000
++0 press down
+until position 803 399 1200
++0 release down
+until message 6000
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press down
+until position 803 400 1200
++0 release down
+advance text 6000
++0 press right
+until position 806 400 1200
++0 release right
+advance text 6000
++0 press down
++2 release down
+until idle
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press up
+until position 806 399 1200
++0 release up
+advance text 6000
++0 press right
+until position 819 399 1200
++0 release right
+advance text 6000
++0 press up
+until position 819 398 1200
++0 release up
+advance text 6000
++0 press right
+until position 820 398 1200
++0 release right
+advance text 6000
++0 press up
+until position 820 395 1200
++0 release up
+advance text 6000
++0 press right
+until position 827 395 1200
++0 release right
+advance text 6000
++0 press up
+until position 827 392 1200
++0 release up
+advance text 6000
++0 press right
+until position 830 392 1200
++0 release right
+advance text 6000
++0 press up
+until position 830 388 1200
++0 release up
+advance text 6000
++0 press right
+until position 846 388 1200
++0 release right
+advance text 6000
++0 press down
+until position 846 389 1200
++0 release down
+advance text 6000
++0 press right
+until position 849 389 1200
++0 release right
+advance text 6000
++0 press down
+until position 849 395 1200
++0 release down
+advance text 6000
++0 press right
+until position 852 395 1200
++0 release right
+advance text 6000
++0 press down
+until position 852 399 1200
++0 release down
+advance text 6000
++0 press down
+until position 852 400 1200
++0 release down
+until message 6000
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press down
+until position 852 402 1200
++0 release down
+advance text 6000
++0 press right
+until position 854 402 1200
++0 release right
+advance text 6000
++0 press down
+until position 854 404 1200
++0 release down
+advance text 6000
++0 press right
+until position 873 404 1200
++0 release right
+advance text 6000
++0 press right
+until position 874 404 1200
++0 release right
+until message 6000
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press right
+until position 894 404 1200
++0 release right
+advance text 6000
+# Route 26
+advance text 6000
++0 press right
+until position 906 404 1200
++0 release right
+advance text 6000
++0 press right
+until position 912 404 1200
++0 release right
+advance text 6000
++0 press right
+until position 913 404 1200
++0 release right
+until message 6000
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press right
+until position 914 404 1200
++0 release right
+advance text 6000
++0 press up
+until position 914 401 1200
++0 release up
+advance text 6000
++0 press up
+until position 914 388 1200
++0 release up
+advance text 6000
++0 press up
+until position 914 384 1200
++0 release up
+advance text 6000
++0 press right
+until position 921 384 1200
++0 release right
+advance text 6000
++0 press up
+until message 6000
++0 release up
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press up
+until position 921 371 1200
++0 release up
+advance text 6000
++0 press right
+until position 924 371 1200
++0 release right
+advance text 6000
++0 press up
+until position 924 351 1200
++0 release up
+advance text 6000
++0 press left
+until position 914 351 1200
++0 release left
+advance text 6000
+# the Week Siblings' house and the house to rest at
+advance text 6000
++0 press down
+until position 914 353 1200
++0 release down
+advance text 6000
++0 press left
+until position 909 353 1200
++0 release left
+advance text 6000
++0 press down
+until position 909 360 1200
++0 release down
+advance text 6000
++0 press right
+until position 910 360 1200
++0 release right
+advance text 6000
++0 press down
+until position 910 366 1200
++0 release down
+advance text 6000
++0 press left
+until position 907 366 1200
++0 release left
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_ROUTE_26_WEEK_SIBLINGS_HOUSE" 1200
++0 release up
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_ROUTE_26" 1200
++0 release down
+advance text 6000
++0 press right
+until position 910 366 1200
++0 release right
+advance text 6000
++0 press up
+until position 910 359 1200
++0 release up
+advance text 6000
++0 press left
+until position 909 359 1200
++0 release left
+advance text 6000
++0 press up
+until position 909 350 1200
++0 release up
+advance text 6000
++0 press right
+until position 922 350 1200
++0 release right
+advance text 6000
++0 press up
+until position 922 346 1200
++0 release up
+advance text 6000
++0 press right
+until position 924 346 1200
++0 release right
+advance text 6000
++0 press left
+until position 923 346 1200
++0 release left
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_ROUTE_26_NORTH_HOUSE" 1200
++0 release up
+advance text 6000
++0 press up
+until position 4 5 1200
++0 release up
+advance text 6000
++0 press right
++2 release right
+until idle
++1 press a
++1 release a
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_ROUTE_26" 1200
++0 release down
+advance text 6000
+# north to the gate
+advance text 6000
++0 press down
+until position 923 347 1200
++0 release down
+advance text 6000
++0 press left
+until position 918 347 1200
++0 release left
+advance text 6000
++0 press left
+until position 917 347 1200
++0 release left
+until message 6000
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press left
+until position 916 347 1200
++0 release left
+advance text 6000
++0 press up
+until position 916 346 1200
++0 release up
+advance text 6000
++0 press left
+until position 913 346 1200
++0 release left
+advance text 6000
++0 press up
+until position 913 340 1200
++0 release up
+advance text 6000
++0 press up
+until position 913 331 1200
++0 release up
+advance text 6000
++0 press up
+until position 913 330 1200
++0 release up
+advance text 6000
++0 press right
+until position 924 330 1200
++0 release right
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press up
+until position 924 323 1200
++0 release up
+advance text 6000
++0 press left
+until message 6000
++0 release left
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press left
+until position 919 323 1200
++0 release left
+advance text 6000
++0 press up
+until position 919 305 1200
++0 release up
+advance text 6000
++0 press left
+until message 6000
++0 release left
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press left
+until position 910 305 1200
++0 release left
+advance text 6000
++0 press up
+until position 910 297 1200
++0 release up
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_ROUTE_22_POKEMON_LEAGUE_RECEPTION_GATE" 1200
++0 release up
+advance text 6000
++0 assert map hgss:MAP_ROUTE_22_POKEMON_LEAGUE_RECEPTION_GATE

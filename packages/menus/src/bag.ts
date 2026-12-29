@@ -233,6 +233,8 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
       case 'give':
         return mode.pick(r.item);
       case 'pick':
+        // ProcessItemListInput_Gardening: of the items only mulch goes on the soil; the berries are all fine.
+        if (mode.pocket === 'items' && item(r.item).fieldUse !== FIELD_USE.mulch) return say('bagCantDoThat', [ctx.state.names.player]);
         return mode.done(r.item);
       case 'poffin': {
         // MakeItemActionsMenu (BAG_MODE_POFFIN_SINGLEPLAYER): CONFIRM, CHECK TAG, CANCEL.

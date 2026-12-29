@@ -110,7 +110,9 @@ export class CameraHold {
     // The sides at the DS picture's top row: a taller view's own is wider still, but held from the far edge.
     const side = lens.far ? ds.top + all.middle - ds.middle : all.middle;
     let [north, south, west, east] = [0, 0, 0, 0];
-    const [x0, x1, z0, z1] = [target.x - spread, target.x + spread, target.z - spread, target.z + spread].map((v) => Math.floor(v / TILE)) as [number, number, number, number];
+    // A low camera's phone view sees for miles: no further than the map's own tiles, or more than are kept would be asked for every frame.
+    const [x0, x1] = [target.x - spread, target.x + spread].map((v) => clamp(Math.floor(v / TILE), grid.offset.x, grid.offset.x + grid.matrix.width * CHUNK_TILES - 1)) as [number, number];
+    const [z0, z1] = [target.z - spread, target.z + spread].map((v) => clamp(Math.floor(v / TILE), grid.offset.z, grid.offset.z + grid.matrix.height * CHUNK_TILES - 1)) as [number, number];
     for (let z = z0; z <= z1; z++)
       for (let x = x0; x <= x1; x++) {
         const ends = this.ends(x, z, target.y, all, ds, lens.far, grid, land);

@@ -25,6 +25,13 @@ const TRAINER_FLAGS = 1360;
 const REMATCH_UNLOCK_FLAGS = 2430;
 /** DAILY_FLAGS_START..END (FieldSystem_ClearDailyFlags). */
 const DAILY_FLAGS = [2720, 2911] as const;
+/**
+ * The hidden items that come back (script_manager.c sIronIslandHiddenItemFlags: Iron Island's Star Pieces, each with its map
+ * header; sFloaromaMeadowHiddenItemFlags: the meadow's Honey), by their obtained flags.
+ */
+const DAILY_STAR_PIECES = [{ zone: 291, flag: 782 }, { zone: 292, flag: 783 }, { zone: 293, flag: 784 }, { zone: 293, flag: 785 }] as const;
+const FLOAROMA_MEADOW = 256;
+const DAILY_HONEY = [788, 789, 949, 950, 951, 952] as const;
 /** RECORD_STEPS, RECORD_CAUGHT_FISH, RECORD_EGGS_HATCHED and RECORD_FISH_GOT_AWAY (generated/game_records.txt). */
 export const RECORD_STEPS = 0;
 export const RECORD_CAUGHT_FISH = 10;
@@ -45,7 +52,7 @@ export interface FieldSystemRegistries {
   vars: ReadonlyMap<Id, { id: Id; sourceIndex?: number; initial: number }>;
   flags: ReadonlyMap<Id, { id: Id; sourceIndex?: number; initial: boolean }>;
   items: ReadonlyMap<Id, { id: Id; fieldUse: number }>;
-  zones: ReadonlyMap<Id, { matrix: Id; mapType?: string }>;
+  zones: ReadonlyMap<Id, { matrix: Id; mapType?: string; sourceIndex?: number }>;
   matrices: ReadonlyMap<Id, { id: Id; sourceIndex?: number }>;
   trainers: ReadonlyMap<Id, { id: Id; sourceIndex?: number; rematches?: (Id | null)[] }>;
   newGame: ReadonlyMap<Id, { id: Id }>;
@@ -58,6 +65,7 @@ export interface FieldSystemState {
   vars: Record<Id, number>;
   flags: Record<Id, boolean>;
   gameTime: { dailyRandom?: number; marshDaily?: number; swarmDaily?: number };
+  player: { zone: Id };
   /** The Battle Tower's saved RNG (contracts `FrontierState.towerRng`). */
   frontier?: { towerRng?: number };
 }
@@ -278,9 +286,25 @@ export function updateVillaVisitor(reg: FieldSystemRegistries, s: FieldSystemSta
   setVarId(reg, s, v.messageVar, next() % 5);
 }
 
+/**
+ * FieldSystem_ClearDailyHiddenItemFlags: two picks of the Star Pieces, then two of the meadow's Honey, can be found again,
+ * the same one twice sometimes. A pick on the player's own map stays found; in the meadow the Honey is not even drawn.
+ */
+export function restoreHiddenItems(reg: FieldSystemRegistries, s: FieldSystemState, next: () => number): void {
+  // Another game's map is none of these.
+  const zone = nsOf(s.player.zone) === baseOf(reg) ? reg.zones.get(s.player.zone)!.sourceIndex : undefined;
+  for (let i = 0; i < 2; i++) {
+    const pick = DAILY_STAR_PIECES[next() % DAILY_STAR_PIECES.length]!;
+    if (pick.zone !== zone) clearFlag(reg, s, systemFlag(reg, pick.flag));
+  }
+  if (zone === FLOAROMA_MEADOW) return;
+  for (let i = 0; i < 2; i++) clearFlag(reg, s, systemFlag(reg, DAILY_HONEY[next() % DAILY_HONEY.length]!));
+}
+
 /** FieldSystem_HandleDailyEvents: day gaps advance RecordMixedRNG once per day (ARNG); level rolls
  * once per dispatch. The size record is initialized only by its script, never reset at midnight. The News Press
- * deadline counts down by the days passed; the Villa's visitor is chosen after the daily level (`villa`). */
+ * deadline counts down by the days passed; the Villa's visitor is chosen after the daily level (`villa`), then the hidden
+ * items that come back. */
 export function dailyEvents(reg: FieldSystemRegistries, s: FieldSystemState, days: number, villa?: VillaDaily): void {
   let random = dailyRandomOf(s);
   // Affine exponentiation preserves u32 overflow and bounds work for long offline gaps.
@@ -305,6 +329,7 @@ export function dailyEvents(reg: FieldSystemRegistries, s: FieldSystemState, day
   setLottery(reg, s, (Math.imul(random, 0x41c64e6d) + 12345) >>> 0);
   initDailyLevel(reg, s, () => nextFieldRandom(s));
   if (villa) updateVillaVisitor(reg, s, villa, () => nextFieldRandom(s));
+  restoreHiddenItems(reg, s, () => nextFieldRandom(s));
 }
 
 /** ScrCmd_CheckForJubilifeLotteryWinner: trailing decimal digits, eggs excluded, party wins ties,

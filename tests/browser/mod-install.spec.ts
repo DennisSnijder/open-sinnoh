@@ -1,5 +1,5 @@
 /**
- * Installing a mod from a file on the fixture (no ROM): Options › DATA's INSTALL A MOD takes the original test mod's
+ * Installing a mod from a file on the fixture (no ROM): Options › Data's INSTALL A MOD takes the original test mod's
  * .zip (tests/fixtures/mod.ts), refuses one made for another mod API with the reason, lists the installed mod with its
  * version, author and origin, turns it on from its row's sheet (the room's helper becomes the mod's turning 3D
  * character, its glTF and buffer served from the browser's storage), and removes it again from the sheet, turning it
@@ -103,7 +103,7 @@ test('installs a mod from a .zip, turns it on and removes it', async ({ page }) 
   await sheetIn(page);
   await sheet(page).locator('[data-tap="settings:choose:0"]').click();
   await page.locator('[data-tap="settings:answer:yes"]').click();
-  await expect(page.locator('.ui-notice.is-info')).toContainText('Enabled Lantern folk. Back at your last save.', { timeout: 60_000 });
+  await expect(page.locator('.ui-notice.is-info')).toContainText('Lantern folk is on. Back at your last save.', { timeout: 60_000 });
   expect(await page.evaluate(() => window.openSinnohApp!.game.loadOrder.map((p) => p.id))).toEqual(['fixture', 'lantern-folk']);
   await page.waitForFunction(() => {
     const stats = (globalThis as { openSinnohRenderStats?: { actors: { sprite: string; object: string | null }[] } }).openSinnohRenderStats;

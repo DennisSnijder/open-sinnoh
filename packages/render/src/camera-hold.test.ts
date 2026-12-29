@@ -17,6 +17,7 @@ function map(rows: string[], height = 0, border = 6): MapGrid {
   const cell = (x: number, z: number) => (x < 0 || z < 0 || x >= width * 32 || z >= depth * 32 ? null : Math.floor(z / 32) * width + Math.floor(x / 32));
   return {
     matrix: { id: 't:m', width, height: depth, chunks },
+    offset: { x: 0, z: 0 },
     cell,
     blocked: (x: number, z: number) => [[0, 0], [border, 0], [-border, 0], [0, border], [0, -border]].some(([dx, dz]) => { const c = cell(x + dx!, z + dz!); return c === null || !chunks[c]; }),
     heightAt: () => height,
@@ -46,6 +47,20 @@ describe('a view held on the map', () => {
     const ds = { ...DS, width: 256, height: 192 };
     for (const [x, z] of [[6, 6], [48, 6], [89, 89], [48, 48]] as const) expect(hold(grid, x, z, ds)).toEqual({ x: 0, z: 0 });
     for (const lens of [phone, wide, angled]) expect(hold(grid, 48, 48, lens)).toEqual({ x: 0, z: 0 });
+  });
+
+  it("asks for the map's own tiles only, once, however far a low camera sees (Bell Tower's roof on a phone)", () => {
+    let asked = 0;
+    const grid = map(['#']);
+    const blocked = grid.blocked.bind(grid);
+    grid.blocked = (x, z) => (asked++, blocked(x, z));
+    const low: HoldLens = { ...phone, pitch: 19 };
+    const held = new CameraHold();
+    const first = held.at(at(15, 23), low, grid, whole, 0);
+    expect(asked).toBeLessThanOrEqual(32 * 32);
+    asked = 0;
+    expect(held.at(at(15, 23), low, grid, whole, 0)).toEqual(first);
+    expect(asked).toBe(0);
   });
 
   it("stops at the map's far and near end, the player still seeing as far as on the DS", () => {

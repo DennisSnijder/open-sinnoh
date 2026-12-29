@@ -118,6 +118,13 @@ describe('mart app (headless model)', () => {
     expect(press(app, 'a')).toEqual({ app: 'mart', bought: 2, sold: 0 });
   });
 
+  it('the clerk names the pocket with its picture, where the base has those names (bank 396)', () => {
+    const pictured = { ...registries, texts: new Map([...registries.texts, [id('pl_msg_00000396_00002'), { id: id('pl_msg_00000396_00002'), text: '{color 2}#{color 0}ORBS' }]]) } as unknown as typeof registries;
+    const text = new MenuText(pictured);
+    expect(text.pocketMarkup('balls')).toBe('{color 2}#{color 0}ORBS');
+    expect(text.pocketMarkup('items')).toBe('GEAR');
+  });
+
   it('lists a TM by its move beside its number, for sale and in the bag (Shop_MenuPrintCallback)', () => {
     const s = fresh();
     const tm = { ...registries.items.get(id('ITEM_LESSON_DIG'))!, id: id('ITEM_TM07') };

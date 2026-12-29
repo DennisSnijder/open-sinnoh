@@ -17,7 +17,10 @@ import { type ActiveMove, Battle, Dex, Pokemon as SimPokemon, toID } from '@pkmn
 import { baseRecord, nsOf, monGender, type Dex as MonDex, type Id, type Pokemon } from '@opensinnoh/core';
 import { dexOf, type BattleKind, type BattleWeather, type Move, type Registries, type Species, type StubLog } from '@opensinnoh/contracts';
 import { accuracyAbilities, accuracyItems, accuracyMoves, accuracyScripts } from './accuracy.ts';
-import { damageAbilities, damageItems, damageScripts } from './damage.ts';
+import { cure, CURES, itemAbilities, itemItems, itemMoves, plainItem, type ItemParents } from './items.ts';
+import { beatUpHits, damageAbilities, damageItems, damageScripts } from './damage.ts';
+import { weatherHeal, wish } from './heals.ts';
+import { lockedmove, rampageScripts } from './rampage.ts';
 import { substitute } from './substitute.ts';
 import { endAction, moveMemoryScripts, sketch, torment } from './move-memory.ts';
 import { skilllink } from './multihit.ts';
@@ -50,9 +53,10 @@ export interface SimData {
    * (BattleControllerPlayer_CheckMoveHitAccuracy). `gameType` 'multi' (0.25.0): four sides, one battler each
    * (p1 the player, p2 and p4 the enemies, p3 the AI partner). 'doubles' (0.27.1): two sides with two out each
    * (trainer doubles, type 3; two enemy trainers in one sim side, type 19). `weather` is the field condition at entry, `terrain` the ground
-   * underfoot (a `battleTerrains` id); `rules` are extra format callbacks (the controller's faint snapshot).
+   * underfoot (a `battleTerrains` id); `rules` are extra format callbacks (the controller's faint snapshot),
+   * `frontier` a Battle Frontier battle.
    */
-  createBattle(kind: BattleKind, gameType: SimGameType, options: Omit<ConstructorParameters<typeof Battle>[0], 'format' | 'formatid'>, extra?: { weather?: BattleWeather; terrain?: Id | null; rules?: object }): Battle;
+  createBattle(kind: BattleKind, gameType: SimGameType, options: Omit<ConstructorParameters<typeof Battle>[0], 'format' | 'formatid'>, extra?: { weather?: BattleWeather; terrain?: Id | null; rules?: object; frontier?: boolean }): Battle;
   /** The sim species (the forme for a form that has its own types or stats). */
   species(id: Id, form?: number): string;
   move(id: Id): string;
@@ -64,8 +68,8 @@ export interface SimData {
   gaps: readonly BattleGap[];
   ability(id: Id | null): string;
   /**
-   * The sim item name, '' for none. An item the sim lacks is inert in its battle when its hold effect is
-   * NONE or one that acts outside the sim (`OUTSIDE_SIM`); any other is a logged stub.
+   * The sim item name, '' for none (ITEM_NONE is a record too). An item the sim lacks has an entry without an effect (`plainItem`); a logged stub
+   * when its hold effect should do something in a battle (none of `OUTSIDE_SIM`).
    */
   item(id: Id | null): string;
   /** The pack item behind a sim item id (what a Pokémon holds after a battle). */
@@ -112,14 +116,6 @@ class PackDex extends Dex.ModdedDex {
  * sim lacks has one of these or none (ROM test).
  */
 export const OUTSIDE_SIM = new Set(['NONE', 'EXP_SHARE', 'EXP_UP', 'MONEY_UP', 'FRIENDSHIP_UP', 'FLEE', 'ENCOUNTERS_DOWN', 'NO_EVOLVE']);
-
-/**
- * Moves that take or swap held items fail for the enemy side outside the Battle Frontier (decomp
- * BtlCmd_TryStealItem and BtlCmd_TrySwapItems: "AI trainers are unable to steal items"); wild Pokémon are
- * on that side too. Thief and Covet still hit, they only take nothing; Trick and Switcheroo fail.
- */
-const STEAL_MOVES = ['thief', 'covet'];
-const SWAP_MOVES = ['trick', 'switcheroo'];
 
 const STAT_KEYS = { hp: 'hp', attack: 'atk', defense: 'def', speed: 'spe', spAttack: 'spa', spDefense: 'spd' } as const;
 
@@ -283,18 +279,6 @@ function build(reg: Registries, log: StubLog): SimData {
     packMoves.set(id, m);
   }
 
-  /** The enemy sides: p2 (and p4 in multi), the odd DS battlers. */
-  type Side = { side: { n: number } };
-  const enemy = (source: Side) => (source.side.n & 1) === 1;
-  for (const id of STEAL_MOVES) {
-    const take = later(() => gen4.moves.get(id).onAfterHit);
-    Moves[id] = {
-      inherit: true,
-      onAfterHit(this: unknown, target: Side, source: Side, move: unknown) {
-        return enemy(source) ? undefined : take.call(this, target, source, move);
-      },
-    };
-  }
   // Decomp BtlCmd_TryPartyStatusRefresh: Heal Bell and Aromatherapy cure the user's party and its partner battler
   // in the field. With an AI partner (multi) the sim also cures the partner's whole party; this keeps the
   // partner's bench out (singles have no ally side: unchanged).
@@ -332,6 +316,7 @@ function build(reg: Registries, log: StubLog): SimData {
       move.allies = pokemon.side.pokemon.filter((ally) => !ally.fainted && !ally.status && sameOwner(ally, pokemon));
       move.multihit = move.allies.length;
     },
+    condition: beatUpHits,
   };
   Moves['assist'] = {
     inherit: true,
@@ -350,28 +335,40 @@ function build(reg: Registries, log: StubLog): SimData {
       this.actions.useMove(pick, target);
     },
   };
-  for (const id of SWAP_MOVES) Moves[id] = { inherit: true, onTryHit: (_target: Side, source: Side) => (enemy(source) ? false : undefined) };
 
   const simItem = (id: string) => (id === 'smokeball' ? { ...smokeball, id, exists: true } : gen4.items.get(id));
-  /** Every Mail is the sim's one Mail (its item 137): held, knocked off, and never stolen, swapped or flung. */
-  const isMail = (id: Id) => reg.items.get(id)?.pocket === 'mail';
-  /** The pack item by its sim id. */
-  const packItems = new Map<string, Id>();
-  /** Mods' items with a name another record has already: an entry of their own that does the same. */
-  const ownItems = new Map<Id, string>();
+  const hasOwnItems = [...reg.items.keys()].some((id) => !baseRecord(reg.items, id));
   const readItems = () => {
+    const ids = new Map<Id, string>();
+    /** The pack item by its sim id. */
+    const pack = new Map<string, Id>();
+    /** Mods' items with a name another record has already: an entry of their own that does the same. */
+    const own = new Map<string, string>();
+    /** The items the sim lacks: held all the same (sim/items.ts). */
+    const plain: Record<string, object> = {};
+    const mails = new Set<string>();
     for (const i of reg.items.values()) {
-      if (i.pocket === 'mail' && !packItems.has('mail')) packItems.set('mail', i.id);
-      const simId = toID(bare(i.id, 'ITEM_'));
-      const known = plainId(reg.items, i.id, 'Items', simId) ?? numberedId(simItem(simId));
-      if (!known) continue;
-      const taken = packItems.has(known) && !baseRecord(reg.items, i.id);
-      if (taken) ownItems.set(i.id, known);
-      packItems.set(taken ? toID(i.id) : known, i.id);
+      const name = toID(bare(i.id, 'ITEM_'));
+      if (name === 'none') continue;
+      const known = plainId(reg.items, i.id, 'Items', name) ?? numberedId(simItem(name));
+      let id = known ?? name;
+      if (pack.has(id) && !baseRecord(reg.items, i.id)) {
+        id = toID(i.id);
+        if (known) own.set(id, known);
+      }
+      if (!known) {
+        plain[id] = plainItem(id, i, types);
+        if (i.pocket === 'mail') mails.add(id);
+      }
+      ids.set(i.id, id);
+      pack.set(id, i.id);
     }
+    return { ids, pack, own, plain, mails };
   };
-  // Only a mod's item needs an entry of its own; else the pairs wait until a held item changes hands.
-  if ([...reg.items.keys()].some((id) => !baseRecord(reg.items, id))) readItems();
+  let itemsRead: ReturnType<typeof readItems> | undefined;
+  /** Every item paired with the sim's, once a battle first has one. */
+  const items = () => (itemsRead ??= readItems());
+  const ownItems = hasOwnItems ? items().own : new Map<string, string>();
 
   // Fog is a weather condition so the sim's Cloud Nine/Air Lock suppression applies to its hooks.
   const Conditions = {
@@ -404,17 +401,27 @@ function build(reg: Registries, log: StubLog): SimData {
     weatherBall.apply(this, args);
     if (args[1].effectiveWeather() === 'fog') args[0].basePower *= 2;
   } };
-  for (const id of ['moonlight', 'morningsun', 'synthesis']) {
-    const recover = later(() => gen4.moves.get(id).onHit) as typeof defog;
-    Moves[id] = { inherit: true, onHit(this: Battle, ...args: Parameters<typeof recover>) {
-      if (this.field.isWeather('fog')) this.heal(args[0].baseMaxhp / 4);
-      else return recover.apply(this, args);
-    } };
-  }
+  for (const id of ['moonlight', 'morningsun', 'synthesis']) Moves[id] = weatherHeal(later(() => gen4.moves.get(id).onHit) as never);
+  // Only a hail that ends fails the move: over lasting hail it starts one (effect_script_0164; rain, sun and sand fail over both).
+  Moves['hail'] = { inherit: true, onTry(this: Battle) {
+    if (this.field.weather === 'hail' && !this.field.weatherState.duration) this.field.weather = '' as never;
+  } };
+  // Focus Energy comes along (decomp BtlCmd_CopyStatStages).
+  const psychUp = later(() => gen4.moves.get('psychup').onHit) as typeof defog;
+  Moves['psychup'] = { inherit: true, onHit(this: Battle, ...args: Parameters<typeof psychUp>) {
+    const [target, source] = args;
+    if (target.volatiles['focusenergy']) source.volatiles['focusenergy'] ??= this.initEffectState({ id: 'focusenergy', target: source });
+    return psychUp.apply(this, args);
+  } };
 
+  const itemParents = {
+    fling: later(() => gen4.moves.get('fling').onPrepareHit),
+    knockoff: later(() => gen4.moves.get('knockoff').onAfterHit),
+    stickybarb: later(() => (gen4.items.get('stickybarb') as { onHit?: unknown }).onHit),
+  } as unknown as ItemParents;
   const pursuitPatch = pursuit(later(() => gen4.moves.get('pursuit').condition!.onBeforeSwitchOut) as never);
   const drawn = Object.fromEntries(['disable', 'encore'].map((id) => [id, drawnTurns(later(() => (gen4.moves.get(id).condition as { onStart: unknown }).onStart))]));
-  for (const [id, patch] of Object.entries({ ...accuracyMoves, ...fleeMoves, ...hazards, ...terrainMoves, ...drawn, substitute, pursuit: pursuitPatch, sketch, torment })) Moves[id] = { ...(Moves[id] as object | undefined), ...patch };
+  for (const [id, patch] of Object.entries({ ...accuracyMoves, ...fleeMoves, ...hazards, ...terrainMoves, ...drawn, ...itemMoves(itemParents, (id) => items().mails.has(id)), substitute, wish, pursuit: pursuitPatch, sketch, torment })) Moves[id] = { ...(Moves[id] as object | undefined), ...patch };
 
   // The lines the sim keeps to itself (reasons.ts).
   const parents = {
@@ -423,7 +430,7 @@ function build(reg: Registries, log: StubLog): SimData {
     forewarn: later(() => (gen4.abilities.get('forewarn') as { onStart?: unknown }).onStart),
   } as unknown as Parents;
   for (const [id, patch] of Object.entries(reasonMoves(parents))) Moves[id] = { ...(Moves[id] as object | undefined), ...patch };
-  Object.assign(Conditions, reasonConditions);
+  Object.assign(Conditions, reasonConditions, { lockedmove });
 
   /** What is written over the sim's move: the numbers of its record, and the DS's way of it. */
   const movePatch = (id: string) => {
@@ -452,9 +459,10 @@ function build(reg: Registries, log: StubLog): SimData {
     return rows.get(toID(attacking))?.indexOf(toID(defending)) ?? -1;
   };
 
-  const Items: Record<string, unknown> = { smokeball, ...accuracyItems, ...damageItems, ...kingsRockItems(mod.kingsRock), mail: { inherit: true, onTakeItem(this: Battle) { return this.activeMove?.id === 'knockoff'; } } };
-  for (const [id, like] of ownItems) Items[toID(id)] = { ...sim.Items![like], ...(Items[like] as object | undefined), inherit: undefined, name: toID(id) };
-  const Abilities: Record<string, unknown> = { ...accuracyAbilities, ...damageAbilities, shedskin, skilllink, ...reasonAbilities(parents) };
+  const cures = Object.fromEntries(CURES.map((id) => [id, cure(id, later(() => gen4.items.get(id).onEat) as Parameters<typeof cure>[1])]));
+  const Items: Record<string, unknown> = { smokeball, ...cures, ...accuracyItems, ...damageItems, ...kingsRockItems(mod.kingsRock), ...itemItems(itemParents) };
+  for (const [id, like] of ownItems) Items[id] = { ...sim.Items![like], ...(Items[like] as object | undefined), inherit: undefined, name: id };
+  const Abilities: Record<string, unknown> = { ...accuracyAbilities, ...damageAbilities, ...itemAbilities, shedskin, skilllink, ...reasonAbilities(parents) };
 
   const modid = `gen4os${mods++}`;
   const over = (table: string, patches: Record<string, unknown>) => patchedTable(sim[table]!, () => Object.keys(patches), (id) => patches[id] as object | undefined);
@@ -467,7 +475,7 @@ function build(reg: Registries, log: StubLog): SimData {
     Moves: patchedTable(sim.Moves!, () => [...numbered.keys(), ...Object.keys(Moves)], movePatch),
     Conditions: over('Conditions', Conditions),
     Abilities: over('Abilities', Abilities),
-    Items: over('Items', Items),
+    Items: patchedTable(sim.Items!, () => [...Object.keys(Items), ...Object.keys(items().plain)], (id) => (Items[id] ?? items().plain[id]) as object | undefined),
   });
   const formats = new Map<string, unknown>();
   const formatFor = (kind: BattleKind, gameType: SimGameType = 'singles', weather?: BattleWeather) => {
@@ -497,16 +505,11 @@ function build(reg: Registries, log: StubLog): SimData {
     const a = dex.abilities.get(toID(bare(reg.abilities.get(id)?.like ?? id, 'ABILITY_')));
     return a.exists && a.num > 0 ? a.name : null;
   };
-  const simItemName = (id: Id) => {
-    if (isMail(id)) return 'Mail';
-    const i = dex.items.get(ownItems.has(id) ? toID(id) : toID(bare(id, 'ITEM_')));
-    return i.exists && i.num > 0 ? i.name : null;
-  };
   /** What an ability or item asks for in vain: known once it is looked up. */
   const abilityGap = (id: Id): BattleGap[] => (bare(id, 'ABILITY_') === 'NONE' || simAbility(id) ? [] : [{ registry: 'abilities', id, message: 'no ability of the game is like it (`like`): it has no effect in battle' }]);
   const itemGap = (id: Id): BattleGap[] => {
     const { holdEffect } = dexOf(reg).holdEffect(id);
-    return OUTSIDE_SIM.has(holdEffect) || simItemName(id) ? [] : [{ registry: 'items', id, message: `held, its effect ${holdEffect} does nothing in battle` }];
+    return OUTSIDE_SIM.has(holdEffect) || !items().plain[items().ids.get(id) ?? ''] ? [] : [{ registry: 'items', id, message: `held, its effect ${holdEffect} does nothing in battle` }];
   };
   /** Logs them, once a record: moves and types as the dex is built, abilities and items when a battle meets one. */
   const report = (found: readonly BattleGap[]) => {
@@ -515,13 +518,13 @@ function build(reg: Registries, log: StubLog): SimData {
   report(gaps.filter((g) => g.registry === 'moves'));
   report(gaps.filter((g) => g.registry === 'types'));
 
-  const behaves = new Map([...[...mod.behaves].map(([id, like]) => [id, gen4.moves.get(like).name] as const), ...[...ownItems].map(([id, like]) => [toID(id), dex.items.get(like).name] as const)]);
+  const behaves = new Map([...[...mod.behaves].map(([id, like]) => [id, gen4.moves.get(like).name] as const), ...[...ownItems].map(([id, like]) => [id, dex.items.get(like).name] as const)]);
 
   return {
-    createBattle: (kind, gameType, options, { weather, terrain, rules } = {}) => {
+    createBattle: (kind, gameType, options, { weather, terrain, rules, frontier = false } = {}) => {
       const format = formatFor(kind, gameType, weather);
       const battle = new Battle({ ...options, format: rules ? { ...(format as object), ...rules } : format } as ConstructorParameters<typeof Battle>[0], dex);
-      settings.set(battle, { wild: kind !== 'trainer' && kind !== 'first', terrain: terrain ? bare(terrain, 'TERRAIN_') : null });
+      settings.set(battle, { wild: kind !== 'trainer' && kind !== 'first', terrain: terrain ? bare(terrain, 'TERRAIN_') : null, frontier });
       return battle;
     },
     species(id, form = 0) {
@@ -551,14 +554,14 @@ function build(reg: Registries, log: StubLog): SimData {
       return name ?? 'No Ability';
     },
     item(id) {
-      if (!id) return '';
-      const name = simItemName(id);
-      if (!name) report(itemGap(id));
-      return name ?? '';
+      if (!id || bare(id, 'ITEM_') === 'NONE') return '';
+      const known = items().ids.get(id);
+      if (!known) throw new Error(`battle: unknown item ${id}`);
+      report(itemGap(id));
+      return dex.items.get(known).name;
     },
     packItem(simId) {
-      if (!packItems.size) readItems();
-      const id = packItems.get(simId);
+      const id = items().pack.get(simId);
       if (!id) throw new Error(`battle: the sim item ${simId} is no pack item`);
       return id;
     },
@@ -648,9 +651,17 @@ function battleScripts(gen4: unknown, chartRow: (attacking: string, defending: s
         return slot ?? this.moveSlots.find((s) => behaves.get(s.id) === toID(typeof move === 'string' ? move : move.id)) ?? null;
       },
     },
-    // Belly Drum has a line of its own for its boost.
+    // Belly Drum has a line of its own for its boost. A line of fewer stages than the change was for, as the end was near,
+    // says how many: they choose its words (decomp BtlCmd_ChangeStatStage).
     boost(this: Battle, ...args: Parameters<Battle['boost']>) {
-      return asLender(behaves, args[3] ?? this.effect, () => Battle.prototype.boost.apply(this, args));
+      const from = this.log.length;
+      const result = asLender(behaves, args[3] ?? this.effect, () => Battle.prototype.boost.apply(this, args));
+      for (let i = from; i < this.log.length; i++) {
+        const [, cmd, , stat, told] = this.log[i]!.split('|');
+        const stages = Math.abs(args[0][stat as keyof typeof args[0]] ?? 0);
+        if ((cmd === '-boost' || cmd === '-unboost') && told !== '0' && stages > Number(told)) this.log[i] += `|[stages] ${stages}`;
+      }
+      return result;
     },
     actions: {
       inherit: true,
@@ -662,6 +673,7 @@ function battleScripts(gen4: unknown, chartRow: (attacking: string, defending: s
         return asLender(behaves, move, () => getDamage.call(this, source, target, move, ...rest));
       },
       ...accuracyScripts(parent as never),
+      ...rampageScripts,
       ...moveMemoryScripts({ ...parent, runSwitch: runSwitch as Fn }),
       ...damageScripts(chartRow),
       getSpreadDamage(this: unknown, damage: unknown[], targets: (SimPokemon | false | null)[], source: SimPokemon, move: SpreadMove, ...rest: unknown[]) {

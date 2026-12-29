@@ -137,6 +137,31 @@ describe('movement', () => {
     expect(hero(setup(undefined, { regs, hgssCharacter: () => on }))).toBe(platinum);
   });
 
+  it('the HGSS look in the poses: HeartGold\'s own at the counter and saving; standing where it has none', () => {
+    const sprites = new Map(registries.sprites);
+    const walk = sprites.get(f('SPRITE_HERO'))! as BillboardSprite;
+    for (const set of Object.values(HGSS_PLAYER_SPRITES)) for (const id of Object.values(set)) sprites.set(id as Id, { ...walk, id: id as Id });
+    const ng = [...registries.newGame.values()][0]!;
+    const own = { male: f('SPRITE_HERO'), female: f('SPRITE_HERO') };
+    const regs = { ...registries, sprites, newGame: new Map([[ng.id, { ...ng, playerHealSprite: own, playerSaveSprite: own, playerPoketchSprite: own }]]) } as Registries;
+    const g = setup(undefined, { regs, hgssCharacter: () => true });
+    const hero = () => g.world.view().actors.find((a) => a.localId === LOCALID_PLAYER)!;
+    g.world.setPlayerAvatar('heal');
+    expect(hero().sprite).toBe(HGSS_PLAYER_SPRITES.heal.male);
+    g.world.setPlayerState('walk');
+    expect(hero().sprite).toBe(HGSS_PLAYER_SPRITES.walk.male);
+    g.world.savePose(true);
+    expect(hero()).toMatchObject({ sprite: HGSS_PLAYER_SPRITES.save.male, pose: 'save' });
+    g.world.savePose(false);
+    g.world.touchPoketch(true);
+    g.tick();
+    expect(hero().sprite).toBe(HGSS_PLAYER_SPRITES.walk.male);
+    expect(hero().pose).toBeUndefined();
+    g.world.touchPoketch(false);
+    g.world.setPlayerState('surf');
+    expect(hero().sprite).toBe(HGSS_PLAYER_SPRITES.surf.male);
+  });
+
   it('keeps the run frames going over consecutive steps (sprite-anim.ts; no stand frame between steps)', () => {
     const g = setup();
     g.state.runningShoes = true;

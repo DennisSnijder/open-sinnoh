@@ -14,7 +14,7 @@
  * the link rooms.
  */
 import { bySource, nsOf, secondsSinceMidnight, type Id } from '@opensinnoh/core';
-import { baseNs, blackOutZone, gameOf, johtoHmBadge, loadedMatrix, newGameRecord, SCRIPT_GAMES, weatherAt, type Facing, type GameState, type Registries } from '@opensinnoh/contracts';
+import { baseNs, blackOutZone, gameOf, johtoHmBadge, loadedMatrix, newGameRecord, SCRIPT_GAMES, wearsUniform, weatherAt, type Facing, type GameState, type Registries } from '@opensinnoh/contracts';
 
 /** Why a move cannot be used now (decomp enum FieldMoveError). */
 export type FieldMoveError = 'location' | 'badge' | 'partner' | 'state';
@@ -169,6 +169,7 @@ export function flyCheck(registries: Registries, state: GameState, move: 'MOVE_F
   const zone = registries.zones.get(state.player.zone)!;
   if (!zone.flags.fly || (move === 'MOVE_TELEPORT' && zone.mapType === 'town')) return 'location';
   if (state.hasPartner) return 'partner';
+  if (wearsUniform(state)) return 'location';
   if (systemFlag(registries, state, FLAG_SAFARI_GAME_ACTIVE) || systemFlag(registries, state, FLAG_IN_PAL_PARK)) return 'location';
   return null;
 }
@@ -180,7 +181,8 @@ export function flyCheck(registries: Registries, state: GameState, move: 'MOVE_F
 function digCheck(registries: Registries, state: GameState): FieldMoveError | null {
   const zone = registries.zones.get(state.player.zone)!;
   if (zone.mapType !== 'cave' || !zone.flags.escapeRope || !exitLocation(state)) return 'location';
-  return state.hasPartner ? 'partner' : null;
+  if (state.hasPartner) return 'partner';
+  return wearsUniform(state) ? 'location' : null;
 }
 
 /** The task moves' checks (Fly, Teleport, Dig, Sweet Scent); `unsupported` when the packs lack what the move needs. */
@@ -233,7 +235,11 @@ export function checkFieldMove(registries: Registries, spec: FieldMoveSpec, ns: 
   if (spec.badge && !state.badges.includes(johtoHmBadge(registries, state.player, `${ns}:${spec.move}` as Id) ?? (`${ns}:${spec.badge}` as Id))) return 'badge';
   if (spec.surfing && state.playerState === 'surf') return spec.surfing;
   if (!ctx.usable.has(spec.move)) return 'location';
+  // The boulders that fell onto the Ice Path's second basement floor stay (FieldMove_CheckStrength).
+  if (spec.move === 'MOVE_STRENGTH' && state.player.zone === 'hgss:MAP_ICE_PATH_B2F') return 'location';
   if (spec.partner && state.hasPartner) return 'partner';
+  // FIELD_MOVE_RESPONSE_NOT_NOW: the same moves in Team Rocket's uniform.
+  if (spec.partner && wearsUniform(state)) return 'location';
   return null;
 }
 

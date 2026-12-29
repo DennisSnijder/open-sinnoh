@@ -112,7 +112,6 @@ export const TRIAGE: Record<string, Triage> = {
   scr_cmd_2c6: comm('Union Room party management'),
   scr_cmd_2f6: comm('Wi-Fi login app', [2]),
   scr_cmd_2f7: comm('Wi-Fi login task'),
-  scr_cmd_30e: comm('Union Room intro message', [0]),
 };
 
 /** The milestone of an op that is not triaged: MILESTONE_RULES, else its bucket's. */

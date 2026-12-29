@@ -95,8 +95,8 @@ const BUILD = {
 
 /** Land models whose header vertex count differs from their decoded shapes (measured; every shape is drawn, no warning). */
 const STALE_VERTEX_COUNTS = new Set([468, 473, 475, 476]);
-/** Materials their map texture sets lack: a bicycle's (bike_02_2) in Goldenrod's Name Rater's house and Route 34's Day Care, a road's (droad01) in Whirl Islands B3F. */
-const UNBOUND_TEXTURES = new Set([280, 372, 566]);
+/** Materials their map texture sets lack: a bicycle's (bike_02_2) in the League's hall, Route 27's house, Goldenrod's Name Rater's house and Route 34's Day Care, a road's (droad01) in Whirl Islands B3F. */
+const UNBOUND_TEXTURES = new Set([241, 280, 281, 372, 566]);
 /** Room build models whose display lists use skinning (SBC 0x09), which the model codec does not read: not converted, their placements dropped (measured: the only two). */
 const UNSUPPORTED_ROOM_MODELS = new Set([146, 147]);
 const converts = (kind: 'outdoor' | 'room', i: number) => kind === 'outdoor' || !UNSUPPORTED_ROOM_MODELS.has(i);
@@ -114,10 +114,23 @@ const GYM_MODELS: ReadonlySet<number> = new Set([115, 116, 117, 118, 122, 175]);
 /** Cianwood Gym's waterfall takes the drying waterfall's animations when the winch turns (CianwoodGymmick_RebindAnimationObjectsAndGetCount). */
 const BORROWED_ANIMATIONS: ReadonlyMap<number, number> = new Map([[173, 174]]);
 /**
- * Behaviours the decomp leaves numbered that the shared field reads by Platinum's name: 0x80 is the counter the facing
- * object is talked to across (FieldSystem_GetFacingObject's sub_0205B700), Platinum's TABLE.
+ * Behaviours the decomp leaves numbered that the shared field reads by name, Platinum's where it has one: the counter
+ * the facing object is talked to across (FieldSystem_GetFacingObject's sub_0205B700), the low walls that stop a step one
+ * way (sub_0205B8F4 to sub_0205B960) and the bridges with what is under them (sub_0205BA24 to sub_0205BA54). 0x22 is
+ * HeartGold's own, the brink of Tohjo Falls (sub_0205B78C): water to a surfer, ground to anyone on foot.
  */
-const BEHAVIOUR_NAMES: Readonly<Record<number, string>> = { 0x80: 'TABLE' };
+const BEHAVIOUR_NAMES: Readonly<Record<number, string>> = {
+  0x22: 'FALLS_BRINK',
+  0x30: 'BLOCK_EASTWARD',
+  0x31: 'BLOCK_WESTWARD',
+  0x32: 'BLOCK_NORTHWARD',
+  0x33: 'BLOCK_SOUTHWARD',
+  0x70: 'BRIDGE_START',
+  0x71: 'BRIDGE',
+  0x72: 'BRIDGE_OVER_CAVE',
+  0x73: 'BRIDGE_OVER_WATER',
+  0x80: 'TABLE',
+};
 /** Background event types (BgEvent.type): 2 is a hidden item (script_manager.c AllocAndFetchNearbyHiddenItems). */
 const BG_KINDS: BgEvent['kind'][] = ['interact', 'sign', 'hidden-item'];
 const BG_HIDDEN_ITEM = 2;
@@ -220,6 +233,8 @@ export interface HgssField {
 
 /** A Johto or Kanto region's zones: header region bit (map_headers.h). */
 export const isJohto = (h: HgssZoneHeader): boolean => h.region === 'johto';
+/** The way from New Bark to Johto's League, and the League: Kanto's zones by that bit. */
+export const LEAGUE_ZONES = ['MAP_ROUTE_26', 'MAP_ROUTE_26_NORTH_HOUSE', 'MAP_ROUTE_26_WEEK_SIBLINGS_HOUSE', 'MAP_ROUTE_27', 'MAP_ROUTE_27_HOUSE', 'MAP_TOHJO_FALLS', 'MAP_ROUTE_22_POKEMON_LEAGUE_RECEPTION_GATE', 'MAP_VICTORY_ROAD_1F', 'MAP_VICTORY_ROAD_2F', 'MAP_VICTORY_ROAD_3F', 'MAP_INDIGO_PLATEAU', 'MAP_POKEMON_LEAGUE_ENTRANCE', 'MAP_POKEMON_LEAGUE_WILL_ROOM', 'MAP_POKEMON_LEAGUE_KOGA_ROOM', 'MAP_POKEMON_LEAGUE_BRUNO_ROOM', 'MAP_POKEMON_LEAGUE_KAREN_ROOM', 'MAP_POKEMON_LEAGUE_LANCE_ROOM', 'MAP_POKEMON_LEAGUE_HALL_OF_FAME'];
 
 /** Imports the field and the scripts of the kept zones (see the file's comment). */
 export async function importHgssField(ctx: HgssFieldContext): Promise<HgssField> {

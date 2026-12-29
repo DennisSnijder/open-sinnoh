@@ -1,6 +1,6 @@
 /** Strict schemas for every registry in contracts `records.ts` (the pack boundary). */
-import { ACCESSORIES, VILLA_FURNITURE_COUNT, DW_PLATFORM_FLAGS, DW_PROP_KINDS, DW_PUZZLE_FLAGS, DW_SUPPORT_KINDS, GAME_RECORDS, parseTextMarkup, REGISTRIES, SEALS, TRAINER_SCORE_MAX, type RegistryName } from '@opensinnoh/contracts';
-import { STATS, type RegistryRecord } from '@opensinnoh/core';
+import { ACCESSORIES, VILLA_FURNITURE_COUNT, DW_PLATFORM_FLAGS, DW_PROP_KINDS, DW_PUZZLE_FLAGS, DW_SUPPORT_KINDS, GAME_RECORDS, parseTextMarkup, REGISTRIES, SEALS, TEXT_COLORS, TRAINER_SCORE_MAX, type RegistryName } from '@opensinnoh/contracts';
+import { DAY_PERIODS, STATS, type RegistryRecord } from '@opensinnoh/core';
 import { arr, bool, collectRefs, dict, id, int, lit, nullable, num, obj, opt, ref, str, tagged, tuple, union, validate, type RefUse, type Schema } from './schema.ts';
 
 const facing = lit('up', 'down', 'left', 'right');
@@ -400,7 +400,7 @@ const light = obj(
 const perFrame = union(arr(num), num);
 
 /** Prop and field-effect clips by use (contracts `PropAnimation`). */
-const clips = dict(str(), obj({ clip: str(), ticks: int(1), loop: opt(bool) }));
+const clips = dict(str(), obj({ clip: str(), ticks: int(1), loop: opt(bool), periods: opt(arr(lit(...DAY_PERIODS))) }));
 
 const WEATHER_PARTS = ['particles', 'fog', 'light', 'darkness', 'yearly', 'layer'];
 const weather = obj(
@@ -1043,8 +1043,8 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
   movements: obj({ id, steps: arr(obj({ op: str(/^[a-z0-9][a-z0-9_]*$/), count: int(1), altitude: opt(int(0, 1024)) })) }),
   texts: obj({ id, text: str() }, (v) => {
     try {
-      parseTextMarkup(v.text as string);
-      return undefined;
+      const color = parseTextMarkup(v.text as string).find((t) => t.kind === 'color' && t.value !== 255 && (t.value % 100 > TEXT_COLORS || t.value >= 200));
+      return color && `text markup: {color ${(color as { value: number }).value}} is not a colour of a window (0 to ${TEXT_COLORS})`;
     } catch (e) {
       return (e as Error).message;
     }
@@ -1423,6 +1423,22 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     headbuttTutor: opt(arr(ref('species'))),
     npcTrades: opt(arr(npcTrade)),
     lowWater: opt(obj({ zones: arr(ref('zones')), day: int(0, 6), flag: ref('flags'), var: ref('vars'), value: int(0, 0xffff), clear: ref('weathers') })),
+    legendScenes: opt(obj({ models: dict(str(), shipScene), backgrounds: dict(str(), ref('assets')) })),
+    // 0.131.0: HeartGold's credits, and an add-on game's own League (contracts GameTables).
+    staffCredits: opt(
+      obj({
+        music: ref('sequences'),
+        endMusic: ref('sequences'),
+        frames: int(1),
+        pages: arr(obj({ at: int(0), frames: int(1), lines: arr(obj({ text: ref('texts'), x: int(0, 255), y: int(0, 255) })) })),
+        scenes: arr(obj({ at: int(0), border: ref('ui2d'), dancer: int(0) })),
+        dancers: ref('ui2d'),
+        cloud: int(0),
+        cutscenes: arr(obj({ until: int(0), sprites: arr(obj({ sheet: ref('ui2d'), girl: opt(ref('ui2d')), sequence: int(0), x: int(), y: int(), at: int(0) })) })),
+        end: ref('ui2d'),
+      }),
+    ),
+    league: opt(obj({ cleared: ref('flags'), resume: ref('flags'), start: obj({ zone: ref('zones'), x: int(0), z: int(0), facing }) })),
   }),
   // 0.64.0: an expansion's level bands (johto-expansion.md decision 5).
   levelRules: obj(

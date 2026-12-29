@@ -10,7 +10,7 @@ import type { GymTables } from './gyms.ts';
 import type { DistortionRoom, DistortionWorldTables } from './distortion.ts';
 import type { Cry, Sequence, SoundBank, SoundPlayer, WaveArchive } from './audio.ts';
 import type { FrontierTables } from './frontier.ts';
-import type { BagPocket, GrowthRateData, HeldItemData, Id, MoveData, NatureData, SpeciesData, StatName, TrainerMonData } from '@opensinnoh/core';
+import type { BagPocket, DayPeriod, GrowthRateData, HeldItemData, Id, MoveData, NatureData, SpeciesData, StatName, TrainerMonData } from '@opensinnoh/core';
 
 /** `<pack>:<path>`, a file inside a pack, e.g. `platinum:models/land/0.gltf`. */
 export type AssetRef = Id;
@@ -466,6 +466,8 @@ export interface PropAnimation {
   clip: string;
   ticks: number;
   loop?: boolean;
+  /** 0.129.0. A loop that plays only at these times of the day (HeartGold's skies: bm_anime_list flag 8). */
+  periods?: DayPeriod[];
 }
 
 /**
@@ -2051,6 +2053,33 @@ export interface GameTables {
    * the low water's land as a variant on that var, and `clear`'s weather is then clear.
    */
   lowWater?: { zones: Id[]; day: number; flag: Id; var: Id; value: number; clear: Id };
+  /** 0.129.0. HeartGold's legends' scenes (`StorySceneView` `legend-field` and `legend-app`): the feathers, the Clear Bell, Ho-Oh's flight. */
+  legendScenes?: import('./story-scenes.ts').StoryAssets;
+  /** 0.131.0. HeartGold's credits, which its League's clear plays. */
+  staffCredits?: StaffCredits;
+  /**
+   * 0.131.0. The add-on game's own League, an expansion's data: its clear sets `cleared`, writes `GameState.leagues` and
+   * leaves every field of the base game's clear alone; the load after it goes on at `start`, once (`resume` is set until then).
+   */
+  league?: { cleared: Id; resume: Id; start: { zone: Id; x: number; z: number; facing: Facing } };
+}
+
+/**
+ * 0.131.0. HeartGold's credits (credits.c), 30 ticks a second: `pages` of staff in a window 192 px wide, each shown for
+ * `frames` from tick `at` (the first, the game's title, from the start); `scenes`, the borders on both sides with the
+ * Pokémon that dance on them (`dancer`, a sequence of `dancers`; `cloud`'s hides a change); `cutscenes`, small scenes on
+ * a second DS screen, each sprite from its tick `at` and all until `until` (`girl`: the sheet for a girl). `end` is THE END.
+ */
+export interface StaffCredits {
+  music: Id;
+  endMusic: Id;
+  frames: number;
+  pages: { at: number; frames: number; lines: { text: Id; x: number; y: number }[] }[];
+  scenes: { at: number; border: Id; dancer: number }[];
+  dancers: Id;
+  cloud: number;
+  cutscenes: { until: number; sprites: { sheet: Id; girl?: Id; sequence: number; x: number; y: number; at: number }[] }[];
+  end: Id;
 }
 
 /**

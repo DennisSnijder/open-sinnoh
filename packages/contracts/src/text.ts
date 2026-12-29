@@ -8,6 +8,7 @@
  *   {scroll}              wait for a key, then scroll one line (0x25BD)
  *   {var N}               string template slot N (0xFFFE 0x01xx/0x05xx/0x06xx)
  *   {color N} {size N} {pause N} {wait N} {cursor_x N} {cursor_y N} {indicator N}
+ *   {color N} is a letter and shadow colour of the window's palette, 0 its own ink; 100 + N and 255 keep and take back one
  *   {raw HHHH a,b,...}    any other 0xFFFE command, hex type + decimal args, passed through
  *   {{  }}                literal braces
  */
@@ -19,6 +20,9 @@ export type TextToken =
   | { kind: 'var'; slot: number }
   | { kind: 'color' | 'size' | 'pause' | 'wait' | 'cursor_x' | 'cursor_y' | 'indicator'; value: number }
   | { kind: 'raw'; type: number; args: number[] };
+
+/** The colours a window's palette has beside its own ink: `{color 1}` to `{color 6}`. */
+export const TEXT_COLORS = 6;
 
 const NUMERIC = ['color', 'size', 'pause', 'wait', 'cursor_x', 'cursor_y', 'indicator'] as const;
 
@@ -88,3 +92,33 @@ export function printTextMarkup(tokens: readonly TextToken[]): string {
     })
     .join('');
 }
+
+/**
+ * Plain text keeps a {cursor_x N} as one private-use character: the next glyph is drawn N px from the window's left
+ * edge (decomp CHAR_CONTROL_CURSOR_X). The drawing and the width functions read it (packages/text); no font has a glyph for it.
+ */
+const COLUMN_MARKS = 0xf0000;
+export const columnMark = (x: number): string => String.fromCodePoint(COLUMN_MARKS + x);
+/** The column a mark holds; undefined for any other character. */
+export function columnOf(c: string): number | undefined {
+  const x = c.codePointAt(0)! - COLUMN_MARKS;
+  return x >= 0 && x <= 0xffff ? x : undefined;
+}
+/** How characters are printed: the colour a {color N} picks (0 is the window's own ink), and at twice the height ({size 200}). */
+export interface TextStyle {
+  color: number;
+  tall: boolean;
+}
+/**
+ * Plain text keeps a change of style as one private-use character too, in front of the first letter it holds for. It is part
+ * of that letter's print op, so the printer's pace is the DS's; a line is styled without what stands before it.
+ */
+const STYLE_MARKS = 0x100000;
+export const styleMark = (s: TextStyle): string => String.fromCodePoint(STYLE_MARKS + s.color * 2 + Number(s.tall));
+/** The style a mark starts; undefined for any other character. */
+export function styleOf(c: string): TextStyle | undefined {
+  const n = c.codePointAt(0)! - STYLE_MARKS;
+  return n >= 0 ? { color: n >> 1, tall: (n & 1) === 1 } : undefined;
+}
+/** Text as its characters alone: without its marks, a space in a column's place. */
+export const withoutMarks = (s: string): string => s.replace(/[\u{f0000}-\u{fffff}]/gu, ' ').replace(/[\u{100000}-\u{10ffff}]/gu, '');

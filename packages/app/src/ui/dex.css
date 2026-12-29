@@ -44,7 +44,7 @@
 .dex-pic { display: grid; place-items: center; pointer-events: none; }
 button.dex-pic { pointer-events: auto; }
 .dex-plate-text { display: flex; justify-content: center; gap: calc(var(--unit) * 6); }
-.dex-types { display: flex; gap: calc(var(--unit) * 18); }
+.dex-types { display: flex; gap: calc(var(--unit) * 2); }
 .dex-type-chip { padding: 0 calc(var(--unit) * 3); background: var(--paper-2); }
 .dex-foot { display: grid; place-items: center; }
 .dex-entry-text { display: flex; justify-content: center; align-items: flex-start; }

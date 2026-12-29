@@ -3,7 +3,7 @@
  * on a fogged route (Route 210 North) draws its fog from linear depth, so the field fades into the DS's fog colour
  * rather than into black; the night glows on a town's lamps and lit windows in SUBTLE and CINEMATIC, and on the street
  * lamps the map draws as land, and nowhere else (no bloom on pale albedo, no glow on the Poké Mart's or the Pokémon Center's roof trim); the angled
- * camera's cutaway around the player under trees, and none in the ground at its feet; the DS look, the same to the pixel after the enhanced ones; a still field kept between frames; lamplight
+ * camera's cutaway around the player and an item under trees, and none in the ground at its feet; no white over the land at night; the DS look, the same to the pixel after the enhanced ones; a still field kept between frames; lamplight
  * on the ground, light through leaves, rain puddles and cloud shadows where and when they belong; and CINEMATIC's frame time on the phone (logged, with the quality the
  * renderer picked). Screenshots go to
  * test-artifacts/enhanced-visuals (gitignored: ROM content, never commit).
@@ -69,7 +69,8 @@ test.beforeAll(async ({ browser }, info) => {
   context = await browser.newContext({ baseURL: use.baseURL, viewport: use.viewport, deviceScaleFactor: use.deviceScaleFactor, isMobile: use.isMobile, hasTouch: use.hasTouch });
   page = await context.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  // After the graphics were lost (a test below), WebKit logs what three.js still lets go of them as errors.
+  page.on('console', (m) => m.type() === 'error' && !m.text().includes('object does not belong to this context') && errors.push(m.text()));
   await seedRomImport(page);
   await page.goto('/?replay');
   await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 60_000 });
@@ -117,6 +118,24 @@ test('the angled camera keeps the fog on a fogged route', async () => {
   expect(luma(top), 'the top of the angled view is fogged').toBeGreaterThan(luma(dsTop) * 0.8);
   await look('cinematic,follow', true);
   await page.screenshot({ path: `${SHOTS}/${project}-route-210-fog-cinematic-angled.png` });
+  expect(errors).toEqual([]);
+});
+
+/** A clear night's haze (CLEAR_8) is behind the DS's picture and past its top: a taller or an angled one drew its white. */
+test("no white over the land at night where the weather's haze lies behind it", async () => {
+  test.setTimeout(120_000);
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const [zone, x, z] of [['ROUTE_206', 307, 577], ['IRON_ISLAND', 102, 488]] as const) {
+    await arrive(zone, x, z, 'up', '21:30');
+    for (const angled of [false, true]) {
+      if (angled) await look('follow', true);
+      const top = await band(0, 0.08);
+      await page.screenshot({ path: `${SHOTS}/${project}-${zone.toLowerCase().replace('_', '-')}-night-${angled ? 'angled' : 'ds'}.png` });
+      expect.soft(Math.min(...top), `${zone}, ${angled ? 'angled' : 'DS'} camera: ${top.map(Math.round).join()}`).toBeLessThan(110);
+    }
+  }
+  await page.setViewportSize(size);
   expect(errors).toEqual([]);
 });
 
@@ -269,60 +288,83 @@ test('the night bloom and glows stay off the fountain and the Poké Mart', async
   expect(errors).toEqual([]);
 });
 
+/** The part of a character's sprite that shows, of those alone on the field: `at` its tile, or the player. */
+const spriteShown = (at: readonly [x: number, z: number] | null) =>
+  page.evaluate(async (at) => {
+    const world = window.openSinnohApp!.game.world;
+    const view = world.view.bind(world);
+    const one = (v: ReturnType<typeof view>) => (at ? v.actors.filter((a) => Math.floor(a.cur[0] / 16) === at[0] && Math.floor(a.cur[2] / 16) === at[1]) : v.actors.slice(0, 1));
+    world.view = () => {
+      const v = view();
+      return { ...v, actors: one(v), previews: [], departed: undefined };
+    };
+    // Edge marking off, so a sprite pixel matches the sprite drawn alone.
+    const debug = (globalThis as unknown as { openSinnohRenderDebug: { edges: boolean; spritesOnly: boolean } }).openSinnohRenderDebug;
+    debug.edges = false;
+    const capture = async () => {
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      const src = document.getElementById('main-canvas') as HTMLCanvasElement;
+      const c = document.createElement('canvas');
+      c.width = src.width;
+      c.height = src.height;
+      const g = c.getContext('2d')!;
+      g.drawImage(src, 0, 0);
+      return g.getImageData(0, 0, c.width, c.height).data;
+    };
+    try {
+      const scene = await capture();
+      debug.spritesOnly = true;
+      const sprite = await capture();
+      // The sprite's pixels: what differs from the empty frame's colour (its first pixel).
+      let full = 0;
+      let visible = 0;
+      for (let i = 0; i < sprite.length; i += 4) {
+        if (Math.abs(sprite[i]! - sprite[0]!) + Math.abs(sprite[i + 1]! - sprite[1]!) + Math.abs(sprite[i + 2]! - sprite[2]!) < 30) continue;
+        full++;
+        if (scene[i] === sprite[i] && scene[i + 1] === sprite[i + 1] && scene[i + 2] === sprite[i + 2]) visible++;
+      }
+      return full ? visible / full : 0;
+    } finally {
+      world.view = view;
+      debug.edges = true;
+      debug.spritesOnly = false;
+    }
+  }, at);
+
 /**
  * The angled camera cuts away what stands between it and the player (cutaway.ts): on Route 201 south of Sandgem's
  * tree row (the player at the row's north edge, the canopies south of it), the player's sprite shows whole under the
- * angled camera; the DS camera still draws the canopies over its lower half, as the DS does. Only the player is drawn
- * (other characters off) and edge marking is off, so a sprite pixel matches the sprite drawn alone.
+ * angled camera; the DS camera still draws the canopies over its lower half, as the DS does. At Lake Verity a decal on the
+ * ground at the feet once lifted the sprite over the nearest canopy, which then stayed over its body.
  */
 test('the angled camera cuts the trees away from the player', async () => {
   test.setTimeout(120_000);
-  await arrive('ROUTE_201', 160, 847, 'down', '12:00');
-  const shown = () =>
-    page.evaluate(async () => {
-      const world = window.openSinnohApp!.game.world;
-      const view = world.view.bind(world);
-      world.view = () => ({ ...view(), actors: view().actors.slice(0, 1), previews: [], departed: undefined });
-      const debug = (globalThis as unknown as { openSinnohRenderDebug: { edges: boolean; spritesOnly: boolean } }).openSinnohRenderDebug;
-      debug.edges = false;
-      const capture = async () => {
-        await new Promise(requestAnimationFrame);
-        await new Promise(requestAnimationFrame);
-        const src = document.getElementById('main-canvas') as HTMLCanvasElement;
-        const c = document.createElement('canvas');
-        c.width = src.width;
-        c.height = src.height;
-        const g = c.getContext('2d')!;
-        g.drawImage(src, 0, 0);
-        return g.getImageData(0, 0, c.width, c.height).data;
-      };
-      try {
-        const scene = await capture();
-        debug.spritesOnly = true;
-        const sprite = await capture();
-        // The sprite's pixels: what differs from the empty frame's colour (its first pixel).
-        let full = 0;
-        let visible = 0;
-        for (let i = 0; i < sprite.length; i += 4) {
-          if (Math.abs(sprite[i]! - sprite[0]!) + Math.abs(sprite[i + 1]! - sprite[1]!) + Math.abs(sprite[i + 2]! - sprite[2]!) < 30) continue;
-          full++;
-          if (scene[i] === sprite[i] && scene[i + 1] === sprite[i + 1] && scene[i + 2] === sprite[i + 2]) visible++;
-        }
-        return full ? visible / full : 0;
-      } finally {
-        world.view = view;
-        debug.edges = true;
-        debug.spritesOnly = false;
-      }
-    });
-  const ds = await shown();
-  await page.screenshot({ path: `${SHOTS}/${project}-route-201-trees-ds.png` });
+  for (const [zone, x, z] of [['ROUTE_201', 160, 847], ['LAKE_VERITY', 55, 43]] as const) {
+    await arrive(zone, x, z, 'down', '12:00');
+    const ds = await spriteShown(null);
+    await page.screenshot({ path: `${SHOTS}/${project}-${zone.toLowerCase().replace('_', '-')}-trees-ds.png` });
+    await look('follow', true);
+    const angled = await spriteShown(null);
+    await page.screenshot({ path: `${SHOTS}/${project}-${zone.toLowerCase().replace('_', '-')}-trees-angled.png` });
+    console.log(`cutaway (${project}) ${zone}: ${JSON.stringify({ ds, angled })}`);
+    if (zone === 'ROUTE_201') expect(ds, 'the DS camera draws the canopies over the player').toBeLessThan(0.9);
+    expect(angled, `${zone}: the angled camera shows the player whole`).toBeGreaterThan(0.98);
+  }
+  expect(errors).toEqual([]);
+});
+
+/** The same for an item that the DS shows and a tree hides from the angled camera (sight.ts), as soon as the player is near. */
+test('an item that the DS shows is not behind a tree for the angled camera', async () => {
+  test.setTimeout(120_000);
+  await arrive('ROUTE_204_SOUTH', 163, 733, 'up', '12:00');
+  const ds = await spriteShown([162, 732]);
   await look('follow', true);
-  const angled = await shown();
-  await page.screenshot({ path: `${SHOTS}/${project}-route-201-trees-angled.png` });
-  console.log(`cutaway (${project}): ${JSON.stringify({ ds, angled })}`);
-  expect(ds, 'the DS camera draws the canopies over the player').toBeLessThan(0.9);
-  expect(angled, 'the angled camera shows the player whole').toBeGreaterThan(0.98);
+  const angled = await spriteShown([162, 732]);
+  await page.screenshot({ path: `${SHOTS}/${project}-route-204-item-angled.png` });
+  console.log(`cutaway (${project}) item: ${JSON.stringify({ ds, angled })}`);
+  expect(ds, 'the DS camera shows the item').toBeGreaterThan(0.95);
+  expect(angled, 'the angled camera shows it too').toBeGreaterThan(0.95);
   expect(errors).toEqual([]);
 });
 
@@ -524,14 +566,14 @@ test('a field that stands still is kept between frames, and drawn again when it 
   expect(errors).toEqual([]);
 });
 
-/** What a switch adds to the look and takes from it, in luma: the share of the frame it lights and shades. */
+/** What a switch adds to the look and takes from it, in luma: the share of the frame it lights, shades and shades deeply. */
 const change = async (base: string, more: string) => {
   await look(base);
   const off = await lumaGrid();
   await look(`${base},${more}`);
   const on = await lumaGrid();
   const share = (hit: (d: number) => boolean) => Math.round((on.filter((v, i) => hit(v - off[i]!)).length / on.length) * 1000) / 1000;
-  return { lit: share((d) => d > 6), shaded: share((d) => d < -6) };
+  return { lit: share((d) => d > 6), shaded: share((d) => d < -6), deep: share((d) => d < -35) };
 };
 
 test('light and shade fall where and when they belong', async () => {
@@ -550,8 +592,14 @@ test('light and shade fall where and when they belong', async () => {
   // The woods' light replaces the DS's leaf shade; a town has none.
   expect((await at('ETERNA_FOREST', 28, 80, '12:00', 'woods')).lit).toBeGreaterThan(0.05);
   expect((await at('SANDGEM_TOWN', 177, 843, '12:00', 'woods')).lit).toBeLessThan(0.02);
-  // Rain wets the ground.
-  expect((await at('ROUTE_212_SOUTH', 470, 846, '12:00', 'glints')).shaded).toBeGreaterThan(0.1);
+  // The volcano's lava lights the rock around it, by day too.
+  expect((await at('STARK_MOUNTAIN_OUTSIDE', 750, 232, '12:00', 'pools')).lit).toBeGreaterThan(0.1);
+  expect((await at('STARK_MOUNTAIN_OUTSIDE', 750, 232, '22:00', 'pools')).lit).toBeGreaterThan(0.1);
+  // Rain darkens the ground at once, and leaves a few small puddles on it, far darker than the damp.
+  const puddles = await at('ROUTE_215', 646, 580, '12:00', 'glints');
+  expect(puddles.shaded).toBeGreaterThan(0.1);
+  expect(puddles.deep).toBeGreaterThan(0.005);
+  expect(puddles.deep).toBeLessThan(0.1);
   // Clouds: over a fair day, not at night or in a gym.
   expect((await at('ROUTE_213', 703, 829, '12:00', 'clouds')).shaded).toBeGreaterThan(0.02);
   expect((await at('SANDGEM_TOWN', 177, 843, '22:00', 'clouds')).shaded).toBeLessThan(0.02);

@@ -180,7 +180,7 @@ function themeColumn(theme: 'dark' | 'light'): HTMLElement {
     row('Windows', 'The frame of OpenSinnoh windows.', pick(['Distortion', 'Slim', 'Drop'], 0, { label: 'Windows' })),
     row('Battle style', 'Kept in your save: change it once a game is open.', pick(['Shift', 'Set'], 0, { label: 'Battle style', disabled: true }), { disabled: true }),
     row('Export save', 'Downloads your last save as a file.', button('Export', { icon: 'export' })),
-    row('The Fogbound Valley', 'Needs your HeartGold ROM. Add it under Game data › HeartGold ROM.', button('Manage'), { muted: true }),
+    row('The Fogbound Valley', 'Needs your HeartGold ROM. Add it under Data › HeartGold ROM.', button('Manage'), { muted: true }),
   );
   col.append(card('List rows on a window (rest, the cursor row, disabled)', tabbed(titleTab('Options', { icon: 'gear' }), list)));
 
@@ -213,7 +213,7 @@ function themeColumn(theme: 'dark' | 'light'): HTMLElement {
       'Toast, banner, progress',
       demo(toast('Saved to your downloads.')),
       banner('That file is not a save.', 'Choose a .sav file exported from OpenSinnoh. Nothing was changed.', { action: button('Choose another', { icon: 'import' }), onDismiss: noop }),
-      banner('We need to re-import your ROM.', 'The engine was updated. Your save is safe.', { tone: 'info' }),
+      banner('OpenSinnoh needs your ROM again.', 'The engine was updated. Your save is safe.', { tone: 'info' }),
       banner('That file could not be used.', ['It is not Pokémon Platinum (US). SHA-1 of your file: ', h('code', '', '0123456789abcdef0123456789abcdef01234567'), '.']),
       progress('Importing ROM', 44),
       progress('Checking the file', null),

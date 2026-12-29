@@ -371,11 +371,11 @@ function drawList(wide: DrawContext, v: PokedexListView): HTMLElement {
 // --- The entry -----------------------------------------------------------------------------------
 
 /**
- * infomain.c: the picture in the species window at tile (0, 3), the category box at (192, 52), the type icons at
- * (170, 72) and (220, 72), HT/WT at (152, 88/104) with their values from x 184, the footprint at (120, 88) in its
+ * infomain.c: the picture in the species window at tile (0, 3), the category box at (192, 52), the type icons' centres at
+ * (170, 72) and (220, 72) (48 × 16 each), HT/WT at (152, 88/104) with their values from x 184, the footprint at (120, 88) in its
  * window at tile (12, 8), the entry text from y 136 in the entry window at tile (0, 16).
  */
-const INFO = { picture: [8, 32], plate: [104, 24, 144, 16], category: [144, 44, 96, 16], types: [154, 64, 96, 16], ht: [152, 88], wt: [152, 104], value: [184, 64], foot: [112, 80, 16, 16], entry: [8, 136, 240, 48] } as const;
+const INFO = { picture: [8, 32], plate: [104, 24, 144, 16], category: [144, 44, 96, 16], types: [146, 64, 98, 16], ht: [152, 88], wt: [152, 104], value: [184, 64], foot: [112, 80, 16, 16], entry: [8, 136, 240, 48] } as const;
 /** The banner's row (BG2's top 16 px): its mark (back to the list), the page tabs, the caught ball, previous/next; over a new catch's entry only its line (ov21_021E998C). */
 const BANNER = { registered: [32, 0, 224, 16], back: [0, 0, 16, 16], tabs: [16, 0, 184, 16], ball: [208, 8], prev: [216, 0, 16, 16], next: [232, 0, 16, 16] } as const;
 

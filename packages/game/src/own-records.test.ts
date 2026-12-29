@@ -33,6 +33,8 @@ describe('our own words', () => {
     for (const id of Object.keys(en)) expect(de[id]!.includes('{var 0}'), id).toBe(en[id]!.includes('{var 0}'));
     const objectives = Object.keys(en).filter((id) => id.includes('Objective'));
     for (const id of objectives) expect(de[id], id).not.toBe(en[id]);
+    // The German games' names: Buck is Avenaro there, and Team Galactic is Team Galaktik.
+    for (const id of objectives) expect(de[id]!, id).not.toMatch(/Buck|Galakti\b|Galactic/);
     // The rival goes by the name the player gave him.
     for (const id of objectives) expect(en[id]! + de[id]!).not.toContain('Barry');
     for (const { text } of OBJECTIVES.steps) expect(en).toHaveProperty(text.replace('platinum:', ''));
@@ -40,6 +42,26 @@ describe('our own words', () => {
 });
 
 describe("our own records over the player's import", () => {
+  it('the objective names what can be done now, before what it opens', () => {
+    // The line from step `from` on, and after each thing the story marks.
+    const lines = (from: string, ...story: string[]) => {
+      const start = OBJECTIVES.steps.findIndex((s) => s.text.endsWith(`_${from}`));
+      const done = new Set<string>();
+      const line = () => OBJECTIVES.steps.slice(start).find((s) => !s.done.some((c) => done.has(c.kind === 'flag' ? c.flag : c.kind === 'badge' ? c.badge : `${c.var} ${c.atLeast}`)))!.text.replace(/.*_/, '');
+      return [line(), ...story.map((mark) => (done.add(`platinum:${mark}`), line()))];
+    };
+    // The Bicycle does not open Eterna's exits, the Explorer Kit does; Hearthome's Gym is closed until Fantina is spoken to.
+    expect(lines('Bicycle', 'FLAG_RECEIVED_BICYCLE', 'FLAG_RECEIVED_EXPLORER_KIT', 'FLAG_FIRST_ARRIVAL_HEARTHOME_CITY', 'FLAG_HIDE_HEARTHOME_CITY_GYM_GUIDE')).toEqual(['Bicycle', 'ExplorerKit', 'Hearthome', 'ContestHall', 'Fantina']);
+    // Pastoria counts from the arrival; where the grunt runs to is told on Route 213.
+    expect(lines('Pastoria', 'FLAG_FIRST_ARRIVAL_PASTORIA_CITY', 'BADGE_ID_FEN')).toEqual(['Pastoria', 'Wake', 'PastoriaOutside']);
+    expect(lines('GreatMarsh', 'VAR_PASTORIA_CITY_STATE 5', 'FLAG_ROUTE_213_GRUNT_M_LEFT')).toEqual(['GreatMarsh', 'GruntEscape', 'GruntChase']);
+    // The rival keeps the library shut without Strength; Riley may have given it before the Gym.
+    expect(lines('CanalaveOutside', 'VAR_CANALAVE_LIBRARY_STATE 1', 'FLAG_HIDE_IRON_ISLAND_RILEY')).toEqual(['CanalaveOutside', 'IronIsland', 'Library']);
+    expect(lines('CanalaveOutside', 'FLAG_HIDE_IRON_ISLAND_RILEY', 'VAR_CANALAVE_LIBRARY_STATE 1')).toEqual(['CanalaveOutside', 'CanalaveOutside', 'Library']);
+    // Once Cyrus is beaten, Giratina waits.
+    expect(lines('DistortionWorld', 'VAR_DISTORTION_WORLD_PROGRESS 10', 'VAR_EXITED_DISTORTION_WORLD_STATE 1')).toEqual(['DistortionWorld', 'Giratina', 'RowanReturn']);
+  });
+
   it('replace what an older version wrote, in its place, and leave the import itself alone', () => {
     const pack = old();
     const { texts } = loadGamePacks([pack]).registries;

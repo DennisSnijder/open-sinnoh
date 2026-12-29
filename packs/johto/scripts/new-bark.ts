@@ -2,6 +2,7 @@
 // and gives a Johto partner; the friend next door and Mom (now a kind neighbour) greet the visitor. Patched onto the
 // add-on's objects (patches.json); every other script of the town runs as HeartGold has it.
 import { eq, ge, label, ne, not, species, type Script } from '@opensinnoh/script';
+import { barryOnTheDock, sailorsWord } from './league.ts';
 import { BOAT, CANALAVE, CANALAVE_DOCK, DIR, f, greet, HG_FANFARE_POKEMON, hf, hv, J, JOHTO, line, RESULT, say, t, YES } from './lib/common.ts';
 
 /** Johto's partners, as HeartGold's Elm offers them, at the band of a trainer with no Johto badge (data.json levelRules). */
@@ -33,6 +34,7 @@ function givePartner(s: Script, p: (typeof PARTNERS)[number]): void {
 export default [
   label('johto:NewBark_Sailor', (s) => {
     greet(s);
+    sailorsWord(s);
     s.message(t('Text_NewBarkSailorAsk'));
     s.showYesNoMenu(RESULT);
     s.if(ne(RESULT, YES), (s) => {
@@ -43,6 +45,7 @@ export default [
     say(s, t('Text_NewBarkSailorAboard'));
     s.playBoatCutscene(BOAT.TO_CANALAVE, DIR.LEFT, CANALAVE, CANALAVE_DOCK.x, CANALAVE_DOCK.z);
     say(s, t('Text_CanalaveHome'));
+    barryOnTheDock(s);
     s.releaseAll();
     s.end();
   }),

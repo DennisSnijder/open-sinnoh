@@ -9,7 +9,13 @@
         "op": "add",
         "path": "/events/objects/-",
         "value": { "localId": 160, "sprite": "platinum:OBJ_EVENT_GFX_SAILOR", "movementType": 16, "trainerType": 0, "hideFlag": "johto:FLAG_HIDE_CANALAVE_SAILOR", "label": "johto:Canalave_Sailor", "facing": "left", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 45, "z": 751, "y": 16 }
-      }
+      },
+      {
+        "op": "add",
+        "path": "/events/objects/-",
+        "value": { "localId": 161, "sprite": "platinum:OBJ_EVENT_GFX_BARRY", "movementType": 0, "trainerType": 0, "hideFlag": "johto:FLAG_HIDE_CANALAVE_BARRY", "facing": "right", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 36, "z": 751, "y": 16 }
+      },
+      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "johto:VAR_LEAGUE", "value": 3, "label": "johto:Canalave_Barry" } }
     ]
   },
   {
@@ -25,7 +31,8 @@
         "path": "/events/objects/-",
         "value": { "localId": 160, "sprite": "platinum:OBJ_EVENT_GFX_SAILOR", "movementType": 16, "trainerType": 0, "label": "johto:NewBark_Sailor", "facing": "left", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 700, "z": 400, "y": 0 }
       },
-      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "johto:VAR_JOHTO", "value": 2, "label": "johto:Call_ErrandReady" } }
+      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "johto:VAR_JOHTO", "value": 2, "label": "johto:Call_ErrandReady" } },
+      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "hgss:VAR_MIDGAME_BADGES", "value": 4, "label": "johto:Call_ElmRadioTower" } }
     ]
   },
   {
@@ -34,7 +41,10 @@
     "operations": [
       { "op": "test", "path": "/events/objects/0/label", "value": "hgss:scr_seq_T20R0101_000" },
       { "op": "replace", "path": "/events/objects/0/label", "value": "johto:ElmsLab_Elm" },
-      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "hgss:VAR_SCENE_ROUTE_30_PHONE_CALL", "value": 1, "label": "johto:ElmsLab_ErrandDone" } }
+      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "hgss:VAR_SCENE_ROUTE_30_PHONE_CALL", "value": 1, "label": "johto:ElmsLab_ErrandDone" } },
+      { "op": "test", "path": "/mapScripts/onResume", "value": "hgss:scr_seq_T20R0101_010" },
+      { "op": "replace", "path": "/mapScripts/onResume", "value": "johto:ElmsLab_OnResume" },
+      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "johto:VAR_LEAGUE", "value": 1, "label": "johto:ElmsLab_Champion" } }
     ]
   },
   {
@@ -55,14 +65,6 @@
       { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "johto:VAR_JOHTO", "value": 2, "label": "johto:Call_ErrandReady" } },
       { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_MrPokemonDoor", "x": 568, "z": 295, "width": 1, "length": 1, "y": 0, "var": "johto:VAR_JOHTO", "value": 1 } },
       { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_Route30North", "x": 550, "z": 288, "width": 3, "length": 1, "y": 0, "var": "johto:VAR_ROUTE_30_NORTH", "value": 0 } }
-    ]
-  },
-  {
-    "registry": "zones",
-    "id": "hgss:MAP_ROUTE_29_ROUTE_46_GATEHOUSE",
-    "operations": [
-      { "op": "test", "path": "/events/warps/1/toZone", "value": "hgss:MAP_ROUTE_46" },
-      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_Route46Gate", "x": 4, "z": 3, "width": 3, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } }
     ]
   },
   {
@@ -131,10 +133,6 @@
     "operations": [
       { "op": "test", "path": "/weather", "value": "hgss:WEATHER_FLASH" },
       { "op": "replace", "path": "/weather", "value": "platinum:OVERWORLD_WEATHER_DARK_FLASH" },
-      { "op": "test", "path": "/events/warps/2/toZone", "value": "hgss:MAP_ROUTE_46" },
-      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_DarkCaveSouth", "x": 53, "z": 55, "width": 4, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } },
-      { "op": "test", "path": "/events/warps/1/toZone", "value": "hgss:MAP_DARK_CAVE_ROUTE_45_SIDE" },
-      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_DarkCaveNorth", "x": 26, "z": 5, "width": 1, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } },
       { "op": "add", "path": "/sinnohHms", "value": [{ "x": 24, "z": 5, "width": 4, "length": 3 }, { "x": 17, "z": 17, "width": 11, "length": 4 }, { "x": 13, "z": 24, "width": 6, "length": 3 }] }
     ]
   },
@@ -194,7 +192,8 @@
     "operations": [
       { "op": "test", "path": "/events/warps/15/toZone", "value": "hgss:MAP_GOLDENROD_GLOBAL_TERMINAL_1F" },
       { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_GlobalTerminal", "x": 316, "z": 349, "width": 1, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } },
-      { "op": "add", "path": "/events/bgs/-", "value": { "label": "johto:GameCorner_Door", "kind": "interact", "sourceType": 0, "x": 351, "z": 360, "y": 0, "facing": "any" } }
+      { "op": "add", "path": "/events/bgs/-", "value": { "label": "johto:GameCorner_Door", "kind": "interact", "sourceType": 0, "x": 351, "z": 360, "y": 0, "facing": "any" } },
+      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "hgss:VAR_SCENE_NEW_BARK_EAST_EXIT", "value": 3, "label": "johto:Call_Director" } }
     ]
   },
   {
@@ -248,7 +247,8 @@
     "id": "hgss:MAP_ECRUTEAK",
     "operations": [
       { "op": "test", "path": "/events/objects/8/label", "value": "hgss:scr_seq_T27_014" },
-      { "op": "replace", "path": "/events/objects/8/label", "value": "johto:Cameron" }
+      { "op": "replace", "path": "/events/objects/8/label", "value": "johto:Cameron" },
+      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "hgss:VAR_SCENE_NEW_BARK_EAST_EXIT", "value": 3, "label": "johto:Call_Director" } }
     ]
   },
   {
@@ -302,7 +302,7 @@
       { "op": "test", "path": "/mapScripts/onFrame/1/label", "value": "hgss:scr_seq_T26_003" },
       { "op": "remove", "path": "/mapScripts/onFrame/1" },
       { "op": "test", "path": "/mapScripts/onFrame/0/label", "value": "hgss:scr_seq_T26_002" },
-      { "op": "remove", "path": "/mapScripts/onFrame/0" }
+      { "op": "replace", "path": "/mapScripts/onFrame/0/label", "value": "johto:Call_ElmRadioTower" }
     ]
   },
   {
@@ -335,6 +335,7 @@
     "operations": [
       { "op": "test", "path": "/mapScripts/onFrame/0/label", "value": "hgss:scr_seq_T24_006" },
       { "op": "replace", "path": "/mapScripts/onFrame/0/label", "value": "johto:Cianwood_FlyGift" },
+      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "hgss:VAR_MIDGAME_BADGES", "value": 4, "label": "johto:Call_ElmRadioTower" } },
       { "op": "test", "path": "/events/bgs/5/label", "value": "hgss:scr_seq_T24_007" },
       { "op": "replace", "path": "/events/bgs/5/label", "value": "johto:Cianwood_Camera" }
     ]
@@ -352,7 +353,19 @@
     "id": "hgss:MAP_MAHOGANY",
     "operations": [
       { "op": "test", "path": "/mapScripts/onFrame/0/label", "value": "hgss:scr_seq_T28_005" },
-      { "op": "remove", "path": "/mapScripts/onFrame/0" }
+      { "op": "replace", "path": "/mapScripts/onFrame/0/label", "value": "johto:Call_ElmRadioTower" }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_ICE_PATH_1F",
+    "operations": [
+      { "op": "test", "path": "/events/objects/0/label", "value": "hgss:scr_seq_0141_149" },
+      { "op": "replace", "path": "/events/objects/0/label", "value": "johto:IcePath_Waterfall" },
+      { "op": "test", "path": "/events/objects/1/label", "value": "hgss:scr_seq_D39R0101_000" },
+      { "op": "replace", "path": "/events/objects/1/label", "value": "johto:IcePath_WaterfallOwner" },
+      { "op": "test", "path": "/events/objects/5/label", "value": "hgss:scr_seq_D39R0101_003" },
+      { "op": "replace", "path": "/events/objects/5/label", "value": "johto:Cameron" }
     ]
   },
   {
@@ -366,6 +379,101 @@
     "operations": [
       { "op": "add", "path": "/interact", "value": { "label": "hgss:scr_seq_0146_016", "facing": "any" } },
       { "op": "add", "path": "/fieldMove", "value": { "move": "platinum:MOVE_WHIRLPOOL", "label": "hgss:scr_seq_0146_016" } }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_BLACKTHORN",
+    "operations": [
+      { "op": "test", "path": "/events/objects/9/label", "value": "hgss:scr_seq_T30_016" },
+      { "op": "replace", "path": "/events/objects/9/label", "value": "johto:Cameron" },
+      { "op": "test", "path": "/mapScripts/onFrame/0/label", "value": "hgss:scr_seq_T30_007" },
+      { "op": "replace", "path": "/mapScripts/onFrame/0/label", "value": "johto:Call_ElmMasterBall" }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_DRAGONS_DEN_SHRINE",
+    "operations": [
+      { "op": "test", "path": "/events/objects/4/label", "value": "hgss:scr_seq_D44R0103_005" },
+      { "op": "replace", "path": "/events/objects/4/label", "value": "johto:Cameron" },
+      { "op": "test", "path": "/events/objects/3/x", "value": 1 },
+      { "op": "replace", "path": "/events/objects/3/x", "value": 30 }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_ROUTE_45",
+    "operations": [
+      { "op": "test", "path": "/events/objects/14/label", "value": "hgss:scr_seq_R45_001" },
+      { "op": "replace", "path": "/events/objects/14/label", "value": "johto:Cameron" }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_DARK_CAVE_ROUTE_45_SIDE",
+    "operations": [
+      { "op": "test", "path": "/weather", "value": "hgss:WEATHER_FLASH" },
+      { "op": "replace", "path": "/weather", "value": "platinum:OVERWORLD_WEATHER_DARK_FLASH" }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_WHIRL_ISLANDS_1F",
+    "operations": [
+      { "op": "test", "path": "/weather", "value": "hgss:WEATHER_FLASH" },
+      { "op": "replace", "path": "/weather", "value": "platinum:OVERWORLD_WEATHER_DARK_FLASH" }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_WHIRL_ISLANDS_B1F",
+    "operations": [
+      { "op": "test", "path": "/weather", "value": "hgss:WEATHER_FLASH" },
+      { "op": "replace", "path": "/weather", "value": "platinum:OVERWORLD_WEATHER_DARK_FLASH" }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_BELLCHIME_TOWER",
+    "operations": [
+      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "hgss:VAR_SCENE_NEW_BARK_EAST_EXIT", "value": 3, "label": "johto:Call_Director" } }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_GOLDENROD_RADIO_TOWER_5F",
+    "operations": [
+      { "op": "test", "path": "/events/objects/0/label", "value": "hgss:scr_seq_D23R0105_002" },
+      { "op": "replace", "path": "/events/objects/0/label", "value": "johto:RadioTower_Director" }
+    ]
+  },
+  {
+    "registry": "chunks",
+    "id": "hgss:chunk/445",
+    "operations": [
+      { "op": "test", "path": "/props/0", "value": { "prop": "hgss:prop/outdoor/187", "position": [8, 64, -304], "rotation": [0, 0, 0], "scale": [1, 1, 1] } },
+      { "op": "add", "path": "/props/-", "value": { "prop": "hgss:prop/outdoor/187", "position": [-1080, 64, -304], "rotation": [0, 0, 0], "scale": [1, 1, 1] } },
+      { "op": "add", "path": "/props/-", "value": { "prop": "hgss:prop/outdoor/187", "position": [1096, 64, -304], "rotation": [0, 0, 0], "scale": [1, 1, 1] } }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_ROUTE_26",
+    "operations": [
+      { "op": "test", "path": "/events/objects/8/label", "value": "hgss:scr_seq_R26_000" },
+      { "op": "replace", "path": "/events/objects/8/label", "value": "johto:Cameron" }
+    ]
+  },
+  {
+    "registry": "gameTables",
+    "id": "hgss:GAME",
+    "operations": [
+      {
+        "op": "add",
+        "path": "/league",
+        "value": { "cleared": "hgss:FLAG_GAME_CLEAR", "resume": "johto:FLAG_LEAGUE_RESUME", "start": { "zone": "hgss:MAP_NEW_BARK_ELMS_LAB_1F", "x": 4, "z": 14, "facing": "up" } }
+      }
     ]
   }
 ]

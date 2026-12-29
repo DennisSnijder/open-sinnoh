@@ -4,7 +4,7 @@ import { label, lt } from '@opensinnoh/script';
 import { J, JOHTO, mv, PLAYER, say, t } from './lib/common.ts';
 
 /** The player turns back the way they came. */
-const turnBack = (name: string, back: string, why = 'Text_RoadClosed') =>
+const turnBack = (name: string, back: string, why: string) =>
   label(`johto:${name}`, (s) => {
     s.lockAll();
     say(s, t(why));
@@ -15,11 +15,6 @@ const turnBack = (name: string, back: string, why = 'Text_RoadClosed') =>
   });
 
 export default [
-  // The Route 29 gatehouse's north door, to Route 46.
-  turnBack('Edge_Route46Gate', 'MV_StepSouth'),
-  // Dark Cave's ways to Route 45 (by Surf) and Route 46 (past Strength's boulder).
-  turnBack('Edge_DarkCaveNorth', 'MV_StepSouth'),
-  turnBack('Edge_DarkCaveSouth', 'MV_StepNorth'),
   // The Ruins of Alph: the chambers and the hall with their puzzles (one of them by Union Cave's back door); the
   // Research Center (HeartGold's own event on its doorstep, the Arceus one, waits with them).
   turnBack('Edge_AlphChambers', 'MV_StepSouth', 'Text_AlphChambersClosed'),

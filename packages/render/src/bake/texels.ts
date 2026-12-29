@@ -1,7 +1,8 @@
-/** Which texel alphas a texture holds: 31 (opaque) and 1..30 (translucent), as 8-bit 255 and 1..254. */
+/** Which texel alphas a texture holds: 31 (opaque), 1..30 (translucent) and 0, as 8-bit 255, 1..254 and 0. */
 export interface TexelAlphas {
   opaque: boolean;
   partial: boolean;
+  clear: boolean;
 }
 
 /** An image's pixels, RGBA. */
@@ -13,11 +14,12 @@ export function pixelsOf(image: ImageBitmap): { data: ArrayLike<number>; width: 
 }
 
 export function alphasOf(data: ArrayLike<number>): TexelAlphas {
-  const out = { opaque: false, partial: false };
+  const out = { opaque: false, partial: false, clear: false };
   for (let i = 3; i < data.length; i += 4) {
     const a = data[i]!;
     if (a === 255) out.opaque = true;
     else if (a > 0) out.partial = true;
+    else out.clear = true;
   }
   return out;
 }

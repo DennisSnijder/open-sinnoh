@@ -133,6 +133,8 @@ export interface AvatarHost {
    * breaks: its break effect plays and the object is deleted, unsaved. Returns nothing; the slide goes on.
    */
   breakSnowball(x: number, z: number): void;
+  /** A push of Strength is over: the boulder may stand on its hole (boulder-holes.ts). */
+  boulderPushed(boulder: Actor): void;
   /** PlayerAvatar_IncrementStepsRecord: RECORD_STEPS grows by one. */
   countStep(): void;
   /** Rolls a wild encounter on the player's tile; TRUE when its battle starts. */
@@ -291,7 +293,8 @@ export class Avatar {
     // DistWorld_IsBlockedByCynthia: after Giratina's battle, Cynthia's tile takes no double jump.
     if (next === `${LEDGES[dir]}_TWICE` && !this.h.distortion()?.blockedByCynthia(nx, nz, dir)) c |= C.JUMP_TWICE;
     if ((dir === 'right' && next === 'BIKE_RAMP_EASTWARD') || (dir === 'left' && next === 'BIKE_RAMP_WESTWARD')) c |= C.BIKE_RAMP;
-    if (onWater(next, this.elevated)) c |= C.WATER;
+    // HeartGold's brink of a waterfall is water to a surfer, and the ground of the way behind the falls to a walker.
+    if (onWater(next, this.elevated) || (this.surfing && next === 'FALLS_BRINK')) c |= C.WATER;
     if (this.cycling) {
       if ((onBikeBridgeNS(next, this.elevated) && !vertical(dir)) || (onBikeBridgeEW(next, this.elevated) && vertical(dir))) c |= C.BIKE_BRIDGE | C.WILL_COLLIDE;
       // PlayerAvatar_CheckBikeCollision: no riding into water, snow, very tall grass or mud.
@@ -924,7 +927,9 @@ export class Avatar {
     const [, dz] = DELTA[dir];
     const tx = p.x;
     const tz = p.z + 2 * dz;
-    const ty = this.h.heightAt(tileCentre(tx), tileCentre(tz), p.y);
+    // The way behind Tohjo Falls runs under their brink: HeartGold's climb takes the highest plate there.
+    const onTop = dir === 'up' && this.h.behaviour(tx, tz) === 'FALLS_BRINK';
+    const ty = this.h.heightAt(tileCentre(tx), tileCentre(tz), onTop ? 1e9 : p.y);
     this.task = { kind: 'waterfall', dir, phase: cutIn ? 'cut-in' : 'move', t: 0, from: [...p.cur], to: [tileCentre(tx), ty, tileCentre(tz)], tx, tz };
     if (!cutIn) this.waterfallStart();
   }
@@ -1054,7 +1059,9 @@ export class Avatar {
         if (t.boulder.motion || p.motion) return;
         // The boulder stops on a fall location: it falls (DistWorldFallingBoulder_New / _Tick) before the task ends.
         t.fall = this.h.distortion()?.boulderFall(t.boulder, t.dir) ?? undefined;
-        if (!t.fall) this.task = null;
+        if (t.fall) return;
+        this.task = null;
+        this.h.boulderPushed(t.boulder);
         return;
       case 'iceBlock':
         if (this.slideIceBlock(t.dir, t.block)) return;
@@ -1221,13 +1228,14 @@ export class Avatar {
   /**
    * The `FIELD_MOVES` script for the facing tile, if its behaviour carries one and the DS would start it:
    * a waterfall always, Rock Climb along its axis, Surf when not surfing, not from an elevated bridge,
-   * with the Fen Badge and a party Pokémon that knows the move. In Johto only with Johto's badge for the move.
+   * with the Fen Badge and a party Pokémon that knows the move. In Johto only with Johto's badge for the move, and
+   * nothing from the brink of a waterfall (GetInteractedMetatileScript).
    */
   fieldMoveScript(fx: number, fz: number, behaviour?: string): Id | null {
     const p = this.p;
     const b = behaviour ?? this.h.behaviour(fx, fz);
     const fm = this.behaviourRecord(b)?.fieldMove;
-    if (!fm) return null;
+    if (!fm || this.h.behaviour(p.x, p.z) === 'FALLS_BRINK') return null;
     const { badges } = this.h.state;
     const johto = johtoHmBadge(this.h.reg, p, fm.move);
     if (johto && !badges.includes(johto)) return null;

@@ -1,6 +1,6 @@
 /**
- * Johto J1 to J8 in the app (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM; docs/research/johto-expansion.md), on
- * desktop and phone: with the `hgss` add-on imported, Options › DATA lists Johto; turned on over a post-game save, the
+ * Johto J1 to J11 in the app (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM; docs/research/johto-expansion.md), on
+ * desktop and phone: with the `hgss` add-on imported, Options › Data lists Johto; turned on over a post-game save, the
  * Canalave sailor sails to New Bark (Platinum's boat scene), the town is drawn from the player's HeartGold ROM, and a
  * wild battle on Route 29 plays in Platinum's scene with Johto's music, at the band. The police ask the thief's name on
  * the naming screen, and the walk goes on through Violet City to Sprout Tower and into Dark Cave's dark, up Violet Gym's
@@ -8,11 +8,16 @@
  * in Azalea's Gym and Ilex Forest's tree; Route 34 with the Day Care's yard, Goldenrod with its lift and Gym, and Route 35;
  * the strange tree on Route 36, Ecruteak City, its theater, the Burned Tower with the beasts, and Morty's Gym in the dark;
  * Moomoo Farm, Olivine City with its Lighthouse, the sea routes, Cianwood City, and both Gyms, Chuck's waterfall before and
- * after the winch; the trainer card's Johto page, in both menu styles. Without the add-on, Options
- * shows no Johto row at all. Screenshots go to test-artifacts/johto (gitignored: ROM content, never commit).
+ * after the winch; Mahogany Town with the Lake of Rage and Team Rocket's hideout; Goldenrod and its Radio Tower held by
+ * Team Rocket, the player in their uniform, the underground, Route 44 and the Ice Path; Blackthorn City, a gondola of its
+ * Gym, the Dragon's Den and its shrine, Routes 45 and 46, Bell Tower, the dance on its roof with Ho-Oh's flight and
+ * landing, and Lugia in its cave; Routes 27 and 26, Tohjo Falls, Victory Road, the Indigo Plateau with the League's hall
+ * and rooms, the Hall of Fame, HeartGold's credits and Elm's lab after them; the trainer card's Johto page, in both menu styles. Without the add-on, Options shows no Johto row at all. Screenshots go to test-artifacts/johto
+ * (gitignored: ROM content, never commit).
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { inflateSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 import type { Registries } from '@opensinnoh/contracts';
 import { loadGamePacks } from '@opensinnoh/game';
@@ -80,9 +85,9 @@ let registries: Registries;
 const boot = { addon: 0, base: 0 };
 /**
  * The add-on's budget (docs/performance.md): its PackData JSON (read and checked at every boot, Johto on or off) and
- * its assets in the browser's storage. Measured at hgss-8: 20.8 MB of JSON, 64.6 MB of assets.
+ * its assets in the browser's storage. Measured at hgss-16: 21.9 MB of JSON, 75.5 MB of assets.
  */
-const BUDGET = { jsonMB: 24, assetsMB: 72, bootExtraMs: 4000 };
+const BUDGET = { jsonMB: 24, assetsMB: 80, bootExtraMs: 4000 };
 const errors: string[] = [];
 
 test.beforeAll(async ({ browser }, info) => {
@@ -97,7 +102,7 @@ test.beforeAll(async ({ browser }, info) => {
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await seedRomImport(page);
   await seedHgssAddon(page);
-  // Johto on, as Options › DATA leaves it.
+  // Johto on, as Options › Data leaves it.
   await page.evaluate(() => localStorage.setItem('lantern-nds:mods', JSON.stringify(['johto'])));
   const t0 = Date.now();
   await page.goto('/?replay');
@@ -110,7 +115,7 @@ test.afterAll(async () => {
   await page?.context().close();
 });
 
-test('with the add-on, Options › DATA lists Johto, on', async () => {
+test('with the add-on, Options › Data lists Johto, on', async () => {
   await openData(page);
   await expect(page.locator('[data-setting="mod/johto"]')).toHaveCount(1);
   await expect(page.locator('[data-setting="mod/johto"] .options-value')).not.toHaveText('');
@@ -557,6 +562,128 @@ test("Route 42, Mt. Mortar, Mahogany Town, the Lake of Rage, Team Rocket's hideo
   await play('johto-whirl.replay', place('hgss:MAP_WHIRL_ISLANDS_1F', 37, 22, 'whirl-islands'));
 });
 
+/** Goldenrod while Team Rocket holds the Radio Tower, the player in their uniform or not. */
+const TAKEOVER = `${START}set var johto:VAR_JOHTO 4
+set var hgss:VAR_SCENE_ROCKET_TAKEOVER 4
+set flag hgss:FLAG_ROCKET_TAKEOVER_ACTIVE true
+`;
+const taken = (zone: string, x: number, z: number, shot: string, more = '') => `${TAKEOVER}${more}warp hgss:MAP_${zone} ${x} ${z} up\n+0 wild flee\nuntil idle\n+0 screenshot ${shot}\n`;
+/** The underground's switches: the green one moves its shutters. */
+const SWITCHES = `${taken('GOLDENROD_TUNNEL_B2F', 9, 9, 'tunnel-switches')}${A}until idle 900
++0 screenshot tunnel-switches-green
+`;
+test("Goldenrod and its Radio Tower under Team Rocket, the uniform, the underground's shutters, Route 44 and the Ice Path", async () => {
+  test.setTimeout(900_000);
+  await play('johto-rockets.replay', taken('GOLDENROD', 342, 352, 'goldenrod-rockets'));
+  await play('johto-uniform.replay', taken('GOLDENROD', 350, 372, 'goldenrod-uniform', 'set flag hgss:FLAG_SYS_ROCKET_COSTUME true\n'));
+  await play('johto-tower-3f.replay', taken('GOLDENROD_RADIO_TOWER_3F', 22, 13, 'radio-tower-3f'));
+  await play('johto-tower-5f.replay', taken('GOLDENROD_RADIO_TOWER_5F', 6, 11, 'radio-tower-5f'));
+  await play('johto-tower-deck.replay', taken('GOLDENROD_RADIO_TOWER_OBSERVATION_DECK', 7, 5, 'radio-tower-deck'));
+  await play('johto-switches.replay', SWITCHES);
+  await play('johto-warehouse.replay', taken('GOLDENROD_TUNNEL_WAREHOUSE', 20, 12, 'tunnel-warehouse'));
+  await play('johto-r44.replay', place('hgss:MAP_ROUTE_44', 580, 186, 'route-44'));
+  await play('johto-ice-1f.replay', place('hgss:MAP_ICE_PATH_1F', 55, 27, 'ice-path-1f'));
+  await play('johto-ice-b1f.replay', place('hgss:MAP_ICE_PATH_B1F', 11, 12, 'ice-path-b1f'));
+  await play('johto-ice-b2f.replay', place('hgss:MAP_ICE_PATH_B2F', 14, 15, 'ice-path-b2f'));
+  await play('johto-ice-edge.replay', place('hgss:MAP_ICE_PATH_1F', 55, 37, 'ice-path-blackthorn-edge'));
+});
+
+/** Blackthorn's Gym: onto the first gondola, which rides off with the player. */
+const GONDOLA = `${START}set var johto:VAR_JOHTO 4
+warp hgss:MAP_BLACKTHORN_GYM 13 82 up
+until idle
++0 screenshot blackthorn-gym
++0 press up
+until position 13 80 600
++0 release up
++40 screenshot blackthorn-gondola
+`;
+/** Bell Tower's roof with the Clear Bell: the dancers, Ho-Oh's flight and its landing in front of the player. */
+const HO_OH = `${START}set var johto:VAR_JOHTO 4
+set var hgss:VAR_UNK_40FA 1
+set flag hgss:FLAG_HIDE_BELL_TOWER_HO_OH true
+warp hgss:MAP_BELL_TOWER_ROOF 15 24 up
++0 wild flee
+until idle
++0 screenshot bell-tower-roof
++0 press up
+until position 15 20 1200
++0 release up
+advance text 9000
++0 press up
+until position 15 17 1200
++0 release up
+advance text 9000
+until idle 9000
++0 screenshot ho-oh
+# Off the roof: its temporary variables are not kept by a save.
++0 press down
+until state player.zone "hgss:MAP_BELL_TOWER_10F" 1200
++0 release down
+until idle
+`;
+test("Blackthorn City, its Gym's gondolas, the Dragon's Den, Routes 45 and 46, Bell Tower with Ho-Oh, and Lugia", async () => {
+  test.setTimeout(900_000);
+  // The leaves over the roof are red and gold.
+  const leaves = Buffer.from(johtoFullFiles().find(([path]) => path.endsWith('scenes/legend/leaves-near-0.png'))![1]);
+  const rgba = inflateSync(leaves.subarray(leaves.indexOf('IDAT') + 4));
+  expect(rgba.some((v, i) => i % (256 * 4 + 1) % 4 === 1 && v > 200)).toBe(true);
+  await play('johto-blackthorn.replay', place('hgss:MAP_BLACKTHORN', 668, 158, 'blackthorn'));
+  await play('johto-gondola.replay', GONDOLA);
+  await play('johto-den.replay', place('hgss:MAP_DRAGONS_DEN', 28, 52, 'dragons-den'));
+  // The elder's questions are past: his scene starts by itself.
+  await play('johto-shrine.replay', place('hgss:MAP_DRAGONS_DEN_SHRINE', 6, 12, 'dragons-den-shrine').replace('warp', 'set var hgss:VAR_UNK_40C3 1\nwarp'));
+  await play('johto-r45.replay', place('hgss:MAP_ROUTE_45', 650, 199, 'route-45'));
+  await play('johto-r46.replay', place('hgss:MAP_ROUTE_46', 628, 331, 'route-46'));
+  await play('johto-bell-tower.replay', place('hgss:MAP_BELL_TOWER_1F', 9, 12, 'bell-tower-1f'));
+  await play('johto-ho-oh.replay', HO_OH);
+  await play('johto-lugia.replay', place('hgss:MAP_WHIRL_ISLANDS_B3F_LUGIA_CAVE', 16, 24, 'lugia').replace('24 down', '24 up'));
+});
+
+/** The Hall of Fame, whose scene starts by itself; the credits' pages, a border's change, a small scene, THE END and the card; CONTINUE. */
+const CREDITS = `${START}set var johto:VAR_JOHTO 4
+set flag hgss:FLAG_HIDE_ELMS_LAB_OFFICER true
+warp hgss:MAP_POKEMON_LEAGUE_HALL_OF_FAME 6 20 up
++0 wild flee
+until message 3000
+advance text 9000
++0 assert app hall-of-fame
++1500 press a
++1 release a
+until app league-credits 600
++60 screenshot credits-title
+until state app.scene 1 4000
++3 screenshot credits-clouds
++200 screenshot credits-staff
+until state app.scene 3 4000
++400 screenshot credits-scene
+until state app.end 1 9000
++30 screenshot credits-end
++30 press a
++1 release a
++150 screenshot credits-card
+until app none 1200
++0 reset
+until message 1200
++0 screenshot elms-lab-champion
+advance text 6000
+until idle
++0 assert state leagues["hgss"].total 1
+`;
+test("Routes 27 and 26, Tohjo Falls, Victory Road, the League, HeartGold's credits and Elm's lab after them", async () => {
+  test.setTimeout(900_000);
+  await play('johto-r27.replay', place('hgss:MAP_ROUTE_27', 830, 398, 'route-27'));
+  await play('johto-tohjo.replay', place('hgss:MAP_TOHJO_FALLS', 27, 22, 'tohjo-falls'));
+  await play('johto-r26.replay', place('hgss:MAP_ROUTE_26', 918, 330, 'route-26'));
+  await play('johto-gate.replay', place('hgss:MAP_ROUTE_22_POKEMON_LEAGUE_RECEPTION_GATE', 11, 18, 'reception-gate'));
+  await play('johto-road-1f.replay', place('hgss:MAP_VICTORY_ROAD_1F', 43, 53, 'victory-road-1f'));
+  await play('johto-road-3f.replay', place('hgss:MAP_VICTORY_ROAD_3F', 38, 24, 'victory-road-3f'));
+  await play('johto-plateau.replay', place('hgss:MAP_INDIGO_PLATEAU', 912, 204, 'indigo-plateau'));
+  await play('johto-hall.replay', place('hgss:MAP_POKEMON_LEAGUE_ENTRANCE', 11, 15, 'league-hall'));
+  for (const [who, z] of [['WILL', 22], ['KOGA', 22], ['BRUNO', 22], ['KAREN', 22], ['LANCE', 28]] as const) await play(`johto-${who.toLowerCase()}.replay`, place(`hgss:MAP_POKEMON_LEAGUE_${who}_ROOM`, 6, z, `league-${who.toLowerCase()}`).replace('down', 'up'));
+  await play('johto-credits.replay', CREDITS);
+});
+
 const SINNOH = ['COAL', 'FOREST', 'COBBLE', 'FEN', 'RELIC', 'MINE', 'ICICLE', 'BEACON'].map((b) => `platinum:BADGE_ID_${b}`);
 const JOHTO = ['ZEPHYR', 'HIVE', 'PLAIN', 'FOG', 'STORM', 'MINERAL', 'GLACIER', 'RISING'].map((b) => `hgss:BADGE_${b}`);
 const cardAt = (badges: string[], shot: string) => `${START}set state badges ${JSON.stringify(badges)}
@@ -626,7 +753,7 @@ for (const style of ['original', 'modern'] as const)
     expect(errors).toEqual([]);
   });
 
-test('without the add-on, Options › DATA shows no Johto row (the Fogbound Valley is there, muted)', async ({ browser }, info) => {
+test('without the add-on, Options › Data shows no Johto row (the Fogbound Valley is there, muted)', async ({ browser }, info) => {
   test.setTimeout(300_000);
   const use = info.project.use;
   const context = await browser.newContext({ baseURL: use.baseURL, viewport: use.viewport, hasTouch: use.hasTouch, isMobile: use.isMobile, deviceScaleFactor: use.deviceScaleFactor });
@@ -659,7 +786,7 @@ test('HeartGold added before the ROM page offered Johto: Johto stays off, its ro
   const old = await context.newPage();
   const loadOrder = () => old.evaluate(() => window.openSinnohApp!.game.loadOrder.map((p) => p.id));
   const stored = () => old.evaluate(() => [localStorage.getItem('lantern-nds:johto'), localStorage.getItem('lantern-nds:mods')]);
-  /** Options › DATA, Johto's row, YES. */
+  /** Options › Data, Johto's row, YES. */
   const flip = async () => {
     await old.locator('[data-setting="mod/johto"] .options-value').click();
     await old.evaluate(() => window.openSinnohGame!.advance(2));

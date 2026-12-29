@@ -129,7 +129,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J7: Olivine, Cianwood, and the Storm and Min
     const save = at(savedGame(await playedEnd('j6-fog.replay')), 'ROUTE_38_ECRUTEAK_GATEHOUSE', 6, 7, 'left');
     save.state.packs.find((p) => p.id === 'johto')!.version = '0.6.0';
     const { game, change } = await playedFrom(save, 'until idle\n+0 press left\nuntil state player.zone "hgss:MAP_ROUTE_38" 600\n+0 release left\nuntil idle 900', 'arrival');
-    expect(change.updated).toEqual(['johto@0.6.0→0.8.0']);
+    expect(change.updated).toEqual(['johto@0.6.0→0.11.0']);
     expect(game.state.player.zone).toBe('hgss:MAP_ROUTE_38');
   }, 600_000);
 

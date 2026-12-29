@@ -10,7 +10,7 @@ import { PANE, type CaveLight, type GlowKind } from './light-sources.ts';
  */
 
 /** What a lamp adds of its colour. The ROM's lamps are lit by the night, so dark; one its model draws unlit is bright already. */
-const ADDS = { lit: 0.8, bright: 0.1, crystal: 0.14 };
+const ADDS = { lit: 0.8, bright: 0.1, crystal: 0.14, lava: 0.9 };
 
 const VERTEX = /* glsl */ `
 uniform mat3 uUvTransform;
@@ -135,7 +135,7 @@ export class LampGlows {
       if (this.proxies.has(mesh) || (cave && cave !== 'crystal')) continue;
       const material = cave ? crystal(this.base) : this.base.clone();
       material.uniforms.uWindow!.value = (mesh.userData.glow as GlowKind) === 'window';
-      material.uniforms.uAdds!.value = cave ? ADDS.crystal : mesh.userData.said && !mesh.userData.lit ? ADDS.bright : ADDS.lit;
+      material.uniforms.uAdds!.value = cave ? ADDS.crystal : mesh.userData.glow === 'lava' ? ADDS.lava : mesh.userData.said && !mesh.userData.lit ? ADDS.bright : ADDS.lit;
       const proxy = new THREE.Mesh(mesh.geometry, material);
       proxy.matrixAutoUpdate = false;
       proxy.matrixWorldAutoUpdate = false;

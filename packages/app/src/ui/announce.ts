@@ -7,7 +7,7 @@
  */
 import type { BattleView } from '@opensinnoh/contracts';
 import type { Game } from '@opensinnoh/game';
-import { withoutColumns } from '@opensinnoh/text';
+import { spokenText } from '@opensinnoh/text';
 import { S } from '../strings/index.ts';
 import { HP_BAR_PIXELS, hpPixels } from './art.ts';
 import { el } from './core.ts';
@@ -17,7 +17,7 @@ const STABLE_MS = 1500;
 /** Announcements kept in the region (older ones are dropped, so it never grows). */
 const KEEP = 4;
 
-const lines = (text: string) => text.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+const lines = (text: string) => spokenText(text).split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
 
 /** The live region (visually hidden). Each announcement is added as its own paragraph, and the browser reads what is added. */
 export function liveRegion(): { el: HTMLElement; say(text: string): void } {
@@ -144,8 +144,8 @@ export function announceFrame(a: Announcer, game: Game, battleCursor: string | n
   a.line('place', game.mapPopup()?.name ?? null);
   a.line('blackout', game.blackOutScreen()?.text.replace(/\s+/g, ' ').trim() ?? null);
   const view = game.scripts.view();
-  a.message(view.message ? withoutColumns(view.message.text) : null, view.message?.waitingForInput ?? false, now);
+  a.message(view.message?.text ?? null, view.message?.waitingForInput ?? false, now);
   if (view.yesNo) a.choice('yesno', view.yesNo.cursor === 0 ? view.yesNo.yes : view.yesNo.no);
-  else if (view.menu) a.choice('menu', S.aria.entryOf(withoutColumns(view.menu.entries[view.menu.cursor]!), view.menu.cursor + 1, view.menu.entries.length));
+  else if (view.menu) a.choice('menu', S.aria.entryOf(spokenText(view.menu.entries[view.menu.cursor]!), view.menu.cursor + 1, view.menu.entries.length));
   else a.choice('', null);
 }

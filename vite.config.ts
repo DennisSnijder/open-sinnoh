@@ -97,7 +97,7 @@ const sentryMaps: PluginOption[] = uploadMaps
  * SharedArrayBuffer, which only an isolated page has (packages/sandbox worker-engine.ts). Everything the app loads is
  * its own, so `require-corp` costs nothing.
  */
-const isolated = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' };
+export const isolated = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' };
 
 // The app lives in packages/app; index.html and public/ sit at the root. Workers are ES modules.
 export default defineConfig({

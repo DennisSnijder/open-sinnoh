@@ -9,10 +9,12 @@
 import type { Button, Id } from '@opensinnoh/core';
 import { badgeCount, canGiveItem, gameOf, itemCount, saveTvSegment, type Item, type Mart, type MartView } from '@opensinnoh/contracts';
 import { battlePoints, bpPrice, buy, buyWithBp, canSell, martStock, maxBuy, maxBuyBp, maxSell, sell, sellPrice } from '@opensinnoh/services';
+import { plainMarkup, toPrintOps } from '@opensinnoh/text';
 import { menuDialog, menuSe, type MenuContext } from './context.ts';
 import type { Text } from './dialog.ts';
 import { keptRows } from './kept-rows.ts';
 import { numbered } from './numbered.ts';
+import { MENU_TEXT } from './strings.ts';
 import { moveCursor, stepCount, tapIndex, type Screen, type Step } from './stack.ts';
 
 type Input = { button: Button } | { tap: string };
@@ -102,7 +104,7 @@ export function martScreen(ctx: MenuContext, request: { mart: Id; countVar: Id |
     let premierBall = false;
     menuSe(ctx, 1604);
     return message(
-      t.print('martThanks', itemName(id, count), t.pocket(item(id).pocket)),
+      { ops: toPrintOps(t.markup(t.id(MENU_TEXT.martThanks)), [plainMarkup(itemName(id, count)), t.pocketMarkup(item(id).pocket)]) },
       () => (premierBall ? message(t.print('martPremier')) : toList()),
       () => {
         const failed = (reason: string) => new Error(`mart: ${count} ${id} could not be bought (${reason})`);

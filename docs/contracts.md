@@ -37,8 +37,31 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
-- 0.121.0 (no save bump; no importer change): `AssetSource.stored?` (where a pack's files lie in the browser's storage, so that the
+- 0.134.0 (no save bump; no importer change): `AssetSource.stored?` (where a pack's files lie in the browser's storage, so that the
   renderer's map worker reads them there itself).
+- 0.133.0 (no save bump; `hgss` add-on hgss-17, HeartGold base heartgold-14): `HGSS_PLAYER_SPRITES` has `surf`, `heal`,
+  `save` and `fishing`: the HeartGold look keeps its character in every pose.
+- 0.132.0 (no save bump; no importer change): the battle's `learn` prompt has the party `slot` in place of a cursor, and
+  `Battle.app()` is then `summary-teach` with the battle's `party` (optional; scripts leave it out). `SummaryView.moves.forget`:
+  FORGET and CANCEL for the move at the cursor (taps `yes`, `no`), where nothing asks after the pick.
+  `RowanIntroView.figures?`: both figures take a tap while the question about them waits. The `journal` request and view have
+  `opened?`: it opened by itself on CONTINUE (tap `page` closes it, and A on its last page). `ScriptView.message.id?`: the text
+  a script's message prints.
+- 0.131.0 (no save bump; `hgss` add-on hgss-16): a second Pokémon League. `GameState.leagues?` keeps an add-on
+  League's Hall of Fame (first clear, count, the last teams) by the add-on's namespace, beside Sinnoh's
+  `hallOfFame`; `addHallOfFameEntry` takes that namespace. `GameTables.league` says what such a clear sets
+  (`cleared`, `resume`, `start`), `GameTables.staffCredits` holds HeartGold's credits, and the requests
+  `hall-of-fame` and `credits` take `league`; `LeagueCreditsView` draws them.
+- 0.129.0 (no save bump; `hgss` add-on hgss-15): HeartGold's legends' scenes: `GameTables.legendScenes` (`StoryAssets`, which `SpearPillarAssets`
+  extends), `StorySceneView.kind` `legend-field` and `legend-app`, its `overlays` (pictures scrolled over the field) and `fieldCamera`,
+  `storyOnField(view)`; `FieldHost.poseObject` (an object's pose and height, held by a script). The map feature `blackthorn-gym` (its gondolas).
+  `PropAnimation.periods` (a prop's loop that plays at some times of the day only).
+- 0.122.0 (no save bump; no importer change): printed text carries its colour and its double height as marks (text.ts:
+  `TextStyle`, `styleMark`, `styleOf`, beside `columnMark`; `withoutMarks` for the plain words), so every message and label
+  that a view hands over may hold them; `LoadedFont.ink?` (the font's sheet in a window's colour); `TEXT_COLORS` (a
+  text's `{color n}` is 0 to 6, 100 to 106 or 255); `StarterSceneView.ask` is gone, its message carries the colours.
+- 0.121.0 (no save bump; no importer change): Team Rocket's uniform in Johto: `wearsUniform(state)` (HeartGold's own flag, `UNIFORM_FLAG`, in
+  an `hgss:` zone), which refuses what a walking partner refuses, and `UNIFORM_SPRITES`, which the walking player is drawn with.
 - 0.120.0 (no save bump; no importer change): `RowanIntroView.stage?` (a place of the game, or the party page over it, in
   Rowan's place while he asks how the game should look) and `menu.about?` (his words about the choice, for screen readers); `MountFieldRenderer` deps `everyLook?` (the visual styles change back and
   forth on one picture without building the map again).

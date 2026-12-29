@@ -23,7 +23,7 @@ import { isShiny, monGender, PARTY_SIZE, type Button, type Id, type Pokemon } fr
 import { BOX_SIZE, dexOf, type AppMenu, type BoxListView, type BoxMonView, type InputFrame, type StorageCompare, type StorageCompareSide, type StorageMode, type StorageView } from '@opensinnoh/contracts';
 import {
   availableWallpapers,
-  boxCanHold,
+  canHold,
   BOX_NAME_MAX,
   boxCount,
   deposit,
@@ -45,6 +45,7 @@ import {
   setWallpaper,
   stowItem,
   takeItemFrom,
+  takenOut,
   withdraw,
   type MonPlace,
   type ReleaseRefusal,
@@ -172,7 +173,7 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
     menu = null;
     const list = place.area === 'party' ? () => s.party : () => s.boxes[place.box]!.slots.filter((m): m is Pokemon => m !== null);
     const slot = place.area === 'party' ? place.slot : list().indexOf(monAt(s, place)!);
-    return { push: summaryScreen(ctx, { party: list, slot, mode: { kind: 'view' } }) };
+    return { push: summaryScreen(ctx, { party: list, slot, mode: { kind: 'view' }, boxed: place.area === 'box' }) };
   };
   /** The one in hand may come from the party, and goes back there. */
   const withdrawEntry = (place: MonPlace): Entry => ({
@@ -426,7 +427,7 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
   const cantTakeMail = (): Step => void (menuSe(ctx, 1523), dialog.say(mailText(ctx.registries).printMessage('BoxText_CantTakeMail')));
   /** Whether `item` can go to the Pokémon, saying so when not (Mail is not in the PC's Bag on the DS). */
   const refusesItem = (mon: Pokemon, item: Id, tell = say): boolean => {
-    if (boxCanHold(ctx.registries, mon, item) && !isMail(ctx.registries, item)) return false;
+    if (canHold(ctx.registries, mon, item) && !isMail(ctx.registries, item)) return false;
     tell('boxCantHoldItem', [itemName(item)]);
     return true;
   };
@@ -599,6 +600,8 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
     }
   };
 
+  /** Its stats are those of its level and EVs now, where the party's keep to its last level (Pokemon_FromBoxPokemon). */
+  const asShown = (m: Pokemon): Pokemon => (s.party.includes(m) ? m : takenOut(ctx.registries, m));
   const previewOf = (m: Pokemon): StorageView['preview'] => {
     const sp = ctx.registries.species.get(m.species)!;
     const natureName = (dexOf(ctx.registries).nature(m.pid) as unknown as { name: string }).name;
@@ -623,7 +626,7 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
       // The preview's type1 and type2 (box_app_manager.c), the second only when it differs.
       types: m.isEgg ? [] : [...new Set(dexOf(ctx.registries).form(m.species, m.form).types)],
       markings: m.markings,
-      ...(m.isEgg ? {} : { sheet: monSheet(ctx, m) }),
+      ...(m.isEgg ? {} : { sheet: monSheet(ctx, asShown(m)) }),
     };
   };
 
@@ -633,7 +636,7 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
     let values: string[] = [];
     if (page === 'stats') {
       const nature = (dexOf(ctx.registries).nature(m.pid) as unknown as { name: string }).name;
-      const st = m.stats;
+      const st = asShown(m).stats;
       values = m.isEgg ? unknown(COMPARE_STATS.length) : [nature, String(m.level), ...[st.hp, st.attack, st.defense, st.spAttack, st.spDefense, st.speed].map(String)];
     } else if (page === 'moves') values = m.isEgg ? unknown(4) : m.moves.map((id) => ctx.registries.moves.get(id)!.name);
     const { cool, beauty, cute, smart, tough } = m.condition;

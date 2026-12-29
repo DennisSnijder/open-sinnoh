@@ -217,7 +217,9 @@ function introFlow(deps: IntroDeps, skip: boolean, done: IntroDeps['done']): Tit
       }
       if (oak && !quiet) return;
       look?.tick();
-      const r = app.step(f);
+      // Start does nothing in the intro (its naming screen's OK is), and Enter is Start: it goes on as A does.
+      const enter = app.view().app !== 'naming' && f.pressed.includes('start');
+      const r = app.step(enter ? { ...f, pressed: [...f.pressed, 'a'] } : f);
       if (r?.app === 'rowan-intro' || r?.app === 'oak-intro') {
         finished = true;
         look?.end();

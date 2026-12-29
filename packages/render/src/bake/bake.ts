@@ -113,6 +113,12 @@ const HALF = 256;
  */
 const KEPT_LANDS = 32;
 
+/** What the bake asks of a texture: its texels' alphas, and the V of its lowest opaque row. */
+interface Looked {
+  alphas: TexelAlphas;
+  foot: number | null;
+}
+
 interface Part extends BakedMaterial {
   key: string;
   geometry: Geometry;
@@ -120,6 +126,8 @@ interface Part extends BakedMaterial {
   glow: GlowKind | null;
   cave: CaveLight | null;
   said: boolean;
+  /** Whether its faces are cards (`Overhead.cards`). */
+  card: Promise<boolean>;
 }
 
 /** Builds the chunks of one field, from its files (`read`); hands their textures to the page as they come (`send`). */
@@ -131,8 +139,8 @@ export class Baker {
   private readonly materials = new Map<string, number>();
   private readonly rigs = new Map<AssetRef, Promise<void>>();
   private readonly sets = new Map<AssetRef, Promise<ReadonlySet<string>>>();
-  /** By the ref it is sent as: the V of its lowest opaque row. */
-  private readonly textures = new Map<AssetRef, Promise<number | null>>();
+  /** By the ref it is sent as. */
+  private readonly textures = new Map<AssetRef, Promise<Looked>>();
 
   constructor(
     private readonly read: (ref: AssetRef) => Promise<Blob>,
@@ -160,17 +168,18 @@ export class Baker {
   }
 
   /** Reads a texture, looks at its texels and sends it. `map`: a model's own, `image`. */
-  texture(ref: AssetRef, map?: MapRecord, image: () => Promise<Blob> = () => this.read(ref)): Promise<number | null> {
+  texture(ref: AssetRef, map?: MapRecord, image: () => Promise<Blob> = () => this.read(ref)): Promise<Looked> {
     return loadOnce(this.textures, ref, async () => {
       const bitmap = await createImageBitmap(await image(), { premultiplyAlpha: 'none', ...(map ? { colorSpaceConversion: 'none' as const } : {}) });
       const pixels = pixelsOf(bitmap);
-      this.send(ref, { image: bitmap, alphas: alphasOf(pixels.data), ...(map ? { map } : {}) });
-      return footV(pixels);
+      const alphas = alphasOf(pixels.data);
+      this.send(ref, { image: bitmap, alphas, ...(map ? { map } : {}) });
+      return { alphas, foot: footV(pixels) };
     });
   }
 
-  /** Sends what a material shows on its way, and answers with its own texture's lowest opaque row: undefined where it has no texture. */
-  private async shown(m: MaterialRecord, model: Model, { set, own }: Sets, anim: AnimationTarget | undefined): Promise<(() => Promise<number | null>) | undefined> {
+  /** Sends what a material shows on its way, and answers with a look at its own texture: undefined where it has no texture. */
+  private async shown(m: MaterialRecord, model: Model, { set, own }: Sets, anim: AnimationTarget | undefined): Promise<(() => Promise<Looked>) | undefined> {
     if (m.map) {
       const { id, image } = m.map;
       const sent = this.texture(id, m.map, () => model.image(image));
@@ -212,14 +221,16 @@ export class Baker {
         const texture = extras.texture ?? material.map?.name ?? '';
         const { animations } = job.models[id]!;
         const anim = textureAnimation(name, texture, animations, job.animations);
-        const foot = await this.shown(material, model, sets, anim);
+        const look = await this.shown(material, model, sets, anim);
         // A card is a whole prop model; one quad of a larger model belongs to that model's shape.
-        const card = job.cards && foot && placed.length === 1 ? cardOf(geometry) : null;
+        const card = job.cards && look && placed.length === 1 ? cardOf(geometry) : null;
         if (card) {
-          const v = await foot!();
+          const { foot: v } = await look!();
           if (v === null) throw new Error(`render: texture card ${name} has no opaque pixels`);
           cards.push({ positions: geometry.position!.array, foot: cardFoot(card, v) });
         }
+        const seenThrough = isCard(material, look);
+        seenThrough.catch(() => {}); // The build stops on it once the rest is put together.
         parts.push({
           of, model: id, material, geometry, lit, vertexColors: 'color' in geometry,
           key: materialKey(name, extras, material.map?.id, material.color.join(), sets, 'color' in geometry, anim, fadeOf(name, animations)),
@@ -227,6 +238,7 @@ export class Baker {
           glow: job.glows ? glowKind(name, texture, extras.lights, extras.glow) : null,
           cave: job.caves ? caveLight(name, texture) : null,
           said: !!extras.glow,
+          card: seenThrough,
         });
       }
     };
@@ -269,10 +281,13 @@ export class Baker {
         return joined.add([{ geometry, lit }], true);
       });
     }));
-    const { buffers, positions } = joined.done();
+    const { buffers, positions, still: laid } = joined.done();
     if (positions.length % 9) throw new Error(`render: chunk ${chunk} has a mesh that is not made of triangles`);
     if (tops) raiseTops(tops, positions, job.origin[1]);
-    const overhead = indexOverhead(positions, job.origin);
+    const cardFaces = new Uint8Array(positions.length / 9);
+    let face = 0;
+    for (const { geometry, card } of laid) cardFaces.fill(Number(await card!), face, (face += geometry.position!.array.length / 9));
+    const overhead = indexOverhead(positions, job.origin, cardFaces);
     const materials: Baked['materials'] = [];
     const meshes = [...groups.values()].map((parts, i): BakedMesh => {
       const { key, material, model, of, vertexColors, glow, cave, said } = parts[0]!;
@@ -293,7 +308,7 @@ export class Baker {
   }
 }
 
-type Piled = Pick<Part, 'geometry' | 'lit'>;
+type Piled = Pick<Part, 'geometry' | 'lit'> & Partial<Pick<Part, 'card'>>;
 /**
  * Lays the meshes of a chunk into shared buffers: a few to hand over and to upload, not a few for each mesh. The meshes with the
  * same attributes share theirs, and all the arrays lie in one block of memory, first the positions of what never moves, as the
@@ -316,7 +331,8 @@ class Joined {
     return slice;
   }
 
-  done(): { buffers: Buffers[]; positions: Float32Array } {
+  /** `positions`: those of what never moves, of `still` one after another. */
+  done(): { buffers: Buffers[]; positions: Float32Array; still: Piled[] } {
     const kinds = [...this.kinds.values()].sort((a, b) => Number(a.moves) - Number(b.moves));
     const arrays: { from: Attribute[]; corners: number; at: number; keep: (a: Attribute) => void }[] = [];
     const buffers = kinds.map(({ parts, corners }): Buffers => {
@@ -342,7 +358,7 @@ class Joined {
         s.sphere = sphereOf(array.subarray(s.start * 3, (s.start + s.count) * 3));
       }
     });
-    return { buffers, positions: new Float32Array(buffer, 0, kinds.reduce((n, k) => n + (k.moves ? 0 : k.corners * 3), 0)) };
+    return { buffers, positions: new Float32Array(buffer, 0, kinds.reduce((n, k) => n + (k.moves ? 0 : k.corners * 3), 0)), still: kinds.flatMap((k) => (k.moves ? [] : k.parts)) };
   }
 }
 
@@ -362,6 +378,15 @@ function joinedArray(from: readonly Attribute[], buffer: ArrayBuffer, start: num
     at += a.array.length;
   }
   return { array, itemSize, normalized: same && normalized };
+}
+
+/** Whether a material is seen through somewhere (`Overhead.cards`): all over (its converted material is translucent), or where its texture has nothing. */
+async function isCard({ extras, blend }: MaterialRecord, look: (() => Promise<Looked>) | undefined): Promise<boolean> {
+  const alpha = extras.alpha ?? 31;
+  if (alpha > 0 && alpha < 31) return true;
+  if (!look) return false;
+  const { opaque, partial, clear } = (await look()).alphas;
+  return clear || (blend && partial && !opaque);
 }
 
 /** Where a chunk's land is in its cell. A few chunks are smaller than it (Mt. Coronet's slopes). Plain black land is a cave's dark, not ground (Turnback Cave's rooms). */

@@ -139,6 +139,20 @@ test('walking onto Route 201 draws the route signboard in the top-left corner', 
   // A modest corner board: well under half the view's width on desktop.
   if (project === 'desktop') expect(k.right / scale.width).toBeLessThan(0.4);
 
+  // Under a phone's status bar (the notch, iOS's blur) nobody could read it: it stands below the safe area.
+  const top = () => page.evaluate(() => {
+    const c = document.getElementById('overlay-canvas') as HTMLCanvasElement;
+    const px = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    let i = 3;
+    while (i < px.length && px[i] === 0) i += 4;
+    return Math.floor(i / 4 / c.width) / devicePixelRatio;
+  });
+  await page.evaluate(() => window.openSinnohSafeArea!({ top: 62, right: 0, bottom: 34, left: 0 }));
+  // A resize clears the canvas: until it is drawn again there is no top.
+  await expect.poll(async () => (await top()) < 200).toBe(true);
+  expect(await top()).toBeGreaterThanOrEqual(62);
+  await page.evaluate(() => window.openSinnohSafeArea!(null));
+
   // Slid out: the corner is empty again.
   await page.evaluate(() => window.openSinnohGame!.advance(80));
   expect(await page.evaluate(() => window.openSinnohGame!.snapshot().mapPopup)).toBeNull();

@@ -7,7 +7,8 @@ import { baseNs, type AssetRef, type AssetSource, type Registries, type Ui2dShee
 import { loadOnce, nsOf, type Id } from '@opensinnoh/core';
 import { S } from '../strings/index.ts';
 import { speciesPlaceholder } from './icons.ts';
-import { recolour, type Palette } from './pixel-font.ts';
+import { recolour } from '../tint.ts';
+import { inksOf, type Palette } from './pixel-font.ts';
 
 type PxRect = [x: number, y: number, width: number, height: number];
 /** `Art.pieces`: a rect of the cell and where it goes (DS px). */
@@ -272,7 +273,7 @@ export class Art {
         g.drawImage(img, c.x, c.y, c.w, c.h, x * k, 0, c.w * k, c.h * k);
         x += c.w;
       }
-      if (ink) recolour(canvas, ink);
+      if (ink) recolour(canvas, inksOf(ink)[0]!, inksOf(ink)[1]!);
     }, !!ink);
     return canvas;
   }

@@ -48,4 +48,19 @@ until app start-menu
   await advance();
   await expect(page.locator('[data-screen="bag"]')).toBeVisible();
   expect(await page.evaluate(() => window.openSinnohApp!.game.state.bag.medicine![0]!.count)).toBe(19);
+
+  // A message that goes on: its arrow waits until the page is printed.
+  await page.evaluate(() => (window.openSinnohApp!.game.state.bag.key_items = [{ item: 'platinum:ITEM_GOOD_ROD' as never, count: 1 }]));
+  const bag = page.locator('[data-screen="bag"]');
+  for (const tap of ['pocket:7', 'row:0', 'menu:0']) {
+    await bag.locator(`[data-tap="${tap}"]`).first().click();
+    await advance();
+  }
+  const box = bag.locator('.msg-box');
+  await expect(box).toHaveClass(/printing/);
+  await expect(box.locator('.msg-arrow').first()).toBeAttached();
+  await expect(box.locator('.msg-arrow').filter({ visible: true })).toHaveCount(0);
+  await advance(300);
+  await expect(box).not.toHaveClass(/printing/);
+  await expect(box.locator('.msg-arrow').filter({ visible: true })).not.toHaveCount(0);
 });

@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CLOCK, readPackFolder, type Button, type Id } from '@opensinnoh/core';
-import { DEFAULT_DEVICE_OPTIONS, giveItem, itemCount, setupPokemon, type AppHost, type AppModel, type AppRequest, type AppResult, type EvolutionView, type GameState, type PartyView } from '@opensinnoh/contracts';
+import { DEFAULT_DEVICE_OPTIONS, giveItem, itemCount, setupPokemon, type AppHost, type AppModel, type AppRequest, type AppResult, type EvolutionView, type GameState, type PartyView, type SummaryView } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
 import { createApp } from '../../../tests/fixtures/settled.ts';
 
@@ -160,7 +160,7 @@ describe('the evolution scene (decomp evolution.c)', () => {
       answer: (v) => {
         if (v.app === 'evolution') return 'yes';
         seen.push(v.app);
-        return 'move:1';
+        return (v as unknown as SummaryView).moves.forget ? 'yes' : 'move:1';
       },
     });
     expect(seen[0]).toBe('summary');

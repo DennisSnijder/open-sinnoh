@@ -458,6 +458,7 @@ export function evolutionScreen(ctx: MenuContext, req: Omit<EvolutionRequest, 'a
               mode: {
                 kind: 'teach',
                 move: move!,
+                confirm: true,
                 done: (forget) => {
                   summaryResult = forget;
                   return 'pop';

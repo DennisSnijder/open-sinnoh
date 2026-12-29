@@ -6,7 +6,7 @@
  * - Journal: each page is drawn whole (its paper, `NewGame.journal.art` cell = the page number, and its lines in the game
  *   font, colours 1/2 of the system font: the title at (16, 16), the weekday 12 px after it, the rows from (32, 32)),
  *   then a turning page goes on top through the wipe's tile columns (`JournalTables.pageTurn`). Tap zones: the left and
- *   right edges turn to the newer and older page, the top-right corner closes.
+ *   right edges turn to the newer and older page, the top-right corner closes (all the page, when it opened by itself).
  * - Diploma: the document sheet and its three lines.
  */
 import { journalTables, type DiplomaView, type JournalPageView, type JournalView } from '@opensinnoh/contracts';
@@ -25,8 +25,9 @@ const BLACK = 16;
 const TITLE = { x: 16, y: 16 };
 const EVENTS = { x: 32, y: 32 };
 const WEEKDAY_GAP = 12;
-/** Tap zones (DS px): the edges turn pages, the corner closes. */
+/** Tap zones (DS px): the edges turn pages, the corner closes; under them the page, which closes where it opened by itself. */
 const ZONES = [
+  { id: 'page', x: 0, y: 0, w: W, h: H, label: () => S.aria.close },
   { id: 'prev', x: 0, y: 24, w: 32, h: H - 24, label: () => S.aria.newerPage },
   { id: 'next', x: W - 32, y: 24, w: 32, h: H - 24, label: () => S.aria.olderPage },
   { id: 'back', x: W - 40, y: 0, w: 40, h: 24, label: () => S.aria.close },
@@ -136,12 +137,12 @@ export function journal(d: DrawContext, v: JournalView): HTMLElement {
   }
   scene.fade(v.black);
   // The page's text for assistive technology, and the tap zones.
-  const key = JSON.stringify([v.page, v.newer, v.older]);
+  const key = JSON.stringify([v.page, v.newer, v.older, v.opened]);
   if (key !== scene.boxesKey) {
     scene.boxesKey = key;
     const text = el('div', 'sr-only');
     text.textContent = [`${v.page.title} ${v.page.weekday}`, ...v.page.rows.map((r) => r.text)].join('. ');
-    const zones = ZONES.filter((z) => z.id === 'back' || (z.id === 'prev' ? v.newer : v.older)).map((z) => {
+    const zones = ZONES.filter((z) => (z.id === 'page' ? v.opened : z.id === 'back' ? !v.opened : z.id === 'prev' ? v.newer : v.older)).map((z) => {
       const b = el('button', `journal-zone journal-${z.id}`);
       b.type = 'button';
       b.tabIndex = -1;

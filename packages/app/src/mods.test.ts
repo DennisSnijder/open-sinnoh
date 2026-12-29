@@ -26,9 +26,19 @@ describe('mods', () => {
     expect(isle.manifest.dependencies).toEqual({ platinum: '^0.1.0' });
     expect(isle.patches.map((p) => p.id)).toEqual(['platinum:MAP_HEADER_CANALAVE_CITY']);
     expect(Object.keys(isle.scripts.labels).every((l) => l.startsWith('aurora-isle:'))).toBe(true);
-    // Johto: the add-on's content made playable; its own labels and four of HeartGold's, and patches into Platinum's and the add-on's zones.
+    // Johto: the add-on's content made playable; its own labels, some of HeartGold's in new words, and patches into Platinum's and the add-on's zones.
     expect(johto.manifest.dependencies).toEqual({ platinum: '^0.1.0', hgss: '^1.1.0' });
-    expect(Object.keys(johto.scripts.labels).filter((l) => !l.startsWith('johto:'))).toEqual(['hgss:scr_seq_R36/off_1c6', 'hgss:scr_seq_R30R0201/off_2e8', 'hgss:scr_seq_T24/off_f0', 'hgss:scr_seq_R39/off_156']); // Floria without the Berry Pots, Oak's part at Mr. Pokémon's house, Fly's giver without the Radio Tower's story, Baoba without a phone number
+    expect(Object.keys(johto.scripts.labels).filter((l) => !l.startsWith('johto:')).map((l) => l.slice('hgss:scr_seq_'.length)).sort()).toEqual(
+      [
+        // Floria without the Berry Pots, Oak's part at Mr. Pokémon's house, Fly's giver without the Radio Tower's story, Baoba without a phone number.
+        'R36/off_1c6', 'R30R0201/off_2e8', 'T24/off_f0', 'R39/off_156',
+        // J11: the Gym Leaders stay in their halls after Johto's League, whose scripts would send them out.
+        'T23GYM0102/off_6c', 'T25GYM0101_004', 'T27GYM0101/off_83', 'T26GYM0101_007', 'T28GYM0101/off_1b', 'T28GYM0101/off_198', 'T30GYM0101/off_44',
+        'D17R1101/off_1b', 'T25R1006/off_33', 'T26R0701/off_4e', 'T29/off_139', 'R47/off_b2', 'D44R0102/off_7d', 'T24/off_276',
+        // J11: the ways that stay shut, the Hall of Fame's first visit, Elm after it, the rankings machine.
+        'P01R0101_000', 'W40R0101_001', 'W40R0101/off_b1', 'W40R0101/off_108', 'T10R0701/off_1b4', 'T20R0101/off_526', 'T10R0101_007',
+      ].sort(),
+    );
     expect(johto.patches.map((p) => p.id)).toContain('platinum:MAP_HEADER_CANALAVE_CITY');
     expect(Object.keys(demo.scripts.labels)).toEqual(['platinum:TwinleafTown_Collector']);
     expect(demo.patches.map((p) => p.id)).toEqual(['platinum:SPECIES_CHIMCHAR', 'platinum:SPECIES_PIPLUP']);
@@ -137,7 +147,7 @@ describe('the HGSS asset pack (an add-on)', () => {
     expect(await needs([addon('1.1.0')])).toEqual([]);
   });
 
-  it('the bundled Johto expansion is not listed without it, and listed with it (Options › DATA shows no Johto row to a Platinum-only player)', async () => {
+  it('the bundled Johto expansion is not listed without it, and listed with it (Options › Data shows no Johto row to a Platinum-only player)', async () => {
     const johto = BUNDLED_MODS.find((m) => m.manifest.id === 'johto')!;
     const valley = BUNDLED_MODS.find((m) => m.manifest.id === 'fogbound-valley')!;
     const listed = async (addons: PackData[]) => (await modSource(base, [johto, valley], async () => [], addons).mods()).map((m) => [m.id, m.hidden ?? false]);

@@ -150,6 +150,9 @@ function slot(d: DrawContext, v: PartyView, i: number, m: PartySlotView, x: numb
       parts.push(at(el('span', 'party-hp', ...(small ? [at(small, HP_SLASH - hp.length * 8, SMALL_Y)] : [at(el('span', 'party-hp-now', d.text(String(m.hp), ink)), 0, 0, HP_SLASH), at(el('span', 'party-hp-slash', d.text('/', ink)), HP_SLASH, 0), at(el('span', 'party-hp-max', d.text(String(m.maxHp), ink)), HP_MAX, 0)])), hx * 8, hy * 8, hw * 8, hh * 8));
     }
   }
+  // What the held item's and the capsule's pictures say, after the rest.
+  const more = [m.heldItem ? (d.registries.items.get(m.heldItem)?.name ?? '') : '', m.capsule ? S.modern.capsule : ''].filter(Boolean);
+  if (more.length) parts.push(el('span', 'sr-only', more.join(', ')));
   const b = at(stop(d, `slot:${i}`, parts, `party-slot ${state}${i === 0 ? ' lead' : ''}${m.status === 'fainted' ? ' fainted' : ''}${v.moving === i ? ' moving' : ''}`, v.cursor === i), x, y, PANEL_W, PANEL_H);
   b.dataset.species = m.species;
   return b;
@@ -168,18 +171,23 @@ function emptySlot(d: DrawContext, x: number, y: number): HTMLElement {
 
 /** The context window: 16-px entries in the standard frame (the cursor's 8 px at the left); on the DS at (19, 23 − 2n), 12 tiles wide. */
 function contextMenu(d: DrawContext, menu: AppMenu): HTMLElement {
-  const list = el('div', 'party-menu-list', ...menu.entries.map((e, i) => stop(d, `menu:${i}`, [d.text(e.label), ...(e.right ? [el('span', 'menu-right', d.text(e.right))] : [])], 'menu-entry', i === menu.cursor)));
+  const list = el('div', 'party-menu-list', ...menu.entries.map((e, i) => stop(d, `menu:${i}`, [d.text(e.label, 'gender'), ...(e.right ? [el('span', 'menu-right', d.text(e.right))] : [])], 'menu-entry', i === menu.cursor)));
   return framed(d, 'party-menu', list);
 }
 
 /** CANCEL: the tall button cell (selected: the next one) with its text window. */
+/** A button's words, centred in their text window (tiles x, y, w, h; decomp windows.c CalcCenterXPos), on the button at `left`, `top`. */
+function buttonText(d: DrawContext, label: string, [x, y, w, h]: readonly [number, number, number, number], left: number, top: number): HTMLElement {
+  const inset = Math.floor((w * 8 - d.measure(label)) / 2);
+  return at(el('span', 'party-cancel-text', d.text(label, textColor(d, 'party/text', 'name', 'ink'))), x * 8 + inset - left, y * 8 - top, w * 8 - inset, h * 8);
+}
+
 function cancelButton(d: DrawContext, v: PartyView, place: boolean): HTMLElement {
   const c = d.art.sheet('party/cancel')?.cells[0];
   const left = CANCEL.x - (c?.ox ?? 32);
   const top = CANCEL.y - (c?.oy ?? 16);
-  const [tx, ty, tw, th] = CANCEL.text;
   const art = c ? [at(el('span', 'party-cancel-art', d.art.cells('party/cancel', [v.cursor === 6 ? 1 : 0], d.unit)!), 0, 0, c.w, c.h)] : [];
-  const text = at(el('span', 'party-cancel-text', d.text(v.cancel, textColor(d, 'party/text', 'name', 'ink'))), tx * 8 - left, ty * 8 - top, tw * 8, th * 8);
+  const text = buttonText(d, v.cancel, CANCEL.text, left, top);
   const b = stop(d, 'cancel', [...art, text], `party-cancel${c ? '' : ' css'}`, v.cursor === 6);
   b.style.setProperty('--w', String(c?.w ?? 56));
   b.style.setProperty('--h', String(c?.h ?? 32));
@@ -198,9 +206,7 @@ function orderButtons(d: DrawContext, v: PartyView, place: boolean): HTMLElement
     const left = 232 - (c?.ox ?? 32);
     const top = y - (c?.oy ?? 8);
     const art = c && cellIndex !== undefined ? [at(el('span', 'party-cancel-art', d.art.cells('party/cancel', [cellIndex], d.unit)!), 0, 0, c.w, c.h)] : [];
-    const [tx, ty, tw, th] = text;
-    const t = at(el('span', 'party-cancel-text', d.text(label, textColor(d, 'party/text', 'name', 'ink'))), tx * 8 - left, ty * 8 - top, tw * 8, th * 8);
-    const b = stop(d, tap, [...art, t], `party-cancel party-order-button${c ? '' : ' css'}`, selected);
+    const b = stop(d, tap, [...art, buttonText(d, label, text, left, top)], `party-cancel party-order-button${c ? '' : ' css'}`, selected);
     b.style.setProperty('--w', String(c?.w ?? 56));
     b.style.setProperty('--h', String(c?.h ?? 16));
     return place ? at(b, left, top, c?.w ?? 56, c?.h ?? 16) : b;

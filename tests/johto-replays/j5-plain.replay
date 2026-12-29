@@ -117,8 +117,12 @@ until idle
 until position 3 21 600
 +0 release left
 until idle
++0 press left
+until position 2 21 600
++0 release left
+until idle
 +0 press up
-until position 3 18 600
+until position 2 18 600
 +0 release up
 until idle
 +0 press right
@@ -307,8 +311,16 @@ until position 7 18 600
 +0 release up
 until idle
 +0 press left
-until position 3 18 600
+until position 2 18 600
 +0 release left
+until idle
++0 press down
+until position 2 21 600
++0 release down
+until idle
++0 press right
+until position 3 21 600
++0 release right
 until idle
 +0 press down
 until position 3 24 600

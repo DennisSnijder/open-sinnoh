@@ -161,7 +161,8 @@ Always beside a label; an icon-only button has an accessible name and a tooltip.
   the box shows only a result, `is-status`). A mouse never switches; the row it points at has its description in the box.
 - **No key hints.** Screens show no key caps or key lists: the cursor and real controls say what to do. The one
   exception is a sentence as a toast, to a player who is stuck without a key: the keyboard's in a new game's first
-  minutes and on an empty naming screen (`key-hint.ts`, gone once the key is used), a sign's and the Underground radar's (`ui/index.ts`).
+  minutes and on an empty naming screen (`key-hint.ts`, gone once the key is used), a sign's and the Underground radar's (`ui/index.ts`),
+  and the right button once after a message of the ROM's that names the DS's (`messageHint`: "Hold X to run").
 - **Focus.** One mark per place. A screen's cursor (the ▶ row, the tab fill and underline, an outlined button) is
   the mark; focus that follows the cursor draws no second ring. Any other control gets the 2-px gold ring with a
   2-px offset, never clipped; on a sheet's title bar, an on-tone backing keeps the ring at 3:1. Focus a gamepad
@@ -197,6 +198,27 @@ Always beside a label; an icon-only button has an accessible name and a tooltip.
 - **Motion** steps on the game's 30 Hz frame (`--os-f`, 33.3 ms): windows open in 4 frames (`.os-enter`), sheets
   in 6, toasts 6 in, 80 held, 4 out; a press drops a button one dot. Hover and cursor moves are instant. Reduced
   motion makes everything instant and nothing loops.
+
+## Words
+
+Our own words (`packages/app/src/strings/en.ts` and `de.ts`, the website): one word for one thing.
+`strings.test.ts` checks the ones that slipped before.
+
+| Thing | English | German |
+| --- | --- | --- |
+| What you hold (never gamepad or pad) | controller | Controller, Controller-Taste |
+| Keeping the game | save | sichern (the game's menu word; `speichern` is for photos, settings and data) |
+| The kept game, the one before it | save, earlier save | Spielstand, früherer Stand |
+| Giving the ROM file again | add your ROM again | ROM neu hinzufügen (in a sentence: füge dein ROM noch einmal hinzu) |
+| Switching a mod or an option | turn on, turn off; it is on, it is off | einschalten, ausschalten; an, aus |
+| A new version | update | Update (the thing), aktualisieren (the act) |
+| The way to an option | Options › Data › Import save | Optionen › Daten › Spielstand importieren |
+
+- A row, a section or a tab is named as it shows (sentence case, whatever the case of its string); a value or a button
+  shown in capitals (AUTO, KEEP DATA) and the ROM's menu entries (CONTINUE, NEW GAME) keep theirs.
+- Names that count more than one get the plural in the whole sentence (a `many` argument), not only in the first verb.
+- German says "du" and uses the short imperative where one says it (drück, tipp, versuch, geh, such, probier, spiel, zieh,
+  grab) and the -e elsewhere (wähle, öffne, lade, füge hinzu, sichere).
 
 ## Review checklist
 
