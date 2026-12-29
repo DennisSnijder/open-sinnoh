@@ -2203,7 +2203,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Bundle budgets** are our own guardrails: the ROM page loads a small boot chunk and the game is a
   dynamic chunk; the opt-in error-report chunk is its own line. We raise a budget as content grows rather
   than trim, unless load times suffer. HeartGold's command table is the importer's alone: the game runs decoded scripts.
-- **Cold starts:** the battle engine is warmed with one throwaway turn when idle.
+- **The battle engine starts light:** the build works out @pkmn/sim's gen 4 tables ahead (`tools/battle-sim.ts`), so the
+  browser neither loads nor merges nine generations. An entry of theirs, or of our packs' over them, is made when a
+  battle first asks for it (`sim/lazy.ts`, `sim/tables.ts`): a battle reads some fifty of 5,000. What only later games
+  have is a chunk of its own, loaded with a mod, since a mod may name any of it. V8's compile hint has Chromium compile
+  the engine on the thread that downloads it. At idle the app then pairs the packs' records with the sim's and looks
+  through the battle texts; other browsers still play one throwaway turn, or the first battle would wait on their
+  compiler. A worker was ruled out: the controller reads and steers the sim's objects within a tick.
 - **A splash from the first paint:** `index.html` draws the wordmark and a busy bar (`.os-prog`) before any script,
   its art and colours generated from `brand.ts` and `tokens.json` at build time (`tools/splash.ts`). The app names
   each start phase on it (`splash.ts`) and removes it only once its first real screen is up (the title's first

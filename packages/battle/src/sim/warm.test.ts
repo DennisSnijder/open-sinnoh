@@ -11,6 +11,6 @@ const read = (p: string) => (existsSync(join(root, p)) ? readFileSync(join(root,
 describe('warmBattleEngine', () => {
   it('plays one throwaway turn on the packs’ dex', () => {
     const { registries } = loadGamePacks([readPackFolder(read, 'packs/fixture')]);
-    expect(() => warmBattleEngine(registries, new CountingStubLog())).not.toThrow();
+    expect(() => warmBattleEngine(registries, new CountingStubLog(), false)).not.toThrow();
   });
 });

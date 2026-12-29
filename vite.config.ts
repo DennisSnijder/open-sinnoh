@@ -3,44 +3,10 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { defineConfig, type Plugin, type PluginOption } from 'vite';
 import { announce } from './packages/app/src/import-upgrades.ts';
+import { battleChunks, battleSim } from './tools/battle-sim.ts';
 import { demoPack } from './tools/demo-pack.ts';
 import { devCheckpoints } from './tools/dev-checkpoints.ts';
 import { splash } from './tools/splash.ts';
-
-/**
- * Trims @pkmn/sim to what gen 4 battles use (docs/research/battles.md §1.2): learnsets and legality are
- * team validation only, the text tables only descriptions, Pokémon GO data unused, and the gen 1–3, BDSP
- * and Legends mods are not gen 4's ancestors (gen4 → gen5 → … → gen9). Their modules become empty tables;
- * a stubbed mod keeps its generation number so the dex still loads it (it then inherits the base data).
- * Showdown's format list goes too: our battles build their own formats (packages/battle sim/dex.ts).
- */
-function trimBattleSim(): Plugin {
-  const sim = /@pkmn\/sim\/build\/esm\/data\/(.+)\.mjs$/;
-  const empty: [RegExp, string][] = [
-    [/^(mods\/[^/]+\/)?learnsets$/, 'export const Learnsets = {};'],
-    [/^(mods\/[^/]+\/)?legality$/, 'export const Legality = {};'],
-    [/^pokemongo$/, 'export const PokemonGoData = {};'],
-    [/^text\/abilities$/, 'export const AbilitiesText = {};'],
-    [/^text\/items$/, 'export const ItemsText = {};'],
-    [/^text\/moves$/, 'export const MovesText = {};'],
-    [/^text\/default$/, 'export const DefaultText = {};'],
-  ];
-  const mods: Record<string, number> = { gen1: 1, gen2: 2, gen3: 3, gen8bdsp: 8, gen8legends: 8 };
-  return {
-    name: 'opensinnoh-trim-battle-sim',
-    enforce: 'pre',
-    load(id) {
-      if (/@pkmn\/sim\/build\/esm\/config\/formats\.mjs$/.test(id.replace(/\\/g, '/'))) return 'export const Formats = [];';
-      const m = sim.exec(id.replace(/\\/g, '/'));
-      if (!m) return null;
-      const path = m[1]!;
-      for (const [re, code] of empty) if (re.test(path)) return code;
-      const mod = /^mods\/([^/]+)\/index$/.exec(path)?.[1];
-      if (mod && mods[mod]) return `export const Scripts = { gen: ${mods[mod]} };`;
-      return null;
-    },
-  };
-}
 
 /** The importers' versions by kind of import (packages/app/src/import-kind.ts), read from the sources: Node cannot load the engine's packages here. */
 function importerVersions(): Record<string, string> {
@@ -137,7 +103,7 @@ const isolated = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Em
 export default defineConfig({
   server: { headers: isolated },
   preview: { headers: isolated },
-  plugins: [trimBattleSim(), devCheckpoints(), splash(), thirdPartyNotices(), { ...demoPack(), apply: 'serve' }, precache(), ...sentryMaps],
+  plugins: [battleSim(), devCheckpoints(), splash(), thirdPartyNotices(), { ...demoPack(), apply: 'serve' }, precache(), ...sentryMaps],
   worker: { format: 'es' },
   // The dev server pre-bundles what the app's page imports, scanned from index.html only (site/ is its own Vite
   // project). The scan follows the on-demand report chunk's import too, so loading it never re-optimizes the page.
@@ -147,7 +113,13 @@ export default defineConfig({
     sourcemap: uploadMaps ? 'hidden' : false,
     // The mod sandbox's lazy chunk (QuickJS; its .wasm is an asset beside it), loaded only when a mod has a Pokétch app,
     // is named for its own size budget (tools/perf-check.ts).
-    rolldownOptions: { output: { chunkFileNames: (chunk) => (chunk.moduleIds.some((id) => /packages[\\/]sandbox[\\/]src[\\/]/.test(id)) ? 'assets/sandbox-[hash].js' : 'assets/[name]-[hash].js') } },
+    // The battle engine's chunk asks for its functions to be compiled as it downloads, off the main thread (tools/battle-sim.ts).
+    rolldownOptions: {
+      output: {
+        chunkFileNames: (chunk) => (chunk.moduleIds.some((id) => /packages[\\/]sandbox[\\/]src[\\/]/.test(id)) ? 'assets/sandbox-[hash].js' : 'assets/[name]-[hash].js'),
+        ...battleChunks,
+      },
+    },
   },
   define: {
     'import.meta.env.VITE_OPENSINNOH_RELEASE': JSON.stringify(release),
