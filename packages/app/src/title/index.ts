@@ -20,7 +20,7 @@ import { PixelFont } from '../ui/pixel-font.ts';
 import type { AppSettings } from '../ui/settings.ts';
 import { titleLayout, wordmarkScale } from './layout.ts';
 import { startsTitle } from './any-key.ts';
-import { MainMenu, type ContinueInfo, type MenuChoice } from './menu.ts';
+import { MainMenu, type ContinueInfo, type HeartGoldNotice, type MenuChoice } from './menu.ts';
 import { newGameFlow, setupFlow, TitleFlow, type FlowDeps } from './new-game-flow.ts';
 import { OptionsFlow } from './options-flow.ts';
 import { askLook, type LookDeps, type LookRun } from './look-questions.ts';
@@ -53,6 +53,8 @@ export interface TitleDeps {
   saveProblem: string;
   /** Said under it when nothing is wrong (where another adventure's save is), or ''. */
   saveNote: string;
+  /** HeartGold was here and an update asks for it again; null when not. */
+  heartGold: HeartGoldNotice | null;
   newGameDefaults: NewGameOptions;
   /** Load the save / start a new game; a rejection's message is shown in the menu. */
   continueGame(): Promise<void>;
@@ -307,6 +309,7 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
       save: deps.save,
       problem: deps.saveProblem,
       note: deps.saveNote,
+      heartGold: deps.heartGold,
       newGameDefaults: deps.newGameDefaults,
       get reducedMotion() {
         return calm.matches;

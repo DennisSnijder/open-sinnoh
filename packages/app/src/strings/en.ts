@@ -8,6 +8,9 @@
 import type { ModProblem } from '@opensinnoh/game';
 import type { Question } from '../question.ts';
 
+/** Names as a sentence lists them. */
+const list = (names: readonly string[]): string => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+
 /** An add-on by its id, as a sentence names it (the pack of the player's HeartGold ROM, importer `HGSS_PACK`). */
 const addonName = (id: string) => (id === 'hgss' ? 'your HeartGold ROM' : `the add-on ${id}`);
 /** The same at a version of its data. */
@@ -773,10 +776,27 @@ export const EN = {
     /** At the title, with no save to continue: the last place kept the game from starting twice, and went out of the way. */
     waits: (player: string) => `${player}'s game is kept as “Earlier save” under Options › Data.`,
   },
+  /** Which mods are on when the game starts (mods-start.ts), said at the title. */
+  modStart: {
+    /** The HeartGold import went with an update. `off`: what waits for it (the mods' names, `followers`, `look`). */
+    heartGold: (off: string) => `This version of OpenSinnoh needs your HeartGold ROM once more. Off until you add it: ${off}.`,
+    followers: 'most following Pokémon',
+    look: 'your HeartGold look',
+    dontShow: "Don't show again",
+    /** Mods that waited (for HeartGold, or because they did not load) are on. */
+    back: (names: string, many: boolean) => `${names} ${many ? 'are' : 'is'} on again.`,
+    /** CONTINUE, with a save made with mods that are off, though the player did not turn them off. */
+    turnOn: (names: readonly string[]): Question => ({
+      title: names.length === 1 && names[0]!.length < 32 ? `Turn on ${names[0]}?` : 'Turn on your mods?',
+      text: `Your save was made with ${list(names)}, which ${names.length > 1 ? 'are' : 'is'} off now. You can turn ${names.length > 1 ? 'them' : 'it'} on later too, under Options › Data.`,
+      yes: 'Turn on',
+      no: 'Leave off',
+    }),
+  },
   /** Installing and removing mods (Options › Data; mod-install.ts): results and why a mod was refused, in plain words. */
   mods: {
     /** Names in a sentence. */
-    list: (names: readonly string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`),
+    list,
     installed: (name: string, version: string) => `Installed ${name} ${version}. Turn it on below.`,
     /** Installed, but an add-on it needs is not added yet (`addon`: `addonName`). */
     installedNeeds: (name: string, version: string, addon: string) => `Installed ${name} ${version}. It needs ${addon} before it can be turned on.`,

@@ -1990,15 +1990,21 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A mod's own words never come before ours in its row**: the mod list says where a mod comes from first ("Installed by
   you."), and its name and texts may hold no control or text-direction characters, which rewrote the words beside them.
 - **The title screen shows the version** in `package.json`: a release raises it before it goes live, then is tagged `v` and that version.
-- **A mod off for want of its add-on comes back with it.** A new HeartGold importer asks for that ROM again; until then
-  the mods that need it are off, kept in `lantern-nds:mods-aside`, and the start that finds the add-on turns them on.
+- **A mod the player did not turn off comes back** (app `mods-start.ts`). One whose add-on is gone, or that does not load,
+  waits in `lantern-nds:mods-aside`, which holds the whole list so that it returns to its place. It is tried again only when the
+  build, a mod's version or an add-on changed (`mods-tried`): a clash we fix heals by itself, and a broken mod does not fail at every start.
+- **What the player turned off stays off** (`lantern-nds:mods-off`: by hand, "Start without mods", or "Leave off" when asked): it never
+  comes back by itself and is not asked about. For any other mod the save was made with that is on the device and off, CONTINUE asks:
+  v0.36.0 dropped one of Johto and Aurora Isle without a trace but the save and `lantern-nds:johto`.
+- **The title says HeartGold is needed for as long as something waits for it**, the followers and the look included, until the player adds
+  it, removes it or asks not to be told. A notice shown once was missed, and everything looked switched off.
 - **The bundled mods are tested on together**: every number they give a person on one map is checked, and Aurora Isle's quest and
   Johto's way home play with all of them on.
-- **A remembered mod that does not load is left off alone**: the others stay on (each in its order, unless it does not
-  load with those before it), and the menu names it and why (an update of OpenSinnoh, two mods that clash), instead of a
+- **A remembered mod that does not load is left off alone**: the others stay on (ours before installed ones, each unless it
+  does not load with those kept), and the menu names it and why (an update of OpenSinnoh, two mods that clash), instead of a
   start that fails forever. Turning on a mod that clashes keeps the game as it was, with why.
 - **"Start without mods"** is on the crash screen and a failed start's notice while mods are on (app `mods-on.ts`): it
-  clears the remembered list and opens the page again, no save is touched. It covers what no check at install finds: a
+  turns off every mod that is on and opens the page again, no save is touched. It covers what no check at install finds: a
   script that throws, a picture that does not decode, the title's own loop. The error's `<mod>:` id names the likely one.
 - **At the title, mods are turned on and off for the next start**: only the remembered list changes and the page opens
   again; CONTINUE asks about the save. Dev packs, named in the address, change in a game only.

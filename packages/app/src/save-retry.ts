@@ -1,7 +1,8 @@
 /**
  * The save a reset goes back to the title with (the credits', the Battle Tower's REST) was not written: a dialog over the
  * stopped game says why and waits for "Try again". There is nothing to go on to without it: a reload would lose it.
- * Its shell also asks the title's one question: whether to go on with a save that would lose something (save-copy.ts).
+ * Its shell also asks the title's questions: whether to go on with a save that would lose something (save-copy.ts), and
+ * whether to turn on a mod the save was made with (mods-start.ts).
  */
 import { button, dialog, h, snapPixels } from '@opensinnoh/ui';
 import { controls } from './input.ts';
@@ -12,14 +13,19 @@ import { S } from './strings/index.ts';
  * A question over the title (OPTIONS asks its own): opens on its safe answer, which Escape is too; a gamepad moves in it as in any of
  * our screens (pad-nav.ts). The keys stay with it: the menu behind does not see them.
  */
-export function askOver(q: Question): Promise<boolean> {
+export const askOver = async (q: Question): Promise<boolean> => (await ask(q, false)) === true;
+
+/** A question over the title with nothing to lose: opens on yes; null when the player goes back without an answer. */
+export const askCalmly = (q: Question): Promise<boolean | null> => ask(q, true);
+
+function ask(q: Question, calm: boolean): Promise<boolean | null> {
   return new Promise((resolve) => {
-    const answer = (yes: boolean) => () => {
+    const answer = (a: boolean | null) => () => {
       box.remove();
-      resolve(yes);
+      resolve(a);
     };
     const no = button(q.no, { onClick: answer(false) });
-    const yes = button(q.yes, { variant: 'solid-danger', onClick: answer(true) });
+    const yes = button(q.yes, { variant: calm ? 'primary' : 'solid-danger', onClick: answer(true) });
     const box = h('section', 'os os-screen save-retry', dialog(q.title, q.text ?? '', [no, yes], q));
     // Every key is the question's: Tab and the arrows go to the other answer, the player's own A and B answer as they do in OPTIONS.
     box.addEventListener('keydown', (e) => {
@@ -27,12 +33,12 @@ export function askOver(q: Question): Promise<boolean> {
       e.stopPropagation();
       if (e.repeat) return;
       const key = controls.keyMap()[e.code];
-      if (e.key === 'Escape' || key === 'b') answer(false)();
+      if (e.key === 'Escape' || key === 'b') answer(null)();
       else if (e.key === 'Enter' || e.key === ' ' || key === 'a' || key === 'start') (document.activeElement as HTMLElement).click();
       else if (e.key === 'Tab' || key === 'up' || key === 'down' || key === 'left' || key === 'right') (document.activeElement === no ? yes : no).focus();
     });
     document.body.append(box);
-    no.focus();
+    (calm ? yes : no).focus();
     snapPixels(box);
   });
 }

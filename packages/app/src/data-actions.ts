@@ -12,6 +12,7 @@ import { JOHTO, storeJohto } from './johto.ts';
 import { addonRefErrors, folderFiles, MAX_MOD_MB, ModRefused, zipFiles, type CheckedMod, type ModFiles } from './mod-install.ts';
 import { alsoChanged, packProblem } from './mod-words.ts';
 import { randomSeed } from './new-game.ts';
+import { waitingMods } from './mods-store.ts';
 import { moveMod, toggleMod, type PackSource } from './pack-source.ts';
 import { formatBytes, requestPersistence, storageLine, storageStatus, type StorageStatus } from './platform.ts';
 import { agreeToLoss, packNames, type CopyInfo, type SaveCopy } from './save-copy.ts';
@@ -115,7 +116,9 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
   /** The mods the packs offer (read when the game starts and after a change): those that are on first, in load order. */
   let modList: ModRow[] = [];
   const refreshMods = async () => {
-    const all = await source.mods();
+    // One that waits (Johto, until HeartGold is back) keeps its row.
+    const { waiting } = waitingMods(source.scope);
+    const all = (await source.mods()).map(({ hidden, ...m }) => (hidden && !waiting.includes(m.id) ? { ...m, hidden } : m));
     // Its `loadAfter` may put a mod later than the player did.
     const packs = mods().length ? resolvePackOrder(await source.load(mods()), ENGINE_VERSION).filter((p) => mods().includes(p.manifest.id)) : [];
     const free = (a: PackData | undefined, b: PackData | undefined) => !!a && !!b && !b.manifest.loadAfter.includes(a.manifest.id);

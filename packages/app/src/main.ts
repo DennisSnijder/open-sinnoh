@@ -47,7 +47,7 @@ import { IMPORT_SECONDS_KEY } from './telemetry/perf.ts';
 import { durationBucket, initAnalytics, track } from './telemetry/analytics.ts';
 import { buildRomScreen, clearRomError, clearRomNotice, focusLost, johtoOpen, mountWizard, openRomDialog, setBackToGame, setConverting, setImportDone, setImportProgress, setJohto, setStart, showGameChoice, showNotKept, showPadNote, showRomError, showRomNote, showRomNotice, showRomStep, type JohtoState, type RomError, type RomPlace } from './rom-screen.ts';
 import { answered, FirstRun, reportsOpen } from './first-run.ts';
-import { johtoAdded, johtoOn, keepJohto, turnOnJohto } from './johto.ts';
+import { goWithoutHeartGold, heartGoldGone, johtoAdded, johtoOn, keepJohto, settleJohto, turnOnJohto } from './johto.ts';
 import { expectMods, modsLine, startWithoutMods } from './mods-on.ts';
 import { holdGame, showOtherTab } from './one-tab.ts';
 import { startPadNav } from './pad-nav.ts';
@@ -815,6 +815,7 @@ async function start(): Promise<void> {
     return removeStale(db, stale);
   }
   giveTryBack();
+  if (game !== 'heartgold') settleJohto(!!addon);
   expectMods(importedScope(game ?? 'platinum'));
   const { importedSource } = await loadChunk(() => import('./pack-source.ts'));
   const source = await importedSource(db, current.key, addon?.key ?? null, importedScope(game ?? 'platinum'));
@@ -833,8 +834,11 @@ async function start(): Promise<void> {
       addon: addon?.romName ?? null,
       removeAddon: async () => {
         if (addon) await db.use((d) => deleteImport(d, addon.key));
+        goWithoutHeartGold();
         goHome();
       },
+      heartGoldGone: game !== 'heartgold' && heartGoldGone(!!addon),
+      goWithoutHeartGold,
       // OPTIONS > DATA and the title setup's ADD HEARTGOLD: the ROM screen's session (the game or the title gives way to
       // its progress, then Start playing; a refused file shows on its picker).
       importRom: (file, addon) => void importFromGame(file, addon).catch(notExpected),
@@ -850,6 +854,7 @@ async function start(): Promise<void> {
         await removeKeptRom();
         await db.use((d) => deleteImport(d, current.key));
         if (addon) await db.use((d) => deleteImport(d, addon.key));
+        goWithoutHeartGold();
         goHome();
       },
     },
