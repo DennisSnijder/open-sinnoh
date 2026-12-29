@@ -2232,6 +2232,20 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   all at once; the ones around them may still build. The last 32 land models stay parsed, so a map visited again (out
   of a house) builds without reading storage: a warm warp adds one or two frames to the black. Presentation only: the same ticks run later, and replays never wait. Reduced
   motion keeps this fade: it is the game's own, as on every warp.
+- **Maps are built in a worker** (`packages/render/src/bake`): it reads the models and textures (from IndexedDB itself, by
+  `AssetSource.stored`; the page answers for other files and for what storage does not give, so errors stay the page's), puts a
+  chunk together, lights it, and works out all that was first asked for on the page: how far each mesh reaches, what is
+  overhead, the angled camera's heights, the texels' alphas. The page wraps the arrays it is handed. The worker has no three.js: its arithmetic
+  is three's, operation for operation, so the meshes are the same bit for bit (`bake.test.ts` holds its glTF reader against three's
+  loader; `tools/map-bench --check` compares every mesh and picture of two builds). A moving prop that is skinned, morphed or has cubic
+  clips still goes through three's loader for what moves it. A light change still relights on the page.
+- **A chunk's meshes share a few buffers** and draw their part of them (`drawRange`): 98 on the GPU after a walk through the test city,
+  not 1,211. What reads a chunk's geometry goes by `cornersOf`.
+- **Measured, `tools/map-bench`** (cloud machine, software GL, medians of three runs, base → after; the main thread's CPU ms). A made-up
+  city, 9 or 10 chunks: a first visit with its first frame 373 → 37, coming back 206 → 21, a walk across it 212 → 23; the
+  longest pause while building 31 → 2 ms, the slowest frame of a ride through it 37 → 11, its p99 26 → 7. The two maps of our own packs: 267 →
+  37 and 183 → 19. The worker takes 106 ms of its own thread for the first visit, where the page took 317, and the view is whole sooner
+  (79 → 58 ms). What is left is one object of three.js for each mesh and its first draw (about 1 ms a chunk), and a frame itself.
 - **Stored assets are read in batches:** the reads asked for in one task share one IndexedDB transaction
   (`batchedReader`, store.ts), each resolving on its own so decoding starts while the rest are read. One transaction per
   file queued in the browser (160 ms per read on average over a first visit's 130). Texture scans (alpha, sprite feet)

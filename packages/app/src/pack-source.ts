@@ -21,7 +21,7 @@ import type { GameScope } from './game-scope.ts';
 import { checkMod, decodePictures, type CheckedMod, type ModFiles } from './mod-install.ts';
 import { deleteInstalled, listInstalled, openModsDb, putInstalled, readInstalled, readInstalledFile } from './mods-db.ts';
 import { rememberedMods, storedMods, storeMods } from './mods-store.ts';
-import { batchedReader, connect, ImportIncompleteError, readFile, PACK_DATA_PATH, type Connection } from './store.ts';
+import { batchedReader, connect, ImportIncompleteError, readFile, storedFiles, PACK_DATA_PATH, type Connection } from './store.ts';
 
 /** Where a mod comes from: the build, this device, or a running dev server. */
 export type ModOrigin = 'bundled' | 'installed' | 'dev';
@@ -352,6 +352,7 @@ export async function importedSource(db: Connection, key: string, addonKey: stri
         if (!b) throw new ImportIncompleteError(`missing ${path} of pack ${pack}`);
         return b;
       },
+      stored: Object.fromEntries([...stored].map(([pack, key]) => [pack, storedFiles(key)])),
     },
   };
 }
