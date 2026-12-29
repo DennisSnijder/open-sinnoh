@@ -328,4 +328,10 @@ describe("HeartGold's own ops", () => {
     expect(d.vm.running()).toBe(false);
     expect([...d.log.keys.keys()]).toEqual([]);
   });
+
+  it('get_shiny_leaf_count is 0: no Pokémon finds one here', () => {
+    const d = run(['set_var_from_value var(fixture:VAR_SCENE), 1', 'get_shiny_leaf_count 0, var(fixture:VAR_SCENE)']);
+    d.until(() => !d.vm.running(), 5);
+    expect(d.state.vars['fixture:VAR_SCENE' as Id] ?? 0).toBe(0);
+  });
 });
