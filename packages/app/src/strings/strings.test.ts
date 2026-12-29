@@ -61,12 +61,13 @@ describe('the German table', () => {
 
 describe('the questions', () => {
   it.each(['en', 'de'] as const)('in %s: a short title, answers that say what they do, and what is lost apart from the text', (language) => {
-    const { game, options: o, mods, modSaves } = strings(language);
+    const { game, options: o, mods, modSaves, modStart } = strings(language);
     const asked: Question[] = [
       game.replaceSaved, game.replaceGame, o.resetControlsConfirm, o.updateConfirm, o.updateConfirmRom(['Platinum']), o.updateConfirmConverts, o.keptRomConfirm, o.addonConfirm, o.deleteRomConfirm,
       o.modConfirmOn, o.modConfirmOff, o.modConfirmOnTitle, o.modConfirmOffTitle, o.modConfirmMove, o.modConfirmMoveTitle,
       o.removeModConfirm('A mod', true), o.removeModConfirm('A mod', false), o.removeModConfirmSaved('A mod', false), o.removeModConfirmTitle('A mod'),
       mods.updateAsk('A mod', '1.0.0', '1.1.0'), mods.newMajor('A mod', '1.0.0', '2.0.0'), modSaves.noRoom, modSaves.confirm('Ari', '24 Dec', ''), modSaves.confirmUnreadable,
+      modStart.turnOn(['Johto']), modStart.turnOn(['The Fogbound Valley']), modStart.turnOn(['Johto', 'Aurora Isle']),
     ];
     for (const q of asked) {
       expect(q.title).toMatch(/^[^.?!]*(\d\.\d\.\d[^.?!]*)*\?$/);

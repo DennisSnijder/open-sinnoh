@@ -7,6 +7,9 @@
 import type { ModProblem } from '@opensinnoh/game';
 import type { Strings } from './en.ts';
 
+/** Namen, wie ein Satz sie aufzählt. */
+const list = (names: readonly string[]): string => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} und ${names.at(-1)}`);
+
 /** Ein Add-on nach seiner Id, wie ein Satz es nennt (das Paket aus dem HeartGold-ROM des Spielers). */
 const addonName = (id: string) => (id === 'hgss' ? 'dein HeartGold-ROM' : `das Add-on ${id}`);
 /** Dasselbe in einer Version seiner Daten. */
@@ -730,8 +733,21 @@ export const DE: Strings = {
     rowUnreadable: 'Ein Stand, der nicht gelesen werden konnte,\nunverändert aufgehoben.',
     confirmUnreadable: { title: 'Zurück zum unlesbaren Stand?', text: 'Diese Version konnte ihn nicht lesen, eine neuere Version von OpenSinnoh vielleicht schon. Das Spiel startet mit ihm neu. Der jetzige Spielstand bleibt als früherer Stand erhalten.', loss: SINCE_SAVE, yes: 'Zurückholen', no: 'Hier bleiben' },
   },
+  modStart: {
+    heartGold: (off) => `Diese Version von OpenSinnoh braucht dein HeartGold-ROM noch einmal. Aus, bis du es hinzufügst: ${off}.`,
+    followers: 'die meisten Begleiter',
+    look: 'dein HeartGold-Aussehen',
+    dontShow: 'Nicht mehr zeigen',
+    back: (names, many) => `${names} ${many ? 'sind' : 'ist'} wieder an.`,
+    turnOn: (names) => ({
+      title: names.length === 1 && names[0]!.length < 32 ? `${names[0]} einschalten?` : 'Deine Mods einschalten?',
+      text: `Dein Spielstand entstand mit ${list(names)}, jetzt aus. Du kannst ${names.length > 1 ? 'sie' : 'die Mod'} auch später unter Optionen › Daten einschalten.`,
+      yes: 'Einschalten',
+      no: 'Aus lassen',
+    }),
+  },
   mods: {
-    list: (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} und ${names.at(-1)}`),
+    list,
     installed: (name, version) => `${name} ${version} installiert. Schalte sie unten ein.`,
     installedNeeds: (name, version, addon) => `${name} ${version} installiert. Sie braucht ${addon}, bevor sie eingeschaltet werden kann.`,
     addonName,

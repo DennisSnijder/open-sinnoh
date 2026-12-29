@@ -10,7 +10,7 @@
  */
 import { DpadRepeat, type Button } from '@opensinnoh/core';
 import type { InputFrame } from '@opensinnoh/contracts';
-import { banner } from '@opensinnoh/ui';
+import { banner, button } from '@opensinnoh/ui';
 import { takeOne } from '@opensinnoh/menus';
 import type { NewGameOptions } from '@opensinnoh/game';
 import type { PixelFont, Palette } from '../ui/pixel-font.ts';
@@ -47,6 +47,16 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', ...ch
 /** A choice that ended where the player wanted it to (they said no): told as a note, not as something wrong. */
 export class Stayed extends Error {}
 
+/** The HeartGold ROM is needed again: said under the windows for as long as something waits for it. */
+export interface HeartGoldNotice {
+  /** What is off without it, as a sentence lists it; '' when nothing is. */
+  off(): string;
+  /** The file dialog, then the import; false when the browser refused to open it. */
+  add(): boolean;
+  /** The player does not want to be told again. */
+  forget(): void;
+}
+
 export interface MenuDeps {
   strings: TitleStrings;
   font: PixelFont;
@@ -56,6 +66,7 @@ export interface MenuDeps {
   /** Said under the windows when the menu opens, or '': what is wrong (e.g. an unreadable save), and what is only worth knowing. */
   problem: string;
   note: string;
+  heartGold: HeartGoldNotice | null;
   newGameDefaults: NewGameOptions;
   reducedMotion: boolean;
   /** Sound_PlayEffect of a sequence number. */
@@ -84,6 +95,7 @@ export class MainMenu {
   /** NEW GAME's or OPTIONS' screen over the windows; it takes the title's input while it is open. */
   private sheet: Sheet | OptionsFlow | null = null;
   private readonly status: HTMLElement;
+  private heartGoldAsks = true;
 
   constructor(private readonly deps: MenuDeps) {
     this.root = el('div', 'title-menu');
@@ -117,9 +129,8 @@ export class MainMenu {
     // RenderMysteryGiftOption: unlocked (the Jubilife TV questionnaire) and the Pokédex obtained.
     if (save?.mysteryGift && save.pokedex !== null) list.append(this.window('mystery-gift', [this.label(strings.t('mysteryGift'))], () => this.openMysteryGift()));
     list.append(this.window('options', [this.label(strings.t('options'))], () => this.openOptions()));
-    this.say(this.deps.problem, this.deps.note);
     this.root.replaceChildren(list, this.status);
-    this.stops = [...list.querySelectorAll<HTMLElement>('[data-nav]')];
+    this.say(this.deps.problem, this.deps.note);
     this.setCursor(0, false);
   }
 
@@ -131,7 +142,44 @@ export class MainMenu {
       b.removeAttribute('role');
       return b;
     };
-    this.status.replaceChildren(...(problem ? [line(problem, 'error')] : []), ...(note ? [line(note, 'info')] : []));
+    const heartGold = this.heartGold(line);
+    this.status.replaceChildren(...(problem ? [line(problem, 'error')] : []), ...(note ? [line(note, 'info')] : []), ...(heartGold ? [heartGold] : []));
+    this.stops = [...this.root.querySelectorAll<HTMLElement>('[data-nav]')];
+  }
+
+  /** The HeartGold ROM is needed again, with its two buttons, which the cursor reaches after the windows. */
+  private heartGold(line: (text: string, tone: 'info') => HTMLElement): HTMLElement | null {
+    const needed = this.heartGoldAsks ? this.deps.heartGold : null;
+    const off = needed?.off();
+    if (!needed || !off) return null;
+    const act = (label: string, run: () => void) => {
+      const b = button(label, {
+        onClick: () => {
+          if (this.busy) return;
+          this.setCursor(this.stops.indexOf(b), false);
+          run();
+        },
+      });
+      b.dataset.nav = '';
+      return b;
+    };
+    const add = act(S.johto.add, () => {
+      if (!needed.add()) this.say(S.rom.dialogRefused);
+    });
+    add.dataset.option = 'add-heartgold';
+    const forget = act(S.modStart.dontShow, () => {
+      needed.forget();
+      this.heartGoldAsks = false;
+      this.say('');
+      this.setCursor(this.stops.length - 1, true);
+    });
+    forget.dataset.option = 'without-heartgold';
+    const b = line(S.modStart.heartGold(off), 'info');
+    const acts = document.createElement('div');
+    acts.className = 'acts';
+    acts.append(add, forget);
+    b.append(acts);
+    return b;
   }
 
   private failed(e: Error): void {
@@ -217,7 +265,7 @@ export class MainMenu {
   }
 
   private showSheet(sheet: Sheet | OptionsFlow): void {
-    this.root.querySelector('.tm-list')!.setAttribute('inert', '');
+    for (const under of [this.root.querySelector('.tm-list')!, this.status]) under.setAttribute('inert', '');
     this.root.append(sheet.root);
     this.sheet = sheet;
     sheet.draw();
@@ -226,7 +274,7 @@ export class MainMenu {
   private closeSheet(): void {
     this.sheet?.root.remove();
     this.sheet = null;
-    this.root.querySelector('.tm-list')!.removeAttribute('inert');
+    for (const under of [this.root.querySelector('.tm-list')!, this.status]) under.removeAttribute('inert');
     this.setCursor(this.cursor, true);
   }
 

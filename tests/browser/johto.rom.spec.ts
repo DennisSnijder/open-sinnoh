@@ -839,7 +839,11 @@ test('an update asks for HeartGold again: the mods that need it are off until it
     await seedHgssAddon(p);
     await p.evaluate(() => localStorage.setItem('lantern-nds:mods', JSON.stringify(['johto', 'aurora-isle', 'fogbound-valley'])));
     expect(await open()).toEqual(['aurora-isle', 'fogbound-valley', 'hgss', 'johto', 'platinum']);
-    await p.evaluate(() => localStorage.setItem('lantern-nds:mods', JSON.stringify(['aurora-isle', 'fogbound-valley'])));
+    // Johto turned off, as Options does it.
+    await p.evaluate(() => {
+      localStorage.setItem('lantern-nds:mods', JSON.stringify(['aurora-isle', 'fogbound-valley']));
+      localStorage.setItem('lantern-nds:johto', 'off');
+    });
     await outdate();
     for (let i = 0; i < 2; i++) expect(await open()).toEqual(['aurora-isle', 'platinum']);
     // The update's start removed the old import; the player adds the ROM.
