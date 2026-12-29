@@ -429,6 +429,8 @@ export class ProtocolPlayback {
           }
           // The doll, then what it costs without a hit, then its message (decomp subscript_try_substitute).
           const user = this.sideOf(a);
+          // It slips out of Bind and the like, untold.
+          if (lines[i + 1]![1] === '-end') i++;
           yield* this.host.substitute(user, true);
           yield* this.host.gauge(user, this.lineHp(user, lines[++i]![3]!));
           yield* this.say(this.text.get('PokemonMadeASubstitute', [user.view.name], this.host.who(user)));
