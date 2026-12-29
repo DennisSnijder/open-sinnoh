@@ -1109,7 +1109,8 @@ export class ProtocolPlayback {
         if (silent) return;
         if (e === 'Magnet Rise') this.magnetRise.add(t.id);
         // Decomp subscript_held_item_dislike_flavor.
-        if (e === 'confusion' && used) yield* sided(t, 'ForPokemonTheItemWasFlavor', [this.itemName(used.item), n, this.text.flavor(used.item)]);
+        // Thrash, Petal Dance and Outrage may end in the turn a berry was eaten.
+        if (e === 'confusion' && used && !parts.includes('[fatigue]')) yield* sided(t, 'ForPokemonTheItemWasFlavor', [this.itemName(used.item), n, this.text.flavor(used.item)]);
         if (e === 'confusion') yield* this.host.animateCommon('confusion', t);
         else if (e === 'Focus Energy' && used) yield* this.host.animateCommon('held_item_use', t);
         else if (e === 'Attract' && from?.startsWith('item: ')) yield* this.host.animateCommon('held_item_use', this.ofSide(parts));
