@@ -90,4 +90,16 @@ describe.skipIf(!JOHTO_ROMS)('Johto: the desks for playing with others (OPENSINN
       expect(loaded(at(save, zone, door[0], door[1], 'up'), door), zone).toEqual(door);
     }
   }, 300_000);
+
+  it("the Colosseum's desk: every battle mode ends in front of it, as Sinnoh's does", async () => {
+    const game = johtoGame(1);
+    const save = savedGame(await playedEnd('j11-home.replay'));
+    // For two: SINGLE, DOUBLE and FLAT BATTLE have sets of rules; MIX BATTLE, and the four players', save and go to the group's menu.
+    const group = [0, 0, 0, 0, 1, 0, 2];
+    for (const [zone, from] of [['VIOLET_POKECENTER_1F', [11, 6]], [LEAGUE, [19, 15]]] as const)
+      for (const answers of [[0, 0], [0, 1], [0, 3], [0, 2, ...group], [1, 0, ...group], [3]]) {
+        const { asked, ended } = talk(game, save, zone, from, answers);
+        expect([asked.length, ended, ...place(game)], `${zone} ${answers}`).toEqual([answers.length, true, ...from]);
+      }
+  }, 300_000);
 });
