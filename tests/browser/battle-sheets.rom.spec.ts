@@ -21,7 +21,7 @@ import { seedRomImport } from './seed.ts';
 import { settle } from './settle.ts';
 import { plainText } from '../../packages/app/src/ui/strings.ts';
 import { pageDriver, waitForScene } from '../../packages/cli/src/browser.ts';
-import { ballMask, canvasStats, turnedPixels } from './canvas.ts';
+import { ballMask, canvasStats, itemIconsShown, turnedPixels } from './canvas.ts';
 import { fixedPart } from './words.ts';
 
 const ROM = process.env.OPENSINNOH_NDS_ROM;
@@ -80,7 +80,6 @@ async function layoutChecks(): Promise<void> {
 
 const art = () =>
   page.evaluate(() => ({
-    icons: [...document.querySelectorAll<HTMLElement>('.ui-host .item-icon:not(.blank)')].filter((e) => e.style.backgroundImage.startsWith('url(')).length,
     mons: [...document.querySelectorAll<HTMLElement>('.ui-host .party-slot .mon-icon-sprite')].filter((e) => e.style.backgroundImage.startsWith('url(')).length,
   }));
 
@@ -135,7 +134,7 @@ test('m2-bag: keys open the battle bag over the battle; a Potion goes to Piplup 
         const bag = page.locator('[data-screen="bag"]');
         await expect(bag).toBeVisible();
         await expect(bag.locator('.pocket-tab').first()).toContainText(text('BattleBag_Text_PocketNameHPPP'));
-        await expect.poll(async () => (await art()).icons, { timeout: 10_000 }).toBeGreaterThan(0);
+        await expect.poll(() => itemIconsShown(page), { timeout: 10_000 }).toBeGreaterThan(0);
         // The battle scene stays underneath; the command card is not shown while a sheet is open.
         await expect(page.locator('.battle-card')).toBeHidden();
         // The battle has dimmed the field around its window: the bag dims the window only.

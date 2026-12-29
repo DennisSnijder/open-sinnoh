@@ -2,7 +2,7 @@
  * The bag on its DS screen (bag.ts): one board at the UI unit (--dot is the unit), every part at its DS
  * place. The board clips what the DS leaves off screen (the left arrow's edge).
  */
-.ui-layer[data-mode] .bag-board .ds-sprite, .ui-layer[data-mode] .bag-board .ds-picture, .ui-layer[data-mode] .bag-board .item-highlight { pointer-events: none; }
+.ui-layer[data-mode] .bag-board .ds-sprite, .ui-layer[data-mode] .bag-board .ds-picture { pointer-events: none; }
 .ui-layer[data-mode] .bag-board .ds-picture { display: block; }
 
 /* Phones: the ROM picture runs on past the board, to the glass (bag.ts BLEED). */
@@ -42,6 +42,7 @@
 .ui-layer[data-mode] :is(.bag-board, .mart-board) .item-name.numbered { position: absolute; left: calc(var(--unit) * 43); }
 .ui-layer[data-mode] .bag-board .item-list.rom [data-nav].is-cursor { background: none; box-shadow: none; }
 .ui-layer[data-mode] .bag-board .item-list.rom [data-nav].is-cursor::before { display: none; }
+.ui-layer[data-mode] .bag-board .item-list.cursor-drawn .item-row > :is(.numbered, .ds-sprite, .registered-mark) { z-index: 2; }
 @media (hover: hover) { .ui-layer[data-mode] .bag-board .item-list.rom [data-nav]:hover:not(.is-cursor) { background: rgb(255 255 255 / 0.5); } }
 .ui-layer[data-mode] .bag-board .registered-mark.css { position: absolute; left: calc(var(--unit) * 104); }
 

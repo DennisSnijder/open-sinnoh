@@ -31,6 +31,8 @@ const DEG = Math.PI / 180;
 const FOLLOW_LAG = 0.2;
 const LOOKAHEAD_TICKS = 10;
 const LEASH = 30;
+/** The camera stands once it is this near to where it goes (world units: far less than a pixel). */
+const ARRIVED = 1e-4;
 
 export interface Reach {
   minX: number;
@@ -85,8 +87,9 @@ export class EnhancedPipeline {
   readonly bloom: UnrealBloomPass;
   readonly sun: ShaderPass;
   readonly dofH: ShaderPass;
-  private readonly dofV: ShaderPass;
+  /** The last pass, and the same with the depth of field's second half in it: the one or the other. */
   readonly grade: ShaderPass;
+  readonly focusGrade: ShaderPass;
   private readonly particles = new Particles();
   private readonly lamps = new LampGlows();
   /** The lamps' light on the ground, from the first night on; its grain is the config's. */
@@ -112,9 +115,17 @@ export class EnhancedPipeline {
     this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.4, 0.5, 0.85);
     this.sun = new ShaderPass(SUN_SHADER);
     this.dofH = new ShaderPass(DOF_SHADER);
-    this.dofV = new ShaderPass(DOF_SHADER);
     this.grade = new ShaderPass(GRADE_SHADER);
-    for (const p of [this.light, this.bloom, this.sun, this.dofH, this.dofV, this.grade]) this.composer.addPass(p);
+    this.focusGrade = new ShaderPass(GRADE_SHADER);
+    this.focusGrade.material.defines.FOCUS = '';
+    // The halos are added by the pass that reads the picture next (shaders.ts `PICTURE`).
+    this.bloom.blendMaterial.visible = false;
+    for (const p of [this.sun, this.dofH, this.grade, this.focusGrade]) {
+      uniforms(p).tBloom!.value = this.bloom.renderTargetsHorizontal[0]!.texture;
+      // What the buffer held is not read back to be drawn over.
+      p.clear = true;
+    }
+    for (const p of [this.light, this.bloom, this.sun, this.dofH, this.grade, this.focusGrade]) this.composer.addPass(p);
     this.setConfig(config);
     renderer.domElement.addEventListener('webglcontextrestored', this.restored);
   }
@@ -137,17 +148,13 @@ export class EnhancedPipeline {
     }
     if (resize) this.setSize(this.size.x, this.size.y, this.dsPixel);
     // Phones: the cheaper depth of field (shaders.ts `LOW`).
-    for (const pass of [this.dofH, this.dofV]) {
+    for (const pass of [this.dofH, this.focusGrade]) {
       const low = 'LOW' in pass.material.defines;
       if (low === config.lowPower) continue;
       if (config.lowPower) pass.material.defines.LOW = '';
       else delete pass.material.defines.LOW;
       pass.material.needsUpdate = true;
     }
-    this.bloom.enabled = config.bloom || config.lamps;
-    this.sun.enabled = config.sun;
-    // The grade pass always runs last: it writes the screen (neutral when grading is off).
-    this.grade.enabled = true;
   }
 
   /** The drawing buffer's size in device pixels, `dsPixel` of them to a DS pixel. */
@@ -206,7 +213,10 @@ export class EnhancedPipeline {
       const k = photoMode() ? 0 : 1 - Math.exp(-Math.min(0.1, (now - f.last) / 1000) / FOLLOW_LAG);
       f.last = now;
       f.ahead.lerp(ahead, k * 0.5);
-      f.aim.lerp(target.clone().add(f.ahead), k);
+      if (f.ahead.distanceTo(ahead) < ARRIVED) f.ahead.copy(ahead);
+      const goal = target.clone().add(f.ahead);
+      f.aim.lerp(goal, k);
+      if (f.aim.distanceTo(goal) < ARRIVED) f.aim.copy(goal);
       // The leash: the player never leaves the middle of the frame.
       const off = f.aim.clone().sub(target);
       if (off.length() > LEASH) f.aim.copy(target).add(off.setLength(LEASH));
@@ -232,6 +242,11 @@ export class EnhancedPipeline {
     if (place !== 'open' || !fair) sky.alpha = 0;
     const lamps = night > 0 ? (this.pools?.lamps ?? []) : [];
     this.casts.update(scene, casters, (at) => fallByLamps(at, sky, lamps, night), ground);
+  }
+
+  /** What the shadows were last drawn as (cast-shadows.ts). */
+  get shadowsDrawnAs(): readonly unknown[] {
+    return this.config.casts ? this.casts.drawnAs : [];
   }
 
   /** Before frames without the enhanced look (the Distortion World, the binoculars). */
@@ -288,14 +303,17 @@ export class EnhancedPipeline {
     const cavern = this.config.caves && frame.cavern;
     clock.cave = clock.cave === null ? Number(cavern) : THREE.MathUtils.clamp(clock.cave + (cavern ? dt : -dt) / CAVE_EASE, 0, 1);
 
+    // Only light past white blooms (time.ts `bloomAt`), and only the glows and the particles that add light bring any.
+    let glows = false;
     if (this.config.particles) {
       const kinds = (!frame.weather.fair || frame.weather.particles) && frame.place === 'open' ? [] : particleKinds(frame.place, frame.mapType, frame.seconds / 3600);
       this.particles.draw(r, camera, frame.target, kinds, depth, w, h, projScale, persp, clock.moves, this.config.caves ? { cave: clock.cave, picture: frame.picture } : null);
+      glows = kinds.some((k) => k.additive);
     }
     // Lamps and windows light at night; what a mod calls a lamp lights a cave too, or a place where it is always night.
     const lampLevel = outdoors ? night : frame.place === 'cave' && frame.glows.length ? 1 : 0;
     this.lampLevel = lampLevel;
-    if (this.config.lamps && lampLevel > 0.05) this.lamps.draw(r, camera, frame.glows, depth, w, h, persp, lampLevel);
+    if (this.config.lamps && lampLevel > 0.05) glows = this.lamps.draw(r, camera, frame.glows, depth, w, h, persp, lampLevel) || glows;
 
     this.light.enabled = this.config.ao || (this.config.pools > 0 && lampLevel > 0) || clock.cave > 0 || (outdoors && (this.config.clouds || this.config.woods || this.config.water !== 'off'));
     if (this.light.enabled) {
@@ -322,6 +340,7 @@ export class EnhancedPipeline {
         ...skyAt(hour, wet),
       });
     }
+    this.bloom.enabled = glows && (this.config.bloom || this.config.lamps);
     if (this.bloom.enabled) {
       const b = bloomAt(hour, this.config.lamps);
       this.bloom.strength = frame.fog ? b.strength * 0.5 : b.strength;
@@ -340,9 +359,13 @@ export class EnhancedPipeline {
     }
     // Rooms are too small to be a miniature: there the blur ate half the furniture.
     const dof = this.config.dof && frame.place !== 'indoors';
-    this.dofH.enabled = dof;
-    // Phones blur in the first pass alone (a disc).
-    this.dofV.enabled = dof && !this.config.lowPower;
+    // Phones blur once (a disc), in the last pass.
+    this.dofH.enabled = dof && !this.config.lowPower;
+    this.focusGrade.enabled = dof;
+    this.grade.enabled = !dof;
+    const last = dof ? this.focusGrade : this.grade;
+    const next = [this.sun, this.dofH, last].find((p) => p.enabled)!;
+    for (const p of [this.sun, this.dofH, last]) uniforms(p).uBlooms!.value = this.bloom.enabled && p === next;
     if (dof) {
       const focus = (frame.player ?? frame.target).clone().add(new THREE.Vector3(0, 12, 0));
       const view = focus.clone().applyMatrix4(camera.matrixWorldInverse);
@@ -350,7 +373,7 @@ export class EnhancedPipeline {
       const focusZ = persp ? -view.z : camera.near + ((screen.z + 1) / 2) * (camera.far - camera.near);
       for (const [pass, dir] of [
         [this.dofH, new THREE.Vector2(1 / w, 0)],
-        [this.dofV, new THREE.Vector2(0, 1 / h)],
+        [this.focusGrade, new THREE.Vector2(0, 1 / h)],
       ] as const) {
         (uniforms(pass).uTexel!.value as THREE.Vector2).set(1 / w, 1 / h);
         set(pass, { tDepth: depth, uDir: dir, uFocusY: screen.y * 0.5 + 0.5, uFocusZ: focusZ, uBand: 0.24, uMaxR: Math.max(3, h / 140) });
@@ -358,7 +381,7 @@ export class EnhancedPipeline {
       }
     }
     const g = gradeAt(hour, this.config.grade, sunOn);
-    const u = uniforms(this.grade);
+    const u = uniforms(last);
     (u.uGain!.value as THREE.Vector3).set(...g.gain);
     (u.uLift!.value as THREE.Vector3).set(...g.lift);
     u.uSat!.value = g.saturation;
@@ -379,7 +402,7 @@ export class EnhancedPipeline {
     this.composer.renderTarget1.dispose();
     this.composer.renderTarget2.dispose();
     this.composer.dispose();
-    for (const p of [this.light, this.sun, this.dofH, this.dofV, this.grade]) p.dispose();
+    for (const p of [this.light, this.sun, this.dofH, this.grade, this.focusGrade]) p.dispose();
     this.pools?.dispose();
     this.casts.dispose();
     this.bloom.dispose();
@@ -398,9 +421,9 @@ export function enhancedPrograms(renderer: THREE.WebGLRenderer, config: Enhanced
   const { bloom, light } = p;
   const passes: THREE.Material[] = [
     ...(needsPost(config) ? [...light.materials, p.grade.material] : []),
-    ...(bloom.enabled ? [bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial, bloom.blendMaterial] : []),
+    ...(config.bloom || config.lamps ? [bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial] : []),
     ...(config.sun ? [p.sun.material] : []),
-    ...(config.dof ? [p.dofH.material] : []),
+    ...(config.dof ? [p.focusGrade.material, ...(config.lowPower ? [] : [p.dofH.material])] : []),
     ...(config.lamps ? LampGlows.rehearsal(config.caves) : []),
     ...(config.pools > 0 || config.caves ? new LampLight(1).materials : []),
   ];

@@ -14,7 +14,7 @@ import { drawApp, type DrawContext } from './apps.ts';
 import { dexInput } from './dex.ts';
 import { Art, runOn } from './art.ts';
 import { el } from './core.ts';
-import { focusKey, focusTarget, isolatePrompt, menuKey, promptIn, restoreMenuFocus, scrollToCursor, uncover } from './focus.ts';
+import { focusKey, focusTarget, isolatePrompt, menuKey, promptIn, restoreMenuFocus, scrollToCursor, stepFocus, uncover } from './focus.ts';
 import { widenRowHits } from './hits.ts';
 import { icon, showToast, snapPixels, PIXEL_SELECTOR, type IconName } from '@opensinnoh/ui';
 import { PixelFont } from './pixel-font.ts';
@@ -34,6 +34,7 @@ import type { AppSettings } from './settings.ts';
 import { UiStrings } from './strings.ts';
 import { Letters, settle } from './letters.ts';
 import { fillLongList, inParts, keepLongList, longListPlaced } from './long-list.ts';
+import { keepSteps, stepOf, stepsDrawn } from './steps.ts';
 import { Announcer, announceFrame, liveRegion, spokenName } from './announce.ts';
 import './ui.css';
 import './apps.css';
@@ -286,6 +287,10 @@ export function mountUi(deps: UiDeps): InGameUi {
   let drawn: string | null = '';
   let drawnApp: string | null = null;
   let drawnView: AppView | null = null;
+  /** The screen on the page and what beside its view it was drawn for (`setting`), for its steps in place (steps.ts); null when it takes none. */
+  let page: HTMLElement | null = null;
+  let drawnSetting = '';
+  const setting = () => `${scale}|${unit}|${deps.frame()}|${turned()}`;
   /**
    * The dot and DS unit the open app is drawn at: the layout's, or smaller when its sheet does not fit the
    * view (a sheet never scrolls or clips; it drops to the next whole-device-pixel scale, and as a last
@@ -328,7 +333,7 @@ export function mountUi(deps: UiDeps): InGameUi {
   /** What the last draw put on the page beside what stayed (a long list; Options, all of it), or null when the whole screen is new. */
   let newParts: readonly HTMLElement[] | null = null;
   const build = (view: AppView, dot: number, u: number, resized: boolean) => {
-    const ctx: DrawContext = { text: (s, palette = 'ink', className, k = dot) => font().label(s, palette, k, className), flow: (s, lines, palette = 'ink', k = dot) => font().flow(s, palette, k, lines), measure: (s) => font().measure(s), paint: (g, s, palette, x, y) => font().draw(g, s, palette, x, y), tap: deps.tap, ...(deps.fieldTile ? { fieldTile: deps.fieldTile } : {}), art, registries: deps.game().registries, frame: deps.frame(), scale: dot, unit: u, modern: modern(), compact: layer.dataset.mode === 'compact', options, size: roomSize(), gender: deps.game().state.gender, sound: () => ({ tick: deps.game().state.tick, cryTicks: deps.game().sound.cryTicks() }) };
+    const ctx: DrawContext = { text: (s, palette = 'ink', className, k = dot) => font().label(s, palette, k, className), flow: (s, lines, palette = 'ink', k = dot) => font().flow(s, palette, k, lines), panel: (s, palette, width, height, k = dot) => font().panel(s, palette, k, width * k, height), measure: (s) => font().measure(s), paint: (g, s, palette, x, y) => font().draw(g, s, palette, x, y), tap: deps.tap, ...(deps.fieldTile ? { fieldTile: deps.fieldTile } : {}), art, registries: deps.game().registries, frame: deps.frame(), scale: dot, unit: u, modern: modern(), compact: layer.dataset.mode === 'compact', options, size: roomSize(), gender: deps.game().state.gender, sound: () => ({ tick: deps.game().state.tick, cryTicks: deps.game().sound.cryTicks() }) };
     const { kind, root } = drawApp(ctx, view);
     // A view that patches itself in place (the Pokédex list keeps its rows and scroll position).
     if (root.isConnected) {
@@ -355,6 +360,7 @@ export function mountUi(deps: UiDeps): InGameUi {
     drawnFor = deps.game();
     if (shown && newParts) {
       isolatePrompt(shown, prompt);
+      keepSteps(shown, root);
       return { kind, root: shown };
     }
     fillLongList(root);
@@ -428,7 +434,26 @@ export function mountUi(deps: UiDeps): InGameUi {
     });
   };
 
+  /** Brings the screen on the page to `view` by what its cursor's step changes; false when it must be drawn anew. */
+  const step = (view: AppView): boolean => {
+    if (!page || !drawnView || drawn === null || drawnFor !== deps.game() || drawnSetting !== setting()) return false;
+    const changes = stepOf(page, drawnView, view);
+    if (!changes) return false;
+    if (!changes.length) return true;
+    for (const c of changes) c.reveal?.();
+    // The focus next, while the page is laid out: the browser has it so before it moves the focus.
+    const stop = changes.find((c) => c.stop)?.stop;
+    if (stop) stepFocus(page, stop, followCursor);
+    for (const c of changes) c.apply();
+    followCursor = false;
+    drawnView = view;
+    // No view's key: the page shows none that was drawn whole.
+    drawn = 'stepped';
+    return true;
+  };
+
   const draw = (view: AppView | null) => {
+    if (view && step(view)) return;
     const key = view ? `${scale}|${unit}|${deps.frame()}|${view.app === 'options' ? options.key(view) : turned()}|${JSON.stringify(view.app === 'summary' ? { ...(modern() ? summaryDrawn(view) : view), mon: { ...view.mon, entrance: null } } : view.app === 'pokedex' ? registeredDrawn(cryDrawn(modern() ? dexDrawn(view) : view)) : view)}` : '';
     // The summary's picture and the Pokédex's cry machine move in place: rebuilt for it, the page's buttons would be replaced under a finger.
     if (view?.app === 'pokedex') moveCry(view);
@@ -445,6 +470,7 @@ export function mountUi(deps: UiDeps): InGameUi {
       for (const e of [...background, health, hud, poketch.el]) e.inert = true;
     }
     drawn = key;
+    page = null;
     drawnApp = view?.app ?? null;
     // The start menu's objective (drawn beside the menu, not focusable) is read out as the menu opens with a new one.
     if (entering && view.app === 'start-menu' && view.objective) announcer.line('objective', `${view.objective.title}: ${view.objective.text}`);
@@ -526,6 +552,9 @@ export function mountUi(deps: UiDeps): InGameUi {
       }
     }
     const root = built.root;
+    page = root;
+    drawnSetting = setting();
+    stepsDrawn(root);
     widenRowHits(root);
     // A row that stays has its pixels in place.
     if (built.kind === 'os') snapPixels(root, newParts ? inParts(root, newParts, PIXEL_SELECTOR) : undefined);

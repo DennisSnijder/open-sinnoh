@@ -106,6 +106,8 @@ const lerp = (a: Vec3, b: Vec3, t: number) => new THREE.Vector3(a[0] + (b[0] - a
 
 export class FieldEffects {
   private readonly live = new Map<number, Instance | null>();
+  /** What the last `update` placed, in values that are the same as long as the picture of it is. */
+  readonly drawnAs: unknown[] = [];
   private generation = 0;
   /** Effects that could not be drawn, reported once. */
   private readonly reported = new Set<string>();
@@ -148,6 +150,7 @@ export class FieldEffects {
    */
   update(effects: readonly EffectView[], alpha: number, light: THREE.Color, camera: THREE.Camera): void {
     const seen = new Set<number>();
+    this.drawnAs.length = 0;
     for (const e of effects) {
       seen.add(e.key);
       if (!this.live.has(e.key)) this.create(e);
@@ -292,6 +295,7 @@ export class FieldEffects {
       texture.offset.set((frame * record.frameSize) / img.width, 1);
       inst.object.position.copy(p);
       anchorZ.value = p.z;
+      this.drawnAs.push(inst, p.x, p.y, p.z, frame);
       return;
     }
     if (name === 'SURF_BLOB' && !e.rotation) p.y += surfBob(e.tick);
@@ -305,7 +309,11 @@ export class FieldEffects {
     if (facingCamera) inst.object.quaternion.copy(camera.quaternion).multiply(STAND_UP);
     else if (e.rotation) inst.object.rotation.set(...e.rotation.map(v => v * Math.PI / 180) as [number, number, number], 'ZYX');
     else if (ROTATED.test(name) && e.facing) inst.object.rotation.set(0, (YAW[e.facing] * Math.PI) / 180, 0);
-    if (FADES.test(name)) for (const m of inst.materials) m.opacity = fadeAlpha(e.tick);
+    const opacity = FADES.test(name) ? fadeAlpha(e.tick) : 1;
+    if (FADES.test(name)) for (const m of inst.materials) m.opacity = opacity;
+    // Past the end of its animations its tick changes nothing.
+    const last = Math.max(0, inst.joint?.ticks ?? 0, ...inst.fades.map((f) => f.alpha.length), ...inst.scrolls.map((s) => s.anim.frames), inst.pattern?.total ?? 0);
+    this.drawnAs.push(inst, ...inst.object.position, ...inst.object.quaternion, inst.object.scale.x, opacity, Math.min(e.tick, last));
     if (inst.joint) {
       inst.joint.action.time = Math.min(e.tick, inst.joint.ticks - 1) / FRAME_RATE;
       inst.joint.mixer.update(0);

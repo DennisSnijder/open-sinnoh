@@ -351,14 +351,18 @@ test('the Modern party: the list, the detail that follows the cursor, actions, k
   expect(errors).toEqual([]);
 });
 
-/** All a screen with a long list shows: its elements, the pictures drawn on its canvases, and where its list and stops stand. */
+/**
+ * All a screen with a long list shows: its elements, the pictures drawn on its canvases, and where its list and stops stand. Not
+ * how its cursor is drawn: by the style sheet, or on the list's own canvases once it has moved (cursor-steps.spec.ts compares those).
+ */
 const shown = (page: Page) =>
   page.evaluate(() => {
     const root = document.querySelector<HTMLElement>('[data-screen]')!;
     const at = (e: Element) => Object.values(e.getBoundingClientRect().toJSON()).join();
+    const own = (e: Element) => !e.closest('.cursor-layer');
     return {
-      html: [root, ...root.querySelectorAll('*')].map((e) => [e.tagName, ...[...e.attributes].filter((a) => a.name !== 'data-placed' && a.value).map((a) => `${a.name}=${a.name === 'class' ? a.value.split(' ').sort().join(' ') : a.value}`).sort(), e.children.length ? '' : e.textContent].join(' ')),
-      pictures: [...root.querySelectorAll('canvas')].map((c) => (c.width ? c.toDataURL() : '')),
+      html: [root, ...root.querySelectorAll('*')].filter(own).map((e) => [e.tagName, ...[...e.attributes].filter((a) => a.name !== 'data-placed' && a.value).map((a) => `${a.name}=${a.name === 'class' ? a.value.split(' ').filter((c) => c !== 'cursor-drawn').sort().join(' ') : a.value}`).sort(), e.children.length ? '' : e.textContent].join(' ')),
+      pictures: [...root.querySelectorAll('canvas')].filter(own).map((c) => (c.width ? c.toDataURL() : '')),
       places: [...root.querySelectorAll('[data-tap], .os-ico')].map(at),
       scroll: root.querySelector('[data-long-list]')!.scrollTop,
       focus: (document.activeElement as HTMLElement).dataset.tap,
@@ -382,7 +386,7 @@ for (const style of ['original', 'modern'] as const) {
       const list = document.querySelector<HTMLElement>('[data-long-list]')!;
       const seen = new Set<Node>();
       Object.assign(window, { drawnRows: seen });
-      new MutationObserver((all) => all.forEach((m) => (m.target === list ? m.addedNodes.forEach((n) => seen.add(n)) : seen.add((m.target as Element).closest('[data-item]')!)))).observe(list, { childList: true, subtree: true });
+      new MutationObserver((all) => all.forEach((m) => (m.target === list ? m.addedNodes.forEach((n) => (n as Element).matches('[data-item]') && seen.add(n)) : seen.add((m.target as Element).closest('[data-item]')!)))).observe(list, { childList: true, subtree: true });
     });
     const steps = 30;
     for (let i = 1; i <= steps; i++) {
@@ -391,8 +395,7 @@ for (const style of ['original', 'modern'] as const) {
       // A press every tick would read as the key held, which scrolls faster.
       await page.waitForFunction(() => !window.openSinnohApp!.lastInput!.held.length);
     }
-    // Modern's cursor is the row's own style; on the DS's screen it is a picture in the row.
-    expect(await page.evaluate(() => (window as unknown as { drawnRows: Set<Node> }).drawnRows.size)).toBe(style === 'modern' ? 0 : steps + 1);
+    expect(await page.evaluate(() => (window as unknown as { drawnRows: Set<Node> }).drawnRows.size)).toBe(0);
     await settle(page);
     const stepped = await shown(page);
     expect(stepped.scroll).toBeGreaterThan(0);
