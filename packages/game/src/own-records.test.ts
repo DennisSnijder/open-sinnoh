@@ -55,6 +55,11 @@ describe("our own records over the player's import", () => {
     // Pastoria counts from the arrival; where the grunt runs to is told on Route 213.
     expect(lines('Pastoria', 'FLAG_FIRST_ARRIVAL_PASTORIA_CITY', 'BADGE_ID_FEN')).toEqual(['Pastoria', 'Wake', 'PastoriaOutside']);
     expect(lines('GreatMarsh', 'VAR_PASTORIA_CITY_STATE 5', 'FLAG_ROUTE_213_GRUNT_M_LEFT')).toEqual(['GreatMarsh', 'GruntEscape', 'GruntChase']);
+    // The rival keeps the library shut without Strength; Riley may have given it before the Gym.
+    expect(lines('CanalaveOutside', 'VAR_CANALAVE_LIBRARY_STATE 1', 'FLAG_HIDE_IRON_ISLAND_RILEY')).toEqual(['CanalaveOutside', 'IronIsland', 'Library']);
+    expect(lines('CanalaveOutside', 'FLAG_HIDE_IRON_ISLAND_RILEY', 'VAR_CANALAVE_LIBRARY_STATE 1')).toEqual(['CanalaveOutside', 'CanalaveOutside', 'Library']);
+    // Once Cyrus is beaten, Giratina waits.
+    expect(lines('DistortionWorld', 'VAR_DISTORTION_WORLD_PROGRESS 10', 'VAR_EXITED_DISTORTION_WORLD_STATE 1')).toEqual(['DistortionWorld', 'Giratina', 'RowanReturn']);
   });
 
   it('replace what an older version wrote, in its place, and leave the import itself alone', () => {
