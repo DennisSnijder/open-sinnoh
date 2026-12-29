@@ -9,7 +9,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
-import { DEFAULT_DEVICE_OPTIONS, setupPokemon, type GameState, type PartyView } from '@opensinnoh/contracts';
+import { DEFAULT_DEVICE_OPTIONS, setupPokemon, type GameState, type NamingView, type PartyView } from '@opensinnoh/contracts';
 import { readPackFolder, type Id } from '@opensinnoh/core';
 import { loadGamePacks } from '@opensinnoh/game';
 import { fastOpening, skipSetup } from './intro.ts';
@@ -28,7 +28,7 @@ async function openBag(page: Page, info: TestInfo, style: string) {
   await page.addInitScript(({ style, options }) => {
     localStorage.setItem('lantern-nds:menu-style', style);
     localStorage.setItem('lantern-nds:options', options);
-  }, { style, options: JSON.stringify({ ...DEFAULT_DEVICE_OPTIONS, textSpeed: 0 }) });
+  }, { style, options: JSON.stringify({ ...DEFAULT_DEVICE_OPTIONS, textSpeed: 0, summaryRename: 0 }) });
   await skipSetup(page);
   await fastOpening(page);
   await page.goto('/?packs=fixture');
@@ -122,7 +122,8 @@ const focused = (page: Page, screen: string) =>
 
 test("SAVE's question has the focus while it prints, and YES once it is there", async ({ page }, info) => {
   const { press, bag } = await openBag(page, info, 'original');
-  await press(bag.locator('[data-tap="back"]').first());
+  await expect(bag).toBeVisible();
+  await page.keyboard.press('Escape');
   await press(page.locator('[data-screen="start-menu"] [data-entry="save"]'));
   const save = page.locator('[data-screen="save"]');
   await expect(save.locator('.printing')).toBeVisible();
@@ -134,18 +135,23 @@ test("SAVE's question has the focus while it prints, and YES once it is there", 
 test('the naming board keeps the focus through its keys', async ({ page }, info) => {
   const touch = info.project.name === 'phone';
   const { press, bag } = await openBag(page, info, 'original');
-  await press(bag.locator('[data-tap="back"]').first());
-  await press(page.locator('[data-screen="start-menu"] [data-entry="party"]'));
+  await expect(bag).toBeVisible();
+  await page.keyboard.press('Escape');
+  await press(page.locator('[data-screen="start-menu"] [data-entry="pokemon"]'));
   await press(page.locator('[data-screen="party"] [data-tap="slot:0"]').first());
   await press(page.locator('[data-screen="party"] [data-tap="menu:0"]').first());
   await press(page.locator('[data-screen="summary"] [data-tap="rename"]').first());
   const board = page.locator('[data-screen="naming"]');
   await expect(board).toBeVisible();
-  const at = () => focused(page, 'naming');
-  expect(await at()).toBe(touch ? 'key:0:0' : 'INPUT');
-  for (const tap of ['key:1:2', 'del', 'page:1']) {
+  // By touch on a button of the board: which one, a quick tap leaves to the board's cursor.
+  const stays = async () => expect(await focused(page, 'naming')).toMatch(touch ? /^(key|del|page)/ : /^INPUT$/);
+  await stays();
+  const shown = () => page.evaluate(() => { const v = window.openSinnohApp!.game.app() as NamingView; return [v.text.length, v.page]; });
+  expect(await shown()).toEqual([0, 0]);
+  for (const [tap, then] of [['key:1:2', [1, 0]], ['del', [0, 0]], ['page:1', [0, 1]]] as const) {
     await press(board.locator(`[data-tap="${tap}"]`));
-    await expect.poll(at).toBe(touch ? tap : 'INPUT');
+    await expect.poll(shown).toEqual(then);
+    await stays();
   }
   await page.screenshot({ path: `test-artifacts/menu-text/${info.project.name}-naming.png` });
 });

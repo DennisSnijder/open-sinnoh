@@ -251,15 +251,20 @@ test.describe('iPhone touch', () => {
     expect(await selection(page)).toBe('');
   });
 
-  test('a touch the browser has already taken for a scroll or a zoom is left to it, without an error', async ({ page }) => {
-    const errors: string[] = [];
-    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  test('a touch the browser has already taken for a scroll is left to it: cancelling it is an error in the console', async ({ page }) => {
     await page.goto('/?packs=fixture&replay');
     await page.waitForFunction(() => window.openSinnohGame?.ready === true);
-    await page.locator('#dpad [data-button="up"]').evaluate((e) => e.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: false, view: window })));
-    // Console messages come in order: what the touch said is here before this one.
-    await Promise.all([page.waitForEvent('console', (m) => m.text() === 'after the touch'), page.evaluate(() => console.log('after the touch'))]);
-    expect(errors).toEqual([]);
+    // Chromium says so only of a finger's own touch, which comes like this by chance; so whether the page tries.
+    const cancels = (cancelable: boolean) =>
+      page.locator('#dpad [data-button="up"]').evaluate((e, cancelable) => {
+        let tried = false;
+        const touch = new TouchEvent('touchstart', { bubbles: true, cancelable });
+        touch.preventDefault = () => void (tried = true);
+        e.dispatchEvent(touch);
+        return tried;
+      }, cancelable);
+    expect(await cancels(true)).toBe(true);
+    expect(await cancels(false)).toBe(false);
   });
 
   test('a thumb slides round the d-pad without lifting, beside a held button', async ({ page }) => {
