@@ -716,7 +716,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   walking sets, or every species with the HGSS add-on; no generated art. It is drawn only: it never blocks, is never
   seen and starts no script, so every replay plays the same with or without it. It hides with the player when a scene
   hides them (the Canalave boat, a contest's stage), and while a lift or a gym's platform carries them: there is no
-  trail to follow. Follow rules per map type are written by the importer so mods can patch a zone. A stopped follower
+  trail to follow. A scene's person who steps onto its tile (Cynthia in Eterna City, Barry's many entrances) sends it
+  under the player until their first step after the scene: only its drawing goes, the saved tile stays. Outside scenes
+  people pass over it, or it would blink in every town. Follow rules per map type are written by the importer so mods can patch a zone. A stopped follower
   holds its stand frame by default (Options: Still or Walk in place). Large followers use HGSS's facing offset.
 - **Two directions held:** the one pressed last wins while it is held, then the other again (`world/src/movement.ts`
   `HeldDirs`). The DS looks at which axis is new since the last step began, which comes to the same but for opposite keys,
@@ -1357,7 +1359,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the start menu's rows are at least 40 (on a phone in landscape it is drawn at a bigger dot than the sheets).
 - **A phone held sideways** (`layout.ts`): at size M the control columns give up their spare margin, and their keys down to a
   finger's 44 px, where the DS screens between them then grow a step (an iPhone SE: 1 to 1.5); the sizes S and L are the
-  player's and stay. Over an open screen the HUD row keeps full screen and fast-forward only. The open Pokétch stands in
+  player's and stay. Over an open screen, and beside a phone's side controls in a battle too, the HUD row keeps full screen
+  and fast-forward only. The open Pokétch stands in
   the top right corner, clear of the player, unless large buttons reach up under its screen (`watchCorner`). The trainer
   card and its case, too small there as a pair, show one at a time at the full unit: right and left, or the arrow, turn
   between them, and signing's windows lie on the card's upper half. PC compare and the Pokédex's cry

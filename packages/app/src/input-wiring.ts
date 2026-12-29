@@ -10,7 +10,7 @@ import { attachGamepadEvents, attachKeyboard, controls, FAST_FORWARD_TOGGLE, mov
 import { toOverlayPoint, toPanelPoint, type DsFrame } from './panel.ts';
 import { dpadDirection, HAPTIC_MS, hapticsSupported, type Direction } from './phone.ts';
 import type { FastForward } from './speed.ts';
-import { scriptBusy } from './ui/index.ts';
+import { menusShut } from './ui/index.ts';
 import type { BattleSceneInfo } from './battle/index.ts';
 import { WheelSteps } from './zoom.ts';
 
@@ -20,10 +20,10 @@ const ZOOM_KEYS: Readonly<Record<string, 1 | -1 | 0>> = { Equal: 1, NumpadAdd: 1
 /** The menu apps in which START does something of its own. */
 const START_APPS: ReadonlySet<AppView['app']> = new Set(['start-menu', 'naming', 'easy-chat', 'mail', 'journal', 'capsule-editor', 'slots', 'credits', 'contest', 'trainer-card']);
 
-/** Whether START does nothing now, so that Enter may be A: a script's messages, a battle, a menu without a use for it. */
-export function startIsIdle(game: Pick<Game, 'app' | 'inBattle' | 'battle' | 'scripts' | 'state'>): boolean {
+/** Whether START does nothing now, so that Enter may be A: a script's messages, a battle, the text after losing it, a menu without a use for it. */
+export function startIsIdle(game: Pick<Game, 'app' | 'inBattle' | 'battle' | 'blackOutScreen' | 'scripts' | 'state'>): boolean {
   const app = game.app();
-  if (!app && !game.inBattle()) return scriptBusy(game);
+  if (!app && !game.inBattle()) return menusShut(game);
   // BUTTON MODE's START=X: it is X there.
   if (game.state.options.buttonMode === BUTTON_MODE.startIsX) return false;
   if (app) return !START_APPS.has(app.app);

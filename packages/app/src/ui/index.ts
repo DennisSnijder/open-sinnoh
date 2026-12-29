@@ -126,8 +126,8 @@ export function scriptBusy(game: Pick<Game, 'scripts'>): boolean {
   return game.scripts.running() || v.panel.kind !== 'idle' || !!v.message || !!v.yesNo || !!v.menu;
 }
 
-/** Whether the menu and the Pokétch are out of reach: a script's or a battle's (one met in the grass runs no script). */
-const menusShut = (game: Game): boolean => scriptBusy(game) || game.inBattle();
+/** Whether the menu and the Pokétch are out of reach: a script's, a battle's (one met in the grass runs no script) or the text after losing one. */
+export const menusShut = (game: Pick<Game, 'scripts' | 'inBattle' | 'blackOutScreen'>): boolean => scriptBusy(game) || game.inBattle() || !!game.blackOutScreen();
 
 /** The margin around a sheet on wide screens (CSS px). */
 const SHEET_MARGIN = 16;
@@ -746,6 +746,7 @@ export function mountUi(deps: UiDeps): InGameUi {
       // Walking does not make the menus unavailable (presses are queued), so the HUD doesn't flicker per step.
       const busy = menusShut(game);
       hud.classList.toggle('busy', busy || !!view);
+      hud.classList.toggle('in-battle', game.inBattle());
       menuButton.disabled = busy;
       watchButton.hidden = !game.poketch();
       const speed = deps.fastForward?.speed() ?? 1;

@@ -106,7 +106,8 @@ const STEPS: [string, string, Check[], string?][] = [
   ['BattleZone', 'Board the ship in Snowpoint City.', ['FLAG_SAILED_TO_BATTLE_ZONE'], 'SNOWPOINT_CITY'],
   ['FightArea', 'Meet {var 0} in the Fight Area.', ['VAR_FIGHT_AREA_STATE 2'], 'FIGHT_AREA'],
   ['NationalDex', 'See every Pokémon in the Sinnoh Pokédex, then visit Professor Rowan.', ['FLAG_HIDE_FIGHT_AREA_BLOCKADE'], 'SANDGEM_TOWN'],
-  ['StarkMountain', 'Head north from the Fight Area to Stark Mountain.', ['FLAG_ARRESTED_CHARON_STARK_MOUNTAIN']],
+  ['StarkMountain', 'Head north from the Fight Area to Stark Mountain.', ['FLAG_FIRST_ARRIVAL_STARK_MOUNTAIN_INTERIOR', 'FLAG_ARRESTED_CHARON_STARK_MOUNTAIN']],
+  ['StarkInside', 'Stop Team Galactic inside Stark Mountain.', ['FLAG_ARRESTED_CHARON_STARK_MOUNTAIN']],
   ['Buck', 'Visit Buck at his place in the Survival Area.', ['FLAG_TALKED_TO_BATTLEGROUND_BUCK'], 'SURVIVAL_AREA'],
   ['StarkDepths', 'Return to the depths of Stark Mountain.', ['FLAG_BATTLED_STARK_MOUNTAIN_ROOM_3_HEATRAN', 'FLAG_CAUGHT_HEATRAN']],
 ];
@@ -188,6 +189,7 @@ const GERMAN_STEPS: Record<string, string> = {
   FightArea: 'Triff {var 0} im Kampfareal.',
   NationalDex: 'Sieh alle Pokémon des Sinnoh-Pokédex und besuche dann Professor Eibe.',
   StarkMountain: 'Reise vom Kampfareal nach Norden zum Kahlberg.',
+  StarkInside: 'Halte Team Galaktik im Kahlberg auf.',
   Buck: 'Besuche Avenaro bei sich im Überlebensareal.',
   StarkDepths: 'Kehre in die Tiefen des Kahlbergs zurück.',
 };
