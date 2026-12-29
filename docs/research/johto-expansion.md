@@ -301,8 +301,8 @@ A player with only Platinum sees no Johto row, no sailor and no change.
 
 10. **On with the ROM, invisible in play without it.** Adding HeartGold on the ROM page or in Options turns Johto on
     (docs/decisions.md, First run); a player who added it before that keeps it off until they turn it on.
-    The `johto` row in Options › Data shows only when the `hgss`
-    add-on is imported. This differs from the Fogbound Valley, whose row is muted with how to add the add-on. A Platinum-only
+    The `johto` row in Options › Data is always there, muted with what it needs until the `hgss` add-on is imported, as the
+    Fogbound Valley's. A Platinum-only
     player sees nothing in the game; the ROM page offers it. The sailor appears only after the
     Hall of Fame and only with Johto on. Turning Johto off follows
     the mod rules: refused while the save stands in Johto or holds something of it, and the refusal says where.

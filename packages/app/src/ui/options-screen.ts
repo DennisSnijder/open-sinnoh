@@ -420,6 +420,12 @@ export class OptionsScreen {
         box.setAttribute('aria-labelledby', heading.id);
         box.append(heading);
       }
+      if (group.note) {
+        const note = h('p', 'options-note', group.note);
+        note.id = `options-note-${i}`;
+        box.setAttribute('aria-describedby', note.id);
+        box.append(note);
+      }
       for (const setting of group.settings) {
         const slot = at++;
         const row = settingRow(d, env, setting, slot, this.cursor === slot);
@@ -593,8 +599,13 @@ function settingRow(d: DrawContext, env: SettingsEnv, s: Setting, slot: number, 
   }
   // A working control's click is its own; a muted one's moves the cursor to the row and shows why.
   if (!off) control.addEventListener('click', (e) => e.stopPropagation());
-  const r = osRow(label, oneLine(off ?? muted ?? s.description(env)), control, { disabled: !!off, muted: !!muted, cursor });
+  const told = s.told?.(env);
+  const r = osRow(label, told ?? oneLine(off ?? muted ?? s.description(env)), control, { disabled: !!off, muted: !!muted, cursor });
   r.classList.add('options-row', `kind-${s.kind}`);
+  if (told) {
+    r.classList.add('is-told');
+    control.setAttribute('aria-describedby', r.querySelector('.desc')!.id);
+  }
   r.querySelector('.lab')!.classList.add('options-label');
   r.dataset.setting = id;
   r.dataset.storage = s.storage;

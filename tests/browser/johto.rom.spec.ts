@@ -12,7 +12,7 @@
  * Team Rocket, the player in their uniform, the underground, Route 44 and the Ice Path; Blackthorn City, a gondola of its
  * Gym, the Dragon's Den and its shrine, Routes 45 and 46, Bell Tower, the dance on its roof with Ho-Oh's flight and
  * landing, and Lugia in its cave; Routes 27 and 26, Tohjo Falls, Victory Road, the Indigo Plateau with the League's hall
- * and rooms, the Hall of Fame, HeartGold's credits and Elm's lab after them; the trainer card's Johto page, in both menu styles. Without the add-on, Options shows no Johto row at all. Screenshots go to test-artifacts/johto
+ * and rooms, the Hall of Fame, HeartGold's credits and Elm's lab after them; the trainer card's Johto page, in both menu styles. Without the add-on, Options shows Johto off, with what it needs. Screenshots go to test-artifacts/johto
  * (gitignored: ROM content, never commit).
  */
 import { readFileSync } from 'node:fs';
@@ -115,10 +115,16 @@ test.afterAll(async () => {
   await page?.context().close();
 });
 
-test('with the add-on, Options › Data lists Johto, on', async () => {
+test('with the add-on, Options › Data lists Johto, on, with what it is', async () => {
   await openData(page);
   await expect(page.locator('[data-setting="mod/johto"]')).toHaveCount(1);
   await expect(page.locator('[data-setting="mod/johto"] .options-value')).not.toHaveText('');
+  // What it is shows on its row on a phone too, and is what its switch is described by.
+  const words = appStrings().options;
+  await expect(page.locator('[data-setting="mod/johto"] .desc')).toHaveText(words.adventures.johto!);
+  await expect(page.locator('[data-setting="mod/johto"] .desc')).toHaveCSS('position', 'static');
+  await expect(page.locator('[data-setting="mod/johto"]').getByRole('switch', { name: 'Johto' })).toHaveAccessibleDescription(words.adventures.johto!);
+  await expect(page.locator('section', { has: page.locator('[data-setting="mod/johto"]') })).toHaveAccessibleDescription(words.adventuresNote);
   await page.keyboard.press('Escape');
 });
 

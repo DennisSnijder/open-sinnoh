@@ -12,7 +12,15 @@
 .os-options .options-group:last-child { padding-bottom: 0; }
 /* A heading lines up with the rows' labels; 2-px dividers, never nested frames. */
 .os-options .options-heading { margin: 0 0 4px; padding: 4px 12px 2px 36px; font: var(--os-type-px); color: var(--os-muted); box-shadow: inset 0 -2px 0 var(--os-line); }
+.os-options .options-note { margin: 0; padding: 4px 12px 4px 36px; color: var(--os-muted); }
 .os-options .options-desc { margin-top: 8px; }
+/* A row that always tells what it is (an adventure of OpenSinnoh's), at every density: the control beside the label, the
+ * words under both. */
+:root .os-options .options-rows .options-row.is-told { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 0 8px; padding-block: 8px; }
+.os-options .options-row.is-told > :not(.cur, .ctl) { display: contents; }
+.os-options .options-row.is-told > .cur { grid-area: 1 / 1; }
+.os-options .options-row.is-told > .ctl { grid-area: 1 / 3; margin: 0; }
+:root .os-options .options-rows .options-row.is-told .desc { grid-area: 2 / 2 / 3 / 4; position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
 /* A mod's name and texts, and the file a refusal names, can be one long word: it breaks inside the window. */
 .os-options :is(.options-row, .options-desc, .options-sheet, .options-question) { overflow-wrap: anywhere; }
 /* A button row stands as tall as the other rows, so a page of bindings shows as many. */
@@ -51,6 +59,8 @@
 .os-options[data-layout] .options-rows { padding: 0; scroll-padding-block: 32px; }
 .os-options[data-layout] .options-group { padding-bottom: 4px; }
 .os-options[data-layout] .options-heading { margin: 0; padding: 4px 12px 2px 32px; }
+.os-options[data-layout] .options-note { padding: 4px 8px 0 32px; }
+:root .os-options[data-layout] .options-rows .options-row.is-told { grid-template-columns: 20px minmax(0, 1fr) auto; padding: 4px 8px 8px 4px; }
 .os-options[data-layout] .options-rows .options-row { display: flex; flex-wrap: wrap; gap: 0 8px; min-height: 44px; padding: 0 8px 0 4px; }
 .os-options[data-layout] .options-row > .cur { flex: 0 0 20px; }
 /* A long label (a mod's name) wraps beside the cursor (20 px and the gap), never under it. */

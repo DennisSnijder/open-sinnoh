@@ -1,8 +1,8 @@
 /**
  * Original mod packs bundled into the app build. They hold no ROM content (their records patch and
  * override the player's imported base pack), so they ship with the app. The Mods menu offers those
- * whose base is loaded: `platinum-demo`, the `aurora-isle` and `fogbound-valley` expansions and the `johto` expansion (listed once the `hgss`
- * add-on is imported: pack-source.ts `ADDON_EXPANSIONS`) when the imported `platinum` base runs.
+ * whose base is loaded: `platinum-demo` and the `aurora-isle`, `fogbound-valley` and `johto` expansions when the imported
+ * `platinum` base runs (Options' "Extra adventures").
  * To bundle another original mod, add its folder to the globs below. Its asset files (PNG, glTF and its buffers; Pokétch
  * apps' built `.js` modules, below) are
  * built as files of the app and fetched by URL (pack-source.ts `bundledAsset`); its folder name must be its pack id.

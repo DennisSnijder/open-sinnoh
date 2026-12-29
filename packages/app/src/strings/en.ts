@@ -570,7 +570,7 @@ export const EN = {
   options: {
     tab: 'Options',
     sections: 'Options sections',
-    groups: { platinum: 'Platinum', additions: 'Additions', followers: 'Followers', display: 'Display', sound: 'Sound', play: 'Play', appearance: 'Appearance', touch: 'Touch', dpad: 'D-pad', face: 'Face buttons', other: 'Other buttons', setup: 'Setup', saves: 'Saves', app: 'App', gameData: 'Game data', mods: 'Mods' },
+    groups: { platinum: 'Platinum', additions: 'Additions', followers: 'Followers', display: 'Display', sound: 'Sound', play: 'Play', appearance: 'Appearance', touch: 'Touch', dpad: 'D-pad', face: 'Face buttons', other: 'Other buttons', setup: 'Setup', saves: 'Saves', app: 'App', gameData: 'Game data', adventures: 'Extra adventures', mods: 'Mods' },
     section: { game: 'GAME', device: 'DEVICE', controls: 'CONTROLS', data: 'DATA', privacy: 'PRIVACY' },
     needsGame: 'Kept in your save: change it\nonce a game is open.',
     auto: 'AUTO',
@@ -683,7 +683,7 @@ export const EN = {
     addon: 'HeartGold ROM',
     remove: 'REMOVE',
     add: 'ADD',
-    addonOn: (johto: boolean): string => (johto ? 'HeartGold is added: Johto is on, and\nevery Pokémon can follow you.' : 'HeartGold is added: every Pokémon can\nfollow you. Turn on Johto under Mods.'),
+    addonOn: (johto: boolean): string => (johto ? 'HeartGold is added: Johto is on, and\nevery Pokémon can follow you.' : 'HeartGold is added: every Pokémon can\nfollow you. Turn on Johto under Extra adventures.'),
     addonOff: 'Adds your HeartGold ROM: Johto after the\nHall of Fame, and every Pokémon can follow.',
     /** Following without it (`hasRom`: this is the player's own game, so it can be added). */
     followersFew: (hasRom: boolean): string => `Your first Pokémon walks behind you, if\nPlatinum can draw it.${hasRom ? ' HeartGold adds the rest.' : ''}`,
@@ -693,7 +693,14 @@ export const EN = {
     characters: ['PLATINUM', 'HEARTGOLD'] as [string, string],
     /** Why a row that only HeartGold makes work is off. */
     needsAddon: (hasRom: boolean): string => (hasRom ? 'Needs your HeartGold ROM.\nAdd it under Data › HeartGold ROM.' : 'Needs a HeartGold ROM, which\nthis game does not have.'),
-    addonConfirm: { title: 'Remove HeartGold?', text: 'It is deleted from this browser, and Johto and the mods that need it turn off. Your saves are kept, but one that uses them needs HeartGold again.', yes: 'Remove', no: 'Keep it' },
+    /** `mods`: those that are on and need it (`many`: more than one); `save`: where the player's save is or what of HeartGold it uses, which keeps CONTINUE from loading it, or null. */
+    addonConfirm: (mods: string, many: boolean, save: { place: string } | { uses: string } | null): Question => ({
+      title: 'Remove HeartGold?',
+      text: `It is deleted from this browser, and with it most followers and the looks of Ethan and Lyra.${mods ? ` ${mods} ${many ? 'turn' : 'turns'} off until you add it again.` : ''} Your saves are kept.`,
+      ...(save ? { loss: `${'place' in save ? `Your save is in ${save.place}.` : `Your save uses HeartGold (${save.uses}).`} You cannot continue it until you add HeartGold again.` } : {}),
+      yes: 'Remove',
+      no: 'Keep it',
+    }),
     deleteRom: 'DELETE GAME',
     delete: 'DELETE',
     deleteRomText: 'Deletes the game and the kept ROM from\nthis browser. Your saves are kept.',
@@ -718,13 +725,23 @@ export const EN = {
     installFolder: 'INSTALL A MOD FOLDER',
     chooseFolder: 'CHOOSE FOLDER',
     installFolderText: 'Adds a mod from its folder, the one with\npack.json in it.',
+    /** Under the heading of the mods that come with OpenSinnoh. */
+    adventuresNote: 'They come with OpenSinnoh, and all of them can be on together.',
+    /** Each by its id: what it is, where and when it starts, and what it needs. Always on its row; the same words as its pack.json. */
+    adventures: {
+      'aurora-isle': "A snowy isle with its own story. Talk to the northern sailor on Canalave City's dock, as soon as you get there.",
+      'fogbound-valley': "A quest for a dragon in the mist. After Celestic Town's story, talk to the old man in the foggy north of Route 210. Needs your HeartGold ROM.",
+      johto: "The Johto region, with your own team. After the Hall of Fame, talk to the southern sailor on Canalave City's dock. Needs your HeartGold ROM.",
+    } as Record<string, string>,
+    /** The help of such a row, beside those words. */
+    adventureText: (version: string) => `Version ${version}. What you did in it stays in your save while it is off.`,
     /** A mod row's line: where it comes from (our words, before any of its author's), its version, who made it and what it adds. */
-    modLine: (version: string, author: string | undefined, source: 'bundled' | 'installed' | 'dev', description: string | undefined) =>
-      `${{ bundled: 'Comes with OpenSinnoh', installed: 'Installed by you', dev: 'From the dev server' }[source]}. Version ${version}${author ? ` by ${author}` : ''}.${description ? ` ${description}` : ''}`,
+    modLine: (version: string, author: string | undefined, source: 'installed' | 'dev', description: string | undefined) =>
+      `${{ installed: 'Installed by you', dev: 'From the dev server' }[source]}. Version ${version}${author ? ` by ${author}` : ''}.${description ? ` ${description}` : ''}`,
     manage: 'MANAGE',
     turnOn: 'TURN ON',
     turnOff: 'TURN OFF',
-    /** The value of a mod's row while several are on: its place in load order. */
+    /** The value of an installed mod's row while several are on: its place in their load order. */
     onAt: (at: number, of: number) => `ON, ${at} OF ${of}`,
     moveUp: 'MOVE UP',
     moveDown: 'MOVE DOWN',
