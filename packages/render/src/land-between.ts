@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CHUNK_SIZE, TILE } from '@opensinnoh/world';
-import { meshesOf } from './lit.ts';
+import { cornersOf, meshesOf } from './lit.ts';
 import { texels } from './materials.ts';
 
 const COLUMNS = CHUNK_SIZE / TILE;
@@ -30,7 +30,8 @@ function facesOf(group: THREE.Group): Faces {
     const sheet = alphaTest && map && uv ? maps.push(map) - 1 : -1;
     const place = (i: number) => (sheet < 0 ? [0, 0] : [uv!.getX(index ? index.getX(i) : i), uv!.getY(index ? index.getX(i) : i)]);
     const corner = (v: THREE.Vector3, i: number) => v.fromBufferAttribute(attributes.position!, index ? index.getX(i) : i).applyMatrix4(mesh.matrixWorld);
-    for (let i = 0; i < (index ?? attributes.position!).count; i += 3) {
+    const [from, to] = cornersOf(mesh.geometry);
+    for (let i = from; i < to; i += 3) {
       corner(a, i);
       corner(b, i + 1);
       corner(c, i + 2);

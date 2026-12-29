@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cornersOf } from './lit.ts';
 import { texels } from './materials.ts';
 import type { Ray } from './photo.ts';
 
@@ -66,7 +67,8 @@ export class LandFaces {
       const positions = attributes.position!;
       const front = side === THREE.FrontSide ? 1 : 0;
       const corner = (v: THREE.Vector3, i: number) => v.fromBufferAttribute(positions, index ? index.getX(i) : i).applyMatrix4(object.matrixWorld);
-      for (let i = 0; i < (index ?? positions).count; i += 3) {
+      const [from, to] = cornersOf(object.geometry as THREE.BufferGeometry);
+      for (let i = from; i < to; i += 3) {
         corner(a, i);
         corner(b, i + 1);
         corner(c, i + 2);

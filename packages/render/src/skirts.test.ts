@@ -1,6 +1,16 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { withSkirts } from './skirts.ts';
+import type { Geometry, Numbers } from './bake/geometry.ts';
+import { withSkirts as skirted } from './skirts.ts';
+
+const plain = (g: THREE.BufferGeometry): Geometry => Object.fromEntries(Object.entries(g.attributes).map(([name, a]) => [name, { array: a.array as Numbers, itemSize: a.itemSize, normalized: a.normalized }]));
+function withSkirts(land: THREE.BufferGeometry[], ...rest: [Parameters<typeof skirted>[1], ...boolean[][]]): THREE.BufferGeometry[] {
+  return skirted(land.map(plain), ...rest).map((g) => {
+    const out = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries(g)) out.setAttribute(name, new THREE.BufferAttribute(a.array, a.itemSize, a.normalized));
+    return out;
+  });
+}
 
 /** A chunk's ground at `y`, its texture once per 64 units, optionally with vertex colours. */
 function ground(y: number, color?: number): THREE.BufferGeometry {

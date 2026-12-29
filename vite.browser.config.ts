@@ -38,6 +38,7 @@ export default mergeConfig(app, defineConfig({
         app: 'index.html',
         '__test/three': fileURLToPath(import.meta.resolve('three')),
         '__test/cards': 'packages/render/src/cards.ts',
+        '__test/texels': 'packages/render/src/bake/texels.ts',
         '__test/billboard': 'packages/render/src/billboard.ts',
         '__test/ceilings': 'packages/render/src/ceilings.ts',
         '__test/store': 'packages/app/src/store.ts',

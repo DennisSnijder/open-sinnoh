@@ -8,6 +8,7 @@ import type { Id } from '@opensinnoh/core';
 import { storyOnField, type Area, type Camera as CameraRecord, type FieldRenderer, type GameState, type MountFieldRenderer, type Registries, type StubLog, type TextureAnimation } from '@opensinnoh/contracts';
 import { MapGrid, TILE, gridOffset, type FieldView, type OpenSinnohWorld, type Vec3 } from '@opensinnoh/world';
 import { Actors, lerp3, type DrawnActor } from './actors.ts';
+import { MapWorker } from './bake/client.ts';
 import { AssetCache, disposeGeometries, disposeTree } from './assets.ts';
 import { Chunks } from './chunks.ts';
 import { billboardMatrix, faceCameraNodes, nodeBillboard } from './billboard.ts';
@@ -32,7 +33,7 @@ import { WeatherOverlay, weatherCameraScale } from './weather.ts';
 import { FlashLimiter } from './flash.ts';
 import { billboardLight, lightAt, type LightTemplate } from './lighting.ts';
 import { lightMesh, meshesOf, relight, singleMaterial, type MaterialSource } from './lit.ts';
-import { Materials, withTranslucentParts } from './materials.ts';
+import { Materials, said, withTranslucentParts } from './materials.ts';
 import { fieldPrograms } from './field-programs.ts';
 import { Programs } from './programs.ts';
 import { setBedShift } from './water.ts';
@@ -418,7 +419,7 @@ class Field implements FieldRenderer {
       if (lit) mesh.userData.lit = lit;
       mesh.geometry = geometry;
       mesh.material = await this.materials.convert(src, undefined, 'color' in geometry.attributes, fades);
-      const glow = Materials.glow(src);
+      const glow = said(src).glow;
       if (glow) Object.assign(mesh.userData, { glow, said: true });
     }
     withTranslucentParts(root);
@@ -1060,7 +1061,7 @@ class Field implements FieldRenderer {
 export const mountFieldRenderer: MountFieldRenderer = async (canvas, deps) => {
   const world = deps.world as OpenSinnohWorld;
   if (typeof world.view !== 'function') throw new Error('render: the world has no view() (needs @opensinnoh/world)');
-  const field = new Field(canvas, world, deps.registries, deps.state, new AssetCache(deps.assets), deps.log, deps.everyLook ?? false);
+  const field = new Field(canvas, world, deps.registries, deps.state, new AssetCache(deps.assets, new MapWorker(deps.assets)), deps.log, deps.everyLook ?? false);
   field.resize(canvas.clientWidth || 256, canvas.clientHeight || 192, globalThis.devicePixelRatio ?? 1);
   // Perf runs read frame timings and scene sizes here (the latest mounted renderer).
   (globalThis as { openSinnohRenderStats?: RenderStats }).openSinnohRenderStats = field.stats;

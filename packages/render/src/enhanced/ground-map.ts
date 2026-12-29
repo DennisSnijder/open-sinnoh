@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CHUNK_SIZE } from '@opensinnoh/world';
+import { cornersOf } from '../lit.ts';
 import { LAVA } from './light-sources.ts';
 
 /**
@@ -92,7 +93,8 @@ export function chunkCells(chunk: THREE.Object3D, green: (material: THREE.MeshBa
     const lava = LAVA.test(name);
     const p = (mesh.geometry as THREE.BufferGeometry).attributes.position!;
     at.multiplyMatrices(home, mesh.matrixWorld);
-    for (let i = 0; i + 2 < p.count; i += 3) {
+    const [from, to] = cornersOf(mesh.geometry as THREE.BufferGeometry);
+    for (let i = from; i < to; i += 3) {
       for (const [k, v] of [a, b, c].entries()) v.fromBufferAttribute(p, i + k).applyMatrix4(at);
       const y = Math.max(a.y, b.y, c.y);
       // A chunk's origin is its middle.

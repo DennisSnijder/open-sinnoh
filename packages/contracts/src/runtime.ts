@@ -22,6 +22,18 @@ export type Labels = ReadonlyMap<Id, { pack: string; commands: import('@opensinn
 /** Reads pack files (glTF, PNG) by AssetRef. */
 export interface AssetSource {
   get(ref: AssetRef): Promise<Blob>;
+  /**
+   * The packs whose files lie in the browser's storage, by pack id (0.121.0): a worker of the renderer reads them there
+   * itself, and asks `get` for what it does not find and for the files of the other packs.
+   */
+  readonly stored?: Readonly<Record<string, StoredFiles>>;
+}
+
+/** Where a pack's files are in IndexedDB: each a Uint8Array at `[key, path]` of the object store `store`. */
+export interface StoredFiles {
+  database: string;
+  store: string;
+  key: string;
 }
 
 /** Logs unimplemented commands/behaviour once per key and counts them (coverage). */
