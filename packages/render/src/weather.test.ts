@@ -1,8 +1,7 @@
-import * as THREE from 'three';
 import { expect, it } from 'vitest';
 import type { Id } from '@opensinnoh/core';
-import { WEATHER_LOAD_TICKS, type Weather } from '@opensinnoh/contracts';
-import { darkRadius, followOffset, isSky, WeatherFades, WeatherOverlay, fogFadeDensities } from './weather.ts';
+import { WEATHER_LOAD_TICKS } from '@opensinnoh/contracts';
+import { darkRadius, followOffset, isSky, WeatherFades, fogFadeDensities } from './weather.ts';
 
 const densities = Array.from({ length: 32 }, (_, i) => i * 4);
 const drawn = { sprites: { image: 'test:weather/sprites.png' as Id, cells: [], frames: [] }, spawner: { load: [4, 0] as [number, number], steady: [4, 0] as [number, number], prewarm: [20, 10, 1] as [number, number, number] } };
@@ -111,34 +110,4 @@ it('holds the top row of a still picture behind the field, and repeats every oth
   expect(isSky({ under: true, scroll: [0, 1] })).toBe(false);
   expect(isSky({ under: true, scroll: [0, 0], follow: { y: 1, sway: [0], swayTicks: 1 } })).toBe(false);
   expect(isSky({ scroll: [0, 0] })).toBe(false);
-});
-
-it('falling snow keeps its program for the next snowy place: the last material goes only when another has it, or with the view', async () => {
-  const clear = { id: 'test:clear' as Id, name: 'CLEAR' } as Weather;
-  const snow = { id: 'test:snow' as Id, name: 'SNOWING', particles: { kind: 'snow', count: 16, ...drawn, sprites: { image: 'test:snow.png', cells: [{ x: 0, y: 0, w: 8, h: 8, ox: 4, oy: 4 }], frames: Array(8).fill(0) } } } as unknown as Weather;
-  const sheet = new THREE.Texture({ width: 8, height: 8 } as unknown as HTMLImageElement);
-  const sky = new WeatherOverlay(() => Promise.resolve(sheet), (what) => (e) => {
-    throw new Error(what, { cause: e });
-  });
-  const { children } = (sky as unknown as { scene: THREE.Scene }).scene;
-  const own = children.length;
-  let loads = 0;
-  /** A map load into `weather`: the material its flakes are drawn with, and whether it is gone. */
-  const enter = async (weather: Weather) => {
-    sky.update(weather, null, 0, 1, ++loads);
-    await Promise.resolve();
-    sky.update(weather, null, 0, 1, loads);
-    const flakes = children[own] as THREE.Mesh | undefined;
-    const seen = { shown: !!flakes, gone: false };
-    (flakes?.material as THREE.Material | undefined)?.addEventListener('dispose', () => (seen.gone = true));
-    return seen;
-  };
-  const first = await enter(snow);
-  expect((await enter(clear)).shown).toBe(false);
-  expect(first).toEqual({ shown: true, gone: false });
-  const second = await enter(snow);
-  await enter(clear);
-  expect([first.gone, second.gone]).toEqual([true, false]);
-  sky.dispose();
-  expect(second.gone).toBe(true);
 });

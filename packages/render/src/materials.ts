@@ -269,7 +269,7 @@ export class Materials {
     const key = [glMap?.uuid ?? `${set}/${own ?? ''}/${ex.texture}__${ex.palette}`, color, ex.alpha ?? 31, ex.cull ?? 'back', ex.lit ?? false, vertexColors, ex.fog ?? false, ex.polygonId ?? 0, anim?.id ?? '', fade?.id ?? '', waterOf(src.name)].join('|');
     let p = this.cache.get(key);
     if (!p) {
-      p = this.build(src, ex, glMap, set, vertexColors, anim, fade, own);
+      p = this.build(src, ex, glMap, set, anim, fade, own);
       this.cache.set(key, p);
     }
     return p;
@@ -280,7 +280,6 @@ export class Materials {
     ex: OpenSinnohExtras,
     glMap: THREE.Texture | null,
     set: AssetRef | undefined,
-    vertexColors: boolean,
     anim: Animated['anim'] | undefined,
     fade: Fading['anim'] | undefined,
     own: AssetRef | undefined,
@@ -306,7 +305,6 @@ export class Materials {
     const base = {
       map,
       color: (src as THREE.MeshStandardMaterial).color?.clone() ?? new THREE.Color(1, 1, 1),
-      vertexColors,
       side: ex.cull ? SIDES[ex.cull] : src.side,
       opacity,
     };
