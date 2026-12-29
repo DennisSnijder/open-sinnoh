@@ -6,6 +6,7 @@
  * not fit, Platinum's is the one that stays. Prints times and sizes.
  */
 import { expect, type Page } from '@playwright/test';
+import { ADDON_VERSION } from '../../packages/app/src/importer.ts';
 import type { ImportMeta } from '../../packages/app/src/store.ts';
 import { hgssSha1 } from '../hgss-rom.ts';
 import { romSha1 } from '../rom.ts';
@@ -142,14 +143,35 @@ test('kept with Platinum, converted by itself after an update, deleted alone and
   expect([await keptInBrowser(page), await keptInBrowser(page, 'heartgold')]).toEqual([platinum, heartgold]);
   expect(await page.evaluate(() => sessionStorage.getItem('asked'))).toBeNull();
 
+  // A conversion that did not end well, and was said: the game opens without it, and Options' ADD needs no file.
+  await outdate(page, [first[1]!.meta]);
+  await page.evaluate((version) => localStorage.setItem('opensinnoh:converting-heartgold', `${version} told`), ADDON_VERSION);
+  await page.goto('/');
+  await title(page);
+  expect(await packs(page)).toEqual(['platinum']);
+  await options(page);
+  await row(page, 'addon').hover();
+  await expect(row(page, 'addon')).toContainText(appStrings().heartGoldCopy.addText.split('\n')[0]!);
+  await page.screenshot({ path: `${SHOTS}/add-${info.project.name}.png` });
+  await row(page, 'addon').locator('.options-value').click();
+  await expect(page.locator('#addon-job')).toBeVisible();
+  await page.waitForFunction(() => window.openSinnohApp?.game.loadOrder.some((p) => p.id === 'johto'), undefined, { timeout: 300_000 });
+  await title(page);
+  expect(digests(await stored(page))).toEqual(digests(first));
+
   // Options › Data: the copy goes by itself, and the storage line with it.
   await options(page);
   await expect(row(page, 'keptHeartGold')).toContainText(`${(heartgold!.bytes / 1048576).toFixed(1)} MB`);
   await row(page, 'keptHeartGold').scrollIntoViewIfNeeded();
+  await row(page, 'keptHeartGold').hover();
   await page.screenshot({ path: `${SHOTS}/options-${info.project.name}.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await row(page, 'keptHeartGold').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SHOTS}/options-narrow.png` });
+  await page.setViewportSize({ width: 1280, height: 720 });
   const before = await usage(page);
   await row(page, 'keptHeartGold').locator('.options-value').click();
-  await page.screenshot({ path: `${SHOTS}/delete-${info.project.name}.png` });
+  await page.screenshot({ path: `${SHOTS}/delete-${info.project.name}.png`, animations: 'disabled' });
   await board(page).locator('[data-tap="settings:answer:yes"]').click();
   await expect(row(page, 'keptHeartGold').locator('.options-value')).toHaveAttribute('aria-disabled', 'true');
   expect([await keptInBrowser(page), await keptInBrowser(page, 'heartgold')]).toEqual([platinum, null]);
