@@ -241,6 +241,7 @@ export const menuTexts: Record<string, string> = {
   BattleParty_Text_ShiftButton: 'GO IN',
   BattleParty_Text_SummaryButton: 'DETAILS',
   BattleParty_Text_CheckMovesButton: 'SKILLS',
+  BattleParty_Text_ForgetMoveButton: 'DROP IT',
   BattleParty_Text_MoveCategoryPhysical: 'BODY',
   BattleParty_Text_MoveCategorySpecial: 'MIND',
   BattleParty_Text_MoveCategoryStatus: 'OTHER',

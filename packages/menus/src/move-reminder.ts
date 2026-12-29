@@ -62,6 +62,7 @@ export function moveReminderScreen(ctx: MenuContext, o: { slot: number; moves: I
       mode: {
         kind: 'teach',
         move: move(),
+        confirm: false,
         done: (slot) => {
           forget = slot;
           return 'pop';

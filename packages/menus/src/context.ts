@@ -31,7 +31,7 @@ export interface MenuMemory {
   bagPocket: number;
   /** Each pocket's cursor row by pocket id, as the bag left it (decomp BagCursor, kept in the field's memory). */
   pocketCursors: Record<string, number>;
-  battlePocket: number;
+  battlePocket: number | null;
 }
 
 const memories = new WeakMap<GameState, MenuMemory>();
@@ -41,7 +41,7 @@ const texts = new WeakMap<Registries, MenuText>();
 
 export function menuContext(deps: { registries: Registries; state: GameState; log: StubLog; host: AppHost }): MenuContext {
   let memory = memories.get(deps.state);
-  if (!memory) memories.set(deps.state, (memory = { startEntry: 'bag', bagPocket: 0, pocketCursors: {}, battlePocket: 0 }));
+  if (!memory) memories.set(deps.state, (memory = { startEntry: 'bag', bagPocket: 0, pocketCursors: {}, battlePocket: null }));
   let text = texts.get(deps.registries);
   if (!text) texts.set(deps.registries, (text = new MenuText(deps.registries, CONTEXT_TEXTS)));
   return { ...deps, text, memory };

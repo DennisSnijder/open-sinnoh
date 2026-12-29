@@ -78,6 +78,23 @@ const CHECKS: Record<string, (name: string) => Promise<void>> = {
   async cooking(name) {
     expect((await app())?.app, name).toBe('poffin-cooking');
     await scene('.poffin-cooking-scene', name);
+    if (name === 'poffin-stir') {
+      // A spill's or a burn's line stands at the top of its window, clear of the frame drawn under it (DS y 88, 16 high).
+      const line = await page.evaluate(async () => {
+        const game = window.openSinnohApp!.game;
+        const view = game.app.bind(game);
+        const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        game.app = () => ({ ...view(), banner: 'Stir it! gyp' }) as never;
+        await frames();
+        const stage = document.querySelector('.poffin-cooking-scene .ds-scene-stage')!.getBoundingClientRect();
+        const text = document.querySelector('.poffin-banner > *')!.getBoundingClientRect();
+        game.app = view;
+        await frames();
+        return [text.top, text.bottom].map((y) => ((y - stage.top) / stage.width) * 256);
+      });
+      expect(line[0], name).toBeGreaterThanOrEqual(87.5);
+      expect(line[1], name).toBeLessThanOrEqual(104.5);
+    }
     if (name === 'poffin-results') expect(await page.locator('.poffin-cooking-scene .poffin-results').count(), name).toBe(1);
   },
   async case(name) {

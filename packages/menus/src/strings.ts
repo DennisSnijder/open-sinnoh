@@ -322,6 +322,7 @@ export const MENU_TEXT = {
   sumNoMove: 'text/647/0',
   sumMoveInfo: 'PokemonSummary_Text_SelectBattleMoveInfo',
   sumSwitch: 'PokemonSummary_Text_MoveSwitch',
+  sumForget: 'BattleParty_Text_ForgetMoveButton',
   sumHmCantForget: 'PokemonSummary_Text_HmMovesCantBeForgotten',
   sumRibbonCount: 'PokemonSummary_Text_LabelRibbonCount',
   sumRibbonInfo: 'PokemonSummary_Text_RibbonSelectInfo',

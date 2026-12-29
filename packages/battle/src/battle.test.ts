@@ -194,18 +194,18 @@ describe('wild battle (fixture pack)', () => {
     until(b);
     expect(b.view().prompt).toMatchObject({ kind: 'learn', move: { move: f('MOVE_BARK_SHIELD') } });
     expect(() => b.choose({ kind: 'move', slot: 0 })).toThrow(/forget <slot> or keep/);
-    press('right');
-    expect(b.view().prompt).toMatchObject({ kind: 'learn', cursor: 1 });
-    press('down');
-    expect(b.view().prompt).toMatchObject({ kind: 'learn', cursor: 3 });
-    press('right');
-    expect(b.view().prompt).toMatchObject({ kind: 'learn', cursor: 4 });
-    press('left');
-    expect(b.view().prompt).toMatchObject({ kind: 'learn', cursor: 3 });
-    press('up');
-    expect(b.view().prompt).toMatchObject({ kind: 'learn', cursor: 1 });
-    // A on Stare: "1, 2, and… Poof!" and the new move, no further question (decomp SEQ_GET_EXP_ONE_TWO_POOF).
+    // The forget screen is the game's to host, as the bag is: a press that lands here answers nothing.
     press('a');
+    expect(b.app()).toMatchObject({ app: 'summary-teach', slot: 0, move: f('MOVE_BARK_SHIELD'), party: [{ moves: ['MOVE_BOP', 'MOVE_STARE', 'MOVE_LEAF_TAP', 'MOVE_DIG_PAW'].map(f) }] });
+    // CANCEL there: "Well, then…"; YES again and Stare: "1, 2, and… Poof!" and the new move, no further question (SEQ_GET_EXP_ONE_TWO_POOF).
+    b.appDone({ app: 'summary-teach', forget: null });
+    expect(until(b).messages).toEqual(['Alright...', 'Skip the new move\nfor good?']);
+    press('b');
+    until(b);
+    press('a');
+    until(b);
+    b.appDone({ app: 'summary-teach', forget: 1 });
+    expect(b.app()).toBeNull();
     const { messages } = until(b);
     expect(messages).toEqual(['One, two... gone!', 'Mosslet let go of\nStare.', 'Then...', 'Mosslet now knows\nBark Shield!']);
     expect(heard).toEqual(['victory', 'fanfare 1155: Mosslet reached\nlevel 13!', 'Poof!: One, two... ', 'fanfare 1155: Mosslet now knows\nBark Shield!']);

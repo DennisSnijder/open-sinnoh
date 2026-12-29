@@ -85,7 +85,7 @@ export const createApp: CreateApp = (request, deps) => {
     case 'library-tv':
       return new AppStack(libraryTvScreen(), { app: 'library-tv' });
     case 'journal':
-      return new AppStack(journalScreen(ctx), { app: 'journal' });
+      return new AppStack(journalScreen(ctx, request.opened), { app: 'journal' });
     case 'diploma':
       return new AppStack(diplomaScreen(ctx, request.national), { app: 'diploma' });
     case 'town-map':
@@ -153,7 +153,7 @@ export const createApp: CreateApp = (request, deps) => {
     case 'frontier-records':
       return new AppStack(frontierRecordsScreen(ctx, request), { app: 'frontier-records' });
     case 'summary-teach':
-      return new AppStack(summaryScreen(ctx, { party: () => deps.state.party, slot: request.slot, mode: { kind: 'teach', move: request.move, done: (forget) => ({ close: { app: 'summary-teach', forget } }) } }), { app: 'summary-teach', forget: null });
+      return new AppStack(summaryScreen(ctx, { party: () => request.party ?? deps.state.party, slot: request.slot, mode: { kind: 'teach', move: request.move, confirm: !!request.party, done: (forget) => ({ close: { app: 'summary-teach', forget } }) } }), { app: 'summary-teach', forget: null });
   }
 };
 

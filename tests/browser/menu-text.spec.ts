@@ -16,7 +16,7 @@ import { fastOpening, skipSetup } from './intro.ts';
 const fixtureRoot = join(import.meta.dirname, '../../packs/fixture');
 const registries = loadGamePacks([readPackFolder((p) => (existsSync(join(fixtureRoot, p)) ? readFileSync(join(fixtureRoot, p), 'utf8') : undefined), 'packs/fixture')]).registries;
 /** The drawn waiting arrow: the fixture's (`::after`) or the ROM's in the Original menus, the Modern ones' chevron. */
-const arrow = (box: Locator) => box.evaluate((b) => !!b.closest('.mm-msg')?.querySelector('.mm-next') || [...b.querySelectorAll('.msg-arrow')].some((a) => getComputedStyle(a).display !== 'none') || (b.matches('.msg-box') && !['none', 'normal'].includes(getComputedStyle(b, '::after').content)));
+const arrow = (box: Locator) => box.evaluate((b) => !!b.closest('.mm-msg')?.querySelector('.mm-next') || [...b.querySelectorAll('.msg-arrow')].some((a) => getComputedStyle(a).visibility !== 'hidden') || (b.matches('.msg-box') && !['none', 'normal'].includes(getComputedStyle(b, '::after').content)));
 const message = (page: Page) => page.evaluate(() => (window.openSinnohApp!.game.app() as PartyView | null)?.message ?? null);
 
 

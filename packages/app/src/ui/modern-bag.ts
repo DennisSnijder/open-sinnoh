@@ -53,12 +53,15 @@ const desc = (d: DrawContext, v: BagView) => (v.move ? moveData(d, v.move) : h('
 /** The machine's move while its actions are open, in the description's place. */
 const moveData = (d: DrawContext, m: BagMove) => h('div', 'mm-machine', h('div', 'mm-nl', typeMark(d, m.type.id, m.type.name), typeMark(d, m.category.id, m.category.name)), fields([m.pp, m.power, m.accuracy]));
 
+/** The item's name, with a berry's number before it and the count after. */
+const nameParts = (r: BagView['rows'][number]) => [...(r.numbered?.kind === 'berry' ? [h('span', 'os-num mm-no', r.numbered.number)] : []), line('lab', r.label), ...(r.count ? [h('span', 'os-num mm-lv', r.count)] : [])];
+
 function stage(d: DrawContext, v: BagView, f: Frame): Node[] {
   const r = v.rows[v.moving ?? v.cursor];
   const menu = v.menu ? actions(d, v.menu, null).onStage() : null;
   const poffins = v.poffins ? h('p', 'mm-prompt-line', ...gameText(`${v.poffins.label} ${v.poffins.value}`)) : null;
   const out: Node[] = [bagPicture(d, v, f)];
-  if (r) out.push(plate([...(r.numbered?.kind === 'berry' ? [h('span', 'os-num mm-no', r.numbered.number)] : []), line('lab', r.label), ...(r.count ? [h('span', 'os-num mm-lv', r.count)] : [])], [desc(d, v), poffins]));
+  if (r) out.push(plate(nameParts(r), [desc(d, v), poffins]));
   else if (poffins) out.push(plate([line('lab', v.pockets[v.pocket]!)], [poffins]));
   // A phone's side shows the actions in the plate's place.
   if (menu && v.move && f.layout === 'side') menu.prepend(moveData(d, v.move));
@@ -66,10 +69,10 @@ function stage(d: DrawContext, v: BagView, f: Frame): Node[] {
   return out;
 }
 
-/** A phone's actions, a machine's move over them (its dock is under the sheet). */
+/** A phone's actions under the item they are for, a machine's move over them (its dock is under the sheet). */
 function actionSheet(d: DrawContext, v: BagView, menu: AppMenu): HTMLElement[] {
   const [scrim, sheet] = actions(d, menu, null).asSheet() as [HTMLElement, HTMLElement];
-  if (v.move) sheet.prepend(moveData(d, v.move));
+  sheet.prepend(h('div', 'mm-nl mm-name', ...nameParts(v.rows[v.cursor]!)), ...(v.move ? [moveData(d, v.move)] : []));
   return [scrim, sheet];
 }
 
@@ -104,6 +107,7 @@ export function modernBag(d: DrawContext, v: BagView): HTMLElement {
   const rows = v.rows.map((_, i) => row(d, v, i, phone));
   const moving = v.moving !== undefined;
   const list = longList(scrolls(h('div', 'os-list mm-list')), rows.length ? rows : [{ key: '', make: () => h('p', 'mm-empty', S.modern.emptyPocket) }]);
+  list.dataset.keeps = `${v.mode} ${v.pocketTypes[v.pocket]}`;
   const root = screen({
     className: `mm-bag mm-${v.mode}`,
     title: v.title,

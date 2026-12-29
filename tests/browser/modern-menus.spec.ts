@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readPackFolder, type Id, type Pokemon } from '@opensinnoh/core';
-import { setupPokemon, type GameState } from '@opensinnoh/contracts';
+import { setupPokemon, type GameState, type PartyView } from '@opensinnoh/contracts';
 import { loadGamePacks } from '@opensinnoh/game';
 import { tabKey } from './engine.ts';
 import { fastOpening, skipSetup } from './intro.ts';
@@ -273,6 +273,101 @@ test('the Modern menus fit every size: a full party, long names, the corner butt
   expect(errors).toEqual([]);
 });
 
+/** The notch and the home indicator (CSS px) of the views above, and the sizes they are tried at. */
+const NOTCHED = [
+  ['phone', 402, 874, { top: 62, right: 0, bottom: 34, left: 0 }],
+  ['side', 874, 402, { top: 0, right: 62, bottom: 21, left: 62 }],
+  ['tall', 820, 1180, { top: 24, right: 0, bottom: 20, left: 0 }],
+] as const;
+
+test('the Modern menus make room for a notch once, with and without the touch controls', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'views with a notch');
+  test.setTimeout(240_000);
+  await page.addInitScript(() => localStorage.setItem('lantern-nds:menu-style', 'modern'));
+  await skipSetup(page);
+  await toField(page, '', true);
+  await page.evaluate(() => {
+    const s = window.openSinnohApp!.game.state;
+    while (s.party.length < 6) s.party.push(structuredClone(s.party[s.party.length % 3]!));
+    s.boxes[0]!.slots[0] = structuredClone(s.party[0]!);
+  });
+  const root = page.locator('.mm[data-screen]');
+  /** The bars' and the sheet's heights, the bands of colour around their words, and what lies in the notch's or the indicator's room. */
+  const measure = (safe: { top: number; right: number; bottom: number; left: number }) =>
+    root.evaluate((mm, safe) => {
+      const box = (selector: string) => mm.querySelector(selector)?.getBoundingClientRect();
+      const heights = ['.os-tab', '.os-foot'].map((s) => Math.round(box(s)!.height));
+      const sheet = box('.mm-sheet');
+      const under = sheet ? Math.round(sheet.bottom - Math.max(...[...mm.querySelectorAll('.mm-sheet .os-item')].map((e) => e.getBoundingClientRect().bottom))) : null;
+      const out = [...mm.querySelectorAll<HTMLElement>('[data-tap], .lab, .t')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.closest('[data-scrolls], .os-rail')).filter((e) => {
+        const b = e.getBoundingClientRect();
+        return b.top < safe.top - 0.5 || b.left < safe.left - 0.5 || b.right > innerWidth - safe.right + 0.5 || b.bottom > innerHeight - safe.bottom + 0.5;
+      });
+      return { heights, under, out: out.map((e) => e.dataset.tap ?? e.textContent) };
+    }, safe);
+  const check = async (name: string) => {
+    for (const [layout, width, height, notch] of NOTCHED) {
+      await page.setViewportSize({ width, height });
+      await expect(root).toHaveAttribute('data-layout', layout);
+      await test.step(`${name} ${width}x${height}`, async () => {
+        const none = { top: 0, right: 0, bottom: 0, left: 0 };
+        await page.evaluate((i) => window.openSinnohSafeArea!(i), none);
+        await settle(page);
+        const plain = await measure(none);
+        await page.evaluate((i) => window.openSinnohSafeArea!(i), notch);
+        await settle(page);
+        const now = await measure(notch);
+        expect(now.out).toEqual([]);
+        // Upright the bars and the sheet are as high as without a notch; on its side the narrower room may only make them lower.
+        if (layout === 'side') now.heights.forEach((h, i) => expect(h).toBeLessThanOrEqual(plain.heights[i]!));
+        else expect(now).toEqual({ ...plain, out: [] });
+        // All six are in view, whole.
+        const rows = root.locator('.mm-party-list');
+        if (await rows.count()) expect(await rows.evaluate((l) => l.scrollHeight - l.clientHeight), 'rows out of view').toBeLessThanOrEqual(1);
+      });
+      if (layout === 'phone') await page.screenshot({ path: `${SHOTS}/notch-${name}.png` });
+    }
+  };
+  for (const controls of [true, false]) {
+    const say = (name: string) => `${name}${controls ? '' : '-no-controls'}`;
+    // A key puts the touch controls away, as a gamepad does; a finger brings them back, so without them the menus open by key.
+    const start = async (entry: 'pokemon' | 'bag') => {
+      await page.setViewportSize({ width: 402, height: 874 });
+      if (controls) return open(page, entry, true);
+      await page.keyboard.press('KeyC');
+      await menu(page).locator(`[data-entry="${entry}"]`).evaluate((e: HTMLElement) => e.click());
+    };
+    const go = (selector: string) => root.locator(selector).first().evaluate((e: HTMLElement) => e.click());
+    await start('pokemon');
+    await expect(page.locator('.ui-layer')).toHaveAttribute('data-controls', controls ? 'strip' : 'none');
+    await check(say('party'));
+    await go('.mm-slot');
+    await expect(root.locator('.mm-prompt')).toBeVisible();
+    await check(say('party-actions'));
+    await go('.mm-prompt .os-item');
+    await expect(root).toHaveClass(/mm-sum/);
+    await check(say('summary'));
+    await close(page, controls);
+    await start('bag');
+    await check(say('bag'));
+    await go('.mm-bagrow');
+    await expect(root.locator('.mm-prompt')).toBeVisible();
+    await check(say('bag-actions'));
+    await close(page, controls);
+    await page.evaluate(() => {
+      const g = window.openSinnohApp!.game;
+      g.scripts.start({ label: 'fixture:Common_PC' as never, zone: g.state.player.zone, source: 'test' });
+    });
+    await page.waitForFunction(() => window.openSinnohApp!.game.scripts.view().message?.waitingForInput === true);
+    if (controls) await page.locator('[data-button="a"]').first().tap();
+    else await page.keyboard.press('KeyZ');
+    await expect(root).toHaveClass(/mm-pc/);
+    await check(say('pc'));
+    await close(page, controls);
+    await page.waitForFunction(() => window.openSinnohApp!.game.canSave());
+  }
+});
+
 test('the Modern party: the list, the detail that follows the cursor, actions, keys and taps', async ({ page }, info) => {
   test.setTimeout(120_000);
   const project = info.project.name;
@@ -449,6 +544,11 @@ test('the Modern bag: pockets, the item under the cursor, actions, the toss coun
   await expect(root.locator('.mm-bagrow')).toContainText(['Lamp Oil']);
   if (!touch) await expect(root.locator('.mm-stage .mm-plate')).toContainText('Lamp Oil');
   await expect(root.locator('.mm-desc')).not.toBeEmpty();
+  // A phone's list keeps its height, whether the description under it has one line or two.
+  if (touch) {
+    const heights = await root.locator('.mm-desc').evaluate((e: HTMLElement) => ['a', 'a<br>b'].map((words) => ((e.innerHTML = words), e.offsetHeight)));
+    expect(heights[0]).toBe(heights[1]);
+  }
   await settle(page);
   await fitsModern(page, touch ? 44 : 36);
   await page.screenshot({ path: `${SHOTS}/${project}-bag.png` });
@@ -487,6 +587,84 @@ test('the Modern bag: pockets, the item under the cursor, actions, the toss coun
     await expect(menu(page)).toBeVisible({ timeout: 500 });
   }).toPass();
   expect(errors).toEqual([]);
+});
+
+test('an action window over the Modern bag and party names what it is for, and the list behind it stays where it was', async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const touch = info.project.name === 'phone';
+  await page.addInitScript(() => localStorage.setItem('lantern-nds:menu-style', 'modern'));
+  await skipSetup(page);
+  await toField(page, '', touch);
+  await page.evaluate(() => {
+    const s = window.openSinnohApp!.game.state;
+    while (s.party.length < 6) s.party.push(structuredClone(s.party[s.party.length % 3]!));
+    s.bag.items = Array.from({ length: 40 }, (_, i) => ({ item: (i === 25 ? 'fixture:ITEM_REPEL' : 'fixture:ITEM_LAMP_OIL') as Id, count: i + 1 }));
+  });
+  /** Scrolls the list so the row is in its middle, opens its actions and closes them again: where the list stood each time. */
+  const through = async (list: Locator, row: Locator, back: () => Promise<void>) => {
+    // A finger after keys brings the touch controls back: the screen is drawn again for its new room, at the cursor.
+    if (touch) await expect(page.locator('.ui-layer')).not.toHaveAttribute('data-controls', 'none');
+    await settle(page);
+    await list.evaluate((l, r) => (l.scrollTop += r!.getBoundingClientRect().top - l.getBoundingClientRect().top - (l.clientHeight - r!.clientHeight) / 2), await row.elementHandle());
+    const top = () => list.evaluate((l) => Math.round(l.scrollTop));
+    const before = await top();
+    await press(page, row, touch);
+    await expect(page.locator('.mm .mm-prompt')).toBeVisible();
+    await settle(page);
+    const open = await top();
+    await back();
+    await expect(page.locator('.mm .mm-prompt')).toHaveCount(0);
+    await settle(page);
+    return [before, open, await top()];
+  };
+  await open(page, 'bag', touch);
+  const root = bag(page);
+  const name = registries.items.get('fixture:ITEM_REPEL' as Id)!.name;
+  const [before, over, after] = await through(root.locator('.mm-list'), root.locator('.mm-bagrow').nth(25), async () => {
+    // On a phone over its actions, elsewhere on the plate beside them.
+    await expect(root.locator(touch ? '.mm-sheet > .mm-name' : '.mm-stage .mm-plate > .mm-name')).toHaveText(new RegExp(`^${name}\\D*26$`));
+    await page.screenshot({ path: `${SHOTS}/${info.project.name}-bag-scrolled-actions.png` });
+    await page.keyboard.press('KeyX');
+  });
+  expect(before).toBeGreaterThan(0);
+  expect([over, after]).toEqual([before, before]);
+  // Another pocket starts at its top.
+  await page.keyboard.press('ArrowRight');
+  await expect(root.locator('.mm-bagrow')).toContainText(['Tonic']);
+  await page.keyboard.press('ArrowLeft');
+  await expect(root.locator('.mm-bagrow')).toHaveCount(40);
+  await close(page);
+
+  // The party's six rows fit nearly every view: a low list stands for the ones where they scroll.
+  await page.addStyleTag({ content: '.mm .mm-party-list { max-height: 160px; }' });
+  await open(page, 'pokemon', touch);
+  const rows = party(page).locator('.mm-slot');
+  const list = party(page).locator('.mm-party-list');
+  expect(await list.evaluate((l) => l.scrollHeight - l.clientHeight), 'the party scrolls').toBeGreaterThan(8);
+  const [was, sheet, then] = await through(list, rows.nth(4), () => page.keyboard.press('KeyX'));
+  expect(was).toBeGreaterThan(0);
+  expect([sheet, then]).toEqual([was, was]);
+});
+
+test('the Modern party: the level-up numbers stand without the question the screen had', async ({ page }, info) => {
+  const touch = info.project.name === 'phone';
+  await page.addInitScript(() => localStorage.setItem('lantern-nds:menu-style', 'modern'));
+  await skipSetup(page);
+  await toField(page);
+  await open(page, 'pokemon', touch);
+  await press(page, party(page).locator('.mm-slot').first(), touch);
+  // The other windows keep theirs.
+  await expect(party(page).locator('.mm-prompt')).toBeVisible();
+  const prompt = ((await app(page)) as PartyView).prompt;
+  await expect(party(page).locator('.mm-prompt > .mm-prompt-line')).toHaveText(prompt);
+  // The model's level-up window (party.ts `stats`): rows without a cursor under the message.
+  await page.evaluate(() => {
+    const game = window.openSinnohApp!.game;
+    const view = game.app.bind(game);
+    game.app = () => ({ ...view(), menu: { entries: [{ label: 'STAMINA', right: '+3' }], cursor: -1 }, message: { text: 'Up a level!', waiting: false } }) as never;
+  });
+  await expect(party(page).locator('.mm-prompt')).toContainText('+3');
+  await expect(party(page).locator('.mm-prompt-line', { hasText: prompt })).toHaveCount(0);
 });
 
 test('the Modern summary: the Pokémon beside its pages (one sheet at a desk, a pager on a phone), moves, keys and taps', async ({ page }, info) => {

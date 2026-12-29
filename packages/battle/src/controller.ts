@@ -1011,10 +1011,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       return { app: 'pokedex-entry', species, form, shiny, gender };
     }
     // A sheet answered directly (`choose`: replays, the card) is closed: its answer waits for the next step.
-    if ((p?.kind !== 'bag' && p?.kind !== 'party') || this.answer || this.cancelled) return null;
+    if ((p?.kind !== 'bag' && p?.kind !== 'party' && p?.kind !== 'learn') || this.answer || this.cancelled) return null;
     // The sheets show the battle's own party: HP, status and PP as the sim has them now.
     this.own.sims.forEach((sm, i) => sm && this.pullSim(this.own, i));
     const party = copyPlain(this.party);
+    if (p.kind === 'learn') return { app: 'summary-teach', slot: p.slot, move: p.move.move, party };
     // An empty battler (`emptySlot`) has no slot: one past the party (the DS's 6).
     const out = this.teams[this.actor]!.active;
     const active = out < 0 ? party.length : out;
@@ -1073,7 +1074,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       } else if (result.slot !== null) this.choose({ kind: 'switch', slot: result.slot });
       else if (p.forced) throw new Error('battle: the party after a faint cannot be cancelled');
       else this.cancelled = true;
-    } else throw new Error(`battle: ${result.app} result while the prompt is ${p?.kind ?? 'none'}`);
+    } else if (result.app === 'summary-teach' && p?.kind === 'learn') this.choose(result.forget === null ? { kind: 'keep' } : { kind: 'forget', slot: result.forget });
+    else throw new Error(`battle: ${result.app} result while the prompt is ${p?.kind ?? 'none'}`);
     // The sheet's last tick is not the battle's (`Game.step`): what follows it stands in that tick already, or the scene
     // would show for a frame with neither the sheet nor the card.
     this.input = { held: [], pressed: [], touch: null };
@@ -2760,11 +2762,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       yield* this.print(this.text.get('ButPokemonCantLearnMoreThanFourMoves2', [name]));
       const forget = yield* this.ask({ kind: 'learn-ask', cursor: 0, ask: 'forget' }, this.text.get('MakeItForgetAnotherMoveYesNo'));
       if (forget.kind === 'answer' && forget.yes) {
-        const which = (cursor: number) => this.ask({ kind: 'learn', cursor, move: this.moveView(move, move.pp, move.pp), moves: mon.moves.map((_, i) => this.partyMoveView(mon, i)) }, this.text.get('WhichMoveShouldBeForgotten2'));
-        let pick = yield* which(0);
+        const which = () => this.ask({ kind: 'learn', slot: index, move: this.moveView(move, move.pp, move.pp), moves: mon.moves.map((_, i) => this.partyMoveView(mon, i)) }, this.text.get('WhichMoveShouldBeForgotten2'));
+        let pick = yield* which();
         while (pick.kind === 'forget' && isHmMove(this.deps.registries, mon.moves[pick.slot]!)) {
           yield* this.alert(this.text.hmMove());
-          pick = yield* which(pick.slot);
+          pick = yield* which();
         }
         if (pick.kind === 'forget') {
           const old = this.move(mon.moves[pick.slot]!);
@@ -3475,7 +3477,6 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       else if (press('a')) this.choose({ kind: p.cursor === 0 ? 'party' : 'run' });
       return;
     }
-    if (p.kind === 'bag' || p.kind === 'party' || p.kind === 'pokedex') return;
     if (p.kind === 'fight') {
       const n = p.moves.length;
       if (press('b')) {
@@ -3491,18 +3492,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       if (c < n) p.cursor = c;
       // A move that can't be used now is refused with its message (`choose`).
       if (press('a')) this.choose({ kind: 'move', slot: p.cursor });
-      return;
     }
-    // The known moves form the same 2×2 grid as Fight. The new move is beside the grid on
-    // wide screens and below it on phones, so either edge leads to it; B also selects it.
-    const keep = p.moves.length;
-    let c = p.cursor;
-    if (press('left')) c = c === keep ? keep - 1 : c % 2 ? c - 1 : c;
-    if (press('right') && c !== keep) c = c % 2 ? keep : c + 1;
-    if (press('up')) c = c === keep ? 2 : c >= 2 ? c - 2 : c;
-    if (press('down') && c !== keep) c = c < 2 ? c + 2 : keep;
-    p.cursor = press('b') ? keep : c;
-    if (press('a')) this.choose(p.cursor === keep ? { kind: 'keep' } : { kind: 'forget', slot: p.cursor });
   }
 
   // ---------- helpers ----------

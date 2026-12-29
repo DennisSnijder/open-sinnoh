@@ -118,6 +118,21 @@ describe('the keyboard', () => {
     expect(tab(button)).toBe(false);
   });
 
+  it('Enter is A where Start does nothing, until it is let go', () => {
+    page = new EventTarget();
+    let idle = true;
+    attachKeyboard(page as Window, input, () => idle);
+    key('keydown', 'Enter');
+    expect(input.frame()).toMatchObject({ held: ['a'], pressed: ['a'] });
+    // The message closed under the held key: no Start follows, and the next press is one.
+    idle = false;
+    expect(input.frame()).toMatchObject({ held: ['a'], pressed: [] });
+    key('keyup', 'Enter');
+    expect(input.frame().held).toEqual([]);
+    key('keydown', 'Enter');
+    expect(input.frame().pressed).toEqual(['start']);
+  });
+
   it('a key held as a menu opens lets go as the button it was', () => {
     key('keydown', 'Enter');
     expect(input.frame().held).toEqual(['start']);

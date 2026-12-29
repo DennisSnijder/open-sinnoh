@@ -301,6 +301,7 @@ export function mountWizard(el: HTMLElement): void {
 /** The game's import: its step in words, and how far the whole of it is (0 to 1). */
 export function setImportProgress(stage: string, value: number): void {
   $('base-job').classList.remove('done');
+  $('base-job').style.minHeight = '';
   $('import-stage').textContent = stage;
   const bar = progress(S.rom.platinum, value * 100);
   bar.id = 'import-progress';
@@ -311,8 +312,11 @@ export function setImportProgress(stage: string, value: number): void {
 export function setImportDone(game: 'platinum' | 'heartgold'): void {
   const bar = progress(S.rom[game], 100);
   bar.id = 'import-progress';
+  const job = $('base-job');
+  // What is left of it is shorter: it keeps its height, or the setup's question would move under the finger as the import ends.
+  if (!job.classList.contains('done') && job.offsetHeight) job.style.minHeight = `${job.offsetHeight}px`;
   $('import-progress').replaceWith(bar);
-  $('base-job').classList.add('done');
+  job.classList.add('done');
   $('import-stage').replaceChildren(icon('check'), S.rom.imported);
 }
 

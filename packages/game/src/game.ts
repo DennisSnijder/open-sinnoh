@@ -1489,7 +1489,7 @@ export function createGame(options: GameOptions): Game {
       if (journalOwned(registries, state)) {
         const today = journalDate(clock());
         if (options.createApp && journalOpensOnContinue(state, today)) {
-          openApp({ app: 'journal' }, false);
+          openApp({ app: 'journal', opened: true }, false);
           app!.journalRoll = today;
         } else openJournalPage(state, today, state.player.zone);
       }

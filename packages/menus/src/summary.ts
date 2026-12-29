@@ -3,13 +3,14 @@
  * BATTLE MOVES and RIBBONS (the contest pages come with contests). Left/right change the page, up/down
  * the Pokémon. On BATTLE MOVES, A selects a move (its category, power, accuracy and description) and A
  * on another swaps them (decomp SUMMARY_MODE_NORMAL). Teach mode (SUMMARY_MODE_SELECT_MOVE, the forget-a-
- * move flow) opens on the moves with the new move fifth: A on an old move forgets it (HMs refused), A on
- * the new move or B gives up. On RIBBONS, A (or a tap on a ribbon) selects one: its name and description,
+ * move flow) opens on the moves with the new move fifth: A on a move opens FORGET and CANCEL beside its details, as the
+ * battle's own forget screen does (battle_party.c; HMs refused, the new move or B gives up). Its cursor starts on
+ * CANCEL: A pressed too often forgets nothing. On RIBBONS, A (or a tap on a ribbon) selects one: its name and description,
  * the cursor moving and scrolling by the DS's rules (ChangeSelectedRibbon); A or B lets go.
  */
 import { CONDITIONS, eggWatchMessage, isShiny, MAX_CONDITION, MAX_LEVEL, monGender, natureIndex, type Button, type Id, type Pokemon, type StatName } from '@opensinnoh/core';
 import { dexOf, isHmMove, newGameRecord, type Poffin, type SummaryPageId, type SummaryView } from '@opensinnoh/contracts';
-import { feedPoffin, flavorPreference, wontEat } from '@opensinnoh/services';
+import { feedPoffin, flavorPreference, takenOut, wontEat } from '@opensinnoh/services';
 import { INSTANT, menuDialog, menuSe, type MenuContext } from './context.ts';
 import { FrontAnim } from './front-anim.ts';
 import { monSheet, moveRow, SKILL_STATS } from './mon-sheet.ts';
@@ -22,6 +23,7 @@ type Input = { button: Button } | { tap: string };
 
 /**
  * `teach.move` null: a move pick with no new move (decomp FieldSystem_OpenSummaryScreenSelectMove, the move deleter).
+ * `teach.confirm`: FORGET and CANCEL come after the pick; false where the caller asks itself (scripts, the move reminder).
  * 0.31.0 `feed` (SUMMARY_MODE_FEED_POFFIN): A gives the Poffin to the Pokémon shown (`done` its slot; null for B, or
  * when it won't eat any more). `condition-change` (SUMMARY_MODE_SHOW_CONDITION_CHANGE): A feeds `poffin` to it and
  * shows what changed. `battle`: the battle party's SUMMARY and CHECK MOVES (decomp battle_party.c), opened on `page`:
@@ -30,7 +32,7 @@ type Input = { button: Button } | { tap: string };
 export type SummaryMode =
   | { kind: 'view' }
   | { kind: 'battle'; page: 'info' | 'moves'; shown: (slot: number) => void }
-  | { kind: 'teach'; move: Id | null; done: (forget: number | null) => Step }
+  | { kind: 'teach'; move: Id | null; confirm: boolean; done: (forget: number | null) => Step }
   | { kind: 'feed'; done: (slot: number | null) => Step }
   | { kind: 'condition-change'; poffin: Poffin; done: () => Step };
 
@@ -76,7 +78,8 @@ const summaryMessage = (n: number) => `pl_msg_00000455_${String(n).padStart(5, '
  */
 export const SUMMARY_MESSAGES = [...Array.from({ length: 27 }, (_, i) => 24 + i), 52, 53, ...Array.from({ length: 38 }, (_, i) => 65 + i), 105, 106, 107, 108].map(summaryMessage);
 
-export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slot: number; mode: SummaryMode }): Screen {
+/** `boxed`: they are in a PC box (decomp SUMMARY_DATA_BOX_MON). */
+export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slot: number; mode: SummaryMode; boxed?: boolean }): Screen {
   const t = ctx.text;
   const dex = dexOf(ctx.registries);
   const dialog = menuDialog(ctx, INSTANT);
@@ -111,6 +114,8 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
   /** The selected move (moves page), null while browsing pages. */
   let moveCursor: number | null = teach ? 0 : null;
   let swapping: number | null = null;
+  /** FORGET (0) / CANCEL (1) for the move at the cursor, while they show. */
+  let forgetCursor: 0 | 1 | null = null;
   /** Decomp ribbonRow (the first shown row) and ribbonCol (the cursor within the two shown rows; null while browsing). */
   let ribbonRow = 0;
   let ribbonCol: number | null = null;
@@ -200,6 +205,12 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
 
   const pickMove = (i: number): Step => {
     moveCursor = i;
+    if (teach?.confirm && forgetCursor === null) {
+      menuSe(ctx, 1500);
+      forgetCursor = 1;
+      return;
+    }
+    forgetCursor = null;
     if (teach) {
       if (i === mon().moves.length) return teach.done(null);
       // Decomp: HM moves are refused only when a new move waits (summary data move != MOVE_NONE).
@@ -269,6 +280,7 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
   };
   const back = (): Step => {
     menuSe(ctx, 1501);
+    if (forgetCursor !== null) return void (forgetCursor = null);
     if (teach) return teach.done(null);
     if (feed) return feed.done(null);
     if (change) return;
@@ -356,7 +368,7 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
       return;
     },
     view(): SummaryView {
-      const m = mon();
+      const m = o.boxed ? takenOut(ctx.registries, mon()) : mon();
       const entrance = anim?.view;
       const sp = ctx.registries.species.get(m.species)!;
       const data = dex.form(m.species, m.form);
@@ -434,6 +446,7 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
             : null,
           hint: t.t(teach ? 'ok' : moveCursor !== null && !battle ? 'sumSwitch' : 'sumMoveInfo'),
           question: teach ? t.t('partyWhichForget') : null,
+          forget: forgetCursor === null ? null : { yes: t.t('sumForget'), no: t.t('partyCancel'), cursor: forgetCursor },
           empty: { name: t.t('sumNoMove'), pp: t.t('sumTwoDashes') },
         },
         ribbons: {
@@ -476,8 +489,15 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
           if (showPage() === 'ribbons' && r >= 0 && r < mon().ribbons.length) tapRibbon(r);
           return;
         }
+        if (forgetCursor !== null && i.tap === 'yes') return pickMove(moveCursor!);
+        if (forgetCursor !== null && i.tap === 'no') return back();
         const n = tapIndex(i.tap, 'move');
         if (n === null || showPage() !== 'moves' || n < 0 || n >= moveRows().length) return;
+        // With FORGET and CANCEL, a tap shows a move's details and them (battle_party.c: a button opens the move's screen).
+        if (teach?.confirm) {
+          forgetCursor = null;
+          return pickMove(n);
+        }
         // The first tap selects a move (its details), a second tap on it picks it.
         if (moveCursor !== n) { menuSe(ctx, moveCursor === null ? 1692 : 1500); moveCursor = n; return; }
         return pickMove(n);
@@ -489,6 +509,13 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
         else if (b === 'up') moveRibbon(-RIBBONS_PER_ROW);
         else if (b === 'down') moveRibbon(RIBBONS_PER_ROW);
         else if (b === 'a' || b === 'b') return back();
+        return;
+      }
+      if (forgetCursor !== null) {
+        if (b === 'up' || b === 'left') forgetCursor = 0;
+        else if (b === 'down' || b === 'right') forgetCursor = 1;
+        else if (b === 'b' || (b === 'a' && forgetCursor === 1)) return back();
+        else if (b === 'a') return pickMove(moveCursor!);
         return;
       }
       if (moveCursor !== null) {

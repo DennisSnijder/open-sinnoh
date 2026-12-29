@@ -13703,6 +13703,10 @@
    "text": "SKILLS"
   },
   {
+   "id": "demo:BattleParty_Text_ForgetMoveButton",
+   "text": "DROP IT"
+  },
+  {
    "id": "demo:BattleParty_Text_MoveCategoryPhysical",
    "text": "BODY"
   },

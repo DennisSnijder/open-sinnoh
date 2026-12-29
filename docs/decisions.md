@@ -417,6 +417,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   stand between the player and the save: it never replaces the last minute's point with the moment just before the
   crash, and a second crash before a minute of play makes the point an earlier save, so CONTINUE is the save. A game
   that crashes before its first idle moment keeps the place CONTINUE took it from, by the same rule.
+- **CONTINUE says when it goes on from before a battle or a scene.** A battle cannot be kept, so who leaves in one comes
+  back before it, which looked like lost play: one toast says so ("Back to just before the battle"). What the player left in
+  is noted beside the point, by that point's own time, and only for a battle since it or a scene of ten seconds.
 - **The minute's point is spread over three ticks:** copied, checked, then sorted and written, each from the one copy. The
   copy taken every three seconds is not sorted. A page that hides writes at once and whole, and drops the one on its way.
 - **CONTINUE leaves the point in its slot** until the run writes its own: a phone short of memory kills the tab while the
@@ -1114,6 +1117,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   a particle without scatter that the SPL port moves beside it, no random number drawn), so jaws, rings and debris stay
   whole however far they reach; the particles of a shower over the screen go each by their own place. The timing, the animation VM and landscape are untouched. The other way
   (a larger DS frame centred under a sky, no battler moved) left the foe small and the height unused.
+- **A trainer who comes back to speak stands further in in portrait** (`Stage.speaker`): the DS has it 32 px right of its
+  Pokémon's place, past the narrower view's edge. Its slide ends where its picture meets the edge, and it still leaves whole.
+  A leader who speaks with its last Pokémon out keeps the DS's place, cut by the edge: further in it would be behind the Pokémon.
 - **A copy beside its battler that portrait would cut stands on the other side.** Role Play's copy is 32 px behind the
   player's Pokémon, where a portrait phone's view ends. The animation marks it (`AnimSpriteView.beside`) and the scene
   mirrors it only when its picture would cross the edge; the stage keeps its scale.
@@ -1279,7 +1285,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   detail shows only what the list does not: the party has none, the bag's is the description. A list that goes on fades
   at that edge. A name in the bag's list is never cut: the list is as wide as the longest names need, and breaks one over
   two lines where the screen has no room. The facts are ones the game prints a button away (contracts 0.69.1), computed by the menus, never here.
-  The action window takes the place of the Pokémon's plate; on a phone it is a bottom sheet.
+  The action window takes the place of the Pokémon's plate; on a phone it is a bottom sheet that names what it is for, over a
+  list that stays where it was scrolled to (`data-keeps`). In the game the room is already clear of the notch and the home
+  indicator (`layout.ts`), so these screens add no safe area of their own.
   The party list is one column over the game's 2-column cursor: the app turns up and down into the presses that reach the
   next stop. The summary with room is one sheet with every page a section, in the DS's order down its columns: the open
   page is the section with the cursor, left and right move it, and a tap in another section opens that page first. On a
@@ -1379,7 +1387,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   Options › Controls rebinds keys and pad buttons; replays use logical buttons only.
 - **One press is one step, whatever sends it.** Pads are read every display frame, so a press between two ticks counts; the
   system's key repeat never does (menus have the DS's own, `core/src/repeat.ts`: 8 ticks, then every 4, the bag's 3). Space
-  and Enter are A on what the app keeps focused under the game's cursor, as the key goes down, and the browser's own
+  and Enter are A on what the app keeps focused under the game's cursor, as the key goes down (Enter, the key a new player
+  tries first, is A wherever Start has no use: messages, battles, YES/NO, until it is let go, so held on it opens no menu), and the browser's own
   activation where the player moved the focus. While a direction is held in a menu or a script's list the game runs at
   normal speed: the repeat counts ticks, and at 8x a tap was several rows. So it does while Y is held on the field and the item
   wheel has items. The field's extra tiles are what fast-forward means.
@@ -1414,6 +1423,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   key. Each is a sentence as a toast, off the DS's art, gone once used, and only in a game's first ten minutes. Touch
   shows its controls and a pad its buttons, so neither gets one. Not the DS's CONTROL INFO, which names DS buttons.
   The naming screen says in the same way that the keyboard types, once, while no letter is in it.
+- **The ROM's words stay, and the right button is said after them.** Its messages name the DS's buttons (the Running
+  Shoes' B, the notice's X for the menu, a sign's B and Y, the bicycle's B): on a keyboard the key marked B does nothing,
+  and with auto-run B walks. Once such a message has closed, a toast says what is true on the device in use, once each a
+  visit (`key-hint.ts` `messageHint`, by the message's text id), with the player's own keys; nothing where the DS's name is right.
 - **Any key goes on at PRESS START** (`title/any-key.ts`), as a new player tries; not Tab, the F keys, media keys or a
   shortcut, which are the browser's.
 - **The update toast can be put away** until the page opens again (Options › Data keeps the action). It stands beside the
@@ -1481,6 +1494,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   The objective is said when it changes, not at every opening of the menu.
 - **Menus are lists of buttons, not `role="menu"`:** that role promises arrow keys the reader handles itself, and takes
   away the reader's own ways through buttons.
+- **A move is forgotten on one screen, in battle and out of it, and only by FORGET.** A fifth move opens the summary's move
+  page (the battle hosts it as it hosts the bag), where every move, the new one too, shows its type, category, power,
+  accuracy, PP and words. A pick opens FORGET and CANCEL beside them, as the DS's battle does (battle_party.c), and the
+  cursor starts on CANCEL: A pressed too often only goes back and forth. The DS's own summary (TMs, Rare Candies,
+  evolution) takes the pick at once, and its battle hides the cursor at first; the tutors and the move reminder ask
+  "Is it OK…?" after the pick, so there the pick stands. The question stays on the page.
 - **YES/NO boxes take a tap** as scripted menus do (`hitYesNo`, contracts); a tap beside the box does nothing.
 - **Tab is fast-forward until the player goes to a button:** Shift+Tab goes there from the field, and from then on Tab moves the
   focus, until a direction key or a click gives the keys back. Over an open menu Ctrl and +/- zoom the page, not the field.
@@ -1559,7 +1578,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   over the import) whose first step with no check holding is shown; each step also lists a later beat that proves it
   (the next badge, the Champion's clear), so a skipped or reset marker never brings an old step back. With every
   step done it says "Explore Sinnoh." The ROM test checks it at every story checkpoint's end. A step names only what the
-  game has told the player by then (no Elite Four or Champion by name).
+  game has told the player by then (no Elite Four or Champion by name), and the shown step can always be done now: what bars
+  the way (a closed Gym, a road that needs an item) is a step of its own before it.
   A step that leads to a town or city names it (`to`, a Town Map fly location's zone); the Town Map marks that block
   in its own hovered palette, blinking at half the hover's speed and drawn even while locked. The Pokétch's Marking
   Map has no sprite that reads as a destination (its markers are the player's, the roamer dot means a roamer), so it

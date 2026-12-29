@@ -12868,6 +12868,10 @@
    "text": "SKILLS"
   },
   {
+   "id": "fixture:BattleParty_Text_ForgetMoveButton",
+   "text": "DROP IT"
+  },
+  {
    "id": "fixture:BattleParty_Text_MoveCategoryPhysical",
    "text": "BODY"
   },

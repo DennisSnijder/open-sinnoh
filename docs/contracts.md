@@ -37,6 +37,12 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
+- 0.132.0 (no save bump; no importer change): the battle's `learn` prompt has the party `slot` in place of a cursor, and
+  `Battle.app()` is then `summary-teach` with the battle's `party` (optional; scripts leave it out). `SummaryView.moves.forget`:
+  FORGET and CANCEL for the move at the cursor (taps `yes`, `no`), where nothing asks after the pick.
+  `RowanIntroView.figures?`: both figures take a tap while the question about them waits. The `journal` request and view have
+  `opened?`: it opened by itself on CONTINUE (tap `page` closes it, and A on its last page). `ScriptView.message.id?`: the text
+  a script's message prints.
 - 0.131.0 (no save bump; `hgss` add-on hgss-16): a second Pokémon League. `GameState.leagues?` keeps an add-on
   League's Hall of Fame (first clear, count, the last teams) by the add-on's namespace, beside Sinnoh's
   `hallOfFame`; `addHallOfFameEntry` takes that namespace. `GameTables.league` says what such a clear sets

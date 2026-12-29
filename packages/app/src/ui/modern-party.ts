@@ -80,8 +80,7 @@ function row(d: DrawContext, v: PartyView, f: Frame, i: number, m: PartySlotView
 let staged = 0;
 
 /** That Pokémon on the stage: its picture on the plate, or the action window in the plate's place. */
-function stage(d: DrawContext, v: PartyView, f: Frame, m: PartySlotView | null | undefined): Node[] {
-  const menu = v.menu ? actions(d, v.menu, v.prompt).onStage() : null;
+function stage(d: DrawContext, v: PartyView, f: Frame, m: PartySlotView | null | undefined, menu: HTMLElement | null): Node[] {
   if (!m) return menu ? [menu] : [];
   const scale = f.layout === 'side' ? SIDE_SCALE : stageScale(f, FRONT_PX);
   const front = d.art.pokemonFront(m.species, m.form, !!m.shiny, m.gender === 'female', scale, m.egg);
@@ -101,8 +100,11 @@ const SIDE_SCALE = 1;
 export function modernParty(d: DrawContext, v: PartyView): HTMLElement {
   const f = frameOf(d);
   const phone = f.layout === 'phone';
+  // The level-up numbers are a window without a cursor, and ask nothing.
+  const asked = v.menu ? actions(d, v.menu, v.menu.cursor < 0 ? null : v.prompt) : null;
   const rows = v.slots.map((m, i) => (m ? row(d, v, f, i, m) : h('div', 'mm-slot-empty')));
   const list = scrolls(h('div', 'os-list mm-list mm-party-list', ...rows));
+  list.dataset.keeps = v.mode;
   const foot: HTMLElement[] = [];
   if (v.confirm) foot.push(footButton(d, 'confirm', v.confirm, v.cursor === 6 && !v.menu, true, false));
   if (v.cancel) foot.push(footButton(d, 'cancel', v.cancel, v.cursor === (v.confirm ? 7 : 6) && !v.menu));
@@ -117,8 +119,8 @@ export function modernParty(d: DrawContext, v: PartyView): HTMLElement {
     main: [list],
     line: promptLine(v.menu ? '' : v.prompt),
     foot,
-    ...(phone ? {} : { stage: stage(d, v, f, m), ...(m?.sheet ? { info: sheetFacts(d, m.sheet, m.heldItem) } : {}) }),
-    extras: [...(v.menu && phone ? actions(d, v.menu, v.prompt).asSheet() : []), ...prompts(d, v)],
+    ...(phone ? {} : { stage: stage(d, v, f, m, asked?.onStage() ?? null), ...(m?.sheet ? { info: sheetFacts(d, m.sheet, m.heldItem) } : {}) }),
+    extras: [...(phone ? (asked?.asSheet() ?? []) : []), ...prompts(d, v)],
   });
 }
 

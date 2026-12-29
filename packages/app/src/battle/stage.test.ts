@@ -68,6 +68,24 @@ describe('portraitStage', () => {
     expect(s.frame.y + s.shift(192, 50).y + 20 * s.frame.k).toBeGreaterThanOrEqual((47 + 52) * 3 - 1);
   });
 
+  for (const [w, h, dpr] of VIEWS)
+    for (const doubles of [false, true])
+      it(`${w}×${h} @${dpr}${doubles ? ' doubles' : ''}: a trainer who comes back to speak is whole in the view, and gone when it has left`, () => {
+        const W = Math.round(w * dpr);
+        const s = portraitStage(W, Math.round(h * dpr), dpr, doubles, { top: 0, bottom: 0 });
+        // Drawn at its battler's spot (scene.ts trainerSpots), from DS x 336 to 224 to speak, and gone past 296.
+        const spot = SPOTS[doubles ? 'double' : 'single'].foe[0];
+        const at = (x: number) => s.frame.x + s.shift(spot[0], spot[1]).x + x * s.frame.k;
+        const left = (x: number) => at(x - s.speaker(x) - 40);
+        expect(left(224), 'left edge').toBeGreaterThanOrEqual(0);
+        expect(left(224) + 80 * s.frame.k, 'right edge').toBeLessThanOrEqual(W);
+        for (const x of [296, 336]) expect(left(x), `at ${x}`).toBeGreaterThanOrEqual(Math.min(W, at(256)));
+        // It only ever moves one way.
+        for (let x = 224; x < 336; x += 5) expect(left(x + 5)).toBeGreaterThan(left(x));
+        // Where the DS has it, or at the view's edge.
+        expect(s.speaker(224)).toBe(Math.max(0, Math.ceil((at(264) - W) / s.frame.k)));
+      });
+
   it('moves a thing at a battler with it, and nothing jumps between the two', () => {
     const s = portraitStage(1170, 1896, 3, false, { top: 0, bottom: 0 });
     const foe = s.shift(192, 50);

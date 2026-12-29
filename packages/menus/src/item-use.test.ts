@@ -189,6 +189,9 @@ describe('learning a move from the menus: its sounds hold the message', () => {
     g.tap('pocket:3', 'row:0', 'menu:0');
     until('Drop which skill?');
     g.step('a');
+    // The first move, and FORGET.
+    g.step('a');
+    g.step('up');
     g.started();
     g.step('a');
     expect(g.hear(1510)).toContain(1510);

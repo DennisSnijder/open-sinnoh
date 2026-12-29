@@ -27,8 +27,8 @@ const W = DS_WIDTH;
 const H = DS_HEIGHT;
 /** The pot's centre and the batters' 128-px textures at (64, 32) (ov83_0223E368). */
 const POT = { x: 128, y: 96, batter: 128 };
-/** The banner's window (E77C: tiles 8, 11, 16 × 4) and RESULTS' (2, 1, 28 × 15 and 2, 18, 28 × 5), the message's (2, 2, 27 × 5), YES/NO (24, 8). */
-const BANNER = { x: 64, y: 88, w: 128, h: 32 };
+/** The banner's line at the top of its window (E77C: tiles 8, 11, 16 × 4), and RESULTS' (2, 1, 28 × 15 and 2, 18, 28 × 5), the message's (2, 2, 27 × 5), YES/NO (24, 8). */
+const BANNER = { x: 64, y: 88, w: 128, h: 16 };
 const RESULTS = { x: 16, y: 8, w: 224, h: 120 };
 const MADE = { x: 16, y: 144, w: 224, h: 40 };
 /** A window's frame is drawn in the tile around its text area (the DS's window frame tiles). */

@@ -42,6 +42,21 @@ describe('our own words', () => {
 });
 
 describe("our own records over the player's import", () => {
+  it('the objective names what can be done now, before what it opens', () => {
+    // The line from step `from` on, and after each thing the story marks.
+    const lines = (from: string, ...story: string[]) => {
+      const start = OBJECTIVES.steps.findIndex((s) => s.text.endsWith(`_${from}`));
+      const done = new Set<string>();
+      const line = () => OBJECTIVES.steps.slice(start).find((s) => !s.done.some((c) => done.has(c.kind === 'flag' ? c.flag : c.kind === 'badge' ? c.badge : `${c.var} ${c.atLeast}`)))!.text.replace(/.*_/, '');
+      return [line(), ...story.map((mark) => (done.add(`platinum:${mark}`), line()))];
+    };
+    // The Bicycle does not open Eterna's exits, the Explorer Kit does; Hearthome's Gym is closed until Fantina is spoken to.
+    expect(lines('Bicycle', 'FLAG_RECEIVED_BICYCLE', 'FLAG_RECEIVED_EXPLORER_KIT', 'FLAG_FIRST_ARRIVAL_HEARTHOME_CITY', 'FLAG_HIDE_HEARTHOME_CITY_GYM_GUIDE')).toEqual(['Bicycle', 'ExplorerKit', 'Hearthome', 'ContestHall', 'Fantina']);
+    // Pastoria counts from the arrival; where the grunt runs to is told on Route 213.
+    expect(lines('Pastoria', 'FLAG_FIRST_ARRIVAL_PASTORIA_CITY', 'BADGE_ID_FEN')).toEqual(['Pastoria', 'Wake', 'PastoriaOutside']);
+    expect(lines('GreatMarsh', 'VAR_PASTORIA_CITY_STATE 5', 'FLAG_ROUTE_213_GRUNT_M_LEFT')).toEqual(['GreatMarsh', 'GruntEscape', 'GruntChase']);
+  });
+
   it('replace what an older version wrote, in its place, and leave the import itself alone', () => {
     const pack = old();
     const { texts } = loadGamePacks([pack]).registries;

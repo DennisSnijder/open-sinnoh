@@ -77,9 +77,9 @@ export class BattleCard {
    * `maxDot` is the largest scale; `tall`: the card is the deck under the stage (portrait).
    */
   update(view: BattleView | null, maxDot: number, tall: boolean): void {
-    // The battle's menu apps (bag, party, naming, the Pokédex entry) draw themselves: no card meanwhile.
+    // The battle's menu apps (bag, party, the move to forget, naming, the Pokédex entry) draw themselves: no card meanwhile.
     const open = view?.prompt ?? null;
-    const prompt = open?.kind === 'bag' || open?.kind === 'party' || open?.kind === 'naming' || open?.kind === 'pokedex' ? null : open;
+    const prompt = open?.kind === 'bag' || open?.kind === 'party' || open?.kind === 'naming' || open?.kind === 'pokedex' || open?.kind === 'learn' ? null : open;
     if (view) {
       this.loadArt();
       this.loadPokemonIcons(view);
@@ -98,8 +98,8 @@ export class BattleCard {
     this.el.classList.toggle('is-tall', tall);
     const mode = prompt.kind;
     const message = view?.message?.text ?? '';
-    // The moves, the target screen and the move to forget fill the band: no header (the DS screens have none).
-    const head = mode !== 'fight' && mode !== 'learn' && mode !== 'target';
+    // The moves and the target screen fill the band: no header (the DS screens have none).
+    const head = mode !== 'fight' && mode !== 'target';
     this.show(mode, head ? message : '', prompt, maxDot, () => (head ? [el('div', 'bc-head', this.label(message)), this.build(prompt, view!)] : [this.build(prompt, view!)]));
   }
 
@@ -304,17 +304,10 @@ export class BattleCard {
       };
       return el('div', 'bc-yesno', answer(0, 'yes', s.t('battleYes'), yes), answer(1, 'no', s.t('battleNo'), no));
     }
-    if (p.kind !== 'fight' && p.kind !== 'learn') throw new Error(`battle card: no card for the ${p.kind} prompt`);
-    if (p.kind === 'learn') {
-      const root = el('div', 'bc-moves bc-learn');
-      p.moves.forEach((m, i) => root.append(this.move(m, p.cursor === i, () => game.battleChoose({ kind: 'forget', slot: i }))));
-      root.append(this.move(p.move, p.cursor === p.moves.length, () => game.battleChoose({ kind: 'keep' }), 'bc-new'));
-      return root;
-    }
-    const cursor = p.kind === 'fight' ? p.cursor : -1;
+    if (p.kind !== 'fight') throw new Error(`battle card: no card for the ${p.kind} prompt`);
     const root = el('div', 'bc-moves');
     // In a double the battle answers a move picked here with its target screen.
-    p.moves.forEach((m, i) => root.append(this.move(m, cursor === i, () => game.battleChoose({ kind: 'move', slot: i }))));
+    p.moves.forEach((m, i) => root.append(this.move(m, p.cursor === i, () => game.battleChoose({ kind: 'move', slot: i }))));
     // The DS draws the slots without a move as blank buttons.
     for (let i = p.moves.length; i < 4; i++) {
       const empty = el('div', 'bc-button bc-move is-empty');
@@ -325,7 +318,7 @@ export class BattleCard {
     return root;
   }
 
-  private move(m: BattleMoveView, cursor: boolean, onClick: () => void, extra = ''): HTMLButtonElement {
+  private move(m: BattleMoveView, cursor: boolean, onClick: () => void): HTMLButtonElement {
     const s = this.deps.strings();
     const type = m.type.slice(m.type.indexOf(':') + 1).replace(/^TYPE_/, '').toLowerCase();
     const level = ppColor(m.pp, m.maxPp);
@@ -335,7 +328,7 @@ export class BattleCard {
     // A mod's type has no art: Normal's button, and the type's name for an icon.
     const drawn = this.sheet('battle/type_icons').names!.includes(type);
     const icon = drawn ? this.typeIcon(type) : this.label(this.deps.game().registries.types.get(m.type)!.name, 'ink');
-    const b = this.button(`bc-move${extra ? ` ${extra}` : ''}`, `move_${drawn ? type : 'normal'}`, cursor, el('span', 'bc-name', this.label(m.name, 'ink')), el('span', 'bc-info', icon, pp));
+    const b = this.button('bc-move', `move_${drawn ? type : 'normal'}`, cursor, el('span', 'bc-name', this.label(m.name, 'ink')), el('span', 'bc-info', icon, pp));
     // Every move can be pressed (decomp: the move list draws 0 PP in red only): the battle refuses one that can't be
     // used now with its message.
     b.setAttribute('aria-label', S.aria.battleMove(m.name, this.deps.game().registries.types.get(m.type)!.name, m.pp, m.maxPp));

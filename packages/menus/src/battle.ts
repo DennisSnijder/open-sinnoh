@@ -61,7 +61,13 @@ function pocketItems(ctx: MenuContext, bag: Bag, bits: number): { item: Id; coun
 export function battleBagScreen(ctx: MenuContext, req: BagRequest): Screen {
   let cursor = 0;
   const dialog = menuDialog(ctx, { anyTap: true });
-  const rows = () => pocketItems(ctx, req.bag, POCKETS[ctx.memory.battlePocket]!.bits);
+  // The first opening shows a pocket with something in it: the DS opens on HP/PP RESTORE, empty while the bag has only balls.
+  if (ctx.memory.battlePocket === null) {
+    const first = POCKETS.findIndex((p) => pocketItems(ctx, req.bag, p.bits).length);
+    if (first >= 0) ctx.memory.battlePocket = first;
+  }
+  const pocket = () => ctx.memory.battlePocket ?? 0;
+  const rows = () => pocketItems(ctx, req.bag, POCKETS[pocket()]!.bits);
   const switchPocket = (p: number) => {
     ctx.memory.battlePocket = (p + POCKETS.length) % POCKETS.length;
     cursor = 0;
@@ -92,7 +98,7 @@ export function battleBagScreen(ctx: MenuContext, req: BagRequest): Screen {
         title: ctx.text.t('startBag'),
         pockets: POCKETS.map((p) => p.label.map((k) => ctx.text.t(k)).join(' ')),
         pocketTypes: POCKETS.map((p) => p.type),
-        pocket: ctx.memory.battlePocket,
+        pocket: pocket(),
         rows: list,
         cancel: ctx.text.t('bagCancel'),
         cursor,
@@ -109,15 +115,15 @@ export function battleBagScreen(ctx: MenuContext, req: BagRequest): Screen {
       if (dialog.active) return dialog.input(i);
       if ('tap' in i) {
         if (i.tap === 'cancel' || i.tap === 'back') return select(rows().length);
-        if (i.tap === 'prev' || i.tap === 'next') return void switchPocket(ctx.memory.battlePocket + (i.tap === 'prev' ? -1 : 1));
+        if (i.tap === 'prev' || i.tap === 'next') return void switchPocket(pocket() + (i.tap === 'prev' ? -1 : 1));
         const p = tapIndex(i.tap, 'pocket');
         if (p !== null && p >= 0 && p < POCKETS.length) return void switchPocket(p);
         const n = tapIndex(i.tap, 'row');
         return n !== null && n >= 0 && n < rows().length ? select(n) : undefined;
       }
       const b = i.button;
-      if (b === 'left' || b === 'l') switchPocket(ctx.memory.battlePocket - 1);
-      else if (b === 'right' || b === 'r') switchPocket(ctx.memory.battlePocket + 1);
+      if (b === 'left' || b === 'l') switchPocket(pocket() - 1);
+      else if (b === 'right' || b === 'r') switchPocket(pocket() + 1);
       else if (b === 'up' || b === 'down') cursor = moveCursor(cursor, rows().length + 1, 1, b);
       else if (b === 'a') return select(cursor);
       else if (b === 'b') return select(rows().length);

@@ -391,6 +391,15 @@ export const DE: Strings = {
     typeHint: 'Tipp den Namen ein und drück dann Enter',
     walkHint: 'Geh mit den Pfeiltasten',
     menuHint: (key) => `Drück ${key} für das Menü. In den Optionen stehen alle Tasten.`,
+    buttonIs: {
+      run: (key) => `Halte ${key}, um zu rennen`,
+      autoRun: (key) => `Auto-Rennen ist an. Halte ${key}, um zu gehen`,
+      menu: (key) => `Drück ${key} für das Menü`,
+      evolution: (key) => `Drück ${key}, um eine Entwicklung zu stoppen`,
+      registered: (key) => `Drück ${key} für das registrierte Item`,
+      gear: (key) => `Drück ${key}, um den Gang zu wechseln`,
+    },
+    backBefore: { battle: 'Weiter kurz vor dem Kampf', scene: 'Weiter kurz bevor du aufgehört hast' },
   },
 
   title: {

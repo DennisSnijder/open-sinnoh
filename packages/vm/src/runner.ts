@@ -156,7 +156,7 @@ export class Runner implements ScriptRunner {
   input: InputFrame = { held: [], pressed: [], touch: null };
   ui: {
     /** `font`: `message_unown`'s FONT_UNOWN. `waited`: the ticks its text has waited for a button to go on. */
-    message: { printer: TextPrinter; font?: 'unown'; waited?: number } | null;
+    message: { printer: TextPrinter; id?: Id; font?: 'unown'; waited?: number } | null;
     buttonWait: boolean;
     /** wait_ab_press / wait_ab_pad_press: a wait for A or B without the arrow (`ScriptView.waitsForAB`). */
     abWait: boolean;
@@ -419,7 +419,7 @@ export class Runner implements ScriptRunner {
     const m = this.ui.message;
     const sp = this.ui.signpost;
     return {
-      message: m ? { text: m.printer.text(), waitingForInput: m.printer.waiting || this.ui.buttonWait, ...(m.waited === undefined ? {} : { arrow: ARROW_FRAMES[Math.floor((m.waited * 2) / ARROW_CALLS) % ARROW_FRAMES.length]! }), ...(sp ? { signpost: { kind: sp.kind, offset: sp.offset, ...(sp.picture !== undefined ? { picture: sp.picture } : {}) } } : {}), ...(m.font ? { font: m.font } : {}) } : null,
+      message: m ? { ...(m.id ? { id: m.id } : {}), text: m.printer.text(), waitingForInput: m.printer.waiting || this.ui.buttonWait, ...(m.waited === undefined ? {} : { arrow: ARROW_FRAMES[Math.floor((m.waited * 2) / ARROW_CALLS) % ARROW_FRAMES.length]! }), ...(sp ? { signpost: { kind: sp.kind, offset: sp.offset, ...(sp.picture !== undefined ? { picture: sp.picture } : {}) } } : {}), ...(m.font ? { font: m.font } : {}) } : null,
       yesNo: this.ui.yesNo ? { ...this.yesNoLabels(), cursor: this.ui.yesNo.cursor } : null,
       menu: this.ui.menu?.shown ? this.ui.menu.view() : null,
       ...(this.ui.floorWindow ? { floorWindow: this.ui.floorWindow.view } : {}),
@@ -831,7 +831,7 @@ export class Runner implements ScriptRunner {
     const rec = this.registries.texts.get(text);
     if (!rec) throw new Error(`unknown text ${text}`);
     const printer = new TextPrinter(toPrintOps(rec.text, t.slots), { speed, canSpeedUp: opts.canSpeedUp ?? true, ...(opts.autoScroll ? { autoScroll: opts.autoScroll } : {}) });
-    this.ui.message = { printer };
+    this.ui.message = { printer, id: text };
     return printer;
   }
 

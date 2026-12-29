@@ -77,6 +77,7 @@
 .rom-win .os-prog .cells { width: auto; }
 .rom-win .os-prog .cells i { flex: 1 1 0; }
 .rom-keep { color: var(--os-muted); font-size: 12px; line-height: 16px; text-wrap: pretty; }
+.rom-job.done { align-items: center; }
 .rom-job.done .rom-keep { display: none; }
 .rom-stage { display: flex; align-items: center; gap: 8px; min-height: 16px; color: var(--os-muted); font-size: 12px; line-height: 16px; }
 /* Done: the name and its check are the news, not a full bar. */

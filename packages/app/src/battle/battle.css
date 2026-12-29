@@ -81,14 +81,13 @@
 .bc-fight { padding-inline: calc(var(--dot) * 20); }
 
 /*
- * The moves: four equal buttons, 2×2, with CANCEL (or, forgetting a move, the new move) in a column beside
+ * The moves: four equal buttons, 2×2, with CANCEL in a column beside
  * them; under the scene it is a bar under them, as on the DS.
  */
 .bc-moves { display: grid; flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: calc(var(--dot) * 2); }
-.bc-moves > .bc-back, .bc-moves > .bc-new { grid-column: 3; grid-row: 1 / span 2; }
-.bc-learn { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.bc-moves > .bc-back { grid-column: 3; grid-row: 1 / span 2; }
 .battle-card.is-tall .bc-moves { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)) auto; }
-.battle-card.is-tall .bc-moves > .bc-back, .battle-card.is-tall .bc-moves > .bc-new { grid-column: 1 / span 2; grid-row: 3; }
+.battle-card.is-tall .bc-moves > .bc-back { grid-column: 1 / span 2; grid-row: 3; }
 /* A move: the name on the cream panel, the type and PP over its lower band. */
 .bc-move { flex-direction: column; padding: calc(var(--dot) * 12) calc(var(--dot) * 14) calc(var(--dot) * 5); }
 .bc-name, .bc-info { display: flex; flex: none; align-items: center; justify-content: center; }
@@ -97,8 +96,6 @@
 .bc-icon-pending { width: calc(var(--dot) * 32); height: calc(var(--dot) * 16); }
 .bc-move.is-empty { cursor: default; }
 .bc-back { padding-inline: calc(var(--dot) * 12); }
-/* The move to learn: a dashed frame on its panel (the cursor's frame is on the outline). */
-.bc-new::after { content: ''; position: absolute; inset: calc(var(--dot) * 12) calc(var(--dot) * 14) calc(var(--dot) * 5); outline: var(--dot) dashed #484848; pointer-events: none; }
 
 /* YES and NO side by side. */
 .bc-yesno { display: grid; flex: 1; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--dot) * 2); }

@@ -57,8 +57,7 @@ until printed
 +1 release a
 +1 assert app summary
 +1 tap move:0
-until printed
-+1 tap move:0
++1 tap yes
 until printed
 +1 assert state party[0].moves ["platinum:MOVE_BULLET_SEED","platinum:MOVE_WITHDRAW","platinum:MOVE_ABSORB","platinum:MOVE_RAZOR_LEAF"]
 +0 assert state bag.tmhms []

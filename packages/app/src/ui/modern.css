@@ -82,6 +82,11 @@
 .mm[data-layout='side'] .mm-stage > .mm-prompt { grid-column: 1 / -1; border: 0; border-image: none; padding: 0; width: 100%; }
 .mm[data-layout='side'] .mm-stage:has(> .mm-prompt) > :is(.mm-pic, .mm-plate), .mm[data-layout='side'] .mm-stage:has(> .mm-prompt) + .mm-info { display: none; }
 .mm[data-layout='side'].mm .mm-name .lab { font-size: 20px; line-height: 24px; }
+/* The bag's two buttons stay in the room of a phone on its side: narrower first, then one under the other. */
+.mm-bag[data-layout='side'] > .mm-main > .os-foot { flex-wrap: wrap; }
+@container os-screen (max-width: 860px) {
+  .mm-bag[data-layout='side'] > .mm-main > .os-foot .os-btn { padding-inline: 8px; }
+}
 /* Between touch controls the detail's column is narrow: the name has a line of its own. */
 @container os-screen (max-width: 640px) {
   .mm[data-layout='side'] > .mm-right { padding-inline: 8px; }
@@ -103,8 +108,8 @@
 }
 .mm[data-layout='phone'] { grid-template: 'tab' auto 'left' minmax(0, 1fr) 'right' auto 'foot' auto / minmax(0, 1fr); }
 .mm[data-layout='phone'] > .mm-right { border-top: 2px solid var(--os-line); padding: 8px 12px 0; }
-.mm[data-layout='phone'] > .mm-main > .os-foot { padding: 8px 12px calc(12px + var(--sab)); }
-.mm[data-layout='phone'] > .mm-main > .os-tab { padding-top: calc(8px + var(--sat)); }
+.mm[data-layout='phone'] > .mm-main > .os-foot { padding: 8px 12px 12px; }
+.mm[data-layout='phone'] > .mm-main > .os-tab { padding-top: 8px; }
 .mm[data-layout='phone'].mm .mm-name .lab { font-size: 20px; line-height: 24px; }
 
 .mm .os-foot { padding-top: 8px; }
@@ -149,13 +154,13 @@
 .mm[data-layout='side'] .mm-st { gap: 0; }
 /* A short phone (its touch controls take a third) still shows all six. */
 @container os-screen (max-height: 460px) {
-  .mm[data-layout='phone'] > .mm-main > .os-tab { min-height: 36px; padding-block: calc(4px + var(--sat)) 4px; }
+  .mm[data-layout='phone'] > .mm-main > .os-tab { min-height: 36px; padding-block: 4px; }
   .mm[data-layout='phone'] .mm-slot { min-height: 44px; padding-block: 0; overflow: clip; }
   .mm[data-layout='phone'] .mm-party-list { grid-auto-rows: minmax(44px, 1fr); padding: 0; }
   .mm[data-layout='phone'] .mm-slot .mon-icon-box { margin-block: -10px; }
   .mm[data-layout='phone'] .mm-slot .mm-st { gap: 0; }
   .mm[data-layout='phone'] .mm-slot .mm-nl { height: 22px; }
-  .mm[data-layout='phone'] > .mm-main > .os-foot { padding-block: 4px calc(4px + var(--sab)); }
+  .mm[data-layout='phone'] > .mm-main > .os-foot { padding-block: 4px; }
   /* The species is in its row, and A opens it. */
   .mm-dex-list[data-layout='phone'] > .mm-right { display: none; }
   .mm-dex-list[data-layout='phone'] .mm-actlab { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -188,6 +193,7 @@
 /* The title bar names a phone's pocket: the rail is its eight icons, all in view. */
 .mm[data-layout='phone'] .os-rail { grid-auto-columns: minmax(32px, 1fr); gap: 0; }
 .mm[data-layout='phone'] .os-rail [role="tab"][data-tap] { width: auto; justify-content: center; padding: 0; }
+.mm[data-layout='phone'].mm-bag > .mm-right > .mm-stage > .mm-desc { min-height: 2lh; }
 .mm[data-layout='phone'].mm-bag .mm-left { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 0; padding: 0 8px; }
 /* No facts under it: the item stands in the middle of a tablet's stage, over its description on a phone's side. */
 .mm-bag[data-layout='tall'] > .mm-right { grid-template-rows: minmax(0, 1fr); }
@@ -236,7 +242,7 @@
 .mm .os-dlg .acts:empty { min-height: 40px; }
 [data-density='touch'] .os-dlg .acts:empty { min-height: 44px; }
 .mm-next { color: var(--os-accent); flex: none; }
-.mm-sheet { display: grid; grid-template-rows: none; padding: 8px 8px calc(12px + var(--sab)); overflow: auto; }
+.mm-sheet { display: grid; grid-template-rows: none; padding: 8px 8px 12px; overflow: auto; }
 .mm-qty { display: flex; justify-content: center; gap: 4px; padding: 4px 8px 8px; }
 
 /* ---------- The summary ---------- */
@@ -247,8 +253,10 @@
 .mm .mm-type.os-chip, .mm-pokerus { --c: var(--os-face-alt); --t: var(--os-ink); }
 .mm-sum .mm-left { grid-template-rows: minmax(0, 1fr); gap: 8px; }
 .mm-sum .mm-left:has(> .mm-prompt-line) { grid-template-rows: auto minmax(0, 1fr); }
-.mm-sum .mm-left:has(> .mm-pager) { grid-template-rows: auto minmax(0, 1fr); padding: 8px 12px 0; }
-.mm-sum .mm-left:has(> .mm-pager):has(> .mm-prompt-line) { grid-template-rows: auto auto minmax(0, 1fr); }
+.mm-sum .mm-left:has(> .mm-pager), .mm-sum:is([data-layout='side'], [data-layout='phone']) .mm-left:has(> .mm-question) { grid-template-rows: auto minmax(0, 1fr); padding: 8px 12px 0; }
+/* What the screen asks (the move to forget): the game's words, over the columns and in line with them. */
+.mm .mm-question { font: var(--os-type-px); color: var(--os-ink); text-shadow: var(--os-tsd); }
+.mm:is([data-layout='desk'], [data-layout='tall']) .mm-question { padding: 8px 24px 0; }
 /* The Pokémon stands before its sheet: at a desk in the first column, on a tablet in a band over it. */
 .mm-sum[data-layout='desk'] { grid-template-columns: minmax(0, 1fr) var(--main); }
 .mm-sum:is([data-layout='desk'], [data-layout='tall']) > .mm-right { order: -1; }
@@ -281,11 +289,11 @@ span.mm-sectname { cursor: default; }
 .mm-sect.mm-page .mm-sectname > .cur { visibility: visible; }
 /* The section with the cursor carries the cursor's line, no fill: it is a place to read. */
 .mm-sect.mm-page.is-cursor { box-shadow: inset 0 0 0 2px var(--os-sel-line); }
-/* A move in a sheet's column is two lines, its PP under its name: long names fit. */
-.mm-sect .mm-move { grid-template-columns: 16px 64px minmax(0, 1fr); row-gap: 0; padding: 4px 4px 4px 0; }
-.mm-sect .mm-move > :is(.cur, .mm-type) { grid-row: 1 / 3; }
-.mm-sect .mm-move > .lab { grid-area: 1 / 3; }
-.mm-sect .mm-move > .mm-pp { grid-area: 2 / 3; justify-self: start; }
+/* A move in a sheet's column, or on a phone on its side, is two lines, its PP under its name: long names fit. */
+:is(.mm-sect, .mm[data-layout='side']) .mm-move { grid-template-columns: 16px 64px minmax(0, 1fr); row-gap: 0; padding: 4px 4px 4px 0; }
+:is(.mm-sect, .mm[data-layout='side']) .mm-move > :is(.cur, .mm-type) { grid-row: 1 / 3; }
+:is(.mm-sect, .mm[data-layout='side']) .mm-move > .lab { grid-area: 1 / 3; }
+:is(.mm-sect, .mm[data-layout='side']) .mm-move > .mm-pp { grid-area: 2 / 3; justify-self: start; }
 .mm-sect .mm-ribbon { min-width: 0; padding: 0; }
 .mm-sect .mm-ribbons { grid-template-columns: repeat(var(--per-row), minmax(0, 1fr)); max-width: 320px; }
 .mm-sect .mm-graph { width: 120px; height: 120px; }
@@ -319,6 +327,10 @@ span.mm-sectname { cursor: default; }
 .mm-move { grid-template-columns: 24px 64px minmax(0, 1fr) auto; min-height: 44px; }
 .mm-move .mm-pp { justify-self: end; }
 .mm-move.is-new .lab { color: var(--os-accent); }
+/* On a phone the list and a move's details do not fit together: with FORGET and CANCEL the picked move stands alone over its details. */
+.mm:is([data-layout='side'], [data-layout='phone']) .mm-moves.is-asking > :not(.is-asked) { display: none; }
+/* The move that waits to be learned: a broken line around it, as in the Original drawing. */
+.mm-move.is-new { outline: 1px dashed var(--os-accent); outline-offset: -4px; }
 .mm-move-empty { display: grid; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; color: var(--os-ink-off); }
 .mm-move-empty .lab { text-shadow: none; }
 .mm-movedetail { display: grid; gap: 8px; padding-top: 8px; border-top: 2px solid var(--os-line); }
@@ -364,7 +376,7 @@ span.mm-sectname { cursor: default; }
 .mm-pc:is([data-layout='side'], [data-layout='phone']) .mm-boxparty { padding-left: 4px; }
 /* A phone's preview: the picture beside its plate, the PC's own list under them. */
 .mm-pc[data-layout='phone'] > .mm-right { padding-top: 4px; }
-.mm-pc[data-layout='phone'] > .mm-main > .os-foot { padding-block: 4px calc(8px + var(--sab)); }
+.mm-pc[data-layout='phone'] > .mm-main > .os-foot { padding-block: 4px 8px; }
 .mm-pc[data-layout='phone'] .mm-boxarea { padding-bottom: 0; margin-bottom: 0; }
 /* What hangs out under the last row is no more to scroll to. */
 .mm-pc[data-layout='phone'] .mm-cell:last-child:not(:has(> .mm-hand)) { overflow-y: clip; }

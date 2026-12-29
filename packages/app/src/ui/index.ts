@@ -4,12 +4,12 @@
  * The game view calls `input` once per tick before stepping the game (the Pokétch and Pokédex wheel sample frames),
  * `layout` on resize and `frame` once per rendered frame that follows a tick.
  */
-import type { Button } from '@opensinnoh/core';
+import type { Button, Id } from '@opensinnoh/core';
 import { baseNs, type AppView, type AssetSource, type StartMenuView, type InputFrame, type LoadedFont } from '@opensinnoh/contracts';
 import type { Game } from '@opensinnoh/game';
 import { smallerStartMenu, startMenuScale, watchCorner, type Layout, type Rect } from '../layout.ts';
 import { controls } from '../input.ts';
-import { KeyHint, nameTyped, TYPE_AFTER, typeHint } from '../key-hint.ts';
+import { KeyHint, messageHint, nameTyped, TYPE_AFTER, typeHint } from '../key-hint.ts';
 import { drawApp, type DrawContext } from './apps.ts';
 import { dexInput } from './dex.ts';
 import { Art, runOn } from './art.ts';
@@ -67,6 +67,8 @@ export interface UiDeps {
   fieldTile?(clientX: number, clientY: number): { x: number; z: number } | null;
   /** The device's message box frame option (0–19). */
   frame(): number;
+  /** The option Auto-run is on: B walks instead of running. */
+  autoRun(): boolean;
   /** The app's own settings (volume, zoom, fast-forward speed, error reports, the data actions), shown in OPTIONS. */
   settings(): AppSettings;
   /** Fast-forward on and off (the HUD button on touch screens) and the speed it asks for (1 is off); null in replay mode. */
@@ -118,10 +120,13 @@ function escapes(game: Game): boolean {
 }
 
 /** A script or one of its boxes owns the screen: menus are unavailable (not just mid-step). */
-export function scriptBusy(game: Game): boolean {
+export function scriptBusy(game: Pick<Game, 'scripts'>): boolean {
   const v = game.scripts.view();
   return game.scripts.running() || v.panel.kind !== 'idle' || !!v.message || !!v.yesNo || !!v.menu;
 }
+
+/** Whether the menu and the Pokétch are out of reach: a script's or a battle's (one met in the grass runs no script). */
+const menusShut = (game: Game): boolean => scriptBusy(game) || game.inBattle();
 
 /** The margin around a sheet on wide screens (CSS px). */
 const SHEET_MARGIN = 16;
@@ -468,6 +473,8 @@ export function mountUi(deps: UiDeps): InGameUi {
       if (!objectiveFit.stays) shown = withoutObjective(view);
     }
     fitted = { app: view.app, dot: menu?.dot ?? scale, unit };
+    // A list that says what it shows (`data-keeps`) stands where it stood while it shows the same: an action window over it has the cursor.
+    const { dataset: { keeps } = {}, scrollTop = 0 } = screens.host.querySelector<HTMLElement>('[data-screen] [data-keeps]') ?? {};
     if (entering) screens.comesBack(view.app);
     let built = build(shown, fitted.dot, fitted.unit, resized);
     if (menu) built?.root.style.setProperty('--start-row', `${menu.row}px`);
@@ -529,6 +536,8 @@ export function mountUi(deps: UiDeps): InGameUi {
     widenRowHits(root);
     // A row that stays has its pixels in place.
     if (built.kind === 'os') snapPixels(root, newParts ? inParts(root, newParts, PIXEL_SELECTOR) : undefined);
+    const list = root.querySelector<HTMLElement>('[data-keeps]');
+    if (list && list.dataset.keeps === keeps) list.scrollTop = scrollTop;
     scrollToCursor(root);
     longListPlaced(root);
     const typing = root.querySelector<HTMLInputElement>('input[data-typing]');
@@ -608,6 +617,20 @@ export function mountUi(deps: UiDeps): InGameUi {
     if (controls.device === 'keys' && key) api.toast(S.game.menuHint(key), HINT_MS * 1.5);
   };
 
+  // The ROM's messages name the DS's buttons: once such a message has closed, that button's name here, once each.
+  let said: Id | null = null;
+  const told = new Set<string>();
+  const messageHints = (game: Game, view: AppView | null) => {
+    said = game.scripts.view().message?.id ?? said;
+    if (!said || view || scriptBusy(game)) return;
+    const about = messageHint(said, { device: controls.device, name: (b) => controls.buttonName(b), autoRun: deps.autoRun() });
+    said = null;
+    if (deps.replay || !about || told.has(about.about) || (about.about === 'menu' && menuOpened)) return;
+    told.add(about.about);
+    if (about.about === 'menu') menuOpened = true;
+    api.toast(about.words, HINT_MS);
+  };
+
   const api: InGameUi = {
     get state() {
       return { menu: deps.game().app()?.app ?? null, poketch: poketch.shown, fractionalFits };
@@ -615,10 +638,11 @@ export function mountUi(deps: UiDeps): InGameUi {
     input(frame) {
       if (frame.held.length || frame.pressed.length) followCursor = true;
       const game = deps.game();
-      if (poketch.shown && (scriptBusy(game) || game.app() || !game.poketch())) poketch.show(false);
+      if (poketch.shown && (menusShut(game) || game.app() || !game.poketch())) poketch.show(false);
       const view = game.app();
       hints(game, view, frame);
       keyHints(game, view, frame);
+      messageHints(game, view);
       if (view?.app === 'trainer-card') pen.input(frame, view);
       frame = turnInput(frame, view, modern(), deps.tap);
       if (view?.app === 'party' && modern()) frame = partyListInput(frame, view);
@@ -638,7 +662,7 @@ export function mountUi(deps: UiDeps): InGameUi {
         return true;
       }
       const game = deps.game();
-      if (game.app() || !game.poketch() || scriptBusy(game)) return false;
+      if (game.app() || !game.poketch() || menusShut(game)) return false;
       poketch.show(true);
       return true;
     },
@@ -690,8 +714,8 @@ export function mountUi(deps: UiDeps): InGameUi {
       moveRegistered(screens.host, view, deps.caughtAt);
       letters.show(screens.host, still?.printing ?? null);
       announceFrame(announcer, game, spokenName(deps.root.querySelector('.battle-card:not([hidden]) .bc-button.is-cursor')), performance.now());
-      // Only a script makes the menus unavailable; walking does not (presses are queued), so the HUD doesn't flicker per step.
-      const busy = scriptBusy(game);
+      // Walking does not make the menus unavailable (presses are queued), so the HUD doesn't flicker per step.
+      const busy = menusShut(game);
       hud.classList.toggle('busy', busy || !!view);
       menuButton.disabled = busy;
       watchButton.hidden = !game.poketch();

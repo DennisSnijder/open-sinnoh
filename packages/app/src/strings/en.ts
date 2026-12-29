@@ -406,6 +406,17 @@ export const EN = {
     typeHint: 'Type the name, then press Enter',
     walkHint: 'Walk with the arrow keys',
     menuHint: (key: string) => `Press ${key} for the menu. Its Options list every key.`,
+    /** After a message of the ROM's that names a DS button (key-hint.ts `messageHint`): `key` is that button here. */
+    buttonIs: {
+      run: (key: string) => `Hold ${key} to run`,
+      autoRun: (key: string) => `Auto-run is on. Hold ${key} to walk`,
+      menu: (key: string) => `Press ${key} for the menu`,
+      evolution: (key: string) => `Press ${key} to stop an evolution`,
+      registered: (key: string) => `Press ${key} for the registered item`,
+      gear: (key: string) => `Press ${key} to change gear`,
+    },
+    /** After a CONTINUE from before the battle or the scene the player had stopped in. */
+    backBefore: { battle: 'Back to just before the battle', scene: 'Back to a little before you stopped' },
   },
 
   title: {

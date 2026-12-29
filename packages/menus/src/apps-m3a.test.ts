@@ -24,6 +24,7 @@ import {
   styleMark,
 } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
+import { FIELD_USE } from '@opensinnoh/services';
 import { createApp } from '../../../tests/fixtures/settled.ts';
 
 const root = join(import.meta.dirname, '../../../packs/fixture');
@@ -105,6 +106,58 @@ describe('a Pokémon\'s facts beside a list (MonSheetView)', () => {
     const again = open(s, { app: 'start-menu' });
     openEntry(again, 'pokemon');
     expect(party(again).slots[1]).not.toHaveProperty('sheet');
+  });
+});
+
+describe('the move to forget in a battle (request summary-teach with the battle\'s party)', () => {
+  const four = ['BOP', 'STARE', 'LEAF_TAP', 'SURF'].map((m) => id(`MOVE_${m}`));
+  const teach = (fieldMove = false) => {
+    const s = fresh();
+    const party = [s.party[0]!, setupPokemon(s, registries, 1, id('SPECIES_DRIPLING'), 9, four)];
+    party[1]!.pp[0] = 3;
+    const surf = registries.moves.get(id('MOVE_SURF'))!;
+    const reg = fieldMove ? { ...registries, items: new Map([...registries.items, [id('ITEM_HM03'), { ...[...registries.items.values()].find((i) => i.tm)!, id: id('ITEM_HM03'), tm: surf.id }]]) } : registries;
+    return open(s, { app: 'summary-teach', slot: 1, move: id('MOVE_DIG_PAW'), party }, {}, reg);
+  };
+  const moves = (app: AppModel) => (app.view() as SummaryView).moves;
+
+  it('shows the battle\'s own Pokémon, every move\'s details, and forgets only on FORGET', () => {
+    const app = teach();
+    expect(moves(app).rows.map((r) => r.pp.split('/')[0])).toEqual(['3', expect.any(String), expect.any(String), expect.any(String), expect.any(String)]);
+    // However often A is pressed, no move goes.
+    for (let i = 0; i < 30; i++) expect(press(app, 'a')).toBeNull();
+    // B leaves the question for the moves, not the screen.
+    if (!moves(app).forget) press(app, 'a');
+    expect(press(app, 'b')).toBeNull();
+    expect(moves(app).forget).toBeNull();
+    // The new move's details, and the way back from its question.
+    press(app, 'up');
+    expect(moves(app)).toMatchObject({ cursor: 4, detail: { power: { value: String(registries.moves.get(id('MOVE_DIG_PAW'))!.power) } } });
+    press(app, 'down', 'down', 'a', 'up');
+    expect(moves(app)).toMatchObject({ cursor: 1, forget: { cursor: 0 } });
+    expect(press(app, 'a')).toEqual({ app: 'summary-teach', forget: 1 });
+  });
+
+  it('by touch: a tap shows the move with FORGET and CANCEL, a tap on another move shows that one', () => {
+    const app = teach();
+    tap(app, 'move:2');
+    expect(moves(app)).toMatchObject({ cursor: 2, forget: { cursor: 1 } });
+    tap(app, 'move:0');
+    expect(moves(app)).toMatchObject({ cursor: 0, forget: { cursor: 1 } });
+    tap(app, 'no');
+    expect(moves(app)).toMatchObject({ cursor: 0, forget: null });
+    tap(app, 'move:4');
+    expect(tap(app, 'yes')).toEqual({ app: 'summary-teach', forget: null });
+    expect(tap(teach(), 'back')).toEqual({ app: 'summary-teach', forget: null });
+  });
+
+  it('refuses FORGET on an HM\'s move, and goes back to the moves (CheckSelectedMoveIsHM)', () => {
+    const app = teach(true);
+    tap(app, 'move:3');
+    expect(tap(app, 'yes')).toBeNull();
+    expect((app.view() as SummaryView).message?.text).toBe('Field skills stay\nfor now.');
+    dismiss(app);
+    expect(moves(app)).toMatchObject({ cursor: 3, forget: null });
   });
 });
 
@@ -411,7 +464,12 @@ describe('bag use (field)', () => {
     expect(sv.moves.rows.map((r) => r.isNew)).toEqual([false, false, false, false, true]);
     expect(sv.moves).toMatchObject({ hint: 'OK', question: 'Drop which skill?' });
     const old = s.party[0]!.moves[0]!;
+    // A opens DROP IT / BACK on BACK: A again goes back to the moves, and nothing is forgotten.
     press(app, 'a');
+    expect((app.view() as SummaryView).moves).toMatchObject({ cursor: 0, question: 'Drop which skill?', forget: { yes: 'DROP IT', no: 'BACK', cursor: 1 }, detail: { description: expect.any(String) } });
+    press(app, 'a');
+    expect((app.view() as SummaryView).moves).toMatchObject({ cursor: 0, forget: null });
+    press(app, 'a', 'up', 'a');
     expect(party(app).message!.text).toBe('One, two... done!');
     dismiss(app);
     expect(s.party[0]!.moves[0]).toBe(id('MOVE_DIG_PAW'));
@@ -503,6 +561,23 @@ describe('bag pockets', () => {
     expect(poffin.pockets).toHaveLength(1);
     const battle = bag(open(s, { app: 'bag-select', mode: 'battle', party: s.party, active: 0, bag: s.bag, noRoomForBall: false, noEffect: [] }));
     expect(battle).toMatchObject({ mode: 'battle', pocketTypes: [1, 1, 2, 6] });
+  });
+});
+
+describe("the soil's bag (bag-pick)", () => {
+  it('takes only mulch of the items: anything else is refused and the bag stays; any berry goes', () => {
+    const s = fresh();
+    const [oil, repel] = [id('ITEM_LAMP_OIL'), id('ITEM_REPEL')];
+    const reg = { ...registries, items: new Map([...registries.items, [oil, { ...registries.items.get(oil)!, fieldUse: FIELD_USE.mulch }]]) };
+    s.bag.items = [{ item: repel, count: 1 }, { item: oil, count: 1 }];
+    const app = open(s, { app: 'bag-pick', pocket: 'items' }, {}, reg);
+    expect(press(app, 'a')).toBeNull();
+    expect(bag(app)).toMatchObject({ app: 'bag', cursor: 0, message: { text: expect.stringContaining(s.names.player) as string } });
+    dismiss(app);
+    expect(bag(app).message).toBeNull();
+    expect(tap(app, 'row:1')).toEqual({ app: 'bag-pick', item: oil });
+    s.bag.berries = [{ item: id('ITEM_TONIC'), count: 1 }];
+    expect(tap(open(s, { app: 'bag-pick', pocket: 'berries' }), 'row:0')).toEqual({ app: 'bag-pick', item: id('ITEM_TONIC') });
   });
 });
 
@@ -650,6 +725,30 @@ describe('PC boxes (storage)', () => {
     expect(s.party.map((m) => m.species)).toEqual([id('SPECIES_MOSSLET'), id('SPECIES_DRIPLING')]);
     // Pokemon_FromBoxPokemon: out of a box a Pokémon is well again.
     expect(s.party[1]).toMatchObject({ hp: s.party[1]!.stats.hp, status: 'none' });
+  });
+
+  it('shows a boxed Pokémon as it comes out, well and with the stats of its EVs, and leaves it as it is', () => {
+    const s = fresh();
+    s.party[1]!.status = 'poison';
+    const mon = setupPokemon(s, registries, 0, id('SPECIES_MOSSLET'), 50);
+    Object.assign(mon, { hp: 1, status: 'poison' });
+    mon.evs.attack = 252;
+    s.boxes[0]!.slots[0] = mon;
+    const as = structuredClone(mon);
+    const app = open(s, { app: 'storage', mode: 'move' });
+    tap(app, 'slot:0');
+    const attack = view(app).preview!.sheet!.stats[0]!.value;
+    expect(Number(attack)).toBeGreaterThan(mon.stats.attack);
+    tap(app, 'menu:1'); // DETAILS
+    const { mon: shown, skills } = app.view() as SummaryView;
+    expect(shown.status).toBe('none');
+    expect([skills.hpNow, skills.stats[0]!.value]).toEqual([mon.stats.hp, attack]);
+    expect(s.boxes[0]!.slots[0]).toEqual(as);
+    // One of the party's keeps its own.
+    press(app, 'b');
+    tap(app, 'party:1');
+    tap(app, 'menu:1');
+    expect((app.view() as SummaryView).mon.status).toBe('poison');
   });
 
   it('gives an item from the Bag and takes one off: ITEM in the move menu, A on a bare Pokémon with the items', () => {
@@ -1152,6 +1251,17 @@ describe('naming screen', () => {
       tap(app, 'type: ');
       expect(view(app).page).toBe(0);
     }
+    // The switch goes with the last character it came with; a page the player turned to stays.
+    const redo = open(fresh(), { app: 'naming', kind: 'player', initial: '', maxLength: 7, gender: 'male', pokemon: null }, on);
+    tap(redo, 'type:Ab');
+    tap(redo, 'erase');
+    expect(view(redo)).toMatchObject({ text: 'A', page: 1 });
+    tap(redo, 'erase');
+    expect(view(redo)).toMatchObject({ text: '', page: 0 });
+    tap(redo, 'page:1');
+    tap(redo, 'key:0:0');
+    tap(redo, 'erase');
+    expect(view(redo)).toMatchObject({ text: '', page: 1 });
     // Typed text counts too, and a name that starts on another page is left alone.
     const typed = open(fresh(), { app: 'naming', kind: 'player', initial: '', maxLength: 7, gender: 'male', pokemon: null }, on);
     tap(typed, 'type:Barry');

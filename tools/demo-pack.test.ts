@@ -2,7 +2,8 @@ import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { readPackFolder } from '@opensinnoh/core';
+import { readPackFolder, type Id } from '@opensinnoh/core';
+import { MENU_TEXT_NAMES } from '../packages/menus/src/strings.ts';
 import { demoBuild, DEMO_PACK_DIR, shipped } from './demo-pack.ts';
 
 const temps: string[] = [];
@@ -24,6 +25,12 @@ describe('the demo in the build', () => {
     expect(list.filter((p) => p.startsWith('replays/'))).toEqual([]);
     // The same files, the same folder.
     expect(demoBuild(DEMO_PACK_DIR).root).toBe(root);
+  });
+
+  it('holds the texts every menu asks for: run `pnpm demo` after a new one', () => {
+    const texts = readPackFolder((p) => demoBuild(DEMO_PACK_DIR).files.get(p)?.toString(), 'demo').registries.texts!;
+    const ids = new Set(texts.map((t) => t.id));
+    expect(MENU_TEXT_NAMES.filter((name) => !ids.has(`demo:${name}` as Id))).toEqual([]);
   });
 
   it('a changed file is a new folder', () => {

@@ -579,8 +579,7 @@ until printed
 +1 release a
 +1 assert app summary
 +1 tap move:0
-until printed
-+1 tap move:0
++1 tap yes
 until printed
 +1 assert state party[1].moves ["platinum:MOVE_STRENGTH","platinum:MOVE_ROLLOUT","platinum:MOVE_WATER_GUN","platinum:MOVE_HEADBUTT"]
 advance message 1200
