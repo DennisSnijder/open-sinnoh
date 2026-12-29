@@ -85,7 +85,7 @@ async function card(name: string, buttons: number) {
   });
   expect(c.w, name).toBeCloseTo(s.w, 0);
   expect(c.y + c.h, name).toBeLessThanOrEqual(s.vh + 0.5);
-  if (test.info().project.name === 'phone') expect(c.y, name).toBeGreaterThanOrEqual(s.y + s.h - 0.5);
+  if (test.info().project.name === 'phone') expect(c.y, name).toBeCloseTo(s.y + s.h, 0);
   else expect(c.y, name).toBeCloseTo(s.y, 0);
   // The buttons are big enough to tap.
   const smallest = await page.evaluate(() => Math.min(...[...document.querySelectorAll('.acting-card.is-open .acting-button')].map((b) => Math.min(b.getBoundingClientRect().width, b.getBoundingClientRect().height))));
@@ -108,6 +108,14 @@ const CHECKS: Record<string, (name: string) => Promise<void>> = {
     expect(red! - blue!, name).toBeGreaterThan(100);
     await card(name, 4);
     expect(await page.locator('.acting-card .acting-button.is-cursor').count(), name).toBe(1);
+    if (test.info().project.name === 'phone') {
+      // A tall phone (402 x 874, three device pixels a CSS pixel) has room for 4/3.
+      const size = page.viewportSize()!;
+      await page.setViewportSize({ width: 402, height: 874 });
+      await expect.poll(async () => (await stage(name)).w, name).toBeCloseTo((256 * 4) / 3, 0);
+      await page.setViewportSize(size);
+      await frame();
+    }
   },
   async 'acting-judge'(name) {
     const v = await acting();
