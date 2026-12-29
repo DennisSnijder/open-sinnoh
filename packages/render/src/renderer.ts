@@ -51,6 +51,8 @@ export interface RenderDebug {
   polygonIds: boolean;
   /** The weather's 2D layers over the field (default); off lets a test find the particle pixels. */
   weather: boolean;
+  /** A field that looks the same is kept between frames (default, `fieldAs`); off lets a test change its objects or its code by hand. */
+  kept: boolean;
   /**
    * Perf runs: each frame waits for the GPU (a one-pixel read) before `RenderStats.renderMs` times it, and the field's
    * GPU time is measured with a timer query where the browser has one (`RenderStats.gpuMs`).
@@ -229,7 +231,7 @@ class Field implements FieldRenderer {
   /** A chunk build that threw: `loading()` rethrows it, so a broken scene fails instead of loading forever. */
   private failure: Error | null = null;
   private disposed = false;
-  readonly debug: RenderDebug = { spritesOnly: false, heldTextureAnimations: [], edges: true, polygonIds: false, weather: true, syncTiming: false };
+  readonly debug: RenderDebug = { spritesOnly: false, heldTextureAnimations: [], edges: true, polygonIds: false, weather: true, kept: true, syncTiming: false };
   readonly stats: RenderStats = { frames: 0, renderMs: [], gpuMs: [], enhanced: null, enhancedFrame: null, chunks: 0, chunkBuilds: 0, doors: 0, doorsPosed: 0, geometries: 0, textures: 0, cachedModels: 0, actors: [], weather: [], camera: null };
 
   constructor(
@@ -827,8 +829,8 @@ class Field implements FieldRenderer {
     const player = this.enhancedCamera && !photo && this.actors.player?.visible ? this.actors.player : null;
     const { width, height } = this.composite.target;
     placeCutaway(this.camera, player, width, height, this.dsPixel);
-    const as = this.fieldAs(view, alpha);
-    if (as.length !== this.drawnAs.length || as.some((v, i) => v !== this.drawnAs[i])) {
+    const as = this.fieldAs(view);
+    if (!this.debug.kept || as.length !== this.drawnAs.length || as.some((v, i) => v !== this.drawnAs[i])) {
       if (player) this.cutawayView.draw(this.renderer, this.scene, this.camera as THREE.PerspectiveCamera, width, height);
       this.composite.clear(this.renderer);
       // The cutaway's draw has placed everything already.
@@ -912,12 +914,13 @@ class Field implements FieldRenderer {
   /**
    * What the field is drawn as this frame, in values that are the same as long as its picture is: while nothing moves, the
    * field's target keeps it, and only what the look adds to it (water, clouds, particles) is drawn again. Whatever this
-   * misses waits for the next change at most: what moves by itself is here by its tick (`animates`).
+   * misses waits for the next change at most: with something that moves by itself (`animates`) every frame is drawn.
    */
-  private fieldAs(view: FieldView, alpha: number): unknown[] {
-    const still = !animates(view) && !this.chunks.looping();
+  private fieldAs(view: FieldView): unknown[] {
+    // Never equal to itself: drawn every frame.
+    const still = !animates(view) && !this.chunks.looping() ? true : NaN;
     return [
-      still || this.state.tick, still || alpha,
+      still,
       ...this.camera.matrixWorld.elements, ...this.camera.projectionMatrix.elements,
       this.stats.chunkBuilds, this.scene.children.length, this.lightKey, this.enhancedConfig, this.materials.changes, this.debug.spritesOnly,
       ...this.actors.drawnAs, ...this.effects.drawnAs, ...this.worldProps.drawnAs, ...(this.enhanced?.shadowsDrawnAs ?? []),

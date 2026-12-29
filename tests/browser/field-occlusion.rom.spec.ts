@@ -59,11 +59,12 @@ for (const pose of [
       const above = Ceilings.prototype.above;
       const debug = (globalThis as unknown as {
         openSinnohRenderDebug: {
-          edges: boolean;
+          edges: boolean; kept: boolean;
           spritesOnly: boolean;
         };
       }).openSinnohRenderDebug;
       debug.edges = false;
+      debug.kept = false;
       const capture = async () => {
         await new Promise(requestAnimationFrame);
         await new Promise(requestAnimationFrame);
@@ -117,6 +118,7 @@ for (const pose of [
         Ceilings.prototype.above = above;
         world.view = view;
         debug.edges = true;
+        debug.kept = true;
         debug.spritesOnly = false;
       }
     });

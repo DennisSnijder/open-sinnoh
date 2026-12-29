@@ -2243,7 +2243,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   frame, but the map, its people and the cutaway go to a target of their own first, which keeps its picture: while what it
   was drawn from (camera, light, chunks, moved textures, each character's place and frame) is the same, only what the look
   adds is drawn. Each part lists what it put on the screen (`drawnAs`), so a new thing in the field that moves must be in
-  one of those lists or it stands still. A place where something loops by itself is drawn every frame.
+  one of those lists or it stands still. A place where something loops by itself, and a view with an animation of its own
+  (`animates`), are drawn every frame. A test that hides objects or patches code turns `RenderDebug.kept` off first.
 - **The enhanced styles' passes are few because each full-size one costs**: at 3456×2000 an M1 Max takes about 0.4 ms for a
   bare copy to a half-float buffer. So the depth of field ends in the last pass (`FOCUS`), the bloom's halos are added where
   the picture is next read (`uBlooms`), not by a pass, and nothing blooms while no lamp or particle glows.

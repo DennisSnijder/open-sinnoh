@@ -89,7 +89,8 @@ function measure(page: Page, mode: Mode): Promise<Measure> {
     const canvas = document.createElement('canvas');
     const field = await mountFieldRenderer(canvas, { world: game.world, registries: game.registries, state: game.state, assets: source.assets, log: game.log });
     field.resize(1280, 720, 1);
-    const internals = field as unknown as { scene: THREE.Scene; actors: { byKey: Map<string, { reflection?: THREE.Sprite }> }; debug: { edges: boolean }; viewToWorld: () => THREE.Quaternion };
+    const internals = field as unknown as { scene: THREE.Scene; actors: { byKey: Map<string, { reflection?: THREE.Sprite }> }; debug: { edges: boolean; kept: boolean }; viewToWorld: () => THREE.Quaternion };
+    internals.debug.kept = false;
     const copy = document.createElement('canvas');
     copy.width = canvas.width;
     copy.height = canvas.height;
