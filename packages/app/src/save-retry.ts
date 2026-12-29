@@ -37,6 +37,10 @@ function ask(q: Question, calm: boolean): Promise<boolean | null> {
       else if (e.key === 'Enter' || e.key === ' ' || key === 'a' || key === 'start') (document.activeElement as HTMLElement).click();
       else if (e.key === 'Tab' || key === 'up' || key === 'down' || key === 'left' || key === 'right') (document.activeElement === no ? yes : no).focus();
     });
+    // A press beside the answers would take the focus off them, and every key with it.
+    box.addEventListener('mousedown', (e) => {
+      if (!(e.target as HTMLElement).closest('button')) e.preventDefault();
+    });
     document.body.append(box);
     (calm ? yes : no).focus();
     snapPixels(box);
