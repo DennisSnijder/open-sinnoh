@@ -765,7 +765,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         this.take({ kind: 'move', slot: encored });
         return;
       }
-      this.prompt = { kind: 'fight', cursor: this.moveCursor.get(this.acting.mon) ?? 0, moves: this.moveViews(this.acting.mon, this.acting), actor: p.actor };
+      // Decomp battle_subscreen.c: on the first move when there is none where the cursor was (Transform's
+      // copied fewer, or a transformed Pokémon that went and came back with its own).
+      const moves = this.moveViews(this.acting.mon, this.acting);
+      const cursor = this.moveCursor.get(this.acting.mon) ?? 0;
+      this.prompt = { kind: 'fight', cursor: cursor < moves.length ? cursor : 0, moves, actor: p.actor };
       return;
     }
     if (choice.kind === 'cancel') {
