@@ -370,7 +370,13 @@ class Field implements FieldRenderer {
       mesh.material = await this.materials.convert(src, area.propTextures, 'color' in geometry.attributes, this.modelAnimations.get(prop.model), own);
     }
     withTranslucentParts(root);
+    this.relit(root, template);
     return root;
+  }
+
+  /** The light may have changed while a model lit by `template` loaded: the scene's relight did not reach it. */
+  private relit(root: THREE.Object3D, template: LightTemplate): void {
+    if (template !== this.lightTemplate) relight(root, this.lightTemplate, this.viewToWorld());
   }
 
   reportOnce(key: string, stub: string, detail: string): void {
@@ -424,6 +430,7 @@ class Field implements FieldRenderer {
     }
     withTranslucentParts(root);
     faceCameraNodes(root);
+    this.relit(root, template);
     return root;
   }
 

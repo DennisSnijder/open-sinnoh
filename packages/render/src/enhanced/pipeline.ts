@@ -479,7 +479,7 @@ export function enhancedPrograms(renderer: THREE.WebGLRenderer, config: Enhanced
   return [
     { target, objects: [...passes.map(drawnWith), ...(config.particles ? [Particles.rehearsal()] : [])] },
     { target: new Composite().target, objects: [...(config.casts ? [CastShadows.rehearsal()] : []), ...(config.camera !== 'off' ? new Cutaway().quads : [])] },
-  ];
+  ].filter((r) => r.objects.length);
 }
 
 /** What brings a character under the area light `light` near its own colours, as it stands in the player's light. */
