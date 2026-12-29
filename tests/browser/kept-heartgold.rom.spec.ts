@@ -10,7 +10,7 @@ import { ADDON_VERSION } from '../../packages/app/src/importer.ts';
 import type { ImportMeta } from '../../packages/app/src/store.ts';
 import { hgssSha1 } from '../hgss-rom.ts';
 import { romSha1 } from '../rom.ts';
-import { inWebKit } from './engine.ts';
+import { fileChooser, inWebKit } from './engine.ts';
 import { fastTitle, skipSetup } from './intro.ts';
 import { keptInBrowser, test } from './kept.ts';
 import { appStrings } from './words.ts';
@@ -186,7 +186,7 @@ test('kept with Platinum, converted by itself after an update, deleted alone and
   expect(await packs(page)).toEqual(['platinum']);
   await options(page);
   await expect(row(page, 'keptHeartGold')).toHaveCount(0);
-  const chooser = page.waitForEvent('filechooser');
+  const chooser = fileChooser(page);
   await row(page, 'addon').locator('.options-value').click();
   await (await chooser).setFiles(HGSS!);
   await expect(page.locator('#johto-added')).toBeVisible({ timeout: 300_000 });

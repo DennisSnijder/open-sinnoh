@@ -6,6 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import type { SaveEnvelope } from '@opensinnoh/contracts';
+import { fileChooser } from './engine.ts';
 import { fastTitle, press } from './intro.ts';
 import { saveSlot } from './save.ts';
 import { seedHgssAddon, seedHgssStandIn, seedRomImport } from './seed.ts';
@@ -165,8 +166,9 @@ test('from v0.35.1, whose HeartGold import is too old: the title says what is of
   for (let i = 0; i < 3; i++) await press(page, 'ArrowDown');
   await expect(add).toBeFocused();
   await shot(page, 'heartgold-needed-focus');
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), press(page, 'Enter')]);
-  await chooser.setFiles([]);
+  const chooser = fileChooser(page);
+  await press(page, 'Enter');
+  await (await chooser).setFiles([]);
   // Johto's row stays, and says what it needs.
   await page.locator('.tm-options').click();
   const options = page.locator('[data-screen="options"]');
