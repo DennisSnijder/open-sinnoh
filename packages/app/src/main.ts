@@ -28,10 +28,10 @@ import { startFlashing } from './flashing.ts';
 import { startMotion } from './reduce-motion.ts';
 import { IMPORTER_VERSION } from './importer.ts';
 import { gameParam, importedScope, storedGame, storeGame, type ImportedGame } from './game-scope.ts';
-import { giveTryBack, romToConvert, takeTry, takeUpgrade, upgradable, upgradeEnded } from './convert-again.ts';
+import { giveTryBack, heartGoldReady, heartGoldToConvert, heartGoldTold, heartGoldTurn, romToConvert, takeTry, takeUpgrade, upgradable, upgradeEnded } from './convert-again.ts';
 import { heartgoldPreview } from './heartgold-preview.ts';
 import { kindOf, outdated } from './import-kind.ts';
-import { findKeptRom, removeKeptRom, type KeptRom } from './kept-rom.ts';
+import { findKeptRom, findKeptRoms, removeKeptRom, type KeptRom } from './kept-rom.ts';
 import type { ImportMessage, ImportRequest, UpgradeMessage, UpgradeRequest } from './import-worker.ts';
 import { captureInstallPrompt, formatBytes, importSpaceProblem, installSafeAreaHook, registerServiceWorker, requestPersistence, warmAudioService } from './platform.ts';
 import { unlessLeaving } from './leaving.ts';
@@ -153,7 +153,7 @@ function romScreen(): void {
  */
 async function fail(e: RomError, rom?: File | KeptRom): Promise<void> {
   const stored = await gameStored();
-  const kept = rom && !(rom instanceof File) ? await findKeptRom() : null;
+  const kept = rom && !(rom instanceof File) ? await findKeptRom('platinum') : null;
   show('picker');
   setConverting(null, false);
   setBackToGame(stored);
@@ -218,14 +218,22 @@ async function preflight(addon: boolean, rom: File | KeptRom): Promise<ImportFai
   // Room first: a full disk should not be found out 100 MB into the import. An import this one replaces gives its space back.
   const replaced = await replacedBytes(addon);
   const space = await importSpaceProblem(replaced);
-  const kept = space && rom instanceof File ? await findKeptRom() : null;
-  if (kept && !(await importSpaceProblem(replaced + kept.bytes))) {
-    // The kept ROM is a convenience: it gives way to what the player imports. (Platinum's is then kept again if it fits.)
-    await removeKeptRom();
-    if (addon) showNotKept();
+  if (!space) return null;
+  // The kept ROMs are a convenience: they give way, HeartGold's first, to what the player imports. (The ROM imported is then
+  // kept again if it fits.) To a conversion of Platinum only HeartGold's does, and to one of HeartGold neither.
+  const giving: KeptRom[] = [];
+  for (const game of rom instanceof File ? (['heartgold', 'platinum'] as const) : rom.game === 'platinum' ? (['heartgold'] as const) : []) {
+    const kept = await findKeptRom(game);
+    if (!kept) continue;
+    giving.push(kept);
+    if (await importSpaceProblem(replaced + giving.reduce((sum, k) => sum + k.bytes, 0))) continue;
+    for (const { game } of giving) {
+      await removeKeptRom(game);
+      if (addon !== (game === 'heartgold')) showNotKept(game);
+    }
     return null;
   }
-  return space ? new ImportFailure({ heading: S.rom.notEnoughStorage, message: space }) : null;
+  return new ImportFailure({ heading: S.rom.notEnoughStorage, message: space });
 }
 
 /**
@@ -266,7 +274,7 @@ function importInWorker(rom: File | KeptRom, addon: boolean, onProgress: (stage:
         // The player's device or browser has no place for it: not a bug, and the import counts.
         breadcrumb('import', `ROM not kept: ${m.notKept}`);
         console.warn(`the ROM is not kept: ${m.notKept}`);
-        showNotKept();
+        showNotKept(addon ? 'heartgold' : 'platinum');
       }
       resolve(finishImport(m.meta, m.ms));
     };
@@ -283,7 +291,7 @@ const UPGRADE_SHOWN_MS = 700;
  * ROM page came up for it. `stopped`: the device did not let it, in the player's words. Not `ok` and not stopped: a step
  * failed, which is reported, and the game is converted again or asks for its ROM, as without steps.
  */
-async function upgradeImports(kept: KeptRom | null): Promise<{ ok: boolean; stopped?: string; shown: boolean }> {
+async function upgradeImports(kept: KeptRom[]): Promise<{ ok: boolean; stopped?: string; shown: boolean }> {
   breadcrumb('import', 'upgrade');
   // An upgraded import keeps its key, and is checked in full once.
   forgetChecked();
@@ -291,7 +299,7 @@ async function upgradeImports(kept: KeptRom | null): Promise<{ ok: boolean; stop
   let value = 0;
   const shown = setTimeout(() => {
     romScreen();
-    setConverting('updating', true, S.rom.upgradingKeepOpen);
+    setConverting('updating', true, { keep: S.rom.upgradingKeepOpen });
     setImportProgress(S.rom.upgrading, value);
     show('importing');
   }, UPGRADE_SHOWN_MS);
@@ -316,7 +324,7 @@ async function upgradeImports(kept: KeptRom | null): Promise<{ ok: boolean; stop
 type UpgradeEnd = Exclude<UpgradeMessage, { type: 'progress' }> & { words?: string };
 
 /** `again`: as `importInWorker`'s. A worker that does not start, or that the browser ends, has changed nothing. */
-function upgradeInWorker(kept: KeptRom | null, onProgress: (value: number) => void, again = false): Promise<UpgradeEnd> {
+function upgradeInWorker(kept: KeptRom[], onProgress: (value: number) => void, again = false): Promise<UpgradeEnd> {
   const worker = new Worker(new URL('./import-worker.ts', import.meta.url), { type: 'module' });
   let runs = false;
   return new Promise((resolve) => {
@@ -432,15 +440,19 @@ let johtoStart: JohtoState = { is: 'offer' };
 const session = {
   /** The game is stored (this session's import is done, or a returning player adds HeartGold). */
   gameReady: false,
-  /** The ROMs not imported yet, by place: the player's files, or for the game the kept ROM. */
-  waiting: { game: null, johto: null } as { game: File | KeptRom | null; johto: File | null },
+  /** The ROMs not imported yet, by place: the player's files, or the kept ROMs. */
+  waiting: { game: null, johto: null } as Record<RomPlace, File | KeptRom | null>,
+  /** The kept HeartGold ROM is due once the game is ready. */
+  heartGoldAfter: false,
+  /** The page converts what is kept and asks the player nothing: it goes on to the title by itself. */
+  alone: false,
   running: null as RomPlace | null,
   /** The first-run setup, when this session asks one. */
   wizard: null as FirstRun | null,
 };
 
 /** Whether a place's ROM is given and not ready yet. */
-const busy = (place: RomPlace) => session.running === place || session.waiting[place] !== null;
+const busy = (place: RomPlace) => session.running === place || session.waiting[place] !== null || (place === 'johto' && session.heartGoldAfter);
 
 /** Start playing's state, from the session's; the keyboard goes to it once nothing is left to answer. */
 function updateStart(): void {
@@ -473,6 +485,7 @@ async function takeFiles(files: readonly File[], place: RomPlace): Promise<void>
   const found = await Promise.all(files.map(identify));
   const games = found.map((f) => f.game);
   clearRomError();
+  session.alone = false;
   if (files.length === 2 && games.includes('platinum') && games.includes('heartgold') && !session.gameReady && !busy('game')) {
     await addGame(files[games.indexOf('platinum')]!);
     return addHeartGold(files[games.indexOf('heartgold')]!);
@@ -501,7 +514,8 @@ const heartgoldAgain = () => johtoStart.is === 'offer' && !!johtoStart.again;
 async function convertGame(rom: KeptRom): Promise<void> {
   romScreen();
   clearRomNotice();
-  setConverting(repairing ? 'repairing' : 'updating', !heartgoldAgain());
+  session.alone = !heartgoldAgain();
+  setConverting(repairing ? 'repairing' : 'updating', session.alone, { johto: !session.alone || session.heartGoldAfter });
   setImportProgress(S.rom.steps.check, 0);
   show('importing');
   await addGame(rom);
@@ -532,13 +546,53 @@ async function addGame(file: File | KeptRom): Promise<void> {
 }
 
 /** The HeartGold ROM, for Johto: on the first screen too, before the game's. */
-function addHeartGold(file: File): void {
+function addHeartGold(rom: File | KeptRom): void {
   if (busy('johto')) return;
-  session.waiting.johto = file;
-  setJohto({ is: 'job', stage: session.running ? S.rom.waitingForPlatinum : S.rom.steps.check, value: 0 });
+  session.waiting.johto = rom;
+  setJohto({ is: 'job', stage: session.running ? S.rom.waitingForPlatinum : S.rom.steps.check, value: 0, keep: session.alone });
   if (!$('importing').hidden) updateStart();
   placeFocus();
   void importNext().catch(notExpected);
+}
+
+/** The page for HeartGold's conversion from the kept ROM, beside a game that is ready. `tell`: the last one was cut off, so the player's button starts it. */
+async function convertHeartGold(turn: 'convert' | 'tell' = 'convert'): Promise<void> {
+  returning = true;
+  romScreen();
+  session.gameReady = true;
+  setImportDone('platinum');
+  session.alone = turn === 'convert';
+  setConverting(session.alone ? (repairing ? 'repairing' : 'updating') : null, session.alone, { johto: true });
+  // What Johto's place is about is there before the page is.
+  if (turn === 'convert') setJohto({ is: 'job', stage: S.rom.steps.check, value: 0, keep: true });
+  else await takeKeptHeartGold(turn);
+  show('importing');
+  updateStart();
+  if (turn === 'convert') await takeKeptHeartGold(turn);
+}
+
+/** HeartGold's turn on the page: `turn` as `heartGoldTurn` has it. */
+async function takeKeptHeartGold(turn: 'convert' | 'tell' | null): Promise<void> {
+  session.heartGoldAfter = false;
+  const kept = await findKeptRom('heartgold');
+  if (kept && turn === 'convert') return addHeartGold(kept);
+  if (kept && turn === null && session.alone) return goHome();
+  // It gave way to the game (`preflight`), or waits for the button.
+  await heartGoldStopped(kept && { heading: S.heartGoldCopy.stopped, message: S.heartGoldCopy.stoppedText, calm: true });
+  updateStart();
+}
+
+/** The kept HeartGold ROM is not converted: said in Johto's place, with what to do, and the game can start without it. No `error`: it is not kept any more. */
+async function heartGoldStopped(error: RomError | null): Promise<void> {
+  heartGoldTold();
+  const kept = await findKeptRom('heartgold');
+  session.alone = false;
+  setConverting(null, false);
+  setJohto({
+    is: 'offer',
+    again: !kept,
+    ...(error ? { error, copy: kept && button(S.storage.tryAgain, { icon: 'reset', onClick: () => void convertHeartGold().catch(notExpected) }) } : {}),
+  });
 }
 
 /** The screen stays on while a ROM is imported: a phone locks sooner than an import ends, and a locked phone stops it. */
@@ -589,16 +643,21 @@ async function importNext(): Promise<void> {
     session.running = null;
     if (!$('importing').hidden) updateStart();
   }
+  if (session.waiting.game || session.waiting.johto) return importNext();
+  if (!session.gameReady) return;
+  if (session.heartGoldAfter) return takeKeptHeartGold(heartGoldTurn());
   // An update that asked the player nothing goes on to the title.
-  if (game && !(game instanceof File) && session.gameReady && !heartgoldAgain()) return goHome();
-  return importNext();
+  if (session.alone) goHome();
 }
 
 async function importGame(rom: File | KeptRom): Promise<void> {
+  const heartGoldKept = !!(await findKeptRom('heartgold'));
   try {
     const meta = await runImport(rom, false, setImportProgress);
     session.gameReady = true;
     setImportDone(meta.base ?? 'platinum');
+    // It gave way to the game or to its ROM (import-worker.ts).
+    if (heartGoldKept && !(await findKeptRom('heartgold'))) showNotKept('heartgold');
   } catch (e) {
     if (!(e instanceof ImportFailure)) throw e;
     // Back to the picker; the setup's answers so far are kept (each is stored at once).
@@ -606,15 +665,16 @@ async function importGame(rom: File | KeptRom): Promise<void> {
   }
 }
 
-async function importHeartGold(file: File): Promise<void> {
+async function importHeartGold(rom: File | KeptRom): Promise<void> {
   try {
-    const problem = await preflight(true, file);
+    const problem = await preflight(true, rom);
     if (problem) throw problem;
-    await runImport(file, true, (stage, value) => setJohto({ is: 'job', stage, value }));
+    await runImport(rom, true, (stage, value) => setJohto({ is: 'job', stage, value, keep: session.alone }));
     // The player added it for Johto: Johto is on (johto.ts says when it is not).
     setJohto({ is: 'added', on: johtoAdded() });
   } catch (e) {
     if (!(e instanceof ImportFailure)) throw e;
+    if (!(rom instanceof File)) return heartGoldStopped(e.shown);
     setJohto({ is: 'offer', error: e.shown });
   }
 }
@@ -667,9 +727,14 @@ const interruptedNotice = () => ({ title: S.rom.interrupted, text: returning ? `
 const askedNotice = () => ({ title: S.rom.reimportAsked, text: `${S.rom.saveSafe} ${S.rom.takes}` });
 const welcomeBack = () => ({ title: S.rom.welcomeBack, text: `${S.rom.welcomeBackText} ${S.rom.takes}` });
 
+/** The game gives way to the ROM page. */
+function hideGame(): void {
+  for (const id of ['game', 'title']) document.getElementById(id)?.setAttribute('hidden', '');
+}
+
 /** OPTIONS > DATA and the title's setup: the game gives way to the session (no setup), which imports and then offers Start playing. */
 async function importFromGame(file: File, addon: boolean): Promise<void> {
-  for (const id of ['game', 'title']) document.getElementById(id)?.setAttribute('hidden', '');
+  hideGame();
   returning = true;
   romScreen();
   if (addon || ((await identify(file)).game === 'heartgold' && !heartgoldPreview())) {
@@ -719,12 +784,13 @@ async function start(): Promise<void> {
     await showOtherTab();
     splashPhase('data');
   }
-  let [imports, kept] = await Promise.all([db.use(listImports), findKeptRom()]);
+  let [imports, roms] = await Promise.all([db.use(listImports), findKeptRoms()]);
+  const keptOf = (game: KeptRom['game']) => roms.find((r) => r.game === game) ?? null;
   // The stored game's language (an older import's too: its re-import notice speaks it), else the browser's.
-  applyLanguage(chooseLanguage(imports.find((m) => !m.addon)?.romSha1 ?? kept?.sha1, navigator.languages));
-  if (upgradable(imports, kept).length && takeUpgrade()) {
+  applyLanguage(chooseLanguage(imports.find((m) => !m.addon)?.romSha1 ?? keptOf('platinum')?.sha1, navigator.languages));
+  if (upgradable(imports, roms).length && takeUpgrade()) {
     returning = true;
-    const { ok, stopped, shown } = await upgradeImports(kept);
+    const { ok, stopped, shown } = await upgradeImports(roms);
     // Everything is as it was: nothing is removed, and the next start tries again.
     if (stopped !== undefined) {
       askReports = reportsOpen();
@@ -734,7 +800,7 @@ async function start(): Promise<void> {
     // The page that showed it gives way to the game, which starts as any other time.
     if (ok && shown) return location.reload();
     $('rom').hidden = true;
-    [imports, kept] = await Promise.all([db.use(listImports), findKeptRom()]);
+    [imports, roms] = await Promise.all([db.use(listImports), findKeptRoms()]);
   }
   const stale = imports.filter(outdated);
   // Before the game can open without the HeartGold import and drop Johto from its mods.
@@ -779,22 +845,35 @@ async function start(): Promise<void> {
       current = undefined;
     }
   }
+  let brokenAddon = false;
   if (addon) {
     const given = addon;
     try {
       await db.use((d) => checkImport(d, given));
     } catch (e) {
       if (!(e instanceof ImportIncompleteError)) throw e;
-      // The add-on is optional: drop the broken one (Options › Data then offers it again).
+      // The add-on is optional: drop the broken one (its kept ROM repairs it, or Options › Data offers it again).
       console.warn(`dropped the incomplete follower add-on: ${e.message}`);
       breadcrumb('import', 'add-on incomplete, dropped');
       await db.use((d) => deleteImport(d, given.key));
       addon = undefined;
+      brokenAddon = true;
     }
   }
-  johtoStart = addon ? { is: 'added', on: johtoOn() } : { is: 'offer', again: stale.some((m) => m.addon) };
+  const heartGold = addon || game === 'heartgold' ? null : heartGoldToConvert(imports, keptOf('heartgold'));
+  if (heartGold && current && !params.has('reimport')) {
+    const turn = heartGoldTurn();
+    if (turn) {
+      wasInterrupted();
+      repairing = brokenAddon;
+      return convertHeartGold(turn);
+    }
+  }
+  // Else it waits for the game's own import.
+  session.heartGoldAfter = !!heartGold && (!current || params.has('reimport'));
+  johtoStart = addon ? { is: 'added', on: johtoOn() } : session.heartGoldAfter ? { is: 'job', stage: S.rom.waitingForPlatinum, value: 0 } : { is: 'offer', again: stale.some((m) => m.addon) };
   if ($('rom').firstChild) setJohto(johtoStart);
-  const again = current || params.has('reimport') ? null : romToConvert(imports, kept);
+  const again = current || params.has('reimport') ? null : romToConvert(imports, keptOf('platinum'));
   if (again) {
     wasInterrupted();
     returning = true;
@@ -816,6 +895,7 @@ async function start(): Promise<void> {
   }
   giveTryBack();
   if (game !== 'heartgold') settleJohto(!!addon);
+  if (addon) heartGoldReady();
   expectMods(importedScope(game ?? 'platinum'));
   const { importedSource } = await loadChunk(() => import('./pack-source.ts'));
   const source = await importedSource(db, current.key, addon?.key ?? null, importedScope(game ?? 'platinum'));
@@ -833,6 +913,8 @@ async function start(): Promise<void> {
     imported: {
       addon: addon?.romName ?? null,
       removeAddon: async () => {
+        // The ROM first: the next start would convert HeartGold again from it.
+        await removeKeptRom('heartgold');
         if (addon) await db.use((d) => deleteImport(d, addon.key));
         goWithoutHeartGold();
         goHome();
@@ -844,14 +926,24 @@ async function start(): Promise<void> {
       importRom: (file, addon) => void importFromGame(file, addon).catch(notExpected),
       addAddon: (file) => void importFromGame(file, true).catch(notExpected),
       reimport: () => location.replace(`${location.pathname}?reimport`),
-      keptRom: kept?.bytes ?? null,
+      keptRom: keptOf('platinum')?.bytes ?? null,
       forgetRom: async () => {
-        await removeKeptRom();
+        await removeKeptRom('platinum');
         await updateNeedsChanged();
       },
+      keptHeartGold: keptOf('heartgold')?.bytes ?? null,
+      forgetHeartGold: async () => {
+        await removeKeptRom('heartgold');
+        await updateNeedsChanged();
+      },
+      convertHeartGold: () => {
+        hideGame();
+        void convertHeartGold().catch(notExpected);
+      },
       remove: async () => {
-        // The ROM first: the next start would convert the game again from it.
-        await removeKeptRom();
+        // The ROMs first: the next start would convert the game again from them.
+        await removeKeptRom('platinum');
+        await removeKeptRom('heartgold');
         await db.use((d) => deleteImport(d, current.key));
         if (addon) await db.use((d) => deleteImport(d, addon.key));
         goWithoutHeartGold();
@@ -880,7 +972,7 @@ async function startFailed(e: Error): Promise<void> {
     captureError(e, 'start', { fatal: true });
     askReports = reportsOpen();
     returning = true;
-    const kept = await findKeptRom();
+    const kept = await findKeptRom('platinum');
     if (!kept) {
       const saved = await saveKept();
       return showPicker(incompleteNotice(e), withoutModsButton() ?? (saved ? exportButton() : undefined));

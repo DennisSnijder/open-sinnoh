@@ -165,8 +165,18 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   damaged copy is deleted. It is a convenience: with too little room for it and the next conversion after it, or in a
   browser that refuses, the import counts all the same and an update asks for the file; and it gives way to a ROM the
   player imports. A conversion starts by itself once per importer version (marked before it starts); one that was cut off
-  waits for the player's button, so a phone short of memory cannot loop. HeartGold's ROM is not kept: it is optional, and
-  would double the room. There is no way to save the ROM back to a file.
+  waits for the player's button, so a phone short of memory cannot loop. There is no way to save the ROM back to a file.
+- **The HeartGold ROM is kept too, for those who add it** (owner; it was not at first, as it doubles the room: 121 MB more).
+  Its importer changed six times in five days, and a save that uses HeartGold does not open until it is imported again. The
+  same design in a folder of its own, `kept-rom-heartgold/`: versions before it take any ROM in `kept-rom/` for Platinum's.
+  - *Platinum and the saves come first.* HeartGold's copy is the one that goes when there is no room for Platinum's import, its
+    conversion, an upgrade, its copy, or a save (`save-room.ts`). It is kept only when the room for the next conversion is
+    left after it, as Platinum's.
+  - *An update converts it after the game's*, one at a time, by itself once per add-on version. The game plays without
+    HeartGold, so a conversion that was cut off or failed is said once, with a button, beside Start playing; later starts
+    open the game, and ADD in Options › Data (or at the title) converts the copy instead of asking for a file.
+  - Who added HeartGold before it was kept adds it once more at the next importer change; no importer was bumped for it. The
+    HeartGold game (the preview) keeps none.
 - **A small change of the importer upgrades the stored import** (`import-upgrades.ts`, `import-steps.ts`, `upgrade-import.ts`) with
   steps from one version to the next, so it costs the player neither the ROM nor the minutes of a conversion. A list and no
   more: not every bump has a step, and without a whole chain the bullets before and after this one hold.
@@ -452,7 +462,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   call repeated; every call is one whole put, get or delete, so twice is the same as once.
 - **A save the game must have before it goes on** (the credits' reset, the Battle Tower's REST) waits in a dialog with
   "Try again" when the browser does not write it: a reload would lose it.
-- **Storage:** imports in IndexedDB `lantern-nds`, saves in `lantern-nds-saves`, the kept ROM in OPFS `kept-rom/`, device settings in
+- **Storage:** imports in IndexedDB `lantern-nds`, saves in `lantern-nds-saves`, the kept ROMs in OPFS `kept-rom/` and `kept-rom-heartgold/`, device settings in
   localStorage under `lantern-nds:*`, each validated per entry on read.
 - **Saves and game settings are per base pack** (`game-scope.ts`): the imported game (and the dev packs) keep
   the stored names they always had (`main`, `suspend`, `lantern-nds:mods`, `lantern-nds:new-game`,

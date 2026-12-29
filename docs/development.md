@@ -72,7 +72,8 @@ A screen is two halves: what it is and does (`packages/menus`, with no browser, 
 ### A change of what the importer writes
 
 1. The importer (`packages/importer`), and one up on `IMPORTER_VERSION` in `packages/app/src/importer.ts`. That alone is
-   correct: at the next start the stored import is converted again from the kept ROM, or the page asks for the file.
+   correct: at the next start the stored import is converted again from the kept ROM, or the page asks for the file. (HeartGold's:
+   `HGSS_VERSION` for the add-on, in the same way.)
 2. Spare the players that with an **upgrade step** when the change is small: a field added, records dropped or put right,
    one asset replaced. The entry goes in `UPGRADES` in `packages/app/src/import-upgrades.ts` (`from` the old version, `to` the
    new one, `rom`: whether it reads the ROM), and what it does in `STEPS` in `packages/app/src/import-steps.ts`, under the
@@ -98,8 +99,8 @@ A screen is two halves: what it is and does (`packages/menus`, with no browser, 
 before it. That is right for a change that remakes many pictures or records (all that a step puts is in memory at once), one
 that repeats much of the importer, and a version that no player has had. A step that players have had is not edited
 afterwards: a mistake in it is the next version's change. `pnpm merge:main` can raise the version past the step's `to`: make
-the step end where the version now is (a unit test says so). HeartGold's imports go through the same list, but their ROM is
-never kept, and the test above is Platinum's: a first step for them needs its own.
+the step end where the version now is (a unit test says so). HeartGold's imports go through the same list, but the
+test above is Platinum's: a first step for them needs its own.
 
 ## Developer tools overlay
 

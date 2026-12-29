@@ -4,7 +4,7 @@
  */
 import { DEFAULT_CLOCK, nsOf, PackError, type Button, type ClockTime } from '@opensinnoh/core';
 import { baseNs, CONTRACTS_VERSION, DEFAULT_DEVICE_OPTIONS, HGSS_PLAYER_SPRITES, newGameRecord, PANEL_HEIGHT, PANEL_WIDTH, type DeviceOptions, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
-import { checkSave, IndexedDbSaveStore, NewerSaveError, PackMismatchError, recordsPassed, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, trustPack, type Game, type NewGameOptions, type PackChange, type TextSpeedOption } from '@opensinnoh/game';
+import { checkSave, NewerSaveError, PackMismatchError, recordsPassed, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, trustPack, type Game, type NewGameOptions, type PackChange, type TextSpeedOption } from '@opensinnoh/game';
 import { checkNewGame, randomSeed, readNewGame, storeNewGame } from './new-game.ts';
 import { scoped } from './game-scope.ts';
 import { forget, readStored, store } from './device-store.ts';
@@ -26,6 +26,7 @@ import { updateNeeds } from './update-roms.ts';
 import { isChunkError, loadChunk } from './chunk.ts';
 import { savedGameMessage, saveWriteMessage } from './save-errors.ts';
 import { agreeToLoss, COPY_SLOTS, createSaveCopy } from './save-copy.ts';
+import { RoomySaveStore } from './save-room.ts';
 import { askCalmly, askOver, askRetry } from './save-retry.ts';
 import { setKnownMods } from './mods-on.ts';
 import { beforeTaken } from './one-tab.ts';
@@ -91,10 +92,11 @@ export interface GameOptions {
    * OPTIONS > DATA's imported-game actions; null in fixture mode (no re-import/delete). `reimport` goes to the ROM
    * page (the crash screen's button); `importRom` imports the chosen file (`addon`: the HGSS follower add-on) and
    * offers Start playing when it is done (the ROM page's session); `addAddon` is the setup's ADD HEARTGOLD; `addon` is the add-on's ROM name, or null when none;
-   * `keptRom`: the size of the Platinum ROM kept on this device (kept-rom.ts), or null, which `forgetRom` deletes.
+   * `keptRom`: the size of the Platinum ROM kept on this device (kept-rom.ts), or null, which `forgetRom` deletes;
+   * `keptHeartGold` and `forgetHeartGold`: the same for HeartGold's, which `convertHeartGold` imports again.
    * `heartGoldGone`: the add-on was here and an update asks for it again (johto.ts); `goWithoutHeartGold` stops the title saying so.
    */
-  imported: { keptRom: number | null; forgetRom(): Promise<void>; reimport(): void; importRom(file: File, addon: boolean): void; remove(): Promise<void>; addon: string | null; removeAddon(): Promise<void>; addAddon(file: File): void; heartGoldGone: boolean; goWithoutHeartGold(): void } | null;
+  imported: { keptRom: number | null; forgetRom(): Promise<void>; keptHeartGold: number | null; forgetHeartGold(): Promise<void>; convertHeartGold(): void; reimport(): void; importRom(file: File, addon: boolean): void; remove(): Promise<void>; addon: string | null; removeAddon(): Promise<void>; addAddon(file: File): void; heartGoldGone: boolean; goWithoutHeartGold(): void } | null;
   /** The demo (main.ts `?demo`): OPTIONS > DATA's way to the ROM page, for the player's own game. */
   demo?: { leave(): void };
   /** Dev packs' `?at=` (`zone,x,z[,facing]`): the new game starts at this tile (dev-start.ts); never with the title or a replay. */
@@ -182,7 +184,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       return undefined;
     }
   };
-  const saves = new IndexedDbSaveStore(SAVES_DB);
+  const saves = new RoomySaveStore(SAVES_DB);
   // The suspend point (suspend.ts): kept when the page hides, outside the title; never in replays.
   const suspendSlot = scoped(SUSPEND_SLOT, source.scope);
   const copy = createSaveCopy({ store: saves, slots: COPY_SLOTS.map((slot) => scoped(slot, source.scope)), saveSlot, suspendSlot });
@@ -1264,8 +1266,9 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       pickAddon: () => pickHeartGold(() => stored('addon')),
     };
   };
-  /** The add-on import path (main.ts): the ROM page's session, then Start playing. False when the browser refused the dialog. */
+  /** The add-on import path (main.ts): the ROM page's session, then Start playing; from the kept ROM when there is one. False when the browser refused the dialog. */
   const pickHeartGold = (chosen: () => void): boolean => {
+    if (opts.imported!.keptHeartGold !== null) return opts.imported!.convertHeartGold(), true;
     const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.nds,application/octet-stream', hidden: true });
     // In the page while its dialog is open: Safari can drop one that is not, with the file.
     document.body.append(input);

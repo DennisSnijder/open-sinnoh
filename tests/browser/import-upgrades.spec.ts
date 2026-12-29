@@ -5,45 +5,17 @@
  * the next start goes on; a step that throws is reported and ends where an import without steps does. The real steps on the
  * real import: import-upgrades.rom.spec.ts.
  */
-import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { IMPORTER_VERSION } from '../../packages/app/src/importer.ts';
 import type { ImportMeta } from '../../packages/app/src/store.ts';
 import { inWebKit } from './engine.ts';
+import { FIXTURE_SHA1 as SHA1, storeFixture as stored } from './fixture-import.ts';
 import { skipSetup } from './intro.ts';
 import { cartridge, keepInBrowser, keptInBrowser, test } from './kept.ts';
 import { HOLD, OLDEST, READS_ROM, THROWS } from './upgrade-steps.ts';
 
 type Store = typeof import('../../packages/app/src/store.ts');
-const ROOT = join(import.meta.dirname, '../../packs/fixture');
-const ASSETS = (readdirSync(ROOT, { recursive: true, withFileTypes: true }) as { isFile(): boolean; parentPath: string; name: string }[])
-  .filter((e) => e.isFile() && e.parentPath !== ROOT)
-  .map((e) => join(e.parentPath, e.name).slice(ROOT.length + 1));
-const SHA1 = '0123456789abcdef0123456789abcdef01234567';
 const TEXT = 'fixture:Lantern_Options_AutoRun';
-
-/** Stores the fixture as this device's import, made by importer `version`, and a save. */
-async function stored(page: Page, version: string, sha1 = SHA1): Promise<void> {
-  await skipSetup(page);
-  await page.goto('/__opensinnoh/packs.json');
-  await page.evaluate(
-    async ({ sha1, version, assets }) => {
-      const store = (await new Function('u', 'return import(u)')('/__test/store.js')) as Store;
-      const { packs } = (await (await fetch('/__opensinnoh/packs.json?packs=fixture')).json()) as { packs: object[] };
-      const files: [string, Uint8Array][] = [['@pack-data.json', new TextEncoder().encode(JSON.stringify(packs[0]))], ['test/gone.bin', new Uint8Array(9)]];
-      for (const path of assets) files.push([path, new Uint8Array(await (await fetch(`/__opensinnoh/assets/fixture/${path}`)).arrayBuffer())]);
-      const key = store.importKey(sha1, version);
-      const db = await store.openDb();
-      const size = await store.putFiles(db, key, files);
-      await store.putMeta(db, { key, romSha1: sha1, romName: 'Pokémon Platinum', importerVersion: version, ...size, importedAt: 'then' });
-      db.close();
-      // A stamp of the build under this key: the upgraded import is checked in full all the same.
-      localStorage.setItem('opensinnoh:import-checked', `${key} anything`);
-    },
-    { sha1, version, assets: ASSETS },
-  );
-}
 
 /** What is stored: the row, whether its counts are the files', and what the steps touch. */
 const found = (page: Page) =>

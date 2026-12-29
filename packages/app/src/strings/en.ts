@@ -34,7 +34,7 @@ export const EN = {
     /** Which file, under the picker: `code` marks the file type. */
     need: <T>(code: (s: string) => T): (T | string)[] => ['The US, European English or German version, as an ', code('.nds'), ' file made from your own cartridge.'],
     /** Under the picker, the whole of it: kept, never sent, and where it can be deleted (kept-rom.ts). */
-    private: 'OpenSinnoh keeps your Platinum ROM on this device, so updates do not ask for it again. It is never uploaded, and you can delete it in Options\u00a0›\u00a0Data.',
+    private: 'OpenSinnoh keeps your ROMs on this device, so updates do not ask for them again. They are never uploaded, and you can delete them in Options\u00a0›\u00a0Data.',
     dropHint: 'or drop it anywhere on this page',
     install: 'Install the app',
     installWhy: 'Install OpenSinnoh to play full screen and offline.',
@@ -147,7 +147,7 @@ export const EN = {
     optional: 'Optional',
     title: 'Sail on to Johto',
     offer: <T>(b: (s: string) => T): (T | string)[] => ['Have ', b('Pokémon HeartGold'), ' too? Add it, and after the Hall of Fame a boat takes you and your team to Johto. It also lets every Pokémon follow you.'],
-    facts: 'US version. Johto is new and still growing. About 85 MB and 20 seconds more.',
+    facts: 'US version. Johto is new and still growing. About 210 MB and 20 seconds more.',
     /** While the game imports: the same offer, in a line. */
     short: 'Optional. With your HeartGold ROM, a boat waits after the Hall of Fame.',
     again: 'This version of OpenSinnoh needs your HeartGold ROM once more.',
@@ -156,6 +156,24 @@ export const EN = {
     on: "Johto is on. After the Hall of Fame, talk to the sailor on Canalave City's dock. You can turn it off in Options › Data.",
     off: 'Every Pokémon can follow you. Johto is off: turn it on to sail there after the Hall of Fame.',
     turnOn: 'Turn on Johto',
+  },
+
+  /** The HeartGold ROM kept for updates (kept-rom.ts): its row in Options, and its conversion on the ROM page. */
+  heartGoldCopy: {
+    row: 'Kept HeartGold ROM',
+    rowText: (size: string | null) => (size ? `Your HeartGold ROM (${size}), so updates\ndo not ask for it. It is never uploaded.` : 'None is kept: an update can ask for it.\n“Add your ROM again” takes this one too.'),
+    confirm: { title: 'Delete the kept HeartGold ROM?', text: 'It is deleted from this device. Your game and your saves stay. An update can ask for your HeartGold ROM file again.', yes: 'Delete', no: 'Keep it' },
+    forgotten: 'Deleted. An update can ask for your HeartGold ROM file again.',
+    /** Options' ADD, when HeartGold is not ready but its ROM is kept. */
+    addText: 'OpenSinnoh still has your HeartGold ROM.\nADD prepares it again, without the file.',
+    notKept: 'Your HeartGold ROM could not be kept on this device, so an update can ask for it again.',
+    unusable: 'The kept HeartGold ROM could not be used.',
+    unreadable: 'The browser did not open it. Try again, or add the file.',
+    damaged: 'It is damaged, so OpenSinnoh deleted it. Add your HeartGold ROM file again.',
+    stopped: 'HeartGold is not ready yet.',
+    stoppedText: 'It has to be prepared again, and that has not finished. Try again, and keep this page open until it is done.',
+    still: 'OpenSinnoh still has your HeartGold ROM, so you do not need the file.',
+    later: ' Your save is safe. You can play without HeartGold for now, but a save that uses it has to wait.',
   },
 
   /** index.html's static parts (main.ts sets them at boot). */
@@ -699,8 +717,8 @@ export const EN = {
     addonConfirm: { title: 'Remove HeartGold?', text: 'It is deleted from this browser, and Johto and the mods that need it turn off. Your saves are kept, but one that uses them needs HeartGold again.', yes: 'Remove', no: 'Keep it' },
     deleteRom: 'DELETE GAME',
     delete: 'DELETE',
-    deleteRomText: 'Deletes the game and the kept ROM from\nthis browser. Your saves are kept.',
-    deleteRomConfirm: { title: 'Delete the imported game?', text: 'Its data and the kept ROM are deleted from this browser. Your saves are kept. To play again you need the ROM file.', yes: 'Delete', no: 'Keep it' },
+    deleteRomText: 'Deletes the game and every kept ROM from\nthis browser. Your saves are kept.',
+    deleteRomConfirm: { title: 'Delete the imported game?', text: 'Its data and every kept ROM are deleted from this browser. Your saves are kept. To play again you need the ROM file.', yes: 'Delete', no: 'Keep it' },
     reports: 'ERROR REPORTS',
     reportsText: 'Error reports and a speed summary, no names. Visits, play time and progress are counted without cookies either way, unless Do Not Track is on.',
     contact: 'Report a problem',
