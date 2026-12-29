@@ -16,6 +16,8 @@ const DEG = Math.PI / 180;
 export class FeatureModels {
   private readonly live = new Map<string, { key: string; root: THREE.Object3D | null; mixer?: THREE.AnimationMixer }>();
   private loads = -1;
+  /** What the last `update` placed, in values that are the same as long as the picture of it is. */
+  readonly drawnAs: unknown[] = [];
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -28,6 +30,7 @@ export class FeatureModels {
 
   update(features: FeaturesView | undefined, loads: number, alpha: number): void {
     if (loads !== this.loads) this.clear(loads);
+    this.drawnAs.length = 0;
     const want = new Map((features?.models ?? []).map((m) => [m.key, m]));
     for (const [key, entry] of this.live) {
       if (!want.has(key)) this.remove(key, entry.root);
@@ -51,6 +54,7 @@ export class FeatureModels {
       if (entry.root) {
         place(entry.root, m, alpha);
         if (m.clip) pose(entry, m.clip);
+        this.drawnAs.push(entry.root, ...entry.root.position, ...entry.root.quaternion, ...entry.root.scale, m.clip?.name, m.clip?.tick);
       }
     }
   }

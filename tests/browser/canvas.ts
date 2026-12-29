@@ -21,6 +21,14 @@ export function canvasStats(page: Page, selector: string) {
   }, selector);
 }
 
+/** How many item icons on the page show their picture: as a background, or painted on the canvas of a list that changes it in place. */
+export function itemIconsShown(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const painted = (c: HTMLCanvasElement | null) => !!c?.width && c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 0);
+    return [...document.querySelectorAll<HTMLElement>('.ui-host .item-icon:not(.blank)')].filter((e) => e.style.backgroundImage.startsWith('url(') || painted(e.querySelector('canvas'))).length;
+  });
+}
+
 /** `canvasStats` of the battle canvas within the scene's rect (in window mode the rest is the dimmed field). */
 export function battleSceneStats(page: Page) {
   return page.evaluate(() => {

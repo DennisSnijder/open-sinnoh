@@ -14,7 +14,7 @@ export const DS_HEIGHT = 192;
 /** The draw context for a board: text and art at the unit. */
 export function boardContext(d: DrawContext): DrawContext {
   const u = d.unit;
-  return { ...d, scale: u, text: (s, p, c, k = u) => d.text(s, p, c, k), flow: (s, l, p, k = u) => d.flow(s, l, p, k) };
+  return { ...d, scale: u, text: (s, p, c, k = u) => d.text(s, p, c, k), flow: (s, l, p, k = u) => d.flow(s, l, p, k), panel: (s, p, w, h, k = u) => d.panel(s, p, w, h, k) };
 }
 
 /** A board element of `width` × `height` DS px (`board` plus `className`); children go at DS rects with `at`. */

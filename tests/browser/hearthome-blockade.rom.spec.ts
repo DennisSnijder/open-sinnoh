@@ -30,8 +30,9 @@ test('the Hearthome east gate blockade is not cut by the gate doorway', async ({
     world.view = () => ({ ...view(), actors: view().actors.filter((a) => keys.has(a.localId)), previews: [], departed: undefined });
     const { Ceilings } = await new Function('return import("/__test/ceilings.js")')();
     const above = Ceilings.prototype.above;
-    const debug = (globalThis as unknown as { openSinnohRenderDebug: { edges: boolean; spritesOnly: boolean } }).openSinnohRenderDebug;
+    const debug = (globalThis as unknown as { openSinnohRenderDebug: { edges: boolean; kept: boolean; spritesOnly: boolean } }).openSinnohRenderDebug;
     debug.edges = false;
+    debug.kept = false;
     const capture = async () => {
       await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
       const src = document.getElementById('main-canvas') as HTMLCanvasElement;
@@ -54,7 +55,7 @@ test('the Hearthome east gate blockade is not cut by the gate doorway', async ({
         if (same(uncapped, i)) uncappedVisible++;
       }
       return { full, visible, uncappedVisible };
-    } finally { Ceilings.prototype.above = above; world.view = view; debug.edges = true; debug.spritesOnly = false; }
+    } finally { Ceilings.prototype.above = above; world.view = view; debug.edges = true; debug.kept = true; debug.spritesOnly = false; }
   });
   expect(pixels.full).toBeGreaterThan(0);
   expect(pixels.uncappedVisible, 'the doorway itself leaves the blockade in view').toBeGreaterThan(pixels.full * 0.9);

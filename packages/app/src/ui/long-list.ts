@@ -22,7 +22,7 @@ interface Kept {
 }
 const lists = new WeakMap<HTMLElement, Kept>();
 
-/** Makes `list` a long list of `rows`, which are its only children. A screen has one at most. */
+/** Makes `list` a long list of `rows`, which are its only children but for its cursor's drawing (cursor-layer.ts). A screen has one at most. */
 export function longList<T extends HTMLElement>(list: T, rows: readonly LongRow[]): T {
   list.dataset.longList = '';
   lists.set(list, { rows, nodes: [] });
@@ -94,6 +94,17 @@ function update(list: HTMLElement, rows: readonly LongRow[]): HTMLElement[] {
   for (const gone of kept.nodes.splice(rows.length)) gone.remove();
   kept.rows = rows;
   return changed;
+}
+
+/** The cursor has gone from one row to another in place (steps.ts), and with it its mark. */
+export function moveMark(list: HTMLElement, from: number, to: number): void {
+  const kept = lists.get(list);
+  if (!kept) return;
+  const rows = [...kept.rows];
+  const [a, b] = [rows[from]!, rows[to]!];
+  rows[from] = { ...a, mark: b.mark };
+  rows[to] = { ...b, mark: a.mark };
+  kept.rows = rows;
 }
 
 /** Makes all rows and parts of a screen that is drawn anew. */
