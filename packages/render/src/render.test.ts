@@ -386,13 +386,14 @@ it('cuts away only map and prop pixels, and only while the angled camera places 
   const { CUTAWAY, placeCutaway } = await import('./cutaway.ts');
   const compile = (cutaway: boolean) => {
     const material = fieldOutputs(new THREE.MeshBasicMaterial(), { polygonId: 0, fog: true, cutaway });
-    const shader = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: '', fragmentShader: 'void main() {\n}' };
+    const shader = { ...THREE.ShaderLib.basic, uniforms: {} as Record<string, { value: unknown }> };
     material.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, {} as THREE.WebGLRenderer);
-    return { shader, key: material.customProgramCacheKey() };
+    return shader.uniforms.uCutaway;
   };
-  expect(compile(false).shader.fragmentShader).not.toContain('uCutaway');
-  expect(compile(true).shader.uniforms.uCutaway).toBe(CUTAWAY);
-  expect(compile(true).key).not.toBe(compile(false).key);
+  // A radius of 0: no hole.
+  expect((compile(false)!.value as THREE.Vector4).z).toBe(0);
+  expect(compile(false)).not.toBe(CUTAWAY);
+  expect(compile(true)).toBe(CUTAWAY);
   const camera = new THREE.PerspectiveCamera(30, 4 / 3, 1, 1000);
   camera.position.set(0, 200, 300);
   camera.lookAt(0, 0, 0);
@@ -654,7 +655,7 @@ it('gives edge-marking IDs to opaque materials only: translucent ones keep the I
   const materials = new Materials(new AssetCache(source), [], { stub: () => {} });
   const field = async (opensinnoh: object) => {
     const m = await materials.convert(Object.assign(new THREE.MeshStandardMaterial(), { userData: { lantern: opensinnoh } }), undefined, false);
-    const shader = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: '', fragmentShader: 'void main() {\n#include <alphatest_fragment>\n}' };
+    const shader = { ...THREE.ShaderLib.basic, uniforms: {} as Record<string, { value: unknown }> };
     m.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, {} as THREE.WebGLRenderer);
     const v = shader.uniforms.uFieldId!.value as THREE.Vector4;
     // Opaque materials write without blending; translucent ones blend by the second target's alpha (the fog flag), 0.

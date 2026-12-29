@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LastMaterials } from './last-materials.ts';
+import { drawnWith } from './programs.ts';
 import { disposeTree } from './assets.ts';
 import { WEATHER_FOG_STEPS, WEATHER_LOAD_TICKS, weatherFadeTicks, type AssetRef, type FieldView, type Weather } from '@opensinnoh/contracts';
 import { FlashLimiter } from './flash.ts';
@@ -258,6 +258,9 @@ void main() {
   gl_FragColor = vec4(c.rgb, 1.0);
 }`;
 
+const tileMaterial = (sprites: THREE.Texture | null) =>
+  new THREE.ShaderMaterial({ depthTest: false, side: THREE.DoubleSide, uniforms: { uMap: { value: sprites } }, vertexShader: TILE_VERTEX, fragmentShader: TILE_FRAGMENT });
+
 export class WeatherOverlay {
   private readonly scene = new THREE.Scene();
   /** The BG layer when it is behind the 3D field (`Weather.layer.under`), drawn before it. */
@@ -274,8 +277,6 @@ export class WeatherOverlay {
   private readonly flashLimit = new FlashLimiter();
   readonly fades = new WeatherFades();
   private readonly drawings = new Map<ShownWeather, WeatherDrawing>();
-  /** The last particles' material: the next snow or rain uses its program. */
-  private readonly retired = new LastMaterials<'particles'>();
   private loads: number | null = null;
   private tick = -1;
   private size = { width: 256, height: 192 };
@@ -322,11 +323,16 @@ export class WeatherOverlay {
     for (const o of [...this.scene.children, this.layerUnder]) o.frustumCulled = false;
   }
 
+  /** One of each thing an overlay draws (programs.ts). */
+  static rehearsal(): THREE.Object3D[] {
+    const { layer, flash, dark } = new WeatherOverlay(() => Promise.reject(new Error('render: no weather is drawn here')), () => (e) => { throw e; });
+    return [layer, flash, dark, drawnWith(tileMaterial(null))];
+  }
+
   dispose(): void {
     for (const d of this.drawings.values()) if (d.quads) this.scene.add(d.quads);
     this.underScene.remove(this.layerUnder);
     disposeTree(this.scene);
-    this.retired.clear();
   }
 
   /** The view in DS px (wide screens are wider than 256). */
@@ -460,7 +466,7 @@ export class WeatherOverlay {
   private dropQuads(quads: THREE.Mesh): void {
     this.scene.remove(quads);
     quads.geometry.dispose();
-    this.retired.retire('particles', [quads.material as THREE.Material]);
+    (quads.material as THREE.Material).dispose();
   }
 
   /** Drawings for the shown weathers: new ones built, gone ones dropped. */
@@ -528,8 +534,7 @@ export class WeatherOverlay {
       const index: number[] = [];
       for (let i = 0; i < capacity; i++) index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
       geo.setIndex(index);
-      const material = new THREE.ShaderMaterial({ depthTest: false, side: THREE.DoubleSide, uniforms: { uMap: { value: d.sprites } }, vertexShader: TILE_VERTEX, fragmentShader: TILE_FRAGMENT });
-      d.quads = new THREE.Mesh(geo, material);
+      d.quads = new THREE.Mesh(geo, tileMaterial(d.sprites));
       d.quads.frustumCulled = false;
       d.quads.renderOrder = 1;
       this.scene.add(d.quads);

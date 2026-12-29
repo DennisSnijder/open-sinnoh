@@ -134,44 +134,80 @@ export function dsPixelAlpha(texel: number, polygon: number): number {
   return Math.floor(((texel + 1) * (polygon + 1) - 1) / 32);
 }
 
-const TEXEL_ALPHA = {
-  opaque: `
-  if (diffuseColor.a < opacity * (254.5 / 255.0)) discard;`,
-  blend: `
-  float dsPolygonAlpha = floor(opacity * 31.0 + 0.5);
-  float dsTexelAlpha = opacity > 0.0 ? floor(diffuseColor.a / opacity * 31.0 + 0.5) : 0.0;
-  float dsAlpha = floor(((dsTexelAlpha + 1.0) * (dsPolygonAlpha + 1.0) - 1.0) / 32.0);
-  if (dsAlpha < 0.5 || dsAlpha > 30.5) discard;
-  diffuseColor.a = (dsAlpha + 1.0) / 32.0;`,
-};
+/** `FieldOutput.texels` as the shader reads it. */
+const TEXELS = { all: 0, opaque: 1, blend: 2 } as const;
+const TEXEL_ALPHA = /* glsl */ `
+  if (uTexels == ${TEXELS.opaque} && diffuseColor.a < opacity * (254.5 / 255.0)) discard;
+  if (uTexels == ${TEXELS.blend}) {
+    float dsPolygonAlpha = floor(opacity * 31.0 + 0.5);
+    float dsTexelAlpha = opacity > 0.0 ? floor(diffuseColor.a / opacity * 31.0 + 0.5) : 0.0;
+    float dsAlpha = floor(((dsTexelAlpha + 1.0) * (dsPolygonAlpha + 1.0) - 1.0) / 32.0);
+    if (dsAlpha < 0.5 || dsAlpha > 30.5) discard;
+    diffuseColor.a = (dsAlpha + 1.0) / 32.0;
+  }`;
+
+/** No hole, and a bed that stays: what the materials without them read. */
+const NO_CUTAWAY = { value: new THREE.Vector4(0, 0, 0, 0) };
+const NO_SHIFT = { value: new THREE.Vector2() };
+/** Of a geometry without vertex colours (three.js reads this of any material). */
+const DEFAULT_ATTRIBUTES = { color: [1, 1, 1] };
+/** An alpha test that only a texel of alpha 0 fails, which no blend draws. */
+const LEAST_ALPHA = 1e-5;
+
+const write = (shader: string, outputs = '') => patch(shader, /}\s*$/, `\tpc_fragField = uFieldId;\n${outputs}}\n`);
+const FIELD_OUT = 'layout(location = 1) out highp vec4 pc_fragField;\nuniform vec4 uFieldId;\n';
+
+/** The one shader of the plain materials below, patched once. */
+let plainShader: { vertexShader: string; fragmentShader: string } | null = null;
+function plain(from: { vertexShader: string; fragmentShader: string }): { vertexShader: string; fragmentShader: string } {
+  if (plainShader) return plainShader;
+  const vertex = patch(from.vertexShader, 'void main() {', 'attribute vec4 color;\nvarying vec4 vFieldColor;\nuniform vec2 uBedShift;\nvoid main() {\n\tvFieldColor = color;');
+  const colored = patch(from.fragmentShader, '#include <color_fragment>', '\tdiffuseColor *= vFieldColor;');
+  const texels = patch(colored, '#include <alphatest_fragment>', `#include <alphatest_fragment>${TEXEL_ALPHA}`);
+  const declared = patch(texels, 'void main() {', `${FIELD_OUT}varying vec4 vFieldColor;\nuniform int uTexels;\nuniform vec4 uCutaway;\nuniform float uCutawayPixel;\nuniform sampler2D uCutawayShows;\nuniform vec3 uCutawayCorner;\nvoid main() {${CUTAWAY_GLSL}`);
+  return (plainShader = {
+    vertexShader: patch(vertex, '#include <begin_vertex>', `#include <begin_vertex>${BED_GLSL}`),
+    fragmentShader: write(declared, CUTAWAY_RIM_GLSL),
+  });
+}
 
 /**
  * Makes a scene material also write its polygon ID (red), water (green) and fog flag (alpha) to the second render target.
  * Translucent materials write alpha 0 there, so with blending the pixel keeps the ID and fog flag of
  * the opaque polygon under it (the DS keeps them for translucent pixels too).
+ *
+ * A MeshBasicMaterial without patches of its own (the map, props, models, effects) gets one shader whatever it draws:
+ * vertex colours or none, `texels`, `cutaway` and `water` are its uniforms, not programs of their own. What is left (its
+ * sides, a texture or none, blended or not) are the few programs `fieldPrograms` has ready before the first frame.
  */
 export function fieldOutputs<M extends THREE.Material>(material: M, out: FieldOutput): M {
   // Kept in userData so a clone (which drops onBeforeCompile) can be given the same outputs.
   material.userData.fieldOutput = out;
+  const id = () => ({ value: out.actor ? ACTOR_FIELD_ID : new THREE.Vector4(out.polygonId / 63, material.transparent ? 0 : (out.water ?? 0) * WATER_STEP, 0, material.transparent || !out.fog ? 0 : 1) });
+  if (material instanceof THREE.MeshBasicMaterial && !Object.hasOwn(material, 'onBeforeCompile')) {
+    material.vertexColors = false;
+    if (material.transparent) material.alphaTest ||= LEAST_ALPHA;
+    Object.assign(material, { defaultAttributeValues: DEFAULT_ATTRIBUTES });
+    material.onBeforeCompile = (shader) => {
+      const cutaway = out.cutaway ? CUTAWAY : NO_CUTAWAY;
+      Object.assign(shader.uniforms, { uFieldId: id(), uTexels: { value: TEXELS[out.texels ?? 'all'] }, uBedShift: out.water === WATER.bed ? BED_SHIFT : NO_SHIFT });
+      Object.assign(shader.uniforms, { uCutaway: cutaway, uCutawayPixel: CUTAWAY_PIXEL, uCutawayShows: CUTAWAY_SHOWS, uCutawayCorner: CUTAWAY_CORNER });
+      Object.assign(shader, plain(shader));
+    };
+    material.customProgramCacheKey = () => 'field';
+    return material;
+  }
+  if (out.texels || out.cutaway || out.water) throw new Error('render: only a plain material draws part of its texels, water or a cutaway');
   const before = material.onBeforeCompile.bind(material);
   // Read now: three's default key is the text of `onBeforeCompile`, which is the function below for every material from
   // here on. Read later, a '!' drawn first gave the water's reflections its program, without their depth.
   const key = material.customProgramCacheKey();
   material.onBeforeCompile = (shader, renderer) => {
     before(shader, renderer);
-    shader.uniforms.uFieldId = { value: out.actor ? ACTOR_FIELD_ID : new THREE.Vector4(out.polygonId / 63, material.transparent ? 0 : (out.water ?? 0) * WATER_STEP, 0, material.transparent || !out.fog ? 0 : 1) };
-    if (out.texels) {
-      shader.fragmentShader = patch(shader.fragmentShader, '#include <alphatest_fragment>', `#include <alphatest_fragment>${TEXEL_ALPHA[out.texels]}`);
-    }
-    if (out.cutaway) Object.assign(shader.uniforms, { uCutaway: CUTAWAY, uCutawayPixel: CUTAWAY_PIXEL, uCutawayShows: CUTAWAY_SHOWS, uCutawayCorner: CUTAWAY_CORNER });
-    if (out.water === WATER.bed) {
-      shader.uniforms.uBedShift = BED_SHIFT;
-      shader.vertexShader = patch(patch(shader.vertexShader, 'void main() {', 'uniform vec2 uBedShift;\nvoid main() {'), '#include <begin_vertex>', `#include <begin_vertex>${BED_GLSL}`);
-    }
-    const declared = patch(shader.fragmentShader, 'void main() {', `layout(location = 1) out highp vec4 pc_fragField;\nuniform vec4 uFieldId;\n${out.cutaway ? 'uniform vec4 uCutaway;\nuniform float uCutawayPixel;\nuniform sampler2D uCutawayShows;\nuniform vec3 uCutawayCorner;\n' : ''}void main() {${out.cutaway ? CUTAWAY_GLSL : ''}`);
-    shader.fragmentShader = patch(declared, /}\s*$/, `\tpc_fragField = uFieldId;\n${out.cutaway ? CUTAWAY_RIM_GLSL : ''}}\n`);
+    shader.uniforms.uFieldId = id();
+    shader.fragmentShader = write(patch(shader.fragmentShader, 'void main() {', `${FIELD_OUT}void main() {`));
   };
-  material.customProgramCacheKey = () => `${key}|field${out.texels ? `|${out.texels}` : ''}${out.cutaway ? '|cutaway' : ''}${out.water === WATER.bed ? '|bed' : ''}`;
+  material.customProgramCacheKey = () => `${key}|field`;
   return material;
 }
 
@@ -327,6 +363,7 @@ export class Composite {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly material: THREE.ShaderMaterial;
+  readonly quad: THREE.Mesh;
 
   constructor() {
     // Stencil: the polygon ID of the last translucent pixel (`translucentId`).
@@ -364,7 +401,7 @@ export class Composite {
         uWobble: { value: 0 },
       },
     });
-    this.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material));
+    this.scene.add((this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material)));
   }
 
   setSize(width: number, height: number, dsPixel: number): void {

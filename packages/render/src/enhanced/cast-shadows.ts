@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import type { Footing } from '../billboard.ts';
 import { fieldOutputs, translucentId } from '../composite.ts';
-import { LastMaterials } from '../last-materials.ts';
 import { patch } from '../patch.ts';
 import type { SceneLamp } from './lamp-light.ts';
 import { nightAt, sunDirection } from './time.ts';
@@ -90,15 +89,12 @@ interface Cast {
   dark: { value: number };
   rows: { value: number };
   away: THREE.Vector2;
-  /** It has been drawn: its material has the shadows' program. */
-  drawn: boolean;
 }
 
 /** Characters' shadows in their own shape: the sprite's frame laid on the ground, away from the sun, the moon or the lamps. */
 export class CastShadows {
   private readonly casts = new Map<string, Cast>();
   private readonly group = new THREE.Group();
-  private readonly retired = new LastMaterials<'shadow'>();
   /** What the last `update` laid out, in values that are the same as long as the shadows are; their characters are the actors'. */
   readonly drawnAs: unknown[] = [];
 
@@ -124,13 +120,17 @@ export class CastShadows {
       cast.dark.value = alpha * THREE.MathUtils.mapLinear(Math.min(1.2, cast.away.length()), 0, 1.2, 0.45, 1);
       cast.mesh.visible = c.visible && alpha > FAINT;
       if (!cast.mesh.visible) continue;
-      cast.drawn = true;
       c.round.visible = false;
       cast.rows.value = c.size;
       this.drawnAs.push(cast, cast.away.x, cast.away.y, cast.dark.value);
       lay(cast.mesh.geometry.attributes.position as THREE.BufferAttribute, c, cast.away, ground);
     }
     for (const [key, cast] of this.casts) if (!seen.has(key)) this.drop(key, cast);
+  }
+
+  /** A shadow, for the programs asked for ahead (programs.ts). */
+  static rehearsal(): THREE.Object3D {
+    return new CastShadows().cast(new THREE.Texture(), new THREE.Vector2()).mesh;
   }
 
   private cast(map: THREE.Texture, away: THREE.Vector2): Cast {
@@ -153,20 +153,18 @@ export class CastShadows {
     const mesh = new THREE.Mesh(geometry, translucentId(fieldOutputs(material, { polygonId: POLYGON_ID, fog: true }), POLYGON_ID));
     mesh.frustumCulled = false;
     this.group.add(mesh);
-    return { mesh, dark, rows, away: away.clone(), drawn: false };
+    return { mesh, dark, rows, away: away.clone() };
   }
 
   private drop(key: string, cast: Cast): void {
     this.group.remove(cast.mesh);
     cast.mesh.geometry.dispose();
-    if (cast.drawn) this.retired.retire('shadow', [cast.mesh.material]);
-    else cast.mesh.material.dispose();
+    cast.mesh.material.dispose();
     this.casts.delete(key);
   }
 
   dispose(): void {
     for (const [key, cast] of this.casts) this.drop(key, cast);
-    this.retired.clear();
     this.group.removeFromParent();
   }
 }

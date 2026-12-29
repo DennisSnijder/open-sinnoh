@@ -230,13 +230,12 @@ export class Materials {
     const anim = textureAnimation(name, ex.texture ?? map?.name ?? '', modelAnimations, this.textureAnimations);
     const fade = fadeOf(name, modelAnimations);
     const key = materialKey(name, ex, map ? ('id' in map && typeof map.id === 'string' ? map.id : (map as THREE.Texture).uuid) : undefined, src.color.getHexString(), { set, own }, vertexColors, anim, fade);
-    return loadOnce(this.cache, key, () => this.build(src, set, vertexColors, anim, fade, own));
+    return loadOnce(this.cache, key, () => this.build(src, set, anim, fade, own));
   }
 
   private async build(
     { name, color, transparent, side, ex, map: glMap }: Source,
     set: AssetRef | undefined,
-    vertexColors: boolean,
     anim: Animated['anim'] | undefined,
     fade: Fading['anim'] | undefined,
     own: AssetRef | undefined,
@@ -262,7 +261,6 @@ export class Materials {
     const base = {
       map,
       color,
-      vertexColors,
       side: ex.cull ? SIDES[ex.cull] : side,
       opacity,
     };
