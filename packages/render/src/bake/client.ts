@@ -67,8 +67,8 @@ export class MapWorker {
     this.closing = true;
     this.early.clear();
     if (this.builds.size || this.waiting.size) return;
-    open.delete(this.field);
     this.post({ field: this.field, close: true });
+    open.delete(this.field);
   }
 
   answered(answer: Answer): void {
@@ -118,6 +118,7 @@ export class MapWorker {
   }
 
   private post(ask: Ask): void {
-    this.worker.postMessage(ask);
+    // The worker has forgotten a closed field: what the field still loads goes no further, and nobody waits for it.
+    if (open.has(this.field)) this.worker.postMessage(ask);
   }
 }
