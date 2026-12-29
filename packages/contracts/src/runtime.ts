@@ -290,8 +290,12 @@ export interface World extends FieldHost {
   view(): FieldView;
   /** 0.69.2. The view's `loads`. */
   readonly loads: number;
-  /** Map load for state.player, following the load order in field.ts for an arrival or a loaded save. */
-  enter(entry: MapEntry): void;
+  /**
+   * Map load for state.player, following the load order in field.ts for an arrival or a loaded save. `newcomers` (0.135.0,
+   * a loaded save only): local ids of the map's people a mod brought since the save. Those the save does not have come
+   * from their events, unless their flag hides them.
+   */
+  enter(entry: MapEntry, newcomers?: ReadonlySet<number>): void;
   /**
    * 0.114.0. Tick step 2 (called when no script runs), before any button is read: the zone's frame scripts, trainer sight and
    * what the step that just ended sets off (field.ts). True when one of them took the tick: nothing else is to start.
