@@ -40,7 +40,9 @@ export function moveReminderScreen(ctx: MenuContext, o: { slot: number; moves: I
   const kind = o.tutor ? 'Reminder' : 'Tutor';
   const move = () => o.moves[cursor]!;
   const name = (id: Id) => ctx.registries.moves.get(id)!.name;
-  const say = (ask: Ask) => t.printMessage(`MoveReminder_Text_${kind}_${ask}`, monName(ctx, mon()), name(forget !== null && ask === '12AndPoof' ? mon().moves[forget]! : move()), ctx.state.names.player);
+  /** The move a line may name: none on CANCEL, whose question names only the Pokémon. */
+  const named = (ask: Ask) => (cursor === o.moves.length ? '' : name(forget !== null && ask === '12AndPoof' ? mon().moves[forget]! : move()));
+  const say = (ask: Ask) => t.printMessage(`MoveReminder_Text_${kind}_${ask}`, monName(ctx, mon()), named(ask), ctx.state.names.player);
   /** MoveReminder_DrawText: at once. */
   const prompt = () => t.message(`MoveReminder_Text_${kind}_AskTeachWhichToMon`, monName(ctx, mon()));
   const askForget = () => t.printMessage(`MoveReminder_Text_${kind}_AskForgetThisMove`, name(mon().moves[forget!]!));
