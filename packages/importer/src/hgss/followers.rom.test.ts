@@ -69,4 +69,15 @@ describe.skipIf(!romPath)('HGSS follower add-on import (OPENSINNOH_HGSS_ROM)', (
       expect(Object.keys(sprites.get(id)!.animations).filter((k) => k.startsWith('pose-bike-')).sort()).toEqual([4, 5, 6, 7, 8, 9].map((k) => `pose-bike-${k}`));
     }
   });
+
+  it('Ethan and Lyra surfing, at the counter, saving and fishing have the poses of Platinum\'s trainer', () => {
+    const sprites = new Map((r.pack.registries.sprites as unknown as BillboardSprite[]).map((s) => [s.id as string, s]));
+    const dirs = ['up', 'down', 'left', 'right'];
+    const poses = { surf: dirs.map((d) => `pose-surf-${d}`), heal: ['pose-give', 'pose-receive'], save: ['pose-save'], fishing: dirs.map((d) => `pose-fishing-${d}`) };
+    for (const [look, names] of Object.entries(poses) as [keyof typeof poses, string[]][]) {
+      for (const id of Object.values(HGSS_PLAYER_SPRITES[look])) expect(Object.keys(sprites.get(id)!.animations).filter((k) => k.startsWith('pose-')).sort(), id).toEqual([...names].sort());
+    }
+    // Surf looks each of the four ways.
+    for (const id of Object.values(HGSS_PLAYER_SPRITES.surf)) expect(dirs.map((d) => sprites.get(id)!.animations[`stand-${d}`]![0]!.frame)).toEqual([0, 1, 2, 3]);
+  });
 });

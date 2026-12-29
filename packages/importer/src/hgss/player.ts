@@ -1,8 +1,8 @@
 /**
  * HGSS playable characters for the follower add-on (docs/decisions.md: "HGSS playable characters, the player's
  * overworld sprite set from the player's own HGSS ROM"): Ethan's and Lyra's walking-and-running sets and their bicycle
- * sets, as billboard sprites (`HGSS_PLAYER_SPRITES`, contracts). The other player looks (Surf, fishing, the HM and
- * healing poses …) stay Platinum's: the world falls back per missing piece.
+ * sets, as billboard sprites (`HGSS_PLAYER_SPRITES`, contracts). Their other looks (Surf, fishing, saving, at the
+ * Pokémon Center's counter) come with Johto's characters (sprites.ts).
  *
  * Read from the ROM, all checked: the mmodel textures (MMODEL_HERO 69, HEROINE 70, CYCLEHERO 71, CYCLEHEROINE 72), their
  * frame sequences (gObjectEventGraphicsInfos → gSpriteBillboardInfos → gBillboardSequenceNarcMembers: members 281 and

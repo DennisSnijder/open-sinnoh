@@ -810,7 +810,7 @@ any mod may use. A mod never ships it, so it holds no Nintendo content. There is
   (`hgss:SPRITE_FOLLOWER_DRAGONITE`), with `_FORM_<n>` for a form (`hgss:SPRITE_FOLLOWER_ROTOM_FORM_1`), `_FEMALE` for a
   female set (`hgss:SPRITE_FOLLOWER_PIKACHU_FEMALE`) and `_SHINY` after any of them; the follower records
   `hgss:FOLLOWER_<SPECIES>…` that tie them to the species; and Ethan's and Lyra's sprites (`hgss:SPRITE_PLAYER_ETHAN`,
-  `…_LYRA`, `…_ETHAN_BIKE`, `…_LYRA_BIKE`). Since 1.1.0 it also holds Johto (docs/research/johto-expansion.md):
+  `…_LYRA`, `…_ETHAN_BIKE`, `…_LYRA_BIKE`; their other poses under the decomp's names, `hgss:SPRITE_SWIMHERO`). Since 1.1.0 it also holds Johto (docs/research/johto-expansion.md):
   Johto's zones by the decomp's map names (`hgss:MAP_NEW_BARK`), their scripts (`hgss:scr_seq_T20_000`), texts, flags
   and vars (`hgss:FLAG_*`, `hgss:VAR_*`), trainers (`hgss:TRAINER_YOUNGSTER_JOEY`), encounters and marts, the
   HGSS-only items (`hgss:ITEM_RED_APRICORN`), the sound archive (`hgss:SEQ_GS_*`). Its species, moves and shared items

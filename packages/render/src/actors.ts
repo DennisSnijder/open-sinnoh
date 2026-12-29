@@ -328,6 +328,8 @@ export class Actors {
   readonly others = new Map<string, Standing>();
   /** The shadow's eased look (alpha of 31, x/z scale) and the tick it was last stepped at (-1: snap). */
   private shadowLook: { alpha: number; x: number; z: number; tick: number } = { ...SHADOW_BY_PERIOD.day, tick: -1 };
+  /** The player as last drawn from their own sprite (`heldPlayer`). */
+  private playerDrawn: { view: ActorView; id: string } | null = null;
   /** Goes up with every `clear`: a sprite whose load a clear overtakes is dropped. */
   private clears = 0;
   /** Materials of removed sprites, kept until the next `clear`: three.js frees a shader with its last material, and the next map's sprites use the same ones. */
@@ -418,6 +420,7 @@ export class Actors {
   /** Drops every actor (a map load). */
   clear(): void {
     this.clears++;
+    this.playerDrawn = null;
     // A map load sets the shadow look at once (the effect's init).
     this.shadowLook.tick = -1;
     this.disposeRetired();
@@ -542,7 +545,9 @@ export class Actors {
       }
       this.drawEmote(v, id, spriteAt(v, alpha));
       this.drawBubble(v, id, spriteAt(v, alpha));
-      drawn.push(this.drawActor(v, id, alpha, 'live'));
+      const held = v.localId === LOCALID_PLAYER && v.home === undefined ? this.heldPlayer(v, id) : null;
+      if (held) live.add(held.id);
+      drawn.push(this.drawActor(held?.view ?? v, held?.id ?? id, alpha, 'live'));
     }
     const previews = new Set<string>();
     for (const v of view.previews) {
@@ -578,6 +583,19 @@ export class Actors {
       if (!live.has(id)) this.removeBubble(id, b);
     }
     return drawn;
+  }
+
+  /**
+   * While the player's new sprite loads (a pose at the counter, saving, the bicycle): the picture before it, at the player's
+   * place, so that they do not blink out. Null once it is there.
+   */
+  private heldPlayer(v: ActorView, id: string): { view: ActorView; id: string } | null {
+    if (this.actorDraw(v, id)) {
+      this.playerDrawn = { view: v, id };
+      return null;
+    }
+    const last = this.playerDrawn;
+    return last && this.byKey.has(last.id) ? { id: last.id, view: { ...last.view, cur: v.cur, prev: v.prev, visible: v.visible } } : null;
   }
 
   /** Places an actor's drawable (built on first use) for this frame. */

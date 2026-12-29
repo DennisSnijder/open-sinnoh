@@ -19,10 +19,13 @@ import type { BillboardInfo, ObjectResource } from './formats.ts';
 
 /**
  * HeartGold's frame sequences by sequence index: those Platinum also has keep its names (and its pose names): the
- * Pokémon Center's nurse (11: her bow) and the player's healing set (13: SPRITE_POKEHERO's give and receive, the
- * PlayerGive and PlayerReceive movements' animations 0 and 1, as Platinum's sequence 15).
+ * Pokémon Center's nurse (11: her bow) and the player's sets: Surf, fishing, the notebook of a save, and handing over the
+ * Pokémon (15: PLAYER_STATE_HEAL's SPRITE_BANZAIHERO, the PlayerGive and PlayerReceive movements' animations 0 and 1).
+ * The Sprayduck's and the Pokétch's (5, 13) are still Platinum's trainer, and no script of HeartGold's shows them.
  */
-const SEQUENCE_NAMES: Readonly<Record<number, string>> = { 0: 'generic-walk', 1: 'walk-and-run', 3: 'bike', 11: 'pokecenter-nurse', 13: 'heal-pokecenter', 24: 'apricorn-tree' };
+const SEQUENCE_NAMES: Readonly<Record<number, string>> = { 0: 'generic-walk', 1: 'walk-and-run', 3: 'bike', 5: 'spray-duck', 6: 'surf', 10: 'fishing', 11: 'pokecenter-nurse', 13: 'poketch', 14: 'save', 15: 'heal-pokecenter', 24: 'apricorn-tree' };
+/** Static-shaped sets drawn from their frame table: Surf's by direction, the save's two frames (as Platinum's, assets/index.ts). */
+const FROM_TABLE: ReadonlySet<number> = new Set([6, 14]);
 /** The Apricorn trees' sequence: numbered frames with a palette each, as Platinum's berry trees; rest, the wiggle and the bounce. */
 const TREE_SEQUENCE = 24;
 /** Ho-Oh's and Lugia's sequences: they stand in the air, on their first animation (sub_0205F328 0), which beats their wings. */
@@ -101,7 +104,7 @@ export function importHgssSprites(
       const table = readAnimTable(tables.overlay.code, at, `billboard info ${res.billboard}`);
       // Only the picked tree has the bounce's frames (the tree changes to it as its Apricorn comes out).
       const rows = tree && atlas.frameCount === 3 ? table.slice(0, 2) : table;
-      const animations = isStaticSet(tex0) ? staticAnimations(atlas.frameCount) : frameTableAnimations(readFrameSequence(mm[member]!), hgssSequenceName(info.sequence), atlas, rows);
+      const animations = isStaticSet(tex0) && !FROM_TABLE.has(info.sequence) ? staticAnimations(atlas.frameCount) : frameTableAnimations(readFrameSequence(mm[member]!), hgssSequenceName(info.sequence), atlas, rows);
       if (HOVERING.has(info.sequence)) for (const dir of ['up', 'down', 'left', 'right'] as const) animations[`stand-${dir}`] = animations[`walk-${dir}`] = animations[`pose-${hgssSequenceName(info.sequence)}-0`]!;
       const path = `sprites/${res.mmodel}.png`;
       if (!assets.has(path)) assets.set(path, encodePng(atlas.width, atlas.frameSize, atlas.rgba));

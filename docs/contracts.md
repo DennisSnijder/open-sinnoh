@@ -37,6 +37,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
+- 0.133.0 (no save bump; `hgss` add-on hgss-17, HeartGold base heartgold-14): `HGSS_PLAYER_SPRITES` has `surf`, `heal`,
+  `save` and `fishing`: the HeartGold look keeps its character in every pose.
 - 0.132.0 (no save bump; no importer change): the battle's `learn` prompt has the party `slot` in place of a cursor, and
   `Battle.app()` is then `summary-teach` with the battle's `party` (optional; scripts leave it out). `SummaryView.moves.forget`:
   FORGET and CANCEL for the move at the cursor (taps `yes`, `no`), where nothing asks after the pick.

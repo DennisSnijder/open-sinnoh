@@ -1108,18 +1108,30 @@ export class FieldWorld implements OpenSinnohWorld {
 
   /** The avatar sprite of the player state (decomp PlayerAvatar gfx per PLAYER_AVATAR_WALKING/CYCLING/SURFING). */
   private playerSprite(): Id {
+    const { playerState, gender } = this.state;
+    if (playerState === 'walk' && wearsUniform(this.state)) return UNIFORM_SPRITES[gender] as Id;
+    if (this.hgssLook()) return HGSS_PLAYER_SPRITES[playerState][gender] as Id;
+    // Hearthome Gym's and the Distortion World's sprites are the same pictures under their own gfx.
     if (this.featureSprite) return this.featureSprite;
     const dw = this.distortion();
     if (dw) return dw.sprite(this.state);
-    if (this.state.playerState === 'walk' && wearsUniform(this.state)) return UNIFORM_SPRITES[this.state.gender] as Id;
     const ng = newGameRecord(this.reg);
-    const set = this.state.playerState === 'cycle' ? ng.playerCycleSprite : this.state.playerState === 'surf' ? ng.playerSurfSprite : ng.playerSprite;
-    // The HGSS look (OpenSinnoh option, the add-on's sprites): on foot and on the bicycle; every other look stays Platinum's.
-    if (this.hgssCharacter() && this.state.playerState !== 'surf') {
-      const hgss = HGSS_PLAYER_SPRITES[this.state.playerState === 'cycle' ? 'cycle' : 'walk'][this.state.gender] as Id;
-      if (this.reg.sprites.has(hgss)) return hgss;
-    }
-    return set[this.state.gender];
+    return (playerState === 'cycle' ? ng.playerCycleSprite : playerState === 'surf' ? ng.playerSurfSprite : ng.playerSprite)[gender];
+  }
+
+  /** The HGSS look (OpenSinnoh option) is on and the add-on's sprites are in the packs. */
+  private hgssLook(): boolean {
+    return this.hgssCharacter() && this.reg.sprites.has(HGSS_PLAYER_SPRITES.walk[this.state.gender] as Id);
+  }
+
+  /**
+   * The player's sprite for a pose, `sinnoh` in Platinum's look. Null where the character has no picture of it, and they stand
+   * as they are: Team Rocket's uniform, and the HGSS look but for HeartGold's own poses.
+   */
+  private poseSprite(pose: 'heal' | 'save' | 'fishing' | 'poketch' | 'sprayduck' | 'vsSeeker', sinnoh: { male: Id; female: Id }): Id | null {
+    if (wearsUniform(this.state)) return null;
+    if (!this.hgssLook()) return sinnoh[this.state.gender];
+    return pose === 'heal' || pose === 'save' || pose === 'fishing' ? (HGSS_PLAYER_SPRITES[pose][this.state.gender] as Id) : null;
   }
 
   /** Decomp MapObject_SinkIntoTerrain: the sprite sinks into mud and deep snow (not the player escaping deep mud). */
@@ -2189,13 +2201,15 @@ export class FieldWorld implements OpenSinnohWorld {
     const p = this.hero;
     const sprites = newGameRecord(this.reg).playerPoketchSprite;
     if (!sprites || (p.pose !== 'poketch' && !this.poketchTouched)) return;
+    const sprite = this.poseSprite('poketch', sprites);
+    if (!sprite) return;
     const stands = this.state.playerState === 'walk' && !this.healAvatar && !p.motion && !this.scripts.running() && this.idle();
     if (stands && p.pose === null) {
       p.pose = 'poketch';
       p.poseTick = 0;
     }
     if (p.pose !== 'poketch') return;
-    if (stands) p.sprite = sprites[this.state.gender];
+    if (stands) p.sprite = sprite;
     else p.pose = null;
   }
 
@@ -2893,9 +2907,10 @@ export class FieldWorld implements OpenSinnohWorld {
   private holdRod(frame: number | null): void {
     const p = this.hero;
     const sprites = newGameRecord(this.reg).playerFishingSprite;
-    if (!sprites) return;
+    const rod = sprites && this.poseSprite('fishing', sprites);
+    if (!rod) return;
     this.healAvatar = frame !== null;
-    p.sprite = frame === null ? this.playerSprite() : sprites[this.state.gender];
+    p.sprite = frame === null ? this.playerSprite() : rod;
     p.pose = frame === null ? null : 'fishing';
     p.poseTick = frame ?? 0;
     p.jump = p.jumpPrev = frame === null ? [0, 0, 0] : rodOffset(p.facing, frame);
@@ -3158,7 +3173,9 @@ export class FieldWorld implements OpenSinnohWorld {
         const p = this.hero;
         if (raised) {
           if (!ng.playerVsSeekerSprite) throw new Error('world: the Vs. Seeker without NewGame.playerVsSeekerSprite');
-          p.sprite = ng.playerVsSeekerSprite[this.state.gender];
+          const sprite = this.poseSprite('vsSeeker', ng.playerVsSeekerSprite);
+          if (!sprite) return;
+          p.sprite = sprite;
           p.pose = 'vs-seeker';
           p.poseTick = 0;
           this.healAvatar = true;
@@ -3380,9 +3397,11 @@ export class FieldWorld implements OpenSinnohWorld {
     const p = this.hero;
     if (p.facing !== 'up' && p.facing !== 'down') throw new Error(`world: watering facing ${p.facing} (the scripts water facing up)`);
     // PlayerAvatar_SetTransitionState(PLAYER_TRANSITION_WATER_BERRIES): the Sprayduck avatar, watering the way it faces.
-    p.sprite = berries.sprayduck[this.state.gender];
+    const sprite = this.poseSprite('sprayduck', berries.sprayduck);
+    if (sprite) p.sprite = sprite;
     const facing = p.facing;
     const pose = () => {
+      if (!sprite) return;
       p.pose = facing === 'up' ? 'spray-duck-0' : 'spray-duck-1';
       p.poseTick = 0;
     };
@@ -3438,7 +3457,8 @@ export class FieldWorld implements OpenSinnohWorld {
     const ng = [...this.reg.newGame.values()][0];
     const sprites = avatar === 'heal' ? ng?.playerHealSprite : avatar === 'save' ? ng?.playerSaveSprite : ng?.contests?.playerSprite;
     if (!sprites) throw new Error(`world: setPlayerAvatar(${avatar}): the pack has no ${avatar} sprite`);
-    this.hero.sprite = sprites[this.state.gender];
+    // The contest attire is Sinnoh's in every look: HeartGold has none.
+    this.hero.sprite = avatar === 'contest' ? sprites[this.state.gender] : this.poseSprite(avatar, sprites)!;
     this.hero.pose = null;
     this.healAvatar = true;
   }

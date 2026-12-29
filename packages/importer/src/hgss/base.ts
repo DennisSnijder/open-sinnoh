@@ -101,7 +101,7 @@ export const PLAYER_SPRITES = {
   walk: { male: 'SPRITE_HERO', female: 'SPRITE_HEROINE' },
   cycle: { male: 'SPRITE_CYCLEHERO', female: 'SPRITE_CYCLEHEROINE' },
   surf: { male: 'SPRITE_SWIMHERO', female: 'SPRITE_SWIMHEROINE' },
-  heal: { male: 'SPRITE_POKEHERO', female: 'SPRITE_POKEHEROINE' },
+  heal: { male: 'SPRITE_BANZAIHERO', female: 'SPRITE_BANZAIHEROINE' },
 } as const;
 
 /** The marts (scrcmd_mart.c): the common mart, whose items come with badges (`minBadges` from the tiers), and the special marts by number. */

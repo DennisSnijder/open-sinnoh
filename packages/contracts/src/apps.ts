@@ -100,11 +100,17 @@ export type SavedOptionKey = (typeof SAVED_OPTIONS)[number];
 export const isSavedOption = (key: keyof DeviceOptions): key is SavedOptionKey => (SAVED_OPTIONS as readonly string[]).includes(key);
 /**
  * 0.32.1. The HGSS asset pack's player sprites (`DeviceOptions.character` 1): Ethan's and Lyra's on foot (walk, run) and on the
- * bicycle (walk, its poses). Any other look, or none of these in the packs, stays Platinum's (`NewGame.player*Sprite`).
+ * bicycle (walk, its poses); since 0.133.0 surfing, handing over Pokémon, saving and fishing too, with the poses of
+ * Platinum's (`NewGame.player*Sprite`). HeartGold has no picture of them for the other poses (the Pokétch, the Sprayduck, the
+ * Vs. Seeker): they stand as they are. Without these in the packs the player stays Platinum's.
  */
 export const HGSS_PLAYER_SPRITES = {
   walk: { male: 'hgss:SPRITE_PLAYER_ETHAN', female: 'hgss:SPRITE_PLAYER_LYRA' },
   cycle: { male: 'hgss:SPRITE_PLAYER_ETHAN_BIKE', female: 'hgss:SPRITE_PLAYER_LYRA_BIKE' },
+  surf: { male: 'hgss:SPRITE_SWIMHERO', female: 'hgss:SPRITE_SWIMHEROINE' },
+  heal: { male: 'hgss:SPRITE_BANZAIHERO', female: 'hgss:SPRITE_BANZAIHEROINE' },
+  save: { male: 'hgss:SPRITE_SAVEHERO', female: 'hgss:SPRITE_SAVEHEROINE' },
+  fishing: { male: 'hgss:SPRITE_FISHINGHERO', female: 'hgss:SPRITE_FISH_HEROINE' },
 } as const;
 /** 0.32.1. The registered-item wheel's slots (`GameState.registeredWheel`). */
 export const ITEM_WHEEL_SIZE = 4;

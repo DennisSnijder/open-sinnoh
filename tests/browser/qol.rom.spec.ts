@@ -5,7 +5,7 @@
  * - the repeat-Repel prompt (svc-repel-repeat): "Use another Repel?" with YES/NO in the field box;
  * - the summary: the EV/IV label on SKILLS (A steps the numbers), RENAME on INFO opening the naming keyboard;
  * - follower talk with the HGSS add-on (sys-follower-talk): the talk's bubble or message over the field;
- * - the HGSS look with the add-on: Ethan's sprite in the field;
+ * - the HGSS look with the add-on: Ethan's sprite in the field, and in every pose (the counter, fishing, Surf, saving);
  * - the suspend point (normal play): the page hides, reloads, and CONTINUE puts the player where they stood;
  * - the start menu opened mid-step (normal play, 120 Hz): the characters hold still where they stopped.
  * Screenshots go to test-artifacts/qol (gitignored: ROM content, never commit).
@@ -192,6 +192,71 @@ test('the HGSS look with the add-on: Ethan walks and runs in the field', async (
   await shot('hgss-look');
   await page.evaluate(() => window.openSinnohGame!.release('up'));
   expect((await mainCanvasStats(page)).colours).toBeGreaterThan(8);
+  expect(errors).toEqual([]);
+});
+
+test('the HGSS look keeps Ethan in every pose: at the counter, fishing, surfing and saving, without a blink', async () => {
+  test.skip(!HGSS, 'OPENSINNOH_HGSS_ROM is not set');
+  test.setTimeout(300_000);
+  await replayPage();
+  await setOption('character', 1);
+  // Every picture of the player drawn from here on (the game before the option is drawn in Platinum's look).
+  await page.evaluate(async () => {
+    await (window as unknown as Bridge).openSinnohGame.reset(1);
+    window.openSinnohGame!.advance(1);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const w = globalThis as unknown as { openSinnohRenderStats?: { actors: { key: string; sprite: string }[] }; playerSprites: Set<string> };
+    w.playerSprites = new Set();
+    const look = () => {
+      for (const a of w.openSinnohRenderStats?.actors ?? []) if (a.key.startsWith('255:')) w.playerSprites.add(a.sprite);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  const seen = async () => {
+    const list = await page.evaluate(() => [...(globalThis as unknown as { playerSprites: Set<string> }).playerSprites]);
+    expect(list.filter((s) => !s.startsWith('hgss:'))).toEqual([]);
+    return list;
+  };
+  await play('hgss-heal', 'svc-pokecenter.replay', '+140 screenshot');
+  await page.evaluate(() => window.openSinnohGame!.advance(12));
+  await expect.poll(seen).toContain('hgss:SPRITE_BANZAIHERO');
+  await shot('hgss-heal');
+  await play('hgss-fishing', 'sys-fishing.replay', '+100 press a');
+  await page.evaluate(() => window.openSinnohGame!.advance(20));
+  await expect.poll(seen).toContain('hgss:SPRITE_FISHINGHERO');
+  await shot('hgss-fishing');
+  await play('hgss-surf', 'sys-surf.replay', '# west along');
+  await page.evaluate(() => window.openSinnohGame!.advance(40));
+  await expect.poll(seen).toContain('hgss:SPRITE_SWIMHERO');
+  await shot('hgss-surf');
+  await play('hgss-save', 'svc-pokecenter.replay', '# talk to the nurse');
+  // From pose to pose the player is drawn in each frame, though the new picture is not there in the first.
+  await waitForScene(page);
+  const gone = await page.evaluate(async () => {
+    const world = window.openSinnohApp!.game.world;
+    const w = globalThis as unknown as { openSinnohRenderStats: { actors: { key: string; object: string | null }[] } };
+    let missing = 0;
+    const frames = async () => {
+      for (let i = 0; i < 12; i++) {
+        window.openSinnohGame!.advance(1);
+        await new Promise((r) => requestAnimationFrame(r));
+        if (!w.openSinnohRenderStats.actors.some((a) => a.key.startsWith('255:') && a.object)) missing++;
+      }
+    };
+    for (let k = 0; k < 3; k++) {
+      world.setPlayerAvatar('heal');
+      await frames();
+      world.setPlayerState('walk');
+      await frames();
+    }
+    world.savePose(true);
+    await frames();
+    return missing;
+  });
+  expect(gone).toBe(0);
+  expect(await seen()).toContain('hgss:SPRITE_SAVEHERO');
+  await shot('hgss-save');
   expect(errors).toEqual([]);
 });
 
