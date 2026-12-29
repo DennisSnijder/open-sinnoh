@@ -3,7 +3,7 @@
  * on a fogged route (Route 210 North) draws its fog from linear depth, so the field fades into the DS's fog colour
  * rather than into black; the night glows on a town's lamps and lit windows in SUBTLE and CINEMATIC, and on the street
  * lamps the map draws as land, and nowhere else (no bloom on pale albedo, no glow on the Poké Mart's or the Pokémon Center's roof trim); the angled
- * camera's cutaway around the player under trees, and none in the ground at its feet; the DS look, the same to the pixel after the enhanced ones; lamplight
+ * camera's cutaway around the player under trees, and none in the ground at its feet; the DS look, the same to the pixel after the enhanced ones; a still field kept between frames; lamplight
  * on the ground, light through leaves, rain puddles and cloud shadows where and when they belong; and CINEMATIC's frame time on the phone (logged, with the quality the
  * renderer picked). Screenshots go to
  * test-artifacts/enhanced-visuals (gitignored: ROM content, never commit).
@@ -461,6 +461,66 @@ test('the DS look is the same to the pixel after the enhanced looks', async () =
     await frames(8);
     expect(await pixels(), zone).toBe(before);
   }
+  expect(errors).toEqual([]);
+});
+
+/** The fewest WebGL draws one of the next frames takes, `step` run before each. */
+const fewestDraws = (step: number) =>
+  page.evaluate(async (step) => {
+    const p = WebGL2RenderingContext.prototype;
+    const { drawElements, drawArrays } = p;
+    let n = 0;
+    p.drawElements = function (...a) { n++; drawElements.apply(this, a); };
+    p.drawArrays = function (...a) { n++; drawArrays.apply(this, a); };
+    try {
+      const s = (globalThis as unknown as { openSinnohRenderStats: Stats }).openSinnohRenderStats;
+      let fewest = Infinity;
+      for (let i = 0; i < 12; i++) {
+        if (step) window.openSinnohGame!.advance(step);
+        const from = s.frames;
+        n = 0;
+        while (s.frames === from) await new Promise(requestAnimationFrame);
+        if (i > 1) fewest = Math.min(fewest, n);
+      }
+      return fewest;
+    } finally {
+      Object.assign(p, { drawElements, drawArrays });
+    }
+  }, step);
+
+test('a field that stands still is kept between frames, and drawn again when it moves, turns or comes back', async () => {
+  test.setTimeout(180_000);
+  await arrive('SANDGEM_TOWN', 177, 847, 'down', '12:00');
+  await look('cinematic,follow', true);
+  // The follow camera comes to rest.
+  await frames(150);
+  const still = await fewestDraws(0);
+  await page.evaluate(() => window.openSinnohGame!.press('left'));
+  const walking = await fewestDraws(1);
+  await page.evaluate(() => window.openSinnohGame!.release('left'));
+  expect(walking, `${still} draws while still`).toBeGreaterThan(still + 20);
+
+  // The DS look has nothing of its own by wall time, so its kept picture can be held against a fresh one.
+  await look(null);
+  await page.evaluate(() => window.openSinnohGame!.advance(30));
+  await frames(8);
+  const kept = await pixels();
+  await page.evaluate(() => {
+    const p = window.openSinnohGame!;
+    p.press('down');
+    p.advance(2);
+    p.release('down');
+    p.advance(30);
+  });
+  await frames(4);
+  expect(await pixels(), 'the player turned or walked on').not.toBe(kept);
+  const size = page.viewportSize()!;
+  const now = await pixels();
+  await page.setViewportSize({ width: size.width - 40, height: size.height });
+  await frames(4);
+  await page.setViewportSize(size);
+  await frames(4);
+  expect(await pixels(), 'drawn afresh after a resize').toBe(now);
   expect(errors).toEqual([]);
 });
 
