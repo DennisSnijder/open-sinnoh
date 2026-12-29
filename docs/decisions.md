@@ -696,7 +696,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   walking sets, or every species with the HGSS add-on; no generated art. It is drawn only: it never blocks, is never
   seen and starts no script, so every replay plays the same with or without it. It hides with the player when a scene
   hides them (the Canalave boat, a contest's stage), and while a lift or a gym's platform carries them: there is no
-  trail to follow. Follow rules per map type are written by the importer so mods can patch a zone. A stopped follower
+  trail to follow. A scene's person who steps onto its tile (Cynthia in Eterna City, Barry's many entrances) sends it
+  under the player until their first step after the scene: only its drawing goes, the saved tile stays. Outside scenes
+  people pass over it, or it would blink in every town. Follow rules per map type are written by the importer so mods can patch a zone. A stopped follower
   holds its stand frame by default (Options: Still or Walk in place). Large followers use HGSS's facing offset.
 - **Two directions held:** the one pressed last wins while it is held, then the other again (`world/src/movement.ts`
   `HeldDirs`). The DS looks at which axis is new since the last step began, which comes to the same but for opposite keys,
