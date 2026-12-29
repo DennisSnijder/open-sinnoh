@@ -17,6 +17,8 @@ export interface FilmOptions {
   replay: string;
   views: ViewName[];
   look: (typeof LOOKS)[number];
+  /** The angled camera. */
+  angled: boolean;
   menus: (typeof MENUS)[number];
   /** A story checkpoint (`cp4`, `cp4:2` for seed 2) or a save file. */
   from?: string;
@@ -34,6 +36,7 @@ Films the ticks between the replay's "+0 screenshot film-start" and "+0 screensh
 
   --view ${Object.keys(VIEWS).join('|')}   the screen (default desktop); may be given several times
   --look ${LOOKS.join('|')}            the visual style (default ds)
+  --angled                       with the angled camera
   --menus ${MENUS.join('|')}       the menus (default original)
   --from <checkpoint or save>    start at a story checkpoint (cp4, or cp4:2 for seed 2) or a save file, in place of
                                  the replay's "from" line
@@ -55,6 +58,7 @@ export function parseFilmArgs(args: string[]): FilmOptions {
     options: {
       view: { type: 'string', multiple: true, default: ['desktop'] },
       look: { type: 'string', default: 'ds' },
+      angled: { type: 'boolean', default: false },
       menus: { type: 'string', default: 'original' },
       from: { type: 'string' },
       shot: { type: 'boolean', default: false },
@@ -74,6 +78,7 @@ export function parseFilmArgs(args: string[]): FilmOptions {
     replay: positionals[0]!,
     views: [...new Set(values.view.map((v) => oneOf('view', v, Object.keys(VIEWS) as ViewName[])))],
     look: oneOf('look', values.look, LOOKS),
+    angled: values.angled,
     menus: oneOf('menus', values.menus, MENUS),
     shot: values.shot,
     video: values.video,

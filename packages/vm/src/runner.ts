@@ -18,7 +18,7 @@ import type { BattleTower } from '@opensinnoh/services';
  */
 import { bySharedSource, bySource, DAY_PERIODS, dayPeriod, scriptNumber, unnumberedRecord, type Arg, type Command, type Id, type Numbered, type Rng } from '@opensinnoh/core';
 import type { Button } from '@opensinnoh/core';
-import { baseNs, engineSequence, gameTables, LOCALID_FOLLOWER, hitYesNo, newGameRecord, scriptGame, scriptGameOf, SHARED_NUMBERS, WAIT_DIAL, withoutMarks, type AppRequest, type AppResult, type CreateScriptRunner, type Facing, type FadeShape, type FieldHost, type GameState, type InputFrame, type Labels, type PanelView, type Registries, type ScriptGame, type ScriptRunner, type ScriptSaves, type ScriptStart, type ScriptView, type SignpostKind, type StarterSceneView, type StubLog } from '@opensinnoh/contracts';
+import { baseNs, engineSequence, gameTables, LOCALID_FOLLOWER, hitYesNo, newGameRecord, objectById, scriptGame, scriptGameOf, SHARED_NUMBERS, WAIT_DIAL, withoutMarks, type AppRequest, type AppResult, type CreateScriptRunner, type Facing, type FadeShape, type FieldHost, type GameState, type InputFrame, type Labels, type PanelView, type Registries, type ScriptGame, type ScriptRunner, type ScriptSaves, type ScriptStart, type ScriptView, type SignpostKind, type StarterSceneView, type StubLog } from '@opensinnoh/contracts';
 import { TEXT_SPEED, TextPrinter, hitChoice, markedText, plainMarkup, toPrintOps } from '@opensinnoh/text';
 import { classifyOp, stubDefault } from './classify.ts';
 import { COMMAND_BY_NAME, CONDITIONS } from './commands.ts';
@@ -1011,7 +1011,7 @@ export class Runner implements ScriptRunner {
       wait_for_signpost_done: (_t, c) => (!this.ui.signpost || this.ui.signpost.command === SIGNPOST_CMD.none ? 'continue' : this.pause(c, () => !this.ui.signpost || this.ui.signpost.command === SIGNPOST_CMD.none)),
       draw_signpost_instant_message: (t, _c, a) => {
         // The picture is the operand's or, at 0, the talked-to sign's own data. HeartGold's signs name pictures of its own (no operand here).
-        const picture = a[2] === undefined ? undefined : this.int(a[2]) || this.registries.zones.get(t.zone)?.events.objects.find((o) => o.localId === t.lastTalked)?.data[0];
+        const picture = a[2] === undefined ? undefined : this.int(a[2]) || objectById(this.registries.zones.get(t.zone)?.events.objects ?? [], t.lastTalked)?.data[0];
         this.openSignpost(this.int(a[1]), picture);
         this.showMessage(t, this.ref(a[0], 'text'), TEXT_SPEED.instant);
         return 'yield';

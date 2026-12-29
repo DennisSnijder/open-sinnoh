@@ -223,14 +223,15 @@ export class Materials {
     return Promise.all(anim.frames.map((f) => this.setTexture(set, f.texture, ex.palette, name)));
   }
 
-  convert(from: THREE.Material | MaterialRecord, set: AssetRef | undefined, vertexColors: boolean, modelAnimations: readonly TextureAnimation[] = [], own?: AssetRef): Promise<THREE.Material> {
+  /** `whole`: of a character or a sign, which the cutaway never opens (cutaway.ts). */
+  convert(from: THREE.Material | MaterialRecord, set: AssetRef | undefined, vertexColors: boolean, modelAnimations: readonly TextureAnimation[] = [], own?: AssetRef, whole = false): Promise<THREE.Material> {
     if (own === set) own = undefined;
     const src = sourceOf(from);
     const { map, name, ex } = src;
     const anim = textureAnimation(name, ex.texture ?? map?.name ?? '', modelAnimations, this.textureAnimations);
     const fade = fadeOf(name, modelAnimations);
     const key = materialKey(name, ex, map ? ('id' in map && typeof map.id === 'string' ? map.id : (map as THREE.Texture).uuid) : undefined, src.color.getHexString(), { set, own }, vertexColors, anim, fade);
-    return loadOnce(this.cache, key, () => this.build(src, set, anim, fade, own));
+    return loadOnce(this.cache, whole ? `whole|${key}` : key, () => this.build(src, set, anim, fade, own, !whole));
   }
 
   private async build(
@@ -239,6 +240,7 @@ export class Materials {
     anim: Animated['anim'] | undefined,
     fade: Fading['anim'] | undefined,
     own: AssetRef | undefined,
+    cutaway: boolean,
   ): Promise<THREE.Material> {
     let map = glMap ? (glMap instanceof THREE.Texture ? pixelTexture(glMap) : await this.assets.texture(glMap.id)) : ex.texture ? await this.setTexture(set, ex.texture, ex.palette, name, own) : null;
     if (map && anim) this.made.push((map = map.clone()));
@@ -270,11 +272,11 @@ export class Materials {
     const marks = water === WATER.none ? {} : { water };
     // Lit materials are lit per vertex when the chunk is built (lighting.ts), so every material is unlit here.
     const opaque = (texelsOnly: boolean) =>
-      fieldOutputs(new THREE.MeshBasicMaterial({ ...base, transparent: false, depthWrite: true, alphaTest: 0.5 }), { polygonId, fog, cutaway: true, ...marks, ...(texelsOnly ? { texels: 'opaque' as const } : {}) });
+      fieldOutputs(new THREE.MeshBasicMaterial({ ...base, transparent: false, depthWrite: true, alphaTest: 0.5 }), { polygonId, fog, cutaway, ...marks, ...(texelsOnly ? { texels: 'opaque' as const } : {}) });
     // Translucent pixels keep the depth under them unless the material sets depth update.
     const translucent = () =>
       translucentId(
-        fieldOutputs(new (base.side === THREE.DoubleSide ? BothSidesMaterial : THREE.MeshBasicMaterial)({ ...base, transparent: true, depthWrite: ex.depthUpdate ?? false, ...TRANSLUCENT_DEPTH(true) }), { polygonId, fog, texels: 'blend', cutaway: true }),
+        fieldOutputs(new (base.side === THREE.DoubleSide ? BothSidesMaterial : THREE.MeshBasicMaterial)({ ...base, transparent: true, depthWrite: ex.depthUpdate ?? false, ...TRANSLUCENT_DEPTH(true) }), { polygonId, fog, texels: 'blend', cutaway }),
         polygonId,
       );
     let material: THREE.MeshBasicMaterial;

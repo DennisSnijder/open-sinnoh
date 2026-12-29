@@ -6,8 +6,8 @@
  * task (BerryPatches_TaskMain). The DS tests visibility against its camera (GFXBoxTest); here the DS screen's
  * 16×12 tiles around the player stand in, so a wider view never changes what grows.
  */
-import type { ActorView, BerryPatch, BerryTables, EffectView, Facing, ObjectEvent } from '@opensinnoh/contracts';
-import { patchMoisture, waterBerryPatch } from '@opensinnoh/services';
+import type { ActorView, BerryPatch, BerryTables, EffectView, Facing } from '@opensinnoh/contracts';
+import { berryPatch, patchMoisture, waterBerryPatch } from '@opensinnoh/services';
 import type { Id } from '@opensinnoh/core';
 
 /** The DS screen around the player in tiles (256×192 px): 8 columns either side, 6 rows above and below. */
@@ -22,13 +22,6 @@ export interface PatchObject {
   x: number;
   z: number;
   patch: number;
-}
-
-/** The soil objects of a zone's events with their patch ids (ObjectEvent.data[0]). */
-export function soilObjects(tables: BerryTables, events: readonly ObjectEvent[]): Map<number, number> {
-  const out = new Map<number, number>();
-  for (const ev of events) if (ev.sprite === tables.soil) out.set(ev.localId, ev.data[0]!);
-  return out;
 }
 
 /** Decomp BerryPatchGraphics_GetGraphicsResourceID: nothing while empty or planted, the sprout, then the berry's trees. */
@@ -59,9 +52,7 @@ export const onDsScreen = (x: number, z: number, player: { x: number; z: number 
 export function activateVisiblePatches(patches: BerryPatch[], objects: Iterable<PatchObject>, player: { x: number; z: number }): void {
   for (const o of objects) {
     if (!onDsScreen(o.x, o.z, player)) continue;
-    const p = patches[o.patch];
-    if (!p) throw new Error(`berry patch ${o.patch} does not exist (${patches.length} patches)`);
-    p.growing = true;
+    berryPatch(patches, o.patch).growing = true;
   }
 }
 

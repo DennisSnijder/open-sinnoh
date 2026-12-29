@@ -3,7 +3,7 @@
  * trees, the Apricorn Box and Kurt, who makes one kind of ball a day of the Apricorns he is given. The box's own screen
  * (touch) is asked here with the scripts' lists, in its words: which Apricorns, how many, and the check.
  */
-import type { InputFrame } from '@opensinnoh/contracts';
+import { objectById, type InputFrame } from '@opensinnoh/contracts';
 import { TextPrinter, toPrintOps } from '@opensinnoh/text';
 import { MENU_RESULT, ScriptMenu } from './menu.ts';
 import { measureText } from './ops.ts';
@@ -34,7 +34,7 @@ export function apricornHandlers(r: Runner): Record<string, Handler> {
   };
   /** The talked-to tree's number and its type. */
   const treeOf = (t: Thread) => {
-    const tree = r.registries.zones.get(t.zone)?.events.objects.find((o) => o.localId === t.lastTalked)?.data[0];
+    const tree = objectById(r.registries.zones.get(t.zone)?.events.objects ?? [], t.lastTalked)?.data[0];
     const type = tree === undefined ? undefined : apricorns().trees[tree];
     if (tree === undefined || type === undefined) throw new Error(`apricorns: object ${t.lastTalked ?? '(none)'} of ${t.zone} is no Apricorn tree`);
     return { tree, type };

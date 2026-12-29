@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Id } from '@opensinnoh/core';
-import type { BillboardSprite, Facing, GameState, ModelSprite, Registries } from '@opensinnoh/contracts';
+import type { BillboardSprite, Facing, GameState, ModelSprite, Registries, TextureAnimation } from '@opensinnoh/contracts';
 import { TILE, type ActorView, type FieldView, type MapGrid, type Vec3 } from '@opensinnoh/world';
 import { disposeGeometries, disposeTree, type AssetCache } from './assets.ts';
 import { meshesOf } from './lit.ts';
@@ -162,6 +162,9 @@ export function emoteBounce(elapsed: number): number {
   return EMOTE_BOUNCE[elapsed] ?? 0;
 }
 
+/** `BillboardActor.ceilingY` under the open sky. */
+const NO_CEILING = 1e9;
+
 interface BillboardActor {
   kind: 'billboard';
   sprite: Id;
@@ -251,7 +254,7 @@ export interface ActorField {
   readonly billboardColor: THREE.Color;
   /** The player sprite's roll (degrees), 0 outside the Distortion World. */
   readonly playerRoll: number;
-  modelObject(modelId: Id, source?: MaterialSource): Promise<THREE.Object3D>;
+  modelObject(modelId: Id, source?: MaterialSource, fades?: readonly TextureAnimation[], whole?: boolean): Promise<THREE.Object3D>;
   failed(what: string): (e: unknown) => never;
   reportOnce(key: string, stub: string, detail: string): void;
 }
@@ -476,7 +479,7 @@ export class Actors {
       }, this.field.failed(`sprite ${v.sprite}`));
     } else {
       void (async () => {
-        const object = await this.field.modelObject(record.model!, billboardModel(record) ? 'global' : 'own');
+        const object = await this.field.modelObject(record.model!, billboardModel(record) ? 'global' : 'own', [], true);
         const byUse = record.clips ? modelClips(record, (await this.field.assets.model(need(this.field.reg.models, record.model!, 'model').gltf)).animations) : null;
         const { min, max } = new THREE.Box3().setFromObject(object);
         this.field.scene.add(object);
@@ -630,7 +633,7 @@ export class Actors {
         action.time = at.time;
         a.clips!.mixer.update(0);
       }
-      if (this.field.enhancedCamera && v.visible) this.others.set(id, { feet: a.object.position.clone().setZ(a.object.position.z + a.front), figure: a.figure, lift: new THREE.Vector3(), back: 0 });
+      if (this.field.enhancedCamera && v.visible) this.others.set(id, { feet: a.object.position.clone().setZ(a.object.position.z + a.front), figure: a.figure, lift: new THREE.Vector3(), back: 0, ceiling: Infinity });
       return stats;
     }
     // The Distortion World turns the player's sprite as it changes surfaces (DistWorldMapObjectRotator).
@@ -648,13 +651,13 @@ export class Actors {
     // The DS turns the picture inside its quad (fldeff 197, a texture animation): clockwise, about its middle.
     a.object.center.set(0.5, a.plain.value ? 0.5 : 0);
     if (a.plain.value) a.object.position.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(this.field.camera.quaternion), a.record.frameSize / 2);
+    a.anchorZ.value = feet.z;
+    this.coverActor(a, p, air > 0);
     if (this.field.enhancedCamera && v.visible) {
-      const standing = { feet: feet.clone().setY(feet.y + (v.sink ?? 0)), figure: shapeOf(a.texture, a.record).figure, lift: a.depthLift.value, back: BILLBOARD_BACK };
+      const standing = { feet: feet.clone().setY(feet.y + (v.sink ?? 0)), figure: shapeOf(a.texture, a.record).figure, lift: a.depthLift.value, back: BILLBOARD_BACK, ceiling: a.ceilingY.value < NO_CEILING ? a.ceilingY.value : Infinity };
       if (v.localId === LOCALID_PLAYER && v.home === undefined && kind === 'live') this.player = standing;
       else if (standing.figure.top) this.others.set(id, standing);
     }
-    a.anchorZ.value = feet.z;
-    this.coverActor(a, p, air > 0);
 
     this.drawShadow(a, v, p);
     let frame: number;
@@ -677,21 +680,6 @@ export class Actors {
     const c = a.covered;
     if (this.field.debug.kept && c && c.at.equals(p) && c.air === air && c.grid === grid && c.builds === builds && (eye ? !!c.eye?.equals(eye) : !c.eye)) return;
     a.covered = { at: p.clone(), eye: eye?.clone() ?? null, air, grid, builds };
-    // The angled camera looks down less steeply than a stair rises: the steps above a character on a stair down to
-    // the north hide its lower half (or all of it), where the DS camera shows it whole.
-    if (eye) {
-      const anchor = new THREE.Vector3(p.x, p.y, a.anchorZ.value);
-      const toCamera = eye.clone().sub(anchor).normalize();
-      const heights: number[] = [];
-      const heightsAt = (x: number, z: number, y: number) => {
-        heights.length = 0;
-        if (this.field.grid!.blocked(Math.floor(x / TILE), Math.floor(z / TILE))) return heights;
-        heights.push(this.field.grid!.heightAt(x, z, y));
-        for (const chunk of this.field.chunks.byCell.values()) if (chunk.group) ceilingsFor(chunk.group).heightsAt(x, z, heights);
-        return heights;
-      };
-      a.depthLift.value.copy(slopeDepthLift(anchor, toCamera, p.y, heightsAt));
-    } else a.depthLift.value.set(0, 0, 0);
     let ceiling: Ceiling | null = null;
     // Include the sprite's width: a hat can extend under a deck before the feet reach it. The frame's outer
     // half tile on each side is margin, not the character: sampled there, the raised floor in the Hearthome
@@ -715,8 +703,23 @@ export class Actors {
         if (candidate && (!ceiling || candidate.height < ceiling.height)) ceiling = candidate;
       }
     }
+    // The angled camera looks down less steeply than a stair rises: the steps above a character on a stair down to
+    // the north hide its lower half (or all of it), where the DS camera shows it whole.
+    if (eye) {
+      const anchor = new THREE.Vector3(p.x, p.y, a.anchorZ.value);
+      const toCamera = eye.clone().sub(anchor).normalize();
+      const heights: number[] = [];
+      const heightsAt = (x: number, z: number, y: number) => {
+        heights.length = 0;
+        if (this.field.grid!.blocked(Math.floor(x / TILE), Math.floor(z / TILE))) return heights;
+        heights.push(this.field.grid!.heightAt(x, z, y));
+        for (const chunk of this.field.chunks.byCell.values()) if (chunk.group) ceilingsFor(chunk.group).heightsAt(x, z, heights);
+        return heights;
+      };
+      a.depthLift.value.copy(slopeDepthLift(anchor, toCamera, p.y, heightsAt, ceiling?.height));
+    } else a.depthLift.value.set(0, 0, 0);
     // An inset keeps the depth off the deck, including the orthographic camera’s last pixel row.
-    a.ceilingY.value = ceiling ? ceiling.height - 4 : 1e9;
+    a.ceilingY.value = ceiling ? ceiling.height - 4 : NO_CEILING;
     if (ceiling) {
       a.ceilingMin.value.copy(ceiling.bounds.min);
       a.ceilingMax.value.copy(ceiling.bounds.max);

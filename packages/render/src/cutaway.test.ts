@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BILLBOARD_BACK, figureOf, slopeDepthLift } from './billboard.ts';
 import { fieldOutputs } from './composite.ts';
-import { CUTAWAY, Cutaway, cutPlanes, holeOnScreen, type Hole, type Standing, windowPlane } from './cutaway.ts';
+import { cutAt, CUTAWAY, Cutaway, cutPlanes, holeOnScreen, type Hole, type Standing, windowPlane } from './cutaway.ts';
 import { Sight } from './sight.ts';
 
 const TILE = 16;
@@ -10,7 +10,7 @@ const DEG = Math.PI / 180;
 const [LOW, DS] = [45, 59];
 const PERSON = { low: 0, top: 24, half: 10 };
 const BALL = { low: 1, top: 13, half: 6 };
-const standing = (z = 0, over: Partial<Standing> = {}): Standing => ({ feet: new THREE.Vector3(0, 0, z + 6), figure: PERSON, lift: new THREE.Vector3(), back: BILLBOARD_BACK, ...over });
+const standing = (z = 0, over: Partial<Standing> = {}): Standing => ({ feet: new THREE.Vector3(0, 0, z + 6), figure: PERSON, lift: new THREE.Vector3(), back: BILLBOARD_BACK, ceiling: Infinity, ...over });
 
 /** A camera that looks at (0, `y`, 0) from the south, `pitch` degrees down. */
 function camera(pitch: number, y = 0): THREE.PerspectiveCamera {
@@ -25,7 +25,7 @@ function camera(pitch: number, y = 0): THREE.PerspectiveCamera {
 function cuts(s: Standing, c: THREE.PerspectiveCamera, at: THREE.Vector3, width = 1280, height = 720): boolean {
   const on = at.clone().project(c).multiplyScalar(0.5).addScalar(0.5);
   const planes = cutPlanes(s, new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 2)).map((p) => windowPlane(p, c, width, height, new THREE.Vector3()));
-  return planes.every((p) => on.z < p.x * on.x * width + p.y * on.y * height + p.z);
+  return on.z < cutAt(planes.map((p) => p.x * on.x * width + p.y * on.y * height + p.z) as [number, number, number, number]);
 }
 
 describe("the angled camera's cutaway", () => {
@@ -131,7 +131,7 @@ describe('whom the cutaway opens for', () => {
     const axis = (i: number) => new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, i);
     return { at: c.position, up: axis(1), facing: axis(2) };
   };
-  const seen = (group: THREE.Group, middle = new THREE.Vector3()) => ({ middle, ds: eye(DS), angled: eye(LOW), chunkAt: () => group });
+  const seen = (group: THREE.Group, middle = new THREE.Vector3()) => ({ middle, player: null, ds: eye(DS), angled: eye(LOW), chunkAt: () => group });
   const one = (over: Partial<Standing> = {}) => new Map([['a', standing(0, over)]]);
 
   it('is someone whom only the angled camera hides, and no one whom the DS hides too or whom nothing hides', () => {

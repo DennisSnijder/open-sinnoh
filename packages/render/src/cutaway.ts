@@ -13,17 +13,20 @@ import { clearFieldTarget, fieldTarget } from './field-target.ts';
  */
 
 /**
- * What the hole's picture leaves out of map and prop parts (Materials.convert): the pixels nearer than all three of these
- * planes, each a window depth over the drawing buffer's pixels (x, y, and at the corner). `OFF` outside that picture.
+ * What the hole's picture leaves out of map and prop parts (Materials.convert): the pixels nearer than these planes
+ * (`cutPlanes`, `cutAt`), each a window depth over the drawing buffer's pixels (x, y, and at the corner). `OFF` outside that
+ * picture.
  */
-export const CUTAWAY = { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] };
+export const CUTAWAY = { value: Array.from({ length: 4 }, () => new THREE.Vector3()) };
 const OFF = new THREE.Vector3(0, 0, -1);
 for (const plane of CUTAWAY.value) plane.copy(OFF);
 
-export const CUTAWAY_UNIFORM = 'uniform vec3 uCutaway[3];\n';
+export const CUTAWAY_UNIFORM = 'uniform vec3 uCutaway[4];\n';
 export const CUTAWAY_GLSL = /* glsl */ `
   vec3 cutawayAt = vec3(gl_FragCoord.xy, 1.0);
-  if (gl_FragCoord.z < min(dot(uCutaway[0], cutawayAt), min(dot(uCutaway[1], cutawayAt), dot(uCutaway[2], cutawayAt)))) discard;`;
+  if (gl_FragCoord.z < min(min(dot(uCutaway[0], cutawayAt), dot(uCutaway[1], cutawayAt)), max(dot(uCutaway[2], cutawayAt), dot(uCutaway[3], cutawayAt)))) discard;`;
+/** How near a pixel must be to be cut, by its four planes' depths there (or distances along a ray): as the shader has it. */
+export const cutAt = ([lean, upright, head, deck]: readonly [number, number, number, number]): number => Math.min(lean, upright, Math.max(head, deck));
 
 /** What is no nearer the camera than a character's head, at most so high over its feet (world units), stays: the ground before it, a fence, a rock. They hide its feet on the DS too. */
 const HEAD = 24;
@@ -41,6 +44,7 @@ export interface Figure {
 /**
  * A character the hole shows: its billboard's anchor (world), its figure and its depth lift (`slopeDepthLift`), and how far
  * north of the anchor its depth stands upright: `BILLBOARD_BACK`, or 0 for a model, whose anchor is its front.
+ * `ceiling`: the height its sprite is drawn under (actors.ts coverActor), none past everything.
  * `feet` stays on the ground where the sprite sinks into mud or snow: the hole must not open in what it sank into.
  */
 export interface Standing {
@@ -48,6 +52,7 @@ export interface Standing {
   figure: Figure;
   lift: THREE.Vector3;
   back: number;
+  ceiling: number;
 }
 
 /** `open`: how far, 0 to 1. */
@@ -59,7 +64,7 @@ export interface Hole extends Standing {
 export type Plane = readonly [normal: THREE.Vector3, point: THREE.Vector3];
 
 /** The planes a character takes its depth from (billboard.ts), whichever is the nearer. */
-export const spritePlanes = ({ feet, lift, back }: Omit<Standing, 'figure'>): Plane[] => [
+export const spritePlanes = ({ feet, lift, back }: Omit<Standing, 'figure' | 'ceiling'>): [Plane, Plane] => [
   [new THREE.Vector3(0, BILLBOARD_LEAN, 1), feet.clone().add(lift)],
   [new THREE.Vector3(0, 0, 1), feet.clone().setZ(feet.z - back)],
 ];
@@ -67,12 +72,13 @@ export const spritePlanes = ({ feet, lift, back }: Omit<Standing, 'figure'>): Pl
 /**
  * The planes a character's hole is cut to, for a camera whose picture faces `facing`: its sprite's, and the depth of its
  * head. On a stair down to the north the lift brings that over the landing, which is the ground at its feet and has nothing
- * under it to show.
+ * under it to show. And the deck over it, which may be lower than its head (Cycling Road): all above that goes too.
  */
-export function cutPlanes(standing: Standing, facing: THREE.Vector3): Plane[] {
+export function cutPlanes(standing: Standing, facing: THREE.Vector3): [Plane, Plane, Plane, Plane] {
   const head = standing.feet.clone().add(standing.lift);
   head.y += Math.min(HEAD, standing.figure.top);
-  return [...spritePlanes(standing), [facing, head]];
+  const above: Plane = [facing, head];
+  return [...spritePlanes(standing), above, standing.ceiling < Infinity ? [new THREE.Vector3(0, 1, 0), standing.feet.clone().setY(standing.ceiling)] : above];
 }
 
 /** A world plane as `CUTAWAY` has it, for `camera` drawing into a `width`×`height` buffer. */
@@ -82,6 +88,13 @@ export function windowPlane([normal, point]: Plane, camera: THREE.Camera, width:
   return out.set(-p.x / p.z / width, -p.y / p.z / height, 0.5 - (0.5 * (p.w - p.x - p.y)) / p.z);
 }
 
+/** The hole over a figure (world units, over its feet): its middle, how far it is clear, and how far its edge ends. */
+export function holeOver({ low, top, half }: Figure): { middle: number; clear: number; radius: number } {
+  const middle = (low + top) / 2;
+  const clear = Math.max(half, middle - low) + CLEAR;
+  return { middle, clear, radius: clear + SOFT };
+}
+
 /** The hole on the screen: its middle and its radius to the end of its edge, in pixels, and the clear part of that radius. */
 export function holeOnScreen({ feet, figure }: Standing, camera: THREE.Camera, width: number, height: number): { x: number; y: number; radius: number; clear: number } {
   const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
@@ -89,10 +102,9 @@ export function holeOnScreen({ feet, figure }: Standing, camera: THREE.Camera, w
     const p = feet.clone().addScaledVector(up, rows).project(camera);
     return new THREE.Vector2((p.x * 0.5 + 0.5) * width, (p.y * 0.5 + 0.5) * height);
   };
-  const middle = (figure.low + figure.top) / 2;
-  const clear = Math.max(figure.half, middle - figure.low) + CLEAR;
+  const { middle, clear, radius } = holeOver(figure);
   const { x, y } = at(middle);
-  return { x, y, radius: at(middle + clear + SOFT).distanceTo(at(middle)), clear: clear / (clear + SOFT) };
+  return { x, y, radius: at(middle + radius).distanceTo(at(middle)), clear: clear / radius };
 }
 
 const VERTEX = /* glsl */ `

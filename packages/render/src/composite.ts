@@ -124,7 +124,7 @@ export interface FieldOutput {
   texels?: 'opaque' | 'blend';
   /** A character: its fog flag is `actorsFogged`'s, shared by all of them. */
   actor?: boolean;
-  /** Map and prop parts: left out of what the angled camera's cutaway shows where they hide a character (cutaway.ts). */
+  /** Map and prop parts, not characters and signs: left out of what the angled camera's cutaway shows where they hide a character (cutaway.ts). */
   cutaway?: boolean;
   /** Water, for the enhanced visuals (green, in `WATER_STEP`s); a pond's bed also moves under the angled camera (water.ts). */
   water?: Water;

@@ -55,7 +55,7 @@ import { Avatar, turned } from './avatar.ts';
 import { Effects, FLDEFF, grassRenderer, leaveTracks, raisesDust } from './effects.ts';
 import { FishingTask, fishingRoll, rodOffset } from './fishing.ts';
 import { ApricornPick, apricornOn } from './apricorn-trees.ts';
-import { activateVisiblePatches, onDsScreen, patchActorView, soilEffect, soilObjects, WateringTask, type PatchObject } from './berry-patches.ts';
+import { activateVisiblePatches, onDsScreen, patchActorView, soilEffect, WateringTask, type PatchObject } from './berry-patches.ts';
 import { blocksMovement, isSurfable, isBridge, isBridgeStart, isMud, isMudWithGrass, isPuddle, isShallowWater, isVeryTallGrass, onBikeBridgeEW, onBikeBridgeNS, sinkDepth } from './behaviours.ts';
 import { PlatformLift, LIFTS, initLift, liftOf } from './platform-lift.ts';
 import { BOAT_TRAVEL_DIR, BoatTrip } from './boat.ts';
@@ -165,7 +165,8 @@ const previewSquare = (x: number, z: number) => x * 65536 + z;
 
 export type { Vec3, ActorView, FieldView } from '@opensinnoh/contracts';
 import type { NewGame, Vec3, ActorView, DwObject, EffectView, FadeShape, FadeView, FeatureModelView, FieldView, FlySceneView, MapEntry, UndergroundDecorationView } from '@opensinnoh/contracts';
-import { countPoketchStep, saveTvSegment } from '@opensinnoh/contracts';
+import { countPoketchStep, objectById, saveTvSegment } from '@opensinnoh/contracts';
+import { berryPatch } from '@opensinnoh/services';
 
 /** Kept as an alias: World now includes view(). */
 export type OpenSinnohWorld = World;
@@ -347,8 +348,6 @@ export class FieldWorld implements OpenSinnohWorld {
   private watering: WateringTask | null = null;
   /** An Apricorn tree being picked (apricorn-trees.ts). */
   private apricorn: ApricornPick | null = null;
-  /** The zone's berry soil objects: local id → patch id (berry-patches.ts), per zone. */
-  private soil: { zone: Id; objects: Map<number, number> } | null = null;
   /** The map's dynamic feature (gyms/): built from `GameState.mapFeatures` by every map load. */
   private feature: MapFeature | null = null;
   private readonly featureHost: FeatureHost;
@@ -633,7 +632,7 @@ export class FieldWorld implements OpenSinnohWorld {
   }
 
   private eventObject(localId: number): ObjectEvent | undefined {
-    return this.events.objects.find((o) => !o.cloneOf && o.localId === localId);
+    return objectById(this.events.objects, localId);
   }
 
   // ---------- actors ----------
@@ -2332,7 +2331,7 @@ export class FieldWorld implements OpenSinnohWorld {
       if (carried >= 0) return this.carryOver(leaving.splice(carried, 1)[0]!, ev, i);
       if (!kept.has(ev.localId)) this.spawn(ev, -1 - i);
     });
-    this.departed = { crossing: ++this.crossings, actors: leaving.map((a) => this.actorView(a, true)) };
+    this.departed = { crossing: ++this.crossings, actors: leaving.flatMap((a) => this.objectViews(a)) };
     for (const a of this.actors.values()) {
       if (before.has(a)) continue;
       this.updatePosition(a);
@@ -2649,7 +2648,7 @@ export class FieldWorld implements OpenSinnohWorld {
    * or carried object), placed as `spawn` places them. Clones are left out: their object is live or
    * previewed itself. So are var sprites: the zone's onTransition sets the var before its objects spawn.
    */
-  private previews(covers: EffectView[]): ActorView[] {
+  private previews(under: EffectView[]): ActorView[] {
     if (this.matrixEvents?.matrix !== this.matrix.id) {
       const events: { zone: Id; ev: ObjectEvent }[] = [];
       // Only zones a connection reaches (cells of this matrix): interiors share matrices without being neighbours.
@@ -2686,8 +2685,7 @@ export class FieldWorld implements OpenSinnohWorld {
       this.sink(a);
       this.updatePosition(a);
       a.prev = a.cur;
-      this.cover(a, covers);
-      out.push(this.actorView(a, true));
+      out.push(...this.objectViews(a, under));
     }
     return out;
   }
@@ -2703,27 +2701,10 @@ export class FieldWorld implements OpenSinnohWorld {
   }
 
   view(): FieldView {
-    const covers: EffectView[] = [];
-    const previews = this.previews(covers);
-    for (const a of this.actors.values()) if (!this.featureActors.has(a)) this.cover(a, covers);
+    const under: EffectView[] = [];
+    const previews = this.previews(under);
     const actors: ActorView[] = [this.actorView(this.hero, false)];
-    const soilEffects: EffectView[] = [];
-    const berries = newGameRecord(this.reg).berries;
-    const soil = berries ? this.soilObjects() : null;
-    for (const a of this.actors.values()) {
-      if (this.featureActors.has(a)) continue;
-      const patch = a.zone === this.zone.id ? soil?.get(a.localId) : undefined;
-      if (patch === undefined) {
-        actors.push(...this.objectViews(a));
-        continue;
-      }
-      const p = this.state.berryPatches[patch];
-      if (!p) throw new Error(`world: berry patch ${patch} does not exist`);
-      const view = patchActorView(berries!, this.actorView(a, true), p);
-      actors.push(view);
-      const effect = soilEffect(berries!, patch, p, this.actorView(a, true));
-      if (effect) soilEffects.push(effect);
-    }
+    for (const a of this.actors.values()) if (!this.featureActors.has(a)) actors.push(...this.objectViews(a, under));
     if (this.pet.actor) {
       actors.push(this.pet.drawView(this.actorView(this.pet.actor, false)));
     }
@@ -2740,7 +2721,7 @@ export class FieldWorld implements OpenSinnohWorld {
       weather: weather.id,
       darkness: weather.darkness ? { radius: weather.darkness.radius } : this.flashOpening && { radius: this.flashOpening.radius, opening: { cur: this.flashOpening.tick / FLASH_TICKS, prev: Math.max(0, this.flashOpening.tick - 1) / FLASH_TICKS } },
       ...(Math.max(this.weatherTasks.flash(), this.cameraFlashLevel()) > 0 ? { lightning: Math.max(this.weatherTasks.flash(), this.cameraFlashLevel()) } : {}),
-      effects: [...this.effects.view(), ...covers, ...(feature?.effects ?? []), ...soilEffects, ...this.radarEffects(), ...(this.ug?.effects() ?? [])],
+      effects: [...this.effects.view(), ...under, ...(feature?.effects ?? []), ...this.radarEffects(), ...(this.ug?.effects() ?? [])],
       cameraOffset: [this.cameraOffset[0] + this.cameraShake[0], this.cameraOffset[1] + this.cameraShake[1], this.cameraOffset[2]],
       clock: { seconds: secondsSinceMidnight(clock), period: dayPeriod(clock.hour) },
       previews,
@@ -3346,21 +3327,23 @@ export class FieldWorld implements OpenSinnohWorld {
     this.avatar.stateChanged();
   }
 
-  /** The zone's soil objects (local id → patch id), found once per zone. */
-  private soilObjects(): Map<number, number> {
-    const berries = newGameRecord(this.reg).berries;
-    if (!berries) return new Map();
-    if (this.soil?.zone !== this.zone.id) this.soil = { zone: this.zone.id, objects: soilObjects(berries, this.events.objects) };
-    return this.soil.objects;
+  /** An event object's own event. */
+  private eventOf(a: Actor): ObjectEvent {
+    const ev = objectById(this.get('zones', a.zone).events.objects, a.localId, a.cloneOf);
+    if (!ev) throw new Error(`world: object ${a.localId} has no event in ${a.zone}`);
+    return ev;
+  }
+
+  /** The berry patch a soil object is, of its own zone's (ObjectEvent.data[0]). */
+  private patchOf(a: Actor): number | undefined {
+    return a.sprite !== null && a.sprite === newGameRecord(this.reg).berries?.soil ? this.eventOf(a).data[0] : undefined;
   }
 
   /** Decomp BerryPatches_UpdateGrowthStates: the live soil objects on the DS screen start their patches' growth. */
   private activatePatches(): void {
-    const soil = this.soilObjects();
-    if (!soil.size) return;
     const objects: PatchObject[] = [];
     for (const a of this.actors.values()) {
-      const patch = a.zone === this.zone.id ? soil.get(a.localId) : undefined;
+      const patch = a.zone === this.zone.id ? this.patchOf(a) : undefined;
       if (patch !== undefined && a.visible) objects.push({ localId: a.localId, x: a.x, z: a.z, patch });
     }
     activateVisiblePatches(this.state.berryPatches, objects, this.hero);
@@ -3368,19 +3351,32 @@ export class FieldWorld implements OpenSinnohWorld {
 
   /** The patch id of the soil object standing at a tile, null for none. */
   private patchAt(x: number, z: number): number | null {
-    const soil = this.soilObjects();
-    for (const a of this.actors.values()) if (a.x === x && a.z === z && a.zone === this.zone.id && soil.has(a.localId)) return soil.get(a.localId)!;
+    for (const a of this.actors.values()) {
+      const patch = a.x === x && a.z === z && a.zone === this.zone.id ? this.patchOf(a) : undefined;
+      if (patch !== undefined) return patch;
+    }
     return null;
   }
 
-  /** An object's view: an Apricorn tree with its Apricorn, or as it is picked. */
-  private objectViews(a: Actor): ActorView[] {
+  /**
+   * What an event object draws, whether it is here, of a neighbouring zone (`previews`) or just left behind (`departed`): berry soil
+   * as its plant, an Apricorn tree with its Apricorn or as it is picked, any other as it is. `under` takes what lies under it.
+   */
+  private objectViews(a: Actor, under: EffectView[] = []): ActorView[] {
+    this.cover(a, under);
     const view = this.actorView(a, true);
+    const patch = this.patchOf(a);
+    if (patch !== undefined) {
+      const berries = newGameRecord(this.reg).berries!;
+      const p = berryPatch(this.state.berryPatches, patch);
+      const soil = soilEffect(berries, patch, p, view);
+      if (soil) under.push(soil);
+      return [patchActorView(berries, view, p)];
+    }
     const apricorns = this.reg.gameTables.get(gameOf(this.reg, a.zone).tables)?.apricorns;
     if (!apricorns || a.sprite !== apricorns.tree) return [view];
-    if (this.apricorn && !this.apricorn.done && this.apricorn.localId === a.localId) return this.apricorn.views(apricorns, view);
-    const ev = this.get('zones', a.zone).events.objects.find((o) => o.localId === a.localId)!;
-    const type = apricornOn(apricorns, this.state.apricorns?.picked ?? [], ev);
+    if (this.apricorn && !this.apricorn.done && a.zone === this.zone.id && !a.cloneOf && this.apricorn.localId === a.localId) return this.apricorn.views(apricorns, view);
+    const type = apricornOn(apricorns, this.state.apricorns?.picked ?? [], this.eventOf(a));
     return [type === null ? view : { ...view, sprite: apricorns.types[type]!.bearing }];
   }
 

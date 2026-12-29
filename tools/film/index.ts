@@ -67,7 +67,7 @@ export async function film(options: FilmOptions, onCleanup: (f: Cleanup) => void
     const runs = options.shot ? frames.map((frame) => ({ frame, count: 1 })) : fold(frames, (f) => f.hash);
     const odd = options.shot ? [] : oddFrames(runs, await smallPictures(browser, runs.map((r) => file(r.frame.file)), VIEWS[view].width, controls));
     const { width, height } = VIEWS[view];
-    const title = `${nameOf(options.replay)}, ${view} (${width}x${height}), ${options.look} look, ${options.menus} menus`;
+    const title = `${nameOf(options.replay)}, ${view} (${width}x${height}), ${options.look} look${options.angled ? ', angled camera' : ''}, ${options.menus} menus`;
     const report: FilmReport = { title, frames, ...errors, odd, ...(options.shot ? { shots: recording.marks.map((m) => m.name) } : {}) };
     writeFileSync(join(folder, REPORT), JSON.stringify(report, null, 1));
     await drawSheet(browser, title, runs.map(({ frame, count }, i) => ({ label: `${report.shots ? `${report.shots[i]}, ` : ''}tick ${frame.tick}${times(count)}`, pictures: [file(frame.file)], marked: odd.some((o) => o.tick === frame.tick) })), VIEWS[view], join(folder, 'sheet.png'));
