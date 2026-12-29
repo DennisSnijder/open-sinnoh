@@ -203,6 +203,9 @@ nondeterminism or a gap in the save. Browser specs load anchors through `tests/b
   value, the stub cites the decomp.
 - The headless zone sweep (part of ROM `pnpm test`) loads all 567 playable zones: every warp arrival is standable,
   every object spawns, every init script runs, no unknown op, movement type or walkable tile behaviour is hit.
+- The answer sweeps (`tests/integration/{sinnoh,johto}-answers.rom.test.ts`, on `tests/answers.ts`) talk to every person,
+  sign and object at several places in the story and give every answer of every menu, with five and with six Pokémon.
+  Battles end at once, each outcome counting as an answer. The gate takes a share of the zones, the soak all of them.
 - `pnpm sweep:browser` (opt-in, about 27 minutes) renders every zone and records frame times. Run it from a separate
   checkout: Vite HMR breaks it when files change underneath.
 
