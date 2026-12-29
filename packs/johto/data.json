@@ -26,6 +26,7 @@
     {"id": "johto:Text_ElmErrand", "text": "There’s an errand I’d love your\nhelp with, too.{clear}A friend of mine, Mr. Pokémon,\nlives up north past Cherrygrove.{clear}He says he’s found something\nremarkable."},
     {"id": "johto:Text_ElmErrandGo", "text": "Would you visit him for me and\nsee what it is?{clear}Take Route 29 west to Cherrygrove,\nthen Route 30 north."},
     {"id": "johto:Text_ElmNoneYet", "text": "Can’t decide? I understand.\nTake your time and talk to me again."},
+    {"id": "johto:Text_ElmMachine", "text": "There are Poké Balls inside, and\neach one holds a Pokémon!{clear}Professor Elm looks after them.\nBest ask him about them."},
     {"id": "johto:Text_FriendHello", "text": "Oh, hi! You came on that big ship,\ndidn’t you? I saw it from my house!"},
     {"id": "johto:Text_FriendSinnoh", "text": "You’re from Sinnoh? Wow...\nI’ve never been that far away!{clear}My Marill and I want to travel\nlike that someday."},
     {"id": "johto:Text_FriendElm", "text": "If you’re looking for Professor Elm,\nhis lab is the big building up north."},

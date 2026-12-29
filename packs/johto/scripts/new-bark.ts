@@ -3,7 +3,7 @@
 // add-on's objects (patches.json); every other script of the town runs as HeartGold has it.
 import { eq, ge, label, ne, not, species, type Script } from '@opensinnoh/script';
 import { barryOnTheDock, sailorsWord } from './league.ts';
-import { BOAT, CANALAVE, CANALAVE_DOCK, DIR, f, greet, HG_FANFARE_POKEMON, hf, hv, J, JOHTO, line, RESULT, say, t, YES } from './lib/common.ts';
+import { BOAT, CANALAVE, CANALAVE_DOCK, DIR, f, greet, HG_FANFARE_POKEMON, hf, hv, J, JOHTO, line, RESULT, say, SE_SELECT, t, YES } from './lib/common.ts';
 
 /** Johto's partners, as HeartGold's Elm offers them, at the band of a trainer with no Johto badge (data.json levelRules). */
 const PARTNERS = [
@@ -90,6 +90,17 @@ export default [
       });
     }
     say(s, t('Text_ElmNoneYet'));
+    s.releaseAll();
+    s.end();
+  }),
+
+  label('johto:ElmsLab_Machine', (s) => {
+    // The machine with the partners' Poké Balls. HeartGold's starts its choice of a first Pokémon here until one is
+    // taken; in Johto Elm hands his partner over himself, so until then it only points to him.
+    s.if(ge(JOHTO, J.PARTNER), (s) => s.goTo(label('hgss:scr_seq_T20R0101_012')));
+    s.playSe(SE_SELECT);
+    s.lockAll();
+    say(s, t('Text_ElmMachine'));
     s.releaseAll();
     s.end();
   }),
