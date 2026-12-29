@@ -103,6 +103,12 @@ johto:Canalave_Sailor/7::
   release_all
   end
 
+hgss:scr_seq_0004/off_4af::
+  go_to label(hgss:scr_seq_0004/off_34c)
+
+hgss:scr_seq_0004/off_59a::
+  go_to label(hgss:scr_seq_0004/off_34c)
+
 hgss:scr_seq_R36/off_1c6::
   go_to label(johto:Route36_FloriaThanks)
 

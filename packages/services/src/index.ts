@@ -29,3 +29,4 @@ export * from './slots.ts';
 export * from './scratch-off.ts';
 export * from './tv.ts';
 export * from './badge-polish.ts';
+export * from './wireless-corner.ts';
