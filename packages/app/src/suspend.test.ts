@@ -1,29 +1,44 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SaveEnvelope } from '@opensinnoh/contracts';
-import type { Game } from '@opensinnoh/game';
+import type { Game, SaveMoment } from '@opensinnoh/game';
 import { LEFT_KEY, otherAdventure, SUSPEND_SLOT } from './saved-game.ts';
 import { createSuspend } from './suspend.ts';
 
 /** A game whose state is its tick, saveable when `idle`; `walking`, only between two of its steps. */
 function fake(slots = new Map<string, string>(), from = 0) {
   const g = { tick: from, idle: true, walking: false, sound: true };
-  const save = () => ({ format: 'lantern-nds-save', version: 1, savedAt: 'x', state: { tick: g.tick } }) as unknown as SaveEnvelope;
-  const game = { canSave: () => g.idle, save, moment: () => (g.idle || (g.walking && g.tick % 8 === 0) ? save() : null) } as unknown as Game;
+  /** What the point goes through, in order. */
+  const did: string[] = [];
+  /** A moment takes two ticks to read and two to write. */
+  const momentOf = (save: SaveEnvelope): SaveMoment => {
+    const { savedAt, state: { tick } } = save;
+    let [reads, writes] = [0, 0];
+    const read = () => {
+      if (reads < 2 && ++reads === 2) did.push(`read ${tick}@${g.tick}`);
+      return reads === 2;
+    };
+    const write = () => {
+      while (!read());
+      if (++writes < 2) return null;
+      did.push(`write ${tick}@${g.tick}`);
+      if (!g.sound) throw new Error('would not load');
+      return JSON.stringify(save);
+    };
+    return { savedAt, tick, read, write, save: () => save, text: () => write() ?? write()! };
+  };
+  const now = () => momentOf({ format: 'lantern-nds-save', version: 1, savedAt: 'x', state: { tick: g.tick } } as unknown as SaveEnvelope);
+  const game = { canSave: () => g.idle, momentOf, readMoment: () => (g.idle || (g.walking && g.tick % 8 === 0) ? now() : null) } as unknown as Game;
   const store = {
-    put: async (slot: string, save: SaveEnvelope) => void slots.set(slot, JSON.stringify(save)),
+    change: async (texts: Readonly<Record<string, string>>) => Object.entries(texts).forEach(([slot, text]) => slots.set(slot, text)),
     get: async (slot: string) => slots.get(slot),
     remove: async (slot: string) => void slots.delete(slot),
   };
   let on = true;
-  /** What the point goes through, in order. */
-  const did: string[] = [];
   const check = () => {
-    did.push(`check@${g.tick}`);
     if (!g.sound) throw new Error('would not load');
   };
-  const canonical = (point: SaveEnvelope) => (did.push(`sort@${g.tick}`), point);
   const aside = async (point: string) => void (slots.set('aside', point), slots.delete(SUSPEND_SLOT));
-  const suspend = createSuspend({ game: () => game, store, on: () => on, slot: SUSPEND_SLOT, check, canonical, aside });
+  const suspend = createSuspend({ game: () => game, store, on: () => on, slot: SUSPEND_SLOT, check, aside });
   const tick = (n: number) => {
     for (let i = 0; i < n; i++) {
       g.tick++;
@@ -55,7 +70,7 @@ describe('the suspend point (OpenSinnoh)', () => {
     f.tick(4000);
     expect(f.stored()).toBe(1801);
     f.g.idle = true;
-    f.tick(3);
+    f.tick(4);
     expect(f.stored()).toBe(5901);
     const off = fake();
     off.off();
@@ -63,25 +78,29 @@ describe('the suspend point (OpenSinnoh)', () => {
     expect(off.stored()).toBeNull();
   });
 
-  it('copies, checks and writes in three ticks, the moment it copied; sorts only what is written', () => {
+  it('reads, checks and writes a little each tick, the moment it began with; writes only the minute\'s', () => {
     const f = fake();
     f.tick(1801);
-    expect([f.did, f.stored()]).toEqual([[], null]);
+    // The first at once, the next ones over two ticks.
+    expect(f.did.slice(0, 2)).toEqual(['read 1@1', 'read 91@92']);
+    expect([f.did.at(-1), f.stored()]).toEqual(['read 1711@1712', null]);
     // Whatever the game does in between.
     f.g.idle = false;
     f.tick(1);
-    expect([f.did, f.stored()]).toEqual([['check@1802'], null]);
+    expect([f.did.at(-1), f.stored()]).toEqual(['read 1801@1802', null]);
     f.tick(1);
-    expect([f.did, f.stored()]).toEqual([['check@1802', 'sort@1803'], 1801]);
+    expect(f.stored()).toBeNull();
+    f.tick(1);
+    expect([f.did.at(-1), f.stored()]).toEqual(['write 1801@1804', 1801]);
     f.tick(1000);
-    expect(f.did).toHaveLength(2);
+    expect(f.did.at(-1)).toBe('write 1801@1804');
   });
 
   it('a minute\'s point that would not load is not written, and the next minute\'s is', async () => {
     const f = fake();
     f.tick(100);
     await f.suspend.hide();
-    f.tick(1701);
+    f.tick(1703);
     f.g.sound = false;
     f.g.tick++;
     await expect(f.suspend.tick()).rejects.toThrow('would not load');
@@ -93,7 +112,7 @@ describe('the suspend point (OpenSinnoh)', () => {
   });
 
   it("a page that hides, goes away or starts another game between them has its own point, and the one on its way goes", async () => {
-    for (const steps of [0, 1]) {
+    for (const steps of [0, 1, 2]) {
       const at = async () => {
         const f = fake();
         f.tick(1801 + steps);
@@ -315,8 +334,8 @@ describe('the suspend point (OpenSinnoh)', () => {
     f.tick(100);
     f.suspend.leave();
     const next = fake(f.slots, 100);
-    const put = next.store.put;
-    next.store.put = () => Promise.reject(new Error('full'));
+    const change = next.store.change;
+    next.store.change = () => Promise.reject(new Error('full'));
     await next.suspend.arrive();
     expect(next.stored()).toBeNull();
     const json = (await next.suspend.pick(save(40)))!;
@@ -326,7 +345,7 @@ describe('the suspend point (OpenSinnoh)', () => {
     const again = fake(f.slots, 100);
     expect(await again.suspend.pick(save(40))).toBe(json);
     await again.suspend.loaded(JSON.parse(json) as SaveEnvelope, true);
-    next.store.put = put;
+    next.store.change = change;
     next.tick(1900);
     await vi.waitFor(() => expect(next.stored()).toBe(1901));
     f.slots.delete(SUSPEND_SLOT);

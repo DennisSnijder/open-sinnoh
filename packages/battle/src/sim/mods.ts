@@ -32,6 +32,21 @@ export function changed<T extends { id: Id }>(records: ReadonlyMap<Id, T>, recor
 /** A mod's own record, or one of the game's that a mod changed. */
 export const modded = <T extends { id: Id }>(records: ReadonlyMap<Id, T>, id: Id): boolean => baseRecord(records, id) !== records.get(id);
 
+const BATTLE_RECORDS = ['species', 'moves', 'abilities', 'items', 'types'] as const;
+const withMods = new WeakMap<Registries['moves'], boolean>();
+/** Some record that battles use is not as a ROM has it, so by its name it may be a later game's. */
+export function hasMods(reg: Registries): boolean {
+  let found = withMods.get(reg.moves);
+  if (found === undefined) {
+    found = BATTLE_RECORDS.some((kind) => {
+      const records = reg[kind] as ReadonlyMap<Id, { id: Id }>;
+      return [...records.keys()].some((id) => !ROM_NAMESPACES.has(nsOf(id)) || modded(records, id));
+    });
+    withMods.set(reg.moves, found);
+  }
+  return found;
+}
+
 // ---------------------------------------------------------------- types
 
 const typeNames = new WeakMap<Registries['types'], ReadonlyMap<Id, string>>();
@@ -176,10 +191,10 @@ export interface ModMoves {
  * `game`: the game's own moves by sim id. `patches`: the sim's data written over gen 4's so far (the DS's way of each
  * move), which a borrowed behaviour includes.
  */
-export function modMoves(moves: Registries['moves'], game: ReadonlyMap<string, Id>, patches: Readonly<Record<string, unknown>>, types: ReadonlyMap<Id, string>, gaps: BattleGap[]): ModMoves {
+export function modMoves(moves: Registries['moves'], game: ReadonlyMap<string, Id>, patches: (id: string) => object | undefined, types: ReadonlyMap<Id, string>, gaps: BattleGap[]): ModMoves {
   const parent = (Dex.forGen(4) as unknown as { data: { Moves: Record<string, SimMove> } }).data.Moves;
   const raw = (id: string): SimMove => {
-    const patch = (patches[id] ?? {}) as SimMove & { condition?: { inherit?: true } };
+    const patch = (patches(id) ?? {}) as SimMove & { condition?: { inherit?: true } };
     const out: SimMove = { ...parent[id], ...patch };
     delete out.inherit;
     if (patch.condition?.inherit) {
@@ -189,11 +204,20 @@ export function modMoves(moves: Registries['moves'], game: ReadonlyMap<string, I
     }
     return out;
   };
-  const byEffect = new Map<string, { id: string; move: Move }[]>();
-  for (const [id, pack] of game) {
-    const move = baseRecord(moves, pack)!;
-    byEffect.set(effectOf(move), [...(byEffect.get(effectOf(move)) ?? []), { id, move }]);
-  }
+  let effects: Map<string, { id: string; move: Move }[]> | undefined;
+  /** The game's own moves with this effect. */
+  const withEffect = (effect: string) => {
+    if (!effects) {
+      effects = new Map();
+      for (const [id, pack] of game) {
+        const move = baseRecord(moves, pack)!;
+        const same = effects.get(effectOf(move));
+        if (same) same.push({ id, move });
+        else effects.set(effectOf(move), [{ id, move }]);
+      }
+    }
+    return effects.get(effect);
+  };
   const behaves = new Map<string, string>();
   const kingsRock = new Map<string, boolean>();
   const gap = (m: Move, message: string) => gaps.push({ registry: 'moves', id: m.id, message });
@@ -201,7 +225,7 @@ export function modMoves(moves: Registries['moves'], game: ReadonlyMap<string, I
   /** The game's move with the same effect that is most like `m`. */
   const lender = (m: Move) => {
     const like = (x: Move) => (x.target === m.target ? 8 : 0) + (x.category === m.category ? 4 : 0) + (x.type === m.type ? 2 : 0) + (x.effectChance === m.effectChance ? 1 : 0);
-    return byEffect.get(effectOf(m))?.reduce((a, b) => (like(b.move) > like(a.move) ? b : a));
+    return withEffect(effectOf(m))?.reduce((a, b) => (like(b.move) > like(a.move) ? b : a));
   };
   const target = (m: Move) => {
     if (!TARGETS[m.target]) gap(m, `the battle has no target ${m.target}: it is aimed at one Pokémon`);
@@ -230,7 +254,7 @@ export function modMoves(moves: Registries['moves'], game: ReadonlyMap<string, I
     behaves.set(id, from);
     const data = raw(from);
     for (const key of ['num', 'desc', 'shortDesc', 'isNonstandard', 'gen', 'realMove']) delete data[key];
-    const group = later ? [data.flags ?? {}] : byEffect.get(effectOf(m))!.map((x) => raw(x.id).flags ?? {});
+    const group = later ? [data.flags ?? {}] : withEffect(effectOf(m))!.map((x) => raw(x.id).flags ?? {});
     const shared = Object.keys(group[0]!).filter((f) => !MOVE_OWN_FLAGS.has(f) && group.every((flags) => flags[f]));
     return {
       ...data,
@@ -250,7 +274,7 @@ export function modMoves(moves: Registries['moves'], game: ReadonlyMap<string, I
     kingsRock,
     changed(m, simId) {
       const base = baseRecord(moves, m.id);
-      const patch = patches[simId] as SimMove;
+      const patch = patches(simId) as SimMove;
       if (!base) {
         // A later game's move by its name: the sim knows what it does; the record has the rest.
         const sim = raw(simId);

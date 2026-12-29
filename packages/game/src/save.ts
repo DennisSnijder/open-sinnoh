@@ -3,7 +3,7 @@ import { isBasePoketchApp, JOURNAL_EVENT, type GameState, type Labels, type Regi
 import { copyPlain, nsOf, type Id, type LoadedPacks, type Pokemon } from '@opensinnoh/core';
 import { putAway, putBack } from './mods-off.ts';
 import { savedPacks } from './packs.ts';
-import { collectRefs, UnknownFieldError, validate, ValidationError } from './schema.ts';
+import { collectRefs, UnknownFieldError, valid, validate, ValidationError, type KnownRef } from './schema.ts';
 import { NewerSaveError, NotASaveError, PackMismatchError, SaveError, type UsedPokemon } from './save-errors.ts';
 import { migrateState } from './save-migrations.ts';
 import { GAME_STATE_SCHEMA, OLD_SAVE_SCHEMAS, SAVE_SCHEMA, SAVE_SCHEMA_VERSION } from './save-schema.ts';
@@ -168,6 +168,13 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
   return change;
 }
 
+/** Whether the packs have what a save's `ref` names. Assets are not looked up. */
+export const knownRefs = (registries: Registries, labels: Labels): KnownRef => (to, id) => to === 'assets' || (to === 'labels' ? labels : registries[to]).has(id);
+
+/** A mod's Pokétch app (0.54.0) the packs lack, if the state names one: the save schema checks only the base apps' ids. */
+export const unknownApp = (state: GameState, registries: Registries): Id | undefined =>
+  [...state.poketch.apps, ...state.tv.interviews.flatMap((r) => (r?.data.kind === 'poketch' && r.data.app !== null ? [r.data.app] : []))].find((app) => !isBasePoketchApp(app) && !registries.poketchApps.has(app));
+
 /**
  * Validates an untrusted save against the loaded packs. Throws SaveError naming the field.
  * v1–v26 saves are migrated to v27 (`migrateStateV1` … `migrateStateV26`) after validation. `packs` is the current load order;
@@ -197,14 +204,16 @@ export function checkSave(input: unknown, registries: Registries, packs: readonl
   // while it was loaded, still loads. Mods may come and go by the pack-set rule (`savePackChange`), on a copy.
   const adapted = copyPlain(env.state);
   const change = savePackChange(adapted, registries, packs, labels);
-  for (const use of collectRefs(GAME_STATE_SCHEMA, adapted, 'state')) {
-    if (use.to === 'assets') continue;
-    if (use.to === 'labels' ? !labels.has(use.id) : !registries[use.to].has(use.id)) throw new SaveError(`invalid save: ${use.path}: unknown ${use.to} ${use.id}`);
+  const known = knownRefs(registries, labels);
+  // Paths are for the message alone: a list of every id with its path is made only when one is unknown.
+  if (!valid(GAME_STATE_SCHEMA, adapted, known)) {
+    const use = collectRefs(GAME_STATE_SCHEMA, adapted, 'state').find((u) => !known(u.to, u.id));
+    // The pack-set rule left something that is no state any more.
+    if (!use) throw new Error('checkSave: the adapted state does not fit the schema');
+    throw new SaveError(`invalid save: ${use.path}: unknown ${use.to} ${use.id}`);
   }
-  // Mod Pokétch apps (0.54.0): the save schema checks only the base apps' ids.
-  for (const app of [...adapted.poketch.apps, ...adapted.tv.interviews.flatMap((r) => (r?.data.kind === 'poketch' && r.data.app !== null ? [r.data.app] : []))]) {
-    if (!isBasePoketchApp(app) && !registries.poketchApps.has(app)) throw new SaveError(`invalid save: state.poketch: unknown Pokétch app ${app}`);
-  }
+  const app = unknownApp(adapted, registries);
+  if (app) throw new SaveError(`invalid save: state.poketch: unknown Pokétch app ${app}`);
   return { env: { ...env, state: adapted }, change };
 }
 

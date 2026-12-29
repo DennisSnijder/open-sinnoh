@@ -30,14 +30,26 @@ import { createUndergroundTransitionDrawer } from './underground-transition.ts';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 
+/** The battle engine (packages/battle with @pkmn/sim): a lazy chunk, and with mods the sim's data of later games beside it. */
+async function battleEngine(game: Game) {
+  const battle = await loadChunk(() => import('@opensinnoh/battle'));
+  await loadChunk(() => battle.loadBattleData(game.registries));
+  return battle;
+}
+
+/** The browser compiled the engine as it came in (V8's compile hint, tools/battle-sim.ts), so no code of it waits to be compiled. */
+const compilesAhead = () => {
+  const { userAgentData } = navigator as { userAgentData?: { brands: { brand: string; version: string }[] } };
+  return userAgentData?.brands.some((b) => b.brand === 'Chromium' && Number(b.version) >= 136) ?? false;
+};
+
 /**
- * Warms the battle engine while the browser is idle (packages/battle `warmBattleEngine`): otherwise the session's
- * first battle builds its dex and compiles the sim in the ticks that start it and run its first turn (110 ms and
- * 21 ms at 4x CPU throttling, visible hitches). Normal play only; replays keep the cold path.
+ * Warms the battle engine while the browser is idle (packages/battle `warmBattleEngine`), so the session's first battle
+ * starts without a hitch. Normal play only; replays keep the cold path.
  */
 export function warmBattleEngine(game: Game): void {
   const idle = globalThis.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1000));
-  idle(() => void loadChunk(() => import('@opensinnoh/battle')).then((m) => m.warmBattleEngine(game.registries, game.log)));
+  idle(() => void battleEngine(game).then((m) => m.warmBattleEngine(game.registries, game.log, compilesAhead())));
 }
 
 export interface Session {
@@ -160,9 +172,7 @@ export async function createSession(
   /** A mod Pokétch app failed in the sandbox and is off (game `modAppFailed`). */
   modAppFailed: (app: PoketchAppRecord, error: Error, saved: boolean) => void,
 ): Promise<Session> {
-  // The battle engine (packages/battle with @pkmn/sim) is a lazy chunk, loaded on the first battle.
-  const battle = () => loadChunk(() => import('@opensinnoh/battle'));
-  const game = createGame({ packs, createWorld, createScriptRunner, createApp, createPoketch, loadBattle: () => battle().then((m) => m.createBattle), loadContestAnimation: () => battle().then((m) => m.createContestMoveAnimation), seed, device, ...(clock ? { clock, modClock: () => performance.now() } : {}), modFiles: (ref) => assets.get(ref).then((b) => b.text()), modSandbox: () => loadChunk(() => import('@opensinnoh/sandbox/worker')).then((m) => m.loadWorkerSandboxEngine()), modAppFailed });
+  const game: Game = createGame({ packs, createWorld, createScriptRunner, createApp, createPoketch, loadBattle: () => battleEngine(game).then((m) => m.createBattle), loadContestAnimation: () => battleEngine(game).then((m) => m.createContestMoveAnimation), seed, device, ...(clock ? { clock, modClock: () => performance.now() } : {}), modFiles: (ref) => assets.get(ref).then((b) => b.text()), modSandbox: () => loadChunk(() => import('@opensinnoh/sandbox/worker')).then((m) => m.loadWorkerSandboxEngine()), modAppFailed });
   // Mod Pokétch apps' code (the sandbox's WebAssembly is a lazy chunk, fetched only when a mod has an app) loads before
   // the first tick, so a mod app runs from the same tick as headless.
   await game.loadModCode();

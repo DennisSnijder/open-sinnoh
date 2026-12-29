@@ -81,6 +81,7 @@ import { MapPopupState } from './map-popup.ts';
 import { moments } from './moments.ts';
 import { loadGamePacks, savedPacks } from './packs.ts';
 import { canonicalSave, checkSave, cloneState, type PackChange } from './save.ts';
+import { createSaveMoments, type SaveMoment } from './save-moment.ts';
 import { encounterSeed } from './save-migrations.ts';
 import { SoundSystem } from './sound.ts';
 import { applyBattleResult } from './battle-result.ts';
@@ -294,9 +295,17 @@ export interface Game {
   /**
    * A place to go on from while the player walks without a pause, so that `canSave` is never true after a tick: the state
    * now when it can be saved, else as it was between two steps since the last call, else null (ask again later).
-   * A plain copy, since it is asked for often and seldom written: `canonicalSave` before it is.
+   * A plain copy: `canonicalSave` before it is written.
    */
   moment(): SaveEnvelope | null;
+  /**
+   * `moment`, read, checked and written a little each tick (save-moment.ts): `read` it once a tick until it is whole. The
+   * game reads the rest itself before it runs anything that may change what is not read yet. `again`: also reads what only
+   * an app, a script or a battle can change when none has run since the last moment, as one that is written does.
+   */
+  readMoment(again?: boolean): SaveMoment | null;
+  /** A save of this game as a moment of it. */
+  momentOf(save: SaveEnvelope): SaveMoment;
   /**
    * Validates strictly (shape, pack set, ids) and re-enters the saved map as a loaded save (decomp
    * FieldTask_LoadSavedGameMap). `arrival` enters it as a map change instead (the replay `warp` setup). Says which mods
@@ -624,7 +633,7 @@ export function createGame(options: GameOptions): Game {
     afterLoss = false;
     pendingMenu = false;
     momentAsked = false;
-    momentKept = null;
+    momentKept = reading = null;
     poketch = null;
     // Fresh sandboxes for the mod apps' code: nothing of a module's own variables carries into a new game or a save.
     modApps.reset();
@@ -673,6 +682,7 @@ export function createGame(options: GameOptions): Game {
         lastResult = { outcome: 'fled', turns: 0, ballsThrown: 0, defeated: 0, party: state.party, money: state.money, bag: state.bag, caught: null, seen: [], levelled: [], ...(roamer && { roamer: { hp: roamer.hp, status: roamer.status } }) };
         return;
       }
+      readOn();
       // Decomp: a wild Pokémon is seen when the battle starts.
       for (const w of setup.wild) markSeen(state, w.species, null);
       battle = { setup, seed: rng(), run: null, redHp: { flag: 0, delay: 0 } };
@@ -773,9 +783,23 @@ export function createGame(options: GameOptions): Game {
   const canSave = () => saveBlock() === null;
   /** `Game.moment`: asked for, and the state at the first moment since then that could be saved. */
   let momentAsked = false;
-  let momentKept: SaveEnvelope | null = null;
-  const copied = (): SaveEnvelope => ({ format: 'lantern-nds-save', version: 1, savedAt: now(), state: cloneState(state) });
-  const envelope = (): SaveEnvelope => canonicalSave(copied());
+  let momentKept: SaveMoment | null = null;
+  /** Whether the moment asked for reads everything (`readMoment`). */
+  let readAgain = true;
+  /** The last moment, whole or not, while no app, script or battle has run since. */
+  let reading: SaveMoment | null = null;
+  const saveMoment = createSaveMoments(registries, loaded.order, labels);
+  /** An app, a script or a battle is about to run: what it may change is read first. */
+  const readOn = () => {
+    while (reading && !reading.read());
+    reading = null;
+  };
+  const read = (): SaveMoment => {
+    const still = readAgain ? null : reading;
+    readOn();
+    return (reading = saveMoment(state, now(), still));
+  };
+  const envelope = (): SaveEnvelope => canonicalSave({ format: 'lantern-nds-save', version: 1, savedAt: now(), state: cloneState(state) });
   /** A script or one of its boxes owns the screen: the start menu is unavailable (not just mid-step). */
   const scriptBusy = () => {
     if (scripts.running()) return true;
@@ -1277,6 +1301,7 @@ export function createGame(options: GameOptions): Game {
         countTick();
         return;
       }
+      if (battle || app || scripts.running()) readOn();
       // A battle or a menu app replaces the field map, and the popup with it (decomp FieldMap_Exit).
       if (battle || app) popup.hide();
       if (battle) {
@@ -1380,6 +1405,7 @@ export function createGame(options: GameOptions): Game {
         // popup at once.
         if (frame.pressed.includes('a')) popup.hide();
         if (!stepped && talk.tryStart(frame)) {
+          readOn();
           scripts.step(frame);
           world.step(NO_INPUT);
           countTick();
@@ -1405,10 +1431,11 @@ export function createGame(options: GameOptions): Game {
         }
         free = !took && fieldIdle();
         if (momentAsked && canSave()) {
-          momentKept = copied();
+          momentKept = read();
           momentAsked = false;
         }
       }
+      if (scripts.running()) readOn();
       scripts.step(frame);
       world.step(frame);
       repel.after(repelBefore);
@@ -1445,8 +1472,11 @@ export function createGame(options: GameOptions): Game {
       reset: clear?.phase === 'reset',
     }),
     canSave,
-    moment() {
-      const moment = canSave() ? copied() : momentKept;
+    momentOf: (save) => saveMoment(save.state, save.savedAt),
+    moment: () => game.readMoment()?.save() ?? null,
+    readMoment(again = true) {
+      readAgain = again;
+      const moment = canSave() ? read() : momentKept;
       momentKept = null;
       momentAsked = !moment;
       return moment;
