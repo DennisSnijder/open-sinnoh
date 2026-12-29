@@ -97,6 +97,20 @@ async function geometry(page: Page): Promise<void> {
   }
 }
 
+/** On a phone's side only the buttons that work in a battle stand beside it: the others would lie on the first foe's name. */
+async function cornerButtons(page: Page): Promise<void> {
+  const r = await page.evaluate(() => {
+    const app = window.openSinnohApp!;
+    const buttons = [...document.querySelectorAll<HTMLElement>('.ui-hud > *')].filter((e) => e.checkVisibility());
+    const over = buttons.filter((e) => {
+      const b = e.getBoundingClientRect();
+      return app.battleScene().healthboxes.some(({ rect: h }) => b.left < h.x + h.width && h.x < b.right && b.top < h.y + h.height && h.y < b.bottom);
+    });
+    return { side: document.querySelector<HTMLElement>('.ui-layer')!.dataset.controls, dead: buttons.filter((e) => e.matches('.hud-camera, .hud-menu, .hud-watch')).length, over: over.length };
+  });
+  expect(r).toEqual({ side: 'side', dead: 0, over: 0 });
+}
+
 test('START HP mode, target icons and unobscured doubles boxes', async ({ page }, info) => {
   test.setTimeout(600_000);
   const errors: string[] = [];
@@ -112,6 +126,7 @@ test('START HP mode, target icons and unobscured doubles boxes', async ({ page }
   for (const size of sizes) {
     await screen.set(size, info.project.name === 'phone');
     await geometry(page);
+    if (size.width > size.height && info.project.name === 'phone') await cornerButtons(page);
     await startButton(page);
     expect(await page.evaluate(() => window.openSinnohApp!.battleScene().healthboxes.map((b) => b.hpDisplay))).toEqual(['numbers', 'bar', 'numbers', 'bar']);
     await page.click('.bc-fight');

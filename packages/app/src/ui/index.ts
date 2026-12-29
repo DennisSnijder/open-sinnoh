@@ -746,6 +746,7 @@ export function mountUi(deps: UiDeps): InGameUi {
       // Walking does not make the menus unavailable (presses are queued), so the HUD doesn't flicker per step.
       const busy = menusShut(game);
       hud.classList.toggle('busy', busy || !!view);
+      hud.classList.toggle('in-battle', game.inBattle());
       menuButton.disabled = busy;
       watchButton.hidden = !game.poketch();
       const speed = deps.fastForward?.speed() ?? 1;
