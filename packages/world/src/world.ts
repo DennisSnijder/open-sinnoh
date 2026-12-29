@@ -492,6 +492,8 @@ export class FieldWorld implements OpenSinnohWorld {
       walkInPlace: followerWalkInPlace,
       storyPartner: () => this.state.hasPartner || !!this.follower(),
       hidden: () => !this.hero.visible && !this.warpState,
+      scene: () => this.scripts.running(),
+      people: () => this.actors.values(),
       aboard: () => !(this.platformLift?.done() ?? true) || !!this.feature?.carries?.(),
       // Fly recalls it too; the map load then brings it back waiting under the player.
       riding: () => !!this.flyTask || !!this.teleportTask || ['surf', 'dismount', 'waterfall', 'whirlpool', 'rockClimb'].includes(this.avatar.taskKind() ?? ''),
@@ -901,7 +903,7 @@ export class FieldWorld implements OpenSinnohWorld {
    * map spawns from its events, so a map a partner walks into lists its own object for them (Lake
    * Verity's LOCALID_RIVAL). Persistence matters only for zone connections.
    */
-  private loadMap(zoneId: Id, x: number, z: number, y: number, facing: Facing, saved: Pick<GameState, 'objects' | 'follower'> | null = null, savedPet: GameState['partyFollower'] | null = null): void {
+  private loadMap(zoneId: Id, x: number, z: number, y: number, facing: Facing, saved: Pick<GameState, 'objects' | 'follower'> | null = null, savedPet: GameState['partyFollower'] | null = null, newcomers?: ReadonlySet<number>): void {
     // 1. clear map-local flags and vars, except when loading a save (decomp FieldTask_LoadSavedGameMap does
     // not call FieldMapChange_UpdateGameData: a smashed rock stays gone across a save and load)
     if (!saved) {
@@ -966,8 +968,13 @@ export class FieldWorld implements OpenSinnohWorld {
     // FieldTask_LoadSavedGameMap runs no FieldMapChange_UpdateGameData, so no INIT_SCRIPT_ON_TRANSITION)
     if (this.zone.mapScripts.onTransition && !saved) this.scripts.runImmediate({ label: this.zone.mapScripts.onTransition, zone: zoneId, source: 'transition' });
     // 3. spawn objects
-    if (saved) this.spawnSaved(saved);
-    else this.spawnAll(() => false);
+    if (saved) {
+      this.spawnSaved(saved);
+      if (newcomers) {
+        const there = new Set([...this.actors.values()].filter((a) => a.zone === zoneId).map((a) => a.localId));
+        this.spawnAll((ev) => !newcomers.has(ev.localId) || there.has(ev.localId));
+      }
+    } else this.spawnAll(() => false);
     // 4. onLoad
     if (this.zone.mapScripts.onLoad) this.scripts.runImmediate({ label: this.zone.mapScripts.onLoad, zone: zoneId, source: 'load' });
     // 5. the zone's map features (decomp PlatformLift_DynamicMapFeaturesInit: the lift and its plate at the saved floor)
@@ -1328,9 +1335,9 @@ export class FieldWorld implements OpenSinnohWorld {
   /**
    * A loaded save restores its live objects (positions, facing, movement types; sprite and script from
    * the zone's event with that local id), none if it had none. An arrival (a new game, a replay's warp)
-   * spawns from the events.
+   * spawns from the events, as the `newcomers` of a loaded save do.
    */
-  enter(entry: MapEntry): void {
+  enter(entry: MapEntry, newcomers?: ReadonlySet<number>): void {
     const p = this.state.player;
     const load = entry === 'load';
     // A loaded save puts the party follower back where it stood.
@@ -1340,7 +1347,7 @@ export class FieldWorld implements OpenSinnohWorld {
     // unlocks the fly location. A loaded save does not.
     if (!load) unlockFlyLocation(this.state, this.get('zones', p.zone));
     else if (p.x === ELITE_FOUR_WALL.x && p.z === ELITE_FOUR_WALL.z && ELITE_FOUR_ROOM.test(p.zone)) p.z = ELITE_FOUR_WALL.floorZ;
-    this.loadMap(p.zone, p.x, p.z, p.y, p.facing, saved, pet);
+    this.loadMap(p.zone, p.x, p.z, p.y, p.facing, saved, pet, newcomers);
     // A state from before yearly weathers were resolved (a v3 save) carries the header's yearly value.
     this.state.weather = this.dayWeather(this.state.weather);
     this.fadeAlpha = 1;
@@ -3758,7 +3765,7 @@ export class FieldWorld implements OpenSinnohWorld {
   talkToFollower(): { facing: Facing; behavior: number } | null {
     const a = this.pet.actor;
     const p = this.hero;
-    if (!a?.visible || a.motion || !this.idle()) return null;
+    if (!a || !this.pet.shown || a.motion || !this.idle()) return null;
     const [dx, dz] = DELTA[p.facing];
     if (a.x !== p.x + dx || a.z !== p.z + dz) return null;
     a.facing = OPPOSITE[p.facing];

@@ -7,6 +7,7 @@ import { checkSave, CountingStubLog, createGame, IndexedDbSaveStore, loadGamePac
 import { createFakeScriptRunner, createFakeWorld } from '../../game/test/fakes.ts';
 import { readPack } from '../../game/test/packs.ts';
 import type { Session } from './boot.ts';
+import { alsoChanged } from './mod-words.ts';
 import { openModsDb } from './mods-db.ts';
 import { installedMods, modSource } from './pack-source.ts';
 import type { Question } from './question.ts';
@@ -47,13 +48,13 @@ afterEach(() => vi.unstubAllGlobals());
 
 let dbs = 0;
 /** OPTIONS › DATA over a fake session: the packs and the save are checked as the game does it, nothing is drawn. */
-async function setup(o: { atTitle?: boolean } = {}) {
+async function setup(o: { atTitle?: boolean; bundled?: PackData[]; addons?: PackData[] } = {}) {
   const { createDataActions } = await import('./data-actions.ts');
   const db = await connect(openModsDb);
   for (const m of await (await installedMods(async () => [], [], db)).list()) await (await installedMods(async () => [], [], db)).installs.remove(m.manifest.id);
   const installed = await installedMods(async () => [FIXTURE], [], db);
   let mods: readonly string[] = [];
-  const source = { label: 'test', scope: null, initialMods: [], remember: (list: readonly string[]) => ((mods = list), null), ...modSource(FIXTURE, [], async () => [], [], installed.list), installs: installed.installs, assets: { get: async () => new Blob() } };
+  const source = { label: 'test', scope: null, initialMods: [], remember: (list: readonly string[]) => ((mods = list), null), ...modSource(FIXTURE, o.bundled ?? [], async () => [], o.addons ?? [], installed.list), installs: installed.installs, assets: { get: async () => new Blob() } };
   const store = new IndexedDbSaveStore(`data-actions-${dbs++}`);
   const says: string[] = [];
   const t = { atTitle: o.atTitle ?? false, broken: null as string | null, place: null as string | null, disposed: 0, opened: 0, answers: [] as boolean[], says };
@@ -69,7 +70,7 @@ async function setup(o: { atTitle?: boolean } = {}) {
   const copy = createSaveCopy({ store, slots: COPY_SLOTS, saveSlot: 'main', suspendSlot: 'suspend' });
   const { actions, refresh } = createDataActions({
     source, saves: store, saveSlot: 'main', copy, open, atTitle: () => t.atTitle, session: () => session, mods: () => mods,
-    imported: null as never, demo: null as never,
+    imported: (o.addons ? { addon: 'HeartGold', keptRom: null } : null) as never, demo: null as never,
     stored: async () => [await store.get('main'), t.atTitle ? await store.get('suspend') : undefined].filter((x) => x !== undefined),
     modNames: () => new Map([['a', 'Guest one'], ['b', 'Guest two']]),
     openAgain: () => void t.opened++,
@@ -228,6 +229,26 @@ describe('the order of mods', () => {
     expect(s.mods.list().map((m) => [m.id, m.order!.up, m.order!.down])).toEqual([['early', false, false], ['late', false, false]]);
   });
 
+  it('ours load first and stand in no order: an installed mod wins where they differ, whichever was turned on last', async () => {
+    const guest = { registry: 'zones', id: FIXTURE.registries.zones![0]!.id, operations: [{ op: 'add', path: '/events/warps/-', value: { x: 0, z: 0 } }] } as PackData['patches'][number];
+    const ours = (id: string, patches: PackData['patches']): PackData => ({ ...FIXTURE, manifest: { ...FIXTURE.manifest, id, name: id, version: '1.0.0', base: 'fixture', dependencies: { fixture: '^0.1.0' }, loadAfter: ['fixture'] }, registries: {}, remove: [], scripts: { ...FIXTURE.scripts, labels: {} }, patches });
+    expect(alsoChanged(ours('isle', [guest]), [ours('isle', [guest]), ours('valley', [guest])])).toEqual([]);
+    const s = await setup({ bundled: [ours('isle', [rename(text, 'Ours') as PackData['patches'][number]]), ours('valley', [])] });
+    await s.install(zip('red', 'Red words', { patches: [rename(text, 'Red')] }));
+    for (const id of ['red', 'isle', 'valley']) await s.mods.set(id, true, s.ask);
+    expect(s.on()).toEqual(['red', 'isle', 'valley']);
+    expect(s.session().game.registries.texts.get(text)!.text).toBe('Red');
+    expect(s.mods.list().map((m) => [m.id, m.order, m.also])).toEqual([
+      ['isle', undefined, ['It changes some of the same things as Red words: 1 text. Where they differ, Red words wins.']],
+      ['valley', undefined, []],
+      ['red', { at: 1, of: 1, up: false, down: false }, ['It changes some of the same things as isle: 1 text. Where they differ, Red words wins.']],
+    ]);
+    await s.install(zip('blue', 'Blue words'));
+    await s.mods.set('blue', true, s.ask);
+    expect(await s.mods.move('blue', true, s.ask)).toMatch(/^Blue words now loads 1 of 2\./);
+    expect(s.on()).toEqual(['isle', 'valley', 'blue', 'red']);
+  });
+
   it('two that cannot be on together are named', async () => {
     const zone = FIXTURE.registries.zones!.find((z) => (z as { events?: { objects?: unknown[] } }).events?.objects?.length)!;
     const object = (zone as unknown as { events: { objects: Record<string, unknown>[] } }).events.objects[0]!;
@@ -238,6 +259,38 @@ describe('the order of mods', () => {
     await s.mods.set('a', true, s.ask);
     await expect(s.mods.set('b', true, s.ask)).rejects.toThrow('Guest two stays off. Guest one and Guest two cannot be on together: both add someone with the same number to one map');
     expect(s.on()).toEqual(['a']);
+  });
+});
+
+describe('what removing HeartGold holds up', () => {
+  const pack = (id: string, over: Partial<PackData['manifest']>, zone?: string): PackData => ({
+    ...FIXTURE,
+    manifest: { ...FIXTURE.manifest, id, name: id, version: '1.0.0', dependencies: { fixture: '^0.1.0' }, loadAfter: ['fixture'], ...over },
+    registries: zone ? { zones: [{ ...FIXTURE.registries.zones![0]!, id: zone as Id }] } : {},
+    remove: [], patches: [], scripts: { ...FIXTURE.scripts, labels: {} },
+  });
+  const heartgold = pack('hgss', { addon: true }, 'hgss:TOWN');
+  const johto = pack('johto', { name: 'Johto', base: 'fixture', dependencies: { fixture: '^0.1.0', hgss: '^1.0.0' } });
+
+  it('names the mods that are on and need it, and says where the save CONTINUE loads is', async () => {
+    const s = await setup({ addons: [heartgold], bundled: [johto, pack('isle', { base: 'fixture' })] });
+    const holds = () => s.actions.rom!.addonHolds();
+    // Never saved.
+    expect(await holds()).toEqual({ mods: [], save: null });
+    await s.mods.set('isle', true, s.ask);
+    await s.mods.set('johto', true, s.ask);
+    await s.save();
+    expect(await holds()).toEqual({ mods: ['Johto'], save: null });
+    s.session().game.state.player.zone = 'hgss:TOWN' as Id;
+    const there = JSON.stringify(s.session().game.save());
+    // Not saved there yet: CONTINUE goes on from where the player is, unless Suspend is off.
+    s.t.place = there;
+    expect(await holds()).toEqual({ mods: ['Johto'], save: { place: 'Johto' } });
+    s.t.place = null;
+    expect(await holds()).toEqual({ mods: ['Johto'], save: null });
+    s.t.atTitle = true;
+    await s.store.change({ main: there });
+    expect(await holds()).toEqual({ mods: ['Johto'], save: { place: 'Johto' } });
   });
 });
 

@@ -70,8 +70,9 @@ function meant(path: string, was: GameState, game: Game): boolean {
   if (/^(schemaVersion|packs)\b/.test(path)) return true;
   // A party follower that was not out yet comes back under the player.
   if (/^partyFollower: null →/.test(path)) return true;
-  // The map's own script for every field load, a continue's too, puts its people in place (Johto's Rocket Headquarters).
-  if (/^objects\.\d+\.(x|z|facing): /.test(path) && game.registries.zones.get(was.player.zone)?.mapScripts.onResume) return true;
+  // The map's own script for every field load, a continue's too, puts its people in place (Johto's Rocket Headquarters) and
+  // sets the map's own variables, 0x4000 to 0x401f (the Bell Tower's roof, once the dance is over).
+  if (/^(objects\.\d+\.(x|z|facing)|vars\.\w+:var\/(1638[4-9]|1639\d|1640\d|1641[0-5])): /.test(path) && game.registries.zones.get(was.player.zone)?.mapScripts.onResume) return true;
   // A Battle Frontier challenge's own save, or the Hall of Fame's, goes on at the lobby or at home, as on the DS (continueAtStart).
   return was.flags[CHALLENGE] === true && /^(flags\.platinum:FLAG_COMMUNICATION_CLUB_ACCESSIBLE|player|previousZone|weather|objects|follower|partyFollower|playerState|mapFeatures)\b/.test(path);
 }

@@ -4,9 +4,10 @@ Your ROM, its files and your save files never leave your device. The importer in
 ROM; the imported data and your saves live in the browser's storage (IndexedDB).
 
 A copy of your Platinum ROM stays there too (the browser's private file storage, about 105 MB), when there is room for it,
-so that an update can prepare the game again without asking you for the file. Only the game in your browser reads it: it is
-never uploaded, and it is in no error report, no save file and no cache. Delete it in Options › Data (Kept ROM); deleting
-the game there deletes it too. A HeartGold ROM is not kept.
+so that an update can prepare the game again without asking you for the file. If you add HeartGold, a copy of that ROM is kept
+the same way (about 121 MB). Only the game in your browser reads them: they are never uploaded, and they are in no error
+report, no save file and no cache. Delete each in Options › Data (Kept ROM, Kept HeartGold ROM); deleting the game there
+deletes both, and removing HeartGold deletes its own.
 
 Two things can be sent, both anonymous and without cookies. The game asks about the first; the second goes on
 whatever you answer, and only your browser's Do Not Track or Global Privacy Control turns it off.

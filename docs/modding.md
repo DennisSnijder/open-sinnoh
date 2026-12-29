@@ -127,7 +127,7 @@ mods/my-mod/
   "author": "Your name",
   "description": "What your mod adds, in a sentence.",
   "version": "0.1.0",
-  "engine": "^1.2.0",
+  "engine": "^1.3.0",
   "base": "platinum",
   "dependencies": { "platinum": "^0.1.0" },
   "loadAfter": ["platinum"]
@@ -138,13 +138,15 @@ mods/my-mod/
   saves remember it by: choose it once.
 - `version`: semver. Players' saves keep working across versions within the same major (`0.1.0` to `0.4.2`, `1.0.0`
   to `1.3.0`); a new major is a different mod to a save. See [Mods and saves](#mods-and-saves).
-- `engine`: the mod API versions the mod works with. The mod API is 1.2.0 (`ENGINE_VERSION` in `packages/game`).
-  `^1.2.0`, as `new` writes it, means 1.2.0 and every later 1.x; a mod that says `^1.0.0` goes on working too. See
+- `engine`: the mod API versions the mod works with. The mod API is 1.3.0 (`ENGINE_VERSION` in `packages/game`).
+  `^1.3.0`, as `new` writes it, means 1.3.0 and every later 1.x; a mod that says `^1.0.0` goes on working too. See
   [What stays the same](#what-stays-the-same).
 - `base`: the game the mod is for. A mod is loaded after its base and its `dependencies`; `loadAfter` orders it after
   other packs when they are present.
 - `dependencies`: the base game and its add-ons only (see [Asset packs](#asset-packs)). A mod cannot depend on another
   mod: players turn mods on and off one by one, so the loader and the installer refuse that, saying so.
+- `opens`: an add-on among the `dependencies` whose own places your mod takes the player to, as the `johto` expansion does
+  (`"opens": "hgss"`). See [Mods that need an add-on](#mods-that-need-an-add-on). Leave it out otherwise.
 - `name`, `author` and `description` show in the player's mod list: plain text of one line, up to 40, 40 and 300
   characters (see [Limits](#limits)).
 
@@ -711,6 +713,9 @@ remove:
 
 - **Adding a mod** to a save always works. Its flags and vars start at their `initial` values, unless the save kept them
   from before (below).
+- **Your people are there at once** when the player stands on their map as your mod goes on or gets a new version. A loaded
+  save does not run the map's `onTransition` script, so the game runs it on a copy and takes only your people's hide flags
+  from it. What else the script does comes with the next arrival.
 - **A new version** within the same major keeps the save. What the new version no longer has is dropped: its flags and vars (a renamed flag starts again from its `initial` value), the saved places of objects
   whose event is gone, and its Pokétch apps with their state; the player is told how much before the update goes in. Its apps that were turned off run again. A save that
   stands in or holds something the new version lacks (one of its zones, a Pokémon or item of it) keeps the old
@@ -758,7 +763,7 @@ Within mod API 1.x, a mod that works goes on working in later versions of OpenSi
 - the fields of records: new ones are optional.
 
 A new 1.x version adds something (1.1.0: a move's `animation`; 1.2.0: weather by script and by the clock, a mod's own music and
-shop in its scripts, daily flags, what a mod kept coming back with it). When you use it, ask for that version in `engine`, so that an
+shop in its scripts, daily flags, what a mod kept coming back with it; 1.3.0: `opens` in `pack.json`). When you use it, ask for that version in `engine`, so that an
 older OpenSinnoh refuses the mod in plain words. Two mods made for 1.0.0 are kept as they were and tested with every change.
 
 These may change, so do not build on them:
@@ -836,6 +841,10 @@ A minor version of the asset pack only adds records; a new major one may change 
   with a notice in the main menu, and CONTINUE asks before the save loses anything of either.
 - **Saves** record the asset pack since 1.1.0 (it holds places, Pokémon and items now), as they record a mod: a save
   made without it loads with it, and one loads without it while nothing in it is the add-on's.
+- **A mod that takes the player to the add-on's places** (`hgss:MAP_NEW_BARK`) says so with `"opens": "hgss"`. The add-on
+  stays when such a mod is turned off, so its places would still open, without your way back. With `opens` a save that stands
+  there keeps the mod on, and does not open while no mod that opens them is on; one back in the base game loses only what
+  leads there (the last Pokémon Center, a lift).
 - **For the commands**, import it once next to the base game: `pnpm opensinnoh import <heartgold.nds> --output
   .opensinnoh-cache/hgss`. Without it `check`, `pack`, `dev` and `test` stop and say so.
 - A **species sprite** (above) needs no dependency: it draws the asset pack's sprite when the player has it and its

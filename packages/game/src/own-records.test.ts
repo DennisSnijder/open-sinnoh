@@ -60,6 +60,8 @@ describe("our own records over the player's import", () => {
     expect(lines('CanalaveOutside', 'FLAG_HIDE_IRON_ISLAND_RILEY', 'VAR_CANALAVE_LIBRARY_STATE 1')).toEqual(['CanalaveOutside', 'CanalaveOutside', 'Library']);
     // Once Cyrus is beaten, Giratina waits.
     expect(lines('DistortionWorld', 'VAR_DISTORTION_WORLD_PROGRESS 10', 'VAR_EXITED_DISTORTION_WORLD_STATE 1')).toEqual(['DistortionWorld', 'Giratina', 'RowanReturn']);
+    // Inside Stark Mountain the way there is behind the player.
+    expect(lines('StarkMountain', 'FLAG_FIRST_ARRIVAL_STARK_MOUNTAIN_INTERIOR', 'FLAG_ARRESTED_CHARON_STARK_MOUNTAIN')).toEqual(['StarkMountain', 'StarkInside', 'Buck']);
   });
 
   it('replace what an older version wrote, in its place, and leave the import itself alone', () => {

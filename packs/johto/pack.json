@@ -2,10 +2,11 @@
   "id": "johto",
   "name": "Johto",
   "author": "OpenSinnoh",
-  "description": "After the Hall of Fame, a boat from Canalave to New Bark Town: Johto from your HeartGold ROM, with your own team.",
+  "description": "The Johto region, with your own team. After the Hall of Fame, talk to the southern sailor on Canalave City's dock. Needs your HeartGold ROM.",
   "version": "0.11.1",
-  "engine": "^1.0.0",
+  "engine": "^1.3.0",
   "base": "platinum",
   "dependencies": { "platinum": "^0.1.0", "hgss": "^1.1.0" },
+  "opens": "hgss",
   "loadAfter": ["platinum", "hgss"]
 }

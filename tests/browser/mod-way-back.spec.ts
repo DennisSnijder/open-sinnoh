@@ -390,3 +390,78 @@ test('removing a mod that is off says when the save was made with it, and CONTIN
   await expect(page.locator('.tm-status')).toHaveText('This save was made with a different set of packs. It was made with another version of Good quest (the save has Good quest 1.0.0).');
   expect(await slot(page, 'main:demo')).toEqual(save);
 });
+
+test('a save made with a mod that is off, though the player did not turn it off: CONTINUE asks once, and turning it on goes on with the save', async ({ page }) => {
+  const [good, old] = [flagMod('good-quest', 'Good quest'), flagMod('old-quest', 'Old quest')];
+  const save = withMods(SAVE, [good, old], ['good-quest:FLAG_LIT', 'old-quest:FLAG_LIT']);
+  const settledAt = async (list: string[]) => {
+    expect(await on(page)).toEqual(list);
+    expect(await slot(page, 'main:demo')).toEqual(save);
+  };
+  await open(page, { save, mods: [good, old], on: ['old-quest'] });
+  await menu(page);
+  await press(page, 'Enter');
+  await expect(question(page)).toContainText('Turn on Good quest?');
+  await expect(question(page).getByRole('button', { name: 'Turn on' })).toBeFocused();
+  await settled(page);
+  await shot(page, 'turn-on');
+  // Back without an answer: asked again the next time.
+  await page.keyboard.press('Escape');
+  await expect(question(page)).toHaveCount(0);
+  await expect(page.locator('.tm-status .os-banner.info')).toHaveText('Nothing was changed. Your save is as it was.');
+  await settledAt(['old-quest']);
+  await press(page, 'Enter');
+  await expect(question(page).getByRole('button', { name: 'Turn on' })).toBeFocused();
+  await reloads(page, () => page.keyboard.press('Enter'));
+  await inField(page);
+  expect((await flags(page)).sort()).toEqual(['good-quest:FLAG_LIT', 'old-quest:FLAG_LIT']);
+  await settledAt(['good-quest', 'old-quest']);
+  // Only that start goes on by itself.
+  await page.goto('/?demo');
+  await menu(page);
+});
+
+test('a mod left off when asked, or turned off at the title: CONTINUE goes on without it and does not ask again', async ({ page }) => {
+  const [good, old] = [flagMod('good-quest', 'Good quest'), flagMod('old-quest', 'Old quest')];
+  const save = withMods(SAVE, [good, old], ['good-quest:FLAG_LIT', 'old-quest:FLAG_LIT']);
+  await open(page, { save, mods: [good, old], on: ['old-quest'] });
+  await menu(page);
+  await titleData(page);
+  await reloads(page, () => run(page, 'mod/old-quest', 'TURN OFF'));
+  await menu(page);
+  await press(page, 'Enter');
+  await expect(question(page)).toContainText('Turn on Good quest?');
+  await question(page).getByRole('button', { name: 'Leave off' }).click();
+  await inField(page);
+  expect(await on(page)).toEqual([]);
+  await page.goto('/?demo');
+  await menu(page);
+  await press(page, 'Enter');
+  await inField(page);
+  expect(await flags(page)).toEqual([]);
+});
+
+test('a mod that waited comes back with a new build, and says so; one that stops the game then is off for good after "Start without mods"', async ({ page }) => {
+  const save = withMods(SAVE, [badScript], []);
+  await open(page, { save, mods: [badScript], on: [] });
+  // As a start of an older build left it: it did not load there.
+  await page.evaluate(() => {
+    localStorage.setItem('lantern-nds:mods-aside:demo', '["bad-script"]');
+    localStorage.setItem('lantern-nds:mods-tried:demo', 'v0.0.1');
+  });
+  await page.goto('/?demo');
+  await menu(page);
+  await expect(page.locator('.tm-status .os-banner.info')).toHaveText('Bad script is on again.');
+  await shot(page, 'on-again');
+  await press(page, 'Enter');
+  await page.locator('.crash').getByRole('button', { name: 'Start without mods' }).click({ timeout: 30_000 });
+  await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title', undefined, { timeout: 30_000 });
+  // Another new build.
+  await page.evaluate(() => localStorage.setItem('lantern-nds:mods-tried:demo', 'v0.0.1'));
+  await page.goto('/?demo');
+  await menu(page);
+  expect(await on(page)).toEqual([]);
+  await press(page, 'Enter');
+  await inField(page);
+  await expect(question(page)).toHaveCount(0);
+});

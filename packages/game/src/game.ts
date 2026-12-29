@@ -83,7 +83,7 @@ import { applyButtonMode, InputState } from './input.ts';
 import { fieldItemCheck, unregisterGoneItems, useFieldItem, useRegisteredItem, type FieldItemDeps } from './field-items.ts';
 import { MapPopupState } from './map-popup.ts';
 import { moments } from './moments.ts';
-import { loadGamePacks, savedPacks } from './packs.ts';
+import { loadGamePacks, objectsOf, savedPacks } from './packs.ts';
 import { canonicalSave, checkSave, cloneState, type PackChange } from './save.ts';
 import { createSaveMoments, type SaveMoment } from './save-moment.ts';
 import { encounterSeed } from './save-migrations.ts';
@@ -703,6 +703,33 @@ export function createGame(options: GameOptions): Game {
     };
     const worldDeps = { audio: sound, mapLoaded, registries, state, scripts, log, battleLog, battles: { start, done: () => lastResult, blackOut: startBlackOut }, clock, followers: () => device.options().followers === 0, followerWalkInPlace: () => device.options().followerStyle === 1, autoRun: () => device.options().autoRun === 0, hgssCharacter: () => device.options().character === 1, stepMoment: () => modMoments.stepped() };
     world = options.createWorld(worldDeps);
+  };
+
+  /**
+   * The people mods brought to the player's map since the save (local ids). A loaded map has only the people it was saved
+   * with, and its transition script, which may show or hide them, does not run (World `enter`). So the map is entered on a
+   * copy of `next`, as if the player came back to it, and `next` gets these people's hide flags from there and nothing else:
+   * the player's place, everyone else and the scenes stay as saved. What the save says of an updated mod's people stays too.
+   */
+  const newcomers = (next: GameState, change: PackChange): Set<number> => {
+    const idsOf = (mods: readonly string[]) => new Set(mods.map((m) => m.slice(0, m.indexOf('@'))));
+    const [added, updated] = [idsOf(change.added), idsOf(change.updated)];
+    const { id, events } = zoneOf(next.player.zone);
+    const mods = options.packs.filter(({ manifest: m }) => m.base !== undefined && (added.has(m.id) || updated.has(m.id)));
+    const people = new Set(mods.flatMap((p) => [...objectsOf(p, id)]));
+    const flags = events.objects.flatMap(({ localId, hideFlag: f }) => (f && people.has(localId) && (added.has(nsOf(f)) || (updated.has(nsOf(f)) && !(f in next.flags))) ? [f] : []));
+    if (!flags.length) return people;
+    const output = sound.output;
+    sound.output = null;
+    wire(cloneState(next));
+    world.enter('arrival');
+    for (const f of flags) {
+      const hidden = state.flags[f];
+      if (hidden === undefined) delete next.flags[f];
+      else next.flags[f] = hidden;
+    }
+    sound.output = output;
+    return people;
   };
 
   const startNew = () => {
@@ -1506,13 +1533,14 @@ export function createGame(options: GameOptions): Game {
       if (clockChanged(next.gameTime, clock())) shayminToLand(registries, next.party);
       // The days and minutes the game was closed for.
       updateGameTime(next.gameTime, clock(), (days) => daysPassed(registries, next, days), (minutes) => timedEvents(registries, next, minutes, clock()));
+      const people = entry === 'load' ? newcomers(next, change) : undefined;
       wire(next);
       // The special BGM is not in the save (the DS saves it): on the Bicycle it is the ride's, on the Cycling Road the road's.
       if (entry === 'load' && state.playerState === 'cycle') {
         const road = systemFlag(registries, state, FLAG_ON_CYCLING_ROAD);
         sound.setSpecialBgm(road ? sound.sequenceBySource(SEQ_PL_BICYCLE) : sound.rideBgm('cycle', state.player.zone));
       }
-      world.enter(entry);
+      world.enter(entry, people);
       hearZone(watchZone());
       // FieldTask_LoadSavedGameMap: a journal two or more days old opens first, as saved (Journal_CheckOpenOnContinue);
       // then today's page (Journal_GetSavedPage and its title, sub_02053494). Headless hosts without apps only roll.

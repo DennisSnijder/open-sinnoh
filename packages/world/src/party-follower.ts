@@ -13,12 +13,16 @@
  * recreates it so, except a loaded save, which puts it back where it stood (`GameState.partyFollower`).
  * A player moved off its trail (a script setting the position) recalls it the same way.
  *
+ * A scene's people walk where the DS has nobody. When one steps onto its tile it makes room (`away`): it walks under the
+ * player while they come, and comes out again at the player's first step after the scene. Only its drawing does so: its
+ * tile, its trail and what is saved stay as they are. Outside a scene people pass over it.
+ *
  * Our policy (not HGSS's, where the follower is a map object): it is drawn only. It never blocks the player,
  * other objects or trainer sight, starts no script and keeps nothing busy, so the game plays the same with
  * and without it. Talking to it is a later phase.
  */
 import { monGender, isShiny, type Id, type Pokemon } from '@opensinnoh/core';
-import { dexOf, type ActorView, type FollowerSprite, type GameState, type Registries, type Zone } from '@opensinnoh/contracts';
+import { dexOf, type ActorView, type FollowerSprite, type GameState, type Registries, type Vec3, type Zone } from '@opensinnoh/contracts';
 import { WALK_NORMAL_TICKS } from './movement.ts';
 import { createActor, jump, walk, type Actor } from './npc.ts';
 
@@ -29,6 +33,8 @@ export const PARTY_FOLLOWER_LOCALID = 0x100;
 const LARGE_OFFSET: Record<Actor['facing'], [number, number]> = { up: [0, 1], down: [0, -1], left: [10, 0], right: [-10, 0] };
 const SMALL_OFFSET: Record<Actor['facing'], [number, number]> = { up: [0, 0], down: [0, 0], left: [2, 0], right: [-2, 0] };
 
+/** How far behind the player's middle it is on their tile (world units): they are drawn over it. */
+const BEHIND = 2;
 /** The furthest the follower stands from the player on its trail: the two tiles of a ledge. */
 const NEAR = 2;
 /** Catch-up: the next faster walk for a step's length in ticks (slow → normal → fast → faster). */
@@ -50,6 +56,10 @@ export interface PartyFollowerHost {
   hidden(): boolean;
   /** A lift or a gym's platform carries the player (the League, Iron Island, Canalave), where no trail can follow. */
   aboard(): boolean;
+  /** A script runs: a scene, or a talk. */
+  scene(): boolean;
+  /** The map's people and objects. */
+  people(): Iterable<Actor>;
 }
 
 const indexes = new WeakMap<Registries, Map<string, FollowerSprite>>();
@@ -85,6 +95,12 @@ export class PartyFollower {
   private set: FollowerSprite | null = null;
   /** Hidden under the player until their next step. */
   private waiting = false;
+  /** Under the player: somebody of a scene came onto its tile. */
+  private away = false;
+  /** Drawn on its way there, while they come. */
+  private leaving: { from: Vec3; to: Vec3; cur: Vec3; prev: Vec3; facing: Actor['facing']; tick: number; ticks: number } | null = null;
+  /** Drawn on the tile the player leaves, where its own step ends: it comes out from under them. */
+  private emerging: Vec3 | null = null;
   /** The player's tile at the last update; the tiles they left since, still to walk into. */
   private heroTile: [number, number] = [0, 0];
   private trail: [number, number][] = [];
@@ -121,6 +137,48 @@ export class PartyFollower {
     const near = saved && Math.abs(saved.x - hero.x) + Math.abs(saved.z - hero.z) <= NEAR;
     if (saved && near) this.create(want, saved.x, saved.z, saved.facing, saved.waiting);
     else this.create(want, hero.x, hero.z, hero.facing, true);
+    // Saved after a scene that left somebody on its tile.
+    this.away = this.takenIn() !== null;
+  }
+
+  /** Whether it is on the screen and stays there. */
+  get shown(): boolean {
+    return !!this.actor?.visible && !this.away;
+  }
+
+  /** In how many ticks somebody stands on its tile (0: they do), or null when nobody comes there. */
+  private takenIn(): number | null {
+    const a = this.actor!;
+    if (!a.visible) return null;
+    for (const p of this.h.people()) if (p.visible && p.sprite !== null && p.x === a.x && p.z === a.z) return p.motion?.kind === 'walk' ? p.motion.ticks - p.motion.elapsed : 0;
+    return null;
+  }
+
+  /** Makes room for a scene's people, and comes back at the player's first step after it, `from` the tile they leave. */
+  private giveWay(moved: boolean, from: [number, number]): void {
+    const a = this.actor!;
+    const hero = this.h.hero();
+    if (this.leaving && ++this.leaving.tick >= this.leaving.ticks) this.leaving = null;
+    if (this.h.scene() && !this.away) {
+      const ticks = this.takenIn();
+      if (ticks === null) return;
+      this.away = true;
+      if (ticks) {
+        const from: Vec3 = [...a.cur];
+        const [dx, dz] = [hero.cur[0] - from[0], hero.cur[2] - from[2]];
+        // In front of the player it would walk over them: it stays, and who comes covers it.
+        const to: Vec3 = dz < 0 ? from : [hero.cur[0], hero.cur[1], hero.cur[2] - BEHIND];
+        this.leaving = { from, to, cur: from, prev: from, facing: dz < 0 ? a.facing : dz > Math.abs(dx) ? 'down' : dx > 0 ? 'right' : 'left', tick: 1, ticks };
+      }
+    } else if (!this.h.scene() && this.away && moved && a.x === from[0] && a.z === from[1]) {
+      this.away = false;
+      this.leaving = null;
+      this.emerging = [...hero.cur];
+    }
+    const l = this.leaving;
+    if (!l) return;
+    l.prev = l.cur;
+    l.cur = l.from.map((v, i) => v + ((l.to[i]! - v) * l.tick) / l.ticks) as Vec3;
   }
 
   private create(want: { set: FollowerSprite; sprite: Id }, x: number, z: number, facing: Actor['facing'], waiting: boolean): void {
@@ -131,6 +189,9 @@ export class PartyFollower {
     this.actor = a;
     this.set = want.set;
     this.waiting = waiting;
+    this.away = false;
+    this.leaving = null;
+    this.emerging = null;
     this.age = 0;
   }
 
@@ -164,6 +225,7 @@ export class PartyFollower {
     a.sprite = want.sprite;
     this.set = want.set;
     this.age++;
+    if (!a.motion) this.emerging = null;
     if (moved) {
       if (this.waiting) {
         // Released: it comes out on the tile the player left.
@@ -176,6 +238,7 @@ export class PartyFollower {
       } else this.trail.push(from);
     }
     if (!a.motion && this.trail.length) this.stepTo(this.trail.shift()!);
+    this.giveWay(moved, from);
   }
 
   private stepTo([tx, tz]: [number, number]): void {
@@ -201,6 +264,8 @@ export class PartyFollower {
     a.z = hero.z;
     a.visible = false;
     this.waiting = true;
+    this.away = false;
+    this.leaving = null;
   }
 
   /**
@@ -212,15 +277,19 @@ export class PartyFollower {
    */
   drawView(v: ActorView): ActorView {
     const a = this.actor!;
-    const anim: Partial<Pick<ActorView, 'anim' | 'animTick'>> = !a.motion
-      ? this.h.walkInPlace() ? { anim: 'walk', animTick: this.age } : { anim: 'stand', animTick: 0 }
-      : this.set?.animation === 'loop' ? { anim: 'walk', animTick: this.age } : {};
     const [dx, dz] = (this.set?.size === 'large' ? LARGE_OFFSET : SMALL_OFFSET)[a.facing];
     const t = this.talk ?? { dx: 0, dy: 0, dz: 0 };
     // A talk's offsets apply at once, as the DS sets the position (no interpolation from the tile).
     const shift = (p: ActorView['cur']): ActorView['cur'] => [p[0] + dx + t.dx, p[1] + t.dy, p[2] + dz + t.dz];
-    const cur = shift(v.cur);
-    return { ...v, ...anim, cur, prev: this.talk ? cur : shift(v.prev), ...(this.bubble ? { bubble: this.bubble } : {}) };
+    const l = this.leaving;
+    if (l) return { ...v, ...(l.to === l.from ? { anim: 'stand', animTick: 0 } : { anim: 'walk', animTick: this.set?.animation === 'loop' ? this.age : l.tick }), facing: l.facing, cur: shift(l.cur), prev: shift(l.prev) };
+    const anim: Partial<Pick<ActorView, 'anim' | 'animTick'>> = !a.motion || this.emerging
+      ? this.h.walkInPlace() ? { anim: 'walk', animTick: this.age } : { anim: 'stand', animTick: 0 }
+      : this.set?.animation === 'loop' ? { anim: 'walk', animTick: this.age } : {};
+    // Behind the player while they are still over it.
+    const out = this.emerging;
+    const cur = shift(out ? [out[0], out[1], out[2] - BEHIND * (a.motion ? 1 - a.motion.elapsed / a.motion.ticks : 0)] : v.cur);
+    return { ...v, ...anim, visible: this.shown, cur, prev: this.talk || out ? cur : shift(v.prev), ...(this.bubble ? { bubble: this.bubble } : {}) };
   }
 
   saved(): NonNullable<GameState['partyFollower']> | null {

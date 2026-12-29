@@ -7,6 +7,9 @@
 import type { ModProblem } from '@opensinnoh/game';
 import type { Strings } from './en.ts';
 
+/** Namen, wie ein Satz sie aufzählt. */
+const list = (names: readonly string[]): string => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} und ${names.at(-1)}`);
+
 /** Ein Add-on nach seiner Id, wie ein Satz es nennt (das Paket aus dem HeartGold-ROM des Spielers). */
 const addonName = (id: string) => (id === 'hgss' ? 'dein HeartGold-ROM' : `das Add-on ${id}`);
 /** Dasselbe in einer Version seiner Daten. */
@@ -58,7 +61,7 @@ export const DE: Strings = {
     chooseAgain: 'Füge dein Pokémon-Platin-ROM noch einmal hinzu',
     chooseFile: 'Datei wählen',
     need: (code) => ['Die deutsche, US- oder europäisch-englische Version als ', code('.nds'), '-Datei, ausgelesen von deinem eigenen Spielmodul.'],
-    private: 'OpenSinnoh behält dein Platin-ROM auf diesem Gerät, damit Updates nicht noch einmal danach fragen. Es wird nie hochgeladen, und du kannst es unter Optionen\u00a0›\u00a0Daten löschen.',
+    private: 'OpenSinnoh behält deine ROMs auf diesem Gerät, damit Updates nicht noch einmal danach fragen. Sie werden nie hochgeladen, und du kannst sie unter Optionen\u00a0›\u00a0Daten löschen.',
     dropHint: 'oder zieh es irgendwo auf diese Seite',
     install: 'App installieren',
     installWhy: 'Installiere OpenSinnoh, um im Vollbild und offline zu spielen.',
@@ -159,7 +162,7 @@ export const DE: Strings = {
     optional: 'Optional',
     title: 'Weiter nach Johto',
     offer: (b) => ['Du hast auch ', b('Pokémon HeartGold'), '? Füge es hinzu, und nach der Ruhmeshalle bringt ein Schiff dich und dein Team nach Johto. Außerdem kann dir damit jedes Pokémon folgen.'],
-    facts: 'US-Version. Johto ist neu und wächst noch. Etwa 85 MB und 20 Sekunden mehr.',
+    facts: 'US-Version. Johto ist neu und wächst noch. Etwa 210 MB und 20 Sekunden mehr.',
     short: 'Optional. Mit deinem HeartGold-ROM wartet nach der Ruhmeshalle ein Schiff.',
     again: 'Diese Version von OpenSinnoh braucht dein HeartGold-ROM noch einmal.',
     add: 'HeartGold hinzufügen',
@@ -167,6 +170,22 @@ export const DE: Strings = {
     on: 'Johto ist an. Sprich nach der Ruhmeshalle mit dem Matrosen am Hafen von Fleetburg. Ausschalten kannst du es unter Optionen › Daten.',
     off: 'Jedes Pokémon kann dir folgen. Johto ist aus: Schalte es ein, um nach der Ruhmeshalle dorthin zu fahren.',
     turnOn: 'Johto einschalten',
+  },
+
+  heartGoldCopy: {
+    row: 'Behaltenes HeartGold-ROM',
+    rowText: (size) => (size ? `Dein HeartGold-ROM (${size}), damit Updates\nnicht danach fragen. Es wird nie hochgeladen.` : 'Keins behalten: Ein Update kann danach fragen.\n„ROM neu hinzufügen“ nimmt auch dieses.'),
+    confirm: { title: 'Das behaltene HeartGold-ROM löschen?', text: 'Es wird von diesem Gerät gelöscht. Dein Spiel und deine Spielstände bleiben erhalten. Ein Update kann noch einmal nach deiner HeartGold-ROM-Datei fragen.', yes: 'Löschen', no: 'Behalten' },
+    forgotten: 'Gelöscht. Ein Update kann noch einmal nach deiner HeartGold-ROM-Datei fragen.',
+    addText: 'OpenSinnoh hat dein HeartGold-ROM noch.\nHINZUFÜGEN bereitet es ohne die Datei neu vor.',
+    notKept: 'Dein HeartGold-ROM konnte nicht auf diesem Gerät behalten werden. Ein Update kann deshalb noch einmal danach fragen.',
+    unusable: 'Das behaltene HeartGold-ROM konnte nicht verwendet werden.',
+    unreadable: 'Der Browser hat es nicht geöffnet. Versuch es noch einmal oder füge die Datei hinzu.',
+    damaged: 'Es ist beschädigt, deshalb hat OpenSinnoh es gelöscht. Füge deine HeartGold-ROM-Datei noch einmal hinzu.',
+    stopped: 'HeartGold ist noch nicht bereit.',
+    stoppedText: 'Es muss neu vorbereitet werden, und das ist noch nicht fertig. Versuch es noch einmal und lass diese Seite geöffnet, bis es fertig ist.',
+    still: 'OpenSinnoh hat dein HeartGold-ROM noch, du brauchst die Datei also nicht.',
+    later: ' Dein Spielstand ist sicher. Du kannst vorerst ohne HeartGold spielen, aber ein Spielstand, der es benutzt, muss warten.',
   },
 
   page: {
@@ -270,6 +289,12 @@ export const DE: Strings = {
     pokemonIn: (name, at) => `${name ?? 'ein Pokémon'} ${at === 'party' ? 'in deinem Team' : at === 'daycare' ? 'in der Pension' : `in der PC-Box ${at}`}`,
     useItem: 'ein Item aus dieser Mod',
     damaged: (detail) => `Diese Spielstand-Datei ist beschädigt oder unvollständig (${detail}). Dein aktueller Spielstand wurde nicht verändert.`,
+  },
+
+  johtoSave: {
+    saved: (place) => `Dein Spielstand ist in Johto (${place}), und Johto ist aus. Schalte es unter Optionen › Daten ein und spiel dann weiter. Dein Spielstand wurde nicht verändert.`,
+    file: (place) => `Dieser Spielstand ist in Johto (${place}), und Johto ist aus. Schalte es unter Optionen › Daten ein und importiere ihn dann noch einmal.`,
+    turnOff: (place) => `Dein Spielstand ist in Johto (${place}). Fahr erst mit dem Schiff von Neuborkia nach Hause und sichere in Sinnoh.`,
   },
 
   cartSave: {
@@ -543,7 +568,7 @@ export const DE: Strings = {
   options: {
     tab: 'Optionen',
     sections: 'Bereiche der Optionen',
-    groups: { platinum: 'Platin', additions: 'Zusätze', followers: 'Begleiter', display: 'Anzeige', sound: 'Ton', play: 'Spiel', appearance: 'Aussehen', touch: 'Touchscreen', dpad: 'Steuerkreuz', face: 'Aktionstasten', other: 'Weitere Tasten', setup: 'Einrichtung', saves: 'Spielstände', app: 'App', gameData: 'Spieldaten', mods: 'Mods' },
+    groups: { platinum: 'Platin', additions: 'Zusätze', followers: 'Begleiter', display: 'Anzeige', sound: 'Ton', play: 'Spiel', appearance: 'Aussehen', touch: 'Touchscreen', dpad: 'Steuerkreuz', face: 'Aktionstasten', other: 'Weitere Tasten', setup: 'Einrichtung', saves: 'Spielstände', app: 'App', gameData: 'Spieldaten', adventures: 'Extra-Abenteuer', mods: 'Mods' },
     section: { game: 'Spiel', device: 'Gerät', controls: 'Tasten', data: 'Daten', privacy: 'Datenschutz' },
     needsGame: 'Im Spielstand gespeichert: Ändere es,\nsobald ein Spiel offen ist.',
     auto: 'AUTO',
@@ -655,7 +680,7 @@ export const DE: Strings = {
     addon: 'HeartGold-ROM',
     remove: 'ENTFERNEN',
     add: 'HINZUFÜGEN',
-    addonOn: (johto) => (johto ? 'HeartGold ist hinzugefügt: Johto ist an,\nund jedes Pokémon kann dir folgen.' : 'HeartGold ist hinzugefügt: Jedes Pokémon\nkann dir folgen. Schalte Johto unter Mods ein.'),
+    addonOn: (johto) => (johto ? 'HeartGold ist hinzugefügt: Johto ist an,\nund jedes Pokémon kann dir folgen.' : 'HeartGold ist hinzugefügt: Jedes Pokémon\nkann dir folgen. Schalte Johto unter Extra-Abenteuer ein.'),
     addonOff: 'Fügt dein HeartGold-ROM hinzu: Johto nach der\nRuhmeshalle, und jedes Pokémon kann dir folgen.',
     followersFew: (hasRom) => `Dein erstes Pokémon folgt dir, wenn Platin\nes zeigen kann.${hasRom ? ' HeartGold bringt die übrigen.' : ''}`,
     followersAll: 'Das erste Pokémon in deinem Team\nläuft hinter dir her.',
@@ -663,11 +688,17 @@ export const DE: Strings = {
     characterText: 'Dein Aussehen im Feld: wie in Platin oder\nEthan oder Lyra aus HeartGold.',
     characters: ['PLATIN', 'HEARTGOLD'],
     needsAddon: (hasRom) => (hasRom ? 'Braucht dein HeartGold-ROM. Füge es unter\nDaten › HeartGold-ROM hinzu.' : 'Braucht ein HeartGold-ROM, das\ndieses Spiel nicht hat.'),
-    addonConfirm: { title: 'HeartGold entfernen?', text: 'Es wird aus diesem Browser gelöscht, und Johto und die Mods, die es brauchen, werden ausgeschaltet. Deine Spielstände bleiben erhalten, aber einer, der sie benutzt, braucht HeartGold wieder.', yes: 'Entfernen', no: 'Behalten' },
+    addonConfirm: (mods, many, save) => ({
+      title: 'HeartGold entfernen?',
+      text: `Es und sein behaltenes ROM werden aus diesem Browser gelöscht, und mit ihnen die meisten Begleiter und das Aussehen von Ethan und Lyra.${mods ? ` ${mods} ${many ? 'sind' : 'ist'} aus, bis du es wieder hinzufügst.` : ''} Deine Spielstände bleiben erhalten.`,
+      ...(save ? { loss: `${'place' in save ? `Dein Spielstand ist in ${save.place}.` : `Dein Spielstand benutzt HeartGold (${save.uses}).`} Du kannst ihn erst fortsetzen, wenn du HeartGold wieder hinzufügst.` } : {}),
+      yes: 'Entfernen',
+      no: 'Behalten',
+    }),
     deleteRom: 'Spiel löschen',
     delete: 'LÖSCHEN',
-    deleteRomText: 'Löscht das Spiel und das behaltene ROM.\nDeine Spielstände bleiben erhalten.',
-    deleteRomConfirm: { title: 'Das importierte Spiel löschen?', text: 'Seine Daten und das behaltene ROM werden aus diesem Browser gelöscht. Deine Spielstände bleiben erhalten. Um wieder zu spielen, brauchst du die ROM-Datei.', yes: 'Löschen', no: 'Behalten' },
+    deleteRomText: 'Löscht das Spiel und alle behaltenen ROMs.\nDeine Spielstände bleiben erhalten.',
+    deleteRomConfirm: { title: 'Das importierte Spiel löschen?', text: 'Seine Daten und alle behaltenen ROMs werden aus diesem Browser gelöscht. Deine Spielstände bleiben erhalten. Um wieder zu spielen, brauchst du die ROM-Datei.', yes: 'Löschen', no: 'Behalten' },
     reports: 'Fehlerberichte',
     reportsText: 'Fehlerberichte und eine Leistungsübersicht, keine Namen. Besuche, Spielzeit und Fortschritt werden so oder so ohne Cookies gezählt, außer mit „Do Not Track“.',
     contact: 'Problem melden',
@@ -687,8 +718,15 @@ export const DE: Strings = {
     installFolder: 'Mod-Ordner installieren',
     chooseFolder: 'ORDNER WÄHLEN',
     installFolderText: 'Fügt eine Mod aus ihrem Ordner hinzu,\ndem mit der pack.json darin.',
+    adventuresNote: 'Sie gehören zu OpenSinnoh, und alle können zusammen an sein.',
+    adventures: {
+      'aurora-isle': 'Eine verschneite Insel mit eigener Geschichte. Sprich mit dem nördlichen Matrosen am Hafen von Fleetburg, sobald du dort bist.',
+      'fogbound-valley': 'Ein Abenteuer um einen Drachen im Nebel. Sprich nach der Geschichte in Elyses mit dem alten Mann im nebligen Norden von Route 210. Braucht dein HeartGold-ROM.',
+      johto: 'Die Region Johto, mit deinem eigenen Team. Sprich nach der Ruhmeshalle mit dem südlichen Matrosen am Hafen von Fleetburg. Braucht dein HeartGold-ROM.',
+    },
+    adventureText: (version) => `Version ${version}. Was du darin getan hast, bleibt in deinem Spielstand, solange es aus ist.`,
     modLine: (version, author, source, description) =>
-      `${{ bundled: 'Gehört zu OpenSinnoh', installed: 'Von dir installiert', dev: 'Vom Dev-Server' }[source]}. Version ${version}${author ? ` von ${author}` : ''}.${description ? ` ${description}` : ''}`,
+      `${{ installed: 'Von dir installiert', dev: 'Vom Dev-Server' }[source]}. Version ${version}${author ? ` von ${author}` : ''}.${description ? ` ${description}` : ''}`,
     manage: 'VERWALTEN',
     turnOn: 'EINSCHALTEN',
     turnOff: 'AUSSCHALTEN',
@@ -730,8 +768,21 @@ export const DE: Strings = {
     rowUnreadable: 'Ein Stand, der nicht gelesen werden konnte,\nunverändert aufgehoben.',
     confirmUnreadable: { title: 'Zurück zum unlesbaren Stand?', text: 'Diese Version konnte ihn nicht lesen, eine neuere Version von OpenSinnoh vielleicht schon. Das Spiel startet mit ihm neu. Der jetzige Spielstand bleibt als früherer Stand erhalten.', loss: SINCE_SAVE, yes: 'Zurückholen', no: 'Hier bleiben' },
   },
+  modStart: {
+    heartGold: (off) => `Diese Version von OpenSinnoh braucht dein HeartGold-ROM noch einmal. Aus, bis du es hinzufügst: ${off}.`,
+    followers: 'die meisten Begleiter',
+    look: 'dein HeartGold-Aussehen',
+    dontShow: 'Nicht mehr zeigen',
+    back: (names, many) => `${names} ${many ? 'sind' : 'ist'} wieder an.`,
+    turnOn: (names) => ({
+      title: names.length === 1 && names[0]!.length < 32 ? `${names[0]} einschalten?` : 'Deine Mods einschalten?',
+      text: `Dein Spielstand entstand mit ${list(names)}, jetzt aus. Du kannst ${names.length > 1 ? 'sie' : 'die Mod'} auch später unter Optionen › Daten einschalten.`,
+      yes: 'Einschalten',
+      no: 'Aus lassen',
+    }),
+  },
   mods: {
-    list: (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} und ${names.at(-1)}`),
+    list,
     installed: (name, version) => `${name} ${version} installiert. Schalte sie unten ein.`,
     installedNeeds: (name, version, addon) => `${name} ${version} installiert. Sie braucht ${addon}, bevor sie eingeschaltet werden kann.`,
     addonName,

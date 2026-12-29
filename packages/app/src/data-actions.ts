@@ -2,9 +2,9 @@
  * OPTIONS > DATA (ui/settings.ts `DataActions`): the save file's export and import, the imported game and its HGSS add-on,
  * and the mods. Each action answers with the line the row shows, or throws the player's line.
  */
-import { PackError, resolvePackOrder, type PackData } from '@opensinnoh/core';
+import { nsOf, PackError, resolvePackOrder, type PackData } from '@opensinnoh/core';
 import { baseNs, type SaveEnvelope } from '@opensinnoh/contracts';
-import { checkSave, ENGINE_VERSION, loadGamePacks, PackMismatchError, saveFromJson, saveToJson, SaveStorageFullError, type IndexedDbSaveStore, type PackChange } from '@opensinnoh/game';
+import { checkSave, ENGINE_VERSION, loadGamePacks, PackMismatchError, SaveError, saveFromJson, saveToJson, SaveStorageFullError, type IndexedDbSaveStore, type PackChange } from '@opensinnoh/game';
 import { isCartFile, readCartSave } from './cart-save.ts';
 import { DialogRefused, openFileDialog } from './file-dialog.ts';
 import type { GameOptions } from './game-view.ts';
@@ -20,8 +20,11 @@ import { downloadSave, readSave } from './saved-game.ts';
 import type { Session } from './boot.ts';
 import { storageRefused } from './store.ts';
 import { language, S } from './strings/index.ts';
+import { suspendOn } from './suspend.ts';
 import type { AskLoss, DataActions, ModRow } from './ui/settings.ts';
 
+/** The pack of the player's HeartGold ROM (importer `HGSS_PACK`). */
+const HEARTGOLD = 'hgss';
 const MAX_SAVE_FILE = 2 * 1024 * 1024;
 
 export interface DataHost extends Pick<GameOptions, 'imported' | 'demo'> {
@@ -118,9 +121,15 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
     const all = await source.mods();
     // Its `loadAfter` may put a mod later than the player did.
     const packs = mods().length ? resolvePackOrder(await source.load(mods()), ENGINE_VERSION).filter((p) => mods().includes(p.manifest.id)) : [];
+    const info = (p: PackData) => all.find((m) => m.id === p.manifest.id)!;
+    // The bundled ones load first and stand in no order for the player (pack-source.ts `load`).
+    const own = packs.filter((p) => info(p).source !== 'bundled');
     const free = (a: PackData | undefined, b: PackData | undefined) => !!a && !!b && !b.manifest.loadAfter.includes(a.manifest.id);
     modList = [
-      ...packs.map((p, i) => ({ ...all.find((m) => m.id === p.manifest.id)!, on: true, order: { at: i + 1, of: packs.length, up: free(packs[i - 1], p), down: free(p, packs[i + 1]) }, also: alsoChanged(p, packs) })),
+      ...packs.map((p) => {
+        const i = own.indexOf(p);
+        return { ...info(p), on: true, ...(i < 0 ? {} : { order: { at: i + 1, of: own.length, up: free(own[i - 1], p), down: free(p, own[i + 1]) } }), also: alsoChanged(p, packs) };
+      }),
       ...all.filter((m) => !mods().includes(m.id)).map((m) => ({ ...m, on: false })),
     ];
   };
@@ -177,7 +186,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
         result.text = change.dropped ? S.game.backAtSaveDropped(change.dropped) : result.restored ? S.game.backAtSaveRestored : saved === undefined ? S.game.backAtPlace : S.game.backAtSave;
       } catch (e) {
         fresh.dispose();
-        if (e instanceof PackMismatchError) throw new Error(kept(saveImportMessage(e, host.modNames())), { cause: e });
+        if (e instanceof PackMismatchError) throw new Error(kept(e.closed ? S.johtoSave.turnOff(e.closed.place) : saveImportMessage(e, host.modNames())), { cause: e });
         throw e;
       }
     }
@@ -229,6 +238,26 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
     if ((await host.stored()).some((json) => has(readSave(json)?.packs ?? []))) return 'save';
     return inEarlier(id) ? 'earlier' : null;
   };
+  /** What the HeartGold import holds up (`DataActions` `addonHolds`): the packs without it and what needs it, and the save CONTINUE would load tried on them. */
+  const addonHolds = async (): Promise<{ mods: string[]; save: { place: string } | { uses: string } | null }> => {
+    const all = await source.load(mods());
+    const needing = all.filter((p) => HEARTGOLD in p.manifest.dependencies);
+    const held = { mods: needing.map((p) => p.manifest.name), save: null };
+    const json = host.atTitle() ? await copy.latest() : ((suspendOn() ? host.place() : null) ?? (await saves.get(saveSlot)));
+    if (json === undefined) return held;
+    const { registries, loaded, labels } = loadGamePacks(all.filter((p) => p.manifest.id !== HEARTGOLD && !needing.includes(p)));
+    try {
+      checkSave(saveFromJson(json), registries, loaded.order, labels);
+      return held;
+    } catch (e) {
+      if (!(e instanceof SaveError)) throw e;
+      // What else a save may have wrong is not for this question.
+      if (!(e instanceof PackMismatchError) || !e.uses.length) return held;
+      const zone = nsOf((saveFromJson(json) as SaveEnvelope).state.player.zone);
+      const place = zone === HEARTGOLD ? 'Johto' : needing.find((p) => p.manifest.id === zone)?.manifest.name;
+      return { ...held, save: place ? { place } : { uses: whereUsed(e.uses, e.pokemon) } };
+    }
+  };
   const refresh = async () => {
     await refreshMods();
     await refreshCopies();
@@ -240,6 +269,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
   };
   if (imported) void refreshStorage();
   let keptRom = imported?.keptRom ?? null;
+  let keptHeartGold = imported?.keptHeartGold ?? null;
   const actions: DataActions = {
     async exportSave() {
       // At the title nothing is played: what CONTINUE goes on from, a place never saved too.
@@ -314,10 +344,12 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
         return '';
       },
       async addAddon() {
+        if (keptHeartGold !== null) return imported.convertHeartGold(), '';
         const file = await pickFile('.nds,application/octet-stream');
         if (file) await imported.importRom(file, true);
         return '';
       },
+      addonHolds,
       async removeAddon() {
         await imported.removeAddon();
         return '';
@@ -329,6 +361,15 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
           keptRom = null;
           await refreshStorage();
           return S.game.romForgotten;
+        },
+      },
+      keptHeartGold: {
+        size: () => (keptHeartGold === null ? null : formatBytes(keptHeartGold)),
+        async remove() {
+          await imported.forgetHeartGold();
+          keptHeartGold = null;
+          await refreshStorage();
+          return S.heartGoldCopy.forgotten;
         },
       },
       async remove() {
@@ -383,7 +424,8 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
       },
       async move(id, up, ask) {
         const row = modList.find((m) => m.id === id)!;
-        const next = moveMod(modList.filter((m) => m.on).map((m) => m.id), id, up);
+        const own = moveMod(modList.filter((m) => m.order).map((m) => m.id), id, up);
+        const next = [...modList.filter((m) => m.on && !m.order).map((m) => m.id), ...own];
         const kept = (why: string) => S.mods.moveKept(row.name, why);
         if (host.atTitle()) {
           const text = await setModsAtTitle(next, kept);
@@ -393,7 +435,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
         const result = await setMods(next, '', kept, ask);
         if (result === null) return S.modSaves.stayed;
         await refresh();
-        const text = `${S.mods.moved(row.name, next.indexOf(id) + 1, next.length)} ${result.text}${also(id)}`;
+        const text = `${S.mods.moved(row.name, own.indexOf(id) + 1, own.length)} ${result.text}${also(id)}`;
         host.notice(text);
         return text;
       },

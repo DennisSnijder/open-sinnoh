@@ -165,8 +165,18 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   damaged copy is deleted. It is a convenience: with too little room for it and the next conversion after it, or in a
   browser that refuses, the import counts all the same and an update asks for the file; and it gives way to a ROM the
   player imports. A conversion starts by itself once per importer version (marked before it starts); one that was cut off
-  waits for the player's button, so a phone short of memory cannot loop. HeartGold's ROM is not kept: it is optional, and
-  would double the room. There is no way to save the ROM back to a file.
+  waits for the player's button, so a phone short of memory cannot loop. There is no way to save the ROM back to a file.
+- **The HeartGold ROM is kept too, for those who add it** (owner; it was not at first, as it doubles the room: 121 MB more).
+  Its importer changed six times in five days, and a save that uses HeartGold does not open until it is imported again. The
+  same design in a folder of its own, `kept-rom-heartgold/`: versions before it take any ROM in `kept-rom/` for Platinum's.
+  - *Platinum and the saves come first.* HeartGold's copy is the one that goes when there is no room for Platinum's import, its
+    conversion, an upgrade, its copy, or a save (`save-room.ts`). It is kept only when the room for the next conversion is
+    left after it, as Platinum's.
+  - *An update converts it after the game's*, one at a time, by itself once per add-on version. The game plays without
+    HeartGold, so a conversion that was cut off or failed is said once, with a button, beside Start playing; later starts
+    open the game, and ADD in Options › Data (or at the title) converts the copy instead of asking for a file.
+  - Who added HeartGold before it was kept adds it once more at the next importer change; no importer was bumped for it. The
+    HeartGold game (the preview) keeps none.
 - **A small change of the importer upgrades the stored import** (`import-upgrades.ts`, `import-steps.ts`, `upgrade-import.ts`) with
   steps from one version to the next, so it costs the player neither the ROM nor the minutes of a conversion. A list and no
   more: not every bump has a step, and without a whole chain the bullets before and after this one hold.
@@ -362,8 +372,18 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   `collectRefs` walk: where the player stands or came from, a Pokémon's met zone, items, labels). A removed mod's flags
   and vars are put away (below), saved objects it patched into a base zone go (their event is gone), and its weather over a
   base zone gives way to the zone's own; anything else is a
-  `PackMismatchError` that says where the save still uses the mod. A mod added while the player stands in a zone it
-  patched shows its new objects on the next entry: a loaded save spawns only its saved objects, as on the DS.
+  `PackMismatchError` that says where the save still uses the mod.
+- **A mod's people are there as soon as it is on** (or has a new version): a loaded save has only its saved objects and runs no
+  transition script, as on the DS, so Canalave's dock was empty right after "Johto is on". Game `load` enters the map on a
+  copy, as if the player came back, and takes from it only the hide flags of the people the mods put there; the world adds
+  those missing. A real arrival would also reset the map (its flags, puzzles, everyone's place) and could set off its scenes
+  again. An updated mod's flags that the save has stay: a scene may have sent that person away.
+- **Johto's places need Johto** (`PackManifest.opens`): its maps are the add-on's, which stays loaded, so nothing of `johto:` was
+  in use and Johto could be turned off in Olivine City. The rule asks only where the save knows a mod that is off, so a mod
+  made before `opens` that goes to the add-on's places still saves and loads. The save does not say who opened them (older
+  ones could not), so the words name Johto.
+- **A last Pokémon Center or lift that is gone refuses nothing:** the lift's way back is set again on the way in, and a blackout
+  goes to the Pokémon Center of the town the player is in, else to the start's.
 - **A mod that is off waits in the save** (0.99.0, `GameState.modsOff`, game `mods-off.ts`): its flags, vars, names and
   Pokétch apps are put away with the version and the day, and are back when it is on again within the major. It is apart
   from the live state, so nothing that walks the state meets an id without a record. No schema bump, as with the mods'
@@ -452,7 +472,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   call repeated; every call is one whole put, get or delete, so twice is the same as once.
 - **A save the game must have before it goes on** (the credits' reset, the Battle Tower's REST) waits in a dialog with
   "Try again" when the browser does not write it: a reload would lose it.
-- **Storage:** imports in IndexedDB `lantern-nds`, saves in `lantern-nds-saves`, the kept ROM in OPFS `kept-rom/`, device settings in
+- **Storage:** imports in IndexedDB `lantern-nds`, saves in `lantern-nds-saves`, the kept ROMs in OPFS `kept-rom/` and `kept-rom-heartgold/`, device settings in
   localStorage under `lantern-nds:*`, each validated per entry on read.
 - **Saves and game settings are per base pack** (`game-scope.ts`): the imported game (and the dev packs) keep
   the stored names they always had (`main`, `suspend`, `lantern-nds:mods`, `lantern-nds:new-game`,
@@ -696,7 +716,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   walking sets, or every species with the HGSS add-on; no generated art. It is drawn only: it never blocks, is never
   seen and starts no script, so every replay plays the same with or without it. It hides with the player when a scene
   hides them (the Canalave boat, a contest's stage), and while a lift or a gym's platform carries them: there is no
-  trail to follow. Follow rules per map type are written by the importer so mods can patch a zone. A stopped follower
+  trail to follow. A scene's person who steps onto its tile (Cynthia in Eterna City, Barry's many entrances) sends it
+  under the player until their first step after the scene: only its drawing goes, the saved tile stays. Outside scenes
+  people pass over it, or it would blink in every town. Follow rules per map type are written by the importer so mods can patch a zone. A stopped follower
   holds its stand frame by default (Options: Still or Walk in place). Large followers use HGSS's facing offset.
 - **Two directions held:** the one pressed last wins while it is held, then the other again (`world/src/movement.ts`
   `HeldDirs`). The DS looks at which axis is new since the last step began, which comes to the same but for opposite keys,
@@ -1337,7 +1359,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the start menu's rows are at least 40 (on a phone in landscape it is drawn at a bigger dot than the sheets).
 - **A phone held sideways** (`layout.ts`): at size M the control columns give up their spare margin, and their keys down to a
   finger's 44 px, where the DS screens between them then grow a step (an iPhone SE: 1 to 1.5); the sizes S and L are the
-  player's and stay. Over an open screen the HUD row keeps full screen and fast-forward only. The open Pokétch stands in
+  player's and stay. Over an open screen, and beside a phone's side controls in a battle too, the HUD row keeps full screen
+  and fast-forward only. The open Pokétch stands in
   the top right corner, clear of the player, unless large buttons reach up under its screen (`watchCorner`). The trainer
   card and its case, too small there as a pair, show one at a time at the full unit: right and left, or the arrow, turn
   between them, and signing's windows lie on the card's upper half. PC compare and the Pokédex's cry
@@ -1990,15 +2013,26 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A mod's own words never come before ours in its row**: the mod list says where a mod comes from first ("Installed by
   you."), and its name and texts may hold no control or text-direction characters, which rewrote the words beside them.
 - **The title screen shows the version** in `package.json`: a release raises it before it goes live, then is tagged `v` and that version.
-- **A mod off for want of its add-on comes back with it.** A new HeartGold importer asks for that ROM again; until then
-  the mods that need it are off, kept in `lantern-nds:mods-aside`, and the start that finds the add-on turns them on.
+- **A mod the player did not turn off comes back** (app `mods-start.ts`). One whose add-on is gone, or that does not load,
+  waits in `lantern-nds:mods-aside`, which holds the whole list so that it returns to its place. It is tried again only when the
+  build, a mod's version or an add-on changed (`mods-tried`): a clash we fix heals by itself, and a broken mod does not fail at every start.
+- **What the player turned off stays off** (`lantern-nds:mods-off`: by hand, "Start without mods", or "Leave off" when asked): it never
+  comes back by itself and is not asked about. For any other mod the save was made with that is on the device and off, CONTINUE asks:
+  v0.36.0 dropped one of Johto and Aurora Isle without a trace but the save and `lantern-nds:johto`.
+- **The title says HeartGold is needed for as long as something waits for it**, the followers and the look included, until the player adds
+  it, removes it or asks not to be told. A notice shown once was missed, and everything looked switched off.
+- **The mods that come with OpenSinnoh are "Extra adventures"** in Options › Data, apart from what the player installed: always
+  in one order, each a plain switch with what it is, where and when it starts and what it needs on its row, on a phone too. A
+  player asked what they were and whether they go together. They load before the player's own mods, which win where they differ.
+- **"Remove HeartGold?" says what goes for this player**: the mods that are on and need it, and whether the save CONTINUE
+  would load is in Johto or uses HeartGold, found by checking that save without it.
 - **The bundled mods are tested on together**: every number they give a person on one map is checked, and Aurora Isle's quest and
   Johto's way home play with all of them on.
-- **A remembered mod that does not load is left off alone**: the others stay on (each in its order, unless it does not
-  load with those before it), and the menu names it and why (an update of OpenSinnoh, two mods that clash), instead of a
+- **A remembered mod that does not load is left off alone**: the others stay on (ours before installed ones, each unless it
+  does not load with those kept), and the menu names it and why (an update of OpenSinnoh, two mods that clash), instead of a
   start that fails forever. Turning on a mod that clashes keeps the game as it was, with why.
 - **"Start without mods"** is on the crash screen and a failed start's notice while mods are on (app `mods-on.ts`): it
-  clears the remembered list and opens the page again, no save is touched. It covers what no check at install finds: a
+  turns off every mod that is on and opens the page again, no save is touched. It covers what no check at install finds: a
   script that throws, a picture that does not decode, the title's own loop. The error's `<mod>:` id names the likely one.
 - **At the title, mods are turned on and off for the next start**: only the remembered list changes and the page opens
   again; CONTINUE asks about the save. Dev packs, named in the address, change in a game only.
@@ -2019,9 +2053,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   first, and what it would lose is part of the question. Then the files are swapped and a game is opened with them;
   whatever fails puts the old files back, read whole before the swap, and the old game goes on. Turning it off first was
   no way: a save that uses a mod keeps it on, so the fixed version could never go in.
-- **The player sees and sets the order of mods** (Options › Data: those that are on first, in load order, MOVE UP and MOVE
-  DOWN in their sheet). The later one wins, as in the loader. What two mods both change is counted by record (core
-  `bothChange`), without looking whether their changes meet, and said in the sheet and when one is turned on or moved.
+- **The player sees and sets the order of the mods they installed** (Options › Data: those that are on first, in load order,
+  MOVE UP and MOVE DOWN in their sheet). The later one wins, as in the loader. What two mods both change is counted by record
+  (core `bothChange`), only where their changes meet: two that each add a person to one map do not differ, and saying they
+  did read as a clash. It is said in the sheet and when one is turned on or moved.
   `loadAfter` comes before the player's order. The order is not in the save.
 - **A mod's files are served from where the mod came from:** the build for bundled mods (PNG, glTF and buffers built
   as files, fetched by URL), the mods database for installed ones, the dev server otherwise. An AssetRef names its
@@ -2131,9 +2166,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 
 - **The Johto expansion is a bundled mod on the add-on** (J1; packs/johto, base `platinum`, `hgss ^1.1.0`): its own
   words in TypeScript (the sailors, Elm's welcome, the friend, the neighbour, the edges), patches into Canalave and the
-  add-on's zones, a `levelRules` record. Options › Data lists it only once the add-on is imported (app
-  `ADDON_EXPANSIONS`), unlike the Fogbound Valley's muted row: until then only the row that adds HeartGold
-  names it. The Canalave
+  add-on's zones, a `levelRules` record. Without the add-on Options › Data lists it muted, with what it needs, as it does
+  the Fogbound Valley. The Canalave
   sailor's hide flag follows `FLAG_GAME_COMPLETED` in a wrapper of Canalave's transition script (patched in), which then
   runs Canalave's own.
 - **Johto starts where a Sinnoh trainer joins it** (J1, decision 6): the first trip sets HeartGold's story as a new

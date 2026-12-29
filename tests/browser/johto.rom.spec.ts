@@ -12,7 +12,7 @@
  * Team Rocket, the player in their uniform, the underground, Route 44 and the Ice Path; Blackthorn City, a gondola of its
  * Gym, the Dragon's Den and its shrine, Routes 45 and 46, Bell Tower, the dance on its roof with Ho-Oh's flight and
  * landing, and Lugia in its cave; Routes 27 and 26, Tohjo Falls, Victory Road, the Indigo Plateau with the League's hall
- * and rooms, the Hall of Fame, HeartGold's credits and Elm's lab after them; the trainer card's Johto page, in both menu styles. Without the add-on, Options shows no Johto row at all. Screenshots go to test-artifacts/johto
+ * and rooms, the Hall of Fame, HeartGold's credits and Elm's lab after them; the trainer card's Johto page, in both menu styles. Without the add-on, Options shows Johto off, with what it needs. Screenshots go to test-artifacts/johto
  * (gitignored: ROM content, never commit).
  */
 import { readFileSync } from 'node:fs';
@@ -115,10 +115,22 @@ test.afterAll(async () => {
   await page?.context().close();
 });
 
-test('with the add-on, Options › Data lists Johto, on', async () => {
+test('with the add-on, Options › Data lists Johto, on, with what it is', async () => {
   await openData(page);
   await expect(page.locator('[data-setting="mod/johto"]')).toHaveCount(1);
   await expect(page.locator('[data-setting="mod/johto"] .options-value')).not.toHaveText('');
+  // What it is shows on its row on a phone too, and is what its switch is described by.
+  const words = appStrings().options;
+  await expect(page.locator('[data-setting="mod/johto"] .desc')).toHaveText(words.adventures.johto!);
+  const size = page.viewportSize()!;
+  for (const viewport of [{ width: 402, height: 874 }, size]) {
+    await page.setViewportSize(viewport);
+    await page.evaluate(() => window.openSinnohGame!.advance(2));
+    await expect(page.locator('.os-options[data-layout]')).toHaveCount(viewport === size ? 0 : 1);
+    await expect(page.locator('[data-setting="mod/johto"] .desc')).toHaveCSS('position', 'static');
+  }
+  await expect(page.locator('[data-setting="mod/johto"]').getByRole('switch', { name: 'Johto' })).toHaveAccessibleDescription(words.adventures.johto!);
+  await expect(page.getByRole('region', { name: words.groups.adventures })).toHaveAccessibleDescription(words.adventuresNote);
   await page.keyboard.press('Escape');
 });
 
@@ -753,7 +765,7 @@ for (const style of ['original', 'modern'] as const)
     expect(errors).toEqual([]);
   });
 
-test('without the add-on, Options › Data shows no Johto row (the Fogbound Valley is there, muted)', async ({ browser }, info) => {
+test('without the add-on, Options › Data lists Johto and the Fogbound Valley, off, with what they are and need', async ({ browser }, info) => {
   test.setTimeout(300_000);
   const use = info.project.use;
   const context = await browser.newContext({ baseURL: use.baseURL, viewport: use.viewport, hasTouch: use.hasTouch, isMobile: use.isMobile, deviceScaleFactor: use.deviceScaleFactor });
@@ -767,10 +779,11 @@ test('without the add-on, Options › Data shows no Johto row (the Fogbound Vall
     boot.base = Date.now() - t0;
     expect(await plain.evaluate(() => window.openSinnohApp!.game.loadOrder.map((p) => p.id))).toEqual(['platinum']);
     await openData(plain);
-    await expect(plain.locator('[data-setting="mod/fogbound-valley"]')).toHaveCount(1);
-    await expect(plain.locator('[data-setting="mod/johto"]')).toHaveCount(0);
-    // Only the row that adds HeartGold names it.
-    await expect(plain.locator('[data-setting]', { hasText: 'Johto' })).toHaveCount(1);
+    for (const id of ['fogbound-valley', 'johto']) {
+      const row = plain.locator(`[data-setting="mod/${id}"]`);
+      await expect(row).toContainText(appStrings().options.adventures[id]!);
+      await expect(row.locator('.options-value')).toHaveAttribute('aria-disabled', 'true');
+    }
     await expect(plain.locator('[data-setting="addon"]')).toContainText('Johto');
   } finally {
     await context.close();
@@ -839,7 +852,11 @@ test('an update asks for HeartGold again: the mods that need it are off until it
     await seedHgssAddon(p);
     await p.evaluate(() => localStorage.setItem('lantern-nds:mods', JSON.stringify(['johto', 'aurora-isle', 'fogbound-valley'])));
     expect(await open()).toEqual(['aurora-isle', 'fogbound-valley', 'hgss', 'johto', 'platinum']);
-    await p.evaluate(() => localStorage.setItem('lantern-nds:mods', JSON.stringify(['aurora-isle', 'fogbound-valley'])));
+    // Johto turned off, as Options does it.
+    await p.evaluate(() => {
+      localStorage.setItem('lantern-nds:mods', JSON.stringify(['aurora-isle', 'fogbound-valley']));
+      localStorage.setItem('lantern-nds:johto', 'off');
+    });
     await outdate();
     for (let i = 0; i < 2; i++) expect(await open()).toEqual(['aurora-isle', 'platinum']);
     // The update's start removed the old import; the player adds the ROM.

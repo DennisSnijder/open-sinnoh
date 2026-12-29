@@ -55,7 +55,9 @@ function pokemonAt(state: GameState, registries: Registries, paths: readonly str
  * the new version lacks are dropped. With either go the saved places of objects whose event is gone (a patched-in NPC), a TV
  * interview naming a lost app and a weather over the player's map, which gets its own back; a previous
  * zone they lack becomes the player's (`GameState.previousZone`, the roamers' recent zones, the journal's pages, whose
- * lines about its caves and trainers go). Anything else of that
+ * lines about its caves and trainers go), and the way back out of a lift and the Pokémon Center of a blackout are none of
+ * a place that is gone. An add-on's places are gone too while the mod that opened them (`PackManifest.opens`) is off: the
+ * add-on is still there, and a player who stands in one is refused. Anything else of that
  * namespace the save still names and the packs lack (the player standing in its zone, a Pokémon or item of it) refuses
  * the change: a removed mod stays on, an updated one keeps its old version. Edits `state` (packs, flags, vars, objects,
  * apps) to the new set and says what changed; throws `PackMismatchError` otherwise. Cosmetic packs are not part of a
@@ -93,6 +95,13 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
   const message = () => `save was made with packs [${saved.map(at).join(', ')}], but [${current.map(at).join(', ')}] are loaded`;
   const names = Object.fromEntries([...current, ...saved].flatMap((p) => (p.name === undefined ? [] : [[p.id, p.name]])));
   if (needed.length || extra.length) throw new PackMismatchError(message(), [...needed, ...removed.map(at)], extra, [], [], names);
+  // The add-ons whose places nobody opens now. Only where the save knows a mod that is off: one that goes to an add-on's
+  // places without `opens` (made before it) plays on.
+  const off = [...removed, ...(state.modsOff ?? []).filter((m) => !loaded.has(m.id))];
+  const closed = new Set(off.length ? current.filter((a) => a.addon && !current.some((p) => p.opens === a.id)).map((a) => a.id) : []);
+  const here = registries.zones.get(state.player.zone);
+  if (here && closed.has(nsOf(here.id)))
+    throw new PackMismatchError(`${message()}; the player is in ${here.id}, which no mod that is on opens`, off.map(at), [], [`state.player.zone (${here.id})`], [], names, { addon: nsOf(here.id), place: here.name });
   const changed = new Set([...removed, ...updated].map((p) => p.id));
   const losing = new Set<string>();
   /** Counts what mod `id` loses. */
@@ -100,10 +109,34 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
     change.dropped += count;
     losing.add(id);
   };
+  /** An id of a removed or updated mod that the packs no longer have. */
+  const gone = (id: Id | null): id is Id => id !== null && changed.has(nsOf(id));
+  const lacks = (to: RegistryName | 'labels', id: Id) => gone(id) && (to === 'labels' ? !(labels?.has(id) ?? false) : !registries[to].has(id));
+  if (changed.size || closed.size) {
+    /** A place the player cannot be in any more. */
+    const away = (zone: Id) => closed.has(nsOf(zone)) || lacks('zones', zone);
+    // Where the player came from, when that is such a place (just out of it): the previous location (decomp
+    // FieldOverworldState previous, which only get_previous_map_id and Route 206's Cycling Road gate check read, and
+    // the next map change overwrites) becomes the zone the player stands in, as the clear's continue sets it; the
+    // roamers' recent zones none (a roamer avoids the player's previous route, and no mod zone is a roaming route).
+    // The way out of a cave goes with its zone, and the lift's or department store's: each is set again on the way in.
+    if (state.escapeLocation && away(state.escapeLocation.zone)) delete state.escapeLocation;
+    if (state.previousZone && away(state.previousZone)) state.previousZone = state.player.zone;
+    if (state.specialLocation && away(state.specialLocation.zone)) state.specialLocation = null;
+    if (state.roamers.previous !== null && away(state.roamers.previous)) state.roamers.previous = null;
+    if (state.roamers.current !== null && away(state.roamers.current)) state.roamers.current = null;
+    // A blackout goes to the Pokémon Center of the town the player is in now, else to the start's (home).
+    if (state.blackOut && away(state.blackOut)) {
+      const center = [state.player.zone, ...(here?.events.warps.map((w) => w.toZone as Id) ?? [])].find((z) => registries.zones.get(z)?.blackOut && !away(z));
+      if (center) state.blackOut = center;
+      else delete state.blackOut;
+    }
+  }
+  // An object a mod patched into a base zone has no event without it (nor one a new mod took out), and its saved place
+  // goes. No loss: a place is kept for the visit only, and the object stands at its event's again when the player comes back.
+  if (changed.size || change.added.length)
+    state.objects = state.objects.filter((o) => (registries.distortionRooms.get(o.zone)?.objects ?? registries.zones.get(o.zone)?.events.objects ?? []).some((e) => e.localId === o.localId));
   if (changed.size) {
-    /** An id of a removed or updated mod that the packs no longer have. */
-    const gone = (id: Id | null): id is Id => id !== null && changed.has(nsOf(id));
-    const lacks = (to: RegistryName | 'labels', id: Id) => gone(id) && (to === 'labels' ? !(labels?.has(id) ?? false) : !registries[to].has(id));
     // What a mod that is off kept waits for it; what a new version has no record for goes.
     putAway(state, removed, drop);
     /** `of` without the entries of the registry the packs lack, each a loss of its namespace's mod. */
@@ -111,20 +144,8 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
       Object.fromEntries(Object.entries(of).filter(([k]) => !lacks(registry, k as Id) || (drop(nsOf(k as Id)), false)));
     state.flags = without(state.flags, 'flags');
     state.vars = without(state.vars, 'vars');
-    // An object a mod patched into a base zone has no event without it, and its saved place goes. No loss: a place is kept
-    // for the visit only, and the object stands at its event's again when the player comes back.
-    state.objects = state.objects.filter((o) => (registries.distortionRooms.get(o.zone)?.objects ?? registries.zones.get(o.zone)?.events.objects ?? []).some((e) => e.localId === o.localId));
     // A mod's weather over a map of the game: the map's own.
     if (lacks('weathers', state.weather)) state.weather = registries.zones.get(state.player.zone)?.weather ?? state.weather;
-    // Where the player came from, when that is a mod's zone the packs lack (just out of it): the previous location (decomp
-    // FieldOverworldState previous, which only get_previous_map_id and Route 206's Cycling Road gate check read, and
-    // the next map change overwrites) becomes the zone the player stands in, as the clear's continue sets it; the
-    // roamers' recent zones none (a roamer avoids the player's previous route, and no mod zone is a roaming route).
-    // The way out of a cave goes with its zone.
-    if (state.escapeLocation && lacks('zones', state.escapeLocation.zone)) delete state.escapeLocation;
-    if (lacks('zones', state.previousZone as Id)) state.previousZone = state.player.zone;
-    if (state.roamers.previous !== null && lacks('zones', state.roamers.previous)) state.roamers.previous = null;
-    if (state.roamers.current !== null && lacks('zones', state.roamers.current)) state.roamers.current = null;
     // The journal's pages: a day that began in such a zone, a cave or house of it that was left (by its map label), and
     // the last trainer beaten.
     const places = new Set([...registries.zones.values()].map((z) => z.mapPopup?.label));

@@ -2,12 +2,12 @@
  * The game screen: canvases placed by the layout, the 30 Hz loop, the replay bridge, and the saves and packs. The input
  * sources are in input-wiring.ts, Options' DATA in data-actions.ts.
  */
-import { DEFAULT_CLOCK, PackError, type Button, type ClockTime } from '@opensinnoh/core';
-import { baseBadgeCount, baseNs, CONTRACTS_VERSION, DEFAULT_DEVICE_OPTIONS, HGSS_PLAYER_SPRITES, newGameRecord, PANEL_HEIGHT, PANEL_WIDTH, type DeviceOptions, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
-import { checkSave, IndexedDbSaveStore, loadGamePacks, NewerSaveError, PackMismatchError, recordsPassed, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, trustPack, type Game, type NewGameOptions, type PackChange, type TextSpeedOption } from '@opensinnoh/game';
+import { DEFAULT_CLOCK, nsOf, PackError, type Button, type ClockTime } from '@opensinnoh/core';
+import { baseNs, CONTRACTS_VERSION, DEFAULT_DEVICE_OPTIONS, HGSS_PLAYER_SPRITES, newGameRecord, PANEL_HEIGHT, PANEL_WIDTH, type DeviceOptions, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
+import { checkSave, NewerSaveError, PackMismatchError, recordsPassed, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, trustPack, type Game, type NewGameOptions, type PackChange, type TextSpeedOption } from '@opensinnoh/game';
 import { checkNewGame, randomSeed, readNewGame, storeNewGame } from './new-game.ts';
 import { scoped } from './game-scope.ts';
-import { readStored, store } from './device-store.ts';
+import { forget, readStored, store } from './device-store.ts';
 import { createSession, warmBattleEngine, type Session } from './boot.ts';
 import { easeSteps, parseEnhanced, setEnhancedVisuals, setPhotoMode, visualStyleConfig, type EnhancedConfig, type PhotoMode } from '@opensinnoh/render';
 import { readVisuals, storeVisuals, VISUAL_STYLES, visualStyleChosen, type Visuals } from './visuals.ts';
@@ -24,10 +24,10 @@ import { CONTROL_SIZES, fullscreenSupported, hapticsSupported, readPhone, Screen
 import { applyUpdate, canInstall, persistQuietly, promptInstall, updateWaiting } from './platform.ts';
 import { updateNeeds } from './update-roms.ts';
 import { isChunkError, loadChunk } from './chunk.ts';
-import { packProblem } from './mod-words.ts';
 import { savedGameMessage, saveWriteMessage } from './save-errors.ts';
 import { agreeToLoss, COPY_SLOTS, createSaveCopy } from './save-copy.ts';
-import { askOver, askRetry } from './save-retry.ts';
+import { RoomySaveStore } from './save-room.ts';
+import { askCalmly, askOver, askRetry } from './save-retry.ts';
 import { setKnownMods } from './mods-on.ts';
 import { beforeTaken } from './one-tab.ts';
 import { setPlaying } from './update-toast.ts';
@@ -69,7 +69,8 @@ import { readAnswered, storeAnswered, type SetupQuestion } from './title/setup.t
 import { fieldScale, readZoom, stepZoom, storeZoom, zoomChoices, zoomLabel, type Zoom } from './zoom.ts';
 import { rememberChecked, wasChecked } from './checked-import.ts';
 import { CHECKED_KEY, modsThatMayFail } from './mod-recheck.ts';
-import { backWithAddon, setAside } from './mods-store.ts';
+import { modsThatLoad, modsToAsk, modsToOpen } from './mods-start.ts';
+import { keepOff } from './mods-store.ts';
 import { VERSIONS } from './import-kind.ts';
 import { S } from './strings/index.ts';
 
@@ -91,9 +92,11 @@ export interface GameOptions {
    * OPTIONS > DATA's imported-game actions; null in fixture mode (no re-import/delete). `reimport` goes to the ROM
    * page (the crash screen's button); `importRom` imports the chosen file (`addon`: the HGSS follower add-on) and
    * offers Start playing when it is done (the ROM page's session); `addAddon` is the setup's ADD HEARTGOLD; `addon` is the add-on's ROM name, or null when none;
-   * `keptRom`: the size of the Platinum ROM kept on this device (kept-rom.ts), or null, which `forgetRom` deletes.
+   * `keptRom`: the size of the Platinum ROM kept on this device (kept-rom.ts), or null, which `forgetRom` deletes;
+   * `keptHeartGold` and `forgetHeartGold`: the same for HeartGold's, which `convertHeartGold` imports again.
+   * `heartGoldGone`: the add-on was here and an update asks for it again (johto.ts); `goWithoutHeartGold` stops the title saying so.
    */
-  imported: { keptRom: number | null; forgetRom(): Promise<void>; reimport(): void; importRom(file: File, addon: boolean): void; remove(): Promise<void>; addon: string | null; removeAddon(): Promise<void>; addAddon(file: File): void } | null;
+  imported: { keptRom: number | null; forgetRom(): Promise<void>; keptHeartGold: number | null; forgetHeartGold(): Promise<void>; convertHeartGold(): void; reimport(): void; importRom(file: File, addon: boolean): void; remove(): Promise<void>; addon: string | null; removeAddon(): Promise<void>; addAddon(file: File): void; heartGoldGone: boolean; goWithoutHeartGold(): void } | null;
   /** The demo (main.ts `?demo`): OPTIONS > DATA's way to the ROM page, for the player's own game. */
   demo?: { leave(): void };
   /** Dev packs' `?at=` (`zone,x,z[,facing]`): the new game starts at this tile (dev-start.ts); never with the title or a replay. */
@@ -112,6 +115,8 @@ const GRAPHICS_LIMIT_MS = 5000;
 const REVEAL_LIMIT_MS = 120_000;
 /** A photo's longer side, px (or the screen's own, where that is more). */
 const PHOTO_LONG_SIDE = 2560;
+/** localStorage, until that start: the page opens again to go on with the save, with the mods CONTINUE asked about on. */
+const GO_ON_KEY = 'opensinnoh:go-on';
 /** DS px to a tile. */
 const TILE = 16;
 /** A touch on the controls keeps them solid this long, even in a cut-scene that takes no input. */
@@ -143,27 +148,6 @@ function placeTitle(el: HTMLElement, l: Layout): void {
 function safeAreaInsets(probe: HTMLElement): Insets {
   const cs = getComputedStyle(probe);
   return { top: parseFloat(cs.paddingTop), right: parseFloat(cs.paddingRight), bottom: parseFloat(cs.paddingBottom), left: parseFloat(cs.paddingLeft) };
-}
-
-/**
- * Of the remembered mods that do not load, those that do: each in its order, unless it does not load with the ones kept
- * before it. `problem` is what the notice says of the others.
- */
-export async function modsThatLoad(source: Pick<PackSource, 'load' | 'mods'>, mods: readonly string[]): Promise<{ kept: string[]; problem: string }> {
-  const names = new Map((await source.mods()).map((m) => [m.id, m.name]));
-  const kept: string[] = [];
-  const left: { name: string; why: string }[] = [];
-  for (const id of mods) {
-    try {
-      loadGamePacks(await source.load([...kept, id]));
-      kept.push(id);
-    } catch (e) {
-      if (!(e instanceof PackError)) throw e;
-      left.push({ name: names.get(id)!, why: packProblem(e, names) });
-    }
-  }
-  const list = (of: string[]) => S.mods.list(of);
-  return { kept, problem: S.mods.leftOff(list(left.map((m) => m.name)), left.length > 1, left.map((m) => m.why).join('; '), list(kept.map((id) => names.get(id)!))) };
 }
 
 export async function mountGame(source: PackSource, opts: GameOptions): Promise<void> {
@@ -200,7 +184,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       return undefined;
     }
   };
-  const saves = new IndexedDbSaveStore(SAVES_DB);
+  const saves = new RoomySaveStore(SAVES_DB);
   // The suspend point (suspend.ts): kept when the page hides, outside the title; never in replays.
   const suspendSlot = scoped(SUSPEND_SLOT, source.scope);
   const copy = createSaveCopy({ store: saves, slots: COPY_SLOTS.map((slot) => scoped(slot, source.scope)), saveSlot, suspendSlot });
@@ -299,19 +283,15 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   };
   /** Why remembered mods were left off, or may not work after an update (shown as a notice), or ''. */
   let modsProblem = '';
-  if (source.remember) {
-    const offered = await source.mods();
-    const back = backWithAddon(offered, source.scope).filter((id) => !mods.includes(id));
-    // A remembered mod whose add-on is gone (removed in Options, or outdated by an update) is turned off until it is back, and said so.
-    const lacking = offered.filter((m) => mods.includes(m.id) && m.needs.length);
-    if (back.length || lacking.length) {
-      mods = [...mods.filter((id) => !lacking.some((m) => m.id === id)), ...back];
-      source.remember(mods);
-    }
-    if (lacking.length) {
-      setAside(lacking.map((m) => m.id), source.scope);
-      modsProblem = S.mods.leftOffAddon(S.mods.list(lacking.map((m) => m.name)), lacking.length > 1, S.mods.addonName(lacking[0]!.needs[0]!.id));
-    }
+  // An update removed the HeartGold import: the title says it is needed for as long as something waits for it.
+  const heartGoldGone = opts.imported?.heartGoldGone ?? false;
+  const start = source.remember ? await modsToOpen(source, mods, import.meta.env.VITE_OPENSINNOH_RELEASE) : null;
+  if (start) {
+    mods = start.mods;
+    // Before they are tried: "Start without mods" turns off what the list holds.
+    start.opened(mods);
+    const lacking = start.lacking.filter((m) => source.initialMods.includes(m.id));
+    if (lacking.length && !(heartGoldGone && opts.title)) modsProblem = S.mods.leftOffAddon(S.mods.list(lacking.map((m) => m.name)), lacking.length > 1, S.mods.addonName(lacking[0]!.needs[0]!.id));
   }
   await refreshKnownMods();
   if (source.imported && wasChecked(source.imported.key, import.meta.url)) trustPack(source.imported.pack);
@@ -320,16 +300,17 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     session = await open(mods, opts.replay ? 1 : randomSeed());
   } catch (e) {
     // A remembered mod that no longer loads (an update of OpenSinnoh, two mods that clash) would stop the game from ever
-    // opening: it opens with those that do load, forgets the others and says which failed and why.
-    if (!(e instanceof PackError) || !mods.length || !source.remember) throw e;
+    // opening: it opens with those that do load, and says which failed and why. Those wait.
+    if (!(e instanceof PackError) || !mods.length || !start) throw e;
     const { kept, problem } = await modsThatLoad(source, mods);
     modsProblem = [modsProblem, problem].filter(Boolean).join(' ');
     mods = kept;
-    source.remember(mods);
     await refreshKnownMods();
     session = await open(mods, opts.replay ? 1 : randomSeed());
   }
   if (source.imported && !wasChecked(source.imported.key, import.meta.url) && recordsPassed(source.imported.pack, session.game.registries)) rememberChecked(source.imported.key, import.meta.url);
+  /** The mods that waited and are on now. */
+  const back = start?.opened(mods) ?? [];
   if (mods.length && source.remember) {
     const stamp = [CONTRACTS_VERSION, ...Object.values(VERSIONS), ...mods].join(' ');
     const key = scoped(CHECKED_KEY, source.scope);
@@ -1282,22 +1263,24 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         }
         stored(q);
       },
-      pickAddon(): boolean {
-        // The add-on import path (main.ts): the ROM page's session, then Start playing; the setup goes on after it.
-        const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.nds,application/octet-stream', hidden: true });
-        // In the page while its dialog is open: Safari can drop one that is not, with the file.
-        document.body.append(input);
-        input.addEventListener('cancel', () => input.remove());
-        input.addEventListener('change', () => {
-          input.remove();
-          const file = input.files?.[0];
-          if (!file) return;
-          stored('addon');
-          opts.imported!.addAddon(file);
-        });
-        return openFileDialog(input);
-      },
+      pickAddon: () => pickHeartGold(() => stored('addon')),
     };
+  };
+  /** The add-on import path (main.ts): the ROM page's session, then Start playing; from the kept ROM when there is one. False when the browser refused the dialog. */
+  const pickHeartGold = (chosen: () => void): boolean => {
+    if (opts.imported!.keptHeartGold !== null) return opts.imported!.convertHeartGold(), true;
+    const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.nds,application/octet-stream', hidden: true });
+    // In the page while its dialog is open: Safari can drop one that is not, with the file.
+    document.body.append(input);
+    input.addEventListener('cancel', () => input.remove());
+    input.addEventListener('change', () => {
+      input.remove();
+      const file = input.files?.[0];
+      if (!file) return;
+      chosen();
+      opts.imported!.addAddon(file);
+    });
+    return openFileDialog(input);
   };
 
   const lookDeps = (setup: ReturnType<typeof setupDeps>): LookDeps => ({
@@ -1331,7 +1314,29 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     log: session.game.log,
   });
 
+  /** What is off while HeartGold is missing, by name; '' when nothing waits for it. */
+  const withoutHeartGold = () => {
+    const { followers, character } = device.options();
+    return S.mods.list([...(start?.lacking ?? []).map((m) => m.name), ...(followers === 0 ? [S.modStart.followers] : []), ...(character === 1 ? [S.modStart.look] : [])]);
+  };
+  /** CONTINUE with a save made with mods that are off, though not by the player: on with them, and the page opens again and goes on; or without, for good. */
+  const askForMods = async (json: string, saved: string | undefined) => {
+    if (!start) return;
+    const { ask, next } = await modsToAsk(source, mods, json, saved);
+    if (!ask.length) return;
+    const yes = await askCalmly(S.modStart.turnOn(ask.map((m) => m.name)));
+    if (yes === null) throw new Stayed(S.modSaves.stayed);
+    if (!yes) return keepOff(ask.map((m) => m.id), source.scope);
+    const err = source.remember!(next);
+    if (err) throw new Error(S.game.notRemembered(err));
+    store(GO_ON_KEY, '1');
+    openAgain();
+    await new Promise(() => {});
+  };
+
   if (titleRecord) {
+    const goOn = readStored(GO_ON_KEY) !== null;
+    if (goOn) forget(GO_ON_KEY);
     const setup = setupDeps();
     // The title's CONTINUE shows (and loads) the save, or the suspend point when it is newer.
     await suspend.arrive();
@@ -1351,7 +1356,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
           throw new SaveError('it has no player data');
         // MYSTERY GIFT edits the real save (never the suspend point), so it shows by that save's state.
         saveOptions = savedOptions(s.options);
-        save = { player: s.names.player, gender: s.gender, ticks: s.tick, badges: baseBadgeCount(s.badges, session.game.registries), pokedex: s.pokedex.obtained ? ((s.pokedex.seen as readonly unknown[] | undefined)?.length ?? 0) : null, mysteryGift: s.mysteryGift?.unlocked === true && real !== undefined && saved === real };
+        save = { player: s.names.player, gender: s.gender, ticks: s.tick, badges: s.badges.filter((b) => nsOf(b) === baseNs(session.game.registries)).length, pokedex: s.pokedex.obtained ? ((s.pokedex.seen as readonly unknown[] | undefined)?.length ?? 0) : null, mysteryGift: s.mysteryGift?.unlocked === true && real !== undefined && saved === real };
       } catch (e) {
         saveProblem = unopened(e);
       }
@@ -1363,6 +1368,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     }
     const ahead = await copy.ahead(saved);
     if (ahead !== null) titleNote ||= S.modSaves.waits(ahead);
+    if (back.length) titleNote = [S.modStart.back(S.mods.list(back.map((id) => modNames.get(id)!)), back.length > 1), titleNote].filter(Boolean).join(' ');
     await showTitle({
       record: titleRecord,
       scope: source.scope,
@@ -1375,11 +1381,13 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       save,
       saveProblem: [modsProblem, saveProblem].filter(Boolean).join(' '),
       saveNote: saveProblem ? '' : titleNote,
+      heartGold: heartGoldGone ? { off: withoutHeartGold, add: () => pickHeartGold(() => {}), forget: opts.imported!.goWithoutHeartGold } : null,
       newGameDefaults: { names: { ...session.game.state.names }, gender: session.game.state.gender },
       continueGame: async () => {
         // Read again: MYSTERY GIFT may have written the save since the title opened. A newer suspend point wins, once.
         const save = await saves.get(saveSlot);
         const json = (await suspend.pick(save))!;
+        await askForMods(json, save);
         // One that will not load (a mod that is off) throws here and the point stays.
         if (!(await agreed(json))) throw new Stayed(S.modSaves.stayed);
         await suspend.loaded(loadable(saveFromJson(json)), json !== save);
@@ -1438,7 +1446,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       frame: () => session.game.state.options.frame,
       setup,
       look: lookDeps(setup),
-      autoContinue: new URLSearchParams(location.search).has('continue'),
+      autoContinue: new URLSearchParams(location.search).has('continue') || goOn,
       mounted: (el) => {
         titleRoot = el;
         relayout();

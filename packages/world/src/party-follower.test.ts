@@ -248,6 +248,107 @@ describe('party follower', () => {
   });
 });
 
+describe('the party follower makes room for the people of a scene', () => {
+  const regs = (): Registries => {
+    const r = regsWith(set());
+    const movements = new Map(r.movements);
+    const add = (id: string, ...steps: [string, number][]) => movements.set(f(id), { id: f(id), steps: steps.map(([op, count]) => ({ op, count })) });
+    add('MV_BESIDE', ['walk_normal_north', 1], ['walk_normal_west', 3], ['walk_normal_south', 1]);
+    add('MV_BACK', ['walk_normal_north', 1], ['walk_normal_east', 3]);
+    add('MV_BELOW', ['walk_normal_south', 1], ['walk_normal_west', 4]);
+    return { ...r, movements };
+  };
+  /** The player with the follower at their left (15, 14), or below them (14, 15); the room's helper stands at (18, 14). */
+  const stand = (where: 'beside' | 'below') => {
+    const g = setup(withLead(), { regs: regs() });
+    g.hold(['up'], 16);
+    if (where === 'beside') g.hold(['right'], 16);
+    g.hold([], 4);
+    expect(g.state.partyFollower).toMatchObject(where === 'beside' ? { x: 15, z: 14 } : { x: 14, z: 15 });
+    return g;
+  };
+  const scene = (g: ReturnType<typeof setup>) => {
+    g.scripts.hold = true;
+    g.scripts.start({ label: f('Room_Helper'), zone: f('ROOM'), source: 'object' });
+  };
+  /** The helper walks; the follower's view after each tick. */
+  const walk = (g: ReturnType<typeof setup>, movement: string) => {
+    g.world.applyMovement(0, f(movement));
+    const seen = [];
+    while (!g.world.movementDone(0)) {
+      g.tick();
+      seen.push(petView(g)!);
+    }
+    return seen;
+  };
+  const drawn = (views: { visible: boolean }[]) => views.map((v) => (v.visible ? '#' : '.')).join('').replace(/(.)\1+/g, '$1');
+
+  it('goes under the player as they come onto its tile, and out again at the first step after the scene', () => {
+    const g = stand('beside');
+    const saved = structuredClone(g.state.partyFollower);
+    const player = g.world.view().actors[0]!.cur;
+    scene(g);
+    const coming = walk(g, 'MV_BESIDE');
+    // On its tile until the last step, which it uses to go to the player's.
+    expect(new Set(coming.slice(0, 32).map((v) => v.cur[0])).size).toBe(1);
+    expect(drawn(coming)).toBe('#.');
+    const last = coming.filter((v) => v.visible).at(-1)!;
+    expect(last).toMatchObject({ facing: 'right', anim: 'walk' });
+    expect(player[0] - last.cur[0]).toBeLessThan(8);
+    // They leave its tile: it does not come back in the middle of the scene, nor before the player steps.
+    expect(drawn(walk(g, 'MV_BACK'))).toBe('.');
+    g.scripts.finish();
+    g.hold([], 20);
+    expect(petView(g)!.visible).toBe(false);
+    // Only its drawing: it stands where it stood, and is saved so.
+    expect(g.state.partyFollower).toEqual(saved);
+    // Nobody talks to what is not to be seen.
+    g.tick(['left']);
+    g.hold([], 8);
+    expect(g.state.player).toMatchObject({ x: 16, z: 14, facing: 'left' });
+    expect(g.world.talkToFollower()).toBeNull();
+    // Out from under the player, on the tile they leave, and after them from there.
+    g.hold(['up'], 3);
+    expect(g.state.player).toMatchObject({ x: 16, z: 13 });
+    const out = petView(g)!;
+    expect(out).toMatchObject({ visible: true, anim: 'stand' });
+    expect(out.cur[0]).toBe(player[0] - 2);
+    expect(player[2] - out.cur[2]).toBeGreaterThan(0);
+    expect(player[2] - out.cur[2]).toBeLessThan(2);
+    expect(out.prev).toEqual(out.cur);
+    g.hold(['up'], 14);
+    expect(g.state.partyFollower).toMatchObject({ x: 16, z: 13, waiting: false });
+    expect(petView(g)!.visible).toBe(true);
+  });
+
+  it('in front of the player it stays until they cover it', () => {
+    const g = stand('below');
+    const at = petView(g)!.cur;
+    scene(g);
+    const coming = walk(g, 'MV_BELOW');
+    expect(drawn(coming)).toBe('#.');
+    for (const v of coming) if (v.visible) expect(v).toMatchObject({ cur: at, anim: 'stand' });
+  });
+
+  it('outside a scene people pass over it', () => {
+    const g = stand('beside');
+    expect(drawn([...walk(g, 'MV_BESIDE'), ...walk(g, 'MV_BACK')])).toBe('#');
+  });
+
+  it('a game saved with somebody left on its tile loads without it, until the player steps', () => {
+    const g = stand('beside');
+    scene(g);
+    walk(g, 'MV_BESIDE');
+    g.scripts.finish();
+    g.hold([], 4);
+    const again = setup(structuredClone(g.state), { regs: regs(), entry: 'load' });
+    expect(again.state.partyFollower).toMatchObject({ x: 15, z: 14, waiting: false });
+    expect(petView(again)!.visible).toBe(false);
+    again.hold(['up'], 8);
+    expect(petView(again)!.visible).toBe(true);
+  });
+});
+
 describe('party follower movement (opensinnoh_party_follower_movement)', () => {
   const regs = (): Registries => {
     const r = regsWith(set());

@@ -2,7 +2,7 @@
   "id": "aurora-isle",
   "name": "Aurora Isle",
   "author": "OpenSinnoh",
-  "description": "A boat from Canalave City to a snowy isle, where a great lamp has been dark for years.",
+  "description": "A snowy isle with its own story. Talk to the northern sailor on Canalave City's dock, as soon as you get there.",
   "version": "1.1.0",
   "engine": "^1.2.0",
   "base": "platinum",

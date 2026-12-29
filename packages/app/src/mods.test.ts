@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PackData } from '@opensinnoh/core';
 import { BUNDLED_MODS, packsFromFiles } from './bundled-mods.ts';
-import { backWithAddon, parseMods, rememberedMods, setAside } from './mods-store.ts';
-import { devPacksIfServed, modSource, toggleMod } from './pack-source.ts';
+import { parseMods, rememberedMods } from './mods-store.ts';
+import { DEMO_MOD, devPacksIfServed, modSource, toggleMod } from './pack-source.ts';
+import { strings } from './strings/index.ts';
 
 const pack = (id: string, base?: string, name = id): PackData => ({
   manifest: { id, name, version: '0.1.0', engine: '^1.0.0', dependencies: base ? { [base]: '^0.1.0' } : {}, loadAfter: base ? [base] : [], ...(base ? { base } : {}) },
@@ -147,13 +148,18 @@ describe('the HGSS asset pack (an add-on)', () => {
     expect(await needs([addon('1.1.0')])).toEqual([]);
   });
 
-  it('the bundled Johto expansion is not listed without it, and listed with it (Options › Data shows no Johto row to a Platinum-only player)', async () => {
+  it('the bundled Johto expansion and the Fogbound Valley are listed without it too, with what they need', async () => {
     const johto = BUNDLED_MODS.find((m) => m.manifest.id === 'johto')!;
     const valley = BUNDLED_MODS.find((m) => m.manifest.id === 'fogbound-valley')!;
-    const listed = async (addons: PackData[]) => (await modSource(base, [johto, valley], async () => [], addons).mods()).map((m) => [m.id, m.hidden ?? false]);
-    // Without the add-on: Johto hidden, the Fogbound Valley listed (muted with how to add it).
-    expect(await listed([])).toEqual([['johto', true], ['fogbound-valley', false]]);
-    expect(await listed([addon('1.1.0')])).toEqual([['johto', false], ['fogbound-valley', false]]);
+    const listed = async (addons: PackData[]) => (await modSource(base, [johto, valley], async () => [], addons).mods()).map((m) => [m.id, m.hidden ?? false, m.needs.map((n) => n.id)]);
+    expect(await listed([])).toEqual([['johto', false, ['hgss']], ['fogbound-valley', false, ['hgss']]]);
+    expect(await listed([addon('1.1.0')])).toEqual([['johto', false, []], ['fogbound-valley', false, []]]);
+  });
+
+  it('what each adventure is, on its row, is what its pack.json says', () => {
+    const ours = BUNDLED_MODS.filter((m) => m.manifest.id !== DEMO_MOD).map((m) => [m.manifest.id, m.manifest.description]);
+    expect(Object.fromEntries(ours)).toEqual(strings('en').options.adventures);
+    expect(Object.keys(strings('de').options.adventures)).toEqual(Object.keys(strings('en').options.adventures));
   });
 
   it('the bundled Fogbound Valley needs it', () => {
@@ -183,23 +189,6 @@ describe('the mods that are on, kept across reloads (lantern-nds:mods)', () => {
     expect(warn).toHaveBeenLastCalledWith('lantern-nds:mods: gone not available, left off');
     expect(rememberedMods(['platinum-demo'], 'nope')).toEqual([]);
     expect(warn.mock.lastCall![0]).toMatch(/^lantern-nds:mods: ignored \(not JSON/);
-  });
-
-  it('a mod left off for want of its add-on comes back with it, once; one removed meanwhile does not', () => {
-    const stored = new Map<string, string>();
-    vi.stubGlobal('localStorage', { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => void stored.set(k, v) });
-    try {
-      const lacks = (id: string) => ({ id, needs: ['hgss'] });
-      const ready = (id: string) => ({ id, needs: [] });
-      expect(backWithAddon([ready('a')], null)).toEqual([]);
-      setAside(['a'], null);
-      setAside(['b', 'gone'], null);
-      expect(backWithAddon([lacks('a'), lacks('b'), ready('c')], null)).toEqual([]);
-      expect(backWithAddon([ready('a'), ready('b'), ready('c'), ready('gone')], null)).toEqual(['a', 'b']);
-      expect(backWithAddon([ready('a'), ready('b')], null)).toEqual([]);
-    } finally {
-      vi.unstubAllGlobals();
-    }
   });
 
   it('the bundled mods can all be on together: no two put someone with the same number into one map', () => {

@@ -35,19 +35,9 @@ export interface ModInfo {
   source: ModOrigin;
   /** The add-ons it depends on that this game lacks (or has at another version): it cannot be turned on until it has them. */
   needs: AddonNeed[];
-  /**
-   * A bundled expansion of an add-on's own content (`ADDON_EXPANSIONS`: Johto, from the player's HeartGold ROM) while
-   * that add-on is not imported: Options lists it only once it is, so a player without the ROM never sees it. Or the
-   * demo mod (`DEMO_MOD`) outside development.
-   */
+  /** The demo mod (`DEMO_MOD`) outside development: Options does not list it. */
   hidden?: true;
 }
-
-/**
- * Bundled expansions that play an add-on's content (docs/research/johto-expansion.md decision 10): unlike the Fogbound
- * Valley (muted, with how to add the add-on), they are not listed without the add-on.
- */
-export const ADDON_EXPANSIONS: ReadonlySet<string> = new Set(['johto']);
 
 /** The bundled mod that shows what one is and that the tests use: players are not offered it. */
 export const DEMO_MOD = 'platinum-demo';
@@ -154,7 +144,7 @@ export async function devPacksIfServed(get: typeof fetch = fetch): Promise<PackD
 const info = (p: PackData, source: ModOrigin, packs: readonly PackData[]): ModInfo => {
   const { id, name, version, author, description } = p.manifest;
   const needs = unmetAddons(p.manifest, packs.map((q) => q.manifest));
-  const hidden = source === 'bundled' && ((ADDON_EXPANSIONS.has(id) && needs.some((n) => n.have === null)) || (id === DEMO_MOD && !import.meta.env.DEV));
+  const hidden = source === 'bundled' && id === DEMO_MOD && !import.meta.env.DEV;
   return { id, name, version, ...(author !== undefined ? { author } : {}), ...(description !== undefined ? { description } : {}), source, needs, ...(hidden ? { hidden: true as const } : {}) };
 };
 
@@ -184,7 +174,7 @@ export function moveMod(order: readonly string[], id: string, up: boolean): stri
 /**
  * Mods for one base pack: `bundled` mods, then `installed()` ones, then `served()` ones (a later one wins on the same id).
  * `load([])` is the base (with its add-ons) alone; `load(ids)` appends those mods, failing on an unknown id.
- * Order: base, add-ons, mods (docs/decisions.md: mods override the HGSS asset pack).
+ * Order: base, add-ons, the bundled mods, then the player's own, which win where they differ (docs/decisions.md).
  */
 export function modSource(
   base: PackData,
@@ -206,7 +196,8 @@ export function modSource(
     async load(mods) {
       if (!mods.length) return [base, ...addons];
       const all = await catalog();
-      return [base, ...addons, ...mods.map((id) => all.get(id)?.pack ?? fail(`mod ${id} is not available`))];
+      const on = mods.map((id) => all.get(id) ?? fail(`mod ${id} is not available`));
+      return [base, ...addons, ...[...on.filter((m) => m.source === 'bundled'), ...on.filter((m) => m.source !== 'bundled')].map((m) => m.pack)];
     },
     mods: async () => [...(await catalog()).values()].map(({ pack, source }) => info(pack, source, [base, ...addons])),
   };

@@ -8,7 +8,8 @@
  * ranges go, and the pack's 28 MB of JSON is made last. The garbage collector runs a few times in an import, so `release`
  * gives the bytes back itself.
  *
- * The Platinum ROM is then kept for the next importer (kept-rom.ts), which this worker reads in the file's place.
+ * The ROM, Platinum's or HeartGold's for Johto, is then kept for the next importer (kept-rom.ts), which this worker reads in
+ * the file's place.
  *
  * It also upgrades the imports of older versions (upgrade-import.ts), which needs no ROM or the kept one.
  */
@@ -17,7 +18,7 @@ import { ADDON_VERSION, HEARTGOLD_VERSION, IMPORTER_VERSION, runAddonImporter, r
 import { upgradable } from './convert-again.ts';
 import { importProgress, type ImportStep } from './import-progress.ts';
 import { jsonBytes } from './json-bytes.ts';
-import { keepRom, KeptRomError, openKeptRom, type KeptRom } from './kept-rom.ts';
+import { freeHeartGold, keepRom, KeptRomError, openKeptRom, type KeptRom } from './kept-rom.ts';
 import { verifyRom, wholeImage, type RomImage } from './rom-check.ts';
 import { S, setLanguage, type Language } from './strings/index.ts';
 import { checkImport, deleteImport, importKey, listImports, openDb, PACK_DATA_PATH, putFiles, putMeta, StorageAbortedError, storageRefused, storageUnavailable, storageWriteFailed, type ImportMeta } from './store.ts';
@@ -28,8 +29,8 @@ import { upgradeImport } from './upgrade-import.ts';
  * Johto (anything else is refused then); `language`: the page's, for the messages; `heartgold`: the HeartGold game is on (heartgold-preview.ts; the worker has no storage).
  */
 export type ImportRequest = { rom: File | KeptRom; addon?: boolean; language: Language; heartgold: boolean };
-/** Upgrade the stored imports that this version has steps for; `kept`: the kept Platinum ROM. */
-export type UpgradeRequest = { upgrade: true; kept: KeptRom | null; language: Language };
+/** Upgrade the stored imports that this version has steps for; `kept`: the kept ROMs. */
+export type UpgradeRequest = { upgrade: true; kept: KeptRom[]; language: Language };
 export type UpgradeMessage =
   | { type: 'progress'; value: number }
   | { type: 'upgraded' }
@@ -123,27 +124,33 @@ class Saved {
   }
 }
 
+/** The quota is used up, or the disk under it (store.ts `storageWriteFailed`). */
+const fullDevice = (e: unknown): boolean => (e instanceof Error && e.name === 'QuotaExceededError') || storageWriteFailed(e);
+
 /** One import that cannot be upgraded does not hold up the others; the first failure is told. */
-async function upgradeAll(kept: KeptRom | null): Promise<void> {
+async function upgradeAll(kept: readonly KeptRom[]): Promise<void> {
   let db: IDBDatabase | undefined;
-  let image: RomImage | undefined;
   let failure: unknown;
   try {
     db = await openDb();
     const due = upgradable(await listImports(db), kept);
     for (const [i, { meta, path }] of due.entries()) {
+      let image: RomImage | undefined;
       try {
-        const rom = path.some((s) => s.rom) ? romFile((image ??= await openKeptRom(kept!)), meta.romSha1, new Map()) : null;
-        await upgradeImport(db, meta, path, rom, (share) => post({ type: 'progress', value: (i + share) / due.length }));
+        if (path.some((s) => s.rom)) image = await openKeptRom(kept.find((k) => k.sha1 === meta.romSha1)!);
+        await upgradeImport(db, meta, path, image ? romFile(image, meta.romSha1, new Map()) : null, (share) => post({ type: 'progress', value: (i + share) / due.length }));
       } catch (e) {
         failure ??= e;
+      } finally {
+        image?.close();
       }
     }
   } catch (e) {
     failure = e;
   }
-  image?.close();
   db?.close();
+  // What is upgraded already is not due any more.
+  if (fullDevice(failure) && (await freeHeartGold())) return upgradeAll(kept.filter((k) => k.game !== 'heartgold'));
   if (failure === undefined) return post({ type: 'upgraded' });
   const { message, stack } = failure as Error;
   // The steps throw plain errors: a DOMException is the browser's, whatever its name.
@@ -210,14 +217,16 @@ self.onmessage = async (e: MessageEvent<ImportRequest | UpgradeRequest>) => {
     // The check every start makes. A failure here is a bug, reported as one.
     await checkImport(db, meta);
     db.close();
-    const notKept = given instanceof File && !addon && !heartgold ? await keepRom(given, { sha1, bytes: used }) : null;
+    const notKept = given instanceof File && !heartgold ? await keepRom(given, { game: addon ? 'heartgold' : 'platinum', sha1, bytes: used }) : null;
     post({ type: 'done', meta, ms: Math.round(performance.now() - started), ...(notKept ? { notKept } : {}) });
   } catch (err) {
     await saved?.remove();
     db?.close();
     image?.close();
+    // The game comes before the kept HeartGold ROM: once more, in its room.
+    if (fullDevice(err) && !e.data.addon && (await freeHeartGold())) return (self.onmessage as (e: MessageEvent) => Promise<void>)(e);
     const { name, message, stack } = err as Error;
-    if (err instanceof KeptRomError) return post({ type: 'error', heading: S.rom.keptUnusable, message, ...(err.details ? { details: err.details } : {}) });
+    if (err instanceof KeptRomError) return post({ type: 'error', heading: e.data.addon ? S.heartGoldCopy.unusable : S.rom.keptUnusable, message, ...(err.details ? { details: err.details } : {}) });
     if (name === 'QuotaExceededError') return post({ type: 'error', heading: S.rom.notEnoughStorage, message: S.rom.quota });
     // The file was picked but is not there to read any more (moved, or its drive went away).
     if (name === 'NotReadableError' || name === 'NotFoundError') return post({ type: 'error', message: S.rom.unreadable, details: message });
