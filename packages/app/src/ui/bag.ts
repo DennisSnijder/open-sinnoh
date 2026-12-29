@@ -12,11 +12,14 @@
  */
 import type { BagMove, BagView, NumberedName } from '@opensinnoh/contracts';
 import { framed, messageBox, stop, type DrawContext } from './apps.ts';
-import type { Piece } from './art.ts';
+import { drawParts, wholePixels, type Piece } from './art.ts';
+import { CursorLayer, cursorPlace, dropCursor, windowPlaces } from './cursor-layer.ts';
 import { DS_HEIGHT, DS_WIDTH, at, board, boardContext } from './board.ts';
 import { el } from './core.ts';
 import { longList, still, type LongRow } from './long-list.ts';
+import { rewrite } from './pixel-font.ts';
 import { animCell, bgPicture, sprite, tapButton } from './sprites.ts';
+import { takesSteps, type Change } from './steps.ts';
 import { swipeTabs } from './swipe.ts';
 import './bag.css';
 import { S } from '../strings/index.ts';
@@ -114,7 +117,7 @@ export function bag(wide: DrawContext, v: BagView): HTMLElement {
     return [screen ?? at(el('span', 'bag-css-screen'), 0, 0, DS_WIDTH + g.x, DS_HEIGHT + g.y + g.foot), ...(picture ? [picture] : []), ...pockets(d, v, types, g.y)];
   }));
 
-  // The item list (the DS's ListMenu rows; the cursor row carries the item highlight).
+  // The item list (the DS's ListMenu rows; the item highlight is under the cursor's).
   const list = at(el('div', 'item-list'), LIST.x, LIST.y, LIST.w + g.x, LIST.h + g.y);
   list.dataset.scrolls = '';
   list.setAttribute('role', 'tabpanel');
@@ -124,10 +127,11 @@ export function bag(wide: DrawContext, v: BagView): HTMLElement {
     const cursor = v.cursor === i;
     const row = stop(d, id, content, className, cursor);
     row.tabIndex = cursor ? 0 : -1;
-    if (cursor) row.prepend(...[moving === null ? itemHighlight(d, g) : movingBar(d, g)].filter((x) => x !== null));
+    if (cursor && moving !== null) row.prepend(movingBar(d, g));
     return row;
   };
-  const mark = (i: number) => (v.cursor !== i ? '' : moving === null ? 'cursor' : 'bar');
+  const mark = (i: number) => String(v.cursor === i);
+  const bar = (i: number) => moving !== null && v.cursor === i;
   const itemRow = (r: BagView['rows'][number], i: number): HTMLElement => {
     const ink = i === moving ? 'chosen' : undefined;
     const content: Node[] = r.numbered ? numberedName(d, r.numbered, LIST.textX - LIST.x, (g.row - LIST.row) / 2 + NUMBER.y, ink) : [el('span', 'item-name', d.text(r.label, ink))];
@@ -139,8 +143,8 @@ export function bag(wide: DrawContext, v: BagView): HTMLElement {
   };
   const end = v.rows.length;
   longList(list, [
-    ...v.rows.map((r, i): LongRow => ({ key: JSON.stringify([r, mark(i), i === moving]), make: () => itemRow(r, i) })),
-    { key: JSON.stringify([v.cancel, mark(end)]), make: () => rowAt('cancel', end, [el('span', 'item-name', d.text(v.cancel))], 'item-row cancel') },
+    ...v.rows.map((r, i): LongRow => ({ key: JSON.stringify([r, bar(i), i === moving]), mark: mark(i), make: () => itemRow(r, i) })),
+    { key: JSON.stringify([v.cancel, bar(end)]), mark: mark(end), make: () => rowAt('cancel', end, [el('span', 'item-name', d.text(v.cancel))], 'item-row cancel') },
   ]);
   list.classList.toggle('rom', !!d.art.sheet('bag/item_highlight'));
   list.style.setProperty('--count-right', String(LIST.w - (LIST.textX - LIST.x) - COUNT_RIGHT));
@@ -150,8 +154,8 @@ export function bag(wide: DrawContext, v: BagView): HTMLElement {
   const selected = v.rows[moving ?? v.cursor];
   if (selected && !v.move) {
     // SELECT for a finger or a mouse: a tap on the picture picks the item up.
-    const icon = d.art.itemIcon(selected.item, true);
-    const picture = v.canMove && moving === null ? tapButton(d, 'move', 'bag-item-icon', icon ? [icon] : [], S.modern.move) : el('span', 'bag-item-icon', icon);
+    const icon = d.art.itemPicture(selected.item, d.unit);
+    const picture = v.canMove && moving === null ? tapButton(d, 'move', 'bag-item-icon', [icon], S.modern.move) : el('span', 'bag-item-icon', icon);
     root.append(at(picture, SPRITES.item[0] - 16, SPRITES.item[1] + g.y - 16, 32, 32));
   } else if (!selected) {
     const arrow = sprite(d, 'items/return', 0, SPRITES.item[0], SPRITES.item[1] + g.y);
@@ -163,12 +167,36 @@ export function bag(wide: DrawContext, v: BagView): HTMLElement {
     const plain = d.art.pieces('bag/screen', w, h, [{ from: [DESCRIPTION.x, DESCRIPTION.y, w, h], to: [0, 0, w, h] }], d.unit);
     if (plain) root.append(at(el('span', 'ds-picture', plain), 0, DESCRIPTION.y + g.y, w, h));
   }
-  root.append(v.move ? moveData(d, v.move, g) : at(el('div', 'item-panel-text', d.flow(v.description, true, 'light')), DESCRIPTION.x, DESCRIPTION.y + g.y, DESCRIPTION.w + g.x, DESCRIPTION.h));
+  // A window over the screen: the item under the cursor stays, and its description is out of a screen reader's reach, which a panel's words are not.
+  const covered = moving === null && !!(v.menu || v.message || v.quantity || v.yesNo);
+  root.append(v.move ? moveData(d, v.move, g) : at(el('div', 'item-panel-text', covered ? d.flow(v.description, true, 'light') : d.panel(v.description, 'light', DESCRIPTION.w + g.x, DESCRIPTION.h)), DESCRIPTION.x, DESCRIPTION.y + g.y, DESCRIPTION.w + g.x, DESCRIPTION.h));
 
-  if (moving === null && (v.menu || v.message || v.quantity || v.yesNo)) for (const e of [...root.children]) (e as HTMLElement).inert = true;
+  if (covered) for (const e of [...root.children]) (e as HTMLElement).inert = true;
   root.append(...overlays(d, v, g));
   swipeTabs(root);
-  return root;
+  return takesSteps(
+    root,
+    (page) => {
+      const rows = page.querySelector<HTMLElement>('.item-list')!;
+      const list = cursorPlace(rows);
+      const icon = page.querySelector<HTMLElement>('.bag-item-icon > .item-icon');
+      const panel = page.querySelector<HTMLCanvasElement>('.item-panel-text > canvas');
+      return {
+        // CANCEL has an arrow for a picture, and the bar of a moving item stands between two rows.
+        cursor(to: number, from: number): Change | null {
+          const step = moving === null && icon && to !== end && from !== end ? list(to, from) : null;
+          return step && { ...step, apply: () => (step.apply(), d.art.drawItem(icon!, v.rows[to]!.item)) };
+        },
+        description: (to: string) => panel && { apply: () => rewrite(panel, to) },
+        ...windowPlaces(page),
+      };
+    },
+    (page) => {
+      const rows = page.querySelector<HTMLElement>('.item-list')!;
+      if (moving === null) highlight(d, g, rows, end + 1, v.cursor);
+      else dropCursor(rows);
+    },
+  );
 }
 
 /** A TM, an HM or a berry in a list: its small number at (x, y) of its row (the HM's mark before it), then its name. */
@@ -217,19 +245,38 @@ function moveData(d: DrawContext, m: BagMove, g: Grown): HTMLElement {
   );
 }
 
-/** The cursor row's highlight (`bag/item_highlight`), centred in its row; its middle column makes it as wide as the list. */
-function itemHighlight(d: DrawContext, g: Grown): HTMLElement | null {
-  const cell = d.art.sheet('bag/item_highlight')?.cells[0];
-  if (!cell) return null;
+/** The highlight on the cursor's row (`bag/item_highlight`), centred on it; its middle column makes it as wide as the list. Without the sheet the style sheet's band stands for it. */
+function highlight(d: DrawContext, g: Grown, list: HTMLElement, count: number, cursor: number): void {
+  const sheet = d.art.sheet('bag/item_highlight');
+  if (!sheet) return dropCursor(list);
+  const cell = sheet.cells[0]!;
   const half = cell.w / 2;
   const parts: Piece[] = [
     { from: [0, 0, half, cell.h], to: [0, 0, half, cell.h] },
     { from: [half, 0, 1, cell.h], to: [half, 0, g.x, cell.h] },
     { from: [half, 0, half, cell.h], to: [half + g.x, 0, half, cell.h] },
   ];
-  const node = el('span', 'ds-sprite item-highlight', d.art.pieces('bag/item_highlight', cell.w + g.x, cell.h, parts, d.unit)!);
-  node.setAttribute('aria-hidden', 'true');
-  return at(node, LIST.highlightX - LIST.x - cell.ox, g.row / 2 - cell.oy, cell.w + g.x, cell.h);
+  const k = wholePixels(d.unit);
+  const reach = Math.max(0, cell.oy - g.row / 2) * d.unit;
+  const layer: CursorLayer = new CursorLayer(
+    list,
+    { left: 0, top: 8 * d.unit, width: (LIST.w + g.x) * d.unit, height: g.row * d.unit, pitch: g.row * d.unit, count },
+    {
+      // It reaches into the rows before and after: it lies on the one before, and on its own but for what stands at a place of
+      // its own there (bag.css), and under the one after.
+      parts: [
+        { z: 3, top: -reach, height: reach },
+        { z: 1, top: 0, height: g.row * d.unit, className: 'item-highlight' },
+        { z: -1, top: g.row * d.unit, height: reach },
+      ],
+      draw(c, y) {
+        c.imageSmoothingEnabled = false;
+        const img = d.art.loaded(sheet.atlas, () => layer.redraw());
+        if (img) drawParts(c, img, cell, parts, k, (LIST.highlightX - LIST.x - cell.ox) * k, y + (g.row / 2 - cell.oy) * k);
+      },
+    },
+  );
+  layer.move(cursor);
 }
 
 /**

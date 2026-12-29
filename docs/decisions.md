@@ -1292,6 +1292,17 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   that look the same (the pocket's tabs, a title bar) stay too, the rest is still drawn anew. All rows stay on the page,
   not only those in view: screen readers and touch scrolling have the whole list. Options, whose rows are few but dear,
   moves its cursor in place.
+- **A cursor step changes only what moved** (`ui/steps.ts`, `ui/cursor-layer.ts`: the start menu, the bag, the shop, saving,
+  the Underground's menu, and the DS windows with an item's or a Pokémon's actions and YES/NO). A screen names
+  the places in its view that a step changes and what each does on the page; any other change draws the screen anew. The
+  browser styles, lays out, paints and layers again for almost any change to an element, which cost more than our script,
+  so a step draws on canvases that are there already: the cursor on the list's own, the description on one with its words
+  inside for screen readers, the item's icon. Only the focus and the row's marks (`aria-current`, the Tab stop) touch
+  elements. A step costs 0.4–0.7 ms where it cost 3–7 (`tools/menu-steps.ts`; desktop, CI-like Linux), and half of that is
+  `focus()`, which no drawing can avoid: moving the focus later, or only naming the row to screen readers
+  (`aria-activedescendant`), would change what they hear. The style sheet draws the cursor until the first step, and again
+  after a new drawing; `cursor-steps.spec.ts` holds the two to the same pixels. The party's slots, the PC's boxes and
+  the Modern menus still draw their screens anew.
 - **Naming keyboard:** the DS layout at its 16 × 19 cells, with physical typing through a hidden text
   field on fine-pointer devices. A touch hides the cursor and the next button only brings it back, as on the DS; unlike
   there it is shown from the start. The page row, cursors and key mark are the ROM's sprites. The mark takes no input

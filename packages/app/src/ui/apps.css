@@ -51,6 +51,8 @@
 
 .item-icon { display: inline-block; flex: none; width: calc(var(--dot) * 16); height: calc(var(--dot) * 16); background-size: calc(var(--dot) * 16) calc(var(--dot) * 16); background-repeat: no-repeat; image-rendering: pixelated; }
 .item-icon.big { width: calc(var(--dot) * 32); height: calc(var(--dot) * 32); background-size: 100% 100%; }
+/* `Art.itemPicture`: the same on a canvas. */
+.item-icon > canvas { display: block; width: 100% !important; height: 100% !important; }
 .item-icon.blank { visibility: hidden; }
 .item-row { gap: calc(var(--dot) * 3); justify-content: flex-start; }
 .item-row .item-name { flex: 1; display: inline-flex; }

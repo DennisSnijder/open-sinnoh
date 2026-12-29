@@ -81,6 +81,21 @@ export function restoreMenuFocus(root: HTMLElement, key: string | null, followCu
   target.focus({ preventScroll: true });
 }
 
+/**
+ * The cursor steps to `stop` in place (steps.ts): the focus goes where `restoreMenuFocus` puts it in a new drawing. A stop
+ * under the cursor has no ring, so `data-placed`, which costs a step a round of styles, comes when the cursor leaves without the focus.
+ */
+export function stepFocus(root: HTMLElement, stop: HTMLElement, followCursor: boolean): void {
+  const old = document.activeElement as HTMLElement | null;
+  if (!followCursor && old && root.contains(old) && focusKey(old) !== null) {
+    if (focusKey(old) === placed) old.dataset.placed = '';
+    return;
+  }
+  if (old?.dataset.placed !== undefined) delete old.dataset.placed;
+  placed = focusKey(stop);
+  stop.focus({ preventScroll: true });
+}
+
 /** Focuses the stop the player's key moved to. */
 function reach(stop: HTMLElement | undefined): void {
   placed = null;

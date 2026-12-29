@@ -5,6 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import type { Id } from '@opensinnoh/core';
+import { itemIconsShown } from './canvas.ts';
 import { fastOpening, skipSetup } from './intro.ts';
 
 const message = (page: Page) => page.waitForFunction(() => window.openSinnohApp?.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 60_000 });
@@ -58,7 +59,7 @@ test('a picture that did not load is told once and is there when its screen open
   const icon = await page.evaluate(() => window.openSinnohApp!.game.registries.items.get('fixture:ITEM_LAMP_OIL' as Id)!.icon.split(':')[1]!);
   let fail = true;
   await page.route((url) => url.pathname.endsWith(icon), (route) => (fail ? route.abort() : route.continue()));
-  const shown = () => page.locator('[data-screen="bag"] .item-icon').evaluateAll((es) => es.some((e) => (e as HTMLElement).style.backgroundImage.startsWith('url("blob:')));
+  const shown = async () => (await itemIconsShown(page)) > 0;
   const bag = page.locator('[data-screen="bag"]');
   const open = async () => {
     await page.keyboard.press('KeyC');
