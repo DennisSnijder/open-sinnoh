@@ -136,7 +136,7 @@ test('from v0.36.0, which left Aurora Isle off beside Johto: CONTINUE asks to tu
   await press(page, 'Enter');
   await expect(question(page)).toContainText('Turn on Aurora Isle?');
   await shot(page, 'aurora-isle-asked');
-  await Promise.all([page.waitForEvent('load'), press(page, 'Enter')]);
+  await Promise.all([page.waitForEvent('load'), page.keyboard.press('Enter')]);
   await inField(page);
   expect(await on(page)).toEqual(ALL);
   expect(await loaded(page)).toEqual(expect.arrayContaining(ALL));
@@ -156,6 +156,10 @@ test('from v0.35.1, whose HeartGold import is too old: the title says what is of
     await expect(page.locator('.tm-continue dd').nth(2)).toHaveText('2');
   }
   await shot(page, 'heartgold-needed');
+  for (const b of await status(page).getByRole('button').all()) {
+    const { x, width } = (await b.boundingBox())!;
+    expect(x + width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  }
   // The keyboard and the pad reach its buttons after the windows.
   const add = status(page).getByRole('button', { name: words.johto.add });
   for (let i = 0; i < 3; i++) await press(page, 'ArrowDown');

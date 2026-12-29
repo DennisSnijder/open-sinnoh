@@ -301,7 +301,7 @@
 .os-banner b { font-weight: 600; }
 .os-banner .bt { overflow-wrap: anywhere; }
 .os-banner code { font: var(--os-type-mono); }
-.os-banner .acts { display: flex; gap: 8px; grid-column: 2 / -1; }
+.os-banner .acts { display: flex; flex-wrap: wrap; gap: 8px; grid-column: 2 / -1; }
 .os-banner.info { background: var(--os-banner-info); box-shadow: inset 2px 0 0 var(--os-ring); }
 .os-banner.info > .os-ico { color: var(--os-ink); }
 .os-layer { position: absolute; inset: 0; display: grid; place-items: center; background: var(--os-scrim); z-index: 5; padding: 16px; }
