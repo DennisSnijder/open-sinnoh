@@ -765,7 +765,7 @@ for (const style of ['original', 'modern'] as const)
     expect(errors).toEqual([]);
   });
 
-test('without the add-on, Options › Data shows no Johto row (the Fogbound Valley is there, muted)', async ({ browser }, info) => {
+test('without the add-on, Options › Data lists Johto and the Fogbound Valley, off, with what they are and need', async ({ browser }, info) => {
   test.setTimeout(300_000);
   const use = info.project.use;
   const context = await browser.newContext({ baseURL: use.baseURL, viewport: use.viewport, hasTouch: use.hasTouch, isMobile: use.isMobile, deviceScaleFactor: use.deviceScaleFactor });
@@ -779,10 +779,11 @@ test('without the add-on, Options › Data shows no Johto row (the Fogbound Vall
     boot.base = Date.now() - t0;
     expect(await plain.evaluate(() => window.openSinnohApp!.game.loadOrder.map((p) => p.id))).toEqual(['platinum']);
     await openData(plain);
-    await expect(plain.locator('[data-setting="mod/fogbound-valley"]')).toHaveCount(1);
-    await expect(plain.locator('[data-setting="mod/johto"]')).toHaveCount(0);
-    // Only the row that adds HeartGold names it.
-    await expect(plain.locator('[data-setting]', { hasText: 'Johto' })).toHaveCount(1);
+    for (const id of ['fogbound-valley', 'johto']) {
+      const row = plain.locator(`[data-setting="mod/${id}"]`);
+      await expect(row).toContainText(appStrings().options.adventures[id]!);
+      await expect(row.locator('.options-value')).toHaveAttribute('aria-disabled', 'true');
+    }
     await expect(plain.locator('[data-setting="addon"]')).toContainText('Johto');
   } finally {
     await context.close();
