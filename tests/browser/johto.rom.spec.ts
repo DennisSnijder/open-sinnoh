@@ -815,6 +815,41 @@ test('HeartGold added before the ROM page offered Johto: Johto stays off, its ro
   }
 });
 
+test('an update asks for HeartGold again: the mods that need it are off until it is back, then on again; the others stay on', async ({ browser }, info) => {
+  test.skip(info.project.name !== 'desktop', 'the list is the same on both');
+  test.setTimeout(300_000);
+  const context = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: info.project.use.viewport });
+  await context.routeWebSocket(/./, () => {});
+  const p = await context.newPage();
+  const open = async () => {
+    await p.goto('/?replay');
+    await p.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 120_000 });
+    return p.evaluate(() => window.openSinnohApp!.game.loadOrder.map((x) => x.id).sort());
+  };
+  /** The stored HeartGold import is of an older version now. */
+  const outdate = () =>
+    p.evaluate(async () => {
+      const store = (await new Function('u', 'return import(u)')('/__test/store.js')) as typeof import('../../packages/app/src/store.ts');
+      const db = await store.openDb();
+      await store.putMeta(db, { ...(await store.listImports(db)).find((m) => m.addon)!, importerVersion: 'hgss-0' });
+      db.close();
+    });
+  try {
+    await seedRomImport(p);
+    await seedHgssAddon(p);
+    await p.evaluate(() => localStorage.setItem('lantern-nds:mods', JSON.stringify(['johto', 'aurora-isle', 'fogbound-valley'])));
+    expect(await open()).toEqual(['aurora-isle', 'fogbound-valley', 'hgss', 'johto', 'platinum']);
+    await p.evaluate(() => localStorage.setItem('lantern-nds:mods', JSON.stringify(['aurora-isle', 'fogbound-valley'])));
+    await outdate();
+    for (let i = 0; i < 2; i++) expect(await open()).toEqual(['aurora-isle', 'platinum']);
+    // The update's start removed the old import; the player adds the ROM.
+    await seedHgssAddon(p);
+    for (let i = 0; i < 2; i++) expect(await open()).toEqual(['aurora-isle', 'fogbound-valley', 'hgss', 'platinum']);
+  } finally {
+    await context.close();
+  }
+});
+
 test("the add-on stays within its size budget, and its boot cost with Platinum's", () => {
   const files = johtoFullFiles();
   const json = files.find(([p]) => p === PACK_DATA_PATH)![1].length / 1e6;

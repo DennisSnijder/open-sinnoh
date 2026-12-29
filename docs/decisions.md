@@ -1989,6 +1989,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   no picture decoder and inflates PNGs itself.
 - **A mod's own words never come before ours in its row**: the mod list says where a mod comes from first ("Installed by
   you."), and its name and texts may hold no control or text-direction characters, which rewrote the words beside them.
+- **A mod off for want of its add-on comes back with it.** A new HeartGold importer asks for that ROM again; until then
+  the mods that need it are off, kept in `lantern-nds:mods-aside`, and the start that finds the add-on turns them on.
+- **The bundled mods are tested on together**: every number they give a person on one map is checked, and Aurora Isle's quest and
+  Johto's way home play with all of them on.
 - **A remembered mod that does not load is left off alone**: the others stay on (each in its order, unless it does not
   load with those before it), and the menu names it and why (an update of OpenSinnoh, two mods that clash), instead of a
   start that fails forever. Turning on a mod that clashes keeps the game as it was, with why.

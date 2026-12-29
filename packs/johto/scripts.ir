@@ -768,9 +768,9 @@ johto:Canalave_Barry::
   buffer_player_name 0
   buffer_rival_name 1
   clear_flag flag(johto:FLAG_HIDE_CANALAVE_BARRY)
-  add_object 161
+  add_object 162
   call_common_script label(platinum:CommonScript_SetRivalBGM)
-  apply_movement 161, movement(johto:MV_BarryRunsIn)
+  apply_movement 162, movement(johto:MV_BarryRunsIn)
   wait_movement
   message text(johto:Text_BarryHeard)
   wait_button
@@ -779,9 +779,9 @@ johto:Canalave_Barry::
   message text(johto:Text_BarryFine)
   wait_button
   close_message
-  apply_movement 161, movement(johto:MV_BarryRunsOff)
+  apply_movement 162, movement(johto:MV_BarryRunsOff)
   wait_movement
-  remove_object 161
+  remove_object 162
   set_flag flag(johto:FLAG_HIDE_CANALAVE_BARRY)
   fade_out_bgm 0, 30
   stop_music 0

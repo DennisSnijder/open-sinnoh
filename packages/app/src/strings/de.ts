@@ -739,7 +739,7 @@ export const DE: Strings = {
       need.have !== null
         ? `${name} braucht ${addonAt(need.id, need.range)}, und dieses Spiel hat ${need.have}. Such nach einer Version der Mod, die dafür gemacht ist.`
         : `${name} braucht ${addonName(need.id)}, und das hat dieses Spiel noch nicht.${need.id === 'hgss' ? ' Füge es unter Optionen › Daten › HeartGold-ROM hinzu.' : ''}`,
-    leftOffAddon: (names, many, addon) => `Das Spiel wurde ohne ${names} geöffnet: ${many ? 'Sie brauchen' : 'Die Mod braucht'} ${addon}. Füge es unter Optionen › Daten › HeartGold-ROM wieder hinzu und schalte die ${many ? 'Mods dort ein, falls sie noch aus sind' : 'Mod dort ein, falls sie noch aus ist'}.`,
+    leftOffAddon: (names, many, addon) => `Das Spiel wurde ohne ${names} geöffnet: ${many ? 'Sie brauchen' : 'Die Mod braucht'} ${addon}. Füge es unter Optionen › Daten › HeartGold-ROM wieder hinzu, dann ${many ? 'gehen sie' : 'geht sie'} wieder an.`,
     updated: (name, from, to) => `${name} von ${from} auf ${to} aktualisiert.`,
     updateAsk: (name, from, to) => ({ title: `${name} von ${from} auf ${to} aktualisieren?`, text: 'Das Spiel startet beim letzten Spielstand mit der neuen Version neu.', loss: SINCE_SAVE, yes: 'Aktualisieren', no: `${from} behalten` }),
     updateKept: (name, version, why) => `${name} bleibt bei ${version}. ${why}`,

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PackData } from '@opensinnoh/core';
 import { BUNDLED_MODS, packsFromFiles } from './bundled-mods.ts';
-import { parseMods, rememberedMods } from './mods-store.ts';
+import { backWithAddon, parseMods, rememberedMods, setAside } from './mods-store.ts';
 import { devPacksIfServed, modSource, toggleMod } from './pack-source.ts';
 
 const pack = (id: string, base?: string, name = id): PackData => ({
@@ -183,5 +183,30 @@ describe('the mods that are on, kept across reloads (lantern-nds:mods)', () => {
     expect(warn).toHaveBeenLastCalledWith('lantern-nds:mods: gone not available, left off');
     expect(rememberedMods(['platinum-demo'], 'nope')).toEqual([]);
     expect(warn.mock.lastCall![0]).toMatch(/^lantern-nds:mods: ignored \(not JSON/);
+  });
+
+  it('a mod left off for want of its add-on comes back with it, once; one removed meanwhile does not', () => {
+    const stored = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => void stored.set(k, v) });
+    try {
+      const lacks = (id: string) => ({ id, needs: ['hgss'] });
+      const ready = (id: string) => ({ id, needs: [] });
+      expect(backWithAddon([ready('a')], null)).toEqual([]);
+      setAside(['a'], null);
+      setAside(['b', 'gone'], null);
+      expect(backWithAddon([lacks('a'), lacks('b'), ready('c')], null)).toEqual([]);
+      expect(backWithAddon([ready('a'), ready('b'), ready('c'), ready('gone')], null)).toEqual(['a', 'b']);
+      expect(backWithAddon([ready('a'), ready('b')], null)).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('the bundled mods can all be on together: no two put someone with the same number into one map', () => {
+    const numbers = BUNDLED_MODS.flatMap((mod) =>
+      mod.patches.flatMap((p) => (p.registry === 'zones' ? p.operations.flatMap((o) => ('value' in o && (o.value as { localId?: number } | null)?.localId !== undefined ? [`${p.id} ${(o.value as { localId: number }).localId}`] : [])) : [])),
+    );
+    expect(numbers.length).toBeGreaterThan(5);
+    expect(numbers.filter((n, i) => numbers.indexOf(n) !== i)).toEqual([]);
   });
 });

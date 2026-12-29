@@ -86,7 +86,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J11: the way to the League (OPENSINNOH_NDS_R
     const there = at(save, 'NEW_BARK', 706, 399, 'right');
     there.state.playerState = 'surf';
     const { game, change } = await playedFrom(there, 'until idle\n+0 press right\nuntil state player.zone "hgss:MAP_ROUTE_27" 1200\n+0 release right\nuntil idle 900', 'arrival');
-    expect(change.updated).toEqual(['johto@0.10.0→0.11.0']);
+    expect(change.updated).toEqual(['johto@0.10.0→0.11.1']);
     expect(game.state.player.zone).toBe('hgss:MAP_ROUTE_27');
   }, 300_000);
 });

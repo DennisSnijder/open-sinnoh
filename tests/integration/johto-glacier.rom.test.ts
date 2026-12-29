@@ -156,7 +156,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J8: Mahogany, the Lake of Rage, Team Rocket\
     const save = at(savedGame(await playedEnd('j7-mineral.replay')), 'ROUTE_42_ECRUTEAK_GATEHOUSE', 6, 7, 'right');
     save.state.packs.find((p) => p.id === 'johto')!.version = '0.7.0';
     const { game, change } = await playedFrom(save, 'until idle\n+0 press right\nuntil state player.zone "hgss:MAP_ROUTE_42" 600\n+0 release right\nuntil idle 900', 'arrival');
-    expect(change.updated).toEqual(['johto@0.7.0→0.11.0']);
+    expect(change.updated).toEqual(['johto@0.7.0→0.11.1']);
     expect(game.state.player.zone).toBe('hgss:MAP_ROUTE_42');
   }, 600_000);
 

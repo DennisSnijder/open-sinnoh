@@ -147,7 +147,7 @@ describe.skipIf(!JOHTO_ROMS)("Johto J10: Blackthorn City, the Dragon's Den and t
     const save = savedGame(await playedEnd('j9-icepath.replay'));
     save.state.packs.find((p) => p.id === 'johto')!.version = '0.9.0';
     const { game, change } = await playedFrom(save, 'until idle\n+0 press down\nuntil state player.zone "hgss:MAP_BLACKTHORN" 1200\n+0 release down\nuntil idle 900');
-    expect(change.updated).toEqual(['johto@0.9.0→0.11.0']);
+    expect(change.updated).toEqual(['johto@0.9.0→0.11.1']);
     expect(game.state.player.zone).toBe('hgss:MAP_BLACKTHORN');
   }, 300_000);
 

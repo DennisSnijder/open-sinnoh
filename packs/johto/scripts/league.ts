@@ -19,7 +19,8 @@ const SE_LEAVE = 1538;
 const EGGS_OWN = [175, 176, 468];
 
 /** Canalave's dock: Barry runs in from the Gym's side. */
-const BARRY = 161;
+/** Halvard of Aurora Isle, which may be on too, is 161 on this dock. */
+const BARRY = 162;
 const HIDE_BARRY = f('FLAG_HIDE_CANALAVE_BARRY');
 
 const move = (s: Script, who: number, name: string) => {

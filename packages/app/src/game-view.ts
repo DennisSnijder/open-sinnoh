@@ -69,6 +69,7 @@ import { readAnswered, storeAnswered, type SetupQuestion } from './title/setup.t
 import { fieldScale, readZoom, stepZoom, storeZoom, zoomChoices, zoomLabel, type Zoom } from './zoom.ts';
 import { rememberChecked, wasChecked } from './checked-import.ts';
 import { CHECKED_KEY, modsThatMayFail } from './mod-recheck.ts';
+import { backWithAddon, setAside } from './mods-store.ts';
 import { VERSIONS } from './import-kind.ts';
 import { S } from './strings/index.ts';
 
@@ -298,12 +299,17 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   };
   /** Why remembered mods were left off, or may not work after an update (shown as a notice), or ''. */
   let modsProblem = '';
-  if (mods.length && source.remember) {
-    // A remembered mod whose add-on is gone (removed in Options, or outdated by an update) is turned off, and said so.
-    const lacking = (await source.mods()).filter((m) => mods.includes(m.id) && m.needs.length);
-    if (lacking.length) {
-      mods = mods.filter((id) => !lacking.some((m) => m.id === id));
+  if (source.remember) {
+    const offered = await source.mods();
+    const back = backWithAddon(offered, source.scope).filter((id) => !mods.includes(id));
+    // A remembered mod whose add-on is gone (removed in Options, or outdated by an update) is turned off until it is back, and said so.
+    const lacking = offered.filter((m) => mods.includes(m.id) && m.needs.length);
+    if (back.length || lacking.length) {
+      mods = [...mods.filter((id) => !lacking.some((m) => m.id === id)), ...back];
       source.remember(mods);
+    }
+    if (lacking.length) {
+      setAside(lacking.map((m) => m.id), source.scope);
       modsProblem = S.mods.leftOffAddon(S.mods.list(lacking.map((m) => m.name)), lacking.length > 1, S.mods.addonName(lacking[0]!.needs[0]!.id));
     }
   }
