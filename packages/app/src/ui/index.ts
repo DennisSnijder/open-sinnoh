@@ -141,8 +141,9 @@ const WALK = Object.values(TYPING_KEYS);
  * The naming screen takes physical typing: its hidden text field holds focus on devices
  * with a fine pointer (no soft keyboard popping up on phones), characters become `type:<text>` taps,
  * Backspace deletes and Enter is OK; arrows still move the on-screen cursor.
+ * Returns whether the field took the focus; without it the screen's own keys do.
  */
-export function wireTyping(input: HTMLInputElement, deps: Pick<UiDeps, 'tap' | 'pulse'>): void {
+export function wireTyping(input: HTMLInputElement, deps: Pick<UiDeps, 'tap' | 'pulse'>): boolean {
   input.addEventListener('beforeinput', (e) => {
     e.preventDefault();
     if (e.inputType.startsWith('insert') && e.data) {
@@ -159,7 +160,9 @@ export function wireTyping(input: HTMLInputElement, deps: Pick<UiDeps, 'tap' | '
     else return;
     e.preventDefault();
   });
-  if (matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true });
+  const typed = matchMedia('(pointer: fine)').matches;
+  if (typed) input.focus({ preventScroll: true });
+  return typed;
 }
 
 export function mountUi(deps: UiDeps): InGameUi {
@@ -570,8 +573,7 @@ export function mountUi(deps: UiDeps): InGameUi {
     scrollToCursor(root);
     longListPlaced(root);
     const typing = root.querySelector<HTMLInputElement>('input[data-typing]');
-    if (typing) wireTyping(typing, deps);
-    else restoreMenuFocus(root, entering ? menuFocus.get(view.app) ?? null : oldFocus, !entering && followCursor && oldCursor !== focusKey(focusTarget(root)), !entering && !followCursor);
+    if (!typing || !wireTyping(typing, deps)) restoreMenuFocus(root, entering ? menuFocus.get(view.app) ?? null : oldFocus, !entering && followCursor && oldCursor !== focusKey(focusTarget(root)), !entering && !followCursor);
     followCursor = false;
   };
 

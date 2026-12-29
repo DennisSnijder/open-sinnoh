@@ -78,6 +78,8 @@ test('the naming screen: that the keyboard types, until it does', async ({ page 
   await screens.advance(flow, () => board.isVisible());
   await page.evaluate(() => (window.titleSpeed = 1));
   if (touch) {
+    // The board has the focus itself, so no soft keyboard opens.
+    await expect.poll(() => board.evaluate((b) => b.contains(document.activeElement) && document.activeElement!.tagName)).toBe('BUTTON');
     await page.waitForTimeout(3000);
     await expect(toast(page)).toHaveText('');
     return;
