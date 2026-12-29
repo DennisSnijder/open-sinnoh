@@ -28,6 +28,8 @@ export class PackMismatchError extends SaveError {
     readonly pokemon: readonly UsedPokemon[] = [],
     /** The names of `needed` and `extra` by id, those the save or the packs know. */
     readonly names: Readonly<Record<string, string>> = {},
+    /** The player stands in a place of an add-on that no mod opens now (`PackManifest.opens`): the add-on and the place's name. */
+    readonly closed: { addon: string; place: string } | null = null,
   ) {
     super(message);
   }

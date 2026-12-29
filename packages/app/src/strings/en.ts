@@ -274,6 +274,16 @@ export const EN = {
     damaged: (detail: string) => `This save file is damaged or incomplete (${detail}). Your current save was not changed.`,
   },
 
+  /** A save in Johto with Johto off (save-errors.ts): `place` is the map's name. */
+  johtoSave: {
+    /** CONTINUE. */
+    saved: (place: string) => `Your save is in Johto (${place}), and Johto is off. Turn it on under Options › Data, then continue. Your save has not been changed.`,
+    /** An imported file. */
+    file: (place: string) => `This save is in Johto (${place}), and Johto is off. Turn it on under Options › Data, then import it again.`,
+    /** Why Johto stays on, after "Johto stays on.". */
+    turnOff: (place: string) => `Your save is in Johto (${place}). Take the boat home from New Bark Town and save in Sinnoh first.`,
+  },
+
   /** A Platinum cartridge save at Options › Data › Import save (cart-save.ts). */
   cartSave: {
     title: 'Cartridge save',

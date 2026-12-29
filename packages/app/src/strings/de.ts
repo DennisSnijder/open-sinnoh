@@ -272,6 +272,12 @@ export const DE: Strings = {
     damaged: (detail) => `Diese Spielstand-Datei ist beschädigt oder unvollständig (${detail}). Dein aktueller Spielstand wurde nicht verändert.`,
   },
 
+  johtoSave: {
+    saved: (place) => `Dein Spielstand ist in Johto (${place}), und Johto ist aus. Schalte es unter Optionen › Daten ein und spiel dann weiter. Dein Spielstand wurde nicht verändert.`,
+    file: (place) => `Dieser Spielstand ist in Johto (${place}), und Johto ist aus. Schalte es unter Optionen › Daten ein und importiere ihn dann noch einmal.`,
+    turnOff: (place) => `Dein Spielstand ist in Johto (${place}). Fahr erst mit dem Schiff von Neuborkia nach Hause und sichere in Sinnoh.`,
+  },
+
   cartSave: {
     title: 'Modul-Spielstand',
     text: 'Ein Spielstand aus Pokémon Platin. Prüfe, ob es deiner ist; deine Datei wird nicht verändert.',

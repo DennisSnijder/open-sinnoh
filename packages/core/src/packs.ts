@@ -22,6 +22,11 @@ export interface PackManifest {
    * their own ROM) that mods may depend on. It has no `base`; a mod's dependencies other than its base must be add-ons.
    */
   addon?: boolean;
+  /**
+   * The add-on whose places this mod lets the player into (0.135.0; one of its `dependencies`), as Johto opens `hgss`. The
+   * add-on stays loaded without the mod: this says that the player cannot stay in its places then (game `savePackChange`).
+   */
+  opens?: string;
   /** Who made it, as the mod list shows it (0.52.0). */
   author?: string;
   /** One or two sentences on what it adds, shown in the mod list (0.52.0). */
@@ -57,8 +62,8 @@ export interface LabelOverride {
 }
 
 export interface LoadedPacks {
-  /** `base`: the base pack a mod is for (absent for base packs and add-ons); `addon`: an add-on; `name`: the manifest's. */
-  order: { id: string; version: string; name: string; cosmetic?: true; addon?: true; base?: string }[];
+  /** `base`: the base pack a mod is for (absent for base packs and add-ons); `addon`: an add-on; `opens`, `name`: the manifest's. */
+  order: { id: string; version: string; name: string; cosmetic?: true; addon?: true; base?: string; opens?: string }[];
   registries: Record<string, Map<Id, RegistryRecord>>;
   labels: Map<Id, { pack: string; binding: LabelBinding }>;
   overrides: LabelOverride[];
@@ -75,7 +80,7 @@ export function validateManifest(m: unknown, where: string): PackManifest {
   };
   if (typeof m !== 'object' || m === null) return fail('manifest must be an object');
   const o = m as Record<string, unknown>;
-  for (const k of Object.keys(o)) if (!['id', 'name', 'version', 'engine', 'base', 'dependencies', 'loadAfter', 'cosmetic', 'addon', 'author', 'description'].includes(k)) fail(`unknown field "${k}"`);
+  for (const k of Object.keys(o)) if (!['id', 'name', 'version', 'engine', 'base', 'dependencies', 'loadAfter', 'cosmetic', 'addon', 'opens', 'author', 'description'].includes(k)) fail(`unknown field "${k}"`);
   if (typeof o.id !== 'string' || !isPackId(o.id)) fail('id must match /^[a-z][a-z0-9-]*$/');
   if (typeof o.name !== 'string') fail('name must be a string');
   if (typeof o.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(o.version)) fail('version must be x.y.z');
@@ -88,6 +93,7 @@ export function validateManifest(m: unknown, where: string): PackManifest {
   if (o.cosmetic !== undefined && typeof o.cosmetic !== 'boolean') fail('cosmetic must be a boolean');
   if (o.addon !== undefined && typeof o.addon !== 'boolean') fail('addon must be a boolean');
   if (o.addon === true && o.base !== undefined) fail('an add-on has no base (it stands beside the base game, as mods depend on it)');
+  if (o.opens !== undefined && (typeof o.opens !== 'string' || o.opens === o.base || !(o.opens in (deps as object)))) fail('opens must be an add-on of its dependencies');
   for (const k of ['author', 'description']) {
     const v = o[k];
     if (v !== undefined && (typeof v !== 'string' || !v.trim())) fail(`${k} must be a non-empty string`);
@@ -102,6 +108,7 @@ export function validateManifest(m: unknown, where: string): PackManifest {
     loadAfter: loadAfter as string[],
     ...(o.cosmetic === true ? { cosmetic: true } : {}),
     ...(o.addon === true ? { addon: true } : {}),
+    ...(o.opens !== undefined ? { opens: o.opens as string } : {}),
     ...(o.author !== undefined ? { author: o.author as string } : {}),
     ...(o.description !== undefined ? { description: o.description as string } : {}),
   };
@@ -271,5 +278,5 @@ export function loadPacks(
       }
     }
   }
-  return { order: ordered.map((p) => ({ id: p.manifest.id, version: p.manifest.version, name: p.manifest.name, ...(p.manifest.cosmetic ? { cosmetic: true as const } : {}), ...(p.manifest.addon ? { addon: true as const } : {}), ...(p.manifest.base !== undefined ? { base: p.manifest.base } : {}) })), registries, labels, overrides };
+  return { order: ordered.map((p) => ({ id: p.manifest.id, version: p.manifest.version, name: p.manifest.name, ...(p.manifest.cosmetic ? { cosmetic: true as const } : {}), ...(p.manifest.addon ? { addon: true as const } : {}), ...(p.manifest.base !== undefined ? { base: p.manifest.base } : {}), ...(p.manifest.opens !== undefined ? { opens: p.manifest.opens } : {}) })), registries, labels, overrides };
 }

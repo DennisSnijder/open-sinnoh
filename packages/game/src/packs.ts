@@ -10,7 +10,7 @@ import { cannotPlay } from './sound.ts';
  * minor when mods can use something new (a record field, a registry, a script command), so a mod can ask for it
  * (`^1.2.0`). Raising the major locks out every mod made before: tests/integration/old-mods.test.ts loads some.
  */
-export const ENGINE_VERSION = '1.2.0';
+export const ENGINE_VERSION = '1.3.0';
 
 export interface GamePacks {
   loaded: LoadedPacks;

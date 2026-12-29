@@ -61,6 +61,20 @@ describe('what the player reads when a save file cannot be used', () => {
     expect(() => savedGameMessage(new TypeError('boom'))).toThrow('boom');
   });
 
+  it('a save in Johto while Johto is off: where it is, and to turn Johto on; never to add HeartGold, which is there', () => {
+    const closed = new PackMismatchError('x', ['johto@0.11.1'], [], ['state.player.zone (hgss:MAP_OLIVINE)'], [], { johto: 'Johto' }, { addon: 'hgss', place: 'Olivine City' });
+    for (const lang of ['en', 'de'] as const) {
+      setLanguage(lang);
+      const turnOn = lang === 'en' ? /Johto \(Olivine City\), and Johto is off\. Turn it on under Options › Data/ : /Johto \(Olivine City\), und Johto ist aus\. Schalte es unter Optionen › Daten ein/;
+      for (const line of [savedGameMessage(closed), saveImportMessage(closed)]) {
+        expect(line).toMatch(turnOn);
+        expect(line).not.toMatch(/HeartGold|hgss|MAP_/);
+      }
+      expect(savedGameMessage(closed)).toMatch(lang === 'en' ? /has not been changed\.$/ : /wurde nicht verändert\.$/);
+    }
+    setLanguage('en');
+  });
+
   it('errors that are not about the file are not hidden', () => {
     expect(() => saveImportMessage(new TypeError('boom'))).toThrow('boom');
   });

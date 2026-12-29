@@ -5,8 +5,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { readPackFolder } from '@opensinnoh/core';
-import { gameDriver, loadGamePacks } from '@opensinnoh/game';
+import type { SaveEnvelope } from '@opensinnoh/contracts';
+import { readPackFolder, type Id, type PackData } from '@opensinnoh/core';
+import { gameDriver, loadGamePacks, PackMismatchError } from '@opensinnoh/game';
 import { johtoGame, johtoPacks, playedEnd, readJohtoReplay, resolveJohtoReplay, savedGame } from '../johto-game.ts';
 import { JOHTO_ROMS } from '../johto-rom.ts';
 import { runReplay } from '../replay.ts';
@@ -48,4 +49,103 @@ describe.skipIf(!JOHTO_ROMS)('the bundled mods on together (OPENSINNOH_NDS_ROM, 
     expect(result.error).toBeUndefined();
     expect(game.state.player.zone).toBe(CANALAVE);
   }, 900_000);
+
+  const copy = (save: SaveEnvelope) => JSON.parse(JSON.stringify(save)) as SaveEnvelope;
+  /** The mods' people on these two maps, whose own have lower local ids. */
+  const modPeople = (g: ReturnType<typeof johtoGame>) => g.state.objects.map((o) => o.localId).filter((id) => id >= 100);
+
+  it('turned on over a save on the dock or on Route 210: their people are there at once, as after coming back', async () => {
+    const { platinum, hgss } = johtoPacks();
+    const finished = JSON.parse(await chainAnchor('cp11.replay', 1)) as SaveEnvelope;
+    finished.state.flags['platinum:FLAG_GAME_COMPLETED' as Id] = true;
+    for (const [zone, x, z, y, people] of [[CANALAVE, 44, 750, 16, [160, 161]], ['platinum:MAP_HEADER_ROUTE_210_NORTH', 548, 525, 0, [100]]] as const) {
+      const start = copy(finished);
+      Object.assign(start.state.player, { zone, x, z, y, facing: 'right' });
+      start.state.objects = [];
+      start.state.follower = null;
+      const without = johtoGame(1, [platinum, hgss]);
+      without.load(start, 'arrival');
+      const save = savedGame(without);
+      expect(modPeople(without)).toEqual([]);
+      const game = johtoGame(1, all());
+      game.load(copy(save));
+      expect(modPeople(game), zone).toEqual(people);
+      const { state } = savedGame(game);
+      expect(modPeople(game)).toEqual(people);
+      // The place is as it was saved: the player, the game's own people, its flags and vars.
+      const own = (of: Record<string, unknown>) => Object.fromEntries(Object.entries(of).filter(([id]) => id.startsWith('platinum:')));
+      expect(state.player).toEqual(save.state.player);
+      expect(state.objects.map((o) => o.localId).filter((id) => id < 100)).toEqual(save.state.objects.map((o) => o.localId));
+      expect([own(state.flags), own(state.vars)]).toEqual([own(save.state.flags), own(save.state.vars)]);
+      game.load(copy(save), 'arrival');
+      savedGame(game);
+      expect(modPeople(game)).toEqual(people);
+      // Off again: gone.
+      without.load(copy({ ...save, state }));
+      expect(modPeople(without)).toEqual([]);
+    }
+  }, 600_000);
+
+  it('a save in Johto does not open with Johto off, also one saved there so; with Johto on it goes on', async () => {
+    const { platinum, hgss, johto } = johtoPacks();
+    const save = savedGame(await playedEnd('j7-mineral.replay'));
+    const off: PackData[] = [platinum, hgss, aurora, fogbound];
+    const refusal = (env: SaveEnvelope) => {
+      try {
+        johtoGame(1, off).load(copy(env));
+      } catch (e) {
+        if (e instanceof PackMismatchError) return e.closed;
+        throw e;
+      }
+      return null;
+    };
+    const closed = { addon: 'hgss', place: loadGamePacks(off).registries.zones.get(save.state.player.zone)!.name };
+    expect(refusal(save)).toEqual(closed);
+    // v0.36 opened it, and saved it there: Johto out of the packs, what it kept put away.
+    const there = copy(save);
+    const take = <T>(of: Record<Id, T>) => {
+      const mine = Object.entries(of).filter(([id]) => id.startsWith('johto:'));
+      for (const [id] of mine) delete of[id as Id];
+      return Object.fromEntries(mine) as Record<Id, T>;
+    };
+    there.state.packs = there.state.packs.filter((p) => p.id !== 'johto');
+    there.state.modsOff = [{ id: 'johto', version: '0.11.1', date: there.state.gameTime.now.date, flags: take(there.state.flags), vars: take(there.state.vars) }];
+    expect(refusal(there)).toEqual(closed);
+    const game = johtoGame(1, [...off, johto]);
+    expect(game.load(copy(there)).restored).toEqual(['johto']);
+    const { state } = savedGame(game);
+    expect([state.player, state.flags, state.vars]).toEqual([save.state.player, save.state.flags, save.state.vars]);
+    // Walks on, and out.
+    game.press('down');
+    game.advance(200);
+    game.release('down');
+    expect(savedGame(game).state.player).not.toEqual(save.state.player);
+  }, 600_000);
+
+  it('a save back in Canalave opens without Johto, whatever Pokémon Center and lift of Johto came last', async () => {
+    const { platinum, hgss } = johtoPacks();
+    for (const end of ['j5-plain.replay', 'j7-mineral.replay']) {
+      const save = savedGame(await playedEnd(end));
+      const { state } = save;
+      expect(state.blackOut).toMatch(/^hgss:/);
+      Object.assign(state.player, { zone: CANALAVE, x: 44, z: 750, y: 16 });
+      state.objects = [];
+      state.partyFollower = null;
+      const game = johtoGame(1, [platinum, hgss]);
+      game.load(copy(save));
+      // The Pokémon Center of the town the player is in.
+      expect(game.state.blackOut).toBe('platinum:MAP_HEADER_CANALAVE_CITY_POKECENTER_1F');
+      expect(game.state.specialLocation?.zone ?? 'platinum:').toMatch(/^platinum:/);
+      // Without HeartGold too, once nothing of it is carried.
+      const alien = (value: unknown) => /"(hgss|johto):/.test(JSON.stringify(value));
+      state.party = state.party.filter((m) => !alien(m));
+      for (const b of state.boxes) b.slots = b.slots.map((m) => (alien(m) ? null : m));
+      state.daycare.mons = state.daycare.mons.map((m) => (alien(m) ? null : m)) as typeof state.daycare.mons;
+      for (const [pocket, slots] of Object.entries(state.bag)) if (Array.isArray(slots)) (state.bag as Record<string, unknown>)[pocket] = slots.filter((s) => !alien(s));
+      if (alien(state.registeredItem)) state.registeredItem = null as never;
+      const alone = johtoGame(1, [platinum]);
+      alone.load(copy(save));
+      expect(alone.state.blackOut).toBe('platinum:MAP_HEADER_CANALAVE_CITY_POKECENTER_1F');
+    }
+  }, 600_000);
 });
