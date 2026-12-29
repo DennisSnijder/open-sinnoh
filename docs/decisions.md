@@ -2175,6 +2175,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   town's and Elm's first scenes); Route 30's battle demonstration is over (Joey on the road), since a champion needs
   none and Route 30's trainers are J1's. Elm gives one of the three partners at the band (45) to the party; with a full
   party he keeps it until there is room (no PC hand-off yet).
+  The machine beside him, HeartGold's choice of a first Pokémon, only points to him until then, and says HeartGold's lines after.
 - **Elm's errand is HeartGold's own story, cut where it is a beginner's** (J2): its scenes run as decoded; Oak's part,
   the phone calls (on the Pokétch) and the close are the expansion's. A save made at J1 is called by Elm where it stands
   in Johto, so a new milestone never needs a new trip.

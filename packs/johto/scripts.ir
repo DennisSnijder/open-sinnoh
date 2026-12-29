@@ -1094,6 +1094,20 @@ johto:ElmsLab_Elm/9::
   release_all
   end
 
+johto:ElmsLab_Machine::
+  compare_var_to_value var(johto:VAR_JOHTO), 2
+  go_to_if "ge", label(johto:ElmsLab_Machine/1)
+  play_se 1500
+  lock_all
+  message text(johto:Text_ElmMachine)
+  wait_button
+  close_message
+  release_all
+  end
+
+johto:ElmsLab_Machine/1::
+  go_to label(hgss:scr_seq_T20R0101_012)
+
 johto:NewBark_Friend::
   check_flag flag(johto:FLAG_MET_FRIEND)
   go_to_if "eq", label(johto:NewBark_Friend/1)
