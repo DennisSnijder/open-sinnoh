@@ -86,6 +86,8 @@ function thirdPartyNotices(): Plugin {
  * the upload. Without them there are no maps and no upload.
  */
 const release = process.env.VERCEL_GIT_COMMIT_SHA ?? 'dev';
+/** The version the title screen shows: package.json's, which a release raises before it is tagged with it. */
+const { version } = JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8')) as { version: string };
 const { SENTRY_AUTH_TOKEN, SENTRY_ORG, SENTRY_PROJECT } = process.env;
 const uploadMaps = !!(SENTRY_AUTH_TOKEN && SENTRY_ORG && SENTRY_PROJECT);
 const sentryMaps: PluginOption[] = uploadMaps
@@ -123,6 +125,7 @@ export default defineConfig({
   },
   define: {
     'import.meta.env.VITE_OPENSINNOH_RELEASE': JSON.stringify(release),
+    'import.meta.env.VITE_OPENSINNOH_VERSION': JSON.stringify(version),
     'import.meta.env.VITE_OPENSINNOH_ENV': JSON.stringify(process.env.VERCEL_ENV ?? 'development'),
     // Only the browser-test build turns this on (vite.browser.config.ts).
     'import.meta.env.OPENSINNOH_SW': 'false',

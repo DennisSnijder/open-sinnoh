@@ -5,6 +5,7 @@
  * panel. The setup is answered beforehand (onboarding.spec.ts tests it). No replay bridge (replays skip the
  * title): its own loop, on `fastTitle`'s clock. Screenshots go to test-artifacts/title.
  */
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { saveGame } from './save.ts';
 import { settle } from './settle.ts';
@@ -12,6 +13,7 @@ import { canvasStats } from './canvas.ts';
 import { fastTitle, press, skipSetup, TitleScreens } from './intro.ts';
 
 const SHOTS = 'test-artifacts/title';
+const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
 
 declare global {
   interface Window {
@@ -28,6 +30,7 @@ async function toMenu(page: Page, touch: boolean, project: string, name: string)
   await expect(page.locator('#title').getByRole('img', { name: 'OpenSinnoh' })).toBeVisible(); // the ROM page's wordmark may still be leaving
   await expect(page.locator('.title-prompt')).toHaveText(touch ? 'Tap to start' : 'Press start');
   await expect(page.locator('.title-legal')).toContainText('not affiliated with Nintendo');
+  await expect(page.locator('.title-version')).toHaveText(`v${version}`);
   await expect(page.locator('.title-fade')).toHaveCSS('opacity', '0', { timeout: 30_000 }); // frame-driven: slow under software GL
   await settle(page);
   await page.screenshot({ path: `${SHOTS}/${project}-${name}-title.png` });

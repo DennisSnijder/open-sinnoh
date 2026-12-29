@@ -158,6 +158,7 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
   const prompt = el('p', 'title-prompt', touch ? S.title.tap : S.title.press);
   brand.append(mark, prompt);
   const legal = el('p', 'title-legal', S.title.legal);
+  legal.prepend(el('span', 'title-version', `v${import.meta.env.VITE_OPENSINNOH_VERSION}`));
   const fade = el('div', 'title-fade');
   root.append(...(scene3d ? [scene3d.canvas] : []), el('div', 'title-vignette'), brand, legal, fade);
   document.body.append(root);

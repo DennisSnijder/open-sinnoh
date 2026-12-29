@@ -14,6 +14,7 @@
 .title-brand { position: absolute; display: flex; flex-direction: column; align-items: center; gap: calc(var(--k) * 2); padding: calc(var(--k) * 2); pointer-events: none; background: radial-gradient(closest-side, var(--os-scrim), transparent); }
 .title-prompt { margin: 0; font: var(--os-type-px); font-variant-ligatures: none; letter-spacing: 2px; text-transform: uppercase; color: var(--os-ink); text-shadow: 2px 0 var(--os-ink-shadow), 0 2px var(--os-ink-shadow), 2px 2px var(--os-ink-shadow); }
 .title-legal { position: absolute; left: max(16px, var(--sal)); right: max(16px, var(--sar)); bottom: max(12px, var(--sab)); margin: 0; font: 11px / 1.4 system-ui, -apple-system, sans-serif; letter-spacing: 0.02em; text-align: center; text-wrap: balance; color: rgb(214 220 236 / 0.6); text-shadow: 0 1px 2px rgb(0 0 0 / 0.8); pointer-events: none; }
+.title-version { display: block; color: rgb(214 220 236 / 0.85); }
 .title-fade { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; }
 
 /* --- Main menu ---------------------------------------------------------------------------- */

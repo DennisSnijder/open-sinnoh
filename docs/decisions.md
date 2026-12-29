@@ -1989,6 +1989,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   no picture decoder and inflates PNGs itself.
 - **A mod's own words never come before ours in its row**: the mod list says where a mod comes from first ("Installed by
   you."), and its name and texts may hold no control or text-direction characters, which rewrote the words beside them.
+- **The title screen shows the version** in `package.json`: a release raises it before it goes live, then is tagged `v` and that version.
 - **A mod off for want of its add-on comes back with it.** A new HeartGold importer asks for that ROM again; until then
   the mods that need it are off, kept in `lantern-nds:mods-aside`, and the start that finds the add-on turns them on.
 - **The bundled mods are tested on together**: every number they give a person on one map is checked, and Aurora Isle's quest and
