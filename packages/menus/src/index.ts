@@ -50,6 +50,7 @@ import { slotsScreen } from './slots.ts';
 import { scratchOffScreen } from './scratch-off.ts';
 import { journalScreen } from './journal.ts';
 import { diplomaScreen } from './diploma.ts';
+import { apricornBoxScreen } from './apricorn-box.ts';
 import { townMapScreen } from './town-map.ts';
 import { castleScreen } from './frontier-castle.ts';
 import { arcadeScreen } from './frontier-arcade.ts';
@@ -112,6 +113,8 @@ export const createApp: CreateApp = (request, deps) => {
       return new AppStack(poffinCookingApp(ctx), { app: 'poffin-cooking' });
     case 'poffin-case':
       return new AppStack(poffinCaseScreen(ctx, () => ({ close: { app: 'poffin-case' } })), { app: 'poffin-case' });
+    case 'apricorn-box':
+      return new AppStack(apricornBoxScreen(ctx, request.item, () => ({ close: { app: 'apricorn-box' } })), { app: 'apricorn-box' });
     case 'mining':
       return new AppStack(miningScreen(ctx, request.spot), { app: 'mining', dug: false });
     case 'ug-menu':

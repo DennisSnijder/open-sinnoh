@@ -12,6 +12,7 @@
 import type { Button, Id } from '@opensinnoh/core';
 import { isHmItem, itemCount, newGameRecord, type BagMove, type BagView, type Item } from '@opensinnoh/contracts';
 import { battlePoints, facingSoil, FIELD_USE, fieldUseOf, isRegistered, itemRecord, moveInPocket, playFlute, toggleRegistered, tossItem, totalAccessories, totalBackdrops, totalSeals, useRepel } from '@opensinnoh/services';
+import { apricornBoxScreen } from './apricorn-box.ts';
 import { berryTagScreen, hasBerryTag } from './berry-tag.ts';
 import { poffinCaseScreen } from './poffin-case.ts';
 import { checkMailScreen, mailText } from './mail.ts';
@@ -133,12 +134,12 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
     return { push: berryTagScreen(ctx, rows().map((r) => r.item), cursor(), setCursor) };
   };
   /** BagContext_FormatErrorMessage: why a field item cannot be used here. */
-  const ERROR_TEXT = { dismount: 'bagCannotDismount', partner: 'bagCannotUseWithPartner', fish: 'bagCannotFish', generic: 'bagCantDoThat' } as const;
+  const ERROR_TEXT = { dismount: 'bagCannotDismount', partner: 'bagCannotUseWithPartner', fish: 'bagCannotFish', generic: 'bagCantDoThat', elsewhere: 'townMapElsewhere' } as const;
   // Decomp ItemActionFunc_Use: the item's canUseItemFunc first (its refusal is printed in the bag), then the use.
   const use = (id: Id): Step => {
     menu = null;
     const error = ctx.host.fieldItemCheck(id);
-    if (error) return say(ERROR_TEXT[error], error === 'generic' ? [ctx.state.names.player] : []);
+    if (error) return say(ERROR_TEXT[error], error === 'generic' ? [ctx.state.names.player] : error === 'elsewhere' ? [ctx.registries.zones.get(ctx.state.player.zone)!.name] : []);
     const kind = fieldUseOf(ctx.registries, id);
     switch (kind) {
       case 'field':
@@ -156,6 +157,8 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
       case 'poffin-case':
         // UsePoffinCaseFromMenu: the Poffin Case app over the bag.
         return { push: poffinCaseScreen(ctx, () => 'pop') };
+      case 'apricorn-box':
+        return { push: apricornBoxScreen(ctx, id, () => 'pop') };
       case 'mail':
         return { push: checkMailScreen(ctx, id) };
       case 'party':

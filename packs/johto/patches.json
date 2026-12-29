@@ -377,6 +377,14 @@
   },
   {
     "registry": "tileBehaviors",
+    "id": "hgss:TILE_BEHAVIOR_TOWN_MAP",
+    "operations": [
+      { "op": "test", "path": "/interact/label", "value": "hgss:scr_seq_0001_008" },
+      { "op": "replace", "path": "/interact/label", "value": "johto:WallMap" }
+    ]
+  },
+  {
+    "registry": "tileBehaviors",
     "id": "hgss:TILE_BEHAVIOR_WHIRLPOOL",
     "operations": [
       { "op": "add", "path": "/interact", "value": { "label": "hgss:scr_seq_0146_016", "facing": "any" } },

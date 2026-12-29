@@ -12708,6 +12708,10 @@
    "text": "Head back to the title?"
   },
   {
+   "id": "fixture:OpenSinnoh_TownMap_Elsewhere",
+   "text": "No {var 0} on this one."
+  },
+  {
    "id": "fixture:MenuEntries_Text_Yes",
    "text": "YES"
   },

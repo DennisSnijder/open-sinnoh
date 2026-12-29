@@ -30,3 +30,4 @@ export * from './scratch-off.ts';
 export * from './tv.ts';
 export * from './badge-polish.ts';
 export * from './wireless-corner.ts';
+export * from './town-map.ts';
