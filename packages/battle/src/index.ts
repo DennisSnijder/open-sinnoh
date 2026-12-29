@@ -1,5 +1,5 @@
 export { createBattle } from './controller.ts';
-export { battleGaps, simData, Lcrng, PASS_MOVE } from './sim/dex.ts';
+export { battleGaps, loadBattleData, simData, Lcrng, PASS_MOVE } from './sim/dex.ts';
 export type { BattleGap } from './sim/mods.ts';
 export { warmBattleEngine } from './sim/warm.ts';
 export * from './formulas.ts';
