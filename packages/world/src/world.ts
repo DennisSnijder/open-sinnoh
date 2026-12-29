@@ -460,6 +460,7 @@ export class FieldWorld implements OpenSinnohWorld {
       distortion: () => this.distortion(),
       countStep: () => this.addGameRecord(RECORD_STEPS),
       wildEncounter: () => this.checkWildEncounter(),
+      wildBattle: () => this.wildFoe !== null,
     });
     const radar = newGameRecord(reg).specialEncounters?.pokeRadar;
     this.radar = radar ? new PokeRadar({

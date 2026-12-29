@@ -139,6 +139,8 @@ export interface AvatarHost {
   countStep(): void;
   /** Rolls a wild encounter on the player's tile; TRUE when its battle starts. */
   wildEncounter(): boolean;
+  /** The step that just ended met a wild Pokémon: its battle starts with this tick. */
+  wildBattle(): boolean;
 }
 
 /** A turn in place (WALK_ON_SPOT_FASTER), not a bump (WALK_ON_SPOT_SLOW). */
@@ -858,6 +860,8 @@ export class Avatar {
     if (this.escapedMud) return false;
     const here = this.h.behaviour(this.p.x, this.p.z);
     if (!isDeepMud(here) && !isDeepMudWithGrass(here)) return false;
+    // The battle comes first, and the mud after it: a Safari Game's last ball ends in a script that leads the player away.
+    if (this.h.wildBattle()) return true;
     this.task = { kind: 'mud', count: 0, phase: 'start' };
     return true;
   }
