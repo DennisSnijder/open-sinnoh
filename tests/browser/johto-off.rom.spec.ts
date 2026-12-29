@@ -1,5 +1,5 @@
 /**
- * Johto and a save that stands in it (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM), on desktop and phone: Options
+ * Johto and a save that stands in it (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM): Options
  * keeps Johto on and says where the save is; with Johto off at the start CONTINUE does not open it, says so and changes
  * nothing; with Johto on again it goes on there. And Johto turned on over a save on Canalave's dock: the sailor is there.
  * Screenshots go to test-artifacts/johto-off (gitignored: ROM content, never commit).
@@ -94,12 +94,15 @@ test('a save in Olivine City keeps Johto on; with Johto off CONTINUE does not op
   await openData(page);
   await flip();
   await expect(page.locator('[data-screen="options"] .options-desc.is-status')).toContainText(words.game.modKept(false, 'Johto', words.johtoSave.turnOff(place)), { timeout: 60_000 });
+  // The desktop's box writes it out letter by letter, after the whole text for a screen reader.
+  await expect.poll(() => page.evaluate(() => document.querySelector('[data-screen="options"] .options-desc.is-status')?.lastChild?.textContent), { timeout: 30_000 }).toContain(words.johtoSave.turnOff(place));
   await shot('stays-on');
   expect(await loadOrder()).toEqual(['platinum', 'hgss', 'johto']);
 
   await johto(false);
   await continues();
   await expect(page.locator('.tm-status')).toHaveText(words.johtoSave.saved(place), { timeout: 60_000 });
+  await expect(page.locator('#splash')).toHaveCount(0);
   await shot('continue-refused');
   expect(await page.evaluate(() => window.openSinnohTitle?.phase)).toBe('menu');
   expect(await stored()).toBe(save);
