@@ -2,8 +2,8 @@
  * The game screen: canvases placed by the layout, the 30 Hz loop, the replay bridge, and the saves and packs. The input
  * sources are in input-wiring.ts, Options' DATA in data-actions.ts.
  */
-import { DEFAULT_CLOCK, PackError, type Button, type ClockTime } from '@opensinnoh/core';
-import { baseBadgeCount, baseNs, CONTRACTS_VERSION, DEFAULT_DEVICE_OPTIONS, HGSS_PLAYER_SPRITES, newGameRecord, PANEL_HEIGHT, PANEL_WIDTH, type DeviceOptions, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
+import { DEFAULT_CLOCK, nsOf, PackError, type Button, type ClockTime } from '@opensinnoh/core';
+import { baseNs, CONTRACTS_VERSION, DEFAULT_DEVICE_OPTIONS, HGSS_PLAYER_SPRITES, newGameRecord, PANEL_HEIGHT, PANEL_WIDTH, type DeviceOptions, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
 import { checkSave, IndexedDbSaveStore, NewerSaveError, PackMismatchError, recordsPassed, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, trustPack, type Game, type NewGameOptions, type PackChange, type TextSpeedOption } from '@opensinnoh/game';
 import { checkNewGame, randomSeed, readNewGame, storeNewGame } from './new-game.ts';
 import { scoped } from './game-scope.ts';
@@ -1353,7 +1353,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
           throw new SaveError('it has no player data');
         // MYSTERY GIFT edits the real save (never the suspend point), so it shows by that save's state.
         saveOptions = savedOptions(s.options);
-        save = { player: s.names.player, gender: s.gender, ticks: s.tick, badges: baseBadgeCount(s.badges, session.game.registries), pokedex: s.pokedex.obtained ? ((s.pokedex.seen as readonly unknown[] | undefined)?.length ?? 0) : null, mysteryGift: s.mysteryGift?.unlocked === true && real !== undefined && saved === real };
+        save = { player: s.names.player, gender: s.gender, ticks: s.tick, badges: s.badges.filter((b) => nsOf(b) === baseNs(session.game.registries)).length, pokedex: s.pokedex.obtained ? ((s.pokedex.seen as readonly unknown[] | undefined)?.length ?? 0) : null, mysteryGift: s.mysteryGift?.unlocked === true && real !== undefined && saved === real };
       } catch (e) {
         saveProblem = unopened(e);
       }
