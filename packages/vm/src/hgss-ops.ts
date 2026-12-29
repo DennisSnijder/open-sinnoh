@@ -670,6 +670,27 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     wait_button_or_delay: (t, c, a) => h('wait_ab_press_time')(t, c, a),
     // scrcmd_pokemon_misc.c ScrCmd_GetShinyLeafCount (slot, var): 0, no Pokémon finds a Shiny Leaf here.
     get_shiny_leaf_count: (t, _c, a) => (r.setVar(t, r.ref(a[1], 'var'), 0), 'continue'),
+    // --- the player's room, Primo, the marts' deliverymen ---
+    // scrcmd_c.c ScrCmd_377: how many letters the PC's Mailbox holds; ScrCmd_376: the Mailbox. Both games share one.
+    hg_cmd_377: (t, _c, a) => (r.setVar(t, r.ref(a[0], 'var'), r.state.mailbox.length), 'continue'),
+    hg_cmd_376: (t, c, a) => h('scr_cmd_1b3')(t, c, a),
+    // scrcmd_c.c ScrCmd_PromptEasyChat (result, word, word): Platinum's, whose first operand is unused.
+    prompt_easy_chat: (t, c, a) => h('choose_two_custom_message_words')(t, c, [{ kind: 'int', value: 0 }, ...a]),
+    // ScrCmd_PrimoPasswordCheck2: the words as a password for one of Primo's Eggs. Not read yet, so no words are one.
+    primo_password_check2: (t, _c, a) => {
+      r.log.stub('scripts:primo-eggs', "Primo's passwords for Eggs are not read: no words are one");
+      r.setVar(t, r.ref(a[0], 'var'), 0xff);
+      return 'continue';
+    },
+    // scrcmd_12.c ScrCmd_MomGiftCheck: Mom sends nothing here, there is no phone. scrcmd_mystery_gift.c ScrCmd_MysteryGift
+    // (stage 1, var): no gift waits; Platinum's deliveryman hands out the save's. So neither of the two is in a Johto mart.
+    mom_gift_check: (t, _c, a) => (r.setVar(t, r.ref(a[0], 'var'), 0), 'continue'),
+    mystery_gift: (t, _c, a) => {
+      if (r.int(a[0]) === 1) r.setVar(t, r.ref(a[1], 'var'), 0);
+      return 'continue';
+    },
+    // scrcmd_20.c ScrCmd_NopVar490 does nothing.
+    nop_var490: () => 'continue',
     wait_following_pokemon_movement: () => 'continue',
     hg_cmd_605: () => 'continue',
     hg_cmd_608: () => 'continue',

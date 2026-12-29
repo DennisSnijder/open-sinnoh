@@ -18,7 +18,7 @@ import { JOHTO_ROMS } from '../johto-rom.ts';
 import { SEEDS } from '../soak.ts';
 
 /** The stubs on J5's path: J1's (see johto-trip.rom.test.ts). */
-const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490'];
+const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599'];
 /** What J5 opens: Goldenrod without the Game Corner, the Global Terminal, the train and the Tunnel's and Tower's shut floors. */
 const ZONES = /^hgss:MAP_(ROUTE_34$|ROUTE_34_DAYCARE|ROUTE_35$|ROUTE_35_GOLDENROD|GOLDENROD($|_(GYM|BIKE|FLOWER|POKECENTER_1F|RADIO_TOWER_[12]F|DEPARTMENT_STORE_[1-6]F|MAGNET_TRAIN_STATION_1F|TUNNEL_1F|TUNNEL_B1F|BILLS|FRIENDSHIP|NORTHEAST|NAME_RATER)))/;
 const PLAIN = 'hgss:BADGE_PLAIN' as Id;

@@ -345,4 +345,14 @@ describe("HeartGold's own ops", () => {
     d.press('a');
     d.until(() => d.vm.view().message?.text === 'Rest', 100);
   });
+
+  it("the Mailbox's letters are counted; no gift waits with a mart's deliverymen", () => {
+    const d = run(
+      ['VAR_SCENE', 'VAR_ROOM_INTRO', 'VAR_PLAYER_STARTER'].map((v) => `set_var_from_value var(fixture:${v}), 7`).concat(['hg_cmd_377 var(fixture:VAR_SCENE)', 'mom_gift_check var(fixture:VAR_ROOM_INTRO)', 'nop_var490 var(fixture:VAR_ROOM_INTRO)', 'mystery_gift 0', 'mystery_gift 1, var(fixture:VAR_PLAYER_STARTER)', 'mystery_gift 7']),
+      (s) => void (s.mailbox = [{} as (typeof s.mailbox)[number], {} as (typeof s.mailbox)[number]]),
+    );
+    d.until(() => !d.vm.running(), 5);
+    expect(['VAR_SCENE', 'VAR_ROOM_INTRO', 'VAR_PLAYER_STARTER'].map((v) => d.state.vars[`fixture:${v}` as Id] ?? 0)).toEqual([2, 0, 0]);
+    expect([...d.log.keys.keys()]).toEqual([]);
+  });
 });

@@ -15,7 +15,7 @@ import { johtoGame, playedEnd, talkSweep } from '../johto-game.ts';
 import { JOHTO_ROMS } from '../johto-rom.ts';
 import { johtoWalk } from '../johto-walk.ts';
 
-const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490', 'duplicate-local-id'];
+const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'duplicate-local-id'];
 /** What J10 opens or changes. */
 const ZONES = /^hgss:MAP_(BLACKTHORN(?!_POKECENTER_B1F)|DRAGONS_DEN|ROUTE_4[56]|DARK_CAVE|NEW_BARK($|_ELMS)|ECRUTEAK($|_DANCE|_BELL|_POKECENTER_1F)|BELLCHIME|BELL_TOWER|MOUNT_MORTAR|WHIRL_ISLANDS|GOLDENROD_RADIO_TOWER_5F)/;
 /** HeartGold's own people at the edges: the Cliff Edge Gate's workmen, the Battle Frontier's man and the port's sailor. */

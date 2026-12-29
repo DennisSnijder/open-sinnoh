@@ -20,7 +20,7 @@ import { JOHTO_ROMS } from '../johto-rom.ts';
 import { SEEDS, SOAK } from '../soak.ts';
 
 /** The stubs on J3's path: J1's (see johto-trip.rom.test.ts). */
-const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490'];
+const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599'];
 
 /** The zones J3 opens, and Violet City's again: its Gym and mart have changed. */
 const ZONES = /^hgss:MAP_(VIOLET$|VIOLET_(GYM|POKEMART)|ROUTE_32$|ROUTE_32_(RUINS_OF_ALPH_GATEHOUSE|POKECENTER)|RUINS_OF_ALPH$)/;

@@ -20,7 +20,7 @@ import { JOHTO_ROMS } from '../johto-rom.ts';
 import { SEEDS } from '../soak.ts';
 
 /** The stubs on J8's path: J7's, and the hideout's own second grunt, added while the first still stands there. */
-const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490'];
+const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599'];
 /** The alarm of the hideout's Persian sends its second grunt in twice. */
 const HIDEOUT_STUBS = [...STUBS, 'duplicate-local-id'];
 /** What J8 opens. */
