@@ -347,7 +347,7 @@ export const ES: Strings = {
       unused: 'En este archivo todavía no hay ninguna partida. Guarda en el juego y vuelve a copiar el archivo.',
       damaged: 'Esta partida está dañada: ninguna de sus dos copias está completa. Vuelve a copiarla del cartucho.',
       language: 'Esta partida es de un Pokémon Platino coreano, que aquí no se puede leer. No ha cambiado nada.',
-      challenge: 'Esta partida se guardó durante un desafío del Frente Batalla. Termina el desafío o abandónalo, guarda y vuelve a copiar el archivo.',
+      challenge: 'Esta partida se guardó durante un desafío del Frente de Batalla. Termina el desafío o abandónalo, guarda y vuelve a copiar el archivo.',
       game: 'Una partida de cartucho necesita Pokémon Platino. Importa primero tu ROM.',
     },
   },
@@ -375,7 +375,7 @@ export const ES: Strings = {
       start: () => 'La velocidad del texto y dónde está la gente a tu alrededor',
     },
     refused: {
-      challenge: 'Esta partida se guardó durante un desafío del Frente Batalla. Termina el desafío o abandónalo, guarda y vuelve a exportar.',
+      challenge: 'Esta partida se guardó durante un desafío del Frente de Batalla. Termina el desafío o abandónalo, guarda y vuelve a exportar.',
       party: 'Platino no tiene ninguno de los Pokémon de tu equipo. Lleva uno que tenga, guarda y vuelve a exportar.',
       game: 'Solo una partida de Pokémon Platino puede ser un archivo .sav.',
     },
