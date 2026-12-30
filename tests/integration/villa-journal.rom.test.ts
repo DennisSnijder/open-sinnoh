@@ -5,12 +5,13 @@
  */
 import { describe, expect, it } from 'vitest';
 import { JOURNAL_EVENT, journalDate, type JournalView, type DiplomaView, type NewGame, type GameState, type JournalPage } from '@opensinnoh/contracts';
-import type { Button, Id } from '@opensinnoh/core';
+import { KOREAN, type Button, type Id } from '@opensinnoh/core';
 import { createBattle, createContestMoveAnimation } from '@opensinnoh/battle';
 import { CountingStubLog, createGame, gameDriver, type Game } from '@opensinnoh/game';
 import { DETERMINISM, runReplay } from '../replay.ts';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
+import { gameLanguage } from '@opensinnoh/services';
 import { createWorld } from '@opensinnoh/world';
 import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
@@ -128,7 +129,9 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the Villa, the journal and the
     for (let i = 0; i < 6; i++) frame();
     // The texts are the ROM's (checked by their sources, not their words): the month name and day, the weekday message.
     const text = (id: string) => game.registries.texts.get(id as Id)!.text;
-    const date = text('platinum:JournalEntries_Text_Date').replace('{var 0}', text('platinum:pl_msg_00000414_00002')).replace('{var 1}', '1');
+    // The Korean date has the word for month itself, before it a number.
+    const march = gameLanguage(game.registries) === KOREAN ? '3' : text('platinum:pl_msg_00000414_00002');
+    const date = text('platinum:JournalEntries_Text_Date').replace('{var 0}', march).replace('{var 1}', '1');
     expect(view()).toMatchObject({ black: 0, page: { index: 0, title: date, weekday: text('platinum:JournalEntries_Text_Monday') }, newer: false, older: true });
     expect(view().page.rows[0]!.y).toBe(0);
     expect(view().page.rows[0]!.text).toContain(game.registries.zones.get('platinum:MAP_HEADER_TWINLEAF_TOWN' as Id)!.name);

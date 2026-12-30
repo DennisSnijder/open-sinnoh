@@ -20,39 +20,8 @@ until idle
 until state player.zone "platinum:MAP_HEADER_UNDERGROUND"
 +32 screenshot ug-fall
 until message
-# Roark's intro: ten pages that wait, the last one then WaitABPress (no replay wait: A once it has printed).
-until message
-+0 press a
-+1 release a
-until message
-+0 press a
-+1 release a
-until message
-+0 press a
-+1 release a
-until message
-+0 press a
-+1 release a
-until message
-+0 press a
-+1 release a
-until message
-+0 press a
-+1 release a
-until message
-+0 press a
-+1 release a
-until message
-+0 press a
-+1 release a
-until message
-+0 press a
-+1 release a
-until message
-+0 press a
-+1 release a
-+150 press a
-+1 release a
+# Roark's intro: its pages, the last one a WaitABPress.
+advance text
 until idle
 +0 assert flag platinum:FLAG_ENTERED_UNDERGROUND true
 +0 assert var platinum:VAR_HAS_SEEN_UNDERGROUND_ROARK_INTRO 1
