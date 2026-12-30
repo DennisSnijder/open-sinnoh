@@ -24,7 +24,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (`6b1bd310a0f7293b0d6b260cc6684183146270cc`) and German rev0 (`5d009a175c77d4387cde26d34efb71aee825a938`); HeartGold US 1.0 as the `heartgold` base game (`SupportedRom.base`), and HeartGold/SoulSilver US as the source of the follower add-on (SoulSilver only that: as a game it is refused in plain words). Anything else is refused with a clear message. We hash the file as given, with no
   normalisation (the tail fill changes the hash). The European and German dumps we measured lack the 168-byte signature in the
   header (0x378 on), which the US dump has; whole dumps (`8d15cd44…`, `d40f19ac…`, as the DS Pokémon hacking guide lists them) are
-  the same builds and supported too. Each table is still checked by its own SHA-1, so another difference would stop the import.
+  the same builds and supported too; so for the French, Spanish and Italian rev0, whose hashes are in the README. Each table is still checked by its own SHA-1, so another difference would stop the import.
 - **References.** `reference-projects/` is a local, gitignored checkout of pret/pokeplatinum. It has no
   licence, so it is used for names, offsets and understanding only; no code or assets are copied. Code is
   read closely only from permissively licensed tools (apicula, NitroPaint, nitrogfx, VGMTrans) and copied

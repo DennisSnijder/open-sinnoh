@@ -1,6 +1,6 @@
 # Roadmap
 
-OpenSinnoh reimplements Pokémon Platinum (US, European English and German) in TypeScript for the browser. You bring your own ROM.
+OpenSinnoh reimplements Pokémon Platinum (US, European English, German, French, Spanish and Italian) in TypeScript for the browser. You bring your own ROM.
 [STATUS.md](STATUS.md) has the current numbers. [docs/scope.md](docs/scope.md) has the scope and the rules.
 
 ## Done

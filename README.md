@@ -68,10 +68,17 @@ Still to come: Johto's side trips. Wireless and Wi-Fi features are out of scope:
 | Pokémon Platinum | Europe (English), rev 10, header signature empty | `6b1bd310a0f7293b0d6b260cc6684183146270cc` | The game |
 | Pokémon Platin-Edition | Germany, rev 0 | `d40f19ac24d67c721a4ab25e1c013154443d75b4` | The game, in German |
 | Pokémon Platin-Edition | Germany, rev 0, header signature empty | `5d009a175c77d4387cde26d34efb71aee825a938` | The game, in German |
+| Pokémon Version Platine | France, rev 0 | `41ea92f794560e347cd9509f5ec9e9d479a4bbf1` | The game, in French |
+| Pokémon Version Platine | France, rev 0, header signature empty | `62f9ec7a412d06bd518f7dc065e4612812e327b9` | The game, in French |
+| Pokémon Edición Platino | Spain, rev 0 | `12faf0dbcf0fb558438e464afbfe7c5b5e79e8c6` | The game, in Spanish |
+| Pokémon Edición Platino | Spain, rev 0, header signature empty | `d30289ddffc5a5f91cdf72dc26fb66c8e9f17c4e` | The game, in Spanish |
+| Pokémon Versione Platino | Italy, rev 0 | `19148e7a38e731680fb2a045ed112b115be90fc2` | The game, in Italian |
+| Pokémon Versione Platino | Italy, rev 0, header signature empty | `7b888e056042b9018f9ea6903706c75dcabf37ad` | The game, in Italian |
 | Pokémon HeartGold | US, rev 0 | `4fcded0e2713dc03929845de631d0932ea2b5a37` | Optional add-on: follower sprites and Johto |
 | Pokémon SoulSilver | US, rev 0 | `f8dc38ea20c17541a43b58c5e6d18c1732c7e582` | Optional add-on: follower sprites only |
 
-Other dumps are refused with a message. The list lives in `packages/nds/src/supported-roms.ts`.
+The game and OpenSinnoh's own screens speak the ROM's language; what is not translated yet is in English
+([docs/translating.md](docs/translating.md)). Other dumps are refused with a message. The list lives in `packages/nds/src/supported-roms.ts`.
 
 ### Johto
 
