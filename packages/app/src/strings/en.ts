@@ -501,9 +501,9 @@ export const EN = {
       ],
     },
     menus: {
-      ask: 'Pokémon will travel with you.\nHow should their page look?',
+      ask: 'Pokémon will travel with you.\nHow should your menus look?',
       entries: [
-        { label: 'ORIGINAL', line: 'The page as it has always been.' },
+        { label: 'ORIGINAL', line: 'The menus as they have always been.' },
         { label: 'MODERN', line: 'More at a glance, and larger\nto the touch.' },
       ],
     },
@@ -574,7 +574,7 @@ export const EN = {
       poketch: 'POKÉTCH',
     },
     reservedEscape: 'Escape cancels and goes back',
-    reservedFast: (key: string) => `${key === '`' ? 'the backtick' : key} toggles fast-forward`,
+    reservedFast: (key: string) => `${key} toggles fast-forward`,
     reservedModifier: 'a modifier key',
     cannotBind: (key: string, reason: string) => `${key} cannot be bound: ${reason}.`,
     keys: {
@@ -604,6 +604,8 @@ export const EN = {
     button: (n: number) => `Button ${n}`,
     axis: (n: number, sign: string) => `Axis ${n} ${sign}`,
     unbound: 'Unbound',
+    /** The key that turns fast-forward on and off, by its place: every keyboard has another character on it. */
+    leftOfOne: 'the key left of 1',
   },
 
   options: {
@@ -625,7 +627,7 @@ export const EN = {
     speed: 'FAST-FORWARD',
     speedText: 'The speed of fast-forward. Its button on\nthe screen turns it on and off.',
     /** `hold`: the key or pad button that is held; `toggle`: the key that keeps it on (none on a pad). */
-    speedTextHeld: (hold: string, toggle: string | null) => (toggle === null ? `The speed of fast-forward:\nhold ${hold}.` : `The speed of fast-forward: hold ${hold}, or\npress ${toggle === '`' ? 'the backtick' : toggle} to keep it on.`),
+    speedTextHeld: (hold: string, toggle: string | null) => (toggle === null ? `The speed of fast-forward:\nhold ${hold}.` : `The speed of fast-forward: hold ${hold}, or\npress ${toggle} to keep it on.`),
     volume: 'VOLUME',
     volumeText: 'The volume of the music and sounds\non this device.',
     mute: 'MUTE',
@@ -634,6 +636,8 @@ export const EN = {
     themeText: "Light or dark for OpenSinnoh's own screens.\nAUTO follows this device.",
     windows: 'WINDOWS',
     windowsText: "The frame of OpenSinnoh's own windows.\nThe game's message box keeps its Frame.",
+    /** The window frames, by id (`WINDOW_FRAMES`). */
+    frames: { distortion: 'DISTORTION', slim: 'SLIM', drop: 'DROP' } as Readonly<Record<string, string>>,
     reduceFlashing: 'REDUCE FLASHING',
     reduceFlashingText: 'Softens lightning, white fades and\nbattle flashes. The game is unchanged.',
     reduceMotion: 'REDUCE MOTION',
@@ -861,7 +865,7 @@ export const EN = {
         ? `${name} needs ${addonAt(need.id, need.range)}, and this game has ${need.have}. Look for a version of the mod made for it.`
         : `${name} needs ${addonName(need.id)}, which this game does not have yet.${need.id === 'hgss' ? ' Add it under Options › Data › HeartGold ROM.' : ''}`,
     /** Remembered mods whose add-on is gone (game-view.ts): the game opened without them. */
-    leftOffAddon: (names: string, many: boolean, addon: string) => `The game opened without ${names}: ${many ? 'they need' : 'it needs'} ${addon}. Add it again under Options › Data › HeartGold ROM, and ${many ? 'they turn' : 'it turns'} on again.`,
+    leftOffAddon: (names: string, many: boolean, addon: string) => `The game opened without ${names}: ${many ? 'they need' : 'it needs'} ${addonName(addon)}. ${addon === 'hgss' ? 'Add it again under Options › Data › HeartGold ROM' : 'Install it again under Options › Data'}, and ${many ? 'they turn' : 'it turns'} on again.`,
     updated: (name: string, from: string, to: string) => `Updated ${name} from ${from} to ${to}.`,
     /** A new version of a mod that is on. */
     updateAsk: (name: string, from: string, to: string) => ({ title: `Update ${name} from ${from} to ${to}?`, text: 'The game restarts from your last save, with the new version.', loss: SINCE_SAVE, yes: 'Update', no: `Keep ${from}` }),
@@ -942,7 +946,7 @@ export const EN = {
     page: 'page',
     natureUp: 'Raised by its nature',
     natureDown: 'Lowered by its nature',
-    raised: 'Raised',
+    raised: 'Has just gone up',
     emptySlot: (n: number) => `Empty slot ${n}`,
     nothingHere: 'No Pokémon here.',
     marks: ['Circle', 'Triangle', 'Square', 'Heart', 'Star', 'Diamond'],
@@ -993,7 +997,7 @@ export const EN = {
     evolution: 'Evolution',
     egg: 'Egg',
     trade: 'Trade',
-    acting: 'Acting competition',
+    acting: 'Acting Competition',
     contestResults: 'Contest results',
     contestPlace: (n: number) => `place ${n}`,
     dance: 'Dance Competition',

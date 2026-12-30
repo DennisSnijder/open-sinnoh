@@ -469,9 +469,9 @@ export const IT: Strings = {
       ],
     },
     menus: {
-      ask: 'I Pokémon viaggeranno con te.\nChe aspetto deve avere il loro menu?',
+      ask: 'I Pokémon viaggeranno con te.\nChe aspetto devono avere i tuoi menu?',
       entries: [
-        { label: 'ORIGINALE', line: 'Il menu che conosci da sempre.' },
+        { label: 'ORIGINALE', line: 'I menu che conosci da sempre.' },
         { label: 'MODERNO', line: 'Più informazioni a colpo d’occhio,\ne più facile da toccare.' },
       ],
     },
@@ -541,7 +541,7 @@ export const IT: Strings = {
       poketch: 'PokéKron',
     },
     reservedEscape: 'Esc annulla e torna indietro',
-    reservedFast: (key) => `${key === '`' ? 'il tasto a sinistra dell’1' : key} attiva e disattiva Avanti veloce`,
+    reservedFast: (key) => `${key} attiva e disattiva Avanti veloce`,
     reservedModifier: 'è un tasto speciale',
     cannotBind: (key, reason) => `${key} non si può assegnare: ${reason}.`,
     keys: {
@@ -569,6 +569,7 @@ export const IT: Strings = {
     button: (n) => `Pulsante ${n}`,
     axis: (n, sign) => `Asse ${n} ${sign}`,
     unbound: 'Non assegnato',
+    leftOfOne: 'il tasto a sinistra dell’1',
   },
 
   options: {
@@ -589,7 +590,7 @@ export const IT: Strings = {
     renderScaleText: 'La nitidezza del mondo in 3D. AUTO fa risparmiare\nbatteria ai telefoni; MASSIMA è la più nitida.',
     speed: 'AVANTI VELOCE',
     speedText: 'La velocità di Avanti veloce. Si attiva e si\ndisattiva con il suo pulsante sullo schermo.',
-    speedTextHeld: (hold, toggle) => (toggle === null ? `La velocità di Avanti veloce:\ntieni premuto ${hold}.` : `La velocità di Avanti veloce: tieni premuto ${hold},\no premi ${toggle === '`' ? 'il tasto a sinistra dell’1' : toggle} per lasciarlo attivo.`),
+    speedTextHeld: (hold, toggle) => (toggle === null ? `La velocità di Avanti veloce:\ntieni premuto ${hold}.` : `La velocità di Avanti veloce: tieni premuto ${hold},\no premi ${toggle} per lasciarlo attivo.`),
     volume: 'VOLUME',
     volumeText: 'Il volume della musica e dei suoni\nsu questo dispositivo.',
     mute: 'MUTO',
@@ -598,6 +599,7 @@ export const IT: Strings = {
     themeText: 'Chiaro o scuro, per le schermate di OpenSinnoh.\nAUTO segue questo dispositivo.',
     windows: 'FINESTRE',
     windowsText: 'La cornice delle finestre di OpenSinnoh.\nPer i messaggi del gioco vale l’opzione Cornice.',
+    frames: { distortion: 'DISTORSIONE', slim: 'SOTTILE', drop: 'OMBRA' },
     reduceFlashing: 'RIDUCI LAMPI',
     reduceFlashingText: 'Attenua fulmini, dissolvenze in bianco e\nlampi nelle lotte. Il gioco non cambia.',
     reduceMotion: 'RIDUCI MOVIMENTO',
@@ -796,7 +798,7 @@ export const IT: Strings = {
       need.have !== null
         ? `${name} richiede ${addonAt(need.id, need.range)}, ma questo gioco ha la versione ${need.have}. Cerca una versione della mod adatta.`
         : `${name} richiede ${addonName(need.id)}, che questo gioco non ha ancora.${need.id === 'hgss' ? ' Aggiungila in Opzioni › Dati › ROM di HeartGold.' : ''}`,
-    leftOffAddon: (names, many, addon) => `Il gioco si è aperto senza ${names}: ${many ? 'richiedono' : 'richiede'} ${addon}. Aggiungila di nuovo in Opzioni › Dati › ROM di HeartGold e ${many ? 'torneranno attive' : 'tornerà attiva'}.`,
+    leftOffAddon: (names, many, addon) => `Il gioco si è aperto senza ${names}: ${many ? 'richiedono' : 'richiede'} ${addonName(addon)}. ${addon === 'hgss' ? 'Aggiungila di nuovo in Opzioni › Dati › ROM di HeartGold' : 'Installalo di nuovo in Opzioni › Dati'} e ${many ? 'torneranno attive' : 'tornerà attiva'}.`,
     updated: (name, from, to) => `${name} aggiornata da ${from} a ${to}.`,
     updateAsk: (name, from, to) => ({ title: `Aggiornare ${name} da ${from} a ${to}?`, text: 'Il gioco si riavvia dall’ultimo salvataggio, con la nuova versione.', loss: SINCE_SAVE, yes: 'Aggiorna', no: `Tieni ${from}` }),
     updateKept: (name, version, why) => `${name} resta alla versione ${version}. ${why}`,
@@ -864,7 +866,7 @@ export const IT: Strings = {
     page: 'Pagina',
     natureUp: 'Aumentata dalla natura',
     natureDown: 'Ridotta dalla natura',
-    raised: 'Aumentata',
+    raised: 'Appena aumentata',
     emptySlot: (n) => `Posto vuoto ${n}`,
     nothingHere: 'Qui non c’è nessun Pokémon.',
     marks: ['Cerchio', 'Triangolo', 'Quadrato', 'Cuore', 'Stella', 'Rombo'],

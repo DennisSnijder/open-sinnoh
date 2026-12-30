@@ -3,6 +3,7 @@ import { DEFAULT_DEVICE_OPTIONS, DEVICE_OPTION_COUNTS, type DeviceOptions, type 
 import { DialogRefused } from '../file-dialog.ts';
 import type { RenderScale } from '../layout.ts';
 import { DISCORD, ISSUES } from '../links.ts';
+import { setLanguage, WRITTEN } from '../strings/all.ts';
 import type { Visuals } from '../visuals.ts';
 import { controls } from '../input.ts';
 import type { Question } from '../question.ts';
@@ -318,11 +319,23 @@ describe('rows that depend on the device and what was used', () => {
     expect(listed()).toBe(false);
   });
 
+  it('every window frame has its name in every language', () => {
+    const { env } = fakeEnv();
+    const names = (Object.keys(WRITTEN) as (keyof typeof WRITTEN)[]).map((l) => {
+      setLanguage(l);
+      return byId('uiFrame').values(env);
+    });
+    setLanguage('en');
+    expect(names[0]).toEqual(['DISTORTION', 'SLIM', 'DROP']);
+    for (const n of names) expect(n.every(Boolean)).toBe(true);
+    expect(new Set(names.map(String)).size).toBe(names.length);
+  });
+
   it('Fast-forward says what turns it on in the controls used last', () => {
     const { env } = fakeEnv();
     const text = () => byId('speed').description(env).replace('\n', ' ');
     controls.device = 'keys';
-    expect(text()).toBe('The speed of fast-forward: hold Tab, or press the backtick to keep it on.');
+    expect(text()).toBe('The speed of fast-forward: hold Tab, or press the key left of 1 to keep it on.');
     controls.device = 'pad';
     expect(text()).toBe('The speed of fast-forward: hold Right trigger.');
     controls.device = 'touch';

@@ -247,7 +247,6 @@ export function bindPad(b: Bindings, raw: boolean, kind: PadKind, action: Action
 
 /** The US layout's characters, where the browser does not tell the keyboard's layout. Named keys are `S.controls.keys`. */
 const KEY_CHARS: Readonly<Record<string, string>> = {
-  Backquote: '`',
   Minus: '-',
   Equal: '=',
   BracketLeft: '[',
@@ -277,13 +276,14 @@ export function readKeyboardLayout(): void {
   );
 }
 
-/** A key's name for the player: by the keyboard's layout where known. */
+/** A key's name for the player: by the keyboard's layout where known. A bare backtick is hardly seen in a text: that key goes by its place. */
 export function keyLabel(code: string): string {
   const named = (S.controls.keys as Readonly<Record<string, string>>)[code];
   if (named) return named;
   const typed = layout?.get(code);
   // Letters as the keycap shows them (ß stays ß, not SS).
-  if (typed) return typed.toUpperCase().length === typed.length ? typed.toUpperCase() : typed;
+  if (typed && typed !== '`') return typed.toUpperCase().length === typed.length ? typed.toUpperCase() : typed;
+  if (code === FAST_FORWARD_TOGGLE) return S.controls.leftOfOne;
   if (KEY_CHARS[code]) return KEY_CHARS[code]!;
   const k = /^Key([A-Z])$/.exec(code);
   if (k) return k[1]!;

@@ -77,10 +77,10 @@ describe('the tables', () => {
     expect(ASK.textSpeed.title).toBe('Text-Tempo');
     expect(SETTINGS.find((s) => s.id === 'bind/up')!.label({} as never)).toBe('Steuerkreuz oben');
     expect(keyLabel('Space')).toBe('Leertaste');
-    expect(reservedKey('Backquote')).toBe('die Gravis-Taste (`) schaltet den Schnellvorlauf um');
+    expect(reservedKey('Backquote')).toBe('die Taste links neben der 1 schaltet den Schnellvorlauf um');
     setLanguage('en');
     expect(SECTIONS[0]!.label).toBe('GAME');
-    expect(reservedKey('Backquote')).toBe('the backtick toggles fast-forward');
+    expect(reservedKey('Backquote')).toBe('the key left of 1 toggles fast-forward');
   });
 });
 
@@ -129,6 +129,14 @@ describe('the chosen words (docs/design-system.md, Words)', () => {
       expect(one).toMatch(language === 'en' ? /it needs.*which is not on/ : /Die Mod braucht.*die ist nicht/);
       expect(two).toMatch(language === 'en' ? /they need.*which are not on/ : /Sie brauchen.*die sind nicht/);
     }
+  });
+
+  it.each(LANGUAGES)('in %s: only a mod that waits for HeartGold sends the player to its ROM', (language) => {
+    const { mods } = strings(language);
+    expect(mods.leftOffAddon('A', false, 'hgss')).toContain('HeartGold');
+    const other = mods.leftOffAddon('A', false, 'big-map');
+    expect(other).toContain('big-map');
+    expect(other).not.toContain('HeartGold');
   });
 });
 
