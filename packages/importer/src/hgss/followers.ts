@@ -5,7 +5,7 @@
  * Lyra's sprites (player.ts) and, from 1.1.0, Johto's content (content.ts: docs/research/johto-expansion.md).
  *
  * Inputs, all checked: the whole-ROM SHA-1 (nds `HGSS_ROMS`), three lookup tables in the decompressed ARM9
- * (by offset and SHA-1, measured on HeartGold US 1.0), the mmodel archive's 566 follower sets and their
+ * (layout.ts), the mmodel archive's 566 follower sets and their
  * frame sequence, and the 566 follower parameters. No table rows are written here.
  *
  * - Set index of a species: `sModelIndexLUT[species]`; a species with a female set (`sFemaleFlagLUT`) has
@@ -24,6 +24,7 @@ import { decodeTexture, encodePng, readTex0, type Tex0 } from '@opensinnoh/g3d';
 import { HGSS_ROMS, NitroFs, readNarc, sha1Hex, type HashedRom, type HgssRom } from '@opensinnoh/nds';
 import namesFile from '../../data/names.json' with { type: 'json' };
 import { importFollowerTalk } from './follower-talk.ts';
+import { HgssCode } from './layout.ts';
 import { importHgssPlayer } from './player.ts';
 import { importHgssContent, type HgssContentOptions } from './content.ts';
 
@@ -52,15 +53,12 @@ const SETS = 566;
 export const MMODEL = { path: '/a/0/8/1', first: 297, sequence: 292 };
 const PARAMS = '/a/1/4/1';
 
-/** Decompressed ARM9 tables by edition (offset, u16 count, SHA-1 of the region). SoulSilver is not measured. */
-const TABLES: Record<HgssRom['edition'], { modelIndex: [number, number, string]; formMax: [number, number, string]; female: [number, number, string] } | null> = {
-  heartgold: {
-    modelIndex: [0xff088, SPECIES + 1, 'b0fff4bae3bcd841615513edf4a3e0771fb9b5f4'],
-    formMax: [0xfe8d4, SPECIES, 'fb9b318f5706c838c4e551ac7e5351ff1127de03'],
-    female: [0xfecae, SPECIES, '0cf18f786e0a80a472f5b5c81644261a026c75df'],
-  },
-  soulsilver: null,
-};
+/** A u16 per species: sModelIndexLUT (from 0), sFormMaxLUT and sFemaleFlagLUT (from 1). */
+export const FOLLOWER_TABLES = {
+  modelIndex: { where: 'arm9', at: 0xff088, size: (SPECIES + 1) * 2, sha1: 'b0fff4bae3bcd841615513edf4a3e0771fb9b5f4' },
+  formMax: { where: 'arm9', at: 0xfe8d4, size: SPECIES * 2, sha1: 'fb9b318f5706c838c4e551ac7e5351ff1127de03' },
+  female: { where: 'arm9', at: 0xfecae, size: SPECIES * 2, sha1: '0cf18f786e0a80a472f5b5c81644261a026c75df' },
+} as const;
 
 const DIRECTIONS = ['up', 'down', 'left', 'right'] as const;
 
@@ -167,17 +165,13 @@ export async function importHgssAddon(
   }
   const fs = new NitroFs(romBytes);
   if (fs.header.gameCode !== rom.gameCode || fs.header.version !== rom.revision) throw new HgssImportError(`${rom.name}: header says ${fs.header.gameCode} revision ${fs.header.version}`);
-  const tables = TABLES[rom.edition];
-  if (!tables) throw new HgssImportError(`${rom.name}: its follower tables are not measured yet (only HeartGold's are)`);
-  const arm9 = fs.arm9Code();
-  const table = async ([offset, count, hash]: [number, number, string], name: string) => {
-    const bytes = arm9.subarray(offset, offset + count * 2);
-    const got = await sha1Hex(bytes);
-    if (got !== hash) throw new HgssImportError(`${rom.name}: ARM9 table ${name} at 0x${offset.toString(16)} has SHA1 ${got}, expected ${hash}`);
+  const code = new HgssCode(fs, rom);
+  const table = async (key: keyof typeof FOLLOWER_TABLES) => {
+    const bytes = await code.table(FOLLOWER_TABLES[key], `followers ${key}`);
     const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    return Array.from({ length: count }, (_, i) => v.getUint16(i * 2, true));
+    return Array.from({ length: bytes.length / 2 }, (_, i) => v.getUint16(i * 2, true));
   };
-  const sets = followerSets(await table(tables.modelIndex, 'sModelIndexLUT'), await table(tables.formMax, 'sFormMaxLUT'), await table(tables.female, 'sFemaleFlagLUT'));
+  const sets = followerSets(await table('modelIndex'), await table('formMax'), await table('female'));
   const mm = readNarc(fs.file(MMODEL.path));
   if (mm.length !== MMODEL.first + SETS) throw new HgssImportError(`mmodel has ${mm.length} members, expected ${MMODEL.first + SETS}`);
   const params = readNarc(fs.file(PARAMS));
@@ -234,11 +228,11 @@ export async function importHgssAddon(
   for (const [path, png] of talk.assets) assets.set(path, png);
   sprites.push(...talk.sprites);
   // The HGSS player sprites (player.ts): DeviceOptions.character.
-  const player = await importHgssPlayer(fs, ns);
+  const player = await importHgssPlayer(code, ns);
   for (const [path, png] of player.assets) assets.set(path, png);
   sprites.push(...player.sprites);
   // Johto (content.ts).
-  const content = await importHgssContent(fs, onProgress, options);
+  const content = await importHgssContent(code, onProgress, options);
   for (const [path, bytes] of content.assets) {
     if (assets.has(path)) throw new HgssImportError(`asset ${path}: written by the followers and by Johto's content`);
     assets.set(path, bytes);

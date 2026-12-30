@@ -5,23 +5,23 @@
  * same but the trainer party's first byte pair (HeartGold's gender and ability override) and the encounter tables
  * (encounters.ts). No marts or move tutors yet (H4).
  *
- * Fixed tables are read by offset and checked by SHA-1 (measured on HeartGold US 1.0), as base.ts's.
+ * Fixed tables are read by their place and checked by SHA-1 (layout.ts).
  */
 import type { AiScript, EncounterSlot, EncounterTable, Item, TextBank } from '@opensinnoh/contracts';
 import { asId } from '@opensinnoh/core';
-import { readNarc, sha1Hex, type NitroFs } from '@opensinnoh/nds';
+import { readNarc } from '@opensinnoh/nds';
 import type { RawWaterEncounters } from '../formats/encounters.ts';
 import { importPokemonData, type PokemonData } from '../pokemon-data.ts';
 import { importItemIcons } from '../ui2d/items.ts';
 import { hgssReplacements, readHgssEncounters } from './encounters.ts';
+import type { HgssCode } from './layout.ts';
 import type { HgssNames } from './names.ts';
 import { readHgssTrainerAi } from './trainer-ai.ts';
 
 /** The starters in the order of Elm's lab's three Poké Balls (choose_starter.c CreateStarter). */
 const HGSS_STARTERS = ['SPECIES_CHIKORITA', 'SPECIES_CYNDAQUIL', 'SPECIES_TOTODILE'];
 
-/** Fixed tables: the decompressed ARM9 at an offset, or an overlay at a RAM address. */
-const TABLES = {
+export const BATTLE_TABLES = {
   /** item.c sTMHMMoves: the move per TM01–TM92, HM01–HM08. */
   tmMoves: { where: 'arm9', at: 0x1000cc, size: 100 * 2, sha1: '2322c4e1bd62ea87aabe3a3f018db4b8faf76edf' },
   /** item.c sItemNarcIds: {data member, icon NCGR, icon NCLR, GBA item} per item, ITEM_NONE … ITEM_ENIGMA_STONE. */
@@ -53,9 +53,9 @@ const FILES = {
 };
 /** NARC_fielddata_breeding_egg_move_list (get_egg.c LoadEggMoves): member 0, Platinum's sEggMoves format. */
 const EGG_MOVES = '/a/2/2/9';
-/** The icon archive (NARC_itemtool_itemdata_item_icon) and the encounter archive (HeartGold's g_enc_data). */
+/** The icon archive (NARC_itemtool_itemdata_item_icon), and each version's encounter archive (g_enc_data, s_enc_data): every ROM has both. */
 const ITEM_ICONS = { path: '/a/0/1/8', count: 797, entries: 537 };
-const ENCOUNTERS = '/a/0/3/7';
+const ENCOUNTERS = { heartgold: '/a/0/3/7', soulsilver: '/a/1/3/6' };
 
 /**
  * Platinum's text bank names (what pokemon-data.ts and the battle ask for) → HeartGold's msg members, found by the
@@ -92,27 +92,16 @@ export interface HgssBattleData extends PokemonData {
 }
 
 export async function importHgssBattleData(ctx: {
-  fs: NitroFs;
+  code: HgssCode;
   names: HgssNames;
   textBanks: TextBank[];
   bankText: (bank: number, msg: number) => string;
   unknown: (kind: string, what: string) => void;
 }): Promise<HgssBattleData> {
-  const { fs, names, unknown } = ctx;
+  const { code, names, unknown } = ctx;
+  const { fs } = code;
   const ns = names.ns;
-  const table = async (key: keyof typeof TABLES): Promise<Uint8Array> => {
-    const t = TABLES[key];
-    let bytes: Uint8Array;
-    if (t.where === 'arm9') bytes = fs.arm9Code().subarray(t.at, t.at + t.size);
-    else {
-      const ov = fs.overlays().find((o) => o.id === t.where);
-      if (!ov) throw new Error(`no overlay ${t.where}`);
-      bytes = fs.overlayCode(t.where).subarray(t.at - ov.ramAddress, t.at - ov.ramAddress + t.size);
-    }
-    const got = await sha1Hex(bytes);
-    if (got !== t.sha1) throw new Error(`ROM table ${key} has SHA1 ${got}, expected ${t.sha1}`);
-    return bytes;
-  };
+  const table = (key: keyof typeof BATTLE_TABLES) => code.table(BATTLE_TABLES[key], key);
   const bankIndex = (bank: string) => {
     const i = HGSS_TEXT_BANKS[bank];
     if (i === undefined) throw new Error(`no HeartGold text bank for ${bank}`);
@@ -121,7 +110,7 @@ export async function importHgssBattleData(ctx: {
 
   // sPrizeMoneyTbl by class; a class without a row takes row 2's (CalcPrizeMoney's fallback after its assert).
   const prizeRows = new DataView((await table('prizeMoney')).slice().buffer);
-  const prizeOf = new Map(Array.from({ length: TABLES.prizeMoney.size / 4 }, (_, i) => [prizeRows.getUint16(i * 4, true), prizeRows.getUint16(i * 4 + 2, true)] as const));
+  const prizeOf = new Map(Array.from({ length: BATTLE_TABLES.prizeMoney.size / 4 }, (_, i) => [prizeRows.getUint16(i * 4, true), prizeRows.getUint16(i * 4 + 2, true)] as const));
   const fallback = prizeRows.getUint16(2 * 4 + 2, true);
   const trainerClassPrizes = names.file.trainerClasses.map((_, c) => {
     const p = prizeOf.get(c);
@@ -159,8 +148,8 @@ export async function importHgssBattleData(ctx: {
   });
 
   // --- wild encounters ---
-  const members = readNarc(fs.file(ENCOUNTERS));
-  if (members.length !== names.file.encounters.length) throw new Error(`g_enc_data has ${members.length} members, hgss-names.json lists ${names.file.encounters.length}`);
+  const members = readNarc(fs.file(ENCOUNTERS[code.edition]));
+  if (members.length !== names.file.encounters.length) throw new Error(`${ENCOUNTERS[code.edition]} has ${members.length} members, hgss-names.json lists ${names.file.encounters.length}`);
   const slotOf = (s: { species: number; minLevel: number; maxLevel: number }): EncounterSlot => ({ species: names.species(s.species), minLevel: s.minLevel, maxLevel: s.maxLevel });
   const encounters: EncounterTable[] = members.map((m, i) => {
     const raw = readHgssEncounters(m);
@@ -200,7 +189,7 @@ export async function importHgssBattleData(ctx: {
     return { id: asId(`${ns}:${name}`), messages: [...own.messages] };
   });
 
-  return { ...mon, items, encounters, textBanks, aiScripts: [await readHgssTrainerAi(fs, names)], assets: icons.assets };
+  return { ...mon, items, encounters, textBanks, aiScripts: [await readHgssTrainerAi(code, names)], assets: icons.assets };
 }
 
 /**

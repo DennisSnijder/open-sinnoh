@@ -13,16 +13,17 @@
 import { HGSS_PLAYER_SPRITES, type BillboardSprite } from '@opensinnoh/contracts';
 import { asId } from '@opensinnoh/core';
 import { buildSpriteAtlas, encodePng, readFrameSequence, readTex0 } from '@opensinnoh/g3d';
-import { readNarc, Reader, sha1Hex, type NitroFs } from '@opensinnoh/nds';
+import { readNarc, Reader } from '@opensinnoh/nds';
 import type { BillboardAnim } from '../assets/object-gfx.ts';
 import { FRAME_SEQ_NAMES, frameTableAnimations } from '../assets/poses.ts';
 import { HgssImportError } from './followers.ts';
+import type { HgssCode } from './layout.ts';
 
 const MMODEL = '/a/0/8/1';
-/** Overlay 1's animation tables: the walk-and-run set's and the bicycle's (RAM address, bytes, SHA-1). */
-const TABLES = {
-  walk: { ram: 0x0220715c, size: 9 * 12, sha1: '12afbf39d6be3ae87d5ce96de66daad9ee7be66f' },
-  cycle: { ram: 0x022071c8, size: 11 * 12, sha1: 'd107459dc873dc289e22cfbfddcbbdf19129e56e' },
+/** Overlay 1's animation tables: the walk-and-run set's and the bicycle's. */
+export const PLAYER_TABLES = {
+  walk: { where: 1, at: 0x0220715c, size: 9 * 12, sha1: '12afbf39d6be3ae87d5ce96de66daad9ee7be66f' },
+  cycle: { where: 1, at: 0x022071c8, size: 11 * 12, sha1: 'd107459dc873dc289e22cfbfddcbbdf19129e56e' },
 };
 const SETS = [
   { id: HGSS_PLAYER_SPRITES.walk.male, member: 69, sequence: 281, table: 'walk', walkRun: true },
@@ -45,19 +46,10 @@ function anims(bytes: Uint8Array, what: string): BillboardAnim[] {
   }
 }
 
-export async function importHgssPlayer(fs: NitroFs, ns: string): Promise<{ sprites: BillboardSprite[]; assets: Map<string, Uint8Array> }> {
-  const entry = fs.overlays().find((o) => o.id === 1);
-  if (!entry) throw new HgssImportError('no overlay 1');
-  const ov = fs.overlayCode(1);
+export async function importHgssPlayer(code: HgssCode, ns: string): Promise<{ sprites: BillboardSprite[]; assets: Map<string, Uint8Array> }> {
   const tables: Record<string, BillboardAnim[]> = {};
-  for (const [name, t] of Object.entries(TABLES)) {
-    const at = t.ram - entry.ramAddress;
-    const bytes = ov.subarray(at, at + t.size);
-    const got = await sha1Hex(bytes);
-    if (got !== t.sha1) throw new HgssImportError(`overlay 1 ${name} animation table at 0x${t.ram.toString(16)} has SHA1 ${got}, expected ${t.sha1}`);
-    tables[name] = anims(bytes, `the ${name} animation table`);
-  }
-  const mm = readNarc(fs.file(MMODEL));
+  for (const [name, t] of Object.entries(PLAYER_TABLES)) tables[name] = anims(await code.table(t, `the ${name} animation table`), `the ${name} animation table`);
+  const mm = readNarc(code.fs.file(MMODEL));
   const sprites: BillboardSprite[] = [];
   const assets = new Map<string, Uint8Array>();
   for (const s of SETS) {

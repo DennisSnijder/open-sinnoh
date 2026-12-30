@@ -22,7 +22,7 @@ import namesFile from '../../data/hgss-names.json' with { type: 'json' };
 import { charTable, type CharmapFile } from '../names.ts';
 import type { ImportProgress } from '../platinum.ts';
 import { importSound } from '../sound.ts';
-import { ARM9_RAM, HGSS_PATHS, HGSS_TABLES, HgssRomTables, importHgssField, LOCATION_BANK } from './field.ts';
+import { HGSS_PATHS, HGSS_TABLES, HgssRomTables, importHgssField, LOCATION_BANK } from './field.ts';
 import { HgssNames, type HgssNamesFile } from './names.ts';
 import { importHgssBattleData, type HgssBattleData } from './battle-data.ts';
 import { importHgssBattleAnims } from './battle-anim.ts';
@@ -31,6 +31,7 @@ import { HEARTGOLD_POKEDEX, importPokedex } from '../pokedex.ts';
 import { HEARTGOLD_WINDOW_FRAMES, importWindowFrames } from '../ui2d/windows.ts';
 import { HEARTGOLD_BACKGROUNDS, importHgssBattleArt } from './battle-art.ts';
 import { importHgssIntroArt } from './intro.ts';
+import { ARM9_RAM, HgssCode } from './layout.ts';
 import { importHgssTitle } from './title.ts';
 import { importHgssTexts } from './texts.ts';
 import { HEARTGOLD_COMMANDS } from '@opensinnoh/vm';
@@ -109,11 +110,12 @@ export async function importHgssMarts(rom: HgssRomTables, ns: string, itemOf: (n
   const tiers = new DataView((await rom.table('martTiers')).slice().buffer);
   const marts: Mart[] = [{ id: asId(`${ns}:MART_COMMON`), items: Array.from({ length: HGSS_TABLES.martTiers.count }, (_, i) => ({ item: itemOf(tiers.getUint16(i * 4, true), `common mart row ${i}`), minBadges: must(MART_TIER_BADGES[tiers.getUint16(i * 4 + 2, true)], `common mart row ${i}'s tier`) })) }];
   const specials = new DataView((await rom.table('specialMarts')).slice().buffer);
+  const { arm9 } = rom.code;
   for (let m = 0; m < HGSS_TABLES.specialMarts.count; m++) {
     const at = specials.getUint32(m * 4, true) - ARM9_RAM;
     const items: Mart['items'] = [];
     for (let k = at; ; k += 2) {
-      const n = rom.arm9[k]! | (rom.arm9[k + 1]! << 8);
+      const n = arm9[k]! | (arm9[k + 1]! << 8);
       if (n === 0xffff) break;
       if (items.length >= 64) throw new HeartGoldImportError(`special mart ${m}: no end within 64 items`);
       items.push({ item: itemOf(n, `special mart ${m}`), minBadges: 0 });
@@ -153,7 +155,8 @@ export async function importHeartGold(
   const unknown = (kind: string, what: string) => (unknowns[kind] ??= []).push(what);
   const assets = new Map<string, Uint8Array>();
 
-  const rom = new HgssRomTables(fs);
+  const code = new HgssCode(fs, { edition: 'heartgold', language: supported.language });
+  const rom = new HgssRomTables(code);
   const headers = await rom.headers();
   if (names.file.zones.length !== headers.length) throw new HeartGoldImportError(`${headers.length} map headers, hgss-names.json lists ${names.file.zones.length}`);
   const zoneIndex = (name: string) => {
@@ -190,7 +193,7 @@ export async function importHeartGold(
   onProgress('data', 0, 1);
   let battle: HgssBattleData;
   try {
-    battle = await importHgssBattleData({ fs, names, textBanks, bankText, unknown });
+    battle = await importHgssBattleData({ code, names, textBanks, bankText, unknown });
   } catch (e) {
     throw new HeartGoldImportError(`Pokémon data: ${(e as Error).message}`, { cause: e });
   }

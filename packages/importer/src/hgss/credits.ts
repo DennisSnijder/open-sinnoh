@@ -1,9 +1,10 @@
 import type { StaffCredits } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
-import { readNarc, sha1Hex, type NitroFs } from '@opensinnoh/nds';
+import { readNarc } from '@opensinnoh/nds';
 import type { Image } from '../ui2d/compose.ts';
 import { screenImage } from '../ui2d/menus.ts';
 import type { Sheets } from '../ui2d/sheets.ts';
+import type { HgssCode } from './layout.ts';
 
 /**
  * HeartGold's credits (credits.c, overlay 76; art a/2/6/3): the staff pages with their times, the six borders with their
@@ -11,16 +12,19 @@ import type { Sheets } from '../ui2d/sheets.ts';
  */
 const ART = { path: '/a/2/6/3', count: 192 };
 const OVERLAY = 76;
-const TABLES = {
+/** The staff's rows and their SHA-1 are a language's (layout.ts), and the cast is after them. */
+export const CREDIT_TABLES = {
   /** sPageTimings: {u16 frame, u16 frames} × 43. */
-  pages: { ram: 0x021e6fe8, size: 43 * 4, sha1: 'd11fcc136dcff5ff86b16ffc7c195d01423f5bb5' },
-  /** sCreditMsgLines: {u16 page, u8 x, u8 y, int message} × 251, the first the game's title. */
-  lines: { ram: 0x021e7334, size: 251 * 8, sha1: 'a1cf0e403ff0eee29bfcd10d56e1e8f31da525e1' },
+  pages: { where: OVERLAY, at: 0x021e6fe8, size: 43 * 4, sha1: 'd11fcc136dcff5ff86b16ffc7c195d01423f5bb5' },
+  /** sCreditMsgLines: {u16 page, u8 x, u8 y, int message}, 251 in English, the first the game's title. */
+  lines: { where: OVERLAY, at: 0x021e7334 },
   /** sCutscenes: {u8 sheets, u8 sprites, u8 sheet[6], 16 × {u16, u8 sheet's place, u8 sequence, s16 x, s16 y, u32 frame}} × 16. */
-  cast: { ram: 0x021e7b0c, size: 16 * 200, sha1: 'b36d578c98187916f87d83a14d29e6a82ae0c356' },
+  cast: { where: OVERLAY, at: 0x021e7b0c, size: 16 * 200, sha1: 'b36d578c98187916f87d83a14d29e6a82ae0c356' },
   /** sSceneTransitionTimings: the frames the border changes, × 5. */
-  scenes: { ram: 0x021e6ec0, size: 20, sha1: 'cafd22579d457bbaec56c6412037d919059474b9' },
+  scenes: { where: OVERLAY, at: 0x021e6ec0, size: 20, sha1: 'cafd22579d457bbaec56c6412037d919059474b9' },
 } as const;
+const [LINE, US_LINES] = [8, 251];
+const TITLE = { heartgold: 0, soulsilver: 1 };
 const FRAMES = 4976;
 /** The borders' screens (behind, in front) on tiles 5, and each one's dancer's sequence. */
 const BORDERS = [[8, 7, 6], [18, 17, 1], [10, 9, 2], [16, 15, 4], [14, 13, 3], [12, 11, 5]] as const;
@@ -35,17 +39,14 @@ const [PLAYER, FRIEND] = [5, 7];
 const SPEED = 2;
 
 /** `text(n)`: the credits' message n; `music(name)`: a sequence. */
-export async function importHgssCredits(fs: NitroFs, sheets: Sheets, text: (n: number) => Id, music: (name: string) => Id): Promise<StaffCredits> {
-  const code = fs.overlayCode(OVERLAY);
-  const ram = fs.overlays().find((o) => o.id === OVERLAY)!.ramAddress;
-  const table = async (key: keyof typeof TABLES): Promise<DataView> => {
-    const t = TABLES[key];
-    const bytes = code.subarray(t.ram - ram, t.ram - ram + t.size);
-    const got = await sha1Hex(bytes);
-    if (got !== t.sha1) throw new Error(`ROM table credits ${key} at ${OVERLAY}:0x${t.ram.toString(16)} has SHA1 ${got}, expected ${t.sha1}`);
+export async function importHgssCredits(code: HgssCode, sheets: Sheets, text: (n: number) => Id, music: (name: string) => Id): Promise<StaffCredits> {
+  const { moved, lines: rowCount, sha1 } = code.layout.credits;
+  const table = async (key: keyof typeof CREDIT_TABLES): Promise<DataView> => {
+    const pin = key === 'lines' ? { ...CREDIT_TABLES.lines, size: rowCount * LINE, sha1 } : CREDIT_TABLES[key];
+    const bytes = await code.table(pin, `credits ${key}`, moved + (key === 'cast' ? (rowCount - US_LINES) * LINE : 0));
     return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   };
-  const narc = readNarc(fs.file(ART.path));
+  const narc = readNarc(code.fs.file(ART.path));
   if (narc.length !== ART.count) throw new Error(`${ART.path}: ${narc.length} members, expected ${ART.count}`);
 
   const times = await table('pages');
@@ -54,7 +55,9 @@ export async function importHgssCredits(fs: NitroFs, sheets: Sheets, text: (n: n
   for (let o = 0; o < lines.byteLength; o += 8) {
     const page = pages[lines.getUint16(o, true)];
     if (!page) throw new Error(`credits: a line of page ${lines.getUint16(o, true)} of ${pages.length}`);
-    page.lines.push({ text: text(lines.getInt32(o + 4, true)), x: lines.getUint8(o + 2), y: lines.getUint8(o + 3) });
+    // The title's row is HeartGold's in both versions: SoulSilver's code prints its own there (GAME_TITLE_MSG_NO).
+    const message = o === 0 ? TITLE[code.edition] : lines.getInt32(o + 4, true);
+    page.lines.push({ text: text(message), x: lines.getUint8(o + 2), y: lines.getUint8(o + 3) });
   }
 
   const changes = await table('scenes');

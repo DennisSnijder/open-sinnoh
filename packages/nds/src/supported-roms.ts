@@ -54,17 +54,42 @@ export const SUPPORTED_ROMS: Readonly<Record<string, SupportedRom>> = {
 };
 
 /**
- * HeartGold/SoulSilver, the sources of the optional follower add-on for a Platinum game (docs/decisions.md): US 1.0
- * (header revision 0), keyed by whole-file SHA-1 from pret/pokeheartgold heartgold.us/rom.sha1 and soulsilver.us/rom.sha1
- * (docs/research/hgss-import.md §1). HeartGold is also a base game (`SUPPORTED_ROMS`); SoulSilver is the add-on only.
+ * HeartGold and SoulSilver, the add-on beside a Platinum game (docs/decisions.md), by whole-file SHA-1
+ * (docs/research/hgss-roms.md): two versions in four languages, all header revision 0. HeartGold US is also a base game
+ * (`SUPPORTED_ROMS`), the others are the add-on only.
+ *
+ * - Measured on dumps: HeartGold US, Spanish and Italian, SoulSilver German. The tool of the Spanish and the German dump left
+ *   three header fields empty (0x33c, 0x378 and 0xf80 on, 188 bytes in all), so the whole ones' SHA-1s are a public list's; the
+ *   other way round, the US and Italian dumps with those fields empty are computed from the whole ones.
+ * - Not seen, the SHA-1 from a public list (SoulSilver US: pret/pokeheartgold soulsilver.us/rom.sha1): SoulSilver US, Spanish and
+ *   Italian, HeartGold German. Each is a measured language and a measured version, and every table is checked at import.
  */
 export interface HgssRom extends Omit<SupportedRom, 'base'> {
   edition: 'heartgold' | 'soulsilver';
 }
 
+const HEARTGOLD_US: HgssRom = named({ id: 'heartgold-us-rev0', title: 'HeartGold', region: 'us', gameCode: 'IPKE', revision: 0, language: 'en', edition: 'heartgold' });
+const HEARTGOLD_DE: HgssRom = named({ id: 'heartgold-de-rev0', title: 'Goldene Edition HeartGold', region: 'de', gameCode: 'IPKD', revision: 0, language: 'de', edition: 'heartgold' });
+const HEARTGOLD_ES: HgssRom = named({ id: 'heartgold-es-rev0', title: 'Edición Oro HeartGold', region: 'es', gameCode: 'IPKS', revision: 0, language: 'es', edition: 'heartgold' });
+const HEARTGOLD_IT: HgssRom = named({ id: 'heartgold-it-rev0', title: 'Versione Oro HeartGold', region: 'it', gameCode: 'IPKI', revision: 0, language: 'it', edition: 'heartgold' });
+const SOULSILVER_US: HgssRom = named({ id: 'soulsilver-us-rev0', title: 'SoulSilver', region: 'us', gameCode: 'IPGE', revision: 0, language: 'en', edition: 'soulsilver' });
+const SOULSILVER_DE: HgssRom = named({ id: 'soulsilver-de-rev0', title: 'Silberne Edition SoulSilver', region: 'de', gameCode: 'IPGD', revision: 0, language: 'de', edition: 'soulsilver' });
+const SOULSILVER_ES: HgssRom = named({ id: 'soulsilver-es-rev0', title: 'Edición Plata SoulSilver', region: 'es', gameCode: 'IPGS', revision: 0, language: 'es', edition: 'soulsilver' });
+const SOULSILVER_IT: HgssRom = named({ id: 'soulsilver-it-rev0', title: 'Versione Argento SoulSilver', region: 'it', gameCode: 'IPGI', revision: 0, language: 'it', edition: 'soulsilver' });
+
 export const HGSS_ROMS: Readonly<Record<string, HgssRom>> = {
-  '4fcded0e2713dc03929845de631d0932ea2b5a37': named({ id: 'heartgold-us-rev0', title: 'HeartGold', region: 'us', gameCode: 'IPKE', revision: 0, language: 'en', edition: 'heartgold' }),
-  f8dc38ea20c17541a43b58c5e6d18c1732c7e582: named({ id: 'soulsilver-us-rev0', title: 'SoulSilver', region: 'us', gameCode: 'IPGE', revision: 0, language: 'en', edition: 'soulsilver' }),
+  '4fcded0e2713dc03929845de631d0932ea2b5a37': HEARTGOLD_US,
+  '32b9f0525d13b7573414a929458a4f4f58801878': HEARTGOLD_US,
+  '13b6853aa93121069df1d17446d3ecb36872aecf': HEARTGOLD_DE,
+  '237cc2e34e51dc291eb61238b8e75f9e78ba1285': HEARTGOLD_ES,
+  '29f9682b7f08f9ee94fe9fa74f2a6cb7c64b0505': HEARTGOLD_ES,
+  '6b7f9bff57eb58bc8d6e48e9e5c370719458c721': HEARTGOLD_IT,
+  '0a5159ccf1003df0e143f0ac37be565af2efd1af': HEARTGOLD_IT,
+  f8dc38ea20c17541a43b58c5e6d18c1732c7e582: SOULSILVER_US,
+  '576cdb7eec728c49aed85b9dd7e1e084ba1f08f9': SOULSILVER_DE,
+  '277a11721d79f85d97abbf16683cf9fafef528db': SOULSILVER_DE,
+  beaae88bb1dc7d09de5f393a67ef0559bde508c8: SOULSILVER_ES,
+  e137acf711e0b14c297abf0254e5b4a9263338e7: SOULSILVER_IT,
 };
 
 /** The supported ROMs of one base pack. */
