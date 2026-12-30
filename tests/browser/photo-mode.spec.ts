@@ -54,6 +54,9 @@ test('opens, moves, takes a photo and closes; the game is as it was', async ({ p
   await expect(page.locator('.controls').first()).toBeHidden();
   expect(await page.locator('#main-canvas').boundingBox()).toEqual({ x: 0, y: 0, width: size.width, height: size.height });
   await expect(button(page, 'Save photo')).toBeFocused();
+  // A click beside a button (in Safari one on a button too) leaves the focus in the screen.
+  await photo(page).locator('.photo-label').click();
+  await expect(photo(page)).toBeFocused();
 
   const start = await view(page);
   const [x, y] = [size.width / 2, size.height / 2];

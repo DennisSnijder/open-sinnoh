@@ -59,6 +59,8 @@ export class PhotoScreen {
     this.el.setAttribute('role', 'dialog');
     this.el.setAttribute('aria-modal', 'true');
     this.el.setAttribute('aria-labelledby', title);
+    // A click beside the buttons, and in Safari one on a button, focuses the screen, not the page behind it.
+    this.el.tabIndex = -1;
     deps.root.append(this.el);
     snapPixels(this.el);
     this.point();
