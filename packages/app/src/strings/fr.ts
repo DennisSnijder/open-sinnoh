@@ -134,7 +134,7 @@ export const FR: Strings = {
     oldDataHeading: 'Les anciennes données du jeu sont toujours là.',
     oldDataStuck: 'Le navigateur n’a pas supprimé les données de jeu de la version précédente, et la nouvelle importation a besoin de cet espace. Votre sauvegarde est stockée à part et ne risque rien. Libérez de l’espace sur votre appareil, puis réessayez. Les réglages de votre navigateur permettent aussi de supprimer les données d’autres sites; gardez celles d’OpenSinnoh, qui contiennent votre sauvegarde.',
     notEnoughStorage: 'Espace de stockage insuffisant.',
-    wentToJohto: 'C’est votre ROM HeartGold, elle va donc à Johto. Ajoutez maintenant Pokémon Platine, le jeu lui-même.',
+    wentToJohto: 'C’est votre ROM HeartGold, elle servira donc pour Johto. Ajoutez maintenant Pokémon Platine, le jeu lui-même.',
     wentToGame: 'C’est votre ROM de Platine, elle est donc importée comme votre jeu. Vous pouvez encore ajouter HeartGold ici.',
     waitingForPlatinum: 'En attente de la fin de Pokémon Platine.',
     waitingForHeartGold: 'En attente de la fin de Pokémon HeartGold.',
@@ -739,7 +739,7 @@ export const FR: Strings = {
     modOrder: (at, of, free) => `Il se charge en position ${at} sur ${of}: quand des mods changent la même chose, le plus bas dans la liste l’emporte.${free ? '' : ' Sa place est fixée par les mods eux-mêmes.'}`,
     modConfirmMove: { title: 'Déplacer ce mod?', text: 'Le jeu redémarrera à votre dernière sauvegarde, avec les mods dans le nouvel ordre.', loss: SINCE_SAVE, yes: 'Déplacer', no: 'Ne pas déplacer' },
     modConfirmMoveTitle: { title: 'Déplacer ce mod?', text: 'OpenSinnoh s’ouvrira à nouveau avec les mods dans le nouvel ordre. Votre sauvegarde n’est pas modifiée.', yes: 'Déplacer', no: 'Ne pas déplacer' },
-    removeModConfirmSaved: (name, earlier) => ({ title: `Retirer ${name}?`, text: `${earlier ? 'Votre ancienne sauvegarde' : 'Votre sauvegarde'} a été faite avec ce mod, et OpenSinnoh n’en garde pas d’autre copie.`, loss: 'Ce que vous y avez fait ne sera pas jouable sans le mod.', yes: 'Retirer', no: 'Garder' }),
+    removeModConfirmSaved: (name, earlier) => ({ title: `Retirer ${name}?`, text: `${earlier ? 'Votre ancienne sauvegarde' : 'Votre sauvegarde'} a été faite avec ce mod, et OpenSinnoh ne garde pas d’autre copie du mod.`, loss: 'Ce que vous y avez fait ne sera pas jouable sans le mod.', yes: 'Retirer', no: 'Garder' }),
     removeModConfirm: (name, on) => ({ title: `Retirer ${name}?`, text: on ? 'Il sera d’abord désactivé: le jeu redémarrera à votre dernière sauvegarde sans lui. Puis il sera supprimé de ce navigateur.' : 'Il sera supprimé de ce navigateur.', ...(on ? { loss: SINCE_SAVE } : {}), yes: 'Retirer', no: 'Garder' }),
     removeModConfirmTitle: (name) => ({ title: `Retirer ${name}?`, text: 'Il sera supprimé de ce navigateur et, comme il est activé, OpenSinnoh s’ouvrira à nouveau sans lui. Votre sauvegarde n’est pas modifiée: CONTINUER vous demandera votre accord avant d’en retirer quoi que ce soit.', yes: 'Retirer', no: 'Garder' }),
     modNeeds: (need) =>
