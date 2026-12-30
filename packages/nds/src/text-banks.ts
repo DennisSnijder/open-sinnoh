@@ -52,8 +52,9 @@ export const JAPANESE_BANKS: TextBankChanges = {
   shorter: { 20: 95, 147: 26, 212: 4, 338: 74, 344: 18, 354: 50, 397: 35, 534: 5, 548: 184, 616: 14, 637: 25, 671: 176, 674: 150, 675: 61, 697: 125 },
   // The Pokédex: the Japanese page's name (unused), the search's no name group (its line for no name) and no type (for nothing).
   // The Trainer Card: its values' forms (money, hours and minutes, twice, a date, won, lost, no date, two counts), which the
-  // Japanese game does not have as texts; ours, after the forms its other banks have.
-  added: { 616: ['{var 5}¥', '{var 0}：{var 1}', '{var 0}　{var 1}', '２０{var 2}ねん{var 3}がつ{var 4}にち', 'かち', 'まけ', '－－－－ねん－－がつ－－にち', '{var 5}ひき', '{var 5}かい'], 697: [99, 99, 100] },
+  // Japanese game does not have as texts: it draws bare numbers beside units that are painted on the card (円, ひき, ねん, がつ,
+  // にち, かち, まけ). Ours leave those room; the numbers' own places are not measured yet.
+  added: { 616: ['{var 5}　', '{var 0}:{var 1}', '{var 0}　{var 1}', '２０{var 2}　{var 3}　{var 4}　', '　', '　', '－－－－　－－　－－　', '{var 5}　　', '{var 5}　　'], 697: [99, 99, 100] },
 };
 
 export const TEXT_BANKS: Readonly<Record<RomLanguage, TextBankChanges>> = { en: US_BANKS, de: US_BANKS, fr: US_BANKS, es: US_BANKS, it: US_BANKS, ja: JAPANESE_BANKS, ko: KOREAN_BANKS };

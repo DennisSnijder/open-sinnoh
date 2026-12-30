@@ -6,7 +6,8 @@
  * name is checked when the strings are made, so a pack that lacks one fails loudly.
  */
 import { newGameRecord, parseTextMarkup, type Registries } from '@opensinnoh/contracts';
-import type { Id } from '@opensinnoh/core';
+import { KOREAN, type Id } from '@opensinnoh/core';
+import { gameLanguage } from '@opensinnoh/services';
 import { expandTemplate, markedText, plainMarkup, toPrintOps } from '@opensinnoh/text';
 import type { Text } from './dialog.ts';
 
@@ -624,11 +625,13 @@ export class MenuText {
   readonly ns: string;
   /** Bag pocket names (`NewGame.pockets` order is the DS order). */
   readonly pocketIds: readonly string[];
+  private readonly language: number;
 
   /** Checks that every menu message exists in the base pack (the newGame record's namespace). */
   constructor(registries: Pick<Registries, 'texts' | 'newGame'>, extra: readonly string[] = []) {
     this.texts = registries.texts;
     const game = newGameRecord(registries as Registries);
+    this.language = gameLanguage(registries as Registries);
     this.ns = game.id.slice(0, game.id.indexOf(':'));
     this.pocketIds = game.pockets.map((p) => p.name);
     if (this.pocketIds.length !== POCKET_NAMES.length) throw new Error(`menus: ${this.pocketIds.length} bag pockets, the menus name ${POCKET_NAMES.length}`);
@@ -709,9 +712,9 @@ export class MenuText {
     return this.message(FRAME_TYPES[i]!);
   }
 
-  /** A month name, 0 = January (decomp TEXT_BANK_MONTH_NAMES). */
+  /** A month in a date, 0 = January (decomp TEXT_BANK_MONTH_NAMES). The Korean dates have the word for month themselves, and take a number. */
   month(i: number): string {
-    return this.message(MONTHS[i]!);
+    return this.language === KOREAN ? String(i + 1) : this.message(MONTHS[i]!);
   }
 
   /** A stat name in HP, Attack, Defense, Speed, Sp. Atk, Sp. Def order. */

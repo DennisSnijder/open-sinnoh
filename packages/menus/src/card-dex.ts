@@ -176,8 +176,9 @@ export function trainerCardScreen(ctx: MenuContext, mode: 'card' | 'signature' =
           { label: t.t('cardName'), value: s.names.player },
           { label: t.t('cardMoney'), value: t.slot('cardMoneyFormat', 5, String(s.money)) },
           // Decomp TrainerCard_DrawFrontText: the Pokédex row stays blank until the Pokédex is obtained.
-          s.pokedex.obtained ? { label: t.t('cardPokedex'), value: String(counts.seen) } : { label: '', value: '' },
-          { label: t.t('cardScore'), value: number(s.records.score) },
+          s.pokedex.obtained ? { label: t.t('cardPokedex'), value: number(counts.seen) } : { label: '', value: '' },
+          // A bare number (TrainerCard_DrawNumber): no word for a count after it.
+          { label: t.t('cardScore'), value: String(s.records.score) },
           { label: t.t('cardTime'), value: playTime(ctx) },
         ],
         started: { label: t.t('cardStarted'), value: dateText(s.startDate) },
