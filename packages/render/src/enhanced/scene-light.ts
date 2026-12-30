@@ -200,6 +200,8 @@ float occlusion(ivec2 pixel, float z, vec2 slope, bool wall) {
       }
       hit *= 1.0 - smoothstep(1.75, 3.5, gap);
     }
+    // A character casts a shadow of its own, and stands nearer than its feet (draw-order.ts).
+    if (hit > 0.02 && (actorAt(clamp(pixel + ivec2(o), ivec2(0), last)) || actorAt(clamp(pixel - ivec2(o), ivec2(0), last)))) hit = 0.0;
     occ += hit;
   }
   return occ / float(PAIRS);

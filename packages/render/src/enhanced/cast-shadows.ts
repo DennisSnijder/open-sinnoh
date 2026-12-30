@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Footing } from '../billboard.ts';
-import { fieldOutputs, translucentId } from '../composite.ts';
+import { fieldOutputs } from '../composite.ts';
+import { underActors } from '../draw-order.ts';
 import { patch } from '../patch.ts';
 import type { SceneLamp } from './lamp-light.ts';
 import { nightAt, sunDirection } from './time.ts';
@@ -43,8 +44,6 @@ const SETTLED = 1e-6;
 const LIFT = 1.2;
 /** A ground step the shadow does not climb (world units). */
 const STEP = 10;
-/** No DS translucent polygon of the field uses this ID: shadows that cross darken the ground once (composite.ts). */
-const POLYGON_ID = 62;
 
 /** Shadows at an hour under the open sky, without lamps. */
 export function fallAt(hour: number): Fall {
@@ -150,7 +149,7 @@ export class CastShadows {
       s.fragmentShader = patch(patch(s.fragmentShader, 'void main() {', 'uniform float uDark, uRows;\nvarying float vUp;\nvoid main() {'), '#include <alphatest_fragment>', '#include <alphatest_fragment>\n  diffuseColor.a = uDark * mix(1.0, 0.45, floor(vUp * uRows) / uRows);');
     };
     material.customProgramCacheKey = () => 'cast-shadow';
-    const mesh = new THREE.Mesh(geometry, translucentId(fieldOutputs(material, { polygonId: POLYGON_ID, fog: true }), POLYGON_ID));
+    const mesh = new THREE.Mesh(geometry, underActors(fieldOutputs(material, { polygonId: 0, fog: true })));
     mesh.frustumCulled = false;
     this.group.add(mesh);
     return { mesh, dark, rows, away: away.clone() };

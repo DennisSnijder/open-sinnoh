@@ -100,12 +100,12 @@ function place(root: THREE.Object3D, m: FeatureModelView, alpha: number): void {
   root.scale.set(...(m.scale ?? [1, 1, 1]));
 }
 
-/** A light's own materials: they clear the fog flag where they draw (the beam's a5i3 texels blend as on every map material). */
+/** A light's own materials: a field effect on the DS, so drawn nearer (draw-order.ts), or a wall it reaches cuts it off; they clear the fog flag where they draw (the beam's a5i3 texels blend as on every map material). */
 function light(root: THREE.Object3D): void {
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     const source = mesh.material as THREE.MeshBasicMaterial;
-    mesh.material = fogClearing(fieldOutputs(source.clone(), source.userData.fieldOutput as FieldOutput));
+    mesh.material = fogClearing(fieldOutputs(source.clone(), { ...(source.userData.fieldOutput as FieldOutput), nearer: true }));
   });
 }
