@@ -1249,7 +1249,7 @@ export interface NewGame {
   names: { player: string; rival: string };
   gender: 'male' | 'female';
   /**
-   * The game's Gen 4 language id (0.48.2; decomp GAME_LANGUAGE: 2 English, 5 German): the language of the Pokémon
+   * The game's Gen 4 language id (0.48.2; decomp GAME_LANGUAGE: 2 English, 3 French, 4 Italian, 5 German, 7 Spanish): the language of the Pokémon
    * the game creates and the player's own in the outsider check. Absent: English.
    */
   language?: number;

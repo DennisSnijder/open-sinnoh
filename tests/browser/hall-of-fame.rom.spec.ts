@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import type { AppView } from '@opensinnoh/contracts';
 import { CountingStubLog, createGame } from '@opensinnoh/game';
-import { OPENSINNOH_CARD } from '@opensinnoh/menus';
+import { MENU_WORDS } from '@opensinnoh/menus';
 import { gameLanguage } from '@opensinnoh/services';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
@@ -236,7 +236,7 @@ test('the induction, the credits and the OpenSinnoh card on one screen, then CON
       } else if (name === 'credits-card') {
         expect(app).toMatchObject({ app: 'credits', scene: 'card' });
         // The card's disclaimer in the game's language (its first line's last sentence).
-        expect(s.card, name).toContain(OPENSINNOH_CARD[gameLanguage(registries)]!.lines[0]!.split('. ').at(-1)!);
+        expect(s.card, name).toContain(MENU_WORDS[gameLanguage(registries)]!.creditsCard[0]!.split('. ').at(-1)!);
         // The brand's wordmark, 174 DS px wide at the scene's scale.
         expect(s.mark / s.stage.w, name).toBeCloseTo(174 / 256, 2);
       }

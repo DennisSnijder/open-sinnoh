@@ -14,12 +14,13 @@
  * SEQ_SE_DP_CARD2 on another card and on turning a card over; SEQ_SE_DP_SAVE once a trashed card is saved away.
  */
 import { bySharedSource, forLanguage, type Button, type Id } from '@opensinnoh/core';
-import { MYSTERY_GIFT_TEXT, MYSTERY_GIFTS, type AppHost, type GameState, type MysteryGiftId, type MysteryGiftView, type Registries, type StubLog } from '@opensinnoh/contracts';
+import { MYSTERY_GIFTS, type AppHost, type GameState, type MysteryGiftId, type MysteryGiftView, type Registries, type StubLog } from '@opensinnoh/contracts';
 import { cardGiftPending, gameLanguage, giftForCode, giftReceivable, GIFT_CODE_LENGTH, mysteryGiftOf, receiveGift, trashCard } from '@opensinnoh/services';
 import { TEXT_SPEED } from '@opensinnoh/text';
 import { menuSe } from './context.ts';
 import { Dialog } from './dialog.ts';
 import { namingScreen } from './naming.ts';
+import { MENU_WORDS } from './own-words/index.ts';
 import { moveCursor, tapIndex, type Screen, type Step } from './stack.ts';
 import { MenuText } from './strings.ts';
 
@@ -85,7 +86,7 @@ export function mysteryGiftScreen(o: MysteryGiftOptions, close: (changed: boolea
   const se = (n: number) => menuSe(ctx, n);
   // Decomp MysteryGiftApp: the messages print fast whatever the option; the cards' question is drawn at once.
   const dialog = new Dialog({ yes: t.message(TEXT.yes), no: t.message(TEXT.no), sound: se, speed: () => (mode.kind === 'cards' ? TEXT_SPEED.instant : TEXT_SPEED.fast) });
-  const titles = forLanguage(gameLanguage(o.registries), MYSTERY_GIFT_TEXT);
+  const titles = forLanguage(gameLanguage(o.registries), MENU_WORDS).wonderCards;
   const mg = () => mysteryGiftOf(o.state);
   const cards = () => mg().cards.flatMap((c, slot) => (c ? [slot] : []));
   const speciesId = (n: number): Id => {

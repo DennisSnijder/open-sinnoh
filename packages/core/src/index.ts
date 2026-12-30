@@ -9,6 +9,7 @@ export * from './replay.ts';
 export * from './repeat.ts';
 export * from './packs.ts';
 export * from './pack-folder.ts';
+export * from './own-words.ts';
 export * from './pokemon.ts';
 export * from './egg.ts';
 export * from './friendship.ts';

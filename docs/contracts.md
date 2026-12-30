@@ -37,6 +37,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
+- 0.141.0 (no save bump; no importer change for the games there were): `NewGame.language` is also 3 (French), 4 (Italian) and 7 (Spanish). `MYSTERY_GIFT_TEXT`
+  is gone: our words in the menus are the menus' (`packages/menus/src/own-words`). Core: `FRENCH`, `ITALIAN`, `SPANISH`, `Partly`, `orEnglish`, `untranslated`.
 - 0.139.0 (no save bump; no importer change): the HGSS look outside the field: `inHgssLook`, `HGSS_PLAYER_CLASSES`, `BattleDeps.player.hgssLook`
   and `hgssLook` on the Trainer Card's, the Hall of Fame's, the Town Map's and the Pokédex size page's player.
 - 0.138.0 (no save bump; no importer change): the app `apricorn-box` (HeartGold's box on Y) and `BagView.mode` `apricorns` (the box as
