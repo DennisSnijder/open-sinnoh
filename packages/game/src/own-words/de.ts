@@ -3,6 +3,8 @@ import type { OwnWords } from './en.ts';
 
 export const DE: OwnWords = {
   // The options' rows and descriptions, and the words the quality-of-life additions show.
+  OpenSinnoh_Options_On: 'EIN',
+  OpenSinnoh_Options_Off: 'AUS',
   Lantern_Options_TradeEvolution: 'TAUSCH-ENTW.',
   Lantern_Options_TradeEvolutionDescription: 'Tausch-Entwicklungen geschehen\nstattdessen durch Level-Aufstieg.',
   Lantern_Options_FollowerStyle: 'BEGLEITSTIL',

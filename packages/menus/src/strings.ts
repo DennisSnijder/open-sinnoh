@@ -417,7 +417,9 @@ export const MENU_TEXT = {
   /** {var 2} = year (2 digits), {var 3} = month, {var 4} = day. */
   cardDate: 'TrainerCard_Text_Format_MMDD20YY',
   /** {var 5} = number. */
+  /** Counts of Pokémon and of times: the same number, but with another counting word in Korean and Japanese. */
   cardNumber: 'TrainerCard_Text_Format_Number_1',
+  cardTimes: 'TrainerCard_Text_Format_Number_2',
   /** The signature app (decomp TEXT_BANK_DRAWING). */
   signPrompt: 'Drawing_Text_WriteYourAutograph',
   signOk: 'Drawing_Text_IsThisOK',
@@ -445,6 +447,8 @@ export const MENU_TEXT = {
   optBattleSceneDesc: 'OptionsMenu_Text_BattleSceneDescription',
   optOn: 'OptionsMenu_Text_BattleSceneOn',
   optOff: 'OptionsMenu_Text_BattleSceneOff',
+  optOwnOn: 'OpenSinnoh_Options_On',
+  optOwnOff: 'OpenSinnoh_Options_Off',
   optBattleStyle: 'OptionsMenu_Text_BattleStyleLabel',
   optBattleStyleDesc: 'OptionsMenu_Text_BattleStyleDescription',
   optShift: 'OptionsMenu_Text_BattleStyleShift',

@@ -348,7 +348,7 @@ export const ES: Strings = {
       'not-platinum': 'En este archivo no hay ninguna partida de Pokémon Platino. No ha cambiado nada.',
       unused: 'En este archivo todavía no hay ninguna partida. Guarda en el juego y vuelve a copiar el archivo.',
       damaged: 'Esta partida está dañada: ninguna de sus dos copias está completa. Vuelve a copiarla del cartucho.',
-      language: 'Esta partida es de un Pokémon Platino coreano, que aquí no se puede leer. No ha cambiado nada.',
+      language: 'Esta partida es de un Pokémon Platino coreano. Solo sirve con el juego coreano. No ha cambiado nada.',
       challenge: 'Esta partida se guardó durante un desafío del Frente de Batalla. Termina el desafío o abandónalo, guarda y vuelve a copiar el archivo.',
       game: 'Una partida de cartucho necesita Pokémon Platino. Importa primero tu ROM.',
     },

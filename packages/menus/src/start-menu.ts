@@ -302,25 +302,25 @@ export function optionsScreen(ctx: Pick<MenuContext, 'registries' | 'text' | 'ho
     { key: 'buttonMode', label: 'optButtonMode', desc: 'optButtonModeDesc', values: () => [t('optButtonNormal'), t('optButtonStartX'), t('optButtonLA')] },
     { key: 'frame', label: 'optFrame', desc: 'optFrameDesc', values: () => Array.from({ length: 20 }, (_, i) => ctx.text.frameType(i)) },
     // A modern option after the DS's (docs/decisions.md: trade-only evolutions in single player).
-    { key: 'tradeEvolution', label: 'optTradeEvolution', desc: 'optTradeEvolutionDesc', values: () => [t('optOn'), t('optOff')] },
+    { key: 'tradeEvolution', label: 'optTradeEvolution', desc: 'optTradeEvolutionDesc', values: () => [t('optOwnOn'), t('optOwnOff')] },
     // docs/decisions.md: the lead party Pokémon follows the player.
-    { key: 'followers', label: 'optFollowers', desc: 'optFollowersDesc', values: () => [t('optOn'), t('optOff')] },
+    { key: 'followers', label: 'optFollowers', desc: 'optFollowersDesc', values: () => [t('optOwnOn'), t('optOwnOff')] },
     { key: 'followerStyle', label: 'optFollowerStyle', desc: 'optFollowerStyleDesc', values: () => [t('optFollowerStill'), t('optFollowerWalk')] },
     // OpenSinnoh, not Platinum: the naming keyboard goes to lowercase after the first character.
-    { key: 'autoLowercase', label: 'optAutoLowercase', desc: 'optAutoLowercaseDesc', values: () => [t('optOn'), t('optOff')] },
+    { key: 'autoLowercase', label: 'optAutoLowercase', desc: 'optAutoLowercaseDesc', values: () => [t('optOwnOn'), t('optOwnOff')] },
     // The quality-of-life options (OpenSinnoh, not Platinum; docs/decisions.md).
-    { key: 'autoRun', label: 'optAutoRun', desc: 'optAutoRunDesc', values: () => [t('optOn'), t('optOff')] },
-    { key: 'repelPrompt', label: 'optRepelPrompt', desc: 'optRepelPromptDesc', values: () => [t('optOn'), t('optOff')] },
-    { key: 'itemWheel', label: 'optItemWheel', desc: 'optItemWheelDesc', values: () => [t('optOn'), t('optOff')] },
-    { key: 'followerTalk', label: 'optFollowerTalk', desc: 'optFollowerTalkDesc', values: () => [t('optOn'), t('optOff')] },
-    { key: 'statView', label: 'optStatView', desc: 'optStatViewDesc', values: () => [t('optOn'), t('optOff')] },
-    { key: 'summaryRename', label: 'optRename', desc: 'optRenameDesc', values: () => [t('optOn'), t('optOff')] },
-    { key: 'dexNameSearch', label: 'optDexNameSearch', desc: 'optDexNameSearchDesc', values: () => [t('optOn'), t('optOff')] },
+    { key: 'autoRun', label: 'optAutoRun', desc: 'optAutoRunDesc', values: () => [t('optOwnOn'), t('optOwnOff')] },
+    { key: 'repelPrompt', label: 'optRepelPrompt', desc: 'optRepelPromptDesc', values: () => [t('optOwnOn'), t('optOwnOff')] },
+    { key: 'itemWheel', label: 'optItemWheel', desc: 'optItemWheelDesc', values: () => [t('optOwnOn'), t('optOwnOff')] },
+    { key: 'followerTalk', label: 'optFollowerTalk', desc: 'optFollowerTalkDesc', values: () => [t('optOwnOn'), t('optOwnOff')] },
+    { key: 'statView', label: 'optStatView', desc: 'optStatViewDesc', values: () => [t('optOwnOn'), t('optOwnOff')] },
+    { key: 'summaryRename', label: 'optRename', desc: 'optRenameDesc', values: () => [t('optOwnOn'), t('optOwnOff')] },
+    { key: 'dexNameSearch', label: 'optDexNameSearch', desc: 'optDexNameSearchDesc', values: () => [t('optOwnOn'), t('optOwnOff')] },
     { key: 'character', label: 'optCharacter', desc: 'optCharacterDesc', values: () => [t('optCharacterPlatinum'), t('optCharacterHgss')] },
     // NOT DS: Underground vendors count toward Spiritomb in place of the players met over DS Wireless.
-    { key: 'spiritombVendors', label: 'optSpiritombVendors', desc: 'optSpiritombVendorsDesc', values: () => [t('optOn'), t('optOff')] },
+    { key: 'spiritombVendors', label: 'optSpiritombVendors', desc: 'optSpiritombVendorsDesc', values: () => [t('optOwnOn'), t('optOwnOff')] },
     // OpenSinnoh, not Platinum: the start menu shows the current objective.
-    { key: 'objective', label: 'optObjective', desc: 'optObjectiveDesc', values: () => [t('optOn'), t('optOff')] },
+    { key: 'objective', label: 'optObjective', desc: 'optObjectiveDesc', values: () => [t('optOwnOn'), t('optOwnOff')] },
   ];
   const step = (row: number, delta: number) => {
     const r = rows[row]!;

@@ -142,10 +142,11 @@ describe('the chosen words (docs/design-system.md, Words)', () => {
 
   it.each(LANGUAGES)('in %s: only a mod that waits for HeartGold sends the player to its ROM', (language) => {
     const { mods } = strings(language);
-    expect(mods.leftOffAddon('A', false, 'hgss')).toContain('HeartGold');
+    const heartGold = /HeartGold|하트골드/;
+    expect(mods.leftOffAddon('A', false, 'hgss')).toMatch(heartGold);
     const other = mods.leftOffAddon('A', false, 'big-map');
     expect(other).toContain('big-map');
-    expect(other).not.toContain('HeartGold');
+    expect(other).not.toMatch(heartGold);
   });
 });
 

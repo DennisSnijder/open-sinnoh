@@ -166,6 +166,7 @@ export function trainerCardScreen(ctx: MenuContext, mode: 'card' | 'signature' =
       const s = ctx.state;
       const counts = dexCounts(s, dexList(ctx.registries, s.pokedex.national));
       const number = (n: number) => t.slot('cardNumber', 5, String(n));
+      const times = (n: number) => t.slot('cardTimes', 5, String(n));
       return {
         app: 'trainer-card',
         title: t.t('startTrainer', s.names.player),
@@ -184,9 +185,9 @@ export function trainerCardScreen(ctx: MenuContext, mode: 'card' | 'signature' =
         started: { label: t.t('cardStarted'), value: dateText(s.startDate) },
         back: [
           { label: t.t('cardHallOfFame'), value: dateText(s.records.hallOfFame) },
-          { label: t.t('cardTimesLinked'), value: number(s.records.timesLinked) },
+          { label: t.t('cardTimesLinked'), value: times(s.records.timesLinked) },
           { label: t.t('cardLinkBattles'), value: `${t.t('cardW')}${s.records.linkBattleWins} ${t.t('cardL')}${s.records.linkBattleLosses}` },
-          { label: t.t('cardLinkTrades'), value: number(s.records.linkTrades) },
+          { label: t.t('cardLinkTrades'), value: times(s.records.linkTrades) },
         ],
         gender: s.gender,
         ...hgssLook(ctx),
