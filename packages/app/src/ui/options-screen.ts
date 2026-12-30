@@ -199,6 +199,8 @@ export class OptionsScreen {
 
   /** To a page of its own, its main row under the cursor; the picker opens at its start. */
   private goTo(page: SubPage): void {
+    // Back returns to the row that opened it.
+    if (this.row !== null) left.rows.set(this.sub ? 'cheats' : left.section!, this.row);
     this.sub = page;
     this.status = '';
     if (page === 'items') this.picker.open();

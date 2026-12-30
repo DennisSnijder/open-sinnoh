@@ -2729,7 +2729,10 @@ export class FieldWorld implements OpenSinnohWorld {
   /** The player and who follows them are drawn over the hill or house they stand in. */
   private showInWalls(actors: ActorView[]): void {
     const partner = this.state.hasPartner ? this.follower() : null;
-    for (const a of [this.hero, partner, this.pet.actor]) if (a && this.inWall(a)) for (const v of actors) if (v.localId === a.localId && (a !== this.hero || v.home === undefined)) v.onTop = true;
+    // One in a wall lifts them all, or the follower, still inside, would be drawn over the player it stands behind.
+    const party = [this.hero, partner, this.pet.actor].filter((a) => !!a);
+    if (!party.some((a) => this.inWall(a))) return;
+    for (const a of party) for (const v of actors) if (v.localId === a.localId && (a !== this.hero || v.home === undefined)) v.onTop = true;
   }
 
   view(): FieldView {

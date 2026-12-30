@@ -296,7 +296,7 @@ export class ItemPicker {
         one.dataset.item = item.id;
         one.querySelector('.cheats-pic')!.replaceChildren(d.art.itemPicture(item.id, phone ? 1 : 3));
         one.querySelector('.lab')!.textContent = item.name;
-        one.querySelector('.about')!.textContent = item.description.replace(/\s*\n\s*/g, ' ');
+        one.querySelector('.about')!.textContent = registries.texts.get(item.description)!.text.replace(/\s*\n\s*/g, ' ');
       }
       // A phone has no line beside Back: the result stands where the count was.
       words.textContent = (phone && this.said) || S.cheats.have(number(have));
