@@ -79,10 +79,10 @@ export function playRandomBattle(w: SoakWorld, kind: RandomBattle, seed: number)
   };
   const host: AppHost = { options: () => ({ ...DEFAULT_DEVICE_OPTIONS }), setOption: () => {}, save: () => {}, fieldMoveCheck: () => 'location', useFieldMove: () => {}, fieldItemCheck: () => null, useFieldItem: () => {}, clock: () => DEFAULT_CLOCK };
   const said = new Set<string>();
-  const look = (view: ReturnType<ReturnType<typeof createBattle>['view']>) => {
-    if (!view.message?.done) return;
-    said.add(view.message.text);
-    if (BROKEN.test(view.message.text)) throw new Error(`the battle says ${JSON.stringify(view.message.text)}`);
+  const hear = (text: string | null | undefined) => {
+    if (!text || said.has(text)) return;
+    said.add(text);
+    if (BROKEN.test(text)) throw new Error(`the battle says ${JSON.stringify(text)}`);
   };
   try {
     const battle = createBattle(setup, {
@@ -107,7 +107,10 @@ export function playRandomBattle(w: SoakWorld, kind: RandomBattle, seed: number)
         if (result) {
           app = null;
           battle.appDone(result);
-        } else app.view();
+        } else {
+          const { message } = app.view() as { message?: string | { page?: string } | null };
+          hear(typeof message === 'object' ? message?.page : message);
+        }
         continue;
       }
       if (rng.below(12) === 0) {
@@ -121,7 +124,10 @@ export function playRandomBattle(w: SoakWorld, kind: RandomBattle, seed: number)
       battle.step(frame);
       const request = battle.done() ? null : battle.app();
       if (request) app = createApp(request, { registries, state, log, host });
-      else look(battle.view());
+      else {
+        const { message } = battle.view();
+        if (message?.done) hear(message.text);
+      }
     }
     const result = battle.done()!;
     for (const m of result.party) {
