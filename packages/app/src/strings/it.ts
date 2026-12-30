@@ -813,7 +813,7 @@ export const IT: Strings = {
     startedKept: 'I trucchi sono attivi. Una copia del tuo ultimo salvataggio è in Opzioni › Dati.',
     startedNoRoom: 'I trucchi sono attivi. Il browser non aveva spazio per una copia del tuo ultimo salvataggio.',
     started: 'I trucchi sono attivi.',
-    itemsTitle: 'Ottieni uno strumento',
+    itemsTitle: 'Strumenti',
     find: 'Cerca uno strumento',
     pockets: 'Tasche',
     popular: 'Popolari',

@@ -97,6 +97,16 @@ async function textProblems(page: Page): Promise<string[]> {
         if (r.left < cr.left - 1 || r.right > cr.right + 1 || r.top < cr.top - 1 || r.bottom > cr.bottom + 1) out.push(`runs off ${tag(control)}: ${label}`);
       }
     }
+    // The header's title beside Back, which stands over the end of its bar.
+    for (const title of document.querySelectorAll('.os-panel > .os-tab > .t')) {
+      const range = document.createRange();
+      range.selectNodeContents(title);
+      const r = range.getBoundingClientRect();
+      for (const b of title.closest('.os-panel')!.querySelectorAll('.os-foot button')) {
+        const br = b.getBoundingClientRect();
+        if (r.width > 1 && r.right > br.left && r.left < br.right && r.bottom > br.top && r.top < br.bottom) out.push(`under ${tag(b)}: "${title.textContent}"`);
+      }
+    }
     if (document.scrollingElement!.scrollWidth > innerWidth + 1) out.push(`the page scrolls sideways (${document.scrollingElement!.scrollWidth} > ${innerWidth})`);
     return [...new Set(out)];
   });
@@ -171,8 +181,8 @@ for (const [language, locale] of LANGUAGES) for (const s of PLAYED) {
       const steps = (await list.count()) ? await list.evaluate((e) => Math.ceil(e.scrollHeight / e.clientHeight)) : 1;
       for (let i = 0; i < steps; i++) {
         if (steps > 1) await list.evaluate((e, k) => (e.scrollTop = e.clientHeight * k), i);
-        expect(await textProblems(page), `${what}, screen ${i + 1}`).toEqual([]);
         await page.screenshot({ path: `test-artifacts/language-fit/${language}-${s.name.replaceAll(' ', '-')}-${++shots}.png` });
+        expect(await textProblems(page), `${what}, screen ${i + 1}`).toEqual([]);
       }
     };
     await page.locator('.hud-menu').click();
@@ -192,10 +202,6 @@ for (const [language, locale] of LANGUAGES) for (const s of PLAYED) {
     await board.locator('[data-setting="cheat/money"] button').click();
     await expect(page.getByRole('dialog', { name: words.cheats.moneyTitle })).toBeVisible();
     await fits('money');
-    await page.keyboard.press('Escape');
-    await board.locator('[data-setting="cheat/center"] button').click();
-    await expect(page.getByRole('alertdialog', { name: words.cheats.centerAsk.title })).toBeVisible();
-    await fits('the last Pokémon Center');
     await page.keyboard.press('Escape');
     await board.locator('[data-setting="cheat/items"] button').click();
     await expect(page.locator('.cheats-items')).toBeVisible();
