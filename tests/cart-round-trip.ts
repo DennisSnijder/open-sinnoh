@@ -55,7 +55,7 @@ function kept(state: GameState, center: boolean, registries: Registries): object
     poketch: { ...poketch, apps: poketch.apps.length ? [...poketch.apps].filter(own).sort() : undefined, current: poketch.current && own(poketch.current) ? poketch.current : undefined, appState: undefined, appsOff: undefined },
     gameTime: { ...gameTime, now: { ...gameTime.now, utc: undefined } },
     records: { ...records, hallOfFame: records.hallOfFame ?? undefined, counts: Object.fromEntries(Object.entries(records.counts).filter(([, n]) => n)) },
-    frontier: f && { ...f, towerRng: f.towerRng, save: undefined, factory: facility(f.factory), hall: f.hall && { ...facility(f.hall), records: undefined }, castle: facility(f.castle), arcade: facility(f.arcade) },
+    frontier: f && { ...f, save: undefined, factory: facility(f.factory), hall: f.hall && { ...facility(f.hall), records: undefined }, castle: facility(f.castle), arcade: facility(f.arcade) },
     roamers: { ...roamers, johto: undefined },
     journal: state.journal.filter((p) => own(p.zone)),
     safari: state.safari && (state.safari.balls || state.safari.steps || state.safari.caught) ? state.safari : undefined,

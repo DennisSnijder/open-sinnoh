@@ -509,14 +509,20 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   and reloads onto the same screen. It never goes on by itself when the lock comes free: a reload of the first tab frees it
   for a moment too, and would lose the game to the waiting one. Replays, dev packs and the demo do not take part, and a
   browser without Web Locks plays as before.
-- **A Platinum cartridge save comes over one way** (`packages/cart-save`, docs/research/cartridge-save.md). A pure
-  function turns the file into a normal save of ours, which then goes through the same rules, question and slot as an
-  exported one; Options › Data tells the two apart by their bytes. What has no place, or names something the records
-  lack, goes on a list the player reads before anything is kept; nothing is made up for it. Any save file that cannot
+- **A Platinum cartridge save comes over, goes out and comes back** (`packages/cart-save`, docs/research/cartridge-save.md).
+  Pure functions turn the file into a normal save of ours, which then goes through the same rules, question and slot as an
+  exported one, and a save of ours into a file; Options › Data tells the two kinds apart by their bytes. What has no place, or
+  names something the records lack, goes on a list the player reads before anything is kept or made; nothing is made up
+  for it, and what the original keeps and we do not has the values of its own new game, never zeros. Any save file that cannot
   be used says why on a sheet with one button, not in the help line, which types itself out and has room for less. The
-  game's language must match (names and Mail are text), and a save inside a Frontier challenge is refused rather than
-  half read. A player who cannot be left in place goes outside the last Pokémon Center through the game's own special
-  location. No export back.
+  game's language must match (names and Mail are text), and a save inside a Frontier challenge is refused both ways rather
+  than half read. A player who cannot be left in place goes outside the last Pokémon Center through the game's own special
+  location.
+- **A `.sav` of the save that is here updates it**, by comparing three saves: ours, ours as a file would say it, and the
+  file. Where the file says what ours would, ours stays with all a file cannot hold (Johto, mods, Wonder Cards); elsewhere the
+  file is right. Story flags and place go together, never mixed; a file that is behind the save (time, badges, Hall of Fame)
+  can only replace it, since Johto's story stands on Sinnoh's. The full save file stays the backup: the `.sav` is for other
+  programs.
 
 ## Script VM
 

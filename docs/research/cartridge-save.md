@@ -1,7 +1,8 @@
 # Platinum cartridge saves
 
-2026-12-24. The layout of a Pokémon Platinum save as the cartridge's flash holds it, and what the one-way import
-(`packages/cart-save`) does with each part.
+2026-12-24, writing added 2026-12-30. The layout of a Pokémon Platinum save as the cartridge's flash holds it, and what the
+import, the export and the update (`packages/cart-save`) do with each part. Reader and writer share the tables in
+`layout.ts`.
 
 Source: pret/pokeplatinum (local `reference-projects/pokeplatinum`), for names, offsets and understanding only:
 `src/savedata.c` and `src/savedata/save_table.c` (blocks, footers, which copy), the structures under `include/`, and the
@@ -33,7 +34,8 @@ can be of different saves); with one whole block of each, those two; with one ge
 matches, or nothing. The player is told when a part was damaged, and when the boxes may not fit the party. A block that
 was never written is not damage: one byte throughout, or a footer of 0xff, which the first save puts in all four.
 
-Checked against the ROM's own save code, run in an interpreter outside this repository: over 2,121 files left by made-up play
+Checked against the ROM's own save code, run in an interpreter (now `tests/nds-cpu.ts` and `tests/original-save.ts`): over
+2,121 files left by made-up play
 (full and quick saves, power cuts, a flipped bit) and 1,500 with random counters and damage, it loads the same blocks as ours
 or, like ours, none. Its setters and its save routine also wrote files whose fields the import read back.
 
@@ -98,7 +100,8 @@ The player reads these in the summary, with how many, when there are any:
 - the place, when it was moved; the newest save, when a copy was damaged; that the PC boxes may not fit the party
 - damaged Pokémon (Bad Eggs, or a species past 493)
 - items, moves, flags or vars the records do not have
-- where a Pokémon or Egg came from when that is no map of ours (link trades, HeartGold's places, events, the Day Care couple)
+- where a Pokémon or Egg came from when that is no map of ours (HeartGold's places, events). A link trade, a far away land and
+  the givers of Eggs (the Day Care couple, Riley, Cynthia) have numbers of their own and lose nothing
 - the Pokémon on the GTS, those waiting in Pal Park
 - Wonder Cards (Mystery Gift stays unlocked), contest and dress-up photos, TV reports, Chatot's recorded cry, the Battle Hall's record of each species
 - always: the text speed (ours is the device's), the Pal Pad, link and Wi-Fi records with others
@@ -111,3 +114,71 @@ the ROM of that language it loads. Pokémon of every language keep their names: 
 syllables too.
 
 Our own random streams start new, so what comes next is not what the cartridge would have rolled.
+
+## 5. Written: our save as a file
+
+`exportCartSave` starts from the save a new game of the original has (`new-game.ts`), fills in all of section 3, and writes
+both copies with the boxes, the Hall of Fame, counters, footers and checksums. So what we do not keep (Wi-Fi, the Pal Pad, the
+GTS, the Union Room, Pal Park, battle videos and so on) holds what the original's own init functions put there. The ROM test
+compares that start with the ROM's, byte for byte: only the clock and four random seeds differ.
+
+Refused: a save inside a Battle Frontier challenge (as in the import), one with nobody in the party that Platinum has, and
+one of another game than Platinum.
+
+The place is kept when the game can take it up there: on foot in a Sinnoh map, on a tile that can be stood on, at the
+floor's own height, with no partner and with nothing of the map's own in motion (a gym's lifts, the Distortion World).
+Else the file goes on outside the last Pokémon Center, as in section 3; the same special location is set in every file, for
+an emulator's game that finds its player badly placed.
+
+**The list the player reads before the file is made**, with how many:
+
+| Left out | Why |
+| --- | --- |
+| the place, when it was moved | above |
+| Johto: badges, Pokégear, story, its Journal pages; what mods kept | no such records in Platinum |
+| Pokémon, items and moves of Johto or of mods | the same. A Pokémon loses only the move or the item; one that Platinum has no species for stays out |
+| where a Pokémon came from, when met in a mod's place | the file says a place unknown, or a link trade. One met in Johto keeps its place there, as one traded over from HeartGold does |
+| letters the game's font lacks | a ? stands for each |
+| Wonder Cards and gifts not picked up | ours are not the original's cards, which are signed data with a script |
+| contest and dress-up photos, TV reports | we keep them in another form than the original's records |
+| the Battle Hall's record of each species | it lies in a block of its own (0x23000), which neither side reads |
+| text speed; where the people of the map stand | the device's; set up anew on arrival, as after a map change |
+
+Not told, as it shows in small things or not at all: the order in which species were seen, which gender of a form came first
+(the order of the Pokétch's apps too), the houses' own met places (Platinum names the town for them as well), our own random
+streams, the Bicycle (the player gets off), the colours of a Mail's Pokémon icons, and our options and achievements, which
+are the device's.
+
+## 6. Back again: a file taken into the save it came from
+
+`updateFromCart`. Offered beside replacing when trainer id, secret id and name are the same. The save here is written and
+read back; where the player's file says the same as that, the save here stays, down to what no file holds; where it says
+something else, it was played on or edited, and the file is right.
+
+| | |
+| --- | --- |
+| Always the file's, when it changed | party, boxes, bag by pocket, money, coins, Pokédex, Berries, Poffins, Underground, Frontier points, records, options |
+| Together, by whether the file was played on (place, flags, vars or play time differ) | the player's place, the story flags and vars, partner, weather, the people |
+| Always the save's | Johto's badges, flags, vars, items, roamers and Pokégear; mods' flags, items and Pokémon; Wonder Cards, photos, TV, the Hall records; the random streams |
+
+A Pokémon is known again by personality and first trainer, each once, and gets back its Johto item (unless it holds another
+now: then the item goes to the Bag), a mod's move (unless its moves were changed), and its exact met place. A Pokémon only
+we have returns to its slot, or a free one; one that has no room is counted for the player before the question. Journal pages
+from Johto are kept only when the file's Journal is unchanged, since the ten pages are one run of days.
+
+**What is not merged.** A file with less play time, a Platinum badge fewer or fewer Hall of Fame entries: Johto needs what
+Sinnoh had by then, so it can only replace. A save in the middle of a Frontier challenge, or with a partner in Johto when the
+file was played on. Nothing guesses which of two edits is meant.
+
+The save as it was becomes an earlier save (`save-copy.ts`), for an update as for a replacement.
+
+## 7. What was checked
+
+- The ROM's own save code loads our files whole and holds the same bytes; it reads every Pokémon of a full party and a sample
+  of a full PC as ours are (gender aside: it looks that up in the game's files, which the interpreter has not); it saves over our
+  file, and our import reads that back to the same state (`tests/integration/cart-export.rom.test.ts`).
+- 1,017 saves left by made-up play and 921 from the replays: out and back with nothing lost but the list above, a second file
+  equal byte for byte, and each save updated with its own file equal to itself. The old-saves tests repeat it for every release.
+- **Not checked:** PKHeX (its legality check may ask about encounters: we write no terrain a Pokémon was met on), an emulator,
+  a cartridge. On another DS the game notices another owner and holds daily events back for 24 hours, as it does for any save
+  moved between consoles.
