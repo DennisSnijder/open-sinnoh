@@ -718,8 +718,9 @@ export class Actors {
       };
       a.depthLift.value.copy(slopeDepthLift(anchor, toCamera, p.y, heightsAt, ceiling?.height));
     } else a.depthLift.value.set(0, 0, 0);
-    // An inset keeps the depth off the deck, including the orthographic camera’s last pixel row.
-    a.ceilingY.value = ceiling ? ceiling.height - 4 : NO_CEILING;
+    // An inset of 4 keeps the depth off the deck, including the orthographic camera’s last pixel row; the fifth is what a
+    // 32-unit character may stand over it to keep its order (billboard.ts UNDER_CEILING).
+    a.ceilingY.value = ceiling ? ceiling.height - 5 : NO_CEILING;
     if (ceiling) {
       a.ceilingMin.value.copy(ceiling.bounds.min);
       a.ceilingMax.value.copy(ceiling.bounds.max);
