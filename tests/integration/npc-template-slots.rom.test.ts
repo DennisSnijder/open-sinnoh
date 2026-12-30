@@ -56,7 +56,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('NPC template slots (OPENSINNOH
     expect(flat(first)).toContain(page(game, 'SnowpointCityEastHouse_Text_HearTrendySaying'));
     const [entry] = bits(game.state.unlockedToughWords);
     expect(bits(game.state.unlockedToughWords)).toHaveLength(1);
-    expect(first).toContain(`${words[entry!]}!`);
+    expect(first.normalize('NFKC')).toContain(`${words[entry!]!.normalize('NFKC')}!`);
     expect(game.state.flags[FLAG]).toBe(true);
 
     // The same day: no new word.
@@ -71,7 +71,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('NPC template slots (OPENSINNOH
     const now = bits(game.state.unlockedToughWords);
     expect(now).toHaveLength(2);
     const added = now.find((i) => i !== entry)!;
-    expect(second).toContain(`${words[added]}!`);
+    expect(second.normalize('NFKC')).toContain(`${words[added]!.normalize('NFKC')}!`);
 
     // All unlocked: the check skips the question.
     game.state.unlockedToughWords = 0xffffffff;

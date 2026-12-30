@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { REGISTRIES, type EncounterTable, type Item, type NewGame, type Ui2dSheet, type Zone } from '@opensinnoh/contracts';
-import { ENGLISH, loadPacks, type Id, type JsonValue, type PackData, type RegistryRecord } from '@opensinnoh/core';
+import { ENGLISH, JAPANESE, KOREAN, loadPacks, type Id, type JsonValue, type PackData, type RegistryRecord } from '@opensinnoh/core';
 import { GAME_LANGUAGES, importPlatinum, type ImportReport } from './platinum.ts';
 import { decodeImage } from './ui2d/index.ts';
 import { CUT_IN_LEADERS, CUT_IN_LEAGUE } from './ui2d/cut-ins.ts';
@@ -214,7 +214,7 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
       expect(['platinum:SPECIES_TURTWIG', 'platinum:SPECIES_CHIMCHAR', 'platinum:SPECIES_PIPLUP']).toContain(party?.[0]?.species);
     }
     const texts = reg<{ text: string }>('texts');
-    expect(texts.get('platinum:TwinleafTownPlayerHouse2F_Text_ItsAWii')?.text).toMatch(/Wii/);
+    expect(texts.get('platinum:TwinleafTownPlayerHouse2F_Text_ItsAWii')?.text).toMatch(/Wii|ウィ/);
     expect(texts.get('platinum:TwinleafTownPlayerHouse2F_Text_PCPokemonBasics')?.text).toMatch(/^\{var 0\}.*\{clear\}/s);
     // The VM's buffer_pocket_name reads TEXT_BANK_BAG_POCKET_NAMES_WITH_ICONS (bank 396) by these ids: one per pocket, with colour codes.
     for (let p = 0; p < 8; p++) expect(texts.get(`platinum:pl_msg_00000396_0000${p}`)?.text).toMatch(/^\{color \d+\}.+\{color 0\}\S/);
@@ -264,6 +264,7 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
   });
 
   it('builds newGame from StartNewSave and the options', () => {
+    const creditRows = { [ENGLISH]: 237, [JAPANESE]: 184, [KOREAN]: 209 }[language] ?? 224;
     expect(pack.registries.newGame).toEqual([
       {
         id: 'platinum:NEW_GAME',
@@ -364,14 +365,14 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
           labels: { outOfSteps: 'platinum:SafariGame_OutOfSteps', outOfBalls: 'platinum:SafariGame_OutOfSafariBalls_Field', outOfBallsBattle: 'platinum:SafariGame_OutOfSafariBalls_Battle', retire: 'platinum:SafariGame_Retire', noRoom: 'platinum:SafariGame_OutOfRoomForPokemon' },
           tram: 'platinum:prop/475',
         }),
-        // sEndCreditStringProps (overlay 99): 237 rows in US, 224 in the localized builds, the first two centred, the last the final screen's.
+        // sEndCreditStringProps (overlay 99): 237 rows in US, 224 in the European builds, 184 in Japan's, 209 in Korea's, the first two centred, the last the final screen's.
         creditsRide: expect.objectContaining({ models: expect.any(Array), rows: expect.any(Array), nightTrees: expect.any(Array) }),
         credits: expect.arrayContaining(
           language !== ENGLISH
             ? [
                 { text: 'platinum:pl_msg_00000548_00000', y: 0, centered: true },
                 { text: 'platinum:pl_msg_00000548_00002', y: expect.any(Number), centered: false },
-                { text: 'platinum:pl_msg_00000548_00223', y: expect.any(Number), centered: false },
+                { text: `platinum:pl_msg_00000548_00${creditRows - 1}`, y: expect.any(Number), centered: false },
               ]
             : [
                 { text: 'platinum:pl_msg_00000548_00000', y: 0, centered: true },
@@ -381,7 +382,7 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
         ),
       },
     ]);
-    expect((pack.registries.newGame![0] as unknown as NewGame).credits).toHaveLength(language === ENGLISH ? 237 : 224);
+    expect((pack.registries.newGame![0] as unknown as NewGame).credits).toHaveLength(creditRows);
     // The check isHmItem makes for a pack's own HM holds on the ROM: of the move-teaching items, only the HMs can't be tossed.
     for (const item of reg<Item>('items').values()) if (item.tm) expect(item.preventToss, item.id).toBe(/ITEM_HM\d+$/.test(item.id));
     // The keyboard from the ROM: the decomp's US pages on the English builds; the localized builds' keys are their own.

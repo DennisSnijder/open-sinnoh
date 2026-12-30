@@ -54,8 +54,8 @@ describe.skipIf(!romPath)("Rowan's intro (OPENSINNOH_NDS_ROM)", () => {
     expect(intro()!.menu!.entries).toEqual([label('ChoiceAdventureInfo'), label('ChoiceNoInfo')]);
     step([], 'menu:1');
     // "You have a Poké Ball": its last page printed in full.
-    const ballPage = plainPages(game.registries.texts.get('platinum:RowanIntro_Text_HavePokeBall' as Id)!.text).at(-1);
-    until(() => intro()?.screen === 'touch' && intro()!.message !== null && !intro()!.message!.waiting && intro()!.message!.text === ballPage);
+    const ballPage = plainPages(game.registries.texts.get('platinum:RowanIntro_Text_HavePokeBall' as Id)!.text).at(-1)!;
+    until(() => intro()?.screen === 'touch' && intro()!.message !== null && !intro()!.message!.waiting && intro()!.message!.text.endsWith(ballPage));
     for (let i = 0; i < 3; i++) step();
     step([], 'ball');
     until(() => intro()?.gender !== null && intro()?.gender !== undefined);

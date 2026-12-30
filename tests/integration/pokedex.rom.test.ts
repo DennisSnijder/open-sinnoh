@@ -11,6 +11,7 @@ import { ENGLISH, loadPacks, type Id } from '@opensinnoh/core';
 import { NitroFs } from '@opensinnoh/nds';
 import { BODY_SHAPES, dexLists, numericalRows, searchDex, NO_QUERY, type DexQuery } from '@opensinnoh/menus';
 import { readDexLists } from '@opensinnoh/importer';
+import { nameGroups } from '@opensinnoh/services';
 import { romSlice } from '../rom.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
@@ -28,7 +29,7 @@ describe.skipIf(!romPath)('Pokédex data (OPENSINNOH_NDS_ROM)', () => {
   const text = (id: Id) => reg.texts.get(id)?.text;
   /** The English build's imperial texts; the other builds' metric ones read the species' own decimetres and hectograms. */
   const english = () => dexOf(reg).language === ENGLISH;
-  const metric = (s: string | undefined, unit: 'm' | 'kg') => Math.round(Number(s!.trim().replace(unit, '').trim().replace(',', '.')) * 10);
+  const metric = (s: string | undefined, unit: 'm' | 'kg') => Math.round(Number(s!.normalize('NFKC').trim().replace(unit, '').trim().replace(',', '.')) * 10);
 
   it('every Sinnoh dex species has its category, description, height and weight texts and area lists', () => {
     const regional = dexLists(reg).regional;
@@ -68,7 +69,7 @@ describe.skipIf(!romPath)('Pokédex data (OPENSINNOH_NDS_ROM)', () => {
     expect(giratina.forms).toHaveLength(1);
     expect(giratina.weight).not.toBe(giratina.forms![0]!.weight);
     const unknown = newGameRecord(reg).pokedexUnknown!;
-    expect(text(unknown.category)).toMatch(english() ? /^\?{5} Pokémon$/ : /\?/);
+    expect(text(unknown.category)?.normalize('NFKC')).toMatch(english() ? /^\?{5} Pokémon$/ : /\?/);
     // The species leaving no footprint (decomp data.json footprint.has false) have blank pictures.
     expect(dexLists(reg).national.filter((e) => !e.dex.footprint).length).toBe(108);
   });
@@ -82,7 +83,7 @@ describe.skipIf(!romPath)('Pokédex data (OPENSINNOH_NDS_ROM)', () => {
     expect(numericalRows(national, state).map((e) => e!.national)).toEqual(romLists[0]);
     expect(regional.map((e) => e.national)).toEqual(romLists[1]);
     for (let order = 1; order <= 5; order++) expect(numbers({ order }), `order ${order}`).toEqual(romLists[1 + order]);
-    for (let g = 1; g <= 9; g++) expect(numbers({ order: 1, name: g }), `name group ${g}`).toEqual(romLists[6 + g]);
+    for (let g = 1; g <= nameGroups(dexOf(reg).language).length; g++) expect(numbers({ order: 1, name: g }), `name group ${g}`).toEqual(romLists[6 + g]);
     // ROM type lists: type order without Mystery, as the menus' type options.
     expect(types).toEqual(['NORMAL', 'FIGHTING', 'FLYING', 'POISON', 'GROUND', 'ROCK', 'BUG', 'GHOST', 'STEEL', 'FIRE', 'WATER', 'GRASS', 'ELECTRIC', 'PSYCHIC', 'ICE', 'DRAGON', 'DARK'].map((t) => P(`TYPE_${t}`)));
     types.forEach((_, t) => expect(numbers({ type1: t + 1 }), `type ${t}`).toEqual(romLists[16 + t]));

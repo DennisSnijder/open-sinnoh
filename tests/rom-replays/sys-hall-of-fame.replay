@@ -35,8 +35,8 @@ advance text 20000
 until app credits 600
 +0 assert state hallOfFame.total 1
 +0 assert state hallOfFame.entries[0].party[5].species "platinum:SPECIES_MAMOSWINE"
-+600 screenshot credits-scroll
-+7900 screenshot credits-final
++400 screenshot credits-scroll
++8100 screenshot credits-final
 +1700 screenshot credits-card
 until app none 1000
 +0 reset
