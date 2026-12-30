@@ -137,6 +137,9 @@ const HEARTGOLD_TEXTS: Record<string, string> = {
   TrainerCard_Text_Format_MMDD20YY: '{var 3} {var 4}, 20{var 2}',
 };
 
+/** Messages the menus name that an import made before does not name yet, by HeartGold's own: named as it loads, so nobody imports again. */
+const HEARTGOLD_NAMES: Record<string, string> = { BattleBag_Text_CantUseBallPokemonHidden: 'msg_0005_00047' };
+
 /** Our texts in a base game (text id without its namespace → words), in the game's language (decomp `LANGUAGE_*`). */
 export function ownTexts(base: 'platinum' | 'heartgold', language: number): Record<string, string> {
   return {
@@ -157,6 +160,11 @@ export function withOwnRecords(pack: PackData): PackData {
   if (!out) {
     const { texts = [], newGame = [] } = pack.registries;
     const words = ownTexts(id, (newGame[0]?.language as number | undefined) ?? ENGLISH);
+    for (const [name, hg] of id === 'heartgold' ? Object.entries(HEARTGOLD_NAMES) : []) {
+      const from = texts.find((t) => t.id === `heartgold:${hg}`);
+      if (!from) throw new Error(`the heartgold pack has no ${hg} for ${name}`);
+      words[name] = from.text as string;
+    }
     const own = new Map(Object.entries(words).map(([name, text]) => [`${id}:${name}`, { id: asId(`${id}:${name}`), text }]));
     const imported = new Set<string>(texts.filter((t) => own.has(t.id)).map((t) => t.id));
     out = {

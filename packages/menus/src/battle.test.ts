@@ -180,6 +180,13 @@ describe('battle bag (bag-select)', () => {
     expect(press(app, 'b', 'b')).toEqual({ app: 'bag-select', item: null, target: null });
   });
 
+  it('refuses a ball at a wild Pokémon out of sight (a ball in noEffect)', () => {
+    const app = open({ noEffect: [id('ITEM_CAPTURE_ORB')] });
+    tap(app, 'pocket:2');
+    expect(tap(app, 'row:0')).toBeNull();
+    expect((app.view() as BagView).message?.text).toBe('Nothing there to throw at!');
+  });
+
   it('refuses a ball while two wild Pokémon stand (bag-select twoWild), medicine still works', () => {
     const app = createApp({ app: 'bag-select', mode: 'battle', party: party(), active: 0, bag: bag(), noRoomForBall: true, noEffect: [], twoWild: true }, { registries, state, log: { stub: () => {} }, host });
     tap(app, 'pocket:2');

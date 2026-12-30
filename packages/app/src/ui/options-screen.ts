@@ -326,13 +326,14 @@ export class OptionsScreen {
       this.turn(env, Number(a) as 1 | -1);
       return;
     }
+    // A row pressed before the page of an earlier press was drawn (one tap a tick): it is not on this one.
+    const slots = this.slots(env);
     if (what === 'row') {
-      this.moveTo(Number(a));
+      if (Number(a) < slots.length) this.moveTo(Number(a));
       return;
     }
-    const slots = this.slots(env);
     const i = slots.findIndex((s) => s.kind === 'setting' && s.setting.id === a);
-    if (i < 0) throw new Error(`ui: no setting ${a} on this options page`);
+    if (i < 0) return;
     this.moveTo(i);
     const setting = (slots[i] as { setting: Setting }).setting;
     // Kept here: the change may take away a row above it.

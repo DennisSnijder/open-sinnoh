@@ -81,6 +81,8 @@ export function battleBagScreen(ctx: MenuContext, req: BagRequest): Screen {
     if (rec.battlePocket & BALLS) {
       // Two wild Pokémon stand (a wild double with the partner): no ball (decomp BattleBag_Text_CantUseBallTwoPokemon).
       if (req.twoWild) return dialog.say(ctx.text.print('battleBagTwoWild'));
+      // It is out of reach or behind its Substitute: two texts with the same words (decomp BattleBag_Text_CantUseBallPokemonHidden, …Substituted).
+      if (req.noEffect.includes(rec.id)) return dialog.say(ctx.text.print('battleBagUnseen'));
       return req.noRoomForBall ? dialog.say(ctx.text.print('battleBagNoRoom')) : done;
     }
     // Decomp battle_bag.c: a trainer's battle cannot be left.

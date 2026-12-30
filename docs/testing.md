@@ -57,6 +57,7 @@ What each run plays (`tests/soak.ts`, `tests/replay.ts`, `PHONE_ROM_SPECS` in `p
 | Battles over the ROM's trainers | a sample | three to six times as many |
 | A careless player (`careless-player.ts`) | – | random play from sixteen checkpoints and ten desks, two buttons in one tick too: an exception, a softlock or a save that loads as another state fails. `OPENSINNOH_CARELESS_SEED=1000` plays other seeds, `OPENSINNOH_CARELESS_TICKS` longer |
 | Random presses (`random-*.rom.test.ts`, `menu-monkey.rom.test.ts`) | every kind of battle, some fifty moments of the replays (contests, the Frontier, the Underground, side games, the map) and the menus, once each | the moments on forty seeds, the menus on three, and forty battles of each kind |
+| Random presses in the page (`tests/browser/monkey.rom.spec.ts`) | four short runs of keys, taps, swipes, turning, resizing and leaving, under a minute: a page or console error, a screen that no longer answers, lost focus or two dialogs at once fails | the title, the intro, the field, the menus, OPTIONS, photo mode, battles and the PC, desktop and phone, on two seeds each; `OPENSINNOH_MONKEY_RUNS`, `_FROM` and `_PRESSES` set more |
 | Imported data | one shared copy per worker | the same, frozen, so a test that writes to it fails |
 | ROM browser specs | desktop; the phone too for specs with their own touch input or phone layout | `OPENSINNOH_SOAK=1 pnpm test:browser`: every spec on the phone too, the frame-time measurements, and the first battle at 1x |
 

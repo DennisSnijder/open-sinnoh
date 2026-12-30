@@ -27,7 +27,7 @@ export function installTouchGuards(): void {
   document.addEventListener(
     'touchstart',
     (e) => {
-      if (onGame(e.target) && e.target.closest(POINTER_ONLY)) e.preventDefault();
+      if (e.cancelable && onGame(e.target) && e.target.closest(POINTER_ONLY)) e.preventDefault();
     },
     { passive: false },
   );

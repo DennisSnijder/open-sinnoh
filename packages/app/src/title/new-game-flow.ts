@@ -119,6 +119,7 @@ export class TitleFlow {
     this.drawn = key;
     const { root } = drawApp(d, view as NamingView);
     root.dataset.screen = 'naming';
+    root.tabIndex = -1;
     root.classList.add('ui-screen');
     // The keyboard is a DS screen of its own: centred, on an opaque backdrop that runs the screen on to the viewport's
     // edges: its top row's colour above, each row's edge colour beside it (the stripes go on), its bottom row's below.

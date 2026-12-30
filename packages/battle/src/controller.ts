@@ -1042,7 +1042,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const noEffect = Object.values(this.bag)
       .flat()
       .map((s) => this.item(s.item))
-      .filter((rec) => rec.battlePocket & POCKET_BATTLE_ITEMS && !(rec.battlePocket & POCKET_BALLS) && (rec.battleUse === BATTLE_USE_ESCAPE ? this.trainer : !this.battleItemWorks(rec)))
+      .filter((rec) => {
+        if (rec.battlePocket & POCKET_BALLS) return this.wildUnseen();
+        return rec.battlePocket & POCKET_BATTLE_ITEMS && (rec.battleUse === BATTLE_USE_ESCAPE ? this.trainer : !this.battleItemWorks(rec));
+      })
       .map((rec) => rec.id);
     const conditions = this.playerBattlers().flatMap((b) => {
       const slot = this.teams[b]!.active;
@@ -3140,6 +3143,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (rec.battlePocket & POCKET_BALLS) {
       if (this.noRoomForBall()) throw new Error('battle: there is no room left in the PC');
       if (this.twoWild()) throw new Error('battle: a ball cannot be used while two wild Pokémon stand (decomp BattleBag_Text_CantUseBallTwoPokemon)');
+      if (this.wildUnseen()) throw new Error('battle: a ball cannot be used while the wild Pokémon is out of sight (decomp BattleBag_Text_CantUseBallPokemonHidden)');
       return;
     }
     if (rec.battleUse === BATTLE_USE_ESCAPE) {
@@ -3170,6 +3174,18 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   /** Two wild Pokémon stand (type 74): the bag refuses balls until one is down (decomp BattleBag_Text_CantUseBallTwoPokemon). */
   private twoWild(): boolean {
     return !this.trainer && this.foes().filter((f) => this.activeSim(this.teams[f.id]!).hp > 0).length > 1;
+  }
+
+  /**
+   * The wild Pokémon is where Fly or Dig takes it, or behind its Substitute: the bag refuses balls (decomp
+   * BattleController_EmitShowBagMenu, which looks at plain wild battles only, so not at a roamer).
+   */
+  private wildUnseen(): boolean {
+    if (this.trainer || this.battleType === BATTLE_TYPE_ROAMER) return false;
+    return this.foes().some((f) => {
+      const mon = this.activeSim(this.teams[f.id]!);
+      return mon.hp > 0 && (mon.isSemiInvulnerable() || !!mon.volatiles['substitute']);
+    });
   }
 
   /** Decomp BattleSystem_UseBagItem for the battle items pocket: a stage below +6, Guard Spec. without Mist, Dire Hit without Focus Energy. */

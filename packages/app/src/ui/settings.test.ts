@@ -9,6 +9,7 @@ import type { Question } from '../question.ts';
 import { zoomChoices, type Zoom } from '../zoom.ts';
 import { DEFAULT_OPTIONS, OPENSINNOH_OPTIONS, playerDefaults } from './options.ts';
 import { savedOptions } from './options-store.ts';
+import { OptionsScreen } from './options-screen.ts';
 import { allSettings, grouped, pages, SECTIONS, SETTINGS, stepSetting, type DataActions, type ModRow, type SettingsEnv } from './settings.ts';
 
 // The bindings are listed (a touch screen folds them until then: tested below with its own modules).
@@ -409,6 +410,21 @@ it("the options a save holds: its own, and nothing it lacks or that is not valid
   expect(savedOptions({ sound: 1, battleScene: 0, battleStyle: 1, buttonMode: 2, frame: 6 })).toEqual({ sound: 1, battleScene: 0, battleStyle: 1, buttonMode: 2, frame: 6 });
   expect(savedOptions({ sound: 7, frame: '3', battleStyle: 1, textSpeed: 2 })).toEqual({ battleStyle: 1 });
   expect(savedOptions(undefined)).toEqual({});
+});
+
+it('Options: a row pressed as another page opens under it is not on that page, and does nothing', () => {
+  const { env, view, taps } = fakeEnv();
+  const screen = new OptionsScreen({ where: 'game', settings: () => env, tap: env.tap, buttonMode: () => 0 });
+  const tap = (id: string) => screen.input({ held: [], pressed: [], touch: null, tap: `settings:${id}` }, view);
+  tap('page:0');
+  tap('value:buttonMode:2');
+  expect(taps).toEqual(['value:4:2']);
+  tap('page:4');
+  const before = screen.key(view);
+  tap('value:buttonMode:1');
+  tap('row:12');
+  expect(taps).toEqual(['value:4:2']);
+  expect(screen.key(view)).toBe(before);
 });
 
 describe('the data actions', () => {

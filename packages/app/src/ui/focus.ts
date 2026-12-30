@@ -4,7 +4,8 @@ const CONTROLS = 'button:not(:disabled):not([tabindex="-1"]), input, select, tex
 /** A set of tabs or radios has one Tab stop, the chosen one; the arrows reach the others (`menuKey`). */
 const ROVING = '[role="tab"]:not(:disabled), [role="radio"]:not(:disabled)';
 
-const usable = (e: HTMLElement) => e.getClientRects().length > 0 && !e.closest('[inert]');
+/** Answers that wait for their question to print (`.to-come`) have their room, but take no focus yet. */
+const usable = (e: HTMLElement) => e.getClientRects().length > 0 && !e.closest('[inert]') && getComputedStyle(e).visibility !== 'hidden';
 const controls = (root: HTMLElement, which = CONTROLS) => [...root.querySelectorAll<HTMLElement>(which)].filter(usable);
 
 /** Brings the cursor row into view: a list region scrolls itself only (scrollIntoView would also scroll the sheet's clipping ancestors). */

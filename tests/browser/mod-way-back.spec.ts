@@ -198,6 +198,10 @@ test('a version that lacks what the save has: CONTINUE asks, on its safe answer,
   await expect(question(page)).toContainText('Go on with this version of Old quest?');
   await expect(question(page)).toContainText('Your save holds 1 thing you did there');
   await expect(question(page).getByRole('button', { name: 'Go back' })).toBeFocused();
+  // A press beside the answers leaves the keys with them.
+  await page.mouse.click(5, 5);
+  await question(page).locator('h3').click();
+  await expect(question(page).getByRole('button', { name: 'Go back' })).toBeFocused();
   await shot(page, 'continue-question');
   await page.keyboard.press('Enter');
   await expect(question(page)).toHaveCount(0);

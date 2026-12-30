@@ -139,7 +139,7 @@ const WALK = Object.values(TYPING_KEYS);
 
 /**
  * The naming screen takes physical typing: its hidden text field holds focus on devices
- * with a fine pointer (no soft keyboard popping up on phones), characters become `type:<text>` taps,
+ * with a fine pointer (on phones, where a soft keyboard would pop up, the screen itself does), characters become `type:<text>` taps,
  * Backspace deletes and Enter is OK; arrows still move the on-screen cursor.
  */
 export function wireTyping(input: HTMLInputElement, deps: Pick<UiDeps, 'tap' | 'pulse'>): void {
@@ -159,7 +159,8 @@ export function wireTyping(input: HTMLInputElement, deps: Pick<UiDeps, 'tap' | '
     else return;
     e.preventDefault();
   });
-  if (matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true });
+  const at = matchMedia('(pointer: fine)').matches ? input : input.closest<HTMLElement>('[data-screen]')!;
+  at.focus({ preventScroll: true });
 }
 
 export function mountUi(deps: UiDeps): InGameUi {

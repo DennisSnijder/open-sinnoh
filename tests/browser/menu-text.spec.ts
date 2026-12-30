@@ -3,12 +3,13 @@
  * pack, desktop and phone: a Tonic from the bag onto Dripling. While "HP was restored" prints, the box holds the whole
  * message (screen readers hear it once) and shows its first letters, without its arrow; a tap finishes it, and only the
  * next one goes on. The waiting arrow is there only while the text goes on. A machine's question: its box is as large while it prints as with YES and NO, which take the focus.
+ * SAVE's question and the naming board keep the focus in them, by touch too, where the board does not open the soft keyboard.
  * Screenshots go to test-artifacts/menu-text.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
-import { DEFAULT_DEVICE_OPTIONS, setupPokemon, type GameState, type PartyView } from '@opensinnoh/contracts';
+import { DEFAULT_DEVICE_OPTIONS, setupPokemon, type GameState, type NamingView, type PartyView } from '@opensinnoh/contracts';
 import { readPackFolder, type Id } from '@opensinnoh/core';
 import { loadGamePacks } from '@opensinnoh/game';
 import { fastOpening, skipSetup } from './intro.ts';
@@ -27,7 +28,7 @@ async function openBag(page: Page, info: TestInfo, style: string) {
   await page.addInitScript(({ style, options }) => {
     localStorage.setItem('lantern-nds:menu-style', style);
     localStorage.setItem('lantern-nds:options', options);
-  }, { style, options: JSON.stringify({ ...DEFAULT_DEVICE_OPTIONS, textSpeed: 0 }) });
+  }, { style, options: JSON.stringify({ ...DEFAULT_DEVICE_OPTIONS, textSpeed: 0, summaryRename: 0 }) });
   await skipSetup(page);
   await fastOpening(page);
   await page.goto('/?packs=fixture');
@@ -111,3 +112,54 @@ for (const style of ['original', 'modern'] as const) {
     expect(await frame.boundingBox()).toEqual(before);
   });
 }
+
+/** The focus is on the open screen (or in it); not on the text field by touch. */
+const focused = (page: Page, screen: string) =>
+  page.evaluate((screen) => {
+    const at = document.activeElement as HTMLElement;
+    return at.closest('[data-screen]')?.matches(`[data-screen="${screen}"]`) ? (at.dataset.tap ?? (at.dataset.screen ? 'screen' : at.tagName)) : 'outside';
+  }, screen);
+
+test("SAVE's question has the focus while it prints, and YES once it is there", async ({ page }, info) => {
+  const { press, bag } = await openBag(page, info, 'original');
+  await expect(bag).toBeVisible();
+  await page.keyboard.press('Escape');
+  await press(page.locator('[data-screen="start-menu"] [data-entry="save"]'));
+  const save = page.locator('[data-screen="save"]');
+  await expect(save.locator('.printing')).toBeVisible();
+  expect(await focused(page, 'save')).toBe('screen');
+  await press(save.locator('.message'));
+  await expect(save.locator('[data-tap="yes"]')).toBeFocused();
+});
+
+test('the naming board keeps the focus through its keys', async ({ page }, info) => {
+  const touch = info.project.name === 'phone';
+  const { press, bag } = await openBag(page, info, 'original');
+  await expect(bag).toBeVisible();
+  await page.keyboard.press('Escape');
+  await press(page.locator('[data-screen="start-menu"] [data-entry="pokemon"]'));
+  await press(page.locator('[data-screen="party"] [data-tap="slot:0"]').first());
+  await press(page.locator('[data-screen="party"] [data-tap="menu:0"]').first());
+  await press(page.locator('[data-screen="summary"] [data-tap="rename"]').first());
+  const board = page.locator('[data-screen="naming"]');
+  await expect(board).toBeVisible();
+  // By touch the board itself has it, so a keyboard's Enter stays START, which goes to OK.
+  const stays = async () => expect(await focused(page, 'naming')).toBe(touch ? 'screen' : 'INPUT');
+  await stays();
+  const shown = () => page.evaluate(() => { const v = window.openSinnohApp!.game.app() as NamingView; return [v.text.length, v.page]; });
+  expect(await shown()).toEqual([0, 0]);
+  for (const [tap, then] of [['key:1:2', [1, 0]], ['del', [0, 0]], ['page:1', [0, 1]]] as const) {
+    await press(board.locator(`[data-tap="${tap}"]`));
+    await expect.poll(shown).toEqual(then);
+    await stays();
+  }
+  await page.screenshot({ path: `test-artifacts/menu-text/${info.project.name}-naming.png` });
+  if (!touch) return;
+  // The board takes no press while its keys slide in.
+  await expect(async () => {
+    await page.keyboard.press('Enter');
+    await expect(board.locator('[data-tap="ok"]')).toHaveClass(/is-cursor/, { timeout: 500 });
+  }).toPass();
+  await page.keyboard.press('KeyZ');
+  await expect(board).toHaveCount(0);
+});

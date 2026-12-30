@@ -251,6 +251,22 @@ test.describe('iPhone touch', () => {
     expect(await selection(page)).toBe('');
   });
 
+  test('a touch the browser has already taken for a scroll is left to it: cancelling it is an error in the console', async ({ page }) => {
+    await page.goto('/?packs=fixture&replay');
+    await page.waitForFunction(() => window.openSinnohGame?.ready === true);
+    // Chromium says so only of a finger's own touch, which comes like this by chance; so whether the page tries.
+    const cancels = (cancelable: boolean) =>
+      page.locator('#dpad [data-button="up"]').evaluate((e, cancelable) => {
+        let tried = false;
+        const touch = new TouchEvent('touchstart', { bubbles: true, cancelable });
+        touch.preventDefault = () => void (tried = true);
+        e.dispatchEvent(touch);
+        return tried;
+      }, cancelable);
+    expect(await cancels(true)).toBe(true);
+    expect(await cancels(false)).toBe(false);
+  });
+
   test('a thumb slides round the d-pad without lifting, beside a held button', async ({ page }) => {
     test.skip(inWebKit(page), 'two fingers');
     await page.goto('/?packs=fixture&replay');
