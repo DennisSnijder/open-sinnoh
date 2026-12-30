@@ -11,10 +11,11 @@
  * as the keys may be all the player has). The key entered is marked for a while (`press`); the DS takes no input
  * meanwhile, here the next one ends it. A full name refuses more characters silently.
  */
-import { ENGLISH, forLanguage, GERMAN, type Button } from '@opensinnoh/core';
+import { forLanguage, type Button } from '@opensinnoh/core';
 import type { AppHost, NamingRequest, NamingView } from '@opensinnoh/contracts';
 import { finishName, gameLanguage, keyboardPages, typedChars } from '@opensinnoh/services';
 import { menuSe, type MenuContext } from './context.ts';
+import { MENU_WORDS } from './own-words/index.ts';
 import { tapIndex, type Screen, type Step } from './stack.ts';
 import type { MenuKey } from './strings.ts';
 
@@ -42,8 +43,6 @@ const HOME_ROW = [0, 0, 1, 1, 2, 2, null, null, BACK, BACK, BACK, OK, OK];
 /** Where a full name and Start put the cursor (the home row's last cell). */
 const OK_COL = 12;
 const PROMPTS: Record<Exclude<NamingRequest['kind'], 'gift-code'>, MenuKey> = { player: 'namePlayer', rival: 'nameRival', pokemon: 'namePokemon', box: 'nameBox', tablet: 'nameTablet', 'dex-search': 'nameDexSearch' };
-/** Mystery Gift's gift code prompt, per game language (our addition: the ROM has no such prompt). */
-export const GIFT_CODE_PROMPT: Readonly<Record<number, string>> = { [ENGLISH]: 'Gift code?', [GERMAN]: 'Geschenkcode?' };
 
 /**
  * `autoLowercase` is the OpenSinnoh option (not Platinum's): the first character of an empty name typed on the
@@ -125,7 +124,7 @@ export function namingScreen(ctx: NamingContext, request: NamingRequest, done: (
       return {
         app: 'naming',
         kind: request.kind,
-        prompt: request.prompt !== undefined ? request.prompt : request.kind === 'gift-code' ? forLanguage(language, GIFT_CODE_PROMPT) : t.t(PROMPTS[request.kind], species?.name ?? ''),
+        prompt: request.prompt !== undefined ? request.prompt : request.kind === 'gift-code' ? forLanguage(language, MENU_WORDS).giftCode : t.t(PROMPTS[request.kind], species?.name ?? ''),
         ...(request.prompt !== undefined ? { noIcon: true as const } : {}),
         gender: request.gender,
         pokemon: request.pokemon,

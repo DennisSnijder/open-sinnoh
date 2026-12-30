@@ -130,7 +130,7 @@ until idle
   '1f-elevator': `
 set var platinum:VAR_DISTORTION_WORLD_PROGRESS 3
 warp ${R('1F')} 40 55 up
-+0 assert state mapPopup.name "Distortion World"
++0 assert state mapPopup.name ${R('1F')}
 until state mapPopup null 300
 until idle
 +0 press up

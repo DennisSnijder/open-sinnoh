@@ -293,7 +293,8 @@ replacing the whole zone. The Fogbound Valley's elder on Route 210:
 ```
 
 - **Start with a `test` operation.** It checks that the record is the one you mean (here, the zone's number in the
-  ROM). If it ever differs, the mod is refused with the reason instead of patching something else.
+  ROM). If it ever differs, the mod is refused with the reason instead of patching something else. Do not test a name
+  or a text: a French or German Platinum has its own.
 - An object event: `localId` is the object's number in the zone, 0–255. Two packs that put the same one into a zone do
   not load together (the game names both), so pick an unusual one between 100 and 255; `opensinnoh new` picks one from
   your mod's id that no pack in your checkout uses there;

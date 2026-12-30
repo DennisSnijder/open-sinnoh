@@ -131,8 +131,11 @@ export interface MonRegistries {
 
 /** Decomp LANGUAGE_ENGLISH: a pack's language when its new game names none. */
 export const ENGLISH = 2;
-/** Decomp LANGUAGE_GERMAN. */
+/** Decomp LANGUAGE_FRENCH, LANGUAGE_ITALIAN, LANGUAGE_GERMAN and LANGUAGE_SPANISH. */
+export const FRENCH = 3;
+export const ITALIAN = 4;
 export const GERMAN = 5;
+export const SPANISH = 7;
 
 /** The game language's entry of a per-language table; throws for a language the table lacks. */
 export function forLanguage<T>(language: number, table: Readonly<Record<number, T>>): T {
@@ -210,7 +213,7 @@ export interface Pokemon {
   /** The Mail it holds (decomp MON_DATA_MAIL; `mail.item` is `heldItem`). Absent = none, or stationery nobody wrote on. */
   mail?: Mail;
   /**
-   * 0.142.0. What the cartridge save it came from says of it and we do not keep (packages/cart-save `rest.ts`): threes of where, what an export writes there by itself, and what the file had. Absent: none.
+   * 0.145.0. What the cartridge save it came from says of it and we do not keep (packages/cart-save `rest.ts`): threes of where, what an export writes there by itself, and what the file had. Absent: none.
    */
   cartridge?: number[];
 }
@@ -224,7 +227,7 @@ export interface Mail {
   writer: { name: string; id: number; gender: 'male' | 'female' };
   icons: MailIcon[];
   sentences: [MailSentence | null, MailSentence | null, MailSentence | null];
-  /** 0.142.0. As `Pokemon.cartridge`. */
+  /** 0.145.0. As `Pokemon.cartridge`. */
   cartridge?: number[];
 }
 export interface MailIcon {

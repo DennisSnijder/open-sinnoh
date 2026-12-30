@@ -1,11 +1,12 @@
 /**
  * OpenSinnoh's own words in English: the app shell's screens (the ROM page, the setup, Options, the crash and update
  * screens, notices and toasts) and the aria labels of the screens that recreate the DS. Never the game's text, which
- * comes from the ROM. `de.ts` has the same keys (a missing one is a type error); `index.ts` picks one.
+ * comes from the ROM. The other languages' files (`de.ts`, `fr.ts` …) have the same keys (docs/translating.md); `index.ts` picks one.
  * Labels in capitals follow the DS's Options style (options-screen.ts shows them in sentence case).
  */
 
 import type { ModProblem } from '@opensinnoh/game';
+import type { RomRegion } from '@opensinnoh/nds';
 import type { Question } from '../question.ts';
 
 /** Names as a sentence lists them. */
@@ -19,9 +20,14 @@ const addonAt = (id: string, range: string) => (id === 'hgss' ? `HeartGold ${ran
 /** What a restart of the game costs. */
 const SINCE_SAVE = 'Progress since your last save is lost.';
 
+/** Where a release of the game is from, or its language. */
+const REGIONS: Record<RomRegion, string> = { us: 'US', eu: 'Europe', de: 'German', fr: 'French', es: 'Spanish', it: 'Italian' };
+
 export const EN = {
   /** The decimal separator in sizes (1.5 MB). */
   decimal: '.',
+  /** The units of sizes. */
+  units: { kb: 'KB', mb: 'MB', gb: 'GB' },
 
   rom: {
     beta: 'Beta',
@@ -32,7 +38,7 @@ export const EN = {
     chooseAgain: 'Add your Pokémon Platinum ROM again',
     chooseFile: 'Choose file',
     /** Which file, under the picker: `code` marks the file type. */
-    need: <T>(code: (s: string) => T): (T | string)[] => ['The US, European English or German version, as an ', code('.nds'), ' file made from your own cartridge.'],
+    need: <T>(code: (s: string) => T): (T | string)[] => ['The English, French, German, Italian or Spanish version, as an ', code('.nds'), ' file made from your own cartridge.'],
     /** Under the picker, the whole of it: kept, never sent, and where it can be deleted (kept-rom.ts). */
     private: 'OpenSinnoh keeps your ROMs on this device, so updates do not ask for them again. They are never uploaded, and you can delete them in Options\u00a0›\u00a0Data.',
     dropHint: 'or drop it anywhere on this page',
@@ -89,7 +95,9 @@ export const EN = {
     notARom: 'This is not a Nintendo DS ROM. Choose the .nds file made from your Pokémon Platinum cartridge.',
     otherGame: 'This is another DS game. Choose the .nds file made from your Pokémon Platinum cartridge.',
     otherPokemon: (name: string) => `This is Pokémon ${name}, which is not supported. Choose the .nds file of Pokémon Platinum.`,
-    otherLanguage: 'This is Pokémon Platinum in a language OpenSinnoh does not support yet. Choose the US, European English or German version.',
+    otherLanguage: 'This is Pokémon Platinum in a language OpenSinnoh does not support yet. Choose the English, French, German, Italian or Spanish version.',
+    /** A release of the game, by its own title, where it is from and its number. */
+    release: (title: string, region: RomRegion, revision: number) => `${title} (${REGIONS[region]}, rev ${revision})`,
     otherRelease: (names: string) => `This release of Pokémon Platinum is not supported yet. Choose one of these: ${names}.`,
     cutOff: (game: string) => `This is ${game}, but the end of the file is missing. Copy it again or make a new dump of your cartridge, then choose that file.`,
     changed: (game: string) => `This is ${game}, but not an exact copy of the cartridge: it was patched, or the dump has an error. Choose an untouched dump.`,
@@ -263,6 +271,14 @@ export const EN = {
     withoutMods: 'Start without mods',
   },
 
+  /** Back while the game is played (leave-guard.ts), by what the suspend point keeps (suspend.ts `keeps`). */
+  leave: {
+    here: { title: 'Leave the game?', text: 'Your place is kept: CONTINUE goes on from here.', yes: 'Leave', no: 'Keep playing' },
+    battle: { title: 'Leave the game?', loss: 'The battle is not kept: CONTINUE goes on from before it.', yes: 'Leave', no: 'Keep playing' },
+    scene: { title: 'Leave the game?', loss: 'What you are doing now is not kept: CONTINUE goes on from before it.', yes: 'Leave', no: 'Keep playing' },
+    save: { title: 'Leave the game?', loss: SINCE_SAVE, yes: 'Leave', no: 'Keep playing' },
+  },
+
   /** Another tab or window has the game open (one-tab.ts). */
   otherTab: {
     title: 'OpenSinnoh is already open',
@@ -373,6 +389,7 @@ export const EN = {
       photos: (n: number) => `${n} contest and dress-up ${n === 1 ? 'photo' : 'photos'}`,
       tv: () => 'TV reports about you',
       journal: (n: number) => `${n} Journal ${n === 1 ? 'page' : 'pages'} from Johto`,
+      cheats: () => 'Your cheats, which are OpenSinnoh’s own',
       start: () => 'Your text speed, and where the people around you stand',
     },
     /** Why no file can be made (`CartExportErrorCode`). */
@@ -542,9 +559,9 @@ export const EN = {
       ],
     },
     menus: {
-      ask: 'Pokémon will travel with you.\nHow should their page look?',
+      ask: 'Pokémon will travel with you.\nHow should your menus look?',
       entries: [
-        { label: 'ORIGINAL', line: 'The page as it has always been.' },
+        { label: 'ORIGINAL', line: 'The menus as they have always been.' },
         { label: 'MODERN', line: 'More at a glance, and larger\nto the touch.' },
       ],
     },
@@ -615,7 +632,7 @@ export const EN = {
       poketch: 'POKÉTCH',
     },
     reservedEscape: 'Escape cancels and goes back',
-    reservedFast: (key: string) => `${key === '`' ? 'the backtick' : key} toggles fast-forward`,
+    reservedFast: (key: string) => `${key} toggles fast-forward`,
     reservedModifier: 'a modifier key',
     cannotBind: (key: string, reason: string) => `${key} cannot be bound: ${reason}.`,
     keys: {
@@ -645,12 +662,14 @@ export const EN = {
     button: (n: number) => `Button ${n}`,
     axis: (n: number, sign: string) => `Axis ${n} ${sign}`,
     unbound: 'Unbound',
+    /** The key that turns fast-forward on and off, by its place: every keyboard has another character on it. */
+    leftOfOne: 'the key left of 1',
   },
 
   options: {
     tab: 'Options',
     sections: 'Options sections',
-    groups: { platinum: 'Platinum', additions: 'Additions', followers: 'Followers', display: 'Display', sound: 'Sound', play: 'Play', appearance: 'Appearance', touch: 'Touch', dpad: 'D-pad', face: 'Face buttons', other: 'Other buttons', setup: 'Setup', saves: 'Saves', app: 'App', gameData: 'Game data', adventures: 'Extra adventures', mods: 'Mods' },
+    groups: { platinum: 'Platinum', additions: 'Additions', followers: 'Followers', display: 'Display', sound: 'Sound', play: 'Play', appearance: 'Appearance', touch: 'Touch', dpad: 'D-pad', face: 'Face buttons', other: 'Other buttons', setup: 'Setup', saves: 'Saves', app: 'App', gameData: 'Game data', adventures: 'Extra adventures', mods: 'Mods', cheats: 'Cheats', cheatField: 'In the field', cheatBattle: 'Battles', cheatNow: 'Do it now' },
     section: { game: 'GAME', device: 'DEVICE', controls: 'CONTROLS', data: 'DATA', privacy: 'PRIVACY' },
     needsGame: 'Kept in your save: change it\nonce a game is open.',
     auto: 'AUTO',
@@ -666,7 +685,7 @@ export const EN = {
     speed: 'FAST-FORWARD',
     speedText: 'The speed of fast-forward. Its button on\nthe screen turns it on and off.',
     /** `hold`: the key or pad button that is held; `toggle`: the key that keeps it on (none on a pad). */
-    speedTextHeld: (hold: string, toggle: string | null) => (toggle === null ? `The speed of fast-forward:\nhold ${hold}.` : `The speed of fast-forward: hold ${hold}, or\npress ${toggle === '`' ? 'the backtick' : toggle} to keep it on.`),
+    speedTextHeld: (hold: string, toggle: string | null) => (toggle === null ? `The speed of fast-forward:\nhold ${hold}.` : `The speed of fast-forward: hold ${hold}, or\npress ${toggle} to keep it on.`),
     volume: 'VOLUME',
     volumeText: 'The volume of the music and sounds\non this device.',
     mute: 'MUTE',
@@ -675,6 +694,8 @@ export const EN = {
     themeText: "Light or dark for OpenSinnoh's own screens.\nAUTO follows this device.",
     windows: 'WINDOWS',
     windowsText: "The frame of OpenSinnoh's own windows.\nThe game's message box keeps its Frame.",
+    /** The window frames, by id (`WINDOW_FRAMES`). */
+    frames: { distortion: 'DISTORTION', slim: 'SLIM', drop: 'DROP' } as Readonly<Record<string, string>>,
     reduceFlashing: 'REDUCE FLASHING',
     reduceFlashingText: 'Softens lightning, white fades and\nbattle flashes. The game is unchanged.',
     reduceMotion: 'REDUCE MOTION',
@@ -844,11 +865,81 @@ export const EN = {
   },
 
   /** A save and the mods it was made with (save-copy.ts). */
+  /** The Cheats page (Options › Game › Cheats), and what the field says of it. */
+  cheats: {
+    title: 'Cheats',
+    row: 'Cheats in this save',
+    rowText: 'Walk through walls, catch every time, get any item.\nAll off until you turn them on.',
+    open: 'OPEN',
+    mainOff: 'For this save only. You are asked about a backup first.',
+    mainAgain: 'For this save only. Your choices are still here.',
+    mainOn: 'Turns them all off at once, and remembers your choices.',
+    turnOnFirst: 'Turn cheats on first.',
+    paused: 'Cheats are paused in the Battle Frontier. They are back when you leave the facility.',
+    walls: 'Walk through walls',
+    wallsText: 'Walls and people do not stop you, only water does. You can miss parts of the story and get stuck.',
+    noWild: 'No wild Pokémon',
+    noWildText: 'None in grass, caves and water. Those you fish for and those of the story still come.',
+    catch: 'Catch every time',
+    catchText: 'Every ball you throw at a wild Pokémon catches it.',
+    shiny: 'Shiny wild Pokémon',
+    shinyText: 'Every wild Pokémon you meet is shiny. Those that roam the region stay as they are.',
+    exp: 'Experience',
+    expText: 'How much experience your Pokémon get from a battle.',
+    heal: 'Heal your team',
+    healText: 'All HP and PP back, and no more poison, sleep or burns.',
+    healButton: 'HEAL',
+    healed: 'Your team is healed. Save in the game to keep it.',
+    money: 'Money',
+    moneyText: (max: string) => `Adds money, up to ${max}.`,
+    moneyButton: 'ADD',
+    moneyTitle: 'Add money',
+    moneyAsk: (have: string, max: string) => `You have ${have}. The most you can carry is ${max}.`,
+    moneyFill: 'FILL IT UP',
+    moneyNow: (have: string) => `You now have ${have}. Save in the game to keep it.`,
+    moneyFull: 'You carry the most there is already.',
+    items: 'Items',
+    itemsText: 'Rare Candy, Master Balls and more, straight into your Bag.',
+    itemsButton: 'CHOOSE',
+    center: 'Last Pokémon Center',
+    centerText: 'Takes you to the door of the last one you were in. The way out when you are stuck.',
+    centerButton: 'GO',
+    centerAsk: { title: 'Go to the last Pokémon Center?', text: 'You leave this place at once, as with Teleport. Your team is not healed.', yes: 'Go', no: 'Stay here' },
+    centerPartner: 'Not while someone travels with you.',
+    centerLocation: 'Not from this place.',
+    inWall: 'You are standing in a wall. If you cannot walk out, turn this on again or go to the last Pokémon Center.',
+    startTitle: 'Turn cheats on?',
+    startText: 'Cheats can break the story or get you stuck. A backup is a file of your last save: Options › Data › Import save puts it back.',
+    startNoSave: 'Cheats can break the story or get you stuck. There is no save to go back to yet: close this and save in the game first if you want one.',
+    startBackup: 'BACK UP AND TURN ON',
+    startOnly: 'TURN ON ONLY',
+    startedBackup: 'Your backup is downloaded, and cheats are on.',
+    startedKept: 'Cheats are on. A copy of your last save is under Options › Data.',
+    startedNoRoom: 'Cheats are on. The browser had no room for a copy of your last save.',
+    started: 'Cheats are on.',
+    itemsTitle: 'Get an item',
+    find: 'Find an item',
+    pockets: 'Pockets',
+    popular: 'Popular',
+    /** By the pocket's name in the pack; a pocket that is not here has its own. */
+    pocket: { items: 'Items', medicine: 'Medicine', balls: 'Poké Balls', tmhms: 'TMs', berries: 'Berries', battle_items: 'Battle items' } as Record<string, string>,
+    nothing: 'No item has that name.',
+    have: (n: string) => `You have ${n}`,
+    howMany: 'How many?',
+    get: (n: number) => `GET ${n}`,
+    got: (n: number, item: string) => `${n} × ${item} is in your Bag.`,
+    /** `room`: how many more of it fit. */
+    full: (room: number) => (room === 0 ? 'Your Bag has no room for more of these.' : `Your Bag has room for ${room} more of these.`),
+    hud: 'Cheats are on',
+    /** As a game opens: the cheats that are on. */
+    playing: (list: string) => `Cheats are on: ${list}`,
+    expTimes: (times: number) => `${times}x experience`,
+  },
   modSaves: {
     /** `off`: at least one of them is not in the game now; else they are at another version. */
     leave: (list: string, off: boolean) => (off ? `Go on without ${list}?` : `Go on with this version of ${list}?`),
-    leaveText: (n: number) => (n === 1 ? 'Your save holds 1 thing you did there, and this game has no place for it now.' : `Your save holds ${n} things you did there, and this game has no place for them now.`),
-    leaveLoss: 'If you go on, what you did there is left out of your save.',
+    leaveText: (n: number) => (n === 1 ? 'Your save holds 1 thing that has no place in this game now.' : `Your save holds ${n} things that have no place in this game now.`),
+    leaveLoss: 'If you go on, what has no place in this game is left out of your save.',
     goOn: 'Go on',
     goBack: 'Go back',
     copied: 'A copy of your save as it is now stays under Options › Data.',
@@ -905,7 +996,7 @@ export const EN = {
         ? `${name} needs ${addonAt(need.id, need.range)}, and this game has ${need.have}. Look for a version of the mod made for it.`
         : `${name} needs ${addonName(need.id)}, which this game does not have yet.${need.id === 'hgss' ? ' Add it under Options › Data › HeartGold ROM.' : ''}`,
     /** Remembered mods whose add-on is gone (game-view.ts): the game opened without them. */
-    leftOffAddon: (names: string, many: boolean, addon: string) => `The game opened without ${names}: ${many ? 'they need' : 'it needs'} ${addon}. Add it again under Options › Data › HeartGold ROM, and ${many ? 'they turn' : 'it turns'} on again.`,
+    leftOffAddon: (names: string, many: boolean, addon: string) => `The game opened without ${names}: ${many ? 'they need' : 'it needs'} ${addonName(addon)}. ${addon === 'hgss' ? 'Add it again under Options › Data › HeartGold ROM' : 'Install it again under Options › Data'}, and ${many ? 'they turn' : 'it turns'} on again.`,
     updated: (name: string, from: string, to: string) => `Updated ${name} from ${from} to ${to}.`,
     /** A new version of a mod that is on. */
     updateAsk: (name: string, from: string, to: string) => ({ title: `Update ${name} from ${from} to ${to}?`, text: 'The game restarts from your last save, with the new version.', loss: SINCE_SAVE, yes: 'Update', no: `Keep ${from}` }),
@@ -986,7 +1077,7 @@ export const EN = {
     page: 'page',
     natureUp: 'Raised by its nature',
     natureDown: 'Lowered by its nature',
-    raised: 'Raised',
+    raised: 'Has just gone up',
     emptySlot: (n: number) => `Empty slot ${n}`,
     nothingHere: 'No Pokémon here.',
     marks: ['Circle', 'Triangle', 'Square', 'Heart', 'Star', 'Diamond'],
@@ -1037,7 +1128,7 @@ export const EN = {
     evolution: 'Evolution',
     egg: 'Egg',
     trade: 'Trade',
-    acting: 'Acting competition',
+    acting: 'Acting Competition',
     contestResults: 'Contest results',
     contestPlace: (n: number) => `place ${n}`,
     dance: 'Dance Competition',

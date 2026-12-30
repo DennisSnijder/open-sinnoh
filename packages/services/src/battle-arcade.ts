@@ -13,6 +13,7 @@ import { heal, type Dex, type Id, type Pokemon } from '@opensinnoh/core';
 import { frontierPokemon, frontierState, frontierTables, setIfBetter } from './battle-tower.ts';
 import { AI_FLAGS, frontierMon, NEXT_BATTLE, type FactoryMon, type Rand16 } from './battle-factory.ts';
 import { castlePartySize, frontierTrainerIvs, pickCastleTrainers, setLevel, trainerMons } from './battle-castle.ts';
+import { fromKept, keptFields } from './frontier-kept.ts';
 
 /** Decomp ARCADE_* (constants/battle_frontier.h): as the Castle's. */
 export const ARCADE = { battlesPerRound: 7, silver: 21, gold: 49, partySize: 3, maxRounds: 8, maxLevel: 50, effects: 32, grid: 16 } as const;
@@ -153,9 +154,10 @@ export function arcadeBoard(t: BattleArcadeTables, rand: Rand16, available: read
   for (let i = 0; i < ARCADE.grid; i++) {
     let category = arcadeRandomCategory(t, rand, tier);
     const offset = counts.slice(0, category).reduce((a, b) => a + b, 0);
-    // Decomp: LCRNG % numEffectsInCategory (an empty category divides by zero on the DS: none of the ROM's tables has one).
-    if (counts[category] === 0) throw new Error(`battle arcade: category ${category} has no effects this round`);
-    const start = (rand() % counts[category]!) + offset;
+    // Decomp: LCRNG % numEffectsInCategory. Before the seventh battle of rounds 1 and 5 no weather or cursor effect is left;
+    // the DS's division (_s32_div_f) leaves 0 over then, and the scan goes on to the next category.
+    const roll = rand();
+    const start = (counts[category] ? roll % counts[category]! : 0) + offset;
     let index = start;
     for (let loops = 0; ; loops++) {
       if (loops >= 50) throw new Error('battle arcade: no effect found for a panel (the decomp asserts)');
@@ -304,6 +306,15 @@ export class BattleArcade {
   /** Decomp BattleArcade_Init(saveData, resumingFromSave, challengeType, partySlot1–3). */
   static init(state: GameState, registries: Registries, rand: Rand16, resume: boolean, challengeType: number, slots: number[]): BattleArcade {
     return new BattleArcade(state, registries, rand, resume, challengeType, slots);
+  }
+
+  /** A challenge the kept place held (`keptFields`), on the game it was loaded with. */
+  static fromKept(kept: object, state: GameState, registries: Registries, rand: Rand16): BattleArcade {
+    return fromKept<BattleArcade>(BattleArcade, kept, { state, registries, rand });
+  }
+  /** What the kept place holds of it. */
+  toJSON(): Record<string, unknown> {
+    return keptFields(this, ['state', 'registries', 'rand']);
   }
 
   private get tables(): FrontierTables {

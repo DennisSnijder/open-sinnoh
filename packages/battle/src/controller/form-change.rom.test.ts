@@ -10,6 +10,7 @@ import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
 import { ROM, romSlice } from '../../../../tests/rom.ts';
 import type { Battle as SimBattle } from '@pkmn/sim';
 import { createBattle } from '../controller.ts';
+import { line } from './rom-battle.ts';
 
 const IDLE: InputFrame = { held: [], pressed: [], touch: null };
 const P = (s: string) => `platinum:${s}` as Id;
@@ -57,7 +58,7 @@ describe.skipIf(!ROM)('a form change in battle (OPENSINNOH_NDS_ROM)', () => {
     expect(r.form).toBe(1);
     expect(r.mosaic).toBe(16);
     expect(r.after).toBeUndefined();
-    expect(r.messages).toContain('The wild CHERRIM\ntransformed!');
+    expect(r.messages).toContainEqual(expect.stringMatching(line('PokemonTransformed', 'Wild')));
     expect(r.stubs.filter((k) => k.includes('formechange'))).toEqual([]);
   });
 

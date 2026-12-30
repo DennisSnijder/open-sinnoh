@@ -279,6 +279,8 @@ export interface GameState {
    * until a mod that kept something was turned off, so no other save changes and no older build is locked out of one.
    */
   modsOff?: ModOff[];
+  /** 0.143.0. The player's cheats. Absent until they are first turned on, so no other save changes. */
+  cheats?: import('./cheats.ts').Cheats;
   /**
    * The player's and the base game's rival's names. 0.67.0 `extra`: a name another game's scripts give (`name_rival` in
    * Johto), keyed by its namespace (`hgss:rival`), so it never touches the base's.
@@ -294,7 +296,7 @@ export interface GameState {
    */
   appearance?: number;
   /**
-   * 0.142.0. What the cartridge save this game came from says and we do not keep (packages/cart-save `rest.ts`): threes of where, what an export writes there by itself, and what the file had. Absent: none.
+   * 0.145.0. What the cartridge save this game came from says and we do not keep (packages/cart-save `rest.ts`): threes of where, what an export writes there by itself, and what the file had. Absent: none.
    */
   cartridge?: number[];
   /** Only flags/vars that differ from their registry `initial` value. */

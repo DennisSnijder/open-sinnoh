@@ -286,20 +286,21 @@ it('pulls translucent materials in front of coplanar opaque ones', async () => {
 });
 
 it('gives billboard fragments the depth of a plane leaning back from the anchor to the object position, for both projections', () => {
-  const perspective = new THREE.PerspectiveCamera(30, 4 / 3, 16, 2000);
-  const ortho = new THREE.OrthographicCamera(-128, 128, 96, -96, 16, 2000);
+  // The field camera: 59 degrees down, its planes at 150 and 900 (field_camera.c).
+  const perspective = new THREE.PerspectiveCamera(8.09, 4 / 3, 150, 900);
+  const ortho = new THREE.OrthographicCamera(-128, 128, 96, -96, 150, 900);
   // The object stands at the tile centre (0, 0, 0); its quad's anchor is 6 units south.
   const anchor = new THREE.Vector3(0, 0, 6);
   for (const camera of [perspective, ortho]) {
-    // Field framing: south of and above the character, looking down and north.
-    camera.position.set(0, 180, 300);
+    camera.position.set(0, 572, 343);
     camera.lookAt(0, 0, 0);
     camera.updateMatrixWorld();
     const depth = (world: THREE.Vector3) => world.clone().project(camera).z * 0.5 + 0.5;
     // The fragment at a world point's pixel: any view-space point on that pixel's ray will do.
     const sprite = (world: THREE.Vector3) => billboardDepth(world.clone().applyMatrix4(camera.matrixWorldInverse), anchor, camera.matrixWorldInverse, camera.projectionMatrix, camera === ortho);
-    // On the leaning plane: its own depth (8 units up, 3 units north of the anchor). Higher: the upright plane through the object.
-    expect(sprite(new THREE.Vector3(5, 8, 3))).toBeCloseTo(depth(new THREE.Vector3(5, 8, 3)), 6);
+    // At the feet the DS's depth: the anchor's, nearer by 4 times the projection's depth scale. Higher: the upright plane through the object.
+    const clip = new THREE.Vector4(0, 0, 6, 1).applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix);
+    expect(sprite(anchor)).toBeCloseTo(((clip.z + 4 * camera.projectionMatrix.elements[10]!) / clip.w) * 0.5 + 0.5, 6);
     expect(sprite(new THREE.Vector3(5, 40, 0))).toBeCloseTo(depth(new THREE.Vector3(5, 40, 0)), 6);
     // A stair rail 2 units south of the anchor covers the sprite where they overlap.
     const rail = new THREE.Vector3(3, 12, 8);
@@ -312,7 +313,8 @@ it('gives billboard fragments the depth of a plane leaning back from the anchor 
     // Pastoria City's face-in-hole board on the tile south (land 81): from 1.5 units up, 16 south of the object, to
     // 48 up, 3.6 south of it, leaning back over the anchor. On the DS it hides the character behind it: its lower
     // 40 units (all a 32-unit sprite can reach on screen) are in front of the sprite.
-    for (let y = 1.5; y <= 40; y += 2) {
+    // Below 12 up it lies under the sprite's feet on the screen.
+    for (let y = 12; y <= 40; y += 2) {
       const board = new THREE.Vector3(0, y, 16 - (y - 1.5) * (12.4 / 46.4));
       expect(depth(board), `board at height ${y}`).toBeLessThan(sprite(board));
     }
@@ -379,6 +381,26 @@ it('gives a sprite, a reflection and an emote a program of their own, whichever 
 it('writes the depth of an emote over all that is drawn, so the fog takes it by its own distance', () => {
   // The '!' in Giratina's room was fogged as the void behind it: three writes no depth where the depth test is off.
   expect(markMaterial(new THREE.Texture())).toMatchObject({ depthTest: true, depthFunc: THREE.AlwaysDepth, depthWrite: true });
+});
+
+it("keeps a map feature's fog off the '!' alone, or off the characters with it", async () => {
+  const { actorsFogged, fieldOutputs } = await import('./composite.ts');
+  const { billboardMaterial } = await import('./billboard.ts');
+  const flag = (material: THREE.SpriteMaterial) => {
+    const shader = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: THREE.ShaderLib.sprite.vertexShader, fragmentShader: THREE.ShaderLib.sprite.fragmentShader };
+    material.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, {} as THREE.WebGLRenderer);
+    return shader.uniforms.uFieldId!.value as THREE.Vector4;
+  };
+  const actor = flag(fieldOutputs(billboardMaterial(new THREE.Texture()).material, { polygonId: 0, fog: true, actor: true }));
+  const mark = flag(markMaterial(new THREE.Texture()));
+  // Blended, a flag of 0 would leave the one of the ground behind it.
+  expect(markMaterial(new THREE.Texture()).blending).toBe(THREE.NoBlending);
+  // The other outputs are a character's: the enhanced visuals read the mark in blue.
+  expect(mark).toEqual(actor);
+  for (const [actors, marks] of [[true, false], [false, false], [true, true]] as const) {
+    actorsFogged(actors, marks);
+    expect([actor.w, mark.w]).toEqual([Number(actors), Number(marks)]);
+  }
 });
 
 it('maps DS fog through the density table: offset, slope steps, interpolation, 127 as full', async () => {
@@ -580,8 +602,8 @@ it('gives edge-marking IDs to opaque materials only: translucent ones keep the I
 });
 
 it('keeps the sprite behind an overhead surface even when its upright head would protrude through it', () => {
-  for (const camera of [new THREE.PerspectiveCamera(30, 4 / 3, 16, 2000), new THREE.OrthographicCamera(-128, 128, 96, -96, 16, 2000)]) {
-    camera.position.set(0, 180, 300);
+  for (const camera of [new THREE.PerspectiveCamera(8.09, 4 / 3, 150, 900), new THREE.OrthographicCamera(-128, 128, 96, -96, 150, 900)]) {
+    camera.position.set(0, 572, 343);
     camera.lookAt(0, 0, 0);
     camera.updateMatrixWorld();
     const roof = new THREE.Vector3(0, 16, 2);

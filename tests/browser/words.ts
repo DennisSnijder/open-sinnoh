@@ -5,7 +5,8 @@
  */
 import type { Page } from '@playwright/test';
 import { SUPPORTED_ROMS } from '@opensinnoh/nds';
-import { strings, type Language, type Strings } from '../../packages/app/src/strings/index.ts';
+import { strings } from '../../packages/app/src/strings/all.ts';
+import type { Language, Strings } from '../../packages/app/src/strings/index.ts';
 import { romSha1 } from '../rom.ts';
 
 /** The app's words once the imported game is stored: the game's language (strings/index.ts `chooseLanguage`). */

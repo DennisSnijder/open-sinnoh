@@ -53,6 +53,8 @@ const BF = {
 /** Decomp BattleFactoryOTName_Text_Unknown (SetRentalPokemonSummaryInfo): the rentals' OT name. */
 const RENTAL_OT_NAME = 'platinum:BattleFactoryOTName_Text_Unknown' as Id;
 
+export const rentalOtName = (f: FrontierRunner): string => plainMarkup(f.r.textOf(RENTAL_OT_NAME));
+
 /** Decomp LCRNG_Next as the services take it: the high 16 bits of the game's next draw. */
 export const lcrng = (f: FrontierRunner): Rand16 => () => f.r.rng() >>> 16;
 
@@ -67,14 +69,11 @@ export function factoryFrontierHandlers(): Record<string, FrontierHandler> {
     if (!f.factory) throw new Error('the frontier runs a Battle Factory command without a challenge (InitBattleFactory)');
     return f.factory;
   };
-  /** Decomp BattleFactory opponents[2]: the trainers LOAD_TRAINERS read for their intros. */
-  const loaded = new WeakMap<BattleFactory, number[]>();
 
   return {
     fr_init_battle_factory: (f, c, a) => {
       if (f.factory) throw new Error('fr_init_battle_factory: a challenge is already set up');
-      const otName = plainMarkup(f.r.textOf(RENTAL_OT_NAME));
-      f.factory = BattleFactory.init(f.r.state, f.r.registries, lcrng(f), otName, f.val(c, a[0]) === 1, f.val(c, a[1]), f.val(c, a[2]) === 1);
+      f.factory = BattleFactory.init(f.r.state, f.r.registries, lcrng(f), rentalOtName(f), f.val(c, a[0]) === 1, f.val(c, a[1]), f.val(c, a[2]) === 1);
       return 'continue';
     },
     fr_battle_factory_load_trainers_for_round: (f, c, a) => (factory(f).loadRound(f.val(c, a[0]) === 1), 'continue'),
@@ -118,7 +117,7 @@ export function factoryFrontierHandlers(): Record<string, FrontierHandler> {
     // Decomp FrontierScrCmd_BattleFactory_PrintTrainerIntro: the loaded trainer's intro (nothing without a challenge).
     fr_battle_factory_print_trainer_intro: (f, c, a) => {
       if (!f.factory) return 'continue';
-      const trainer = loaded.get(f.factory)?.[f.int(a[0])];
+      const trainer = f.trainers?.[f.int(a[0])];
       if (trainer === undefined) throw new Error('fr_battle_factory_print_trainer_intro: no trainer loaded (BF_FUNC_LOAD_TRAINERS)');
       return introMessage(f, c, trainer * 3);
     },
@@ -221,7 +220,7 @@ export function factoryFrontierHandlers(): Record<string, FrontierHandler> {
           f.scene.corridorFloor = false;
           break;
         case BF.loadTrainers:
-          loaded.set(t, [t.trainerAt(0), t.trainerAt(1)]);
+          f.trainers = [t.trainerAt(0), t.trainerAt(1)];
           break;
         case BF.setRentedMonsInString:
           t.players.forEach((m, i) => (f.slots[i] = plainMarkup(f.r.speciesName(numberOf(f, 'species', m.species)))));

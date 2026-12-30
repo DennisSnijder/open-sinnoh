@@ -268,6 +268,8 @@ describe('Hearthome Gym rooms (decomp gym_features.c HearthomeGym_*)', () => {
     const wrong = correct === 3 ? { x: 12, z: 12 } : { x: 15, z: 20 };
     expect(warps.find((w) => w.x === wrong.x && w.z === wrong.z)).toMatchObject({ toZone: f('TOWN'), toWarp: 1 });
     expect(g.world.view().features?.fog?.densities[0]).toBe(109);
+    // The '!' of a trainer who sees the player is not dimmed by it (ov5_021F5AA4).
+    expect(g.world.view().features).toMatchObject({ clearMarks: true });
     const rng = { ...g.state.rng };
     const h = setup(structuredClone(g.state), { regs: gymRegistries(), entry: 'load' });
     expect(h.state.mapFeatures).toEqual(slot);

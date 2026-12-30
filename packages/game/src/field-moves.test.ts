@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Id, PackData } from '@opensinnoh/core';
 import { setupPokemon, type CreateScriptRunner, type ScriptStart } from '@opensinnoh/contracts';
-import { fieldMoveError, fieldMoveStart, taskMoveCheck } from './field-moves.ts';
+import { fieldMoveError, fieldMoveStart, lastCenterCheck, taskMoveCheck } from './field-moves.ts';
 import { createGame } from './game.ts';
 import { CountingStubLog } from './stub-log.ts';
 import { createFakeScriptRunner, createFakeWorld } from '../test/fakes.ts';
@@ -172,6 +172,26 @@ describe('Fly and Teleport (FieldMoves_CheckFly, FieldMoves_CheckTeleport)', () 
     game.state.party = [mon()];
     expect(() => game.useFieldMove(0, 'fixture:MOVE_TELEPORT')).toThrow('(location)');
     expect(() => game.useFieldMove(0, 'fixture:MOVE_FLY', 0)).toThrow('(badge)');
+  });
+
+  it('Last Pokémon Center (the Cheats page): from a room and a town too, where Teleport is refused; not beside a partner, in the Safari Game or Pal Park, or without the places to go to', () => {
+    const { game, place } = flySetup();
+    const check = () => lastCenterCheck(game.registries, game.state);
+    for (const zone of ['fixture:TERRAIN', 'fixture:ROOM', 'fixture:TOWN', 'fixture:GROTTO']) {
+      place(zone);
+      expect(check(), zone).toBeNull();
+    }
+    game.state.hasPartner = true;
+    expect(check()).toBe('partner');
+    game.state.hasPartner = false;
+    for (const flag of ['fixture:FLAG_SAFARI_GAME_ACTIVE', 'fixture:FLAG_IN_PAL_PARK'] as Id[]) {
+      game.state.flags[flag] = true;
+      expect(check(), flag).toBe('location');
+      game.state.flags[flag] = false;
+    }
+    const at = (zone: string) => lastCenterCheck(game.registries, { ...game.state, player: { ...game.state.player, zone: zone as Id } });
+    expect(at('platinum:MAP_HEADER_BATTLE_TOWER')).toBe('location');
+    expect(lastCenterCheck(setup().game.registries, game.state)).toBe('location');
   });
 
   it('Dig: a cave that allows an Escape Rope, no partner; it lands at the exit location with its facing', () => {

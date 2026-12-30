@@ -60,6 +60,8 @@ export interface WiredInputs {
   panelTouch(): { x: number; y: number } | null;
   /** The panel is gone, and its touch with it. */
   releasePanel(): void;
+  /** Nothing is held any more: keys, fingers and the fast-forward. */
+  letGo(): void;
   /** When the on-screen controls were last touched (`performance.now()`). */
   touchedAt(): number;
 }
@@ -213,16 +215,16 @@ export function wireInputs(host: InputHost): WiredInputs {
     addEventListener('blur', () => fastForward.speed.hold('keyboard', false));
   }
   // A hidden page may never hear that a finger or key was lifted: nothing stays held behind it.
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'hidden') return;
+  const letGo = () => {
     input.release();
     panelTouch = null;
     dpadFingers.clear();
     drawDpad();
     for (const el of root.querySelectorAll('.controls button.active')) el.classList.remove('active');
     fastForward?.speed.hold('keyboard', false);
-  });
+  };
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && letGo());
   // No long-press menu (iOS callout, Android/desktop context menu) anywhere on the game screen.
   root.addEventListener('contextmenu', (e) => e.preventDefault());
-  return { panelTouch: () => panelTouch, releasePanel: panelUp, touchedAt: () => touchedAt };
+  return { panelTouch: () => panelTouch, releasePanel: panelUp, letGo, touchedAt: () => touchedAt };
 }

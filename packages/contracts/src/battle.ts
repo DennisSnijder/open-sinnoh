@@ -701,7 +701,10 @@ export interface Battle {
   onScreen(): readonly Pick<BattlerView, 'side' | 'species' | 'form' | 'gender' | 'hp' | 'maxHp'>[];
   /** The result once the battle is over and its exit has played; null until then. */
   done(): BattleResult | null;
-  /** 0.113.0. The same result from the first tick of the exit's fade: what follows decides what the fade uncovers. */
+  /**
+   * 0.113.0. The same result from the first tick of the exit's fade: what follows decides what the fade uncovers. 0.140.0: a
+   * Frontier battle's as soon as it is decided, before its last words (a loss: before the last Pokémon is seen to faint).
+   */
   ending(): BattleResult | null;
   /**
    * The menu app the battle waits on (0.12.0): the battle bag (`bag-select`) or party (`party-select`)
@@ -739,6 +742,8 @@ export interface BattleDeps {
   pc: { current: { box: number; name: string }; free: { box: number; name: string } | null; metBebe: boolean };
   /** A caught Pokémon's met data (0.12.0): the zone and the date. */
   met: { zone: Id | null; date: string | null };
+  /** 0.143.0. The cheats that change a battle: every ball that may be thrown catches, experience times so much. */
+  cheats?: Pick<import('./cheats.ts').Cheats, 'catch' | 'exp'>;
   /** Frames per character of battle messages (the text speed option). */
   textSpeed: number;
   log: StubLog;

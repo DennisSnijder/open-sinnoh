@@ -1,14 +1,17 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { orEnglish, untranslated } from '@opensinnoh/core';
 import { SUPPORTED_ROMS } from '@opensinnoh/nds';
 import { keyLabel, reservedKey } from '../controls.ts';
 import { ASK } from '../title/setup-questions.ts';
 import type { Question } from '../question.ts';
 import { labelCase } from '../ui/options-screen.ts';
 import { SECTIONS, SETTINGS } from '../ui/settings.ts';
-import { chooseLanguage, S, setLanguage, strings } from './index.ts';
+import { setLanguage, strings, WRITTEN } from './all.ts';
+import { chooseLanguage, language, loadLanguage, S, type Language } from './index.ts';
 
+const LANGUAGES = Object.keys(WRITTEN) as Language[];
 const shaOf = (language: string) => Object.entries(SUPPORTED_ROMS).find(([, r]) => r.language === language)![0];
 
 // Test files share workers (vitest.config.ts `isolate: false`): every test leaves the app in English.
@@ -18,6 +21,7 @@ describe('the language', () => {
   it("is the stored game's, whatever the browser prefers", () => {
     expect(chooseLanguage(shaOf('de'), ['en-US'])).toBe('de');
     expect(chooseLanguage(shaOf('en'), ['de-DE', 'de'])).toBe('en');
+    for (const l of LANGUAGES) expect(chooseLanguage(shaOf(l), ['en-US'])).toBe(l);
   });
 
   it("is the browser's first choice without a known game, else English", () => {
@@ -25,8 +29,17 @@ describe('the language', () => {
     expect(chooseLanguage(undefined, ['DE'])).toBe('de');
     expect(chooseLanguage('0'.repeat(40), ['de-AT'])).toBe('de');
     expect(chooseLanguage(undefined, ['en-GB', 'de-DE'])).toBe('en');
-    expect(chooseLanguage(undefined, ['fr-FR'])).toBe('en');
+    expect(['fr-CA', 'es-419', 'it', 'nl-NL', 'constructor'].map((l) => chooseLanguage(undefined, [l]))).toEqual(['fr', 'es', 'it', 'en', 'en']);
     expect(chooseLanguage(undefined, [])).toBe('en');
+  });
+
+  it('is loaded when it is chosen, as the app has it', async () => {
+    for (const l of [...LANGUAGES].reverse()) {
+      await loadLanguage(l);
+      expect(language()).toBe(l);
+      expect(shape(S)).toEqual(shape(strings(l)));
+      expect(S.rom.startPlaying).toBe(strings(l).rom.startPlaying);
+    }
   });
 });
 
@@ -39,10 +52,22 @@ function shape(v: unknown, path = ''): string[] {
   throw new Error(`strings: ${path} is ${typeof v}`);
 }
 
-describe('the German table', () => {
-  it('has every English key, list entry and function, and no empty string', () => {
-    expect(shape(strings('de'))).toEqual(shape(strings('en')));
-    expect(shape(strings('de')).filter((s) => s.endsWith('empty'))).toEqual([]);
+describe('the tables', () => {
+  it.each(LANGUAGES)('%s has every English key, list entry and function, and no empty string', (l) => {
+    expect(shape(strings(l))).toEqual(shape(strings('en')));
+    expect(shape(strings(l)).filter((s) => s.endsWith('empty'))).toEqual([]);
+  });
+
+  it('say in English what a language does not say yet, and can list it', () => {
+    const { rom, page } = strings('en');
+    const words = { rom: { ...rom, steps: { check: 'Vérification' } }, page };
+    const table = orEnglish(strings('en'), words);
+    expect([table.rom.steps.check, table.rom.steps.data, table.title.options]).toEqual(['Vérification', rom.steps.data, strings('en').title.options]);
+    const missing = untranslated(strings('en'), words);
+    expect(missing).toContain('rom.steps.data');
+    expect(missing).toContain('title.options');
+    expect(missing.filter((path) => path === 'rom.steps.check' || path.startsWith('page.'))).toEqual([]);
+    expect(untranslated(strings('en'), WRITTEN.de)).toEqual([]);
   });
 
   it('is what the screens read once chosen: nothing keeps the English from module load', () => {
@@ -52,18 +77,18 @@ describe('the German table', () => {
     expect(ASK.textSpeed.title).toBe('Text-Tempo');
     expect(SETTINGS.find((s) => s.id === 'bind/up')!.label({} as never)).toBe('Steuerkreuz oben');
     expect(keyLabel('Space')).toBe('Leertaste');
-    expect(reservedKey('Backquote')).toBe('die Gravis-Taste (`) schaltet den Schnellvorlauf um');
+    expect(reservedKey('Backquote')).toBe('die Taste links neben der 1 schaltet den Schnellvorlauf um');
     setLanguage('en');
     expect(SECTIONS[0]!.label).toBe('GAME');
-    expect(reservedKey('Backquote')).toBe('the backtick toggles fast-forward');
+    expect(reservedKey('Backquote')).toBe('the key left of 1 toggles fast-forward');
   });
 });
 
 describe('the questions', () => {
-  it.each(['en', 'de'] as const)('in %s: a short title, answers that say what they do, and what is lost apart from the text', (language) => {
-    const { game, options: o, mods, modSaves, modStart, heartGoldCopy } = strings(language);
+  it.each(LANGUAGES)('in %s: a short title, answers that say what they do, and what is lost apart from the text', (language) => {
+    const { game, leave, options: o, mods, modSaves, modStart, heartGoldCopy } = strings(language);
     const asked: Question[] = [
-      game.replaceSaved, game.replaceGame, o.resetControlsConfirm, o.updateConfirm, o.updateConfirmRom(['Platinum']), o.updateConfirmConverts, o.keptRomConfirm, heartGoldCopy.confirm, o.addonConfirm('', false, null), o.addonConfirm('A and B', true, { place: 'Johto' }), o.deleteRomConfirm,
+      leave.here, leave.battle, leave.scene, leave.save, game.replaceSaved, game.replaceGame, o.resetControlsConfirm, o.updateConfirm, o.updateConfirmRom(['Platinum']), o.updateConfirmConverts, o.keptRomConfirm, heartGoldCopy.confirm, o.addonConfirm('', false, null), o.addonConfirm('A and B', true, { place: 'Johto' }), o.deleteRomConfirm,
       o.modConfirmOn, o.modConfirmOff, o.modConfirmOnTitle, o.modConfirmOffTitle, o.modConfirmMove, o.modConfirmMoveTitle,
       o.removeModConfirm('A mod', true), o.removeModConfirm('A mod', false), o.removeModConfirmSaved('A mod', false), o.removeModConfirmTitle('A mod'),
       mods.updateAsk('A mod', '1.0.0', '1.1.0'), mods.newMajor('A mod', '1.0.0', '2.0.0'), modSaves.noRoom, modSaves.confirm('Ari', '24 Dec', ''), modSaves.confirmUnreadable,
@@ -72,8 +97,8 @@ describe('the questions', () => {
     for (const q of asked) {
       expect(q.title).toMatch(/^[^.?!]*(\d\.\d\.\d[^.?!]*)*\?$/);
       expect(q.title.length, q.title).toBeLessThan(48);
-      expect([q.yes, q.no].filter((a) => /^(yes|no|ja|nein)$/i.test(a) || a.length > 16)).toEqual([]);
-      expect(q.text ?? '', q.title).not.toMatch(/\blost\b|verloren/);
+      expect([q.yes, q.no].filter((a) => /^(yes|no|ja|nein|oui|non|s[íì])$/i.test(a) || a.length > 16)).toEqual([]);
+      expect(q.text ?? '', q.title).not.toMatch(/\blost\b|verloren|perdue?s?\b|perdid|\bpers[oaie]\b/);
     }
   });
 });
@@ -93,6 +118,10 @@ describe('the chosen words (docs/design-system.md, Words)', () => {
     expect(said('de', /\b(drücke|tippe|versuche|gehe|suche|probiere|spiele|klicke|ziehe|schreibe|grabe)\b (?!ich)/i)).toEqual([]);
   });
 
+  it("Johto's places keep the names of the player's HeartGold ROM, which is the US one", () => {
+    for (const l of LANGUAGES) expect(strings(l).johtoSave.turnOff('Johto'), l).toContain('New Bark Town');
+  });
+
   it('more than one mod is spoken of in the plural', () => {
     for (const language of ['en', 'de'] as const) {
       const { mods, saveErrors } = strings(language);
@@ -100,6 +129,14 @@ describe('the chosen words (docs/design-system.md, Words)', () => {
       expect(one).toMatch(language === 'en' ? /it needs.*which is not on/ : /Die Mod braucht.*die ist nicht/);
       expect(two).toMatch(language === 'en' ? /they need.*which are not on/ : /Sie brauchen.*die sind nicht/);
     }
+  });
+
+  it.each(LANGUAGES)('in %s: only a mod that waits for HeartGold sends the player to its ROM', (language) => {
+    const { mods } = strings(language);
+    expect(mods.leftOffAddon('A', false, 'hgss')).toContain('HeartGold');
+    const other = mods.leftOffAddon('A', false, 'big-map');
+    expect(other).toContain('big-map');
+    expect(other).not.toContain('HeartGold');
   });
 });
 

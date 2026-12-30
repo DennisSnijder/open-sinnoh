@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Pokemon as SimPokemon } from '@pkmn/sim';
 import { ROM } from '../../../../tests/rom.ts';
 import { pages } from '../messages.ts';
-import { P, romBattle, romRecords, tell } from './rom-battle.ts';
+import { line as lineOf, nameOf, P, romBattle, romRecords, tell } from './rom-battle.ts';
 
 /** SNORLAX (Splash) against a trainer's STARLY with `item`: the line after "used one", STARLY after the turn. */
 function used(item: string, before: (mon: SimPokemon) => void = () => {}) {
@@ -16,7 +16,7 @@ function used(item: string, before: (mon: SimPokemon) => void = () => {}) {
   const said = tell(b, { kind: 'move', slot: 0 });
   const at = said.findIndex((m) => m.includes(name));
   const foe = b.view().battlers[1]!;
-  return { b, mon, foe, line: said[at + 1], told: (key: string, ...more: string[]) => text.get(key, [foe.name, name, ...more], 'Foe'), text };
+  return { b, mon, foe, line: said[at + 1], told: (key: string, ...more: string[]) => pages(text.get(key, [foe.name, name, ...more], 'Foe'), [])[0], text };
 }
 
 describe.skipIf(!ROM)("a trainer's items", () => {
@@ -36,7 +36,7 @@ describe.skipIf(!ROM)("a trainer's items", () => {
 
   it('Guard Spec. puts up Mist for five turns, told once', () => {
     const { mon, line, text } = used('GUARD_SPEC');
-    expect([mon.side.sideConditions['mist']?.duration, line]).toEqual([4, text.get('TheFoesTeamBecameShroudedInMist')]);
+    expect([mon.side.sideConditions['mist']?.duration, line]).toEqual([4, pages(text.get('TheFoesTeamBecameShroudedInMist'), [])[0]]);
   });
 
   it.each([
@@ -53,7 +53,7 @@ describe.skipIf(!ROM)("a trainer's items", () => {
 
   it('a Yellow Flute ends confusion', () => {
     const { mon, line, told } = used('YELLOW_FLUTE', (m) => void m.addVolatile('confusion'));
-    expect([!!mon.volatiles['confusion'], line]).toEqual([false, pages(told('PokemonsItemSnappedItOutOfConfusion'), [])[0]]);
+    expect([!!mon.volatiles['confusion'], line]).toEqual([false, told('PokemonsItemSnappedItOutOfConfusion')]);
   });
 
   it('a Full Restore below a quarter of the HP cures everything and fills the bar', () => {
@@ -69,8 +69,8 @@ describe.skipIf(!ROM)("a trainer's items", () => {
 describe.skipIf(!ROM)("a trainer's item among switches (decomp CalcTurnOrder)", () => {
   /** A double: battler 1 and 3 do `foes`, the player switches battler 0 or not: what is told, by who switches or uses an item. */
   function order(foes: [object, object], own: 'switch' | 'move', speeds: [number, number, number, number]) {
-    const { reg } = romRecords();
-    const potion = reg.items.get(P('ITEM_POTION'))!.name;
+    const potion = lineOf('TrUsedOneItem', undefined, [undefined, undefined, romRecords().reg.items.get(P('ITEM_POTION'))!.name]);
+    const [sent, foeSent] = [lineOf('GoPokemon', undefined, [nameOf('BIDOOF')]), lineOf('TrSentOutPokemon', undefined, [undefined, undefined, nameOf('KRICKETOT')])];
     const foe = (species: string) => ({ species, moves: ['SPLASH'] });
     const b = romBattle([{ species: 'SNORLAX' }, { species: 'CHANSEY' }, { species: 'BIDOOF' }], [foe('STARLY'), foe('SHINX'), foe('KRICKETOT')], { double: true });
     tell(b);
@@ -80,8 +80,7 @@ describe.skipIf(!ROM)("a trainer's item among switches (decomp CalcTurnOrder)", 
     b.choose(own === 'switch' ? { kind: 'switch', slot: 2 } : { kind: 'move', slot: 0 });
     tell(b);
     const said = tell(b, { kind: 'move', slot: 0 });
-    // Each once: the newcomer is named again as it moves or gets its command.
-    return [...new Set(said.flatMap((m) => (m.includes(potion) && m.includes('used') ? ['item'] : m.includes('BIDOOF') && !m.includes('BIDOOF used') ? ['own'] : m.includes('KRICKETOT') && !m.includes('KRICKETOT used') ? ['foe'] : [])))];
+    return said.flatMap((m) => (potion.test(m) ? ['item'] : sent.test(m) ? ['own'] : foeSent.test(m) ? ['foe'] : []));
   }
   const item = { kind: 'item', item: 17, category: 1, condition: 0 };
   const change = { kind: 'switch', slot: 2 };

@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import type { ReplayLine } from '@opensinnoh/core';
+import type { Id, ReplayLine } from '@opensinnoh/core';
 import { loadGamePacks } from '@opensinnoh/game';
 import { romSlice } from '../rom.ts';
 import { canvasStats } from './canvas.ts';
@@ -89,7 +89,7 @@ test('sys-fly: the Town Map, a tap on a town, the cut-in and the landing', async
         expect(s.stage.x + s.stage.w).toBeLessThanOrEqual(s.view.w + 0.5);
         if (project === 'phone') expect(s.stage.w / s.view.w).toBeGreaterThan(0.85);
         // The place's signpost and descriptions: beside the map on a desktop, below it on a phone, inside the view.
-        expect(s.sign).toBe('Oreburgh City');
+        expect(s.sign).toBe(registries.zones.get('platinum:MAP_HEADER_OREBURGH_CITY' as Id)!.name);
         expect(s.about).toBe(2);
         expect(s.panel.width).toBeGreaterThan(200);
         if (project === 'phone') expect(s.panel.y).toBeCloseTo(s.stage.y + s.stage.h, 1);

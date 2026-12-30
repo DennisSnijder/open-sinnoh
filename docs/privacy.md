@@ -25,9 +25,9 @@ in Options › Privacy (it applies at once). "Don't allow" stops the reports and
 counts.
 
 A report holds the error, where in our code it happened, the app release, the importer and contracts
-versions, the ROM's SHA-1 (the public hash of the supported dump), the zone id, the game mode, the script and
-command ids when the script engine failed, the loop's speed, and the browser, viewport and device pixel
-ratio. We add no IP address to it and ask Sentry not to keep one (`sendDefaultPii` is off).
+versions, the ROM's SHA-1 (the public hash of the supported dump), the zone id, the game mode, whether cheats were
+ever turned on in the save (yes or no, not which), the script and command ids when the script engine failed, the loop's
+speed, and the browser, viewport and device pixel ratio. We add no IP address to it and ask Sentry not to keep one (`sendDefaultPii` is off).
 
 With reports on, the game also sends one summary of its speed per session, after two minutes of play: the kind of
 device, who made its graphics chip, the window's size (to 100 pixels) and pixel ratio, the visual style, how long

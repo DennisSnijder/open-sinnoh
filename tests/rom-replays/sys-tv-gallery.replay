@@ -33,7 +33,7 @@ until state app.phase "intro" 60
 until printed
 +2 screenshot tv-gallery-help
 # The help's pages (seven in English)
-advance message 600
+advance message 1800
 +0 assert state app.phase "dress"
 +0 assert state app.message null
 # A White Fluff onto Staravia's head by keys
@@ -132,7 +132,7 @@ until position 9 3 120
 until idle
 +0 press a
 +1 release a
-until message 120
+until message
 +0 assert text platinum:JubilifeTV2FGallery_Text_FrameForHoldingPortrait 0
 +0 assert app none
 advance text

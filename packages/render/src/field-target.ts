@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-/** What the field is drawn into: its colour, its second target (composite.ts `FieldOutput`), and its depth with the polygon ID of the last translucent pixel (composite.ts `translucentId`). */
+/** What the field is drawn into: its colour, its second target (composite.ts `FieldOutput`), and its depth with the polygon ID of the last translucent pixel (draw-order.ts `translucentId`). */
 export function fieldTarget(): THREE.WebGLRenderTarget {
   const depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedInt248Type);
   depthTexture.format = THREE.DepthStencilFormat;

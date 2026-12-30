@@ -3,6 +3,7 @@
  * file, made by our own writer, is shown before it is kept, asks before it replaces, and CONTINUE goes on from it.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { GAME_LANGUAGES } from '@opensinnoh/importer';
 import { SUPPORTED_ROMS } from '@opensinnoh/nds';
 import { blankFlash, dsv, midGame, otherGame } from '../fixtures/cart-save.ts';
 import { romSha1 } from '../rom.ts';
@@ -16,7 +17,7 @@ test.skip(!process.env.OPENSINNOH_NDS_ROM, 'OPENSINNOH_NDS_ROM is not set');
 
 const board = (page: Page) => page.locator('[data-screen="options"]');
 /** The game language byte of the ROM's own cartridge. */
-const LANGUAGE = () => (SUPPORTED_ROMS[romSha1()]!.language === 'de' ? 5 : 2);
+const LANGUAGE = () => GAME_LANGUAGES[SUPPORTED_ROMS[romSha1()]!.language];
 
 async function toMenu(page: Page): Promise<void> {
   await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title', undefined, { timeout: 60_000 });

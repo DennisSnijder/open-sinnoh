@@ -401,7 +401,7 @@ function observeTabs(root: HTMLElement, layout: () => void): void {
   tabRemoval.observe(document.body, { childList: true, subtree: true });
 }
 
-/** Underline tabs, with edge fades and scroll arrows only while content remains offscreen. */
+/** Underline tabs. Where they do not fit they first stand closer (`is-tight`), then scroll, with edge fades and arrows. */
 export function tabs(items: { id: string; label: string; icon?: IconName }[], selected: string, o: { label: string; keyboard?: boolean; onSelect?(id: string): void }): HTMLElement {
   const list = h('div', 'os-tabs');
   list.setAttribute('role', 'tablist');
@@ -460,8 +460,10 @@ export function tabs(items: { id: string; label: string; icon?: IconName }[], se
   requestAnimationFrame(() => {
     if (!root.isConnected) return;
     const layout = () => {
-      root.classList.remove('has-overflow');
-      root.classList.toggle('has-overflow', list.scrollWidth > list.clientWidth + 1);
+      root.classList.remove('is-tight', 'has-overflow');
+      const over = () => list.scrollWidth > list.clientWidth + 1;
+      if (over()) root.classList.add('is-tight');
+      if (over()) root.classList.replace('is-tight', 'has-overflow');
       reveal((list.contains(document.activeElement) ? document.activeElement : list.querySelector('[aria-selected="true"]')) as HTMLElement);
       edges();
     };

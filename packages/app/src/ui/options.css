@@ -78,7 +78,7 @@
 .os-options[data-layout] .os-foot { grid-row: 1; justify-self: end; z-index: 3; padding: 0 4px; }
 .os-options[data-layout] .os-foot > .fill { display: none; }
 .os-options[data-layout] .os-foot > .os-btn { min-height: 44px; }
-.os-options[data-layout] .os-tabs [role="tab"] { padding: 0 6px; font-size: 16px; line-height: 20px; }
+.os-options[data-layout] .os-tabs [role="tab"] { padding: 0 var(--os-tab-pad, 6px); font-size: 16px; line-height: 20px; }
 .os-options[data-layout] .os-tabs [role="tab"] .os-ico { display: none; }
 /* On its side, one row: the title, the tabs and Back. Between the touch controls it stays two at every control size: the
    room is under 500 px for the larger ones, and the rows must not move when the size changes. */

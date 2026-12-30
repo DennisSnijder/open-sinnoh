@@ -4,7 +4,8 @@ import { openAsBlob } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SUPPORTED_ROMS } from '@opensinnoh/nds';
 import { identify, verifyRom, wholeImage } from './rom-check.ts';
-import { S, setLanguage } from './strings/index.ts';
+import { setLanguage } from './strings/all.ts';
+import { S } from './strings/index.ts';
 
 const KB = 1024;
 
@@ -25,7 +26,7 @@ const file = (...parts: BlobPart[]) => new File(parts, 'platinum.nds');
 const said = async (...parts: BlobPart[]) => (await identify(file(...parts))).refusal?.message;
 
 const add = (sha1: string, code: string, base = 'platinum') => {
-  (SUPPORTED_ROMS as Record<string, unknown>)[sha1] = { id: 'test', name: 'Test', gameCode: code, revision: 0, language: 'en', base };
+  (SUPPORTED_ROMS as Record<string, unknown>)[sha1] = { id: 'test', name: 'Test', title: 'Test', region: 'us', gameCode: code, revision: 0, language: 'en', base };
   return () => delete (SUPPORTED_ROMS as Record<string, unknown>)[sha1];
 };
 const sha1 = (...parts: Uint8Array[]) => parts.reduce((h, p) => h.update(p), createHash('sha1')).digest('hex');
@@ -58,12 +59,23 @@ describe('what a picked file is', () => {
     expect(await said('{\n "format": "lantern-nds-save",\n "version": 1,', 'x'.repeat(4096))).toMatch(/save file/);
   });
 
+  it('names the releases to choose from in the language of the page', async () => {
+    const other = file(rom('CPUE', { revision: 2 }));
+    setLanguage('fr');
+    expect((await identify(other)).refusal!.message).toContain('Platinum (États-Unis, rév. 0), Platinum (États-Unis, rév. 1), Platinum (Europe, rév. 10), Platin-Edition (allemand, rév. 0), Version Platine (français, rév. 0)');
+    for (const l of ['de', 'fr', 'es', 'it'] as const) {
+      setLanguage(l);
+      expect((await identify(other)).refusal!.message, l).not.toMatch(/\b(US|German|French|Spanish|Italian|rev) /);
+    }
+  });
+
   it('tells Platinum in another language from another release of it', async () => {
-    expect(await identify(file(rom('CPUF')))).toEqual({ game: null, refusal: { message: S.rom.otherLanguage, details: 'Game code CPUF, revision 0.' } });
+    expect(await identify(file(rom('CPUK')))).toEqual({ game: null, refusal: { message: S.rom.otherLanguage, details: 'Game code CPUK, revision 0.' } });
     expect(await said(rom('CPUJ'))).toBe(S.rom.otherLanguage);
     // An untouched dump of it was not "changed".
-    expect(await said(rom('CPUE', { revision: 2 }))).toMatch(/release.*not supported yet.*Platinum \(US, rev 0\), Platinum \(US, rev 1\), Platinum \(Europe, rev 10\), Platin-Edition \(German, rev 0\)\.$/);
+    expect(await said(rom('CPUE', { revision: 2 }))).toMatch(/release.*not supported yet.*Platinum \(US, rev 0\), Platinum \(US, rev 1\), Platinum \(Europe, rev 10\), Platin-Edition \(German, rev 0\), Version Platine \(French, rev 0\), Edición Platino \(Spanish, rev 0\), Versione Platino \(Italian, rev 0\)\.$/);
     expect(await said(rom('CPUP'))).toMatch(/release.*not supported yet/);
+    for (const code of ['CPUD', 'CPUF', 'CPUS', 'CPUI']) expect(await identify(file(rom(code)))).toEqual({ game: 'platinum', refusal: null });
   });
 
   it('names the other Pokémon games, and knows a DS ROM from any other file', async () => {

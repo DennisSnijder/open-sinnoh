@@ -113,14 +113,17 @@ export function journalOfOldSave(registries: Registries, state: GameState, clock
 }
 
 /**
- * Decomp FieldTask_LoadSavedGameMap: a save with the Communication Club flag (the clear's) continues at the
- * special location, the flag cleared, the map's objects created afresh. An add-on League's clear has its own flag.
+ * Decomp FieldTask_LoadSavedGameMap: a save with the Communication Club flag (the clear's, a challenge's, the Union Room
+ * desk's) continues at the special location, the flag cleared, the map's objects created afresh. An add-on League's clear has its own flag.
  * Returns whether it did.
  */
 export function continueAtStart(registries: Registries, state: GameState): boolean {
   const resume = [`${baseNs(registries)}:FLAG_COMMUNICATION_CLUB_ACCESSIBLE` as Id, ...[...registries.gameTables.values()].flatMap((t) => (t.league ? [t.league.resume] : []))];
   const set = resume.filter((id) => state.flags[id]);
   if (!set.length) return false;
+  // FieldSystem_IsSaveInUnionRoom: at a Pokémon Center's desk to the Union Room, before going in; the player comes out of its door.
+  const { player } = state;
+  if (/_POKECENTER_2F$/.test(player.zone) && player.x === 7 && player.z === 6) state.specialLocation = { zone: player.zone, warp: -1, x: 8, z: 2, facing: 'down' };
   const loc = state.specialLocation;
   if (!loc || loc.warp !== -1) throw new Error(`continue: ${set.join(', ')} is set without a special x/z location (${JSON.stringify(loc)})`);
   const zone = registries.zones.get(loc.zone);

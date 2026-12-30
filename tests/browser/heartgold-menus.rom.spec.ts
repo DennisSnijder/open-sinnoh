@@ -10,7 +10,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { giveItem, markCaught, setupPokemon, type GameState } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { loadGamePacks } from '@opensinnoh/game';
-import { strings } from '../../packages/app/src/strings/index.ts';
+import { strings } from '../../packages/app/src/strings/all.ts';
 import { hgssSlice } from '../hgss-rom.ts';
 import { seedHgssImport } from './seed.ts';
 import { settle } from './settle.ts';

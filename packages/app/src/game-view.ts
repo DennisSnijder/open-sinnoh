@@ -19,7 +19,7 @@ import { controls, gamepadFastForward, gamepadPoketch, InputState, onPadGesture,
 import { computeLayout, easedPixelRatio, readRenderScale, RENDER_SCALES, renderPixelRatio, cardCorner, storeRenderScale, type Insets, type Layout, type Rect, type RenderScale } from './layout.ts';
 import { createDataActions } from './data-actions.ts';
 import { wireInputs } from './input-wiring.ts';
-import { newLoopStats, startLoop, type LoopStats } from './loop.ts';
+import { newLoopStats, startLoop, TICK_HZ, type LoopStats } from './loop.ts';
 import { CONTROL_SIZES, fullscreenSupported, hapticsSupported, readPhone, ScreenAwake, standalone, storePhone, wakeLockSupported, type PhoneSettings } from './phone.ts';
 import { applyUpdate, canInstall, persistQuietly, promptInstall, updateWaiting } from './platform.ts';
 import { updateNeeds } from './update-roms.ts';
@@ -27,7 +27,8 @@ import { isChunkError, loadChunk } from './chunk.ts';
 import { savedGameMessage, saveWriteMessage } from './save-errors.ts';
 import { agreeToLoss, COPY_SLOTS, createSaveCopy } from './save-copy.ts';
 import { RoomySaveStore } from './save-room.ts';
-import { askCalmly, askOver, askRetry } from './save-retry.ts';
+import { guardPlay, reopen } from './leave-guard.ts';
+import { askCalmly, askLeave, askOver, askRetry } from './save-retry.ts';
 import { setKnownMods } from './mods-on.ts';
 import { beforeTaken } from './one-tab.ts';
 import { setPlaying } from './update-toast.ts';
@@ -40,6 +41,7 @@ import { AutoQuality, DS_SLOW_MS, qualityOf, readQuality, storedStage, storeQual
 import { clearsWhenWritten } from './canvas-writes.ts';
 import { bottomFrame, drawPanel, type DsFrame } from './panel.ts';
 import { frontierFrame } from './frontier-scene.ts';
+import { cheatNames } from './ui/cheats.ts';
 import { mountUi, scriptBusy, type InGameUi } from './ui/index.ts';
 import type { PhotoScreen } from './photo/photo-screen.ts';
 import type { AppSettings } from './ui/settings.ts';
@@ -291,7 +293,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     // Before they are tried: "Start without mods" turns off what the list holds.
     start.opened(mods);
     const lacking = start.lacking.filter((m) => source.initialMods.includes(m.id));
-    if (lacking.length && !(heartGoldGone && opts.title)) modsProblem = S.mods.leftOffAddon(S.mods.list(lacking.map((m) => m.name)), lacking.length > 1, S.mods.addonName(lacking[0]!.needs[0]!.id));
+    if (lacking.length && !(heartGoldGone && opts.title)) modsProblem = S.mods.leftOffAddon(S.mods.list(lacking.map((m) => m.name)), lacking.length > 1, lacking[0]!.needs[0]!.id);
   }
   await refreshKnownMods();
   if (source.imported && wasChecked(source.imported.key, import.meta.url)) trustPack(source.imported.pack);
@@ -485,6 +487,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       eased: () => eased > 0 && (visuals.style !== 'ds' || easesField()),
     },
     data: dataActions,
+    cheats: titleActive ? null : { state: () => session.game.state, registries: () => session.game.registries, inWall: () => !!session.game.world.view().actors[0]?.onTop, ...cheatSave },
     reports: {
       get: reportsEnabled,
       set: (on) => {
@@ -659,6 +662,8 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
 
   /** CONTINUE went on from before what the player had stopped in: said at the first moment the field is the player's. */
   let backBefore: LeftIn | null = null;
+  /** CONTINUE opened a save with cheats on: they are named once, from this tick on. */
+  let tellCheats: number | null = null;
   const recorderModule = import.meta.env.DEV ? await import('./recorder.ts') : null;
   const tick = () => {
     if (!opts.replay && gamepadPoketch()) ui!.togglePoketch();
@@ -675,6 +680,11 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     if (backBefore && session.game.canSave() && !session.game.mapPopup()) {
       ui!.toast(S.game.backBefore[backBefore], 4000);
       backBefore = null;
+      if (tellCheats !== null) tellCheats = ticks + 5 * TICK_HZ;
+    } else if (tellCheats !== null && ticks >= tellCheats && session.game.canSave() && !session.game.mapPopup()) {
+      const names = cheatNames(session.game.state);
+      if (names.length) ui!.toast(S.cheats.playing(S.mods.list(names)), 5000);
+      tellCheats = null;
     }
     if (import.meta.env.DEV && recorder) recorder.observe(session.game);
     ticks++;
@@ -698,9 +708,12 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   /** Opens the page again at the title, with no suspend point written on the way out and without `?continue`. */
   const openAgain = () => {
     quitting = true;
+    toTitle();
+  };
+  const toTitle = () => {
     const url = new URL(location.href);
     url.searchParams.delete('continue');
-    location.replace(url);
+    reopen(url);
   };
   /** The reset: back to the title once `save` is written (null: it was refused, and the player told), however often that is tried. */
   const leaveWith = async (save: SaveEnvelope | null) => {
@@ -713,7 +726,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         await askRetry(saveWriteMessage(e as Error));
       }
     }
-    location.reload();
+    reopen();
   };
   let resetting = false;
   let quitting = false;
@@ -827,6 +840,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   onPadGesture(() => {
     audio.unlock();
     sawPhysical();
+    armBack();
   });
 
   const wired = wireInputs({
@@ -1014,11 +1028,13 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   // Anything that throws in a tick or frame stops the game: reported, and the crash screen shows it (telemetry/crash.ts).
   // A watchdog that stops the game calls `fatal` too.
   const reimport = opts.imported ? { secondary: { label: S.crash.reimportRom, run: () => opts.imported!.reimport() } } : {};
-  const fatal = (e: Error) =>
+  const fatal = (e: Error) => {
+    stopped = true;
     crash(e, 'loop', {
       ...reimport,
       ...(opts.replay ? {} : { keep: () => (isChunkError(e) || e instanceof GraphicsLostError ? suspend.keep() : suspend.crashed()) }),
     });
+  };
   if (!opts.replay) {
     watchPerf(loopStats, mainCanvas, () => ({ renderDpr: fieldDpr, style: visuals.style, eased: eased > 0 }));
     // Analytics: the play heartbeat and milestones (badges, Hall of Fame), checked once a second.
@@ -1072,9 +1088,37 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     graphicsLost = false;
     redraw = true;
   });
+  // Leaving in play asks first (leave-guard.ts). A Back asks over whatever is open, a menu of the game too: it never stands in
+  // for B, or who presses it to leave closes the bag, then runs from a battle.
+  /** The question is open, and the game stands still under it. */
+  let asking = false;
+  /** An error stopped the game. */
+  let stopped = false;
+  let armBack = () => {};
+  if (!opts.replay) {
+    let focused: HTMLElement | null = null;
+    armBack = guardPlay({
+      playing: () => playing && !quitting && !stopped && !root.hidden,
+      ask: async (signal) => !resetting && (await askLeave(S.leave[suspend.keeps()], signal)),
+      hold: (on) => {
+        asking = on;
+        if (on) {
+          wired.letGo();
+          focused = document.activeElement as HTMLElement | null;
+        } else heldAt = null;
+        root.inert = on;
+        if (!on) focused?.focus({ preventScroll: true });
+      },
+      stopping: () => {
+        wired.letGo();
+        heldAt = null;
+      },
+      toTitle,
+    });
+  }
   const loopTick = () => {
     // The dev packs' reload moves the state to the rebuilt game: nothing may change in between.
-    if (holdForReload || (photo && !graphicsLost)) return;
+    if (holdForReload || asking || (photo && !graphicsLost)) return;
     watch.tick();
     const holding = graphicsLost ? 'graphics' : battle.holding() ? 'battle' : starterLoading() ? 'starter' : revealing() ? 'field' : null;
     if (holding !== heldFor) {
@@ -1201,7 +1245,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     void reloadPacks();
   };
   if (import.meta.hot && !opts.replay) import.meta.hot.on('opensinnoh:packs-changed', (data: { pack: string }) => packsChanged(data.pack));
-  const { actions: dataActions, refresh: refreshData, refreshCopies } = createDataActions({
+  const { actions: dataActions, refresh: refreshData, refreshCopies, cheatSave } = createDataActions({
     source,
     saves,
     saveSlot,
@@ -1399,6 +1443,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         await suspend.loaded(loadable(saveFromJson(json)), json !== save);
         await session.load(json);
         backBefore = suspend.before();
+        tellCheats = 0;
         // The title's CONTINUE (not a plain load): the roamers scatter, as on the DS.
         session.game.onContinue();
         ticks = 0;

@@ -3,6 +3,7 @@ import { DEFAULT_DEVICE_OPTIONS, DEVICE_OPTION_COUNTS, type DeviceOptions, type 
 import { DialogRefused } from '../file-dialog.ts';
 import type { RenderScale } from '../layout.ts';
 import { DISCORD, ISSUES } from '../links.ts';
+import { setLanguage, WRITTEN } from '../strings/all.ts';
 import type { Visuals } from '../visuals.ts';
 import { controls } from '../input.ts';
 import type { Question } from '../question.ts';
@@ -90,6 +91,9 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean;
       return answers.length ? (answers.shift() as number | null) : 0;
     },
     say: (text) => void calls.push(`say: ${text}`),
+    goTo: (page) => void calls.push(`page ${page}`),
+    // Only whether a game is open: cheats.test.ts has its page.
+    cheats: where === 'title' ? null : ({} as NonNullable<SettingsEnv['cheats']>),
     audio: withApp ? { get: () => ({ volume: app.audio.volume, muted: app.audio.muted }), set: (s) => (app.audio = s) } : null,
     zoom: withApp ? { get: () => app.zoom, choices: () => zoomChoices(1280, 960, app.zoom), set: (z) => (app.zoom = z) } : null,
     renderScale: withApp ? { get: () => app.renderScale, set: (s) => (app.renderScale = s), matters: () => app.sharper } : null,
@@ -117,7 +121,7 @@ describe('the settings registry', () => {
     for (const s of SETTINGS) expect(SECTIONS.map((x) => x.id)).toContain(s.section);
     for (const key of Object.keys(DEVICE_OPTION_COUNTS)) expect(ids).toContain(key);
     // GAME is the DS's six options in its order, then the followers and the QoL additions that change what the game offers.
-    expect(SETTINGS.filter((s) => s.section === 'game').map((s) => s.id)).toEqual(['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'followers', 'followerStyle', 'followerTalk', 'repelPrompt', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'tradeEvolution', 'autoLowercase', 'introSkip']);
+    expect(SETTINGS.filter((s) => s.section === 'game').map((s) => s.id)).toEqual(['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'followers', 'followerStyle', 'followerTalk', 'repelPrompt', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'tradeEvolution', 'autoLowercase', 'introSkip', 'cheats']);
   });
 
   it('keeps where each setting is stored', () => {
@@ -129,14 +133,14 @@ describe('the settings registry', () => {
       controlSize: 'device', controlOpacity: 'device', haptics: 'device', keepAwake: 'device', fullscreen: 'none', photo: 'none',
       ...Object.fromEntries(['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => [`bind/${a}`, 'device'])), deadZone: 'device', resetControls: 'none',
       exportSave: 'none', exportCart: 'none', importSave: 'none', install: 'none', update: 'none', ownGame: 'none', storage: 'none', keptRom: 'none', keptHeartGold: 'none', reimport: 'none', addon: 'none', deleteRom: 'none',
-      reports: 'device', contact: 'none',
+      reports: 'device', contact: 'none', cheats: 'none',
     });
   });
 
   it('grouped: each page in page order under its headings; a row without a group stays under the row before it', () => {
     const { env } = fakeEnv();
     const p = pages(env);
-    expect(p.map((x) => grouped(x.settings).map((g) => g.label))).toEqual([['Platinum', 'Followers', 'Additions'], ['Touch', 'Display', 'Sound', 'Play', 'Appearance'], ['Play', 'D-pad', 'Face buttons', 'Other buttons', 'Setup'], ['Saves', 'Game data', 'Extra adventures', 'Mods'], ['']]);
+    expect(p.map((x) => grouped(x.settings).map((g) => g.label))).toEqual([['Platinum', 'Followers', 'Additions', 'Cheats'], ['Touch', 'Display', 'Sound', 'Play', 'Appearance'], ['Play', 'D-pad', 'Face buttons', 'Other buttons', 'Setup'], ['Saves', 'Game data', 'Extra adventures', 'Mods'], ['']]);
     for (const x of p) expect(grouped(x.settings).flatMap((g) => g.settings)).toEqual(x.settings);
     const rows = pages(env)[2]!.settings;
     expect(grouped(rows).find((g) => g.label === 'Other buttons')!.settings.map((s) => s.id)).toEqual(['l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => `bind/${a}`));
@@ -147,7 +151,7 @@ describe('the settings registry', () => {
     const p = pages(env);
     expect(p.map((x) => x.section.id)).toEqual(['game', 'device', 'controls', 'data', 'privacy']);
     expect(p.map((x) => x.settings.map((s) => s.id))).toEqual([
-      ['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'followers', 'followerStyle', 'followerTalk', 'repelPrompt', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'tradeEvolution', 'autoLowercase', 'introSkip'],
+      ['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'followers', 'followerStyle', 'followerTalk', 'repelPrompt', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'tradeEvolution', 'autoLowercase', 'introSkip', 'cheats'],
       ['controlSize', 'controlOpacity', 'haptics', 'zoom', 'renderScale', 'visualStyle', 'menuStyle', 'angledCamera', 'reduceMotion', 'reduceFlashing', 'keepAwake', 'photo', 'volume', 'mute', 'speed', 'character', 'theme', 'uiFrame'],
       ['autoRun', 'itemWheel', ...['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => `bind/${a}`), 'padLayout', 'deadZone', 'resetControls'],
       ['exportSave', 'exportCart', 'importSave', 'earlierSave', 'suspend', 'storage', 'keptRom', 'keptHeartGold', 'reimport', 'addon', 'deleteRom', ...MOD_ROWS],
@@ -158,7 +162,7 @@ describe('the settings registry', () => {
     expect(grouped(pages(mouse)[1]!.settings).map((g) => g.label)).toEqual(['Display', 'Sound', 'Play', 'Appearance']);
     // Without the app's hooks and the imported ROM only what does not need them is left, and the sections stay.
     expect(pages(fakeEnv({ app: false, rom: false }).env).map((x) => [x.section.id, x.settings.map((s) => s.id)])).toEqual([
-      ['game', ['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'followers', 'followerStyle', 'followerTalk', 'repelPrompt', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'tradeEvolution', 'autoLowercase', 'introSkip']],
+      ['game', ['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'followers', 'followerStyle', 'followerTalk', 'repelPrompt', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'tradeEvolution', 'autoLowercase', 'introSkip', 'cheats']],
       ['device', ['menuStyle', 'reduceMotion', 'reduceFlashing', 'character', 'theme', 'uiFrame']],
       ['controls', ['autoRun', 'itemWheel', ...['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => `bind/${a}`), 'padLayout', 'deadZone', 'resetControls']],
       ['data', ['exportSave', 'exportCart', 'importSave', 'earlierSave', 'suspend', ...MOD_ROWS]],
@@ -319,11 +323,23 @@ describe('rows that depend on the device and what was used', () => {
     expect(listed()).toBe(false);
   });
 
+  it('every window frame has its name in every language', () => {
+    const { env } = fakeEnv();
+    const names = (Object.keys(WRITTEN) as (keyof typeof WRITTEN)[]).map((l) => {
+      setLanguage(l);
+      return byId('uiFrame').values(env);
+    });
+    setLanguage('en');
+    expect(names[0]).toEqual(['DISTORTION', 'SLIM', 'DROP']);
+    for (const n of names) expect(n.every(Boolean)).toBe(true);
+    expect(new Set(names.map(String)).size).toBe(names.length);
+  });
+
   it('Fast-forward says what turns it on in the controls used last', () => {
     const { env } = fakeEnv();
     const text = () => byId('speed').description(env).replace('\n', ' ');
     controls.device = 'keys';
-    expect(text()).toBe('The speed of fast-forward: hold Tab, or press the backtick to keep it on.');
+    expect(text()).toBe('The speed of fast-forward: hold Tab, or press the key left of 1 to keep it on.');
     controls.device = 'pad';
     expect(text()).toBe('The speed of fast-forward: hold Right trigger.');
     controls.device = 'touch';
@@ -398,7 +414,7 @@ describe('the title and the game share the screen', () => {
     expect(pages(title).map((p) => p.settings.map((s) => s.id))).toEqual(pages(game).map((p) => p.settings.map((s) => s.id)));
     const off = (env: SettingsEnv) => allSettings(env).filter((s) => s.disabled?.(env)).map((s) => s.id);
     expect(off(game)).toEqual([]);
-    expect(off(title)).toEqual(['sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'photo']);
+    expect(off(title)).toEqual(['sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'cheats', 'photo']);
     // A muted setting does not step.
     const { env, taps } = fakeEnv({ where: 'title' });
     stepSetting(env, byId('frame'), 1);

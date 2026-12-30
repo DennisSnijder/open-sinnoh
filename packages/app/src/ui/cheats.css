@@ -1,0 +1,78 @@
+/*
+ * The Cheats page and its item picker (cheats.ts), on the window of Options (options.css). The strip under the title is the
+ * one main switch, where Options has its tabs.
+ */
+@container os-screen (min-width: 1120px) { .os-options .os-panel.cheats-page { --cap-h: 528px; } }
+.os-options .cheats-main { box-shadow: inset 0 -2px 0 var(--os-line); }
+.os-options .cheats-main .os-row { min-height: 52px; }
+.os-options .cheats-main .os-row.is-cursor { box-shadow: inset 0 0 0 2px var(--os-sel-line); }
+.os-options .cheats-have { color: var(--os-muted); font: var(--os-type-num); }
+.os-options[data-layout] .cheats-main .os-row { display: flex; gap: 0 8px; min-height: 48px; padding: 0 8px 0 4px; }
+.os-options[data-layout] .cheats-main .os-row > .cur { flex: 0 0 20px; }
+.os-options[data-layout] .cheats-main .os-row > .ctl { flex: none; margin: 0 0 0 auto; }
+.os-options[data-layout] .cheats-main .desc { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@container os-screen (min-width: 500px) {
+  .os-options[data-layout]:not([data-controls='side'] *) .cheats-main { grid-area: 1 / 2; box-shadow: none; }
+}
+
+/* ---------- The item picker: pockets, items, and the chosen one with its amount ---------- */
+.os-options .os-panel.cheats-items { --cap-w: 960px; --cap-h: 640px; grid-template: auto auto minmax(0, 1fr) auto / auto minmax(0, 1fr) 320px; }
+.os-options .cheats-items > .cheats-find { grid-column: 1 / -1; padding: 0 4px 12px; box-shadow: inset 0 -2px 0 var(--os-line); }
+.os-options .cheats-items > .os-rail { grid-area: 3 / 1; }
+.os-options .cheats-items > .cheats-list { grid-area: 3 / 2; padding: 4px 0; }
+.os-options .cheats-items > .cheats-one { grid-area: 3 / 3; border-left: 2px solid var(--os-line); }
+.os-options .cheats-items > .os-foot { grid-area: 4 / 1 / 5 / -1; }
+.os-options .cheats-list .os-item { grid-template-columns: 24px 32px minmax(0, 1fr) auto; }
+/* One DS pixel to a CSS pixel, as the bag's list has them. */
+.os-options .cheats-list .item-icon { width: 32px; height: 32px; background-size: 32px 32px; }
+.os-options .cheats-list .lab, .os-options .cheats-one .lab { font: var(--os-type-px); text-shadow: var(--os-tsd); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The picture is three DS pixels to a dot, one on a phone, whatever the menus' scale. */
+.os-options .cheats-pic { display: block; width: 96px; height: 96px; }
+.os-options .cheats-pic > .item-icon { width: 100%; height: 100%; }
+.os-options[data-layout] .cheats-pic { width: 32px; height: 32px; }
+.os-options .cheats-one[hidden] { display: none; }
+.os-options .cheats-nothing { margin: 0; padding: 12px 16px; color: var(--os-muted); }
+.os-options .cheats-said { margin: 0; flex: 1; }
+.cheats-find .os-inp::-webkit-search-cancel-button { filter: grayscale(1); cursor: pointer; }
+/* Under 16 px Safari zooms the page into the field. */
+[data-density="touch"] .cheats-find .os-inp { font-size: 16px; }
+.os-options .cheats-one { display: grid; align-content: start; justify-items: center; gap: 12px; padding: 16px 8px 8px 16px; text-align: center; min-width: 0; }
+.os-options .cheats-one .words { margin: 0; color: var(--os-muted); }
+.os-options .cheats-one .count { display: grid; justify-items: center; gap: 4px; width: 100%; }
+.os-options .cheats-one .count > .q { font-weight: 600; }
+.os-options .cheats-one .os-btn { width: 100%; }
+.os-options[data-layout] .os-panel.cheats-items { grid-template: auto auto auto minmax(0, 1fr) auto / minmax(0, 1fr); }
+.os-options[data-layout] .cheats-items > .os-tab, .os-options[data-layout] .cheats-items > .os-foot { grid-area: 1 / 1; }
+.os-options[data-layout] .cheats-items > .cheats-find { grid-area: 2 / 1; padding: 8px; box-shadow: none; }
+.os-options[data-layout] .cheats-items > .os-rail { grid-area: 3 / 1; }
+.os-options[data-layout] .cheats-items > .cheats-list { grid-area: 4 / 1; padding: 0; }
+.os-options[data-layout] .cheats-items > .cheats-one { grid-area: 5 / 1; grid-template-columns: 32px minmax(0, 1fr) auto; justify-items: start; align-items: center; text-align: left; gap: 8px; padding: 8px 12px 12px; border-left: 0; border-top: 2px solid var(--os-line); }
+.os-options[data-layout] .cheats-one > .words:not(.have) { display: none; }
+/* The name over the line under it, which is also the result: nothing moves when that is longer. */
+.os-options[data-layout] .cheats-one > .cheats-pic { grid-row: 1 / 3; }
+.os-options[data-layout] .cheats-one > :is(.lab, .have) { grid-column: 2 / -1; }
+.os-options[data-layout] .cheats-one > .lab { margin-bottom: -8px; }
+.os-options[data-layout] .cheats-one > .count { grid-column: 1 / 3; width: auto; display: flex; align-items: center; }
+.os-options[data-layout] .cheats-one > .count > .q { display: none; }
+/* The four amounts in one row at 360 px, beside the longest button (OBTENER 99). */
+.os-options[data-layout] .cheats-one .os-pick { flex-wrap: nowrap; gap: 0; }
+.os-options[data-layout] .cheats-one > .os-btn { grid-column: 3; width: auto; }
+/* A phone on its side: the pockets as icons, the items, and the chosen one beside them. `.cheats-items` twice, over Options'
+   own one-row header (options.css), whose title would widen the icons' column. */
+@container os-screen (min-width: 481px) {
+  .os-options[data-layout] .os-panel.cheats-items.cheats-items { grid-template: auto auto minmax(0, 1fr) / auto minmax(0, 1fr) 216px; }
+  .os-options[data-layout] .cheats-items.cheats-items > :is(.os-tab, .os-foot) { grid-area: 1 / 1 / 2 / -1; }
+  /* As wide as its text: the app's corner buttons stand at the end of this row. */
+  .os-options[data-layout] .cheats-items > .os-tab { justify-self: start; }
+  .os-options[data-layout] .cheats-items > .os-rail { grid-area: 2 / 1 / 4 / 2; padding: 0; }
+  .os-options[data-layout] .cheats-items .os-rail [role="tab"] { width: 44px; justify-content: center; padding: 0; }
+  .os-options[data-layout] .cheats-items .os-rail .rl { display: none; }
+  .os-options[data-layout] .cheats-items > .cheats-find { grid-area: 2 / 2; }
+  .os-options[data-layout] .cheats-items > .cheats-list { grid-area: 3 / 2; }
+  .os-options[data-layout] .cheats-items > .cheats-one { grid-area: 2 / 3 / 4 / 4; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; text-align: center; border-top: 0; border-left: 2px solid var(--os-line); }
+  .os-options[data-layout] .cheats-one > .cheats-pic { grid-row: auto; }
+  .os-options[data-layout] .cheats-one > :is(.lab, .have) { grid-column: 1; }
+  .os-options[data-layout] .cheats-one > .have { min-height: 40px; }
+  .os-options[data-layout] .cheats-one > .count { grid-column: 1; }
+  .os-options[data-layout] .cheats-one > .os-btn { grid-column: 1; width: 100%; }
+}

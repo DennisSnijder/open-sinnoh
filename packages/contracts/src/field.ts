@@ -596,4 +596,6 @@ export interface ScriptRunner {
    * text, printed, with the waiting dial at `ticks` or (null) without; null takes the box away.
    */
   clearMessage(text: Id | null, slots: string[], ticks: number | null): void;
+  /** 0.140.0. A Battle Frontier challenge in the kept place; absent in hosts without the Frontier. */
+  readonly challenge?: import('./frontier.ts').ChallengeKeeper;
 }

@@ -57,7 +57,15 @@ const FULL_SCAN_MAX = 0x1000;
 const SOLVE_RADIUS = 0x80;
 const SOLVE_BASES = 64;
 
-/** Every offset in [from, to) where a `length`-byte window hashes to one of `wanted`. */
+/** Every offset in [from, to) where `bytes` has `needle`: the exact matches when the US ROM is at hand, in milliseconds. */
+function matches(bytes: Uint8Array, needle: Uint8Array, from = 0, to = bytes.length): number[] {
+  const all = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
+  const offsets: number[] = [];
+  for (let o = all.indexOf(needle, Math.max(0, from)); o !== -1 && o < to; o = all.indexOf(needle, o + 1)) offsets.push(o);
+  return offsets;
+}
+
+/** Every offset in [from, to) where a `length`-byte window hashes to one of `wanted`: the same without the US ROM, in minutes. */
 function scan(bytes: Uint8Array, length: number, wanted: Set<string>, from = 0, to = bytes.length): Map<string, number[]> {
   const hits = new Map<string, number[]>();
   const end = Math.min(to, bytes.length - length + 1);
@@ -112,6 +120,12 @@ export function relocate({ pins, target, usRam, us }: RelocateInput): { found: F
     if (!m) throw new Error(`relocate: no target module ${pin.where} for ${pin.key}`);
     return m;
   };
+  /** The pin's bytes in the US ROM, when that is at hand. */
+  const usBytesOf = (pin: Pin): Uint8Array | null => {
+    const bytes = us?.get(pin.where)?.bytes.subarray(pin.offset, pin.offset + pin.length);
+    if (bytes && sha1(bytes) !== pin.sha1) throw new Error(`relocate: the US ROM's ${pin.key} does not have its pinned SHA-1`);
+    return bytes ?? null;
+  };
 
   // 1. Same bytes at the same offset.
   for (const pin of pins) {
@@ -132,10 +146,10 @@ export function relocate({ pins, target, usRam, us }: RelocateInput): { found: F
   const exact: { pin: Pin; offsets: number[] }[] = [];
   for (const group of groups.values()) {
     const first = group[0]!;
-    const hits = scan(moduleOf(first).bytes, first.length, new Set(group.map((p) => p.sha1)));
+    const hits = us ? null : scan(moduleOf(first).bytes, first.length, new Set(group.map((p) => p.sha1)));
     for (const pin of group) {
-      const offsets = hits.get(pin.sha1);
-      if (!offsets) continue;
+      const offsets = hits ? hits.get(pin.sha1) : matches(moduleOf(pin).bytes, usBytesOf(pin)!);
+      if (!offsets?.length) continue;
       exact.push({ pin, offsets });
       if (offsets.length === 1) addAnchor(pin, offsets[0]!);
     }
@@ -150,8 +164,10 @@ export function relocate({ pins, target, usRam, us }: RelocateInput): { found: F
   for (const pin of pins) {
     if (found.has(pin.key) || pin.length <= FULL_SCAN_MAX) continue;
     const at = predict(anchors.get(pin.where) ?? [], pin.offset) ?? pin.offset;
-    const offsets = scan(moduleOf(pin).bytes, pin.length, new Set([pin.sha1]), at - RELOCATE_RADIUS, at + RELOCATE_RADIUS).get(pin.sha1);
-    if (!offsets) continue;
+    const [from, to] = [at - RELOCATE_RADIUS, at + RELOCATE_RADIUS];
+    const usBytes = usBytesOf(pin);
+    const offsets = usBytes ? matches(moduleOf(pin).bytes, usBytes, from, to) : scan(moduleOf(pin).bytes, pin.length, new Set([pin.sha1]), from, to).get(pin.sha1);
+    if (!offsets?.length) continue;
     const offset = nearest(offsets, at);
     found.set(pin.key, { key: pin.key, status: 'moved', offset, sha1: pin.sha1, candidates: offsets.length });
     if (offsets.length === 1) addAnchor(pin, offset);
@@ -165,8 +181,7 @@ export function relocate({ pins, target, usRam, us }: RelocateInput): { found: F
     if (found.has(pin.key)) continue;
     const m = moduleOf(pin);
     const at = predict(anchors.get(pin.where) ?? [], pin.offset) ?? pin.offset;
-    const usBytes = us?.get(pin.where)?.bytes.subarray(pin.offset, pin.offset + pin.length);
-    if (usBytes && sha1(usBytes) !== pin.sha1) throw new Error(`relocate: the US ROM's ${pin.key} does not have its pinned SHA-1`);
+    const usBytes = usBytesOf(pin);
     const known = ram.get(pin.where);
     const radius = usBytes || known !== undefined ? RELOCATE_RADIUS : SOLVE_RADIUS;
     const bases = known !== undefined ? [known] : Array.from({ length: 2 * SOLVE_BASES + 1 }, (_, k) => m.ram + (k - SOLVE_BASES) * 0x20);

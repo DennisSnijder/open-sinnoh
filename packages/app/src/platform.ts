@@ -1,13 +1,14 @@
 /** Browser platform bits: storage persistence and estimate, service worker and updates, install prompt, iOS install hint. */
 import { readStored, store } from './device-store.ts';
+import { reopen } from './leave-guard.ts';
 import { standalone } from './phone.ts';
 import { S } from './strings/index.ts';
 
 export function formatBytes(n: number): string {
   const fixed = (x: number, digits: number) => x.toFixed(digits).replace('.', S.decimal);
-  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
-  if (n < 1024 * 1024 * 1024) return `${fixed(n / 1048576, 1)} MB`;
-  return `${fixed(n / 1073741824, 2)} GB`;
+  if (n < 1024 * 1024) return `${Math.round(n / 1024)} ${S.units.kb}`;
+  if (n < 1024 * 1024 * 1024) return `${fixed(n / 1048576, 1)} ${S.units.mb}`;
+  return `${fixed(n / 1073741824, 2)} ${S.units.gb}`;
 }
 
 /** An import refuses to start with less free space than this (the base pack is about 120 MB, and the browser needs room to work). */
@@ -126,7 +127,7 @@ export async function applyUpdate(): Promise<void> {
       next.addEventListener('statechange', () => (next.state === 'activated' || next.state === 'redundant') && resolve());
       next.postMessage('skip-waiting');
     });
-  location.reload();
+  reopen();
 }
 
 /** The browser's install prompt (Chromium, Android): kept until the player asks for it. Safari installs from its Share menu. */

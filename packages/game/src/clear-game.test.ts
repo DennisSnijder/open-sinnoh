@@ -60,6 +60,16 @@ describe("an add-on game's own League (HeartGold's CallTask_GameClear, GameTable
     expect(continueAtStart(registries, s)).toBe(false);
   });
 
+  it("a save made at a Pokémon Center's desk to the Union Room goes on at its door, whatever special location there was", () => {
+    const { registries, s } = withLeague();
+    const zone = 'fixture:MAP_HEADER_TOWN_POKECENTER_2F' as Id;
+    const zones = new Map(registries.zones).set(zone, { ...registries.zones.get(start.zone)!, id: zone });
+    s.player = { zone, x: 7, z: 6, y: 0, facing: 'up' };
+    s.flags[resume] = true;
+    expect(continueAtStart({ ...registries, zones }, s)).toBe(true);
+    expect(s.player).toMatchObject({ zone, x: 8, z: 2, facing: 'down' });
+  });
+
   it('a second clear adds an entry, keeps the first date and may be skipped', () => {
     const { registries, s } = withLeague();
     startLeagueClear(registries, s, 'hgss');

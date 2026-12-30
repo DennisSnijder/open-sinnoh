@@ -11,6 +11,9 @@
  * Changeable in Options (DATA): `lantern-nds:suspend`, on by default. Never in replays. A player who left in a battle or a
  * scene goes on from before it, which `before` tells after the CONTINUE (kept beside the point, for that very point).
  *
+ * A Battle Frontier challenge is the exception: it is kept as it goes (`Game.challengeMoment`), each point written as soon
+ * as the challenge gets there, so that the player goes on in it, and closing the page takes nothing back.
+ *
  * A crash keeps the place too, but a place that crashes again must not come between the player and the save. So a crash
  * never replaces a point this run already wrote (it is up to a minute old, a moment the game got past), and when the
  * game crashes a second time before it was played for a minute, the point goes out of the way: CONTINUE is the save again,
@@ -98,7 +101,9 @@ export function createSuspend(deps: SuspendDeps) {
   let over = false;
   /** The place in localStorage did not fit in the slot: it stays there until this run has a point of its own in the slot. */
   let onlyLeft = false;
-  /** The minute's point on its way to the slot: checked and turned into text. */
+  /** The last point of a Frontier challenge, or null. */
+  let challenge: SaveMoment | null = null;
+  /** The minute's point, or a challenge's, on its way to the slot: checked and turned into text. */
   let due: SaveMoment | null = null;
   /** A point has gone out: the minute's, still on its way, is an older moment and is not written after it. */
   const outrun = (): void => {
@@ -119,9 +124,9 @@ export function createSuspend(deps: SuspendDeps) {
   /** What the point CONTINUE took was from before, or null. */
   let from: LeftIn | null = null;
   const nameOf = (point: SaveMoment): string => `${point.savedAt}|${point.tick}|`;
-  /** Notes what the player leaves in, when the point is from before it. */
+  /** Notes what the player leaves in, when the point is from before it (a challenge's never is). */
   const note = (point: SaveMoment | null): SaveMoment | null => {
-    const before = !point || point !== last() ? null : fought || deps.busy() === 'battle' ? 'battle' : deps.busy() === 'scene' && played - idleAt >= SCENE_LONG ? 'scene' : null;
+    const before = !point || point !== last() || point === challenge ? null : fought || deps.busy() === 'battle' ? 'battle' : deps.busy() === 'scene' && played - idleAt >= SCENE_LONG ? 'scene' : null;
     if (!before) {
       forget(BEFORE_KEY + deps.slot);
       return point;
@@ -148,8 +153,11 @@ export function createSuspend(deps: SuspendDeps) {
     const point = await readPoint(deps.store, deps.slot);
     if (point !== undefined) await deps.aside(point);
   };
-  /** The last idle moment, whole or not, or null. */
-  const last = (): SaveMoment | null => reading?.moment ?? idle;
+  /** The last idle moment, whole or not, or the challenge's point after it, or null. */
+  const last = (): SaveMoment | null => {
+    const still = reading?.moment ?? idle;
+    return challenge && !(still && still.tick > challenge.tick) ? challenge : still;
+  };
   /** The game now when the field can be saved, else the last idle moment, or null. */
   const moment = (): SaveMoment | null => (deps.game().canSave() ? deps.game().readMoment() : last());
   return {
@@ -158,6 +166,15 @@ export function createSuspend(deps: SuspendDeps) {
       played++;
       if (deps.busy() === 'battle') fought = true;
       since++;
+      const now = deps.game().challengeMoment();
+      if (now && now !== challenge) {
+        doneLoading();
+        if (played - wroteAt >= MINUTE) mark(CRASHED_KEY, false);
+        wroteAt = played;
+        outrun();
+        due = now;
+      }
+      challenge = now;
       if (due) return goOn(due);
       if (!reading) {
         const minute = played - wroteAt >= MINUTE;
@@ -184,6 +201,16 @@ export function createSuspend(deps: SuspendDeps) {
     },
     /** What the place this game went on from was left in, a moment later than it: null when it is where the player stopped. */
     before: (): LeftIn | null => from,
+    /** What CONTINUE would go on from if the page went away now: `here`, before the `battle` or the `scene` (a menu too), or the last `save` alone. */
+    keeps(): 'here' | LeftIn | 'save' {
+      const game = deps.game();
+      if (!deps.on() || (!game.canSave() && !last())) return 'save';
+      if (game.canSave()) return 'here';
+      // A Frontier challenge goes on where it stands, but a battle in it starts over.
+      if (challenge && last() === challenge) return deps.busy() === 'battle' ? 'battle' : 'here';
+      if (fought || deps.busy() === 'battle') return 'battle';
+      return deps.busy() || game.app() || played - idleAt >= SCENE_LONG ? 'scene' : 'here';
+    },
     /** The last idle moment as JSON, or null. */
     place(): string | null {
       const point = last();
@@ -273,7 +300,7 @@ export function createSuspend(deps: SuspendDeps) {
       idle = first && deps.game().momentOf(first);
       // All of it is new to the game, and a load is the time for that: the first minute's point costs no more than the next.
       idle?.text();
-      reading = due = null;
+      reading = due = challenge = null;
       idleAt = 0;
       fought = false;
       const noted = point && idle ? readStored(BEFORE_KEY + deps.slot) : null;

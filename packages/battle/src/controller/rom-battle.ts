@@ -5,7 +5,7 @@ import { dexOf, type Battle, type BattleChoice, type BattleDeps, type BattleSetu
 import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
 import { romSlice } from '../../../../tests/rom.ts';
 import { createBattle } from '../controller.ts';
-import { BattleText } from '../messages.ts';
+import { BattleText, pages, type Who, type WhoPair } from '../messages.ts';
 import { idle } from './idle.ts';
 
 export const P = (s: string) => `platinum:${s}` as Id;
@@ -20,6 +20,28 @@ export function romRecords(): { reg: Registries; text: BattleText } {
   if (loaded) return loaded;
   const reg = loadGamePacks([(romSlice() as { pack: PackData }).pack]).registries;
   return (loaded = { reg, text: new BattleText(reg) });
+}
+
+/** Text as a pattern: a run of spaces and line breaks as any other, `\0` as anything. */
+const pattern = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+').replaceAll('\0', '.+'));
+
+/** A battle string's first page (or `page`; -1: the last) in the ROM's language, with `vars` in its slots; one not given is anything. */
+export function line(name: string, who?: Who | WhoPair, vars: (string | undefined)[] = [], page = 0): RegExp {
+  return pattern(pages(romRecords().text.get(name, Array.from({ length: 6 }, (_, i) => vars[i] ?? '\0'), who), []).at(page)!);
+}
+
+/** A text by its id, its first page, whatever fills its slots. */
+export function textLine(id: Id): RegExp {
+  return pattern(pages(romRecords().reg.texts.get(id)!.text, Array.from({ length: 6 }, () => '\0'))[0]!);
+}
+
+/** The species' name in the ROM's language. */
+export const nameOf = (species: string) => romRecords().reg.species.get(named('SPECIES', species))!.name;
+
+/** "X used Y!" in the ROM's language, whoever X is. */
+export function usedLine(move: string, who: Who): RegExp {
+  const { reg, text } = romRecords();
+  return pattern(pages(text.moveUsed(reg.moves.get(named('MOVE', move))!, who, '\0'), [])[0]!);
 }
 
 /** The registries of the ROM with mods, each given as what it has beside a manifest. */

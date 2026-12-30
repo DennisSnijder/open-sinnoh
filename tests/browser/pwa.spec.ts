@@ -138,6 +138,64 @@ test('a new version waits: it never takes over a running session, and "Restart t
   await expect(page.locator('#update-toast')).toHaveCount(0);
 });
 
+/** Stops the game with an error, as a fault in it would. */
+async function crashGame(page: Page): Promise<void> {
+  await page.waitForFunction(() => !!window.openSinnohApp);
+  await page.evaluate(() => {
+    window.openSinnohApp!.game.step = () => {
+      throw new Error('test crash');
+    };
+  });
+  await expect(page.locator('.crash')).toBeVisible();
+}
+
+for (const when of ['before', 'after'] as const)
+  test(`a crash with a new version that came ${when} it: the crash screen restarts into that one`, async ({ page }) => {
+    await skipSetup(page);
+    await page.goto('/?packs=fixture&sw');
+    await controlled(page);
+    const deploy = async () => {
+      const next = deployNewVersion();
+      await page.evaluate(async () => void (await navigator.serviceWorker.getRegistration('/'))!.update());
+      await expect.poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration('/'))!.waiting), { timeout: 20_000 }).toBe(true);
+      return next;
+    };
+    let next = when === 'before' ? await deploy() : '';
+    await crashGame(page);
+    if (when === 'after') {
+      await expect(page.locator('.crash-reload')).toHaveText('Reload');
+      next = await deploy();
+    }
+    await expect(page.locator('.crash-reload')).toHaveText('Restart to update');
+    await expect(page.locator('.crash-reload')).toBeFocused();
+    await expect(page.locator('.crash-update')).toHaveText('A new version of OpenSinnoh is ready.');
+    await page.screenshot({ path: `test-artifacts/pwa/crash-update-${when}.png` });
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.crash')).toHaveCount(0);
+    await page.waitForFunction(() => !!window.openSinnohApp);
+    await expect.poll(() => cacheNames(page)).toEqual([`opensinnoh-build-${next}`]);
+  });
+
+test('a crash with a new version that asks for a ROM: the crash screen only reloads', async ({ page }) => {
+  await skipSetup(page);
+  await page.goto('/?packs=fixture&sw');
+  await controlled(page);
+  await page.waitForFunction(() => !!window.openSinnohApp);
+  await page.evaluate(async (importerVersion) => {
+    const store = (await new Function('u', 'return import(u)')('/__test/store.js')) as typeof import('../../packages/app/src/store.ts');
+    const db = await store.openDb();
+    await store.putMeta(db, { key: 'stored', romSha1: 'b'.repeat(40), romName: 'Pokémon Platinum Version (USA)', importerVersion, files: 1, bytes: 1, importedAt: new Date(0).toISOString() });
+    db.close();
+  }, VERSIONS.platinum);
+  deployNewVersion('platinum-next');
+  await page.evaluate(async () => void (await navigator.serviceWorker.getRegistration('/'))!.update());
+  await expect.poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration('/'))!.waiting), { timeout: 20_000 }).toBe(true);
+  await crashGame(page);
+  await page.waitForTimeout(1000);
+  await expect(page.locator('.crash-reload')).toHaveText('Reload');
+  await expect(page.locator('.crash-update')).toHaveCount(0);
+});
+
 test('an update whose importer changed says before the restart that the stored game needs its ROM again', async ({ page }) => {
   expect(BUILD.importers).toEqual(announce(VERSIONS));
   await skipSetup(page);
@@ -274,9 +332,13 @@ test('in a game there is no update toast; Options › Data offers the restart, w
   await page.locator('[data-screen="options"] [data-setting="update"] .options-value').click();
   // The game is mid-play: it asks before it restarts (the system's dialog, not a native one).
   await expect(page.getByRole('alertdialog')).toContainText('Restart to update?');
+  // The question is ours alone: the browser does not ask again as the page opens anew (leave-guard.ts).
+  const native: string[] = [];
+  page.on('dialog', (d) => (native.push(d.type()), void d.accept()));
   await page.locator('[data-tap="settings:answer:yes"]').click();
   await page.waitForFunction(() => window.openSinnohApp?.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 30_000 });
   await expect.poll(() => cacheNames(page)).toEqual([`opensinnoh-build-${next}`]);
+  expect(native).toEqual([]);
 });
 
 test.describe('the install prompt', () => {

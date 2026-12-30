@@ -1,6 +1,6 @@
 {
   "name": "opensinnoh",
-  "version": "0.38.3-beta",
+  "version": "0.38.4-beta",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -29,6 +29,7 @@
     "test:replays": "pnpm -s opensinnoh test packs/fixture > /dev/null && pnpm -s opensinnoh test packs/demo-mod > /dev/null && pnpm -s opensinnoh test packs/demo > /dev/null",
     "test:browser": "playwright test",
     "test:browser:shard": "playwright test",
+    "test:visible": "playwright test --project=desktop tests/browser/visible.rom.spec.ts",
     "test:browser:changed": "node tools/browser-changed.ts",
     "test:browser:merge": "playwright merge-reports --config playwright.merge.config.ts",
     "sweep:browser": "tsx tools/sweep-browser.ts",
@@ -49,7 +50,8 @@
     "film": "tsx tools/film/index.ts",
     "flaky": "tsx tools/flaky.ts",
     "clean:worktrees": "tsx tools/clean-worktrees.ts",
-    "relocate": "tsx tools/relocate.ts"
+    "relocate": "tsx tools/relocate.ts",
+    "words": "tsx tools/words.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

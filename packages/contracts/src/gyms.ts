@@ -240,6 +240,8 @@ export interface FeaturesView {
   fog?: NonNullable<Weather['fog']>;
   /** 0.78.0. The characters stand clear of `fog` (ecruteak.c ApplyFogToMapObjects turns their models' fog off). */
   clearActors?: boolean;
+  /** 0.144.0. The '!' over a character stands clear of `fog`, the character does not (ov5_021F5AA4: Hearthome Gym). */
+  clearMarks?: boolean;
   /** 0.71.0. The camera's planes in place of its record's (decomp Camera_SetClipping: Canalave Gym). */
   clip?: { near: number; far: number };
   /**

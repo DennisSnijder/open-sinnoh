@@ -34,6 +34,7 @@ import { kindOf, outdated } from './import-kind.ts';
 import { findKeptRom, findKeptRoms, removeKeptRom, type KeptRom } from './kept-rom.ts';
 import type { ImportMessage, ImportRequest, UpgradeMessage, UpgradeRequest } from './import-worker.ts';
 import { captureInstallPrompt, formatBytes, importSpaceProblem, installSafeAreaHook, registerServiceWorker, requestPersistence, warmAudioService } from './platform.ts';
+import { dropPlayEntry, reopen } from './leave-guard.ts';
 import { unlessLeaving } from './leaving.ts';
 import { ScreenAwake } from './phone.ts';
 import { isChunkError, loadChunk } from './chunk.ts';
@@ -55,7 +56,7 @@ import { splashDone, splashPhase } from './splash.ts';
 import { installTouchGuards } from './touch.ts';
 import { updateNeedsChanged, watchForUpdate } from './update-toast.ts';
 import { addContextSource, breadcrumb, captureError, initTelemetry, installGlobalHandlers, setTag } from './telemetry/index.ts';
-import { chooseLanguage, language, S, setLanguage, type Language } from './strings/index.ts';
+import { chooseLanguage, language, loadLanguage, S, type Language } from './strings/index.ts';
 import { readKeyboardLayout } from './controls.ts';
 
 // Error reports (telemetry/): only with a DSN in the build (Vercel's VITE_SENTRY_DSN) and the player's setting on.
@@ -69,8 +70,8 @@ initTelemetry({
 installUi();
 
 /** OpenSinnoh's own words in `lang` (strings/): the tables, the components' words and index.html's static parts. */
-function applyLanguage(lang: Language): void {
-  setLanguage(lang);
+async function applyLanguage(lang: Language): Promise<void> {
+  await loadLanguage(lang);
   setUiWords(S.ui);
   document.documentElement.lang = lang;
   const label = (selector: string, text: string) => document.querySelector(selector)!.setAttribute('aria-label', text);
@@ -82,10 +83,9 @@ function applyLanguage(lang: Language): void {
   const reload = document.querySelector('#splash-hint button');
   if (reload) reload.textContent = S.page.reload;
 }
-// The browser's language until the stored game's is known (`start`).
-applyLanguage(chooseLanguage(undefined, navigator.languages));
 // Key names in Options › Controls by the keyboard's layout, where the browser tells it (controls.ts).
 readKeyboardLayout();
+dropPlayEntry();
 startFlashing();
 startMotion();
 // The browser's install prompt can come before anything asks for it: keep it (platform.ts). Test builds get the safe-area hook.
@@ -97,6 +97,10 @@ addContextSource(() => ({ viewport: `${innerWidth}x${innerHeight}`, dpr: deviceP
 installGlobalHandlers();
 // iPhone: no loupe, callout or page zoom on the game's surfaces (touch.ts).
 installTouchGuards();
+// WebKit goes back a page on Backspace, out of the game, where nothing else takes the key (it is the game's SELECT).
+addEventListener('keydown', (e) => {
+  if (e.key === 'Backspace' && !(e.target instanceof HTMLElement && e.target.matches('input, textarea'))) e.preventDefault();
+});
 // The pad on the DOM screens that have no game behind them (the ROM page, the crash screen).
 startPadNav({ openFile: openRomDialog, used: (confirm) => document.getElementById('picker-pad-note') && showPadNote(confirm) });
 
@@ -199,7 +203,7 @@ function exportButton(): HTMLElement {
 const saveKept = (): Promise<boolean> => hasSavedGame().catch((e: Error) => (console.warn(`could not look for a save: ${e.message}`), false));
 
 function goHome(): void {
-  location.replace(location.pathname);
+  reopen(location.pathname);
 }
 
 /** An import that did not happen, in the player's words (a wrong file, no room). */
@@ -762,6 +766,8 @@ async function start(): Promise<void> {
     await (await import('./ui-gallery.ts')).mountGallery();
     return splashDone();
   }
+  // The browser's language until the stored game's is known.
+  await applyLanguage(chooseLanguage(undefined, navigator.languages));
   registerServiceWorker();
   watchForUpdate();
   track('app_open');
@@ -789,14 +795,14 @@ async function start(): Promise<void> {
   // One tab at a time (one-tab.ts); replays keep no save. Its screen speaks the stored game's language.
   if (!replay && !(await holdGame())) {
     const stored = await db.use(listImports);
-    applyLanguage(chooseLanguage(stored.find((m) => !m.addon)?.romSha1, navigator.languages));
+    await applyLanguage(chooseLanguage(stored.find((m) => !m.addon)?.romSha1, navigator.languages));
     await showOtherTab();
     splashPhase('data');
   }
   let [imports, roms] = await Promise.all([db.use(listImports), findKeptRoms()]);
   const keptOf = (game: KeptRom['game']) => roms.find((r) => r.game === game) ?? null;
   // The stored game's language (an older import's too: its re-import notice speaks it), else the browser's.
-  applyLanguage(chooseLanguage(imports.find((m) => !m.addon)?.romSha1 ?? keptOf('platinum')?.sha1, navigator.languages));
+  await applyLanguage(chooseLanguage(imports.find((m) => !m.addon)?.romSha1 ?? keptOf('platinum')?.sha1, navigator.languages));
   if (upgradable(imports, roms).length && takeUpgrade()) {
     returning = true;
     const { ok, stopped, shown } = await upgradeImports(roms);
@@ -804,10 +810,10 @@ async function start(): Promise<void> {
     if (stopped !== undefined) {
       askReports = reportsOpen();
       show('picker');
-      return showRomError({ heading: S.rom.upgradeStopped, message: stopped }, button(S.storage.tryAgain, { icon: 'reset', onClick: () => location.reload() }));
+      return showRomError({ heading: S.rom.upgradeStopped, message: stopped }, button(S.storage.tryAgain, { icon: 'reset', onClick: () => reopen() }));
     }
     // The page that showed it gives way to the game, which starts as any other time.
-    if (ok && shown) return location.reload();
+    if (ok && shown) return reopen();
     $('rom').hidden = true;
     [imports, roms] = await Promise.all([db.use(listImports), findKeptRoms()]);
   }
@@ -934,7 +940,7 @@ async function start(): Promise<void> {
       // its progress, then Start playing; a refused file shows on its picker).
       importRom: (file, addon) => void importFromGame(file, addon).catch(notExpected),
       addAddon: (file) => void importFromGame(file, true).catch(notExpected),
-      reimport: () => location.replace(`${location.pathname}?reimport`),
+      reimport: () => reopen(`${location.pathname}?reimport`),
       keptRom: keptOf('platinum')?.bytes ?? null,
       forgetRom: async () => {
         await removeKeptRom('platinum');

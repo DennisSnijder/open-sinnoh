@@ -10,12 +10,15 @@
 import { banner, button, h, snapPixels, titleTab } from '@opensinnoh/ui';
 import { forgetChecked } from '../checked-import.ts';
 import { isChunkError } from '../chunk.ts';
+import { reopen } from '../leave-guard.ts';
 import { unlessLeaving } from '../leaving.ts';
 import { DISCORD, ISSUES, linkButton } from '../links.ts';
 import { splashDone } from '../splash.ts';
 import { modsLine, startWithoutMods } from '../mods-on.ts';
+import { applyUpdate, onUpdateWaiting, waitingVersion } from '../platform.ts';
 import { ImportIncompleteError } from '../store.ts';
 import { S } from '../strings/index.ts';
+import { findUpdateNeeds, updateNeeds } from '../update-roms.ts';
 import { captureError, reportText, reportsSending } from './index.ts';
 import './crash.css';
 
@@ -99,7 +102,7 @@ function show(err: unknown, where: string, opts: CrashOptions): void {
       ),
   });
   copy.classList.add('crash-copy');
-  const reload = button(S.crash.reload, { icon: 'reset', variant: 'primary', onClick: () => location.reload() });
+  const reload = button(S.crash.reload, { icon: 'reset', variant: 'primary', onClick: () => reopen() });
   reload.classList.add('crash-reload');
   const actions = h('div', 'crash-actions', reload);
   if (withoutMods) {
@@ -116,13 +119,45 @@ function show(err: unknown, where: string, opts: CrashOptions): void {
   const card = h('div', 'os-win crash-card os-enter', head, h('div', 'crash-body', body, mods, actions, sentNote, tell, status, details));
   const box = h('section', 'os os-screen crash', card);
   box.setAttribute('role', 'alertdialog');
+  // Its keys are its own: the game's input would take Enter and Space from the buttons.
+  box.addEventListener('keydown', (e) => e.stopPropagation());
   box.setAttribute('aria-modal', 'true');
   box.setAttribute('aria-labelledby', 'crash-title');
   box.setAttribute('aria-describedby', 'crash-text');
   document.body.append(box);
+  offerUpdate(reload);
   // A start that failed: the crash screen replaces the splash.
   splashDone();
   shown = box;
   reload.focus();
   snapPixels(box);
+}
+
+/**
+ * A new version that waits may have the fix, and a plain reload starts the old one again: Reload becomes "Restart to update",
+ * also when the version arrives while the screen is open. Not one that asks for a ROM: the title says that first (update-toast.ts).
+ */
+function offerUpdate(reload: HTMLButtonElement): void {
+  onUpdateWaiting(() => {
+    const offer = () => {
+      if (updateNeeds().roms.length > 0 || !reload.isConnected) return;
+      const update = button(S.update.restart, {
+        icon: 'reset',
+        variant: 'primary',
+        onClick: () => {
+          update.setAttribute('aria-disabled', 'true');
+          applyUpdate().catch((e: Error) => {
+            captureError(e, 'update');
+            reopen();
+          });
+        },
+      });
+      update.classList.add('crash-reload');
+      const focused = document.activeElement === reload;
+      reload.closest('.crash-actions')!.before(h('p', 'crash-text crash-update', S.update.ready));
+      reload.replaceWith(update);
+      if (focused) update.focus();
+    };
+    findUpdateNeeds(waitingVersion()!).then(offer, offer);
+  });
 }

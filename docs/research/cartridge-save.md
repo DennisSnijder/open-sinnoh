@@ -118,7 +118,7 @@ state; the trainer's, a Mail's and those of the Pokédex's foreign entries are i
 are read: the table has the kana and the Korean syllables too.
 
 **The rest.** What the file says and our state has no field for stays with what it is about, in an optional list `cartridge` on
-the Pokémon, the Mail and the state (contracts 0.142.0, no new save version): threes of the place, what our writer puts
+the Pokémon, the Mail and the state (contracts 0.145.0, no new save version): threes of the place, what our writer puts
 there, and what the file has. An export puts the file's value back wherever the writer still says the same; a name goes back
 whole or not at all. So a Pokémon nobody touched goes out with exactly the bytes it came in with: the game it was caught
 in, a species name in another language, letters behind the end of a name, the ground it was met on, a met place that is no
@@ -136,7 +136,7 @@ both copies with the boxes, the Hall of Fame, the Battle Hall's list, counters, 
 GTS, the Union Room, Pal Park, battle videos and so on) holds what the original's own init functions put there. The ROM test
 compares that start with the ROM's, byte for byte: only the clock and four random seeds differ.
 
-Refused: a save inside a Battle Frontier challenge (as in the import), one with nobody in the party that Platinum has, and
+Refused: a save inside a Battle Frontier challenge (as in the import, and a challenge we keep on leaving the game), one with nobody in the party that Platinum has, and
 one of another game than Platinum.
 
 The place is kept when the game can take it up there: on foot in a Sinnoh map, on a tile that can be stood on, at the
@@ -155,6 +155,7 @@ an emulator's game that finds its player badly placed.
 | letters the game's font lacks | a ? stands for each |
 | Wonder Cards got here and gifts not picked up | ours are not the original's cards, which are signed data with a script |
 | contest and dress-up photos, TV reports | we keep them in another form than the original's records |
+| cheats that are on | OpenSinnoh's own switches; what they gave (money, items, Pokémon) goes along like any other |
 | text speed; where the people of the map stand | the device's; set up anew on arrival, as after a map change |
 
 Not told, as it shows in small things or not at all: the order in which species were seen, which gender of a form came first
@@ -172,7 +173,7 @@ something else, it was played on or edited, and the file is right.
 | --- | --- |
 | Always the file's, when it changed | party, boxes, bag by pocket, money, coins, Pokédex, Berries, Poffins, Underground, Frontier points, records, options |
 | Together, by whether the file was played on (place, flags, vars or play time differ) | the player's place, the story flags and vars, partner, weather, the people |
-| Always the save's | Johto's badges, flags, vars, items, roamers and Pokégear; mods' flags, items and Pokémon; Wonder Cards, photos, TV, the Hall records; the random streams |
+| Always the save's | Johto's badges, flags, vars, items, roamers and Pokégear; mods' flags, items and Pokémon; Wonder Cards, photos, TV, cheats; the Hall records of guests; the random streams |
 
 A Pokémon is known again by personality and first trainer, each once, and gets back its Johto item (unless it holds another
 now: then the item goes to the Bag), a mod's move (unless its moves were changed), and its exact met place. A Pokémon only

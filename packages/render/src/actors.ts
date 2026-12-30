@@ -10,6 +10,8 @@ import { BILLBOARD_BACK, billboardMaterial, feetOnGround, figureOf, type Footing
 import { DEG } from './camera.ts';
 import { ceilingsFor, climbTop, type Ceiling } from './ceilings.ts';
 import { fieldOutputs } from './composite.ts';
+import { ACTOR_ORDER, underActors } from './draw-order.ts';
+import { MOUNT } from './effects.ts';
 import { SHADOW_ALPHA_STEP, SHADOW_BY_PERIOD, SHADOW_SCALE_STEP } from './lighting.ts';
 import type { Caster } from './enhanced/cast-shadows.ts';
 import { sharedLightClone, type MaterialSource } from './lit.ts';
@@ -184,6 +186,8 @@ interface BillboardActor {
   ceilingY: { value: number };
   ceilingMin: { value: THREE.Vector3 };
   ceilingMax: { value: THREE.Vector3 };
+  /** 1: it rides a mount (billboard.ts). */
+  rider: { value: number };
   /** What `coverActor` last looked up its lift and ceiling for. */
   covered: { at: THREE.Vector3; eye: THREE.Vector3 | null; air: boolean; grid: MapGrid; builds: number } | null;
   shadow: THREE.Object3D;
@@ -291,10 +295,11 @@ function placeBillboard(object: THREE.Sprite, anchor: THREE.Vector3, size: numbe
 
 /**
  * An '!' or a bubble over a character: over all that is drawn, and writing its depth (which `depthTest: false` would turn
- * off), so the fog takes it by its own distance and not by the far ground's behind it.
+ * off), so the fog takes it by its own distance and not by the far ground's behind it. Drawn without blending (its pixels are
+ * whole or none), so that its own fog flag stands where it is off: blended, the ground's would stay.
  */
 export function markMaterial(map: THREE.Texture): THREE.SpriteMaterial {
-  return fieldOutputs(new THREE.SpriteMaterial({ map, alphaTest: 0.5, depthFunc: THREE.AlwaysDepth }), { polygonId: 0, fog: true, actor: true });
+  return fieldOutputs(new THREE.SpriteMaterial({ map, alphaTest: 0.5, depthFunc: THREE.AlwaysDepth, blending: THREE.NoBlending }), { polygonId: 0, fog: true, actor: true, mark: true });
 }
 
 /** The characters and objects of the view: their sprites or models, shadows, reflections, emotes and bubbles. */
@@ -328,7 +333,7 @@ export class Actors {
    * decomp ov5_021F134C.c). With the model it stands in until that has loaded, behind the black of the map load.
    */
   private readonly shadowGeometry = new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2).scale(SHADOW_SIZE[0] / 2, 1, SHADOW_SIZE[1] / 2).deleteAttribute('normal');
-  private readonly shadowMaterial = fieldOutputs(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: SHADOW_OPACITY, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), { polygonId: 0, fog: true });
+  private readonly shadowMaterial = underActors(fieldOutputs(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: SHADOW_OPACITY, depthWrite: false }), { polygonId: 0, fog: true, nearer: true }));
   /** The DS shadow model, once loaded (packs without FIELD_EFFECT_SHADOW keep the ellipse). */
   shadowModel: THREE.Object3D | null = null;
   private shadowPending = false;
@@ -337,6 +342,8 @@ export class Actors {
   readonly others = new Map<string, Standing>();
   /** The shadow's eased look (alpha of 31, x/z scale) and the tick it was last stepped at (-1: snap). */
   private shadowLook: { alpha: number; x: number; z: number; tick: number } = { ...SHADOW_BY_PERIOD.day, tick: -1 };
+  /** A mount is drawn (surfing, Rock Climb), with the player on it. */
+  private riding = false;
   /** The player as last drawn from their own sprite (`heldPlayer`). */
   private playerDrawn: { view: ActorView; id: string } | null = null;
   /** Goes up with every `clear`: a sprite whose load a clear overtakes is dropped. */
@@ -376,13 +383,10 @@ export class Actors {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       const source = mesh.material as THREE.MeshBasicMaterial;
-      const m = fieldOutputs(source.clone(), source.userData.fieldOutput);
+      const m = underActors(fieldOutputs(source.clone(), { ...source.userData.fieldOutput, nearer: true }));
       m.opacity = this.shadowLook.alpha / 31;
       m.transparent = true;
       m.depthWrite = false;
-      m.polygonOffset = true;
-      m.polygonOffsetFactor = -1;
-      m.polygonOffsetUnits = -4;
       mesh.material = m;
       // Flat model: lift its plane to just above the ground.
       mesh.position.y += 0.25 - box.min.y;
@@ -462,9 +466,10 @@ export class Actors {
       void this.field.assets.texture(record.atlas).then((atlas) => {
         const texture = atlas.clone();
         texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
-        const { material, anchorZ, depthLift, plain, upright, paletteDarkness, ceilingY, ceilingMin, ceilingMax } = billboardMaterial(texture);
+        const { material, anchorZ, depthLift, plain, upright, paletteDarkness, ceilingY, ceilingMin, ceilingMax, rider } = billboardMaterial(texture);
         const object = new THREE.Sprite(fieldOutputs(material, { polygonId: 0, fog: true, actor: true }));
         object.center.set(0.5, 0);
+        object.renderOrder = ACTOR_ORDER;
         const shadow = new THREE.Group();
         // Its own texture: the same frame, flipped vertically.
         const mirrored = texture.clone();
@@ -475,7 +480,7 @@ export class Actors {
         // Before the translucent map polygons (water drawn over it).
         reflection.renderOrder = -1;
         this.field.scene.add(object, shadow, reflection);
-        done({ kind: 'billboard', sprite: v.sprite, record, object, texture, frame: 0, anchorZ, depthLift, plain, upright, paletteDarkness, ceilingY, ceilingMin, ceilingMax, covered: null, shadow, reflection });
+        done({ kind: 'billboard', sprite: v.sprite, record, object, texture, frame: 0, anchorZ, depthLift, plain, upright, paletteDarkness, ceilingY, ceilingMin, ceilingMax, rider, covered: null, shadow, reflection });
       }, this.field.failed(`sprite ${v.sprite}`));
     } else {
       void (async () => {
@@ -514,7 +519,8 @@ export class Actors {
     this.player = null;
     this.others.clear();
     this.drawnAs.length = 0;
-    this.drawnAs.push(this.shadowModel, this.shadowLook.alpha, this.shadowLook.x, this.shadowLook.z);
+    this.riding = view.effects.some((e) => MOUNT.test(this.field.reg.fieldEffects.get(e.effect)!.name));
+    this.drawnAs.push(this.shadowModel, this.shadowLook.alpha, this.shadowLook.x, this.shadowLook.z, this.riding);
     const live = new Set<string>();
     const keys = actorKeys(view.actors);
     const drawn: DrawnActor[] = [];
@@ -619,7 +625,7 @@ export class Actors {
     // A jump (ActorView.jump) moves the sprite alone too.
     const jump = jumpAt(v, alpha);
     a.object.visible = v.visible;
-    this.drawnAs.push(a, p.x, p.y, p.z, air, jump.x, jump.y, jump.z, v.visible, v.facing, v.roll, v.sink, v.noShadow, v.paletteDarkness);
+    this.drawnAs.push(a, p.x, p.y, p.z, air, jump.x, jump.y, jump.z, v.visible, v.facing, v.roll, v.sink, v.noShadow, v.paletteDarkness, v.onTop);
     if (a.kind === 'model') {
       if (a.clips) this.drawnAs.push(v.anim, v.animTick, v.pose);
       a.object.position.copy(p).add(jump).setY(p.y + jump.y + air);
@@ -640,6 +646,9 @@ export class Actors {
     const roll = v.localId === LOCALID_PLAYER && v.home === undefined ? this.field.playerRoll : (v.roll ?? 0);
     a.object.material.rotation = -roll * DEG;
     a.paletteDarkness.value = v.paletteDarkness ?? 0;
+    // In a wall (ActorView.onTop): after all that would hide it, and of two the one in front last.
+    a.object.material.depthFunc = v.onTop ? THREE.AlwaysDepth : THREE.LessEqualDepth;
+    a.object.renderOrder = v.onTop ? 9 + p.z * 1e-6 : ACTOR_ORDER;
     a.object.material.color.copy(this.field.billboardColor);
     a.reflection.material.color.copy(this.field.billboardColor);
     // A turned sprite stands on a wall or the ceiling: no upright plane is behind it, and that surface never hides it.
@@ -652,6 +661,7 @@ export class Actors {
     a.object.center.set(0.5, a.plain.value ? 0.5 : 0);
     if (a.plain.value) a.object.position.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(this.field.camera.quaternion), a.record.frameSize / 2);
     a.anchorZ.value = feet.z;
+    a.rider.value = this.riding && v.localId === LOCALID_PLAYER && v.home === undefined ? 1 : 0;
     this.coverActor(a, p, air > 0);
     if (this.field.enhancedCamera && v.visible) {
       const standing = { feet: feet.clone().setY(feet.y + (v.sink ?? 0)), figure: shapeOf(a.texture, a.record).figure, lift: a.depthLift.value, back: BILLBOARD_BACK, ceiling: a.ceilingY.value < NO_CEILING ? a.ceilingY.value : Infinity };

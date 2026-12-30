@@ -4,7 +4,8 @@
  * the avatars, the naming keyboard). The title runs its own 30 Hz loop; `fastTitle` runs that loop's clock faster.
  */
 import { expect, type Locator, type Page } from '@playwright/test';
-import { strings, type Strings } from '../../packages/app/src/strings/index.ts';
+import { strings } from '../../packages/app/src/strings/all.ts';
+import type { Strings } from '../../packages/app/src/strings/index.ts';
 
 /** Waits until the title has run `n` more ticks (or changed phase, which restarts its frame count). */
 export async function ticks(page: Page, n: number): Promise<void> {

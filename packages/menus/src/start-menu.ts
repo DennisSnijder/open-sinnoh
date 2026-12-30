@@ -10,6 +10,7 @@ import type { Button } from '@opensinnoh/core';
 import { baseBadgeCount, newGameRecord, SAVING_TICKS, type DeviceOptions, type OptionsView, type SaveView, type SaveWrite, type StartMenuView } from '@opensinnoh/contracts';
 import { bagScreen } from './bag.ts';
 import { trainerCardScreen } from './card-dex.ts';
+import { cheat } from './cheats.ts';
 import { menuDialog, menuSe, playTime, type MenuContext } from './context.ts';
 import { currentObjective } from './objective.ts';
 import { partyScreen } from './party.ts';
@@ -100,7 +101,7 @@ export function startMenu(ctx: MenuContext): Screen {
       case 'save':
         return { push: saveScreen(ctx) };
       case 'options':
-        return { push: optionsScreen(ctx) };
+        return { push: optionsScreen(ctx, (tap) => cheat(ctx, tap)) };
       case 'exit':
         return { push: quitScreen(ctx) };
     }
@@ -289,7 +290,8 @@ export function saveScreen(ctx: MenuContext, quit = false): Screen {
 }
 
 /** OPTIONS (decomp options_menu.c): up/down pick a row, left/right change it; stored by the host. */
-export function optionsScreen(ctx: Pick<MenuContext, 'registries' | 'text' | 'host' | 'log'>): Screen {
+/** `cheats`: the Cheats page's taps, in a game (cheats.ts). */
+export function optionsScreen(ctx: Pick<MenuContext, 'registries' | 'text' | 'host' | 'log'>, cheats?: (tap: string) => Step): Screen {
   let cursor = 0;
   const t = (k: MenuKey) => ctx.text.t(k);
   const rows: { key: keyof DeviceOptions; label: MenuKey; desc: MenuKey; values: () => string[] }[] = [
@@ -342,6 +344,7 @@ export function optionsScreen(ctx: Pick<MenuContext, 'registries' | 'text' | 'ho
     input(i: Input): Step {
       if ('tap' in i) {
         if (i.tap === 'close' || i.tap === 'back') { menuSe(ctx, 1500); return 'pop'; }
+        if (i.tap.startsWith('cheat:')) return cheats?.(i.tap);
         const row = tapIndex(i.tap, 'row');
         if (row !== null && row >= 0 && row < rows.length && cursor !== row) { menuSe(ctx, 1500); cursor = row; }
         const m = /^(value|step):(\d+):(-?\d+)$/.exec(i.tap);

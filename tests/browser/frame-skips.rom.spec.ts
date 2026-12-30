@@ -369,6 +369,8 @@ test('the automatic quality step eases a slow Cinematic, says so, keeps the choi
   await launch(() => moveTo('platinum:MAP_HEADER_ROUTE_201', 118, 853));
   await expect.poll(enhanced, { timeout: 30_000 }).toMatchObject({ dof: true, ao: true, bloom: true });
 
+  // The page's own frames do not count while a menu is open, only the test's do.
+  await toStartMenu();
   await frames(40, 240);
   await expect.poll(enhanced, { message: 'the first stage is tried', timeout: 10_000 }).toMatchObject({ dof: false, ao: true, bloom: true, grade: true });
   await frames(40, 150);
@@ -409,6 +411,8 @@ test('the quality step on the DS look draws the field at half the sharpness, and
   });
   await launch(() => moveTo('platinum:MAP_HEADER_ROUTE_201', 118, 853));
   const sharp = await ratio();
+  // The page's own frames do not count while a menu is open, only the test's do.
+  await toStartMenu();
   await frames(33, 360);
   await page.waitForTimeout(200);
   expect(await ratio(), 'a browser capped at 30 fps is left alone').toBe(sharp);

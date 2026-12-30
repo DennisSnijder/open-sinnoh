@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ActivePad, gamepadButtons } from './input.ts';
-import { bindKey, bindPad, bindingText, buttonName, Controls, CONTROLS_KEY, defaultBindings, keyLabel, keyMapOf, KEY_MAP, padFace, padKind, padLabel, padTable, parseBindings, type Action, type PadKind } from './controls.ts';
+import { bindKey, bindPad, bindingText, buttonName, Controls, CONTROLS_KEY, defaultBindings, keyLabel, keyMapOf, KEY_MAP, padFace, padKind, padLabel, padTable, parseBindings, readKeyboardLayout, type Action, type PadKind } from './controls.ts';
 
 const pad = (mapping: string, down: number[] = [], axes: number[] = [], id?: string) => ({ mapping, ...(id ? { id } : {}), buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i) })), axes });
 
@@ -319,5 +319,23 @@ describe('gamepads', () => {
     expect(active.pick([oneDown, twoDown], b)).toBe(twoDown);
     active.gone(1);
     expect(active.pick([one, null], b)).toBeNull();
+  });
+});
+
+describe('the key that turns fast-forward on and off', () => {
+  /** A keyboard whose key left of 1 types `typed`. */
+  const keyboard = async (typed: string) => {
+    vi.stubGlobal('navigator', { keyboard: { getLayoutMap: () => Promise.resolve(new Map([['Backquote', typed]])) } });
+    readKeyboardLayout();
+    await Promise.resolve();
+    vi.unstubAllGlobals();
+  };
+
+  it('is named by the keyboard where the browser tells it, else by its place', async () => {
+    expect(keyLabel('Backquote')).toBe('the key left of 1');
+    await keyboard('²');
+    expect(keyLabel('Backquote')).toBe('²');
+    await keyboard('`');
+    expect(keyLabel('Backquote')).toBe('the key left of 1');
   });
 });

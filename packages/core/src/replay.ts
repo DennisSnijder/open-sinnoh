@@ -27,7 +27,8 @@ import { isId, type Id } from './ids.ts';
  *   <tick> open mystery-gift          opens Mystery Gift (the title's MYSTERY GIFT) over the idle field (game
  *                                     `openMysteryGift`); the code entry is its naming screen (`tap type:<code>`)
  *   <tick> tap <id>                   taps an element of the open menu app (AppView tap ids; `type:<text>`
- *                                     types text on the naming screen, no spaces; `pen:<x>,<y>;<x>,<y>…`
+ *                                     types text on the naming screen, no spaces; `cheat:…` is the Cheats
+ *                                     page's (contracts `CheatTap`); `pen:<x>,<y>;<x>,<y>…`
  *                                     draws a pen stroke on the trainer card's signature; `spoon:<x>,<y>` puts
  *                                     the stylus on the Poffin pot until `spoon-up`; `seal:<x>,<y>` the capsule
  *                                     editor's stylus until `seal-up`; `dress:<x>,<y>` the dress-up's stylus
@@ -143,8 +144,8 @@ export const BUTTONS = ['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 
 export type Button = (typeof BUTTONS)[number];
 export const FACINGS = ['up', 'down', 'left', 'right'] as const;
 export type ReplayFacing = (typeof FACINGS)[number];
-/** An `until` or `advance text` without a max gives up after this many ticks (60 s). */
-export const UNTIL_MAX = 1800;
+/** An `until` or `advance text` without a max gives up after this many ticks (2 min: a wild battle and an evolution in a wait fit, in the languages with the longest text). */
+export const UNTIL_MAX = 3600;
 export const BATTLE_KINDS = ['trainer', 'scripted', 'wild', 'frontier'] as const;
 export type LogBattleKind = (typeof BATTLE_KINDS)[number];
 /** Decomp BATTLE_RESULT_* (contracts `BattleOutcome`). */
@@ -358,7 +359,7 @@ function parseAction(verb: string | undefined, rest: string[], tail: string, err
   if (verb === 'reset' && rest.length === 0) return { type: 'reset' };
   if (verb === 'open' && rest.length === 1 && rest[0] === 'mystery-gift') return { type: 'open', app: 'mystery-gift' };
   if (verb === 'date' || verb === 'time') return parseClock(verb, rest, err);
-  if (verb === 'tap' && rest.length === 1 && (/^[a-z-]+(:[a-z0-9+-]+)*$/.test(rest[0]!) || /^type:\S+$/.test(rest[0]!) || /^pen:-?\d+,-?\d+(;-?\d+,-?\d+)*$/.test(rest[0]!) || /^(spoon|hit|tile|rub|seal|dress):-?\d+,-?\d+$/.test(rest[0]!) || /^word:[a-z0-9-]+:\S+$/.test(rest[0]!))) return { type: 'tap', id: rest[0]! };
+  if (verb === 'tap' && rest.length === 1 && (/^[a-z-]+(:[a-z0-9+-]+)*$/.test(rest[0]!) || /^(type|cheat):\S+$/.test(rest[0]!) || /^pen:-?\d+,-?\d+(;-?\d+,-?\d+)*$/.test(rest[0]!) || /^(spoon|hit|tile|rub|seal|dress):-?\d+,-?\d+$/.test(rest[0]!) || /^word:[a-z0-9-]+:\S+$/.test(rest[0]!))) return { type: 'tap', id: rest[0]! };
   if (verb === 'screenshot' && rest.length === 1 && /^[A-Za-z0-9_-]+$/.test(rest[0]!)) return { type: 'screenshot', name: rest[0]! };
   if (verb === 'viewport' && rest.length === 1) {
     const m = /^(\d+)x(\d+)$/.exec(rest[0]!) ?? err();

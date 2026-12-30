@@ -12,18 +12,23 @@
  * - ChangeScript ends the context and changes the scene on the next frames (the app's states 5 and 6), ExitFrontier
  *   ends the frontier; a battle (a sub-app) suspends the scripts until it is done.
  * - Unimplemented commands log once (`frontier:<op>`) and do nothing, as the field VM's.
+ *
+ * The kept place (contracts `FrontierRun`): before a command that asks the player something, and once it is answered, the
+ * script stands between two commands, so all there is to it is plain data (`kept`). A battle and an app that cannot be
+ * taken back are kept as if they had closed while they still run.
  */
 import { bySource, type Arg, type Command, type Id } from '@opensinnoh/core';
 import { SplRandom } from '@opensinnoh/battle/particles';
-import { baseNs, type AppRequest, type AppResult, type BattleRequest, type FrontierSceneData, type FrontierTables, type FrontierView, type InputFrame, type ParticleSystem, type Ui2dAnimation } from '@opensinnoh/contracts';
-import type { BattleArcade, BattleCastle, BattleFactory, BattleHall, BattleTower } from '@opensinnoh/services';
-import type { Runner } from '../runner.ts';
+import { baseNs, type AppRequest, type AppResult, type BattleRequest, type FrontierRun, type FrontierSceneData, type FrontierTables, type FrontierView, type InputFrame, type ParticleSystem, type Ui2dAnimation } from '@opensinnoh/contracts';
+import { BattleArcade, BattleCastle, BattleFactory, BattleHall, type BattleTower } from '@opensinnoh/services';
+import { TEXT_SPEED, TextPrinter, toPrintOps } from '@opensinnoh/text';
+import { keptContext, type Runner } from '../runner.ts';
 import { FRONTIER_VARS } from './commands.ts';
-import { FrontierScene } from './scene.ts';
+import { FrontierScene, type KeptRoom } from './scene.ts';
 import { FrontierParticles } from './effects.ts';
 import { frontierHandlers } from './ops.ts';
 import { towerFrontierHandlers } from './tower-ops.ts';
-import { factoryFrontierHandlers } from './factory-ops.ts';
+import { factoryFrontierHandlers, lcrng, rentalOtName } from './factory-ops.ts';
 import { hallFrontierHandlers } from './hall-ops.ts';
 import { castleFrontierHandlers } from './castle-ops.ts';
 import { arcadeFrontierHandlers } from './arcade-ops.ts';
@@ -49,6 +54,13 @@ export interface FrontierContext {
   /** The text bank its messages and local menus read (decomp ctx->msgLoader: its scene's FR_SCENE_BANK_ID). */
   textBank: Id;
 }
+
+/** The commands that start a battle, or open an app or the yes/no box. */
+const ASKS = /^fr_(open_battle_\w+_app\w*|show_yes_no_menu|battle_\w+_start_battle)$/;
+/** A menu asks from its first command on: its entries follow it. */
+const MENU_ASKS = /^fr_init_\w+_menu$/;
+const MENU_ANSWERS = /^fr_show_(list_)?menu$/;
+const BATTLE = /_start_battle$/;
 
 const CONTEXTS = 8;
 const STACK_SLOTS = 20;
@@ -78,6 +90,12 @@ export class FrontierRunner {
   hall: BattleHall | null = null;
   castle: BattleCastle | null = null;
   arcade: BattleArcade | null = null;
+  /** Decomp a facility's opponents[2]: the trainers LOAD_TRAINERS read for their intros. */
+  trainers: number[] | null = null;
+  /** The text of the message box and the slots it was printed with (`say`). */
+  private said: { text: Id; slots: (string | null)[] } | null = null;
+  /** What the open app's result does (`openApp`). */
+  private appResult: ((result: AppResult) => void) | null = null;
   /** Decomp changeScript and the app's states 5–6: the scene to load and its entry label (null: keep the scripts). */
   private change: { scene: number; entry: Id | null; frames: number } | null = null;
   /** The SPL random state (decomp gSPLRandomState: one stream, never seeded, so 0 at boot). */
@@ -85,17 +103,68 @@ export class FrontierRunner {
   /** The Battle Tower the challenge runs (decomp FieldFrontierDTO facilityData), shared with the field VM. */
   constructor(
     readonly r: Runner,
-    sceneId: number,
-    entry: Id,
+    start: { scene: number; entry: Id } | NonNullable<FrontierRun['scene']>,
     readonly tower: () => BattleTower | null,
   ) {
     const tables = r.tables().frontier;
     if (!tables) throw new Error('launch_battle_frontier_scene: the packs have no Battle Frontier (NewGame.frontier)');
     this.tables = tables;
     this.handlers = { ...frontierHandlers(), ...towerFrontierHandlers(), ...factoryFrontierHandlers(), ...hallFrontierHandlers(), ...castleFrontierHandlers(), ...arcadeFrontierHandlers() };
-    // The field faded out before the scene (decomp: the frontier app starts on a black screen).
-    this.loadScene(sceneId, { color: 'black', alpha: 1 });
-    this.load(entry);
+    if ('entry' in start) {
+      // The field faded out before the scene (decomp: the frontier app starts on a black screen).
+      this.loadScene(start.scene, { color: 'black', alpha: 1 });
+      this.load(start.entry);
+    } else this.goOn(start);
+  }
+
+  /** The scene for the kept place: the one script there is, the room, the facility and the message box. */
+  kept(): NonNullable<FrontierRun['scene']> {
+    const [c, other] = this.contexts.filter((x) => x !== null);
+    if (!c || other) throw new Error('frontier: a challenge is kept with one script context');
+    const name = (['factory', 'hall', 'castle', 'arcade'] as const).find((n) => this[n]);
+    return {
+      id: this.scene.id,
+      context: { ...keptContext(c), locals: c.locals, data: c.data, textBank: c.textBank },
+      vars: this.managerVars,
+      slots: Array.from(this.slots, (s) => s ?? null),
+      said: this.r.ui.message && this.said,
+      trainers: this.trainers,
+      room: this.scene,
+      ...(name ? { facility: { name, challenge: this[name] } } : {}),
+    };
+  }
+
+  /** The scene the kept place had: nothing of its script runs again. */
+  private goOn(kept: NonNullable<FrontierRun['scene']>): void {
+    this.loadScene(kept.id, { color: 'black', alpha: 1 });
+    this.scene.restore(kept.room as KeptRoom);
+    const { context: c, facility } = kept;
+    this.contexts[0] = { ...this.r.context(c), locals: c.locals, data: c.data, textBank: c.textBank, wait: null };
+    kept.vars.forEach((v, i) => (this.managerVars[i] = v));
+    this.trainers = kept.trainers;
+    if (facility) {
+      const [challenge, { state, registries }, rand] = [facility.challenge as object, this.r, lcrng(this)] as const;
+      if (facility.name === 'factory') this.factory = BattleFactory.fromKept(challenge, state, registries, rand, rentalOtName(this));
+      else if (facility.name === 'hall') this.hall = BattleHall.fromKept(challenge, state, registries, rand);
+      else if (facility.name === 'castle') this.castle = BattleCastle.fromKept(challenge, state, registries, rand);
+      else this.arcade = BattleArcade.fromKept(challenge, state, registries, rand);
+    }
+    const slots = (of: (string | null)[]) => of.map((s) => s ?? undefined);
+    // The message stood in its box, read to its end.
+    if (kept.said) {
+      this.slots.splice(0, this.slots.length, ...slots(kept.said.slots));
+      const printer = this.say(kept.said.text, TEXT_SPEED.instant);
+      while (!printer.done) printer.subStep({ pressed: true, held: true });
+    }
+    this.slots.splice(0, this.slots.length, ...slots(kept.slots));
+  }
+
+  /** Prints a text in the message box, with the manager's slots. */
+  say(text: Id, speed: number): TextPrinter {
+    const printer = new TextPrinter(toPrintOps(this.r.textOf(text), this.slots), { speed, canSpeedUp: true });
+    this.said = { text, slots: Array.from(this.slots, (s) => s ?? null) };
+    this.r.ui.message = { printer };
+    return printer;
   }
 
   /** Decomp FrontierGraphics_New: the scene's room and music (Sound_SetSceneAndPlayBGM: the field scene's, so a song that plays goes on). */
@@ -155,14 +224,23 @@ export class FrontierRunner {
   openApp(c: FrontierContext, request: AppRequest, done: (result: AppResult) => void): FrontierResult {
     if (this.r.app) throw new Error(`frontier: open ${request.app} while ${this.r.app.request.app} is open`);
     this.r.app = { request, result: null };
+    this.appResult = done;
     return this.pause(c, () => {
       const result = this.r.app?.result;
       if (!result) return false;
       this.r.app = null;
+      this.appResult = null;
       done(result);
       this.afterSubApp();
       return true;
     });
+  }
+
+  /** The open app cannot take this back any more (contracts `AppModel.settled`): its result counts now, and again when it closes. */
+  appSettled(result: AppResult): void {
+    if (!this.appResult) throw new Error(`frontier: ${result.app} has settled, but no app is open`);
+    this.appResult(result);
+    this.r.keep();
   }
 
   /**
@@ -253,12 +331,16 @@ export class FrontierRunner {
       if (c.wait!(input)) {
         c.state = 'running';
         c.wait = null;
+        const { op } = c.cmds[c.pc - 1]!;
+        if (BATTLE.test(op)) this.r.keep(this.r.field.battleDone()!);
+        else if (ASKS.test(op) || MENU_ANSWERS.test(op)) this.r.keep();
       }
       return true;
     }
     for (let n = 0; n < MAX_COMMANDS; n++) {
       const cmd = c.cmds[c.pc];
       if (!cmd) throw new Error(`frontier script ${c.label} ran past its last command`);
+      if (ASKS.test(cmd.op) || MENU_ASKS.test(cmd.op)) this.r.keep();
       c.pc++;
       this.r.seen.add(cmd.op);
       const h = this.handlers[cmd.op];

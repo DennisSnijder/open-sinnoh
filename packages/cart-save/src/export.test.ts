@@ -197,6 +197,17 @@ describe('a save as a cartridge file', () => {
     expect(codes(rich())).toEqual({ mods: 1, pokemon: 2, items: 2, moves: 1, metPlaces: 1, wonderCards: 1, start: 1 });
   });
 
+  it('names cheats that are on, which are no part of the file, and an update keeps them', () => {
+    const now = Object.assign(game(), { cheats: { on: true, since: '2026-12-30', walls: true, exp: 4 } } satisfies Partial<GameState>);
+    expect(codes(now)).toEqual({ cheats: 1, start: 1 });
+    const { file } = exportCartSave(now, registries);
+    expect(Buffer.compare(file, exportCartSave(game(), registries).file)).toBe(0);
+    expect(read(file).cheats).toBeUndefined();
+    const { state, kept } = update(now, back(now, played));
+    expect([state.cheats, kept.map((k) => k.code)]).toEqual([now.cheats, ['cheats']]);
+    expect(codes(Object.assign(game(), { cheats: { ...now.cheats, on: false } }))).toEqual({ start: 1 });
+  });
+
   it('goes on at the last Pokémon Center from where Platinum cannot take the game up', () => {
     const surf = game();
     surf.playerState = 'surf';
@@ -214,6 +225,10 @@ describe('a save as a cartridge file', () => {
     const challenge = game();
     challenge.vars[id('VAR_BATTLE_HALL_LOBBY_LOAD_ACTION')] = 1;
     expect(() => exportCartSave(challenge, registries)).toThrow('challenge');
+    // One kept on leaving the game, its script between two saves.
+    const kept = read(lived().file());
+    kept.frontier!.run = { version: 1 };
+    expect(() => exportCartSave(kept, registries)).toThrow('challenge');
     const strangers = Object.assign(game(), { party: [PEBBLE(1)] });
     expect(() => exportCartSave(strangers, registries)).toThrow('party');
     // Before the first Pokémon there is nobody to miss.

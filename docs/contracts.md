@@ -37,8 +37,17 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
-- 0.142.0 (no save bump; no importer change): `cartridge?` on `Pokemon`, `Mail` and `GameState`: what an imported Platinum
+- 0.145.0 (no save bump; no importer change): `cartridge?` on `Pokemon`, `Mail` and `GameState`: what an imported Platinum
   cartridge save said beside what is kept, for the way back (docs/research/cartridge-save.md).
+- 0.144.0 (no save bump; no importer change): `FeaturesView.clearMarks`: the '!' over a character stands clear of a map feature's fog
+  (Hearthome Gym).
+- 0.143.0 (no save bump; no importer change): cheats: `GameState.cheats` (`Cheats`, optional), `cheatsNow`, the Options app's `cheat:` taps
+  (`CheatTap`), `BattleDeps.cheats`, `AppHost.lastCenterCheck` and `goToLastCenter`, `ActorView.onTop`.
+- 0.141.0 (no save bump; no importer change for the games there were): `NewGame.language` is also 3 (French), 4 (Italian) and 7 (Spanish). `MYSTERY_GIFT_TEXT`
+  is gone: our words in the menus are the menus' (`packages/menus/src/own-words`). Core: `FRENCH`, `ITALIAN`, `SPANISH`, `Partly`, `orEnglish`, `untranslated`.
+- 0.140.0 (no save bump; no importer change): a Battle Frontier challenge in the kept place: `FrontierState.run` (`FrontierRun`,
+  `FRONTIER_RUN_VERSION`), `ScriptSaves.keep`, `ScriptRunner.challenge` (`ChallengeKeeper`), `AppModel.settled`; `Battle.ending` answers
+  for a Frontier battle as soon as it is decided.
 - 0.139.0 (no save bump; no importer change): the HGSS look outside the field: `inHgssLook`, `HGSS_PLAYER_CLASSES`, `BattleDeps.player.hgssLook`
   and `hgssLook` on the Trainer Card's, the Hall of Fame's, the Town Map's and the Pokédex size page's player.
 - 0.138.0 (no save bump; no importer change): the app `apricorn-box` (HeartGold's box on Y) and `BagView.mode` `apricorns` (the box as

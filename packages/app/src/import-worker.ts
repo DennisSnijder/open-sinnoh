@@ -20,7 +20,7 @@ import { importProgress, type ImportStep } from './import-progress.ts';
 import { jsonBytes } from './json-bytes.ts';
 import { freeHeartGold, keepRom, KeptRomError, openKeptRom, type KeptRom } from './kept-rom.ts';
 import { verifyRom, wholeImage, type RomImage } from './rom-check.ts';
-import { S, setLanguage, type Language } from './strings/index.ts';
+import { loadLanguage, S, type Language } from './strings/index.ts';
 import { checkImport, deleteImport, importKey, listImports, openDb, PACK_DATA_PATH, putFiles, putMeta, StorageAbortedError, storageRefused, storageUnavailable, storageWriteFailed, type ImportMeta } from './store.ts';
 import { upgradeImport } from './upgrade-import.ts';
 
@@ -128,10 +128,11 @@ class Saved {
 const fullDevice = (e: unknown): boolean => (e instanceof Error && e.name === 'QuotaExceededError') || storageWriteFailed(e);
 
 /** One import that cannot be upgraded does not hold up the others; the first failure is told. */
-async function upgradeAll(kept: readonly KeptRom[]): Promise<void> {
+async function upgradeAll(kept: readonly KeptRom[], language: Language): Promise<void> {
   let db: IDBDatabase | undefined;
   let failure: unknown;
   try {
+    await loadLanguage(language);
     db = await openDb();
     const due = upgradable(await listImports(db), kept);
     for (const [i, { meta, path }] of due.entries()) {
@@ -150,7 +151,7 @@ async function upgradeAll(kept: readonly KeptRom[]): Promise<void> {
   }
   db?.close();
   // What is upgraded already is not due any more.
-  if (fullDevice(failure) && (await freeHeartGold())) return upgradeAll(kept.filter((k) => k.game !== 'heartgold'));
+  if (fullDevice(failure) && (await freeHeartGold())) return upgradeAll(kept.filter((k) => k.game !== 'heartgold'), language);
   if (failure === undefined) return post({ type: 'upgraded' });
   const { message, stack } = failure as Error;
   // The steps throw plain errors: a DOMException is the browser's, whatever its name.
@@ -161,16 +162,15 @@ async function upgradeAll(kept: readonly KeptRom[]): Promise<void> {
 
 self.onmessage = async (e: MessageEvent<ImportRequest | UpgradeRequest>) => {
   if ('upgrade' in e.data) {
-    setLanguage(e.data.language);
-    return upgradeAll(e.data.kept);
+    return upgradeAll(e.data.kept, e.data.language);
   }
   const started = performance.now();
   let sha1: string | undefined;
   let db: IDBDatabase | undefined;
   let saved: Saved | undefined;
   let image: RomImage | null = null;
-  setLanguage(e.data.language);
   try {
+    await loadLanguage(e.data.language);
     post({ type: 'progress', step: 'check', value: 0 });
     // For Johto: a HeartGold ROM as the add-on. As the game: a base game (Platinum; with the HeartGold game on, HeartGold
     // too). The page sends each ROM to its place by the game it says it is (main.ts `takeFiles`).

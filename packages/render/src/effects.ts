@@ -5,6 +5,7 @@ import type { AssetCache } from './assets.ts';
 import { disposeGeometries, splitRef } from './assets.ts';
 import { billboardMaterial, type Upright, uprightAt } from './billboard.ts';
 import { fieldOutputs, type FieldOutput } from './composite.ts';
+import { ACTOR_ORDER } from './draw-order.ts';
 import { moveTexture, said, showAlpha } from './materials.ts';
 
 /**
@@ -48,13 +49,8 @@ const STAND_UP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0,
  * object's height too (ov5_021F3E54, ov5_021F636C).
  */
 const DS_HEIGHT = /^(BERRY_PATCH_SOIL|DISGUISE_MOUND|HEARTHOME_GYM_CLUE)_|^WARP_ARROW$/;
-/**
- * The DS draws every field effect 4 units nearer in depth than it stands (fieldmap.c shifts the projection for them), so
- * Hearthome Gym's floor symbols show although they lie 3 units down, under the first room's floor (2 down). Moved that far
- * toward the camera, they keep their place on the screen.
- */
-const SUNK = /^HEARTHOME_GYM_CLUE_/;
-const DS_NEARER = 4;
+/** What the player rides. */
+export const MOUNT = /^(SURF_BLOB|ROCK_CLIMB_MOUNT)$/;
 /** Models rotated by facing (DS: N 180°, S 0°, W 270°, E 90° about Y). */
 const ROTATED = /^(SURF_BLOB|ROCK_CLIMB_MOUNT|WARP_ARROW)$/;
 const YAW: Record<Facing, number> = { up: 180, down: 0, left: 270, right: 90 };
@@ -112,10 +108,12 @@ const partOf = (material: string) => `${material}:translucent`;
 const lerp = (a: Vec3, b: Vec3, t: number) => new THREE.Vector3(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
 
 export class FieldEffects {
+  /** By `EffectView.key`; null while its first model loads. */
   private readonly live = new Map<number, Instance | null>();
+  /** The effect last asked for by key: `live` still has the one before while it loads (Veilstone Gym's falling tyres, watered soil). */
+  private readonly wanted = new Map<number, { effect: Id }>();
   /** What the last `update` placed, in values that are the same as long as the picture of it is. */
   readonly drawnAs: unknown[] = [];
-  private generation = 0;
   /** Effects that could not be drawn, reported once. */
   private readonly reported = new Set<string>();
 
@@ -132,12 +130,12 @@ export class FieldEffects {
   /** Instances still loading. */
   pending(): number {
     let n = 0;
-    for (const v of this.live.values()) if (v === null) n++;
+    for (const [key, { effect }] of this.wanted) if (this.live.get(key)?.effect.id !== effect) n++;
     return n;
   }
 
   clear(): void {
-    this.generation++;
+    this.wanted.clear();
     for (const i of this.live.values()) if (i) this.remove(i);
     this.live.clear();
   }
@@ -160,25 +158,30 @@ export class FieldEffects {
     this.drawnAs.length = 0;
     for (const e of effects) {
       seen.add(e.key);
-      if (!this.live.has(e.key)) this.create(e);
+      if (this.wanted.get(e.key)?.effect !== e.effect) this.create(e);
       const inst = this.live.get(e.key);
-      if (inst) this.place(inst, e, alpha, camera);
+      // The one before stands as it was until the new one is there.
+      if (inst?.effect.id === e.effect) this.place(inst, e, alpha, camera);
       if (inst?.sprite) (inst.object as THREE.Sprite).material.color.copy(light);
     }
     for (const [key, inst] of this.live) {
       if (seen.has(key)) continue;
       if (inst) this.remove(inst);
       this.live.delete(key);
+      this.wanted.delete(key);
     }
   }
 
   private create(e: EffectView): void {
     const effect = this.reg.fieldEffects.get(e.effect);
     if (!effect) throw new Error(`render: missing fieldEffects ${e.effect}`);
-    this.live.set(e.key, null);
-    const generation = this.generation;
+    const want = { effect: e.effect };
+    this.wanted.set(e.key, want);
+    if (!this.live.has(e.key)) this.live.set(e.key, null);
     const done = (inst: Instance) => {
-      if (generation !== this.generation || !this.live.has(e.key)) return this.remove(inst);
+      if (this.wanted.get(e.key) !== want) return this.remove(inst);
+      const before = this.live.get(e.key);
+      if (before) this.remove(before);
       this.scene.add(inst.object);
       this.live.set(e.key, inst);
     };
@@ -201,6 +204,7 @@ export class FieldEffects {
     const object = new THREE.Sprite(fieldOutputs(material, { polygonId: 0, fog: true }));
     object.center.set(0.5, 0);
     object.scale.set(record.frameSize, record.frameSize, 1);
+    object.renderOrder = ACTOR_ORDER;
     return { effect, object, sprite: { record, texture, anchorZ, upright }, materials: [], fades: [], scrolls: [], lift: 0 };
   }
 
@@ -214,7 +218,7 @@ export class FieldEffects {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       const source = mesh.material as THREE.MeshBasicMaterial;
-      const m = fieldOutputs(source.clone(), source.userData.fieldOutput as FieldOutput);
+      const m = fieldOutputs(source.clone(), { ...(source.userData.fieldOutput as FieldOutput), nearer: true });
       if (FADES.test(effect.name)) m.transparent = true;
       // A flat mound 3 units up: in the depth buffer the enhanced styles' occlusion would darken the ground around it.
       if (MOUNDS.test(effect.name)) {
@@ -312,7 +316,6 @@ export class FieldEffects {
     }
     const facingCamera = FACING_CAMERA.test(name);
     inst.object.position.set(p.x, p.y + (e.rotation || facingCamera ? 0 : inst.lift), p.z);
-    if (SUNK.test(name)) inst.object.position.add(camera.position.clone().sub(inst.object.position).setLength(DS_NEARER));
     inst.object.scale.setScalar(e.scale ?? 1);
     if (facingCamera) inst.object.quaternion.copy(camera.quaternion).multiply(STAND_UP);
     else if (e.rotation) inst.object.rotation.set(...e.rotation.map(v => v * Math.PI / 180) as [number, number, number], 'ZYX');

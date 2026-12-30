@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { strings } from '../strings/index.ts';
+import { strings } from '../strings/all.ts';
 import { COOKIELESS_ID, durationBucket, EVENTS, HEARTBEAT_S, initAnalytics, playWatcher, POSTHOG_ENDPOINT, POSTHOG_KEY, track, viewportClass } from './analytics.ts';
 
 const COMMON = ['site', 'version', 'device', 'installed', 'viewport', '$cookieless_mode', '$process_person_profile', '$host', '$raw_user_agent', '$timezone'];

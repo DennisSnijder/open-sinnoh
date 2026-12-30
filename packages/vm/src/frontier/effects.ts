@@ -12,6 +12,8 @@ const SYSTEMS = 8;
 /** Decomp FrontierParticleSystem: up to 8 particle systems, drawn then updated each frame (FrontierParticleSystem_Update). */
 export class FrontierParticles {
   private readonly systems: (ParticleManager | null)[] = Array(SYSTEMS).fill(null);
+  /** What each system was loaded with (`init`), for the kept place: what it has in the air is not kept. */
+  readonly loaded: ({ narc: number; projection: number } | null)[] = Array(SYSTEMS).fill(null);
   /** What the last frame drew (`FrontierView.particles`). */
   drawn: AnimParticle[] = [];
 
@@ -27,12 +29,14 @@ export class FrontierParticles {
     const camera = new ParticleCamera();
     camera.projection = projection;
     this.systems[index] = new ParticleManager(this.systemOf(narcIdx), camera, this.rng);
+    this.loaded[index] = { narc: narcIdx, projection };
   }
 
   /** FrontierParticleSystem_FreeParticleSystem. */
   free(index: number): void {
     if (!this.systems[index]) throw new Error(`frontier particles: free system ${index}, which is not loaded`);
     this.systems[index] = null;
+    this.loaded[index] = null;
   }
 
   /** ParticleSystem_CreateEmitterWithCallback; `init` is the callback (run before the emitter is listed). */

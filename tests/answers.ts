@@ -3,9 +3,9 @@
  * can get to, and each script runs until no menu it opens has an entry left to try, and no battle a way to end. Apps are
  * closed with B.
  */
-import type { BattleOutcome, BattleResult, BattleSetup, BattleView, BgEvent, CreateBattle, Facing, SaveEnvelope, Zone } from '@opensinnoh/contracts';
-import { PARTY_SIZE, type Button, type Id, type PackData } from '@opensinnoh/core';
-import { CountingStubLog, createGame, type Game } from '@opensinnoh/game';
+import { dexOf, setupPokemon, type BattleOutcome, type BattleResult, type BattleSetup, type BattleView, type BgEvent, type CreateBattle, type Facing, type Registries, type SaveEnvelope, type Zone } from '@opensinnoh/contracts';
+import { ENGLISH, PARTY_SIZE, type Button, type Id, type PackData } from '@opensinnoh/core';
+import { CountingStubLog, createGame, memoryDevice, type Game } from '@opensinnoh/game';
 import { createApp, createPoketch } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { bgFacingMatches, createWorld, isSurfable } from '@opensinnoh/world';
@@ -39,10 +39,15 @@ export function leave(game: Game, app: NonNullable<ReturnType<Game['app']>>, bea
   if (app.app === 'trainer-card' && app.signing) {
     if (app.signing.message) return 'a';
     game.tap('done');
-  } else if (app.app === 'factory' && (app.mode === 'rent' || app.stage === 'confirm')) game.tap(app.stage === 'pick' ? `ball:${app.balls.findIndex((b) => !b.picked)}` : app.stage === 'menu' ? 'entry:1' : 'entry:0');
+    // B only goes to EXIT.
+  } else if (app.app === 'castle' && beat % 16) game.tap('exit');
+  else if (app.app === 'factory' && (app.mode === 'rent' || app.stage === 'confirm')) game.tap(app.stage === 'pick' ? `ball:${app.balls.findIndex((b) => !b.picked)}` : app.stage === 'menu' ? 'entry:1' : 'entry:0');
   else return 'b';
   return null;
 }
+
+/** Entering Pokémon for a challenge, tap by tap: one after the other, as many as it takes, then CONFIRM; the Battle Hall wants two of a kind (`CHALLENGERS`), so the last in place of the second. */
+const ENTRY = [0, 1, 2, 3, null, 1, 5, null].flatMap((n) => (n === null ? ['confirm'] : [`slot:${n}`, 'menu:0']));
 
 /** The button that takes a menu's cursor on to an entry (its columns fill downwards), or A on it. */
 function towards({ cursor, columns = 1, rows = 1 }: { cursor: number; columns?: number; rows?: number }, entry: number): Button {
@@ -69,6 +74,7 @@ export function playAnswers(game: Game, answers: readonly number[] | ((menu: str
   let idle = 0;
   /** How many more times A is pressed in the app that is open. */
   let into: number | null = null;
+  let entry = 0;
   for (let t = 0, beat = 0; t < ticks; t++, beat++) {
     // A challenge that rests saves and goes to the title screen; CONTINUE goes on from there.
     if (game.hasReset()) game.load(game.resetSave()!);
@@ -101,8 +107,13 @@ export function playAnswers(game: Game, answers: readonly number[] | ((menu: str
     }
     const app = game.app();
     if (!app) into = null;
-    else if (into === null) into = typeof answers === 'function' && answers(`app ${app.app}`, 2) ? INTO : 0;
-    if (beat >= 0 && beat % 8 === 0) {
+    else if (into === null) [into, entry] = [typeof answers === 'function' && answers(`app ${app.app}${app.app === 'party' && app.mode === 'order' ? ' order' : ''}`, 2) ? INTO : 0, 0];
+    const enters = app?.app === 'party' && app.mode === 'order' && into! > 0 && entry < ENTRY.length;
+    if (enters && beat % 8 === 0) {
+      // "No more than three Pokémon may enter."
+      if (app.message) game.press((held = 'a'));
+      else game.tap(ENTRY[entry++]!);
+    } else if (beat >= 0 && beat % 8 === 0) {
       // A header cannot be stood on: `moves` ends there.
       held = app && into! > 0 ? (into!--, 'a') : app ? leave(game, app, beat) : open && answer === undefined ? 'b' : open && moves++ < (menu?.entries.length ?? 2) ? towards(yesNo ?? menu!, answer!) : 'a';
       if (!app && (held === 'a' || held === 'b') && given === Infinity) given = beat;
@@ -126,6 +137,8 @@ export class Menus {
   }
   /** The entry to take: one not tried, else one with an untried entry further on, else none. */
   answer(key: string, entries: number): number | undefined {
+    // Who enters is asked after one battle or two are chosen.
+    if (key === 'app party order' && this.last) key += ` after ${this.last.entry} of ${this.last.key}`;
     if (!this.menus.has(key)) this.menus.set(key, { after: Array.from({ length: entries }, () => undefined) });
     if (this.last) this.menus.get(this.last.key)!.after[this.last.entry]!.add(key);
     const { after } = this.menus.get(key)!;
@@ -168,7 +181,7 @@ export function quickBattles() {
   const by = { ends: (_setup: BattleSetup, _of: readonly BattleOutcome[]): BattleOutcome => 'won' };
   const createBattle: CreateBattle = (setup, deps) => {
     const outcome = by.ends(setup, ENDS[setup.kind] ?? ['won', 'lost']);
-    const { party } = deps;
+    const party = setup.frontier?.party ?? deps.party;
     if (outcome === 'lost') for (const mon of party) mon.hp = 0;
     let caught: BattleResult['caught'] = null;
     if (outcome === 'caught') {
@@ -176,7 +189,8 @@ export function quickBattles() {
       caught = { mon, box: party.length < PARTY_SIZE ? null : deps.pc.free!.box };
       if (party.length < PARTY_SIZE) party.push(mon);
     }
-    const result: BattleResult = { outcome, turns: 1, ballsThrown: 0, defeated: 1, party, money: deps.money, bag: deps.bag, caught, seen: [], levelled: [] };
+    const enemyParty = structuredClone(setup.frontier?.trainers[0]!.party);
+    const result: BattleResult = { outcome, turns: 1, ballsThrown: 0, defeated: 1, party, money: deps.money, bag: deps.bag, caught, seen: [], levelled: [], ...(enemyParty ? { enemyParty } : {}) };
     let ticks = 0;
     return {
       step: () => void ticks++, choose: () => {}, view: () => ({ battlers: [] }) as unknown as BattleView, prompting: () => false, waitsForButton: () => false, onScreen: () => [],
@@ -186,11 +200,20 @@ export function quickBattles() {
   return { by, createBattle };
 }
 
-/** A game for the sweep, and its battles. */
+/** A game for the sweep, its battles, and what its scripts save. */
 export function quickGame(packs: PackData[]) {
   const battles = quickBattles();
   const { createBattle } = battles;
-  return { battles, game: createGame({ packs, createWorld, createScriptRunner, createBattle, createApp, createPoketch, textSpeed: 2, seed: 1, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' }) };
+  const saves: SaveEnvelope[] = [];
+  const device = { ...memoryDevice(), persist: (save: SaveEnvelope) => void saves.push(structuredClone(save)) };
+  return { battles, saves, game: createGame({ packs, device, createWorld, createScriptRunner, createBattle, createApp, createPoketch, textSpeed: 2, seed: 1, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' }) };
+}
+
+/** Six Pokémon that may enter any challenge. */
+const CHALLENGERS = ['INFERNAPE', 'STARAPTOR', 'LUXRAY', 'FLOATZEL', 'GARCHOMP', 'INFERNAPE'];
+export function withChallengers(save: SaveEnvelope, registries: Registries): SaveEnvelope {
+  const { state } = withParty(save, 6);
+  return { ...save, state: { ...state, party: CHALLENGERS.map((name, i) => setupPokemon(state, registries, i, `platinum:SPECIES_${name}` as Id, 60)) } };
 }
 
 /** The save with `party` Pokémon (its own, more than once) and money for whatever is sold. */
@@ -207,6 +230,8 @@ export interface Answers {
   said: Map<string, Set<string>>;
   /** What threw, stuck, said something broken, or left the player where no way leads on. */
   wrong: string[];
+  /** How many saves the scripts made were gone on from. */
+  resumed: number;
 }
 export interface AnswerOptions {
   /** The tiles a player can get to (`walk.flood`): their zones are swept. */
@@ -218,16 +243,25 @@ export interface AnswerOptions {
   skip?: readonly string[];
   /** The game's stand-in battles: each way to end one is an answer too. Without them, trainers are left out. */
   battles?: ReturnType<typeof quickBattles>;
+  /** What the game's scripts save (`quickGame`): a player may stop at each, so each is loaded and played on from. */
+  saves?: SaveEnvelope[];
 }
 
-/** Words the player must never read: a slot, a value or a control code that was not filled in. */
-const BROKEN = /[{}<>]|undefined|NaN|null|\[object|platinum:|hgss:|johto:/;
+/** A lift's floors, as its cabin remembers the one a player came in from; none for any other zone. */
+export function floorsOf(registries: Registries, cabin: Zone): NonNullable<SaveEnvelope['state']['specialLocation']>[] {
+  if (!cabin.events.warps.some((w) => w.toZone === 'dynamic')) return [];
+  return [...registries.zones.values()].flatMap((zone) => zone.events.warps.flatMap(({ x, z, toZone }, warp) => (toZone === cabin.id ? [{ zone: zone.id, warp, x, z, facing: 'up' as const }] : [])));
+}
 
-/** The lifts' cabins need the floor one came from: they are left out. */
-export function answerSweep(game: Game, walk: Walk, { reached, zones = () => true, part: [nth, of] = [0, 1], skip = [], battles }: AnswerOptions): Answers {
+/** Words the player must never read: a slot, a value or a control code that was not filled in. `null` too, but it is German for zero. */
+const BROKEN = /[{}<>]|\b(?:undefined|NaN)\b|\[object|platinum:|hgss:|johto:/;
+
+export function answerSweep(game: Game, walk: Walk, { reached, zones = () => true, part: [nth, of] = [0, 1], skip = [], battles, saves = [] }: AnswerOptions): Answers {
   const save = savedGame(game);
-  const out: Answers = { talked: 0, answers: 0, said: new Map(), wrong: [] };
+  const out: Answers = { talked: 0, answers: 0, said: new Map(), wrong: [], resumed: 0 };
+  const resumed = new Set<string>();
   const open = walk.zonesOf(reached);
+  const english = dexOf(game.registries).language === ENGLISH;
   /** Each tile's height. */
   const tiles = new Map([...reached].map((t) => t.split('|')).map(([space, x, z, y]) => [`${space}|${x}|${z}`, Number(y)]));
   /** Whether a walk from the player's tile gets to a tile with a warp, or into another zone. */
@@ -273,7 +307,8 @@ export function answerSweep(game: Game, walk: Walk, { reached, zones = () => tru
     }
   }
   for (const [i, zone] of [...game.registries.zones.values()].entries()) {
-    if (i % of !== nth || !open.has(zone.id) || zone.id.endsWith('_ELEVATOR') || !zones(zone)) continue;
+    if (i % of !== nth || !open.has(zone.id) || !zones(zone)) continue;
+    const doors = floorsOf(game.registries, zone);
     const space = walk.spaceOf(zone);
     const place = (x: number, z: number, y: number, facing: Facing) => {
       const wet = isSurfable(walk.space(space).grid.behaviour(x, z));
@@ -297,6 +332,7 @@ export function answerSweep(game: Game, walk: Walk, { reached, zones = () => tru
     const first = structuredClone(save);
     Object.assign(first.state, { player: { zone: zone.id, x: spawn.x, z: spawn.z, y: 0, facing: 'down' }, playerState: 'walk' });
     delete first.state.partyFollower;
+    if (doors.length) first.state.specialLocation = doors[0]!;
     if (battles) battles.by.ends = () => 'won';
     let arrived: typeof save;
     try {
@@ -366,12 +402,32 @@ export function answerSweep(game: Game, walk: Walk, { reached, zones = () => tru
           const { player } = game.state;
           if ((player.x !== at.player.x || player.z !== at.player.z || player.zone !== zone.id) && !leaves()) out.wrong.push(`${name}: no way on from ${player.zone} ${player.x},${player.z}`);
           for (const problem of left(clean)) out.wrong.push(`${name}: ${problem}`);
+          for (const kept of saves.splice(0)) {
+            const { player: there, flags, vars } = kept.state;
+            const same = JSON.stringify([label, there, flags, vars]);
+            if (resumed.has(same)) continue;
+            resumed.add(same);
+            // A challenge goes on up to a lost battle, each time with the next entry.
+            const ends = battles?.by.ends;
+            if (battles) battles.by.ends = () => 'lost';
+            game.load(kept);
+            const asked = new Map<string, number>();
+            const on = playAnswers(game, (menu, entries) => (asked.set(menu, (asked.get(menu) ?? -1) + 1), asked.get(menu)! % entries), 40_000);
+            if (battles) battles.by.ends = ends!;
+            const { zone: z1, x: x1, z: z2 } = game.state.player;
+            if (!on.ended) out.wrong.push(`${name}: its save does not go on (${game.scripts.view().message?.text ?? 'no message'})`);
+            // A room of a challenge under way is no place to go on in: its lobby is.
+            else if (z1 !== there.zone && open.has(there.zone)) out.wrong.push(`${name}: its save, made in ${there.zone}, goes on in ${z1}`);
+            else if (!leaves()) out.wrong.push(`${name}: its save goes on at ${z1} ${x1},${z2}, with no way on`);
+            for (const problem of left(clean)) out.wrong.push(`${name}: its save ${problem}`);
+            out.resumed++;
+          }
         } while (menus.left() && ++runs < RUNS);
         if (menus.left()) out.wrong.push(`${name}: ${menus.left()} menus with entries left`);
       } catch (e) {
         out.wrong.push(`${name}: ${(e as Error).message} (${game.scripts.view().message?.text ?? 'no message'})`);
       }
-      for (const line of [...said, ...menus.entries()]) if (BROKEN.test(line) || !line.trim()) out.wrong.push(`${name}: says ${JSON.stringify(line)}`);
+      for (const line of [...said, ...menus.entries()]) if (BROKEN.test(line) || (english && /\bnull\b/.test(line)) || !line.trim()) out.wrong.push(`${name}: says ${JSON.stringify(line)}`);
       out.answers += menus.tried();
     }
   }

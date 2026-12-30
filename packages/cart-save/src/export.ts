@@ -27,7 +27,7 @@ import { writeName } from './text.ts';
  * always there: people stand where a map puts them, the player is on foot, and the text speed is Platinum's middle one.
  */
 export type LeftCode =
-  | 'center' | 'johto' | 'mods' | 'pokemon' | 'items' | 'moves' | 'metPlaces' | 'names' | 'wonderCards' | 'photos' | 'tv' | 'journal' | 'start';
+  | 'center' | 'johto' | 'mods' | 'pokemon' | 'items' | 'moves' | 'metPlaces' | 'names' | 'wonderCards' | 'photos' | 'tv' | 'journal' | 'cheats' | 'start';
 export interface Left {
   code: LeftCode;
   count: number;
@@ -96,7 +96,7 @@ export class CartWriter {
   }
 
   write(): CartExport {
-    if (['FACTORY', 'HALL', 'CASTLE', 'ARCADE', 'TOWER'].some((f) => this.state.vars[`${this.ns}:VAR_BATTLE_${f}_LOBBY_LOAD_ACTION` as Id])) throw new CartExportError('challenge');
+    if (this.state.frontier?.run || ['FACTORY', 'HALL', 'CASTLE', 'ARCADE', 'TOWER'].some((f) => this.state.vars[`${this.ns}:VAR_BATTLE_${f}_LOBBY_LOAD_ACTION` as Id])) throw new CartExportError('challenge');
     this.trainer();
     this.varsAndFlags();
     this.clock();
@@ -778,6 +778,7 @@ export class CartWriter {
     this.leave('wonderCards', (state.mysteryGift?.cards.filter((c) => c).length ?? 0) + (state.mysteryGift?.deliveries.filter((d) => d).length ?? 0));
     this.leave('photos', [...state.contestPhotos, ...state.dressUpPhotos].filter((p) => p).length);
     if ([...state.tv.interviews, ...state.tv.sightings, ...state.tv.records].some((r) => r)) this.leave('tv');
+    if (state.cheats?.on) this.leave('cheats');
     this.leave('start');
   }
 }

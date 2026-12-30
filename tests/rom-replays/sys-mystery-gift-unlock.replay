@@ -38,7 +38,7 @@ until message
 +0 assert text platinum:JubilifeTV3F_Text_ThanksForAnsweringMyQuestion 0
 advance text
 until idle
-# The phrase: EVERYONE HAPPY, WI-FI CONNECTION.
+# The phrase: EVERYONE HAPPY, WI-FI CONNECTION (mystery-gift.rom.test.ts puts its words in the order of the ROM's language).
 +0 press a
 +1 release a
 advance text

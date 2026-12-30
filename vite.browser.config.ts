@@ -5,6 +5,7 @@ import { openSinnohPacksPlugin } from './packages/cli/src/plugin.ts';
 import { browserArtifacts } from './tools/browser-options.ts';
 import { demoPack } from './tools/demo-pack.ts';
 import { testImports } from './tools/test-imports.ts';
+import { noisyCanvas } from './tests/browser/noise.ts';
 
 /** Adds the specs' own upgrade steps (tests/browser/upgrade-steps.ts) to the app's lists, for the page and the import worker. */
 function testUpgrades(): Plugin {
@@ -31,10 +32,16 @@ const isolatedAlways: Plugin = {
   },
 };
 
+/** `OPENSINNOH_TEST_NOISE=1`: every page of the run changes what a canvas reads back, as Brave does. */
+const noise: Plugin = {
+  name: 'opensinnoh-test-noise',
+  transformIndexHtml: () => (process.env.OPENSINNOH_TEST_NOISE === '1' ? [{ tag: 'script', children: `(${noisyCanvas})()`, injectTo: 'head-prepend' }] : []),
+};
+
 // Browser-only entries replace source URLs used by renderer probes and ROM seeding. They share the
 // app's built chunks, so tests exercise the same modules; none enter the public production build.
 export default mergeConfig(app, defineConfig({
-  plugins: [openSinnohPacksPlugin(['packs/fixture', 'packs/demo-mod', 'packs/demo']), demoPack(), testImports(), testUpgrades(), isolatedAlways],
+  plugins: [openSinnohPacksPlugin(['packs/fixture', 'packs/demo-mod', 'packs/demo']), demoPack(), testImports(), testUpgrades(), isolatedAlways, noise],
   worker: { plugins: () => [testUpgrades()] },
   // The app sees a dev build, as under the dev server: the dev-only hooks the specs use (the debug panel,
   // the recorder, the test report DSN) stay in, and the production service worker stays out unless a spec opts in
