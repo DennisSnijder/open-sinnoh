@@ -83,7 +83,7 @@ for (const v of VIEWPORTS) {
     await expect(page.locator('#rom-tab')).toHaveText('Your game');
     await expect(page.getByLabel(/Add your Pokémon Platinum ROM/)).toHaveAttribute('id', 'rom-input');
     await expect(page.locator('.rom-win .os-btn.primary:visible')).toHaveText(['Choose file']);
-    await expect(page.locator('#rom-need')).toContainText('US, European English or German');
+    await expect(page.locator('#rom-need')).toContainText('English, French, German, Italian or Spanish');
     await expect(page.locator('#picker .rom-private')).toContainText('They are never uploaded');
     const johto = page.locator('#johto');
     await expect(johto).toBeVisible();
