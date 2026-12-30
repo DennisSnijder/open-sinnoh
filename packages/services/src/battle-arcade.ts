@@ -154,9 +154,10 @@ export function arcadeBoard(t: BattleArcadeTables, rand: Rand16, available: read
   for (let i = 0; i < ARCADE.grid; i++) {
     let category = arcadeRandomCategory(t, rand, tier);
     const offset = counts.slice(0, category).reduce((a, b) => a + b, 0);
-    // Decomp: LCRNG % numEffectsInCategory (an empty category divides by zero on the DS: none of the ROM's tables has one).
-    if (counts[category] === 0) throw new Error(`battle arcade: category ${category} has no effects this round`);
-    const start = (rand() % counts[category]!) + offset;
+    // Decomp: LCRNG % numEffectsInCategory. Before the seventh battle of rounds 1 and 5 no weather or cursor effect is left;
+    // the DS's division (_s32_div_f) leaves 0 over then, and the scan goes on to the next category.
+    const roll = rand();
+    const start = (counts[category] ? roll % counts[category]! : 0) + offset;
     let index = start;
     for (let loops = 0; ; loops++) {
       if (loops >= 50) throw new Error('battle arcade: no effect found for a panel (the decomp asserts)');
