@@ -145,7 +145,7 @@ an emulator's game that finds its player badly placed.
 | text speed; where the people of the map stand | the device's; set up anew on arrival, as after a map change |
 
 Not told, as it shows in small things or not at all: the order in which species were seen, which gender of a form came first
-(the order of the Pokétch's apps too), the houses' own met places (Platinum names the town for them as well), our own random
+(the order of the Pokétch's apps too), Cherrim's sunny form as seen (saves of early versions have it, Platinum does not count it), the houses' own met places (Platinum names the town for them as well), our own random
 streams, the Bicycle (the player gets off), the colours of a Mail's Pokémon icons, and our options and achievements, which
 are the device's.
 
@@ -178,7 +178,8 @@ The save as it was becomes an earlier save (`save-copy.ts`), for an update as fo
   of a full PC as ours are (gender aside: it looks that up in the game's files, which the interpreter has not); it saves over our
   file, and our import reads that back to the same state (`tests/integration/cart-export.rom.test.ts`).
 - 1,017 saves left by made-up play and 921 from the replays: out and back with nothing lost but the list above, a second file
-  equal byte for byte, and each save updated with its own file equal to itself. The old-saves tests repeat it for every release.
+  equal byte for byte, and each save updated with its own file equal to itself. The old-saves tests repeat it with
+  the saves of every release.
 - **Not checked:** PKHeX (its legality check may ask about encounters: we write no terrain a Pokémon was met on), an emulator,
   a cartridge. On another DS the game notices another owner and holds daily events back for 24 hours, as it does for any save
   moved between consoles.

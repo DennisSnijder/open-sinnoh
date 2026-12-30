@@ -5,7 +5,7 @@
 import type { GameState, Registries } from '@opensinnoh/contracts';
 import { nsOf, type Id, type Pokemon } from '@opensinnoh/core';
 import { exportCartSave, importCartSave, updateFromCart, type CartExport } from '@opensinnoh/cart-save';
-import { labelZones } from '../packages/cart-save/src/layout.ts';
+import { labelZones, SEEN_FORMS } from '../packages/cart-save/src/layout.ts';
 
 const own = (id: Id): boolean => nsOf(id) === 'platinum';
 const ownKeys = <T>(of: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(of).filter(([id, v]) => own(id as Id) && v));
@@ -35,6 +35,8 @@ function kept(state: GameState, center: boolean, registries: Registries): object
   });
   const { frontier: f, pokedex: dex, poketch, roamers, gameTime, records, playTime } = state;
   const facility = (x: object | undefined) => x && { ...x, save: undefined };
+  /** The maps last walked, which the roaming Pokémon go by. */
+  const map = (zone: Id | null | undefined) => (zone && own(zone) ? zone : null);
   const partner = center && state.hasPartner;
   return {
     names: { player: state.names.player, rival: state.names.rival },
@@ -49,14 +51,14 @@ function kept(state: GameState, center: boolean, registries: Registries): object
     bag: Object.fromEntries(Object.entries(state.bag).map(([pocket, slots]) => [pocket, slots.filter((s) => own(s.item))])),
     pokedex: {
       ...dex, seen: dex.seen.filter(own).sort(), caught: dex.caught.filter(own).sort(),
-      // Both genders of each form are not kept, only of the species; the forms are.
-      forms: Object.fromEntries(Object.entries(dex.forms).filter(([id]) => own(id as Id)).map(([id, looks]) => [id, [...new Set(looks.map((l) => l.form))].sort((a, b) => a - b)])),
+      // Both genders of each form are not kept, only of the species; the forms are, where Platinum counts them (Cherrim's it does not).
+      forms: Object.fromEntries(Object.entries(dex.forms).filter(([id]) => own(id as Id) && SEEN_FORMS[registries.species.get(id as Id)!.sourceIndex!]).map(([id, looks]) => [id, [...new Set(looks.map((l) => l.form))].sort((a, b) => a - b)])),
     },
     poketch: { ...poketch, apps: poketch.apps.length ? [...poketch.apps].filter(own).sort() : undefined, current: poketch.current && own(poketch.current) ? poketch.current : undefined, appState: undefined, appsOff: undefined },
     gameTime: { ...gameTime, now: { ...gameTime.now, utc: undefined } },
     records: { ...records, hallOfFame: records.hallOfFame ?? undefined, counts: Object.fromEntries(Object.entries(records.counts).filter(([, n]) => n)) },
     frontier: f && { ...f, save: undefined, factory: facility(f.factory), hall: f.hall && { ...facility(f.hall), records: undefined }, castle: facility(f.castle), arcade: facility(f.arcade) },
-    roamers: { ...roamers, johto: undefined },
+    roamers: { ...roamers, johto: undefined, current: map(roamers.current), previous: map(roamers.previous) },
     journal: state.journal.filter((p) => own(p.zone)),
     safari: state.safari && (state.safari.balls || state.safari.steps || state.safari.caught) ? state.safari : undefined,
     badgePolish: state.badgePolish && ownKeys(state.badgePolish), blackOut: state.blackOut && own(state.blackOut) ? state.blackOut : undefined, previousZone: state.previousZone && own(state.previousZone) ? state.previousZone : undefined,
