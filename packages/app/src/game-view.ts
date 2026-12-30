@@ -1400,13 +1400,13 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     if (saved !== undefined) {
       try {
         // Only the info panel is read here; Continue loads (and fully validates) the save.
-        // An early save has no list of species seen yet (Continue migrates it).
+        // An early save has no list of species seen and no play time yet (Continue migrates it); one of a cartridge played no tick here.
         const s = (saveFromJson(saved) as { state?: Partial<GameState> } | null)?.state;
         if (typeof s?.names?.player !== 'string' || (s.gender !== 'male' && s.gender !== 'female') || typeof s.tick !== 'number' || !Array.isArray(s.badges) || typeof s.pokedex?.obtained !== 'boolean')
           throw new SaveError('it has no player data');
         // MYSTERY GIFT edits the real save (never the suspend point), so it shows by that save's state.
         saveOptions = savedOptions(s.options);
-        save = { player: s.names.player, gender: s.gender, ticks: s.tick, badges: s.badges.filter((b) => nsOf(b) === baseNs(session.game.registries)).length, pokedex: s.pokedex.obtained ? ((s.pokedex.seen as readonly unknown[] | undefined)?.length ?? 0) : null, mysteryGift: s.mysteryGift?.unlocked === true && real !== undefined && saved === real };
+        save = { player: s.names.player, gender: s.gender, minutes: s.playTime ? s.playTime.hours * 60 + s.playTime.minutes : Math.floor(s.tick / 1800), badges: s.badges.filter((b) => nsOf(b) === baseNs(session.game.registries)).length, pokedex: s.pokedex.obtained ? ((s.pokedex.seen as readonly unknown[] | undefined)?.length ?? 0) : null, mysteryGift: s.mysteryGift?.unlocked === true && real !== undefined && saved === real };
       } catch (e) {
         saveProblem = unopened(e);
       }
