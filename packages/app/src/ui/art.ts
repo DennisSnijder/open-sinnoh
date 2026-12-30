@@ -3,6 +3,7 @@
  * healthbox parts, drawn whole-pixel on the dot grid (`image-rendering: pixelated`). A pack without a
  * picture (the fixture has no Pokémon icons or healthbox parts) gets our own placeholder, drawn the same size.
  */
+import { steady } from '@opensinnoh/render/canvas-reads';
 import { baseNs, type AssetRef, type AssetSource, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
 import { loadOnce, nsOf, type Id } from '@opensinnoh/core';
 import { S } from '../strings/index.ts';
@@ -336,7 +337,7 @@ export class Art {
       canvas.height = h;
       const g = canvas.getContext('2d', { willReadFrequently: true })!;
       layers.forEach(({ cell: c, y }, i) => g.drawImage(images[i]!, c.x, c.y, c.w, c.h, 0, y, c.w, c.h));
-      const px = g.getImageData(0, 0, w, h).data;
+      const px = steady(g.getImageData(0, 0, w, h)).data;
       const row = (y: number): string | null => {
         const counts = new Map<number, number>();
         for (let x = 0; x < w; x++) {
