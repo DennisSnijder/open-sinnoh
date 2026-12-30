@@ -9,6 +9,7 @@
     "@opensinnoh/contracts": "workspace:*",
     "@opensinnoh/core": "workspace:*",
     "@opensinnoh/importer": "workspace:*",
-    "@opensinnoh/services": "workspace:*"
+    "@opensinnoh/services": "workspace:*",
+    "@opensinnoh/world": "workspace:*"
   }
 }

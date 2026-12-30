@@ -6,13 +6,15 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { itemCount, type GameState, type SaveEnvelope } from '@opensinnoh/contracts';
+import { itemCount, newGameRecord, type GameState, type SaveEnvelope } from '@opensinnoh/contracts';
 import { readPackFolder, type Button, type Id, type PackData } from '@opensinnoh/core';
-import { canonicalState, CountingStubLog, createGame, gameDriver, runReplay, type Game } from '@opensinnoh/game';
+import { canonicalState, CountingStubLog, createGame, gameDriver, newGameState, runReplay, type Game } from '@opensinnoh/game';
 import { createBattle } from '@opensinnoh/battle';
+import { CartExportError } from '@opensinnoh/cart-save';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
+import { cartRoundTrip } from '../cart-round-trip.ts';
 import { johtoPack, johtoSlice } from '../johto-rom.ts';
 import { oldSaves, releases, type OldSave, type OldSaves } from '../old-saves.ts';
 import { ROM, romSlice } from '../rom.ts';
@@ -211,6 +213,21 @@ describe.skipIf(!ROM)("the releases' own saves (OPENSINNOH_NDS_ROM)", () => {
         const again = JSON.stringify(game.save());
         load(game, again);
         return [...found, ...lost(plain(stateOf(again)), plain(game.snapshot().state)).map((f) => `saved again: ${f}`)];
+      });
+    }, 20 * MINUTES);
+
+    it('go to a cartridge file and back, and into the save again, with all a cartridge holds', () => {
+      each(made.get(tag)!.saves, (game, s) => {
+        load(game, s.save);
+        const { registries, state } = game;
+        try {
+          const { lost, drift, update } = cartRoundTrip(state, registries, newGameState(newGameRecord(registries), registries, state.packs, 7));
+          return [...lost.map((f) => `lost: ${f}`), ...drift.map((f) => `drift: ${f}`), ...update.map((f) => `update: ${f}`)];
+        } catch (e) {
+          // The replays of the Frontier end inside it, some without a save of its own.
+          if (e instanceof CartExportError && e.code === 'challenge') return [];
+          throw e;
+        }
       });
     }, 20 * MINUTES);
 

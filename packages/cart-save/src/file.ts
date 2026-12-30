@@ -64,6 +64,23 @@ export class Bytes {
   at = (at: number, size: number): Bytes => new Bytes(this.slice(at, size));
 }
 
+/** The same with little-endian writes, each cut to its size as the game's stores are. */
+export class Writer extends Bytes {
+  private readonly out: DataView;
+
+  constructor(data: Uint8Array) {
+    super(data);
+    this.out = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  }
+
+  w8 = (at: number, v: number): void => this.out.setUint8(at, v);
+  w16 = (at: number, v: number): void => this.out.setUint16(at, v, true);
+  w32 = (at: number, v: number): void => this.out.setUint32(at, v, true);
+  w64 = (at: number, v: number): void => this.out.setBigInt64(at, BigInt(v), true);
+  put = (at: number, bytes: Uint8Array): void => this.data.set(bytes, at);
+  part = (at: number, size: number): Writer => new Writer(this.slice(at, size));
+}
+
 interface Block {
   bytes: Bytes;
   /** Counts whole saves (both blocks); a quick save writes the general block alone and leaves it. */
@@ -182,4 +199,33 @@ export function openCartSave(input: Uint8Array): CartSave {
   const [general, storage] = found;
   const newest = !damaged && general === generals[0] && storage === storages[0];
   return { general: general.bytes, storage: storage.bytes, hallOfFame: hallOfFame(file), copy: general.saves !== storage.saves ? 'mixed' : newest ? 'newest' : 'older' };
+}
+
+/** Ends a block: its counters, size, signature, id and CRC. */
+function closeBlock(block: Writer, id: number, count: number): void {
+  const foot = block.data.length - FOOTER_SIZE;
+  [count, count, block.data.length, SIGNATURE, id].forEach((v, i) => block.w32(foot + i * 4, v));
+  block.w16(foot + 18, crc16(block.slice(0, foot)));
+}
+
+/**
+ * The cartridge's memory with this save in both copies, the first the newer, as after two saves in a row. Everything else
+ * is as an unused cartridge has it.
+ */
+export function writeCartSave(general: Writer, storage: Writer, fame: Uint8Array | null): Uint8Array {
+  const file = new Uint8Array(SAVE_SIZE).fill(0xff);
+  for (const [copy, count] of [[0, 2], [COPY, 1]] as const) {
+    closeBlock(general, GENERAL.id, count);
+    closeBlock(storage, STORAGE.id, count);
+    file.set(general.data, copy + GENERAL.at);
+    file.set(storage.data, copy + STORAGE.at);
+    if (!fame) continue;
+    const { at, size } = HALL_OF_FAME;
+    const block = new Writer(new Uint8Array(size + 16));
+    block.put(0, fame);
+    [SIGNATURE, 1, size, 0].forEach((v, i) => block.w32(size + i * 4, v));
+    block.w16(size + 14, crc16(block.slice(0, size + 14)));
+    file.set(block.data, copy + at);
+  }
+  return file;
 }

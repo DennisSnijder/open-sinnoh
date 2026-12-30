@@ -13,9 +13,10 @@ import { createApp } from '@opensinnoh/menus';
 import { NitroFs } from '@opensinnoh/nds';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { PART } from '../../packages/cart-save/src/map.ts';
+import { PART } from '../../packages/cart-save/src/layout.ts';
 import { liftOf } from '../../packages/world/src/platform-lift.ts';
 import { midGame, Part, type CartWriter } from '../fixtures/cart-save.ts';
+import { TABLE_PARTS } from '../original-save.ts';
 import { ROM, romPacks, romSlice } from '../rom.ts';
 
 const pt = (name: string) => `platinum:${name}` as Id;
@@ -110,9 +111,9 @@ describe.skipIf(!ROM)('a Platinum cartridge save (OPENSINNOH_NDS_ROM)', () => {
       next += size + (4 - (size % 4)) + 4;
     }
     expect(next + 0x14).toBe(0x121e4);
-    // The parts by their place in the table (decomp save_table.c).
-    const order = ['system', 'player', 'party', 'bag', 'varsFlags', 'poketch', 'field', 'pokedex', 'daycare', 'palPad', 'misc', 'objects', 'underground', 'regulation', 'imageClips', 'mailbox', 'poffins', 'mixedRng', 'journal', 'trainerCase', 'records', 'seals', 'chatot', 'frontier', 'ribbons', 'encounters', 'globalTrade', 'tv', 'rankings', 'wifiList', 'wifiHistory', 'mysteryGift', 'palPark', 'linkContest', 'words'];
-    expect(Object.fromEntries(Object.keys(PART).map((k) => [k, places[order.indexOf(k)]]))).toEqual(PART);
+    // `end` is where the general block's footer starts, after its last part (checked above).
+    const parts = Object.keys(PART).filter((k) => k !== 'end');
+    expect({ ...Object.fromEntries(parts.map((k) => [k, places[TABLE_PARTS.indexOf(k as (typeof TABLE_PARTS)[number])]])), end: 0xcf2c - 0x14 }).toEqual(PART);
   });
 
   it('goes on in the middle of the game: walks, opens every menu, saves again', () => {

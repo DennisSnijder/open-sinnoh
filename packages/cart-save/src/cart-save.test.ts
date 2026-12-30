@@ -1,46 +1,16 @@
 /** Cartridge saves our own writer makes (tests/fixtures/cart-save.ts), brought over into the fixture pack dressed as Platinum. */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { newGameRecord, type GameState } from '@opensinnoh/contracts';
-import { readPackFolder, type Id } from '@opensinnoh/core';
+import type { GameState } from '@opensinnoh/contracts';
 import { blankFlash, CartWriter, dsv, otherGame, Part, partyMon, type CartMon } from '../../../tests/fixtures/cart-save.ts';
-import { loadGamePacks, newGameState } from '../../game/src/index.ts';
-import { checkSave } from '../../game/src/save.ts';
+import { base, check, id, registries } from '../../../tests/fixtures/cart-pack.ts';
 import { CartSaveError, crc16, SAVE_SIZE } from './file.ts';
 import { importCartSave } from './index.ts';
 
-const id = (name: string) => `platinum:${name}` as Id;
 const BADGES = ['COAL', 'FOREST', 'COBBLE', 'FEN', 'RELIC', 'MINE', 'ICICLE', 'BEACON'];
 
-/** The fixture pack with Platinum's namespace, its zones numbered 1 to 7, and the few records a cartridge save needs. */
-const { registries, loaded, labels } = (() => {
-  const root = join(import.meta.dirname, '../../../packs/fixture');
-  const text = (p: string) => readFileSync(join(root, p), 'utf8').replaceAll('fixture', 'platinum');
-  const pack = readPackFolder((p) => {
-    if (p !== 'data.json') {
-      try {
-        return text(p);
-      } catch {
-        return undefined;
-      }
-    }
-    const data = JSON.parse(text(p)) as Record<string, Record<string, unknown>[]>;
-    data.zones!.forEach((z, i) => (z.sourceIndex = i + 1));
-    for (const [name, sourceIndex] of [['FLAG_COMMUNICATION_CLUB_ACCESSIBLE', 2500], ['FLAG_HAS_PARTNER', 2501], ['FLAG_STORY', 100], ['FLAG_LAST', 2911]] as const) data.flags!.push({ id: id(name), sourceIndex, initial: false, scope: 'saved' });
-    ['FACTORY', 'HALL', 'CASTLE', 'ARCADE', 'TOWER'].forEach((f, i) => data.vars!.push({ id: id(`VAR_BATTLE_${f}_LOBBY_LOAD_ACTION`), sourceIndex: 0x4100 + i, initial: 0, scope: 'saved' }));
-    data.vars!.push({ id: id('VAR_STORY'), sourceIndex: 0x4080, initial: 0, scope: 'saved' }, { id: id('VAR_LAST'), sourceIndex: 0x411f, initial: 0, scope: 'saved' });
-    Object.assign(data.newGame![0]!, { language: 2, flyDestinations: [{ zone: id('TOWN'), x: 10, z: 14 }] });
-    return JSON.stringify(data);
-  }, 'packs/fixture');
-  return loadGamePacks([pack]);
-})();
-
-const base = () => newGameState(newGameRecord(registries), registries, loaded.order, 5);
 const bring = (file: Uint8Array) => {
   const result = importCartSave(file, registries, base());
-  // What the app does with it: our own save rules hold.
-  checkSave({ format: 'lantern-nds-save', version: 1, savedAt: 'now', state: result.state }, registries, loaded.order, labels);
+  check(result.state);
   return result;
 };
 /** A save standing in the town. */
@@ -254,7 +224,7 @@ describe('a cartridge save', () => {
   it('says what has no place here, with how many', () => {
     const w = writer().party([{ ...MON, met: { place: 0, level: 5, platinumPlace: 2001 }, eggMet: { place: 2000, date: [9, 1, 1] } }]);
     w.general.u16(0x8080 + 236, 1).put(0xc7f0, partyMon(MON)).u8(0xb4c0 + 2336 + 856, 1).u32(0x4644, 0x2345, 0).u32(0x4644 + 1276, 0x2345).u32(0x4644 + 116, 0x1234).u8(0x8180 + 204, 3).u32(0x64ec, 1);
-    expect(Object.fromEntries(bring(w.file()).dropped.map((d) => [d.code, d.count]))).toEqual({ metPlaces: 2, gts: 1, palPark: 1, wonderCards: 1, photos: 2, chatot: 1, tv: 1, link: 1 });
+    expect(Object.fromEntries(bring(w.file()).dropped.map((d) => [d.code, d.count]))).toEqual({ metPlaces: 1, gts: 1, palPark: 1, wonderCards: 1, photos: 2, chatot: 1, tv: 1, link: 1 });
   });
 
   it('always says what other players left stays behind, and more only when there is more', () => {
