@@ -761,7 +761,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     }
     if (choice.kind === 'fight') {
       if (p.kind !== 'command') throw new Error('battle: Fight opens only from the command prompt');
-      // Decomp PLAYER_INPUT_FIGHT under Encore: no move list, the encored move goes at once.
+      // Decomp PLAYER_INPUT_FIGHT with no usable move (STRUGGLING_ALL): no move list, "X has no moves left!" (`command`).
+      if (this.struggling(this.actor)) {
+        this.take({ kind: 'move', slot: 0 });
+        return;
+      }
+      // Under Encore: no move list either, the encored move goes at once.
       const encored = this.encoreSlot(this.actor);
       if (encored !== null) {
         this.take({ kind: 'move', slot: encored });
@@ -1560,6 +1565,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     for (;;) {
       const choice = yield* this.refusals(yield* this.ask(this.commandPrompt(), this.commandLine()));
       if (!choice) continue;
+      // Decomp COMMAND_SELECTION_STRUGGLE_MESSAGE.
+      if (choice.kind === 'move' && this.struggling(this.actor)) yield* this.alert(this.text.get('PokemonHasNoMovesLeft', [this.acting.view.name]));
       if (choice.kind === 'run' && this.frontier) {
         // Decomp COMMAND_SELECTION_RUN_SELECT_INIT with BATTLE_TYPE_FRONTIER: "Would you like to forfeit the match and
         // quit now?" (YES ends the battle, NO back to the commands).

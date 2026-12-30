@@ -50,12 +50,17 @@ describe.skipIf(!ROM)('an item turn is no move (OPENSINNOH_NDS_ROM)', () => {
     expect(me.lastMove?.id).toBe('swordsdance');
     expect(me.boosts.atk).toBe(6);
     // Taunted and locked onto a status move, nothing can be used, yet the command card came each turn (the DS's
-    // STRUGGLING_ALL); FIGHT struggles whatever the pick.
+    // STRUGGLING_ALL); FIGHT opens no move list: "LUCARIO has no moves left!", and it struggles.
     me.removeVolatile('confusion');
     b.choose({ kind: 'fight' });
-    b.choose({ kind: 'move', slot: 1 });
+    expect(b.view().prompt?.kind).not.toBe('fight');
+    const said = new Set<string>();
     b.step(IDLE);
-    for (let i = 0; i < 30000 && !b.done() && !b.view().prompt; i++) b.step(IDLE);
+    for (let i = 0; i < 30000 && !b.done() && !b.view().prompt; i++) {
+      said.add(b.view().message?.text ?? '');
+      b.step(IDLE);
+    }
+    expect([...said]).toContain('LUCARIO has no\nmoves left!');
     expect(b.sim.log.join('\n')).toMatch(/\|move\|p1a: LUCARIO\|Struggle/);
   }, 60_000);
 });

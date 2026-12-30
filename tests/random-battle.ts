@@ -25,6 +25,8 @@ export interface RandomBattleResult {
   outcome: string;
   presses: number;
   ticks: number;
+  /** Everything the battle and its screens said. */
+  said: Set<string>;
 }
 
 /** A line with a hole in it, or a name that did not get its text. */
@@ -76,8 +78,11 @@ export function playRandomBattle(w: SoakWorld, kind: RandomBattle, seed: number)
     if (last.length > 40) last.shift();
   };
   const host: AppHost = { options: () => ({ ...DEFAULT_DEVICE_OPTIONS }), setOption: () => {}, save: () => {}, fieldMoveCheck: () => 'location', useFieldMove: () => {}, fieldItemCheck: () => null, useFieldItem: () => {}, clock: () => DEFAULT_CLOCK };
+  const said = new Set<string>();
   const look = (view: ReturnType<ReturnType<typeof createBattle>['view']>) => {
-    if (view.message && BROKEN.test(view.message.text)) throw new Error(`the battle says ${JSON.stringify(view.message.text)}`);
+    if (!view.message?.done) return;
+    said.add(view.message.text);
+    if (BROKEN.test(view.message.text)) throw new Error(`the battle says ${JSON.stringify(view.message.text)}`);
   };
   try {
     const battle = createBattle(setup, {
@@ -123,7 +128,7 @@ export function playRandomBattle(w: SoakWorld, kind: RandomBattle, seed: number)
       const wrong = wrongWith(registries, m);
       if (wrong) throw new Error(`${m.species} comes back with ${wrong}`);
     }
-    return { outcome: result.outcome, presses, ticks };
+    return { outcome: result.outcome, presses, ticks, said };
   } catch (e) {
     throw new Error(`${kind}, seed ${seed}, tick ${ticks}: ${(e as Error).message}\nlast: ${last.join(' ')}\n${c.label}`, { cause: e });
   }
