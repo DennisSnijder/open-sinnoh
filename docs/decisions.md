@@ -1659,6 +1659,33 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the rest is dropped, never owed.
 - **Not offered:** PC from anywhere, quick-save slots, instant text, cutscene skip.
 
+### Cheats
+
+- **They belong to the save** (0.143.0, `GameState.cheats`, optional: no schema bump, and a save that never had them has no
+  field). The page is one of Options (Options › Game › Cheats), its own page because its rows change the game and not the
+  device. The main switch off keeps the choices.
+- **Every change is a `cheat:` tap of the OPTIONS app** (contracts `CheatTap`, menus `cheats.ts`), so recordings and replays have
+  them in their place. What a cheat does is read where it acts, from `cheatsNow(state)`: the world (walls, encounters), the game
+  (a wild battle's setup), the battle (`BattleDeps.cheats`).
+- **The first time a backup is offered, and a copy of the last save is kept either way**, as an earlier save under Options ›
+  Data. No cheat can be taken back, and a player who breaks their story has only that.
+- **Paused in the Battle Frontier's facilities** (`cheatsPaused`, by the zone, so also a challenge gone on with later): their
+  rules are the game there. The page says so and changes nothing.
+- **Walk through walls** lifts what blocks a tile (walls, people, counters) for the player's own steps only. Water, ledges,
+  ramps, ice and scenes are as ever. The map ends where its land does, and where Platinum's filler between zones
+  (`MAP_HEADER_EVERYWHERE`) begins. Off in the Underground and the Distortion World, whose walls are the puzzle. Who stands in
+  something solid is drawn over it, with who follows them (`ActorView.onTop`); a save there loads there.
+- **Last Pokémon Center is the way out**, from a cave, a house or a town too, where Teleport is refused; not beside a partner,
+  in the Safari Game, Pal Park, the Underground or the Distortion World, which end their own ways.
+- **Catch every time** makes a throw succeed that the DS allows, and allows no other (trainers, the lesson, the Frontier).
+  **Shiny** is the Poké Radar's shiny PID, so a Pokémon is as legal as one from a patch; roamers keep the values in the save.
+  **Experience** is multiplied per receiver, after the Exp. Share, and levels, moves and evolutions follow by themselves.
+- **"Get an item" gives no key items, HMs or mail**, nor the balls of one place: the story counts on some and the others mean
+  nothing in a bag. What does not fit whole is not given.
+- **The wand in the field** shows for walls and no wild Pokémon only: the two that look like a broken game when forgotten. The
+  others are named in the line a game opens with.
+- **Error reports say yes or no** (a save that ever had cheats on), never which: a crash inside a wall reads differently.
+
 ## Post-game and side systems
 
 - **Super Contests, offline** (docs/research/contests.md): the Hall's scripts run as on the DS; the running contest is

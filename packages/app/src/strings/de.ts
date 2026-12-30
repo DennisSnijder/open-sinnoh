@@ -764,7 +764,7 @@ export const DE: Strings = {
     catch: 'Immer fangen',
     catchText: 'Jeder Ball, den du auf ein wildes Pokémon wirfst, fängt es.',
     shiny: 'Schillernde wilde Pokémon',
-    shinyText: 'Jedes wilde Pokémon, das dir begegnet, schillert.',
+    shinyText: 'Jedes wilde Pokémon, das dir begegnet, schillert. Nur die umherziehenden bleiben, wie sie sind.',
     exp: 'Erfahrung',
     expText: 'Wie viel Erfahrung deine Pokémon in einem Kampf bekommen.',
     heal: 'Team heilen',

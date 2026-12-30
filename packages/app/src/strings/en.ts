@@ -810,7 +810,7 @@ export const EN = {
     catch: 'Catch every time',
     catchText: 'Every ball you throw at a wild Pokémon catches it.',
     shiny: 'Shiny wild Pokémon',
-    shinyText: 'Every wild Pokémon you meet is shiny.',
+    shinyText: 'Every wild Pokémon you meet is shiny. Those that roam the region stay as they are.',
     exp: 'Experience',
     expText: 'How much experience your Pokémon get from a battle.',
     heal: 'Heal your team',
