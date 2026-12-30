@@ -3,8 +3,8 @@
  * can get to, and each script runs until no menu it opens has an entry left to try, and no battle a way to end. Apps are
  * closed with B.
  */
-import type { BattleOutcome, BattleResult, BattleSetup, BattleView, BgEvent, CreateBattle, Facing, SaveEnvelope, Zone } from '@opensinnoh/contracts';
-import { PARTY_SIZE, type Button, type Id, type PackData } from '@opensinnoh/core';
+import { dexOf, type BattleOutcome, type BattleResult, type BattleSetup, type BattleView, type BgEvent, type CreateBattle, type Facing, type SaveEnvelope, type Zone } from '@opensinnoh/contracts';
+import { ENGLISH, PARTY_SIZE, type Button, type Id, type PackData } from '@opensinnoh/core';
 import { CountingStubLog, createGame, type Game } from '@opensinnoh/game';
 import { createApp, createPoketch } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
@@ -220,14 +220,15 @@ export interface AnswerOptions {
   battles?: ReturnType<typeof quickBattles>;
 }
 
-/** Words the player must never read: a slot, a value or a control code that was not filled in. */
-const BROKEN = /[{}<>]|\b(?:undefined|NaN|null)\b|\[object|platinum:|hgss:|johto:/;
+/** Words the player must never read: a slot, a value or a control code that was not filled in. `null` too, but it is German for zero. */
+const BROKEN = /[{}<>]|\b(?:undefined|NaN)\b|\[object|platinum:|hgss:|johto:/;
 
 /** The lifts' cabins need the floor one came from: they are left out. */
 export function answerSweep(game: Game, walk: Walk, { reached, zones = () => true, part: [nth, of] = [0, 1], skip = [], battles }: AnswerOptions): Answers {
   const save = savedGame(game);
   const out: Answers = { talked: 0, answers: 0, said: new Map(), wrong: [] };
   const open = walk.zonesOf(reached);
+  const english = dexOf(game.registries).language === ENGLISH;
   /** Each tile's height. */
   const tiles = new Map([...reached].map((t) => t.split('|')).map(([space, x, z, y]) => [`${space}|${x}|${z}`, Number(y)]));
   /** Whether a walk from the player's tile gets to a tile with a warp, or into another zone. */
@@ -371,7 +372,7 @@ export function answerSweep(game: Game, walk: Walk, { reached, zones = () => tru
       } catch (e) {
         out.wrong.push(`${name}: ${(e as Error).message} (${game.scripts.view().message?.text ?? 'no message'})`);
       }
-      for (const line of [...said, ...menus.entries()]) if (BROKEN.test(line) || !line.trim()) out.wrong.push(`${name}: says ${JSON.stringify(line)}`);
+      for (const line of [...said, ...menus.entries()]) if (BROKEN.test(line) || (english && /\bnull\b/.test(line)) || !line.trim()) out.wrong.push(`${name}: says ${JSON.stringify(line)}`);
       out.answers += menus.tried();
     }
   }
