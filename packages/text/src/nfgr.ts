@@ -6,6 +6,10 @@
  * (2 bytes per pixel row: the second byte holds pixels 0–3, the first pixels 4–7, leftmost pixel in the
  * high bits). Pixel values: 0 = transparent, 1 = foreground, 2 = shadow, 3 = background.
  * Glyph i is character code i + 1 in Game Freak's charmap.
+ *
+ * The width table is a byte per glyph. In the Korean game it is a table of glyph ranges instead, so that the 2,350
+ * Hangul share one width: u32 size of the rest, u32 count, then per range u16 end glyph, u16 width (0xFFFF: a byte per
+ * glyph at the offset; 0xFFFE: no glyphs) and u32 offset from after the size, then the bytes.
  */
 import type { Font } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
@@ -39,7 +43,9 @@ export function readNfgr(bytes: Uint8Array): NfgrFont {
   const cellWidth = tilesW * 8;
   const cellHeight = tilesH * 8;
   const glyphBytes = tilesW * tilesH * 16;
-  if (headerSize + numGlyphs * glyphBytes > widthTableOffset || widthTableOffset + numGlyphs > bytes.length) {
+  const tail = bytes.length - widthTableOffset;
+  const ranges = tail >= 8 && v.getUint32(widthTableOffset, true) === tail - 4;
+  if (headerSize + numGlyphs * glyphBytes > widthTableOffset || (!ranges && numGlyphs > tail)) {
     throw new Error(`NFGR: inconsistent header (${numGlyphs} glyphs, width table at ${widthTableOffset}, ${bytes.length} bytes)`);
   }
   const pixels = new Uint8Array(numGlyphs * cellWidth * cellHeight);
@@ -57,8 +63,23 @@ export function readNfgr(bytes: Uint8Array): NfgrFont {
       }
     }
   }
-  const widths = Array.from(bytes.subarray(widthTableOffset, widthTableOffset + numGlyphs));
+  const widths = ranges ? rangeWidths(bytes.subarray(widthTableOffset + 4), numGlyphs) : Array.from(bytes.subarray(widthTableOffset, widthTableOffset + numGlyphs));
   return { numGlyphs, maxWidth, maxHeight, cellWidth, cellHeight, widths, pixels };
+}
+
+function rangeWidths(table: Uint8Array, numGlyphs: number): number[] {
+  const v = new DataView(table.buffer, table.byteOffset, table.byteLength);
+  const widths: number[] = [];
+  for (let i = 0; i < v.getUint32(0, true); i++) {
+    const end = v.getUint16(4 + i * 8, true);
+    const width = v.getUint16(6 + i * 8, true);
+    const at = v.getUint32(8 + i * 8, true);
+    const start = widths.length;
+    if (end < start || (width === 0xffff && at + end - start > table.length)) throw new Error(`NFGR: width range ${i} ends at glyph ${end}`);
+    for (let g = start; g < end; g++) widths.push(width === 0xffff ? table[at + g - start]! : width === 0xfffe ? 0 : width);
+  }
+  if (widths.length !== numGlyphs) throw new Error(`NFGR: ${widths.length} widths for ${numGlyphs} glyphs`);
+  return widths;
 }
 
 /**

@@ -225,6 +225,22 @@ describe('NFGR', () => {
     expect([...f.pixels.subarray(0, 8)]).toEqual([1, 2, 3, 0, 1, 0, 0, 0]);
     expect(f.pixels[256 + 15 * 16 + 15]).toBe(2);
   });
+  it('reads widths given by ranges of glyphs, as the Korean fonts have them', () => {
+    const plain = makeNfgr().subarray(0, 16 + 2 * 64);
+    const ranged = (last: number, ...bytes: number[]) => {
+      const table = new Uint8Array(4 + 4 + 8 * 2 + bytes.length);
+      const v = new DataView(table.buffer);
+      v.setUint32(0, table.length - 4, true);
+      v.setUint32(4, 2, true);
+      // Glyph 0 from the bytes at 20, the rest 12 wide.
+      [1, 0xffff, 20, 0, last, 12].forEach((n, i) => v.setUint16(8 + i * 2, n, true));
+      table.set(bytes, 24);
+      return new Uint8Array([...plain, ...table]);
+    };
+    expect(readNfgr(ranged(2, 7)).widths).toEqual([7, 12]);
+    expect(() => readNfgr(ranged(1, 7))).toThrow(/1 widths for 2 glyphs/);
+    expect(() => readNfgr(ranged(2))).toThrow(/width range 0/);
+  });
   it('imports a font record and a valid PNG atlas', () => {
     const { record, png, skipped } = importFont(makeNfgr(), new Map([[1, 'A'], [2, 'B']]));
     expect(record).toMatchObject({ cellWidth: 16, cellHeight: 16, chars: 'AB', widths: [6, 9] });
