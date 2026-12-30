@@ -900,11 +900,21 @@ export class Runner implements ScriptRunner {
 
   // ---------------------------------------------------------------- UI
 
-  /** Decomp ScriptMessage_Show: `canSpeedUp` is its canSkipDelay (A/B speed up), `autoScroll` the options' autoScroll. */
+  /**
+   * Decomp ScriptMessage_Show: `canSpeedUp` is its canSkipDelay (A/B speed up), `autoScroll` the options' autoScroll. A slot
+   * nothing was put in prints as nothing, as on the DS (a new StringTemplate's strings are empty): a few Japanese and Korean
+   * messages have such a slot. It is logged, and the US replays allow no log.
+   */
   showMessage(t: Thread, text: Id, speed: number, opts: { canSpeedUp?: boolean; autoScroll?: { skip: boolean } } = {}): TextPrinter {
     const rec = this.registries.texts.get(text);
     if (!rec) throw new Error(`unknown text ${text}`);
-    const printer = new TextPrinter(toPrintOps(rec.text, t.slots), { speed, canSpeedUp: opts.canSpeedUp ?? true, ...(opts.autoScroll ? { autoScroll: opts.autoScroll } : {}) });
+    const slots = [...t.slots];
+    for (const [, n] of rec.text.matchAll(/\{var (\d+)\}/g)) {
+      if (slots[Number(n)] !== undefined) continue;
+      this.log.stub(`text-slot:${text}`, `slot ${n} of this message is not set: nothing is printed for it, as on the DS`);
+      slots[Number(n)] = '';
+    }
+    const printer = new TextPrinter(toPrintOps(rec.text, slots), { speed, canSpeedUp: opts.canSpeedUp ?? true, ...(opts.autoScroll ? { autoScroll: opts.autoScroll } : {}) });
     this.ui.message = { printer, id: text };
     return printer;
   }

@@ -266,12 +266,12 @@ export function saveScreen(ctx: MenuContext, quit = false): Screen {
   return {
     view(): SaveView {
       const s = ctx.state;
-      const info = [
-        { label: ctx.text.t('savePlayer'), value: s.names.player },
-        { label: ctx.text.t('saveBadges'), value: String(baseBadgeCount(s.badges, ctx.registries)) },
-        ...(s.pokedex.obtained ? [{ label: ctx.text.t('savePokedex'), value: String(s.pokedex.seen.length) }] : []),
-        { label: ctx.text.t('saveTime'), value: playTime(ctx) },
-      ];
+      // The save window's slots (decomp SaveInfoWindow): a Japanese label has its value in it, the others stand before theirs.
+      const badges = String(baseBadgeCount(s.badges, ctx.registries));
+      const seen = String(s.pokedex.seen.length);
+      const slots = ['', s.names.player, badges, seen, String(s.playTime.hours), String(s.playTime.minutes).padStart(2, '0')];
+      const row = (key: MenuKey, value: string) => ({ label: ctx.text.t(key, ...slots), value: ctx.text.hasSlots(key) ? '' : value });
+      const info = [row('savePlayer', s.names.player), row('saveBadges', badges), ...(s.pokedex.obtained ? [row('savePokedex', seen)] : []), row('saveTime', playTime(ctx))];
       return { app: 'save', info, phase, message: phase === 'error' ? { text: failed, waiting: false } : { ...dialog.message()!, ...(saving === null ? {} : { dial: true as const }) }, ...(failure ? { retry: true as const, yes: failure.again, no: failure.back, cursor: retry } : { yes: ctx.text.t('yes'), no: ctx.text.t('no'), cursor: dialog.yesNo()?.cursor ?? 0 }) };
     },
     dialog,

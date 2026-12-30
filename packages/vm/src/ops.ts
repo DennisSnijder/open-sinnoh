@@ -43,6 +43,14 @@ export function m1aHandlers(r: Runner): Record<string, Handler> {
   const int = (a: Arg | undefined) => r.int(a);
   const stub = (key: string, detail: string) => r.log.stub(`stub:${key}`, detail);
   const slot = (t: Thread, a: Arg | undefined, markup: string) => void (t.slots[int(a)] = markup);
+  /** Decomp SystemVars_GetPlayerCounterpartStarter: the starter before the player's (Turtwig → Piplup → Chimchar → Turtwig). */
+  const counterpartStarter = (t: Thread) => {
+    const options = r.starterOptions();
+    const player = r.getVar(t, r.source('vars', 0x4030)!);
+    const i = options.findIndex((s) => s.sourceIndex === player);
+    if (i < 0) throw new Error(`player starter ${player} is not a starter species`);
+    return options[(i + options.length - 1) % options.length]!;
+  };
   const trainer = (id: number) => r.registries.trainers.get(r.source('trainers', id)!)!;
   const trainerFlag = (id: number) => r.source('flags', r.game.trainerFlags + id)!;
 
@@ -202,16 +210,8 @@ export function m1aHandlers(r: Runner): Record<string, Handler> {
       return 'continue';
     },
     buffer_poketch_app_name: (t, _c, a) => (slot(t, a[0], r.textOf(r.bankText(BANKS.poketchAppNames, val(t, a[1])))), 'continue'),
-    buffer_player_counterpart_starter_species_name_with_article: (t, _c, a) => {
-      // Decomp SystemVars_GetPlayerCounterpartStarter: the starter before the player's (Turtwig → Piplup → Chimchar → Turtwig).
-      const options = r.starterOptions();
-      const player = r.getVar(t, r.source('vars', 0x4030)!);
-      const i = options.findIndex((s) => s.sourceIndex === player);
-      if (i < 0) throw new Error(`player starter ${player} is not a starter species`);
-      const species = options[(i + options.length - 1) % options.length]!;
-      slot(t, a[0], r.textOf(r.bankText(BANKS.speciesNameWithArticles, species.sourceIndex!)));
-      return 'continue';
-    },
+    buffer_player_counterpart_starter_species_name_with_article: (t, _c, a) => (slot(t, a[0], r.textOf(r.bankText(BANKS.speciesNameWithArticles, counterpartStarter(t).sourceIndex!))), 'continue'),
+    buffer_player_counterpart_starter_species_name: (t, _c, a) => (slot(t, a[0], plainMarkup(counterpartStarter(t).name)), 'continue'),
 
     // ---------------------------------------------------------------- progress
     check_badge_acquired: (t, _c, a) => (dest(t, a[1], r.state.badges.includes(badge(r, val(t, a[0]))) ? 1 : 0), 'continue'),

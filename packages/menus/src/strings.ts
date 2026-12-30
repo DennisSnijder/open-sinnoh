@@ -669,6 +669,11 @@ export class MenuText {
     return this.message(MENU_TEXT[key], ...slots);
   }
 
+  /** Whether a label takes values (`{var n}`). */
+  hasSlots(key: MenuKey): boolean {
+    return this.markup(this.id(MENU_TEXT[key])).includes('{var ');
+  }
+
   /** A message by name in the base namespace, in the colours its words have on the DS. */
   marked(name: string, ...slots: string[]): string {
     return markedText(this.markup(this.id(name)), slots.map(plainMarkup));

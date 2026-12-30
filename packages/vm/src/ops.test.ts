@@ -152,6 +152,7 @@ fixture:Buffers::
   buffer_party_mon_species 2, 0
   buffer_poketch_app_name 3, 1
   buffer_player_counterpart_starter_species_name_with_article 4
+  buffer_player_counterpart_starter_species_name 5
   set_var_from_value var(fixture:VAR_A), 1
   message_var var(fixture:VAR_A), 900
   wait_ab_press
