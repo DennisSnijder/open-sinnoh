@@ -328,7 +328,19 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
     lines.push(t.marked(summaryMessage(characteristic(m))));
     const up = dex.nature(m.pid).up;
     lines.push(t.marked(summaryMessage(up ? FLAVOR[up]! : 70)));
-    return lines;
+    const hint = tradeHint(m);
+    // A hatched one's memo fills the page: the hint takes the place of the egg's receipt (its date, place and "Egg obtained.").
+    if (hint.length && m.met.egg) lines.splice(1, 3);
+    return [...lines, ...hint];
+  };
+  /** OpenSinnoh: with trade evolutions by level on, a Pokémon that needs a trade says so: nothing else in the game would. */
+  const tradeHint = (m: Pokemon): string[] => {
+    if (ctx.host.options().tradeEvolution !== 0 || m.level >= MAX_LEVEL) return [];
+    const trades = dex.species(m.species).evolutions.filter((e) => e.method === 'TRADE' || e.method === 'TRADE_WITH_HELD_ITEM');
+    if (!trades.length) return [];
+    if (trades.some((e) => e.method === 'TRADE' || e.item === m.heldItem)) return t.marked('OpenSinnoh_Summary_Evolves').split('\n');
+    const items = trades.map((e) => ctx.registries.items.get(e.item!)!.name).join('\n/ ');
+    return t.marked('OpenSinnoh_Summary_EvolvesHolding', items).split('\n');
   };
   const characteristic = (m: Pokemon): number => {
     const start = (m.pid >>> 0) % 6;

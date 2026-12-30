@@ -56,6 +56,8 @@ const ADDITIONS_EN = {
   Lantern_Contest_Acting: 'ACTING',
   Lantern_Contest_Total: 'TOTAL',
   Lantern_StartMenu_QuitAsk: 'Return to the title screen?',
+  OpenSinnoh_Summary_Evolves: 'Evolves at next level.',
+  OpenSinnoh_Summary_EvolvesHolding: 'Evolves at next level\nwith {var 0}.',
   OpenSinnoh_TownMap_Elsewhere: 'This is a map of Sinnoh.\n{var 0} isn’t on it.',
 };
 
@@ -105,6 +107,8 @@ const ADDITIONS_DE: Record<keyof typeof ADDITIONS_EN, string> = {
   Lantern_Contest_Acting: 'AKTION',
   Lantern_Contest_Total: 'GESAMT',
   Lantern_StartMenu_QuitAsk: 'Zurück zum Titelbildschirm?',
+  OpenSinnoh_Summary_Evolves: 'Entwicklung beim\nnächsten Level.',
+  OpenSinnoh_Summary_EvolvesHolding: 'Entwicklung beim nächsten\nLevel mit {var 0}.',
   OpenSinnoh_TownMap_Elsewhere: 'Das ist eine Karte von Sinnoh.\n{var 0} ist nicht darauf.',
 };
 
