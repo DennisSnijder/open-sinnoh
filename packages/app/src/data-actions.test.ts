@@ -68,7 +68,7 @@ async function setup(o: { atTitle?: boolean; bundled?: PackData[]; addons?: Pack
   };
   let session = await open([]);
   const copy = createSaveCopy({ store, slots: COPY_SLOTS, saveSlot: 'main', suspendSlot: 'suspend' });
-  const { actions, refresh } = createDataActions({
+  const { actions, refresh, cheatSave } = createDataActions({
     source, saves: store, saveSlot: 'main', copy, open, atTitle: () => t.atTitle, session: () => session, mods: () => mods,
     imported: (o.addons ? { addon: 'HeartGold', keptRom: null } : null) as never, demo: null as never,
     stored: async () => [await store.get('main'), t.atTitle ? await store.get('suspend') : undefined].filter((x) => x !== undefined),
@@ -88,8 +88,31 @@ async function setup(o: { atTitle?: boolean; bundled?: PackData[]; addons?: Pack
     await copy.replace(session.game.save());
   };
   const versions = async () => (await source.mods()).map((m) => `${m.id}@${m.version}`);
-  return { t, store, install, save, versions, ask, says, mods: actions.mods, on: () => mods, session: () => session, source, actions, refresh };
+  return { t, store, install, save, versions, ask, says, mods: actions.mods, on: () => mods, session: () => session, source, actions, refresh, cheatSave };
 }
+
+describe('the save from before cheats', () => {
+  it('is kept with a row under Data, also when the game is saved over with cheats on', async () => {
+    const s = await setup();
+    expect([await s.cheatSave.lastSave(), await s.cheatSave.keepSave(), s.actions.earlier]).toEqual([false, false, []]);
+    await s.save();
+    const before = (await s.store.get('main'))!;
+    expect([await s.cheatSave.lastSave(), await s.cheatSave.keepSave()]).toEqual([true, true]);
+    expect(s.actions.earlier).toHaveLength(1);
+    s.session().game.state.cheats = { on: true, since: '2026-12-25', walls: true };
+    await s.save();
+    expect((JSON.parse((await s.store.get('main'))!) as SaveEnvelope).state.cheats?.walls).toBe(true);
+    expect(await s.store.get(COPY_SLOT)).toBe(before);
+    await s.actions.earlier[0]!.restore();
+    expect(await s.store.get('main')).toBe(before);
+  });
+  it("is not another adventure's", async () => {
+    const s = await setup();
+    await s.save();
+    s.session().game.state.trainerId ^= 1;
+    expect([await s.cheatSave.lastSave(), await s.cheatSave.keepSave(), s.actions.earlier]).toEqual([false, false, []]);
+  });
+});
 
 describe('a new version of a mod that is on', () => {
   it('goes in its place, and the save goes on with what the mod kept in it', async () => {

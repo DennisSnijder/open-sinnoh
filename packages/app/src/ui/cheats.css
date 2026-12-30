@@ -9,7 +9,7 @@
 .os-options .cheats-have { color: var(--os-muted); font: var(--os-type-num); }
 .os-options[data-layout] .cheats-main .os-row { display: flex; gap: 0 8px; min-height: 48px; padding: 0 8px 0 4px; }
 .os-options[data-layout] .cheats-main .os-row > .cur { flex: 0 0 20px; }
-.os-options[data-layout] .cheats-main .os-row > .ctl { margin: 0 0 0 auto; }
+.os-options[data-layout] .cheats-main .os-row > .ctl { flex: none; margin: 0 0 0 auto; }
 .os-options[data-layout] .cheats-main .desc { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @container os-screen (min-width: 500px) {
   .os-options[data-layout]:not([data-controls='side'] *) .cheats-main { grid-area: 1 / 2; box-shadow: none; }

@@ -9,7 +9,7 @@ import { axe } from './axe.ts';
 import { contrastFailures } from './contrast.ts';
 import { fastOpening, fastTitle, skipSetup } from './intro.ts';
 import { installPads, PAD, press, run } from './pad.ts';
-import { saveGame } from './save.ts';
+import { hasSave, saveGame } from './save.ts';
 
 const board = (page: Page) => page.locator('[data-screen="options"]');
 const row = (page: Page, id: string) => board(page).locator(`[data-setting="${id}"]`);
@@ -65,6 +65,7 @@ test('the first time: a backup file and a kept copy; then the switches, the mark
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Turn cheats on?' })).toHaveCount(0);
   expect(await cheats(page)).toBeUndefined();
+  expect(await hasSave(page, 'before-mods')).toBe(false);
 
   await row(page, 'cheat/on').getByRole('switch').click();
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'BACK UP AND TURN ON' }).click()]);
@@ -81,11 +82,8 @@ test('the first time: a backup file and a kept copy; then the switches, the mark
   await page.getByRole('button', { name: '100,000' }).click();
   await expect.poll(() => page.evaluate(() => window.openSinnohApp!.game.state.money)).toBeGreaterThanOrEqual(100_000);
 
-  // The copy of the save from before is under Data.
-  await page.keyboard.press('Escape');
-  await expect(row(page, 'cheats')).toBeVisible();
-  await board(page).locator('[role="tab"][data-section="data"]').click();
-  await expect(row(page, 'earlierSave')).toBeVisible();
+  // The save from before is kept too (`?packs=` lists no earlier saves; data-actions.test.ts has the row of it).
+  expect(await hasSave(page, 'before-mods')).toBe(true);
   await closed(page);
 
   // In the field the mark leads straight back to the page.
@@ -147,7 +145,9 @@ test('Get an item: the search, a pocket, how many, and a full pocket', async ({ 
   // Nothing found; a pocket ends the search.
   await find.fill('zzz');
   await expect(page.getByText('No item has that name.')).toBeVisible();
-  await page.getByRole('tab', { name: 'Poké Balls' }).click();
+  // A touch, after the keys: the page has its touch sizes again.
+  const balls = page.getByRole('tab', { name: 'Poké Balls' });
+  await (isMobile ? balls.tap() : balls.click());
   await expect(find).toHaveValue('');
   await expect(items.filter({ hasText: 'Capture Orb' })).toBeVisible();
   // Nothing the story counts on.
@@ -233,7 +233,8 @@ for (const theme of ['dark', 'light'] as const)
         return 0.2126 * r! + 0.7152 * g! + 0.0722 * bl!;
       };
       const s = getComputedStyle(b);
-      const [x, y] = [lum(s.color), lum(s.backgroundColor)].sort((p, q) => q - p);
+      // The button's face is its ::before (style.css).
+      const [x, y] = [lum(s.color), lum(getComputedStyle(b, '::before').backgroundColor)].sort((p, q) => q - p);
       return (x! + 0.05) / (y! + 0.05);
     });
     expect(ratio).toBeGreaterThan(3);

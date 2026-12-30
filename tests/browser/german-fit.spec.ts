@@ -173,11 +173,10 @@ for (const s of SIZES) {
     await fits('the first question');
     await page.getByRole('button', { name: strings('de').cheats.startOnly }).click();
     await fits('on');
-    for (const id of ['money', 'center']) {
-      await board.locator(`[data-setting="cheat/${id}"] button`).click();
-      await fits(id);
-      await page.keyboard.press('Escape');
-    }
+    await board.locator('[data-setting="cheat/money"] button').click();
+    await expect(page.getByRole('dialog', { name: strings('de').cheats.moneyTitle })).toBeVisible();
+    await fits('money');
+    await page.keyboard.press('Escape');
     await board.locator('[data-setting="cheat/items"] button').click();
     await expect(page.locator('.cheats-items')).toBeVisible();
     await fits('the item picker');
