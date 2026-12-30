@@ -23,3 +23,7 @@ English one:
 
 **A new language of the game** needs its files here, a line in each `index.ts` and in `strings/all.ts`, its build in
 `packages/nds/src/supported-roms.ts` with a layout (`pnpm relocate`), and its order in `packages/services/src/language.ts`.
+
+**A build that is not finished** (Japanese and Korean) has `preview: true` there: the file check refuses it in today's words,
+`?preview` in the address lets it through. Remove the mark when the language is ready, and take the language out of `UNWRITTEN`
+(`packages/app/src/strings/index.ts`) once it has words of its own.

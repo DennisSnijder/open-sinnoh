@@ -120,6 +120,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   The text ids hold because every bank has the same messages. Our own texts in the game's screens (the modern options,
   the objectives) are in each language too, chosen by the pack's `NewGame.language` (decomp `LANGUAGE_*`), which is also
   the language new Pokémon get.
+- **Japanese and Korean Platinum** are builds too, with fewer text banks: the US numbers stay the names of all text, and one
+  map per language (`packages/nds/src/text-banks.ts`) says which banks a build lacks, which it has more, which are shorter
+  and which words we add for ours, checked against the ROM at every import. A bank the map does not declare is an error. Both
+  are marked `preview` in `supported-roms.ts`: the player's file check refuses them unless the page has `?preview`; tests and
+  tools take them. A message slot that no script filled prints as nothing, as on the DS (the Japanese and Korean games have a few);
+  it is logged, and the US replays allow no log.
 - **Packs:** `pack.json` manifest, `PackData` registries, `RecordPatch` (RFC 6902 JSON Patch), load order
   base, then add-ons, then mods; later packs win. Records are strictly validated on every load; dangling
   references are reported by `opensinnoh check`, not by `createGame`.
