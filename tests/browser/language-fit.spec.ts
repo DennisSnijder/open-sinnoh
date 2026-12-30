@@ -3,9 +3,11 @@
  * browser's language) on the narrowest phone (375 px) and a desktop: the ROM page, the first-run setup's questions and
  * every Options page. The others run longer than English, so nothing of their text may leave the screen, be clipped by a box, or run off its
  * button; the Options tabs fit their row without scrolling, also at 360 px. At 320 px they may scroll, and the open page's
- * tab is shown whole. Structure, not pixels (no ROM content).
+ * tab is shown whole. So for Cheats and the question before leaving the game. Structure, not pixels (no ROM content).
  */
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import { strings } from '../../packages/app/src/strings/all.ts';
+import { toField } from './fixture-play.ts';
 
 const LANGUAGES = [['de', 'de-DE'], ['fr', 'fr-FR'], ['es', 'es-ES'], ['it', 'it-IT']] as const;
 
@@ -145,6 +147,62 @@ for (const [language, locale] of LANGUAGES) for (const s of SIZES) {
         expect(await textProblems(page), `${section}, screen ${i + 1}`).toEqual([]);
       }
     }
+    await page.context().close();
+  });
+}
+
+/** Read in the game: a phone upright and on its side, and a desktop. */
+const PLAYED = [
+  { name: '360 px phone', viewport: { width: 360, height: 740 }, touch: true },
+  { name: 'phone on its side', viewport: { width: 740, height: 360 }, touch: true },
+  { name: 'desktop', viewport: { width: 1280, height: 720 }, touch: false },
+] as const;
+for (const [language, locale] of LANGUAGES) for (const s of PLAYED) {
+  test(`${language}, ${s.name}: Cheats, its questions, the item picker and the question before leaving fit`, async ({ browser }) => {
+    test.setTimeout(120_000);
+    const words = strings(language);
+    const page = await speaking(locale, browser, s);
+    await page.goto('/robots.txt');
+    await toField(page);
+    const board = page.locator('[data-screen="options"]');
+    let shots = 0;
+    const fits = async (what: string) => {
+      const list = board.locator('.options-rows');
+      const steps = (await list.count()) ? await list.evaluate((e) => Math.ceil(e.scrollHeight / e.clientHeight)) : 1;
+      for (let i = 0; i < steps; i++) {
+        if (steps > 1) await list.evaluate((e, k) => (e.scrollTop = e.clientHeight * k), i);
+        expect(await textProblems(page), `${what}, screen ${i + 1}`).toEqual([]);
+        await page.screenshot({ path: `test-artifacts/language-fit/${language}-${s.name.replaceAll(' ', '-')}-${++shots}.png` });
+      }
+    };
+    await page.locator('.hud-menu').click();
+    await page.locator('[data-screen="start-menu"] [data-entry="options"]').click();
+    await expect(async () => {
+      await board.locator('[role="tab"][data-section="game"]').click({ timeout: 1500 });
+      await expect(board.locator('[data-setting="cheats"]')).toBeVisible({ timeout: 1500 });
+    }).toPass();
+    await board.locator('[data-setting="cheats"] button').click();
+    await expect(board.locator('[data-setting="cheat/on"]')).toBeVisible();
+    await fits('off');
+    await board.locator('[data-setting="cheat/on"] [role="switch"]').click();
+    await expect(page.getByRole('dialog', { name: words.cheats.startTitle })).toBeVisible();
+    await fits('the first question');
+    await page.getByRole('button', { name: words.cheats.startOnly }).click();
+    await fits('on');
+    await board.locator('[data-setting="cheat/money"] button').click();
+    await expect(page.getByRole('dialog', { name: words.cheats.moneyTitle })).toBeVisible();
+    await fits('money');
+    await page.keyboard.press('Escape');
+    await board.locator('[data-setting="cheat/center"] button').click();
+    await expect(page.getByRole('alertdialog', { name: words.cheats.centerAsk.title })).toBeVisible();
+    await fits('the last Pokémon Center');
+    await page.keyboard.press('Escape');
+    await board.locator('[data-setting="cheat/items"] button').click();
+    await expect(page.locator('.cheats-items')).toBeVisible();
+    await fits('the item picker');
+    await page.goBack({ waitUntil: 'commit' });
+    await expect(page.getByRole('alertdialog', { name: words.leave.here.title })).toBeVisible();
+    await fits('the question before leaving');
     await page.context().close();
   });
 }

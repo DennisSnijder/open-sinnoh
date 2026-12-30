@@ -86,9 +86,9 @@ describe('the tables', () => {
 
 describe('the questions', () => {
   it.each(LANGUAGES)('in %s: a short title, answers that say what they do, and what is lost apart from the text', (language) => {
-    const { game, options: o, mods, modSaves, modStart, heartGoldCopy } = strings(language);
+    const { game, leave, options: o, mods, modSaves, modStart, heartGoldCopy } = strings(language);
     const asked: Question[] = [
-      game.replaceSaved, game.replaceGame, o.resetControlsConfirm, o.updateConfirm, o.updateConfirmRom(['Platinum']), o.updateConfirmConverts, o.keptRomConfirm, heartGoldCopy.confirm, o.addonConfirm('', false, null), o.addonConfirm('A and B', true, { place: 'Johto' }), o.deleteRomConfirm,
+      leave.here, leave.battle, leave.scene, leave.save, game.replaceSaved, game.replaceGame, o.resetControlsConfirm, o.updateConfirm, o.updateConfirmRom(['Platinum']), o.updateConfirmConverts, o.keptRomConfirm, heartGoldCopy.confirm, o.addonConfirm('', false, null), o.addonConfirm('A and B', true, { place: 'Johto' }), o.deleteRomConfirm,
       o.modConfirmOn, o.modConfirmOff, o.modConfirmOnTitle, o.modConfirmOffTitle, o.modConfirmMove, o.modConfirmMoveTitle,
       o.removeModConfirm('A mod', true), o.removeModConfirm('A mod', false), o.removeModConfirmSaved('A mod', false), o.removeModConfirmTitle('A mod'),
       mods.updateAsk('A mod', '1.0.0', '1.1.0'), mods.newMajor('A mod', '1.0.0', '2.0.0'), modSaves.noRoom, modSaves.confirm('Ari', '24 Dec', ''), modSaves.confirmUnreadable,

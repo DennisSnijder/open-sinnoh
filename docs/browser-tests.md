@@ -242,3 +242,8 @@ into HTML and JSON with three passes, no skips or failures, and separate timing 
 Keep the same spec set, ROM/cache state, CPU affinity and browser executable for
 before/after timings; include build and setup in wall time and record shared
 load. Do not compare a ROM-skipping run with a ROM-enabled run.
+
+## A browser that hides canvases
+
+Brave, and add-ons against fingerprinting, change single colour steps in what a page reads back from a canvas. `OPENSINNOH_TEST_NOISE=1`
+does the same to every page of a run (`tests/browser/noise.ts`); a spec that compares exact colours itself fails with it.

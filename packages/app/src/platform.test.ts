@@ -75,6 +75,7 @@ describe('Restart to update', () => {
     vi.stubEnv('PROD', true);
     const reload = vi.fn();
     vi.stubGlobal('location', { reload, search: '' });
+    vi.stubGlobal('history', { state: null });
     vi.stubGlobal('document', { addEventListener: () => {} });
     vi.stubGlobal('navigator', { serviceWorker: { register: async () => ({ waiting, active: {}, addEventListener: () => {} }) } });
     registerServiceWorker();

@@ -541,7 +541,7 @@ const arcadeSchema: Schema = obj(
 );
 
 /** contracts `FrontierState` (0.34.0): the tower's saved part (decomp WifiBattleTowerRecord, WifiBattleTowerSave, tower stats). */
-const frontierSchema: Schema = obj(
+const frontierSchema = obj(
   {
     bp: int(0, 9999),
     towerRng: opt(int(0, 0xffffffff)),
@@ -843,9 +843,35 @@ const modOff = obj(
   },
 );
 const modsOffCheck = (v: Record<string, unknown>) => ((v.modsOff as unknown[] | undefined)?.length ?? 0) > MODS_OFF.mods ? `modsOff has more than ${MODS_OFF.mods} mods` : undefined;
+const on = opt(lit(true));
+/** 0.143.0, same schema: the player's cheats. */
+const cheats = obj({ on: bool, since: date, walls: on, noWild: on, catch: on, shiny: on, exp: opt(lit(2, 4)) });
 /** 0.131.0, same schema: the add-on games' own Leagues, each as `hallOfFame` with its first clear's date. */
 const leagueSchema: Schema = obj({ first: date, ...hallOfFameFields }, hallOfFameCheck);
-export const GAME_STATE_SCHEMA: Schema = obj({ ...stateV26Fields, schemaVersion: lit(SAVE_SCHEMA_VERSION), mapHistory, modsOff: opt(arr(modOff)), leagues: opt(dict(str(/^[a-z][a-z0-9-]*$/), leagueSchema)) }, (v) => stateV25Check(v) ?? modsOffCheck(v));
+/** 0.140.0, same schema: a Frontier challenge under way, in the kept place only. The parts of it that are a class's own fields are as this version wrote them (`FRONTIER_RUN_VERSION`, save.ts `checkRun`). */
+const place = obj({ label: id, pc: int(0), op: str() });
+const keptContext = { at: place, back: arr(place), cmp: int(0, 2) };
+const kept = arr(nullable(str()));
+const frontierRun: Schema = obj({
+  version: int(1),
+  tower: opt(json),
+  script: opt(obj({ label: id, zone: ref('zones'), contexts: arr(obj(keptContext)), temps: dict(id, word), slots: kept, lastTalked: nullable(int(0)) })),
+  scene: opt(
+    obj({
+      id: int(0),
+      context: obj({ ...keptContext, locals: arr(word), data: arr(word), textBank: ref('textBanks') }),
+      vars: arr(word),
+      slots: kept,
+      said: nullable(obj({ text: ref('texts'), slots: kept })),
+      trainers: nullable(arr(int(0))),
+      room: json,
+      facility: opt(obj({ name: lit('factory', 'hall', 'castle', 'arcade'), challenge: json })),
+    }),
+  ),
+  battle: opt(obj({ outcome: lit('won', 'lost', 'draw', 'fled', 'enemy-fled', 'caught'), turns: int(0), party: arr(POKEMON_SCHEMA), enemyParty: arr(POKEMON_SCHEMA) })),
+});
+const frontierWithRun: Schema = obj({ ...frontierSchema.fields, run: opt(frontierRun) }, frontierSchema.check);
+export const GAME_STATE_SCHEMA: Schema = obj({ ...stateV26Fields, frontier: opt(frontierWithRun), schemaVersion: lit(SAVE_SCHEMA_VERSION), mapHistory, modsOff: opt(arr(modOff)), cheats: opt(cheats), leagues: opt(dict(str(/^[a-z][a-z0-9-]*$/), leagueSchema)) }, (v) => stateV25Check(v) ?? modsOffCheck(v));
 
 const envelope = (state: Schema): Schema =>
   obj({

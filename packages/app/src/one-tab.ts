@@ -6,6 +6,7 @@
  * player's place, reloads and shows the screen itself.
  */
 import { button, h, snapPixels, titleTab } from '@opensinnoh/ui';
+import { reopen } from './leave-guard.ts';
 import { S } from './strings/index.ts';
 import { suspendOn } from './suspend.ts';
 // The same window as the crash screen's, and the pad finds it as one (pad-nav.ts).
@@ -22,7 +23,7 @@ export const beforeTaken = (run: () => Promise<void>): void => void (handOver = 
 
 /** Another page took the lock: this one keeps the player's place and opens again, onto the screen that says so. */
 function taken(): void {
-  void Promise.race([handOver().catch((e: Error) => console.error(`the place was not handed over: ${e.message}`)), new Promise((r) => setTimeout(r, HAND_OVER_MS))]).then(() => location.reload());
+  void Promise.race([handOver().catch((e: Error) => console.error(`the place was not handed over: ${e.message}`)), new Promise((r) => setTimeout(r, HAND_OVER_MS))]).then(() => reopen());
 }
 
 /** Asks for the lock; true once this page holds it. It holds it until it goes, or until another page takes it over (`lost`). */

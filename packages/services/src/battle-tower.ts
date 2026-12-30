@@ -11,6 +11,7 @@ import { createPokemon, dailyRandomOf, goodsPcHasRoom, readUnderground, isShiny,
 import { canGiveItem, dexOf, giveItem, newGameRecord, saveTvSegment, tvRibbon, type FrontierBattle, type FrontierBattleTrainer, type FrontierSetData, type FrontierState, type FrontierTables, type GameState, type Registries, pokeBallOf } from '@opensinnoh/contracts';
 import { addToGameRecord, incrementTrainerScore } from './score.ts';
 import { MAX_TRANSACTION } from './mart.ts';
+import { fromKept, keptFields } from './frontier-kept.ts';
 
 /** Decomp BATTLE_TOWER_MODE_*. */
 export const TOWER_MODE = { single: 0, double: 1, multi: 2, linkMulti: 3, wifi: 4, wifiEarlier: 5, wfcMulti: 6 } as const;
@@ -311,6 +312,15 @@ export class BattleTower {
   /** Decomp BattleTower_Init(saveData, resume, challengeMode). */
   static init(state: GameState, registries: Registries, resume: boolean, mode: number): BattleTower {
     return new BattleTower(state, registries, mode, resume);
+  }
+
+  /** A challenge the kept place held (`keptFields`), on the game it was loaded with. */
+  static fromKept(kept: object, state: GameState, registries: Registries): BattleTower {
+    return fromKept<BattleTower>(BattleTower, kept, { state, registries });
+  }
+  /** What the kept place holds of it. */
+  toJSON(): Record<string, unknown> {
+    return keptFields(this, ['state', 'registries']);
   }
 
   private get f(): FrontierState {

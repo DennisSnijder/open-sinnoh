@@ -5,7 +5,7 @@
  * `layout` on resize and `frame` once per rendered frame that follows a tick.
  */
 import type { Button, Id } from '@opensinnoh/core';
-import { baseNs, type AppView, type AssetSource, type StartMenuView, type InputFrame, type LoadedFont } from '@opensinnoh/contracts';
+import { baseNs, cheatsNow, type AppView, type AssetSource, type StartMenuView, type InputFrame, type LoadedFont } from '@opensinnoh/contracts';
 import type { Game } from '@opensinnoh/game';
 import { smallerStartMenu, startMenuScale, watchCorner, type Layout, type Rect } from '../layout.ts';
 import { controls } from '../input.ts';
@@ -95,6 +95,8 @@ export interface InGameUi {
   frame(): void;
   /** Opens the start menu (X for one tick) when the field takes it. */
   openStartMenu(): void;
+  /** Opens Options at its Cheats page, through the start menu as a player would, so a recording has it. */
+  openCheats(): void;
   togglePoketch(): boolean;
   /** A line over the game for 8 s: an error (the default) or, `info`, a calm result (a mod turned on, a save loaded). */
   notice(message: string, tone?: 'error' | 'info'): void;
@@ -128,6 +130,9 @@ export function scriptBusy(game: Pick<Game, 'scripts'>): boolean {
 
 /** Whether the menu and the Pokétch are out of reach: a script's, a battle's (one met in the grass runs no script) or the text after losing one. */
 export const menusShut = (game: Pick<Game, 'scripts' | 'inBattle' | 'blackOutScreen'>): boolean => scriptBusy(game) || game.inBattle() || !!game.blackOutScreen();
+
+/** How long the start menu may take to open after its button: a step under way ends first. */
+const MENU_OPENS = 30;
 
 /** The margin around a sheet on wide screens (CSS px). */
 const SHEET_MARGIN = 16;
@@ -239,8 +244,11 @@ export function mountUi(deps: UiDeps): InGameUi {
   fullscreenButton.setAttribute('aria-pressed', 'false');
   document.addEventListener('fullscreenchange', () => fullscreenButton.setAttribute('aria-pressed', String(!!deps.fullscreen?.active())));
   const photoButton = hudButton('camera', S.aria.hud.photo, () => deps.photo());
+  // Cheats that look like a fault once forgotten (walls that let you through, grass without Pokémon): a mark, and the way to their page.
+  const cheatButton = hudButton('cheat', S.cheats.hud, () => api.openCheats());
+  cheatButton.classList.add('on');
   const notices = el('div', 'ui-notices');
-  const hud = el('div', 'ui-hud', photoButton, fastMark, fastButton, fullscreenButton, watchButton, menuButton);
+  const hud = el('div', 'ui-hud', cheatButton, photoButton, fastMark, fastButton, fullscreenButton, watchButton, menuButton);
   const toast = el('div', 'os ui-toast');
   toast.setAttribute('role', 'status');
   let hudCount = 0;
@@ -271,6 +279,10 @@ export function mountUi(deps: UiDeps): InGameUi {
   });
   layer.append(health, hud, poketch.el, ...screens.nodes, notices, toast, live.el);
   deps.root.append(layer);
+  // A mouse's press beside the open screen (the field, the on-screen controls) leaves the focus in it.
+  deps.root.addEventListener('mousedown', (e) => {
+    if (drawnView && !(e.target as Element).closest('[data-screen]')) e.preventDefault();
+  });
 
   // The Pokétch's key toggles it; Escape is B wherever B can answer (web habit), also from a focused range or button: a
   // menu, a battle, a script's message or choices. On the bare field it stays the browser's.
@@ -661,6 +673,16 @@ export function mountUi(deps: UiDeps): InGameUi {
     api.toast(about.words, HINT_MS);
   };
 
+  /** The ticks left for the start menu to open on the way to the Cheats page (`openCheats`). */
+  let toCheats = 0;
+  const wayToCheats = (view: AppView | null) => {
+    if (!toCheats) return;
+    toCheats = view ? 0 : toCheats - 1;
+    const entry = view?.app === 'start-menu' ? view.entries.findIndex((e) => e.id === 'options') : -1;
+    if (entry >= 0) deps.tap(`entry:${entry}`);
+    else if (!toCheats) options.openAt(null);
+  };
+
   const api: InGameUi = {
     get state() {
       return { menu: deps.game().app()?.app ?? null, poketch: poketch.shown, fractionalFits };
@@ -670,6 +692,7 @@ export function mountUi(deps: UiDeps): InGameUi {
       const game = deps.game();
       if (poketch.shown && (menusShut(game) || game.app() || !game.poketch())) poketch.show(false);
       const view = game.app();
+      wayToCheats(view);
       hints(game, view, frame);
       keyHints(game, view, frame);
       messageHints(game, view);
@@ -685,6 +708,11 @@ export function mountUi(deps: UiDeps): InGameUi {
     openStartMenu() {
       poketch.show(false);
       deps.pulse('x');
+    },
+    openCheats() {
+      options.openAt('cheats');
+      toCheats = MENU_OPENS;
+      api.openStartMenu();
     },
     togglePoketch() {
       if (poketch.shown) {
@@ -748,7 +776,9 @@ export function mountUi(deps: UiDeps): InGameUi {
       const busy = menusShut(game);
       hud.classList.toggle('busy', busy || !!view);
       hud.classList.toggle('in-battle', game.inBattle());
-      menuButton.disabled = busy;
+      menuButton.disabled = cheatButton.disabled = busy;
+      const cheats = cheatsNow(game.state);
+      cheatButton.hidden = !(cheats?.walls || cheats?.noWild);
       watchButton.hidden = !game.poketch();
       const speed = deps.fastForward?.speed() ?? 1;
       const on = speed !== 1;

@@ -443,6 +443,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **CONTINUE says when it goes on from before a battle or a scene.** A battle cannot be kept, so who leaves in one comes
   back before it, which looked like lost play: one toast says so ("Back to just before the battle"). What the player left in
   is noted beside the point, by that point's own time, and only for a battle since it or a scene of ten seconds.
+- **A Battle Frontier challenge goes on where the page was closed** (`FrontierState.run`; the DS disqualifies it, and phones
+  close pages on their own). The kept place holds it as it stands between two script commands: before each question,
+  screen and battle, and right after the answer. So there is nothing to replay, and the room, the facility and the random
+  stream are what they were: a battle closed in the middle starts over with the same foe and the same luck. What cannot
+  be taken back counts at once, a loss before it is seen (`Battle.ending`), a stopped board, points spent. It is never in
+  a save the player makes: with Suspend off, or a point the scripts have changed under, the lobby does what the DS does.
 - **The minute's point is its own text, read a little each tick** (game `save-moment.ts`): a copy, its check and its sorting
   took 8 ms of one tick with full PC boxes, now 0.2. What changes by itself is read at once. The boxes and the other parts
   only an app, a script or a battle can change follow over a second; the game reads the rest before it runs one, so it is
@@ -463,8 +469,21 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   `pagehide` the point is also left in localStorage (`opensinnoh:suspend-left:<slot>`), and the next start moves it to the
   suspend slot before the title reads the save, unless the slot holds a newer one. A full disk takes no write: then it
   stays in localStorage and CONTINUE reads it there.
+- **What a canvas reads back can be noise.** Brave and add-ons against fingerprinting change some channels by one, and Rowan's
+  intro stopped the game over two edge pixels that should be equal. Code that compares colours or reads alphas exactly goes
+  through `steady` (render `canvas-reads.ts`): where one flat colour does not read back whole, each colour goes to the
+  nearest of the DS's 32 steps. Elsewhere nothing changes. What only shifts a tint by one is left alone.
 - **Safari cancels a page's loads at `beforeunload`,** and the page runs on until the next one answers. What fails then is
   held back for five seconds (`leaving.ts`): no crash screen, no report, and no crash counted against the kept place.
+- **Leaving in play asks first** (app `leave-guard.ts`): closing, reloading or another address through the browser's own
+  question, Back through ours, which says what CONTINUE goes back to. Not at the title, after EXIT or a crash, and not when
+  OpenSinnoh opens the page again itself: all of that goes through `reopen` (lint sees to it). Back asks by a history entry of
+  the game's, made at a key, a tap or a pad's press (browsers skip one a page makes by itself) and gone again once the page
+  opens anew, so one Back leaves the title. With no page before it there is none, but on Android, where Back closes the app:
+  "Leave" is the title there, for a page cannot close itself. A Back asks over any menu, ours or the game's, and is never B:
+  who presses it to leave would close the bag and then run from a battle. While the question is up it puts it away, as
+  Android's Back does with a dialog. An iPhone's Safari has no question of its own: a tab closed or reloaded there leaves at
+  once, as an app swiped away does on every phone, and the suspend point is what is left.
 - **Installed mods are stored as bytes, not Blobs,** which Safari's private windows refuse; older installs' Blobs are read.
 - **An iPhone's Home Screen app has its own storage.** The hint to install shows on the ROM page only, before a ROM is
   picked, and says to install first; later it would send the player away from the game and save just made.
@@ -819,7 +838,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   apps, the battle window and the evolution alike): ×3 up to a 900-px view, ×4 from 934 (so a maximised browser on a
   1080p screen has it, not only full screen), ×5 at 1440p, always what fits.
 - **Message boxes are the DS's text window.** Scene boxes use the field's full-width window (2,19) 27×4, 216 px
-  of text; the waiting arrow takes no width, so a line never re-wraps when it shows.
+  of text; the waiting arrow takes no width, so a line never re-wraps when it shows. With its frame it is 252 px
+  wide, so an upright phone has the largest whole size its width takes: a capital is 1.9 to 2.5 mm high on phones 375 to
+  430 CSS px wide, where a DS Lite's is 2.1. An iPhone SE (750 device px) is six short of the next size and
+  has 1.4 mm; larger text there would cut the frame or break the DS's lines elsewhere.
 - **Render scale:** Auto caps the field's 3D at 2 device px per CSS px on coarse pointers; 2D keeps the
   full ratio.
 - **One WebGL renderer per canvas;** a disposed field frees everything it uploaded but the compiled programs, which the
@@ -936,11 +958,14 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **At the map's end a view larger than the DS's stops and the player walks on** (`camera-hold.ts`), as far as the ground
   the DS's own picture shows around them stays in view. A view the DS's size therefore never moves. The shift is worked
   out per tile from the matrix's empty cells and the land's size, then taken as the largest around the player less the way
-  there, so it never jumps, across a zone's border either. Sinnoh's own ends only: caves, rooms and Spear Pillar keep the
-  DS's view, as the emptiness past them is black. Under a white fog it is a flat grey block, so foggy caves (Victory Road's
+  there, so it never jumps, across a zone's border either. Sinnoh's own ends only: caves and Spear Pillar keep the DS's
+  view, as the emptiness past them is black. Under a white fog it is a flat grey block, so foggy caves (Victory Road's
   Room 2, Turnback Cave, Mt. Coronet's B1F) are held at their near edge and sides; not at the far one, as a player who
   walks away from the camera there walks out of sight. The far plane goes out with it: from a height the DS's cut the low land off just past its own picture
   (Valor Lakefront's woods, Route 216), and the fog still reads the DS's depth.
+- **A room holds the view at its sides only.** In the middle of a wide window a player by a gym's wall had up to half the
+  picture black; now it is no more than the DS shows there. Its south edge is not held: the DS shows the black under the
+  door as well, and an upright phone's player would go up to the top of the screen.
 - **Over the map's far edge the angled camera sees a plain sky** of the hour, the colour water shows; holding the view there
   would give up the look ahead that camera is for. The white haze that some weathers lay behind the land (Route 206, Iron
   Island) gives way to it too, being white at night as well, and the DS never shows it as a sky. A fog stays.
@@ -1185,7 +1210,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   a foe trainer who comes back to speak, either of two, comes and goes at 5 px a tick to one place (Task_FlickerBattler, Task_SlideTrainerIn).
 - **A battle opens in the terrain's flash** (`controller/terrain-flash.ts`, decomp SysTask_SetupUI): 28 frames of the place's one
   colour, with the terrain's particles, before either side slides in. "Reduce flashing" caps the whole of it, the plain colour too, or
-  it would jump. The message window is black until frame 50, as on the DS. On an upright phone the particles are spread over
+  it would jump. The message window comes up from under the screen as the picture appears and is black until frame 50, as on the DS (over the
+  Distortion World's white flash too, which is the DS's at any hour). On an upright phone the particles are spread over
   the taller stage by their lowest row, not by the battlers' shift: a wave's cut lower edge stays behind the deck. HeartGold uses Platinum's
   tables: its scenes and particle files have the same numbers.
 - **An animation decides who is in sight after it** (`playAnim`: the DS's sprites keep MON_SPRITE_HIDE): Fly's user is gone
@@ -1239,7 +1265,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   offers (a lock, Struggle), without the pass and escape slots.
 - **No usable move is not a lock:** when no move can be used (no PP, or every move refused, a foe's unrevealed Imprison
   included: read from the sim's own move list, not the request), the battler still chooses its command, as the DS's
-  STRUGGLING_ALL does: the bag, the party, run; FIGHT struggles. Only a move the battler is locked into (Outrage,
+  STRUGGLING_ALL does: the bag, the party, run; FIGHT opens no list, says "X has no moves left!" and struggles. Only a move the battler is locked into (Outrage,
   Uproar, Bide, a recharge, a charged turn) skips the command.
 - **The move list is the battler's moves, not the party Pokémon's:** after Transform the target's (5 PP, the maximum
   from the user's own PP Ups by slot), and Mimic's copy in its slot, from the sim's move slots. Their targets are as
@@ -1630,7 +1656,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   device has seen Rowan's intro; a suspend point when the page hides; follower talk with the HGSS add-on
   (its global interaction rules; mood is not saved); auto lowercase after the first capital on the naming
   keyboard (not Platinum's); trade evolutions without a trade (labelled, off is faithful; the held
-  item decides before a level, so a Slowpoke with the King's Rock becomes Slowking at any level).
+  item decides before a level, so a Slowpoke with the King's Rock becomes Slowking at any level; the summary's TRAINER MEMO says it of a Pokémon it
+  concerns, on a hatched one's full page in place of the egg's receipt).
 - **The start menu's EXIT goes back to the title** (not the DS's, where it only closes the menu, as B still does): it
   asks first in the save window (our words; NO stays), then the DS's save question; YES saves, and either answer
   reloads the page to the title without `?continue`. The suspend point is cleared and not written on the way out, so
@@ -1656,6 +1683,33 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   second); the device clock is not sped up. Fast ticks run only while a frame's work stays under 10 ms;
   the rest is dropped, never owed.
 - **Not offered:** PC from anywhere, quick-save slots, instant text, cutscene skip.
+
+### Cheats
+
+- **They belong to the save** (0.143.0, `GameState.cheats`, optional: no schema bump, and a save that never had them has no
+  field). The page is one of Options (Options › Game › Cheats), its own page because its rows change the game and not the
+  device. The main switch off keeps the choices.
+- **Every change is a `cheat:` tap of the OPTIONS app** (contracts `CheatTap`, menus `cheats.ts`), so recordings and replays have
+  them in their place. What a cheat does is read where it acts, from `cheatsNow(state)`: the world (walls, encounters), the game
+  (a wild battle's setup), the battle (`BattleDeps.cheats`).
+- **The first time a backup is offered, and a copy of the last save is kept either way**, as an earlier save under Options ›
+  Data. No cheat can be taken back, and a player who breaks their story has only that.
+- **Paused in the Battle Frontier's facilities** (`cheatsPaused`, by the zone, so also a challenge gone on with later): their
+  rules are the game there. The page says so and changes nothing.
+- **Walk through walls** lifts what blocks a tile (walls, people, counters) for the player's own steps only. Water, ledges,
+  ramps, ice and scenes are as ever. The map ends where its land does, and where Platinum's filler between zones
+  (`MAP_HEADER_EVERYWHERE`) begins. Off in the Underground and the Distortion World, whose walls are the puzzle. Who stands in
+  something solid is drawn over it, with who follows them (`ActorView.onTop`); a save there loads there.
+- **Last Pokémon Center is the way out**, from a cave, a house or a town too, where Teleport is refused; not beside a partner,
+  in the Safari Game, Pal Park, the Underground or the Distortion World, which end their own ways.
+- **Catch every time** makes a throw succeed that the DS allows, and allows no other (trainers, the lesson, the Frontier).
+  **Shiny** is the Poké Radar's shiny PID, so a Pokémon is as legal as one from a patch; roamers keep the values in the save.
+  **Experience** is multiplied per receiver, after the Exp. Share, and levels, moves and evolutions follow by themselves.
+- **"Get an item" gives no key items, HMs or mail**, nor the balls of one place: the story counts on some and the others mean
+  nothing in a bag. What does not fit whole is not given.
+- **The wand in the field** shows for walls and no wild Pokémon only: the two that look like a broken game when forgotten. The
+  others are named in the line a game opens with.
+- **Error reports say yes or no** (a save that ever had cheats on), never which: a crash inside a wall reads differently.
 
 ## Post-game and side systems
 
@@ -2254,6 +2308,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Two Leagues, one clear task** (J11): an add-on's League writes its own flag and `GameState.leagues`, an optional field, and nothing that Platinum reads
   as "the game is cleared", nor the respawn place, records or ribbons. A shared Hall of Fame would have given Johto's Champion Sinnoh's post-game.
 - **The Gym Leaders stay in their Gyms after Johto's League** (J11): HeartGold sends them out to trade phone numbers, and there is no phone here.
+- **A save made at a desk to the Union Room goes on at its door** (`continueAtStart`; decomp FieldSystem_IsSaveInUnionRoom), by
+  the tile it was made on (7, 6), as on the DS. Up to 0.38.2 it used the last special location: before the first Hall of Fame there
+  is none, and the save could not be continued at all; after it the player woke up at home. Such a save goes on now as well.
 - **Johto's desks for playing with others end as Sinnoh's do**, without wireless: the Union Room lets the player in and walks them
   straight out by HeartGold's own return script, the Colosseum's desk says goodbye where it would ask for a set of rules, and the
   groups man in Violet's school gets no name for a group. Up to 0.37.1 the way out of the Union Room did not run: a save from behind

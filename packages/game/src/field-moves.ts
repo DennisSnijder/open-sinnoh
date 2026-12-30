@@ -14,7 +14,7 @@
  * the link rooms.
  */
 import { bySource, nsOf, secondsSinceMidnight, type Id } from '@opensinnoh/core';
-import { baseNs, blackOutZone, gameOf, johtoHmBadge, loadedMatrix, newGameRecord, objectById, SCRIPT_GAMES, wearsUniform, weatherAt, type DwObject, type Facing, type GameState, type ObjectEvent, type ObjectState, type Registries } from '@opensinnoh/contracts';
+import { baseNs, blackOutZone, cheatsPaused, gameOf, johtoHmBadge, loadedMatrix, newGameRecord, objectById, SCRIPT_GAMES, wearsUniform, weatherAt, type DwObject, type Facing, type GameState, type ObjectEvent, type ObjectState, type Registries } from '@opensinnoh/contracts';
 
 /** Why a move cannot be used now (decomp enum FieldMoveError). */
 export type FieldMoveError = 'location' | 'badge' | 'partner' | 'state';
@@ -172,6 +172,17 @@ export function flyCheck(registries: Registries, state: GameState, move: 'MOVE_F
   if (wearsUniform(state)) return 'location';
   if (systemFlag(registries, state, FLAG_SAFARI_GAME_ACTIVE) || systemFlag(registries, state, FLAG_IN_PAL_PARK)) return 'location';
   return null;
+}
+
+/**
+ * Whether the Cheats page's "Last Pokémon Center" can be used here: as Teleport, but from a cave, a house or a town too,
+ * since it is the way out for who is stuck. Not from the Distortion World and the Underground, which end their own ways.
+ */
+export function lastCenterCheck(registries: Registries, state: GameState): 'partner' | 'location' | null {
+  const { zone } = state.player;
+  if (state.hasPartner) return 'partner';
+  if (!newGameRecord(registries).flyDestinations || registries.distortionRooms.has(zone) || newGameRecord(registries).underground?.zone === zone || cheatsPaused(state) || wearsUniform(state)) return 'location';
+  return systemFlag(registries, state, FLAG_SAFARI_GAME_ACTIVE) || systemFlag(registries, state, FLAG_IN_PAL_PARK) ? 'location' : null;
 }
 
 /**

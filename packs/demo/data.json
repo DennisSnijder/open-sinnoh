@@ -13299,6 +13299,14 @@
    "text": "RENAME"
   },
   {
+   "id": "demo:OpenSinnoh_Summary_Evolves",
+   "text": "Next level: it changes."
+  },
+  {
+   "id": "demo:OpenSinnoh_Summary_EvolvesHolding",
+   "text": "Next level: it changes\nwith {var 0}."
+  },
+  {
    "id": "demo:Lantern_Summary_CantRename",
    "text": "{var 0} is not yours to rename."
   },

@@ -30,6 +30,7 @@ export * from './pointing-hand.ts';
 
 export * from './anim-script.ts';
 export * from './easy-chat.ts';
+export * from './cheats.ts';
 
-export const CONTRACTS_VERSION = '0.141.0';
+export const CONTRACTS_VERSION = '0.143.0';
 

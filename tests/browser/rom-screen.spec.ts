@@ -578,6 +578,32 @@ test('drops: both ROMs at once, one on Johto\'s place, and anything else refused
   await expect(page.locator('#addon-stage')).toContainText('Waiting for Pokémon Platinum');
 });
 
+test('the drop light goes out when a drag ends or leaves the page, also after a part of the page was drawn anew under it', async ({ page }) => {
+  await fakeImportWorker(page);
+  await page.goto('/');
+  const drag = (type: string, on: string, to: string | null = null) =>
+    page.evaluate(
+      ([type, on, to]) => document.querySelector(on)!.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: new DataTransfer(), relatedTarget: to === null ? null : document.querySelector(to) })),
+      [type, on, to] as const,
+    );
+  const drop = page.locator('#drop');
+  await drag('dragenter', 'body');
+  await drag('dragover', 'body');
+  await expect(drop).toHaveClass(/over/);
+  // Onto a part that is gone when the file leaves: it gets a dragenter and no dragleave.
+  await drag('dragenter', '#drop', 'body');
+  await drag('dragleave', 'body', '#drop');
+  await drag('dragover', '#drop');
+  await expect(drop).toHaveClass(/over/);
+  await drag('dragenter', 'body');
+  await drag('dragleave', 'body');
+  await expect(drop).not.toHaveClass(/over/);
+  // Ended without a word (Escape, another window).
+  await drag('dragenter', 'body');
+  await expect(drop).toHaveClass(/over/);
+  await expect(drop).not.toHaveClass(/over/);
+});
+
 test('a refused HeartGold ROM: the reason in Johto\'s place, the game is ready all the same, and another file can be tried', async ({ page }) => {
   await fakeImportWorker(page);
   await page.goto('/');

@@ -81,6 +81,18 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Battle Castle and Battle Arcad
     expect(c.trainers[6]).toBe(313);
   });
 
+  // Before the seventh battle of rounds 1 and 5 no weather or cursor effect is left: the board once threw there.
+  it('lays out an Arcade board before every battle of every round, whatever the performance', () => {
+    const t = (game().registries.newGame.values().next().value as NewGame).frontier!.arcade;
+    for (let streak = 0; streak < 56; streak++)
+      for (const tier of t.categoryWeights.keys()) {
+        const available = arcadeAvailableEffects(t, Math.floor(streak / 7), streak);
+        const board = arcadeBoard(t, rand16(1 + streak * 7 + tier), available, tier);
+        expect(board).toHaveLength(16);
+        expect(board.every((e) => available.includes(e))).toBe(true);
+      }
+  });
+
   it('lays out an Arcade board for round 1 of the effects that round allows, and applies one', () => {
     const { state, registries } = game();
     const t = (registries.newGame.values().next().value as NewGame).frontier!.arcade;

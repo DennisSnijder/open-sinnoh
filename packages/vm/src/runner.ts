@@ -1,7 +1,7 @@
 import { fieldSystemHandlers } from './field-system-ops.ts';
 import { frontierFieldHandlers } from './frontier-field-ops.ts';
 import { FrontierRunner } from './frontier/runner.ts';
-import type { BattleTower } from '@opensinnoh/services';
+import { BattleTower } from '@opensinnoh/services';
 /**
  * Script VM (contracts `CreateScriptRunner`). Interprets Script IR with the decomp's execution model
  * (docs/research/scripts-and-opening.md §1.6):
@@ -18,7 +18,7 @@ import type { BattleTower } from '@opensinnoh/services';
  */
 import { bySharedSource, bySource, DAY_PERIODS, dayPeriod, scriptNumber, unnumberedRecord, type Arg, type Command, type Id, type Numbered, type Rng } from '@opensinnoh/core';
 import type { Button } from '@opensinnoh/core';
-import { baseNs, engineSequence, gameTables, LOCALID_FOLLOWER, hitYesNo, newGameRecord, objectById, scriptGame, scriptGameOf, SHARED_NUMBERS, WAIT_DIAL, withoutMarks, type AppRequest, type AppResult, type CreateScriptRunner, type Facing, type FadeShape, type FieldHost, type GameState, type InputFrame, type Labels, type PanelView, type Registries, type ScriptGame, type ScriptRunner, type ScriptSaves, type ScriptStart, type ScriptView, type SignpostKind, type StarterSceneView, type StubLog } from '@opensinnoh/contracts';
+import { baseNs, engineSequence, FRONTIER_RUN_VERSION, gameTables, LOCALID_FOLLOWER, hitYesNo, newGameRecord, objectById, scriptGame, scriptGameOf, SHARED_NUMBERS, WAIT_DIAL, withoutMarks, type AppRequest, type AppResult, type BattleResult, type ChallengeKeeper, type CreateScriptRunner, type Facing, type FadeShape, type FieldHost, type FrontierRun, type GameState, type InputFrame, type KeptContext, type Labels, type PanelView, type Registries, type ScriptGame, type ScriptPlace, type ScriptRunner, type ScriptSaves, type ScriptStart, type ScriptView, type SignpostKind, type StarterSceneView, type StubLog } from '@opensinnoh/contracts';
 import { TEXT_SPEED, TextPrinter, hitChoice, markedText, plainMarkup, toPrintOps } from '@opensinnoh/text';
 import { classifyOp, stubDefault } from './classify.ts';
 import { COMMAND_BY_NAME, CONDITIONS } from './commands.ts';
@@ -63,6 +63,10 @@ import { npcHandlers } from './npc-ops.ts';
 import { townFieldHandlers } from './town-field-ops.ts';
 import { starterScene } from './starter-scene.ts';
 import { checkRefOperands, RECORD_REF_KIND, type RecordRegistry } from './ref-operands.ts';
+
+/** The lobbies' vars that say what CONTINUE finds there, and their value in a save made as a challenge starts: it was quit without REST. */
+const LOBBIES = ['TOWER', 'FACTORY', 'HALL', 'CASTLE', 'ARCADE'] as const;
+const LOBBY_IN_CHALLENGE = 0xff;
 
 export const CALL_STACK_SLOTS = 20;
 /** Decomp SE_CONFIRM (sequence 1500): the message boxes' and menus' sound. */
@@ -128,6 +132,12 @@ export interface Thread {
   startMenu: boolean;
   /** Turn away when a nurse conversation that actually healed finishes (not DS: m3a-ops.ts). */
   turnAfterHealing: Facing | null;
+}
+
+/** Where a context stands between two commands, for the kept place. */
+export function keptContext(c: Pick<Context, 'label' | 'cmds' | 'pc' | 'stack' | 'cmp'>): KeptContext {
+  const at = (p: Context['stack'][number]) => ({ label: p.label, pc: p.pc, op: p.cmds[p.pc]?.op ?? '' });
+  return { at: at(c), back: c.stack.map(at), cmp: c.cmp };
 }
 
 export type Result = 'continue' | 'yield';
@@ -328,6 +338,64 @@ export class Runner implements ScriptRunner {
   ask(text: Id, slots: string[], answer: (yes: boolean) => void): void {
     this.notice(text, slots);
     this.question = answer;
+  }
+
+  // ---------------------------------------------------------------- the kept place (contracts `ChallengeKeeper`)
+
+  readonly challenge: ChallengeKeeper = {
+    idle: () => (this.tower && !this.thread ? this.challengeNow() : null),
+    battleDecided: (result) => this.keep(result),
+    appSettled: (result) => this.frontier!.appSettled(result),
+    resume: (run) => {
+      if (run.tower) this.tower = BattleTower.fromKept(run.tower, this.state, this.registries);
+      const { script, scene } = run;
+      if (!script) return;
+      const t = (this.thread = this.newThread({ label: script.label, zone: script.zone, source: 'object' }, false));
+      t.lastTalked = script.lastTalked ?? undefined;
+      t.contexts = script.contexts.map((c) => this.context(c));
+      t.temps = new Map(Object.entries(script.temps) as [Id, number][]);
+      t.slots = script.slots.map((s) => s ?? undefined);
+      t.subActive = t.contexts.length > 1;
+      if (t.subActive) this.pause(t.contexts[0]!, () => !t.subActive);
+      this.field.lockAll();
+      if (!scene) return;
+      this.field.fade('out', 0, 'black');
+      this.frontier = new FrontierRunner(this, scene, () => this.tower);
+      this.pause(t.contexts.at(-1)!, this.frontierOver);
+    },
+  };
+
+  /** A field script waits here for the frontier scene it launched. */
+  readonly frontierOver = (): boolean => {
+    if (!this.frontier?.done) return false;
+    this.frontier = null;
+    return true;
+  };
+
+  private challengeNow(): FrontierRun {
+    const t = this.thread;
+    return {
+      version: FRONTIER_RUN_VERSION,
+      ...(this.tower ? { tower: this.tower } : {}),
+      ...(t ? { script: { label: t.label, zone: t.zone, contexts: t.contexts.filter((c) => c !== null).map(keptContext), temps: Object.fromEntries(t.temps), slots: Array.from(t.slots, (s) => s ?? null), lastTalked: t.lastTalked ?? null } } : {}),
+      ...(this.frontier ? { scene: this.frontier.kept() } : {}),
+    };
+  }
+
+  /** The challenge's scripts stand between two commands (`battle`: right after that battle): the player goes on from here. */
+  keep(battle?: BattleResult): void {
+    this.savesDep?.keep?.({ ...this.challengeNow(), ...(battle ? { battle: { outcome: battle.outcome, turns: battle.turns, party: battle.party, enemyParty: battle.enemyParty! } } : {}) });
+  }
+
+  /**
+   * A script has written the save. In a challenge, which that save would end when it is loaded (the DS), the player goes on
+   * from here; after one, or in its REST, from the save.
+   */
+  wrote(): void {
+    const ns = baseNs(this.registries);
+    const under = LOBBIES.some((name) => this.state.vars[`${ns}:VAR_BATTLE_${name}_LOBBY_LOAD_ACTION` as Id] === LOBBY_IN_CHALLENGE);
+    if (under) this.keep();
+    else this.savesDep?.keep?.(null);
   }
 
   clearMessage(text: Id | null, slots: string[], ticks: number | null): void {
@@ -608,6 +676,12 @@ export class Runner implements ScriptRunner {
 
   newContext(label: Id): Context {
     return { label, cmds: this.commands(label), pc: 0, stack: [], state: 'running', wait: null, cmp: 0 };
+  }
+
+  /** A context as the kept place had it. */
+  context(kept: KeptContext): Context {
+    const at = ({ label, pc }: ScriptPlace) => ({ label, cmds: this.commands(label), pc });
+    return { ...at(kept.at), stack: kept.back.map(at), state: 'running', wait: null, cmp: kept.cmp };
   }
 
   commands(label: Id): Command[] {

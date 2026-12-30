@@ -1,5 +1,6 @@
 /** Browser platform bits: storage persistence and estimate, service worker and updates, install prompt, iOS install hint. */
 import { readStored, store } from './device-store.ts';
+import { reopen } from './leave-guard.ts';
 import { standalone } from './phone.ts';
 import { S } from './strings/index.ts';
 
@@ -126,7 +127,7 @@ export async function applyUpdate(): Promise<void> {
       next.addEventListener('statechange', () => (next.state === 'activated' || next.state === 'redundant') && resolve());
       next.postMessage('skip-waiting');
     });
-  location.reload();
+  reopen();
 }
 
 /** The browser's install prompt (Chromium, Android): kept until the player asks for it. Safari installs from its Share menu. */

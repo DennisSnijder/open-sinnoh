@@ -9,7 +9,7 @@
  */
 import type { Page } from '@playwright/test';
 import { Prng } from '@opensinnoh/core';
-import { quietLeaving, finger } from './engine.ts';
+import { finger, inWebKit, quietLeaving } from './engine.ts';
 
 export type Press =
   | { do: 'key'; code: string; ms: number }
@@ -55,6 +55,8 @@ declare global {
 const STANDS = 1500;
 /** The loop, or a frame, may take this long under load (ms). */
 const FROZEN = 15_000;
+/** The longest the game may be loading; after it the page is some other page. */
+const GONE = 60_000;
 
 const SIZES_DESKTOP: readonly (readonly [number, number])[] = [[1280, 720], [1920, 1080], [1024, 768], [800, 600], [640, 480], [900, 420], [500, 900]];
 const SIZES_TOUCH: readonly (readonly [number, number])[] = [[390, 844], [844, 390], [390, 844], [844, 390], [320, 568], [568, 320], [820, 1180], [1180, 820]];
@@ -212,7 +214,7 @@ export class Monkey {
   /** What is wrong, since when. */
   private readonly since = new Map<string, number>();
   private seen: Look | null = null;
-  private alive = { ticks: 0, ticksAt: Date.now(), frames: 0, framesAt: Date.now() };
+  private alive = { ticks: 0, ticksAt: Date.now(), frames: 0, framesAt: Date.now(), placeAt: Date.now() };
   private hand: Awaited<ReturnType<typeof finger>> | null = null;
   /** The home key turned round: a run takes one way out in keys, the next with a finger. */
   private outs = 0;
@@ -270,7 +272,9 @@ export class Monkey {
     if (state.ticks !== this.alive.ticks || state.place !== 'game') Object.assign(this.alive, { ticks: state.ticks, ticksAt: now });
     if (now - this.alive.framesAt > FROZEN) this.fault('frozen', 'no frame is drawn');
     if (now - this.alive.ticksAt > FROZEN) this.fault('frozen', 'the game does not tick');
-    if (this.faults.some((f) => f.kind === 'frozen')) this.over = true;
+    if (state.place !== 'loading') this.alive.placeAt = now;
+    else if (now - this.alive.placeAt > GONE) this.fault('gone', `no game at ${this.page.url()}`);
+    if (this.faults.some((f) => f.kind === 'frozen' || f.kind === 'gone')) this.over = true;
     return state;
   }
 
@@ -307,6 +311,16 @@ export class Monkey {
         break;
       }
       case 'fingers': {
+        // There the pointer is held as the finger that stays (engine.ts, `finger`).
+        if (inWebKit(page)) {
+          await mouse.move(...p.hold);
+          await mouse.down();
+          await page.waitForTimeout(p.ms / 2);
+          await page.touchscreen.tap(...p.tap);
+          await page.waitForTimeout(p.ms / 2);
+          await mouse.up();
+          break;
+        }
         const cdp = await page.context().newCDPSession(page);
         const a = { x: p.hold[0], y: p.hold[1], id: 1 };
         const b = { x: p.tap[0], y: p.tap[1], id: 2 };

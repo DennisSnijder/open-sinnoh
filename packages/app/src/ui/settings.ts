@@ -12,7 +12,7 @@
  * Adding a setting is one entry in `SETTINGS` (and, for a new app hook, one field of `AppSettings`); `group` names
  * the heading it sits under, and rows of one group stand together in `SETTINGS`.
  */
-import { isSavedOption, type DeviceOptions, type OptionsView } from '@opensinnoh/contracts';
+import { isSavedOption, type DeviceOptions, type GameState, type OptionsView, type Registries } from '@opensinnoh/contracts';
 import { frameMode, setFrameMode, setThemeMode, themeMode, WINDOW_FRAMES, type IconName, type ThemeMode } from '@opensinnoh/ui';
 import { actionLabel, ACTIONS, bindKey, bindingText, bindPad, DEAD_ZONE_RANGE, FAST_FORWARD_TOGGLE, keyLabel, PAD_LAYOUTS, padLabel, padTable, type Action, type Captured } from '../controls.ts';
 import { DialogRefused } from '../file-dialog.ts';
@@ -32,6 +32,8 @@ import type { Question } from '../question.ts';
 import { S, type Strings } from '../strings/index.ts';
 import type { UpdateNeeds } from '../update-roms.ts';
 
+/** The pages that a row opens in place of the sections. */
+export type SubPage = 'cheats' | 'items';
 export type SectionId = 'game' | 'device' | 'controls' | 'data' | 'privacy';
 /** A row's heading on its page (`S.options.groups`). */
 export type GroupId = keyof Strings['options']['groups'];
@@ -155,6 +157,11 @@ export interface AppSettings {
   speed: { get(): number; choices(): readonly number[]; set(speed: number): void } | null;
   /** The DATA section's actions. */
   data: DataActions;
+  /**
+   * The running game for the Cheats page (cheats.ts), null where no game is open: `inWall`: the player stands in something
+   * solid; `lastSave`: whether this adventure was saved; `keepSave` keeps that save among the earlier ones (false: no room).
+   */
+  cheats: { state(): GameState; registries(): Registries; inWall(): boolean; lastSave(): Promise<boolean>; keepSave(): Promise<boolean> } | null;
   /** Anonymous error reports on or off. */
   reports: { get(): boolean; set(on: boolean): void } | null;
   /**
@@ -181,6 +188,8 @@ export interface SettingsEnv extends AppSettings {
   ask(q: Question, danger?: boolean): Promise<boolean>;
   /** A line in the description box until the cursor moves. */
   say(text: string): void;
+  /** Opens a page of its own over the sections: the Cheats page, or its item picker. Back returns to the one before. */
+  goTo(page: SubPage): void;
   /**
    * A small sheet over the screen: `title`, a line, and up to two actions (the first one the primary, or a danger one);
    * resolves with the chosen action's index, or null when it is closed. `icon`: its title's (a mod's); `facts` go under the line.
@@ -271,10 +280,10 @@ function dsOption(key: keyof DeviceOptions, section: SectionId, kind: 'choice' |
 }
 
 /** ON and OFF in the pack's words (the BATTLE SCENE row's: 0 on, 1 off). */
-const onOff = (env: SettingsEnv) => dsRow(env, 'battleScene').row.values;
+export const onOff = (env: SettingsEnv) => dsRow(env, 'battleScene').row.values;
 
-/** A DATA row: one button. */
-function action(id: string, label: () => string, button: (env: SettingsEnv) => string, description: (env: SettingsEnv) => string, run: Setting['run'], extra: Partial<Setting> = {}): Setting {
+/** A row with one button (DATA's, unless `extra` says otherwise). */
+export function action(id: string, label: () => string, button: (env: SettingsEnv) => string, description: (env: SettingsEnv) => string, run: Setting['run'], extra: Partial<Setting> = {}): Setting {
   return {
     id,
     section: 'data',
@@ -408,6 +417,11 @@ export const SETTINGS: readonly Setting[] = [
       if (err) console.warn(`intro skip: the setting is not stored: ${err}`);
     },
   },
+  // The way to the Cheats page (OpenSinnoh, not Platinum): what it changes is one save's.
+  action('cheats', () => S.cheats.title, () => S.cheats.open, () => S.cheats.rowText, async (env) => {
+    env.goTo('cheats');
+    return '';
+  }, { section: 'game', group: 'cheats', disabled: (env) => (env.cheats ? null : S.options.needsGame) }),
   // DEVICE: this device's zoom (`lantern-nds:zoom`): Auto, or a whole scale this window can show.
   {
     id: 'zoom',

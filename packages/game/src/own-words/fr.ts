@@ -47,6 +47,8 @@ export const FR: OwnWords = {
   Lantern_Contest_Acting: 'COMÉDIE',
   Lantern_Contest_Total: 'TOTAL',
   Lantern_StartMenu_QuitAsk: 'Retourner à l’écran titre?',
+  OpenSinnoh_Summary_Evolves: 'Évoluera au\nprochain niveau.',
+  OpenSinnoh_Summary_EvolvesHolding: 'Évoluera au prochain\nniveau avec {var 0}.',
   OpenSinnoh_TownMap_Elsewhere: 'C’est une carte de Sinnoh.\n{var 0} n’y figure pas.',
 
   // The start menu's objective: its option, then its heading and its steps in story order (own-objectives.ts).

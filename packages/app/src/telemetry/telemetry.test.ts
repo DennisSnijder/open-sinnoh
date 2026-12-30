@@ -208,6 +208,22 @@ describe('error reports', () => {
   });
 });
 
+it('a report says yes or no to cheats, and nothing of which', () => {
+  const state: Record<string, unknown> = { player: { zone: 'fixture:ZONE_A' }, names: {} };
+  const game = { state, inBattle: () => false, app: () => null, scripts: { running: () => false } } as unknown as Game;
+  try {
+    watchGame({ game: () => game, loop: { speed: 1, effective: 1, behind: false, ticks: 0, dropped: 0 } as never, title: () => false, holding: () => false });
+    expect(captureError(new Error('boom'), 'loop').context.cheats).toBe(false);
+    state.cheats = { on: false, since: '2009-03-22', walls: true };
+    const { context } = captureError(new Error('boom'), 'loop');
+    expect(context.cheats).toBe(true);
+    expect(JSON.stringify(context)).not.toMatch(/walls|2009/);
+  } finally {
+    setSavedMods(() => []);
+    resetTelemetryForTests();
+  }
+});
+
 describe('gameSecrets', () => {
   const mon = (nickname: string | null, otName: string) => ({ species: 'fixture:SPECIES_EMBERKIT', nickname, otName });
   const state = {

@@ -7,7 +7,7 @@ import type { Arg, Id } from '@opensinnoh/core';
 import { heal } from '@opensinnoh/core';
 import { dexOf, tvBattlePoints, type InputFrame } from '@opensinnoh/contracts';
 import { addToGameRecord, giveBattlePoints, incrementTrainerScore, removeBattlePoints, battlePoints } from '@opensinnoh/services';
-import { opText, plainMarkup, TEXT_SPEED, TextPrinter, toPrintOps } from '@opensinnoh/text';
+import { opText, plainMarkup, TEXT_SPEED, toPrintOps } from '@opensinnoh/text';
 import { CONDITIONS } from '../commands.ts';
 import { LIST_HEADER, MENU_RESULT, NO_ALT_TEXT, ScriptMenu, type MenuKind } from '../menu.ts';
 import { M1B_BANKS } from '../m1b-ops.ts';
@@ -50,10 +50,7 @@ export function frontierHandlers(): Record<string, FrontierHandler> {
 
   /** Decomp FrontierShowMessage: the message (with the manager's slots) at the text speed; `wait` for the printer. */
   const message = (f: FrontierRunner, c: FrontierContext, text: Id, speed: number, wait: boolean): FrontierResult => {
-    const rec = f.r.registries.texts.get(text);
-    if (!rec) throw new Error(`unknown text ${text}`);
-    const printer = new TextPrinter(toPrintOps(rec.text, f.slots), { speed, canSpeedUp: true });
-    f.r.ui.message = { printer };
+    const printer = f.say(text, speed);
     return wait ? f.pause(c, () => printer.done) : 'continue';
   };
 
@@ -91,7 +88,7 @@ export function frontierHandlers(): Record<string, FrontierHandler> {
       const alt = () => {
         const id = m.current.altText;
         if (kind !== 'list' || id === undefined || id === NO_ALT_TEXT) return;
-        f.r.ui.message = { printer: new TextPrinter(toPrintOps(f.r.textOf(f.r.bankText(m.bank, id)), f.slots), { speed: TEXT_SPEED.instant }) };
+        f.say(f.r.bankText(m.bank, id), TEXT_SPEED.instant);
       };
       alt();
       return f.pause(c, (input) => {
@@ -386,7 +383,11 @@ export function frontierHandlers(): Record<string, FrontierHandler> {
     fr_show_saving_icon: (f) => ((f.r.ui.savingIcon = 0), 'continue'),
     fr_hide_saving_icon: (f) => ((f.r.ui.savingIcon = null), 'continue'),
     // Decomp FrontierScrCmd_72: SaveData_Save (REST); the dest var is unused.
-    fr_cmd_72: (f, c) => f.pause(c, savingWait(f.r.saves().write())),
+    fr_cmd_72: (f, c) => {
+      const write = f.r.saves().write();
+      f.r.wrote();
+      return f.pause(c, savingWait(write));
+    },
     // Decomp BattleRecording_New / BattleRecording_Free: the Vs. Recorder's buffer (no battle videos: see fr_cmd_70).
     fr_init_new_battle_recording: () => 'continue',
     fr_free_battle_recording: () => 'continue',

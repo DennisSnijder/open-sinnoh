@@ -1,6 +1,6 @@
 /**
  * What a report says about the running game: the zone id, the mode (title, field, script, menu, battle,
- * battle-hold), the loop's speed and whether it falls behind; breadcrumbs when the zone or mode changes.
+ * battle-hold), whether cheats were ever on in its save, the loop's speed and whether it falls behind; breadcrumbs when the zone or mode changes.
  * Ids only, never game text. The names the player's save holds are the reports' secrets.
  */
 import type { Game } from '@opensinnoh/game';
@@ -47,7 +47,7 @@ export function gameSecrets(game: Game): string[] {
 /** Registers the game's context and secrets; `tick` (once a loop tick) leaves breadcrumbs on zone and mode changes. */
 export function watchGame(deps: GameWatchDeps): { tick(): void } {
   const now = () => ({ zone: deps.game().state.player.zone, mode: gameMode(deps.game(), deps.title(), deps.holding()) });
-  addContextSource(() => ({ ...now(), speed: deps.loop.speed, effective: Math.round(deps.loop.effective * 100) / 100, behind: deps.loop.behind, ticks: deps.loop.ticks, dropped: deps.loop.dropped }));
+  addContextSource(() => ({ ...now(), cheats: !!deps.game().state.cheats, speed: deps.loop.speed, effective: Math.round(deps.loop.effective * 100) / 100, behind: deps.loop.behind, ticks: deps.loop.ticks, dropped: deps.loop.dropped }));
   setSecretsSource(() => gameSecrets(deps.game()));
   setSavedMods(() => (deps.game().state.modsOff ?? []).map((m) => m.id));
   let last = { zone: '', mode: '' };

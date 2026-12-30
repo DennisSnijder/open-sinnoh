@@ -54,7 +54,6 @@ describe.skipIf(!ROM)('the move list after Transform (OPENSINNOH_NDS_ROM)', () =
     expect(me.moveSlots.every((slot) => slot.disabled)).toBe(true);
     const before = b.sim.log.length;
     b.choose({ kind: 'fight' });
-    b.choose({ kind: 'move', slot: 2 });
     b.step(IDLE);
     for (let i = 0; i < 30000 && !b.done() && !b.view().prompt; i++) b.step(IDLE);
     expect(b.sim.log.slice(before).join('\n')).toContain(`|move|p1a: ${ditto.nickname ?? reg.species.get(ditto.species)!.name}|Struggle`);

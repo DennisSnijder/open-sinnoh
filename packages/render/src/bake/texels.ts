@@ -1,3 +1,5 @@
+import { steady } from '../canvas-reads.ts';
+
 /** Which texel alphas a texture holds: 31 (opaque), 1..30 (translucent) and 0, as 8-bit 255, 1..254 and 0. */
 export interface TexelAlphas {
   opaque: boolean;
@@ -10,7 +12,7 @@ export function pixelsOf(image: ImageBitmap): { data: ArrayLike<number>; width: 
   // A canvas in memory, not on the GPU: a GPU one read each texture back, 780 ms of a first visit at 4x CPU throttling.
   const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d', { willReadFrequently: true })!;
   ctx.drawImage(image, 0, 0);
-  return ctx.getImageData(0, 0, image.width, image.height);
+  return steady(ctx.getImageData(0, 0, image.width, image.height));
 }
 
 export function alphasOf(data: ArrayLike<number>): TexelAlphas {

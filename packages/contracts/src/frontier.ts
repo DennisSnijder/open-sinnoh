@@ -11,8 +11,8 @@
  * VM between the receptionist's InitBattleTower and FreeBattleTower, as on the DS.
  */
 import type { Gender, Id, Pokemon, StatusCondition } from '@opensinnoh/core';
-import type { AppMessage } from './apps.ts';
-import type { AnimParticle, BattleWeather } from './battle.ts';
+import type { AppMessage, AppResult } from './apps.ts';
+import type { AnimParticle, BattleResult, BattleWeather } from './battle.ts';
 import type { Facing } from './records.ts';
 
 /** A frontier scene (decomp sFrontierScenes, overlay 104; FRONTIER_SCENE_*): its script, text bank, music and room. */
@@ -585,6 +585,65 @@ export interface FrontierState {
   castle?: CastleState;
   /** 0.39.0. The Battle Arcade's saved part; absent until it is first written. */
   arcade?: ArcadeState;
+  /** 0.140.0. The challenge under way. Only the place that is kept while the game is played has it, never a save the player makes. */
+  run?: FrontierRun;
+}
+
+/** 0.140.0. Goes up when anything in a `FrontierRun` changes shape, a facility's own fields too: a kept challenge from before it is not gone on with. */
+export const FRONTIER_RUN_VERSION = 1;
+
+/** 0.140.0. Where a script stands: at command `pc` of a label, which is `op` (to tell a script that has changed since). */
+export interface ScriptPlace {
+  label: Id;
+  pc: number;
+  op: string;
+}
+/** 0.140.0. A script context between two commands: where it goes on, where its calls return to, and its last comparison. */
+export interface KeptContext {
+  at: ScriptPlace;
+  back: ScriptPlace[];
+  cmp: number;
+}
+
+/**
+ * 0.140.0. A Battle Frontier challenge under way, as the kept place has it (docs/decisions.md): the state beside it is from
+ * the same moment, when the scripts stood between two commands. The game goes on there as if it had not stopped.
+ */
+export interface FrontierRun {
+  version: number;
+  /** The Battle Tower's challenge, which the field's scripts and the battle room share (services `BattleTower`'s own fields). */
+  tower?: unknown;
+  /** The field script; absent while the player walks about (the Tower's Battle Salon). */
+  script?: { label: Id; zone: Id; contexts: KeptContext[]; temps: Record<Id, number>; slots: (string | null)[]; lastTalked: number | null };
+  /** The frontier scene it waits on. */
+  scene?: {
+    id: number;
+    context: KeptContext & { locals: number[]; data: number[]; textBank: Id };
+    vars: number[];
+    slots: (string | null)[];
+    /** The message in the box, with the slots it was printed with. */
+    said: { text: Id; slots: (string | null)[] } | null;
+    /** The opponents read for their words before the battle. */
+    trainers: number[] | null;
+    /** The room (vm `FrontierScene`). */
+    room: unknown;
+    /** The facility's challenge (services `BattleFactory` …: its own fields); absent for the Tower. */
+    facility?: { name: 'factory' | 'hall' | 'castle' | 'arcade'; challenge: unknown };
+  };
+  /** The battle just decided, which the script has not looked at yet. */
+  battle?: Pick<BattleResult, 'outcome' | 'turns' | 'party'> & { enemyParty: Pokemon[] };
+}
+
+/** 0.140.0. The script runner's side of keeping a challenge (`ScriptRunner.challenge`); it says when through `ScriptSaves.keep`. */
+export interface ChallengeKeeper {
+  /** The challenge while the field stands idle in it (the Tower's Battle Salon), else null. */
+  idle(): FrontierRun | null;
+  /** The challenge's battle is decided: from now on the kept place is after it. */
+  battleDecided(result: BattleResult): void;
+  /** What the open app has done so far cannot be taken back (`AppModel.settled`): the kept place is as if it closed now. */
+  appSettled(result: AppResult): void;
+  /** Goes on with a kept challenge: the field was entered on the state beside it, and nothing runs yet. */
+  resume(run: FrontierRun): void;
 }
 
 /**

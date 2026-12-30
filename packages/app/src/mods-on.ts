@@ -4,6 +4,7 @@
  * with OpenSinnoh (telemetry/scrub.ts).
  */
 import type { GameScope } from './game-scope.ts';
+import { reopen } from './leave-guard.ts';
 import { parseMods, storedMods, storeMods } from './mods-store.ts';
 import { S } from './strings/index.ts';
 
@@ -63,6 +64,6 @@ export function startWithoutMods(): (() => void) | null {
   return () => {
     const err = storeMods([], scope);
     if (err) throw new Error(`the mods are still on: ${err}`);
-    location.reload();
+    reopen();
   };
 }

@@ -6,8 +6,9 @@ const TURNBACK = [1, 2, 3].flatMap((pillar) => [1, 2, 3, 4, 5, 6].map((room) => 
 
 /**
  * From the player's house in Twinleaf Town. Ships, lifts, bike ramps, dynamic doors and the story take the player to the
- * others. Left out: the Underground, the Distortion World, the wireless rooms, the rooms of a contest or a challenge that is
- * under way, the League's rooms from the Champion's on (their scenes run into the ending), and what Platinum does not use.
+ * others. Left out: the Underground, the Distortion World, the League's rooms from the Champion's on (their scenes run into the
+ * ending), which the random presses play in (random-frontier, random-apart); the wireless rooms, which nobody enters alone, and the
+ * rooms of a contest or a challenge under way, reached from their desks; and what Platinum does not use.
  */
 export const SINNOH: Region = {
   main: 'platinum:MAP_HEADER_TWINLEAF_TOWN',

@@ -34,6 +34,7 @@ import { kindOf, outdated } from './import-kind.ts';
 import { findKeptRom, findKeptRoms, removeKeptRom, type KeptRom } from './kept-rom.ts';
 import type { ImportMessage, ImportRequest, UpgradeMessage, UpgradeRequest } from './import-worker.ts';
 import { captureInstallPrompt, formatBytes, importSpaceProblem, installSafeAreaHook, registerServiceWorker, requestPersistence, warmAudioService } from './platform.ts';
+import { dropPlayEntry, reopen } from './leave-guard.ts';
 import { unlessLeaving } from './leaving.ts';
 import { ScreenAwake } from './phone.ts';
 import { isChunkError, loadChunk } from './chunk.ts';
@@ -84,6 +85,7 @@ async function applyLanguage(lang: Language): Promise<void> {
 }
 // Key names in Options › Controls by the keyboard's layout, where the browser tells it (controls.ts).
 readKeyboardLayout();
+dropPlayEntry();
 startFlashing();
 startMotion();
 // The browser's install prompt can come before anything asks for it: keep it (platform.ts). Test builds get the safe-area hook.
@@ -95,6 +97,10 @@ addContextSource(() => ({ viewport: `${innerWidth}x${innerHeight}`, dpr: deviceP
 installGlobalHandlers();
 // iPhone: no loupe, callout or page zoom on the game's surfaces (touch.ts).
 installTouchGuards();
+// WebKit goes back a page on Backspace, out of the game, where nothing else takes the key (it is the game's SELECT).
+addEventListener('keydown', (e) => {
+  if (e.key === 'Backspace' && !(e.target instanceof HTMLElement && e.target.matches('input, textarea'))) e.preventDefault();
+});
 // The pad on the DOM screens that have no game behind them (the ROM page, the crash screen).
 startPadNav({ openFile: openRomDialog, used: (confirm) => document.getElementById('picker-pad-note') && showPadNote(confirm) });
 
@@ -197,7 +203,7 @@ function exportButton(): HTMLElement {
 const saveKept = (): Promise<boolean> => hasSavedGame().catch((e: Error) => (console.warn(`could not look for a save: ${e.message}`), false));
 
 function goHome(): void {
-  location.replace(location.pathname);
+  reopen(location.pathname);
 }
 
 /** An import that did not happen, in the player's words (a wrong file, no room). */
@@ -680,7 +686,7 @@ async function importHeartGold(rom: File | KeptRom): Promise<void> {
 /** The session asks about error reports: still open on this device, set at boot. */
 let askReports = false;
 
-/** The whole page takes a drop (and must not navigate away to the file); `depth` counts nested dragenters. */
+/** The whole page takes a drop (and must not navigate away to the file). */
 function takeDrops(): void {
   /** Where a drop goes: the game's place while the picker shows, unless it lands on Johto's; only Johto's after that. */
   const placeOf = (e: DragEvent): RomPlace | null => {
@@ -688,23 +694,32 @@ function takeDrops(): void {
     if (picker && !(johtoOpen() && e.composedPath().includes($('johto')))) return 'game';
     return johtoOpen() && (picker || !$('importing').hidden) ? 'johto' : null;
   };
-  let depth = 0;
   const light = (place: RomPlace | null) => {
     $('drop').classList.toggle('over', place === 'game');
     $('johto-add').classList.toggle('over', place === 'johto');
   };
-  addEventListener('dragenter', (e) => {
-    e.preventDefault();
-    depth++;
-    light(placeOf(e));
+  /**
+   * A drag over the page says so again and again (`dragover`, at least twice a second), but not always when it ends or
+   * leaves: a part of the page that is drawn anew under it gets no `dragleave`. So the light goes out by itself.
+   */
+  let out = 0;
+  const lightFor = (ms: number) => {
+    clearTimeout(out);
+    out = window.setTimeout(() => light(null), ms);
+  };
+  for (const type of ['dragenter', 'dragover'] as const)
+    addEventListener(type, (e) => {
+      e.preventDefault();
+      light(placeOf(e));
+      lightFor(800);
+    });
+  // Also from one part of the page to the next, where the next dragover follows at once.
+  addEventListener('dragleave', (e) => {
+    if (!e.relatedTarget) lightFor(100);
   });
-  addEventListener('dragleave', () => {
-    if (--depth === 0) light(null);
-  });
-  addEventListener('dragover', (e) => e.preventDefault());
   addEventListener('drop', (e) => {
     e.preventDefault();
-    depth = 0;
+    clearTimeout(out);
     light(null);
     const place = placeOf(e);
     if (place && e.dataTransfer?.files.length) void takeFiles([...e.dataTransfer.files], place).catch(notExpected);
@@ -795,10 +810,10 @@ async function start(): Promise<void> {
     if (stopped !== undefined) {
       askReports = reportsOpen();
       show('picker');
-      return showRomError({ heading: S.rom.upgradeStopped, message: stopped }, button(S.storage.tryAgain, { icon: 'reset', onClick: () => location.reload() }));
+      return showRomError({ heading: S.rom.upgradeStopped, message: stopped }, button(S.storage.tryAgain, { icon: 'reset', onClick: () => reopen() }));
     }
     // The page that showed it gives way to the game, which starts as any other time.
-    if (ok && shown) return location.reload();
+    if (ok && shown) return reopen();
     $('rom').hidden = true;
     [imports, roms] = await Promise.all([db.use(listImports), findKeptRoms()]);
   }
@@ -925,7 +940,7 @@ async function start(): Promise<void> {
       // its progress, then Start playing; a refused file shows on its picker).
       importRom: (file, addon) => void importFromGame(file, addon).catch(notExpected),
       addAddon: (file) => void importFromGame(file, true).catch(notExpected),
-      reimport: () => location.replace(`${location.pathname}?reimport`),
+      reimport: () => reopen(`${location.pathname}?reimport`),
       keptRom: keptOf('platinum')?.bytes ?? null,
       forgetRom: async () => {
         await removeKeptRom('platinum');
