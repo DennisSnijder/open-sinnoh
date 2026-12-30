@@ -75,7 +75,7 @@ function stage(d: DrawContext, v: StorageView, f: Frame, window: HTMLElement | n
   if (!p) return [h('div', 'os-win mm-win mm-plate mm-nothing', h('p', 'mm-prompt-line', S.modern.nothingHere)), ...over];
   const small = f.layout === 'phone' || f.layout === 'side';
   const front = d.art.pokemonFront(p.mon.species, p.mon.form, p.shiny, p.gender === 'female', small ? 1 : stageScale(f, FRONT_PX), p.mon.egg);
-  const named = p.gender === 'none' || /[♂♀]/.test(p.name) ? null : genderMark(p.gender);
+  const named = p.gender === 'none' || /[♂♀㊚㊛]/.test(p.name) ? null : genderMark(p.gender);
   return [
     h('span', 'mm-pic', front ?? monIcon(d, p.mon)),
     plate(
