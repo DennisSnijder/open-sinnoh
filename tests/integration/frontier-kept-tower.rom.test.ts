@@ -73,4 +73,13 @@ warp platinum:MAP_HEADER_BATTLE_TOWER 11 6 up`,
       { yes: true },
     ],
   );
+  // Palmer, the seventh of a third round carried on from REST: his words and the cut-in before him.
+  keptChallenge(
+    'against Palmer',
+    `${SETUP.split('\n').slice(0, 3).join('\n')}
+set state frontier {"bp":0,"towerFlags":256,"towerRooms":[2,0,0,0,0,0],"towerStreaks":[{"record":14,"latest":14},{"record":0,"latest":0},{"record":0,"latest":0},{"record":0,"latest":0},{"record":0,"latest":0}],"towerSave":{"inProgress":true,"mode":0,"nextOpponent":7,"slots":[0,1,2,255],"trainers":[100,101,102,103,104,105,305,65535,65535,65535,65535,65535,65535,65535],"seed":12345,"partner":0}}
+set var platinum:VAR_BATTLE_TOWER_LOBBY_LOAD_ACTION 2
+warp platinum:MAP_HEADER_BATTLE_TOWER 15 6 up`,
+    [{ menu: 0 }, { battle: 'forfeit' }, { yes: false }],
+  );
 });

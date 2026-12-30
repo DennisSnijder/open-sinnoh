@@ -682,8 +682,7 @@ export function createGame(options: GameOptions): Game {
         clear = { phase: 'reset', skippable: false };
       },
       keep: (run: FrontierRun | null) => {
-        // Only a battle changes what the moment before it may lend (`createSaveMoments`).
-        challenge = run && saveMoment(inChallenge(run), afterLastSave(), run.battle ? null : challenge);
+        challenge = run && saveMoment(inChallenge(run), afterLastSave());
         while (challenge && !challenge.read());
       },
     };

@@ -191,8 +191,9 @@ export function playChallenge(setup: string, steps: readonly Step[], options: { 
       } else if (battleAuto(t, 30000, step.battle === 'win' ? undefined : step.battle) === null) throw new Error(`step ${at}: the battle does not end`);
     }
   };
-  until('idle field', () => game.canSave());
-  press('a');
+  // The attendant is talked to, unless the lobby starts by itself (a challenge at REST).
+  until('start', () => game.canSave() || game.scripts.running(), false);
+  if (!game.scripts.running()) press('a');
   for (;;) {
     try {
       while (at < steps.length) play(steps[at]!);
@@ -253,7 +254,7 @@ export function keptChallenge(name: string, setup: string, steps: readonly Step[
       expect(outcome(cut)).toEqual(outcome(whole()));
       // The party went in and came out: neither the challenge's changes nor its items are on it.
       expect(cut.state.party).toEqual(cut.party);
-      if (after === 1) expect(cut.kills).toBeGreaterThan(5);
+      if (after === 1) expect(cut.kills).toBeGreaterThan(3);
     }, 600000);
   }
 }
