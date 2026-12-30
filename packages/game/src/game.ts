@@ -1402,7 +1402,7 @@ export function createGame(options: GameOptions): Game {
         if (app.name === 'contest' && contestAnimation && !contestAnimation.get()) return;
         const result = app.model.step(frame);
         world.stepSavePose();
-        const settled = app.script ? app.model.settled?.() : null;
+        const settled = app.script && !result ? app.model.settled?.() : null;
         if (settled && settled !== app.settled) scripts.challenge?.appSettled((app.settled = settled));
         // The start menu's own screens (the bag, the party …) replace the map as well; a press or a tap opens them.
         if (!result && !fieldReplaced && (frame.pressed.length || frame.tap !== undefined)) fieldReplaced = !FIELD_APPS.has(app.model.view().app);

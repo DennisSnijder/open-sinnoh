@@ -631,7 +631,7 @@ export interface FrontierRun {
     facility?: { name: 'factory' | 'hall' | 'castle' | 'arcade'; challenge: unknown };
   };
   /** The battle just decided, which the script has not looked at yet. */
-  battle?: Pick<BattleResult, 'outcome' | 'turns' | 'party' | 'enemyParty'>;
+  battle?: Pick<BattleResult, 'outcome' | 'turns' | 'party'> & { enemyParty: Pokemon[] };
 }
 
 /** 0.140.0. The script runner's side of keeping a challenge (`ScriptRunner.challenge`); it says when through `ScriptSaves.keep`. */
