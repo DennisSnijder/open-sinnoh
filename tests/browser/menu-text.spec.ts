@@ -143,8 +143,8 @@ test('the naming board keeps the focus through its keys', async ({ page }, info)
   await press(page.locator('[data-screen="summary"] [data-tap="rename"]').first());
   const board = page.locator('[data-screen="naming"]');
   await expect(board).toBeVisible();
-  // By touch on a button of the board: which one, a quick tap leaves to the board's cursor.
-  const stays = async () => expect(await focused(page, 'naming')).toMatch(touch ? /^(key|del|page)/ : /^INPUT$/);
+  // By touch the board itself has it, so a keyboard's Enter stays START, which goes to OK.
+  const stays = async () => expect(await focused(page, 'naming')).toBe(touch ? 'screen' : 'INPUT');
   await stays();
   const shown = () => page.evaluate(() => { const v = window.openSinnohApp!.game.app() as NamingView; return [v.text.length, v.page]; });
   expect(await shown()).toEqual([0, 0]);
@@ -154,4 +154,8 @@ test('the naming board keeps the focus through its keys', async ({ page }, info)
     await stays();
   }
   await page.screenshot({ path: `test-artifacts/menu-text/${info.project.name}-naming.png` });
+  if (!touch) return;
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('KeyZ');
+  await expect(board).toHaveCount(0);
 });

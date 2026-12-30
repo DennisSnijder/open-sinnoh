@@ -61,8 +61,7 @@ export function focusTarget(root: HTMLElement): HTMLElement {
   const cursor = [...root.querySelectorAll<HTMLElement>('.is-cursor')].filter(usable).at(-1);
   if (cursor?.matches(CONTROLS)) return cursor;
   // One at a time: whether a stop can be used is a question to the layout, and a long list has hundreds.
-  // The naming screen's text field is for `wireTyping` alone: on a phone it would open the soft keyboard.
-  const first = (within: HTMLElement) => [...within.querySelectorAll<HTMLElement>(CONTROLS)].find((e) => e.dataset.typing === undefined && usable(e));
+  const first = (within: HTMLElement) => [...within.querySelectorAll<HTMLElement>(CONTROLS)].find(usable);
   return (cursor && first(cursor)) ?? first(root) ?? root;
 }
 

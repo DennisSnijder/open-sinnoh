@@ -12,7 +12,6 @@ import { createOakIntro, createRowanIntro } from '@opensinnoh/menus';
 import type { Button } from '@opensinnoh/core';
 import { drawApp, type DrawContext } from '../ui/apps.ts';
 import { Art, runOn } from '../ui/art.ts';
-import { focusKey, restoreMenuFocus } from '../ui/focus.ts';
 import { wireTyping } from '../ui/index.ts';
 import type { PixelFont } from '../ui/pixel-font.ts';
 import { SetupFlow, SetupScreen, type SetupDeps } from './setup.ts';
@@ -120,11 +119,11 @@ export class TitleFlow {
     this.drawn = key;
     const { root } = drawApp(d, view as NamingView);
     root.dataset.screen = 'naming';
+    root.tabIndex = -1;
     root.classList.add('ui-screen');
     // The keyboard is a DS screen of its own: centred, on an opaque backdrop that runs the screen on to the viewport's
     // edges: its top row's colour above, each row's edge colour beside it (the stripes go on), its bottom row's below.
     this.root.style.background = '#000';
-    const focused = focusKey(document.activeElement);
     // The hint stays where it is: put in again, it would come in again with every key.
     if (this.toasts.isConnected) this.toasts.previousElementSibling!.replaceWith(root);
     else this.root.replaceChildren(root, this.toasts);
@@ -134,7 +133,7 @@ export class TitleFlow {
         if (root.isConnected) this.root.style.background = runOn(colors, root.offsetTop, root.offsetHeight);
       });
     const typing = root.querySelector<HTMLInputElement>('input[data-typing]');
-    if (typing && !wireTyping(typing, { tap: (id) => this.deps.tap(id), pulse: (b) => this.deps.pulse(b) })) restoreMenuFocus(root, focused);
+    if (typing) wireTyping(typing, { tap: (id) => this.deps.tap(id), pulse: (b) => this.deps.pulse(b) });
   }
 }
 
