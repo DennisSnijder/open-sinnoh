@@ -193,7 +193,7 @@ export class PhotoScreen {
   private readonly key = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     e.stopImmediatePropagation();
-    // WebKit goes back a page on it, out of the game; elsewhere it is the game's SELECT.
+    // The page's own guard (main.ts) does not hear it from here.
     if (e.key === 'Backspace') e.preventDefault();
     if (e.type === 'keyup') {
       this.keys.delete(e.code);

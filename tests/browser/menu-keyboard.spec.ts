@@ -92,3 +92,12 @@ test('menus contain focus, activate the focused control, and return focus when c
   await page.keyboard.up('Space');
   await expect(menu).toBeHidden();
 });
+
+test('Backspace does not leave the game for the page before it', async ({ page }) => {
+  await page.goto('/__opensinnoh/packs.json');
+  await page.goto('/');
+  await page.locator('button:visible').first().focus();
+  await page.keyboard.press('Backspace');
+  await page.waitForTimeout(500);
+  expect(new URL(page.url()).pathname).toBe('/');
+});
