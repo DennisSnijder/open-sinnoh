@@ -796,7 +796,9 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     else relayoutNext = true;
   });
   coarse.addEventListener('change', relayout);
+  let touchBack = 0;
   const sawPhysical = () => {
+    clearTimeout(touchBack); // a key right after a tap is the newer of the two
     if (physicalInput) return;
     physicalInput = true;
     relayout();
@@ -807,7 +809,11 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     relayout();
   };
   // Once the finger has lifted and its tap is done: laid out again under it, the button it is on would be gone.
-  addEventListener('pointerup', (e) => e.pointerType === 'touch' && setTimeout(backToTouch, TOUCH_BACK_MS), true);
+  addEventListener('pointerup', (e) => {
+    if (e.pointerType !== 'touch') return;
+    clearTimeout(touchBack);
+    touchBack = window.setTimeout(backToTouch, TOUCH_BACK_MS);
+  }, true);
   addEventListener('keydown', (e) => {
     if (!controls.keyMap()[e.code]) return;
     // Native control activation must not replace its button between keydown and keyup.
