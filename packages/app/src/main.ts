@@ -682,7 +682,7 @@ async function importHeartGold(rom: File | KeptRom): Promise<void> {
 /** The session asks about error reports: still open on this device, set at boot. */
 let askReports = false;
 
-/** The whole page takes a drop (and must not navigate away to the file); `depth` counts nested dragenters. */
+/** The whole page takes a drop (and must not navigate away to the file). */
 function takeDrops(): void {
   /** Where a drop goes: the game's place while the picker shows, unless it lands on Johto's; only Johto's after that. */
   const placeOf = (e: DragEvent): RomPlace | null => {
@@ -690,23 +690,32 @@ function takeDrops(): void {
     if (picker && !(johtoOpen() && e.composedPath().includes($('johto')))) return 'game';
     return johtoOpen() && (picker || !$('importing').hidden) ? 'johto' : null;
   };
-  let depth = 0;
   const light = (place: RomPlace | null) => {
     $('drop').classList.toggle('over', place === 'game');
     $('johto-add').classList.toggle('over', place === 'johto');
   };
-  addEventListener('dragenter', (e) => {
-    e.preventDefault();
-    depth++;
-    light(placeOf(e));
+  /**
+   * A drag over the page says so again and again (`dragover`, at least twice a second), but not always when it ends or
+   * leaves: a part of the page that is drawn anew under it gets no `dragleave`. So the light goes out by itself.
+   */
+  let out = 0;
+  const lightFor = (ms: number) => {
+    clearTimeout(out);
+    out = window.setTimeout(() => light(null), ms);
+  };
+  for (const type of ['dragenter', 'dragover'] as const)
+    addEventListener(type, (e) => {
+      e.preventDefault();
+      light(placeOf(e));
+      lightFor(800);
+    });
+  // Also from one part of the page to the next, where the next dragover follows at once.
+  addEventListener('dragleave', (e) => {
+    if (!e.relatedTarget) lightFor(100);
   });
-  addEventListener('dragleave', () => {
-    if (--depth === 0) light(null);
-  });
-  addEventListener('dragover', (e) => e.preventDefault());
   addEventListener('drop', (e) => {
     e.preventDefault();
-    depth = 0;
+    clearTimeout(out);
     light(null);
     const place = placeOf(e);
     if (place && e.dataTransfer?.files.length) void takeFiles([...e.dataTransfer.files], place).catch(notExpected);
