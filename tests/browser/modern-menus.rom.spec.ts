@@ -148,7 +148,7 @@ test('the bag: ROM item icons, pockets, the description', async () => {
   await expect(root.locator('.mm-bagrow')).toHaveCount(2);
   await expect(root.locator('.mm-bagrow').first()).toContainText(itemName('ITEM_POTION'));
   await expect(root.locator('.mm-bagrow .item-icon').first()).toHaveCSS('background-image', /url\(/);
-  await expect(root.locator('.mm-desc')).toContainText(/HP|KP/);
+  await expect(root.locator('.mm-desc')).toContainText(/HP|KP|ＨＰ/);
   await shot('bag');
   await closeAll();
   expect(errors).toEqual([]);

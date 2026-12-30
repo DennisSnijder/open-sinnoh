@@ -718,6 +718,11 @@ export class MenuText {
     return this.language === KOREAN ? String(i + 1) : this.message(MONTHS[i]!);
   }
 
+  /** ON and OFF of our own options: the battle scene's words, but in Japanese those are "watch" and "do not watch". */
+  get onOff(): [string, string] {
+    return this.language === JAPANESE ? ['オン', 'オフ'] : [this.t('optOn'), this.t('optOff')];
+  }
+
   /** The Japanese Trainer Card has its values' units painted on it, and no texts for them. */
   get cardUnitsPainted(): boolean {
     return this.language === JAPANESE;

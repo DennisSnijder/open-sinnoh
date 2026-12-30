@@ -302,25 +302,25 @@ export function optionsScreen(ctx: Pick<MenuContext, 'registries' | 'text' | 'ho
     { key: 'buttonMode', label: 'optButtonMode', desc: 'optButtonModeDesc', values: () => [t('optButtonNormal'), t('optButtonStartX'), t('optButtonLA')] },
     { key: 'frame', label: 'optFrame', desc: 'optFrameDesc', values: () => Array.from({ length: 20 }, (_, i) => ctx.text.frameType(i)) },
     // A modern option after the DS's (docs/decisions.md: trade-only evolutions in single player).
-    { key: 'tradeEvolution', label: 'optTradeEvolution', desc: 'optTradeEvolutionDesc', values: () => [t('optOn'), t('optOff')] },
+    { key: 'tradeEvolution', label: 'optTradeEvolution', desc: 'optTradeEvolutionDesc', values: () => ctx.text.onOff },
     // docs/decisions.md: the lead party Pokémon follows the player.
-    { key: 'followers', label: 'optFollowers', desc: 'optFollowersDesc', values: () => [t('optOn'), t('optOff')] },
+    { key: 'followers', label: 'optFollowers', desc: 'optFollowersDesc', values: () => ctx.text.onOff },
     { key: 'followerStyle', label: 'optFollowerStyle', desc: 'optFollowerStyleDesc', values: () => [t('optFollowerStill'), t('optFollowerWalk')] },
     // OpenSinnoh, not Platinum: the naming keyboard goes to lowercase after the first character.
-    { key: 'autoLowercase', label: 'optAutoLowercase', desc: 'optAutoLowercaseDesc', values: () => [t('optOn'), t('optOff')] },
+    { key: 'autoLowercase', label: 'optAutoLowercase', desc: 'optAutoLowercaseDesc', values: () => ctx.text.onOff },
     // The quality-of-life options (OpenSinnoh, not Platinum; docs/decisions.md).
-    { key: 'autoRun', label: 'optAutoRun', desc: 'optAutoRunDesc', values: () => [t('optOn'), t('optOff')] },
-    { key: 'repelPrompt', label: 'optRepelPrompt', desc: 'optRepelPromptDesc', values: () => [t('optOn'), t('optOff')] },
-    { key: 'itemWheel', label: 'optItemWheel', desc: 'optItemWheelDesc', values: () => [t('optOn'), t('optOff')] },
-    { key: 'followerTalk', label: 'optFollowerTalk', desc: 'optFollowerTalkDesc', values: () => [t('optOn'), t('optOff')] },
-    { key: 'statView', label: 'optStatView', desc: 'optStatViewDesc', values: () => [t('optOn'), t('optOff')] },
-    { key: 'summaryRename', label: 'optRename', desc: 'optRenameDesc', values: () => [t('optOn'), t('optOff')] },
-    { key: 'dexNameSearch', label: 'optDexNameSearch', desc: 'optDexNameSearchDesc', values: () => [t('optOn'), t('optOff')] },
+    { key: 'autoRun', label: 'optAutoRun', desc: 'optAutoRunDesc', values: () => ctx.text.onOff },
+    { key: 'repelPrompt', label: 'optRepelPrompt', desc: 'optRepelPromptDesc', values: () => ctx.text.onOff },
+    { key: 'itemWheel', label: 'optItemWheel', desc: 'optItemWheelDesc', values: () => ctx.text.onOff },
+    { key: 'followerTalk', label: 'optFollowerTalk', desc: 'optFollowerTalkDesc', values: () => ctx.text.onOff },
+    { key: 'statView', label: 'optStatView', desc: 'optStatViewDesc', values: () => ctx.text.onOff },
+    { key: 'summaryRename', label: 'optRename', desc: 'optRenameDesc', values: () => ctx.text.onOff },
+    { key: 'dexNameSearch', label: 'optDexNameSearch', desc: 'optDexNameSearchDesc', values: () => ctx.text.onOff },
     { key: 'character', label: 'optCharacter', desc: 'optCharacterDesc', values: () => [t('optCharacterPlatinum'), t('optCharacterHgss')] },
     // NOT DS: Underground vendors count toward Spiritomb in place of the players met over DS Wireless.
-    { key: 'spiritombVendors', label: 'optSpiritombVendors', desc: 'optSpiritombVendorsDesc', values: () => [t('optOn'), t('optOff')] },
+    { key: 'spiritombVendors', label: 'optSpiritombVendors', desc: 'optSpiritombVendorsDesc', values: () => ctx.text.onOff },
     // OpenSinnoh, not Platinum: the start menu shows the current objective.
-    { key: 'objective', label: 'optObjective', desc: 'optObjectiveDesc', values: () => [t('optOn'), t('optOff')] },
+    { key: 'objective', label: 'optObjective', desc: 'optObjectiveDesc', values: () => ctx.text.onOff },
   ];
   const step = (row: number, delta: number) => {
     const r = rows[row]!;

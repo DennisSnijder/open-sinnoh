@@ -37,6 +37,9 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
+- 0.150.0 (no save bump; no importer change for the languages there were): Japanese Platinum: `NewGame.menuFont`, the font of
+  menus and windows where it is not the messages', and `LoadedFont.menu`; `AppField.places`, a Trainer Card value's pieces between
+  painted units; `EasyChatView.groups[].at`, a letter's place in its table. Replays: `assert text <text id> last`, the text's last page.
 - 0.147.0 (no save bump; no importer change for the US HeartGold): `GameTables.language`, the add-on's language, absent for English
 - 0.145.0 (no save bump; no importer change): `cartridge?` on `Pokemon`, `Mail` and `GameState`: what an imported Platinum
   cartridge save said beside what is kept, for the way back (docs/research/cartridge-save.md).

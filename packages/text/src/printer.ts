@@ -58,8 +58,8 @@ export function plainMarkup(s: string): string {
 /** The font draws the French ordinals' raised letters (1er, 2e) in these characters. */
 const ORDINALS: Readonly<Record<string, string>> = { '¹': 'er', '²': 're', '³': 'r', '⁴': 'e' };
 
-/** Text for a screen reader: without its marks and the bag pockets' pictures, the PK and MN letters as letters. */
-export const spokenText = (s: string): string => withoutMarks(s).replace(/[\u2648-\u264f]/g, '').replace(/₧₦/g, 'PKMN').replaceAll('㊚', '♂').replaceAll('㊛', '♀').replace(/[¹²³⁴]/g, (c) => ORDINALS[c]!);
+/** Text for a screen reader or another font: without its marks and the bag pockets' pictures, the PK and MN letters as letters, and the Japanese font's ㊚, ㊛ and long mark (－ after a kana) as the signs they are. */
+export const spokenText = (s: string): string => withoutMarks(s).replace(/[\u2648-\u264f]/g, '').replace(/₧₦/g, 'PKMN').replaceAll('㊚', '♂').replaceAll('㊛', '♀').replace(/(?<=[\u3041-\u30ff]－*)－/g, 'ー').replace(/[¹²³⁴]/g, (c) => ORDINALS[c]!);
 
 /** What an op adds to a line of plain text. */
 export const opText = (op: PrintOp): string => (op.kind === 'char' ? op.c : op.kind === 'format' && op.token.kind === 'cursor_x' ? columnMark(op.token.value) : '');

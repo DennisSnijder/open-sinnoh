@@ -15,6 +15,9 @@
   }
 }
 
+/* Japanese has no spaces to break at: between phrases where the browser can tell them, and never before a small or long kana. */
+:root:lang(ja) { word-break: auto-phrase; line-break: strict; }
+
 /* ---------- Base: three faces (pixel, numbers, reading) and the mono for details ---------- */
 :root {
   --os-font-px: 'OpenSinnoh Digits', 'Pixelify Sans', ui-monospace, monospace;
