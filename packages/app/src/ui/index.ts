@@ -271,6 +271,10 @@ export function mountUi(deps: UiDeps): InGameUi {
   });
   layer.append(health, hud, poketch.el, ...screens.nodes, notices, toast, live.el);
   deps.root.append(layer);
+  // A mouse's press beside the open screen (the field, the on-screen controls) leaves the focus in it.
+  deps.root.addEventListener('mousedown', (e) => {
+    if (drawnView && !(e.target as Element).closest('[data-screen]')) e.preventDefault();
+  });
 
   // The Pokétch's key toggles it; Escape is B wherever B can answer (web habit), also from a focused range or button: a
   // menu, a battle, a script's message or choices. On the bare field it stays the browser's.

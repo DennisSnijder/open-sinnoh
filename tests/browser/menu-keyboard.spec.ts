@@ -15,6 +15,11 @@ test('menus contain focus, activate the focused control, and return focus when c
   await expect(menu).toBeVisible();
   await page.keyboard.up('Enter');
   await page.waitForFunction(() => !window.openSinnohApp!.lastInput?.held.includes('start'));
+  // A press beside the menu leaves the focus in it.
+  const focused = () => page.evaluate(() => !!document.activeElement!.closest('[data-screen="start-menu"]'));
+  expect(await focused()).toBe(true);
+  await page.mouse.click(8, page.viewportSize()!.height / 2);
+  expect(await focused()).toBe(true);
   await menu.getByRole('button', { name: 'SETTINGS', exact: true }).click();
   const options = page.locator('[data-screen="options"]');
   await expect(options).toBeVisible();
