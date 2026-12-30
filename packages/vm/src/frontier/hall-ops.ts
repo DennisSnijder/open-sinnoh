@@ -58,8 +58,6 @@ export function hallFrontierHandlers(): Record<string, FrontierHandler> {
     if (!f.hall) throw new Error('the frontier runs a Battle Hall command without a challenge (InitBattleHall)');
     return f.hall;
   };
-  /** Decomp BattleHall opponents[2]: the trainers LOAD_TRAINERS read for their intros. */
-  const loaded = new WeakMap<BattleHall, number[]>();
 
   return {
     fr_init_battle_hall: (f, c, a) => {
@@ -93,15 +91,18 @@ export function hallFrontierHandlers(): Record<string, FrontierHandler> {
     fr_battle_hall_check_won_battle: (f, c, a) => (f.set(c, a[0], hall(f).won ? 1 : 0), 'continue'),
     fr_battle_hall_print_trainer_intro: (f, c, a) => {
       if (!f.hall) return 'continue';
-      const trainer = loaded.get(f.hall)?.[f.int(a[0])];
+      const trainer = f.trainers?.[f.int(a[0])];
       if (trainer === undefined) throw new Error('fr_battle_hall_print_trainer_intro: no trainer loaded (BH_FUNC_LOAD_TRAINERS)');
       return introMessage(f, c, trainer * 3);
     },
     // Decomp FrontierScrCmd_BattleHall_UpdateWinRecord: the species' record; a changed one is saved at once.
     fr_battle_hall_update_win_record: (f, c, a) => {
       const updated = hall(f).updateWinRecord();
-      if (updated) f.r.saves().write();
       f.set(c, a[0], updated ? 1 : 0);
+      if (updated) {
+        f.r.saves().write();
+        f.r.wrote();
+      }
       return 'yield';
     },
     // Decomp FrontierScrCmd_C7: the Hall's singles Pokémon for the Battle Hall reporter (sub_0206D048).
@@ -195,7 +196,7 @@ export function hallFrontierHandlers(): Record<string, FrontierHandler> {
           f.scene.fgHidden = arg1 !== 0;
           break;
         case BH.loadTrainers:
-          loaded.set(h, [h.trainerAt(0), h.trainerAt(1)]);
+          f.trainers = [h.trainerAt(0), h.trainerAt(1)];
           break;
         case BH.getRankOfBeatenType:
           dest(h.beatenRank());
@@ -249,6 +250,6 @@ export function hallFrontierHandlers(): Record<string, FrontierHandler> {
     fr_create_particle_system_emitter: (f, c, a) => (f.scene.particles.createEmitter(f.val(c, a[0]), f.val(c, a[1])), 'continue'),
     fr_wait_for_particle_system_emitters: (f, c) => f.pause(c, () => f.scene.particles.idle()),
     // Decomp FrontierScrCmd_73: SaveData_SaveStateInit (a full save) and the wait for it.
-    fr_cmd_73: (f) => (f.r.saves().write(), 'yield'),
+    fr_cmd_73: (f) => (f.r.saves().write(), f.r.wrote(), 'yield'),
   };
 }

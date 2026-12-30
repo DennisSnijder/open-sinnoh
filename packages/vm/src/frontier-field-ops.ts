@@ -479,12 +479,8 @@ export function frontierFieldHandlers(r: Runner): Record<string, Handler> {
       const entry = a[1] && a[1].kind === 'label' ? a[1].id : null;
       if (!entry) throw new Error(`launch_battle_frontier_scene ${scene}: the decoder gave no entry label`);
       if (r.frontier) throw new Error('launch_battle_frontier_scene: a frontier scene already runs');
-      r.frontier = new FrontierRunner(r, scene, entry, () => r.tower);
-      return r.pause(c, () => {
-        if (!r.frontier?.done) return false;
-        r.frontier = null;
-        return true;
-      });
+      r.frontier = new FrontierRunner(r, { scene, entry }, () => r.tower);
+      return r.pause(c, r.frontierOver);
     },
 
     // Decomp ScrCmd_ShowBattlePoints → FieldMenu_DrawBPWindow(left, top).
@@ -563,6 +559,7 @@ export function frontierFieldHandlers(r: Runner): Record<string, Handler> {
       const write = r.saves().write();
       const wait = savingWait(write);
       dest(t, a[0], write ? 1 : 0);
+      r.wrote();
       return r.pause(c, () => {
         if (!wait()) return false;
         if (typeof write === 'object' && write.state === 'failed') dest(t, a[0], 0);

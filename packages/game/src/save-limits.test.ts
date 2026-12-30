@@ -63,6 +63,9 @@ describe('a save with every list full', () => {
     }
   });
 
+  // No save the player makes holds a Frontier challenge under way (`FrontierRun`): its lists are as long as a script's own.
+  const saved = (path: string) => !path.startsWith('frontier.run.');
+
   it('has each list of the schema at its limit: one more is refused', () => {
     const { state } = fullGame();
     /** By list, whether one more of what it holds is refused. */
@@ -72,6 +75,7 @@ describe('a save with every list full', () => {
       const full = JSON.parse(JSON.stringify({ ...state, mapFeatures: slot })) as GameState;
       expect(() => validate(GAME_STATE_SCHEMA, full)).not.toThrow();
       for (const [path, found] of lists(GAME_STATE_SCHEMA, full)) {
+        if (!saved(path)) continue;
         const one = found.find((l) => l.length);
         if (!one) {
           empty.add(path);

@@ -6,7 +6,7 @@ import { createSuspend, type LeftIn } from './suspend.ts';
 
 /** A game whose state is its tick, saveable when `idle`; `walking`, only between two of its steps. */
 function fake(slots = new Map<string, string>(), from = 0) {
-  const g = { tick: from, idle: true, walking: false, sound: true, busy: null as LeftIn | null };
+  const g = { tick: from, idle: true, walking: false, sound: true, busy: null as LeftIn | null, challenge: null as SaveMoment | null };
   /** What the point goes through, in order. */
   const did: string[] = [];
   /** A moment takes two ticks to read and two to write. */
@@ -27,7 +27,7 @@ function fake(slots = new Map<string, string>(), from = 0) {
     return { savedAt, tick, read, write, save: () => save, text: () => write() ?? write()! };
   };
   const now = () => momentOf({ format: 'lantern-nds-save', version: 1, savedAt: 'x', state: { tick: g.tick } } as unknown as SaveEnvelope);
-  const game = { canSave: () => g.idle, momentOf, readMoment: () => (g.idle || (g.walking && g.tick % 8 === 0) ? now() : null) } as unknown as Game;
+  const game = { canSave: () => g.idle, momentOf, readMoment: () => (g.idle || (g.walking && g.tick % 8 === 0) ? now() : null), challengeMoment: () => g.challenge } as unknown as Game;
   const store = {
     change: async (texts: Readonly<Record<string, string>>) => Object.entries(texts).forEach(([slot, text]) => slots.set(slot, text)),
     get: async (slot: string) => slots.get(slot),
@@ -46,7 +46,7 @@ function fake(slots = new Map<string, string>(), from = 0) {
     }
   };
   const stored = () => (slots.has(SUSPEND_SLOT) ? (JSON.parse(slots.get(SUSPEND_SLOT)!) as { state: { tick: number } }).state.tick : null);
-  return { g, did, suspend, tick, stored, slots, store, off: () => (on = false) };
+  return { g, did, now, suspend, tick, stored, slots, store, off: () => (on = false) };
 }
 const save = (tick: number) => JSON.stringify({ state: { tick } });
 const f500 = (slots: Map<string, string>) => (JSON.parse(slots.get(SUSPEND_SLOT)!) as SaveEnvelope).state.tick;
@@ -188,6 +188,40 @@ describe('the suspend point (OpenSinnoh)', () => {
     expect(JSON.parse(f.suspend.place()!)).toMatchObject({ state: { tick: 104 } });
     await f.suspend.hide();
     expect(f.stored()).toBe(104);
+  });
+
+  it('a Frontier challenge is kept as it goes, each point as soon as it is there, and never as "before the battle"', async () => {
+    const f = fake();
+    f.tick(200);
+    Object.assign(f.g, { idle: false, busy: 'battle', challenge: f.now() });
+    f.tick(3);
+    expect(f.stored()).toBe(200);
+    f.tick(900);
+    // The battle is lost, and the page goes before the point is on its way.
+    f.g.challenge = f.now();
+    f.tick(1);
+    f.suspend.leave();
+    const next = fake(f.slots, 1200);
+    await next.suspend.arrive();
+    expect(next.stored()).toBe(1103);
+    await next.suspend.loaded(JSON.parse((await next.suspend.pick(save(150)))!) as SaveEnvelope, true);
+    expect(next.suspend.before()).toBeNull();
+    // Walking about in it, the moments between are the later ones; after it there is no point of it any more.
+    Object.assign(next.g, { idle: false, challenge: next.now() });
+    next.tick(3);
+    expect(next.stored()).toBe(1200);
+    next.g.idle = true;
+    next.tick(100);
+    next.g.idle = false;
+    await next.suspend.hide();
+    expect(next.stored()).toBeGreaterThan(1200);
+    next.tick(1);
+    next.g.challenge = null;
+    next.tick(1);
+    next.g.idle = true;
+    next.tick(10);
+    await next.suspend.hide();
+    expect(next.stored()).toBe(next.g.tick);
   });
 
   it('a crash keeps the last idle moment, and nothing the crashed game says after it', async () => {

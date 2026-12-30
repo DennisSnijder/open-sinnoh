@@ -85,8 +85,6 @@ export function arcadeFrontierHandlers(): Record<string, FrontierHandler> {
     if (!f.arcade) throw new Error('the frontier runs a Battle Arcade command without a challenge (InitBattleArcade)');
     return f.arcade;
   };
-  /** Decomp BattleArcade opponents[2]: the trainers LOAD_TRAINERS read for their intros. */
-  const loaded = new WeakMap<BattleArcade, number[]>();
 
   /** Decomp BattleArcade_CreateMonSprites / _CreateItemSprites: a side's icons, items shown only when held. */
   const createIcons = (f: FrontierRunner, opponent: boolean, what: 'mon' | 'item') => {
@@ -154,7 +152,7 @@ export function arcadeFrontierHandlers(): Record<string, FrontierHandler> {
     fr_battle_arcade_check_won_battle: (f, c, a) => (f.set(c, a[0], arcade(f).won ? 1 : 0), 'continue'),
     fr_battle_arcade_print_trainer_intro: (f, c, a) => {
       if (!f.arcade) return 'continue';
-      const trainer = loaded.get(f.arcade)?.[f.int(a[0])];
+      const trainer = f.trainers?.[f.int(a[0])];
       if (trainer === undefined) throw new Error('fr_battle_arcade_print_trainer_intro: no trainer loaded (BA_FUNC_LOAD_TRAINERS)');
       return introMessage(f, c, trainer * 3);
     },
@@ -313,7 +311,7 @@ export function arcadeFrontierHandlers(): Record<string, FrontierHandler> {
           });
           break;
         case BA.loadTrainers:
-          loaded.set(t, [t.trainerAt(0), t.trainerAt(1)]);
+          f.trainers = [t.trainerAt(0), t.trainerAt(1)];
           break;
         case BA.setDrawFlagPlayerMon:
         case BA.setDrawFlagOpponentMon: {

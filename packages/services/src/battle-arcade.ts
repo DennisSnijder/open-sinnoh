@@ -13,6 +13,7 @@ import { heal, type Dex, type Id, type Pokemon } from '@opensinnoh/core';
 import { frontierPokemon, frontierState, frontierTables, setIfBetter } from './battle-tower.ts';
 import { AI_FLAGS, frontierMon, NEXT_BATTLE, type FactoryMon, type Rand16 } from './battle-factory.ts';
 import { castlePartySize, frontierTrainerIvs, pickCastleTrainers, setLevel, trainerMons } from './battle-castle.ts';
+import { fromKept, keptFields } from './frontier-kept.ts';
 
 /** Decomp ARCADE_* (constants/battle_frontier.h): as the Castle's. */
 export const ARCADE = { battlesPerRound: 7, silver: 21, gold: 49, partySize: 3, maxRounds: 8, maxLevel: 50, effects: 32, grid: 16 } as const;
@@ -304,6 +305,15 @@ export class BattleArcade {
   /** Decomp BattleArcade_Init(saveData, resumingFromSave, challengeType, partySlot1–3). */
   static init(state: GameState, registries: Registries, rand: Rand16, resume: boolean, challengeType: number, slots: number[]): BattleArcade {
     return new BattleArcade(state, registries, rand, resume, challengeType, slots);
+  }
+
+  /** A challenge the kept place held (`keptFields`), on the game it was loaded with. */
+  static fromKept(kept: object, state: GameState, registries: Registries, rand: Rand16): BattleArcade {
+    return fromKept<BattleArcade>(BattleArcade, kept, { state, registries, rand });
+  }
+  /** What the kept place holds of it. */
+  toJSON(): Record<string, unknown> {
+    return keptFields(this, ['state', 'registries', 'rand']);
   }
 
   private get tables(): FrontierTables {

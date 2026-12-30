@@ -718,6 +718,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     });
     this.touchedBefore = input.touch !== null;
     this.tick++;
+    if (this.frontier && !this.leaving && this.frontierLost()) this.settle();
   }
 
   choose(choice: BattleChoice): void {
@@ -2806,6 +2807,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const player = this.deps.player.name;
     if (this.outcome === 'won' || this.outcome === 'caught') this.naturalCure();
     if (this.frontier) {
+      if (!this.leaving) this.settle();
       yield* this.frontierEnd();
       return;
     }
@@ -2868,8 +2870,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
 
   /** Decomp PrintForfeitMessage: "{player} forfeited the match." and the battle ends lost. */
   private *forfeit(): Tick {
-    yield* this.say(this.text.get('PlayerForfeitedTheMatch', [this.deps.player.name]));
     this.forfeited = true;
+    yield* this.say(this.text.get('PlayerForfeitedTheMatch', [this.deps.player.name]));
     this.outcome = 'lost';
   }
 
@@ -2940,7 +2942,23 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     for (const i of this.sent) if (local(party[i]!.species) === 'SPECIES_BURMY') party[i]!.form = SANDY.has(terrain) ? 1 : TRASHY.test(terrain) ? 2 : 0;
   }
 
+  /** A Frontier battle the player has lost or drawn, known before it is seen: closing the game then does not take it back. */
+  private frontierLost(): boolean {
+    return this.forfeited || (this.sim.ended && !this.sim.winner?.startsWith('player'));
+  }
+
   private *exit(): Tick {
+    if (!this.leaving) this.settle();
+    for (let t = 1; t <= FADE_OUT; t++) {
+      this.fade = t / FADE_OUT;
+      yield;
+    }
+    this.result = this.leaving;
+    for (;;) yield;
+  }
+
+  /** What the battle comes to (`ending`). */
+  private settle(): void {
     this.own.sims.forEach((s, i) => s && this.pullSim(this.own, i));
     // A frontier battle's enemy party comes back too (the Arcade's SWAP_MONS keeps its Pokémon's held items from it).
     if (this.frontier) this.foe.sims.forEach((s, i) => s && this.pullSim(this.foe, i));
@@ -2952,13 +2970,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const levelled = this.setup.kind === 'tutorial' ? [] : [...this.levelled].sort((a, b) => a - b);
     // A roamer's HP and status go back to the field (decomp RoamerAfterBattle_UpdateRoamers reads the enemy party).
     const roamer = this.battleType === BATTLE_TYPE_ROAMER ? this.roamerAfter() : {};
-    this.leaving = { outcome: this.outcome!, turns: this.turns, ballsThrown: this.ballsThrown, defeated: this.defeated, party, money: this.money, bag, caught: this.catching.caught, seen: this.seen, levelled, ...roamer, ...(this.safari ? { safariBalls: this.safari.balls } : {}), ...(this.frontier ? { enemyParty: this.foe.party } : {}) };
-    for (let t = 1; t <= FADE_OUT; t++) {
-      this.fade = t / FADE_OUT;
-      yield;
-    }
-    this.result = this.leaving;
-    for (;;) yield;
+    // Known before it was seen: the foes that fall in its last turn are counted from the sim.
+    const defeated = this.outcome ? this.defeated : [...new Set(this.teams.filter((_, at) => at & 1))].flatMap((t) => t.sims).filter((s) => s?.hp === 0).length;
+    const outcome = this.outcome ?? (this.sim.ended && !this.sim.winner && !this.forfeited ? 'draw' : 'lost');
+    this.leaving = { outcome, turns: this.turns, ballsThrown: this.ballsThrown, defeated, party, money: this.money, bag, caught: this.catching.caught, seen: this.seen, levelled, ...roamer, ...(this.safari ? { safariBalls: this.safari.balls } : {}), ...(this.frontier ? { enemyParty: this.foe.party } : {}) };
   }
 
   // ---------- bag and party ----------

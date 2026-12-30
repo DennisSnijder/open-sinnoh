@@ -12,6 +12,7 @@ import { dexOf, type BattleHallTables, type FrontierBattle, type FrontierTables,
 import { heal, isShiny, type Id, type Pokemon } from '@opensinnoh/core';
 import { frontierBanned, frontierPokemon, frontierState, frontierTables } from './battle-tower.ts';
 import { AI_FLAGS, frontierMon, NEXT_BATTLE, type FactoryMon, type Rand16 } from './battle-factory.ts';
+import { fromKept, keptFields } from './frontier-kept.ts';
 
 /** Decomp HALL_* (constants/battle_frontier.h). */
 export const HALL = { battlesPerRound: 10, silver: 50, gold: 170, maxRank: 10, maxRounds: 18, cells: 18, minLevel: 30 } as const;
@@ -231,6 +232,15 @@ export class BattleHall {
   /** Decomp BattleHall_Init(saveData, resumingFromSave, challengeType, partySlot1, partySlot2). */
   static init(state: GameState, registries: Registries, rand: Rand16, resume: boolean, challengeType: number, slot1: number, slot2: number): BattleHall {
     return new BattleHall(state, registries, rand, resume, challengeType, slot1, slot2);
+  }
+
+  /** A challenge the kept place held (`keptFields`), on the game it was loaded with. */
+  static fromKept(kept: object, state: GameState, registries: Registries, rand: Rand16): BattleHall {
+    return fromKept<BattleHall>(BattleHall, kept, { state, registries, rand });
+  }
+  /** What the kept place holds of it. */
+  toJSON(): Record<string, unknown> {
+    return keptFields(this, ['state', 'registries', 'rand']);
   }
 
   private get tables(): FrontierTables {

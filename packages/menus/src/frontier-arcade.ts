@@ -6,7 +6,7 @@
  * RNG (decomp LCRNG_Next), in the decomp's order: the random number, the cursor's start, the board, the jumps.
  */
 import { Prng } from '@opensinnoh/core';
-import type { ArcadeRequest, ArcadeView } from '@opensinnoh/contracts';
+import type { AppResult, ArcadeRequest, ArcadeView } from '@opensinnoh/contracts';
 import { ARCADE, arcadeAvailableEffects, arcadeBoard, arcadeTier, frontierTables } from '@opensinnoh/services';
 import { menuSe, type MenuContext } from './context.ts';
 import type { Screen, Step } from './stack.ts';
@@ -55,6 +55,8 @@ export function arcadeScreen(ctx: MenuContext, request: ArcadeRequest): Screen {
   let timer = TIMER;
   let effect: number | null = null;
   let roulette = false;
+  /** What the board came to, once it has stopped. */
+  let stopped: Extract<AppResult, { app: 'arcade' }> | null = null;
 
   const advance = (next: Stage) => {
     stage = next;
@@ -123,12 +125,13 @@ export function arcadeScreen(ctx: MenuContext, request: ArcadeRequest): Screen {
             se(SE.stop);
           }
           if (!stop && timer > 0) return;
+          stopped = { app: 'arcade', effect: board[cursor]!, cursor, random };
           advance('stopped');
           return;
         }
         case 'stopped':
           // Decomp substate 7, SetSelectedEffect: every panel shows the result.
-          effect = board[cursor]!;
+          effect = stopped!.effect;
           se(SE.result);
           advance('result');
           return;
@@ -138,9 +141,10 @@ export function arcadeScreen(ctx: MenuContext, request: ArcadeRequest): Screen {
           return;
         case 'fade-out':
           if (ticks < FADE_OUT) return;
-          return { close: { app: 'arcade', effect: effect!, cursor, random } };
+          return { close: stopped! };
       }
     },
+    settled: () => stopped,
     input(): Step {
       return;
     },
