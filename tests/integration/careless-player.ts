@@ -49,11 +49,12 @@ export class CarelessPlayer {
     this.rng = new Prng(seed);
   }
 
-  /** Plays on for `ticks`, or until the credits end the game. */
+  /** Plays on for `ticks`; the credits end the game, which then goes on from the save of the clear. */
   play(ticks: number): void {
     try {
       const battles = this.game.battles.length;
-      for (; this.t < ticks && !this.game.hasReset(); this.t++) {
+      for (; this.t < ticks; this.t++) {
+        if (this.game.hasReset()) this.goOnFrom(this.game.resetSave()!);
         this.input();
         this.game.tick();
         this.draw();
@@ -201,18 +202,18 @@ export class CarelessPlayer {
   /** Goes on from the moment the app would keep (Game.moment): a save, or a place between two steps. */
   private goOnFromSave(): void {
     const saved = this.game.moment();
-    // A challenge's own save comes back at its lobby (decomp FieldTask_LoadSavedGameMap), which is another state.
-    if (!saved || saved.state.flags['platinum:FLAG_COMMUNICATION_CLUB_ACCESSIBLE']) return;
-    this.note('load');
-    this.letGo();
-    this.way = [];
-    this.step = null;
+    if (!saved) return;
     const json = JSON.stringify(canonicalSave(saved));
-    this.game.load(JSON.parse(json));
+    this.goOnFrom(JSON.parse(json));
+    this.met.saves++;
+    // A challenge's own save comes back at its lobby (decomp FieldTask_LoadSavedGameMap), which is another state.
+    if (saved.state.flags['platinum:FLAG_COMMUNICATION_CLUB_ACCESSIBLE']) return;
     const before = kept((JSON.parse(json) as SaveEnvelope).state);
     const after = kept(JSON.parse(JSON.stringify(canonicalState(this.game.snapshot().state))) as GameState);
     // The Pokémon that walks along comes and goes a tick after the party says so; a load has that done.
     if (!before.partyFollower || !after.partyFollower) before.partyFollower = after.partyFollower = null;
+    // Off a wall or the ceiling of the Distortion World the player's height stays as the jump left it until the next load (as on the DS).
+    if (this.game.registries.distortionRooms.has(after.player.zone) && after.mapFeatures && 'support' in after.mapFeatures && after.mapFeatures.support === null) before.player.y = after.player.y;
     // A map with a resume script runs it on a load (decomp INIT_SCRIPT_ON_RESUME): it may show or hide someone.
     const resumed = this.game.registries.zones.get(after.player.zone)!.mapScripts.onResume !== undefined;
     // The first load of a day starts a new page of the journal.
@@ -224,7 +225,14 @@ export class CarelessPlayer {
       if (a !== b) throw new Error(`the save loads as another state: ${part}\n${a}\n${b}`);
     }
     if (this.chance(2)) this.game.onContinue();
-    this.met.saves++;
+  }
+
+  private goOnFrom(save: SaveEnvelope): void {
+    this.note('load');
+    this.letGo();
+    this.way = [];
+    this.step = null;
+    this.game.load(save);
   }
 
   /** What the app draws of it at every tick. */

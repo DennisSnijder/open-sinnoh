@@ -59,6 +59,8 @@ export class PhotoScreen {
     this.el.setAttribute('role', 'dialog');
     this.el.setAttribute('aria-modal', 'true');
     this.el.setAttribute('aria-labelledby', title);
+    // A click beside the buttons, and in Safari one on a button, focuses the screen, not the page behind it.
+    this.el.tabIndex = -1;
     deps.root.append(this.el);
     snapPixels(this.el);
     this.point();
@@ -191,6 +193,8 @@ export class PhotoScreen {
   private readonly key = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     e.stopImmediatePropagation();
+    // The page's own guard (main.ts) does not hear it from here.
+    if (e.key === 'Backspace') e.preventDefault();
     if (e.type === 'keyup') {
       this.keys.delete(e.code);
       return;

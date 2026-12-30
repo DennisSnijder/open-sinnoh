@@ -45,6 +45,7 @@ test('opens, moves, takes a photo and closes; the game is as it was', async ({ p
   test.skip(inWebKit(page) && info.project.name === 'phone', 'the mouse wheel');
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/__opensinnoh/packs.json');
   await toField(page);
   await open(page);
   const before = await state(page);
@@ -54,6 +55,9 @@ test('opens, moves, takes a photo and closes; the game is as it was', async ({ p
   await expect(page.locator('.controls').first()).toBeHidden();
   expect(await page.locator('#main-canvas').boundingBox()).toEqual({ x: 0, y: 0, width: size.width, height: size.height });
   await expect(button(page, 'Save photo')).toBeFocused();
+  // A click beside a button (in Safari one on a button too) leaves the focus in the screen.
+  await photo(page).locator('.photo-label').click();
+  await expect(photo(page)).toBeFocused();
 
   const start = await view(page);
   const [x, y] = [size.width / 2, size.height / 2];
@@ -94,6 +98,10 @@ test('opens, moves, takes a photo and closes; the game is as it was', async ({ p
   expect(await state(page)).toEqual(before);
   await button(page, 'Reset the camera').click();
   await expect.poll(() => view(page)).toEqual(start);
+  // No way back to the page before the game (WebKit's own use of the key).
+  await page.keyboard.press('Backspace');
+  await page.waitForTimeout(500);
+  await expect(photo(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(photo(page)).toHaveCount(0);
   // Safari gives a clicked button no focus to come back to.

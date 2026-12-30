@@ -1256,7 +1256,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   offers (a lock, Struggle), without the pass and escape slots.
 - **No usable move is not a lock:** when no move can be used (no PP, or every move refused, a foe's unrevealed Imprison
   included: read from the sim's own move list, not the request), the battler still chooses its command, as the DS's
-  STRUGGLING_ALL does: the bag, the party, run; FIGHT struggles. Only a move the battler is locked into (Outrage,
+  STRUGGLING_ALL does: the bag, the party, run; FIGHT opens no list, says "X has no moves left!" and struggles. Only a move the battler is locked into (Outrage,
   Uproar, Bide, a recharge, a charged turn) skips the command.
 - **The move list is the battler's moves, not the party Pokémon's:** after Transform the target's (5 PP, the maximum
   from the user's own PP Ups by slot), and Mimic's copy in its slot, from the sim's move slots. Their targets are as
@@ -2266,6 +2266,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Two Leagues, one clear task** (J11): an add-on's League writes its own flag and `GameState.leagues`, an optional field, and nothing that Platinum reads
   as "the game is cleared", nor the respawn place, records or ribbons. A shared Hall of Fame would have given Johto's Champion Sinnoh's post-game.
 - **The Gym Leaders stay in their Gyms after Johto's League** (J11): HeartGold sends them out to trade phone numbers, and there is no phone here.
+- **A save made at a desk to the Union Room goes on at its door** (`continueAtStart`; decomp FieldSystem_IsSaveInUnionRoom), by
+  the tile it was made on (7, 6), as on the DS. Up to 0.38.2 it used the last special location: before the first Hall of Fame there
+  is none, and the save could not be continued at all; after it the player woke up at home. Such a save goes on now as well.
 - **Johto's desks for playing with others end as Sinnoh's do**, without wireless: the Union Room lets the player in and walks them
   straight out by HeartGold's own return script, the Colosseum's desk says goodbye where it would ask for a set of rules, and the
   groups man in Violet's school gets no name for a group. Up to 0.37.1 the way out of the Union Room did not run: a save from behind

@@ -97,6 +97,10 @@ addContextSource(() => ({ viewport: `${innerWidth}x${innerHeight}`, dpr: deviceP
 installGlobalHandlers();
 // iPhone: no loupe, callout or page zoom on the game's surfaces (touch.ts).
 installTouchGuards();
+// WebKit goes back a page on Backspace, out of the game, where nothing else takes the key (it is the game's SELECT).
+addEventListener('keydown', (e) => {
+  if (e.key === 'Backspace' && !(e.target instanceof HTMLElement && e.target.matches('input, textarea'))) e.preventDefault();
+});
 // The pad on the DOM screens that have no game behind them (the ROM page, the crash screen).
 startPadNav({ openFile: openRomDialog, used: (confirm) => document.getElementById('picker-pad-note') && showPadNote(confirm) });
 
