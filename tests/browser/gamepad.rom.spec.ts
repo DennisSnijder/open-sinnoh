@@ -44,7 +44,7 @@ test('the title to the field by pad alone', async ({ page }, info) => {
     if (naming) await press(page, PAD.start);
     const list = page.locator('.intro-menu [data-tap^="menu:"]');
     const entries = await list.count();
-    const yesNo = entries > 0 && /^(yes|ja)$/i.test((await list.first().getAttribute('aria-label')) ?? (await list.first().innerText()));
+    const yesNo = entries > 0 && /^(yes|ja|oui|sí|sì|はい)$/i.test((await list.first().getAttribute('aria-label')) ?? (await list.first().innerText()));
     if (entries > 1 && !yesNo) {
       const cursor = () => page.locator('.intro-menu [aria-current="true"]').getAttribute('data-tap');
       // In real time: a press lasts 3 frames, which on the faster clock can reach the held repeat and step over the entry.

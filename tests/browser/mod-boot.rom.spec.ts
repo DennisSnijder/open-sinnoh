@@ -12,6 +12,7 @@ import type { SaveEnvelope } from '@opensinnoh/contracts';
 import { fastTitle, press } from './intro.ts';
 import { saveSlot } from './save.ts';
 import { seedHgssStandIn, seedRomImport } from './seed.ts';
+import { appStrings } from './words.ts';
 
 const ROM = process.env.OPENSINNOH_NDS_ROM;
 test.skip(!ROM, 'OPENSINNOH_NDS_ROM is not set');
@@ -39,7 +40,7 @@ test('a remembered mod that does not load: the game opens without the mods and s
   }, [JSON.stringify(pack), [...strToU8('x')]] as [string, number[]]);
   await page.goto('/?replay');
   await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 120_000 });
-  await expect(page.locator('.ui-notice')).toContainText(`The game opened without Old lantern: it does not load (old-lantern needs engine ^0.1.0, have ${ENGINE_VERSION}). Turn it on again in Options › Data once that is fixed.`, { timeout: 30_000 });
+  await expect(page.locator('.ui-notice')).toContainText(appStrings().mods.leftOff('Old lantern', false, `old-lantern needs engine ^0.1.0, have ${ENGINE_VERSION}`, ''), { timeout: 30_000 });
   expect(await page.evaluate(() => localStorage.getItem('lantern-nds:mods'))).toBe('[]');
   expect(await page.evaluate(() => window.openSinnohGame!.snapshot().state.packs.map((p) => p.id))).toEqual(['platinum']);
   expect(errors).toEqual([]);
@@ -65,6 +66,7 @@ const slots = (page: Page, write: Record<string, string> | null = null): Promise
 
 test('an outdated HeartGold import: the game opens without Johto; CONTINUE goes on with what was done there kept in the save, and leaves one standing there alone', async ({ page }) => {
   test.setTimeout(240_000);
+  const S = appStrings();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await seedRomImport(page);
@@ -103,10 +105,10 @@ test('an outdated HeartGold import: the game opens without Johto; CONTINUE goes 
 
   // Standing in New Bark: refused, in words for a ROM to add, and nothing is written.
   await title(there);
-  await expect(page.locator('.tm-status')).toContainText('This version of OpenSinnoh needs your HeartGold or SoulSilver ROM once more. Off until you add it: Johto and most following Pokémon.');
+  await expect(page.locator('.tm-status')).toContainText(S.modStart.heartGold(S.mods.list(['Johto', S.modStart.followers])));
   await shot('johto-title-notice');
   await press(page, 'Enter');
-  await expect(page.locator('.tm-status')).toContainText('It still uses your Johto ROM (where you are): add your Johto ROM under Options › Data to go on.');
+  await expect(page.locator('.tm-status')).toContainText(S.saveErrors.inUseRom(S.mods.list([S.rom.hgss]), S.saveErrors.usePlace));
   await shot('johto-refused');
   expect(await slots(page)).toEqual({ main: there });
 

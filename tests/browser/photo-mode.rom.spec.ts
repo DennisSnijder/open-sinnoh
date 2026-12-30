@@ -7,11 +7,12 @@ import { expect, test, type Page } from '@playwright/test';
 import type { GameState } from '@opensinnoh/contracts';
 import { waitForScene } from '../../packages/cli/src/browser.ts';
 import { seedRomImport } from './seed.ts';
+import { appStrings } from './words.ts';
 
 test.skip(!process.env.OPENSINNOH_NDS_ROM, 'OPENSINNOH_NDS_ROM is not set');
 
-const camera = (page: Page) => page.getByRole('button', { name: 'Photo mode', exact: true });
-const photo = (page: Page) => page.getByRole('dialog', { name: 'Photo mode' });
+const camera = (page: Page) => page.getByRole('button', { name: appStrings().aria.hud.photo, exact: true });
+const photo = (page: Page) => page.getByRole('dialog', { name: appStrings().photo.title });
 const snapshot = (page: Page) => page.evaluate(() => JSON.stringify(window.openSinnohGame!.snapshot()));
 
 async function start(page: Page): Promise<GameState> {
@@ -57,15 +58,15 @@ test('the game goes on the same with and without photos', async ({ page }) => {
       if (photos) {
         await camera(page).click();
         await expect(photo(page)).toBeVisible();
-        await photo(page).getByRole('button', { name: 'Next Look' }).click();
-        await photo(page).getByRole('button', { name: 'Next Look' }).click();
+        await photo(page).getByRole('button', { name: appStrings().ui.next(appStrings().photo.look) }).click();
+        await photo(page).getByRole('button', { name: appStrings().ui.next(appStrings().photo.look) }).click();
         await page.mouse.move(900, 300);
         await page.mouse.down();
         await page.mouse.move(400, 250, { steps: 5 });
         await page.mouse.up();
         await expect.poll(() => page.evaluate(() => window.openSinnohApp!.photo()!.view?.turn)).toBe(45);
         const download = page.waitForEvent('download');
-        await photo(page).getByRole('button', { name: 'Save photo' }).click();
+        await photo(page).getByRole('button', { name: appStrings().photo.save }).click();
         await download;
         await page.keyboard.press('Escape');
         await expect(photo(page)).toHaveCount(0);
@@ -159,6 +160,6 @@ test('in the Distortion World the camera says that it does not work there', asyn
   const state = await start(page);
   await arrive(page, state, 'DISTORTION_WORLD_B1F', 16, 49);
   await camera(page).click();
-  await expect(page.getByText('The camera does not work in the Distortion World')).toBeVisible();
+  await expect(page.getByText(appStrings().photo.distortion)).toBeVisible();
   await expect(photo(page)).toHaveCount(0);
 });

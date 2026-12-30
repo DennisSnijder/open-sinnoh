@@ -122,6 +122,9 @@ export class PixelFont {
         if (w.word.endsWith('\u3000')) canvas.style.marginRight = 'calc(-1 * var(--space))';
         r.append(canvas);
       }
+      // A Japanese message's line may be a pixel or two wider than its window: the empty edge of its last letter, which the game cuts off.
+      const last = r.lastElementChild as HTMLElement | null;
+      if (lines && last && words.at(-1)!.word.at(-1)! > '\u3000') last.style.marginRight = `${(-2 * k) / dpr}px`;
       return r;
     };
     const paragraphs = lines ? text.split('\n') : [text.replace(/\n/g, ' ')];

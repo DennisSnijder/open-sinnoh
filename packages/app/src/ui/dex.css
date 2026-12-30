@@ -39,6 +39,7 @@
 .dex-tab { flex: 1; display: grid; place-items: center; }
 .dex-tab.on { background: rgb(255 255 255 / 0.35); }
 /* Japanese: the five page names fill the banner to the pixel, so each takes its own width, with a line between them; a label is as wide as its place, so its value stands at the right end. */
+.dex-tabs:lang(ja) { margin-left: calc(var(--unit) * -2); }
 .dex-tabs:lang(ja) > .dex-tab { flex: none; }
 .dex-tabs:lang(ja) > .dex-tab + .dex-tab { border-left: var(--unit) solid var(--dex-plate-edge); }
 .ui-layer[data-mode] .dex-board .dex-measure:lang(ja) { justify-content: flex-end; }

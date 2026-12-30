@@ -3,6 +3,7 @@
  * as the DS places an OBJ, and a one-cell BG picture at a DS rect. Both return null when the pack has no
  * such sheet (the fixture), so the views can draw their own stand-in.
  */
+import { spokenText } from '@opensinnoh/text';
 import { reducedMotion } from '@opensinnoh/render/motion';
 import type { DrawContext } from './apps.ts';
 import { at } from './board.ts';
@@ -56,7 +57,7 @@ export function tapButton(d: DrawContext, id: string, className: string, content
   const b = el('button', className, ...content);
   b.type = 'button';
   b.dataset.tap = id;
-  if (label) b.setAttribute('aria-label', label);
+  if (label) b.setAttribute('aria-label', spokenText(label));
   b.addEventListener('click', (e) => {
     e.stopPropagation();
     d.tap(id);

@@ -11,6 +11,7 @@ import { createWorld } from '@opensinnoh/world';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createBattle } from '@opensinnoh/battle';
 import type { BattleView } from '@opensinnoh/contracts';
+import { spokenText } from '../../packages/text/src/index.ts';
 import { romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 import { seedRomImport } from './seed.ts';
@@ -67,7 +68,7 @@ test('a Safari battle: the Safari healthbox and BALL / BAIT / MUD / RUN on the c
   });
   expect(card.hidden).toBe(false);
   const words = new CardStrings(game.registries);
-  expect(card.labels).toEqual([words.t('battleBall'), words.t('battleBait'), words.t('battleRun'), words.t('battleMud')]);
+  expect(card.labels).toEqual([words.t('battleBall'), words.t('battleBait'), words.t('battleRun'), words.t('battleMud')].map(spokenText));
   expect(card.art).toEqual([]);
   expect(card.overflow).toEqual([]);
   const pixels = await battleSceneStats(page);

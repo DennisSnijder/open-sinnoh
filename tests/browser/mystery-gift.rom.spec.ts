@@ -10,6 +10,7 @@ import { forLanguage } from '@opensinnoh/core';
 import { loadGamePacks } from '@opensinnoh/game';
 import { MENU_WORDS } from '@opensinnoh/menus';
 import { gameLanguage } from '@opensinnoh/services';
+import { spokenText } from '../../packages/text/src/index.ts';
 import { romSlice } from '../rom.ts';
 import { boxOf } from './box.ts';
 import { saveSlot } from './save.ts';
@@ -104,7 +105,7 @@ const KEYS: Record<string, string> = { A: 'key:0:0', D: 'key:0:3', E: 'key:0:4',
 async function enterCode(code: string, touch: boolean): Promise<void> {
   const naming = page.locator('[data-screen="naming"]');
   await expect(naming).toBeVisible();
-  await expect(naming).toContainText(giftCode);
+  await expect(naming).toContainText(spokenText(giftCode));
   await fits(naming);
   if (touch) for (const t of [...[...code].map((c) => KEYS[c]!), 'ok']) await naming.locator(`[data-tap="${t}"]`).click();
   else {

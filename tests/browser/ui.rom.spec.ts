@@ -7,6 +7,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import type { Id } from '@opensinnoh/core';
 import { setupPokemon, type Registries } from '@opensinnoh/contracts';
 import { loadGamePacks } from '@opensinnoh/game';
+import { spokenText } from '../../packages/text/src/index.ts';
 import { romSlice } from '../rom.ts';
 import { seedRomImport } from './seed.ts';
 import { settle } from './settle.ts';
@@ -22,7 +23,7 @@ let registries: Registries;
 let context: BrowserContext;
 let page: Page;
 
-const text = (name: string, slots: string[] = []) => plainText(registries.texts.get(`platinum:${name}` as Id)!.text, slots);
+const text = (name: string, slots: string[] = []) => spokenText(plainText(registries.texts.get(`platinum:${name}` as Id)!.text, slots));
 
 test.beforeAll(async ({ browser }, info) => {
   test.setTimeout(120_000);

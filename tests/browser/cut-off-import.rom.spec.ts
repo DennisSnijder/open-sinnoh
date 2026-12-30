@@ -5,6 +5,8 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import type { ImportMessage, ImportRequest } from '../../packages/app/src/import-worker.ts';
+import { SUPPORTED_ROMS } from '@opensinnoh/nds';
+import { romSha1 } from '../rom.ts';
 import { skipSetup } from './intro.ts';
 import { appStrings } from './words.ts';
 
@@ -36,7 +38,7 @@ async function runWorker(page: Page, options: { stop?: number; full?: boolean })
   });
   await page.locator('#own-rom').setInputFiles(ROM!);
   const last = await page.evaluate(
-    ({ stop, full }) =>
+    ({ stop, full, language }) =>
       new Promise<ImportMessage>((resolve) => {
         const url = localStorage.getItem('test:import-worker')!;
         const refuse = `let n = 0; const put = IDBObjectStore.prototype.put;
@@ -49,9 +51,9 @@ async function runWorker(page: Page, options: { stop?: number; full?: boolean })
           resolve(data);
         };
         const rom = document.querySelector<HTMLInputElement>('#own-rom')!.files![0]!;
-        worker.postMessage({ rom, language: 'en', heartgold: false } satisfies ImportRequest);
+        worker.postMessage({ rom, language, heartgold: false } satisfies ImportRequest);
       }),
-    options,
+    { ...options, language: SUPPORTED_ROMS[romSha1()]!.language },
   );
   await page.locator('#own-rom').evaluate((e) => e.remove());
   return last;
@@ -71,7 +73,7 @@ test('an import that stops halfway leaves no game, and none that was there is lo
   });
 
   // The tab goes while the pictures are converted: thousands of files are stored, and the next start offers no game.
-  await page.goto('/');
+  await page.goto('/?preview');
   await page.locator('#rom-input').setInputFiles(ROM!);
   await expect.poll(async () => (await stored(page)).files, { timeout: 120_000 }).toBeGreaterThan(1000);
   expect((await stored(page)).imports).toEqual([]);

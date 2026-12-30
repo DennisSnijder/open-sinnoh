@@ -5,6 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { loadGamePacks } from '@opensinnoh/game';
+import type { Id } from '@opensinnoh/core';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 import { romSlice } from '../rom.ts';
 import { runReplay } from './replay.ts';
@@ -73,7 +74,7 @@ until idle
     return g.battleView()?.transition;
   }, tick);
   const full = [0, 0, 1280, 720];
-  expect(await until(90)).toMatchObject({ cutIn: 'leader-roark', tick: 90, foe: 'Roark' });
+  expect(await until(90)).toMatchObject({ cutIn: 'leader-roark', tick: 90, foe: registries.trainers.get('platinum:TRAINER_LEADER_ROARK' as Id)!.name });
   await settle(page);
   const leader = await look(page);
   expect(leader.rect).toEqual(full);

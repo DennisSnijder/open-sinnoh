@@ -269,7 +269,9 @@ export function saveScreen(ctx: MenuContext, quit = false): Screen {
       // The save window's slots (decomp SaveInfoWindow): a Japanese label has its value in it, the others stand before theirs.
       const badges = String(baseBadgeCount(s.badges, ctx.registries));
       const seen = String(s.pokedex.seen.length);
-      const slots = ['', s.names.player, badges, seen, String(s.playTime.hours), String(s.playTime.minutes).padStart(2, '0')];
+      // The game leaves a digit's room before a number of one or two digits.
+      const padded = (n: string) => (n.length < 3 ? `\u3000${n}` : n);
+      const slots = ['', s.names.player, badges, padded(seen), padded(String(s.playTime.hours)), String(s.playTime.minutes).padStart(2, '0')];
       const row = (key: MenuKey, value: string) => ({ label: ctx.text.t(key, ...slots), value: ctx.text.hasSlots(key) ? '' : value });
       const info = [row('savePlayer', s.names.player), row('saveBadges', badges), ...(s.pokedex.obtained ? [row('savePokedex', seen)] : []), row('saveTime', playTime(ctx))];
       return { app: 'save', info, phase, message: phase === 'error' ? { text: failed, waiting: false } : { ...dialog.message()!, ...(saving === null ? {} : { dial: true as const }) }, ...(failure ? { retry: true as const, yes: failure.again, no: failure.back, cursor: retry } : { yes: ctx.text.t('yes'), no: ctx.text.t('no'), cursor: dialog.yesNo()?.cursor ?? 0 }) };

@@ -10,6 +10,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import type { FrontierRecordsView, FrontierView, Registries } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { loadGamePacks } from '@opensinnoh/game';
+import { spokenText } from '../../packages/text/src/index.ts';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 import { romSlice } from '../rom.ts';
 import { canvasStats } from './canvas.ts';
@@ -105,7 +106,7 @@ test("the record viewer: the Hall's record list, then Lucario's record from the 
         expect(box!.x + box!.width, name).toBeLessThanOrEqual(vp.width + 0.5);
         expect(box!.y + box!.height, name).toBeLessThanOrEqual(vp.height + 0.5);
         expect(Math.abs(box!.width / box!.height - 256 / 192), name).toBeLessThan(0.01);
-        expect(await page.locator('.frontier-records .sr-only').textContent(), name).toContain(shown);
+        expect(await page.locator('.frontier-records .sr-only').textContent(), name).toContain(spokenText(shown));
         checked++;
       }
       return base.screenshot!(name);
