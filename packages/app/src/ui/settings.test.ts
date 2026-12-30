@@ -302,12 +302,12 @@ describe('rows that depend on the device and what was used', () => {
   it('what only HeartGold makes work is off without it, and says where to add it; Following says what it does without', () => {
     const { env, app } = fakeEnv();
     expect([byId('followerTalk').disabled!(env), byId('character').disabled!(env)]).toEqual([null, null]);
-    expect(byId('character').values(env)).toEqual(['PLATINUM', 'HEARTGOLD']);
+    expect(byId('character').values(env)).toEqual(['PLATINUM', 'JOHTO']);
     expect(byId('followers').description(env)).toBe('The first Pokémon in your party\nwalks behind you.');
     app.heartGold = false;
-    for (const id of ['followerTalk', 'character']) expect(byId(id).disabled!(env)).toBe('Needs your HeartGold ROM.\nAdd it under Data › HeartGold ROM.');
+    for (const id of ['followerTalk', 'character']) expect(byId(id).disabled!(env)).toBe('Needs your HeartGold or SoulSilver ROM.\nAdd it under Data › Johto ROM.');
     expect(byId('followers').disabled!(env)).toBeNull();
-    expect(byId('followers').description(env)).toMatch(/if\nPlatinum can draw it\. HeartGold adds the rest\.$/);
+    expect(byId('followers').description(env)).toMatch(/if\nPlatinum can draw it\. Your Johto ROM adds the rest\.$/);
     // The demo has no place to add one.
     const demo = fakeEnv({ rom: false, demo: true });
     demo.app.heartGold = false;
@@ -494,7 +494,7 @@ describe('the data actions', () => {
     app.addon = null;
     expect(addon.values(env)).toEqual(['ADD']);
     await addon.run!(env);
-    expect(calls.slice(5)).toEqual([expect.stringMatching(/^ask: Remove HeartGold\?/), 'removeAddon', 'addAddon']);
+    expect(calls.slice(5)).toEqual([expect.stringMatching(/^ask: Remove your Johto ROM\?/), 'removeAddon', 'addAddon']);
   });
 
   it('KEPT ROM says how large it is and deletes it after its question; without one it is listed, off, with why', async () => {
@@ -513,15 +513,15 @@ describe('the data actions', () => {
     const { env, calls, app } = fakeEnv();
     const row = byId('keptHeartGold');
     expect(row.description(env)).toContain('120.8 MB');
-    expect(said(row.confirm!(env)!)).toMatch(/^Delete the kept HeartGold ROM\? .* Your game and your saves stay/);
+    expect(said(row.confirm!(env)!)).toMatch(/^Delete the kept Johto ROM\? .* Your game and your saves stay/);
     await row.run!(env);
     expect(calls).toEqual(['forgetHeartGold']);
     app.addon = null;
-    expect(byId('addon').description(env)).toMatch(/still has your HeartGold ROM/);
+    expect(byId('addon').description(env)).toMatch(/still has your Johto ROM/);
     expect(row.available!(env)).toBe(true);
     app.keptHeartGold = null;
     expect(row.available!(env)).toBe(false);
-    expect(byId('addon').description(env)).toMatch(/^Adds your HeartGold ROM/);
+    expect(byId('addon').description(env)).toMatch(/^Adds HeartGold or SoulSilver/);
     // Added before it was kept.
     app.addon = 'HeartGold';
     expect([row.available!(env), row.disabled!(env)]).toEqual([true, expect.stringMatching(/None is kept/)]);
@@ -540,7 +540,7 @@ describe('the data actions', () => {
     expect(calls).toEqual([expect.stringMatching(/^ask: Turn this mod on\? The game restarts/), 'mod demo true']);
   });
 
-  it('Remove HeartGold? says what goes for this player, and that a save that uses it waits', async () => {
+  it('Remove your Johto ROM? says what goes for this player, and that a save that uses it waits', async () => {
     const { env, calls, answers, app } = fakeEnv();
     const asked = async (holds: typeof app.holds) => {
       app.holds = holds;
@@ -548,10 +548,10 @@ describe('the data actions', () => {
       expect(await byId('addon').run!(env)).toBe('');
       return calls.splice(0);
     };
-    const goes = 'ask: Remove HeartGold? It and its kept ROM are deleted from this browser, and with them most followers and the looks of Ethan and Lyra.';
+    const goes = 'ask: Remove your Johto ROM? It and what was made from it are deleted from this browser, and with them most followers and the looks of Ethan and Lyra.';
     expect(await asked({ mods: [], save: null })).toEqual([`${goes} Your saves are kept.`]);
-    expect(await asked({ mods: ['Johto'], save: { place: 'Johto' } })).toEqual([`${goes} Johto turns off until you add it again. Your saves are kept. Your save is in Johto. You cannot continue it until you add HeartGold again.`]);
-    expect(await asked({ mods: ['Johto', 'A mod'], save: { uses: 'Kong in your party' } })).toEqual([`${goes} Johto and A mod turn off until you add it again. Your saves are kept. Your save uses HeartGold (Kong in your party). You cannot continue it until you add HeartGold again.`]);
+    expect(await asked({ mods: ['Johto'], save: { place: 'Johto' } })).toEqual([`${goes} Johto turns off until you add it again. Your saves are kept. Your save is in Johto. You cannot continue it until you add it again.`]);
+    expect(await asked({ mods: ['Johto', 'A mod'], save: { uses: 'Kong in your party' } })).toEqual([`${goes} Johto and A mod turn off until you add it again. Your saves are kept. Your save uses your Johto ROM (Kong in your party). You cannot continue it until you add it again.`]);
   });
 
   it('what comes with OpenSinnoh stands apart, in one order, each with what it is on its row; the group says they go together', () => {
@@ -565,8 +565,8 @@ describe('the data actions', () => {
     expect(ours.settings.map((s) => [s.id, s.kind, s.state])).toEqual([['mod/aurora-isle', 'toggle', undefined], ['mod/fogbound-valley', 'toggle', undefined], ['mod/johto', 'toggle', undefined]]);
     // Without HeartGold too: what it is stays on the row, how to add the ROM is its help.
     const johto = ours.settings[2]!;
-    expect(johto.told!(env)).toMatch(/^The Johto region.* After the Hall of Fame.* Canalave City's dock\. Needs your HeartGold ROM\.$/);
-    expect(johto.disabled!(env)).toContain('Add it under Data › HeartGold ROM.');
+    expect(johto.told!(env)).toMatch(/^The Johto region.* After the Hall of Fame.* Canalave City's dock\. Needs your HeartGold or SoulSilver ROM\.$/);
+    expect(johto.disabled!(env)).toContain('Add it under Data › Johto ROM.');
     expect([groups.at(-1)!.label, groups.at(-1)!.note, groups.at(-1)!.settings.map((s) => [s.id, s.told])]).toEqual(['Mods', '', [['installMod', undefined], ['installModFolder', undefined], ['mod/folk', undefined]]]);
   });
 
@@ -692,7 +692,7 @@ describe('the data actions', () => {
     const hgss = { id: 'hgss', range: '^1.0.0', have: null };
     for (const m of env.data.mods.list()) m.needs = [hgss];
     const row = (id: string) => allSettings(env).find((s) => s.id === id)!;
-    const needs = 'Needs your HeartGold ROM.\nAdd it under Data › HeartGold ROM.';
+    const needs = 'Needs your HeartGold or SoulSilver ROM.\nAdd it under Data › Johto ROM.';
     // A bundled one does nothing: the row is off, with the reason.
     expect(row('mod/demo').disabled!(env)).toBe(needs);
     // An installed one looks muted with the reason, and its sheet only removes it.
@@ -702,7 +702,7 @@ describe('the data actions', () => {
     expect(calls.splice(0)).toEqual(['choose Lantern folk: REMOVE (danger)', 'ask (danger): Remove Lantern folk? It is deleted from this browser.', 'remove folk']);
     // At another version: which one it needs, and which this game has.
     env.data.mods.list()[0]!.needs = [{ id: 'hgss', range: '^2.0.0', have: '1.0.0' }];
-    expect(row('mod/demo').disabled!(env)).toBe('Needs HeartGold ^2.0.0 (this one\nis 1.0.0): look for a newer mod version.');
+    expect(row('mod/demo').disabled!(env)).toBe('Needs HeartGold or SoulSilver ^2.0.0 (this one\nis 1.0.0): look for a newer mod version.');
     // Without needs, as before.
     for (const m of env.data.mods.list()) m.needs = [];
     expect([row('mod/demo').disabled!(env), row('mod/folk').muted!(env)]).toEqual([null, null]);

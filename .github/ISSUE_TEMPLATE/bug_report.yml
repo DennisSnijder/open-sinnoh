@@ -70,7 +70,13 @@ body:
         - Edición Platino (Spanish, rev 0)
         - Versione Platino (Italian, rev 0)
         - HeartGold (US, rev 0)
+        - Goldene Edition HeartGold (German, rev 0)
+        - Edición Oro HeartGold (Spanish, rev 0)
+        - Versione Oro HeartGold (Italian, rev 0)
         - SoulSilver (US, rev 0)
+        - Silberne Edition SoulSilver (German, rev 0)
+        - Edición Plata SoulSilver (Spanish, rev 0)
+        - Versione Argento SoulSilver (Italian, rev 0)
         - None (the website, or the fixture game)
     validations:
       required: true

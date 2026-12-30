@@ -4,7 +4,7 @@
  * (`verifyRom`), which alone decides what is imported. A refusal says what to do next; what only a bug report needs (the
  * code in the header, the SHA-1) goes in its details.
  */
-import { release, romsOfBase, sha1OfPieces, SUPPORTED_ROMS, type RomBase, type SupportedRom } from '@opensinnoh/nds';
+import { HGSS_ROMS, release, romsOfBase, sha1OfPieces, SUPPORTED_ROMS, type SupportedRom } from '@opensinnoh/nds';
 import { S } from './strings/index.ts';
 
 export const HEADER_BYTES = 0x200;
@@ -58,9 +58,11 @@ function readHeader(head: Uint8Array): Header {
 /** The size of the cartridge a ROM's first bytes tell of (a damaged header's too: never more than a ROM can be). */
 export const cartridgeSize = (head: Uint8Array): number => Math.min(readHeader(head).full, MAX_ROM_BYTES);
 
-const supported = (h: Header): boolean => romsOf(h).length > 0;
-const romsOf = (h: Header): SupportedRom[] => Object.values(SUPPORTED_ROMS).filter((r) => r.gameCode === h.code && r.revision === h.revision);
-const namesOf = (base: RomBase): string => [...new Set(romsOfBase(base).map(([, r]) => S.rom.release(r.title, r.region, r.revision)))].join(', ');
+const isBuild = (h: Header) => (r: { gameCode: string; revision: number }): boolean => r.gameCode === h.code && r.revision === h.revision;
+const buildsOf = (h: Header): SupportedRom[] => Object.values(SUPPORTED_ROMS).filter(isBuild(h));
+/** Whether a release of ours has this header: one of the games (in preview too), or HeartGold's and SoulSilver's for Johto. */
+const supported = (h: Header): boolean => buildsOf(h).length > 0 || Object.values(HGSS_ROMS).some(isBuild(h));
+const platinumNames = (): string => [...new Set(romsOfBase('platinum').map(([, r]) => S.rom.release(r.title, r.region, r.revision)))].join(', ');
 
 /**
  * Which game a file says it is, and why it cannot be used when that is plain from its first bytes. `preview`: the page was
@@ -82,8 +84,9 @@ export async function identify(file: Blob, preview = false): Promise<{ game: Rom
   const game = GAMES[h.code.slice(0, 3)];
   const details = S.rom.gameCode(h.code, h.revision);
   if (game) {
-    if (game !== 'platinum' || romsOf(h).some((r) => preview || !r.preview)) return { game, refusal: null };
-    return refuse(OTHER_LANGUAGES.includes(h.code[3]!) ? S.rom.otherLanguage : S.rom.otherRelease(namesOf('platinum')), details);
+    if (game !== 'platinum') return supported(h) ? { game, refusal: null } : refuse(S.rom.otherJohto, details);
+    if (buildsOf(h).some((r) => preview || !r.preview)) return { game, refusal: null };
+    return refuse(OTHER_LANGUAGES.includes(h.code[3]!) ? S.rom.otherLanguage : S.rom.otherRelease(platinumNames()), details);
   }
   const other = OTHERS[h.code.slice(0, 3)];
   if (other) return refuse(S.rom.otherPokemon(other), details);
@@ -150,18 +153,19 @@ export async function hashImage(pieces: Pieces): Promise<{ sha1: string; used: n
 export type RomCheck = { ok: true; sha1: string; name: string; used: number } | ({ ok: false; sha1: string } & Refusal);
 
 /**
- * Checks the whole image (`wholeImage`) of the player's file. `addon`: it must be the HeartGold ROM for
+ * Checks the whole image (`wholeImage`) of the player's file. `addon`: it must be a HeartGold or SoulSilver ROM, for
  * Johto; else a base game: Platinum, and HeartGold with its preview on (`heartgold`, heartgold-preview.ts).
  */
 export async function verifyRom(image: Blob, file: Blob, { addon, heartgold }: { addon: boolean; heartgold: boolean }): Promise<RomCheck> {
   const { sha1, used } = await hashImage(piecesOf(image));
   const base = SUPPORTED_ROMS[sha1];
-  if (base && (base.base === 'heartgold' ? addon || heartgold : !addon)) return { ok: true, sha1, name: base.name, used };
+  const rom = addon ? HGSS_ROMS[sha1] : base?.base === 'heartgold' && !heartgold ? undefined : base;
+  if (rom) return { ok: true, sha1, name: rom.name, used };
   // The hash to report is the file's own.
   const own = image === file ? sha1 : (await hashImage(piecesOf(file))).sha1;
   const h = readHeader(new Uint8Array(await image.slice(0, HEADER_BYTES).arrayBuffer()));
   const game = GAMES[h.code.slice(0, 3)];
-  const known = supported(h) && game === (addon ? 'heartgold' : 'platinum');
-  const message = known ? (file.size < h.used ? S.rom.cutOff : S.rom.changed)(S.rom[game]) : addon ? S.rom.notHeartGold(namesOf('heartgold')) : S.rom.notARom;
+  const known = supported(h) && game && addon === (game !== 'platinum');
+  const message = known ? (file.size < h.used ? S.rom.cutOff : S.rom.changed)(S.rom[game]) : addon ? S.rom.otherJohto : S.rom.notARom;
   return { ok: false, sha1: own, message, details: `${S.rom.gameCode(h.code, h.revision)} ${S.rom.sha1(own)}` };
 }

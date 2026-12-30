@@ -32,7 +32,7 @@ export function needsOf(imports: readonly ImportMeta[], next: Next, kept: readon
   const changed = imports.filter((m) => !outdated(m) && !plays(m));
   const asked = changed.filter((m) => !isKept(m));
   const platinum = asked.some((m) => kindOf(m) === 'platinum');
-  return { roms: [...(platinum ? [S.rom.platinum] : []), ...(asked.some((m) => kindOf(m) !== 'platinum') ? [S.rom.heartgold] : [])], converts: !platinum && changed.length > asked.length };
+  return { roms: [...(platinum ? [S.rom.platinum] : []), ...(asked.some((m) => kindOf(m) !== 'platinum') ? [S.rom.johtoGame] : [])], converts: !platinum && changed.length > asked.length };
 }
 
 /** What the waiting worker says; null when it does not say (a build from before it could, put back). */

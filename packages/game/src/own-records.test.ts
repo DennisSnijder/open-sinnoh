@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { baseRecord, ENGLISH, FRENCH, GERMAN, ITALIAN, SPANISH, type Id, type PackData, type RegistryRecord } from '@opensinnoh/core';
 import type { ObjectiveTables } from '@opensinnoh/contracts';
 import { readPack } from '../test/packs.ts';
-import { OBJECTIVES, ownTexts } from './own-records.ts';
+import { JOHTO_WORDS } from './johto-words/index.ts';
+import { OBJECTIVES, ownTexts, withOwnRecords } from './own-records.ts';
 import { loadGamePacks, recordsPassed, trustPack } from './packs.ts';
 
 const TITLE = 'platinum:Lantern_Options_AutoRun' as Id;
@@ -49,6 +50,38 @@ it("the Johto expansion's objectives and our words for them are the same steps",
   const words = Object.keys(ownTexts('platinum', ENGLISH)).filter((name) => name.includes('_Johto_')).map((name) => `platinum:${name}`);
   const { explore, steps } = (readPack('johto').patches.flatMap((p) => p.operations).find((o) => o.path === '/objectives') as unknown as { value: ObjectiveTables }).value;
   expect([explore, ...steps.map((s) => s.text)]).toEqual(words);
+});
+
+describe("our words for Johto, in the language of the player's HeartGold or SoulSilver", () => {
+  const johto = readPack('johto');
+  const texts = johto.registries.texts! as unknown as { id: string; text: string }[];
+  /** What a text says to the message window apart from its words and pages. */
+  const commands = (s: string) => (s.match(/\{[^}]*\}/g) ?? []).filter((c) => c !== '{clear}' && c !== '{scroll}').sort();
+
+  it('are every text and step of the pack in each language', () => {
+    const steps = Object.keys(ownTexts('platinum', ENGLISH)).filter((name) => name.includes('_Johto_'));
+    for (const [language, words] of Object.entries(JOHTO_WORDS)) {
+      expect(Object.keys(words.steps), language).toEqual(steps);
+      expect(Object.keys(words.texts), language).toEqual(texts.map((t) => t.id));
+      for (const { id, text } of texts) {
+        expect(commands(words.texts[id]!), `${language} ${id}`).toEqual(commands(text));
+        // A message that ends on a page break waits for the next one.
+        expect(words.texts[id]!.endsWith('{clear}'), `${language} ${id}`).toBe(text.endsWith('{clear}'));
+      }
+    }
+  });
+
+  it("follow the add-on's language, and the steps beside Platinum's words only when it is the same", () => {
+    const step = 'platinum:OpenSinnoh_Objective_Johto_Goldenrod';
+    const says = (pack: PackData, language: number, id: string) => withOwnRecords(pack, language).registries.texts!.find((t) => t.id === id)!.text;
+    expect(says(johto, GERMAN, 'johto:Text_SailorAsk')).toBe('Wollen wir nach Johto in See stechen?');
+    expect(withOwnRecords(johto, ENGLISH)).toBe(johto);
+    const german = imported((_, newGame) => (newGame.language = GERMAN));
+    expect(says(german, GERMAN, step)).toBe('Reise durch den Steineichenwald bis Dukatia City.');
+    expect(says(german, ENGLISH, step)).toBe('Reise durch den Ilex Forest bis Goldenrod City.');
+    expect(says(german, ITALIAN, step)).toBe('Reise durch den Ilex Forest bis Goldenrod City.');
+    expect(says(imported(), GERMAN, step)).toBe('Head west through Ilex Forest to Goldenrod City.');
+  });
 });
 
 describe("our own records over the player's import", () => {

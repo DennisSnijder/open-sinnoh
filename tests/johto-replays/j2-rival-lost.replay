@@ -15,7 +15,7 @@ until idle
 +0 press right
 until message 1200
 +0 release right
-advance text 3000
+advance text 6000
 battle auto move 1 18000
 +0 assert battle trainer hgss:TRAINER_PASSERBY_BOY lost
 advance text 12000

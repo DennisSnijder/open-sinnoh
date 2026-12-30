@@ -12,12 +12,13 @@ import { fastForward, fastTitle, inRealTime, press, setFastSpeed, skipSetup, tic
 import { hasSave, saveGame } from './save.ts';
 import { seedHgssImport, seedPlatinumStandIn } from './seed.ts';
 import { settle } from './settle.ts';
+import { HEARTGOLD_ROM } from '../hgss-rom.ts';
 
-const ROM = process.env.OPENSINNOH_HGSS_ROM;
+const ROM = HEARTGOLD_ROM;
 const SHOTS = 'test-artifacts/heartgold';
 const SLOT = 'main:heartgold';
 
-test.skip(!ROM, 'OPENSINNOH_HGSS_ROM is not set');
+test.skip(!ROM, 'OPENSINNOH_HGSS_ROM is not set, or not the US HeartGold');
 
 /** A stored Platinum save, as the slot holds one (only compared, never loaded). */
 const PLATINUM_SAVE = JSON.stringify({ format: 'lantern-nds-save', version: 1, savedAt: '2026-01-01T00:00:00.000Z', state: { names: { player: 'Lucas', rival: 'Barry' }, gender: 'male', tick: 1, badges: [], pokedex: { obtained: false } } });

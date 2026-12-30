@@ -8,15 +8,15 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { loadGamePacks } from '@opensinnoh/game';
-import { hgssSlice } from '../hgss-rom.ts';
+import { HEARTGOLD_ROM, hgssSlice } from '../hgss-rom.ts';
 import { runReplay } from './replay.ts';
 import { seedHgssImport } from './seed.ts';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 
-const ROM = process.env.OPENSINNOH_HGSS_ROM;
+const ROM = HEARTGOLD_ROM;
 const SHOTS = 'test-artifacts/heartgold-story';
 
-test.skip(!ROM, 'OPENSINNOH_HGSS_ROM is not set');
+test.skip(!ROM, 'OPENSINNOH_HGSS_ROM is not set, or not the US HeartGold');
 
 /** hg-cp1 with a screenshot after the line that starts each `shots` key (the first line containing it). */
 function withShots(text: string, shots: Record<string, string>): string {

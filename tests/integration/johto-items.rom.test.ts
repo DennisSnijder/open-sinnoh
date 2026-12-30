@@ -7,7 +7,7 @@ import type { Id } from '@opensinnoh/core';
 import type { Game } from '@opensinnoh/game';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { at, johtoGame, playedEnd, savedGame } from '../johto-game.ts';
-import { JOHTO_ROMS } from '../johto-rom.ts';
+import { JOHTO_ROMS, johtoSlice } from '../johto-rom.ts';
 
 const BOX = 'hgss:ITEM_APRICORN_BOX' as Id;
 const TOWN_MAP = 'platinum:ITEM_TOWN_MAP' as Id;
@@ -63,6 +63,8 @@ describe.skipIf(!JOHTO_ROMS)('Johto: the Apricorn Box and the Town Map (OPENSINN
   beforeAll(async () => {
     save = savedGame(await playedEnd('j11-home.replay'));
   }, 300_000);
+  /** Olivine City, in the language of the add-on's ROM. */
+  const olivine = () => johtoGame(1).registries.zones.get('hgss:MAP_OLIVINE' as Id)!.name!;
   const carry = (state: Save['state']) => {
     const key = (state.bag.key_items ??= []);
     for (const item of [BOX, TOWN_MAP]) if (!key.some((s) => s.item === item)) key.push({ item, count: 1 });
@@ -97,7 +99,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto: the Apricorn Box and the Town Map (OPENSINN
   }, 300_000);
 
   it('the Town Map says it is of Sinnoh in Johto, whichever door was last, and opens in Sinnoh', () => {
-    const place = 'Olivine City';
+    const place = olivine();
     for (const change of [carry, (s: Save['state']) => (carry(s), (s.escapeLocation = { zone: 'platinum:MAP_HEADER_CANALAVE_CITY' as Id, x: 44, z: 751, facing: 'down' }))]) {
       const v = use(arrive(save, CENTER, 6, 9, change), TOWN_MAP);
       expect(v.message?.page).toBe(`This is a map of Sinnoh.\n${place} isn’t on it.`);
@@ -122,14 +124,16 @@ describe.skipIf(!JOHTO_ROMS)('Johto: the Apricorn Box and the Town Map (OPENSINN
     const words = read(game);
     expect(game.app()).toBeNull();
     expect(words).toContain('Johto');
-    expect(words).toContain('Olivine City');
+    expect(words).toContain(olivine());
     expect(game.canSave()).toBe(true);
   }, 300_000);
 
   it("Cherrygrove's guide does not promise the Town Map on a Pokégear", () => {
     const { texts } = johtoGame(1).registries;
-    const words = ['10', '11', '12'].map((n) => texts.get(`hgss:msg_0550_T21_000${n}` as Id)!.text).join('\n');
-    expect(words).toContain('Map Card');
+    const ids = ['10', '11', '12'].map((n) => `hgss:msg_0550_T21_000${n}`);
+    const words = ids.map((id) => texts.get(id as Id)!.text).join('\n');
+    // Ours in the add-on's language, none of them the ROM's.
+    for (const t of johtoSlice().registries.texts!.filter((t) => ids.includes(t.id))) expect(words).not.toContain(t.text);
     expect(words).not.toMatch(/Town Map|Touch\sScreen/);
   });
 });

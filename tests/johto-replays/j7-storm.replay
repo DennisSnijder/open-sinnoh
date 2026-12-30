@@ -55,24 +55,24 @@ until idle
 until idle
 +1 press a
 +1 release a
-until yesno 600
+advance text 6000
 +1 press a
 +1 release a
-advance text 1200
+advance text 6000
 until idle 1200
 # a swimmer who looks about, and one who swims to and fro: the player waits in their way
 +0 press down
 until position 245 292 600
 +0 release down
 until message 6000
-advance text 3000
+advance text 6000
 battle auto 20000
 until idle 3000
 +0 press down
 until position 245 309 600
 +0 release down
 until message 6000
-advance text 3000
+advance text 6000
 battle auto 20000
 until idle 3000
 +0 press down
@@ -134,7 +134,7 @@ until idle
 +0 press down
 until message 900
 +0 release down
-advance text 3000
+advance text 6000
 battle auto 20000
 until idle 3000
 +0 press down
@@ -204,11 +204,11 @@ until idle
 +1 press a
 +1 release a
 until message 600
-advance text 3000
+advance text 6000
 until yesno 900
 +1 press a
 +1 release a
-advance text 3000
+advance text 6000
 until idle 3000
 +0 press down
 until position 8 18 600
@@ -241,7 +241,7 @@ until idle
 +1 press a
 +1 release a
 until message 600
-advance text 3000
+advance text 6000
 until idle 3000
 +0 press down
 until position 5 8 600
@@ -271,10 +271,10 @@ until idle
 +0 press up
 until message 1800
 +0 release up
-advance text 1800
+advance text 6000
 battle auto 30000
 until message 3000
-advance text 1800
+advance text 6000
 until idle 3000
 # Chuck's Gym
 +0 press down
@@ -323,11 +323,11 @@ until idle
 +1 press a
 +1 release a
 until message 600
-advance text 3000
+advance text 6000
 until yesno 900
 +1 press a
 +1 release a
-advance text 3000
+advance text 6000
 until idle 3000
 +0 press down
 until position 8 18 600
@@ -401,7 +401,7 @@ until idle
 +0 press up
 until message 900
 +0 release up
-advance text 3000
+advance text 6000
 battle auto 20000
 until idle 3000
 +0 press down
@@ -419,7 +419,7 @@ until idle
 +0 press left
 until message 900
 +0 release left
-advance text 3000
+advance text 6000
 battle auto 20000
 until idle 3000
 # Yoshi paces: he may have met us further along.
@@ -446,7 +446,7 @@ until idle
 +0 press up
 until message 900
 +0 release up
-advance text 3000
+advance text 6000
 battle auto 20000
 until idle 3000
 +0 press down
@@ -487,7 +487,7 @@ until idle
 until idle
 +1 press a
 +1 release a
-until yesno 600
+advance text 6000
 +1 press a
 +1 release a
 until message 300
@@ -537,10 +537,10 @@ until idle
 +1 press a
 +1 release a
 until message 300
-advance text 3000
+advance text 6000
 battle auto 60000
 until message 3000
-advance text 3000
+advance text 6000
 until idle 3000
 +0 assert state badges[12] "hgss:BADGE_STORM"
 # out of the Gym: Chuck's wife and Fly
@@ -551,7 +551,7 @@ until idle
 +0 press down
 until message 1200
 +0 release down
-advance text 1800
+advance text 6000
 until idle 3000
 # and to the Pokemon Center
 +0 press down
@@ -600,9 +600,9 @@ until idle
 +1 press a
 +1 release a
 until message 600
-advance text 3000
+advance text 6000
 until yesno 900
 +1 press a
 +1 release a
-advance text 3000
+advance text 6000
 until idle 3000

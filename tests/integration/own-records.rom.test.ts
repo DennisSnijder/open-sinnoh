@@ -5,6 +5,9 @@
 import { describe, expect, it } from 'vitest';
 import type { PackData } from '@opensinnoh/core';
 import { checkReferences, loadGamePacks, OBJECTIVES, ownTexts, type GamePacks } from '@opensinnoh/game';
+import { loadFont, textWidth } from '../../packages/text/src/index.ts';
+import { JOHTO_WORDS } from '../../packages/game/src/johto-words/index.ts';
+import { johtoPack } from '../johto-rom.ts';
 import { ROM, romSlice } from '../rom.ts';
 
 /** The records of every registry by id: their order is the import's. */
@@ -23,6 +26,21 @@ describe.skipIf(!ROM)('our own records over the import (OPENSINNOH_NDS_ROM)', ()
     expect(newGame[0]!.objectives).toBeUndefined();
     const older = names.map((name) => ({ id: `platinum:${name}` as const, text: 'old' }));
     expect(content(loadGamePacks([as([...texts, ...older], { objectives: { ...OBJECTIVES, steps: [] } })]))).toEqual(content(loadGamePacks([pack])));
+  });
+
+  it("our words for Johto fit the message window, two lines a page, in every language", () => {
+    const [font] = pack.registries.fonts as unknown as Parameters<typeof loadFont>[0][];
+    const width = (line: string) => textWidth(loadFont(font!, {} as never), line.replaceAll(/\{var \d\}/g, 'Dominik').replaceAll(/\{indicator \d\}/g, ''));
+    const english = Object.fromEntries((johtoPack().registries.texts as unknown as { id: string; text: string }[]).map((t) => [t.id, t.text]));
+    const bad: string[] = [];
+    for (const [language, texts] of Object.entries({ english, ...Object.fromEntries(Object.entries(JOHTO_WORDS).map(([l, w]) => [l, w.texts])) }))
+      for (const [id, text] of Object.entries(texts))
+        for (const page of text.split('{clear}')) {
+          const lines = page.split(/\n|\{scroll\}/);
+          if (page.split('{scroll}')[0]!.split('\n').length > 2) bad.push(`${language} ${id}: ${lines.length} lines`);
+          for (const line of lines) if (width(line) > 216) bad.push(`${language} ${id} ${width(line)}: ${line}`);
+        }
+    expect(bad).toEqual([]);
   });
 
   it("the objectives name the game's flags, vars, zones and texts, and towns of the Town Map", () => {

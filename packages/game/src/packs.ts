@@ -1,7 +1,7 @@
 /** Pack boundary: core loadPacks + strict record validation, then typed registries and labels. */
 import { loadPacks, nsOf, PackError, type Id, type LoadedPacks, type PackData, type RefKind, type RegistryRecord } from '@opensinnoh/core';
 import { checkNumbers, REGISTRIES, SCRIPT_GAMES, type GameState, type Labels, type Registries, type RegistryName, type SpeciesSprite, type Sprite } from '@opensinnoh/contracts';
-import { withOwnRecords } from './own-records.ts';
+import { johtoLanguage, withOwnRecords } from './own-records.ts';
 import { recordRefs, validateRecord } from './record-schemas.ts';
 import { cannotPlay } from './sound.ts';
 
@@ -73,7 +73,8 @@ export function recordsPassed(pack: PackData, registries: Registries): boolean {
 }
 
 function checkGamePacks(given: readonly PackData[]): GamePacks {
-  const packs = given.map(withOwnRecords);
+  const johto = johtoLanguage(given);
+  const packs = given.map((p) => withOwnRecords(p, johto));
   for (const p of packs) {
     const where = p.manifest.id;
     for (const name of Object.keys(p.registries)) if (!known(name)) throw new PackError(`${where}: unknown registry "${name}"`);

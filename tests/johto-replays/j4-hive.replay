@@ -36,7 +36,7 @@ until idle
 until position 19 51 600
 +0 release down
 until message 3000
-advance text 1200
+advance text 6000
 battle auto 9000
 until idle 3000
 +0 assert battle trainer hgss:TRAINER_HIKER_RUSSEL won
@@ -68,7 +68,7 @@ until idle
 until position 14 80 600
 +0 release down
 until message 3000
-advance text 1200
+advance text 6000
 battle auto 9000
 until idle 3000
 +0 assert battle trainer hgss:TRAINER_POKE_MANIAC_LARRY won
@@ -101,7 +101,7 @@ until idle
 until position 458 468 600
 +0 release left
 until message 900
-advance text 1200
+advance text 6000
 battle auto 9000
 until idle 3000
 +0 assert battle trainer hgss:TRAINER_HIKER_ANTHONY won
@@ -126,7 +126,7 @@ until idle
 until message 600
 +0 release up
 +0 assert text hgss:msg_0564_T23_00016 0
-advance text 3000
+advance text 6000
 until idle 3000
 +0 assert var hgss:VAR_UNK_4080 1
 # the Pokémon Center
@@ -155,11 +155,11 @@ until idle
 until idle
 +1 press a
 +1 release a
-advance text 600
+advance text 6000
 until yesno 600
 +1 press a
 +1 release a
-advance text 3000
+advance text 6000
 until idle 3000
 +0 press down
 until position 8 17 600
@@ -189,7 +189,7 @@ until idle
 +1 release a
 until message 300
 +0 assert text hgss:msg_0571_T23R0501_00000 0
-advance text 3000
+advance text 6000
 until idle 3000
 +0 press down
 until position 3 8 600
@@ -246,7 +246,7 @@ until idle
 +1 press a
 +1 release a
 until message 300
-advance text 3000
+advance text 6000
 until idle
 +0 press left
 until position 11 7 600
@@ -261,7 +261,7 @@ until idle
 until position 42 15 600
 +0 release up
 until message 900
-advance text 1200
+advance text 6000
 battle auto 9000
 until idle 3000
 +0 press left
@@ -287,7 +287,7 @@ until idle
 +0 press down
 until message 900
 +0 release down
-advance text 1200
+advance text 6000
 battle auto 9000
 until idle 3000
 +0 press down
@@ -298,7 +298,7 @@ until idle
 until position 31 9 600
 +0 release left
 until message 900
-advance text 1200
+advance text 6000
 battle auto 9000
 until idle 3000
 +0 press up
@@ -324,7 +324,7 @@ until idle
 +1 release a
 until message 300
 +0 assert text hgss:msg_0091_D26R0102_00001 0
-advance text 3000
+advance text 6000
 battle auto 20000
 advance text 6000
 until idle 3000
@@ -349,7 +349,7 @@ until idle
 +0 press left
 until message 600
 +0 release left
-advance text 3000
+advance text 6000
 battle auto 20000
 advance text 6000
 until idle 3000
@@ -380,11 +380,11 @@ until idle
 until idle
 +1 press a
 +1 release a
-advance text 600
+advance text 6000
 until yesno 600
 +1 press a
 +1 release a
-advance text 3000
+advance text 6000
 until idle 3000
 +0 press down
 until position 8 17 600
@@ -430,7 +430,7 @@ until idle
 +0 press up
 until message 900
 +0 release up
-advance text 1200
+advance text 6000
 battle auto 9000
 until idle 3000
 +0 press up
@@ -440,7 +440,7 @@ until idle
 +0 press up
 +30 release up
 until message 900
-advance text 1200
+advance text 6000
 battle auto 9000
 until idle 3000
 +0 assert battle trainer hgss:TRAINER_TWINS_AMY_AND_MIMI won
@@ -496,7 +496,7 @@ until idle
 +1 press a
 +1 release a
 until message 300
-advance text 3000
+advance text 6000
 battle auto 20000
 advance text 6000
 until idle 3000

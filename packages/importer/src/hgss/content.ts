@@ -18,13 +18,13 @@
  */
 import type { EncounterTable, GameTables, Item, Mart, Trainer } from '@opensinnoh/contracts';
 import { asId, type Id, type RecordPatch, type ScriptIR } from '@opensinnoh/core';
-import { readNarc, type NitroFs } from '@opensinnoh/nds';
+import { readNarc } from '@opensinnoh/nds';
 import { hgssCommands } from '@opensinnoh/vm';
 import namesFile from '../../data/hgss-names.json' with { type: 'json' };
 import platinumNamesFile from '../../data/names.json' with { type: 'json' };
 import { BACKGROUNDS } from '../ui2d/battle.ts';
 import { Names, type NamesFile } from '../names.ts';
-import type { ImportProgress } from '../platinum.ts';
+import { GAME_LANGUAGES, type ImportProgress } from '../platinum.ts';
 import { importSound } from '../sound.ts';
 import { readNpcTrades } from '../side-systems.ts';
 import { Sheets } from '../ui2d/sheets.ts';
@@ -34,6 +34,7 @@ import { importHgssBattleData } from './battle-data.ts';
 import { eyesMeetByClass, importHgssMarts, PLAYER_SPRITES, SEQ_GS_EYE_J_SHOUNEN, STARTER_BALLS } from './base.ts';
 import { importHgssCredits } from './credits.ts';
 import { importFloorTraps } from './embedded.ts';
+import type { HgssCode } from './layout.ts';
 import { importLegendScenes } from './legend-scenes.ts';
 import { HGSS_PATHS, HGSS_TABLES, HgssRomTables, importHgssField, isJohto, LEAGUE_ZONES, LOCATION_BANK } from './field.ts';
 import { HgssNames, type HgssNamesFile } from './names.ts';
@@ -93,14 +94,15 @@ export interface HgssContent {
   unknowns: Record<string, string[]>;
 }
 
-export async function importHgssContent(fs: NitroFs, onProgress: ImportProgress, options: HgssContentOptions = {}): Promise<HgssContent> {
+export async function importHgssContent(code: HgssCode, onProgress: ImportProgress, options: HgssContentOptions = {}): Promise<HgssContent> {
   const ns = HGSS_NS;
+  const { fs } = code;
   const names = new HgssNames(namesFile as unknown as HgssNamesFile, ns);
   const platinum = new Names(platinumNamesFile as unknown as NamesFile, 'platinum');
   const unknowns: Record<string, string[]> = {};
   const unknown = (kind: string, what: string) => (unknowns[kind] ??= []).push(what);
   const assets = new Map<string, Uint8Array>();
-  const rom = new HgssRomTables(fs);
+  const rom = new HgssRomTables(code);
   const headers = await rom.headers();
   if (names.file.zones.length !== headers.length) throw new Error(`${headers.length} map headers, hgss-names.json lists ${names.file.zones.length}`);
 
@@ -108,7 +110,7 @@ export async function importHgssContent(fs: NitroFs, onProgress: ImportProgress,
 
   // --- battle records, in Platinum's species, moves and items ---
   onProgress('data', 0, 1);
-  const battle = await importHgssBattleData({ fs, names, textBanks, bankText, unknown });
+  const battle = await importHgssBattleData({ code, names, textBanks, bankText, unknown });
   const numberOf = (records: readonly { id: Id; sourceIndex?: number }[]) => new Map(records.flatMap((r) => (r.sourceIndex === undefined ? [] : [[r.id, r.sourceIndex] as const])));
   const speciesNumber = numberOf(battle.species);
   const moveNumber = numberOf(battle.moves);
@@ -170,7 +172,7 @@ export async function importHgssContent(fs: NitroFs, onProgress: ImportProgress,
   const cardSheets = new Sheets(ns);
   importHgssBadges(fs, cardSheets);
   const staffCredits = await importHgssCredits(
-    fs,
+    code,
     cardSheets,
     (n) => {
       const id = names.text(CREDITS_BANK, n);
@@ -260,6 +262,7 @@ export async function importHgssContent(fs: NitroFs, onProgress: ImportProgress,
   const u16 = (b: Uint8Array, at: number) => b[at]! | (b[at + 1]! << 8);
   const tables: GameTables = {
     id: asId(`${ns}:GAME`),
+    ...(code.language === 'en' ? {} : { language: GAME_LANGUAGES[code.language] }),
     trainerApproach: field.globalLabel(commands.scriptIds!.trainerApproach, 'the approaching trainer'),
     starterBalls: { prop: starterBall, positions: STARTER_BALLS.positions.map((p) => [...p]) },
     playerSprite: { male: sprite(PLAYER_SPRITES.walk.male), female: sprite(PLAYER_SPRITES.walk.female) },

@@ -9,14 +9,14 @@ import { expect, test } from '@playwright/test';
 import { createPokemon, type Id } from '@opensinnoh/core';
 import { dexOf, pokeBallOf } from '@opensinnoh/contracts';
 import { loadGamePacks } from '@opensinnoh/game';
-import { hgssSlice } from '../hgss-rom.ts';
+import { HEARTGOLD_ROM, hgssSlice } from '../hgss-rom.ts';
 import { battleSceneStats } from './canvas.ts';
 import { seedHgssImport } from './seed.ts';
 
-const ROM = process.env.OPENSINNOH_HGSS_ROM;
+const ROM = HEARTGOLD_ROM;
 const SHOTS = 'test-artifacts/heartgold-battle';
 
-test.skip(!ROM, 'OPENSINNOH_HGSS_ROM is not set');
+test.skip(!ROM, 'OPENSINNOH_HGSS_ROM is not set, or not the US HeartGold');
 
 /** The loudest RMS the analyser sees over about a second of output. */
 function loudness(page: import('@playwright/test').Page): Promise<number> {

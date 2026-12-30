@@ -4,7 +4,8 @@
 
 - The ROM is never in git. Keep your own dump of Pokémon Platinum (US, rev0, SHA-1 `ce81046e…`) outside version
   control, for example as `./Pokemon - Platinum Version (USA).nds` (gitignored). ROM tests read its path from
-  `OPENSINNOH_NDS_ROM`, the HeartGold and Johto tests also HeartGold's (US, rev 0) from `OPENSINNOH_HGSS_ROM`. They skip
+  `OPENSINNOH_NDS_ROM`, the HeartGold and Johto tests also HeartGold's (US, rev 0) from `OPENSINNOH_HGSS_ROM`. Johto's also run with any other
+  supported HeartGold or SoulSilver there, one ROM at a time (the tests of HeartGold as a game skip). They skip
   without it, and Vitest's first line names what it skips.
 - `reference-projects/pokeplatinum` is an optional, gitignored local checkout of
   [pret/pokeplatinum](https://github.com/pret/pokeplatinum). It has no licence: use it for names, offsets and

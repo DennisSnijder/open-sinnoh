@@ -303,7 +303,7 @@ until idle
 until position 16 63 600
 +0 release up
 until idle
-${A}until yesno 900
+${A}advance text 6000
 ${A}advance text 2000
 until idle 3000
 +0 press up
@@ -356,7 +356,7 @@ warp hgss:MAP_ROUTE_34_DAYCARE 3 7 up
 until idle
 ${A}until message 300
 advance text 900
-until yesno 900
+advance text 6000
 ${A}until message 300
 advance text 600
 until app party 1200
@@ -364,7 +364,7 @@ until app party 1200
 +1 tap menu:0
 until app none 600
 advance text 1200
-until yesno 600
+advance text 6000
 +1 press b
 +1 release b
 until message 300
@@ -443,7 +443,7 @@ until idle
 const WINCH = `${START}set var johto:VAR_JOHTO 4
 warp hgss:MAP_CIANWOOD_GYM 10 3 up
 until idle
-${A}until yesno 900
+${A}advance text 6000
 ${A}until message 300
 ${A}until state mapFeatures.winch true 600
 +75 screenshot cianwood-gym-drying
@@ -492,6 +492,7 @@ ${A}advance text 3000
 +0 screenshot lake-lance
 ${`${A}+28 release a\n`.repeat(20)}+0 screenshot lake-lance-cut-in
 +50 screenshot lake-lance-flight
+advance text 6000
 until idle 3000
 `;
 /** The lake on a Wednesday, the hideout cleared: the water stands low. */
@@ -546,7 +547,7 @@ warp hgss:MAP_ROUTE_41 217 332 left
 set state playerState "surf"
 +0 wild flee
 until idle
-${A}until yesno 900
+${A}advance text 6000
 ${A}advance text 1800
 +140 screenshot route-41-whirlpool-crossed
 until idle 1800

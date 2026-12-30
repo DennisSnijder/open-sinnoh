@@ -31,7 +31,7 @@ until idle
 until state player.zone "hgss:MAP_ECRUTEAK_DANCE_THEATER" 600
 +0 release up
 until message 900
-advance text 1800
+advance text 6000
 until idle 1800
 +0 press up
 until position 7 11 600
@@ -55,10 +55,10 @@ until idle
 +1 press a
 +1 release a
 until message 300
-advance text 900
+advance text 6000
 battle auto 20000
 until message 3000
-advance text 1800
+advance text 6000
 until idle 1800
 +0 press left
 until position 3 7 600
@@ -67,7 +67,7 @@ until idle
 +0 press down
 until message 600
 +0 release down
-advance text 2400
+advance text 6000
 until idle 1800
 +0 press down
 until position 3 16 600
@@ -126,7 +126,7 @@ until idle
 +0 press right
 until message 600
 +0 release right
-advance text 1800
+advance text 6000
 until idle 1800
 +0 press up
 until position 19 22 600
@@ -143,10 +143,10 @@ until idle
 +0 press up
 until message 600
 +0 release up
-advance text 1800
+advance text 6000
 battle auto 20000
 until message 3000
-advance text 1800
+advance text 6000
 until idle 1800
 # down to the beasts, who leap away: Raikou and Entei roam Johto from now on
 +0 press up
@@ -184,7 +184,7 @@ until idle
 +0 press left
 until message 3000
 +0 release left
-advance text 1800
+advance text 6000
 until idle 1800
 +0 assert state roamers.johto.slots[0].species "platinum:SPECIES_RAIKOU"
 +0 assert state roamers.johto.slots[1].species "platinum:SPECIES_ENTEI"

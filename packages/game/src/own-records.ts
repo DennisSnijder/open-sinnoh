@@ -1,11 +1,12 @@
 /**
  * What OpenSinnoh itself wrote into the base games, not read from a ROM: the words of its options, additions and objectives in the
- * game's own screens (own-words/, a file per language), the start menu's objectives (own-objectives.ts), and the menu words HeartGold has no message for.
+ * game's own screens (own-words/, a file per language) and in Johto (johto-words/), the start menu's objectives (own-objectives.ts), and the menu words HeartGold has no message for.
  * They are laid over the player's import as it loads (`loadGamePacks`), before any mod: correcting one is a normal
  * update, and an import that has the old ones, or none, plays with these. Ids never change: saves, mods and scripts use
  * them, and the `Lantern_` ones are the pre-rename names, kept.
  */
 import { asId, ENGLISH, forLanguage, type PackData, type RegistryRecord } from '@opensinnoh/core';
+import { JOHTO_WORDS } from './johto-words/index.ts';
 import { OBJECTIVES } from './own-objectives.ts';
 import { OWN_WORDS } from './own-words/index.ts';
 
@@ -51,33 +52,53 @@ export function ownTexts(base: 'platinum' | 'heartgold', language: number): Reco
   };
 }
 
-/** Laid once per pack: the same records again, for the loader's own checks (`validateRecord`). */
-const laid = new WeakMap<PackData, PackData>();
+/** The language of the player's HeartGold or SoulSilver among `packs` (`GameTables.language`); English without one too. */
+export function johtoLanguage(packs: readonly PackData[]): number {
+  const hgss = packs.find((p) => p.manifest.id === 'hgss');
+  return (hgss?.registries.gameTables?.[0]?.language as number | undefined) ?? ENGLISH;
+}
 
-/** The pack with our own records in place of the import's, or added to them; any pack but an imported base game as it is. */
-export function withOwnRecords(pack: PackData): PackData {
+/** Laid once per pack and Johto's language: the same records again, for the loader's own checks (`validateRecord`). */
+const laid = new WeakMap<PackData, Map<number, PackData>>();
+
+/**
+ * The pack with our own records in place of the import's, or added to them: an imported base game, and the `johto` pack in
+ * `johto`'s words (`johtoLanguage`). Any other as it is.
+ */
+export function withOwnRecords(pack: PackData, johto: number): PackData {
   const { id } = pack.manifest;
-  if (id !== 'platinum' && id !== 'heartgold') return pack;
-  let out = laid.get(pack);
-  if (!out) {
-    const { texts = [], newGame = [] } = pack.registries;
-    const words = ownTexts(id, (newGame[0]?.language as number | undefined) ?? ENGLISH);
-    for (const [name, hg] of id === 'heartgold' ? Object.entries(HEARTGOLD_NAMES) : []) {
-      const from = texts.find((t) => t.id === `heartgold:${hg}`);
-      if (!from) throw new Error(`the heartgold pack has no ${hg} for ${name}`);
-      words[name] = from.text as string;
-    }
-    const own = new Map(Object.entries(words).map(([name, text]) => [`${id}:${name}`, { id: asId(`${id}:${name}`), text }]));
-    const imported = new Set<string>(texts.filter((t) => own.has(t.id)).map((t) => t.id));
-    out = {
-      ...pack,
-      registries: {
-        ...pack.registries,
-        texts: [...texts.map((t) => own.get(t.id) ?? t), ...[...own.values()].filter((t) => !imported.has(t.id))],
-        ...(id === 'platinum' ? { newGame: newGame.map((n) => ({ ...n, objectives: OBJECTIVES }) as unknown as RegistryRecord) } : {}),
-      },
-    };
-    laid.set(pack, out);
-  }
+  const words = JOHTO_WORDS[johto];
+  const lay = id === 'platinum' || id === 'heartgold' ? () => overImport(pack, id, johto) : id === 'johto' && words ? () => inWords(pack, words.texts) : null;
+  if (!lay) return pack;
+  const byLanguage = laid.get(pack) ?? new Map<number, PackData>();
+  laid.set(pack, byLanguage);
+  const out = byLanguage.get(johto) ?? lay();
+  byLanguage.set(johto, out);
   return out;
+}
+
+function inWords(pack: PackData, words: Readonly<Record<string, string>>): PackData {
+  const texts = pack.registries.texts!.map((t) => ({ ...t, text: words[t.id]! }));
+  return { ...pack, registries: { ...pack.registries, texts } };
+}
+
+function overImport(pack: PackData, id: 'platinum' | 'heartgold', johto: number): PackData {
+  const { texts = [], newGame = [] } = pack.registries;
+  const language = (newGame[0]?.language as number | undefined) ?? ENGLISH;
+  const words: Record<string, string> = { ...ownTexts(id, language), ...(language === johto ? JOHTO_WORDS[johto]?.steps : {}) };
+  for (const [name, hg] of id === 'heartgold' ? Object.entries(HEARTGOLD_NAMES) : []) {
+    const from = texts.find((t) => t.id === `heartgold:${hg}`);
+    if (!from) throw new Error(`the heartgold pack has no ${hg} for ${name}`);
+    words[name] = from.text as string;
+  }
+  const own = new Map(Object.entries(words).map(([name, text]) => [`${id}:${name}`, { id: asId(`${id}:${name}`), text }]));
+  const imported = new Set<string>(texts.filter((t) => own.has(t.id)).map((t) => t.id));
+  return {
+    ...pack,
+    registries: {
+      ...pack.registries,
+      texts: [...texts.map((t) => own.get(t.id) ?? t), ...[...own.values()].filter((t) => !imported.has(t.id))],
+      ...(id === 'platinum' ? { newGame: newGame.map((n) => ({ ...n, objectives: OBJECTIVES }) as unknown as RegistryRecord) } : {}),
+    },
+  };
 }

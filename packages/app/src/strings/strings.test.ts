@@ -127,8 +127,8 @@ describe('the chosen words (docs/design-system.md, Words)', () => {
     expect(said('de', /\b(drücke|tippe|versuche|gehe|suche|probiere|spiele|klicke|ziehe|schreibe|grabe)\b (?!ich)/i)).toEqual([]);
   });
 
-  it("Johto's places keep the names of the player's HeartGold ROM, which is the US one", () => {
-    for (const l of LANGUAGES) expect(strings(l).johtoSave.turnOff('Johto'), l).toContain('New Bark Town');
+  it("name no place of Johto: the player's HeartGold or SoulSilver may speak another language", () => {
+    for (const l of LANGUAGES.filter((x) => !UNWRITTEN.includes(x))) expect(said(l, /New Bark|Neuborkia|Pueblo Primavera|Foglianova|Bourg Geon/), l).toEqual([]);
   });
 
   it('more than one mod is spoken of in the plural', () => {

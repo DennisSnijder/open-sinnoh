@@ -121,7 +121,7 @@ test('the title and the game open the same Options screen: five sections, the sa
   await expect(row(page, 'frame').locator('.options-none')).toHaveText('–');
   // What needs HeartGold says so.
   await row(page, 'followerTalk').locator('.options-label').click();
-  await expect(board(page).locator('.options-desc')).toContainText('HeartGold ROM');
+  await expect(board(page).locator('.options-desc')).toContainText('SoulSilver ROM');
   // Text speed is a device option: it works at the title (and is kept for the game).
   await board(page).locator('[data-setting="textSpeed"] .options-value').nth(2).click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('lantern-nds:options') ?? '{}').textSpeed)).toBe(2);

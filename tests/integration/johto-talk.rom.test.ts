@@ -38,10 +38,10 @@ describe.skipIf(!JOHTO_ROMS)('Johto: what people say (OPENSINNOH_NDS_ROM, OPENSI
       s.flags['hgss:FLAG_UNK_AB9' as Id] = false;
     });
     expect(ended).toBe(true);
-    const names = [...game.registries.textBanks.values()].find((b) => b.id.startsWith('platinum:') && b.sourceIndex === 12)!.messages;
+    const names = game.registries.textBanks.get('hgss:msg_0015' as Id)!.messages;
     const given = game.state.sealCase.counts.map((_, i) => i + 1).filter((id) => sealsOwned(game.state.sealCase, id));
     expect(given).toHaveLength(3);
-    for (const id of given) expect(said.join('\n')).toContain(` ${text(game, names[id - 1]!)} `);
+    for (const id of given) expect(said.join(' ')).toContain(` ${text(game, names[id]!)} `);
   }, 300_000);
 
   it("the PC in the player's room opens the Mailbox when it holds letters", async () => {
@@ -82,6 +82,6 @@ describe.skipIf(!JOHTO_ROMS)('Johto: what people say (OPENSINNOH_NDS_ROM, OPENSI
     expect([game.scripts.running(), screens]).toEqual([false, 2]);
     expect(said).not.toBe('');
     expect(left.said.at(-1)).not.toBe(said.replace(/\s+/g, ' '));
-    expect(text(game, 'hgss:msg_0559_T22PC0101_00014').replace(/\s+/g, ' ')).toContain(said.replace(/\s+/g, ' ').trim());
+    expect(text(game, 'hgss:msg_0559_T22PC0101_00014').replace(/\s+|\{scroll\}/g, ' ')).toContain(said.replace(/\s+/g, ' ').trim());
   }, 300_000);
 });

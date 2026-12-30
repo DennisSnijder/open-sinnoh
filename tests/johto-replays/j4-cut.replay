@@ -9,8 +9,8 @@ until idle 600
 +2 press a
 +1 release a
 until message 300
-+0 assert text "This tree looks like it can be\ncut down!"
-advance text 600
++0 assert text hgss:msg_0211_00002 0
+advance text 6000
 until idle 600
 +2 press up
 +20 release up

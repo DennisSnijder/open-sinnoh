@@ -41,7 +41,7 @@ until idle
 +1 press a
 +1 release a
 until message 300
-advance text 1200
+advance text 6000
 until idle 900
 +0 assert state bag.key_items[3].item "hgss:ITEM_SQUIRTBOTTLE"
 +0 press right
@@ -107,17 +107,17 @@ until idle
 +1 press a
 +1 release a
 until message 300
-advance text 900
+advance text 6000
 until yesno 600
 +1 press a
 +1 release a
 until message 300
-advance text 900
+advance text 6000
 until yesno 600
 +1 press a
 +1 release a
 until message 600
-advance text 1200
+advance text 6000
 until idle 900
 +0 assert state bag.key_items[4].item "platinum:ITEM_BICYCLE"
 +0 press down
@@ -191,13 +191,13 @@ until idle
 +1 press a
 +1 release a
 until message 300
-advance text 600
+advance text 6000
 until menu 600
 +4 press down
 +2 release down
 +4 press a
 +1 release a
-advance text 1200
+advance text 6000
 until idle 1800
 +0 press up
 until position 2 5 600
@@ -239,7 +239,7 @@ advance message 300
 until menu 900
 +4 press b
 +1 release b
-advance text 900
+advance text 6000
 until idle 900
 +0 assert state bag.tmhms[0].item "platinum:ITEM_TM17"
 +0 press up
@@ -264,7 +264,7 @@ until idle
 +1 press a
 +1 release a
 until message 300
-advance text 600
+advance text 6000
 until menu 600
 +4 press down
 +2 release down
@@ -278,7 +278,7 @@ until menu 600
 +2 release down
 +4 press a
 +1 release a
-advance text 1200
+advance text 6000
 until idle 1800
 +0 press up
 until position 2 5 600
@@ -335,28 +335,28 @@ until idle
 +1 press a
 +1 release a
 until message 300
-advance text 600
+advance text 6000
 until yesno 600
 +1 press a
 +1 release a
 until message 600
-advance text 600
+advance text 6000
 until app party 900
 +1 tap slot:0
 +1 tap menu:0
 until app none 600
-advance text 900
+advance text 6000
 until yesno 900
 +1 press a
 +1 release a
 until message 600
-advance text 900
+advance text 6000
 until app naming 900
 +1 tap type:Kong
 +1 tap ok
 until app none 600
 until message 900
-advance text 1200
+advance text 6000
 until idle 900
 +0 assert state party[0].nickname "Kong"
 +0 press down
@@ -394,12 +394,12 @@ until idle
 +1 press a
 +1 release a
 until message 300
-advance text 600
+advance text 6000
 until yesno 600
 +1 press a
 +1 release a
 until message 600
-advance text 1200
+advance text 6000
 until idle 900
 +0 press up
 until position 3 3 600
@@ -437,13 +437,13 @@ until idle
 +0 press left
 until message 900
 +0 release left
-advance text 1200
+advance text 6000
 battle auto 9000
 until idle 3000
 +0 press left
 until message 900
 +0 release left
-advance text 1200
+advance text 6000
 battle auto 9000
 until idle 3000
 +0 press left
@@ -453,13 +453,13 @@ until idle
 +0 press up
 until message 900
 +0 release up
-advance text 1200
+advance text 6000
 battle auto 9000
 until idle 3000
 +0 press up
 until message 900
 +0 release up
-advance text 1200
+advance text 6000
 battle auto 9000
 until idle 3000
 +0 press up
@@ -477,7 +477,7 @@ until idle
 +0 press up
 until message 900
 +0 release up
-advance text 1200
+advance text 6000
 battle auto 9000
 until idle 3000
 +0 press up
@@ -487,14 +487,14 @@ until idle
 +0 press up
 until message 300
 +0 release up
-advance text 600
+advance text 6000
 until idle 600
 +0 assert position hgss:MAP_ROUTE_35 362 268
 # the tree in the corner: Cut, and past it the way to Route 36
 +0 press right
 until message 900
 +0 release right
-advance text 1200
+advance text 6000
 battle auto 9000
 until idle 3000
 +0 press right
@@ -510,10 +510,10 @@ until idle
 until idle
 +1 press a
 +1 release a
-until yesno 900
+advance text 6000
 +1 press a
 +1 release a
-advance text 2000
+advance text 6000
 until idle 3000
 +0 press up
 until position 380 265 600

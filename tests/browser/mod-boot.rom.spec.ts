@@ -103,10 +103,10 @@ test('an outdated HeartGold import: the game opens without Johto; CONTINUE goes 
 
   // Standing in New Bark: refused, in words for a ROM to add, and nothing is written.
   await title(there);
-  await expect(page.locator('.tm-status')).toContainText('This version of OpenSinnoh needs your HeartGold ROM once more. Off until you add it: Johto and most following Pokémon.');
+  await expect(page.locator('.tm-status')).toContainText('This version of OpenSinnoh needs your HeartGold or SoulSilver ROM once more. Off until you add it: Johto and most following Pokémon.');
   await shot('johto-title-notice');
   await press(page, 'Enter');
-  await expect(page.locator('.tm-status')).toContainText('It still uses HeartGold (where you are): add your HeartGold ROM under Options › Data to go on.');
+  await expect(page.locator('.tm-status')).toContainText('It still uses your Johto ROM (where you are): add your Johto ROM under Options › Data to go on.');
   await shot('johto-refused');
   expect(await slots(page)).toEqual({ main: there });
 

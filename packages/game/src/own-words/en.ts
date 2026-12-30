@@ -134,7 +134,7 @@ export const EN = {
   OpenSinnoh_Objective_Buck: 'Visit Buck at his place in the Survival Area.',
   OpenSinnoh_Objective_StarkDepths: 'Return to the depths of Stark Mountain.',
 
-  // Johto's steps (packs/johto). Johto itself speaks English only (its ROM is the US HeartGold): its places, people and items keep those names.
+  // Johto's steps (packs/johto).
   OpenSinnoh_Objective_Johto_Explore: 'Explore Johto.',
   OpenSinnoh_Objective_Johto_Elm: "Visit Professor Elm's lab in New Bark Town.",
   OpenSinnoh_Objective_Johto_MrPokemon: 'Visit Mr. Pokémon on Route 30, north of Cherrygrove City.',

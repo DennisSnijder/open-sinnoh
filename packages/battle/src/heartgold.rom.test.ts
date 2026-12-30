@@ -21,13 +21,13 @@ import { encounterSlots } from '../../world/src/encounters.ts';
 import { battleScene } from '../../world/src/battle-setup.ts';
 import { battleBgm, victoryBgm } from '../../game/src/battle-music.ts';
 import { playSoak, type SoakFacility, type SoakWorld } from '../../../tests/battle-soak.ts';
-import { HGSS_ROM, hgssSlice } from '../../../tests/hgss-rom.ts';
+import { HEARTGOLD_ROM, hgssSlice } from '../../../tests/hgss-rom.ts';
 import { idle } from './controller/idle.ts';
 
 const H = (s: string) => `heartgold:${s}` as Id;
 const NOT_POKEMON = [H('SPECIES_NONE'), H('SPECIES_EGG'), H('SPECIES_BAD_EGG')];
 
-describe.skipIf(!HGSS_ROM)('HeartGold battle data (OPENSINNOH_HGSS_ROM)', () => {
+describe.skipIf(!HEARTGOLD_ROM)('HeartGold battle data (OPENSINNOH_HGSS_ROM)', () => {
   let reg: Registries;
   const log = new CountingStubLog(() => {});
   let data: ReturnType<typeof simData>;
@@ -160,7 +160,7 @@ describe.skipIf(!HGSS_ROM)('HeartGold battle data (OPENSINNOH_HGSS_ROM)', () => 
   });
 
   it("applies the override byte: each overridden Pokémon has the forced gender and ability slot (read from the ROM's parties)", () => {
-    const fs = new NitroFs(new Uint8Array(readFileSync(HGSS_ROM!)));
+    const fs = new NitroFs(new Uint8Array(readFileSync(HEARTGOLD_ROM!)));
     const trData = readNarc(fs.file('/a/0/5/5'));
     const trPoke = readNarc(fs.file('/a/0/5/6'));
     const dex = dexOf(reg);
@@ -184,7 +184,7 @@ describe.skipIf(!HGSS_ROM)('HeartGold battle data (OPENSINNOH_HGSS_ROM)', () => 
 
   it('a trainer whose lead has the override byte battles with it through the controller, to the end', () => {
     const dex = dexOf(reg);
-    const fs = new NitroFs(new Uint8Array(readFileSync(HGSS_ROM!)));
+    const fs = new NitroFs(new Uint8Array(readFileSync(HEARTGOLD_ROM!)));
     const trData = readNarc(fs.file('/a/0/5/5'));
     const trPoke = readNarc(fs.file('/a/0/5/6'));
     // The first single-battle trainer whose lead's gender override decides (a species with both genders).

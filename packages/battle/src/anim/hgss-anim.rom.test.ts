@@ -6,11 +6,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { type BattleAnimation, type Registries } from '@opensinnoh/contracts';
 import { loadPacks, type Id } from '@opensinnoh/core';
-import { HGSS_ROM, hgssSlice } from '../../../../tests/hgss-rom.ts';
+import { HEARTGOLD_ROM, hgssSlice } from '../../../../tests/hgss-rom.ts';
 import { SOAK } from '../../../../tests/soak.ts';
 import { animCoverage, animSupport, AnimVm, scriptUse } from './index.ts';
 
-describe.skipIf(!HGSS_ROM)('HeartGold battle animations (OPENSINNOH_HGSS_ROM)', () => {
+describe.skipIf(!HEARTGOLD_ROM)('HeartGold battle animations (OPENSINNOH_HGSS_ROM)', () => {
   let reg: Pick<Registries, 'battleAnimations' | 'particleSystems' | 'battleAnimData' | 'ui2d'>;
   let anims: BattleAnimation[];
   beforeAll(() => {

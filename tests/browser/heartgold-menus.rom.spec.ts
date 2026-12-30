@@ -11,17 +11,17 @@ import { giveItem, markCaught, setupPokemon, type GameState } from '@opensinnoh/
 import type { Id } from '@opensinnoh/core';
 import { loadGamePacks } from '@opensinnoh/game';
 import { strings } from '../../packages/app/src/strings/all.ts';
-import { hgssSlice } from '../hgss-rom.ts';
+import { HEARTGOLD_ROM, hgssSlice } from '../hgss-rom.ts';
 import { seedHgssImport } from './seed.ts';
 import { settle } from './settle.ts';
 
-const ROM = process.env.OPENSINNOH_HGSS_ROM;
+const ROM = HEARTGOLD_ROM;
 const SHOTS = 'test-artifacts/heartgold-menus';
 const SLOT = 'main:heartgold';
 const hg = (s: string) => `heartgold:${s}` as Id;
 const S = strings('en');
 
-test.skip(!ROM, 'OPENSINNOH_HGSS_ROM is not set');
+test.skip(!ROM, 'OPENSINNOH_HGSS_ROM is not set, or not the US HeartGold');
 
 /** The state the menus show: two Pokémon (one holding a Potion), items in four pockets, three caught, two badges, every entry. */
 function menuState(state: GameState): GameState {

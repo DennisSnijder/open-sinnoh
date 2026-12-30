@@ -2,7 +2,7 @@
   "id": "fogbound-valley",
   "name": "The Fogbound Valley",
   "author": "OpenSinnoh",
-  "description": "A quest for a dragon in the mist. After Celestic Town's story, talk to the old man in the foggy north of Route 210. Needs your HeartGold ROM.",
+  "description": "A quest for a dragon in the mist. After Celestic Town's story, talk to the old man in the foggy north of Route 210. Needs your HeartGold or SoulSilver ROM.",
   "version": "0.5.1",
   "engine": "^1.0.0",
   "base": "platinum",

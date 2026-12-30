@@ -21,7 +21,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Supported ROMs** are pinned by whole-file SHA-1: Platinum US rev0
   (`ce81046eda7d232513069519cb2085349896dec7`, `packages/nds/src/supported-roms.ts`) and rev1 (every file and the arm9 the same; only
   overlay 94, which we do not read, differs), European English rev10
-  (`6b1bd310a0f7293b0d6b260cc6684183146270cc`) and German rev0 (`5d009a175c77d4387cde26d34efb71aee825a938`); HeartGold US 1.0 as the `heartgold` base game (`SupportedRom.base`), and HeartGold/SoulSilver US as the source of the follower add-on (SoulSilver only that: as a game it is refused in plain words). Anything else is refused with a clear message. We hash the file as given, with no
+  (`6b1bd310a0f7293b0d6b260cc6684183146270cc`) and German rev0 (`5d009a175c77d4387cde26d34efb71aee825a938`); HeartGold US 1.0 as the `heartgold` base game (`SupportedRom.base`), and HeartGold and SoulSilver rev0 in English (US), German, Spanish and Italian as the `hgss` add-on (`HGSS_ROMS`). Anything else is refused with a clear message. We hash the file as given, with no
   normalisation (the tail fill changes the hash). The European and German dumps we measured lack the 168-byte signature in the
   header (0x378 on), which the US dump has; whole dumps (`8d15cd44…`, `d40f19ac…`, as the DS Pokémon hacking guide lists them) are
   the same builds and supported too; so for the French, Spanish and Italian rev0, whose hashes are in the README. Each table is still checked by its own SHA-1, so another difference would stop the import.
@@ -336,8 +336,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   with Platinum: HeartGold draws its standing Pokémon from its own follower sets.
 - **HGSS add-on** (optional, US 1.0 HeartGold/SoulSilver, pinned SHA-1s): imports the
   566 follower sets from the decompressed ARM9 tables into a cosmetic `hgss-followers` pack, stored as
-  its own IndexedDB import and kept across base re-imports. SoulSilver's tables are not measured yet; its
-  import would fail loudly, so the app refuses SoulSilver with a message.
+  its own IndexedDB import and kept across base re-imports.
 - **The HGSS import is an asset pack** (`hgss`, 1.0.0; was `hgss-followers`): an add-on (`"addon": true`) any mod may
   depend on (`"hgss": "^1.0.0"`) and name by id, its follower sprites named by species, so that later HGSS art joins one
   pack rather than one add-on per feature. The rename bumped its import version (`hgss-6`): players add their HGSS ROM
@@ -354,6 +353,18 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the object sprite ids of Johto's zones. Battle backdrops are Platinum's of the same BattleBg number. Johto's Pokémon
   Centers are blackout spawns (sSpawnMaps rows with the blackout bit; not Mom's house); their recover script is
   HeartGold's (`std_whited_out_to_pokecenter`). Item 424 is Platinum's HM05 (Defog) until Whirlpool's milestone.
+- **HeartGold and SoulSilver in four languages** (docs/research/hgss-roms.md). One layout per language, as the two versions of a
+  language have every table at the same place; each table is checked by its SHA-1, so a wrong layout stops the import. Four
+  of the ROMs we have; the other four are accepted by the SHA-1 of a public list, as both their language and their version
+  are measured. A SoulSilver gives its own wild Pokémon, rock items and credits title. The story is HeartGold's for both: Johto's
+  scripts ask for the version (still 7) to choose Ho-Oh's way, on which the expansion's end is written. No screen calls the
+  player's ROM HeartGold: it is "HeartGold or SoulSilver" where it is asked for and "your Johto ROM" after that. A second
+  one replaces the first.
+- **Johto speaks the add-on's language, the menus Platinum's.** Nobody is refused for having them in two languages: places,
+  people and items of Johto are named by the ROM they come from, Pokémon, moves and every menu by Platinum. The import says
+  its language (`GameTables.language`), and what we wrote for Johto follows it (game `johto-words/`). The one text that stands
+  in both, the start menu's objective, is in Platinum's language, with the local names when the two agree and the English ones
+  when they do not. Names of every language in the sentences of every other would be twenty tables.
 - **The add-on is no longer cosmetic** (J1): a save records it, and it comes and goes as a mod does. A save made
   without it loads with it; one that stands in Johto or holds something of it refuses without it, naming what uses it.
 - **A pin nobody has measured on a build is marked, not assumed** (`UNMEASURED`, `importer/src/layout.ts`). A table added
@@ -1695,8 +1706,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the way (a closed Gym, a road that needs an item) is a step of its own before it.
   Each region has its own table, and the zone the player stands in says whose is shown: in Johto the expansion's
   (`GameTables.objectives`, data of the `johto` pack, from Elm's lab to Lance in the Dragon's Den), in Sinnoh Sinnoh's again. A region without a
-  table shows none. Its words stand beside Platinum's, in English and German, as a pack has one language; the German ones keep
-  Johto's English names, which its ROM (the US HeartGold) shows. What is optional there (Lugia, the Dance Theater's Grunt, Ilex Forest's Farfetch'd) is no step.
+  table shows none. Its words stand beside Platinum's, in English and German, as a pack has one language; where the add-on's
+  ROM speaks another language than Platinum they keep Johto's English names; in the same language they have that ROM's (below). What is optional there (Lugia, the Dance Theater's Grunt, Ilex Forest's Farfetch'd) is no step.
   A step that leads to a town or city names it (`to`, a Town Map fly location's zone); the Town Map marks that block
   in its own hovered palette, blinking at half the hover's speed and drawn even while locked. The Pokétch's Marking
   Map has no sprite that reads as a destination (its markers are the player's, the roamer dot means a roamer), so it

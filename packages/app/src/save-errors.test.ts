@@ -41,7 +41,7 @@ describe('what the player reads when a save file cannot be used', () => {
     expect(saveImportMessage(new PackMismatchError('x', ['quest@1.2.0'], [], [], [], { quest: 'Old quest' }), new Map([['quest', 'The old quest']]))).toContain('It needs The old quest 1.2.0,');
     const johto = { johto: 'Johto', hgss: 'HeartGold assets' };
     expect(saveImportMessage(new PackMismatchError('x', ['hgss@1.1.0', 'johto@0.9.0'], [], ['state.player.zone (hgss:T20)'], [], johto))).toBe(
-      'This save was made with a different set of packs. It still uses HeartGold and Johto 0.9.0 (where you are): add your HeartGold ROM under Options › Data to go on.',
+      'This save was made with a different set of packs. It still uses your Johto ROM and Johto 0.9.0 (where you are): add your Johto ROM under Options › Data to go on.',
     );
   });
 

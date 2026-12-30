@@ -9,14 +9,14 @@
  *   build models with their texture sets, props and tile behaviours.
  * - Zones left out: their warps' destinations are dropped (reported), and matrix cells of theirs hold no chunk.
  *
- * Fixed tables are read by offset and checked by SHA-1 (measured on HeartGold US 1.0): the map headers in the
+ * Fixed tables are read by their place and checked by SHA-1 (layout.ts): the map headers in the
  * decompressed ARM9; the camera table, the object resource table, the billboard infos and the frame sequences' members
  * in overlay 1. The area's light kind maps to an arealight member in code (AreaDataManager_GetAreaLightArchiveID).
  */
 import type { Area, BgEvent, Camera, Chunk, CoordEvent, Flag, Light, Matrix, Model, Movement, ObjectEvent, Prop, Sprite, TextureAnimation, TileBehavior, Var, WarpEvent, Weather, Zone } from '@opensinnoh/contracts';
 import { asId, type Id, type ScriptIR } from '@opensinnoh/core';
 import { readTex0, type Tex0 } from '@opensinnoh/g3d';
-import { NitroFs, Reader, readNarc, sha1Hex } from '@opensinnoh/nds';
+import { Reader, readNarc } from '@opensinnoh/nds';
 import { decodeInitScripts, decodeScripts, hgssCommands, resolveScriptId } from '@opensinnoh/vm';
 import { importBuildAssets, importLandAssets, readMatShp, writeSetIndexes, type BuildArchive } from '../assets/index.ts';
 import { lightRecord } from '../formats/area-light.ts';
@@ -26,47 +26,45 @@ import type { ImportProgress } from '../platinum.ts';
 import { readBillboardInfos, readHgssAreaData, readHgssCameras, readHgssLandData, readHgssZoneHeaders, readObjectResources, readSequenceMembers, type HgssAreaData, type HgssZoneHeader } from './formats.ts';
 import { editedMatrices, type MatrixEdit } from '../matrix-variants.ts';
 import { embeddedModel } from './embedded.ts';
+import type { HgssCode } from './layout.ts';
 import type { HgssNames } from './names.ts';
 import { importHgssSprites } from './sprites.ts';
 
 export class HgssFieldError extends Error {}
 
-/** Fixed tables: `where` the ARM9 (decompressed) or an overlay, at a decompressed offset or a RAM address. */
+/** Fixed tables, as layout.ts's pins, in rows. */
 export const HGSS_TABLES = {
   /** sMapHeaders (src/data/map_headers.h): 540 × 24 bytes. */
-  mapHeaders: { where: 'arm9', offset: 0xf6be0, count: 540, size: 24, sha1: '4c0f77d192eb7132c3861ac5b83795db4585ff4d' },
+  mapHeaders: { where: 'arm9', at: 0xf6be0, count: 540, size: 24, sha1: '4c0f77d192eb7132c3861ac5b83795db4585ff4d' },
   /** FieldCamera_Create's camera table (overlay 1 ov01_02206478): 17 × 36 bytes. */
-  cameras: { where: 1, ram: 0x02206478, count: 17, size: 36, sha1: '62d7897356f71a9c1a406e8bb0e4f8dcb0f9d086' },
+  cameras: { where: 1, at: 0x02206478, count: 17, size: 36, sha1: '62d7897356f71a9c1a406e8bb0e4f8dcb0f9d086' },
   /** The object resource table (overlay 1 ov01_022074A8): {sprite, mmodel, billboard info} until sprite 0xFFFF. */
   /** The objects drawn as models (overlay 1 ov01_02208E30): {sprite, member of `HGSS_PATHS.objectModels`} × 12. */
-  objectModels: { where: 1, ram: 0x02208e30, count: 12, size: 8, sha1: '28b6cf60708f8521b392dd9394f22da535ad6bf4' },
-  objectResources: { where: 1, ram: 0x022074a8, count: 902, size: 6, sha1: '0ce60ec67bd15fded4eb47514b91b203a20b3154' },
+  objectModels: { where: 1, at: 0x02208e30, count: 12, size: 8, sha1: '28b6cf60708f8521b392dd9394f22da535ad6bf4' },
+  objectResources: { where: 1, at: 0x022074a8, count: 902, size: 6, sha1: '0ce60ec67bd15fded4eb47514b91b203a20b3154' },
   /** The billboard infos (overlay 1 ov01_02207318): {model, sequence, animation table} × 24. */
-  billboardInfos: { where: 1, ram: 0x02207318, count: 24, size: 8, sha1: 'e2f96cf8d756502fcb87d4527a8d2fc68eab6ba6' },
+  billboardInfos: { where: 1, at: 0x02207318, count: 24, size: 8, sha1: 'e2f96cf8d756502fcb87d4527a8d2fc68eab6ba6', pointers: { from: 4, every: 8 } },
   /** sTrainerEncounterMusicParam (field_bgm.c): {class, Johto music, Kanto music} × 44. */
-  eyesMeet: { where: 'arm9', offset: 0xfc61c, count: 44, size: 6, sha1: '58fac03cf56db51ceacb2fd1235e6fd2c3328394' },
+  eyesMeet: { where: 'arm9', at: 0xfc61c, count: 44, size: 6, sha1: '58fac03cf56db51ceacb2fd1235e6fd2c3328394' },
   /** The frame sequences' mmodel members (overlay 1 ov01_022072CC): {sequence, member} until 0xFF. */
-  sequenceMembers: { where: 1, ram: 0x022072cc, count: 19, size: 4, sha1: 'c8b33b7d1fb16ceac177195a95ffb17dee050307' },
+  sequenceMembers: { where: 1, at: 0x022072cc, count: 19, size: 4, sha1: 'c8b33b7d1fb16ceac177195a95ffb17dee050307' },
   /** ScrCmd_MartBuy's items (scrcmd_mart.c _020FBF22): {item, tier} × 19. */
-  martTiers: { where: 'arm9', offset: 0xfbf22, count: 19, size: 4, sha1: '629e5850dc3cb17581aea879813e36eeed80c6ea' },
+  martTiers: { where: 'arm9', at: 0xfbf22, count: 19, size: 4, sha1: '629e5850dc3cb17581aea879813e36eeed80c6ea' },
   /** ScrCmd_SpecialMartBuy's lists (scrcmd_mart.c _0210FA3C): 30 pointers to item lists ending in 0xFFFF. */
-  specialMarts: { where: 'arm9', offset: 0x10fa3c, count: 30, size: 4, sha1: '61e88e1823caf1bd717c6b2558ba42ee197c41aa' },
+  specialMarts: { where: 'arm9-data', at: 0x10fa3c, count: 30, size: 4, sha1: '61e88e1823caf1bd717c6b2558ba42ee197c41aa', pointers: { from: 0, every: 4 } },
   /**
    * sSpawnMaps (unk_0203BA5C.s): the spawns, 18 bytes each: {flag index | blackout bit 8 | fly bit 9, death map, x | z
    * << 8, fly map, x, z, special warp map, x, z}.
    */
-  spawns: { where: 'arm9', offset: 0xf9e80, count: 30, size: 18, sha1: 'a72f489acfa581635d706aa57f9f562446b766f2' },
+  spawns: { where: 'arm9', at: 0xf9e80, count: 30, size: 18, sha1: 'a72f489acfa581635d706aa57f9f562446b766f2' },
   /** sTreeApricorns (apricorn_tree_sys.c): each Apricorn tree's type (APRICORN_*, from 1). */
-  apricornTrees: { where: 'arm9', offset: 0xf6784, count: 31, size: 1, sha1: '35e61185c3a85abeac11f419dccc2ec688d87260' },
+  apricornTrees: { where: 'arm9', at: 0xf6784, count: 31, size: 1, sha1: '35e61185c3a85abeac11f419dccc2ec688d87260' },
   /** ApricornBox_GetKurtBall's items (unk_02031B0C.s _020F68D0), by Apricorn type. */
-  kurtBalls: { where: 'arm9', offset: 0xf68d0, count: 7, size: 2, sha1: '23fa78fcd5830a5e1f2506f295bc7a1a742e97b7' },
-  /** The items of a smashed rock by RockSmashType (rock_smash_item.c, 8 each): the Ruins of Alph's (1), the default (0), Cliff Cave's (2). */
-  rockSmashItems: { where: 1, ram: 0x02209604, count: 24, size: 2, sha1: '257abe336c283c4ccc162a5eb64699237c46d6e2' },
+  kurtBalls: { where: 'arm9', at: 0xf68d0, count: 7, size: 2, sha1: '23fa78fcd5830a5e1f2506f295bc7a1a742e97b7' },
+  /** The items of a smashed rock by RockSmashType (rock_smash_item.c, 8 each): the Ruins of Alph's (1), the default (0), Cliff Cave's (2). The versions' own. */
+  rockSmashItems: { where: 1, at: 0x02209604, count: 24, size: 2, sha1: { heartgold: '257abe336c283c4ccc162a5eb64699237c46d6e2', soulsilver: '7e2ad5f63d22f1f32f024a1c62b2a205463a4e6b' } },
 } as const;
 export type HgssTableKey = keyof typeof HGSS_TABLES;
-
-/** The decompressed ARM9's RAM address (its load address). */
-export const ARM9_RAM = 0x02000000;
 
 /** The runtime paths (pokeheartgold include/filesystem_files_def.h NARC ids; hgss-import.md §1). */
 export const HGSS_PATHS = {
@@ -93,8 +91,6 @@ const BUILD = {
   room: { models: '/a/1/4/8', list: '/a/1/0/8', matShp: '/fielddata/build_model/bm_room_matshp.dat' },
 } as const;
 
-/** Land models whose header vertex count differs from their decoded shapes (measured; every shape is drawn, no warning). */
-const STALE_VERTEX_COUNTS = new Set([468, 473, 475, 476]);
 /** Materials their map texture sets lack: a bicycle's (bike_02_2) in the League's hall, Route 27's house, Goldenrod's Name Rater's house and Route 34's Day Care, a road's (droad01) in Whirl Islands B3F. */
 const UNBOUND_TEXTURES = new Set([241, 280, 281, 372, 566]);
 /** Room build models whose display lists use skinning (SBC 0x09), which the model codec does not read: not converted, their placements dropped (measured: the only two). */
@@ -154,23 +150,10 @@ export const LOCATION_BANK = 279;
 
 /** The ROM's fixed tables, by SHA-1, and the map headers. */
 export class HgssRomTables {
-  readonly arm9: Uint8Array;
-  readonly ov1: { id: number; ramAddress: number };
-  readonly ov1Code: Uint8Array;
-  constructor(readonly fs: NitroFs) {
-    this.arm9 = fs.arm9Code();
-    const ov1 = fs.overlays().find((o) => o.id === 1);
-    if (!ov1) throw new HgssFieldError('no overlay 1');
-    this.ov1 = ov1;
-    this.ov1Code = fs.overlayCode(1);
-  }
-  async table(key: HgssTableKey): Promise<Uint8Array> {
+  constructor(readonly code: HgssCode) {}
+  table(key: HgssTableKey): Promise<Uint8Array> {
     const t = HGSS_TABLES[key];
-    const [code, at] = t.where === 'arm9' ? [this.arm9, t.offset] : [this.ov1Code, t.ram - this.ov1.ramAddress];
-    const bytes = code.subarray(at, at + t.count * t.size);
-    const got = await sha1Hex(bytes);
-    if (got !== t.sha1) throw new HgssFieldError(`ROM table ${key} at ${t.where}:0x${at.toString(16)} has SHA1 ${got}, expected ${t.sha1}`);
-    return bytes;
+    return this.code.table({ ...t, size: t.count * t.size, sha1: typeof t.sha1 === 'string' ? t.sha1 : t.sha1[this.code.edition] }, key);
   }
   async headers(): Promise<HgssZoneHeader[]> {
     return readHgssZoneHeaders(await this.table('mapHeaders'), HGSS_TABLES.mapHeaders.count);
@@ -239,7 +222,7 @@ export const LEAGUE_ZONES = ['MAP_ROUTE_26', 'MAP_ROUTE_26_NORTH_HOUSE', 'MAP_RO
 /** Imports the field and the scripts of the kept zones (see the file's comment). */
 export async function importHgssField(ctx: HgssFieldContext): Promise<HgssField> {
   const { rom, names, headers, keep, unknown, onProgress, assets } = ctx;
-  const { fs } = rom;
+  const { fs } = rom.code;
   const ns = names.ns;
   const table = (key: HgssTableKey) => rom.table(key);
   const commands = hgssCommands(ns);
@@ -302,7 +285,7 @@ export async function importHgssField(ctx: HgssFieldContext): Promise<HgssField>
   });
   const spriteImport = importHgssSprites(
     mm,
-    { resources, billboards: readBillboardInfos(await table('billboardInfos')), sequences: readSequenceMembers(await table('sequenceMembers')), overlay: { code: rom.ov1Code, ram: rom.ov1.ramAddress }, models: new Map(objectModels.map((o) => [o.sprite, o.model.id])) },
+    { resources, billboards: readBillboardInfos(await table('billboardInfos')), sequences: readSequenceMembers(await table('sequenceMembers')), overlay: rom.code.overlay(1), models: new Map(objectModels.map((o) => [o.sprite, o.model.id])) },
     spriteIds,
     ns,
     (s) => names.sprite(s),
@@ -629,7 +612,7 @@ export async function importHgssField(ctx: HgssFieldContext): Promise<HgssField>
     swaps: readNarc(fs.file(HGSS_PATHS.fldtanime)),
     chunkIds,
     mapSetIds,
-    staleVertexCounts: STALE_VERTEX_COUNTS,
+    staleVertexCounts: new Set(rom.code.layout.staleVertexCounts),
     unboundTextures: UNBOUND_TEXTURES,
     sliceChunks: ctx.slice ? (setId) => chunkIds.filter((c) => usedAreas.some((a) => areaData[a]!.mapTextureSet === setId && headers.some((h, zi) => h.area === a && keep(zi) && chunksOfZone(zi).includes(c)))) : null,
     assets,

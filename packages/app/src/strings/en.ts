@@ -12,10 +12,10 @@ import type { Question } from '../question.ts';
 /** Names as a sentence lists them. */
 const list = (names: readonly string[]): string => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
-/** An add-on by its id, as a sentence names it (the pack of the player's HeartGold ROM, importer `HGSS_PACK`). */
-const addonName = (id: string) => (id === 'hgss' ? 'your HeartGold ROM' : `the add-on ${id}`);
+/** An add-on by its id, as a sentence names it (the pack of the player's HeartGold or SoulSilver ROM, importer `HGSS_PACK`). */
+const addonName = (id: string) => (id === 'hgss' ? 'your HeartGold or SoulSilver ROM' : `the add-on ${id}`);
 /** The same at a version of its data. */
-const addonAt = (id: string, range: string) => (id === 'hgss' ? `HeartGold ${range}` : `the add-on ${id} ${range}`);
+const addonAt = (id: string, range: string) => (id === 'hgss' ? `HeartGold or SoulSilver ${range}` : `the add-on ${id} ${range}`);
 
 /** What a restart of the game costs. */
 const SINCE_SAVE = 'Progress since your last save is lost.';
@@ -49,8 +49,13 @@ export const EN = {
     pickerLabel: 'Pokémon Platinum',
     platinum: 'Pokémon Platinum',
     heartgold: 'Pokémon HeartGold',
+    soulsilver: 'Pokémon SoulSilver',
+    /** Either of the two that bring Johto. */
+    johtoGame: 'Pokémon HeartGold or SoulSilver',
+    /** The same in a list, of what a save uses. */
+    hgss: 'your Johto ROM',
     stillImporting: 'Your game is still importing.',
-    addonStillImporting: 'HeartGold is still importing.',
+    addonStillImporting: 'Your Johto ROM is still importing.',
     settingUp: 'Setting up your game',
     /** The game converts again from the kept ROM: for a new version, or because a part of it is missing. */
     updating: 'Updating your game',
@@ -105,9 +110,9 @@ export const EN = {
     steps: { check: 'Checking your ROM', data: 'Reading texts and sounds', world: 'Building the world', pictures: 'Preparing the pictures', save: 'Saving on this device' },
     /** Players' real imports took 25 seconds to 5 minutes. */
     keepOpen: 'Keep this page open. This takes from half a minute on a fast computer to five minutes on a phone.',
-    notHeartGold: (name: string) => `This is not the HeartGold ROM that Johto needs. Choose an untouched dump of ${name}.`,
-    soulSilver: 'This is Pokémon SoulSilver, which is not supported. The game needs Pokémon Platinum, and Johto needs Pokémon HeartGold.',
-    platinumForJohto: 'This is Pokémon Platinum, which you already added. Johto needs Pokémon HeartGold.',
+    /** A HeartGold or SoulSilver release that is not ours. */
+    otherJohto: 'This release of Pokémon HeartGold or SoulSilver is not supported yet. Johto needs the US, German, Italian or Spanish version of either.',
+    platinumForJohto: 'This is Pokémon Platinum, which you already added. Johto needs Pokémon HeartGold or SoulSilver.',
     chooseGame: 'Choose your game',
     chooseGameWhy: 'More than one game is imported on this device. Each keeps its own saves.',
     quota: 'The browser ran out of storage space during the import. Free some space on your device, then try again.',
@@ -120,11 +125,11 @@ export const EN = {
     oldDataHeading: 'The old game data is still stored.',
     oldDataStuck: "The browser would not remove the previous version's game data, and the new import needs that room. Your save is stored apart and stays safe. Free some space on your device, then try again. Your browser's settings can also remove other websites' data; keep OpenSinnoh's, which holds your save.",
     notEnoughStorage: 'Not enough storage.',
-    wentToJohto: 'That is your HeartGold ROM, so it goes to Johto. Now add Pokémon Platinum, the game itself.',
-    wentToGame: 'That is your Platinum ROM, so it is imported as your game. HeartGold can still go here.',
+    wentToJohto: 'That is your HeartGold or SoulSilver ROM, so it goes to Johto. Now add Pokémon Platinum, the game itself.',
+    wentToGame: 'That is your Platinum ROM, so it is imported as your game. HeartGold or SoulSilver can still go here.',
     waitingForPlatinum: 'Waiting for Pokémon Platinum to finish.',
-    waitingForHeartGold: 'Waiting for Pokémon HeartGold to finish.',
-    dropOne: 'Drop one Platinum ROM, with one HeartGold ROM if you have it.',
+    waitingForHeartGold: 'Waiting for your Johto ROM to finish.',
+    dropOne: 'Drop one Platinum ROM, with one HeartGold or SoulSilver ROM if you have it.',
     saveSafe: "Don't worry, your save is safe.",
     reimportUpdated: 'This update needs your ROM again.',
     reimport: 'OpenSinnoh needs your ROM again.',
@@ -150,38 +155,38 @@ export const EN = {
     dialogRefused: 'This browser opens the file dialog only for a key press, click or tap: press Enter, click or tap this button.',
   },
 
-  /** The ROM page's second place: HeartGold, for Johto. `b` marks a game's name. */
+  /** The ROM page's second place: HeartGold or SoulSilver, for Johto. `b` marks a game's name. */
   johto: {
     optional: 'Optional',
     title: 'Sail on to Johto',
-    offer: <T>(b: (s: string) => T): (T | string)[] => ['Have ', b('Pokémon HeartGold'), ' too? Add it, and after the Hall of Fame a boat takes you and your team to Johto. It also lets every Pokémon follow you.'],
-    facts: 'US version. Johto is new and still growing. About 210 MB and 20 seconds more.',
+    offer: <T>(b: (s: string) => T): (T | string)[] => ['Have ', b('Pokémon HeartGold'), ' or ', b('SoulSilver'), ' too? Your team can sail to Johto after the Hall of Fame, and every Pokémon can follow you.'],
+    facts: 'US, German, Italian or Spanish version: Johto speaks its language, and is still growing. About 210 MB and 20 seconds more.',
     /** While the game imports: the same offer, in a line. */
-    short: 'Optional. With your HeartGold ROM, a boat waits after the Hall of Fame.',
-    again: 'This version of OpenSinnoh needs your HeartGold ROM once more.',
-    add: 'Add HeartGold',
-    added: 'HeartGold is added',
+    short: 'Optional. With your HeartGold or SoulSilver ROM, a boat waits after the Hall of Fame.',
+    again: 'This version of OpenSinnoh needs your HeartGold or SoulSilver ROM once more.',
+    add: 'Add HeartGold or SoulSilver',
+    added: 'Your Johto ROM is added',
     on: "Johto is on. After the Hall of Fame, talk to the sailor on Canalave City's dock. You can turn it off in Options › Data.",
     off: 'Every Pokémon can follow you. Johto is off: turn it on to sail there after the Hall of Fame.',
     turnOn: 'Turn on Johto',
   },
 
-  /** The HeartGold ROM kept for updates (kept-rom.ts): its row in Options, and its conversion on the ROM page. */
+  /** The Johto ROM kept for updates (kept-rom.ts): its row in Options, and its conversion on the ROM page. */
   heartGoldCopy: {
-    row: 'Kept HeartGold ROM',
-    rowText: (size: string | null) => (size ? `Your HeartGold ROM (${size}), so updates\ndo not ask for it. It is never uploaded.` : 'None is kept: an update can ask for it.\n“Add your ROM again” takes this one too.'),
-    confirm: { title: 'Delete the kept HeartGold ROM?', text: 'It is deleted from this device. Your game and your saves stay. An update can ask for your HeartGold ROM file again.', yes: 'Delete', no: 'Keep it' },
-    forgotten: 'Deleted. An update can ask for your HeartGold ROM file again.',
-    /** Options' ADD, when HeartGold is not ready but its ROM is kept. */
-    addText: 'OpenSinnoh still has your HeartGold ROM.\nADD prepares it again, without the file.',
-    notKept: 'Your HeartGold ROM could not be kept on this device, so an update can ask for it again.',
-    unusable: 'The kept HeartGold ROM could not be used.',
+    row: 'Kept Johto ROM',
+    rowText: (size: string | null) => (size ? `Your Johto ROM (${size}), so updates\ndo not ask for it. It is never uploaded.` : 'None is kept: an update can ask for it.\n“Add your ROM again” takes this one too.'),
+    confirm: { title: 'Delete the kept Johto ROM?', text: 'It is deleted from this device. Your game and your saves stay. An update can ask for your Johto ROM file again.', yes: 'Delete', no: 'Keep it' },
+    forgotten: 'Deleted. An update can ask for your Johto ROM file again.',
+    /** Options' ADD, when the add-on is not ready but its ROM is kept. */
+    addText: 'OpenSinnoh still has your Johto ROM.\nADD prepares it again, without the file.',
+    notKept: 'Your Johto ROM could not be kept on this device, so an update can ask for it again.',
+    unusable: 'The kept Johto ROM could not be used.',
     unreadable: 'The browser did not open it. Try again, or add the file.',
-    damaged: 'It is damaged, so OpenSinnoh deleted it. Add your HeartGold ROM file again.',
-    stopped: 'HeartGold is not ready yet.',
+    damaged: 'It is damaged, so OpenSinnoh deleted it. Add your Johto ROM file again.',
+    stopped: 'Your Johto ROM is not ready yet.',
     stoppedText: 'It has to be prepared again, and that has not finished. Try again, and keep this page open until it is done.',
-    still: 'OpenSinnoh still has your HeartGold ROM, so you do not need the file.',
-    later: ' Your save is safe. You can play without HeartGold for now, but a save that uses it has to wait.',
+    still: 'OpenSinnoh still has your Johto ROM, so you do not need the file.',
+    later: ' Your save is safe. You can play without it for now, but a save that uses it has to wait.',
   },
 
   /** index.html's static parts (main.ts sets them at boot). */
@@ -296,12 +301,12 @@ export const EN = {
     savedUnreadable: 'Your save could not be opened. It has not been changed. You can export it under Options › Data and send it to us on Discord or GitHub, or go back to an earlier save there. If you start a new game, it is kept as an earlier save.',
     otherPacks: 'This save was made with a different set of packs.',
     needs: (list: string, many: boolean) => `It needs ${list}, which ${many ? 'are' : 'is'} not on: turn ${many ? 'them' : 'it'} on under Options › Data, or install ${many ? 'them' : 'it'} there first.`,
-    /** The packs of the player's HeartGold ROM are among them. */
-    needsRom: (list: string) => `It needs ${list}: add your HeartGold ROM under Options › Data.`,
+    /** The packs of the player's Johto ROM are among them. */
+    needsRom: (list: string) => `It needs ${list}: add your Johto ROM under Options › Data.`,
     otherVersion: (ids: string, list: string) => `It was made with another version of ${ids} (the save has ${list}).`,
     without: (list: string, many: boolean) => `It was made without ${list}: turn ${many ? 'those mods' : 'that mod'} off, then import it again.`,
     inUse: (list: string, where: string) => `It still uses ${list} (${where}): turn it on, or leave its places and part with its Pokémon and items first.`,
-    inUseRom: (list: string, where: string) => `It still uses ${list} (${where}): add your HeartGold ROM under Options › Data to go on.`,
+    inUseRom: (list: string, where: string) => `It still uses ${list} (${where}): add your Johto ROM under Options › Data to go on.`,
     /** Where a save uses a mod (save-errors.ts `whereUsed`). */
     usePlace: 'where you are',
     usePokemon: 'a Pokémon from it',
@@ -318,7 +323,7 @@ export const EN = {
     /** An imported file. */
     file: (place: string) => `This save is in Johto (${place}), and Johto is off. Turn it on under Options › Data, then import it again.`,
     /** Why Johto stays on, after "Johto stays on.". */
-    turnOff: (place: string) => `Your save is in Johto (${place}). Take the boat home from New Bark Town and save in Sinnoh first.`,
+    turnOff: (place: string) => `Your save is in Johto (${place}). Take the boat back to Sinnoh and save there first.`,
   },
 
   /** A Platinum cartridge save at Options › Data › Import save (cart-save.ts). */
@@ -580,9 +585,9 @@ export const EN = {
     },
     addon: {
       title: 'Sail on to Johto?',
-      text: 'Optional. With your own Pokémon HeartGold ROM (US), a boat to Johto waits after the Hall of Fame, and every Pokémon can follow you.',
+      text: 'Optional. With your own Pokémon HeartGold or SoulSilver ROM, a boat to Johto waits after the Hall of Fame, and every Pokémon can follow you.',
       entries: [
-        { label: 'Add HeartGold', description: 'Choose the .nds file. Nothing is uploaded.' },
+        { label: 'Add HeartGold or SoulSilver', description: 'Choose the .nds file. Nothing is uploaded.' },
         { label: 'Skip', description: 'You can add it later in Options.' },
       ],
     },
@@ -784,24 +789,24 @@ export const EN = {
     reimport: 'ADD YOUR ROM AGAIN',
     chooseRom: 'CHOOSE ROM',
     reimportText: 'Sets up your game from the ROM file again.\nYour saves are kept.',
-    addon: 'HeartGold ROM',
+    addon: 'Johto ROM',
     remove: 'REMOVE',
     add: 'ADD',
-    addonOn: (johto: boolean): string => (johto ? 'HeartGold is added: Johto is on, and\nevery Pokémon can follow you.' : 'HeartGold is added: every Pokémon can\nfollow you. Turn on Johto under Extra adventures.'),
-    addonOff: 'Adds your HeartGold ROM: Johto after the\nHall of Fame, and every Pokémon can follow.',
+    addonOn: (johto: boolean): string => (johto ? 'Your Johto ROM is added: Johto is on, and\nevery Pokémon can follow you.' : 'Your Johto ROM is added: every Pokémon can\nfollow you. Turn on Johto under Extra adventures.'),
+    addonOff: 'Adds HeartGold or SoulSilver: Johto after\nthe Hall of Fame, and every Pokémon can follow.',
     /** Following without it (`hasRom`: this is the player's own game, so it can be added). */
-    followersFew: (hasRom: boolean): string => `Your first Pokémon walks behind you, if\nPlatinum can draw it.${hasRom ? ' HeartGold adds the rest.' : ''}`,
+    followersFew: (hasRom: boolean): string => `Your first Pokémon walks behind you, if\nPlatinum can draw it.${hasRom ? ' Your Johto ROM adds the rest.' : ''}`,
     followersAll: 'The first Pokémon in your party\nwalks behind you.',
     followerTalkText: 'Talk to the Pokémon following you\nto see how it feels.',
-    characterText: 'Your look in the field: as in Platinum, or\nEthan or Lyra from HeartGold.',
-    characters: ['PLATINUM', 'HEARTGOLD'] as [string, string],
-    /** Why a row that only HeartGold makes work is off. */
-    needsAddon: (hasRom: boolean): string => (hasRom ? 'Needs your HeartGold ROM.\nAdd it under Data › HeartGold ROM.' : 'Needs a HeartGold ROM, which\nthis game does not have.'),
-    /** `mods`: those that are on and need it (`many`: more than one); `save`: where the player's save is or what of HeartGold it uses, which keeps CONTINUE from loading it, or null. */
+    characterText: 'Your look in the field: as in Platinum, or\nEthan or Lyra from Johto.',
+    characters: ['PLATINUM', 'JOHTO'] as [string, string],
+    /** Why a row that only the add-on makes work is off. */
+    needsAddon: (hasRom: boolean): string => (hasRom ? 'Needs your HeartGold or SoulSilver ROM.\nAdd it under Data › Johto ROM.' : 'Needs a HeartGold or SoulSilver ROM,\nwhich this game does not have.'),
+    /** `mods`: those that are on and need it (`many`: more than one); `save`: where the player's save is or what of the add-on it uses, which keeps CONTINUE from loading it, or null. */
     addonConfirm: (mods: string, many: boolean, save: { place: string } | { uses: string } | null): Question => ({
-      title: 'Remove HeartGold?',
-      text: `It and its kept ROM are deleted from this browser, and with them most followers and the looks of Ethan and Lyra.${mods ? ` ${mods} ${many ? 'turn' : 'turns'} off until you add it again.` : ''} Your saves are kept.`,
-      ...(save ? { loss: `${'place' in save ? `Your save is in ${save.place}.` : `Your save uses HeartGold (${save.uses}).`} You cannot continue it until you add HeartGold again.` } : {}),
+      title: 'Remove your Johto ROM?',
+      text: `It and what was made from it are deleted from this browser, and with them most followers and the looks of Ethan and Lyra.${mods ? ` ${mods} ${many ? 'turn' : 'turns'} off until you add it again.` : ''} Your saves are kept.`,
+      ...(save ? { loss: `${'place' in save ? `Your save is in ${save.place}.` : `Your save uses your Johto ROM (${save.uses}).`} You cannot continue it until you add it again.` } : {}),
       yes: 'Remove',
       no: 'Keep it',
     }),
@@ -834,8 +839,8 @@ export const EN = {
     /** Each by its id: what it is, where and when it starts, and what it needs. Always on its row; the same words as its pack.json. */
     adventures: {
       'aurora-isle': "A snowy isle with its own story. Talk to the northern sailor on Canalave City's dock, as soon as you get there.",
-      'fogbound-valley': "A quest for a dragon in the mist. After Celestic Town's story, talk to the old man in the foggy north of Route 210. Needs your HeartGold ROM.",
-      johto: "The Johto region, with your own team. After the Hall of Fame, talk to the southern sailor on Canalave City's dock. Needs your HeartGold ROM.",
+      'fogbound-valley': "A quest for a dragon in the mist. After Celestic Town's story, talk to the old man in the foggy north of Route 210. Needs your HeartGold or SoulSilver ROM.",
+      johto: "The Johto region, with your own team. After the Hall of Fame, talk to the southern sailor on Canalave City's dock. Needs your HeartGold or SoulSilver ROM.",
     } as Record<string, string>,
     /** The help of such a row, beside those words. */
     adventureText: (version: string) => `Version ${version}. What you did in it stays in your save while it is off.`,
@@ -860,7 +865,7 @@ export const EN = {
       need.have !== null
         ? `Needs ${addonAt(need.id, need.range)} (this one\nis ${need.have}): look for a newer mod version.`
         : need.id === 'hgss'
-          ? 'Needs your HeartGold ROM.\nAdd it under Data › HeartGold ROM.'
+          ? 'Needs your HeartGold or SoulSilver ROM.\nAdd it under Data › Johto ROM.'
           : `Needs ${addonName(need.id)}, which\nthis game does not have.`,
   },
 
@@ -943,7 +948,7 @@ export const EN = {
     goOn: 'Go on',
     goBack: 'Go back',
     copied: 'A copy of your save as it is now stays under Options › Data.',
-    keepIt: (heartgold: boolean): string => (heartgold ? 'To keep all of it, go back and add your HeartGold ROM again under Options › Data.' : 'To keep all of it, go back and turn the mod on again under Options › Data.'),
+    keepIt: (heartgold: boolean): string => (heartgold ? 'To keep all of it, go back and add your Johto ROM again under Options › Data.' : 'To keep all of it, go back and turn the mod on again under Options › Data.'),
     keepOld: 'To keep all of it, go back and install the older version again.',
     noRoom: { title: 'Go on without a copy?', text: 'The browser has no room for the copy of your save. Go back to free some space first, or to export your save under Options › Data.', loss: 'What is left out cannot be brought back.', yes: 'Go on', no: 'Go back' },
     /** The safe answer was given. */
@@ -966,12 +971,12 @@ export const EN = {
   },
   /** Which mods are on when the game starts (mods-start.ts), said at the title. */
   modStart: {
-    /** The HeartGold import went with an update. `off`: what waits for it (the mods' names, `followers`, `look`). */
-    heartGold: (off: string) => `This version of OpenSinnoh needs your HeartGold ROM once more. Off until you add it: ${off}.`,
+    /** The add-on's import went with an update. `off`: what waits for it (the mods' names, `followers`, `look`). */
+    heartGold: (off: string) => `This version of OpenSinnoh needs your HeartGold or SoulSilver ROM once more. Off until you add it: ${off}.`,
     followers: 'most following Pokémon',
-    look: 'your HeartGold look',
+    look: 'your Johto look',
     dontShow: "Don't show again",
-    /** Mods that waited (for HeartGold, or because they did not load) are on. */
+    /** Mods that waited (for the add-on, or because they did not load) are on. */
     back: (names: string, many: boolean) => `${names} ${many ? 'are' : 'is'} on again.`,
     /** CONTINUE, with a save made with mods that are off, though the player did not turn them off. */
     turnOn: (names: readonly string[]): Question => ({
@@ -994,9 +999,9 @@ export const EN = {
     needsAddon: (name: string, need: { id: string; range: string; have: string | null }) =>
       need.have !== null
         ? `${name} needs ${addonAt(need.id, need.range)}, and this game has ${need.have}. Look for a version of the mod made for it.`
-        : `${name} needs ${addonName(need.id)}, which this game does not have yet.${need.id === 'hgss' ? ' Add it under Options › Data › HeartGold ROM.' : ''}`,
+        : `${name} needs ${addonName(need.id)}, which this game does not have yet.${need.id === 'hgss' ? ' Add it under Options › Data › Johto ROM.' : ''}`,
     /** Remembered mods whose add-on is gone (game-view.ts): the game opened without them. */
-    leftOffAddon: (names: string, many: boolean, addon: string) => `The game opened without ${names}: ${many ? 'they need' : 'it needs'} ${addonName(addon)}. ${addon === 'hgss' ? 'Add it again under Options › Data › HeartGold ROM' : 'Install it again under Options › Data'}, and ${many ? 'they turn' : 'it turns'} on again.`,
+    leftOffAddon: (names: string, many: boolean, addon: string) => `The game opened without ${names}: ${many ? 'they need' : 'it needs'} ${addonName(addon)}. ${addon === 'hgss' ? 'Add it again under Options › Data › Johto ROM' : 'Install it again under Options › Data'}, and ${many ? 'they turn' : 'it turns'} on again.`,
     updated: (name: string, from: string, to: string) => `Updated ${name} from ${from} to ${to}.`,
     /** A new version of a mod that is on. */
     updateAsk: (name: string, from: string, to: string) => ({ title: `Update ${name} from ${from} to ${to}?`, text: 'The game restarts from your last save, with the new version.', loss: SINCE_SAVE, yes: 'Update', no: `Keep ${from}` }),

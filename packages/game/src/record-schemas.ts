@@ -1417,6 +1417,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
   // 0.64.0: an add-on game's tables for its script profile (contracts ScriptGame.tables).
   gameTables: obj({
     id,
+    language: opt(int(1, 8)),
     trainerApproach: opt(label),
     starterBalls: opt(obj({ prop: ref('props'), positions: arr(vec3) })),
     playerSprite: opt(obj({ male: ref('sprites'), female: ref('sprites') })),

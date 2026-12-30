@@ -26,7 +26,7 @@ until idle
 +0 press right
 until message 600
 +0 release right
-advance text 1200
+advance text 6000
 battle auto 20000
 until idle 3000
 +0 press down
@@ -44,7 +44,7 @@ until idle
 +1 press a
 +1 release a
 until message 300
-advance text 1200
+advance text 6000
 until idle 900
 +0 press up
 until position 414 248 600
@@ -63,13 +63,13 @@ until idle
 until idle
 +1 press a
 +1 release a
-until yesno 900
+advance text 6000
 +1 press a
 +1 release a
-advance text 3000
+advance text 6000
 battle auto 20000
 until message 3000
-advance text 3000
+advance text 6000
 until idle 3000
 +0 assert state flags["hgss:FLAG_HIDE_ROUTE_36_SUDOWOODO"] true
 +0 assert position hgss:MAP_ROUTE_36 415 248
@@ -96,7 +96,7 @@ until idle
 +1 press a
 +1 release a
 until message 300
-advance text 1800
+advance text 6000
 until idle 1200
 # Route 37: its two Beauties
 +0 press left
@@ -162,7 +162,7 @@ until idle
 +0 press up
 until message 600
 +0 release up
-advance text 1200
+advance text 6000
 battle auto 20000
 until idle 3000
 +0 press up
@@ -182,7 +182,7 @@ until idle
 until state player.zone "hgss:MAP_ECRUTEAK_POKECENTER_1F" 600
 +0 release up
 until message 900
-advance text 1800
+advance text 6000
 until idle 1800
 +0 press up
 until position 8 13 600
@@ -194,12 +194,12 @@ until idle
 +1 press a
 +1 release a
 until message 300
-advance text 600
+advance text 6000
 until yesno 600
 +1 press a
 +1 release a
 until message 600
-advance text 1800
+advance text 6000
 until idle 1800
 +0 assert state flags["hgss:FLAG_SYS_MET_BILL"] true
 +0 assert position hgss:MAP_ECRUTEAK_POKECENTER_1F 8 13

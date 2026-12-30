@@ -37,6 +37,7 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
+- 0.147.0 (no save bump; no importer change for the US HeartGold): `GameTables.language`, the add-on's language, absent for English
 - 0.145.0 (no save bump; no importer change): `cartridge?` on `Pokemon`, `Mail` and `GameState`: what an imported Platinum
   cartridge save said beside what is kept, for the way back (docs/research/cartridge-save.md).
 - 0.144.0 (no save bump; no importer change): `FeaturesView.clearMarks`: the '!' over a character stands clear of a map feature's fog

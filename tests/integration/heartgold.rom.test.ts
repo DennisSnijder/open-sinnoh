@@ -10,9 +10,9 @@ import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { importHeartGold } from '@opensinnoh/importer';
-import { HGSS_ROM, hgssSlice, keptHgssImport } from '../hgss-rom.ts';
+import { HEARTGOLD_ROM, hgssSlice, keptHgssImport } from '../hgss-rom.ts';
 
-describe.skipIf(!HGSS_ROM)('HeartGold H1 (OPENSINNOH_HGSS_ROM)', () => {
+describe.skipIf(!HEARTGOLD_ROM)('HeartGold H1 (OPENSINNOH_HGSS_ROM)', () => {
   it('imports every map header with its matrix, chunks, area, camera, sprites and music, and every reference resolves', () => {
     const { pack, report } = hgssSlice();
     expect(report.rom).toBe('heartgold-us-rev0');
@@ -45,7 +45,7 @@ describe.skipIf(!HGSS_ROM)('HeartGold H1 (OPENSINNOH_HGSS_ROM)', () => {
 
   it('the full import: every model, texture set, sprite atlas, font and sound a record names is a file of the import', async () => {
     const { pack, files, report } = await keptHgssImport('files', async () => {
-      const { pack, assets, report } = await importHeartGold(new Uint8Array(readFileSync(HGSS_ROM!)), () => {}, {});
+      const { pack, assets, report } = await importHeartGold(new Uint8Array(readFileSync(HEARTGOLD_ROM!)), () => {}, {});
       return { pack, files: new Map([...assets].map(([name, bytes]) => [name, bytes.length])), report };
     });
     const game = loadGamePacks([pack]);

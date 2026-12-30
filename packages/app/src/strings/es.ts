@@ -10,10 +10,10 @@ import type { Strings } from './en.ts';
 /** Nombres, como los enumera una frase. */
 const list = (names: readonly string[]): string => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`);
 
-/** Un complemento por su id, como lo nombra una frase (el paquete de la ROM de HeartGold del jugador). */
-const addonName = (id: string) => (id === 'hgss' ? 'tu ROM de HeartGold' : `el complemento ${id}`);
+/** Un complemento por su id, como lo nombra una frase (el paquete de la ROM de HeartGold o SoulSilver del jugador). */
+const addonName = (id: string) => (id === 'hgss' ? 'tu ROM de HeartGold o SoulSilver' : `el complemento ${id}`);
 /** Lo mismo en una versión de sus datos. */
-const addonAt = (id: string, range: string) => (id === 'hgss' ? `HeartGold ${range}` : `el complemento ${id} ${range}`);
+const addonAt = (id: string, range: string) => (id === 'hgss' ? `HeartGold o SoulSilver ${range}` : `el complemento ${id} ${range}`);
 
 /** Lo que cuesta reiniciar el juego. */
 const SINCE_SAVE = 'Perderás lo que hayas avanzado desde la última vez que guardaste.';
@@ -74,8 +74,11 @@ export const ES: Strings = {
     pickerLabel: 'Pokémon Platino',
     platinum: 'Pokémon Platino',
     heartgold: 'Pokémon HeartGold',
+    soulsilver: 'Pokémon SoulSilver',
+    johtoGame: 'Pokémon HeartGold o SoulSilver',
+    hgss: 'tu ROM de Johto',
     stillImporting: 'Tu juego todavía se está importando.',
-    addonStillImporting: 'HeartGold todavía se está importando.',
+    addonStillImporting: 'Tu ROM de Johto todavía se está importando.',
     settingUp: 'Preparando tu juego',
     updating: 'Actualizando tu juego',
     repairing: 'Reparando tu juego',
@@ -121,9 +124,8 @@ export const ES: Strings = {
     changed: (game) => `Este es ${game}, pero no es una copia exacta del cartucho: tiene un parche o hubo un error al extraerlo. Elige una copia sin modificar.`,
     steps: { check: 'Comprobando tu ROM', data: 'Leyendo textos y sonidos', world: 'Construyendo el mundo', pictures: 'Preparando las imágenes', save: 'Guardando en este dispositivo' },
     keepOpen: 'No cierres esta página. Tarda desde medio minuto en un PC rápido hasta cinco minutos en un teléfono.',
-    notHeartGold: (name) => `Esta no es la ROM de HeartGold que necesita Johto. Elige una copia sin modificar de ${name}.`,
-    soulSilver: 'Este es Pokémon SoulSilver, que no es compatible. El juego necesita Pokémon Platino, y Johto necesita Pokémon HeartGold.',
-    platinumForJohto: 'Este es Pokémon Platino, que ya has añadido. Johto necesita Pokémon HeartGold.',
+    otherJohto: 'Esta edición de Pokémon HeartGold o SoulSilver todavía no es compatible. Johto necesita la versión en español, alemán o italiano, o la de EE. UU., de cualquiera de los dos.',
+    platinumForJohto: 'Este es Pokémon Platino, que ya has añadido. Johto necesita Pokémon HeartGold o SoulSilver.',
     chooseGame: 'Elige tu juego',
     chooseGameWhy: 'Hay más de un juego importado en este dispositivo. Cada uno tiene sus propias partidas.',
     quota: 'El navegador se ha quedado sin espacio durante la importación. Libera espacio en tu dispositivo e inténtalo de nuevo.',
@@ -136,11 +138,11 @@ export const ES: Strings = {
     oldDataHeading: 'Los datos antiguos del juego siguen guardados.',
     oldDataStuck: 'El navegador no ha querido borrar los datos del juego de la versión anterior, y la nueva importación necesita ese espacio. Tu partida se guarda aparte y está a salvo. Libera espacio en tu dispositivo e inténtalo de nuevo. En los ajustes del navegador también puedes borrar los datos de otras páginas; no borres los de OpenSinnoh, que contienen tu partida.',
     notEnoughStorage: 'No hay espacio suficiente.',
-    wentToJohto: 'Esa es tu ROM de HeartGold, así que se usará para Johto. Ahora añade Pokémon Platino, el juego principal.',
-    wentToGame: 'Esa es tu ROM de Platino, así que se importa como tu juego. Aquí todavía puedes añadir HeartGold.',
+    wentToJohto: 'Esa es tu ROM de HeartGold o SoulSilver, así que se usará para Johto. Ahora añade Pokémon Platino, el juego principal.',
+    wentToGame: 'Esa es tu ROM de Platino, así que se importa como tu juego. Aquí todavía puedes añadir HeartGold o SoulSilver.',
     waitingForPlatinum: 'Esperando a que termine Pokémon Platino.',
-    waitingForHeartGold: 'Esperando a que termine Pokémon HeartGold.',
-    dropOne: 'Suelta una sola ROM de Platino, junto con una de HeartGold si la tienes.',
+    waitingForHeartGold: 'Esperando a que termine tu ROM de Johto.',
+    dropOne: 'Suelta una sola ROM de Platino, junto con una de HeartGold o SoulSilver si la tienes.',
     saveSafe: 'No te preocupes, tu partida está a salvo.',
     reimportUpdated: 'Esta actualización necesita tu ROM otra vez.',
     reimport: 'OpenSinnoh necesita tu ROM otra vez.',
@@ -166,31 +168,31 @@ export const ES: Strings = {
   johto: {
     optional: 'Opcional',
     title: 'Zarpa rumbo a Johto',
-    offer: (b) => ['¿También tienes ', b('Pokémon HeartGold'), '? Añádelo y, después del Hall de la Fama, un barco te llevará a Johto con tu equipo. Además, cualquier Pokémon podrá seguirte.'],
-    facts: 'Versión de EE. UU. Johto es nuevo y sigue creciendo. Unos 210 MB y 20 segundos más.',
-    short: 'Opcional. Con tu ROM de HeartGold, un barco te espera después del Hall de la Fama.',
-    again: 'Esta versión de OpenSinnoh necesita tu ROM de HeartGold una vez más.',
-    add: 'Añadir HeartGold',
-    added: 'HeartGold añadido',
+    offer: (b) => ['¿También tienes ', b('Pokémon HeartGold'), ' o ', b('SoulSilver'), '? Añádelo y, después del Hall de la Fama, un barco te llevará a Johto con tu equipo. Además, cualquier Pokémon podrá seguirte.'],
+    facts: 'Versión en español, alemán o italiano, o la de EE. UU.: Johto habla su idioma y sigue creciendo. Unos 210 MB y 20 segundos más.',
+    short: 'Opcional. Con tu ROM de HeartGold o SoulSilver, un barco te espera después del Hall de la Fama.',
+    again: 'Esta versión de OpenSinnoh necesita tu ROM de HeartGold o SoulSilver una vez más.',
+    add: 'Añadir HeartGold o SoulSilver',
+    added: 'Tu ROM de Johto está añadida',
     on: 'Johto está activado. Después del Hall de la Fama, habla con el marinero en el muelle de Ciudad Canal. Puedes desactivarlo en Opciones › Datos.',
     off: 'Cualquier Pokémon puede seguirte. Johto está desactivado: actívalo para viajar allí después del Hall de la Fama.',
     turnOn: 'Activar Johto',
   },
 
   heartGoldCopy: {
-    row: 'ROM de HeartGold guardada',
-    rowText: (size) => (size ? `Tu ROM de HeartGold (${size}), para que las\nactualizaciones no la pidan. Nunca se sube a internet.` : 'No hay ninguna guardada: una actualización puede pedirla.\n“Volver a añadir tu ROM” también acepta esta.'),
-    confirm: { title: '¿Borrar la ROM de HeartGold guardada?', text: 'Se borrará de este dispositivo. Tu juego y tus partidas se conservan. Una actualización puede volver a pedirte el archivo de tu ROM de HeartGold.', yes: 'Borrar', no: 'Conservar' },
-    forgotten: 'Borrada. Una actualización puede volver a pedirte el archivo de tu ROM de HeartGold.',
-    addText: 'OpenSinnoh aún tiene tu ROM de HeartGold.\nAÑADIR la prepara de nuevo, sin el archivo.',
-    notKept: 'No se ha podido guardar tu ROM de HeartGold en este dispositivo, así que una actualización puede volver a pedírtela.',
-    unusable: 'No se ha podido usar la ROM de HeartGold guardada.',
+    row: 'ROM de Johto guardada',
+    rowText: (size) => (size ? `Tu ROM de Johto (${size}), para que las\nactualizaciones no la pidan. Nunca se sube a internet.` : 'No hay ninguna guardada: una actualización puede pedirla.\n“Volver a añadir tu ROM” también acepta esta.'),
+    confirm: { title: '¿Borrar la ROM de Johto guardada?', text: 'Se borrará de este dispositivo. Tu juego y tus partidas se conservan. Una actualización puede volver a pedirte el archivo de tu ROM de Johto.', yes: 'Borrar', no: 'Conservar' },
+    forgotten: 'Borrada. Una actualización puede volver a pedirte el archivo de tu ROM de Johto.',
+    addText: 'OpenSinnoh aún tiene tu ROM de Johto.\nAÑADIR la prepara de nuevo, sin el archivo.',
+    notKept: 'No se ha podido guardar tu ROM de Johto en este dispositivo, así que una actualización puede volver a pedírtela.',
+    unusable: 'No se ha podido usar la ROM de Johto guardada.',
     unreadable: 'El navegador no la ha abierto. Inténtalo de nuevo o añade el archivo.',
-    damaged: 'Estaba dañada y OpenSinnoh la ha borrado. Vuelve a añadir el archivo de tu ROM de HeartGold.',
-    stopped: 'HeartGold todavía no está listo.',
+    damaged: 'Estaba dañada y OpenSinnoh la ha borrado. Vuelve a añadir el archivo de tu ROM de Johto.',
+    stopped: 'Tu ROM de Johto todavía no está lista.',
     stoppedText: 'Hay que prepararlo de nuevo y el proceso no ha terminado. Inténtalo de nuevo y no cierres esta página hasta que termine.',
-    still: 'OpenSinnoh aún tiene tu ROM de HeartGold, así que no necesitas el archivo.',
-    later: ' Tu partida está a salvo. Por ahora puedes jugar sin HeartGold, pero una partida que lo use tendrá que esperar.',
+    still: 'OpenSinnoh aún tiene tu ROM de Johto, así que no necesitas el archivo.',
+    later: ' Tu partida está a salvo. Por ahora puedes jugar sin ella, pero una partida que la use tendrá que esperar.',
   },
 
   page: {
@@ -291,11 +293,11 @@ export const ES: Strings = {
     savedUnreadable: 'No se ha podido abrir tu partida. No ha cambiado nada en ella. En Opciones › Datos puedes exportarla para enviárnosla por Discord o GitHub, o volver a una partida anterior. Si empiezas una partida nueva, esta se conserva como partida anterior.',
     otherPacks: 'Esta partida se creó con otros paquetes.',
     needs: (list, many) => `Necesita ${list}, que ahora no ${many ? 'están activados: actívalos' : 'está activado: actívalo'} en Opciones › Datos o ${many ? 'instálalos' : 'instálalo'} allí primero.`,
-    needsRom: (list) => `Necesita ${list}: añade tu ROM de HeartGold en Opciones › Datos.`,
+    needsRom: (list) => `Necesita ${list}: añade tu ROM de Johto en Opciones › Datos.`,
     otherVersion: (ids, list) => `Se creó con otra versión de ${ids} (la partida tiene ${list}).`,
     without: (list, many) => `Se creó sin ${list}: desactiva ${many ? 'esos mods' : 'ese mod'} y vuelve a importarla.`,
     inUse: (list, where) => `Todavía usa ${list} (${where}): actívalo, o sal primero de sus lugares y despréndete de sus Pokémon y objetos.`,
-    inUseRom: (list, where) => `Todavía usa ${list} (${where}): añade tu ROM de HeartGold en Opciones › Datos para continuar.`,
+    inUseRom: (list, where) => `Todavía usa ${list} (${where}): añade tu ROM de Johto en Opciones › Datos para continuar.`,
     usePlace: 'el lugar donde estás',
     usePokemon: 'uno de sus Pokémon',
     pokemonIn: (name, at) => `${name ?? 'un Pokémon'} ${at === 'party' ? 'en tu equipo' : at === 'daycare' ? 'en la Guardería' : `en el PC, caja “${at}”`}`,
@@ -306,7 +308,7 @@ export const ES: Strings = {
   johtoSave: {
     saved: (place) => `Tu partida está en Johto (${place}) y Johto está desactivado. Actívalo en Opciones › Datos y continúa. Tu partida no ha cambiado.`,
     file: (place) => `Esta partida está en Johto (${place}) y Johto está desactivado. Actívalo en Opciones › Datos y vuelve a importarla.`,
-    turnOff: (place) => `Tu partida está en Johto (${place}). Antes, toma el barco de vuelta en New Bark Town y guarda en Sinnoh.`,
+    turnOff: (place) => `Tu partida está en Johto (${place}). Antes, vuelve a Sinnoh en barco y guarda allí.`,
   },
 
   cartSave: {
@@ -538,9 +540,9 @@ export const ES: Strings = {
     },
     addon: {
       title: '¿Zarpar rumbo a Johto?',
-      text: 'Opcional. Con tu propia ROM de Pokémon HeartGold (EE. UU.), un barco a Johto te espera después del Hall de la Fama, y cualquier Pokémon puede seguirte.',
+      text: 'Opcional. Con tu propia ROM de Pokémon HeartGold o SoulSilver, un barco a Johto te espera después del Hall de la Fama, y cualquier Pokémon puede seguirte.',
       entries: [
-        { label: 'Añadir HeartGold', description: 'Elige el archivo .nds. No se sube nada a internet.' },
+        { label: 'Añadir HeartGold o SoulSilver', description: 'Elige el archivo .nds. No se sube nada a internet.' },
         { label: 'Saltar', description: 'Puedes añadirlo más tarde en Opciones.' },
       ],
     },
@@ -737,21 +739,21 @@ export const ES: Strings = {
     reimport: 'VOLVER A AÑADIR TU ROM',
     chooseRom: 'ELEGIR ROM',
     reimportText: 'Prepara tu juego otra vez con el archivo de la ROM.\nTus partidas se conservan.',
-    addon: 'ROM de HeartGold',
+    addon: 'ROM de Johto',
     remove: 'QUITAR',
     add: 'AÑADIR',
-    addonOn: (johto) => (johto ? 'HeartGold está añadido: Johto está activado y\ncualquier Pokémon puede seguirte.' : 'HeartGold está añadido: cualquier Pokémon puede\nseguirte. Activa Johto en Aventuras extra.'),
-    addonOff: 'Añade tu ROM de HeartGold: Johto después del Hall\nde la Fama, y cualquier Pokémon puede seguirte.',
-    followersFew: (hasRom) => `Tu primer Pokémon camina detrás de ti si\nPlatino tiene su imagen.${hasRom ? ' HeartGold añade los demás.' : ''}`,
+    addonOn: (johto) => (johto ? 'Tu ROM de Johto está añadida: Johto está activado\ny cualquier Pokémon puede seguirte.' : 'Tu ROM de Johto está añadida: cualquier Pokémon\npuede seguirte. Activa Johto en Aventuras extra.'),
+    addonOff: 'Añade HeartGold o SoulSilver: Johto después del\nHall de la Fama, y cualquier Pokémon puede seguirte.',
+    followersFew: (hasRom) => `Tu primer Pokémon camina detrás de ti si\nPlatino tiene su imagen.${hasRom ? ' Tu ROM de Johto añade los demás.' : ''}`,
     followersAll: 'El primer Pokémon de tu equipo\ncamina detrás de ti.',
     followerTalkText: 'Habla con el Pokémon que te sigue\npara saber cómo se siente.',
-    characterText: 'Tu aspecto al explorar: el de Platino, o el\nde Ethan o Lyra de HeartGold.',
-    characters: ['PLATINO', 'HEARTGOLD'],
-    needsAddon: (hasRom) => (hasRom ? 'Necesita tu ROM de HeartGold.\nAñádela en Datos › ROM de HeartGold.' : 'Necesita una ROM de HeartGold,\nque este juego no tiene.'),
+    characterText: 'Tu aspecto al explorar: el de Platino, o el\nde Ethan o Lyra de Johto.',
+    characters: ['PLATINO', 'JOHTO'],
+    needsAddon: (hasRom) => (hasRom ? 'Necesita tu ROM de HeartGold o SoulSilver.\nAñádela en Datos › ROM de Johto.' : 'Necesita una ROM de HeartGold o SoulSilver,\nque este juego no tiene.'),
     addonConfirm: (mods, many, save) => ({
-      title: '¿Quitar HeartGold?',
-      text: `Se borrará de este navegador junto con su ROM guardada, y con ellos la mayoría de los acompañantes y el aspecto de Ethan y Lyra.${mods ? ` ${mods} ${many ? 'quedarán desactivados' : 'quedará desactivado'} hasta que lo vuelvas a añadir.` : ''} Tus partidas se conservan.`,
-      ...(save ? { loss: `${'place' in save ? `Tu partida está en ${save.place}.` : `Tu partida usa HeartGold (${save.uses}).`} No podrás continuarla hasta que vuelvas a añadir HeartGold.` } : {}),
+      title: '¿Quitar tu ROM de Johto?',
+      text: `Se borrará de este navegador junto con lo que se creó a partir de ella, y con ello la mayoría de los acompañantes y el aspecto de Ethan y Lyra.${mods ? ` ${mods} ${many ? 'quedarán desactivados' : 'quedará desactivado'} hasta que la vuelvas a añadir.` : ''} Tus partidas se conservan.`,
+      ...(save ? { loss: `${'place' in save ? `Tu partida está en ${save.place}.` : `Tu partida usa tu ROM de Johto (${save.uses}).`} No podrás continuarla hasta que la vuelvas a añadir.` } : {}),
       yes: 'Quitar',
       no: 'Conservar',
     }),
@@ -781,8 +783,8 @@ export const ES: Strings = {
     adventuresNote: 'Vienen con OpenSinnoh y pueden estar todas activadas a la vez.',
     adventures: {
       'aurora-isle': 'Una isla nevada con su propia historia. En cuanto llegues a Ciudad Canal, habla con el marinero que está más al norte en el muelle.',
-      'fogbound-valley': 'En busca de un dragón entre la bruma. Después de la historia de Pueblo Caelestis, habla con el anciano que está en el norte de la Ruta 210, entre la niebla. Necesita tu ROM de HeartGold.',
-      johto: 'La región de Johto, con tu propio equipo. Después del Hall de la Fama, habla con el marinero que está más al sur en el muelle de Ciudad Canal. Necesita tu ROM de HeartGold.',
+      'fogbound-valley': 'En busca de un dragón entre la bruma. Después de la historia de Pueblo Caelestis, habla con el anciano que está en el norte de la Ruta 210, entre la niebla. Necesita tu ROM de HeartGold o SoulSilver.',
+      johto: 'La región de Johto, con tu propio equipo. Después del Hall de la Fama, habla con el marinero que está más al sur en el muelle de Ciudad Canal. Necesita tu ROM de HeartGold o SoulSilver.',
     },
     adventureText: (version) => `Versión ${version}. Lo que hiciste en ella sigue en tu partida aunque esté desactivada.`,
     modLine: (version, author, source, description) =>
@@ -803,7 +805,7 @@ export const ES: Strings = {
       need.have !== null
         ? `Necesita ${addonAt(need.id, need.range)} (este\nes ${need.have}): busca una versión más nueva del mod.`
         : need.id === 'hgss'
-          ? 'Necesita tu ROM de HeartGold.\nAñádela en Datos › ROM de HeartGold.'
+          ? 'Necesita tu ROM de HeartGold o SoulSilver.\nAñádela en Datos › ROM de Johto.'
           : `Necesita ${addonName(need.id)}, que\neste juego no tiene.`,
   },
 
@@ -880,7 +882,7 @@ export const ES: Strings = {
     goOn: 'Continuar',
     goBack: 'Volver',
     copied: 'En Opciones › Datos queda una copia de tu partida tal como está ahora.',
-    keepIt: (heartgold) => (heartgold ? 'Para conservarlo todo, vuelve y añade otra vez tu ROM de HeartGold en Opciones › Datos.' : 'Para conservarlo todo, vuelve y activa otra vez el mod en Opciones › Datos.'),
+    keepIt: (heartgold) => (heartgold ? 'Para conservarlo todo, vuelve y añade otra vez tu ROM de Johto en Opciones › Datos.' : 'Para conservarlo todo, vuelve y activa otra vez el mod en Opciones › Datos.'),
     keepOld: 'Para conservarlo todo, vuelve e instala otra vez la versión anterior.',
     noRoom: { title: '¿Continuar sin una copia?', text: 'El navegador no tiene espacio para la copia de tu partida. Vuelve para liberar espacio primero o para exportar tu partida en Opciones › Datos.', loss: 'Lo que se quite no se podrá recuperar.', yes: 'Continuar', no: 'Volver' },
     stayed: 'No ha cambiado nada. Tu partida está como estaba.',
@@ -896,9 +898,9 @@ export const ES: Strings = {
   },
 
   modStart: {
-    heartGold: (off) => `Esta versión de OpenSinnoh necesita tu ROM de HeartGold una vez más. Hasta que la añadas, no tendrás: ${off}.`,
+    heartGold: (off) => `Esta versión de OpenSinnoh necesita tu ROM de HeartGold o SoulSilver una vez más. Hasta que la añadas, no tendrás: ${off}.`,
     followers: 'la mayoría de los Pokémon que te siguen',
-    look: 'tu aspecto de HeartGold',
+    look: 'tu aspecto de Johto',
     dontShow: 'No volver a mostrar',
     back: (names, many) => `${names} ${many ? 'vuelven a estar activados' : 'vuelve a estar activado'}.`,
     turnOn: (names) => ({
@@ -917,8 +919,8 @@ export const ES: Strings = {
     needsAddon: (name, need) =>
       need.have !== null
         ? `${name} necesita ${addonAt(need.id, need.range)}, y este juego tiene la versión ${need.have}. Busca una versión del mod hecha para ella.`
-        : `${name} necesita ${addonName(need.id)}, que este juego todavía no tiene.${need.id === 'hgss' ? ' Añádela en Opciones › Datos › ROM de HeartGold.' : ''}`,
-    leftOffAddon: (names, many, addon) => `El juego se ha abierto sin ${names}: ${many ? 'necesitan' : 'necesita'} ${addonName(addon)}. ${addon === 'hgss' ? 'Vuelve a añadirla en Opciones › Datos › ROM de HeartGold' : 'Vuelve a instalarlo en Opciones › Datos'} y ${many ? 'se activarán' : 'se activará'} de nuevo.`,
+        : `${name} necesita ${addonName(need.id)}, que este juego todavía no tiene.${need.id === 'hgss' ? ' Añádela en Opciones › Datos › ROM de Johto.' : ''}`,
+    leftOffAddon: (names, many, addon) => `El juego se ha abierto sin ${names}: ${many ? 'necesitan' : 'necesita'} ${addonName(addon)}. ${addon === 'hgss' ? 'Vuelve a añadirla en Opciones › Datos › ROM de Johto' : 'Vuelve a instalarlo en Opciones › Datos'} y ${many ? 'se activarán' : 'se activará'} de nuevo.`,
     updated: (name, from, to) => `${name} se ha actualizado de ${from} a ${to}.`,
     updateAsk: (name, from, to) => ({ title: `¿Actualizar ${name} de ${from} a ${to}?`, text: 'El juego se reiniciará desde la última vez que guardaste, con la nueva versión.', loss: SINCE_SAVE, yes: 'Actualizar', no: `Seguir con ${from}` }),
     updateKept: (name, version, why) => `${name} sigue en la versión ${version}. ${why}`,

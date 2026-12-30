@@ -5,7 +5,7 @@ Fame and the credits, and on into the post-game. The European English Platinum (
 French, Spanish and Italian ones import and play in their own language, OpenSinnoh's own words too. What's
 next is in [ROADMAP.md](ROADMAP.md); the design decisions are in [docs/decisions.md](docs/decisions.md).
 
-Versions: contracts 0.145.0, importer `platinum-125`, HeartGold importer `heartgold-14`, HeartGold asset pack `hgss-17` (1.1.0).
+Versions: contracts 0.147.0, importer `platinum-125`, HeartGold importer `heartgold-14`, HeartGold asset pack `hgss-17` (1.1.0).
 
 ## Works
 
@@ -63,7 +63,7 @@ Versions: contracts 0.145.0, importer `platinum-125`, HeartGold importer `heartg
   and camera regions: no code camera hooks or editor yet. Mods may need an add-on (the HGSS asset pack); the Fogbound
   Valley expansion needs it, and plays its whole quest through five areas. Aurora Isle, the second bundled quest, needs
   no add-on and is made of its own land and models.
-- The Johto expansion (docs/research/johto-expansion.md) is at J11, Johto's story to its League, for players who add their HeartGold ROM (the ROM page
+- The Johto expansion (docs/research/johto-expansion.md) is at J11, Johto's story to its League, for players who add their HeartGold or SoulSilver ROM (US, German, Spanish or Italian; Johto speaks its language; the ROM page
   offers it under Platinum, and adding it turns Johto on): the `hgss` add-on imports Johto (its zones, scripts,
   trainers and encounters; Kanto left out), and after the Hall of Fame a
   sailor at Canalave sails to New Bark. Elm gives a Johto partner and an errand to Mr. Pokémon; the rival (with a name of
@@ -95,7 +95,7 @@ Versions: contracts 0.145.0, importer `platinum-125`, HeartGold importer `heartg
   its sounds, cries and window frames are its own. Its scripts decode (all 965 files) and its events run them: the new game plays
   from the bedroom past Mom, Elm's call and the starter choice, Lyra and the Pokégear, to Route 29 (`hg-cp1`); no game records are kept, hidden items and the
   facing-tile field moves are not wired. Its battle records import (species, moves, items, the 738 trainers, the wild
-  encounters), and its battles play on its own scene, music, trainer AI and move animations (H3); no story battles yet (hg-cp2). SoulSilver only as the source of the follower sprites.
+  encounters), and its battles play on its own scene, music, trainer AI and move animations (H3); no story battles yet (hg-cp2). SoulSilver only as the add-on.
 
 ## Tests
 

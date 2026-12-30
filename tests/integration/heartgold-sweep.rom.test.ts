@@ -10,9 +10,9 @@ import { createApp, createPoketch } from '@opensinnoh/menus';
 import { createScriptRunner, HEARTGOLD_COMMANDS } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { badArrivals, sweepSummary, sweepZones } from '../../packages/cli/src/sweep.ts';
-import { HGSS_ROM, hgssSlice } from '../hgss-rom.ts';
+import { HEARTGOLD_ROM, hgssSlice } from '../hgss-rom.ts';
 
-describe.skipIf(!HGSS_ROM)('HeartGold zone sweep (OPENSINNOH_HGSS_ROM)', () => {
+describe.skipIf(!HEARTGOLD_ROM)('HeartGold zone sweep (OPENSINNOH_HGSS_ROM)', () => {
   it('loads all 540 map headers and every warp arrival headless, with no throw', () => {
     const { pack } = hgssSlice();
     const r = sweepZones([pack], { createWorld, createScriptRunner, createApp, createBattle, createPoketch });

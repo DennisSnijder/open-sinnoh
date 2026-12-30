@@ -1,12 +1,13 @@
 # Translating OpenSinnoh's own words
 
-The game's text is the ROM's. What OpenSinnoh says itself has one file per language in three places, all typed against the
+The game's text is the ROM's. What OpenSinnoh says itself has one file per language in four places, all typed against the
 English one:
 
 | File | What | Shown |
 | --- | --- | --- |
 | `packages/app/src/strings/<language>.ts` | the shell: the ROM page, the setup, Options, saves, mods, crash screens, screen-reader names | in OpenSinnoh's own fonts; a chunk of its own, loaded when the language is spoken |
 | `packages/game/src/own-words/<language>.ts` | our texts in the game's screens: the objectives, the modern options, the summary's stats | in the ROM's font, in the DS's windows |
+| `packages/game/src/johto-words/<language>.ts` | what we wrote for Johto (`packs/johto`'s texts, and its objectives with that ROM's names) | in Johto, when the player's HeartGold or SoulSilver speaks the language |
 | `packages/menus/src/own-words/<language>.ts` | the gift-code prompt, our credits card, the Wonder Cards | in the ROM's font, in the DS's windows |
 
 - **An unfinished language** has the type `Partly<…>`: what it lacks is said in English (`orEnglish` in
@@ -22,7 +23,7 @@ English one:
   desktop and names every text that is cut off or runs out of its button.
 
 **A new language of the game** needs its files here, a line in each `index.ts` and in `strings/all.ts`, its build in
-`packages/nds/src/supported-roms.ts` with a layout (`pnpm relocate`), and its order in `packages/services/src/language.ts`.
+`packages/nds/src/supported-roms.ts` with a layout (`pnpm relocate`; HeartGold and SoulSilver: docs/research/hgss-roms.md), and its order in `packages/services/src/language.ts`.
 
 **A build that is not finished** (Japanese and Korean) has `preview: true` there: the file check refuses it in today's words,
 `?preview` in the address lets it through. Remove the mark when the language is ready, and take the language out of `UNWRITTEN`

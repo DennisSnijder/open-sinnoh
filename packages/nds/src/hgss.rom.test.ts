@@ -14,17 +14,19 @@ describe.skipIf(!romPath)('HGSS ROM (OPENSINNOH_HGSS_ROM)', () => {
   let rom: Uint8Array;
   beforeAll(() => { rom = new Uint8Array(readFileSync(romPath!)); });
 
-  it('is a pinned HGSS identity, and HeartGold the heartgold base', async () => {
+  it('is a pinned HGSS identity, and the US HeartGold the heartgold base', async () => {
     const hash = await sha1Hex(rom);
     const id = HGSS_ROMS[hash];
     expect(id).toBeDefined();
-    expect(SUPPORTED_ROMS[hash]?.base).toBe(id!.edition === 'heartgold' ? 'heartgold' : undefined);
+    expect(SUPPORTED_ROMS[hash]?.base).toBe(id!.gameCode === 'IPKE' ? 'heartgold' : undefined);
     const fs = new NitroFs(rom);
     expect(fs.header.gameCode).toBe(id!.gameCode);
     expect(fs.header.version).toBe(0);
   });
 
-  it('decompresses the ARM9 to the measured length, with the follower lookup tables where measured', () => {
+  it('decompresses the ARM9 to the measured length, with the follower lookup tables where measured (US)', async (t) => {
+    // The other languages' places are the importer's (hgss/layout.ts), which checks every table it reads.
+    t.skip(HGSS_ROMS[await sha1Hex(rom)]!.language !== 'en');
     const fs = new NitroFs(rom);
     const arm9 = fs.arm9Code();
     expect(arm9.length).toBe(0x111ef8);

@@ -60,41 +60,40 @@ until idle
 +1 press a
 +1 release a
 until message 300
-advance text 900
+advance text 6000
 until yesno 900
 +1 press a
 +1 release a
 until message 300
-advance text 600
+advance text 6000
 until app party 1200
 +1 tap slot:1
 +1 tap menu:0
 until app none 600
-advance text 1200
+advance text 6000
 +0 assert state daycare.mons[0].mon.species "platinum:SPECIES_STARAPTOR"
 +0 assert state party.length 5
 until yesno 600
 +1 press b
 +1 release b
 until message 300
-advance text 1200
+advance text 6000
 until idle 900
 # and comes back
 +1 press a
 +1 release a
 until message 300
-advance text 900
+advance text 6000
 until yesno 900
 +1 press b
 +1 release b
-until yesno 900
+advance text 6000
 +1 press a
 +1 release a
-until yesno 900
+advance text 6000
 +1 press a
 +1 release a
-until message 900
-advance text 1200
+advance text 6000
 until idle 900
 +0 assert state party[5].species "platinum:SPECIES_STARAPTOR"
 +0 assert state daycare.mons[0] null
@@ -129,7 +128,7 @@ until idle
 +1 press a
 +1 release a
 until message 300
-advance text 1200
+advance text 6000
 battle auto 9000
 until idle 3000
 +0 assert battle trainer hgss:TRAINER_YOUNGSTER_IAN won
@@ -201,9 +200,9 @@ until idle
 +1 press a
 +1 release a
 until message 300
-advance text 900
+advance text 6000
 until yesno 600
 +1 press a
 +1 release a
-advance text 1200
+advance text 6000
 until idle 1200

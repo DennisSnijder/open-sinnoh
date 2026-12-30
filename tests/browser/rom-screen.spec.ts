@@ -89,8 +89,8 @@ for (const v of VIEWPORTS) {
     await expect(johto).toBeVisible();
     await expect(johto).toContainText('Optional');
     await expect(johto).toContainText('after the Hall of Fame');
-    await expect(johto).toContainText('US version');
-    await expect(johto).not.toContainText('SoulSilver');
+    await expect(johto).toContainText('US, German, Italian or Spanish version');
+    await expect(johto).toContainText('SoulSilver');
     await expect(page.getByLabel(/Add HeartGold/)).toHaveAttribute('id', 'addon-input');
     // The question is the biggest line of the window, and comes first.
     const size = (sel: string) => page.locator(sel).evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
@@ -182,7 +182,7 @@ for (const v of VIEWPORTS) {
       { name: 'platinum.nds', addon: false },
       { name: 'heartgold.nds', addon: true },
     ]);
-    await expect(page.locator('#start-why')).toHaveText('HeartGold is still importing.');
+    await expect(page.locator('#start-why')).toHaveText('Your Johto ROM is still importing.');
     await importProgress(page, 1, 'pictures', 1 / 2);
     await expect(page.locator('#addon-progress')).toHaveAttribute('aria-valuenow', '50');
     expect(await stored(page, MODS)).toBeNull();
@@ -417,7 +417,7 @@ test('a player with a save and no game any more is welcomed back, at every visit
     await expect(page.locator('#rom-notice .os-banner.info')).toContainText('Welcome back! Your save is safe. Add your ROM again to go on.');
     await expect(page.locator('#drop')).toContainText('Add your Pokémon Platinum ROM again');
     await expect(page.locator('.rom-pitch')).toBeHidden();
-    await expect(page.locator('#johto')).toContainText('With your HeartGold ROM');
+    await expect(page.locator('#johto')).toContainText('With your HeartGold or SoulSilver ROM');
     await expect(page.locator('#johto .johto-facts')).toBeHidden();
     await expect(page.locator('.rom-foot')).toContainText('Error reports are on.');
   }
@@ -504,7 +504,7 @@ test('HeartGold first: it imports on the first screen, Platinum stays the way on
   await expect(page.locator('#rom-input')).toBeFocused();
   await page.locator('#rom-input').setInputFiles(fakeRom());
   await expect(page.locator('#importing')).toBeVisible();
-  await expect(page.locator('#import-stage')).toHaveText('Waiting for Pokémon HeartGold to finish.');
+  await expect(page.locator('#import-stage')).toHaveText('Waiting for your Johto ROM to finish.');
   await expect(page.locator('#johto #addon-progress')).toHaveAttribute('aria-valuenow', '50');
   expect(await fakeImports(page)).toHaveLength(1);
   await importDone(page, 0, true);
@@ -538,16 +538,20 @@ test('a ROM in the other one\'s place goes to its own, and says so', async ({ pa
   expect(await fakeImports(page)).toHaveLength(1);
 });
 
-test('SoulSilver is refused in both places, without an import', async ({ page }) => {
+test('a HeartGold or SoulSilver we do not support is refused in both places, without an import', async ({ page }) => {
   await fakeImportWorker(page);
   await page.goto('/');
-  await page.locator('#rom-input').setInputFiles(fakeRom('IPGE'));
-  await expect(page.locator('#picker-error')).toContainText('SoulSilver, which is not supported');
-  await page.locator('#addon-input').setInputFiles(fakeRom('IPGE'));
-  await expect(page.locator('#addon-error')).toContainText('SoulSilver, which is not supported');
+  await page.locator('#rom-input').setInputFiles(fakeRom('IPGJ'));
+  await expect(page.locator('#picker-error')).toContainText('SoulSilver is not supported yet');
+  await page.locator('#addon-input').setInputFiles(fakeRom('IPKF'));
+  await expect(page.locator('#addon-error')).toContainText('US, German, Italian or Spanish');
   await expect(page.locator('#addon-error')).toBeInViewport();
   await expect(page.locator('#picker-error')).toBeHidden();
   expect(await fakeImports(page)).toEqual([]);
+  // One that Johto takes, given as the game: it goes to its place, as a HeartGold does.
+  await page.locator('#rom-input').setInputFiles(fakeRom('IPGE'));
+  await expect(page.locator('#picker-note')).toContainText('goes to Johto. Now add Pokémon Platinum');
+  await expect.poll(() => fakeImports(page)).toEqual([{ name: 'soulsilver.nds', addon: true }]);
 });
 
 test('drops: both ROMs at once, one on Johto\'s place, and anything else refused', async ({ page }) => {
@@ -611,7 +615,7 @@ test('a refused HeartGold ROM: the reason in Johto\'s place, the game is ready a
   await importDone(page, 0);
   await page.locator('#addon-input').setInputFiles(fakeRom('IPKE'));
   await expect(start(page)).toHaveAttribute('aria-disabled', 'true');
-  await sendImport(page, 1, { type: 'error', message: 'This is not the HeartGold ROM that Johto needs.', details: '1'.repeat(40) });
+  await sendImport(page, 1, { type: 'error', message: 'This is not an untouched dump.', details: '1'.repeat(40) });
   await expect(page.locator('#addon-error .os-banner')).toHaveAttribute('role', 'alert');
   await expect(page.locator('#addon-error')).toContainText('You can still play');
   await expect(page.locator('#addon-error')).toContainText('1'.repeat(40));
@@ -639,13 +643,13 @@ test('Johto off on a device that had HeartGold before: adding it again leaves it
   expect(await stored(page, MODS)).toBe('["johto"]');
 });
 
-test('in German: both places, and HeartGold still the US version', async ({ browser }, info) => {
+test('in German: both places, and which versions Johto takes', async ({ browser }, info) => {
   const context = await browser.newContext({ locale: 'de-DE', viewport: info.project.use.viewport ?? { width: 360, height: 740 } });
   const page = await context.newPage();
   await page.goto('/');
   await expect(page.locator('#drop')).toContainText('Füge dein Pokémon-Platin-ROM hinzu');
   await expect(page.locator('#johto')).toContainText('Weiter nach Johto');
-  await expect(page.locator('#johto')).toContainText('US-Version');
+  await expect(page.locator('#johto')).toContainText('SoulSilver');
   await expectFits(page, false);
   await context.close();
 });

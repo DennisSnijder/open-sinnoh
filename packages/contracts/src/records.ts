@@ -2030,6 +2030,8 @@ export interface BattleAnimData {
  */
 export interface GameTables {
   id: Id;
+  /** 0.147.0. The language of the add-on's ROM (`NewGame.language`): of all its text, and of what OpenSinnoh wrote for it. Absent: English. */
+  language?: number;
   trainerApproach?: Id;
   starterBalls?: NewGame['starterBalls'];
   playerSprite?: NewGame['playerSprite'];
