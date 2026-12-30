@@ -2,11 +2,29 @@
  * OpenSinnoh's own screens in each language but English (its browser, the fixture pack: no import, so the shell speaks the
  * browser's language) on the narrowest phone (375 px) and a desktop: the ROM page, the first-run setup's questions and
  * every Options page. The others run longer than English, so nothing of their text may leave the screen, be clipped by a box, or run off its
- * button; the Options tabs fit their row without scrolling. Structure, not pixels (no ROM content).
+ * button; the Options tabs fit their row without scrolling, also at 360 px. At 320 px they may scroll, and the open page's
+ * tab is shown whole. Structure, not pixels (no ROM content).
  */
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 
 const LANGUAGES = [['de', 'de-DE'], ['fr', 'fr-FR'], ['es', 'es-ES'], ['it', 'it-IT']] as const;
+
+/** The Options screen of the title's menu, in a browser of that language. */
+async function openOptions(page: Page): Promise<Locator> {
+  await page.addInitScript(() => {
+    localStorage.setItem('lantern-nds:setup', '["reports","addon","textSpeed","visualStyle","menuStyle"]');
+    localStorage.setItem('lantern-nds:error-reports', 'false');
+  });
+  await page.goto('/?packs=fixture&title');
+  await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title');
+  await expect(page.locator('.title-fade')).toHaveCSS('opacity', '0', { timeout: 30_000 });
+  await page.locator('#title').click();
+  await page.waitForFunction(() => window.openSinnohTitle?.phase === 'menu');
+  await page.locator('.tm-options').click();
+  const board = page.locator('[data-screen="options"]');
+  await expect(board).toBeVisible();
+  return board;
+}
 
 test.skip(({ isMobile }) => isMobile, 'each test sets its own size');
 
@@ -15,7 +33,7 @@ const SIZES = [
   { name: 'desktop', viewport: { width: 1280, height: 720 }, touch: false },
 ] as const;
 
-async function speaking(locale: string, browser: Browser, s: (typeof SIZES)[number]): Promise<Page> {
+async function speaking(locale: string, browser: Browser, s: { viewport: { width: number; height: number }; touch: boolean }): Promise<Page> {
   const context = await browser.newContext({ locale, viewport: s.viewport, hasTouch: s.touch, isMobile: s.touch, deviceScaleFactor: s.touch ? 3 : 1 });
   return context.newPage();
 }
@@ -111,18 +129,7 @@ for (const [language, locale] of LANGUAGES) for (const s of SIZES) {
   test(`${language}, ${s.name}: every Options page fits, its tabs in one row`, async ({ browser }) => {
     test.setTimeout(120_000);
     const page = await speaking(locale, browser, s);
-    await page.addInitScript(() => {
-      localStorage.setItem('lantern-nds:setup', '["reports","addon","textSpeed","visualStyle","menuStyle"]');
-      localStorage.setItem('lantern-nds:error-reports', 'false');
-    });
-    await page.goto('/?packs=fixture&title');
-    await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title');
-    await expect(page.locator('.title-fade')).toHaveCSS('opacity', '0', { timeout: 30_000 });
-    await page.locator('#title').click();
-    await page.waitForFunction(() => window.openSinnohTitle?.phase === 'menu');
-    await page.locator('.tm-options').click();
-    const board = page.locator('[data-screen="options"]');
-    await expect(board).toBeVisible();
+    const board = await openOptions(page);
     const row = board.locator('.os-tabs');
     expect(await row.evaluate((e) => e.scrollWidth - e.clientWidth), 'the tabs scroll').toBeLessThanOrEqual(1);
     const sections = await board.locator('[role="tab"][data-section]').evaluateAll((t) => t.map((e) => e.getAttribute('data-section')!));
@@ -137,6 +144,30 @@ for (const [language, locale] of LANGUAGES) for (const s of SIZES) {
         await list.evaluate((e, k) => (e.scrollTop = e.clientHeight * k), i);
         expect(await textProblems(page), `${section}, screen ${i + 1}`).toEqual([]);
       }
+    }
+    await page.context().close();
+  });
+}
+
+for (const [language, locale] of LANGUAGES) for (const width of [360, 320]) {
+  test(`${language}, ${width} px wide: the Options tabs ${width === 360 ? 'fit their row' : 'can all be reached'}`, async ({ browser }) => {
+    const page = await speaking(locale, browser, { viewport: { width, height: 640 }, touch: true });
+    const board = await openOptions(page);
+    const strip = board.locator('.os-tabs-wrap');
+    await settled(page);
+    if (width === 360) await expect(strip).not.toHaveClass(/has-overflow/);
+    const tabs = board.locator('[role="tab"][data-section]');
+    for (let i = 0; i < 5; i++) {
+      const next = strip.locator('.next');
+      if (await next.isVisible()) await next.click();
+      await tabs.nth(i).click();
+      await expect(tabs.nth(i)).toHaveAttribute('aria-selected', 'true');
+      await settled(page);
+      const off = await tabs.nth(i).evaluate((t) => {
+        const [a, b] = [t.getBoundingClientRect(), t.parentElement!.getBoundingClientRect()];
+        return Math.max(b.left - a.left, a.right - b.right, 0);
+      });
+      expect(off, `tab ${i + 1} is cut off`).toBeLessThanOrEqual(1);
     }
     await page.context().close();
   });

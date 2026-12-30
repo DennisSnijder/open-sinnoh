@@ -135,7 +135,7 @@ Always beside a label; an icon-only button has an accessible name and a tooltip.
 | `textInput` | label above, help or error below; validate on blur and submit | placeholder as label |
 | `select` | long or unknown-length lists, ≤ 6 rows visible; a modal bottom sheet below a 480-px container, a popover above it | fewer than 3 options |
 | `rail` | more than five choices of one kind (the bag's pockets), upright beside a list; a strip with the chosen label on a phone; focus reveals its tab | up to five choices (use `tabs`) |
-| `tabs` | underline tabs on our screens, ≤ 5; edge fades and 44-px scroll arrows when they overflow; focus reveals its tab | nested tabs |
+| `tabs` | underline tabs on our screens, ≤ 5; when they overflow they first stand closer (3 px beside each name), then scroll with edge fades and 44-px arrows; focus reveals its tab | nested tabs |
 | `row` | the ▶, label, description, one control; where that is a button its state may stand beside it as muted text (an installed mod: "ON" and MANAGE), never as the button's word; the cursor row (`is-cursor` or focus) | several focus stops in a row |
 | `.os-item` | a selectable row with parts of its own (a game list), the same selection model; its columns are the screen's | settings (use `row`) |
 | `hpBar` | HP as a bar in its band's colour with the numbers | anything but HP |
