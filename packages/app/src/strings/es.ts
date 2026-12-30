@@ -271,7 +271,7 @@ export const ES: Strings = {
   },
 
   leave: {
-    here: { title: '¿Salir del juego?', text: 'Se conserva tu posición: CONTINUAR sigue desde aquí.', yes: 'Salir', no: 'Seguir jugando' },
+    here: { title: '¿Salir del juego?', text: 'OpenSinnoh recuerda dónde estás: CONTINUAR sigue desde aquí.', yes: 'Salir', no: 'Seguir jugando' },
     battle: { title: '¿Salir del juego?', loss: 'El combate no se conserva: CONTINUAR sigue desde justo antes.', yes: 'Salir', no: 'Seguir jugando' },
     scene: { title: '¿Salir del juego?', loss: 'Lo que estás haciendo no se conserva: CONTINUAR sigue desde justo antes.', yes: 'Salir', no: 'Seguir jugando' },
     save: { title: '¿Salir del juego?', loss: SINCE_SAVE, yes: 'Salir', no: 'Seguir jugando' },

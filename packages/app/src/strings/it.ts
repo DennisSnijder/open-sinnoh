@@ -272,9 +272,9 @@ export const IT: Strings = {
   },
 
   leave: {
-    here: { title: 'Uscire dal gioco?', text: 'La tua posizione resta salvata: CONTINUA riprende da qui.', yes: 'Esci', no: 'Resta nel gioco' },
-    battle: { title: 'Uscire dal gioco?', loss: 'La lotta andrà perduta: CONTINUA riprende da poco prima.', yes: 'Esci', no: 'Resta nel gioco' },
-    scene: { title: 'Uscire dal gioco?', loss: 'Quello che stai facendo andrà perduto: CONTINUA riprende da poco prima.', yes: 'Esci', no: 'Resta nel gioco' },
+    here: { title: 'Uscire dal gioco?', text: 'Il punto in cui sei viene conservato: CONTINUA riparte da qui.', yes: 'Esci', no: 'Resta nel gioco' },
+    battle: { title: 'Uscire dal gioco?', loss: 'La lotta andrà perduta: CONTINUA riparte da poco prima.', yes: 'Esci', no: 'Resta nel gioco' },
+    scene: { title: 'Uscire dal gioco?', loss: 'Quello che stai facendo andrà perduto: CONTINUA riparte da poco prima.', yes: 'Esci', no: 'Resta nel gioco' },
     save: { title: 'Uscire dal gioco?', loss: SINCE_SAVE, yes: 'Esci', no: 'Resta nel gioco' },
   },
 
