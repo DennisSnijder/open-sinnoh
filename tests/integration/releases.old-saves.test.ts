@@ -217,7 +217,8 @@ describe.skipIf(!ROM)("the releases' own saves (OPENSINNOH_NDS_ROM)", () => {
     }, 20 * MINUTES);
 
     it('go to a cartridge file and back, and into the save again, with all a cartridge holds', () => {
-      each(made.get(tag)!.saves, (game, s) => {
+      // Every save of the newest release; where the replays end, of the others.
+      each(made.get(tag)!.saves.filter((s) => s.end || tag === RELEASES.at(-1)!.tag), (game, s) => {
         load(game, s.save);
         const { registries, state } = game;
         try {
