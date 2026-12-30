@@ -30,8 +30,13 @@ export const isCavern = (zone: Zone, place: Place): boolean => place === 'cave' 
 export const underSky = (place: Place): boolean => place === 'open' || place === 'woods';
 
 /**
- * Whether the view stops where the map ends (camera-hold.ts): under the sky, and in a cave whose own weather lays a haze
- * over the picture (Victory Road's foggy room, Turnback Cave), as it turns the emptiness into a flat grey. Any other
- * cave's is black like the dark between its walls. `weather` is the zone's own, so Defog does not move the view.
+ * Which of the map's ends the view stops at (camera-hold.ts): all under the sky, and in a cave whose own weather lays a
+ * haze over the picture (Victory Road's foggy room, Turnback Cave), as it turns the emptiness into a flat grey. A room's
+ * are its sides: a wide window shows black beside it that the DS does not, while the black south of its door is the
+ * DS's own. Any other cave's is black like the dark between its walls. `weather` is the zone's own, so Defog does not
+ * move the view.
  */
-export const endsHeld = (place: Place, weather: Weather): boolean => underSky(place) || (place === 'cave' && !!weather.layer && !weather.layer.under);
+export function endsHeld(place: Place, weather: Weather): 'all' | 'sides' | null {
+  if (place === 'indoors') return 'sides';
+  return underSky(place) || (place === 'cave' && !!weather.layer && !weather.layer.under) ? 'all' : null;
+}

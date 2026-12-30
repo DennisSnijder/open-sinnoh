@@ -103,12 +103,12 @@ describe('the kind of place', () => {
 
   it("stops the view at the map's end under the sky and in a cave whose emptiness shows through a haze", () => {
     const haze = (under?: boolean) => ({ layer: { alpha: 0.5, under } }) as unknown as Weather;
-    expect(endsHeld('open', {} as Weather)).toBe(true);
-    expect(endsHeld('woods', haze())).toBe(true);
-    expect(endsHeld('cave', haze())).toBe(true); // Victory Road's foggy room
-    expect(endsHeld('cave', {} as Weather)).toBe(false);
-    expect(endsHeld('cave', haze(true))).toBe(false);
-    expect(endsHeld('indoors', haze())).toBe(false); // the Lost Tower
+    expect(endsHeld('open', {} as Weather)).toBe('all');
+    expect(endsHeld('woods', haze())).toBe('all');
+    expect(endsHeld('cave', haze())).toBe('all'); // Victory Road's foggy room
+    expect(endsHeld('cave', {} as Weather)).toBe(null);
+    expect(endsHeld('cave', haze(true))).toBe(null);
+    expect(endsHeld('indoors', haze())).toBe('sides'); // the Lost Tower
   });
 });
 

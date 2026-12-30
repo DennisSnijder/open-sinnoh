@@ -795,9 +795,10 @@ class Field implements FieldRenderer {
     const angled = !!enhanced && this.enhancedConfig!.camera !== 'off' && underSky(place) && this.camera instanceof THREE.PerspectiveCamera;
     const pitch = angled ? this.angledPitch(view, alpha) : dsPitch;
     const aim = target.clone().add(new THREE.Vector3(...view.cameraOffset));
-    const held = endsHeld(place, need(this.reg.weathers, zone.weather, 'weather')) && !zone.cameraBounds && !dw && !view.viewCamera;
+    const held = !zone.cameraBounds && !dw && !view.viewCamera ? endsHeld(place, need(this.reg.weathers, zone.weather, 'weather')) : null;
     // A foggy cave's far edge is lost in its fog, and so would a player be who walked on towards it.
     const shift = held ? this.viewShift(aim, view.cameraOffset[1], angled ? pitch : null, !angled && underSky(place)) : new THREE.Vector3();
+    if (held === 'sides') shift.z = 0;
     aim.add(shift);
     this.chunks.update(view, target.clone().add(shift));
     this.chunks.updateFloors(dw?.floors ?? [], this.area!);

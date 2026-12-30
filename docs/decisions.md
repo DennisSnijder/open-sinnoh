@@ -936,11 +936,14 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **At the map's end a view larger than the DS's stops and the player walks on** (`camera-hold.ts`), as far as the ground
   the DS's own picture shows around them stays in view. A view the DS's size therefore never moves. The shift is worked
   out per tile from the matrix's empty cells and the land's size, then taken as the largest around the player less the way
-  there, so it never jumps, across a zone's border either. Sinnoh's own ends only: caves, rooms and Spear Pillar keep the
-  DS's view, as the emptiness past them is black. Under a white fog it is a flat grey block, so foggy caves (Victory Road's
+  there, so it never jumps, across a zone's border either. Sinnoh's own ends only: caves and Spear Pillar keep the DS's
+  view, as the emptiness past them is black. Under a white fog it is a flat grey block, so foggy caves (Victory Road's
   Room 2, Turnback Cave, Mt. Coronet's B1F) are held at their near edge and sides; not at the far one, as a player who
   walks away from the camera there walks out of sight. The far plane goes out with it: from a height the DS's cut the low land off just past its own picture
   (Valor Lakefront's woods, Route 216), and the fog still reads the DS's depth.
+- **A room holds the view at its sides only.** In the middle of a wide window a player by a gym's wall had up to half the
+  picture black; now it is no more than the DS shows there. Its south edge is not held: the DS shows the black under the
+  door as well, and an upright phone's player would go up to the top of the screen.
 - **Over the map's far edge the angled camera sees a plain sky** of the hour, the colour water shows; holding the view there
   would give up the look ahead that camera is for. The white haze that some weathers lay behind the land (Route 206, Iron
   Island) gives way to it too, being white at night as well, and the DS never shows it as a sky. A fog stays.
