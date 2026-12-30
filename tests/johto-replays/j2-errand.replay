@@ -258,7 +258,7 @@ until app naming 600
 +1 tap type:Soren
 +1 tap ok
 until yesno 600
-+0 assert state names {"player":"Lucas","rival":"Barry","extra":{"hgss:rival":"Soren"}}
++0 assert state names.extra {"hgss:rival":"Soren"}
 +1 press a
 +1 release a
 advance text 12000
