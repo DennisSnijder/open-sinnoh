@@ -91,6 +91,13 @@ describe.skipIf(!ROM)('the move list refuses a move that cannot be used now (OPE
     expect(b.view().prompt).toMatchObject({ kind: 'command' });
   }, 120_000);
 
+  it('a Choice item changed for another by Trick: the lock stays, and the message names the one held now', () => {
+    load();
+    const b = secondTurn('CHOICE_BAND');
+    condition(b, (me) => me.setItem('choicescarf'));
+    refused(b, 2, page('TheItemAllowsTheUseOfOnlyMove', [name('items', 'ITEM_CHOICE_SCARF'), move(0)], false));
+  }, 120_000);
+
   it('Disable, Torment, Taunt, Imprison, Gravity and Heal Block each print their message; Encore uses its move at once', () => {
     load();
     let b = secondTurn();

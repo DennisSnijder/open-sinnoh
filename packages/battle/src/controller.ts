@@ -1506,7 +1506,9 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       if (source === 'Gravity') return this.text.get('PokemonCantUseMoveBecauseOfGravity', [name, move], who);
       if (source === 'Heal Block') return this.text.get('PokemonCantUseMoveBecauseOfMove', [name, this.protocol.moveName('Heal Block'), move], who);
       const lock = sim.volatiles['choicelock'] as { move?: string } | undefined;
-      if (lock?.move && source === sim.getItem().name) return this.text.get('TheItemAllowsTheUseOfOnlyMove', [this.protocol.itemName(source), this.protocol.moveName(lock.move)]);
+      // The item held now: Trick may have changed one Choice item for another, and the lock stays (the sim names the first).
+      const held = sim.getItem();
+      if (lock?.move && held.isChoice) return this.text.get('TheItemAllowsTheUseOfOnlyMove', [this.protocol.itemName(held.name), this.protocol.moveName(lock.move)]);
       throw new Error(`battle: ${move} is disabled by ${source || 'nothing the sim names'}, which has no message`);
     }
     if (moves[slot]!.pp === 0 && moves.some((x) => x.pp > 0)) return this.text.get('TheresNoPPLeftForThisMove');
