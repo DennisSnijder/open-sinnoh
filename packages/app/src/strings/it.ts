@@ -532,11 +532,11 @@ export const IT: Strings = {
 
   ask: {
     reports: {
-      title: 'Inviare segnalazioni di errori?',
-      text: 'Se qualcosa non funziona, OpenSinnoh può inviare una segnalazione, così l’errore viene corretto. Visite, tempo di gioco e progressi vengono contati in ogni caso in forma anonima, senza cookie.',
+      title: 'Inviare segnalazioni e collegare le visite?',
+      text: 'Se qualcosa non funziona, OpenSinnoh può inviare una segnalazione, così l’errore viene corretto. Può anche collegare le tue visite con un numero casuale salvato su questo dispositivo, per sapere quanti giocatori tornano. Visite, tempo di gioco, progressi e funzioni usate vengono contati in ogni caso.',
       entries: [
-        { label: 'Consenti', description: 'Invia gli errori e un riepilogo delle prestazioni, mai nomi o salvataggi.' },
-        { label: 'Non consentire', description: 'Non vengono inviati né segnalazioni di errori né riepiloghi delle prestazioni.' },
+        { label: 'Consenti', description: 'Invia gli errori e un riepilogo delle prestazioni, mai nomi o salvataggi, e collega le tue visite.' },
+        { label: 'Non consentire', description: 'Nessuna segnalazione di errori, nessun riepilogo delle prestazioni, e le visite non vengono collegate.' },
       ],
     },
     addon: {
@@ -763,7 +763,9 @@ export const IT: Strings = {
     deleteRomText: 'Elimina da questo browser il gioco e tutte le ROM\nconservate. I salvataggi restano.',
     deleteRomConfirm: { title: 'Eliminare il gioco importato?', text: 'I suoi dati e tutte le ROM conservate vengono eliminati da questo browser. I salvataggi restano. Per giocare di nuovo ti servirà il file della ROM.', yes: 'Elimina', no: 'Non eliminare' },
     reports: 'SEGNALAZIONI DI ERRORI',
-    reportsText: 'Errori e un riepilogo delle prestazioni, senza nomi. Visite, tempo di gioco e progressi vengono contati in ogni caso senza cookie, a meno che “Do Not Track” sia attivo.',
+    reportsText: 'Errori e un riepilogo delle prestazioni, senza nomi.',
+    links: 'COLLEGA LE VISITE',
+    linksText: 'Collega le tue visite contate con un numero casuale su questo dispositivo. Se lo disattivi, il numero viene cancellato. Visite, tempo di gioco, progressi e funzioni usate vengono contati in ogni caso, a meno che “Do Not Track” sia attivo.',
     contact: 'Segnala un problema',
     contactText: 'Qualcosa non va, o hai un’idea? Scrivici su Discord o GitHub.',
     contactOpen: 'APRI',

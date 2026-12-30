@@ -62,7 +62,9 @@ import { openAudio, type WebAudio } from './audio.ts';
 import { crash, GraphicsLostError } from './telemetry/crash.ts';
 import { watchGame } from './telemetry/game.ts';
 import { watchPerf } from './telemetry/perf.ts';
-import { playWatcher, track } from './telemetry/analytics.ts';
+import { allowLinks, feature, track } from './telemetry/analytics.ts';
+import { linkId } from './telemetry/link.ts';
+import { lastSavedBucket, playTimeBucket, playWatcher, saveProps } from './telemetry/progress.ts';
 import { mountPerfHud } from './debug/perf.ts';
 import { captureError, reportsEnabled, setReportsEnabled, setTag } from './telemetry/index.ts';
 import { reportsAnswered } from './telemetry/settings.ts';
@@ -196,6 +198,8 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   const suspend = createSuspend({ game: () => session.game, store: saves, on: () => !opts.replay && !quitting && !resetKept && suspendOn(), slot: suspendSlot, busy: () => (session.game.inBattle() ? 'battle' : session.game.scripts.running() ? 'scene' : null), check: (point) => void loadable(point), aside: (point) => copy.aside(point) });
   /** Every mod's name, by id (`refreshKnownMods`). */
   let modNames: ReadonlyMap<string, string> = new Map();
+  /** The bundled adventures that are on, for the reports and the counts; never another mod. */
+  let adventures = 'none';
   /** The mods that are on, for the crash screen, a failed start and the reports (mods-on.ts). */
   const refreshKnownMods = async () => {
     const all = await source.mods();
@@ -203,7 +207,8 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     setKnownMods(all.map((m) => ({ id: m.id, name: m.name, bundled: m.source === 'bundled', on: mods.includes(m.id) })), source.remember ? source.scope : undefined);
     // Never which: a mod that does not come with OpenSinnoh is the player's own.
     setTag('mods', mods.length ? 'yes' : 'no');
-    setTag('mods.bundled', all.filter((m) => m.source === 'bundled' && mods.includes(m.id)).map((m) => m.id).join(',') || 'none');
+    adventures = all.filter((m) => m.source === 'bundled' && mods.includes(m.id)).map((m) => m.id).join(',') || 'none';
+    setTag('mods.bundled', adventures);
   };
   /** The player's line for their save that did not open; the reason goes to the console, and one that is no mod's or newer version's to the error reports. */
   const unopened = (e: unknown): string => {
@@ -398,6 +403,11 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     setPlaying(on);
   };
 
+  const linkVisits = (on: boolean) => {
+    const err = allowLinks(on);
+    if (err) session.game.log.stub('ui:links-storage', `visits stay unlinked: ${err}`);
+  };
+
   /** Fast-forward (presentation only: replays and the bridge never use it). The fast speed is an app setting. */
   const fastForward = new FastForward(readFastSpeed());
   const loopStats = newLoopStats();
@@ -495,6 +505,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         if (err) session.game.log.stub('ui:reports-storage', `the error reports setting is kept for this visit only: ${err}`);
       },
     },
+    links: { get: () => linkId() !== null, set: linkVisits },
     phone: { get: () => phone, set: setPhone, touch: coarse.matches, haptics: hapticsSupported(), wakeLock: wakeLockSupported() },
     install: { available: canInstall, run: promptInstall },
     update: { waiting: updateWaiting, needs: updateNeeds, apply: applyUpdate },
@@ -612,6 +623,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     photoNext = null;
   };
   const startPhoto = (Screen: typeof PhotoScreen) => {
+    if (!opts.replay) feature('photo_mode');
     const focused = document.activeElement as HTMLElement | null;
     const own = opts.replay ? 'ds' : visuals.style;
     let look = own;
@@ -1037,8 +1049,14 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   };
   if (!opts.replay) {
     watchPerf(loopStats, mainCanvas, () => ({ renderDpr: fieldDpr, style: visuals.style, eased: eased > 0 }));
-    // Analytics: the play heartbeat and milestones (badges, Hall of Fame), checked once a second.
-    const play = playWatcher({ playing: () => (titleActive ? null : session.game.state), ticks: () => loopStats.ticks, visible: () => document.visibilityState === 'visible' });
+    // Analytics: the play heartbeat, how far the save comes and the cheats that are on, checked once a second.
+    const play = playWatcher({
+      playing: () => (titleActive ? null : session.game.state),
+      ticks: () => loopStats.ticks,
+      visible: () => document.visibilityState === 'visible',
+      fast: () => fastForward.active,
+      setup: () => ({ visual_style: visuals.style, menu_style: readMenuStyle(), adventures }),
+    });
     setInterval(play.second, 1000);
   }
   if (new URLSearchParams(location.search).has('perf')) mountPerfHud(document.body, { loop: loopStats, renderDpr: () => fieldDpr });
@@ -1288,17 +1306,19 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     };
     // Rowan asks how the game should look, in his intro, where the player sees it (title/look-questions.ts); a base
     // without him, or without the town he shows, asks here.
+    const looks = questions.filter(isLookQuestion);
     const { registries } = session.game;
     const rowan = !newGameRecord(registries).intro && registries.zones.has(`${baseNs(registries)}:${PREVIEW_ZONE}`);
     return {
       questions: questions.filter((q) => !rowan || !isLookQuestion(q)),
-      look: rowan ? questions.filter(isLookQuestion) : [],
+      look: rowan ? looks : [],
       textSpeed: () => device.options().textSpeed,
       textDelay: (speed: number) => TEXT_FRAME_DELAY[speed as TextSpeedOption],
       answer(q: SetupQuestion, choice: number) {
         if (q === 'reports') {
           const err = setReportsEnabled(choice === 0);
           if (err) session.game.log.stub('ui:reports-storage', `the error reports setting is kept for this visit only: ${err}`);
+          linkVisits(choice === 0);
         } else if (q === 'textSpeed') {
           device.setOption('textSpeed', choice);
           session.game.textSpeed = choice as TextSpeedOption;
@@ -1312,6 +1332,8 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
           if (err) session.game.log.stub('ui:menu-style-storage', `the menu style is kept for this visit only: ${err}`);
         }
         stored(q);
+        // Counted with its last question, on a device that had not chosen a style (a player past the setup is asked less).
+        if (q === looks.at(-1) && looks.includes('visualStyle')) track('setup_answered', { visual_style: visuals.style, angled_camera: visuals.angledCamera, menu_style: readMenuStyle() });
       },
       pickAddon: () => pickHeartGold(() => stored('addon')),
     };
@@ -1447,7 +1469,8 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         // The title's CONTINUE (not a plain load): the roamers scatter, as on the DS.
         session.game.onContinue();
         ticks = 0;
-        track('game_continue');
+        const { state } = session.game;
+        track('game_continue', { ...saveProps(state), play_time: playTimeBucket(state.playTime), last_saved: lastSavedBucket(readSave(json)!.savedAt, new Date()) });
       },
       mysteryGiftSave: async () => {
         const json = (await saves.get(saveSlot))!;
@@ -1476,7 +1499,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         await session.reset(randomSeed(), settings);
         await suspend.loaded();
         ticks = 0;
-        track('game_new');
+        track('game_new', { first: last === undefined });
       },
       // The device's options as the game lists them; what a save keeps is CONTINUE's, shown muted (with no save, nothing is shown there).
       options: {

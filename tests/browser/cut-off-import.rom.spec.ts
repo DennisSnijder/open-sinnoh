@@ -81,7 +81,7 @@ test('an import that stops halfway leaves no game, and none that was there is lo
   await expect.poll(() => stored(page)).toEqual({ files: 0, imports: [] });
 
   // The storage is full halfway.
-  expect(await runWorker(page, { full: true })).toEqual({ type: 'error', heading: appStrings().rom.notEnoughStorage, message: appStrings().rom.quota });
+  expect(await runWorker(page, { full: true })).toEqual({ type: 'error', reason: 'no_space', heading: appStrings().rom.notEnoughStorage, message: appStrings().rom.quota });
   expect(await stored(page)).toEqual({ files: 0, imports: [] });
 
   // A whole one, and the same again, stopped where the files of the first one were stored.

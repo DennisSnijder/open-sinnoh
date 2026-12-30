@@ -103,4 +103,4 @@ const snap = () => snapPixels(document.body);
 void document.fonts.ready.then(snap);
 addEventListener('resize', snap);
 
-installAnalytics();
+installAnalytics(video, toggle);

@@ -6,13 +6,16 @@
  */
 import { HGSS_ROMS, release, romsOfBase, sha1OfPieces, SUPPORTED_ROMS, type SupportedRom } from '@opensinnoh/nds';
 import { S } from './strings/index.ts';
+import type { FailureReason, RefusalReason } from './telemetry/analytics.ts';
 
 export const HEADER_BYTES = 0x200;
 const MAX_ROM_BYTES = 512 * 1024 * 1024;
 
-export interface Refusal {
+/** `reason`: the same for the counts, which never have the words or the file. */
+export interface Refusal<Reason extends string = RefusalReason> {
   message: string;
   details?: string;
+  reason: Reason;
 }
 
 /** Cheap check before reading the file into memory. Returns an error message or null. */
@@ -73,25 +76,25 @@ export async function identify(file: Blob, preview = false): Promise<{ game: Rom
   try {
     head = new Uint8Array(await file.slice(0, HEADER_BYTES).arrayBuffer());
   } catch (e) {
-    return { game: null, refusal: { message: S.rom.unreadable, details: (e as Error).message } };
+    return { game: null, refusal: { reason: 'unreadable', message: S.rom.unreadable, details: (e as Error).message } };
   }
-  const refuse = (message: string, details?: string) => ({ game: null, refusal: { message, ...(details ? { details } : {}) } });
-  if (ARCHIVES.some((magic) => magic.every((b, i) => head[i] === b))) return refuse(S.rom.isArchive);
-  if (new TextDecoder().decode(head).includes('"lantern-nds-save"')) return refuse(S.rom.isSave);
+  const refuse = (reason: RefusalReason, message: string, details?: string) => ({ game: null, refusal: { reason, message, ...(details ? { details } : {}) } });
+  if (ARCHIVES.some((magic) => magic.every((b, i) => head[i] === b))) return refuse('archive', S.rom.isArchive);
+  if (new TextDecoder().decode(head).includes('"lantern-nds-save"')) return refuse('save_file', S.rom.isSave);
   const size = checkRomSize(file.size);
-  if (size) return refuse(size);
+  if (size) return refuse(file.size < HEADER_BYTES ? 'too_small' : 'too_large', size);
   const h = readHeader(head);
   const game = GAMES[h.code.slice(0, 3)];
   const details = S.rom.gameCode(h.code, h.revision);
   if (game) {
-    if (game !== 'platinum') return supported(h) ? { game, refusal: null } : refuse(S.rom.otherJohto, details);
+    if (game !== 'platinum') return supported(h) ? { game, refusal: null } : refuse(Object.values(HGSS_ROMS).some((r) => r.gameCode === h.code) ? 'other_release' : 'other_language', S.rom.otherJohto, details);
     if (buildsOf(h).some((r) => preview || !r.preview)) return { game, refusal: null };
-    return refuse(OTHER_LANGUAGES.includes(h.code[3]!) ? S.rom.otherLanguage : S.rom.otherRelease(platinumNames()), details);
+    return OTHER_LANGUAGES.includes(h.code[3]!) ? refuse('other_language', S.rom.otherLanguage, details) : refuse('other_release', S.rom.otherRelease(platinumNames()), details);
   }
   const other = OTHERS[h.code.slice(0, 3)];
-  if (other) return refuse(S.rom.otherPokemon(other), details);
-  if (new DataView(head.buffer).getUint16(0x15c, true) === LOGO_CHECKSUM) return refuse(S.rom.otherGame, details);
-  return refuse(SAVE_SIZES.includes(file.size) ? S.rom.isSave : S.rom.notARom);
+  if (other) return refuse('other_game', S.rom.otherPokemon(other), details);
+  if (new DataView(head.buffer).getUint16(0x15c, true) === LOGO_CHECKSUM) return refuse('other_game', S.rom.otherGame, details);
+  return SAVE_SIZES.includes(file.size) ? refuse('save_file', S.rom.isSave) : refuse('not_a_rom', S.rom.notARom);
 }
 
 /**
@@ -150,7 +153,7 @@ export async function hashImage(pieces: Pieces): Promise<{ sha1: string; used: n
 }
 
 /** `used`: the image's bytes in use (kept-rom.ts). */
-export type RomCheck = { ok: true; sha1: string; name: string; used: number } | ({ ok: false; sha1: string } & Refusal);
+export type RomCheck = { ok: true; sha1: string; name: string; used: number } | ({ ok: false; sha1: string } & Refusal<FailureReason>);
 
 /**
  * Checks the whole image (`wholeImage`) of the player's file. `addon`: it must be a HeartGold or SoulSilver ROM, for
@@ -167,5 +170,5 @@ export async function verifyRom(image: Blob, file: Blob, { addon, heartgold }: {
   const game = GAMES[h.code.slice(0, 3)];
   const known = supported(h) && game && addon === (game !== 'platinum');
   const message = known ? (file.size < h.used ? S.rom.cutOff : S.rom.changed)(S.rom[game]) : addon ? S.rom.otherJohto : S.rom.notARom;
-  return { ok: false, sha1: own, message, details: `${S.rom.gameCode(h.code, h.revision)} ${S.rom.sha1(own)}` };
+  return { ok: false, sha1: own, reason: known ? 'damaged' : 'other', message, details: `${S.rom.gameCode(h.code, h.revision)} ${S.rom.sha1(own)}` };
 }

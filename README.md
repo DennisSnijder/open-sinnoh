@@ -199,9 +199,9 @@ reports are welcome on [Discord](https://discord.gg/DHKCWq9WkF). Report security
 
 Your ROM, the imported data and your saves never leave your device. The game keeps a copy of your ROMs in your
 browser, so updates do not ask for the files again; you can delete them in Options › Data. The deployed game can send anonymous
-error reports and a speed summary (you choose during setup and can change it in Options). Visits, play time and
-progress are counted anonymously whatever you choose, without cookies; Do Not Track and Global Privacy Control
-turn that off. What is and isn't sent is described in [docs/privacy.md](docs/privacy.md).
+error reports and a speed summary, and link your visits with a random number kept on your device (you choose during setup
+and can change each in Options). Visits, play time, progress and features used are counted whatever you choose, without cookies;
+Do Not Track and Global Privacy Control turn that off. What is and isn't sent is described in [docs/privacy.md](docs/privacy.md).
 
 ## Credits and legal
 

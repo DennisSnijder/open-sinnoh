@@ -4,6 +4,7 @@
   "installCommand": "pnpm install --frozen-lockfile",
   "buildCommand": "pnpm build",
   "outputDirectory": "dist",
+  "rewrites": [{ "source": "/counts", "destination": "https://eu.i.posthog.com/i/v0/e/" }],
   "headers": [
     {
       "source": "/assets/(.*)",

@@ -1,6 +1,6 @@
 /**
- * The first-run question on the ROM page, while the ROM imports: whether to send error reports. It has no default: no
- * report is sent before a clear yes. How the game should look (text speed, visual style, menus) is Professor Rowan's to
+ * The first-run question on the ROM page, while the ROM imports: whether to send error reports and to link visits. It has no
+ * default: no report is sent and nothing linked before a clear yes. How the game should look (text speed, visual style, menus) is Professor Rowan's to
  * ask, where it can be seen (title/look-questions.ts); once the reports are answered the page says so. What was never
  * answered here the title's setup asks (title/setup.ts). Johto is not a question here: it has its own place in the
  * window (rom-screen.ts).
@@ -11,6 +11,7 @@
 import { choices, h, snapPixels } from '@opensinnoh/ui';
 import { reportsAnswered } from './telemetry/settings.ts';
 import { setReportsEnabled } from './telemetry/index.ts';
+import { allowLinks } from './telemetry/analytics.ts';
 import { ASK, readAnswered, storeAnswered, type SetupQuestion } from './title/setup-questions.ts';
 import { S } from './strings/index.ts';
 
@@ -59,6 +60,8 @@ export class FirstRun {
       onPick: (i) => {
         const err = setReportsEnabled(i === 0);
         if (err) console.warn(`the error reports setting is kept for this visit only: ${err}`);
+        const unlinked = allowLinks(i === 0);
+        if (unlinked) console.warn(`visits stay unlinked: ${unlinked}`);
         answered('reports');
         this.asking = false;
         this.draw();

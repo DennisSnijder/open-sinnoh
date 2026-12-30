@@ -21,6 +21,7 @@ import { jsonBytes } from './json-bytes.ts';
 import { freeHeartGold, keepRom, KeptRomError, openKeptRom, type KeptRom } from './kept-rom.ts';
 import { verifyRom, wholeImage, type RomImage } from './rom-check.ts';
 import { loadLanguage, S, type Language } from './strings/index.ts';
+import type { FailureReason } from './telemetry/analytics.ts';
 import { checkImport, deleteImport, importKey, listImports, openDb, PACK_DATA_PATH, putFiles, putMeta, StorageAbortedError, storageRefused, storageUnavailable, storageWriteFailed, type ImportMeta } from './store.ts';
 import { upgradeImport } from './upgrade-import.ts';
 
@@ -39,8 +40,8 @@ export type UpgradeMessage =
 export type ImportMessage =
   /** The first one says that the worker runs. `value`: how far the whole import is, 0 to 1. */
   | { type: 'progress'; step: ImportStep; value: number }
-  /** `heading`: what failed when it is not the file. `thrown`: the stack of an error the importer threw (a bug, reported), whose `details` are its message. */
-  | { type: 'error'; message: string; heading?: string; details?: string; sha1?: string; thrown?: string }
+  /** `heading`: what failed when it is not the file. `thrown`: the stack of an error the importer threw (a bug, reported), whose `details` are its message. `reason`: for the counts. */
+  | { type: 'error'; reason: FailureReason; message: string; heading?: string; details?: string; sha1?: string; thrown?: string }
   /** `notKept`: why the ROM is not kept for the next update, when it should have been. */
   | { type: 'done'; meta: ImportMeta; ms: number; notKept?: string };
 
@@ -181,7 +182,7 @@ self.onmessage = async (e: MessageEvent<ImportRequest | UpgradeRequest>) => {
       const file = await wholeImage(given);
       const check = await verifyRom(file, given, { addon, heartgold: e.data.heartgold });
       sha1 = check.sha1;
-      if (!check.ok) return post({ type: 'error', message: check.message, sha1, ...(check.details ? { details: check.details } : {}) });
+      if (!check.ok) return post({ type: 'error', reason: check.reason, message: check.message, sha1, ...(check.details ? { details: check.details } : {}) });
       used = check.used;
       image = fileImage(file);
     } else {
@@ -226,15 +227,15 @@ self.onmessage = async (e: MessageEvent<ImportRequest | UpgradeRequest>) => {
     // The game comes before the kept HeartGold ROM: once more, in its room.
     if (fullDevice(err) && !e.data.addon && (await freeHeartGold())) return (self.onmessage as (e: MessageEvent) => Promise<void>)(e);
     const { name, message, stack } = err as Error;
-    if (err instanceof KeptRomError) return post({ type: 'error', heading: e.data.addon ? S.heartGoldCopy.unusable : S.rom.keptUnusable, message, ...(err.details ? { details: err.details } : {}) });
-    if (name === 'QuotaExceededError') return post({ type: 'error', heading: S.rom.notEnoughStorage, message: S.rom.quota });
+    if (err instanceof KeptRomError) return post({ type: 'error', reason: 'kept_rom', heading: e.data.addon ? S.heartGoldCopy.unusable : S.rom.keptUnusable, message, ...(err.details ? { details: err.details } : {}) });
+    if (name === 'QuotaExceededError') return post({ type: 'error', reason: 'no_space', heading: S.rom.notEnoughStorage, message: S.rom.quota });
     // The file was picked but is not there to read any more (moved, or its drive went away).
-    if (name === 'NotReadableError' || name === 'NotFoundError') return post({ type: 'error', message: S.rom.unreadable, details: message });
+    if (name === 'NotReadableError' || name === 'NotFoundError') return post({ type: 'error', reason: 'unreadable', message: S.rom.unreadable, details: message });
     const reported = { type: 'error', heading: S.rom.importStopped, details: message, thrown: stack ?? '', ...(sha1 ? { sha1 } : {}) } as const;
-    if (storageUnavailable(err)) return post({ ...reported, heading: S.storage.unavailable, message: `${S.storage.unavailableText} ${S.storage.unavailableTry}` });
+    if (storageUnavailable(err)) return post({ ...reported, reason: 'storage', heading: S.storage.unavailable, message: `${S.storage.unavailableText} ${S.storage.unavailableTry}` });
     // Still reported: the cause (the page suspended, or a full device) is not known for sure.
-    if (err instanceof StorageAbortedError) return post({ ...reported, message: S.rom.storageAborted });
-    if (storageWriteFailed(err)) return post({ ...reported, message: S.rom.storageWriteFailed });
-    post({ ...reported, message: S.rom.importFailed });
+    if (err instanceof StorageAbortedError) return post({ ...reported, reason: 'storage', message: S.rom.storageAborted });
+    if (storageWriteFailed(err)) return post({ ...reported, reason: 'storage', message: S.rom.storageWriteFailed });
+    post({ ...reported, reason: 'other', message: S.rom.importFailed });
   }
 };

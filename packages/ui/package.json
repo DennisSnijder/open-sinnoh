@@ -6,6 +6,7 @@
   "sideEffects": ["**/*.css"],
   "exports": {
     ".": "./src/index.ts",
+    "./counts": "./src/counts.ts",
     "./tokens.json": "./src/tokens.json",
     "./fonts.css": "./src/fonts.css",
     "./os.css": "./src/os.css"

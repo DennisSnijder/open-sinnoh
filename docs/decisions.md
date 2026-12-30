@@ -2036,8 +2036,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   inside a built-in function: one `lastIndexOf` on a long string ran for minutes on the page's thread, where nothing
   can stop it. Answering a tick late (async) instead would change the tick's results or need a loop that waits on
   the Worker. SharedArrayBuffer needs cross-origin isolation, so the app is served with COOP `same-origin` and COEP
-  `require-corp` (vercel.json, vite.config.ts; everything it loads is its own; Sentry and analytics send by CORS
-  fetch). On a page without it, mod apps are off for the session, with a notice. Headless (CLI, tests) runs in-process
+  `require-corp` (vercel.json, vite.config.ts; everything it loads is its own; the error reports go out by CORS
+  fetch, the counts to our own address). On a page without it, mod apps are off for the session, with a notice. Headless (CLI, tests) runs in-process
   with the budget only.
 - **A call stopped for time is off for the session only, kept out of the game state.** It is the one failure that
   depends on the machine: saving it would make a replay of the run differ headless from the first tick on. The
@@ -2581,7 +2581,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Error reports say whether mods are on, and which of OpenSinnoh's own.** Any other mod is the player's: its name, id
   and the ids and files of it become `[mod]` (scrub.ts), in the copied text too.
 - **Error reports are opt-in** (asked at setup; no report before the answer). The answer covers the reports and the speed
-  summary only, not the anonymous counts below, and every text that names one says so (`docs/privacy.md` lists what each sends). Sentry loads as a
+  summary, and since then the links between visits (below), not the counts themselves, and every text that names one says so (`docs/privacy.md` lists what each sends). Sentry loads as a
   lazy chunk only when allowed and only in builds with a DSN; no default integrations, tracing, replay
   or PII. A scrubber replaces names, quoted text, file names and local paths, and keeps only allowed URL
   parameters. A crash screen shows the scrubbed report text to copy, with Discord and
@@ -2589,10 +2589,28 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Performance summary:** once per session, after 2 minutes of play, anonymous, no game state, only when
   error reports are on. The graphics chip goes as its maker, not its model, and the window's size to 100 px: together with
   the frame interval they tell a slow GPU from a slow script, and point at nobody.
-- **Anonymous analytics:** PostHog EU in cookieless mode, one `fetch` per event (no SDK), nothing stored
-  in the browser, no IP kept, daily-rotating server hash. A fixed property list (site, version, device,
-  viewport bucket, event fields); unknown properties are dropped. Do Not Track and GPC are honoured; sent
+- **Anonymous analytics:** PostHog EU in cookieless mode (but for linked visits, below), one `fetch` per event (no SDK), nothing stored
+  in the browser, no IP kept, daily-rotating server hash. One table of events with a fixed property list each; unknown
+  properties are dropped. Do Not Track and GPC are honoured; sent
   only from production deployments, whatever the answer about error reports. The landing FAQ, the setup and Options › Privacy say so.
+  - **Through our own address:** each vercel.json rewrites `/counts`, and only that, to PostHog's capture endpoint: lists of
+    blocked hosts dropped a good part of the counts. PostHog makes its daily code from the visitor's address, which Vercel puts in
+    `X-Forwarded-For` (and overwrites what a client sends there); `tools/check-counts.ts` checks it on the live site.
+    The privacy page says that PostHog receives them. Dev and test servers have no `/counts`.
+  - **The browser and system are read here** (`$browser`, `$os`): cookieless mode drops the user agent before PostHog would
+    read them from it. The user agent and time zone still go along, for the daily code.
+  - **`$pageview` and `app_open` are one opening under two names:** PostHog's web analytics (sources, visitors, bounce) knows only `$pageview`; `app_open` keeps
+    the older numbers going. They are never added up. The game also opens itself again after an import or a mod change: read visitors, not views.
+  - **No id across days without a yes:** who came back is told by the save (`game_continue`: how long ago it was saved, how far it is), not by who asks.
+  - **Linked visits are a player's choice** (`telemetry/link.ts`): a random number made at the yes, from nothing of the player's, in localStorage only, deleted by the
+    switch in Options. The setup's one question asks for it with the error reports; a yes from before it asked is no yes to this, so those players stay
+    unlinked and find the switch off. The site has no number, ever: the way from the site into the game is counted for unlinked visits only.
+  - **The page of the yes ends cookieless,** but for one event (`visits_linked`): the question is asked while the ROM imports, and switching there would cut
+    the way in (ROM page, import started, done) into two people. Start playing opens the page again, linked. That event is the first day of who
+    comes back, also for those who never start.
+  - **A linked event brings its own address** (`$ip` 0.0.0.0) and `$geoip_disable`: PostHog takes the request's address only when an event has none, and would keep
+    it. Its project setting that discards addresses is on as well.
+  - **A `milestone` is sent for what is passed while playing:** a loaded save is where it starts from, and steps passed at once are one event, the furthest.
 - **The app holds no host name;** the manifest, worker and DSN are origin-relative or come from the build.
 
 ## Deployment
@@ -2606,7 +2624,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **No Content-Security-Policy yet.** A report-only one was tried on production builds of the game and the site (Chromium:
   import, workers, wasm, an installed mod's files, the service worker) and is clean with `script-src 'self'
   'wasm-unsafe-eval'` and a hash per inline script, `style-src 'self' 'unsafe-inline'`, `img-src 'self' blob: data:` and
-  `connect-src 'self' blob: data: https://eu.i.posthog.com`. It also needs the error reports' host, which only the
+  `connect-src 'self' blob: data:` (the counts go to our own address). It also needs the error reports' host, which only the
   deployment knows (`VITE_SENTRY_DSN`), hashes that follow the inline scripts at build time, and Safari and Firefox runs.
   With no address to report to it would only write to players' consoles.
 - **A start never waits on the network** once the build is cached: only dev builds ask for a dev server's packs

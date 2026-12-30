@@ -40,7 +40,7 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean;
   const calls: string[] = [];
   /** The answers to the questions and sheets, in turn (YES and the first action when none is left); each is recorded in `calls`. */
   const answers: (boolean | number | null)[] = [];
-  const app = { audio: { volume: 80, muted: false }, zoom: 'auto' as Zoom, renderScale: 'auto' as RenderScale, visuals: { style: 'ds', angledCamera: false } as Visuals, speed: 2, sharper: true, heartGold: true, reports: true, addon: 'HeartGold (US, rev 0)' as string | null, holds: { mods: [], save: null } as Awaited<ReturnType<NonNullable<DataActions['rom']>['addonHolds']>>, keptRom: '105.0 MB' as string | null, keptHeartGold: '120.8 MB' as string | null, phone: { size: 1, opacity: 100, haptics: true, keepAwake: true } };
+  const app = { audio: { volume: 80, muted: false }, zoom: 'auto' as Zoom, renderScale: 'auto' as RenderScale, visuals: { style: 'ds', angledCamera: false } as Visuals, speed: 2, sharper: true, heartGold: true, reports: true, links: false, addon: 'HeartGold (US, rev 0)' as string | null, holds: { mods: [], save: null } as Awaited<ReturnType<NonNullable<DataActions['rom']>['addonHolds']>>, keptRom: '105.0 MB' as string | null, keptHeartGold: '120.8 MB' as string | null, phone: { size: 1, opacity: 100, haptics: true, keepAwake: true } };
   const mods: ModRow[] = [
     { id: 'demo', name: 'Demo', version: '0.1.0', author: 'OpenSinnoh', description: 'A demo.', source: 'bundled', on: false, needs: [] },
     { id: 'folk', name: 'Lantern folk', version: '1.2.0', source: 'installed', on: false, needs: [] },
@@ -103,6 +103,7 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean;
     speed: withApp ? { get: () => app.speed, choices: () => [2, 3, 4, 8], set: (n) => (app.speed = n) } : null,
     data,
     reports: withApp ? { get: () => app.reports, set: (on) => (app.reports = on) } : null,
+    links: withApp ? { get: () => app.links, set: (on) => (app.links = on) } : null,
     phone: withApp ? { get: () => app.phone, set: (p) => (app.phone = p), touch: true, haptics: true, wakeLock: true } : null,
     install: null,
     update: null,
@@ -134,7 +135,7 @@ describe('the settings registry', () => {
       controlSize: 'device', controlOpacity: 'device', haptics: 'device', keepAwake: 'device', fullscreen: 'none', photo: 'none',
       ...Object.fromEntries(['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => [`bind/${a}`, 'device'])), deadZone: 'device', resetControls: 'none',
       exportSave: 'none', exportCart: 'none', importSave: 'none', install: 'none', update: 'none', ownGame: 'none', storage: 'none', keptRom: 'none', keptHeartGold: 'none', reimport: 'none', addon: 'none', deleteRom: 'none',
-      reports: 'device', contact: 'none', cheats: 'none',
+      reports: 'device', links: 'device', contact: 'none', cheats: 'none',
     });
   });
 
@@ -156,7 +157,7 @@ describe('the settings registry', () => {
       ['controlSize', 'controlOpacity', 'haptics', 'zoom', 'renderScale', 'visualStyle', 'menuStyle', 'angledCamera', 'reduceMotion', 'reduceFlashing', 'keepAwake', 'photo', 'volume', 'mute', 'speed', 'character', 'theme', 'uiFrame'],
       ['autoRun', 'itemWheel', ...['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => `bind/${a}`), 'padLayout', 'deadZone', 'resetControls'],
       ['exportSave', 'exportCart', 'importSave', 'earlierSave', 'suspend', 'storage', 'keptRom', 'keptHeartGold', 'reimport', 'addon', 'deleteRom', ...MOD_ROWS],
-      ['reports', 'contact'],
+      ['reports', 'links', 'contact'],
     ]);
     // The touch group is a touch screen's only, a desktop browser that says it can vibrate or not.
     const mouse = { ...env, phone: { ...env.phone!, touch: false } };
@@ -230,7 +231,7 @@ describe('the settings registry', () => {
     // The DS-model options with two values that are not ON and OFF (STEREO and MONO, SHIFT and SET…).
     const two = Object.entries(DEVICE_OPTION_COUNTS).filter(([, n]) => n === 2).map(([k]) => k);
     expect(two.filter((id) => byId(id).kind !== 'toggle').sort()).toEqual(['battleStyle', 'character', 'followerStyle', 'sound']);
-    expect(['introSkip', 'angledCamera', 'reduceFlashing', 'fullscreen', 'mute', 'haptics', 'keepAwake', 'suspend', 'reports'].map((id) => SETTINGS.find((s) => s.id === id)!.kind)).toEqual(Array(9).fill('toggle'));
+    expect(['introSkip', 'angledCamera', 'reduceFlashing', 'fullscreen', 'mute', 'haptics', 'keepAwake', 'suspend', 'reports', 'links'].map((id) => SETTINGS.find((s) => s.id === id)!.kind)).toEqual(Array(10).fill('toggle'));
   });
 
   it('photo mode opens from its row, not at the title, and says why it cannot elsewhere', async () => {
@@ -284,6 +285,9 @@ describe('the settings registry', () => {
     const reports = byId('reports');
     stepSetting(env, reports, 1);
     expect(app.reports).toBe(false);
+    // Links are a word of their own.
+    stepSetting(env, byId('links'), 1);
+    expect([app.reports, app.links]).toEqual([false, true]);
     expect(reports.get(env)).toBe(1);
   });
 

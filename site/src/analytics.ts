@@ -1,52 +1,43 @@
 /**
- * Anonymous visit counting for opensinnoh.com (docs/decisions.md): PostHog EU Cloud in cookieless mode,
- * three events (the page view, Play now, Discord). No SDK: one `fetch` per event to the capture API with PostHog's
- * cookieless sentinel as the distinct id, so PostHog counts daily visitors with its rotating server-side hash.
- * Nothing is stored in the browser, nothing is queued (offline: dropped), Do Not Track and Global Privacy Control
- * send nothing. Only on opensinnoh.com itself; the browser spec opts in with `window.openSinnohTestAnalytics`.
+ * Anonymous visit counting for opensinnoh.com (docs/decisions.md): the page view, the links that matter and the video,
+ * sent as the game sends its own (@opensinnoh/ui/counts: PostHog EU in cookieless mode through our own address, nothing
+ * stored, nothing under Do Not Track or Global Privacy Control). docs/privacy.md names every event and property. Only on
+ * opensinnoh.com itself; the browser spec opts in with `window.openSinnohTestAnalytics`.
  */
+import { commonProps, pageView, sendCount } from '@opensinnoh/ui/counts';
 
-const ENDPOINT = 'https://eu.i.posthog.com/i/v0/e/';
-const KEY = 'phc_nt86bScPDMTWrGxzRg6TirzTKa6CHprPKNnU2sCo4Yqt';
 const HOSTS = ['opensinnoh.com', 'www.opensinnoh.com'];
 
-type LandingEvent = '$pageview' | 'play_now_click' | 'discord_click';
+/** Every event and what it carries besides the common properties. */
+export const EVENTS = {
+  $pageview: ['$current_url', '$pathname', '$referring_domain', 'utm_source', 'utm_campaign'],
+  play_now_click: [],
+  discord_click: [],
+  github_click: [],
+  video_play: [],
+} as const satisfies Record<string, readonly string[]>;
+type LandingEvent = keyof typeof EVENTS;
 
-function enabled(): boolean {
-  const nav = navigator as Navigator & { globalPrivacyControl?: boolean };
-  if (nav.doNotTrack === '1' || nav.globalPrivacyControl === true || !nav.onLine) return false;
-  return HOSTS.includes(location.hostname) || (window as { openSinnohTestAnalytics?: boolean }).openSinnohTestAnalytics === true;
-}
+/** The links that are counted, by where they go. */
+const LINKS: Readonly<Record<string, LandingEvent>> = { 'play.opensinnoh.com': 'play_now_click', 'discord.gg': 'discord_click', 'github.com': 'github_click' };
 
 export function track(event: LandingEvent): void {
-  if (!enabled()) return;
-  const coarse = matchMedia('(pointer: coarse)').matches;
-  const screenMin = Math.min(screen.width, screen.height);
-  const properties = {
-    site: 'landing',
-    version: import.meta.env.VITE_OPENSINNOH_RELEASE.slice(0, 7),
-    device: !coarse ? 'desktop' : screenMin < 600 ? 'phone' : 'tablet',
-    viewport: innerWidth < 600 ? 'small' : innerWidth < 1200 ? 'medium' : 'large',
-    // PostHog's cookieless mode: the server hashes the IP with these (and a daily salt); no person profile.
-    $cookieless_mode: true,
-    $process_person_profile: false,
-    $host: location.host,
-    $raw_user_agent: navigator.userAgent,
-    $timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    ...(event === '$pageview' ? { $current_url: location.origin + location.pathname, $pathname: location.pathname } : {}),
-  };
-  const body = JSON.stringify({ api_key: KEY, event, distinct_id: '$posthog_cookieless', properties });
-  fetch(ENDPOINT, { method: 'POST', body, headers: { 'Content-Type': 'application/json' }, keepalive: true, credentials: 'omit' }).catch(() => {
-    // Offline or blocked: dropped.
-  });
+  if (!HOSTS.includes(location.hostname) && (window as { openSinnohTestAnalytics?: boolean }).openSinnohTestAnalytics !== true) return;
+  sendCount(event, { ...(event === '$pageview' ? pageView() : {}), ...commonProps('landing', import.meta.env.VITE_OPENSINNOH_RELEASE.slice(0, 7)) });
 }
 
-/** The page view, then a click on any Play or Discord link. */
-export function installAnalytics(): void {
+/** The page view, a click on any Play, Discord or GitHub link, and the first time the visitor starts the montage (it also starts by itself, which is not counted). */
+export function installAnalytics(video: HTMLVideoElement, toggle: HTMLElement): void {
   track('$pageview');
   document.addEventListener('click', (e) => {
-    const a = (e.target as Element).closest?.('a[href]') as HTMLAnchorElement | null;
-    if (a?.hostname === 'play.opensinnoh.com') track('play_now_click');
-    else if (a?.hostname === 'discord.gg') track('discord_click');
+    const event = LINKS[(e.target as Element).closest<HTMLAnchorElement>('a[href]')?.hostname ?? ''];
+    if (event) track(event);
   });
+  const started = () => {
+    // The button's own handler ran first (main.ts): it plays now, or it was paused.
+    if (video.paused) return;
+    toggle.removeEventListener('click', started);
+    track('video_play');
+  };
+  toggle.addEventListener('click', started);
 }

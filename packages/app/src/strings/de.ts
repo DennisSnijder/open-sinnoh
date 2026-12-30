@@ -534,11 +534,11 @@ export const DE: Strings = {
 
   ask: {
     reports: {
-      title: 'Fehlerberichte senden?',
-      text: 'Wenn etwas kaputtgeht, kann OpenSinnoh einen Bericht senden, damit es behoben wird. Besuche, Spielzeit und Fortschritt werden so oder so anonym gezählt, ohne Cookies.',
+      title: 'Berichte senden und Besuche verknüpfen?',
+      text: 'Wenn etwas kaputtgeht, kann OpenSinnoh einen Bericht senden, damit es behoben wird. Außerdem kann es deine Besuche mit einer Zufallszahl auf diesem Gerät verknüpfen, um zu sehen, wie viele wiederkommen. Besuche, Spielzeit, Fortschritt und genutzte Funktionen werden so oder so gezählt.',
       entries: [
-        { label: 'Erlauben', description: 'Sendet Fehler und eine Leistungsübersicht, nie Namen oder Spielstände.' },
-        { label: 'Nicht erlauben', description: 'Fehlerberichte und Leistungsübersicht werden nicht gesendet.' },
+        { label: 'Erlauben', description: 'Sendet Fehler und eine Leistungsübersicht, nie Namen oder Spielstände, und verknüpft deine Besuche.' },
+        { label: 'Nicht erlauben', description: 'Keine Fehlerberichte, keine Leistungsübersicht, und Besuche werden nicht verknüpft.' },
       ],
     },
     addon: {
@@ -765,7 +765,9 @@ export const DE: Strings = {
     deleteRomText: 'Löscht das Spiel und alle behaltenen ROMs.\nDeine Spielstände bleiben erhalten.',
     deleteRomConfirm: { title: 'Das importierte Spiel löschen?', text: 'Seine Daten und alle behaltenen ROMs werden aus diesem Browser gelöscht. Deine Spielstände bleiben erhalten. Um wieder zu spielen, brauchst du die ROM-Datei.', yes: 'Löschen', no: 'Behalten' },
     reports: 'Fehlerberichte',
-    reportsText: 'Fehlerberichte und eine Leistungsübersicht, keine Namen. Besuche, Spielzeit und Fortschritt werden so oder so ohne Cookies gezählt, außer mit „Do Not Track“.',
+    reportsText: 'Fehlerberichte und eine Leistungsübersicht, keine Namen.',
+    links: 'Besuche verknüpfen',
+    linksText: 'Verknüpft deine gezählten Besuche mit einer Zufallszahl auf diesem Gerät. Aus löscht die Zahl. Besuche, Spielzeit, Fortschritt und genutzte Funktionen werden so oder so gezählt, außer mit „Do Not Track“.',
     contact: 'Problem melden',
     contactText: 'Stimmt etwas nicht, oder hast du eine Idee? Schreib uns auf Discord oder GitHub.',
     contactOpen: 'ÖFFNEN',

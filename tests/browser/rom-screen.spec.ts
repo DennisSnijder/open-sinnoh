@@ -144,9 +144,9 @@ for (const v of VIEWPORTS) {
     await expect(johto).toContainText('Sail on to Johto');
     const wizard = page.locator('#wizard');
     await expect(wizard.locator('.fr-choices')).toHaveAttribute('data-question', 'reports');
-    await expect(wizard).toContainText('without cookies');
+    await expect(wizard).toContainText('counted either way');
     await expect(wizard.locator('.os-choice.is-cursor')).toHaveCount(0);
-    await expect(wizard.getByRole('heading', { name: 'Send error reports?' })).toBeFocused();
+    await expect(wizard.getByRole('heading', { name: 'Send reports and link visits?' })).toBeFocused();
     await expect(start(page)).toHaveAttribute('aria-disabled', 'true');
     await expect(page.locator('#start-why')).toHaveText('Your game is still importing.');
     await settle(page);
@@ -235,7 +235,7 @@ test('Platinum only: the setup goes on after the import, Start playing takes the
   await page.locator('#rom-input').setInputFiles(fakeRom());
   await expect(page.locator('#importing')).toBeVisible();
   await expect(page.locator('#wizard')).toHaveCount(0);
-  await sendImport(page, 0, { type: 'error', message: 'This is Pokémon Platinum, but not an exact copy.', details: '0'.repeat(40) });
+  await sendImport(page, 0, { type: 'error', reason: 'other', message: 'This is Pokémon Platinum, but not an exact copy.', details: '0'.repeat(40) });
   await expect(page.locator('#picker')).toBeVisible();
   await expect(page.locator('#picker-error')).toContainText('not an exact copy');
   // The hash is there for a bug report, folded away.
@@ -333,7 +333,7 @@ test('an import that fails says what failed: a full device, a worker that stoppe
   const error = page.locator('#picker-error');
   const pick = () => page.locator('#rom-input').setInputFiles(fakeRom());
   await pick();
-  await sendImport(page, 0, { type: 'error', heading: 'Not enough storage.', message: 'Free some space on your device, then try again.' });
+  await sendImport(page, 0, { type: 'error', reason: 'other', heading: 'Not enough storage.', message: 'Free some space on your device, then try again.' });
   await expect(error).toContainText('Not enough storage. Free some space');
   // The file was fine.
   await expect(error).not.toContainText('That file could not be used');
@@ -465,7 +465,7 @@ test('Back to the game: while one is stored, and gone when an import that failed
         };
       }),
   );
-  await sendImport(page, 0, { type: 'error', heading: 'Not enough storage.', message: 'Free some space.' });
+  await sendImport(page, 0, { type: 'error', reason: 'other', heading: 'Not enough storage.', message: 'Free some space.' });
   await expect(page.locator('#picker-error')).toContainText('Not enough storage.');
   await expect(back).toBeHidden();
 });
@@ -615,7 +615,7 @@ test('a refused HeartGold ROM: the reason in Johto\'s place, the game is ready a
   await importDone(page, 0);
   await page.locator('#addon-input').setInputFiles(fakeRom('IPKE'));
   await expect(start(page)).toHaveAttribute('aria-disabled', 'true');
-  await sendImport(page, 1, { type: 'error', message: 'This is not an untouched dump.', details: '1'.repeat(40) });
+  await sendImport(page, 1, { type: 'error', reason: 'other', message: 'This is not an untouched dump.', details: '1'.repeat(40) });
   await expect(page.locator('#addon-error .os-banner')).toHaveAttribute('role', 'alert');
   await expect(page.locator('#addon-error')).toContainText('You can still play');
   await expect(page.locator('#addon-error')).toContainText('1'.repeat(40));

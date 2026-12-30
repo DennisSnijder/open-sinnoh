@@ -243,7 +243,7 @@ export function clearRomNotice(): void {
 }
 
 /** What went wrong with an import. Without a `heading` it is the file. `calm`: nothing did, it only waits. */
-export interface RomError extends Refusal {
+export interface RomError extends Pick<Refusal, 'message' | 'details'> {
   heading?: string;
   calm?: boolean;
 }
