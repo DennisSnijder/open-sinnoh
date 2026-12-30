@@ -1,6 +1,6 @@
 /**
  * OpenSinnoh's own words in Italian, for the Versione Platino (or an Italian browser before any import). Same keys as
- * `en.ts`. The player is addressed with "tu", as the game does, and never by gender (Ti do il benvenuto, not Benvenuto).
+ * `en.ts`. The player is addressed with "tu", as the game does, and never by gender (Che bello rivederti, not Bentornato).
  * The ROM's own names for its things: NUOVO GIOCO, CONTINUA, SALVA, OPZIONI, Cornice, PokéKron (its apps are "software"),
  * strumenti, squadra, Sala d’Onore. ROM and mod are feminine.
  */
@@ -438,7 +438,7 @@ export const IT: Strings = {
     mainMenu: 'Menu principale',
     options: 'Opzioni',
     setup: 'Configurazione',
-    setupHeading: { tab: 'Ti diamo il benvenuto su OpenSinnoh', lead: 'Poche domande veloci per questo dispositivo. Puoi cambiare tutto quando vuoi nelle Opzioni.' },
+    setupHeading: { tab: 'Benvenuti su OpenSinnoh', lead: 'Poche domande veloci per questo dispositivo. Puoi cambiare tutto quando vuoi nelle Opzioni.' },
     newGameHeading: { tab: 'Nuovo gioco', lead: 'Una scelta per questo nuovo gioco.' },
     question: (step, steps) => `Domanda ${step} di ${steps}`,
     allSet: 'Per ora è tutto',
