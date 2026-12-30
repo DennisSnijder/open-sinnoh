@@ -95,10 +95,9 @@ test('a save goes out as a .sav and comes back into itself, or in its place', as
           const saves = open.result.transaction('saves', 'readwrite').objectStore('saves');
           const get = saves.get('main');
           get.onsuccess = () => {
-            const env = JSON.parse(get.result as string) as { state: { tick: number; mysteryGift: { cards: unknown[]; received: string[] } } };
+            const env = JSON.parse(get.result as string) as { state: { tick: number; mysteryGift: unknown } };
             env.state.tick += 1000;
-            env.state.mysteryGift.cards[0] = { gift: 'darkrai', received: '2009-06-01' };
-            env.state.mysteryGift.received = ['darkrai'];
+            env.state.mysteryGift = { unlocked: true, received: ['darkrai'], cards: [{ gift: 'darkrai', received: '2009-06-01' }, null, null], deliveries: Array.from({ length: 8 }, () => null) };
             const put = saves.put(JSON.stringify(env), 'main');
             put.onsuccess = () => (open.result.close(), resolve());
           };
