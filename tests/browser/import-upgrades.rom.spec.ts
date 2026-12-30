@@ -9,7 +9,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { UPGRADES, upgradePath, type Upgrade } from '../../packages/app/src/import-upgrades.ts';
 import { IMPORTER_VERSION } from '../../packages/app/src/importer.ts';
 import { PACK_DATA_PATH } from '../../packages/app/src/store.ts';
-import { oldImport } from '../old-import.ts';
+import { oldImport, tookRom } from '../old-import.ts';
 import { romFullFiles } from '../rom.ts';
 import { fastTitle, skipSetup } from './intro.ts';
 import { makeSave } from './save.ts';
@@ -56,6 +56,7 @@ const savedGame = (page: Page) =>
 
 test('the import of an older importer becomes the one of this, whole at every moment, and the save goes on', async ({ page }) => {
   test.setTimeout(600_000);
+  test.skip(!tookRom(from!), 'that importer did not take this ROM');
   const old = await oldImport(from!);
   const oldPack = old.find(([path]) => path === PACK_DATA_PATH)![1];
   const fresh = romFullFiles();
