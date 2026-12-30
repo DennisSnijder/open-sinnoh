@@ -31,15 +31,21 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
       - run: pnpm check test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
-  # The performance budgets that hold on a CI runner: bundle sizes and the fixture's heap growth.
-  # Frame times are never judged here (software GL, 2 cores); the ROM run is local (`pnpm perf`).
-  budgets:
+  # The performance budgets that hold on a CI runner: bundle sizes and the fixture's heap growth, side by side.
+  # Frame times are never judged here (software GL, 4 cores); the ROM run is local (`pnpm perf`).
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm build
+      - run: pnpm perf --bundle
+  memory:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
       - run: pnpm exec playwright install chromium-headless-shell
-      - run: pnpm build
-      - run: pnpm perf --bundle --fixture
+      - run: pnpm perf --fixture
 # No browser job: the software-GL browser suite is too slow for GitHub's runners and hits its test timeouts there.
 # Run `pnpm test:browser` locally.
