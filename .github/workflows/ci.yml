@@ -7,29 +7,45 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  check:
+  # `pnpm check`, spread over runners: together its three steps share four cores and take twice as long.
+  lint-types:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with: { version: 10.29.2 }
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: pnpm }
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm check
-  # The performance budgets that hold on a CI runner: bundle sizes and the fixture's heap growth.
-  # Frame times are never judged here (software GL, 2 cores); the ROM run is local (`pnpm perf`).
-  budgets:
+      - uses: ./.github/actions/setup
+      # Lint results and the type check's build info, by file content: only what changed since the branch's last run (or main's)
+      # is checked again. A changed lockfile starts afresh.
+      - uses: actions/cache@v4
+        with:
+          path: .opensinnoh-cache
+          key: lint-types-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: lint-types-${{ hashFiles('pnpm-lock.yaml') }}-
+      - run: pnpm check lint typecheck
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm check test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+  # The performance budgets that hold on a CI runner: bundle sizes and the fixture's heap growth, side by side.
+  # Frame times are never judged here (software GL, 4 cores); the ROM run is local (`pnpm perf`).
+  bundle:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with: { version: 10.29.2 }
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: pnpm }
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install chromium-headless-shell
+      - uses: ./.github/actions/setup
       - run: pnpm build
-      - run: pnpm perf --bundle --fixture
+      - run: pnpm perf --bundle
+  memory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm exec playwright install chromium-headless-shell
+      - run: pnpm perf --fixture
 # No browser job: the software-GL browser suite is too slow for GitHub's runners and hits its test timeouts there.
 # Run `pnpm test:browser` locally.
