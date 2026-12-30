@@ -462,6 +462,15 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   stays in localStorage and CONTINUE reads it there.
 - **Safari cancels a page's loads at `beforeunload`,** and the page runs on until the next one answers. What fails then is
   held back for five seconds (`leaving.ts`): no crash screen, no report, and no crash counted against the kept place.
+- **Leaving in play asks first** (app `leave-guard.ts`): closing, reloading or another address through the browser's own
+  question, Back through ours, which says what CONTINUE goes back to. Not at the title, after EXIT or a crash, and not when
+  OpenSinnoh opens the page again itself: all of that goes through `reopen` (lint sees to it). Back asks by a history entry of
+  the game's, made at a key, a tap or a pad's press (browsers skip one a page makes by itself) and gone again once the page
+  opens anew, so one Back leaves the title. With no page before it there is none, but on Android, where Back closes the app:
+  "Leave" is the title there, for a page cannot close itself. A Back asks over any menu, ours or the game's, and is never B:
+  who presses it to leave would close the bag and then run from a battle. While the question is up it puts it away, as
+  Android's Back does with a dialog. An iPhone's Safari has no question of its own: a tab closed or reloaded there leaves at
+  once, as an app swiped away does on every phone, and the suspend point is what is left.
 - **Installed mods are stored as bytes, not Blobs,** which Safari's private windows refuse; older installs' Blobs are read.
 - **An iPhone's Home Screen app has its own storage.** The hint to install shows on the ROM page only, before a ROM is
   picked, and says to install first; later it would send the player away from the game and save just made.

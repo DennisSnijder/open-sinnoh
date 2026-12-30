@@ -5,6 +5,12 @@ export default ts.config(
   js.configs.recommended,
   ...ts.configs.recommended,
   { rules: { '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }] } },
+  // The page asks before it is left in play, but not when OpenSinnoh opens it again.
+  {
+    files: ['packages/app/src/**/*.ts'],
+    ignores: ['packages/app/src/leave-guard.ts'],
+    rules: { 'no-restricted-properties': ['error', ...['reload', 'replace'].map((property) => ({ object: 'location', property, message: 'Use reopen (leave-guard.ts).' }))] },
+  },
   // The game's state comes from its seed and its input alone: the gate plays each ROM replay once and relies on it (tests/replay.ts).
   {
     files: ['packages/{core,contracts,text,script,vm,world,battle,menus,game,services}/src/**/*.ts'],

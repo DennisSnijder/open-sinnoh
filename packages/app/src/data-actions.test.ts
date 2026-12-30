@@ -303,7 +303,10 @@ describe('a save file and the player\'s own game', () => {
     return JSON.stringify(env);
   };
   const ticks = async (s: Awaited<ReturnType<typeof setup>>) => Object.fromEntries(await Promise.all(['main', 'suspend', COPY_SLOT].map(async (slot) => [slot, readSave((await s.store.get(slot)) ?? '')?.ticks ?? null])));
-  beforeEach(() => vi.stubGlobal('location', { reload() {} }));
+  beforeEach(() => {
+    vi.stubGlobal('location', { reload() {} });
+    vi.stubGlobal('history', { state: null });
+  });
 
   it('imported at the title: it is the save, and what CONTINUE would have gone on from is the earlier one', async () => {
     const s = await setup({ atTitle: true });

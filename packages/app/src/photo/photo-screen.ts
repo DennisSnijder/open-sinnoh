@@ -189,7 +189,8 @@ export class PhotoScreen {
    * camera, or step the look when it has the focus; Tab, Enter and Space are the page's.
    */
   private readonly key = (e: KeyboardEvent) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    // A question over the screen (save-retry.ts) has its own.
+    if (e.metaKey || e.ctrlKey || e.altKey || (e.target as Element).closest?.('.save-retry')) return;
     e.stopImmediatePropagation();
     if (e.type === 'keyup') {
       this.keys.delete(e.code);

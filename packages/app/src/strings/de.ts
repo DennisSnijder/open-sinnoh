@@ -265,6 +265,13 @@ export const DE: Strings = {
     withoutMods: 'Ohne Mods starten',
   },
 
+  leave: {
+    here: { title: 'Spiel verlassen?', text: 'Deine Stelle wird gemerkt: WEITER macht hier weiter.', yes: 'Verlassen', no: 'Weiterspielen' },
+    battle: { title: 'Spiel verlassen?', loss: 'Der Kampf wird nicht gemerkt: WEITER macht davor weiter.', yes: 'Verlassen', no: 'Weiterspielen' },
+    scene: { title: 'Spiel verlassen?', loss: 'Was du gerade tust, wird nicht gemerkt: WEITER macht davor weiter.', yes: 'Verlassen', no: 'Weiterspielen' },
+    save: { title: 'Spiel verlassen?', loss: SINCE_SAVE, yes: 'Verlassen', no: 'Weiterspielen' },
+  },
+
   otherTab: {
     title: 'OpenSinnoh ist schon offen',
     text: (follows) =>

@@ -34,6 +34,7 @@ import { kindOf, outdated } from './import-kind.ts';
 import { findKeptRom, findKeptRoms, removeKeptRom, type KeptRom } from './kept-rom.ts';
 import type { ImportMessage, ImportRequest, UpgradeMessage, UpgradeRequest } from './import-worker.ts';
 import { captureInstallPrompt, formatBytes, importSpaceProblem, installSafeAreaHook, registerServiceWorker, requestPersistence, warmAudioService } from './platform.ts';
+import { dropPlayEntry, reopen } from './leave-guard.ts';
 import { unlessLeaving } from './leaving.ts';
 import { ScreenAwake } from './phone.ts';
 import { isChunkError, loadChunk } from './chunk.ts';
@@ -86,6 +87,7 @@ function applyLanguage(lang: Language): void {
 applyLanguage(chooseLanguage(undefined, navigator.languages));
 // Key names in Options › Controls by the keyboard's layout, where the browser tells it (controls.ts).
 readKeyboardLayout();
+dropPlayEntry();
 startFlashing();
 startMotion();
 // The browser's install prompt can come before anything asks for it: keep it (platform.ts). Test builds get the safe-area hook.
@@ -199,7 +201,7 @@ function exportButton(): HTMLElement {
 const saveKept = (): Promise<boolean> => hasSavedGame().catch((e: Error) => (console.warn(`could not look for a save: ${e.message}`), false));
 
 function goHome(): void {
-  location.replace(location.pathname);
+  reopen(location.pathname);
 }
 
 /** An import that did not happen, in the player's words (a wrong file, no room). */
@@ -795,10 +797,10 @@ async function start(): Promise<void> {
     if (stopped !== undefined) {
       askReports = reportsOpen();
       show('picker');
-      return showRomError({ heading: S.rom.upgradeStopped, message: stopped }, button(S.storage.tryAgain, { icon: 'reset', onClick: () => location.reload() }));
+      return showRomError({ heading: S.rom.upgradeStopped, message: stopped }, button(S.storage.tryAgain, { icon: 'reset', onClick: () => reopen() }));
     }
     // The page that showed it gives way to the game, which starts as any other time.
-    if (ok && shown) return location.reload();
+    if (ok && shown) return reopen();
     $('rom').hidden = true;
     [imports, roms] = await Promise.all([db.use(listImports), findKeptRoms()]);
   }
@@ -925,7 +927,7 @@ async function start(): Promise<void> {
       // its progress, then Start playing; a refused file shows on its picker).
       importRom: (file, addon) => void importFromGame(file, addon).catch(notExpected),
       addAddon: (file) => void importFromGame(file, true).catch(notExpected),
-      reimport: () => location.replace(`${location.pathname}?reimport`),
+      reimport: () => reopen(`${location.pathname}?reimport`),
       keptRom: keptOf('platinum')?.bytes ?? null,
       forgetRom: async () => {
         await removeKeptRom('platinum');

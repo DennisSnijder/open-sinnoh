@@ -9,6 +9,7 @@ import { isCartFile, readCartSave } from './cart-save.ts';
 import { DialogRefused, openFileDialog } from './file-dialog.ts';
 import type { GameOptions } from './game-view.ts';
 import { JOHTO, storeJohto } from './johto.ts';
+import { reopen } from './leave-guard.ts';
 import { addonRefErrors, folderFiles, MAX_MOD_MB, ModRefused, zipFiles, type CheckedMod, type ModFiles } from './mod-install.ts';
 import { alsoChanged, packProblem } from './mod-words.ts';
 import { randomSeed } from './new-game.ts';
@@ -317,7 +318,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
         return text;
       }
       // The title read its save when it opened: start again so CONTINUE shows this one.
-      location.reload();
+      reopen();
       return S.game.savedRestarting;
     },
     demo: demo

@@ -10,6 +10,7 @@
 import { banner, button, h, snapPixels, titleTab } from '@opensinnoh/ui';
 import { forgetChecked } from '../checked-import.ts';
 import { isChunkError } from '../chunk.ts';
+import { reopen } from '../leave-guard.ts';
 import { unlessLeaving } from '../leaving.ts';
 import { DISCORD, ISSUES, linkButton } from '../links.ts';
 import { splashDone } from '../splash.ts';
@@ -99,7 +100,7 @@ function show(err: unknown, where: string, opts: CrashOptions): void {
       ),
   });
   copy.classList.add('crash-copy');
-  const reload = button(S.crash.reload, { icon: 'reset', variant: 'primary', onClick: () => location.reload() });
+  const reload = button(S.crash.reload, { icon: 'reset', variant: 'primary', onClick: () => reopen() });
   reload.classList.add('crash-reload');
   const actions = h('div', 'crash-actions', reload);
   if (withoutMods) {

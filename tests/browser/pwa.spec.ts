@@ -274,9 +274,13 @@ test('in a game there is no update toast; Options › Data offers the restart, w
   await page.locator('[data-screen="options"] [data-setting="update"] .options-value').click();
   // The game is mid-play: it asks before it restarts (the system's dialog, not a native one).
   await expect(page.getByRole('alertdialog')).toContainText('Restart to update?');
+  // The question is ours alone: the browser does not ask again as the page opens anew (leave-guard.ts).
+  const native: string[] = [];
+  page.on('dialog', (d) => (native.push(d.type()), void d.accept()));
   await page.locator('[data-tap="settings:answer:yes"]').click();
   await page.waitForFunction(() => window.openSinnohApp?.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 30_000 });
   await expect.poll(() => cacheNames(page)).toEqual([`opensinnoh-build-${next}`]);
+  expect(native).toEqual([]);
 });
 
 test.describe('the install prompt', () => {
