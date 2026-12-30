@@ -192,6 +192,8 @@ test('over photo mode the keys are the question\'s, and a pad answers it', async
 
   await back(page);
   await expect(question(page)).toBeVisible();
+  // What is down in the question's first frame was pressed for the game.
+  await run(page, 100);
   await press(page, PAD.a);
   await expect(question(page)).toHaveCount(0);
   await goesOn(page);
