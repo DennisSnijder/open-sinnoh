@@ -132,7 +132,7 @@ until position 9 3 120
 until idle
 +0 press a
 +1 release a
-until message 120
+until message
 +0 assert text platinum:JubilifeTV2FGallery_Text_FrameForHoldingPortrait 0
 +0 assert app none
 advance text

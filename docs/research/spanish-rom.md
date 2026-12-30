@@ -16,3 +16,5 @@ Research date: 2026-12-30. The Edición Platino imports with the US importer and
 - **Game Corner:** no slot machines and blank machine art, as in every European build.
 - **Its own:** ¿ and ¡ open many texts and words. The Easy Chat files "¿QUÉ?" under Q: a word's letter is its first letter, not its first
   character; Ñ is under N, after it in the lists.
+- **Mystery Gift's phrase** begins with the other pair: CONEXIÓN Wi-Fi, TODOS FELICES.
+- **Level-up gains** are written "+ 3", with a space.

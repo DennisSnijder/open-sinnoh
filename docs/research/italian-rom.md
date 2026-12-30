@@ -15,3 +15,5 @@ Research date: 2026-12-30. The Versione Platino imports with the US importer and
   with no difference.
 - **Scripts:** 717 distinct commands, one fewer than the others: a Berry's name is put in with the item's command.
 - **Game Corner:** no slot machines and blank machine art, as in every European build.
+- **Mystery Gift's phrase:** CHIUNQUE FELICE, Wi-Fi CONNECTION (the last word is English in the ROM).
+- **Moves:** twelve names are shortened in lists ("Att. Rapido") and written out when used ("usa Attacco Rapido!").

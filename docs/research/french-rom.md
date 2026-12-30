@@ -16,3 +16,5 @@ Research date: 2026-12-30. The Version Platine imports with the US importer and 
 - **Game Corner:** no slot machines and blank machine art, as in every European build.
 - **Its own characters** are the ordinals' raised letters (1er, 2e), which the ROM's font draws in the characters ¹ ² ³ ⁴; a
   screen reader and the Modern menus get the letters (`spokenText`).
+- **Mystery Gift's phrase** in Jubilife TV's questionnaire has its own order: TOUS HEUREUX, CONNEXION Wi-Fi (US: EVERYONE HAPPY,
+  WI-FI CONNECTION).

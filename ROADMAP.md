@@ -154,8 +154,8 @@ Plateau, and the legends that got away back in their places. J10 saves go on int
 Pokémon, follower talk and the HGSS look.
 
 **Tests in every language.** The ROM replays wait on the game (`advance message`, `advance text`) instead of counting
-A presses, and the ROM tests and browser specs name texts by id, so the story chain, every system replay and the
-browser suite pass on the US, the European English and the German game.
+A presses, and the ROM tests and browser specs name texts by id, so the story chain and every system replay pass on
+the US, the European English, the German, the French, the Spanish and the Italian game.
 
 **Modding 1.0** (plan: docs/research/modding-1.md; guide: docs/modding.md, first steps: docs/modding-tutorial.md). Mods installed from a .zip in Options ›
 DATA and added to or removed from saves; scripts in TypeScript; `opensinnoh new`, `dev`, `check`, `pack` and `eject`;
@@ -204,8 +204,8 @@ experimental and does not hold 1.0 up.
   model and texture packs.
 - **Cartridge saves:** a Platinum `.sav`/`.dsv` imports (docs/research/cartridge-save.md); it still has to be tried with
   saves from real cartridges.
-- **Later:** Diamond and Pearl, other ROM languages (the German port is the
-  pattern: `pnpm relocate`, a layout, a paths table, a strings table).
+- **Later:** Diamond and Pearl, the Japanese and Korean Platinum (the German port is the
+  pattern: `pnpm relocate`, a layout, a paths table, the files of docs/translating.md).
 
 ## Out of scope
 
