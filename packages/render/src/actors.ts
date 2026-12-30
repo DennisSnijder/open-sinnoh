@@ -647,7 +647,7 @@ export class Actors {
     a.paletteDarkness.value = v.paletteDarkness ?? 0;
     // In a wall (ActorView.onTop): after all that would hide it, and of two the one in front last.
     a.object.material.depthFunc = v.onTop ? THREE.AlwaysDepth : THREE.LessEqualDepth;
-    a.object.renderOrder = v.onTop ? 9 + p.z * 1e-6 : 0;
+    a.object.renderOrder = v.onTop ? 9 + p.z * 1e-6 : ACTOR_ORDER;
     a.object.material.color.copy(this.field.billboardColor);
     a.reflection.material.color.copy(this.field.billboardColor);
     // A turned sprite stands on a wall or the ceiling: no upright plane is behind it, and that surface never hides it.
