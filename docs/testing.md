@@ -55,8 +55,8 @@ What each run plays (`tests/soak.ts`, `tests/replay.ts`, `PHONE_ROM_SPECS` in `p
 | ROM replays | once, on seed 1, with the save round trip | seeds 2 and 3, and a second identical run on each |
 | Story, and Johto's replays | each from its saved start | seeds 2 and 3, starts 1, 2, 5 and 15 ticks late, and the whole story from a new game twice |
 | Battles over the ROM's trainers | a sample | three to six times as many |
-| A careless player (`careless-player.ts`) | – | random play from sixteen checkpoints and ten desks, two buttons in one tick too: an exception, a softlock or a save that loads as another state fails. `OPENSINNOH_CARELESS_SEED=1000` plays other seeds, `OPENSINNOH_CARELESS_TICKS` longer |
-| Random presses (`random-*.rom.test.ts`, `menu-monkey.rom.test.ts`) | every kind of battle, some fifty moments of the replays (contests, the Frontier, the Underground, side games, the map) and the menus, once each | the moments on forty seeds, the menus on three, and forty battles of each kind |
+| A careless player (`careless-player.ts`) | – | random play from sixteen checkpoints and ten desks, two buttons in one tick too, on from every save it makes (a challenge's too) and past the credits: an exception, a softlock or a save that loads as another state fails. `OPENSINNOH_CARELESS_SEED=1000` plays other seeds, `OPENSINNOH_CARELESS_TICKS` longer |
+| Random presses (`random-*.rom.test.ts`, `menu-monkey.rom.test.ts`) | every kind of battle (also with every box full, and with an empty bag, no PP and the bench fainted), some seventy moments of the replays (contests, the Frontier, the Underground, the Distortion World, a lift, the Champion, the credits, side games, the map) and the menus, once each. A battle may not say a line with a hole in it, or hand back a Pokémon that cannot be | the moments on forty seeds, the menus on three, forty battles of each kind, and that each choice a battle refuses was made |
 | Random presses in the page (`tests/browser/monkey.rom.spec.ts`) | four short runs of keys, taps, swipes, turning, resizing and leaving, under a minute: a page or console error, a screen that no longer answers, lost focus or two dialogs at once fails | the title, the intro, the field, the menus, OPTIONS, photo mode, battles and the PC, desktop and phone, on two seeds each; `OPENSINNOH_MONKEY_RUNS`, `_FROM` and `_PRESSES` set more |
 | Imported data | one shared copy per worker | the same, frozen, so a test that writes to it fails |
 | ROM browser specs | desktop; the phone too for specs with their own touch input or phone layout | `OPENSINNOH_SOAK=1 pnpm test:browser`: every spec on the phone too, the frame-time measurements, and the first battle at 1x |
@@ -207,6 +207,8 @@ nondeterminism or a gap in the save. Browser specs load anchors through `tests/b
 - The answer sweeps (`tests/integration/{sinnoh,johto}-answers.rom.test.ts`, on `tests/answers.ts`) talk to every person,
   sign and object at several places in the story and give every answer of every menu, with five and with six Pokémon.
   Battles end at once, each outcome counting as an answer. The gate takes a share of the zones, the soak all of them.
+  Sinnoh's also goes in for every challenge of the Battle Frontier and the contests, asks at the desks to the wireless
+  rooms and rides the lifts (in the gate too), and goes on from every save a script makes on the way.
 - `pnpm sweep:browser` (opt-in, about 27 minutes) renders every zone and records frame times. Run it from a separate
   checkout: Vite HMR breaks it when files change underneath.
 
