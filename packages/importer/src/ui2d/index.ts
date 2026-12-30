@@ -119,7 +119,7 @@ export async function importUi2d(fs: NitroFs, build: RomBuild, speciesIds: Id[],
   importBattleButtons(fs, sheets, await table('movePalettes'));
   onProgress(3);
   importWindowFrames(fs, sheets);
-  const ribbons = importMenuArt(fs, sheets, await table('ribbons'));
+  const ribbons = importMenuArt(fs, sheets, await table('ribbons'), build.rom.language);
   importPartyArt(fs, sheets);
   importSummaryArt(fs, sheets);
   importMapPopups(fs, sheets);

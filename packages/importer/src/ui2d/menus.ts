@@ -19,7 +19,9 @@
  *   TEXT_COLOR(14, 15, 0); its OBJs (sprites NCGR 10, NCLR 1, NCER
  *   12, NANR 14) as `naming/sprites`, whose animations 48/49 (the boy, the girl) and 51 (the rival) are the entry
  *   box's icon; `naming/cursors_lit`: the cells the cursor's glow colours (NamingScreen_PaletteGlowEffect, sprite palette 1's
- *   colour 13) at their brightest, in the same order with the same animations, the others empty;
+ *   colour 13) at their brightest, in the same order with the same animations, the others empty; the Japanese screen's
+ *   fourth panel 9 as `naming/keys_3`, and its keys for the voiced and the half-voiced mark (tiles 16, four characters of a
+ *   16 × 16 square each, of which the game copies 12 × 12 into the keyboard window) as `naming/marks`;
  * - the badge case's badges (trainer_case.narc: sprites 33, cells 44, one NCLR per badge from 16):
  *   `trainer_case/badges`, cell 8d + i = badge i (decomp BADGE_ID_* order) with palette d, its dirt (TrainerCase_DrawBadgeDirt:
  *   0 polished, 1 as it comes, 2 dirty, 3 filthy); the polished ones' sparkles over them (animations 8 and 9 on
@@ -41,7 +43,7 @@
  *   `summary/ribbons`, cell i = ribbon i (decomp enum Ribbon) drawn with its palette, per the arm9
  *   sRibbonDataTable (ribbon.c), which also gives each ribbon's name and description message.
  */
-import { readNarc, type NitroFs } from '@opensinnoh/nds';
+import { readNarc, type NitroFs, type RomLanguage } from '@opensinnoh/nds';
 import { blankImage, crop, renderCell, type CellImage, type Image } from './compose.ts';
 import { readNanr } from './nanr.ts';
 import { readNcer } from './ncer.ts';
@@ -73,11 +75,13 @@ const NAMING = {
   tiles: 2,
   bg: 4,
   pages: [6, 7, 8],
+  /** The Japanese keyboard's fourth page, and its two mark keys' pictures. */
+  japanese: { page: 9, marks: { tiles: 16, count: 2, size: 12 } },
   sprites: { ncgr: 10, nclr: 1, ncer: 12, nanr: 14 },
   /** The cursors' colour, and its brightest: GX_RGB(29, 15 + 10, 0). */
   glow: { color: 16 + 13, lit: 29 | (25 << 5) },
   /** The keyboard window (DS px of the panel's screen), its palette, cell, and per page sCharsBgColor / sCharsAltBgColor. */
-  keys: { x: 16, y: 8, width: 26 * 8, height: 12 * 8, palette: 1, cellW: 16, cellH: 19, rows: 5, fill: [4, 7, 13], alt: [3, 6, 12], text: { fg: 14, shadow: 15 } },
+  keys: { x: 16, y: 8, width: 26 * 8, height: 12 * 8, palette: 1, cellW: 16, cellH: 19, rows: 5, fill: [4, 7, 13, 10], alt: [3, 6, 12, 9], text: { fg: 14, shadow: 15 } },
 };
 const CASE = {
   path: '/graphic/trainer_case.narc',
@@ -209,7 +213,22 @@ function litCells(namein: Uint8Array[]): CellImage[] {
   });
 }
 
-export function importMenuArt(fs: NitroFs, sheets: Sheets, ribbonTable: Uint8Array): RibbonText[] {
+/** The Japanese keyboard's mark keys, in the keyboard window's palette. */
+function markKeys(namein: Uint8Array[], colors: Uint16Array): CellImage[] {
+  const { tiles, count, size } = NAMING.japanese.marks;
+  const chars = readNcgr(namein[tiles]!);
+  return Array.from({ length: count }, (_, mark) => {
+    const cell = { ...blankImage(size, size), originX: 0, originY: 0 };
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
+        const index = chars.tiles[mark * 4 + (y >> 3) * 2 + (x >> 3)]![(y & 7) * 8 + (x & 7)]!;
+        if (index) cell.rgba.set([...rgb555(colors[index]!), 255], (y * size + x) * 4);
+      }
+    return cell;
+  });
+}
+
+export function importMenuArt(fs: NitroFs, sheets: Sheets, ribbonTable: Uint8Array, language: RomLanguage): RibbonText[] {
   const pst = narcOf(fs, SUMMARY);
   sheets.obj('summary/tabs', pst, SUMMARY.tabs);
   const ribbons = importRibbons(pst, ribbonTable, sheets);
@@ -227,7 +246,9 @@ export function importMenuArt(fs: NitroFs, sheets: Sheets, ribbonTable: Uint8Arr
   sheets.image('naming/bg', screenImage(namein, NAMING.bg, NAMING.tiles, NAMING.nclr, true));
   const keyColors = readNclr(namein[NAMING.nclr]!).colors.subarray(NAMING.keys.palette * 16);
   const keyText = { fg: hex(keyColors[NAMING.keys.text.fg]!), shadow: hex(keyColors[NAMING.keys.text.shadow]!) };
-  NAMING.pages.forEach((member, p) => sheets.image(`naming/keys_${p}`, namingKeys(screenImage(namein, member, NAMING.tiles, NAMING.nclr, false), keyColors, p), { textColors: [keyText] }));
+  const japanese = language === 'ja';
+  [...NAMING.pages, ...(japanese ? [NAMING.japanese.page] : [])].forEach((member, p) => sheets.image(`naming/keys_${p}`, namingKeys(screenImage(namein, member, NAMING.tiles, NAMING.nclr, false), keyColors, p), { textColors: [keyText] }));
+  if (japanese) sheets.add('naming/marks', markKeys(namein, keyColors));
   // The screen's OBJs (naming_screen_sprites): among them the entry box's icons (NamingScreen_InitIconSprite).
   sheets.obj('naming/sprites', namein, NAMING.sprites);
   sheets.add('naming/cursors_lit', litCells(namein), { animations: animations(readNanr(namein[NAMING.sprites.nanr]!)) });

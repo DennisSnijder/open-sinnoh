@@ -3,9 +3,12 @@
  * its entry box (the icon, the prompt and the entry), the page row with BACK and OK, and the key panel of the
  * current page, its keys on the keyboard window's 16 × 19 cells. The page row, the cursors and the key press are the ROM's
  * sprites (`naming/sprites`, their labels drawn in); packs without them get plain ones. Phones show the whole screen at the width's unit
- * (never cropped through its windows). Physical typing goes through a hidden text field.
+ * (never cropped through its windows). Physical typing goes through a hidden text field, an input method's too: while it
+ * composes, the entry shows its text and the board is not drawn anew, which would end it (`whileComposing`).
  */
 import type { NamingView } from '@opensinnoh/contracts';
+import { HALF_VOICED_KEY, typedChars, VOICED_KEY } from '@opensinnoh/services';
+import { nameTyped } from '../key-hint.ts';
 import { ICON_ANIM } from './art.ts';
 import { stop, type DrawContext } from './apps.ts';
 import { at, board, boardContext, DS_HEIGHT, DS_WIDTH } from './board.ts';
@@ -22,23 +25,30 @@ const PROMPT = { x: 60, y: 6 };
 const ENTRY = { x: 60, y: 24, cell: 12 };
 /** A Pokémon's gender sign after the entry line (NamingScreen_InitIconSprite: 13 px a character from the line's start, y 27). */
 const GENDER = { perChar: 13, y: 27, anim: { male: 45, female: 46 } } as const;
-/** The page row of packs without the art: ABC, abc, ,.: then BACK and OK (DS px). */
-const PAGE_ROW = { y: 52, height: 20, buttons: [[12, 44], [58, 44], [104, 44], [150, 46], [198, 46]] as const };
+/** The page row of packs without the art: ABC, abc, ,.: then BACK and OK (DS px: x and width). */
+const PAGE_ROW = { y: 52, height: 20, pages: [[12, 44], [58, 44], [104, 44], [150, 46]], back: [150, 46], ok: [198, 46] } as const;
 /**
  * The page row's sprites (sSpriteAnimations: the plate, and on it the page buttons, lit three animations before, BACK and
- * OK), what takes their touches (sTouchHitboxes, up to the next one), and their cursors (sHomeRowCursorXCoords). BACK shows
- * `pressed` for a while as a character goes.
+ * OK), what takes their touches (sTouchHitboxes, up to the next one), and their cursors (sHomeRowCursorXCoords, a pixel
+ * before the button). The page buttons' places are by how many there are. BACK shows `pressed` for a while as a character goes.
  */
 const HOME = {
   sheet: 'naming/sprites',
   plate: { anim: 37, x: 22, y: 56 },
   y: 68,
-  buttons: [{ anim: 3, x: 26, hit: [25, 32] }, { anim: 8, x: 58, hit: [57, 32] }, { anim: 13, x: 90, hit: [89, 32] }, { anim: 23, x: 158, hit: [157, 40] }, { anim: 25, x: 198, hit: [197, 40] }],
+  pages: { anims: [3, 8, 13, 18], places: { 3: [26, 58, 90], 4: [26, 50, 74, 98] }, cursor: 40 },
+  back: { anim: 23, x: 158, hit: [157, 40], cursor: { anim: 41, x: 158 } },
+  ok: { anim: 25, x: 198, hit: [197, 40], cursor: { anim: 41, x: 198 } },
   lit: -3,
   pressed: { cell: 20, ticks: 8 },
   hit: { y: 56, height: 28 },
-  cursors: [{ anim: 40, x: 25 }, { anim: 40, x: 57 }, { anim: 40, x: 89 }, { anim: 41, x: 158 }, { anim: 41, x: 198 }],
 } as const;
+/** The home row's stop `i` of a keyboard with `pages` pages: the page buttons, BACK, OK. */
+function homeStop(i: number, pages: number): { anim: number; x: number; hit: readonly [number, number]; cursor: { anim: number; x: number } } {
+  if (i >= pages) return i === pages ? HOME.back : HOME.ok;
+  const xs = HOME.pages.places[pages as 3 | 4];
+  return { anim: HOME.pages.anims[i]!, x: xs[i]!, hit: [xs[i]! - 1, xs[1] - xs[0]], cursor: { anim: HOME.pages.cursor, x: xs[i]! - 1 } };
+}
 /** The keys' cursor and the press on a key (NamingScreen_UpdateCursorSpritePosition), and the entry's marks (43; 44 bobs at the next one). */
 const KEYS = { anim: 39, press: 60, x: 26, y: 91 };
 const MARKS = { anim: 43, next: 44, y: 39 };
@@ -49,6 +59,8 @@ const MARKS = { anim: 43, next: 44, y: 39 };
  * cell's width, rounded down, and printed 4 px down (NamingScreen_PrintChars).
  */
 const PANEL = { x: 11, y: 80, height: 112, keysX: 16, keysY: 8, keyW: 16, keyH: 19, glyphY: 4 };
+/** The Japanese mark keys' pictures (naming/marks): their cells and how far down their keys they stand. */
+const MARK_KEYS = { cells: [VOICED_KEY, HALF_VOICED_KEY], y: 6 };
 
 export function naming(outer: DrawContext, v: NamingView): HTMLElement {
   const d = boardContext(outer);
@@ -73,19 +85,22 @@ export function naming(outer: DrawContext, v: NamingView): HTMLElement {
   }
   screen.append(at(el('div', 'naming-prompt', d.text(v.prompt)), PROMPT.x, PROMPT.y));
   // The entry: the typed characters, then an underscore per free slot (decomp the text cursors).
-  const chars = [...v.text];
+  const next = [...v.text].length - (v.composing ? 1 : 0);
   const entry = at(el('div', 'naming-entry'), ENTRY.x, ENTRY.y);
-  for (let i = 0; i < v.maxLength; i++) {
-    entry.append(el('span', `naming-cell${i === chars.length ? ' next' : ''}`, d.text(chars[i] ?? ' ')));
-    screen.append(...playing(d, HOME.sheet, i === chars.length ? MARKS.next : MARKS.anim, ENTRY.x + i * ENTRY.cell, MARKS.y));
-  }
+  const show = (text: string) => {
+    const chars = [...text];
+    entry.replaceChildren(...Array.from({ length: v.maxLength }, (_, i) => el('span', `naming-cell${i === next ? ' next' : ''}`, d.text(chars[i] ?? ' '))));
+  };
+  show(v.text);
+  for (let i = 0; i < v.maxLength; i++) screen.append(...playing(d, HOME.sheet, i === next ? MARKS.next : MARKS.anim, ENTRY.x + i * ENTRY.cell, MARKS.y));
   const gender = v.pokemon?.gender;
   if (gender && gender !== 'none') screen.append(...playing(d, 'naming/sprites', GENDER.anim[gender], ENTRY.x + v.maxLength * GENDER.perChar, GENDER.y, 'naming-gender'));
   // A real text field takes physical typing (it is visually hidden; the pixel entry shows its text).
   const input = el('input', 'naming-input sr-only');
-  Object.assign(input, { value: v.text, maxLength: v.maxLength, autocomplete: 'off', spellcheck: false });
+  Object.assign(input, { value: v.text, autocomplete: 'off', spellcheck: false });
   input.setAttribute('aria-label', v.prompt);
   input.dataset.typing = '';
+  composes(d, input, v.text, show);
   screen.append(entry, input);
 
   const press = presses.next(screen, v);
@@ -108,6 +123,53 @@ export function naming(outer: DrawContext, v: NamingView): HTMLElement {
   return screen;
 }
 
+/** The entry of each text field an input method composes in: draws a view's text with the composed one after it. */
+const composing = new WeakMap<Element, (text: string) => void>();
+
+/** True while an input method composes on the board `root`: `v`'s text is shown, and the board must stay as it is. */
+export function whileComposing(root: HTMLElement, v: NamingView): boolean {
+  const show = composing.get(root.querySelector('input[data-typing]')!);
+  show?.(v.text);
+  return !!show;
+}
+
+/**
+ * An input method's text (Japanese, Korean): the entry shows it after the name as it is composed, and what it ends as is
+ * typed. Kana turned into something the game has no characters for (kanji) is typed as the kana it was.
+ */
+function composes(d: DrawContext, input: HTMLInputElement, name: string, show: (text: string) => void): void {
+  let typed = '';
+  let reading = '';
+  const paint = () => show(name + typed);
+  input.addEventListener('compositionstart', () => {
+    reading = '';
+    composing.set(input, (text) => {
+      name = text;
+      paint();
+    });
+  });
+  const compose = (text: string) => {
+    const chars = typedChars(text, d.registries);
+    if (chars.length === [...text].length) reading = text;
+    typed = typedChars(reading, d.registries).join('');
+  };
+  input.addEventListener('compositionupdate', (e) => {
+    nameTyped();
+    compose(e.data);
+    paint();
+  });
+  input.addEventListener('compositionend', (e) => {
+    composing.delete(input);
+    // Given up: nothing is typed.
+    if (e.data) compose(e.data);
+    else typed = '';
+    if (typed) d.tap(`type:${typed}`);
+    // The next one may start before the name has it.
+    [name, typed] = [name + typed, ''];
+    paint();
+  });
+}
+
 /** The page buttons, BACK and OK on their plate. */
 function homeRow(d: DrawContext, v: NamingView, back: Move<NamingView, 'back' | 'key'> | null): HTMLElement {
   const art = !!d.art.sheet(HOME.sheet);
@@ -118,8 +180,11 @@ function homeRow(d: DrawContext, v: NamingView, back: Move<NamingView, 'back' | 
   stops.forEach(([id, label, className], i) => {
     const lit = i === v.page;
     const button = stop(d, id, art ? [] : [d.text(label, lit || id === 'ok' ? 'light' : 'ink')], className, !v.cursorHidden && v.cursor.row === -1 && v.cursor.col === i);
-    if (!art) return void row.append(at(button, PAGE_ROW.buttons[i]![0], PAGE_ROW.y, PAGE_ROW.buttons[i]![1], PAGE_ROW.height));
-    const { anim, x, hit } = HOME.buttons[i]!;
+    if (!art) {
+      const [x, width] = id === 'del' ? PAGE_ROW.back : id === 'ok' ? PAGE_ROW.ok : PAGE_ROW.pages[i]!;
+      return void row.append(at(button, x, PAGE_ROW.y, width, PAGE_ROW.height));
+    }
+    const { anim, x, hit } = homeStop(i, v.pages.length);
     draw(anim + (lit ? HOME.lit : 0), x, HOME.y);
     if (back && id === 'del') row.append(flash(back, sprite(d, HOME.sheet, HOME.pressed.cell, x, HOME.y)!, 0, HOME.pressed.ticks * TICK));
     button.setAttribute('aria-label', label);
@@ -131,7 +196,7 @@ function homeRow(d: DrawContext, v: NamingView, back: Move<NamingView, 'back' | 
 /** The cursor, its colour rising and falling (NamingScreen_PaletteGlowEffect): its brightest fades in and out over it. */
 function cursor(d: DrawContext, v: NamingView): HTMLElement[] {
   const { row, col } = v.cursor;
-  const place = row < 0 ? { ...HOME.cursors[col]!, y: HOME.y } : { anim: KEYS.anim, x: KEYS.x + col * PANEL.keyW, y: KEYS.y + row * PANEL.keyH };
+  const place = row < 0 ? { ...homeStop(col, v.pages.length).cursor, y: HOME.y } : { anim: KEYS.anim, x: KEYS.x + col * PANEL.keyW, y: KEYS.y + row * PANEL.keyH };
   const [shape, lit] = [HOME.sheet, 'naming/cursors_lit'].map((sheet) => playing(d, sheet, place.anim, place.x, place.y)) as [HTMLElement[], HTMLElement[]];
   return [...shape, el('span', 'naming-glow', ...lit)];
 }
@@ -149,6 +214,8 @@ function keyPanel(d: DrawContext, v: NamingView): HTMLElement {
   d.art.picture(panel, `naming/keys_${v.page}`);
   const ink = d.art.sheet(`naming/keys_${v.page}`)?.textColors?.[0];
   const glyph = (c: string) => {
+    const mark = MARK_KEYS.cells.indexOf(c);
+    if (mark >= 0) return el('span', 'naming-mark', sprite(d, 'naming/marks', mark, 0, MARK_KEYS.y)!);
     const g = d.text(c, ink ? [ink.fg, ink.shadow] : 'ink', 'px naming-glyph');
     g.style.setProperty('--glyph-x', String(Math.floor((PANEL.keyW - d.measure(c)) / 2)));
     g.style.setProperty('--glyph-y', String(PANEL.glyphY));
@@ -156,8 +223,9 @@ function keyPanel(d: DrawContext, v: NamingView): HTMLElement {
   };
   v.keys.forEach((row, r) =>
     row.forEach((c, k) => {
-      const key = at(stop(d, `key:${r}:${k}`, c === ' ' ? [] : [glyph(c)], `naming-key${c === ' ' ? ' space' : ''}`, !v.cursorHidden && v.cursor.row === r && v.cursor.col === k), PANEL.keysX + k * PANEL.keyW, PANEL.keysY + r * PANEL.keyH, PANEL.keyW, PANEL.keyH);
-      key.setAttribute('aria-label', c === ' ' ? S.aria.space : c);
+      const space = c.trim() === '';
+      const key = at(stop(d, `key:${r}:${k}`, space ? [] : [glyph(c)], `naming-key${space ? ' space' : ''}`, !v.cursorHidden && v.cursor.row === r && v.cursor.col === k), PANEL.keysX + k * PANEL.keyW, PANEL.keysY + r * PANEL.keyH, PANEL.keyW, PANEL.keyH);
+      key.setAttribute('aria-label', space ? S.aria.space : c);
       panel.append(key);
     }),
   );

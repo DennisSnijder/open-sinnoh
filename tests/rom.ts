@@ -15,9 +15,11 @@ import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, 
 import { join } from 'node:path';
 import { deserialize, serialize } from 'node:v8';
 import type { PackData } from '@opensinnoh/core';
+import type { Registries } from '@opensinnoh/contracts';
 import { importPlatinum, romBuildOfHeader, type ImportReport } from '@opensinnoh/importer';
 import { IMPORTER_VERSION } from '../packages/app/src/importer.ts';
 import { PACK_DATA_PATH } from '../packages/app/src/store.ts';
+import { typedChars } from '@opensinnoh/services';
 import { shared } from './soak.ts';
 import { johtoPack, johtoSlice } from './johto-rom.ts';
 
@@ -167,3 +169,6 @@ export function romPacks(pack: PackData): PackData[] {
 export function romFullFiles(): [string, Uint8Array][] {
   return load('full.v8');
 }
+
+/** What typing `text` on a real keyboard enters in the game's language (tap `type:<text>`): full-width letters in Japanese. */
+export const typedName = (registries: Registries, text: string): string => typedChars(text, registries).join('');

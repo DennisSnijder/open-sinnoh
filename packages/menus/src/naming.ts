@@ -4,6 +4,8 @@
  * rows of keys). A enters a key; B deletes; Select changes the page; Start jumps to OK; a full name moves
  * the cursor to OK. Typing on a physical keyboard (tap `type:<text>`) fills the same buffer. OK with an
  * empty or all-space name keeps the old one (result null).
+ * Japanese has a fourth page, two keys that change the last kana and R for its next form; Korean puts the letters together
+ * (services `nameEntry`): a page change ends the syllable, and a full name moves the cursor to OK once its last one is done.
  * Sounds (naming_screen.c): SE_CONFIRM on each d-pad press and Start, and on BACK when a character goes;
  * SEQ_SE_DP_BOX02 when a character is entered; SEQ_SE_DP_SYU03 on a page change; SEQ_SE_DP_PIRORIRO on OK.
  * SEQ_SE_DP_NAMEIN_01 as the new page's panel has come in. The app draws the slide; the new page's keys work at once.
@@ -11,9 +13,9 @@
  * as the keys may be all the player has). The key entered is marked for a while (`press`); the DS takes no input
  * meanwhile, here the next one ends it. A full name refuses more characters silently.
  */
-import { forLanguage, type Button } from '@opensinnoh/core';
+import { forLanguage, JAPANESE, type Button } from '@opensinnoh/core';
 import type { AppHost, NamingRequest, NamingView } from '@opensinnoh/contracts';
-import { finishName, gameLanguage, keyboardPages, typedChars } from '@opensinnoh/services';
+import { finishName, gameLanguage, HALF_VOICED_KEY, keyboardPages, nameEntry, typedChars, VOICED_KEY } from '@opensinnoh/services';
 import { menuSe, type MenuContext } from './context.ts';
 import { MENU_WORDS } from './own-words/index.ts';
 import { tapIndex, type Screen, type Step } from './stack.ts';
@@ -35,11 +37,11 @@ const PRESS_TICKS = 18;
 
 const COLS = 13;
 const ROWS = 5;
-/** Home row stops: the three page buttons, BACK, OK. */
-const BACK = 3;
-const OK = 4;
-/** Decomp sHomeRowAll: the home-row button over each key column; null (NMS_CONTROL_SKIP) is the gap the cursor skips. */
-const HOME_ROW = [0, 0, 1, 1, 2, 2, null, null, BACK, BACK, BACK, OK, OK];
+/** Decomp sHomeRowAll: the home-row button over each key column; null (NMS_CONTROL_SKIP) is the gap the cursor skips. By how many pages there are. */
+const HOME_ROWS: Readonly<Record<number, readonly (number | 'back' | 'ok' | null)[]>> = {
+  3: [0, 0, 1, 1, 2, 2, null, null, 'back', 'back', 'back', 'ok', 'ok'],
+  4: [0, 1, 1, 2, 3, 3, null, null, 'back', 'back', 'back', 'ok', 'ok'],
+};
 /** Where a full name and Start put the cursor (the home row's last cell). */
 const OK_COL = 12;
 const PROMPTS: Record<Exclude<NamingRequest['kind'], 'gift-code'>, MenuKey> = { player: 'namePlayer', rival: 'nameRival', pokemon: 'namePokemon', box: 'nameBox', tablet: 'nameTablet', 'dex-search': 'nameDexSearch' };
@@ -52,7 +54,10 @@ export function namingScreen(ctx: NamingContext, request: NamingRequest, done: (
   const t = ctx.text;
   const language = gameLanguage(ctx.registries);
   const keys = keyboardPages(ctx.registries);
-  let text = request.kind === 'box' ? request.initial : '';
+  const homeRow = HOME_ROWS[keys.length]!;
+  const name = nameEntry(ctx.registries, request.maxLength, request.kind === 'box' ? request.initial : '');
+  /** The second page is the first one's lowercase (not Japanese's or Korean's). */
+  const cased = keys[1]![0]![0] !== keys[0]![0]![0] && keys[1]![0]![0] === keys[0]![0]![0]!.toLowerCase();
   let page = 0;
   /** The lowercase page came by itself (`autoLowercase`): it goes with the last character. */
   let lowered = false;
@@ -66,57 +71,70 @@ export function namingScreen(ctx: NamingContext, request: NamingRequest, done: (
   let pressing = 0;
   let presses = 0;
   const se = (n: number) => menuSe(ctx, n);
-  const length = () => [...text].length;
-  /** Enters a character; false when the name is full. */
+  /** A full name whose last character is done. */
+  const toOk = () => {
+    if (name.full() && !name.composing()) [row, col] = [-1, OK_COL];
+  };
+  /** Enters a character; false when it changes nothing (the name is full). */
   const enter = (c: string): boolean => {
-    if (length() >= request.maxLength) return false;
-    const first = text === '';
-    text += c;
-    if (first && page === 0 && request.kind !== 'gift-code' && autoLowercase()) [page, lowered] = [1, true];
-    if (length() >= request.maxLength) [row, col] = [-1, OK_COL];
+    const first = name.text() === '';
+    if (!name.enter(c)) return false;
+    if (first && page === 0 && cased && request.kind !== 'gift-code' && autoLowercase()) [page, lowered] = [1, true];
+    toOk();
     return true;
   };
   const del = (): boolean => {
-    if (!text) return false;
-    text = [...text].slice(0, -1).join('');
-    if (!text && lowered) [page, lowered] = [0, false];
+    if (!name.erase()) return false;
+    if (!name.text() && lowered) [page, lowered] = [0, false];
     se(SE_CONFIRM);
     return true;
   };
   const toPage = (p: number): boolean => {
     if (p === page) return false;
     [page, lowered] = [p, false];
+    if (name.composing()) {
+      name.settle();
+      toOk();
+    }
     sliding = PAGE_TICKS;
     se(SE_PAGE);
     return true;
   };
   const finish = (): Step => {
     se(SE_OK);
-    const name = finishName(text);
-    return done(name === request.initial ? null : name);
+    const entered = finishName(name.text());
+    return done(entered === request.initial ? null : entered);
   };
   const press = (): Step => {
     if (row >= 0) {
       const at = { row, col };
-      if (enter(keys[page]![row]![col]!)) {
+      const key = keys[page]![row]![col]!;
+      if (key === VOICED_KEY || key === HALF_VOICED_KEY) {
+        if (name.enter(key)) se(SE_KEY);
+      } else if (enter(key)) {
         se(SE_KEY);
         [pressed, pressing] = [{ ...at, n: ++presses }, PRESS_TICKS];
       }
       return;
     }
-    const button = HOME_ROW[col]!;
-    if (button === OK) return finish();
-    if (button === BACK) del();
+    const button = homeRow[col]!;
+    if (button === 'ok') return finish();
+    if (button === 'back') del();
     else toPage(button);
     return;
   };
   /** Decomp NamingScreen_MoveCursor: a step on, past the gap and past the rest of the button it was on. */
   const move = (b: Button) => {
-    const from = row < 0 ? HOME_ROW[col] : undefined;
+    const from = row < 0 ? homeRow[col] : undefined;
     do {
       if (b === 'left' || b === 'right') col = (col + (b === 'left' ? -1 : 1) + COLS) % COLS;
       else row = ((row + 1 + (b === 'up' ? -1 : 1) + ROWS + 1) % (ROWS + 1)) - 1;
-    } while (row < 0 && (HOME_ROW[col] === null || HOME_ROW[col] === from));
+    } while (row < 0 && (homeRow[col] === null || homeRow[col] === from));
+  };
+  /** The home row's stops as the view counts them: the pages, BACK, OK. */
+  const stop = () => {
+    const button = homeRow[col]!;
+    return button === 'back' ? keys.length : button === 'ok' ? keys.length + 1 : button;
   };
   const species = request.pokemon ? ctx.registries.species.get(request.pokemon.species) : undefined;
   return {
@@ -128,12 +146,13 @@ export function namingScreen(ctx: NamingContext, request: NamingRequest, done: (
         ...(request.prompt !== undefined ? { noIcon: true as const } : {}),
         gender: request.gender,
         pokemon: request.pokemon,
-        text,
+        text: name.text(),
+        ...(name.composing() ? { composing: true as const } : {}),
         maxLength: request.maxLength,
         pages: keys.map((p) => p[0]!.slice(0, 3).join('')),
         page,
         keys: keys[page]!.map((r) => [...r]),
-        cursor: { row, col: row < 0 ? HOME_ROW[col]! : col },
+        cursor: { row, col: row < 0 ? stop() : col },
         ...(hidden ? { cursorHidden: true as const } : {}),
         ...(pressed ? { press: pressed } : {}),
         back: t.t('nameBack'),
@@ -186,6 +205,9 @@ export function namingScreen(ctx: NamingContext, request: NamingRequest, done: (
       } else if (b === 'a') return press();
       else if (b === 'b') del();
       else if (b === 'select') toPage((page + 1) % keys.length);
+      else if (b === 'r' && language === JAPANESE) {
+        if (name.nextForm()) se(SE_KEY);
+      }
       else if (b === 'start') {
         [row, col] = [-1, OK_COL];
         se(SE_CONFIRM);

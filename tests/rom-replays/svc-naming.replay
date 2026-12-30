@@ -47,7 +47,7 @@ until yesno
 +1 release a
 until app naming 600
 +0 assert app naming
-# The keyboard: A on "A" (row 0, col 0), right twice and A ("C"), the lower-case page by tap, "e" by tap.
+# The keyboard: A on "A" (row 0, col 0), right twice and A ("C"), the second page by tap, a key by tap.
 +1 press a
 +1 release a
 +1 press right
@@ -59,18 +59,23 @@ until app naming 600
 +1 tap page:1
 +1 tap key:0:4
 +0 screenshot keyboard
-# The touch hid the cursor: the first B shows it, the next deletes the "e"; then typed text
+# The touch hid the cursor: the first B shows it, the next ones delete; then typed text
 +1 press b
 +1 release b
-+0 assert state app.text "ACe"
 +1 press b
 +1 release b
-+1 tap type:ey
++1 press b
++1 release b
++1 press b
++1 release b
++0 assert state app.text ""
++1 tap type:ACey
++0 assert state app.text typed:ACey
 +1 tap ok
 until app none
 # "You're happy with the nickname?": YES; then Rowan gives the Pokédex
 until yesno
-+0 assert state party[0].nickname "ACey"
++0 assert state party[0].nickname typed:ACey
 +0 press a
 +1 release a
 advance text 4000
