@@ -16,7 +16,7 @@
  * and the callback runs after every render call; while it returns true the printer waits (decomp
  * SysTask_RunTextPrinter: callbackResult). Without one, {wait n} is skipped like other formatting.
  */
-import { columnMark, parseTextMarkup, styleMark, withoutMarks, type TextStyle, type TextToken } from '@opensinnoh/contracts';
+import { columnMark, fillVars, parseTextMarkup, styleMark, withoutMarks, type TextStyle, type TextToken } from '@opensinnoh/contracts';
 
 export type PrintOp =
   | { kind: 'char'; c: string }
@@ -40,12 +40,11 @@ export const VISIBLE_LINES = 2;
  * A missing slot, or a slot that itself uses {var}, is an error (fail loudly).
  */
 export function expandTemplate(tokens: readonly TextToken[], slots: readonly (string | undefined)[]): TextToken[] {
-  return tokens.flatMap((t) => {
-    if (t.kind !== 'var') return [t];
-    const s = slots[t.slot];
-    if (s === undefined) throw new Error(`text: template slot ${t.slot} is not set`);
+  return fillVars(tokens, (n) => {
+    const s = slots[n];
+    if (s === undefined) throw new Error(`text: template slot ${n} is not set`);
     const inner = parseTextMarkup(s);
-    if (inner.some((x) => x.kind === 'var')) throw new Error(`text: template slot ${t.slot} contains {var}: "${s}"`);
+    if (inner.some((x) => x.kind === 'var')) throw new Error(`text: template slot ${n} contains {var}: "${s}"`);
     return inner;
   });
 }

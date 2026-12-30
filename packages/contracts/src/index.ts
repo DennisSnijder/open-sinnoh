@@ -32,5 +32,5 @@ export * from './anim-script.ts';
 export * from './easy-chat.ts';
 export * from './cheats.ts';
 
-export const CONTRACTS_VERSION = '0.147.0';
+export const CONTRACTS_VERSION = '0.149.0';
 

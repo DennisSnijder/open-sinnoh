@@ -54,9 +54,11 @@ import {
   type TrapEffect,
 } from '@opensinnoh/core';
 import {
+  fillVars,
   JOURNAL_EVENT,
   journalEvent,
   newGameRecord,
+  parseTextMarkup,
   saveTvSegment,
   UNDERGROUND_MARKER,
   type AppResult,
@@ -237,10 +239,9 @@ export class UndergroundField {
   /** A ticker line (UndergroundMan_GetQueuedMessage's lines), the newest last. */
   private ticker(name: string, slots: string[]): void {
     const markup = this.h.text(this.textId(name));
-    const plain = markup
-      .replace(/\{var (\d+)\}/g, (_, n: string) => slots[Number(n)] ?? '')
-      .replace(/\{color \d+\}/g, '')
-      .replace(/\{[a-z]+[^}]*\}/g, ' ');
+    const plain = fillVars(parseTextMarkup(markup), (n) => parseTextMarkup(slots[n] ?? ''))
+      .map((t) => (t.kind === 'chars' ? t.value : t.kind === 'newline' ? '\n' : t.kind === 'color' ? '' : ' '))
+      .join('');
     for (const line of plain.split(/\n/)) if (line.trim()) this.log.push(line.trim());
     this.log.splice(0, Math.max(0, this.log.length - LOG_LINES));
   }
