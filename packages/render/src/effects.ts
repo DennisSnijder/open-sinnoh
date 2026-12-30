@@ -108,10 +108,12 @@ const partOf = (material: string) => `${material}:translucent`;
 const lerp = (a: Vec3, b: Vec3, t: number) => new THREE.Vector3(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
 
 export class FieldEffects {
+  /** By `EffectView.key`; null while its first model loads. */
   private readonly live = new Map<number, Instance | null>();
+  /** The effect last asked for by key: `live` still has the one before while it loads (Veilstone Gym's falling tyres, watered soil). */
+  private readonly wanted = new Map<number, { effect: Id }>();
   /** What the last `update` placed, in values that are the same as long as the picture of it is. */
   readonly drawnAs: unknown[] = [];
-  private generation = 0;
   /** Effects that could not be drawn, reported once. */
   private readonly reported = new Set<string>();
 
@@ -128,12 +130,12 @@ export class FieldEffects {
   /** Instances still loading. */
   pending(): number {
     let n = 0;
-    for (const v of this.live.values()) if (v === null) n++;
+    for (const [key, { effect }] of this.wanted) if (this.live.get(key)?.effect.id !== effect) n++;
     return n;
   }
 
   clear(): void {
-    this.generation++;
+    this.wanted.clear();
     for (const i of this.live.values()) if (i) this.remove(i);
     this.live.clear();
   }
@@ -156,25 +158,30 @@ export class FieldEffects {
     this.drawnAs.length = 0;
     for (const e of effects) {
       seen.add(e.key);
-      if (!this.live.has(e.key)) this.create(e);
+      if (this.wanted.get(e.key)?.effect !== e.effect) this.create(e);
       const inst = this.live.get(e.key);
-      if (inst) this.place(inst, e, alpha, camera);
+      // The one before stands as it was until the new one is there.
+      if (inst?.effect.id === e.effect) this.place(inst, e, alpha, camera);
       if (inst?.sprite) (inst.object as THREE.Sprite).material.color.copy(light);
     }
     for (const [key, inst] of this.live) {
       if (seen.has(key)) continue;
       if (inst) this.remove(inst);
       this.live.delete(key);
+      this.wanted.delete(key);
     }
   }
 
   private create(e: EffectView): void {
     const effect = this.reg.fieldEffects.get(e.effect);
     if (!effect) throw new Error(`render: missing fieldEffects ${e.effect}`);
-    this.live.set(e.key, null);
-    const generation = this.generation;
+    const want = { effect: e.effect };
+    this.wanted.set(e.key, want);
+    if (!this.live.has(e.key)) this.live.set(e.key, null);
     const done = (inst: Instance) => {
-      if (generation !== this.generation || !this.live.has(e.key)) return this.remove(inst);
+      if (this.wanted.get(e.key) !== want) return this.remove(inst);
+      const before = this.live.get(e.key);
+      if (before) this.remove(before);
       this.scene.add(inst.object);
       this.live.set(e.key, inst);
     };

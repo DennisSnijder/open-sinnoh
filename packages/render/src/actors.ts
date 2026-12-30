@@ -295,10 +295,11 @@ function placeBillboard(object: THREE.Sprite, anchor: THREE.Vector3, size: numbe
 
 /**
  * An '!' or a bubble over a character: over all that is drawn, and writing its depth (which `depthTest: false` would turn
- * off), so the fog takes it by its own distance and not by the far ground's behind it.
+ * off), so the fog takes it by its own distance and not by the far ground's behind it. Drawn without blending (its pixels are
+ * whole or none), so that its own fog flag stands where it is off: blended, the ground's would stay.
  */
 export function markMaterial(map: THREE.Texture): THREE.SpriteMaterial {
-  return fieldOutputs(new THREE.SpriteMaterial({ map, alphaTest: 0.5, depthFunc: THREE.AlwaysDepth }), { polygonId: 0, fog: true, actor: true });
+  return fieldOutputs(new THREE.SpriteMaterial({ map, alphaTest: 0.5, depthFunc: THREE.AlwaysDepth, blending: THREE.NoBlending }), { polygonId: 0, fog: true, actor: true, mark: true });
 }
 
 /** The characters and objects of the view: their sprites or models, shadows, reflections, emotes and bubbles. */

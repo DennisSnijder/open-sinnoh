@@ -40,6 +40,9 @@ Packs: `packs/fixture` (original content, built by `pnpm fixtures`) and the othe
   then `pnpm test:browser` with both.
   `test:rom` runs only the files that read a ROM (`*rom.test.ts`), as `check` ran the others.
   ROM `pnpm test` runs both kinds in one go.
+- **What stands on the maps shows:** ROM `pnpm test:visible` (`tests/browser/visible.rom.spec.ts`, part of `test:browser` too) goes past every
+  character, object, prop and effect of every Platinum zone and fails on one that a floor or a wall hides. Run it after a change to depths,
+  materials or what the importer makes of a map; what the DS hides too is in its list, with the reason. It takes about a minute and a half and leaves pictures of what it found in `test-artifacts/visible`.
 - **Soak, for what the gate no longer repeats:** ROM `pnpm test:soak`. Run it after a change to the PRNG, the tick
   order, saves, the replay runner or the battle controller, and before a release. It takes about four minutes.
 - **The releases' saves:** ROM `pnpm test:old-saves`, before a release and after a change to saves, the importer's ids or what

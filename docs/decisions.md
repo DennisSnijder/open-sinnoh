@@ -813,6 +813,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A material's program key is read when it is wrapped** (composite.ts `fieldOutputs`): three's default key is the text
   of `onBeforeCompile`, the same wrapper for every field material. Read later, the first plain sprite of a session (a
   '!') gave the reflections its program, and puddles showed their feet only.
+- **The '!' has a fog flag of its own** (`FeaturesView.clearMarks`): the DS takes it out of the fog in Hearthome Gym's dark rooms, where the
+  trainer under it stays dark. It is drawn without blending: a blended pixel keeps the flag of the ground under it.
 - **The enhanced looks calm midday's colours** (`Grade.calm`): the DS's noon light takes lawns to full green, so by day
   the grading adds no brightness or saturation and takes a little from texels that are both bright and strong.
 - **Flat field effect models** are lifted to 0.5 units over the ground, except the berry soil, the mounds and the exit mats' arrow, which keep their DS

@@ -37,6 +37,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
+- 0.144.0 (no save bump; no importer change): `FeaturesView.clearMarks`: the '!' over a character stands clear of a map feature's fog
+  (Hearthome Gym).
 - 0.143.0 (no save bump; no importer change): cheats: `GameState.cheats` (`Cheats`, optional), `cheatsNow`, the Options app's `cheat:` taps
   (`CheatTap`), `BattleDeps.cheats`, `AppHost.lastCenterCheck` and `goToLastCenter`, `ActorView.onTop`.
 - 0.140.0 (no save bump; no importer change): a Battle Frontier challenge in the kept place: `FrontierState.run` (`FrontierRun`,

@@ -383,6 +383,26 @@ it('writes the depth of an emote over all that is drawn, so the fog takes it by 
   expect(markMaterial(new THREE.Texture())).toMatchObject({ depthTest: true, depthFunc: THREE.AlwaysDepth, depthWrite: true });
 });
 
+it("keeps a map feature's fog off the '!' alone, or off the characters with it", async () => {
+  const { actorsFogged, fieldOutputs } = await import('./composite.ts');
+  const { billboardMaterial } = await import('./billboard.ts');
+  const flag = (material: THREE.SpriteMaterial) => {
+    const shader = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: THREE.ShaderLib.sprite.vertexShader, fragmentShader: THREE.ShaderLib.sprite.fragmentShader };
+    material.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, {} as THREE.WebGLRenderer);
+    return shader.uniforms.uFieldId!.value as THREE.Vector4;
+  };
+  const actor = flag(fieldOutputs(billboardMaterial(new THREE.Texture()).material, { polygonId: 0, fog: true, actor: true }));
+  const mark = flag(markMaterial(new THREE.Texture()));
+  // Blended, a flag of 0 would leave the one of the ground behind it.
+  expect(markMaterial(new THREE.Texture()).blending).toBe(THREE.NoBlending);
+  // The other outputs are a character's: the enhanced visuals read the mark in blue.
+  expect(mark).toEqual(actor);
+  for (const [actors, marks] of [[true, false], [false, false], [true, true]] as const) {
+    actorsFogged(actors, marks);
+    expect([actor.w, mark.w]).toEqual([Number(actors), Number(marks)]);
+  }
+});
+
 it('maps DS fog through the density table: offset, slope steps, interpolation, 127 as full', async () => {
   const { fogDensity } = await import('./composite.ts');
   const fog = { slope: 6, offset: 30037, color: [1, 1, 1] as [number, number, number], alpha: 31, densities: Array.from({ length: 32 }, (_, i) => i * 4) };
