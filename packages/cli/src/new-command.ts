@@ -16,8 +16,8 @@ import { CHECKOUT, shown } from './workspace.ts';
  * tile left of it is free too: `dev.json` starts the game there, facing the person.
  */
 const BASES = {
-  platinum: { zone: 'platinum:MAP_HEADER_TWINLEAF_TOWN', test: 'Twinleaf Town', where: 'Twinleaf Town, right of your house', sprite: 'platinum:OBJ_EVENT_GFX_YOUNGSTER', x: 119, z: 887 },
-  fixture: { zone: 'fixture:TOWN', test: 'Town', where: 'the town, beside the door you come out of', sprite: 'fixture:SPRITE_HELPER', x: 12, z: 15 },
+  platinum: { zone: 'platinum:MAP_HEADER_TWINLEAF_TOWN', test: { path: '/sourceIndex', value: 411 }, where: 'Twinleaf Town, right of your house', sprite: 'platinum:OBJ_EVENT_GFX_YOUNGSTER', x: 119, z: 887 },
+  fixture: { zone: 'fixture:TOWN', test: { path: '/name', value: 'Town' }, where: 'the town, beside the door you come out of', sprite: 'fixture:SPRITE_HELPER', x: 12, z: 15 },
 } as const;
 
 /** The local ids a mod's objects take (a zone's objects are 0–255; the base games' own are below 100). */
@@ -82,7 +82,7 @@ export function scaffold(id: string, base: Base, checkoutFromMod: string, localI
           registry: 'zones',
           id: b.zone,
           operations: [
-            { op: 'test', path: '/name', value: b.test },
+            { op: 'test', ...b.test },
             { op: 'add', path: '/events/objects/-', value: { localId, sprite: b.sprite, movementType: 16, trainerType: 0, label: greeter, facing: 'left', data: [0, 0, 0], range: { x: 0, z: 0 }, x: b.x, z: b.z, y: 0 } },
           ],
         },
