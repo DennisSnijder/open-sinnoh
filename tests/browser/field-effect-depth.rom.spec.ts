@@ -13,8 +13,8 @@
  *   shallow bed.
  * - Hearthome Gym's floor symbols (ov5_021F47B0.c): the tile that names the right door shows in both dark rooms, although
  *   it lies 3 units down and the first room's floor 2 (the DS draws field effects and characters nearer in depth).
- * - The same depth rule (draw-order.ts): the surf mount on Route 218, the player's shadow on the Cycling Road's slope
- *   and an item ball in Route 216's deep snow show as far as on the DS. Under Route 210's
+ * - The same depth rule (draw-order.ts): the surf mount on Route 218, the player's shadow on the Cycling Road's slope, the
+ *   player's light in Hearthome Gym and an item ball in Route 216's deep snow show as far as on the DS. Under Route 210's
  *   bridge and under the Cycling Road the deck still hides the mount and the shadow.
  *
  * Screenshots go to test-artifacts/field-effect-depth (gitignored: ROM content, never commit).
@@ -193,7 +193,7 @@ for (const [room, x, z, clue] of [[1, 5, 9, { correctDoor: 1, clueX: 6, clueZ: 9
  * What the map leaves of one drawable: the pixels it changes, against those it changes drawn last without a depth test.
  * The characters' sprites are left out, or a shadow would count as covered by its owner.
  */
-const NEARER: { name: string; what: 'mount' | 'shadow' | 'item'; lines: string[]; least?: number; most?: number }[] = [
+const NEARER: { name: string; what: 'mount' | 'shadow' | 'beam' | 'item'; lines: string[]; least?: number; most?: number }[] = [
   // The mount lies in the water, whose opaque surface hid up to a fifth of it (it bobs).
   { name: 'surf-route-218', what: 'mount', lines: ['set state playerState "surf"', 'warp platinum:MAP_HEADER_ROUTE_218 110 745 down'], least: 0.99 },
   // Up the river under the bridge's deck.
@@ -202,6 +202,8 @@ const NEARER: { name: string; what: 'mount' | 'shadow' | 'item'; lines: string[]
   { name: 'shadow-cycling-road', what: 'shadow', lines: ['warp platinum:MAP_HEADER_ROUTE_206 300 656 down', 'set state player.y 80'], least: 0.95 },
   // On the grass below the same deck.
   { name: 'shadow-under-cycling-road', what: 'shadow', lines: ['warp platinum:MAP_HEADER_ROUTE_206 300 654 down', 'set state player.y 16'], most: 0 },
+  // The light the player carries reaches the wall north of them, which cut off more than half of it.
+  { name: 'beam-hearthome', what: 'beam', lines: ['party 0 platinum:SPECIES_TYRANITAR 70', 'warp platinum:MAP_HEADER_HEARTHOME_CITY_GYM_TRAINER_ROOM_1 12 3 up'], least: 0.9 },
   // The snow's surface left a thin line of the ball.
   { name: 'item-route-216', what: 'item', lines: ['warp platinum:MAP_HEADER_ROUTE_216 378 392 down'], least: 0.2 },
 ];
@@ -226,6 +228,7 @@ for (const scene of NEARER) {
         debug: { kept: boolean; edges: boolean };
         effects: { live: Map<number, { effect: { name: string }; object: THREE.Object3D } | null> };
         actors: { byKey: Map<string, { kind: string; object: THREE.Sprite; shadow: THREE.Object3D }> };
+        featureModels: { live: Map<string, { root: THREE.Object3D }> };
       };
       internals.debug.kept = false;
       // Without its depth test the drawable writes no depth either, which would move the outlines.
@@ -252,6 +255,7 @@ for (const scene of NEARER) {
         const root = {
           mount: () => [...internals.effects.live.values()].find((i) => i?.effect.name === 'SURF_BLOB')!.object,
           shadow: () => people.find(([key]) => key.startsWith('255:'))![1].shadow,
+          beam: () => internals.featureModels.live.get('hearthome-light-255')!.root,
           item: () => people.find(([key]) => /^11:.*POKEBALL/.test(key))![1].object,
         }[what]();
         // All the shadows share one material: the others' and the sprites go to a layer the camera does not see.

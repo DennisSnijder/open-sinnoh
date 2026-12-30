@@ -4,7 +4,7 @@ import * as THREE from 'three';
  * How much nearer in depth than it stands the DS draws every field effect and every character: fieldmap.c moves its
  * projection's depth by 4 times the projection's own depth scale while it draws them, about 10 units with the usual camera.
  * Their place on the screen stays. So the surf mount shows over the water it lies in, a flat shadow over the slope that
- * rises out of it, Hearthome Gym's symbols from under the floor, and an item's upper part over deep snow.
+ * rises out of it, Hearthome Gym's symbols from under the floor and its beams on the wall they reach, and an item's upper part over deep snow.
  */
 export const DS_NEARER = { value: 4 };
 /** Of everything else. */

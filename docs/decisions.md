@@ -802,7 +802,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Field effects and characters are drawn nearer in depth, by one rule** (`draw-order.ts` `DS_NEARER`): the DS moves their
   depth nearer by 4 times its projection's depth scale (fieldmap.c), about 10 world units with the usual camera, and leaves
   their place on the screen. Without it the water hid the surf mount's lower part, a slope, a bridge or a pier the flat
-  shadows and footprints on it, and deep snow the items in it. Our characters keep their own depth
+  shadows and footprints on it, a wall Hearthome Gym's beams, and deep snow the items in it. Our characters keep their own depth
   plane (`billboard.ts`) where it is nearer than the DS's. They take the rule together with the effects, or soil, tracks and grass would
   cover their feet. The rider's plane moves with the mount. A stencil mark keeps shadows off every character's pixels.
 - **Texture cards rest on the map:** a leaning single-quad prop is moved along the DS view direction
