@@ -30,7 +30,7 @@ function modProblem(p: ModProblem): string {
     case 'characters':
       return `${p.path}: le champ “${field[p.field]}” contient un saut de ligne ou un autre caractère qui n’est pas du texte simple.`;
     case 'apps':
-      return `${p.path}: ${p.count} applis Pokémontre, le maximum est ${p.max} par mod.`;
+      return `${p.path}: ${p.count} logiciels Pokémontre, le maximum est ${p.max} par mod.`;
     case 'nesting':
       return `${p.path}: des listes et des objets sont imbriqués sur plus de ${p.max} niveaux.`;
     case 'missing':
@@ -192,7 +192,7 @@ export const FR: Strings = {
   },
 
   page: {
-    fieldView: 'Vue du terrain',
+    fieldView: 'Vue du monde',
     battle: 'Combat',
     touchPanel: 'Écran tactile',
     up: 'Haut',
@@ -223,7 +223,7 @@ export const FR: Strings = {
     notSaved: 'Votre partie n’est pas encore sauvegardée',
     tryAgain: 'Réessayer',
     notEnough: (needMb, free) =>
-      `Il n’y a pas assez d’espace libre pour préparer le jeu. Il faut environ ${needMb} Mo libres, et ce navigateur a ${free}. Libérez de l’espace sur votre appareil (ou fermez d’autres onglets et fenêtres privées), puis réessayez.`,
+      `Il n’y a pas assez d’espace libre pour préparer le jeu. Il faut environ ${needMb} Mo libres, et ce navigateur dispose de ${free}. Libérez de l’espace sur votre appareil (ou fermez d’autres onglets et fenêtres privées), puis réessayez.`,
     usedOf: (usage, quota) => `${usage} utilisés sur ${quota}.`,
     used: (usage) => `${usage} utilisés.`,
     cannotPromise: (used) => `Ce navigateur ne peut pas garantir la conservation\nde vos données. Exportez votre sauvegarde. ${used}`,
@@ -271,7 +271,7 @@ export const FR: Strings = {
   otherTab: {
     title: 'OpenSinnoh est déjà ouvert',
     text: (follows) =>
-      `Le jeu est ouvert dans un autre onglet ou une autre fenêtre. ${follows ? 'Si vous jouez ici, l’autre s’arrête et vous reprenez au même endroit.' : 'À deux, ils écraseraient leurs sauvegardes l’un de l’autre. Si vous jouez ici, l’autre s’arrête: sauvegardez-y d’abord si vous le pouvez.'}`,
+      `Le jeu est ouvert dans un autre onglet ou une autre fenêtre. ${follows ? 'Si vous jouez ici, l’autre s’arrête et vous reprenez au même endroit.' : 'Deux à la fois, chacun écraserait les sauvegardes de l’autre. Si vous jouez ici, l’autre s’arrête: sauvegardez-y d’abord si vous le pouvez.'}`,
     play: 'Jouer ici',
   },
 
@@ -319,7 +319,7 @@ export const FR: Strings = {
       copy: () => 'Peut-être votre sauvegarde la plus récente: une partie du fichier manque ou est endommagée, celle-ci peut donc être la précédente',
       mixedCopies: () => 'Une partie du fichier est endommagée: vos Boîtes PC peuvent être plus anciennes ou plus récentes que votre équipe, un Pokémon peut donc manquer ou être en double',
       badEggs: (n) => `${n} Pokémon ${n === 1 ? 'endommagé' : 'endommagés'}`,
-      unknown: (n) => `${n} ${n === 1 ? 'élément que ce jeu ne connaît' : 'éléments que ce jeu ne connaît'} pas`,
+      unknown: (n) => `${n} ${n === 1 ? 'élément' : 'éléments'} que ce jeu ne connaît pas`,
       metPlaces: (n) => `L’origine de ${n} ${n === 1 ? 'Pokémon ou Œuf' : 'Pokémon ou Œufs'}, car ce n’est pas un lieu de la carte (un échange, le couple de la Pension)`,
       gts: () => 'Votre Pokémon sur la GTS',
       palPark: (n) => `${n} Pokémon qui ${n === 1 ? 'attend' : 'attendent'} au Parc des Amis`,
@@ -346,9 +346,9 @@ export const FR: Strings = {
   newGame: {
     yourName: 'Votre nom',
     rivalName: 'Le nom de votre rival',
-    missing: (label) => `${label}: à remplir.`,
-    length: (label, max) => `${label}: 1 à ${max} caractères.`,
-    badChars: (label, chars) => `${label}: le jeu ne peut pas afficher ces caractères: ${chars}`,
+    missing: (label) => `${label} est manquant.`,
+    length: (label, max) => `${label} doit compter de 1 à ${max} caractères.`,
+    badChars: (label, chars) => `${label} contient des caractères que le jeu ne peut pas afficher: ${chars}`,
     pickGender: 'Choisissez garçon ou fille.',
     blocked: (message) => `Ce navigateur bloque le stockage: ${message}`,
     corrupt: 'Les réglages enregistrés pour la nouvelle partie sont endommagés.',
@@ -440,12 +440,12 @@ export const FR: Strings = {
     unsavedAdventure: (player) => `Cette nouvelle partie n’est pas encore sauvegardée. La sauvegarde ${de(player)} est conservée tant que vous ne l’écrasez pas: pour y revenir, retournez à l’écran titre depuis le menu Start sans sauvegarder.`,
     mainMenu: 'Menu principal',
     options: 'Options',
-    setup: 'Réglages de départ',
+    setup: 'Configuration',
     setupHeading: { tab: 'Bienvenue dans OpenSinnoh', lead: 'Quelques choix rapides pour cet appareil. Vous pouvez les changer à tout moment dans les Options.' },
     newGameHeading: { tab: 'Nouvelle partie', lead: 'Un choix pour cette nouvelle partie.' },
     question: (step, steps) => `Question ${step} sur ${steps}`,
     allSet: 'C’est tout pour l’instant',
-    rowanAsks: 'Le Professeur Sorbier vous demandera à quoi le jeu doit ressembler au début d’une nouvelle partie. Tout peut être changé dans les Options.',
+    rowanAsks: 'Au début d’une nouvelle partie, le Professeur Sorbier vous demandera à quoi le jeu doit ressembler. Tout peut être changé dans les Options.',
   },
 
   rowan: {
@@ -469,7 +469,7 @@ export const FR: Strings = {
       ask: 'Les Pokémon voyageront avec toi.\nComment présenter leur page?',
       entries: [
         { label: 'ORIGINAL', line: 'La page comme elle a toujours été.' },
-        { label: 'MODERNE', line: 'Plus d’infos en un coup d’oeil,\net plus facile à toucher.' },
+        { label: 'MODERNE', line: 'Plus d’infos en un coup d’œil,\net plus facile à toucher.' },
       ],
     },
     closing: 'Très bien! Si tu changes d’avis,\nva voir dans les OPTIONS.{clear}',
@@ -498,7 +498,7 @@ export const FR: Strings = {
       text: 'Des effets facultatifs que la DS n’a jamais affichés. Le jeu reste le même.',
       entries: [
         { label: 'DS', description: 'Le style d’origine, tel que la DS l’affiche.' },
-        { label: 'Subtil', description: 'Des couleurs selon l’heure, des lampes qui éclairent la rue la nuit, des ombres à la forme de chacun.' },
+        { label: 'Subtil', description: 'Des couleurs selon l’heure, des lampes qui éclairent la rue la nuit, des ombres fidèles aux silhouettes.' },
         { label: 'Cinéma', description: 'Ajoute le soleil à travers les feuilles, des nuages qui passent, des reflets dans l’eau et un léger flou au loin. Plus exigeant sur téléphone.' },
       ],
     },
@@ -571,7 +571,7 @@ export const FR: Strings = {
   options: {
     tab: 'Options',
     sections: 'Rubriques des options',
-    groups: { platinum: 'Platine', additions: 'Ajouts', followers: 'Compagnon', display: 'Affichage', sound: 'Son', play: 'Jeu', appearance: 'Apparence', touch: 'Tactile', dpad: 'Croix directionnelle', face: 'Boutons d’action', other: 'Autres boutons', setup: 'Réglages', saves: 'Sauvegardes', app: 'Appli', gameData: 'Données du jeu', adventures: 'Aventures bonus', mods: 'Mods' },
+    groups: { platinum: 'Platine', additions: 'Ajouts', followers: 'Compagnon', display: 'Affichage', sound: 'Son', play: 'Jeu', appearance: 'Apparence', touch: 'Tactile', dpad: 'Croix directionnelle', face: 'Boutons d’action', other: 'Autres boutons', setup: 'Configuration', saves: 'Sauvegardes', app: 'Appli', gameData: 'Données du jeu', adventures: 'Aventures bonus', mods: 'Mods' },
     section: { game: 'JEU', device: 'APPAREIL', controls: 'TOUCHES', data: 'DONNÉES', privacy: 'VIE PRIVÉE' },
     needsGame: 'Enregistré dans votre sauvegarde: à changer\nune fois en jeu.',
     auto: 'AUTO',
@@ -581,9 +581,9 @@ export const FR: Strings = {
     introSkip: 'PASSER L’INTRO',
     introSkipText: 'Une fois l’introduction de Sorbier vue, NOUVELLE\nPARTIE vous propose de la passer.',
     zoom: 'ZOOM',
-    zoomText: 'La distance à laquelle le terrain est affiché.\nAUTO adapte la vue DS à la fenêtre.',
+    zoomText: 'La distance entre la caméra et le monde du jeu.\nAUTO adapte la vue DS à la fenêtre.',
     renderScale: 'DÉFINITION',
-    renderScaleText: 'La netteté du terrain en 3D. AUTO économise la\nbatterie des téléphones; MAX est le plus net.',
+    renderScaleText: 'La netteté du monde en 3D. AUTO économise la\nbatterie des téléphones; MAX est le plus net.',
     speed: 'AVANCE RAPIDE',
     speedText: 'La vitesse de l’avance rapide. Son bouton à\nl’écran l’active et la désactive.',
     speedTextHeld: (hold, toggle) => (toggle === null ? `La vitesse de l’avance rapide:\nmaintenez ${hold}.` : `La vitesse de l’avance rapide: maintenez ${hold},\nou appuyez sur ${toggle === '`' ? 'la touche `' : toggle} pour la laisser activée.`),
@@ -603,7 +603,7 @@ export const FR: Strings = {
     visualStyle: 'STYLE VISUEL',
     visualStyleEased: 'Réduit sur cet appareil pour rester fluide.\nChoisissez-le à nouveau pour tous ses effets.',
     visualStyleHeavy: 'Lumière à travers les feuilles, nuages, reflets.\nPlus exigeant: peut ralentir sur téléphone.',
-    visualStyleText: 'DS affiche le terrain comme la DS. SUBTIL ajoute\nlumière des lampes, couleurs et ombres.',
+    visualStyleText: 'DS affiche le monde comme la DS. SUBTIL ajoute\nlumière des lampes, couleurs et ombres.',
     menus: 'MENUS',
     menusModern: 'Le style d’OpenSinnoh pour Pokémon, Sac, PC\net Pokédex. Le jeu reste le même.',
     menusOriginal: 'Comme sur la DS, depuis votre ROM.\nLe jeu reste le même.',
@@ -629,7 +629,7 @@ export const FR: Strings = {
     hapticsText: 'Une brève vibration quand vous appuyez\nsur un bouton à l’écran.',
     keepAwake: 'GARDER L’ÉCRAN ALLUMÉ',
     keepAwakeText: 'Empêche l’écran de s’éteindre\npendant que vous jouez.',
-    bindWaiting: 'Appuyez sur la touche ou le bouton à utiliser.\nÉchap, ou son propre bouton, ne change rien.',
+    bindWaiting: 'Appuyez sur la touche ou le bouton à utiliser.\nÉchap, ou la touche actuelle, ne change rien.',
     bindText: 'Choisissez cette ligne, puis appuyez sur une\ntouche ou un bouton de manette.',
     pressKey: 'APPUYEZ SUR UNE TOUCHE',
     bound: (action, what) => `${action}: maintenant ${what}.`,
@@ -752,7 +752,7 @@ export const FR: Strings = {
 
   modSaves: {
     leave: (list, off) => (off ? `Continuer sans ${list}?` : `Continuer avec cette version ${de(list)}?`),
-    leaveText: (n) => (n === 1 ? 'Votre sauvegarde contient un élément de cette aventure, pour lequel ce jeu n’a pas de place actuellement.' : `Votre sauvegarde contient ${n} éléments de cette aventure, pour lesquels ce jeu n’a pas de place actuellement.`),
+    leaveText: (n) => (n === 1 ? 'Votre sauvegarde contient un élément qui en vient, et ce jeu n’a pas de place pour lui actuellement.' : `Votre sauvegarde contient ${n} éléments qui en viennent, et ce jeu n’a pas de place pour eux actuellement.`),
     leaveLoss: 'Si vous continuez, ce que vous y avez fait sera retiré de votre sauvegarde.',
     goOn: 'Continuer',
     goBack: 'Retour',
@@ -779,7 +779,7 @@ export const FR: Strings = {
     back: (names, many) => `${names} ${many ? 'sont de nouveau activés' : 'est de nouveau activé'}.`,
     turnOn: (names) => ({
       title: names.length === 1 && names[0]!.length < 32 ? `Activer ${names[0]}?` : 'Activer vos mods?',
-      text: `Votre sauvegarde a été faite avec ${list(names)}, ${names.length > 1 ? 'désactivés' : 'désactivé'} pour le moment. Vous pourrez aussi ${names.length > 1 ? 'les' : 'l’'}${names.length > 1 ? ' ' : ''}activer plus tard, dans Options › Données.`,
+      text: `Votre sauvegarde a été faite avec ${list(names)}, ${names.length > 1 ? 'désactivés' : 'désactivé'} pour le moment. Vous pourrez aussi ${names.length > 1 ? 'les activer' : 'l’activer'} plus tard, dans Options › Données.`,
       yes: 'Activer',
       no: 'Ne pas activer',
     }),
@@ -787,11 +787,11 @@ export const FR: Strings = {
   mods: {
     list,
     installed: (name, version) => `${name} ${version} est installé. Activez-le ci-dessous.`,
-    installedNeeds: (name, version, addon) => `${name} ${version} est installé. Il a besoin de ${addon} avant de pouvoir être activé.`,
+    installedNeeds: (name, version, addon) => `${name} ${version} est installé. Il lui faut ${addon} pour pouvoir être activé.`,
     addonName,
     needsAddon: (name, need) =>
       need.have !== null
-        ? `${name} a besoin de ${addonAt(need.id, need.range)}, et ce jeu a ${need.have}. Cherchez une version du mod faite pour cela.`
+        ? `${name} a besoin de ${addonAt(need.id, need.range)}, et ce jeu a ${need.have}. Cherchez une version du mod faite pour celle-ci.`
         : `${name} a besoin de ${addonName(need.id)}, que ce jeu n’a pas encore.${need.id === 'hgss' ? ' Ajoutez-la dans Options › Données › ROM HeartGold.' : ''}`,
     leftOffAddon: (names, many, addon) => `Le jeu s’est ouvert sans ${names}: ${many ? 'ils ont' : 'il a'} besoin de ${addon}. Ajoutez-la à nouveau dans Options › Données › ROM HeartGold, et ${many ? 'ils seront réactivés' : 'il sera réactivé'}.`,
     updated: (name, from, to) => `${name} est passé de la version ${from} à ${to}.`,
@@ -819,8 +819,8 @@ export const FR: Strings = {
     },
     devServed: (name) => `Tant que le serveur de développement fournit ${name}, c’est sa copie qui est affichée ici et jouée.`,
     removed: (name) => `${name} est retiré.`,
-    appOff: (app, why) => `L’appli Pokémontre ${app} a cessé de fonctionner. Elle reste désactivée jusqu’à ce qu’une nouvelle version de son mod la corrige. ${why}`,
-    appStopped: (app, why) => `L’appli Pokémontre ${app} n’a pas pu fonctionner. Elle est désactivée jusqu’à la prochaine ouverture d’OpenSinnoh. ${why}`,
+    appOff: (app, why) => `Le logiciel Pokémontre ${app} a cessé de fonctionner. Il reste désactivé jusqu’à ce qu’une nouvelle version de son mod le corrige. ${why}`,
+    appStopped: (app, why) => `Le logiciel Pokémontre ${app} n’a pas pu fonctionner. Il est désactivé jusqu’à la prochaine ouverture d’OpenSinnoh. ${why}`,
     leftOff: (names, many, why, rest) => `Le jeu s’est ouvert sans ${names}: ${many ? 'ils ne se chargent pas' : 'il ne se charge pas'} (${why}). Réactivez-${many ? 'les' : 'le'} dans Options › Données une fois le problème réglé.${rest ? ` Toujours activés: ${rest}.` : ''}`,
     mayFail: (name, detail) => `${name} risque de ne pas fonctionner avec cette version d’OpenSinnoh: ${detail}. Cherchez une version plus récente du mod.`,
     removeKept: (name, why) => `${name} reste installé. ${why}`,
@@ -835,7 +835,7 @@ export const FR: Strings = {
     unsafePath: (path) => `Il contient un fichier hors de son propre dossier (${path}).`,
     notAMod: (name) => `${name} est un jeu, pas un mod: son pack.json n’indique aucun jeu de base.`,
     otherBase: (name, base, have) => `${name} est fait pour ${base}, et ce jeu est ${have}.`,
-    engine: (name, range, have) => `${name} a besoin de la version de mod ${range} d’OpenSinnoh, et cet OpenSinnoh a la ${have}. Cherchez une version du mod faite pour elle.`,
+    engine: (name, range, have) => `${name} a besoin de la version de mod ${range} d’OpenSinnoh, et cet OpenSinnoh a la ${have}. Cherchez une version compatible du mod.`,
     bundled: (name) => `${name} est fourni avec OpenSinnoh: activez-le plutôt ci-dessous.`,
     namespace: (name, detail) => `${name} ajoute des éléments en dehors de son propre nom, où ils pourraient entrer en conflit avec le jeu ou d’autres mods: ${detail}.`,
     needsPack: (name, packs) => `${name} a besoin de ${packs}, que ce jeu n’a pas. Un mod ne s’appuie que sur son jeu et ses extensions, jamais sur un autre mod.`,
@@ -859,8 +859,8 @@ export const FR: Strings = {
     heldItem: 'Tient un objet',
     capsule: 'Capsule',
     page: 'page',
-    natureUp: 'Augmenté par sa nature',
-    natureDown: 'Réduit par sa nature',
+    natureUp: 'Hausse due à sa nature',
+    natureDown: 'Baisse due à sa nature',
     raised: 'En hausse',
     emptySlot: (n) => `Emplacement vide ${n}`,
     nothingHere: 'Aucun Pokémon ici.',
@@ -904,7 +904,7 @@ export const FR: Strings = {
     scratchCard: 'Grattez la carte avec le pointeur, ou allez sur une case et maintenez A',
     registeredItems: 'Objets enregistrés',
     townMap: 'Carte',
-    flyTo: (place) => (place ? `S’envoler: ${place}` : 'S’envoler ici'),
+    flyTo: (place) => (place ? `Voler vers ${place}` : 'Voler jusqu’ici'),
     television: 'Télévision',
     evolution: 'Évolution',
     egg: 'Œuf',
@@ -980,8 +980,8 @@ export const FR: Strings = {
     nextCard: 'Carte suivante',
     poffinCooking: 'Cuisine de Poffins: remuez la pâte',
     poffinFeeding: 'Donner un Poffin',
-    previousApp: 'Appli précédente',
-    nextApp: 'Appli suivante',
+    previousApp: 'Logiciel précédent',
+    nextApp: 'Logiciel suivant',
     previousBox: 'Boîte précédente',
     nextBox: 'Boîte suivante',
     nextComparePage: 'Page de comparaison suivante',

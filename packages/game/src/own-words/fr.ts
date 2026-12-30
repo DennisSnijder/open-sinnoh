@@ -18,7 +18,7 @@ export const FR: OwnWords = {
   Lantern_Options_RepelPrompt: 'RAPPEL REPOUSSE',
   Lantern_Options_RepelPromptDescription: 'Quand un Repousse se dissipe, propose\nd’en utiliser un autre.',
   Lantern_Options_ItemWheel: 'ROUE D’OBJETS',
-  Lantern_Options_ItemWheelDescription: 'Enregistrez jusqu’à quatre objets.\nY: le dernier utilisé. Y maintenu: choisir.',
+  Lantern_Options_ItemWheelDescription: 'Enregistrez jusqu’à quatre objets.\nY: le dernier. Y maintenu: au choix.',
   Lantern_Options_FollowerTalk: 'LUI PARLER',
   Lantern_Options_FollowerTalkDescription: 'Parlez au Pokémon qui vous suit.\nNécessite l’extension HGSS.',
   Lantern_Options_StatView: 'AFFICHER EV/IV',
