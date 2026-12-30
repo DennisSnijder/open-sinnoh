@@ -7,12 +7,12 @@ import { canGiveItem, cheatItem, CHEAT_ITEMS_MAX, cheatsNow, cheatsPaused, cheat
 import type { Button } from '@opensinnoh/core';
 import { lastCenterCheck } from '@opensinnoh/game';
 import { backButton, button, footer, h, icon, pick, rail, scrolls, textInput, titleTab, type IconName } from '@opensinnoh/ui';
-import { language, S } from '../strings/index.ts';
+import { S, wordsLanguage } from '../strings/index.ts';
 import type { DrawContext } from './apps.ts';
 import { action, onOff, type Setting, type SettingsEnv } from './settings.ts';
 import './cheats.css';
 
-const number = (n: number) => n.toLocaleString(language());
+const number = (n: number) => n.toLocaleString(wordsLanguage());
 const now = (env: SettingsEnv) => env.cheats!.state();
 
 /** Why a row of the page does nothing now, or null. */

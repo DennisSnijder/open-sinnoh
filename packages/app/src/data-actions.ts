@@ -20,7 +20,7 @@ import { saveImportMessage, whereUsed } from './save-errors.ts';
 import { downloadSave, otherAdventure, readSave } from './saved-game.ts';
 import type { Session } from './boot.ts';
 import { storageRefused } from './store.ts';
-import { language, S } from './strings/index.ts';
+import { S, wordsLanguage } from './strings/index.ts';
 import { suspendOn } from './suspend.ts';
 import type { AppSettings, AskLoss, DataActions, ModRow } from './ui/settings.ts';
 
@@ -382,7 +382,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
       if (!source.remember) return [];
       return earlier.map((c) => ({
         save: c.save && {
-          when: c.save.savedAt.toLocaleString(language(), { dateStyle: 'medium', timeStyle: 'short' }),
+          when: c.save.savedAt.toLocaleString(wordsLanguage(), { dateStyle: 'medium', timeStyle: 'short' }),
           player: c.save.player,
           mods: packNames(modsIn(c), new Map([...c.save.names, ...host.modNames()])),
         },

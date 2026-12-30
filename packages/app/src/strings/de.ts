@@ -51,7 +51,7 @@ function modProblem(p: ModProblem): string {
 }
 
 /** Where a release of the game is from, or its language. */
-const REGIONS: Record<RomRegion, string> = { us: 'USA', eu: 'Europa', de: 'Deutsch', fr: 'Französisch', es: 'Spanisch', it: 'Italienisch' };
+const REGIONS: Record<RomRegion, string> = { us: 'USA', eu: 'Europa', de: 'Deutsch', fr: 'Französisch', es: 'Spanisch', it: 'Italienisch', ja: 'Japan', ko: 'Korea' };
 
 export const DE: Strings = {
   decimal: ',',

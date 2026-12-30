@@ -56,7 +56,7 @@ import { splashDone, splashPhase } from './splash.ts';
 import { installTouchGuards } from './touch.ts';
 import { updateNeedsChanged, watchForUpdate } from './update-toast.ts';
 import { addContextSource, breadcrumb, captureError, initTelemetry, installGlobalHandlers, setTag } from './telemetry/index.ts';
-import { chooseLanguage, language, loadLanguage, S, type Language } from './strings/index.ts';
+import { chooseLanguage, language, loadLanguage, S, wordsLanguage, type Language } from './strings/index.ts';
 import { readKeyboardLayout } from './controls.ts';
 
 // Error reports (telemetry/): only with a DSN in the build (Vercel's VITE_SENTRY_DSN) and the player's setting on.
@@ -73,7 +73,7 @@ installUi();
 async function applyLanguage(lang: Language): Promise<void> {
   await loadLanguage(lang);
   setUiWords(S.ui);
-  document.documentElement.lang = lang;
+  document.documentElement.lang = wordsLanguage();
   const label = (selector: string, text: string) => document.querySelector(selector)!.setAttribute('aria-label', text);
   label('#main-canvas', S.page.fieldView);
   label('#battle-canvas', S.page.battle);
@@ -486,7 +486,7 @@ async function refuse(place: RomPlace, why: Refusal): Promise<void> {
  * the two can come in either order, together, or to the wrong place; one that does not say is tried where it was given.
  */
 async function takeFiles(files: readonly File[], place: RomPlace): Promise<void> {
-  const found = await Promise.all(files.map(identify));
+  const found = await Promise.all(files.map((f) => identify(f, params.has('preview'))));
   const games = found.map((f) => f.game);
   clearRomError();
   session.alone = false;

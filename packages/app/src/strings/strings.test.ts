@@ -9,7 +9,7 @@ import type { Question } from '../question.ts';
 import { labelCase } from '../ui/options-screen.ts';
 import { SECTIONS, SETTINGS } from '../ui/settings.ts';
 import { setLanguage, strings, WRITTEN } from './all.ts';
-import { chooseLanguage, language, loadLanguage, S, type Language } from './index.ts';
+import { chooseLanguage, language, loadLanguage, S, UNWRITTEN, wordsLanguage, type Language } from './index.ts';
 
 const LANGUAGES = Object.keys(WRITTEN) as Language[];
 const shaOf = (language: string) => Object.entries(SUPPORTED_ROMS).find(([, r]) => r.language === language)![0];
@@ -31,6 +31,15 @@ describe('the language', () => {
     expect(chooseLanguage(undefined, ['en-GB', 'de-DE'])).toBe('en');
     expect(['fr-CA', 'es-419', 'it', 'nl-NL', 'constructor'].map((l) => chooseLanguage(undefined, [l]))).toEqual(['fr', 'es', 'it', 'en', 'en']);
     expect(chooseLanguage(undefined, [])).toBe('en');
+  });
+
+  it('is English for a browser in a language we have no words in yet, and so are the words of its game', () => {
+    for (const l of UNWRITTEN) {
+      expect(chooseLanguage(undefined, [l])).toBe('en');
+      setLanguage(l);
+      expect([language(), wordsLanguage(), S.rom.startPlaying]).toEqual([l, 'en', strings('en').rom.startPlaying]);
+    }
+    expect(LANGUAGES.filter((l) => Object.keys(WRITTEN[l]).length === 0)).toEqual(UNWRITTEN);
   });
 
   it('is loaded when it is chosen, as the app has it', async () => {

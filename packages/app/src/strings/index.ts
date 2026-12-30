@@ -23,7 +23,11 @@ const LOAD: Record<Language, () => Promise<Strings>> = {
   fr: async () => orEnglish(EN, (await import('./fr.ts')).FR),
   es: async () => orEnglish(EN, (await import('./es.ts')).ES),
   it: async () => orEnglish(EN, (await import('./it.ts')).IT),
+  ja: async () => orEnglish(EN, {}),
+  ko: async () => orEnglish(EN, {}),
 };
+/** The languages with a game but no words of ours yet: all they say is English, so a page without their game is an English one. */
+export const UNWRITTEN: readonly Language[] = ['ja', 'ko'];
 
 export let S: Strings = EN;
 let current: Language = 'en';
@@ -40,11 +44,13 @@ export async function loadLanguage(language: Language): Promise<void> {
 }
 
 export const language = (): Language => current;
+/** The language the page's words are in (its `lang`). */
+export const wordsLanguage = (): Language => (UNWRITTEN.includes(current) ? 'en' : current);
 
 /** The language for the stored game (`romSha1`, if any) and the browser's preferred languages. */
 export function chooseLanguage(romSha1: string | undefined, browser: readonly string[]): Language {
   const rom = romSha1 === undefined ? undefined : SUPPORTED_ROMS[romSha1];
   if (rom) return rom.language;
   const first = browser[0]?.toLowerCase().split('-')[0] ?? 'en';
-  return Object.hasOwn(LOAD, first) ? (first as Language) : 'en';
+  return Object.hasOwn(LOAD, first) && !UNWRITTEN.includes(first as Language) ? (first as Language) : 'en';
 }

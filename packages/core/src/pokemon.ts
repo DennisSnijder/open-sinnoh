@@ -136,6 +136,12 @@ export const FRENCH = 3;
 export const ITALIAN = 4;
 export const GERMAN = 5;
 export const SPANISH = 7;
+/** Decomp LANGUAGE_JAPANESE and LANGUAGE_KOREAN. */
+export const JAPANESE = 1;
+export const KOREAN = 8;
+
+/** Decomp TRAINER_NAME_LEN and MON_NAME_LEN: the characters a player's, a rival's and a Pokémon's name can have in the game's language (measured on the ROMs' naming screens; a PC box has 8 in all). */
+export const nameLengths = (language: number): { trainer: number; pokemon: number } => (language === JAPANESE || language === KOREAN ? { trainer: 5, pokemon: 5 } : { trainer: 7, pokemon: 10 });
 
 /** The game language's entry of a per-language table; throws for a language the table lacks. */
 export function forLanguage<T>(language: number, table: Readonly<Record<number, T>>): T {

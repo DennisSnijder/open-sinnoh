@@ -4,6 +4,7 @@ import { DialogRefused } from '../file-dialog.ts';
 import type { RenderScale } from '../layout.ts';
 import { DISCORD, ISSUES } from '../links.ts';
 import { setLanguage, WRITTEN } from '../strings/all.ts';
+import { UNWRITTEN } from '../strings/index.ts';
 import type { Visuals } from '../visuals.ts';
 import { controls } from '../input.ts';
 import type { Question } from '../question.ts';
@@ -324,7 +325,7 @@ describe('rows that depend on the device and what was used', () => {
 
   it('every window frame has its name in every language', () => {
     const { env } = fakeEnv();
-    const names = (Object.keys(WRITTEN) as (keyof typeof WRITTEN)[]).map((l) => {
+    const names = (Object.keys(WRITTEN) as (keyof typeof WRITTEN)[]).filter((l) => !UNWRITTEN.includes(l)).map((l) => {
       setLanguage(l);
       return byId('uiFrame').values(env);
     });

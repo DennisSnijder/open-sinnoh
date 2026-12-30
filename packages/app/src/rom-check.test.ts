@@ -78,6 +78,14 @@ describe('what a picked file is', () => {
     for (const code of ['CPUD', 'CPUF', 'CPUS', 'CPUI']) expect(await identify(file(rom(code)))).toEqual({ game: 'platinum', refusal: null });
   });
 
+  it('takes a build that is not finished only with the preview on', async () => {
+    for (const code of ['CPUJ', 'CPUK']) {
+      expect(await said(rom(code))).toBe(S.rom.otherLanguage);
+      expect(await identify(file(rom(code)), true)).toEqual({ game: 'platinum', refusal: null });
+    }
+    expect((await identify(file(rom('CPUJ', { revision: 1 })), true)).refusal?.message).toBe(S.rom.otherLanguage);
+  });
+
   it('names the other Pokémon games, and knows a DS ROM from any other file', async () => {
     expect(await said(rom('ADAE'))).toMatch(/Pokémon Diamond, which is not supported.*Pokémon Platinum/);
     expect(await said(rom('IRDO'))).toMatch(/Pokémon White 2,/);

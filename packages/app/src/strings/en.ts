@@ -21,7 +21,7 @@ const addonAt = (id: string, range: string) => (id === 'hgss' ? `HeartGold ${ran
 const SINCE_SAVE = 'Progress since your last save is lost.';
 
 /** Where a release of the game is from, or its language. */
-const REGIONS: Record<RomRegion, string> = { us: 'US', eu: 'Europe', de: 'German', fr: 'French', es: 'Spanish', it: 'Italian' };
+const REGIONS: Record<RomRegion, string> = { us: 'US', eu: 'Europe', de: 'German', fr: 'French', es: 'Spanish', it: 'Italian', ja: 'Japan', ko: 'Korea' };
 
 export const EN = {
   /** The decimal separator in sizes (1.5 MB). */
