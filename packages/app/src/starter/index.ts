@@ -12,7 +12,7 @@ import { steady } from '@opensinnoh/render/canvas-reads';
 import { reducedMotion } from '@opensinnoh/render/motion';
 import type { Id } from '@opensinnoh/core';
 import { baseNs, choiceRects, type AssetSource, type LoadedFont, type NineSliceArt, type OverlayFrames, type Registries, type ScriptView, type StarterSceneView, type Ui2dSheet } from '@opensinnoh/contracts';
-import { drawNineSlice, drawText } from '@opensinnoh/text';
+import { drawNineSlice, drawText, menuFont } from '@opensinnoh/text';
 import type { InputState } from '../input.ts';
 import { answerAt, starterLayout, type Rect, type StarterLayout } from './layout.ts';
 import { BALL_POSITIONS, StarterScene3d } from './scene3d.ts';
@@ -391,9 +391,9 @@ export class StarterScene {
     if (yesNo) {
       const [x, y] = [dev(yesNoAt.x), dev(yesNoAt.y)];
       this.window(ctx, x, y, 40, 32, s, frames?.window);
-      [yesNo.yes, yesNo.no].forEach((label, i) => drawText(ctx, art.font, label, x + YES_NO_TEXT * s, y + i * LINE * s, s));
+      [yesNo.yes, yesNo.no].forEach((label, i) => drawText(ctx, menuFont(art.font), label, x + YES_NO_TEXT * s, y + i * LINE * s, s));
       const row = y + yesNo.cursor * LINE * s;
-      if (this.deps.font.glyph.has(MENU_CURSOR)) drawText(ctx, art.font, MENU_CURSOR, x, row, s);
+      if (this.deps.font.glyph.has(MENU_CURSOR)) drawText(ctx, menuFont(art.font), MENU_CURSOR, x, row, s);
       else for (let i = 0; i < 4; i++) this.fill(ctx, FRAME.border, x + (1 + i) * s, row + (4 + i) * s, s, (7 - i * 2) * s);
     }
     const black = step === 'fade-in' ? 1 - frame / T.fade : step === 'fade-out' ? frame / T.fade : 0;

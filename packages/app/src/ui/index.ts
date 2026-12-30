@@ -209,7 +209,7 @@ export function mountUi(deps: UiDeps): InGameUi {
   const poketch = new PoketchCard({ game: deps.game, strings, font, art, close: () => poketch.show(false) });
   const pen = new SignaturePen(deps.tap);
   /** Screen readers: the canvas-drawn message pages and cursor rows, as text (announce.ts). */
-  const letters = new Letters((s) => font().measure(s));
+  const letters = new Letters((s) => font().messages.measure(s));
   const live = liveRegion();
   /** The battle's healthboxes as text beside its canvas, to read again. */
   const health = el('div', 'sr-only');
@@ -351,7 +351,7 @@ export function mountUi(deps: UiDeps): InGameUi {
   /** What the last draw put on the page beside what stayed (a long list; Options, all of it), or null when the whole screen is new. */
   let newParts: readonly HTMLElement[] | null = null;
   const build = (view: AppView, dot: number, u: number, resized: boolean) => {
-    const ctx: DrawContext = { text: (s, palette = 'ink', className, k = dot) => font().label(s, palette, k, className), flow: (s, lines, palette = 'ink', k = dot) => font().flow(s, palette, k, lines), panel: (s, palette, width, height, k = dot) => font().panel(s, palette, k, width * k, height), measure: (s) => font().measure(s), paint: (g, s, palette, x, y) => font().draw(g, s, palette, x, y), tap: deps.tap, ...(deps.fieldTile ? { fieldTile: deps.fieldTile } : {}), art, registries: deps.game().registries, frame: deps.frame(), scale: dot, unit: u, modern: modern(), compact: layer.dataset.mode === 'compact', options, size: roomSize(), gender: deps.game().state.gender, sound: () => ({ tick: deps.game().state.tick, cryTicks: deps.game().sound.cryTicks() }) };
+    const ctx: DrawContext = { text: (s, palette = 'ink', className, k = dot) => font().label(s, palette, k, className), flow: (s, lines, palette = 'ink', k = dot) => font().flow(s, palette, k, lines), say: (s, palette = 'ink', k = dot) => font().messages.flow(s, palette, k, true), panel: (s, palette, width, height, k = dot) => font().panel(s, palette, k, width * k, height), measure: (s) => font().measure(s), paint: (g, s, palette, x, y) => font().draw(g, s, palette, x, y), tap: deps.tap, ...(deps.fieldTile ? { fieldTile: deps.fieldTile } : {}), art, registries: deps.game().registries, frame: deps.frame(), scale: dot, unit: u, modern: modern(), compact: layer.dataset.mode === 'compact', options, size: roomSize(), gender: deps.game().state.gender, sound: () => ({ tick: deps.game().state.tick, cryTicks: deps.game().sound.cryTicks() }) };
     const { kind, root } = drawApp(ctx, view);
     // A view that patches itself in place (the Pokédex list keeps its rows and scroll position).
     if (root.isConnected) {

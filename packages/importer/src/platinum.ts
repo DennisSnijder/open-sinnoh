@@ -528,6 +528,8 @@ export const GAME_LANGUAGES: Readonly<Record<RomLanguage, number>> = { en: ENGLI
 const SEQ_EYE_KID = 1101;
 /** pl_font.narc member of the message font (decomp FONT_MESSAGE). */
 const MESSAGE_FONT = 1;
+/** Its member of the font of menus and windows (decomp FONT_SYSTEM): the message font's file again in the western games. */
+const MENU_FONT = 0;
 /** pl_font.narc member of the Unown font (decomp FONT_UNOWN, `message_unown`). */
 const UNOWN_FONT = 3;
 /** Seconds since midnight of the area light template a `Light` carries outside its schedule (title and scene models). */
@@ -550,6 +552,7 @@ export async function importPlatinum(
     throw new ImportError(`Unsupported ROM: SHA1 ${sha1}. OpenSinnoh needs an untrimmed dump of ${known.join(' or ')}.`);
   }
   const build = romBuild(supported);
+  const japanese = supported.language === 'ja';
   const T = placeTables(TABLES, build.layout, 'platinum');
   const fs = new NitroFs(rom, { paths: build.paths });
   const names = new Names(namesFile as NamesFile);
@@ -1169,6 +1172,7 @@ export async function importPlatinum(
     playerCycleSprite: { male: playerGfx('OBJ_EVENT_GFX_PLAYER_M_BIKE'), female: playerGfx('OBJ_EVENT_GFX_PLAYER_F_BIKE') },
     playerSurfSprite: { male: playerGfx('OBJ_EVENT_GFX_PLAYER_M_SURF'), female: playerGfx('OBJ_EVENT_GFX_PLAYER_F_SURF') },
     messageFont: asId('platinum:FONT_MESSAGE'),
+    ...(japanese ? { menuFont: asId('platinum:FONT_SYSTEM') } : {}),
     unownFont: asId('platinum:FONT_UNOWN'),
     trainerApproach: names.scriptLabel(SCRIPT_ID_TRAINER_APPROACH, 0)!,
     repelWoreOff: repelWoreOff(),
@@ -1275,9 +1279,13 @@ export async function importPlatinum(
   const converted = await importAssets(fs, { slice: options.slice ?? false, save: options.save, onProgress: (done) => onProgress('assets', done, ASSET_STEPS), objectGfx, doorModels, sliceModels: new Set([...Object.values(HEAL_MACHINE), ...Object.values(PLATFORM_LIFT_PROPS), ...Object.values(PASTORIA_PROPS), ...CANALAVE_PROPS, 458, 459, 460, 461, 462, 463, 464, 496, ...VILLA_FURNITURE_MODELS, BOAT_PROPS.ship, BOAT_PROPS.snowpointShip, ...BOAT_PROPS.bridges, SPECIAL_ENCOUNTERS.honeyTreeProp]) });
   for (const w of converted.warnings) unknown('asset', w);
   const assets = new Map(converted.assets);
-  const font = importFont(readNarc(fs.file('/graphic/pl_font.narc'))[MESSAGE_FONT] as Uint8Array, chars, { id: asId('platinum:FONT_MESSAGE'), atlas: asId('platinum:fonts/message.png') });
+  // The Japanese game formats every number it puts into a text full-width (CHARSET_MODE_JP; only the Wi-Fi screens' trainer ids are
+  // not), and none of its texts that show has a half-width digit: its fonts' digits are the full-width ones.
+  const font = importFont(readNarc(fs.file('/graphic/pl_font.narc'))[MESSAGE_FONT] as Uint8Array, chars, { id: asId('platinum:FONT_MESSAGE'), atlas: asId('platinum:fonts/message.png'), wideDigits: japanese });
   if (font.skipped) unknown('font', `${font.skipped} message-font glyphs have no single-character mapping (left out)`);
   assets.set('fonts/message.png', font.png);
+  const menuFont = japanese ? importFont(readNarc(fs.file('/graphic/pl_font.narc'))[MENU_FONT] as Uint8Array, chars, { id: asId('platinum:FONT_SYSTEM'), atlas: asId('platinum:fonts/system.png'), wideDigits: true }) : null;
+  if (menuFont) assets.set('fonts/system.png', menuFont.png);
   const unownFont = importFont(readNarc(fs.file('/graphic/pl_font.narc'))[UNOWN_FONT] as Uint8Array, chars, { id: asId('platinum:FONT_UNOWN'), atlas: asId('platinum:fonts/unown.png'), drawnOnly: true });
   if (unownFont.skipped) unknown('font', `${unownFont.skipped} Unown-font glyphs have no single-character mapping (left out)`);
   assets.set('fonts/unown.png', unownFont.png);
@@ -1905,7 +1913,7 @@ export async function importPlatinum(
     sprites,
     followers,
     movements: decoded.movements,
-    fonts: [font.record, unownFont.record],
+    fonts: [font.record, ...(menuFont ? [menuFont.record] : []), unownFont.record],
     texts,
     textBanks,
     flags,

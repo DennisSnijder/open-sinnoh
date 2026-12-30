@@ -90,8 +90,8 @@ function rangeWidths(table: Uint8Array, numGlyphs: number): number[] {
 export function importFont(
   nfgrBytes: Uint8Array,
   charmap: ReadonlyMap<number, string>,
-  /** `drawnOnly`: leave out glyphs of width 0 (the Unown font draws only its letters and marks). */
-  opts: { id?: Id; atlas?: Id; drawnOnly?: boolean } = {},
+  /** `drawnOnly`: leave out glyphs of width 0 (the Unown font draws only its letters and marks). `wideDigits`: 0 to 9 look as ０ to ９. */
+  opts: { id?: Id; atlas?: Id; drawnOnly?: boolean; wideDigits?: boolean } = {},
 ): { record: Font; png: Uint8Array; skipped: number } {
   const f = readNfgr(nfgrBytes);
   const keep: { glyph: number; char: string }[] = [];
@@ -106,6 +106,10 @@ export function importFont(
     }
     seen.add(char);
     keep.push({ glyph: g, char });
+  }
+  if (opts.wideDigits) {
+    const wide = new Map(keep.map((k) => [k.char, k.glyph]));
+    for (const k of keep) if (/[0-9]/.test(k.char)) k.glyph = wide.get(String.fromCharCode(k.char.charCodeAt(0) + 0xfee0))!;
   }
   const cols = 16;
   const rows = Math.max(1, Math.ceil(keep.length / cols));

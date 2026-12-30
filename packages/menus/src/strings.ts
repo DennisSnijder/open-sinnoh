@@ -6,7 +6,7 @@
  * name is checked when the strings are made, so a pack that lacks one fails loudly.
  */
 import { newGameRecord, parseTextMarkup, type Registries } from '@opensinnoh/contracts';
-import { KOREAN, type Id } from '@opensinnoh/core';
+import { JAPANESE, KOREAN, type Id } from '@opensinnoh/core';
 import { gameLanguage } from '@opensinnoh/services';
 import { expandTemplate, markedText, plainMarkup, toPrintOps } from '@opensinnoh/text';
 import type { Text } from './dialog.ts';
@@ -414,6 +414,7 @@ export const MENU_TEXT = {
   cardW: 'TrainerCard_Text_W',
   cardL: 'TrainerCard_Text_L',
   cardBlankDate: 'TrainerCard_Text_BlankDate',
+  cardNoDate: 'TrainerCard_Text_TwoDashes',
   /** {var 2} = year (2 digits), {var 3} = month, {var 4} = day. */
   cardDate: 'TrainerCard_Text_Format_MMDD20YY',
   /** {var 5} = number. */
@@ -715,6 +716,11 @@ export class MenuText {
   /** A month in a date, 0 = January (decomp TEXT_BANK_MONTH_NAMES). The Korean dates have the word for month themselves, and take a number. */
   month(i: number): string {
     return this.language === KOREAN ? String(i + 1) : this.message(MONTHS[i]!);
+  }
+
+  /** The Japanese Trainer Card has its values' units painted on it, and no texts for them. */
+  get cardUnitsPainted(): boolean {
+    return this.language === JAPANESE;
   }
 
   /** A stat name in HP, Attack, Defense, Speed, Sp. Atk, Sp. Def order. */
