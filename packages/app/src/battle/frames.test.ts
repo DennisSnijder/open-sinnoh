@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Ui2dAnimation } from '@opensinnoh/contracts';
 import { capFlash, setReduceFlashing } from '@opensinnoh/render/flash';
-import { frameAt, trainerFlash, trainerFrame } from './frames.ts';
+import { frameAt, trainerFlash, trainerFrame, windowBelow } from './frames.ts';
 
 /** Frames as [cell, 60 Hz frames]. */
 const anim = (mode: Ui2dAnimation['mode'], ...frames: [number, number][]): Ui2dAnimation => ({ mode, loopStart: 0, frames: frames.map(([cell, ticks]) => ({ cell, ticks })) });
@@ -57,5 +57,11 @@ describe('trainerFlash', () => {
     setReduceFlashing(true);
     expect(capFlash(top)).toBeLessThan(0.5);
     setReduceFlashing(false);
+  });
+});
+
+describe('windowBelow', () => {
+  it('the message window comes up from under the screen as the battle fades in, and then stands', () => {
+    expect([1, 0.875, 0.5, 0.125, 0].map((fade) => windowBelow(48, fade))).toEqual([48, 42, 24, 6, 0]);
   });
 });
