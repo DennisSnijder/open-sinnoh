@@ -9,7 +9,7 @@
  */
 import type { Page } from '@playwright/test';
 import { Prng } from '@opensinnoh/core';
-import { quietLeaving, finger } from './engine.ts';
+import { finger, inWebKit, quietLeaving } from './engine.ts';
 
 export type Press =
   | { do: 'key'; code: string; ms: number }
@@ -307,6 +307,16 @@ export class Monkey {
         break;
       }
       case 'fingers': {
+        // There the pointer is held as the finger that stays (engine.ts, `finger`).
+        if (inWebKit(page)) {
+          await mouse.move(...p.hold);
+          await mouse.down();
+          await page.waitForTimeout(p.ms / 2);
+          await page.touchscreen.tap(...p.tap);
+          await page.waitForTimeout(p.ms / 2);
+          await mouse.up();
+          break;
+        }
         const cdp = await page.context().newCDPSession(page);
         const a = { x: p.hold[0], y: p.hold[1], id: 1 };
         const b = { x: p.tap[0], y: p.tap[1], id: 2 };
