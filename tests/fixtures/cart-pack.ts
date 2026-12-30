@@ -23,11 +23,13 @@ const platinum = readPackFolder((p) => {
   }
   const data = structuredClone(DATA);
   data.zones!.forEach((z, i) => (z.sourceIndex = i + 1));
+  // A road of the roaming Pokémon (ROAMING_ROUTES 12).
+  data.zones!.push({ ...structuredClone(data.zones!.find((z) => z.id === id('ROOM'))!), id: id('MAP_HEADER_ROUTE_210_NORTH'), sourceIndex: 342 });
   for (const kind of ['weathers', 'cameras']) data[kind]!.forEach((r, i) => (r.sourceIndex = i));
   for (const [name, sourceIndex] of [['FLAG_COMMUNICATION_CLUB_ACCESSIBLE', 2500], ['FLAG_HAS_PARTNER', 2501], ['FLAG_STORY', 100], ['FLAG_LAST', 2911]] as const) data.flags!.push({ id: id(name), sourceIndex, initial: false, scope: 'saved' });
   ['FACTORY', 'HALL', 'CASTLE', 'ARCADE', 'TOWER'].forEach((f, i) => data.vars!.push({ id: id(`VAR_BATTLE_${f}_LOBBY_LOAD_ACTION`), sourceIndex: 0x4100 + i, initial: 0, scope: 'saved' }));
   data.vars!.push({ id: id('VAR_STORY'), sourceIndex: 0x4080, initial: 0, scope: 'saved' }, { id: id('VAR_LAST'), sourceIndex: 0x411f, initial: 0, scope: 'saved' });
-  Object.assign(data.newGame![0]!, { language: 2, flyDestinations: [{ zone: id('TOWN'), x: 10, z: 14 }] });
+  Object.assign(data.newGame![0]!, { language: 2, flyDestinations: [{ zone: id('TOWN'), x: 10, z: 14 }], mail: [{ item: id('ITEM_LEAF_LETTER'), ink: ['#000', '#888'], writeInk: ['#000', '#888'] }] });
   // The species' names by number, the Egg's at 494.
   const named = new Map(data.species!.map((s) => [s.sourceIndex as number, s.name as string]));
   const messages = Array.from({ length: 496 }, (_, n) => id(`SpeciesName_${n}`));

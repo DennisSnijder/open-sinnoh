@@ -194,6 +194,24 @@ function closeMon(w: Writer, at: number, pid: number, blocks: readonly Uint8Arra
   w.put(at + 8, crypt(all, checksum));
 }
 
+/** A Pokémon's bytes in the clear, its blocks in their order (A to D), and with `party` its part of the party after them. */
+export function openMon(b: Bytes, at: number, party: boolean): Writer {
+  const out = new Writer(new Uint8Array(party ? PARTY_MON : BOX_MON));
+  const pid = b.u32(at);
+  const blocks = crypt(b.slice(at + 8, BLOCK * 4), b.u16(at + 6));
+  out.put(0, b.slice(at, 8));
+  blockPlaces(shuffleOf(pid)).forEach((place, block) => out.put(8 + block * BLOCK, blocks.subarray(place * BLOCK, (place + 1) * BLOCK)));
+  if (party) out.put(BOX_MON, crypt(b.slice(at + BOX_MON, PARTY_MON - BOX_MON), pid));
+  return out;
+}
+
+/** The inverse of `openMon`. */
+export function sealMon(w: Writer, at: number, open: Writer): void {
+  const pid = open.u32(0);
+  closeMon(w, at, pid, [0, 1, 2, 3].map((block) => open.slice(8 + block * BLOCK, BLOCK)));
+  if (open.data.length > BOX_MON) w.put(at + BOX_MON, crypt(open.slice(BOX_MON, PARTY_MON - BOX_MON), pid));
+}
+
 const newBlock = (): Writer => new Writer(new Uint8Array(BLOCK));
 
 /** A free slot is a Pokémon of zeros, encrypted all the same. */

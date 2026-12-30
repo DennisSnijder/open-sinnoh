@@ -11,6 +11,7 @@ import { createBattle } from '@opensinnoh/battle';
 import { exportCartSave, importCartSave, updateFromCart } from '@opensinnoh/cart-save';
 import { CountingStubLog, createGame, gameDriver, newGameState, type Game } from '@opensinnoh/game';
 import { createApp } from '@opensinnoh/menus';
+import { newHallState } from '@opensinnoh/services';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { ENCOUNTERS, PART, PARTY, SYSTEM, UNDERGROUND } from '../../packages/cart-save/src/layout.ts';
@@ -46,12 +47,16 @@ describe.skipIf(!ROM)('a save of ours as a cartridge file (OPENSINNOH_NDS_ROM)',
   function full(): GameState {
     const { registries } = game;
     const { state } = importCartSave(midGame().player({ language: newGameRecord(registries).language ?? 2 }).file(), registries, baseOf(game));
+    // Another personality, so what the file said beside is not about it.
+    const copy = ({ cartridge: _, ...mon }: Pokemon): Pokemon => structuredClone(mon);
     const some = state.boxes.flatMap((b) => b.slots).filter((m) => m !== null);
-    state.boxes.forEach((box, b) => (box.slots = box.slots.map((m, i) => m ?? { ...structuredClone(some[(b * 30 + i) % some.length]!), pid: (b * 30 + i + 1) * 0x01234567 % 0x100000000 })));
+    state.boxes.forEach((box, b) => (box.slots = box.slots.map((m, i) => m ?? { ...copy(some[(b * 30 + i) % some.length]!), pid: (b * 30 + i + 1) * 0x01234567 % 0x100000000 })));
     const { species, form, level, pid, otId, otName, moves } = state.party[0]!;
     state.hallOfFame = { total: 2, entries: [1, 2].map((day) => ({ date: `2009-06-0${day}`, party: [{ species, form, level, pid, otId, otName, moves, nickname: 'Moos' }] })) as never };
     state.flags[pt('FLAG_GAME_COMPLETED')] = true;
     state.records.hallOfFame = '2009-06-01';
+    const hall = newHallState();
+    state.frontier = { ...state.frontier!, hall: { ...hall, ranks: hall.ranks.map((r, t) => r.map((_, i) => (i + t) % 11)), records: [{ [pt('SPECIES_BULBASAUR')]: 12 }, {}, { [pt('SPECIES_ARCEUS')]: 9999 }] } };
     return state;
   }
 
@@ -99,10 +104,22 @@ describe.skipIf(!ROM)('a save of ours as a cartridge file (OPENSINNOH_NDS_ROM)',
     // Every 11th of the 540 in the PC.
     state.boxes.flatMap((b) => b.slots).forEach((m, i) => i % 11 === 0 && readsMon(GENERAL + 4 + i * 136, m!, false));
     expect(original.hallOfFame()).not.toBeNull();
+    const list = new DataView(original.battleHall()!.buffer);
+    expect([1, 495 * 2 + 493].map((i) => list.getUint16(4 + i * 2, true))).toEqual([12, 9999]);
     // The original's own SAVE over our file, and its next start.
     expect(original.save()).toBe(2);
     expect(original.start(original.flash)).toBe(0);
     expect(importCartSave(original.flash, game.registries, baseOf(game)).state).toEqual(back);
+  });
+
+  it("loads in the original whatever its trainer's language says, and in ours", () => {
+    for (const language of [1, 5, 200]) {
+      const file = midGame().player({ language }).file();
+      expect(original.start(file.slice())).toBe(0);
+      const { state } = importCartSave(file, game.registries, baseOf(game));
+      put(exportCartSave(state, game.registries).file);
+      expect(original.body()[PART.player + 29]).toBe(language);
+    }
   });
 
   it.each(REPLAYS)('comes back as it was, and loads in the original: %s', async (name) => {

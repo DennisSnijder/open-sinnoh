@@ -209,6 +209,10 @@ export interface Pokemon {
   capsule?: { id: number; seals: BallSeal[] };
   /** The Mail it holds (decomp MON_DATA_MAIL; `mail.item` is `heldItem`). Absent = none, or stationery nobody wrote on. */
   mail?: Mail;
+  /**
+   * 0.142.0. What the cartridge save it came from says of it and we do not keep (packages/cart-save `rest.ts`): threes of where, what an export writes there by itself, and what the file had. Absent: none.
+   */
+  cartridge?: number[];
 }
 
 /**
@@ -220,6 +224,8 @@ export interface Mail {
   writer: { name: string; id: number; gender: 'male' | 'female' };
   icons: MailIcon[];
   sentences: [MailSentence | null, MailSentence | null, MailSentence | null];
+  /** 0.142.0. As `Pokemon.cartridge`. */
+  cartridge?: number[];
 }
 export interface MailIcon {
   species: Id;

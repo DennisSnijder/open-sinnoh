@@ -10,14 +10,15 @@ import {
 import { ENGLISH, genderOf, monGender, nsOf, STATS, type BallSeal, type Gender, type Id, type Mail, type Numbered, type Pokemon, type Stats, type StatusCondition } from '@opensinnoh/core';
 import { easyChatWord } from '@opensinnoh/services';
 import { MapGrid } from '@opensinnoh/world';
-import { HALL_OF_FAME, writeCartSave, Writer } from './file.ts';
+import { BATTLE_HALL, HALL_OF_FAME, writeCartSave, Writer } from './file.ts';
 import {
-  BERRY_PATCH, BOXES, CLIPS, DAYCARE, DEX_LANGUAGES, DIG_RECORDS, EGG_GIVERS, EGG_ICON, ENCOUNTERS, FACING, FAME, FAME_MON, FEATURES, FIELD, FIRST_VAR, FLAGS, FLAGS_AT, FLUTES, FORM_ICONS, FRONTIER, HEARTGOLD, HISTORY, ICON_BASE, JOURNAL,
+  BERRY_PATCH, BOXES, CLIPS, DAYCARE, DEX_LANGUAGES, DIG_RECORDS, EGG_GIVERS, EGG_ICON, ENCOUNTERS, EXTRA_KEYS, FACING, FAME, FAME_MON, FEATURES, FIELD, FIRST_VAR, FLAGS, FLAGS_AT, FLUTES, FORM_ICONS, FRONTIER, HEARTGOLD, HISTORY, ICON_BASE, JOURNAL,
   LOCATION, MAIL_AT, MANAPHY_EGG_ICON, MISC, MIXED_RNG, NAME_LENGTH, NATIONAL_DEX, NICKNAME_LENGTH, PART, PARTY, PLACE, PLATINUM, PLAYER, POCKETS, POFFIN, POKEDEX, POKETCH, range, RECORDS, REGISTERED_ITEM, ROAMER, SAFARI_CAUGHT, SEAL_CASE, SEEN_FORMS,
   standable, SYSTEM, TRAINER_CASE, UNDERGROUND, VARS, WORDS,
 } from './layout.ts';
-import { BOX_MON, isHeartGoldBall, PARTY_MON, writeBoxMon, writePartyPart, type RawMon, type Six } from './mon.ts';
+import { BOX_MON, isHeartGoldBall, openMon, PARTY_MON, sealMon, writeBoxMon, writePartyPart, type RawMon, type Six } from './mon.ts';
 import { closeParts, newGameSave, writeNoMail, writeRecords, writeSentence } from './new-game.ts';
+import { GENERAL_REST, MAIL_REST, MON_REST, putBack } from './rest.ts';
 import { writeName } from './text.ts';
 
 /**
@@ -26,7 +27,7 @@ import { writeName } from './text.ts';
  * always there: people stand where a map puts them, the player is on foot, and the text speed is Platinum's middle one.
  */
 export type LeftCode =
-  | 'center' | 'johto' | 'mods' | 'pokemon' | 'items' | 'moves' | 'metPlaces' | 'names' | 'wonderCards' | 'photos' | 'tv' | 'hallRecords' | 'journal' | 'start';
+  | 'center' | 'johto' | 'mods' | 'pokemon' | 'items' | 'moves' | 'metPlaces' | 'names' | 'wonderCards' | 'photos' | 'tv' | 'journal' | 'start';
 export interface Left {
   code: LeftCode;
   count: number;
@@ -69,7 +70,8 @@ const secondsOf = (date: string | null): number => (date ? Date.parse(`${date}T0
 const sixOf = (s: Stats): Six => STATS.map((k) => s[k]) as Six;
 const tileOf = (x: number, z: number): [number, number, number] => [x & 255, (x >> 8) | ((z >> 8) << 4), z & 255];
 
-class CartWriter {
+/** What our own writer makes of a state and its parts, to be held against the file they were read from (`rest.ts`). */
+export class CartWriter {
   private readonly counts = new Map<LeftCode, number>();
   private readonly ns: string;
   private readonly record;
@@ -111,8 +113,10 @@ class CartWriter {
     this.frontier();
     const zone = this.field();
     this.leftovers();
+    const battleHall = this.battleHall();
+    putBack(this.g, this.state.cartridge, GENERAL_REST);
     closeParts(this.g);
-    return { file: writeCartSave(this.g, this.boxes, this.hallOfFame()), zone, left: [...this.counts].map(([code, count]) => ({ code, count })) };
+    return { file: writeCartSave(this.g, this.boxes, this.hallOfFame(), battleHall), zone, left: [...this.counts].map(([code, count]) => ({ code, count })) };
   }
 
   // ---------------------------------------------------------------- look-ups
@@ -209,10 +213,7 @@ class CartWriter {
     g.w32(PART.party + PARTY.count, party.length);
     party.forEach((m, i) => {
       const at = PART.party + PARTY.mons + i * PARTY_MON;
-      this.mon(g, at, m);
-      const mail = new Writer(new Uint8Array(MAIL_AT.size));
-      this.mail(mail, 0, m.mail);
-      writePartyPart(g, at, m.pid, { status: STATUS[m.status], level: m.level, capsuleId: m.capsule?.id ?? 0, hp: m.hp, stats: sixOf(m.stats), mail: mail.data, capsule: this.capsule(m.capsule?.seals ?? []) });
+      this.mon(g, at, m, true);
     });
 
     boxes.w32(BOXES.current, state.currentBox);
@@ -250,7 +251,8 @@ class CartWriter {
     return text;
   }
 
-  private mon(w: Writer, at: number, m: Pokemon): void {
+  /** `party`: with what one in the party has beside. */
+  mon(w: Writer, at: number, m: Pokemon, party = false): void {
     const species = this.species(m.species);
     const moves = m.moves.flatMap((id, i) => (this.own(id) ? [{ move: this.source(this.reg.moves, id), pp: m.pp[i]!, ppUps: m.ppUps[i]! }] : []));
     this.leave('moves', m.moves.length - moves.length);
@@ -262,6 +264,15 @@ class CartWriter {
       fateful: m.fatefulEncounter ?? false, form: m.form, ribbons: m.ribbons, otName: m.otName, otFemale: m.otGender === 'female', met, egg, pokerus: m.pokerus, ball: this.item(m.ball) || 4, heartGoldBall: isHeartGoldBall(ball) ? ball : null,
     };
     if (!writeBoxMon(w, at, raw, { name: this.givenName(species, m.isEgg), gender: monGender(this.dex, m), game })) this.leave('names');
+    if (party) {
+      const mail = new Writer(new Uint8Array(MAIL_AT.size));
+      this.mail(mail, 0, m.mail);
+      writePartyPart(w, at, m.pid, { status: STATUS[m.status], level: m.level, capsuleId: m.capsule?.id ?? 0, hp: m.hp, stats: sixOf(m.stats), mail: mail.data, capsule: this.capsule(m.capsule?.seals ?? []) });
+    }
+    if (!m.cartridge) return;
+    const open = openMon(w, at, party);
+    putBack(open, m.cartridge, MON_REST);
+    sealMon(w, at, open);
   }
 
   private held(m: Pokemon): number {
@@ -298,7 +309,7 @@ class CartWriter {
     return out;
   }
 
-  private mail(w: Writer, at: number, mail: Mail | undefined): void {
+  mail(w: Writer, at: number, mail: Mail | undefined): void {
     writeNoMail(w, at, this.language);
     if (!mail) return;
     w.w32(at + MAIL_AT.writerId, mail.writer.id);
@@ -318,6 +329,7 @@ class CartWriter {
       const id = this.reg.textBanks.get(`${this.ns}:${EASY_CHAT_SENTENCE_BANKS[kind]}` as Id)!.messages.indexOf(s.template);
       writeSentence(w, at + MAIL_AT.sentences + i * 8, kind, id, s.words.map((word) => this.word(word)));
     });
+    putBack(w.part(at, MAIL_AT.size), mail.cartridge, MAIL_REST);
   }
 
   private word(text: Id): number {
@@ -407,7 +419,9 @@ class CartWriter {
       b.w8(POKETCH.markers + 1 + i * 2, m.y);
     });
     p.history.filter((h) => this.species(h.species)).forEach((h, i) => {
-      b.w16(POKETCH.history + i * 8, this.species(h.species));
+      const species = this.species(h.species);
+      b.w16(POKETCH.history + i * 8, species);
+      if (FORM_ICONS.some((r) => r.species === species)) b.w16(POKETCH.history + 2 + i * 8, h.form);
       b.w32(POKETCH.history + 4 + i * 8, h.form);
     });
   }
@@ -432,7 +446,7 @@ class CartWriter {
       this.seenForms(b, n, [...new Set(looks.map((l) => l.form))]);
     }
     for (const id of dex.caught) if (this.species(id)) set(POKEDEX.caught, this.species(id));
-    // The languages are not kept here: the Pokémon held say them, and one caught and gone was in the game's own.
+    // The languages are not in the state (a file's own are put back): the Pokémon held say them, and one caught and gone was in the game's own.
     const language = (l: number) => 1 << DEX_LANGUAGES.findIndex((x) => x === l);
     for (const id of dex.caught) if (this.species(id)) b.w8(POKEDEX.languages + this.species(id), language(this.language));
     const held = [...state.party, ...state.boxes.flatMap((x) => x.slots), ...state.daycare.mons.map((d) => d?.mon)].filter((m) => m && !m.isEgg && this.species(m.species)) as Pokemon[];
@@ -501,6 +515,21 @@ class CartWriter {
     this.name(w, FAME_MON.nickname, m.nickname ?? this.givenName(this.species(m.species), false), NICKNAME_LENGTH);
     this.name(w, FAME_MON.otName, m.otName, NAME_LENGTH);
     m.moves.filter(this.own).forEach((move, i) => w.w16(FAME_MON.moves + i * 2, this.source(this.reg.moves, move)));
+  }
+
+  /** Each species' best streak in the Battle Hall. Null: none yet, and the game makes the block when someone first plays there. */
+  private battleHall(): Uint8Array | null {
+    const records = this.state.frontier?.hall?.records.map((r) => (Object.entries(r) as [Id, number][]).filter(([id]) => this.species(id))) ?? [];
+    if (!records.some((r) => r.length)) return null;
+    const key = 1;
+    const b = new Writer(new Uint8Array(BATTLE_HALL.size));
+    b.w32(0, key);
+    records.forEach((r, type) => r.forEach(([id, streak]) => b.w16(4 + (type * BATTLE_HALL.species + this.species(id)) * 2, streak)));
+    const misc = this.g.part(PART.misc, MISC.size);
+    misc.w8(MISC.extra, misc.u8(MISC.extra) | 1);
+    misc.w32(MISC.extraKeys + EXTRA_KEYS.now, key);
+    misc.w32(MISC.extraKeys + EXTRA_KEYS.before, key);
+    return b.data;
   }
 
   private journal(): void {
@@ -632,8 +661,7 @@ class CartWriter {
     if (f.hall) {
       flags(F.hallActive, f.hall.active);
       f.hall.streaks.forEach((s, t) => stats(F.hall + t * F.hallStride, s.current, s.latest, s.species ? this.species(s.species) : 0));
-      f.hall.ranks.forEach((ranks, t) => range(5).forEach((k) => stats(F.hall + 3 + t * F.hallStride + k, range(4).reduce((word, j) => word | ((ranks[k * 4 + j] ?? 0) << (j * 4)), 0))));
-      this.leave('hallRecords', f.hall.records.reduce((n, r) => n + Object.keys(r).length, 0));
+      f.hall.ranks.forEach((ranks, t) => range(9).forEach((k) => stats(F.hall + 3 + t * F.hallStride + k, ranks[k * 2]! | (ranks[k * 2 + 1]! << 4))));
     }
     if (f.castle) {
       flags(F.castleActive, f.castle.active);

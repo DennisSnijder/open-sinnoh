@@ -293,6 +293,10 @@ export interface GameState {
    * appearance (decomp InitializeNewSave: variant 0 of the trainer id's row of sAppearanceShuffleTable).
    */
   appearance?: number;
+  /**
+   * 0.142.0. What the cartridge save this game came from says and we do not keep (packages/cart-save `rest.ts`): threes of where, what an export writes there by itself, and what the file had. Absent: none.
+   */
+  cartridge?: number[];
   /** Only flags/vars that differ from their registry `initial` value. */
   flags: Record<Id, boolean>;
   vars: Record<Id, number>;

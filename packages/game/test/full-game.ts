@@ -3,6 +3,7 @@ import { ACCESSORIES, CONTEST_TYPES, DRESS_UP_PHOTOS, HALL_OF_FAME_ENTRIES, ITEM
 import { createUnderground, PARTY_SIZE, specialEncounters, UNDERGROUND_LIMITS as L, type Id, type Mail, type Pokemon } from '@opensinnoh/core';
 import { frontierState, mysteryGiftOf, newArcadeState, newCastleState, newFactoryState, newHallState } from '@opensinnoh/services';
 import { createGame } from '../src/game.ts';
+import { CARTRIDGE_REST } from '../src/save-schema.ts';
 import { CountingStubLog } from '../src/stub-log.ts';
 import { createFakeScriptRunner, createFakeWorld } from './fakes.ts';
 import { readPack } from './packs.ts';
@@ -15,14 +16,15 @@ export function fullGame() {
   const ids = (registry: 'species' | 'moves' | 'items') => [...game.registries[registry].keys()];
   const [species, letter, text] = ['fixture:SPECIES_EMBERKIT' as Id, 'fixture:ITEM_LEAF_LETTER' as Id, [...game.registries.texts.keys()][0]!];
   const moves = ids('moves').slice(0, 4);
-  const mail = (): Mail => ({ item: letter, writer: { name: 'Ada', id: 7, gender: 'female' }, icons: list(MAIL.icons, () => ({ species, form: 0 })), sentences: [0, 1, 2].map(() => ({ template: text, words: list(MAIL.words, () => text) })) as Mail['sentences'] });
-  const mon = (): Pokemon => ({ ...setupPokemon(s, game.registries, 0, species, 50), moves, pp: list(4, () => 1), ppUps: list(4, () => 3), ribbons: list(80, (i) => i), heldItem: letter, mail: mail() });
+  const mail = (): Mail => ({ item: letter, writer: { name: 'Ada', id: 7, gender: 'female' }, icons: list(MAIL.icons, () => ({ species, form: 0 })), sentences: [0, 1, 2].map(() => ({ template: text, words: list(MAIL.words, () => text) })) as Mail['sentences'], cartridge: list(CARTRIDGE_REST.mail, () => 0xffff) });
+  const mon = (): Pokemon => ({ ...setupPokemon(s, game.registries, 0, species, 50), moves, pp: list(4, () => 1), ppUps: list(4, () => 3), ribbons: list(80, (i) => i), heldItem: letter, mail: mail(), cartridge: list(CARTRIDGE_REST.pokemon, () => 0xffff) });
   const seals = list(SEALS.perCapsule, (i) => ({ seal: i + 1, x: 190, y: 70 }));
 
   s.party = list(PARTY_SIZE, (i) => ({ ...mon(), capsule: { id: i + 1, seals } }));
   for (const box of s.boxes) box.slots = box.slots.map(mon);
   s.daycare.mons = s.daycare.mons.map(() => ({ mon: mon(), steps: 1 }));
   s.mailbox = list(MAIL.mailbox, mail);
+  s.cartridge = list(CARTRIDGE_REST.state, () => 0xffffffff);
   s.registeredWheel = ids('items').slice(0, ITEM_WHEEL_SIZE);
   s.poketch.history = list(POKETCH_HISTORY_MAX, () => ({ species, form: 0 }));
   s.hallOfFame = { total: HALL_OF_FAME_ENTRIES, entries: list(HALL_OF_FAME_ENTRIES, () => ({ date: '2009-01-01', party: list(PARTY_SIZE, () => ({ species, form: 0, level: 50, pid: 1, otId: 2, nickname: 'Nick', otName: 'Ada', moves })) })) };

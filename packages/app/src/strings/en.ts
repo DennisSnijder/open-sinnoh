@@ -335,7 +335,7 @@ export const EN = {
       tv: () => 'TV reports about you',
       chatot: () => 'The cry you recorded for Chatot',
       hallRecords: () => 'The Battle Hall record of each Pokémon',
-      link: () => 'Your text speed (it is set on this device), your Pal Pad and what other players sent you',
+      link: () => 'Your text speed (it is set on this device), your Pal Pad, recorded battles and what other players sent you',
     },
     /** Why a file cannot be used (`CartSaveErrorCode`). */
     refused: {
@@ -345,7 +345,7 @@ export const EN = {
       'not-platinum': 'There is no Pokémon Platinum save in this file. Nothing was changed.',
       unused: 'There is no save in this file yet. Save in the game, then copy the file again.',
       damaged: 'This save is damaged: neither of its two copies is whole. Copy it from the cartridge again.',
-      language: 'This save is from a Platinum in another language than your game. Import the ROM in its language first.',
+      language: 'This save is from a Korean Pokémon Platinum, which cannot be read here. Nothing was changed.',
       challenge: 'This save was made during a Battle Frontier challenge. Finish the challenge or give it up, save, and copy the file again.',
       game: 'A cartridge save needs Pokémon Platinum. Import your ROM first.',
     },
@@ -372,7 +372,6 @@ export const EN = {
       wonderCards: (n: number) => `${n} Wonder ${n === 1 ? 'Card' : 'Cards'} and gifts not picked up`,
       photos: (n: number) => `${n} contest and dress-up ${n === 1 ? 'photo' : 'photos'}`,
       tv: () => 'TV reports about you',
-      hallRecords: () => 'The Battle Hall record of each Pokémon',
       journal: (n: number) => `${n} Journal ${n === 1 ? 'page' : 'pages'} from Johto`,
       start: () => 'Your text speed, and where the people around you stand',
     },

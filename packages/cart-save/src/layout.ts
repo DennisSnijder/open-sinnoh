@@ -97,14 +97,20 @@ export const SEEN_FORMS: Readonly<Record<number, { at: readonly number[]; bits: 
   492: { at: [POKEDEX.shaymin], bits: 1, slots: 2, forms: 2, both: true },
 };
 
-export const MISC = { berryPatches: 0, patchSize: 14, mapFeatures: 1792, rival: 1828, tablet: 1844, greeting: 1876, extraKeys: 1884, size: 0x78c } as const;
+export const MISC = { berryPatches: 0, patchSize: 14, mapFeatures: 1792, rival: 1828, tablet: 1844, favorite: 1866, extra: 1869, greeting: 1876, extraKeys: 1884, size: 0x78c } as const;
 export const BERRY_PATCH = { berry: 0, stage: 1, stageMinutes: 2, moistureMinutes: 4, replants: 6, yield: 8, moisture: 10, yieldRating: 11, mulch: 12, growing: 13 } as const;
 /** The kinds of `MISC.mapFeatures` (decomp DynamicMapFeaturesID), each with its state from 4 bytes on. */
 export const FEATURES = { pastoria: 1, hearthome: 2, canalave: 3, veilstone: 4, sunyshore: 5, greatMarsh: 6, lift: 7, eterna: 8, distortion: 9, villa: 10 } as const;
 
+/**
+ * `MISC.extra`: bit 0 says that the blocks after the Hall of Fame's were made. `MISC.extraKeys`: for each of the five the key its block
+ * must start with, then the keys before, then which copy is the newer; 0xffffffff while nothing was saved there.
+ */
+export const EXTRA_KEYS = { now: 0, before: 20 } as const;
+
 export const OBJECTS = { size: 80, slots: 64 } as const;
 export const UNDERGROUND = {
-  goods: 0, boulders: 45, records: 80, entranceX: 140, entranceZ: 142, entranceFacing: 144, active: 145, seed: 148, spawnedTraps: 271, spawnedTrapTiles: 335, spots: 527, spotSlots: 255, placedTraps: 1292, placedTrapTiles: 1308,
+  goods: 0, boulders: 45, records: 80, entranceX: 140, entranceZ: 142, entranceFacing: 144, active: 145, seed: 148, penalty: 152, spawnedTraps: 271, spawnedTrapTiles: 335, spots: 527, spotSlots: 255, placedTraps: 1292, placedTrapTiles: 1308,
   buriedTypes: 1372, buriedGrowth: 1472, buriedSizes: 1572, buriedTiles: 1672, plates: 2060, goodsPc: 2064, traps: 2264, goodsBag: 2304, treasures: 2344, sphereTypes: 2384, sphereSizes: 2424, goodSlots: 2464, steps: 2479, dug: 2480, size: 0x9b4,
 } as const;
 /** The counts of `UNDERGROUND.records` that the state keeps, by their u32. */
@@ -165,9 +171,11 @@ export function standable(reg: Registries, at: { zone: Id; x: number; z: number 
 /** Places are named by map label: the outdoor map of a label stands for its houses. */
 export function labelZones(reg: Registries): Map<number, Id> {
   const out = new Map<number, Id>();
-  const zones = [...reg.zones.values()].filter((z) => z.mapPopup?.label && !UNSAFE.test(z.id)).sort((a, b) => (a.sourceIndex ?? 0) - (b.sourceIndex ?? 0));
+  const all = [...reg.zones.values()].filter((z) => z.mapPopup?.label).sort((a, b) => (a.sourceIndex ?? 0) - (b.sourceIndex ?? 0));
+  const zones = all.filter((z) => !UNSAFE.test(z.id));
   const inside = (z: Zone) => z.mapType === 'indoors' || z.mapType === 'other';
-  for (const z of [...zones.filter((z) => !inside(z)), ...zones]) if (!out.has(z.mapPopup!.label)) out.set(z.mapPopup!.label, z.id);
+  // The Distortion World is a place to meet someone in, too.
+  for (const z of [...zones.filter((z) => !inside(z)), ...zones, ...all]) if (!out.has(z.mapPopup!.label)) out.set(z.mapPopup!.label, z.id);
   return out;
 }
 

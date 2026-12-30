@@ -57,7 +57,8 @@ test('a cartridge save is shown, asked about and continued; a file that cannot b
     ['not-platinum', blankFlash().map((_, i) => (i * 31 + (i >> 8)) & 0xff)],
     ['unused', blankFlash()],
     ['damaged', damaged],
-    ['language', midGame().player({ language: 3 }).file()],
+    // A Korean game's signature.
+    ['language', midGame().into(blankFlash(), 0, 1, { signature: 0x20070903 })],
     ['challenge', midGame().player({ language: LANGUAGE() }).var(0x40bf, 1).file()],
   ];
   for (const [code, bytes] of refused) {

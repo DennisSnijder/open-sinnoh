@@ -103,7 +103,7 @@ class Merge {
     this.bag(state);
     if (now.roamers.johto) state.roamers.johto = structuredClone(now.roamers.johto);
     if (now.mysteryGift) state.mysteryGift = { ...structuredClone(now.mysteryGift), unlocked: now.mysteryGift.unlocked || (cart.mysteryGift?.unlocked ?? false) };
-    if (state.frontier?.hall && now.frontier?.hall) state.frontier.hall.records = structuredClone(now.frontier.hall.records);
+    if (state.frontier?.hall && now.frontier?.hall) state.frontier.hall.records = state.frontier.hall.records.map((r, type) => ({ ...foreign(now.frontier!.hall!.records[type] ?? {}, own), ...r }));
     this.poketch(state);
     const kept = exportCartSave(state, this.reg).left.filter((l) => l.code !== 'center' && l.code !== 'start');
     return { state, kept, noRoom: this.noRoom };

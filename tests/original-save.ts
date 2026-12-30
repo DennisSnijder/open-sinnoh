@@ -106,10 +106,14 @@ export class OriginalSave {
   save = (): number => this.cpu.call(this.routine.save, this.data);
 
   /** The Hall of Fame as the game finds it, null when it starts an empty one. */
-  hallOfFame(): Uint8Array | null {
+  hallOfFame = (): Uint8Array | null => this.extra(0, 0x2ab0);
+  /** The Battle Hall's list of streaks, the same way. */
+  battleHall = (): Uint8Array | null => this.extra(1, 0xba0);
+
+  private extra(id: number, size: number): Uint8Array | null {
     const result = this.cpu.alloc(4);
-    const at = this.cpu.call(this.routine.extra, this.data, 0, 0, result);
-    return this.cpu.u32(result) === 1 ? this.cpu.bytes(at, 0x2ab0).slice() : null;
+    const at = this.cpu.call(this.routine.extra, this.data, 0, id, result);
+    return this.cpu.u32(result) === 1 ? this.cpu.bytes(at, size).slice() : null;
   }
 
   /** What the game reads of a Pokémon (Pokemon_GetValue with a MON_DATA_* number); `at` its place in the body. */

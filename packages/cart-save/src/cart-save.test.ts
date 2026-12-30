@@ -48,6 +48,17 @@ describe('a cartridge save', () => {
     expect(summary).toMatchObject({ name: 'Lucas', gender: 'female', badges: 2, playTime: { hours: 12 }, party: [], boxed: 0, zone: id('TOWN') });
   });
 
+  it('reads a save whatever language it names for its trainer: the game never asks', () => {
+    for (const language of [0, 1, 3, 5, 6, 200]) {
+      const w = writer('Lucas').player({ language });
+      expect([codeOf(w.file()), bring(w.file()).state.names.player]).toEqual(['accepted', 'Lucas']);
+    }
+  });
+
+  it('reads a save from before the first Pokémon', () => {
+    expect(bring(writer('Lucas').file()).state).toMatchObject({ names: { player: 'Lucas' }, party: [] });
+  });
+
   it('brings over every flag and var by its number', () => {
     const { state } = bring(writer().flag(100).flag(2501).flag(2911).flag(1).var(0x4080, 65535).var(0x411f, 1).var(0x4000, 7).file());
     expect(state.flags).toEqual({ [id('FLAG_STORY')]: true, [id('FLAG_HAS_PARTNER')]: true, [id('FLAG_LAST')]: true, [id('FLAG_MAP_LOCAL_0')]: true });
@@ -71,7 +82,8 @@ describe('a cartridge save', () => {
 
   it('brings over a party Pokémon with all it has', () => {
     const { state } = bring(writer().party([MON]).file());
-    expect(state.party).toEqual([{
+    // What the file says beside that has its own test (export.test.ts).
+    expect(state.party.map((m) => ({ ...m, cartridge: undefined }))).toEqual([{
       species: id('SPECIES_EMBERKIT'), form: 0, nickname: 'Zündi', isEgg: false, pid: 0x12345678, otId: 0xabcd1234, otName: 'Mira', otGender: 'female', language: 2, level: 10, exp: 1000,
       ivs: { hp: 31, attack: 1, defense: 2, speed: 30, spAttack: 4, spDefense: 5 }, evs: { hp: 1, attack: 2, defense: 3, speed: 4, spAttack: 5, spDefense: 6 }, ability: id('ABILITY_KINDLE'),
       moves: [id('MOVE_BOP'), id('MOVE_EMBER_FLICK')], pp: [7, 3], ppUps: [2, 0], heldItem: id('ITEM_TONIC'), stats: { hp: 31, attack: 12, defense: 13, speed: 14, spAttack: 15, spDefense: 16 }, hp: 9, status: 'burn',
@@ -328,11 +340,10 @@ describe('a file that cannot be brought over', () => {
       zeros: codeOf(new Uint8Array(SAVE_SIZE)),
       damaged: codeOf(damaged),
       cut: codeOf(cut),
-      german: codeOf(writer().player({ language: 5 }).file()),
       korean: codeOf(writer().into(blankFlash(), 0, 1, { signature: 0x20070903 })),
       frontier: codeOf(writer().var(0x4104, 0xff).file()),
     }).toEqual({
-      empty: 'size', quarter: 'size', blankHalf: 'unused', long: 'not-platinum', diamond: 'diamond-pearl', heartgold: 'heartgold', noise: 'not-platinum', unused: 'unused', zeros: 'unused', damaged: 'damaged', cut: 'damaged', german: 'language', korean: 'language', frontier: 'challenge',
+      empty: 'size', quarter: 'size', blankHalf: 'unused', long: 'not-platinum', diamond: 'diamond-pearl', heartgold: 'heartgold', noise: 'not-platinum', unused: 'unused', zeros: 'unused', damaged: 'damaged', cut: 'damaged', korean: 'language', frontier: 'challenge',
     });
   });
 });

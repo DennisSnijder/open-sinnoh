@@ -9,17 +9,19 @@ import {
   type FrontierState, type GameState, type MapFeatures, type ObjectState, type PcBox, type Registries, type SeenForm, type Zone,
 } from '@opensinnoh/contracts';
 import {
-  bySharedSource, bySource, calcStats, ENGLISH, HONEY_SLATHER_MINUTES, HONEY_TREES, levelFromExp, POISON_STEPS, RADAR_BATTERY_STEPS, RADAR_CHAIN_MAX, RADAR_RECORDS, STATS, UNDERGROUND_LIMITS,
+  bySharedSource, bySource, calcStats, HONEY_SLATHER_MINUTES, HONEY_TREES, levelFromExp, POISON_STEPS, RADAR_BATTERY_STEPS, RADAR_CHAIN_MAX, RADAR_RECORDS, STATS, UNDERGROUND_LIMITS,
   type BagSlot, type BallSeal, type Gender, type Id, type Mail, type Numbered, type Pokemon, type SecretBase, type Stats, type StatusCondition,
 } from '@opensinnoh/core';
 import { BADGE_POLISH, easyChatWordText, newArcadeState, newCastleState, newFactoryState, newFrontierState, newHallState, WORD_NONE } from '@opensinnoh/services';
-import { CartSaveError, openCartSave, type Bytes, type CartSave } from './file.ts';
+import { CartWriter } from './export.ts';
+import { BATTLE_HALL, CartSaveError, openCartSave, Writer, type Bytes, type CartSave } from './file.ts';
 import {
-  bit, BERRY_PATCH, BOXES, clamp, CLIP, CLIPS, DAYCARE, DIG_RECORDS, EGG_GIVERS, EGG_ICON, ENCOUNTERS, FACING, FAME, FAME_MON, FEATURES, FIELD, FIRST_VAR, FLAGS, FLAGS_AT, FLUTES, FORM_ICONS, FRONTIER, HISTORY, ICON_BASE, JOURNAL, labelZones, LANGUAGES, LOCATION,
+  bit, BERRY_PATCH, BOXES, clamp, CLIP, CLIPS, DAYCARE, DIG_RECORDS, EGG_GIVERS, EGG_ICON, ENCOUNTERS, EXTRA_KEYS, FACING, FAME, FAME_MON, FEATURES, FIELD, FIRST_VAR, FLAGS, FLAGS_AT, FLUTES, FORM_ICONS, FRONTIER, HISTORY, ICON_BASE, JOURNAL, labelZones, LANGUAGES, LOCATION,
   MAIL_AT, MANAPHY_EGG_ICON, MISC, MIXED_RNG, NAME_LENGTH, NATIONAL_DEX, NICKNAME_LENGTH, NO_ICON, OBJECTS, PART, PARTY, PLACE, PLAYER, POCKETS, POFFIN, POKEDEX, POKETCH, range, RECORD, RECORDS, REGISTERED_ITEM, ROAMER, SAFARI_CAUGHT, SEAL_CASE,
   SEEN_FORMS, standable, SYSTEM, TRAINER_CASE, UNDERGROUND, VARS, WORDS,
 } from './layout.ts';
-import { crypt, isoDate, PARTY_MON, BOX_MON, readBoxMon, readPartyPart, type RawMon, type Six } from './mon.ts';
+import { crypt, isoDate, openMon, PARTY_MON, BOX_MON, readBoxMon, readPartyPart, type RawMon, type Six } from './mon.ts';
+import { MAIL_REST, MON_REST, GENERAL_REST, restOf } from './rest.ts';
 import { readName } from './text.ts';
 
 /**
@@ -73,7 +75,10 @@ export function importCartSave(file: Uint8Array, registries: Registries, base: G
   const ns = baseNs(registries);
   if (ns !== 'platinum') throw new CartSaveError('game', `the loaded game is ${ns}`);
   const save = openCartSave(file);
-  return new CartReader(save.general, save.storage, save.hallOfFame, save.copy, registries, base).read();
+  const reader = new CartReader(save, registries, base);
+  const read = reader.read();
+  reader.keepRest(read.state);
+  return read;
 }
 
 class CartReader {
@@ -82,15 +87,17 @@ class CartReader {
   private readonly record;
   private readonly dex;
   private readonly labelZones: Map<number, Id>;
+  private readonly g: Bytes;
+  /** Every Pokémon and Mail read, with its bytes. */
+  private readonly mons: { mon: Pokemon; bytes: Bytes }[] = [];
+  private readonly mails: { mail: Mail; bytes: Bytes }[] = [];
 
   constructor(
-    private readonly g: Bytes,
-    private readonly boxes: Bytes,
-    private readonly fame: Bytes | null,
-    private readonly copy: CartSave['copy'],
+    private readonly save: CartSave,
     private readonly reg: Registries,
     private readonly base: GameState,
   ) {
+    this.g = save.general;
     this.ns = baseNs(reg);
     this.record = newGameRecord(reg);
     this.dex = dexOf(reg);
@@ -100,8 +107,6 @@ class CartReader {
   read(): CartImport {
     const { g, base } = this;
     const player = g.at(PART.player, PLAYER.size);
-    const language = player.u8(PLAYER.language);
-    if (language !== (this.record.language ?? ENGLISH)) throw new CartSaveError('language', `language ${language}, the loaded game has ${this.record.language ?? ENGLISH}`);
     const state: GameState = { ...base };
     this.trainer(state, player);
     this.varsAndFlags(state);
@@ -121,7 +126,7 @@ class CartReader {
     this.hallOfFame(state);
     this.field(state);
     this.leftovers();
-    if (this.copy !== 'newest') this.drop(this.copy === 'mixed' ? 'mixedCopies' : 'copy');
+    if (this.save.copy !== 'newest') this.drop(this.save.copy === 'mixed' ? 'mixedCopies' : 'copy');
     this.drop('link');
     const party = state.party.map(({ species, form, nickname, level, isEgg }) => ({ species, form, nickname, level, isEgg }));
     const boxed = state.boxes.reduce((n, b) => n + b.slots.filter((m) => m).length, 0);
@@ -131,6 +136,26 @@ class CartReader {
       summary: { name: state.names.player, gender: state.gender, badges: state.badges.length, playTime: state.playTime, party, boxed, zone: start },
       dropped: [...this.counts].map(([code, count]) => ({ code, count })),
     };
+  }
+
+  /** What the file says beside what we read (`rest.ts`), kept for an export: found by writing what was read. */
+  keepRest(state: GameState): void {
+    const writer = new CartWriter(state, this.reg);
+    const keep = (of: { cartridge?: number[] }, rest: number[]) => {
+      if (rest.length) of.cartridge = rest;
+    };
+    for (const { mail, bytes } of this.mails) {
+      const ours = new Writer(new Uint8Array(MAIL_AT.size));
+      writer.mail(ours, 0, mail);
+      keep(mail, restOf(ours, bytes, MAIL_REST));
+    }
+    for (const { mon, bytes } of this.mons) {
+      const party = bytes.data.length === PARTY_MON;
+      const ours = new Writer(new Uint8Array(bytes.data.length));
+      writer.mon(ours, 0, mon, party);
+      keep(mon, restOf(openMon(ours, 0, party), openMon(bytes, 0, party), MON_REST));
+    }
+    keep(state, restOf(openCartSave(new CartWriter(state, this.reg).write().file).general, this.g, GENERAL_REST));
   }
 
   // ---------------------------------------------------------------- look-ups
@@ -215,7 +240,7 @@ class CartReader {
     state.party = [];
     for (const i of range(clamp(party.u32(PARTY.count), PARTY.slots))) {
       const at = PARTY.mons + i * PARTY_MON;
-      const mon = this.mon(party, at);
+      const mon = this.mon(party, at, PARTY_MON);
       if (!mon) continue;
       const own = readPartyPart(party, at);
       if (own.level >= 1 && own.level <= 100) mon.level = own.level;
@@ -228,7 +253,7 @@ class CartReader {
       if (own.capsuleId >= 1 && own.capsuleId <= SEALS.capsules && seals.length && !state.party.some((m) => m.capsule?.id === own.capsuleId)) mon.capsule = { id: own.capsuleId, seals };
       state.party.push(mon);
     }
-    const b = this.boxes;
+    const b = this.save.storage;
     const boxes = state.boxes.length;
     state.boxes = state.boxes.map((_, box): PcBox => ({
       name: readName(b, BOXES.names + box * BOXES.nameSize, BOXES.nameLength),
@@ -251,7 +276,8 @@ class CartReader {
     state.mailbox = range(MAIL.mailbox).flatMap((i) => this.mail(this.g.at(PART.mailbox + i * MAIL_AT.size, MAIL_AT.size)) ?? []);
   }
 
-  private mon(b: Bytes, at: number): Pokemon | null {
+  /** `size`: its bytes to hold what we read against. */
+  private mon(b: Bytes, at: number, size: number = BOX_MON): Pokemon | null {
     const raw = readBoxMon(b, at);
     if (raw === 'empty') return null;
     const species = raw === 'damaged' ? null : this.speciesId(raw.species);
@@ -271,7 +297,7 @@ class CartReader {
     const language = LANGUAGES.find((l) => l === raw.language);
     if (!language) this.drop('unknown');
     const [cool, beauty, cute, smart, tough, sheen] = raw.condition;
-    return {
+    const mon: Pokemon = {
       species,
       form: raw.form,
       nickname: raw.nickname || null,
@@ -302,6 +328,8 @@ class CartReader {
       ...(raw.fateful ? { fatefulEncounter: true as const } : {}),
       condition: { cool, beauty, cute, smart, tough, sheen },
     };
+    this.mons.push({ mon, bytes: b.at(at, size) });
+    return mon;
   }
 
   /** An Egg not hatched yet has only its Egg place, which our `met` holds until it hatches. */
@@ -327,12 +355,14 @@ class CartReader {
       return { template, words: [b.u16(at + 4), b.u16(at + 6)].filter((w) => w !== WORD_NONE).map((w) => easyChatWordText(this.reg, w)) };
     };
     const forms = b.u16(MAIL_AT.forms);
-    return {
+    const mail: Mail = {
       item,
       writer: { name: readName(b, MAIL_AT.name, NAME_LENGTH), id: b.u32(MAIL_AT.writerId), gender: b.u8(MAIL_AT.gender) === 1 ? 'female' : 'male' },
       icons: range(MAIL.icons).flatMap((i) => this.mailIcon(b.u16(MAIL_AT.icons + i * 2), (forms >>> (i * 5)) & 31)),
       sentences: [sentence(0), sentence(1), sentence(2)],
     };
+    this.mails.push({ mail, bytes: b });
+    return mail;
   }
 
   /** A mail icon is a member of the icon archive: the species, then Eggs and other forms; Platinum's own forms are apart. */
@@ -501,7 +531,7 @@ class CartReader {
 
   private hallOfFame(state: GameState): void {
     state.hallOfFame = { total: 0, entries: [] };
-    const b = this.fame;
+    const b = this.save.hallOfFame;
     if (!b) return;
     const total = clamp(b.u32(FAME.total), HALL_OF_FAME_TOTAL_MAX);
     const held = clamp(total, HALL_OF_FAME_ENTRIES);
@@ -663,7 +693,16 @@ class CartReader {
       arcade: { ...newArcadeState(), active: flags(F.arcadeActive, 4), streaks: range(3).map((t) => ({ record: stat(F.arcade + t * 2), latest: stat(F.arcade + 1 + t * 2) })) },
     };
     state.frontier = f;
-    if (f.hall!.streaks.some((s) => s.current || s.latest)) this.drop('hallRecords');
+    const keys = this.g.at(PART.misc + MISC.extraKeys, 40);
+    const list = this.save.battleHall(keys.u32(EXTRA_KEYS.now)) ?? this.save.battleHall(keys.u32(EXTRA_KEYS.before));
+    if (list) {
+      f.hall!.records = range(3).map((type) =>
+        Object.fromEntries(range(NATIONAL_DEX).flatMap((i) => {
+          const [streak, id] = [clamp(list.u16(4 + (type * BATTLE_HALL.species + i + 1) * 2), 9999), this.speciesId(i + 1)];
+          return streak && id ? [[id, streak]] : [];
+        })),
+      );
+    } else if (f.hall!.streaks.some((s) => s.current || s.latest)) this.drop('hallRecords');
   }
 
   // ---------------------------------------------------------------- the field
