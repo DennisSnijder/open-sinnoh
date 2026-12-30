@@ -155,7 +155,11 @@ test('the naming board keeps the focus through its keys', async ({ page }, info)
   }
   await page.screenshot({ path: `test-artifacts/menu-text/${info.project.name}-naming.png` });
   if (!touch) return;
-  await page.keyboard.press('Enter');
+  // The board takes no press while its keys slide in.
+  await expect(async () => {
+    await page.keyboard.press('Enter');
+    await expect(board.locator('[data-tap="ok"]')).toHaveClass(/is-cursor/, { timeout: 500 });
+  }).toPass();
   await page.keyboard.press('KeyZ');
   await expect(board).toHaveCount(0);
 });
