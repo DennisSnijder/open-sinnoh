@@ -1,5 +1,5 @@
 /** Save boundary: strict envelope validation, pack-set match and id resolution. */
-import { isBasePoketchApp, JOURNAL_EVENT, type GameState, type Labels, type Registries, type RegistryName, type SaveEnvelope } from '@opensinnoh/contracts';
+import { FRONTIER_RUN_VERSION, isBasePoketchApp, JOURNAL_EVENT, type FrontierRun, type GameState, type Labels, type Registries, type RegistryName, type SaveEnvelope } from '@opensinnoh/contracts';
 import { copyPlain, nsOf, type Id, type LoadedPacks, type Pokemon } from '@opensinnoh/core';
 import { putAway, putBack } from './mods-off.ts';
 import { savedPacks } from './packs.ts';
@@ -235,7 +235,15 @@ export function checkSave(input: unknown, registries: Registries, packs: readonl
   }
   const app = unknownApp(adapted, registries);
   if (app) throw new SaveError(`invalid save: state.poketch: unknown Pokétch app ${app}`);
+  if (adapted.frontier?.run) checkRun(adapted.frontier.run, labels);
   return { env: { ...env, state: adapted }, change };
+}
+
+/** A kept Frontier challenge goes on in the middle of its scripts: they, and what it is made of, must be as they were. */
+function checkRun({ version, script, scene }: FrontierRun, labels: Labels): void {
+  if (version !== FRONTIER_RUN_VERSION) throw new SaveError(`invalid save: state.frontier.run: a challenge kept by another version (${version}, not ${FRONTIER_RUN_VERSION})`);
+  for (const { at, back } of [...(script?.contexts ?? []), ...(scene ? [scene.context] : [])])
+    for (const { label, pc, op } of [at, ...back]) if (!labels.has(label) || (labels.get(label)!.commands[pc]?.op ?? '') !== op) throw new SaveError(`invalid save: state.frontier.run: ${label}[${pc}] is not ${op} any more`);
 }
 
 export function cloneState(state: GameState): GameState {

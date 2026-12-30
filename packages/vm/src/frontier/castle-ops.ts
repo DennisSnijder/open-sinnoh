@@ -74,8 +74,6 @@ export function castleFrontierHandlers(): Record<string, FrontierHandler> {
     if (!f.castle) throw new Error('the frontier runs a Battle Castle command without a challenge (InitBattleCastle)');
     return f.castle;
   };
-  /** Decomp BattleCastle opponents[2]: the trainers LOAD_TRAINERS read for their intros. */
-  const loaded = new WeakMap<BattleCastle, number[]>();
 
   /** Decomp BattleCastle_PrintPlayersInfo: the player's name and CP (the window's lines). */
   const printInfo = (f: FrontierRunner) => {
@@ -118,7 +116,7 @@ export function castleFrontierHandlers(): Record<string, FrontierHandler> {
     fr_battle_castle_check_won_battle: (f, c, a) => (f.set(c, a[0], castle(f).won ? 1 : 0), 'continue'),
     fr_battle_castle_print_trainer_intro: (f, c, a) => {
       if (!f.castle) return 'continue';
-      const trainer = loaded.get(f.castle)?.[f.int(a[0])];
+      const trainer = f.trainers?.[f.int(a[0])];
       if (trainer === undefined) throw new Error('fr_battle_castle_print_trainer_intro: no trainer loaded (BC_FUNC_LOAD_TRAINERS)');
       return introMessage(f, c, trainer * 3);
     },
@@ -248,7 +246,7 @@ export function castleFrontierHandlers(): Record<string, FrontierHandler> {
           break;
         }
         case BC.loadTrainers:
-          loaded.set(t, [t.trainerAt(0), t.trainerAt(1)]);
+          f.trainers = [t.trainerAt(0), t.trainerAt(1)];
           break;
         case BC.getEarnedBp:
           dest(t.earnedBp());

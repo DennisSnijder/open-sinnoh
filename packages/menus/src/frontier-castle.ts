@@ -10,7 +10,7 @@
  */
 import type { Button, Id, Pokemon } from '@opensinnoh/core';
 import { bySharedSource, isShiny, monGender, natureIndex } from '@opensinnoh/core';
-import { dexOf, type CastleRequest, type CastleUnlocks, type CastleView, type Ui2dSheet } from '@opensinnoh/contracts';
+import { dexOf, type AppResult, type CastleRequest, type CastleUnlocks, type CastleView, type Ui2dSheet } from '@opensinnoh/contracts';
 import { adjustOpponentLevel, CASTLE_COST, CASTLE_RANK, castleHeal, castlePoints, castleRank, castleRentals, frontierTables, maxPps, missingPp, raiseCastleRank, spendCastlePoints } from '@opensinnoh/services';
 import { menuSe, type MenuContext } from './context.ts';
 import { monName } from './party.ts';
@@ -98,7 +98,11 @@ export function castleScreen(ctx: MenuContext, request: CastleRequest): Screen {
     mode = { k: 'select' };
     return;
   };
-  const close = (): Step => ({ close: { app: 'castle', party, opponents, unlocked, slot: cursor } });
+  const result = (): AppResult => ({ app: 'castle', party, opponents, unlocked, slot: cursor });
+  const close = (): Step => ({ close: result() });
+  /** The points as they were when the app opened or something was last bought, and what it would close with since. */
+  let points = cp();
+  let bought: AppResult | null = null;
   /** Waits for a sprite animation's end (decomp BattleCastleAppSprite_IsAnimated), then goes on. */
   const sparkle = (anim: number, then: () => Step): Step => {
     const art = tables.art;
@@ -488,6 +492,11 @@ export function castleScreen(ctx: MenuContext, request: CastleRequest): Screen {
 
   return {
     view,
+    settled() {
+      if (cp() !== points) bought = result();
+      points = cp();
+      return bought;
+    },
     tick() {
       if (mode.k !== 'sparkle') return;
       if (++mode.tick < mode.ticks) return;

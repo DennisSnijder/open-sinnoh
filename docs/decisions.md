@@ -440,6 +440,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **CONTINUE says when it goes on from before a battle or a scene.** A battle cannot be kept, so who leaves in one comes
   back before it, which looked like lost play: one toast says so ("Back to just before the battle"). What the player left in
   is noted beside the point, by that point's own time, and only for a battle since it or a scene of ten seconds.
+- **A Battle Frontier challenge goes on where the page was closed** (`FrontierState.run`; the DS disqualifies it, and phones
+  close pages on their own). The kept place holds it as it stands between two script commands: before each question,
+  screen and battle, and right after the answer. So there is nothing to replay, and the room, the facility and the random
+  stream are what they were: a battle closed in the middle starts over with the same foe and the same luck. What cannot
+  be taken back counts at once, a loss before it is seen (`Battle.ending`), a stopped board, points spent. It is never in
+  a save the player makes: with Suspend off, or a point the scripts have changed under, the lobby does what the DS does.
 - **The minute's point is its own text, read a little each tick** (game `save-moment.ts`): a copy, its check and its sorting
   took 8 ms of one tick with full PC boxes, now 0.2. What changes by itself is read at once. The boxes and the other parts
   only an app, a script or a battle can change follow over a second; the game reads the rest before it runs one, so it is

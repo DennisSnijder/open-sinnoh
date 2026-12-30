@@ -10,6 +10,7 @@ import { dexOf, type BattleFactoryTables, type FactoryPool, type FactoryState, t
 import { heal, isShiny, natureIndex, type Dex, type Id, type Pokemon } from '@opensinnoh/core';
 import { frontierPokemon, frontierState, frontierTables, setIfBetter } from './battle-tower.ts';
 import { addToGameRecord } from './score.ts';
+import { fromKept, keptFields } from './frontier-kept.ts';
 
 /** Decomp FACTORY_* (constants/battle_frontier.h). */
 export const FACTORY = { battlesPerRound: 7, silver: 21, gold: 49, rentals: 6, partySize: 3, maxParty: 4, maxRounds: 8 } as const;
@@ -209,6 +210,15 @@ export class BattleFactory {
   /** Decomp BattleFactory_Init(saveData, resumingFromSave, challengeType, isOpenLevel). `otName` is the rentals' OT. */
   static init(state: GameState, registries: Registries, rand: Rand16, otName: string, resume: boolean, challengeType: number, openLevel: boolean): BattleFactory {
     return new BattleFactory(state, registries, rand, otName, resume, challengeType, openLevel);
+  }
+
+  /** A challenge the kept place held (`keptFields`), on the game it was loaded with. */
+  static fromKept(kept: object, state: GameState, registries: Registries, rand: Rand16, otName: string): BattleFactory {
+    return fromKept<BattleFactory>(BattleFactory, kept, { state, registries, rand, otName });
+  }
+  /** What the kept place holds of it. */
+  toJSON(): Record<string, unknown> {
+    return keptFields(this, ['state', 'registries', 'rand', 'otName']);
   }
 
   private get tables(): FrontierTables {

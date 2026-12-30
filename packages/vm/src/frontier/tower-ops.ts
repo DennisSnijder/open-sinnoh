@@ -5,7 +5,6 @@
  */
 import { tvBattlePoints } from '@opensinnoh/contracts';
 import type { BattleTower } from '@opensinnoh/services';
-import { TextPrinter, toPrintOps } from '@opensinnoh/text';
 import { towerPartnerParam } from '../frontier-field-ops.ts';
 import type { Id } from '@opensinnoh/core';
 import { BRAIN_FACILITIES, BrainCutIn } from './effects.ts';
@@ -237,9 +236,7 @@ export function towerFrontierHandlers(): Record<string, FrontierHandler> {
 export function introMessage(f: FrontierRunner, c: FrontierContext, index: number): ReturnType<FrontierHandler> {
   const bank = f.r.registries.textBanks.get(f.tables.trainerMessages);
   const id = bank?.messages[index];
-  const text = id && f.r.registries.texts.get(id);
-  if (!text) throw new Error(`frontier: no trainer message ${index}`);
-  const printer = new TextPrinter(toPrintOps(text.text, f.slots), { speed: f.r.textSpeed(), canSpeedUp: true });
-  f.r.ui.message = { printer };
+  if (!id) throw new Error(`frontier: no trainer message ${index}`);
+  const printer = f.say(id, f.r.textSpeed());
   return f.pause(c, () => printer.done);
 }

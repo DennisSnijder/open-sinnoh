@@ -611,6 +611,11 @@ export interface AppHost {
 export interface AppModel {
   step(input: InputFrame): AppResult | null;
   view(): AppView;
+  /**
+   * 0.140.0. What the app would close with, once it has done something it cannot take back (the Castle's points spent, the
+   * Arcade's board stopped): a new object each time, null before. Absent: nothing counts until it closes.
+   */
+  settled?(): AppResult | null;
 }
 
 export type CreateApp = (request: AppRequest, deps: { registries: Registries; state: GameState; log: StubLog; host: AppHost }) => AppModel;

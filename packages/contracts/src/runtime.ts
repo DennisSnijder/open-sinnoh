@@ -529,6 +529,11 @@ export interface ScriptSaves {
   /** False: refused. 0.115.0: the write to wait for (`failed`: not saved), or true when it is written at once. */
   write(): boolean | SaveWrite;
   reset(): void;
+  /**
+   * 0.140.0. A Battle Frontier challenge as it stands: the place the player goes on from when the game stops now. `run` is
+   * live, so it is read before this returns. Null: from here on it is the save.
+   */
+  keep?(run: import('./frontier.ts').FrontierRun | null): void;
 }
 
 /** Renderer for the main surface. `alpha` interpolates between the last two ticks. */

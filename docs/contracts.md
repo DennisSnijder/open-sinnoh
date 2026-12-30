@@ -37,6 +37,9 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
+- 0.140.0 (no save bump; no importer change): a Battle Frontier challenge in the kept place: `FrontierState.run` (`FrontierRun`,
+  `FRONTIER_RUN_VERSION`), `ScriptSaves.keep`, `ScriptRunner.challenge` (`ChallengeKeeper`), `AppModel.settled`; `Battle.ending` answers
+  for a Frontier battle as soon as it is decided.
 - 0.139.0 (no save bump; no importer change): the HGSS look outside the field: `inHgssLook`, `HGSS_PLAYER_CLASSES`, `BattleDeps.player.hgssLook`
   and `hgssLook` on the Trainer Card's, the Hall of Fame's, the Town Map's and the Pokédex size page's player.
 - 0.138.0 (no save bump; no importer change): the app `apricorn-box` (HeartGold's box on Y) and `BagView.mode` `apricorns` (the box as

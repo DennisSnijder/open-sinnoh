@@ -124,6 +124,11 @@ class Anim {
     }
   }
 
+  /** Without the sequences, which are its sheet's. */
+  toJSON(): { seq: number; frame: number; time: number } {
+    return { seq: this.seq, frame: this.frame, time: this.time };
+  }
+
   /** Whether a forward sequence has reached its end (Sprite_IsAnimated). */
   get playing(): boolean {
     const s = this.sequences[this.seq];
@@ -273,6 +278,24 @@ interface ObjectSprite {
   tick: number;
 }
 
+/**
+ * What the kept place holds of a room as it is (`FrontierScene.toJSON`). A wipe and a Brain's cut-in are not among it: no
+ * script stands at one between two commands.
+ */
+const KEPT = ['movements', 'camera', 'fade', 'fgScroll', 'corridorFloor', 'fgHidden', 'fgBelow', 'fgBlend', 'shakeTask', 'windowTask', 'window', 'pokemon', 'infoWindow', 'bgPatch', 'bgDarken', 'fgOverride', 'spritesOnTop', 'hallLights'] as const;
+type KeptAnim<T> = Omit<T, 'anim'> & { anim: ReturnType<Anim['toJSON']> };
+/** A room in the kept place. */
+export interface KeptRoom {
+  room: Record<string, unknown>;
+  loaded: number[];
+  resources: number[];
+  actors: (KeptAnim<Actor> | null)[];
+  sprites: (KeptAnim<ObjectSprite> | null)[];
+  actorDarken: [number, number][];
+  icons: [string, NonNullable<FrontierView['icons']>[number]][];
+  particles: FrontierParticles['loaded'];
+}
+
 export class FrontierScene {
   /**
    * Decomp unk_24: the 2D character graphics loaded (FrontierScrCmd_22), by gfx. It is the frontier app's (BattleFrontier
@@ -337,6 +360,33 @@ export class FrontierScene {
   ) {
     this.loaded = loaded;
     this.fade = { ...fade, anim: null };
+  }
+
+  /** The room for the kept place. */
+  toJSON(): KeptRoom {
+    return {
+      room: Object.fromEntries(KEPT.map((k) => [k, this[k]])),
+      loaded: [...this.loaded],
+      resources: [...this.resources],
+      actors: this.actors,
+      sprites: this.sprites,
+      actorDarken: [...this.actorDarken],
+      icons: [...this.icons],
+      particles: this.particles.loaded,
+    };
+  }
+
+  /** The room as the kept place had it, on a new scene of the same id. */
+  restore(kept: KeptRoom): void {
+    const anim = (of: KeptAnim<{ sheet: Id }>) => Object.assign(new Anim(this.animationsOf(of.sheet)), of.anim);
+    Object.assign(this, kept.room);
+    for (const gfx of kept.loaded) this.loaded.add(gfx);
+    for (const id of kept.resources) this.resources.add(id);
+    kept.actors.forEach((a, i) => (this.actors[i] = a && Object.assign(Object.create(Actor.prototype) as Actor, a, { anim: anim(a) })));
+    kept.sprites.forEach((s, i) => (this.sprites[i] = s && { ...s, anim: anim(s) }));
+    for (const [id, fraction] of kept.actorDarken) this.actorDarken.set(id, fraction);
+    for (const [key, icon] of kept.icons) this.icons.set(key, icon);
+    kept.particles.forEach((p, i) => p && this.particles.init(i, p.narc, p.projection));
   }
 
   /** Decomp FrontierScrCmd_22: loads a character's graphics (once per gfx). */

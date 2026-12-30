@@ -26,6 +26,8 @@ export interface Screen {
   readonly repeatEvery?: number;
   /** The screen's messages: the stack prints them. `input` gets what a printed one takes (`dialog.active`). */
   readonly dialog?: Dialog | undefined;
+  /** `AppModel.settled`, of the app's one screen. */
+  settled?(): AppResult | null;
   /** Called when the screen above it has popped: what to do now (the party closes after an evolution). */
   resume?(): Step;
 }
@@ -53,6 +55,10 @@ export class AppStack implements AppModel {
 
   view(): AppView {
     return this.screens.at(-1)!.view();
+  }
+
+  settled(): AppResult | null {
+    return this.screens.at(-1)!.settled?.() ?? null;
   }
 
   step(frame: InputFrame): AppResult | null {

@@ -26,6 +26,7 @@ import {
   trainerIdFor,
   type AppHost,
   type AppModel,
+  type AppResult,
   type AppView,
   type Battle,
   type BattleChoice,
@@ -41,6 +42,7 @@ import {
   type CreateWorld,
   type DeviceOptions,
   type GameSnapshot,
+  type FrontierRun,
   type GameState,
   type InputFrame,
   type Labels,
@@ -74,7 +76,7 @@ import {
   gameTables,
   scriptGame,
 } from '@opensinnoh/contracts';
-import { countBattle, elapseBerryMinutes, leaveUnionRoomOfOldSave, newBerryPatches, recordBattle, shayminClockRevert, shayminToLand, tarnishBadges } from '@opensinnoh/services';
+import { countBattle, elapseBerryMinutes, frontierState, leaveUnionRoomOfOldSave, newBerryPatches, recordBattle, shayminClockRevert, shayminToLand, tarnishBadges } from '@opensinnoh/services';
 import { repelPrompt } from './repel-prompt.ts';
 import { followerTalk } from './follower-talk.ts';
 import { clearPartnerTrainer, partnerOfOldSave } from './partner.ts';
@@ -309,6 +311,11 @@ export interface Game {
    * an app, a script or a battle can change when none has run since the last moment, as one that is written does.
    */
   readMoment(again?: boolean): SaveMoment | null;
+  /**
+   * The Battle Frontier challenge under way as the player would go on with it now (docs/decisions.md), whole; null outside
+   * one. A new one each time the challenge has got further.
+   */
+  challengeMoment(): SaveMoment | null;
   /** A save of this game as a moment of it. */
   momentOf(save: SaveEnvelope): SaveMoment;
   /**
@@ -507,7 +514,7 @@ export function createGame(options: GameOptions): Game {
   /** The contests' move animations (null without either option: acts have none), in the battle engine's chunk when the game loads it lazily. */
   const contestAnimation = options.createContestAnimation || options.loadContestAnimation ? lazyPart('contest animations', options.createContestAnimation, options.loadContestAnimation) : null;
   /** The battle started by `FieldHost.startBattle`: its setup and seed, and the engine's battle once created. */
-  let battle: { setup: BattleSetup; seed: number; run: Battle | null; redHp: { flag: number; delay: number } } | null = null;
+  let battle: { setup: BattleSetup; seed: number; run: Battle | null; redHp: { flag: number; delay: number }; decided?: true } | null = null;
   let lastResult: BattleResult | null = null;
   /** The tick a battle ended on whose loss its script answers with the blackout, or null. */
   let lostAt: number | null = null;
@@ -524,7 +531,7 @@ export function createGame(options: GameOptions): Game {
    * battle. Not saved (saves happen without one).
    * `journalRoll`: the journal the load opened (Journal_CheckOpenOnContinue); today's page opens when it closes.
    */
-  let app: { model: AppModel; name: string; script: boolean; evolution?: true; underground?: true; journalRoll?: JournalDate } | null = null;
+  let app: { model: AppModel; name: string; script: boolean; evolution?: true; underground?: true; journalRoll?: JournalDate; settled?: AppResult } | null = null;
   /** The game clear (clear-game.ts): its phase and whether its credits may be skipped. Not saved (it ends in a reset). */
   let clear: ClearPhase | null = null;
   /** The save the clear wrote (kept across the reset for CONTINUE; null when it failed its check); also the Battle Tower's save before its reset. */
@@ -634,11 +641,12 @@ export function createGame(options: GameOptions): Game {
     yHeld = null;
     app = null;
     clear = null;
+    resumed = false;
     evolving = [];
     afterLoss = false;
     pendingMenu = false;
     momentAsked = false;
-    momentKept = reading = null;
+    momentKept = reading = challenge = null;
     poketch = null;
     // Fresh sandboxes for the mod apps' code: nothing of a module's own variables carries into a new game or a save.
     modApps.reset();
@@ -672,6 +680,11 @@ export function createGame(options: GameOptions): Game {
         if (!lastSave) throw new Error('reset: no save was written to continue from');
         clearSave = lastSave;
         clear = { phase: 'reset', skippable: false };
+      },
+      keep: (run: FrontierRun | null) => {
+        // Only a battle changes what the moment before it may lend (`createSaveMoments`).
+        challenge = run && saveMoment(inChallenge(run), afterLastSave(), run.battle ? null : challenge);
+        while (challenge && !challenge.read());
       },
     };
     scripts = options.createScriptRunner({ registries, labels, state, field: () => world, rng, textSpeed: () => TEXT_FRAME_DELAY[textSpeed], log, battleLog, clock, audio: sound, saves });
@@ -731,6 +744,20 @@ export function createGame(options: GameOptions): Game {
     }
     sound.output = output;
     return people;
+  };
+
+  /**
+   * Goes on with the Frontier challenge in a kept place. The field is entered as from a save, but as no time has passed
+   * for the challenge, nothing a CONTINUE does to a game (the days gone by, the journal) comes before it.
+   */
+  const goOn = (next: GameState, run: FrontierRun) => {
+    wire(next);
+    resumed = true;
+    world.enter('load');
+    const { battle: fought } = run;
+    if (fought) lastResult = { ...fought, ballsThrown: 0, defeated: 0, money: state.money, bag: state.bag, caught: null, seen: [], levelled: [] };
+    hearZone(watchZone());
+    scripts.challenge!.resume(run);
   };
 
   const startNew = () => {
@@ -822,6 +849,16 @@ export function createGame(options: GameOptions): Game {
   /** The last moment, whole or not, while no app, script or battle has run since. */
   let reading: SaveMoment | null = null;
   const saveMoment = createSaveMoments(registries, loaded.order, labels);
+  /** `Game.challengeMoment`. */
+  let challenge: SaveMoment | null = null;
+  /** The game loaded a challenge: CONTINUE changes nothing of it (`onContinue`). */
+  let resumed = false;
+  const inChallenge = (run: FrontierRun): GameState => ({ ...state, frontier: { ...frontierState(state), run } });
+  /** Now, and later than the last save even within its millisecond: of two moments of one tick CONTINUE takes the later. */
+  const afterLastSave = (): string => {
+    const [at, saved] = [now(), Date.parse(lastSave?.savedAt ?? '')];
+    return Date.parse(at) <= saved ? new Date(saved + 1).toISOString() : at;
+  };
   /** An app, a script or a battle is about to run: what it may change is read first. */
   const readOn = () => {
     while (reading && !reading.read());
@@ -830,7 +867,8 @@ export function createGame(options: GameOptions): Game {
   const read = (): SaveMoment => {
     const still = readAgain ? null : reading;
     readOn();
-    return (reading = saveMoment(state, now(), still));
+    const run = scripts.challenge?.idle();
+    return (reading = saveMoment(run ? inChallenge(run) : state, now(), still));
   };
   const envelope = (): SaveEnvelope => canonicalSave({ format: 'lantern-nds-save', version: 1, savedAt: now(), state: cloneState(state) });
   /** A script or one of its boxes owns the screen: the start menu is unavailable (not just mid-step). */
@@ -1115,7 +1153,13 @@ export function createGame(options: GameOptions): Game {
       b.run.appDone({ app: 'bag-select', item: Object.values(request.bag).flat()[0]!.item, target: null });
     }
     const result = b.run.done();
-    if (result) recordBattle(state, registries, result);
+    // A frontier battle counts once it is decided: the challenge goes on from after it from then on (`Battle.ending`).
+    const decided = b.setup.frontier ? (b.decided ? null : b.run.ending()) : result;
+    if (decided) recordBattle(state, registries, decided);
+    if (decided && b.setup.frontier) {
+      b.decided = true;
+      scripts.challenge?.battleDecided(decided);
+    }
     if (result && b.setup.frontier) {
       // A frontier battle (FieldBattleDTO_NewBattleTower): it played on copies; nothing goes back to the save, the
       // field does not return (the frontier scene goes on), and its music is the scene's (BattleFrontier_RunSubApp).
@@ -1359,6 +1403,8 @@ export function createGame(options: GameOptions): Game {
         if (app.name === 'contest' && contestAnimation && !contestAnimation.get()) return;
         const result = app.model.step(frame);
         world.stepSavePose();
+        const settled = app.script ? app.model.settled?.() : null;
+        if (settled && settled !== app.settled) scripts.challenge?.appSettled((app.settled = settled));
         // The start menu's own screens (the bag, the party …) replace the map as well; a press or a tap opens them.
         if (!result && !fieldReplaced && (frame.pressed.length || frame.tap !== undefined)) fieldReplaced = !FIELD_APPS.has(app.model.view().app);
         if (result) {
@@ -1464,6 +1510,8 @@ export function createGame(options: GameOptions): Game {
           return;
         }
         free = !took && fieldIdle();
+        // In the Battle Salon the last point stays until a moment there takes its place (`read`).
+        if (free && !scripts.challenge?.idle()) challenge = null;
         if (momentAsked && canSave()) {
           momentKept = read();
           momentAsked = false;
@@ -1506,6 +1554,7 @@ export function createGame(options: GameOptions): Game {
       reset: clear?.phase === 'reset',
     }),
     canSave,
+    challengeMoment: () => challenge,
     momentOf: (save) => saveMoment(save.state, save.savedAt),
     moment: () => game.readMoment()?.save() ?? null,
     readMoment(again = true) {
@@ -1525,6 +1574,12 @@ export function createGame(options: GameOptions): Game {
       hasSave = true;
       lastSave = env;
       const next = cloneState(env.state);
+      const run = next.frontier?.run;
+      if (run) {
+        delete next.frontier!.run;
+        goOn(next, run);
+        return change;
+      }
       // The clear's save continues upstairs in the player's house, a map change (decomp FieldTask_LoadSavedGameMap).
       if (continueAtStart(registries, next)) entry = 'arrival';
       formDetectionOfOldSave(registries, next);
@@ -1556,7 +1611,7 @@ export function createGame(options: GameOptions): Game {
       return change;
     },
     onContinue() {
-      world.continued();
+      if (!resumed) world.continued();
     },
     openMysteryGift() {
       if (app || scriptBusy() || !world.idle()) throw new Error('openMysteryGift: the field is not idle');
