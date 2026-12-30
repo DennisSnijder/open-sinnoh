@@ -816,7 +816,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   apps, the battle window and the evolution alike): ×3 up to a 900-px view, ×4 from 934 (so a maximised browser on a
   1080p screen has it, not only full screen), ×5 at 1440p, always what fits.
 - **Message boxes are the DS's text window.** Scene boxes use the field's full-width window (2,19) 27×4, 216 px
-  of text; the waiting arrow takes no width, so a line never re-wraps when it shows.
+  of text; the waiting arrow takes no width, so a line never re-wraps when it shows. With its frame it is 252 px
+  wide, so an upright phone has the largest whole size its width takes: a capital is 1.9 to 2.5 mm high on phones 375 to
+  430 CSS px wide, where a DS Lite's is 2.1. An iPhone SE (750 device px) is six short of the next size and
+  has 1.4 mm; larger text there would cut the frame or break the DS's lines elsewhere.
 - **Render scale:** Auto caps the field's 3D at 2 device px per CSS px on coarse pointers; 2D keeps the
   full ratio.
 - **One WebGL renderer per canvas;** a disposed field frees everything it uploaded but the compiled programs, which the
@@ -1182,7 +1185,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   a foe trainer who comes back to speak, either of two, comes and goes at 5 px a tick to one place (Task_FlickerBattler, Task_SlideTrainerIn).
 - **A battle opens in the terrain's flash** (`controller/terrain-flash.ts`, decomp SysTask_SetupUI): 28 frames of the place's one
   colour, with the terrain's particles, before either side slides in. "Reduce flashing" caps the whole of it, the plain colour too, or
-  it would jump. The message window is black until frame 50, as on the DS. On an upright phone the particles are spread over
+  it would jump. The message window comes up from under the screen as the picture appears and is black until frame 50, as on the DS (over the
+  Distortion World's white flash too, which is the DS's at any hour). On an upright phone the particles are spread over
   the taller stage by their lowest row, not by the battlers' shift: a wave's cut lower edge stays behind the deck. HeartGold uses Platinum's
   tables: its scenes and particle files have the same numbers.
 - **An animation decides who is in sight after it** (`playAnim`: the DS's sprites keep MON_SPRITE_HIDE): Fly's user is gone
