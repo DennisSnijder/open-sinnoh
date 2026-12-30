@@ -855,7 +855,6 @@ export const SETTINGS: readonly Setting[] = [
   }, { section: 'privacy', available: (env) => !!env.reports }),
 ];
 
-/** The question before a save loses something (`AskLoss`), in OPTIONS' own dialog. */
 /** Why a file cannot be used or made takes more than the help line's room: a sheet with the whole reason. */
 async function reasonOnSheet(env: SettingsEnv, title: string, run: () => Promise<string>): Promise<string> {
   try {
@@ -867,6 +866,7 @@ async function reasonOnSheet(env: SettingsEnv, title: string, run: () => Promise
   }
 }
 const showFacts = (env: SettingsEnv): ShowFacts => (title, text, actions, facts) => env.choose(title, text, actions.map((label) => ({ label })), { icon: 'file', facts });
+/** The question before a save loses something (`AskLoss`), in OPTIONS' own dialog. */
 const askLoss =
   (env: SettingsEnv): AskLoss =>
   (q) =>
