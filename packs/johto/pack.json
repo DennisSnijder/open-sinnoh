@@ -2,7 +2,7 @@
   "id": "johto",
   "name": "Johto",
   "author": "OpenSinnoh",
-  "description": "The Johto region, with your own team. After the Hall of Fame, talk to the southern sailor on Canalave City's dock. Needs your HeartGold ROM.",
+  "description": "The Johto region, with your own team. After the Hall of Fame, talk to the southern sailor on Canalave City's dock. Needs your HeartGold or SoulSilver ROM.",
   "version": "0.11.1",
   "engine": "^1.3.0",
   "base": "platinum",

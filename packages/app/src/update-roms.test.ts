@@ -17,7 +17,7 @@ describe('the ROMs an update needs again', () => {
   it('names the stored games whose importer changes in the new version, and no other', () => {
     expect(romsAgain([platinum, addon], VERSIONS)).toEqual([]);
     expect(romsAgain([platinum, addon], { ...VERSIONS, platinum: 'platinum-next' })).toEqual(['Pokémon Platinum']);
-    expect(romsAgain([platinum, addon], { platinum: 'platinum-next', heartgold: 'heartgold-next', addon: 'hgss-next' })).toEqual(['Pokémon Platinum', 'Pokémon HeartGold']);
+    expect(romsAgain([platinum, addon], { platinum: 'platinum-next', heartgold: 'heartgold-next', addon: 'hgss-next' })).toEqual(['Pokémon Platinum', 'Pokémon HeartGold or SoulSilver']);
     expect(romsAgain([], { ...VERSIONS, platinum: 'platinum-next' })).toEqual([]);
   });
 
@@ -29,13 +29,13 @@ describe('the ROMs an update needs again', () => {
     const next = { ...VERSIONS, platinum: 'platinum-next' };
     expect(needsOf([platinum, addon], next, [kept])).toEqual({ roms: [], converts: true });
     const both = { ...next, addon: 'hgss-next' };
-    expect(needsOf([platinum, addon], both, [kept])).toEqual({ roms: ['Pokémon HeartGold'], converts: true });
+    expect(needsOf([platinum, addon], both, [kept])).toEqual({ roms: ['Pokémon HeartGold or SoulSilver'], converts: true });
     expect(needsOf([platinum, addon], both, [kept, keptHeartGold])).toEqual({ roms: [], converts: true });
     expect(needsOf([platinum, addon], { ...VERSIONS, addon: 'hgss-next' }, [keptHeartGold])).toEqual({ roms: [], converts: true });
     // The ROM the player must have is what counts; HeartGold's conversion is not said beside it.
     expect(needsOf([platinum, addon], both, [keptHeartGold])).toEqual({ roms: ['Pokémon Platinum'], converts: false });
     // The HeartGold game (a preview) has no kept ROM.
-    expect(needsOf([meta(VERSIONS.heartgold, { base: 'heartgold', romSha1: 'h' })], { ...VERSIONS, heartgold: 'heartgold-next' }, [keptHeartGold]).roms).toEqual(['Pokémon HeartGold']);
+    expect(needsOf([meta(VERSIONS.heartgold, { base: 'heartgold', romSha1: 'h' })], { ...VERSIONS, heartgold: 'heartgold-next' }, [keptHeartGold]).roms).toEqual(['Pokémon HeartGold or SoulSilver']);
     expect(needsOf([platinum, addon], VERSIONS, [kept])).toEqual({ roms: [], converts: false });
     // Another language's ROM is not this game's.
     expect(needsOf([platinum], next, [{ ...kept, sha1: 'other' }])).toEqual({ roms: ['Pokémon Platinum'], converts: false });
@@ -45,7 +45,7 @@ describe('the ROMs an update needs again', () => {
     const next = (steps: Upgrade[]) => announce({ platinum: 'platinum-next', heartgold: VERSIONS.heartgold, addon: 'hgss-next' }, steps);
     const step = (rom: boolean) => ({ from: VERSIONS.platinum, to: 'platinum-next', rom });
     expect(needsOf([platinum], next([step(false)]), [])).toEqual({ roms: [], converts: false });
-    expect(needsOf([platinum, addon], next([step(false)]), [])).toEqual({ roms: ['Pokémon HeartGold'], converts: false });
+    expect(needsOf([platinum, addon], next([step(false)]), [])).toEqual({ roms: ['Pokémon HeartGold or SoulSilver'], converts: false });
     expect(needsOf([platinum], next([step(true)]), [kept])).toEqual({ roms: [], converts: false });
     expect(needsOf([platinum], next([step(true)]), [])).toEqual({ roms: ['Pokémon Platinum'], converts: false });
     expect(needsOf([platinum], next([]), [kept])).toEqual({ roms: [], converts: true });

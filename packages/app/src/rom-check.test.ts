@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { openAsBlob } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { SUPPORTED_ROMS } from '@opensinnoh/nds';
+import { HGSS_ROMS, SUPPORTED_ROMS } from '@opensinnoh/nds';
 import { identify, verifyRom, wholeImage } from './rom-check.ts';
 import { setLanguage } from './strings/all.ts';
 import { S } from './strings/index.ts';
@@ -25,9 +25,9 @@ const starts = (magic: number[], size = 4096) => new Uint8Array(size).fill(1).ma
 const file = (...parts: BlobPart[]) => new File(parts, 'platinum.nds');
 const said = async (...parts: BlobPart[]) => (await identify(file(...parts))).refusal?.message;
 
-const add = (sha1: string, code: string, base = 'platinum') => {
-  (SUPPORTED_ROMS as Record<string, unknown>)[sha1] = { id: 'test', name: 'Test', title: 'Test', region: 'us', gameCode: code, revision: 0, language: 'en', base };
-  return () => delete (SUPPORTED_ROMS as Record<string, unknown>)[sha1];
+const add = (sha1: string, code: string, ...lists: object[]) => {
+  for (const list of lists) (list as Record<string, unknown>)[sha1] = { id: 'test', name: 'Test', title: 'Test', region: 'us', gameCode: code, revision: 0, language: 'en', base: code === 'CPUE' ? 'platinum' : 'heartgold' };
+  return () => lists.forEach((list) => delete (list as Record<string, unknown>)[sha1]);
 };
 const sha1 = (...parts: Uint8Array[]) => parts.reduce((h, p) => h.update(p), createHash('sha1')).digest('hex');
 let undo = () => {};
@@ -45,6 +45,12 @@ describe('what a picked file is', () => {
     expect(await identify(file(rom('CPUD')))).toEqual({ game: 'platinum', refusal: null });
     expect((await identify(file(rom('IPKE')))).game).toBe('heartgold');
     expect((await identify(file(rom('IPGE')))).game).toBe('soulsilver');
+    for (const code of ['IPKD', 'IPKS', 'IPKI', 'IPGD', 'IPGS', 'IPGI']) expect((await identify(file(rom(code)))).refusal, code).toBeNull();
+  });
+
+  it('says which HeartGold and SoulSilver Johto takes when it is given another one', async () => {
+    for (const code of ['IPKF', 'IPKJ', 'IPKK', 'IPGF', 'IPGJ', 'IPGK']) expect(await identify(file(rom(code)))).toEqual({ game: null, refusal: { message: S.rom.otherJohto, details: `Game code ${code}, revision 0.` } });
+    expect(await said(rom('IPKE', { revision: 10 }))).toMatch(/HeartGold or SoulSilver is not supported yet.*US, German, Italian or Spanish/);
   });
 
   it('says to unpack an archive, whatever its name and size', async () => {
@@ -110,7 +116,7 @@ describe('the check of the whole file', () => {
     const part = rom('CPUE', { size: 4000 });
     const full = 128 * KB;
     const whole = sha1(part, new Uint8Array(full - part.length).fill(0xff));
-    undo = add(whole, 'CPUE');
+    undo = add(whole, 'CPUE', SUPPORTED_ROMS);
     const { image, result } = await check(file(part));
     expect(result).toEqual({ ok: true, sha1: whole, name: 'Test', used: part.length });
     expect(image.size).toBe(full);
@@ -132,15 +138,19 @@ describe('the check of the whole file', () => {
     expect((await check(file(rom('CPUE')))).result).toMatchObject({ ok: false, message: expect.stringMatching(/not an exact copy.*untouched dump/) as string });
   });
 
-  it('takes HeartGold for Johto, and as the game with its preview only', async () => {
+  it('takes HeartGold and SoulSilver for Johto, and only HeartGold as the game, with its preview', async () => {
     const f = file(rom('IPKE'));
     expect((await check(f, true)).result).toMatchObject({ ok: false, message: S.rom.changed('Pokémon HeartGold') });
-    expect((await check(file(rom('IPKD')), true)).result).toMatchObject({ ok: false, message: expect.stringMatching(/not the HeartGold ROM.*HeartGold \(US, rev 0\)/) as string });
-    const whole = sha1(rom('IPKE'), new Uint8Array(128 * KB - 4096).fill(0xff));
-    undo = add(whole, 'IPKE', 'heartgold');
+    expect((await check(file(rom('IPGD')), true)).result).toMatchObject({ ok: false, message: S.rom.changed('Pokémon SoulSilver') });
+    const whole = (code: string) => sha1(rom(code), new Uint8Array(128 * KB - 4096).fill(0xff));
+    undo = add(whole('IPKE'), 'IPKE', SUPPORTED_ROMS, HGSS_ROMS);
     expect((await check(f, true)).result.ok).toBe(true);
     expect((await check(f)).result.ok).toBe(false);
     expect((await check(f, false, true)).result.ok).toBe(true);
+    undo();
+    undo = add(whole('IPGD'), 'IPGD', HGSS_ROMS);
+    expect((await check(file(rom('IPGD')), true)).result.ok).toBe(true);
+    expect((await check(file(rom('IPGD')), false, true)).result.ok).toBe(false);
   });
 });
 

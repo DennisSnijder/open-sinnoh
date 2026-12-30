@@ -353,7 +353,7 @@ function buildJohto(): HTMLElement {
   const stage = h('p', 'rom-stage');
   stage.id = 'addon-stage';
   stage.setAttribute('role', 'status');
-  const bar = progress(S.rom.heartgold, 0);
+  const bar = progress(S.rom.johtoGame, 0);
   bar.id = 'addon-progress';
   const keep = h('p', 'rom-keep', `${S.rom.saveSafe} ${S.rom.keepOpen}`);
   keep.id = 'addon-keep';
@@ -388,7 +388,7 @@ function drawJohto(slot: HTMLElement, s: JohtoState): void {
     error.replaceChildren(...(s.error ? [banner(s.error.heading ?? S.rom.addonUnusable, [s.error.message, s.copy === undefined ? S.rom.addLater : S.heartGoldCopy.later, ...folded(s.error.details)], { ...(s.copy ? { action: s.copy } : {}), ...(s.error.calm ? { tone: 'info' } : {}) })] : []));
     part('johto-note').textContent = s.note ?? '';
   } else if (s.is === 'job') {
-    const bar = progress(S.rom.heartgold, s.value * 100);
+    const bar = progress(S.rom.johtoGame, s.value * 100);
     bar.id = 'addon-progress';
     part('addon-progress').replaceWith(bar);
     part('addon-stage').textContent = s.stage;

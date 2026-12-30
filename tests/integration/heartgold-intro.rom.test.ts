@@ -10,7 +10,7 @@ import { CountingStubLog, createGame, loadGamePacks } from '@opensinnoh/game';
 import { createApp, createOakIntro } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { HGSS_ROM, hgssSlice } from '../hgss-rom.ts';
+import { HEARTGOLD_ROM, hgssSlice } from '../hgss-rom.ts';
 
 class Driver {
   readonly app: AppModel;
@@ -57,7 +57,7 @@ class Driver {
   }
 }
 
-describe.skipIf(!HGSS_ROM)("HeartGold's title and Oak's intro (OPENSINNOH_HGSS_ROM)", () => {
+describe.skipIf(!HEARTGOLD_ROM)("HeartGold's title and Oak's intro (OPENSINNOH_HGSS_ROM)", () => {
   it('the title: Ho-Oh and its twinkling sparkles with their clips, its flight, its theme', () => {
     const { pack, report } = hgssSlice();
     const { registries } = loadGamePacks([pack]);

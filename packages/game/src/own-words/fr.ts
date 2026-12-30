@@ -133,7 +133,7 @@ export const FR: OwnWords = {
   OpenSinnoh_Objective_Buck: 'Allez voir Cornil chez lui, à l’Aire de Survie.',
   OpenSinnoh_Objective_StarkDepths: 'Retournez dans les profondeurs du Mont Abrupt.',
 
-  // Johto's steps (packs/johto). Johto itself speaks English only (its ROM is the US HeartGold): its places, people and items keep those names.
+  // Johto's steps (packs/johto), for a HeartGold or SoulSilver in English or in another language than Platinum's: the names are the English ones.
   OpenSinnoh_Objective_Johto_Explore: 'Explorez Johto.',
   OpenSinnoh_Objective_Johto_Elm: 'Allez au labo du Professeur Elm, à New Bark Town.',
   OpenSinnoh_Objective_Johto_MrPokemon: 'Allez voir Mr. Pokémon sur la Route 30, au nord de Cherrygrove City.',

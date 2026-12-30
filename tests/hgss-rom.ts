@@ -1,9 +1,9 @@
 /**
- * The HeartGold import, shared by HeartGold ROM tests (OPENSINNOH_HGSS_ROM), as tests/rom.ts shares Platinum's: made once
+ * The HeartGold and SoulSilver imports, shared by their ROM tests (OPENSINNOH_HGSS_ROM), as tests/rom.ts shares Platinum's: made once
  * per run by the global setups, kept in the gitignored `.opensinnoh-cache/tests-hgss/`, keyed by the ROM's SHA-1,
  * `HEARTGOLD_VERSION` and a hash of the importer's sources (the same sources as tests/rom.ts).
  *
- * - `hgssSlice()`: the `{ slice: true }` import (New Bark's models), what the headless game needs.
+ * - `hgssSlice()`: the HeartGold game's `{ slice: true }` import (New Bark's models), what the headless game needs; US only.
  * - `hgssCacheDir()`: where it is; the browser specs read its `full.v8`, the full import as the app's import worker writes it.
  * - The `hgss` add-on beside Platinum (importer `importHgssAddon`; tests/johto-rom.ts reads it): its `{ slice: true }`
  *   import (J1's models) and, for the browser specs, its full import.
@@ -11,7 +11,7 @@
  * Tests of the importer itself call `importHeartGold` directly.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deserialize, serialize } from 'node:v8';
 import { shared } from './soak.ts';
@@ -20,7 +20,17 @@ import { importHeartGold, importHgssAddon, platinumSpeciesOf, type HeartGoldImpo
 import { ADDON_VERSION, HEARTGOLD_VERSION } from '../packages/app/src/importer.ts';
 import { PACK_DATA_PATH } from '../packages/app/src/store.ts';
 
-export const HGSS_ROM = process.env.OPENSINNOH_HGSS_ROM;
+/** The player's HeartGold or SoulSilver, for the add-on. */
+const HGSS_ROM = process.env.OPENSINNOH_HGSS_ROM;
+/** The same when it is also the HeartGold game (US): the tests of that game skip with another version or language. */
+export const HEARTGOLD_ROM = HGSS_ROM && gameCode(HGSS_ROM) === 'IPKE' ? HGSS_ROM : undefined;
+
+function gameCode(path: string): string {
+  const [file, code] = [openSync(path, 'r'), Buffer.alloc(4)];
+  readSync(file, code, 0, 4, 0x0c);
+  closeSync(file);
+  return code.toString('latin1');
+}
 
 const REPO = join(import.meta.dirname, '..');
 const ROOT = join(REPO, '.opensinnoh-cache/tests-hgss');
@@ -69,14 +79,14 @@ export async function prepareHgssCache(options: { full?: boolean } = {}): Promis
     writeAtomic(join(dir, file), await build());
     console.log(`hgss cache: ${file} imported in ${Date.now() - t0} ms → ${dir}`);
   };
-  await ensure('slice.v8', async () => serialize(await importHeartGold(rom, () => {}, { slice: true }).then(({ pack, report }) => ({ pack, report }))));
+  if (HEARTGOLD_ROM) await ensure('slice.v8', async () => serialize(await importHeartGold(rom, () => {}, { slice: true }).then(({ pack, report }) => ({ pack, report }))));
   await ensure('addon-slice.v8', async () => serialize((await importHgssAddon(rom, platinumSpeciesOf, () => {}, { slice: true })).pack));
   if (options.full) {
     await ensure('addon-full.v8', async () => {
       const { pack, assets } = await importHgssAddon(rom, platinumSpeciesOf, () => {});
       return serialize([[PACK_DATA_PATH, new TextEncoder().encode(JSON.stringify(pack))], ...assets]);
     });
-    await ensure('full.v8', async () => {
+    if (HEARTGOLD_ROM) await ensure('full.v8', async () => {
       const { pack, assets } = await importHeartGold(rom, () => {}, {});
       return serialize([[PACK_DATA_PATH, new TextEncoder().encode(JSON.stringify(pack))], ...assets]);
     });

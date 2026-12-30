@@ -187,7 +187,7 @@ export type SaveCopy = ReturnType<typeof createSaveCopy>;
 
 /** The mods' names as a sentence lists them, by pack id: a mod by its name (its id when nothing here knows it), HeartGold as the player's ROM. */
 export function packNames(ids: readonly string[], names: ReadonlyMap<string, string>): string {
-  return S.mods.list(ids.map((id) => (id === 'hgss' ? 'HeartGold' : (names.get(id) ?? id))));
+  return S.mods.list(ids.map((id) => (id === 'hgss' ? S.rom.hgss : (names.get(id) ?? id))));
 }
 
 /** The question before a save loses what mods kept in it (`copied`: the save as it was is kept). */

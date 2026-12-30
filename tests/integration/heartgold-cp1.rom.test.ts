@@ -12,7 +12,7 @@ import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { HGSS_ROM, hgssSlice } from '../hgss-rom.ts';
+import { HEARTGOLD_ROM, hgssSlice } from '../hgss-rom.ts';
 import { SEEDS } from '../soak.ts';
 
 const replay = readFileSync(join(import.meta.dirname, '../hgss-replays/hg-cp1.replay'), 'utf8');
@@ -28,7 +28,7 @@ const replay = readFileSync(join(import.meta.dirname, '../hgss-replays/hg-cp1.re
 /** fldeff: HeartGold's import alone has no records for Platinum's step effects (landing dust, the exit mats' arrow). */
 const STUBS = ['duplicate-local-id', 'fldeff:0x17', 'fldeff:0xe', 'game-records:none'];
 
-describe.skipIf(!HGSS_ROM)('HeartGold checkpoint 1 (OPENSINNOH_HGSS_ROM)', () => {
+describe.skipIf(!HEARTGOLD_ROM)('HeartGold checkpoint 1 (OPENSINNOH_HGSS_ROM)', () => {
   it.each(SEEDS)('hg-cp1.replay passes from seed %i and round-trips its save', async (seed) => {
     const { pack } = hgssSlice();
     const log = new CountingStubLog(() => {});

@@ -211,7 +211,7 @@ describe('the kept ROM', () => {
     await keepRom(picked(platinum), named(platinum));
     await keepRom(picked(heartgold), named(heartgold, 'heartgold'));
     [...folders.get(HEARTGOLD)!.values()][0]![50_000]! ^= 1;
-    await expect(openKeptRom(named(heartgold, 'heartgold'))).rejects.toThrow(/damaged.*Add your HeartGold ROM file again/);
+    await expect(openKeptRom(named(heartgold, 'heartgold'))).rejects.toThrow(/damaged.*Add your Johto ROM file again/);
     expect(await findKeptRoms()).toEqual([named(platinum)]);
   });
 

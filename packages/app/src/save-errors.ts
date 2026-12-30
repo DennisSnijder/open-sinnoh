@@ -49,8 +49,8 @@ export function saveImportMessage(e: unknown, known: ReadonlyMap<string, string>
     const otherVersion = e.needed.filter((p) => extraIds.has(idOf(p)));
     const missing = e.needed.filter((p) => !extraIds.has(idOf(p)));
     const without = e.extra.filter((p) => !neededIds.has(idOf(p)));
-    const name = (id: string) => (id === HEARTGOLD ? 'HeartGold' : (known.get(id) ?? e.names[id] ?? id));
-    const list = (packs: readonly string[]) => S.mods.list(packs.map((p) => (idOf(p) === HEARTGOLD ? 'HeartGold' : `${name(idOf(p))} ${p.slice(p.lastIndexOf('@') + 1)}`)));
+    const name = (id: string) => (id === HEARTGOLD ? S.rom.hgss : (known.get(id) ?? e.names[id] ?? id));
+    const list = (packs: readonly string[]) => S.mods.list(packs.map((p) => (idOf(p) === HEARTGOLD ? S.rom.hgss : `${name(idOf(p))} ${p.slice(p.lastIndexOf('@') + 1)}`)));
     const parts = [S.saveErrors.otherPacks];
     // HeartGold is a ROM to add, and what plays on it (Johto) comes on with it.
     const rom = missing.some((p) => idOf(p) === HEARTGOLD);

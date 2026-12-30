@@ -8,11 +8,11 @@ import { parseIR, printIR } from '@opensinnoh/core';
 import { NitroFs, readNarc } from '@opensinnoh/nds';
 import { decodeInitScripts, decodeScripts, HEARTGOLD_COMMANDS as HG } from '@opensinnoh/vm';
 import { coverageOf, coverageSummary } from '../../packages/cli/src/coverage.ts';
-import { HGSS_ROM, hgssSlice } from '../hgss-rom.ts';
+import { HEARTGOLD_ROM, hgssSlice } from '../hgss-rom.ts';
 
-describe.skipIf(!HGSS_ROM)('HeartGold scripts (OPENSINNOH_HGSS_ROM)', () => {
+describe.skipIf(!HEARTGOLD_ROM)('HeartGold scripts (OPENSINNOH_HGSS_ROM)', () => {
   it('decodes all 965 script files with no unknown op, every file ending cleanly, and every level-script table', () => {
-    const fs = new NitroFs(new Uint8Array(readFileSync(HGSS_ROM!)));
+    const fs = new NitroFs(new Uint8Array(readFileSync(HEARTGOLD_ROM!)));
     const members = readNarc(fs.file('/a/0/1/2'));
     expect(members.length).toBe(965);
     // decodeScripts throws on an unknown opcode or movement action, a read past a file's end, a branch outside it or

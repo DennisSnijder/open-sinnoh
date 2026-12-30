@@ -14,7 +14,7 @@ import { DETERMINISM, runReplay } from '../replay.ts';
 import { createApp, menuTextNames } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { HGSS_ROM, hgssSlice } from '../hgss-rom.ts';
+import { HEARTGOLD_ROM, hgssSlice } from '../hgss-rom.ts';
 import { SEEDS } from '../soak.ts';
 
 const hg = (s: string) => `heartgold:${s}` as Id;
@@ -27,7 +27,7 @@ const daycare = readFileSync(join(import.meta.dirname, '../hgss-replays/hg-h4-da
 /** fldeff: HeartGold's import alone has no records for Platinum's step effects (the ripple, the exit mats' arrow). */
 const SERVICE_STUBS = ['cmd:hg_cmd_599', 'fldeff:0x15', 'fldeff:0xe', 'game-records:none', 'heal-machine'];
 
-describe.skipIf(!HGSS_ROM)('HeartGold H4: menus and services (OPENSINNOH_HGSS_ROM)', () => {
+describe.skipIf(!HEARTGOLD_ROM)('HeartGold H4: menus and services (OPENSINNOH_HGSS_ROM)', () => {
   it("plays the engine's own sounds as HeartGold's, by its numbers in its own data, with its cries", () => {
     const { registries } = loadGamePacks([hgssSlice().pack]);
     // Menus, field and battle by Platinum's numbers: HeartGold's sequence for the same use.

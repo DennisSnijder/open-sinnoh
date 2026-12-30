@@ -46,6 +46,7 @@ const US_OVERLAYS: Readonly<Record<number, number>> = { 1: 0x021e5900, 10: 0x022
 /** One ROM's pinned tables. */
 export class HgssCode {
   readonly edition: HgssRom['edition'];
+  readonly language: HgssRom['language'];
   readonly layout: HgssLayout;
   readonly arm9: Uint8Array;
   private readonly overlays = new Map<number, { code: Uint8Array; ram: number }>();
@@ -57,6 +58,7 @@ export class HgssCode {
     const layout = HGSS_LAYOUTS[rom.language];
     if (!layout) throw new Error(`no table layout for HeartGold and SoulSilver in ${rom.language}`);
     this.edition = rom.edition;
+    this.language = rom.language;
     this.layout = layout;
     this.arm9 = fs.arm9Code();
   }

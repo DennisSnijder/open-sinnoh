@@ -38,7 +38,7 @@ import { dropPlayEntry, reopen } from './leave-guard.ts';
 import { unlessLeaving } from './leaving.ts';
 import { ScreenAwake } from './phone.ts';
 import { isChunkError, loadChunk } from './chunk.ts';
-import { identify, type Refusal } from './rom-check.ts';
+import { identify, type Refusal, type RomGame } from './rom-check.ts';
 import { downloadSave, hasSavedGame, savedGame } from './saved-game.ts';
 import { showStorageProblem } from './storage-screen.ts';
 import { checkImport, connect, deleteImport, ImportIncompleteError, listImports, openDb, removeOrphans, storageRefused, storageUnavailable, type Connection, type ImportMeta } from './store.ts';
@@ -481,6 +481,9 @@ async function refuse(place: RomPlace, why: Refusal): Promise<void> {
   $('addon-error').scrollIntoView({ block: 'nearest' });
 }
 
+/** The two games that bring Johto. */
+const forJohto = (game: RomGame | null): boolean => game === 'heartgold' || game === 'soulsilver';
+
 /**
  * Files given to the page: from a place's picker, or dropped on it. Each goes to the place of the game it says it is, so
  * the two can come in either order, together, or to the wrong place; one that does not say is tried where it was given.
@@ -490,21 +493,20 @@ async function takeFiles(files: readonly File[], place: RomPlace): Promise<void>
   const games = found.map((f) => f.game);
   clearRomError();
   session.alone = false;
-  if (files.length === 2 && games.includes('platinum') && games.includes('heartgold') && !session.gameReady && !busy('game')) {
+  if (files.length === 2 && games.includes('platinum') && games.some(forJohto) && !session.gameReady && !busy('game')) {
     await addGame(files[games.indexOf('platinum')]!);
-    return addHeartGold(files[games.indexOf('heartgold')]!);
+    return addHeartGold(files[games.findIndex(forJohto)]!);
   }
   if (files.length !== 1) return refuse(place, { message: S.rom.dropOne });
   const [file, { game, refusal }] = [files[0]!, found[0]!];
   if (refusal) return refuse(place, refusal);
-  if (game === 'soulsilver') return refuse(place, { message: S.rom.soulSilver });
   if (game === 'platinum' && place === 'johto') {
     if (session.gameReady || busy('game')) return refuse(place, { message: S.rom.platinumForJohto });
     setJohto({ is: 'offer', note: S.rom.wentToGame });
     return addGame(file);
   }
   // With the HeartGold preview on, a HeartGold ROM given as the game is the game (heartgold-preview.ts).
-  if (place === 'johto' || (game === 'heartgold' && !heartgoldPreview())) {
+  if (place === 'johto' || game === 'soulsilver' || (game === 'heartgold' && !heartgoldPreview())) {
     if (place === 'game') showRomNote(S.rom.wentToJohto);
     return addHeartGold(file);
   }
@@ -750,8 +752,8 @@ async function importFromGame(file: File, addon: boolean): Promise<void> {
   hideGame();
   returning = true;
   romScreen();
-  if (addon || ((await identify(file)).game === 'heartgold' && !heartgoldPreview())) {
-    // The game is here already: only HeartGold is added.
+  if (addon || (forJohto((await identify(file)).game) && !heartgoldPreview())) {
+    // The game is here already: only HeartGold or SoulSilver is added.
     session.gameReady = true;
     setImportDone('platinum');
     show('importing');

@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PokemonSpriteAnim, Registries } from '@opensinnoh/contracts';
 import { loadPacks } from '@opensinnoh/core';
-import { HGSS_ROM, hgssSlice } from '../../../../tests/hgss-rom.ts';
+import { HEARTGOLD_ROM, hgssSlice } from '../../../../tests/hgss-rom.ts';
 import { romSlice } from '../../../../tests/rom.ts';
 import { PokemonAnimPlayer } from './pokemon-anim.ts';
 
@@ -14,7 +14,7 @@ const LONGEST = 200;
 
 const games = [
   { game: 'Platinum', rom: process.env.OPENSINNOH_NDS_ROM, slice: romSlice },
-  { game: 'HeartGold', rom: HGSS_ROM, slice: hgssSlice },
+  { game: 'HeartGold', rom: HEARTGOLD_ROM, slice: hgssSlice },
 ];
 for (const { game, rom, slice } of games)
   describe.skipIf(!rom)(`${game}'s Pokémon entrances`, () => {

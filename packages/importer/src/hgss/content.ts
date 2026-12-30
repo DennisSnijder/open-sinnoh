@@ -24,7 +24,7 @@ import namesFile from '../../data/hgss-names.json' with { type: 'json' };
 import platinumNamesFile from '../../data/names.json' with { type: 'json' };
 import { BACKGROUNDS } from '../ui2d/battle.ts';
 import { Names, type NamesFile } from '../names.ts';
-import type { ImportProgress } from '../platinum.ts';
+import { GAME_LANGUAGES, type ImportProgress } from '../platinum.ts';
 import { importSound } from '../sound.ts';
 import { readNpcTrades } from '../side-systems.ts';
 import { Sheets } from '../ui2d/sheets.ts';
@@ -262,6 +262,7 @@ export async function importHgssContent(code: HgssCode, onProgress: ImportProgre
   const u16 = (b: Uint8Array, at: number) => b[at]! | (b[at + 1]! << 8);
   const tables: GameTables = {
     id: asId(`${ns}:GAME`),
+    ...(code.language === 'en' ? {} : { language: GAME_LANGUAGES[code.language] }),
     trainerApproach: field.globalLabel(commands.scriptIds!.trainerApproach, 'the approaching trainer'),
     starterBalls: { prop: starterBall, positions: STARTER_BALLS.positions.map((p) => [...p]) },
     playerSprite: { male: sprite(PLAYER_SPRITES.walk.male), female: sprite(PLAYER_SPRITES.walk.female) },
