@@ -535,7 +535,7 @@ export const IT: Strings = {
       poketch: 'PokéKron',
     },
     reservedEscape: 'Esc annulla e torna indietro',
-    reservedFast: (key) => `${key === '`' ? 'l’accento grave (`)' : key} attiva e disattiva Avanti veloce`,
+    reservedFast: (key) => `${key === '`' ? 'il tasto a sinistra dell’1' : key} attiva e disattiva Avanti veloce`,
     reservedModifier: 'è un tasto speciale',
     cannotBind: (key, reason) => `${key} non si può assegnare: ${reason}.`,
     keys: {
@@ -583,7 +583,7 @@ export const IT: Strings = {
     renderScaleText: 'La nitidezza del mondo in 3D. AUTO fa risparmiare\nbatteria ai telefoni; MASSIMA è la più nitida.',
     speed: 'AVANTI VELOCE',
     speedText: 'La velocità di Avanti veloce. Si attiva e si\ndisattiva con il suo pulsante sullo schermo.',
-    speedTextHeld: (hold, toggle) => (toggle === null ? `La velocità di Avanti veloce:\ntieni premuto ${hold}.` : `La velocità di Avanti veloce: tieni premuto ${hold},\no premi ${toggle === '`' ? 'l’accento grave (`)' : toggle} per lasciarlo attivo.`),
+    speedTextHeld: (hold, toggle) => (toggle === null ? `La velocità di Avanti veloce:\ntieni premuto ${hold}.` : `La velocità di Avanti veloce: tieni premuto ${hold},\no premi ${toggle === '`' ? 'il tasto a sinistra dell’1' : toggle} per lasciarlo attivo.`),
     volume: 'VOLUME',
     volumeText: 'Il volume della musica e dei suoni\nsu questo dispositivo.',
     mute: 'MUTO',
