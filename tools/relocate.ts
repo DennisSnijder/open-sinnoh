@@ -16,7 +16,9 @@ import { parseArgs } from 'node:util';
 import charmapFile from '../packages/importer/data/charmap.json' with { type: 'json' };
 import namesFile from '../packages/importer/data/names.json' with { type: 'json' };
 import { decodeText } from '../packages/importer/src/formats/text.ts';
+import { romBuild } from '../packages/importer/src/layout.ts';
 import { charTable, type CharmapFile, type NamesFile } from '../packages/importer/src/names.ts';
+import { ownBanks, US_BANKS } from '../packages/importer/src/text-banks.ts';
 import { decodeMessageBank, NitroFs, readNarc, SUPPORTED_ROMS } from '../packages/nds/src/index.ts';
 import { MANUAL, PINS } from './relocate-pins.ts';
 import { relocate, sha1, type Modules, type Where } from './relocate-scan.ts';
@@ -62,18 +64,23 @@ console.log(`pins: ${PINS.length}${us ? ' (with the US ROM)' : ' (target only)'}
 // character in charmap.json, and its `/resource/eng/` paths (a localized build may name the folder after its language).
 const names = namesFile as NamesFile;
 const chars = charTable(charmapFile as CharmapFile);
-const banks = readNarc(target.fs.file('/msgdata/pl_msg.narc'));
+const own = readNarc(target.fs.file('/msgdata/pl_msg.narc'));
 const stats = { unknownChars: new Map<number, number>() };
 const bankMismatches: string[] = [];
-banks.forEach((member, b) => {
-  const msgs = decodeMessageBank(member);
+// A supported build's declared differences (packages/importer/src/text-banks.ts) are applied; without any, its numbers are the US ones.
+const known = SUPPORTED_ROMS[target.sha1];
+const changes = known ? romBuild(known).textBanks : US_BANKS;
+const banks = known ? ownBanks(changes, names.textBanks.length, own.length) : own.map((_, b) => b);
+banks.forEach((n, b) => {
+  if (n === null) return;
+  const msgs = decodeMessageBank(own[n]!);
   for (const codes of msgs) decodeText(codes, chars, stats);
   const named = names.textBanks[b]?.messages;
-  if (named && named.length !== msgs.length) bankMismatches.push(`${b} ${names.textBanks[b]!.bank}: ${msgs.length} messages, names.json ${named.length}`);
+  if (named && (changes.shorter[b] ?? named.length) !== msgs.length) bankMismatches.push(`${b} ${names.textBanks[b]!.bank}: ${msgs.length} messages, names.json ${named.length}`);
 });
 const resourceDirs = [...new Set(target.fs.listPaths().filter((p) => p.startsWith('/resource/')).map((p) => p.split('/')[2]))];
-const text = { banks: banks.length, namesBanks: names.textBanks.length, bankMismatches, unknownChars: Object.fromEntries([...stats.unknownChars].map(([c, n]) => [`0x${c.toString(16)}`, n])), resourceDirs };
-console.log(`text: ${banks.length} banks (names.json ${names.textBanks.length}), ${bankMismatches.length} with other message counts, ${stats.unknownChars.size} unknown characters; /resource/: ${resourceDirs.join(', ')}`);
+const text = { banks: own.length, namesBanks: names.textBanks.length, bankMismatches, unknownChars: Object.fromEntries([...stats.unknownChars].map(([c, n]) => [`0x${c.toString(16)}`, n])), resourceDirs };
+console.log(`text: ${own.length} banks (names.json ${names.textBanks.length}), ${bankMismatches.length} with other message counts, ${stats.unknownChars.size} unknown characters; /resource/: ${resourceDirs.join(', ')}`);
 for (const m of bankMismatches) console.log(`  bank ${m}`);
 for (const [c, n] of stats.unknownChars) console.log(`  unknown character 0x${c.toString(16)} ×${n}`);
 

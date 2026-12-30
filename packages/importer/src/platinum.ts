@@ -4,7 +4,7 @@ import { animationFrames } from './gyms/index.ts';
 import { readSunyshoreTables, SUNYSHORE_REGION } from './gyms/sunyshore.ts';
 import type { Area, BgEvent, Model, Light, Camera, MapPopup, Chunk, CoordEvent, EncounterSlot, EncounterTable, Facing, Flag, Item, Matrix, NewGame, ObjectEvent, Prop, Sprite, SpriteGround, Text, TextBank, TileBehavior, Var, WarpEvent, Weather, WeatherSprites, Zone } from '@opensinnoh/contracts';
 import { EASY_CHAT_BANKS, GAME_RECORDS } from '@opensinnoh/contracts';
-import { asId, ENGLISH, FRENCH, GERMAN, ITALIAN, SPANISH, type Id, type PackData, type RegistryRecord } from '@opensinnoh/core';
+import { asId, ENGLISH, FRENCH, GERMAN, ITALIAN, JAPANESE, KOREAN, SPANISH, type Id, type PackData, type RegistryRecord } from '@opensinnoh/core';
 import { importFont } from '@opensinnoh/text';
 import { decodeScripts, MOVEMENT_ACTIONS, SCRIPT_FILES } from '@opensinnoh/vm';
 import { ASSET_STEPS, importAssets } from './assets/index.ts';
@@ -47,6 +47,7 @@ import { readZoneHeaders, type ZoneHeader } from './formats/zone-headers.ts';
 import { ACCESSORY_SHOP_ROW, isAccessoryShop, readAccessoryShop } from './accessory-shop.ts';
 import { PASSWORD_WORDS_PATH, readPasswordWords } from './password-words.ts';
 import { findFile, findTable, placeTables, romBuild } from './layout.ts';
+import { ownBanks, usBank, usBankTexts } from './text-banks.ts';
 import { charTable, Names, type CharmapFile, type NamesFile } from './names.ts';
 import { convertBaseCursor, readUndergroundTables } from './underground.ts';
 import { readContestTables } from './contests.ts';
@@ -520,8 +521,10 @@ const SPECIAL_ENCOUNTERS = {
 const DEFAULT_NAMES = { player: 'platinum:pl_msg_00000553_00000', rival: 'platinum:RowanIntro_Text_RivalChoiceBarry' };
 /** The keys of a keyboard row (naming_screen.c). */
 const KEYBOARD_COLUMNS = 13;
+/** The Japanese keyboard's keys that change the last character typed, by code: not implemented. */
+const KEYBOARD_VOICING: ReadonlyMap<number, string> = new Map([[0xd001, 'adds the voiced mark'], [0xd002, 'adds the half-voiced mark']]);
 /** Decomp LANGUAGE_*: the game's language id by ROM language. */
-export const GAME_LANGUAGES: Readonly<Record<RomLanguage, number>> = { en: ENGLISH, de: GERMAN, fr: FRENCH, es: SPANISH, it: ITALIAN };
+export const GAME_LANGUAGES: Readonly<Record<RomLanguage, number>> = { en: ENGLISH, de: GERMAN, fr: FRENCH, es: SPANISH, it: ITALIAN, ja: JAPANESE, ko: KOREAN };
 /** decomp SEQ_EYE_KID: FieldBGM_GetEyesMeetForTrainer's default. */
 const SEQ_EYE_KID = 1101;
 /** pl_font.narc member of the message font (decomp FONT_MESSAGE). */
@@ -589,6 +592,10 @@ export async function importPlatinum(
           return '';
         }
         const char = chars.get(c);
+        if (KEYBOARD_VOICING.has(c)) {
+          unknown('keyboard', `the key that ${KEYBOARD_VOICING.get(c)} is a blank one`);
+          return '　';
+        }
         if (char === undefined) throw new ImportError(`keyboard row at 0x${at.toString(16)}: unknown character code ${c}`);
         return char;
       }).join('');
@@ -605,7 +612,9 @@ export async function importPlatinum(
       }),
     };
   };
-  const headers = readZoneHeaders(await table('zoneHeaders'), T.zoneHeaders.count);
+  const bankMembers = readNarc(fs.file('/msgdata/pl_msg.narc'));
+  const banks = ownBanks(build.textBanks, names.file.textBanks.length, bankMembers.length);
+  const headers = readZoneHeaders(await table('zoneHeaders'), T.zoneHeaders.count).map((h) => ({ ...h, textBank: usBank(banks, h.textBank) }));
   /** Decomp Script_GetHiddenItemFlag / Script_GetHiddenItemRange: a hidden item's bg script is 8000 + n, its flag HIDDEN_ITEM_FLAGS_START + n. */
   const hiddenItems = new Map<number, NonNullable<BgEvent['hiddenItem']>>();
   {
@@ -632,25 +641,23 @@ export async function importPlatinum(
     if (i < 0) throw new Error(`names: no text bank ${bank}`);
     return i;
   };
-  const bankMembers = readNarc(fs.file('/msgdata/pl_msg.narc'));
-  const bankTexts: string[][] = [];
   const texts: Text[] = [];
   const textBanks: TextBank[] = [];
   const textStats = { unknownChars: new Map<number, number>() };
-  bankMembers.forEach((member, b) => {
-    const msgs = decodeMessageBank(member).map((codes, m) => {
+  const ownTexts = bankMembers.map((member, b) => {
+    if (b % 50 === 0) onProgress('text', b, bankMembers.length);
+    return decodeMessageBank(member).map((codes, m) => {
       try {
         return decodeText(codes, chars, textStats);
       } catch (e) {
         throw new ImportError(`text bank ${b} message ${m}: ${(e as Error).message}`);
       }
     });
-    const named = names.file.textBanks[b]?.messages;
-    if (named && named.length !== msgs.length) throw new ImportError(`text bank ${b} has ${msgs.length} messages, names.json lists ${named.length}`);
-    bankTexts.push(msgs);
+  });
+  const bankTexts = usBankTexts(build.textBanks, ownTexts, names.file.textBanks.map((b) => b.messages?.length ?? null));
+  bankTexts.forEach((msgs, b) => {
     msgs.forEach((text, m) => texts.push({ id: names.text(b, m), text }));
     textBanks.push({ id: asId(`platinum:${names.file.textBanks[b]?.bank ?? `text-bank/${b}`}`), sourceIndex: b, messages: msgs.map((_, m) => names.text(b, m)) });
-    if (b % 50 === 0) onProgress('text', b, bankMembers.length);
   });
   for (const [c, n] of textStats.unknownChars) unknown('char', `0x${c.toString(16)} ×${n}`);
   const bankText = (bank: number, msg: number) => {
@@ -1306,7 +1313,7 @@ export async function importPlatinum(
   for (const [path, bytes] of [...starter.assets, ...starterSheets.assets, ...tradeBall.assets]) assets.set(path, bytes);
   // The Battle Frontier (frontier.ts): its scenes' scripts join the IR; the tables, art and exchange marts.
   const frontierSheets = new Sheets();
-  const frontier = importFrontier(fs, names, frontierRom, { bankId: (b) => textBanks[b]!.id, bankIndex, sequences: sound.sequences, sheets: frontierSheets });
+  const frontier = importFrontier(fs, names, frontierRom, { bankId: (b) => textBanks[b]!.id, usBank: (own) => usBank(banks, own), bankIndex, sequences: sound.sequences, sheets: frontierSheets });
   for (const [id, cmds] of Object.entries(frontier.labels)) {
     if (decoded.ir.labels[id as Id]) throw new ImportError(`frontier label ${id} clashes with a field label`);
     decoded.ir.labels[id as Id] = cmds;

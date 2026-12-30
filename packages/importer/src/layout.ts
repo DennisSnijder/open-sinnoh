@@ -8,6 +8,9 @@ import { LAYOUT as PLATINUM_DE } from './layouts/platinum-de.ts';
 import { LAYOUT as PLATINUM_ES } from './layouts/platinum-es.ts';
 import { LAYOUT as PLATINUM_FR } from './layouts/platinum-fr.ts';
 import { LAYOUT as PLATINUM_IT } from './layouts/platinum-it.ts';
+import { LAYOUT as PLATINUM_JA } from './layouts/platinum-ja.ts';
+import { LAYOUT as PLATINUM_KO } from './layouts/platinum-ko.ts';
+import { JAPANESE_BANKS, KOREAN_BANKS, US_BANKS, type TextBankChanges } from './text-banks.ts';
 
 /** What differs between the supported builds: the tables' places and where the localized files are. */
 export interface RomBuild {
@@ -19,11 +22,13 @@ export interface RomBuild {
   unmeasuredFiles: ReadonlySet<string>;
   /** US path → this build's path (NitroFs `paths`), for the files a localized build keeps elsewhere. */
   paths: Readonly<Record<string, string>>;
+  /** How its text banks differ from the US ones. */
+  textBanks: TextBankChanges;
 }
 
 /**
  * A localized build keeps its graphics with text drawn in in `/resource/<ger>/<folder>/`; the US build has some in
- * `/resource/eng/` and the rest in the general folders. The same files in all four (measured: German, French, Spanish, Italian).
+ * `/resource/eng/` and the rest in the general folders. The same files in all of them (measured: German, French, Spanish, Italian, Korean).
  */
 const LOCALIZED_FILES: readonly (readonly [us: string, localized: string])[] = [
   ['/battle/graphic/pl_batt_obj.narc', 'battle_graphic/pl_batt_obj.narc'],
@@ -51,7 +56,16 @@ const LOCALIZED_FILES: readonly (readonly [us: string, localized: string])[] = [
 ];
 const localized = (folder: string): Readonly<Record<string, string>> => Object.fromEntries(LOCALIZED_FILES.map(([us, file]) => [us, `/resource/${folder}/${file}`]));
 
-const PATHS: Readonly<Record<RomLanguage, Readonly<Record<string, string>>>> = { en: {}, de: localized('ger'), fr: localized('fra'), es: localized('spa'), it: localized('ita') };
+/** The Japanese build has no `/resource/`: the US general folders are its own, and these files are in others. */
+const JAPANESE_FILES: Readonly<Record<string, string>> = {
+  '/resource/eng/zukan/zukan.narc': '/graphic/zukan.narc',
+  '/resource/eng/frontier_graphic/frontier_bg.narc': '/frontier/graphic/frontier_bg.narc',
+  '/resource/eng/frontier_graphic/frontier_obj.narc': '/frontier/graphic/frontier_obj.narc',
+  '/resource/eng/scratch/scratch.narc': '/graphic/scratch.narc',
+  '/resource/eng/pms_aikotoba/pms_aikotoba.narc': '/arc/pms_aikotoba.narc',
+};
+const PATHS: Readonly<Record<RomLanguage, Readonly<Record<string, string>>>> = { en: {}, de: localized('ger'), fr: localized('fra'), es: localized('spa'), it: localized('ita'), ja: JAPANESE_FILES, ko: localized('kor') };
+const TEXT_BANKS: Readonly<Record<RomLanguage, TextBankChanges>> = { en: US_BANKS, de: US_BANKS, fr: US_BANKS, es: US_BANKS, it: US_BANKS, ja: JAPANESE_BANKS, ko: KOREAN_BANKS };
 
 /**
  * Pins added since `pnpm relocate` last ran on a build. The importer looks for such a table by its US SHA-1
@@ -63,7 +77,7 @@ const UNMEASURED: Readonly<Record<string, readonly string[]>> = {};
 const UNMEASURED_FILES: Readonly<Record<string, readonly string[]>> = {};
 
 export function romBuild(rom: SupportedRom): RomBuild {
-  return { rom, layout: layoutOf(rom.id), unmeasured: new Set(UNMEASURED[rom.id]), unmeasuredFiles: new Set(UNMEASURED_FILES[rom.id]), paths: PATHS[rom.language] };
+  return { rom, layout: layoutOf(rom.id), unmeasured: new Set(UNMEASURED[rom.id]), unmeasuredFiles: new Set(UNMEASURED_FILES[rom.id]), paths: PATHS[rom.language], textBanks: TEXT_BANKS[rom.language] };
 }
 
 /**
@@ -105,6 +119,8 @@ const LAYOUTS: Readonly<Record<string, Layout>> = {
   'platinum-fr-rev0': PLATINUM_FR,
   'platinum-es-rev0': PLATINUM_ES,
   'platinum-it-rev0': PLATINUM_IT,
+  'platinum-ja-rev0': PLATINUM_JA,
+  'platinum-ko-rev0': PLATINUM_KO,
 };
 
 export function layoutOf(romId: string): Layout {

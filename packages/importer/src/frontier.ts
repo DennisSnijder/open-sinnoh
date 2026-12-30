@@ -187,10 +187,10 @@ export interface FrontierImport {
 }
 
 /**
- * Reads the frontier. `bankId(n)` is a text bank's id by pl_msg number; `sequenceId(n)` a sequence by sdat number
+ * Reads the frontier. `bankId(n)` is a text bank's id by our (US pl_msg) number, `usBank(n)` that number for the ROM's own; `sequenceId(n)` a sequence by sdat number
  * (null in packs without sound); `sheets` collects the 2D art (null: no art, the rooms and characters stay null/empty).
  */
-export function importFrontier(fs: NitroFs, names: Names, rom: FrontierRomTables, deps: { bankId: (bank: number) => Id; bankIndex: (name: string) => number; sequences: readonly Sequence[]; sheets: Sheets }): FrontierImport {
+export function importFrontier(fs: NitroFs, names: Names, rom: FrontierRomTables, deps: { bankId: (bank: number) => Id; usBank: (own: number) => number; bankIndex: (name: string) => number; sequences: readonly Sequence[]; sheets: Sheets }): FrontierImport {
   const u16s = (b: Uint8Array) => {
     const r = new Reader(b);
     return Array.from({ length: b.length / 2 }, (_, i) => r.u16(i * 2));
@@ -206,7 +206,7 @@ export function importFrontier(fs: NitroFs, names: Names, rom: FrontierRomTables
     return {
       setup: r.u32(4) !== 0 || r.u32(8) !== 0,
       script: r.u16(12),
-      textBank: r.u16(14),
+      textBank: deps.usBank(r.u16(14)),
       bgm: r.u16(16),
       screenSize: r.u16(18),
       narc: r.u16(20),

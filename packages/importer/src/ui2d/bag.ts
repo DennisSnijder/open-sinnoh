@@ -24,7 +24,8 @@ import type { Sheets } from './sheets.ts';
 
 const BAG = {
   path: '/graphic/pl_bag_gra.narc',
-  count: 39,
+  /** The Japanese archive has two more behind the others (not read). */
+  counts: [39, 41],
   bag: { male: { ncgr: 2, nclr: 3 }, female: { ncgr: 6, nclr: 7 }, ncer: 1, nanr: 0 },
   arrows: { ncgr: 10, ncer: 9, nanr: 8 },
   uiTiles: 11,
@@ -70,7 +71,7 @@ export function specialChars(fs: NitroFs, fg: number, shadow: number): (from: nu
 
 export function importBagArt(fs: NitroFs, sheets: Sheets): void {
   const bag = readNarc(fs.file(BAG.path));
-  if (bag.length !== BAG.count) throw new Error(`${BAG.path}: ${bag.length} members, expected ${BAG.count}`);
+  if (!BAG.counts.includes(bag.length)) throw new Error(`${BAG.path}: ${bag.length} members, expected ${BAG.counts.join(' or ')}`);
 
   // BG3 (the list's border, priority 3) under BG1 (the screen, priority 1), over the backdrop.
   const screen: Image = screenImage(bag, BAG.listBorder, BAG.uiTiles, BAG.uiPalette, true);
