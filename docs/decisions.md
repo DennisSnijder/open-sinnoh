@@ -805,6 +805,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   shadows and footprints on it, a wall Hearthome Gym's beams, and deep snow the items in it. Our characters keep their own depth
   plane (`billboard.ts`) where it is nearer than the DS's. They take the rule together with the effects, or soil, tracks and grass would
   cover their feet. The rider's plane moves with the mount. A stencil mark keeps shadows off every character's pixels.
+  Cinematic's contact shade skips characters, which now stand nearer than their feet and cast a shadow of their own.
 - **Texture cards rest on the map:** a leaning single-quad prop is moved along the DS view direction
   until its lowest opaque row meets the ground, so it looks grounded from our wider camera too.
 - **Sprite frames follow the DS frame counter** (one update per tick, two on a step's last tick).
