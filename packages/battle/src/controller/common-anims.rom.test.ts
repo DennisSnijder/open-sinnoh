@@ -28,7 +28,8 @@ function shown(own: RomMon, foe: RomMon, turns: BattleChoice[], o: { deps?: Part
     for (let t = 0; t < 60_000; t++) {
       b.step(idle(b));
       const v = b.view();
-      if (v.message?.done && v.message.text !== text) out.push('...');
+      // However many boxes the ROM's language takes to say it.
+      if (v.message?.done && v.message.text !== text && out.at(-1) !== '...') out.push('...');
       text = v.message?.done ? v.message.text : '';
       v.battlers.forEach((x, i) => {
         if (x.hp !== hp[i] && out.at(-1) !== `hp ${i}`) out.push(`hp ${i}`);
@@ -60,7 +61,7 @@ describe.skipIf(!ROM)('the common animations', () => {
     ['Wrap: animation, message, HP', ['damage_wrap 1', '...', 'hp 1'], { ...OWN, moves: ['WRAP'] }, { species: 'SHUCKLE' }, [move()]],
     ['Moonlight: its own, then the healing', ['MOONLIGHT', 'restore_hp 0', 'hp 0', '...'], { ...OWN, moves: ['MOONLIGHT'], hp: 100 }, FOE, [move()]],
     ['Belly Drum: HP, arrows, message', ['BELLY_DRUM', 'hp 0', 'stat_boost 0', '...'], { ...OWN, moves: ['BELLY_DRUM'] }, FOE, [move()]],
-    ['Dragon Dance: the arrows once for both stats', ['DRAGON_DANCE', 'stat_boost 0', '...', '...'], { ...OWN, moves: ['DRAGON_DANCE'] }, FOE, [move()]],
+    ['Dragon Dance: the arrows once for both stats', ['DRAGON_DANCE', 'stat_boost 0', '...'], { ...OWN, moves: ['DRAGON_DANCE'] }, FOE, [move()]],
     ['Sandstorm at the turn\'s end: message, animation, then each hit', ['...', 'weather_sandstorm 0', '...', 'hp 0', '...', 'hp 1'], { ...OWN, moves: ['SANDSTORM', 'SPLASH'] }, FOE, [move(), move(1)]],
   ])('%s', (_, order, own, foe, turns) => {
     const all = shown(own, foe, turns).join(', ');

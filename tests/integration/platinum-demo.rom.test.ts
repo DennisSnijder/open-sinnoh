@@ -58,7 +58,7 @@ describe.skipIf(!romPath)('Platinum demo mod (OPENSINNOH_NDS_ROM)', () => {
     expect(g.registries.species.get('platinum:SPECIES_CHIMCHAR')?.starterSlot).toBe(1);
     expect(g.registries.species.get('platinum:SPECIES_PIPLUP')?.starterSlot).toBe(2);
     const text = talkToCollector(g);
-    const vanilla = g.registries.texts.get(VANILLA_TEXT)!.text;
+    const vanilla = g.registries.texts.get(VANILLA_TEXT)!.text.split('{clear}')[0]!;
     expect(text.replace(/\s+/g, ' ')).toContain(vanilla.split(/\s+/).slice(0, 3).join(' '));
     expect(g.registries.texts.has(MOD_TEXT)).toBe(false);
   });

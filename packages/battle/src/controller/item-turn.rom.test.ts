@@ -11,6 +11,7 @@ import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
 import type { Battle as SimBattle } from '@pkmn/sim';
 import { ROM, romSlice } from '../../../../tests/rom.ts';
 import { createBattle } from '../controller.ts';
+import { line, nameOf } from './rom-battle.ts';
 
 const IDLE: InputFrame = { held: [], pressed: [], touch: null };
 const P = (s: string) => `platinum:${s}` as Id;
@@ -60,7 +61,8 @@ describe.skipIf(!ROM)('an item turn is no move (OPENSINNOH_NDS_ROM)', () => {
       said.add(b.view().message?.text ?? '');
       b.step(IDLE);
     }
-    expect([...said]).toContain('LUCARIO has no\nmoves left!');
-    expect(b.sim.log.join('\n')).toMatch(/\|move\|p1a: LUCARIO\|Struggle/);
+    const lucarioName = nameOf('LUCARIO');
+    expect([...said].some((t) => line('PokemonHasNoMovesLeft', undefined, [lucarioName]).test(t))).toBe(true);
+    expect(b.sim.log.join('\n')).toContain(`|move|p1a: ${lucarioName}|Struggle`);
   }, 60_000);
 });

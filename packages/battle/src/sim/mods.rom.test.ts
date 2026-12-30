@@ -19,7 +19,8 @@ const nameOf = (m: Move) => m.id.slice('platinum:MOVE_'.length);
 const usedBy = (reg: Registries, move: string, who: Who, user: string) => pages(new BattleText(reg).moveUsed(reg.moves.get(move as Id)!, who, user), [])[0]!.replaceAll('\n', ' ');
 
 /**
- * What three turns of a move say and leave of the battlers (its name, `X~` for a copy, as one). Its "used" line is left out:
+ * What three turns of a move say and leave of the battlers (its name, `~X` for a copy, as one: the end of a Korean name
+ * picks the particle behind it). Its "used" line is left out:
  * the ROM writes some moves' their own way (U-Turn; French Wish, "fait un Voeu"; Italian writes out names it shortens).
  */
 function turns(reg: Registries, move: string): string[] {
@@ -29,16 +30,17 @@ function turns(reg: Registries, move: string): string[] {
   for (let i = 0; i < 3 && b.view().prompt?.kind === 'command'; i++) said.push(...tell(b, { kind: 'move', slot: 0 }));
   const id = move.includes(':') ? move : P(`MOVE_${move}`);
   const plain = (s: string) => s.replaceAll('~', '').replaceAll('\n', ' ');
-  const used = plain(usedBy(reg, id, 'Ally', speciesName('SNORLAX')));
+  // A copy of Struggle has no PP: it is Struggle itself that is used.
+  const used = [id, P('MOVE_STRUGGLE')].map((m) => plain(usedBy(reg, m, 'Ally', speciesName('SNORLAX'))));
   const hp = b.view().battlers.map((x) => x?.hp);
-  return [...said.map((s) => (plain(s) === used ? 'used' : plain(s))), JSON.stringify(hp), ...log.report().map((x) => x.key).filter((x) => !/^(anim|battle:moves):/.test(x))];
+  return [...said.map((s) => (used.includes(plain(s)) ? 'used' : plain(s))), JSON.stringify(hp), ...log.report().map((x) => x.key).filter((x) => !/^(anim|battle:moves):/.test(x))];
 }
 
 describe.skipIf(!ROM)('a mod in battle (OPENSINNOH_NDS_ROM)', () => {
   it('a copy of any move of the game battles as it does', () => {
     const { reg } = romRecords();
     const moves = [...reg.moves.values()].filter((m) => m.sourceIndex);
-    const copies = romWith({ id: 'copy', registries: { moves: moves.map((m) => ({ ...unnumbered(m), id: `copy:MOVE_${nameOf(m)}X`, name: `${m.name}~` })) as never } });
+    const copies = romWith({ id: 'copy', registries: { moves: moves.map((m) => ({ ...unnumbered(m), id: `copy:MOVE_${nameOf(m)}X`, name: `~${m.name}` })) as never } });
     const differ = moves.filter((m) => JSON.stringify(turns(reg, nameOf(m))) !== JSON.stringify(turns(copies, `copy:MOVE_${nameOf(m)}X`))).map(nameOf);
     // A record a mod only rewords is still the game's move.
     const reworded = romWith({ id: 'reworded', patches: moves.map((m) => replace('moves', m.id, '/description', P('text/646/1'))) });

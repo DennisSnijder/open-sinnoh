@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CLOCK, ENGLISH, type Button, type Id } from '@opensinnoh/core';
 import { DEFAULT_DEVICE_OPTIONS, dexOf, giveItem, itemCount, setupPokemon, type AppHost, type AppModel, type AppRequest, type BagView, type CastleView, type GameState, type PartyView, type Registries } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
+import { plainText } from '@opensinnoh/menus';
 import { castleState, noUnlocks, receiveCastlePoints } from '@opensinnoh/services';
 import { createApp } from '../fixtures/settled.ts';
 import { romSlice } from '../rom.ts';
@@ -33,6 +34,8 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the words for a held item (OPE
   const tap = (app: AppModel, ...taps: string[]) => taps.forEach((t) => app.step({ ...idle, tap: t }));
   const press = (app: AppModel, ...buttons: Button[]) => buttons.forEach((b) => (app.step({ held: [b], pressed: [b], touch: null }), app.step(idle)));
   const text = (id: string) => words(registries.texts.get(P(id))!.text);
+  /** The first page of a message, filled in (Korean puts particles behind the names). */
+  const filled = (id: string, ...slots: string[]) => words(plainText(registries.texts.get(P(id))!.text.split('{clear}')[0]!, slots));
   const withArticle = (item: Id) => text(`text/393/${registries.items.get(item)!.sourceIndex}`);
   const name = (s: GameState, i: number) => registries.species.get(s.party[i]!.species)!.name;
 
@@ -53,7 +56,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the words for a held item (OPE
     s.party[0]!.heldItem = BERRY;
     giveItem(s, registries, P('ITEM_POTION'), 1);
     const v = give(s, 0, P('ITEM_POTION')).view() as PartyView;
-    const said = text('PartyMenu_Text_MonAlreadyHoldingItemsSwitchItems').split('{clear}')[0]!.replace('{var 0}', name(s, 0)).replace('{var 1}', withArticle(BERRY));
+    const said = filled('PartyMenu_Text_MonAlreadyHoldingItemsSwitchItems', name(s, 0), withArticle(BERRY));
     // French and Spanish have the bare name there.
     if (dexOf(registries).language === ENGLISH) expect(withArticle(BERRY)).not.toBe(registries.items.get(BERRY)!.name);
     expect(words(v.message!.text)).toBe(said);
@@ -63,7 +66,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the words for a held item (OPE
     const s = start(['PIPLUP', 'GIRATINA']);
     giveItem(s, registries, ORB, 1);
     const app = give(s, 0, ORB);
-    expect(words((app.view() as PartyView).message!.text)).toBe(text('PartyMenu_Text_MonCannotHoldItem').replace('{var 0}', name(s, 0)).replace('{var 1}', withArticle(ORB)));
+    expect(words((app.view() as PartyView).message!.text)).toBe(filled('PartyMenu_Text_MonCannotHoldItem', name(s, 0), withArticle(ORB)));
     expect(s.party[0]!.heldItem).toBeNull();
     expect(itemCount(s, ORB)).toBe(1);
     give(s, 1, ORB);
@@ -80,6 +83,6 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the words for a held item (OPE
     // RENTAL, BERRIES or ITEMS, the first one, YES.
     press(app, 'a', 'down', 'a', 'a', 'a', 'a');
     const v = app.view() as CastleView;
-    expect(words(v.message ?? '')).toBe(text('BattleCastleSelfApp_Text_AlreadyHoldingItem').replace('{var 0}', name(s, 0)).replace('{var 1}', withArticle(BERRY)));
+    expect(words(v.message ?? '')).toBe(filled('BattleCastleSelfApp_Text_AlreadyHoldingItem', name(s, 0), withArticle(BERRY)));
   });
 });

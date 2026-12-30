@@ -10,11 +10,11 @@ until idle
 +0 press a
 +1 release a
 advance text
-+0 assert text platinum:PokemonMansionOffice_Text_YouAreEnviousYes 5
++0 assert text platinum:PokemonMansionOffice_Text_YouAreEnviousYes last
 +0 press a
 +1 release a
 advance text
-+0 assert text platinum:PokemonMansionOffice_Text_YouAreEnviousYes2 4
++0 assert text platinum:PokemonMansionOffice_Text_YouAreEnviousYes2 last
 +0 press a
 +1 release a
 advance text
