@@ -23,6 +23,12 @@ describe('checkAssert text by id', () => {
     expect(checkAssert({ ...a(0), id: 't:Nope' as never }, snap('x'), registries)).toMatch(/unknown text/);
   });
 
+  it('a page that scrolls matches at each step: a language may need three lines where English has two', () => {
+    const long = { texts: new Map([['t:Hi', { id: 't:Hi', text: 'One\ntwo{scroll}three.{clear}Four' }]]) } as unknown as Registries;
+    for (const shown of ['One\ntwo', 'two\nthree.']) expect(checkAssert(a(0), snap(shown), long)).toBeUndefined();
+    for (const shown of ['three.', 'One\ntwo\nthree.', 'Four']) expect(checkAssert(a(0), snap(shown), long)).toMatch(/expected that page/);
+  });
+
   it('a slot value that is a record id stands for its name in the game\'s language, a text id for its words', () => {
     const named = {
       texts: new Map([...registries.texts, ['t:Word', { id: 't:Word', text: 'ALLE' }]]),
@@ -30,14 +36,16 @@ describe('checkAssert text by id', () => {
       items: new Map(),
       moves: new Map(),
       abilities: new Map(),
+      zones: new Map([['t:TOWN', { name: 'Bonville' }]]),
     } as unknown as Registries;
     expect(checkAssert(a(0, { 0: 't:SPECIES_BIDOOF' }), snap('Hello, BIDIZA.'), named)).toBeUndefined();
     expect(checkAssert(a(0, { 0: 't:Word' }), snap('Hello, ALLE.'), named)).toBeUndefined();
+    expect(checkAssert(a(0, { 0: 't:TOWN' }), snap('Hello, Bonville.'), named)).toBeUndefined();
     expect(checkAssert(a(0, { 0: 't:SPECIES_BIDOOF' }), snap('Hello, BIDOOF.'), named)).toMatch(/expected that page/);
     expect(() => checkAssert(a(0, { 0: 't:SPECIES_NOPE' }), snap('Hello, x.'), named)).toThrow(/no record t:SPECIES_NOPE/);
   });
   it('assert state with a record id expects that record\'s words', () => {
-    const named = { texts: new Map([['t:Nick', { id: 't:Nick', text: 'Kadabi' }]]), species: new Map(), items: new Map(), moves: new Map(), abilities: new Map() } as unknown as Registries;
+    const named = { texts: new Map([['t:Nick', { id: 't:Nick', text: 'Kadabi' }]]), species: new Map(), items: new Map(), moves: new Map(), abilities: new Map(), zones: new Map() } as unknown as Registries;
     const state = (nickname: string) => ({ state: { party: [{ nickname }] } }) as unknown as GameSnapshot;
     const nick = { type: 'assert' as const, what: 'state' as const, path: ['party', 0, 'nickname'], source: 'party[0].nickname', value: null, name: 't:Nick' as Id };
     expect(checkAssert(nick, state('Kadabi'), named)).toBeUndefined();
