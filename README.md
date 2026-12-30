@@ -77,8 +77,7 @@ Still to come: Johto's side trips. Wireless and Wi-Fi features are out of scope:
 | Pokémon HeartGold | US, rev 0 | `4fcded0e2713dc03929845de631d0932ea2b5a37` | Optional add-on: follower sprites and Johto |
 | Pokémon SoulSilver | US, rev 0 | `f8dc38ea20c17541a43b58c5e6d18c1732c7e582` | Optional add-on: follower sprites only |
 
-The game and OpenSinnoh's own screens speak the ROM's language; what is not translated yet is in English
-([docs/translating.md](docs/translating.md)). Other dumps are refused with a message. The list lives in `packages/nds/src/supported-roms.ts`.
+The game and OpenSinnoh's own screens speak the ROM's language ([docs/translating.md](docs/translating.md)). Other dumps are refused with a message. The list lives in `packages/nds/src/supported-roms.ts`.
 
 ### Johto
 

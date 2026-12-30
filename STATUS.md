@@ -2,8 +2,7 @@
 
 OpenSinnoh is in beta. Pokémon Platinum (US, rev 0 and 1) plays from a new game through the Elite Four, the Hall of
 Fame and the credits, and on into the post-game. The European English Platinum (rev 10) plays as the US game. The German,
-French, Spanish and Italian ones import and play in their own language. OpenSinnoh's own words are in German too; in French, Spanish and
-Italian they are still English (`pnpm words` lists what is missing). What's
+French, Spanish and Italian ones import and play in their own language, OpenSinnoh's own words too. What's
 next is in [ROADMAP.md](ROADMAP.md); the design decisions are in [docs/decisions.md](docs/decisions.md).
 
 Versions: contracts 0.141.0, importer `platinum-125`, HeartGold importer `heartgold-14`, HeartGold asset pack `hgss-17` (1.1.0).
