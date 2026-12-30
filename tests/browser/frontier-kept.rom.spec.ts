@@ -54,6 +54,23 @@ const press = async (page: Page, key: string) => {
   await page.keyboard.press(key, { delay: 60 });
   await page.waitForTimeout(250);
 };
+/** Answers the battle's prompt, if one is up: the first move, and after a faint the first Pokémon that can go in. */
+const fight = (page: Page) =>
+  page.evaluate(() => {
+    const { game } = window.openSinnohApp!;
+    const prompt = game.battle?.prompting() ? game.battle.view().prompt : null;
+    if (prompt?.kind === 'command') game.battleChoose({ kind: 'move', slot: 0 });
+    else if (prompt?.kind === 'party')
+      for (let slot = 0; slot < 6; slot++) {
+        try {
+          game.battleChoose({ kind: 'switch', slot });
+          break;
+        } catch {
+          // Fainted: the next.
+        }
+      }
+    return game.inBattle() ? 'on' : 'over';
+  });
 const foe = (page: Page) => page.evaluate(() => window.openSinnohApp!.game.battle!.view().battlers.map((b) => [b.side, b.species, b.maxHp]));
 const stored = (page: Page) =>
   page.evaluate(
@@ -75,7 +92,7 @@ const shot = async (page: Page, name: string) => {
 };
 
 test('a Battle Factory challenge goes on after the page went away', async ({ page }) => {
-  test.setTimeout(600_000);
+  test.setTimeout(240_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -121,7 +138,7 @@ test('a Battle Factory challenge goes on after the page went away', async ({ pag
   expect(await foe(page)).toEqual(first);
   await shot(page, '2-battle-again');
   await fastForward(page, async () => {
-    while (await page.evaluate(() => window.openSinnohApp!.game.inBattle())) await press(page, 'KeyJ');
+    await expect.poll(() => fight(page), { timeout: 120_000, intervals: [60] }).toBe('over');
     await readTo(page, 'menu');
   });
   await shot(page, '3-room');
