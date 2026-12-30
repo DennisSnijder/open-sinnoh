@@ -514,10 +514,14 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   exported one, and a save of ours into a file; Options › Data tells the two kinds apart by their bytes. What has no place, or
   names something the records lack, goes on a list the player reads before anything is kept or made; nothing is made up
   for it, and what the original keeps and we do not has the values of its own new game, never zeros. Any save file that cannot
-  be used says why on a sheet with one button, not in the help line, which types itself out and has room for less. The
-  game's language must match (names and Mail are text), and a save inside a Frontier challenge is refused both ways rather
-  than half read. A player who cannot be left in place goes outside the last Pokémon Center through the game's own special
+  be used says why on a sheet with one button, not in the help line, which types itself out and has room for less. A save of any
+  language but Korean goes with any ROM, as the game does not ask either; a save inside a Frontier challenge is refused both ways
+  rather than half read. A player who cannot be left in place goes outside the last Pokémon Center through the game's own special
   location.
+- **What a cartridge save says beside our state stays with it** as threes (place, what our writer puts there, what the file has) in an
+  optional `cartridge` list, and goes out again where the writer still says the same. A field for each (origin game, shiny leaves,
+  foreign species names, Wonder Card bytes) would have cost a save version and meant nothing to our game; the original bytes
+  of each Pokémon would have gone stale with the first level.
 - **A `.sav` of the save that is here updates it**, by comparing three saves: ours, ours as a file would say it, and the
   file. Where the file says what ours would, ours stays with all a file cannot hold (Johto, mods, Wonder Cards); elsewhere the
   file is right. Story flags and place go together, never mixed; a file that is behind the save (time, badges, Hall of Fame)

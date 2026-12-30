@@ -46,8 +46,8 @@ Versions: contracts 0.139.0, importer `platinum-125`, HeartGold importer `heartg
 - **Audio:** the ROM's sound archive on a DS sequencer and synth in an AudioWorklet: zone music by day and
   night, sound effects, fanfares and cries.
 - **App:** the ROM import in the browser, saves with file export and import, Platinum cartridge saves
-  (`.sav`/`.dsv`) in, out, and back into the save they came from (checked with the ROM's own save code; not yet with a real
-  cartridge's, an emulator or PKHeX), the setup, Options, following
+  (`.sav`/`.dsv`) in, out, and back into the save they came from (checked with two real saves and the ROM's own save code; not
+  yet in an emulator or PKHeX), the setup, Options, following
   Pokémon and the optional HeartGold sprites, quality-of-life options (the start menu's objective among them, its destination marked on the Town Map), remappable controls, zoom,
   fast-forward, photo mode, accessibility options, touch controls and an installable, offline-capable app; optional enhanced
   visuals (a visual style and an angled camera, asked once by Rowan in the introduction, DS by default); Modern menus for the party,

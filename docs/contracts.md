@@ -37,6 +37,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
+- 0.142.0 (no save bump; no importer change): `cartridge?` on `Pokemon`, `Mail` and `GameState`: what an imported Platinum
+  cartridge save said beside what is kept, for the way back (docs/research/cartridge-save.md).
 - 0.139.0 (no save bump; no importer change): the HGSS look outside the field: `inHgssLook`, `HGSS_PLAYER_CLASSES`, `BattleDeps.player.hgssLook`
   and `hgssLook` on the Trainer Card's, the Hall of Fame's, the Town Map's and the Pokédex size page's player.
 - 0.138.0 (no save bump; no importer change): the app `apricorn-box` (HeartGold's box on Y) and `BagView.mode` `apricorns` (the box as
