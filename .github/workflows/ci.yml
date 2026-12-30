@@ -13,6 +13,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
+      # Lint results and the type check's build info, by file content: only what changed since the branch's last run (or main's)
+      # is checked again. A changed lockfile starts afresh.
+      - uses: actions/cache@v4
+        with:
+          path: .opensinnoh-cache
+          key: lint-types-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: lint-types-${{ hashFiles('pnpm-lock.yaml') }}-
       - run: pnpm check lint typecheck
   test:
     runs-on: ubuntu-latest

@@ -24,6 +24,8 @@ const run = (step: string) =>
     // CLI --exclude adds to Vitest's configured excludes; direct ROM-file runs still skip cleanly.
     if (step === 'test' && !process.env.OPENSINNOH_NDS_ROM && !process.env.OPENSINNOH_HGSS_ROM) args.push('--exclude', '**/*.rom.test.ts');
     if (step === 'test') args.push(...testFlags);
+    // Beside the tests, which fill every core, more lint threads would only slow both down.
+    if (step === 'lint' && !STEPS.includes('test')) args.push('--concurrency', 'auto');
     const child = spawn('pnpm', args, { stdio: ['ignore', 'pipe', 'pipe'], env: process.stdout.isTTY ? { ...process.env, FORCE_COLOR: '1' } : process.env });
     let out = '';
     child.stdout.on('data', (d: Buffer) => (out += d));
