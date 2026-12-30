@@ -11,6 +11,8 @@
  *   with the follower, by Twinleaf Town's river and on the Iron Ruins' floor, every reflection pixel lies over a
  *   reflective tile; standing on a puddle's top row, each reflection shows its whole height, also over Pastoria's
  *   shallow bed.
+ * - Hearthome Gym's floor symbols (ov5_021F47B0.c): the tile that names the right door shows in both dark rooms, although
+ *   it lies 3 units down and the first room's floor 2 (the DS draws the field effects 4 units nearer in depth).
  *
  * Screenshots go to test-artifacts/field-effect-depth (gitignored: ROM content, never commit).
  */
@@ -125,6 +127,64 @@ test('berry soil keeps its look while the player walks down and up past the plot
     if (i > 0) expect(Math.abs(c.n - counts[i - 1]!.n) / max, `soil pixels change at z ${c.z} (frame ${i})`).toBeLessThan(0.1);
   }
 });
+
+// The seed draws the symbol's tile; the player stands on the tile west of it.
+for (const [room, x, z, clue] of [[1, 5, 9, { correctDoor: 1, clueX: 6, clueZ: 9 }], [2, 5, 16, { correctDoor: 5, clueX: 6, clueZ: 16 }]] as const) {
+  test(`the floor symbol that names the right door shows in Hearthome Gym's room ${room}`, async ({ page }) => {
+    test.setTimeout(300_000);
+    await play(page, `hearthome-${room}`, [
+      'party 0 platinum:SPECIES_TYRANITAR 70', 'set state seed 4242', 'set state rng {"seed": 7}', `warp platinum:MAP_HEADER_HEARTHOME_CITY_GYM_TRAINER_ROOM_${room} ${x} ${z} right`, 'until idle',
+      `+0 assert state mapFeatures ${JSON.stringify({ kind: 'hearthome-gym', initialized: true, ...clue })}`,
+    ]);
+    await waitForScene(page);
+    await page.screenshot({ path: `${SHOTS}/hearthome-${room}.png` });
+    const seen = await page.evaluate(async () => {
+      const store = (await new Function('return import("/__test/store.js")')()) as typeof import('../../packages/app/src/store.ts');
+      const { importedSource } = (await new Function('return import("/__test/pack-source.js")')()) as typeof import('../../packages/app/src/pack-source.ts');
+      const { mountFieldRenderer } = (await new Function('return import("/__test/renderer.js")')()) as typeof import('../../packages/render/src/renderer.ts');
+      const db = await store.connect(store.openDb);
+      const source = await importedSource(db, (await db.use(store.listImports))[0]!.key);
+      const game = window.openSinnohApp!.game;
+      const canvas = document.createElement('canvas');
+      const field = await mountFieldRenderer(canvas, { world: game.world, registries: game.registries, state: game.state, assets: source.assets, log: game.log });
+      field.resize(1280, 720, 1);
+      const internals = field as unknown as { debug: { kept: boolean }; effects: { live: Map<number, { effect: { name: string }; object: THREE.Object3D } | null> } };
+      internals.debug.kept = false;
+      const copy = document.createElement('canvas');
+      copy.width = canvas.width;
+      copy.height = canvas.height;
+      const g = copy.getContext('2d', { willReadFrequently: true })!;
+      const frame = () => {
+        field.render(1);
+        g.drawImage(canvas, 0, 0);
+        return g.getImageData(0, 0, copy.width, copy.height).data;
+      };
+      try {
+        // Loading is read right after a render, as in the soil test.
+        const deadline = performance.now() + 60_000;
+        for (;;) {
+          field.render(1);
+          if (!field.loading()) break;
+          if (performance.now() > deadline) throw new Error('the scene did not finish loading');
+          await new Promise(requestAnimationFrame);
+        }
+        const symbol = [...internals.effects.live.values()].find((i) => i?.effect.name.startsWith('HEARTHOME_GYM_CLUE_'))!.object;
+        const shown = frame();
+        symbol.visible = false;
+        const without = frame();
+        let n = 0;
+        for (let k = 0; k < shown.length; k += 4) if (shown[k] !== without[k] || shown[k + 1] !== without[k + 1] || shown[k + 2] !== without[k + 2]) n++;
+        return n;
+      } finally {
+        field.dispose();
+        db.close();
+      }
+    });
+    console.log(`room ${room}: ${seen}`);
+    // The symbol is two tiles wide and high; a statue and the player hide a part of it.
+    expect(seen).toBeGreaterThan(4000);
+  });
+}
 
 const REFLECTIVE = ['PUDDLE', 'PUDDLE_NO_SPLASHING', 'WATER_RIVER', 'REFLECTIVE'];
 

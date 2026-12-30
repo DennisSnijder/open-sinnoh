@@ -795,6 +795,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the grading adds no brightness or saturation and takes a little from texels that are both bright and strong.
 - **Flat field effect models** are lifted to 0.5 units over the ground, except the berry soil, the mounds and the exit mats' arrow, which keep their DS
   heights (2 to 3 units): the map draws berry plots 0.5 units up, and the soil at that height fought the plot for depth.
+  Hearthome Gym's floor symbols keep theirs too, 3 units down and under the first room's floor; they show because they are
+  moved 4 units toward the camera, the DS's own depth shift for field effects.
 - **Texture cards rest on the map:** a leaning single-quad prop is moved along the DS view direction
   until its lowest opaque row meets the ground, so it looks grounded from our wider camera too.
 - **Sprite frames follow the DS frame counter** (one update per tick, two on a step's last tick).
