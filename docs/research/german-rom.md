@@ -7,7 +7,8 @@ ROM bytes or text. Tool: `pnpm relocate <rom> [--us <us.nds>] [--layout <file.ts
 ## Measured
 
 - **Identity:** header `POKEMON PL`, `CPUD`, revision 0, 134,217,728 bytes, whole-file SHA-1
-  `5d009a175c77d4387cde26d34efb71aee825a938`. arm9 and all overlays are uncompressed, like US rev 0.
+  `5d009a175c77d4387cde26d34efb71aee825a938`. This dump's header lacks its signature (0x378 on,
+  168 bytes); a whole one is `d40f19ac24d67c721a4ab25e1c013154443d75b4` (a player's file and a public list; not measured here). arm9 and all overlays are uncompressed, like US rev 0.
 - **Text:** 724 banks, every bank's message count equal to `names.json`, 0 unknown characters with `charmap.json`
   (umlauts and ß decode as they are). So every text id holds.
 - **Pokédex text:** bank 706 (`TEXT_BANK_SPECIES_POKEDEX_ENTRY_EN` in the decomp's names) holds the game's own

@@ -83,7 +83,7 @@ export async function findTable(module: Uint8Array, table: { count: number; size
 /** The build of ROM bytes whose header names a supported Platinum (tests and tools; the importer checks the SHA-1). */
 export function romBuildOfHeader(rom: Uint8Array): RomBuild {
   const h = readHeader(rom);
-  const matches = Object.values(SUPPORTED_ROMS).filter((r) => r.base === 'platinum' && r.gameCode === h.gameCode && r.revision === h.version);
+  const matches = [...new Set(Object.values(SUPPORTED_ROMS))].filter((r) => r.base === 'platinum' && r.gameCode === h.gameCode && r.revision === h.version);
   if (matches.length !== 1) throw new Error(`no supported Platinum build has game code ${h.gameCode} revision ${h.version}`);
   return romBuild(matches[0]!);
 }
@@ -96,9 +96,10 @@ export interface PinPlace {
 
 export type Layout = Readonly<Record<string, PinPlace>>;
 
-/** By SupportedRom id; US rev 0 is the constants themselves, and the European build has every table in its place. */
+/** By SupportedRom id; US rev 0 is the constants themselves, and US rev 1 and the European build have every table in its place. */
 const LAYOUTS: Readonly<Record<string, Layout>> = {
   'platinum-us-rev0': {},
+  'platinum-us-rev1': {},
   'platinum-eu-rev10': {},
   'platinum-de-rev0': PLATINUM_DE,
 };

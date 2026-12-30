@@ -63,8 +63,11 @@ Still to come: Johto's side trips. Wireless and Wi-Fi features are out of scope:
 | Game | Region and revision | SHA-1 of the whole `.nds` file | Use |
 |---|---|---|---|
 | Pokémon Platinum | US, rev 0 | `ce81046eda7d232513069519cb2085349896dec7` | The game |
-| Pokémon Platinum | Europe (English), rev 10 | `6b1bd310a0f7293b0d6b260cc6684183146270cc` | The game |
-| Pokémon Platin-Edition | Germany, rev 0 | `5d009a175c77d4387cde26d34efb71aee825a938` | The game, in German |
+| Pokémon Platinum | US, rev 1 | `0862ec35b24de5c7e2dcb88c9eea0873110d755c` | The game |
+| Pokémon Platinum | Europe (English), rev 10 | `8d15cd443d4e83e20493c79d3f9dc408c4f51ae0` | The game |
+| Pokémon Platinum | Europe (English), rev 10, header signature empty | `6b1bd310a0f7293b0d6b260cc6684183146270cc` | The game |
+| Pokémon Platin-Edition | Germany, rev 0 | `d40f19ac24d67c721a4ab25e1c013154443d75b4` | The game, in German |
+| Pokémon Platin-Edition | Germany, rev 0, header signature empty | `5d009a175c77d4387cde26d34efb71aee825a938` | The game, in German |
 | Pokémon HeartGold | US, rev 0 | `4fcded0e2713dc03929845de631d0932ea2b5a37` | Optional add-on: follower sprites and Johto |
 | Pokémon SoulSilver | US, rev 0 | `f8dc38ea20c17541a43b58c5e6d18c1732c7e582` | Optional add-on: follower sprites only |
 

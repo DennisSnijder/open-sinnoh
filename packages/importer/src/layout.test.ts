@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { asId } from '@opensinnoh/core';
 import { SUPPORTED_ROMS, sha1Hex } from '@opensinnoh/nds';
 import { ACCESSORY_SHOP_ROW, isAccessoryShop, readAccessoryShop } from './accessory-shop.ts';
-import { findFile, findTable, romBuild } from './layout.ts';
+import { findFile, findTable, romBuild, romBuildOfHeader } from './layout.ts';
 import { PLATINUM_TABLES } from './platinum.ts';
 
 /** Two rows of our own: accessory 5 for 3 of berry 2, accessory 7 for 1 of berry 0. */
@@ -41,6 +41,18 @@ describe('unmeasured tables', () => {
         expect(key.startsWith('platinum.') && key.slice(9) in PLATINUM_TABLES, key).toBe(true);
       }
     }
+  });
+
+  it('a build with two dumps (one without the header\'s signature) is one build', () => {
+    const header = (code: string, revision: number) => {
+      const rom = new Uint8Array(0x200);
+      rom.set(new TextEncoder().encode(code), 0x0c);
+      rom[0x1e] = revision;
+      return rom;
+    };
+    for (const rom of Object.values(SUPPORTED_ROMS).filter((r) => r.base === 'platinum')) expect(romBuildOfHeader(header(rom.gameCode, rom.revision))).toEqual(romBuild(rom));
+    expect(SUPPORTED_ROMS.d40f19ac24d67c721a4ab25e1c013154443d75b4).toBe(SUPPORTED_ROMS['5d009a175c77d4387cde26d34efb71aee825a938']);
+    expect(SUPPORTED_ROMS['8d15cd443d4e83e20493c79d3f9dc408c4f51ae0']).toBe(SUPPORTED_ROMS['6b1bd310a0f7293b0d6b260cc6684183146270cc']);
   });
 
   it('files are found by their name under /resource/, once', () => {
