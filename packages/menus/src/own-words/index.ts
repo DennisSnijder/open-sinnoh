@@ -1,0 +1,18 @@
+/** Our own words in the menus by the game's language (NewGame `language`). */
+import { ENGLISH, FRENCH, GERMAN, ITALIAN, orEnglish, SPANISH, type Partly } from '@opensinnoh/core';
+import { DE } from './de.ts';
+import { EN, type MenuWords } from './en.ts';
+import { ES } from './es.ts';
+import { FR } from './fr.ts';
+import { IT } from './it.ts';
+
+/** What each language's file has, complete or not. */
+export const WRITTEN = { en: EN, de: DE, fr: FR, es: ES, it: IT } satisfies Record<string, Partly<MenuWords>>;
+
+export const MENU_WORDS: Readonly<Record<number, MenuWords>> = {
+  [ENGLISH]: EN,
+  [GERMAN]: DE,
+  [FRENCH]: orEnglish(EN, FR),
+  [SPANISH]: orEnglish(EN, ES),
+  [ITALIAN]: orEnglish(EN, IT),
+};

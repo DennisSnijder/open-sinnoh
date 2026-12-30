@@ -646,7 +646,7 @@ export const SETTINGS: readonly Setting[] = [
     available: () => true,
     label: () => S.options.windows,
     description: () => S.options.windowsText,
-    values: () => WINDOW_FRAMES.map((f) => f.toUpperCase()),
+    values: () => WINDOW_FRAMES.map((f) => S.options.frames[f]!),
     get: () => WINDOW_FRAMES.indexOf(frameMode()),
     set: (_env, v) => setFrameMode(WINDOW_FRAMES[v]!),
   },

@@ -3,8 +3,8 @@
  * StringTemplate_SetItemNameWithArticle), and that only Giratina holds the Griseous Orb (OPENSINNOH_NDS_ROM).
  */
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CLOCK, type Button, type Id } from '@opensinnoh/core';
-import { DEFAULT_DEVICE_OPTIONS, giveItem, itemCount, setupPokemon, type AppHost, type AppModel, type AppRequest, type BagView, type CastleView, type GameState, type PartyView, type Registries } from '@opensinnoh/contracts';
+import { DEFAULT_CLOCK, ENGLISH, type Button, type Id } from '@opensinnoh/core';
+import { DEFAULT_DEVICE_OPTIONS, dexOf, giveItem, itemCount, setupPokemon, type AppHost, type AppModel, type AppRequest, type BagView, type CastleView, type GameState, type PartyView, type Registries } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
 import { castleState, noUnlocks, receiveCastlePoints } from '@opensinnoh/services';
 import { createApp } from '../fixtures/settled.ts';
@@ -54,7 +54,8 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the words for a held item (OPE
     giveItem(s, registries, P('ITEM_POTION'), 1);
     const v = give(s, 0, P('ITEM_POTION')).view() as PartyView;
     const said = text('PartyMenu_Text_MonAlreadyHoldingItemsSwitchItems').split('{clear}')[0]!.replace('{var 0}', name(s, 0)).replace('{var 1}', withArticle(BERRY));
-    expect(withArticle(BERRY)).not.toBe(registries.items.get(BERRY)!.name);
+    // French and Spanish have the bare name there.
+    if (dexOf(registries).language === ENGLISH) expect(withArticle(BERRY)).not.toBe(registries.items.get(BERRY)!.name);
     expect(words(v.message!.text)).toBe(said);
   });
 

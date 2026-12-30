@@ -1,5 +1,9 @@
 /** Random presses from inside the contests, the Poffin kitchen, the slots and other one-off screens, and on from there. */
-import { randomScenes } from './random-scenes.ts';
+import { hasSlotMachines, ROM } from '../rom.ts';
+import { randomScenes, type Scene } from './random-scenes.ts';
+
+/** The game corner of a build with no slot machines has none to play. */
+const SLOTS: Scene[] = ROM && hasSlotMachines() ? [['sys-game-corner-slots.replay', 16, 'slots']] : [];
 
 randomScenes('in the contests and the side games', [
   ['sys-contest-normal-cool.replay', 41, 'contest'],
@@ -8,7 +12,7 @@ randomScenes('in the contests and the side games', [
   ['sys-contest-practice-acting.replay', 50, 'contest'],
   ['sys-contest-photo.replay', 28, 'contest-photo'],
   ['sys-poffin-cook.replay', 23, 'poffin-cooking'],
-  ['sys-game-corner-slots.replay', 16, 'slots'],
+  ...SLOTS,
   ['sys-scratch-off.replay', 22, 'scratch-off'],
   ['sys-tv-gallery.replay', 31, 'gallery-dress-up'],
   ['sys-seals-capsule.replay', 28, 'capsule-editor'],

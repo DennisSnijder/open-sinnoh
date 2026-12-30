@@ -293,7 +293,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     // Before they are tried: "Start without mods" turns off what the list holds.
     start.opened(mods);
     const lacking = start.lacking.filter((m) => source.initialMods.includes(m.id));
-    if (lacking.length && !(heartGoldGone && opts.title)) modsProblem = S.mods.leftOffAddon(S.mods.list(lacking.map((m) => m.name)), lacking.length > 1, S.mods.addonName(lacking[0]!.needs[0]!.id));
+    if (lacking.length && !(heartGoldGone && opts.title)) modsProblem = S.mods.leftOffAddon(S.mods.list(lacking.map((m) => m.name)), lacking.length > 1, lacking[0]!.needs[0]!.id);
   }
   await refreshKnownMods();
   if (source.imported && wasChecked(source.imported.key, import.meta.url)) trustPack(source.imported.pack);

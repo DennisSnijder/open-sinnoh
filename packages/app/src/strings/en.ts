@@ -1,11 +1,12 @@
 /**
  * OpenSinnoh's own words in English: the app shell's screens (the ROM page, the setup, Options, the crash and update
  * screens, notices and toasts) and the aria labels of the screens that recreate the DS. Never the game's text, which
- * comes from the ROM. `de.ts` has the same keys (a missing one is a type error); `index.ts` picks one.
+ * comes from the ROM. The other languages' files (`de.ts`, `fr.ts` …) have the same keys (docs/translating.md); `index.ts` picks one.
  * Labels in capitals follow the DS's Options style (options-screen.ts shows them in sentence case).
  */
 
 import type { ModProblem } from '@opensinnoh/game';
+import type { RomRegion } from '@opensinnoh/nds';
 import type { Question } from '../question.ts';
 
 /** Names as a sentence lists them. */
@@ -19,9 +20,14 @@ const addonAt = (id: string, range: string) => (id === 'hgss' ? `HeartGold ${ran
 /** What a restart of the game costs. */
 const SINCE_SAVE = 'Progress since your last save is lost.';
 
+/** Where a release of the game is from, or its language. */
+const REGIONS: Record<RomRegion, string> = { us: 'US', eu: 'Europe', de: 'German', fr: 'French', es: 'Spanish', it: 'Italian' };
+
 export const EN = {
   /** The decimal separator in sizes (1.5 MB). */
   decimal: '.',
+  /** The units of sizes. */
+  units: { kb: 'KB', mb: 'MB', gb: 'GB' },
 
   rom: {
     beta: 'Beta',
@@ -32,7 +38,7 @@ export const EN = {
     chooseAgain: 'Add your Pokémon Platinum ROM again',
     chooseFile: 'Choose file',
     /** Which file, under the picker: `code` marks the file type. */
-    need: <T>(code: (s: string) => T): (T | string)[] => ['The US, European English or German version, as an ', code('.nds'), ' file made from your own cartridge.'],
+    need: <T>(code: (s: string) => T): (T | string)[] => ['The English, French, German, Italian or Spanish version, as an ', code('.nds'), ' file made from your own cartridge.'],
     /** Under the picker, the whole of it: kept, never sent, and where it can be deleted (kept-rom.ts). */
     private: 'OpenSinnoh keeps your ROMs on this device, so updates do not ask for them again. They are never uploaded, and you can delete them in Options\u00a0›\u00a0Data.',
     dropHint: 'or drop it anywhere on this page',
@@ -89,7 +95,9 @@ export const EN = {
     notARom: 'This is not a Nintendo DS ROM. Choose the .nds file made from your Pokémon Platinum cartridge.',
     otherGame: 'This is another DS game. Choose the .nds file made from your Pokémon Platinum cartridge.',
     otherPokemon: (name: string) => `This is Pokémon ${name}, which is not supported. Choose the .nds file of Pokémon Platinum.`,
-    otherLanguage: 'This is Pokémon Platinum in a language OpenSinnoh does not support yet. Choose the US, European English or German version.',
+    otherLanguage: 'This is Pokémon Platinum in a language OpenSinnoh does not support yet. Choose the English, French, German, Italian or Spanish version.',
+    /** A release of the game, by its own title, where it is from and its number. */
+    release: (title: string, region: RomRegion, revision: number) => `${title} (${REGIONS[region]}, rev ${revision})`,
     otherRelease: (names: string) => `This release of Pokémon Platinum is not supported yet. Choose one of these: ${names}.`,
     cutOff: (game: string) => `This is ${game}, but the end of the file is missing. Copy it again or make a new dump of your cartridge, then choose that file.`,
     changed: (game: string) => `This is ${game}, but not an exact copy of the cartridge: it was patched, or the dump has an error. Choose an untouched dump.`,
@@ -501,9 +509,9 @@ export const EN = {
       ],
     },
     menus: {
-      ask: 'Pokémon will travel with you.\nHow should their page look?',
+      ask: 'Pokémon will travel with you.\nHow should your menus look?',
       entries: [
-        { label: 'ORIGINAL', line: 'The page as it has always been.' },
+        { label: 'ORIGINAL', line: 'The menus as they have always been.' },
         { label: 'MODERN', line: 'More at a glance, and larger\nto the touch.' },
       ],
     },
@@ -574,7 +582,7 @@ export const EN = {
       poketch: 'POKÉTCH',
     },
     reservedEscape: 'Escape cancels and goes back',
-    reservedFast: (key: string) => `${key === '`' ? 'the backtick' : key} toggles fast-forward`,
+    reservedFast: (key: string) => `${key} toggles fast-forward`,
     reservedModifier: 'a modifier key',
     cannotBind: (key: string, reason: string) => `${key} cannot be bound: ${reason}.`,
     keys: {
@@ -604,6 +612,8 @@ export const EN = {
     button: (n: number) => `Button ${n}`,
     axis: (n: number, sign: string) => `Axis ${n} ${sign}`,
     unbound: 'Unbound',
+    /** The key that turns fast-forward on and off, by its place: every keyboard has another character on it. */
+    leftOfOne: 'the key left of 1',
   },
 
   options: {
@@ -625,7 +635,7 @@ export const EN = {
     speed: 'FAST-FORWARD',
     speedText: 'The speed of fast-forward. Its button on\nthe screen turns it on and off.',
     /** `hold`: the key or pad button that is held; `toggle`: the key that keeps it on (none on a pad). */
-    speedTextHeld: (hold: string, toggle: string | null) => (toggle === null ? `The speed of fast-forward:\nhold ${hold}.` : `The speed of fast-forward: hold ${hold}, or\npress ${toggle === '`' ? 'the backtick' : toggle} to keep it on.`),
+    speedTextHeld: (hold: string, toggle: string | null) => (toggle === null ? `The speed of fast-forward:\nhold ${hold}.` : `The speed of fast-forward: hold ${hold}, or\npress ${toggle} to keep it on.`),
     volume: 'VOLUME',
     volumeText: 'The volume of the music and sounds\non this device.',
     mute: 'MUTE',
@@ -634,6 +644,8 @@ export const EN = {
     themeText: "Light or dark for OpenSinnoh's own screens.\nAUTO follows this device.",
     windows: 'WINDOWS',
     windowsText: "The frame of OpenSinnoh's own windows.\nThe game's message box keeps its Frame.",
+    /** The window frames, by id (`WINDOW_FRAMES`). */
+    frames: { distortion: 'DISTORTION', slim: 'SLIM', drop: 'DROP' } as Readonly<Record<string, string>>,
     reduceFlashing: 'REDUCE FLASHING',
     reduceFlashingText: 'Softens lightning, white fades and\nbattle flashes. The game is unchanged.',
     reduceMotion: 'REDUCE MOTION',
@@ -873,8 +885,8 @@ export const EN = {
   modSaves: {
     /** `off`: at least one of them is not in the game now; else they are at another version. */
     leave: (list: string, off: boolean) => (off ? `Go on without ${list}?` : `Go on with this version of ${list}?`),
-    leaveText: (n: number) => (n === 1 ? 'Your save holds 1 thing you did there, and this game has no place for it now.' : `Your save holds ${n} things you did there, and this game has no place for them now.`),
-    leaveLoss: 'If you go on, what you did there is left out of your save.',
+    leaveText: (n: number) => (n === 1 ? 'Your save holds 1 thing that has no place in this game now.' : `Your save holds ${n} things that have no place in this game now.`),
+    leaveLoss: 'If you go on, what has no place in this game is left out of your save.',
     goOn: 'Go on',
     goBack: 'Go back',
     copied: 'A copy of your save as it is now stays under Options › Data.',
@@ -931,7 +943,7 @@ export const EN = {
         ? `${name} needs ${addonAt(need.id, need.range)}, and this game has ${need.have}. Look for a version of the mod made for it.`
         : `${name} needs ${addonName(need.id)}, which this game does not have yet.${need.id === 'hgss' ? ' Add it under Options › Data › HeartGold ROM.' : ''}`,
     /** Remembered mods whose add-on is gone (game-view.ts): the game opened without them. */
-    leftOffAddon: (names: string, many: boolean, addon: string) => `The game opened without ${names}: ${many ? 'they need' : 'it needs'} ${addon}. Add it again under Options › Data › HeartGold ROM, and ${many ? 'they turn' : 'it turns'} on again.`,
+    leftOffAddon: (names: string, many: boolean, addon: string) => `The game opened without ${names}: ${many ? 'they need' : 'it needs'} ${addonName(addon)}. ${addon === 'hgss' ? 'Add it again under Options › Data › HeartGold ROM' : 'Install it again under Options › Data'}, and ${many ? 'they turn' : 'it turns'} on again.`,
     updated: (name: string, from: string, to: string) => `Updated ${name} from ${from} to ${to}.`,
     /** A new version of a mod that is on. */
     updateAsk: (name: string, from: string, to: string) => ({ title: `Update ${name} from ${from} to ${to}?`, text: 'The game restarts from your last save, with the new version.', loss: SINCE_SAVE, yes: 'Update', no: `Keep ${from}` }),
@@ -1012,7 +1024,7 @@ export const EN = {
     page: 'page',
     natureUp: 'Raised by its nature',
     natureDown: 'Lowered by its nature',
-    raised: 'Raised',
+    raised: 'Has just gone up',
     emptySlot: (n: number) => `Empty slot ${n}`,
     nothingHere: 'No Pokémon here.',
     marks: ['Circle', 'Triangle', 'Square', 'Heart', 'Star', 'Diamond'],
@@ -1063,7 +1075,7 @@ export const EN = {
     evolution: 'Evolution',
     egg: 'Egg',
     trade: 'Trade',
-    acting: 'Acting competition',
+    acting: 'Acting Competition',
     contestResults: 'Contest results',
     contestPlace: (n: number) => `place ${n}`,
     dance: 'Dance Competition',

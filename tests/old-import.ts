@@ -24,6 +24,9 @@ function commitOf(version: string): string {
   return git('rev-parse', `${bump}^`);
 }
 
+/** Whether the importer `version` took this run's ROM: a build supported since has no older import. */
+export const tookRom = (version: string): boolean => git('show', `${commitOf(version)}:packages/nds/src/supported-roms.ts`).includes(romSha1());
+
 /** Runs in the old tree: the whole import as the app stores it, [path, bytes] each. */
 const RUN = `
 import { readFileSync, writeFileSync } from 'node:fs';

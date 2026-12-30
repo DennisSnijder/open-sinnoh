@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { BattleSetup } from '@opensinnoh/contracts';
 import { ROM } from '../../../../tests/rom.ts';
 import { pages } from '../messages.ts';
-import { P, romBattle, romMon, romRecords, tell, type RomMon } from './rom-battle.ts';
+import { nameOf, P, romBattle, romMon, romRecords, tell, type RomMon } from './rom-battle.ts';
 
 const smeargle: RomMon = { species: 'SMEARGLE', ability: 'OWN_TEMPO', moves: ['SPLASH', 'SKETCH', 'TRANSFORM'] };
 const line = (name: string, vars: string[], who?: 'Ally') => pages(romRecords().text.get(name, vars, who), [])[0]!;
@@ -24,7 +24,7 @@ function sketch(foe: RomMon, setup: Partial<BattleSetup> = {}, own = smeargle) {
 describe.skipIf(!ROM)('Sketch', () => {
   it("takes the foe's last move with its own PP, usable at once and kept after the battle", () => {
     const { b, said } = sketch({ species: 'CHANSEY', moves: ['SOFTBOILED'] });
-    expect(said).toContain(line('PokemonSketchedMove', ['SMEARGLE', moveName('SOFTBOILED')], 'Ally'));
+    expect(said).toContain(line('PokemonSketchedMove', [nameOf('SMEARGLE'), moveName('SOFTBOILED')], 'Ally'));
     const { pp } = romRecords().reg.moves.get(P('MOVE_SOFTBOILED'))!;
     expect(command(b)[1]).toMatchObject({ move: P('MOVE_SOFTBOILED'), pp, maxPp: pp });
     b.party[0]!.hp = 1;

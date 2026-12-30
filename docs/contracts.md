@@ -41,6 +41,8 @@ A number that is not here was never used.
   (Hearthome Gym).
 - 0.143.0 (no save bump; no importer change): cheats: `GameState.cheats` (`Cheats`, optional), `cheatsNow`, the Options app's `cheat:` taps
   (`CheatTap`), `BattleDeps.cheats`, `AppHost.lastCenterCheck` and `goToLastCenter`, `ActorView.onTop`.
+- 0.141.0 (no save bump; no importer change for the games there were): `NewGame.language` is also 3 (French), 4 (Italian) and 7 (Spanish). `MYSTERY_GIFT_TEXT`
+  is gone: our words in the menus are the menus' (`packages/menus/src/own-words`). Core: `FRENCH`, `ITALIAN`, `SPANISH`, `Partly`, `orEnglish`, `untranslated`.
 - 0.140.0 (no save bump; no importer change): a Battle Frontier challenge in the kept place: `FrontierState.run` (`FrontierRun`,
   `FRONTIER_RUN_VERSION`), `ScriptSaves.keep`, `ScriptRunner.challenge` (`ChallengeKeeper`), `AppModel.settled`; `Battle.ending` answers
   for a Frontier battle as soon as it is decided.

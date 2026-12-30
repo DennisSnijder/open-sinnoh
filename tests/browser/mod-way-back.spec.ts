@@ -196,7 +196,7 @@ test('a version that lacks what the save has: CONTINUE asks, on its safe answer,
   await menu(page);
   await press(page, 'Enter');
   await expect(question(page)).toContainText('Go on with this version of Old quest?');
-  await expect(question(page)).toContainText('Your save holds 1 thing you did there');
+  await expect(question(page)).toContainText('Your save holds 1 thing that has no place in this game now');
   await expect(question(page).getByRole('button', { name: 'Go back' })).toBeFocused();
   // A press beside the answers leaves the keys with them.
   await page.mouse.click(5, 5);
@@ -363,7 +363,7 @@ test('two mods that change the same text: their rows say the order, the sheet wh
   const less = texts('blue-words', 'Blue words', { 'patches.json': words('', 'Bluest')['patches.json'] }, '1.2.0');
   await openOptionsData(page);
   await install(less);
-  await expect(options(page).locator('.options-question')).toContainText('Your save holds 1 thing you did there');
+  await expect(options(page).locator('.options-question')).toContainText('Your save holds 1 thing that has no place in this game now');
   await options(page).locator('[data-tap="settings:answer:no"]').click();
   await expect(options(page).locator('.options-question')).toHaveCount(0);
   expect([await said(), (await flags(page)).length]).toEqual(['Bluer', 2]);

@@ -31,16 +31,16 @@ const romText = (game: Game, id: Id) => game.registries.texts.get(id)!.text;
 const speciesName = (game: Game, species: string) => game.registries.species.get(`platinum:SPECIES_${species}` as Id)!.name;
 
 /** What each screenshot beat must show (the ROM's own texts). */
-const BEATS: Record<string, (game: Game) => void> = {
-  compatibility: (game) => expect(game.scripts.view().message?.text).toBe(romText(game, 'platinum:DayCareCommon_Text_TheTwoGetAlong')),
+const BEATS: Record<string, (game: Game, said: ReadonlySet<string>) => void> = {
+  compatibility: (game, said) => expect([...said]).toContain(romText(game, 'platinum:DayCareCommon_Text_TheTwoGetAlong')),
   'take-back': (game) => {
     // The menu's entries (bank 361, 134–136) with buffer_daycare_nickname_level_gender's slots: name, level, gender mark;
     // the level stands in its column ({cursor_x 90}).
     const menu = new MenuText(game.registries);
     const pikachu = speciesName(game, 'PIKACHU');
     expect(game.scripts.view().menu?.entries).toEqual([
-      menu.text('platinum:MenuEntries_Text_DayCare_Pokemon1' as Id, pikachu, '5', '♀').replace('Lv.', `${columnMark(90)}Lv.`),
-      menu.text('platinum:MenuEntries_Text_DayCare_Pokemon2' as Id, pikachu, '5', '♂').replace('Lv.', `${columnMark(90)}Lv.`),
+      menu.text('platinum:MenuEntries_Text_DayCare_Pokemon1' as Id, pikachu, '5', '♀').replace('♀', `♀${columnMark(90)}`),
+      menu.text('platinum:MenuEntries_Text_DayCare_Pokemon2' as Id, pikachu, '5', '♂').replace('♂', `♂${columnMark(90)}`),
       menu.text('platinum:MenuEntries_Text_DayCare_Cancel' as Id),
     ]);
   },
@@ -74,6 +74,13 @@ describe.skipIf(!romPath)('daycare and egg replays (OPENSINNOH_NDS_ROM)', () => 
     const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createApp, createBattle, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
     const resolve: ReplayResolver = (file) => ({ name: file, text: read(file) });
     const checked: string[] = [];
+    const said = new Set<string>();
+    const tick = game.tick.bind(game);
+    game.tick = (...args) => {
+      tick(...args);
+      const shown = game.scripts.view().message;
+      if (shown) said.add(shown.text);
+    };
     const run = runReplay(gameDriver(game), read(`${name}.replay`), {
       registries: game.registries,
       seed,
@@ -84,7 +91,7 @@ describe.skipIf(!romPath)('daycare and egg replays (OPENSINNOH_NDS_ROM)', () => 
         if (line.action.type !== 'screenshot') return;
         const check = BEATS[line.action.name];
         if (!check) return;
-        check(game);
+        check(game, said);
         checked.push(line.action.name);
       },
     });

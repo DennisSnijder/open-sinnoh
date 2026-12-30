@@ -7,10 +7,10 @@ export const romPath = process.env.OPENSINNOH_NDS_ROM;
 
 /**
  * Map header table in arm9 (docs/research/rom-and-map-formats.md §4): 593 × 24 B, at 0xE601C in US rev 0 (and the
- * European English build, the same arm9) and 0xE6074 in German rev 0 (by game code), checked by the same SHA1 as the importer's `TABLES.zoneHeaders` and its layouts
+ * European English build, the same arm9) and further on in the localized builds (by game code), checked by the same SHA1 as the importer's `TABLES.zoneHeaders` and its layouts
  * (the importer depends on this package, so they cannot be imported here).
  */
-const MAP_HEADERS_OFFSETS: Record<string, number> = { CPUE: 0xe601c, CPUD: 0xe6074 };
+const MAP_HEADERS_OFFSETS: Record<string, number> = { CPUE: 0xe601c, CPUD: 0xe6074, CPUF: 0xe60a4, CPUS: 0xe60b0, CPUI: 0xe6038 };
 const MAP_HEADER_COUNT = 593;
 const MAP_HEADERS_SHA1 = '4a54ec61a43d4cfb684f5c6e9a93ca0866929f04';
 
@@ -19,7 +19,7 @@ export interface RomScripts {
   banks: Uint8Array[];
   headers: { scripts: number; init: number; msg: number }[];
   mapTextBanks: Map<number, number>;
-  /** The ROM header's game code (CPUE US and European English, CPUD German) and revision (European English: 10). */
+  /** The ROM header's game code (CPUE US and European English, CPUD German, CPUF French, CPUS Spanish, CPUI Italian) and revision (European English: 10). */
   gameCode: string;
   revision: number;
 }

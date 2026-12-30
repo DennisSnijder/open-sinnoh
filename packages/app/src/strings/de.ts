@@ -5,6 +5,7 @@
  * written).
  */
 import type { ModProblem } from '@opensinnoh/game';
+import type { RomRegion } from '@opensinnoh/nds';
 import type { Strings } from './en.ts';
 
 /** Namen, wie ein Satz sie aufzählt. */
@@ -49,8 +50,12 @@ function modProblem(p: ModProblem): string {
   }
 }
 
+/** Where a release of the game is from, or its language. */
+const REGIONS: Record<RomRegion, string> = { us: 'USA', eu: 'Europa', de: 'Deutsch', fr: 'Französisch', es: 'Spanisch', it: 'Italienisch' };
+
 export const DE: Strings = {
   decimal: ',',
+  units: { kb: 'KB', mb: 'MB', gb: 'GB' },
 
   rom: {
     beta: 'Beta',
@@ -60,7 +65,7 @@ export const DE: Strings = {
     choose: 'Füge dein Pokémon-Platin-ROM hinzu',
     chooseAgain: 'Füge dein Pokémon-Platin-ROM noch einmal hinzu',
     chooseFile: 'Datei wählen',
-    need: (code) => ['Die deutsche, US- oder europäisch-englische Version als ', code('.nds'), '-Datei, ausgelesen von deinem eigenen Spielmodul.'],
+    need: (code) => ['Die deutsche, englische, französische, italienische oder spanische Version als ', code('.nds'), '-Datei, ausgelesen von deinem eigenen Spielmodul.'],
     private: 'OpenSinnoh behält deine ROMs auf diesem Gerät, damit Updates nicht noch einmal danach fragen. Sie werden nie hochgeladen, und du kannst sie unter Optionen\u00a0›\u00a0Daten löschen.',
     dropHint: 'oder zieh es irgendwo auf diese Seite',
     install: 'App installieren',
@@ -110,7 +115,8 @@ export const DE: Strings = {
     notARom: 'Das ist kein Nintendo-DS-ROM. Wähle die .nds-Datei von deinem Spielmodul von Pokémon Platin.',
     otherGame: 'Das ist ein anderes DS-Spiel. Wähle die .nds-Datei von deinem Spielmodul von Pokémon Platin.',
     otherPokemon: (name) => `Das ist Pokémon ${name}, und das wird nicht unterstützt. Wähle die .nds-Datei von Pokémon Platin.`,
-    otherLanguage: 'Das ist Pokémon Platin in einer Sprache, die OpenSinnoh noch nicht unterstützt. Wähle die deutsche, US- oder europäisch-englische Version.',
+    otherLanguage: 'Das ist Pokémon Platin in einer Sprache, die OpenSinnoh noch nicht unterstützt. Wähle die deutsche, englische, französische, italienische oder spanische Version.',
+    release: (title, region, revision) => `${title} (${REGIONS[region]}, Rev. ${revision})`,
     otherRelease: (names) => `Diese Ausgabe von Pokémon Platin wird noch nicht unterstützt. Wähle eine von diesen: ${names}.`,
     cutOff: (game) => `Das ist ${game}, aber das Ende der Datei fehlt. Kopiere sie noch einmal oder lies dein Spielmodul neu aus und wähle dann diese Datei.`,
     changed: (game) => `Das ist ${game}, aber keine genaue Kopie des Spielmoduls: Die Datei wurde gepatcht, oder beim Auslesen ging etwas schief. Wähle einen unveränderten Dump.`,
@@ -301,7 +307,7 @@ export const DE: Strings = {
   johtoSave: {
     saved: (place) => `Dein Spielstand ist in Johto (${place}), und Johto ist aus. Schalte es unter Optionen › Daten ein und spiel dann weiter. Dein Spielstand wurde nicht verändert.`,
     file: (place) => `Dieser Spielstand ist in Johto (${place}), und Johto ist aus. Schalte es unter Optionen › Daten ein und importiere ihn dann noch einmal.`,
-    turnOff: (place) => `Dein Spielstand ist in Johto (${place}). Fahr erst mit dem Schiff von Neuborkia nach Hause und sichere in Sinnoh.`,
+    turnOff: (place) => `Dein Spielstand ist in Johto (${place}). Fahr erst mit dem Schiff von New Bark Town nach Hause und sichere in Sinnoh.`,
   },
 
   cartSave: {
@@ -470,9 +476,9 @@ export const DE: Strings = {
       ],
     },
     menus: {
-      ask: 'Pokémon werden dich begleiten.\nWie soll ihre Seite aussehen?',
+      ask: 'Pokémon werden dich begleiten.\nWie sollen deine Menüs aussehen?',
       entries: [
-        { label: 'ORIGINAL', line: 'Die Seite, wie sie immer war.' },
+        { label: 'ORIGINAL', line: 'Die Menüs, wie sie immer waren.' },
         { label: 'MODERN', line: 'Mehr auf einen Blick, und größer\nzum Antippen.' },
       ],
     },
@@ -542,7 +548,7 @@ export const DE: Strings = {
       poketch: 'Pokétch',
     },
     reservedEscape: 'Esc bricht ab und geht zurück',
-    reservedFast: (key) => `${key === '`' ? 'die Gravis-Taste (`)' : key} schaltet den Schnellvorlauf um`,
+    reservedFast: (key) => `${key} schaltet den Schnellvorlauf um`,
     reservedModifier: 'eine Sondertaste',
     cannotBind: (key, reason) => `${key} kann nicht belegt werden: ${reason}.`,
     keys: {
@@ -570,6 +576,7 @@ export const DE: Strings = {
     button: (n) => `Taste ${n}`,
     axis: (n, sign) => `Achse ${n} ${sign}`,
     unbound: 'Nicht belegt',
+    leftOfOne: 'die Taste links neben der 1',
   },
 
   options: {
@@ -590,7 +597,7 @@ export const DE: Strings = {
     renderScaleText: 'Wie scharf das 3D-Feld gezeigt wird. AUTO\nspart Strom auf Handys; VOLL ist am schärfsten.',
     speed: 'Schnellvorlauf',
     speedText: 'Das Tempo des Schnellvorlaufs. Seine Taste\nam Bildschirm schaltet ihn ein und aus.',
-    speedTextHeld: (hold, toggle) => (toggle === null ? `Das Tempo des Schnellvorlaufs:\nHalte ${hold}.` : `Das Tempo des Schnellvorlaufs: Halte ${hold}\noder drück ${toggle === '`' ? 'Gravis (`)' : toggle}, dann bleibt er an.`),
+    speedTextHeld: (hold, toggle) => (toggle === null ? `Das Tempo des Schnellvorlaufs:\nHalte ${hold}.` : `Das Tempo des Schnellvorlaufs: Halte ${hold}\noder drück ${toggle}, dann bleibt er an.`),
     volume: 'Lautstärke',
     volumeText: 'Die Lautstärke von Musik und Tönen\nauf diesem Gerät.',
     mute: 'Stumm',
@@ -599,6 +606,7 @@ export const DE: Strings = {
     themeText: 'Hell oder dunkel für die Bildschirme von\nOpenSinnoh. AUTO folgt diesem Gerät.',
     windows: 'Fenster',
     windowsText: 'Der Rahmen der Fenster von OpenSinnoh.\nDas Textfeld des Spiels behält seinen Rahmen.',
+    frames: { distortion: 'ZERRWELT', slim: 'SCHMAL', drop: 'SCHATTEN' },
     reduceFlashing: 'Weniger Blitze',
     reduceFlashingText: 'Mildert Blitze, weiße Überblendungen und\nKampfeffekte. Das Spiel bleibt gleich.',
     reduceMotion: 'Weniger Bewegung',
@@ -822,8 +830,8 @@ export const DE: Strings = {
   },
   modSaves: {
     leave: (list, off) => (off ? `Ohne ${list} weiterspielen?` : `Mit dieser Version von ${list} weiterspielen?`),
-    leaveText: (n) => (n === 1 ? 'Dein Spielstand enthält eine Sache, die du dort getan hast, und dieses Spiel hat dafür jetzt keinen Platz.' : `Dein Spielstand enthält ${n} Sachen, die du dort getan hast, und dieses Spiel hat dafür jetzt keinen Platz.`),
-    leaveLoss: 'Wenn du weiterspielst, fällt aus deinem Spielstand weg, was du dort getan hast.',
+    leaveText: (n) => (n === 1 ? 'Dein Spielstand enthält eine Sache, die in diesem Spiel jetzt keinen Platz hat.' : `Dein Spielstand enthält ${n} Sachen, die in diesem Spiel jetzt keinen Platz haben.`),
+    leaveLoss: 'Wenn du weiterspielst, fällt aus deinem Spielstand weg, was in diesem Spiel keinen Platz hat.',
     goOn: 'Weiterspielen',
     goBack: 'Zurück',
     copied: 'Eine Kopie deines Spielstands, wie er jetzt ist, bleibt unter Optionen › Daten.',
@@ -863,7 +871,7 @@ export const DE: Strings = {
       need.have !== null
         ? `${name} braucht ${addonAt(need.id, need.range)}, und dieses Spiel hat ${need.have}. Such nach einer Version der Mod, die dafür gemacht ist.`
         : `${name} braucht ${addonName(need.id)}, und das hat dieses Spiel noch nicht.${need.id === 'hgss' ? ' Füge es unter Optionen › Daten › HeartGold-ROM hinzu.' : ''}`,
-    leftOffAddon: (names, many, addon) => `Das Spiel wurde ohne ${names} geöffnet: ${many ? 'Sie brauchen' : 'Die Mod braucht'} ${addon}. Füge es unter Optionen › Daten › HeartGold-ROM wieder hinzu, dann ${many ? 'gehen sie' : 'geht sie'} wieder an.`,
+    leftOffAddon: (names, many, addon) => `Das Spiel wurde ohne ${names} geöffnet: ${many ? 'Sie brauchen' : 'Die Mod braucht'} ${addonName(addon)}. ${addon === 'hgss' ? 'Füge es unter Optionen › Daten › HeartGold-ROM wieder hinzu' : 'Installiere es unter Optionen › Daten neu'}, dann ${many ? 'gehen sie' : 'geht sie'} wieder an.`,
     updated: (name, from, to) => `${name} von ${from} auf ${to} aktualisiert.`,
     updateAsk: (name, from, to) => ({ title: `${name} von ${from} auf ${to} aktualisieren?`, text: 'Das Spiel startet beim letzten Spielstand mit der neuen Version neu.', loss: SINCE_SAVE, yes: 'Aktualisieren', no: `${from} behalten` }),
     updateKept: (name, version, why) => `${name} bleibt bei ${version}. ${why}`,
@@ -931,7 +939,7 @@ export const DE: Strings = {
     page: 'Seite',
     natureUp: 'Durch sein Wesen erhöht',
     natureDown: 'Durch sein Wesen gesenkt',
-    raised: 'Gestiegen',
+    raised: 'Gerade gestiegen',
     emptySlot: (n) => `Freier Platz ${n}`,
     nothingHere: 'Hier ist kein Pokémon.',
     marks: ['Kreis', 'Dreieck', 'Quadrat', 'Herz', 'Stern', 'Raute'],

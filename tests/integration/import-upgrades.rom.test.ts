@@ -14,7 +14,7 @@ import { UPGRADES, upgradePath, type Upgrade } from '../../packages/app/src/impo
 import { IMPORTER_VERSION } from '../../packages/app/src/importer.ts';
 import { checkImport, deleteImport, importKey, listImports, openDb, PACK_DATA_PATH, putFiles, putMeta } from '../../packages/app/src/store.ts';
 import { upgradeImport } from '../../packages/app/src/upgrade-import.ts';
-import { oldImport } from '../old-import.ts';
+import { oldImport, tookRom } from '../old-import.ts';
 import { keptImport, ROM, romSha1 } from '../rom.ts';
 
 type Files = [string, Uint8Array][];
@@ -66,13 +66,8 @@ describe.skipIf(!ROM)('an upgraded import is a fresh one (OPENSINNOH_NDS_ROM)', 
 
   const steps: readonly Upgrade[] = UPGRADES;
   for (const { from } of steps.filter((s) => upgradePath(s.from, IMPORTER_VERSION)))
-    it(`from ${from}`, async (test) => {
-      const old = await oldImport(from).catch((e: Error) => {
-        // A ROM that version did not take yet (a build added later) has no import of it to upgrade.
-        if (e.message.includes('ImportError: Unsupported ROM')) return null;
-        throw e;
-      });
-      if (!old) return test.skip();
-      await compare(old, upgradePath(from, IMPORTER_VERSION)!);
+    it(`from ${from}`, async ({ skip }) => {
+      if (!tookRom(from)) skip('that importer did not take this ROM');
+      await compare(await oldImport(from), upgradePath(from, IMPORTER_VERSION)!);
     }, 900_000);
 });

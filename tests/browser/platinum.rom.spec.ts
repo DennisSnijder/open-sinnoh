@@ -27,7 +27,7 @@ import { seedRomImport } from './seed.ts';
 import { freshRomPage } from './rom-context.ts';
 import { answerStarter, drawn, pickBall, starterReady, starterSprite } from './starter.ts';
 import { appStrings } from './words.ts';
-import { strings } from '../../packages/app/src/strings/index.ts';
+import { strings } from '../../packages/app/src/strings/all.ts';
 
 const ROM = process.env.OPENSINNOH_NDS_ROM;
 const SHOTS = 'test-artifacts/platinum';

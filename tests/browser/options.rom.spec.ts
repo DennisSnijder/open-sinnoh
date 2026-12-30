@@ -12,7 +12,7 @@ import { loadGamePacks } from '@opensinnoh/game';
 import type { Registries } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { SUPPORTED_ROMS } from '@opensinnoh/nds';
-import { strings } from '../../packages/app/src/strings/index.ts';
+import { strings } from '../../packages/app/src/strings/all.ts';
 import { romSha1, romSlice } from '../rom.ts';
 import { runReplay } from './replay.ts';
 import { seedRomImport } from './seed.ts';

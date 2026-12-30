@@ -77,6 +77,8 @@ describe('colours and sizes', () => {
 
   it('are not read out, nor are the pockets\' pictures; PKMN is', () => {
     expect(spokenText(markedText('A {color 2}♈{color 0}ITEMS Pocket\nof ₧₦ Trainer{cursor_x 9}B'))).toBe('A ITEMS Pocket\nof PKMN Trainer B');
+    // The French ROM's raised letters.
+    expect(spokenText('Au 1¹ étage, la 1² Arène, le 2⁴ Badge')).toBe('Au 1er étage, la 1re Arène, le 2e Badge');
   });
 });
 

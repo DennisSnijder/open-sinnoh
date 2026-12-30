@@ -56,7 +56,7 @@ describe.skipIf(!ROM)('the move list after Transform (OPENSINNOH_NDS_ROM)', () =
     b.choose({ kind: 'fight' });
     b.step(IDLE);
     for (let i = 0; i < 30000 && !b.done() && !b.view().prompt; i++) b.step(IDLE);
-    expect(b.sim.log.slice(before).join('\n')).toMatch(/\|move\|p1a: DITTO\|Struggle/);
+    expect(b.sim.log.slice(before).join('\n')).toContain(`|move|p1a: ${ditto.nickname ?? reg.species.get(ditto.species)!.name}|Struggle`);
   }, 60_000);
 
   it('the cursor is never where there is no move: fewer copied than its own, and its own again after a switch', () => {

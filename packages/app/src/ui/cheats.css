@@ -54,11 +54,16 @@
 .os-options[data-layout] .cheats-one > .lab { margin-bottom: -8px; }
 .os-options[data-layout] .cheats-one > .count { grid-column: 1 / 3; width: auto; display: flex; align-items: center; }
 .os-options[data-layout] .cheats-one > .count > .q { display: none; }
+/* The four amounts in one row at 360 px, beside the longest button (OBTENER 99). */
+.os-options[data-layout] .cheats-one .os-pick { flex-wrap: nowrap; gap: 0; }
 .os-options[data-layout] .cheats-one > .os-btn { grid-column: 3; width: auto; }
-/* A phone on its side: the pockets as icons, the items, and the chosen one beside them. */
+/* A phone on its side: the pockets as icons, the items, and the chosen one beside them. `.cheats-items` twice, over Options'
+   own one-row header (options.css), whose title would widen the icons' column. */
 @container os-screen (min-width: 481px) {
-  .os-options[data-layout] .os-panel.cheats-items { grid-template: auto auto minmax(0, 1fr) / auto minmax(0, 1fr) 216px; }
-  .os-options[data-layout] .cheats-items > .os-tab, .os-options[data-layout] .cheats-items > .os-foot { grid-area: 1 / 1 / 2 / -1; }
+  .os-options[data-layout] .os-panel.cheats-items.cheats-items { grid-template: auto auto minmax(0, 1fr) / auto minmax(0, 1fr) 216px; }
+  .os-options[data-layout] .cheats-items.cheats-items > :is(.os-tab, .os-foot) { grid-area: 1 / 1 / 2 / -1; }
+  /* As wide as its text: the app's corner buttons stand at the end of this row. */
+  .os-options[data-layout] .cheats-items > .os-tab { justify-self: start; }
   .os-options[data-layout] .cheats-items > .os-rail { grid-area: 2 / 1 / 4 / 2; padding: 0; }
   .os-options[data-layout] .cheats-items .os-rail [role="tab"] { width: 44px; justify-content: center; padding: 0; }
   .os-options[data-layout] .cheats-items .os-rail .rl { display: none; }

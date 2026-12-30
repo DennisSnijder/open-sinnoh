@@ -131,8 +131,11 @@ export interface MonRegistries {
 
 /** Decomp LANGUAGE_ENGLISH: a pack's language when its new game names none. */
 export const ENGLISH = 2;
-/** Decomp LANGUAGE_GERMAN. */
+/** Decomp LANGUAGE_FRENCH, LANGUAGE_ITALIAN, LANGUAGE_GERMAN and LANGUAGE_SPANISH. */
+export const FRENCH = 3;
+export const ITALIAN = 4;
 export const GERMAN = 5;
+export const SPANISH = 7;
 
 /** The game language's entry of a per-language table; throws for a language the table lacks. */
 export function forLanguage<T>(language: number, table: Readonly<Record<number, T>>): T {

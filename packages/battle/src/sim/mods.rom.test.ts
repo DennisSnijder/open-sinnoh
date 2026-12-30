@@ -7,21 +7,31 @@ import { runningNumbers, type Id, type PackData, type RecordPatch } from '@opens
 import { CountingStubLog } from '@opensinnoh/game';
 import type { Move, PokemonType, Registries } from '@opensinnoh/contracts';
 import { ROM } from '../../../../tests/rom.ts';
-import { P, romBattle, romRecords, romWith, tell, type RomMon } from '../controller/rom-battle.ts';
+import { line, nameOf as speciesName, P, romBattle, romRecords, romWith, tell, type RomMon } from '../controller/rom-battle.ts';
+import { BattleText, pages, type Who } from '../messages.ts';
 import { createAiDex } from '../ai/dex.ts';
 import { battleGaps, simData } from './dex.ts';
 
 const unnumbered = (record: object): object => Object.fromEntries(Object.entries(record).filter(([key]) => key !== 'sourceIndex'));
 const nameOf = (m: Move) => m.id.slice('platinum:MOVE_'.length);
 
-/** What three turns of a move say and leave of the battlers (its name, `X~` for a copy, as one; the ROM's own "used" line writes U-Turn). */
+/** "X used Y!" of a move, on one line. */
+const usedBy = (reg: Registries, move: string, who: Who, user: string) => pages(new BattleText(reg).moveUsed(reg.moves.get(move as Id)!, who, user), [])[0]!.replaceAll('\n', ' ');
+
+/**
+ * What three turns of a move say and leave of the battlers (its name, `X~` for a copy, as one). Its "used" line is left out:
+ * the ROM writes some moves' their own way (U-Turn; French Wish, "fait un Voeu"; Italian writes out names it shortens).
+ */
 function turns(reg: Registries, move: string): string[] {
   const log = new CountingStubLog(() => {});
   const b = romBattle([{ species: 'SNORLAX', moves: [move], ability: 'IMMUNITY' }, { species: 'CHANSEY' }], [{ species: 'MACHAMP', moves: ['LEER', 'TACKLE'] }], { reg, wild: true, deps: { log, textSpeed: 4, options: { scene: false, style: 'set' } } });
   const said = tell(b);
   for (let i = 0; i < 3 && b.view().prompt?.kind === 'command'; i++) said.push(...tell(b, { kind: 'move', slot: 0 }));
+  const id = move.includes(':') ? move : P(`MOVE_${move}`);
+  const plain = (s: string) => s.replaceAll('~', '').replaceAll('\n', ' ');
+  const used = plain(usedBy(reg, id, 'Ally', speciesName('SNORLAX')));
   const hp = b.view().battlers.map((x) => x?.hp);
-  return [...said.map((s) => s.toLowerCase().replaceAll('~', '').replaceAll('\n', ' ')), JSON.stringify(hp), ...log.report().map((x) => x.key).filter((x) => !/^(anim|battle:moves):/.test(x))];
+  return [...said.map((s) => (plain(s) === used ? 'used' : plain(s))), JSON.stringify(hp), ...log.report().map((x) => x.key).filter((x) => !/^(anim|battle:moves):/.test(x))];
 }
 
 describe.skipIf(!ROM)('a mod in battle (OPENSINNOH_NDS_ROM)', () => {
@@ -103,8 +113,8 @@ describe.skipIf(!ROM)('a mod in battle (OPENSINNOH_NDS_ROM)', () => {
     const its: RomMon = { species: 'glint:SPECIES_GLINT', moves: ['glint:MOVE_GLINT'], ability: 'glint:ABILITY_GLINT', item: 'glint:ITEM_GLINT' };
     const digger: RomMon = { species: 'SNORLAX', moves: ['EARTHQUAKE'] };
     const { text, lines } = foe ? fight(reg, [digger], [its]) : fight(reg, [its], [digger]);
-    expect(text).toMatch(foe ? /foe’s Glintmon used Glint Burn!/ : /Glintmon used Glint Burn!/);
-    expect(text).toMatch(/It’s super effective!.*SNORLAX was burned!/i);
+    expect(text).toContain(usedBy(reg, 'glint:MOVE_GLINT', foe ? 'Foe' : 'Ally', 'Glintmon'));
+    expect(text).toMatch(new RegExp(`${line('ItsSuperEffective').source}.*${line('PokemonWasBurned', foe ? 'Ally' : 'Foe', [speciesName('SNORLAX')]).source}`));
     // Levitate by another name: Snorlax' Earthquake does nothing.
     expect(text).toMatch(/Glint Float/);
     expect(lines.some((l) => l.includes('battle:items:glint:ITEM_GLINT'))).toBe(true);
@@ -116,12 +126,12 @@ describe.skipIf(!ROM)('a mod in battle (OPENSINNOH_NDS_ROM)', () => {
     const modded = romWith(changes());
     const hit = (r: Registries, move: string, target: string) => fight(r, [{ species: 'ALAKAZAM', moves: [move] }], [{ species: target }]);
     const lost = ({ b }: ReturnType<typeof fight>) => b.sim.p2.active[0]!.maxhp - b.sim.p2.active[0]!.hp;
-    expect(hit(modded, 'TACKLE', 'GEODUDE').text).toMatch(/super effective/);
-    expect(hit(reg, 'TACKLE', 'GEODUDE').text).toMatch(/not very effective/);
+    expect(hit(modded, 'TACKLE', 'GEODUDE').text).toMatch(line('ItsSuperEffective'));
+    expect(hit(reg, 'TACKLE', 'GEODUDE').text).toMatch(line('ItsNotVeryEffective'));
     // Alakazam's Special Attack, not its Attack.
     expect(lost(hit(modded, 'TACKLE', 'TAUROS'))).toBeGreaterThan(lost(hit(reg, 'TACKLE', 'TAUROS')) * 1.4);
-    expect(hit(modded, 'POUND', 'SNORLAX').text).toMatch(/was burned!/i);
-    expect(hit(modded, 'GROWL', 'SNORLAX').text).toMatch(/used Bark!/);
+    expect(hit(modded, 'POUND', 'SNORLAX').text).toMatch(line('PokemonWasBurned', 'Foe'));
+    expect(hit(modded, 'GROWL', 'SNORLAX').text).toContain(usedBy(modded, P('MOVE_GROWL'), 'Ally', speciesName('ALAKAZAM')));
     expect(battleGaps(modded)).toEqual([]);
     const ai = (r: Registries, id: string) => createAiDex(r).move(runningNumbers(r.moves).of(id as Id)!);
     expect([ai(reg, P('MOVE_TACKLE')).class, ai(modded, P('MOVE_TACKLE')).class]).toEqual([0, 1]);
@@ -134,9 +144,9 @@ describe.skipIf(!ROM)('a mod in battle (OPENSINNOH_NDS_ROM)', () => {
     const reg = romWith(glint('glint', 'Glint'), glint('other', 'Other'), changes());
     const its = (id: string): RomMon => ({ species: `${id}:SPECIES_GLINT`, moves: [`${id}:MOVE_GLINT`], ability: `${id}:ABILITY_GLINT`, item: `${id}:ITEM_GLINT` });
     const { text } = fight(reg, [its('glint')], [its('other')], 2);
-    expect(text).toMatch(/Glintmon used Glint Burn!/);
-    expect(text).toMatch(/foe’s Othermon used Other Burn!/);
-    expect(fight(reg, [{ species: 'ALAKAZAM', moves: ['TACKLE'] }], [{ species: 'GEODUDE' }]).text).toMatch(/super effective/);
+    expect(text).toContain(usedBy(reg, 'glint:MOVE_GLINT', 'Ally', 'Glintmon'));
+    expect(text).toContain(usedBy(reg, 'other:MOVE_GLINT', 'Foe', 'Othermon'));
+    expect(fight(reg, [{ species: 'ALAKAZAM', moves: ['TACKLE'] }], [{ species: 'GEODUDE' }]).text).toMatch(line('ItsSuperEffective'));
     const types = [...reg.types.values()].filter((t: PokemonType) => t.id.endsWith('GLINT'));
     expect(types).toHaveLength(2);
     // The numbers the battle uses are nowhere in the records.
@@ -160,9 +170,9 @@ describe.skipIf(!ROM)('a mod in battle (OPENSINNOH_NDS_ROM)', () => {
     const both = romWith(later('one', 100), later('two', 0));
     const mon = (id: string): RomMon => ({ species: `${id}:SPECIES_SYLVEON`, moves: [`${id}:MOVE_SCALD`], item: `${id}:ITEM_LEFTOVERS` });
     const { text, b } = fight(both, [mon('one')], [mon('two')], 2);
-    expect(text).toMatch(/one Ribbon used one Scald!.*two Ribbon was burned!/);
-    expect(text).toMatch(/two Ribbon used two Scald!/);
-    expect(text).toMatch(/HP using its two Food!/);
+    expect(text.split(usedBy(both, 'one:MOVE_SCALD', 'Ally', 'one Ribbon'))[1]).toMatch(line('PokemonWasBurned', 'Foe', ['two Ribbon']));
+    expect(text).toContain(usedBy(both, 'two:MOVE_SCALD', 'Foe', 'two Ribbon'));
+    expect(text).toMatch(line('PokemonRestoredALittleHPUsingItsItem', 'Foe', [undefined, 'two Food']));
     expect(b.party[0]!.heldItem).toBe('one:ITEM_LEFTOVERS');
     expect(battleGaps(both)).toEqual([]);
   });

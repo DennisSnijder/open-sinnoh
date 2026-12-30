@@ -1,12 +1,32 @@
 /**
- * OpenSinnoh's own screens in German (a German browser, the fixture pack: no import, so the shell speaks German) on
- * the narrowest phone (375 px) and a desktop: the ROM page, the first-run setup's questions, every Options page and Cheats.
- * German runs longer than English, so nothing of its text may leave the screen, be clipped by a box, or run off its
- * button; the Options tabs fit their row without scrolling. Structure, not pixels (no ROM content).
+ * OpenSinnoh's own screens in each language but English (its browser, the fixture pack: no import, so the shell speaks the
+ * browser's language) on the narrowest phone (375 px) and a desktop: the ROM page, the first-run setup's questions and
+ * every Options page. The others run longer than English, so nothing of their text may leave the screen, be clipped by a box, or run off its
+ * button; the Options tabs fit their row without scrolling, also at 360 px. At 320 px they may scroll, and the open page's
+ * tab is shown whole. So for Cheats and the question before leaving the game. Structure, not pixels (no ROM content).
  */
-import { expect, test, type Browser, type Page } from '@playwright/test';
-import { strings } from '../../packages/app/src/strings/index.ts';
-import { fastOpening, skipSetup } from './intro.ts';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import { strings } from '../../packages/app/src/strings/all.ts';
+import { toField } from './fixture-play.ts';
+
+const LANGUAGES = [['de', 'de-DE'], ['fr', 'fr-FR'], ['es', 'es-ES'], ['it', 'it-IT']] as const;
+
+/** The Options screen of the title's menu, in a browser of that language. */
+async function openOptions(page: Page): Promise<Locator> {
+  await page.addInitScript(() => {
+    localStorage.setItem('lantern-nds:setup', '["reports","addon","textSpeed","visualStyle","menuStyle"]');
+    localStorage.setItem('lantern-nds:error-reports', 'false');
+  });
+  await page.goto('/?packs=fixture&title');
+  await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title');
+  await expect(page.locator('.title-fade')).toHaveCSS('opacity', '0', { timeout: 30_000 });
+  await page.locator('#title').click();
+  await page.waitForFunction(() => window.openSinnohTitle?.phase === 'menu');
+  await page.locator('.tm-options').click();
+  const board = page.locator('[data-screen="options"]');
+  await expect(board).toBeVisible();
+  return board;
+}
 
 test.skip(({ isMobile }) => isMobile, 'each test sets its own size');
 
@@ -15,8 +35,8 @@ const SIZES = [
   { name: 'desktop', viewport: { width: 1280, height: 720 }, touch: false },
 ] as const;
 
-async function german(browser: Browser, s: (typeof SIZES)[number]): Promise<Page> {
-  const context = await browser.newContext({ locale: 'de-DE', viewport: s.viewport, hasTouch: s.touch, isMobile: s.touch, deviceScaleFactor: s.touch ? 3 : 1 });
+async function speaking(locale: string, browser: Browser, s: { viewport: { width: number; height: number }; touch: boolean }): Promise<Page> {
+  const context = await browser.newContext({ locale, viewport: s.viewport, hasTouch: s.touch, isMobile: s.touch, deviceScaleFactor: s.touch ? 3 : 1 });
   return context.newPage();
 }
 
@@ -77,18 +97,28 @@ async function textProblems(page: Page): Promise<string[]> {
         if (r.left < cr.left - 1 || r.right > cr.right + 1 || r.top < cr.top - 1 || r.bottom > cr.bottom + 1) out.push(`runs off ${tag(control)}: ${label}`);
       }
     }
+    // The header's title beside Back, which stands over the end of its bar.
+    for (const title of document.querySelectorAll('.os-panel > .os-tab > .t')) {
+      const range = document.createRange();
+      range.selectNodeContents(title);
+      const r = range.getBoundingClientRect();
+      for (const b of title.closest('.os-panel')!.querySelectorAll('.os-foot button')) {
+        const br = b.getBoundingClientRect();
+        if (r.width > 1 && r.right > br.left && r.left < br.right && r.bottom > br.top && r.top < br.bottom) out.push(`under ${tag(b)}: "${title.textContent}"`);
+      }
+    }
     if (document.scrollingElement!.scrollWidth > innerWidth + 1) out.push(`the page scrolls sideways (${document.scrollingElement!.scrollWidth} > ${innerWidth})`);
     return [...new Set(out)];
   });
 }
 
-for (const s of SIZES) {
-  test(`${s.name}: the ROM page and the setup's questions fit in German`, async ({ browser }) => {
+for (const [language, locale] of LANGUAGES) for (const s of SIZES) {
+  test(`${language}, ${s.name}: the ROM page and the setup's questions fit`, async ({ browser }) => {
     test.setTimeout(120_000);
-    const page = await german(browser, s);
+    const page = await speaking(locale, browser, s);
     await page.goto('/');
     await expect(page.locator('.rom-panel')).toBeVisible();
-    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+    await expect(page.locator('html')).toHaveAttribute('lang', language);
     expect(await textProblems(page), 'the ROM page').toEqual([]);
 
     await page.goto('/?packs=fixture&title');
@@ -108,21 +138,10 @@ for (const s of SIZES) {
     await page.context().close();
   });
 
-  test(`${s.name}: every Options page fits in German, its tabs in one row`, async ({ browser }) => {
+  test(`${language}, ${s.name}: every Options page fits, its tabs in one row`, async ({ browser }) => {
     test.setTimeout(120_000);
-    const page = await german(browser, s);
-    await page.addInitScript(() => {
-      localStorage.setItem('lantern-nds:setup', '["reports","addon","textSpeed","visualStyle","menuStyle"]');
-      localStorage.setItem('lantern-nds:error-reports', 'false');
-    });
-    await page.goto('/?packs=fixture&title');
-    await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title');
-    await expect(page.locator('.title-fade')).toHaveCSS('opacity', '0', { timeout: 30_000 });
-    await page.locator('#title').click();
-    await page.waitForFunction(() => window.openSinnohTitle?.phase === 'menu');
-    await page.locator('.tm-options').click();
-    const board = page.locator('[data-screen="options"]');
-    await expect(board).toBeVisible();
+    const page = await speaking(locale, browser, s);
+    const board = await openOptions(page);
     const row = board.locator('.os-tabs');
     expect(await row.evaluate((e) => e.scrollWidth - e.clientWidth), 'the tabs scroll').toBeLessThanOrEqual(1);
     const sections = await board.locator('[role="tab"][data-section]').evaluateAll((t) => t.map((e) => e.getAttribute('data-section')!));
@@ -140,46 +159,80 @@ for (const s of SIZES) {
     }
     await page.context().close();
   });
+}
 
-  test(`${s.name}: the Cheats page, its first question and the item picker fit in German`, async ({ browser }) => {
+/** Read in the game: a phone upright and on its side, and a desktop. */
+const PLAYED = [
+  { name: '360 px phone', viewport: { width: 360, height: 740 }, touch: true },
+  { name: 'phone on its side', viewport: { width: 740, height: 360 }, touch: true },
+  { name: 'desktop', viewport: { width: 1280, height: 720 }, touch: false },
+] as const;
+for (const [language, locale] of LANGUAGES) for (const s of PLAYED) {
+  test(`${language}, ${s.name}: Cheats, its questions, the item picker and the question before leaving fit`, async ({ browser }) => {
     test.setTimeout(120_000);
-    const page = await german(browser, s);
-    await skipSetup(page);
-    await fastOpening(page);
-    await page.goto('/?packs=fixture');
-    await page.waitForFunction(() => window.openSinnohApp?.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 60_000 });
-    await page.keyboard.press('KeyZ');
-    await page.waitForFunction(() => window.openSinnohApp!.game.canSave());
-    await page.locator('.hud-menu').click();
-    await page.locator('[data-screen="start-menu"] [data-entry="options"]').click();
+    const words = strings(language);
+    const page = await speaking(locale, browser, s);
+    await page.goto('/robots.txt');
+    await toField(page);
     const board = page.locator('[data-screen="options"]');
-    await expect(async () => {
-      await board.locator('[role="tab"][data-section="game"]').click({ timeout: 1500 });
-      await expect(board.locator('[data-setting="cheats"]')).toBeVisible({ timeout: 1500 });
-    }).toPass();
-    await board.locator('[data-setting="cheats"] button').click();
+    let shots = 0;
     const fits = async (what: string) => {
       const list = board.locator('.options-rows');
       const steps = (await list.count()) ? await list.evaluate((e) => Math.ceil(e.scrollHeight / e.clientHeight)) : 1;
       for (let i = 0; i < steps; i++) {
         if (steps > 1) await list.evaluate((e, k) => (e.scrollTop = e.clientHeight * k), i);
+        await page.screenshot({ path: `test-artifacts/language-fit/${language}-${s.name.replaceAll(' ', '-')}-${++shots}.png` });
         expect(await textProblems(page), `${what}, screen ${i + 1}`).toEqual([]);
       }
     };
+    await page.locator('.hud-menu').click();
+    await page.locator('[data-screen="start-menu"] [data-entry="options"]').click();
+    await expect(async () => {
+      await board.locator('[role="tab"][data-section="game"]').click({ timeout: 1500 });
+      await expect(board.locator('[data-setting="cheats"]')).toBeVisible({ timeout: 1500 });
+    }).toPass();
+    await board.locator('[data-setting="cheats"] button').click();
     await expect(board.locator('[data-setting="cheat/on"]')).toBeVisible();
     await fits('off');
     await board.locator('[data-setting="cheat/on"] [role="switch"]').click();
-    await expect(page.getByRole('dialog', { name: strings('de').cheats.startTitle })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: words.cheats.startTitle })).toBeVisible();
     await fits('the first question');
-    await page.getByRole('button', { name: strings('de').cheats.startOnly }).click();
+    await page.getByRole('button', { name: words.cheats.startOnly }).click();
     await fits('on');
     await board.locator('[data-setting="cheat/money"] button').click();
-    await expect(page.getByRole('dialog', { name: strings('de').cheats.moneyTitle })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: words.cheats.moneyTitle })).toBeVisible();
     await fits('money');
     await page.keyboard.press('Escape');
     await board.locator('[data-setting="cheat/items"] button').click();
     await expect(page.locator('.cheats-items')).toBeVisible();
     await fits('the item picker');
+    await page.goBack({ waitUntil: 'commit' });
+    await expect(page.getByRole('alertdialog', { name: words.leave.here.title })).toBeVisible();
+    await fits('the question before leaving');
+    await page.context().close();
+  });
+}
+
+for (const [language, locale] of LANGUAGES) for (const width of [360, 320]) {
+  test(`${language}, ${width} px wide: the Options tabs ${width === 360 ? 'fit their row' : 'can all be reached'}`, async ({ browser }) => {
+    const page = await speaking(locale, browser, { viewport: { width, height: 640 }, touch: true });
+    const board = await openOptions(page);
+    const strip = board.locator('.os-tabs-wrap');
+    await settled(page);
+    if (width === 360) await expect(strip).not.toHaveClass(/has-overflow/);
+    const tabs = board.locator('[role="tab"][data-section]');
+    for (let i = 0; i < 5; i++) {
+      const next = strip.locator('.next');
+      if (await next.isVisible()) await next.click();
+      await tabs.nth(i).click();
+      await expect(tabs.nth(i)).toHaveAttribute('aria-selected', 'true');
+      await settled(page);
+      const off = await tabs.nth(i).evaluate((t) => {
+        const [a, b] = [t.getBoundingClientRect(), t.parentElement!.getBoundingClientRect()];
+        return Math.max(b.left - a.left, a.right - b.right, 0);
+      });
+      expect(off, `tab ${i + 1} is cut off`).toBeLessThanOrEqual(1);
+    }
     await page.context().close();
   });
 }

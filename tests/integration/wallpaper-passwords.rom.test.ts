@@ -62,14 +62,14 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the wallpaper passwords (OPENS
         step(v.message?.waitingForInput || v.yesNo ? 'a' : undefined);
       }
       expect([asked, game.scripts.running()]).toEqual([4, false]);
-      return messages.at(-1);
+      return messages;
     };
     const password = makeWallpaperPassword(bank, state.trainerId & 0xffff, 5);
     const refused = say([password[1], password[0], password[2], password[3]]);
     expect(state.wallpapersUnlocked).toBe(0);
     const unlocked = say(password);
     expect(state.wallpapersUnlocked).toBe(1 << 5);
-    expect(unlocked).not.toBe(refused);
+    expect(unlocked).not.toEqual(refused);
     say(password);
     expect(state.wallpapersUnlocked).toBe(1 << 5);
     // Every word of the bank is in the picker (its own Easy Chat number): none is one the picker lists under another word.

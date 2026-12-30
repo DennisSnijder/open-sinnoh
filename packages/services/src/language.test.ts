@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ENGLISH, GERMAN, readPackFolder, type Id } from '@opensinnoh/core';
+import { ENGLISH, FRENCH, GERMAN, ITALIAN, SPANISH, readPackFolder, type Id } from '@opensinnoh/core';
 import { isHmItem, type Item, type NewGame, type Registries, type Species } from '@opensinnoh/contracts';
 import { loadGamePacks } from '@opensinnoh/game';
 import { nameGroupSpecies } from './dex.ts';
@@ -37,6 +37,12 @@ describe('game language', () => {
     // The word lists leave out spaces and punctuation too: ÄH, JA (AHJA) after AHA, TOR! (TOR) before TO RE (TORE).
     expect(['ÄH, JA', 'AHA', 'AAH', 'TO RE', 'TOR!'].sort(wordOrder(GERMAN))).toEqual(['AAH', 'AHA', 'ÄH, JA', 'TOR!', 'TO RE']);
     expect(() => dexNameOrder(1)).toThrow(/language 1/);
+  });
+
+  it('sorts the other localized builds by letters alone too, the Spanish Ñ after N', () => {
+    expect(['MACHA', 'M. MIMA', 'MIMIT'].sort(dexNameOrder(FRENCH))).toEqual(['MACHA', 'MIMIT', 'M. MIMA']);
+    expect(['¿QUE?', 'QUAR', 'QUER', 'ÑA', 'NU', 'OA'].sort(wordOrder(SPANISH))).toEqual(['NU', 'ÑA', 'OA', 'QUAR', '¿QUE?', 'QUER']);
+    expect(['HONCO', 'HO-OX', 'HOP'].sort(dexNameOrder(ITALIAN))).toEqual(['HONCO', 'HO-OX', 'HOP']);
   });
 
   it('files a name under its first letter without accents', () => {

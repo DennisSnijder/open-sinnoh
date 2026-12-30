@@ -22,10 +22,11 @@ describe.skipIf(!romPath)('decode scr_seq on the ROM', () => {
       `decoded ${r.files} files, ${Object.keys(r.ir.labels).length} labels, ${r.instructions} instructions, ${r.opcodes.size} distinct opcodes, ${r.movements.length} movements; VM implements ${cov.usedImplemented.length}/${cov.used.length} used ops`,
     );
     expect(r.files).toBe(575); // 574 script files + the dummy for script id 0
-    // The European builds (German, European English) use two commands fewer than the US ones: the slot machine game and
+    // The European builds use two commands fewer than the US ones: the slot machine game and
     // its bonus-streak prize (0x267, 0x275), as their Game Corner has no playable slot machines.
     const us = rom!.gameCode === 'CPUE' && rom!.revision < 10;
-    expect(r.opcodes.size).toBe(us ? 720 : 718);
+    // The Italian one names a Berry with the item's command, never with buffer_berry_name.
+    expect(r.opcodes.size).toBe(us ? 720 : rom!.gameCode === 'CPUI' ? 717 : 718);
   });
 
   it('decodes every level-script table', () => {

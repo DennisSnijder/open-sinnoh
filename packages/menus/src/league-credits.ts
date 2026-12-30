@@ -3,7 +3,8 @@ import { forLanguage } from '@opensinnoh/core';
 import { gameLanguage } from '@opensinnoh/services';
 import { markedText } from '@opensinnoh/text';
 import type { MenuContext } from './context.ts';
-import { CARD_FADE, CARD_MAX, CARD_MIN, OPENSINNOH_CARD } from './credits.ts';
+import { CARD_FADE, CARD_MAX, CARD_MIN } from './credits.ts';
+import { MENU_WORDS } from './own-words/index.ts';
 import type { Screen, Step } from './stack.ts';
 
 /** credits.c: the fades around the staff pages, the music's as they are skipped, and those of THE END. */
@@ -22,7 +23,7 @@ const CLOUD_TICKS = 31;
 export function leagueCreditsScreen(ctx: MenuContext, league: string, skippable: boolean): Screen {
   const data = gameTables(ctx.registries, scriptGame(league)).staffCredits;
   if (!data) throw new Error(`credits: ${league} has no GameTables.staffCredits`);
-  const cardText = forLanguage(gameLanguage(ctx.registries), OPENSINNOH_CARD);
+  const cardLines = forLanguage(gameLanguage(ctx.registries), MENU_WORDS).creditsCard;
   const pages = data.pages.map((p) => p.lines.map((l): SceneLine => ({ text: markedText(ctx.text.markup(l.text)), x: l.x, y: l.y })));
   const sound = ctx.host.sound;
   sound?.playCutsceneBgm(data.music);
@@ -88,7 +89,7 @@ export function leagueCreditsScreen(ctx: MenuContext, league: string, skippable:
         sprites: staff ? cast.map((s) => ({ sheet: ctx.state.gender === 'female' && s.girl ? s.girl : s.sheet, sequence: s.sequence, x: s.x, y: s.y, tick: frame - s.at })) : [],
         level: part === 'in' ? t / FADE : part === 'pages' ? 1 : part === 'out' ? 1 - t / FADE : 0,
         end: part === 'end' ? 1 : part === 'end-out' ? 1 - t / END_FADE : null,
-        card: part === 'card' ? { title: cardText.title, lines: [...cardText.lines], level: Math.min(1, t / CARD_FADE) * (cardOut === null ? 1 : Math.max(0, 1 - (t - cardOut) / CARD_FADE)) } : null,
+        card: part === 'card' ? { title: 'OpenSinnoh', lines: [...cardLines], level: Math.min(1, t / CARD_FADE) * (cardOut === null ? 1 : Math.max(0, 1 - (t - cardOut) / CARD_FADE)) } : null,
       };
     },
   };

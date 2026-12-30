@@ -68,7 +68,7 @@ describe.skipIf(!romPath)('Pokédex data (OPENSINNOH_NDS_ROM)', () => {
     expect(giratina.forms).toHaveLength(1);
     expect(giratina.weight).not.toBe(giratina.forms![0]!.weight);
     const unknown = newGameRecord(reg).pokedexUnknown!;
-    expect(text(unknown.category)).toMatch(english() ? /^\?{5} Pokémon$/ : /\?{5}/);
+    expect(text(unknown.category)).toMatch(english() ? /^\?{5} Pokémon$/ : /\?/);
     // The species leaving no footprint (decomp data.json footprint.has false) have blank pictures.
     expect(dexLists(reg).national.filter((e) => !e.dex.footprint).length).toBe(108);
   });

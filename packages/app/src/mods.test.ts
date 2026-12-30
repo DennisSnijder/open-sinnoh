@@ -3,7 +3,7 @@ import type { PackData } from '@opensinnoh/core';
 import { BUNDLED_MODS, packsFromFiles } from './bundled-mods.ts';
 import { parseMods, rememberedMods } from './mods-store.ts';
 import { DEMO_MOD, devPacksIfServed, modSource, toggleMod } from './pack-source.ts';
-import { strings } from './strings/index.ts';
+import { strings } from './strings/all.ts';
 
 const pack = (id: string, base?: string, name = id): PackData => ({
   manifest: { id, name, version: '0.1.0', engine: '^1.0.0', dependencies: base ? { [base]: '^0.1.0' } : {}, loadAfter: base ? [base] : [], ...(base ? { base } : {}) },

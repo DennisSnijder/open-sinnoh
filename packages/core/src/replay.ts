@@ -144,8 +144,8 @@ export const BUTTONS = ['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 
 export type Button = (typeof BUTTONS)[number];
 export const FACINGS = ['up', 'down', 'left', 'right'] as const;
 export type ReplayFacing = (typeof FACINGS)[number];
-/** An `until` or `advance text` without a max gives up after this many ticks (60 s). */
-export const UNTIL_MAX = 1800;
+/** An `until` or `advance text` without a max gives up after this many ticks (2 min: a wild battle and an evolution in a wait fit, in the languages with the longest text). */
+export const UNTIL_MAX = 3600;
 export const BATTLE_KINDS = ['trainer', 'scripted', 'wild', 'frontier'] as const;
 export type LogBattleKind = (typeof BATTLE_KINDS)[number];
 /** Decomp BATTLE_RESULT_* (contracts `BattleOutcome`). */

@@ -56,7 +56,14 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('A Frontier challenge the page 
 
   it('a point whose scripts have changed since, or that another version wrote, is refused like a damaged save', () => {
     const points: SaveEnvelope[] = [];
-    playChallenge(`${STRONG}\n${TOWER}`, [...ENTER, { battle: 'forfeit' }, { yes: false }], { kill: ({ game, sincePoint }) => (sincePoint === 0 && points.push(game.challengeMoment()!.save()), false) });
+    playChallenge(`${STRONG}\n${TOWER}`, [...ENTER, { battle: 'forfeit' }, { yes: false }], {
+      kill: ({ game, sincePoint }) => {
+        // The idle field's points, every 15th tick, are no challenge's: whether one falls in here depends on how long the texts are.
+        const moment = game.challengeMoment();
+        if (sincePoint === 0 && moment) points.push(moment.save());
+        return false;
+      },
+    });
     const inRoom = points.find((p) => p.state.frontier!.run!.scene)!;
     const refusal = (change: (run: FrontierRun) => void) => {
       const point = structuredClone(inRoom);

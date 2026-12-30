@@ -91,10 +91,17 @@ until app storage
 +1 tap header
 +1 tap menu:2
 +1 assert app naming
+# The whole name goes: "BOX 1", "BOITE 1"
++1 tap del
++1 tap del
++1 tap del
++1 tap del
++1 tap del
++1 tap del
 +1 tap del
 +1 tap type:X
 +1 tap ok
-+1 assert state boxes[0].name "BOX X"
++1 assert state boxes[0].name "X"
 +1 tap header
 +1 tap menu:1
 +1 tap menu:2
@@ -137,6 +144,6 @@ advance text
 +1 release b
 until idle
 +1 reload
-+0 assert state boxes[0].name "BOX X"
++0 assert state boxes[0].name "X"
 +0 assert state boxes[0].wallpaper 11
 until idle

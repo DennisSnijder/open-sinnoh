@@ -35,7 +35,12 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the ranking machines (OPENSINN
       for (let i = 0; i < 10 && game.scripts.running(); i++) press();
       expect(game.scripts.running()).toBe(false);
     }
-    expect(seen.map((s) => s[1])).toEqual(['0 wins', '0 wins', '0 wins', '0 wins', '0 wins', '0 wins', '321', '45', '6', '7', '0', '0%', '0']);
+    const value = (kind: string, n: string) => game.registries.texts.get(`platinum:RankingsMachine_Text_${kind}Value` as Id)!.text.replace('{var 0}', n);
+    expect(seen.map((s) => s[1]!.replace(/ +/g, ' '))).toEqual([
+      ...Array<string>(5).fill(value('BattleWins', '0')), value('AvgWinStreak', '0'),
+      value('PokemonCaught', '321'), value('PokemonCaught', '45'), value('PokemonHatched', '6'), value('PokemonCaught', '7'),
+      value('ContestWins', '0'), value('ContestWinPercent', '0'), value('Ribbons', '0'),
+    ]);
     expect(seen.every(([title, , explanation]) => title && explanation)).toBe(true);
     expect([...log.counts.keys()].filter((k) => k.includes('rankings'))).toEqual([]);
   });

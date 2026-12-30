@@ -14,16 +14,18 @@ ROM bytes or text. Tool: `pnpm relocate <rom> [--us <us.nds>] [--layout <file.ts
 - **Pokédex text:** bank 706 (`TEXT_BANK_SPECIES_POKEDEX_ENTRY_EN` in the decomp's names) holds the game's own
   language: German on CPUD, so the importer needs no change. Heights and weights are metric strings;
   nothing parses them.
-- **Files:** 20 files with text drawn in live in `/resource/ger/<folder>/` instead of their US paths (the general
-  folders or `/resource/eng/`); no file exists in both places. `GERMAN_PATHS` in `importer/src/layout.ts`.
+- **Files:** the 22 files with text drawn in that the importer reads live in `/resource/ger/<folder>/` instead of their US
+  paths (the general folders or `/resource/eng/`); no file exists in both places. `LOCALIZED_FILES` in `importer/src/layout.ts`:
+  the French, Spanish and Italian builds have the same ones.
 - **RAM:** every German overlay loads 0x1A0 higher than its US one (the larger arm9). The tool solved the US
   addresses it needed from their pointer tables: ov5 `0x021D0D80`, ov8 and ov9 `0x02249960`, ov23 `0x0223E140`,
   ov104 `0x0222DCE0`.
-- **Pins:** all 188 placed. Shifts are small and constant per module: arm9 +0x58 and +0x19c, ov5 +0x1c (the
-  weather tasks +0x20), ov16 +0x1c/+0x20, ov17 +0x4, ov7 −0x48, ov99 −0x50/0, the rest 0. 119 differ from US and
+- **Pins:** all 191 placed (`accessoryShop`, `weatherSway` and `renderDetails` measured 2026-12-30; before that the import found them by their content). Shifts are small and constant per module: arm9 +0x58 and +0x19c, ov5 +0x1c (the
+  weather tasks +0x20), ov16 +0x1c/+0x20, ov17 +0x4, ov7 −0x48, ov99 −0x50/0, the rest 0. 123 differ from US and
   are in `importer/src/layouts/platinum-de.ts`.
 - **Placed by hand** (`tools/relocate-pins.ts`, each with its reason): the weather tasks (ov5 function pointers;
-  matched by rank in `formats/weather.ts`), `contestEffectClasses` (handler pointers, not read), the staff credits
+  matched by rank in `formats/weather.ts`), `contestEffectClasses` (handler pointers, not read; the tool finds both when it has
+  the US ROM), the staff credits
   (224 rows, US 237), the two Battle Factory pool tables (other set ranges, no pointers) and the healthbox parts
   (German status icons, +0x1c).
 - **Scripts:** 575 files decode; they use 718 distinct commands (US 720). Two US commands it never uses are the Game
@@ -53,17 +55,6 @@ ROM bytes or text. Tool: `pnpm relocate <rom> [--us <us.nds>] [--layout <file.ts
   Cards and our credits card per language.
 - **The shell** (`packages/app/src/strings/`) is German for a German game, or before an import with a German
   browser.
-
-## Unmeasured
-
-Pinned since the last `pnpm relocate` run on a German ROM, so its place there is not known (`UNMEASURED` in
-`importer/src/layout.ts`): `accessoryShop` (overlay 7, the Flower Shop's exchange) and `weatherSway` (overlay 5, how Eterna Forest's light sways). The import never reads the US place on
-such a build. It looks for the table by the US table's SHA-1 in the same overlay and takes the one match; with none, or
-more than one, the import goes on without it, reports `unmeasured-table`, and only that shop trades nothing (the op logs) or that light does not sway.
-Files are the same (`UNMEASURED_FILES`): `pms_aikotoba.narc` (the wallpaper passwords' words), `mail_gra.narc` (the mail
-stationery) and `mystery.narc` (Mystery Gift's background and Wonder Card) are taken from their US path, else from the one file of that name under `/resource/`; if it is not there, or not as expected, the import reports `unmeasured-file` and
-only its feature is off (without the stationery, mail is a plain held item, as before; without `mystery.narc`, Mystery Gift is drawn in plain colours). This has run on made-up data only, not on a German ROM. To settle it: `pnpm relocate <german.nds> --us <us.nds> --layout
-packages/importer/src/layouts/platinum-de.ts`, then remove the entry.
 
 ## Left
 

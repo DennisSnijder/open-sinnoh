@@ -69,7 +69,7 @@ describe.skipIf(!romPath)('map-name popup (OPENSINNOH_NDS_ROM)', () => {
 
     walkInto(g, 'up', ROUTE_201);
     const route = g.registries.zones.get(ROUTE_201 as never)!;
-    expect(route.name.toUpperCase()).toBe('ROUTE 201');
+    expect(route.name).toMatch(/201/);
     expect(g.mapPopup()).toEqual({ name: route.name, window: 'platinum:ui2d/map_popups/route', offset: 38, phase: 'in' });
     const offsets: number[] = [];
     for (let i = 0; i < 3; i++) {

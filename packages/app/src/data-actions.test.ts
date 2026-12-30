@@ -136,7 +136,7 @@ describe('a new version of a mod that is on', () => {
     await s.save('quest:FLAG_LIT');
     await s.install(zip('quest', 'Old quest', { version: '1.1.0', flags: ['FLAG_OTHER'] }));
     expect(s.says).toHaveLength(1);
-    expect(s.says[0]).toContain('Your save holds 1 thing you did there');
+    expect(s.says[0]).toContain('Your save holds 1 thing that has no place in this game now');
     expect((JSON.parse((await s.store.get(COPY_SLOT))!) as SaveEnvelope).state.flags['quest:FLAG_LIT' as Id]).toBe(true);
     // The save itself changes with the next SAVE only.
     expect((JSON.parse((await s.store.get('main'))!) as SaveEnvelope).state.flags['quest:FLAG_LIT' as Id]).toBe(true);

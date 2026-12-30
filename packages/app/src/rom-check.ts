@@ -27,8 +27,8 @@ export type RomGame = 'platinum' | 'heartgold' | 'soulsilver';
 const GAMES: Readonly<Record<string, RomGame>> = { CPU: 'platinum', IPK: 'heartgold', IPG: 'soulsilver' };
 /** The other Pokémon games of the DS, by name. */
 const OTHERS: Readonly<Record<string, string>> = { ADA: 'Diamond', APA: 'Pearl', IRB: 'Black', IRA: 'White', IRE: 'Black 2', IRD: 'White 2' };
-/** The code's last letter in the languages Platinum came out in and OpenSinnoh does not have: French, Italian, Spanish, Japanese, Korean. */
-const OTHER_LANGUAGES = 'FISJK';
+/** The code's last letter in the languages Platinum came out in and OpenSinnoh does not have: Japanese, Korean. */
+const OTHER_LANGUAGES = 'JK';
 
 const ARCHIVES = [
   [0x50, 0x4b, 0x03, 0x04], // zip
@@ -59,7 +59,7 @@ function readHeader(head: Uint8Array): Header {
 export const cartridgeSize = (head: Uint8Array): number => Math.min(readHeader(head).full, MAX_ROM_BYTES);
 
 const supported = (h: Header): boolean => Object.values(SUPPORTED_ROMS).some((r) => r.gameCode === h.code && r.revision === h.revision);
-const namesOf = (base: RomBase): string => [...new Set(romsOfBase(base).map(([, r]) => r.name))].join(', ');
+const namesOf = (base: RomBase): string => [...new Set(romsOfBase(base).map(([, r]) => S.rom.release(r.title, r.region, r.revision)))].join(', ');
 
 /** Which game a file says it is, and why it cannot be used when that is plain from its first bytes. */
 export async function identify(file: Blob): Promise<{ game: RomGame | null; refusal: Refusal | null }> {

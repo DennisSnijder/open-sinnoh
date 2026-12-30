@@ -73,6 +73,7 @@ top of each file says what it takes. The mod commands (`pnpm opensinnoh …`) ar
 | `hash-imports.ts` | One hash of everything an import writes, to compare before and after a change. ROM |
 | `names/` | `pnpm names`, `pnpm names:hgss`: the tables of readable ids, from a checkout of the decompilation |
 | `cp-path-ops.ts` | Lists the script commands that the story uses (`packages/vm/src/cp-path.ts`). ROM |
+| `words.ts` | `pnpm words [de\|fr\|es\|it]`: OpenSinnoh's own words that a language does not have yet (docs/translating.md) |
 | `relocate.ts`, `relocate-scan.ts`, `relocate-pins.ts` | `pnpm relocate`: finds the places the importer reads in another build of the ROM. ROM |
 
 The generators of the script command tables are in `packages/vm/tools/` and `packages/script/tools/`.

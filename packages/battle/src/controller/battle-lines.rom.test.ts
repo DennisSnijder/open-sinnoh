@@ -11,6 +11,7 @@ import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
 import { ROM, romSlice } from '../../../../tests/rom.ts';
 import { createBattle } from '../controller.ts';
 import { BattleText, pages, UNEVEN, type Who, type WhoPair } from '../messages.ts';
+import { idle } from './idle.ts';
 import { romBattle, romRecords, tell, type RomMon } from './rom-battle.ts';
 
 const P = (s: string) => `platinum:${s}` as Id;
@@ -103,7 +104,7 @@ describe.skipIf(!ROM)('battle lines beyond plain attacks (OPENSINNOH_NDS_ROM)', 
         if (commands++) break;
         b.choose({ kind: 'move', slot: 0 });
       } else if (prompt) break;
-      b.step({ held: [], pressed: t % 2 ? [] : ['a'], touch: null });
+      b.step(idle(b));
       const m = b.view().message;
       if (m?.done && said.at(-1) !== m.text) said.push(m.text);
     }

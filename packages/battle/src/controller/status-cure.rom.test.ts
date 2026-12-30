@@ -11,6 +11,7 @@ import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
 import type { Battle as SimBattle, Pokemon as SimMon } from '@pkmn/sim';
 import { ROM, romSlice } from '../../../../tests/rom.ts';
 import { createBattle } from '../controller.ts';
+import { line } from './rom-battle.ts';
 
 const IDLE: InputFrame = { held: [], pressed: [], touch: null };
 const P = (s: string) => `platinum:${s}` as Id;
@@ -53,18 +54,18 @@ describe.skipIf(!ROM)('a status cure has its line (OPENSINNOH_NDS_ROM)', () => {
 
   it('Pecha Berry: "its Pecha Berry cured its poison", no stub', () => {
     const { messages, stubs } = firstTurn('PECHA_BERRY', 'toxic');
-    expect(messages.some((m) => /Pecha Berry/.test(m) && /poison/i.test(m))).toBe(true);
+    expect(messages.some((m) => line('PokemonsItemCuredItsPoison', 'Ally').test(m))).toBe(true);
     expect(stubs.filter((k) => k.includes('curestatus'))).toEqual([]);
   });
 
   it('Chesto Berry: the berry woke it up, not a plain wake-up', () => {
     const { messages } = firstTurn('CHESTO_BERRY', 'spore');
-    expect(messages.some((m) => /Chesto Berry/.test(m))).toBe(true);
+    expect(messages.some((m) => line('PokemonsItemWokeItUp', 'Ally').test(m))).toBe(true);
   });
 
   it('Refresh: "its status returned to normal", no stub', () => {
     const { messages, stubs } = firstTurn(null, 'toxic', 'REFRESH');
-    expect(messages.some((m) => /status returned/.test(m.replace(/\n/g, ' ')))).toBe(true);
+    expect(messages.some((m) => line('PokemonsStatusReturnedToNormal', 'Ally').test(m))).toBe(true);
     expect(stubs.filter((k) => k.includes('curestatus'))).toEqual([]);
   });
 });

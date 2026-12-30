@@ -90,7 +90,7 @@ A screen is two halves: what it is and does (`packages/menus`, with no browser, 
    with the importer's own functions; it then helps only the players whose ROM is kept, so take what you need from the
    stored records when it is there. It has to leave exactly what the new importer writes: a new field in the same place
    among the others, a new record at the same place in its list.
-3. Run its test with the ROM of each language (US, European, German):
+3. Run its test with the ROM of each language (US, European, German, French, Spanish, Italian):
    `OPENSINNOH_NDS_ROM=… pnpm vitest run tests/integration/import-upgrades.rom.test.ts`. It needs no new code: for every step
    in the list it takes the old importer out of git, imports with it, upgrades, and compares every byte with a fresh import.
    What the old importer made is kept in `.opensinnoh-cache/old-imports`.

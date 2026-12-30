@@ -15,7 +15,7 @@ const id = (s: string) => `fixture:${s}` as Id;
 const WORDS: Partial<Record<(typeof EASY_CHAT_BANKS)[number], string[]>> = {
   TEXT_BANK_MOVE_NAMES_UPPERCASE: ['-----', 'NUDGE', 'LEAP', 'MIST'],
   TEXT_BANK_PEOPLE_WORDS: ['AUNT', 'BROTHER', 'ÉLAN', 'EVERYONE', 'NUDGE', '...', ...Array.from({ length: 13 }, (_, i) => `PAL ${String(i).padStart(2, '0')}`)],
-  TEXT_BANK_FEELINGS: ['GLAD'],
+  TEXT_BANK_FEELINGS: ['GLAD', '¿GOT IT?'],
 };
 const registries: Registries = (() => {
   const texts = new Map(base.texts);
@@ -56,13 +56,16 @@ describe('Easy Chat', () => {
     expect(after.view().words).toEqual(['MIST', 'NUDGE']);
   });
 
-  it('SELECT and the buttons turn to the letters: every open word once, an accent under its letter, the rest under "!"', () => {
+  it('SELECT and the buttons turn to the letters: every open word once, an accent and a leading ¿ under their letter, the rest under "!"', () => {
     const p = open(1, (s) => (s.records.hallOfFame = '2026-01-01'));
     p.press('select', 'a');
     expect(p.view()).toMatchObject({ mode: 'groups', by: 'letter', cursor: 0 });
     expect(p.view().groups.map((g) => g.label).join('')).toBe('ABCDEFGHIJKLMNOPQRSTUVWXYZ!EasyChatGroups_Text_Cancel');
     p.tap('group:4');
     expect(p.view().words).toEqual(expect.arrayContaining(['ÉLAN', 'EVERYONE']));
+    p.press('b');
+    p.tap('group:6');
+    expect(p.view().words).toEqual(expect.arrayContaining(['GLAD', '¿GOT IT?']));
     p.press('b');
     p.tap('group:13');
     expect(p.view().words).toEqual(['NUDGE']);
@@ -110,7 +113,7 @@ describe('Easy Chat', () => {
     p.press('a', 'right', 'a');
     expect(p.view().message!.text).toBe('pl_msg_00000437_00008');
     p.tap('no');
-    p.tap('slot:0', 'group:9', 'word:0');
+    p.tap('slot:0', 'group:9', `word:${id('TEXT_BANK_FEELINGS_0')}`);
     expect(p.view()).toMatchObject({ mode: 'slots', cursor: 1, slots: ['GLAD', ''] });
     p.tap('slot:1', 'group:6', `word:${id('TEXT_BANK_PEOPLE_WORDS_0')}`);
     expect(p.view().message!.text).toBe('pl_msg_00000437_00006');

@@ -4,7 +4,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { inWebKit } from './engine.ts';
-import { strings } from '../../packages/app/src/strings/index.ts';
+import { strings } from '../../packages/app/src/strings/all.ts';
 import { axe } from './axe.ts';
 import { contrastFailures } from './contrast.ts';
 import { skipSetup } from './intro.ts';

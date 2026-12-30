@@ -146,8 +146,8 @@ export function romBuildId(): string {
   return romBuildOfHeader(header).rom.id;
 }
 
-/** Whether the build has the slot machines: only the US one (docs/research/german-rom.md, docs/research/european-rom.md). */
-export const hasSlotMachines = (): boolean => romBuildId() === 'platinum-us-rev0';
+/** Whether the build has the slot machines: only the US ones (docs/research/german-rom.md, docs/research/european-rom.md). */
+export const hasSlotMachines = (): boolean => romBuildId().startsWith('platinum-us-');
 
 /** `importPlatinum(rom, …, { slice: true })`'s pack and report, shared by the worker's test files: copy what a test changes. */
 export const romSlice = shared((): { pack: PackData; report: ImportReport } => load('slice.v8'));

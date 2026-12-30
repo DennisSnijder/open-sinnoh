@@ -6,10 +6,9 @@
  * Wonder Card, YES receives it, and the DS returns to the title with the save written.
  */
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
-import { MYSTERY_GIFT_TEXT } from '@opensinnoh/contracts';
 import { forLanguage } from '@opensinnoh/core';
 import { loadGamePacks } from '@opensinnoh/game';
-import { GIFT_CODE_PROMPT } from '@opensinnoh/menus';
+import { MENU_WORDS } from '@opensinnoh/menus';
 import { gameLanguage } from '@opensinnoh/services';
 import { romSlice } from '../rom.ts';
 import { boxOf } from './box.ts';
@@ -33,8 +32,9 @@ test.beforeAll(async ({ browser }, info) => {
   test.skip(info.project.name !== 'desktop' && info.project.name !== 'phone', 'desktop and phone');
   test.setTimeout(180_000);
   const language = gameLanguage(loadGamePacks([romSlice().pack]).registries);
-  giftCode = forLanguage(language, GIFT_CODE_PROMPT);
-  memberCard = forLanguage(language, MYSTERY_GIFT_TEXT).darkrai.title;
+  const words = forLanguage(language, MENU_WORDS);
+  giftCode = words.giftCode;
+  memberCard = words.wonderCards.darkrai.title;
   const use = info.project.use;
   context = await browser.newContext({ baseURL: use.baseURL, viewport: use.viewport, hasTouch: use.hasTouch, isMobile: use.isMobile, deviceScaleFactor: use.deviceScaleFactor });
   page = await context.newPage();
