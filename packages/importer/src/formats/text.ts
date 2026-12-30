@@ -93,7 +93,8 @@ export function decodeText(codes: ArrayLike<number>, chars: ReadonlyMap<number, 
     const c = codes[i] as number;
     if (c === CHAR_EOS) {
       ended = true;
-      if (i !== codes.length - 1) throw new Error(`text: ${codes.length - 1 - i} codes after end of string`);
+      // The Japanese banks pad most strings with more end codes.
+      for (let k = i + 1; k < codes.length; k++) if (codes[k] !== CHAR_EOS) throw new Error(`text: ${codes.length - 1 - i} codes after end of string`);
       break;
     }
     if (c === CHAR_CR) {
@@ -116,7 +117,8 @@ export function decodeText(codes: ArrayLike<number>, chars: ReadonlyMap<number, 
       flush();
       const hi = type >> 8;
       const numeric = NUMERIC_COMMANDS[type];
-      if ((hi === 0x01 || hi === 0x05 || hi === 0x06) && nargs >= 1) tokens.push({ kind: 'var', slot: args[0] as number });
+      // 0x03xx is the Japanese game's 0x06xx.
+      if ((hi === 0x01 || hi === 0x03 || hi === 0x05 || hi === 0x06) && nargs >= 1) tokens.push({ kind: 'var', slot: args[0] as number });
       else if (numeric && nargs === 1) tokens.push({ kind: numeric, value: args[0] as number });
       else tokens.push({ kind: 'raw', type, args });
     } else char(c);

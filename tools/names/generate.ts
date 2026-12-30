@@ -257,6 +257,11 @@ function writeCompactJson(path: string, value: Record<string, unknown>): void {
 writeCompactJson(join(outDir, 'names.json'), names as unknown as Record<string, unknown>);
 
 // --- charmap: printable characters only; control codes are handled by the text decoder ---
+/**
+ * The Hangul syllables are the 2350 of KS X 1001 in its order (EUC-KR B0A1 to C8FE), from code 0x401 on. Taken from the standard:
+ * the decomp's list has the first fifteen one code too low, which only the Korean game shows.
+ */
+const HANGUL = { first: 0x401, count: 2350 };
 const chars: [number, string][] = [];
 for (const raw of read('tools/msgenc/charmap.txt').split('\n')) {
   const line = raw.replace(/^[ \t]+/, '');
@@ -265,15 +270,18 @@ for (const raw of read('tools/msgenc/charmap.txt').split('\n')) {
   const code = parseInt(line.slice(0, eq), 16);
   const ch = line.slice(eq + 1);
   if ([...ch].length !== 1) continue; // \x0000, \n, \r, \f and {COMMANDS}
+  if (code >= HANGUL.first - 1 && code < HANGUL.first + HANGUL.count) continue;
   chars.push([code, ch]);
 }
+const ksx1001 = new TextDecoder('euc-kr', { fatal: true });
+for (let i = 0; i < HANGUL.count; i++) chars.push([HANGUL.first + i, ksx1001.decode(Uint8Array.of(0xb0 + Math.floor(i / 94), 0xa1 + (i % 94)))]);
 const charRuns: [number, string][] = [];
 for (const [code, ch] of chars.sort((a, b) => a[0] - b[0])) {
   const last = charRuns[charRuns.length - 1];
   if (last && last[0] + [...last[1]].length === code) last[1] += ch;
   else charRuns.push([code, ch]);
 }
-const charmap: CharmapFile = { source: 'pret/pokeplatinum tools/msgenc/charmap.txt', runs: charRuns };
+const charmap: CharmapFile = { source: 'pret/pokeplatinum tools/msgenc/charmap.txt; Hangul: KS X 1001', runs: charRuns };
 writeCompactJson(join(outDir, 'charmap.json'), charmap as unknown as Record<string, unknown>);
 
 console.log(

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import charmapFile from '../data/charmap.json' with { type: 'json' };
 import { readAreaLight, templateAt } from './formats/area-light.ts';
 import { readCameraTable } from './formats/camera.ts';
 import { readObjectGfxTable, readScriptEntryOffsets, readTrainerHeader, readTrainerMessages, readTrainerParty } from './formats/data.ts';
@@ -9,7 +10,7 @@ import { readInitScripts } from './formats/init-scripts.ts';
 import { readAreaData, readBdhc, readLandData, readMapMatrix } from './formats/map.ts';
 import { decodeText, packCompressed, unpackCompressed } from './formats/text.ts';
 import { readZoneHeaders } from './formats/zone-headers.ts';
-import { Names, type NamesFile } from './names.ts';
+import { charTable, Names, type CharmapFile, type NamesFile } from './names.ts';
 
 /** Little-endian byte writer for original fixtures. */
 class W {
@@ -153,6 +154,21 @@ describe('camera table', () => {
 });
 
 describe('text', () => {
+  it('has the 2,350 Hangul of KS X 1001 at 0x401 and up, in Unicode order', () => {
+    const hangul = [...charTable(charmapFile as CharmapFile)].filter(([code]) => code >= 0x401 && code <= 0xd2e).sort((x, y) => x[0] - y[0]);
+    expect([hangul.length, hangul[0], hangul.at(-1)]).toEqual([2350, [0x401, '가'], [0xd2e, '힝']]);
+    expect(hangul.every(([, c]) => /^[가-힣]$/.test(c))).toBe(true);
+    expect(hangul.every(([code, c], i) => code === 0x401 + i && (i === 0 || c > hangul[i - 1]![1]))).toBe(true);
+  });
+
+  it('takes padding after the end of a string, but nothing else', () => {
+    const chars = new Map([[1, 'あ']]);
+    expect(decodeText([1, 0xffff, 0xffff, 0xffff], chars)).toBe('あ');
+    expect(() => decodeText([1, 0xffff, 1, 0xffff], chars)).toThrow(/2 codes after end/);
+    // The Japanese games' 0x03xx.
+    expect(decodeText([0xfffe, 0x0302, 1, 2, 0xffff], chars)).toBe('{var 2}');
+  });
+
   const chars = new Map([
     [0x0121, 'A'],
     [0x0122, 'B'],
