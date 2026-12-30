@@ -16,6 +16,8 @@ English one:
   new English string is then a type error until it is translated.
 - **Use the game's own words** for its things: towns, people, items, menus and buttons are called what the ROM of that
   language calls them.
+- **Korean** puts particles behind names by their last letter: `{var 0 2}` in the DS windows (contracts `PARTICLE`: 1 은/는, 2 을/를,
+  3 이/가, 4 와/과 …), the `josa` helpers at the top of `packages/app/src/strings/ko.ts` for the shell.
 - **Keep** the keys, the functions and their arguments, `{var 0}`, and the line breaks (`\n`) of texts that are drawn in a DS
   window. ROM, HGSS, EV and IV stay in capitals; labels in capitals are shown in sentence case (`labelCase`).
 - **Check** with `pnpm typecheck`, `pnpm vitest run packages/app/src/strings packages/game/src/own-records.test.ts` and

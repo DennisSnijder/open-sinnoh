@@ -126,6 +126,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   are marked `preview` in `supported-roms.ts`: the player's file check refuses them unless the page has `?preview`; tests and
   tools take them. A message slot that no script filled prints as nothing, as on the DS (the Japanese and Korean games have a few);
   it is logged, and the US replays allow no log.
+- **Korean particles** (은/는, 이/가, 을/를 …) are part of the slot in the ROM's text, so the importer keeps them (`{var 0 2}`)
+  and `fillVars` picks the form from the letter before it, by the rule of the ROM's own routine (0x0200C4F0): a final consonant
+  or none, ㄹ counted as none for 으로. Everything that fills a slot goes through it; `tests/integration/particles.rom.test.ts`
+  runs the ROM's routine over every letter.
 - **Packs:** `pack.json` manifest, `PackData` registries, `RecordPatch` (RFC 6902 JSON Patch), load order
   base, then add-ons, then mods; later packs win. Records are strictly validated on every load; dangling
   references are reported by `opensinnoh check`, not by `createGame`.
@@ -551,7 +555,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   names something the records lack, goes on a list the player reads before anything is kept or made; nothing is made up
   for it, and what the original keeps and we do not has the values of its own new game, never zeros. Any save file that cannot
   be used says why on a sheet with one button, not in the help line, which types itself out and has room for less. A save of any
-  language but Korean goes with any ROM, as the game does not ask either; a save inside a Frontier challenge is refused both ways
+  language but Korean goes with any ROM, as the game does not ask either, a Korean one with the Korean ROM; a save inside a Frontier challenge is refused both ways
   rather than half read. A player who cannot be left in place goes outside the last Pokémon Center through the game's own special
   location.
 - **What a cartridge save says beside our state stays with it** as threes (place, what our writer puts there, what the file has) in an

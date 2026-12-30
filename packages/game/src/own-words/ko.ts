@@ -33,7 +33,7 @@ export const KO: OwnWords = {
   Lantern_Options_CharacterDescription: '필드에서의 모습입니다. HGSS는\n추가 데이터의 Ethan이나 Lyra입니다.',
   Lantern_Options_CharacterPlatinum: 'Pt',
   Lantern_Options_CharacterHgss: 'HGSS',
-  Lantern_Repel_UseAnother: '{var 0 2} 하나 더 쓰겠습니까?',
+  Lantern_Repel_UseAnother: '{var 0 2}\n하나 더 쓰겠습니까?',
   Lantern_Pokedex_ByName: '이름 적기',
   Lantern_Naming_DexSearch: '어떤 이름을 찾습니까?',
   Lantern_Summary_Rename: '별명 바꾸기',

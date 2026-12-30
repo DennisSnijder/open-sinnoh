@@ -248,7 +248,8 @@ async function waitForBridge(): Promise<void> {
 
 /** The real import: pick the ROM, SHA-1 check, progress, the import worker writes IndexedDB, the page reloads. */
 async function importThroughPicker(project: string): Promise<void> {
-  await page.goto('/?replay');
+  // `preview`: a build we have not opened to players yet is imported all the same.
+  await page.goto('/?replay&preview');
   await expect(page.locator('#picker')).toBeVisible();
   // Record every step and every place of the bar the page shows: a step can be shorter than a poll, so observe, don't sample.
   await page.evaluate(() => {

@@ -71,7 +71,8 @@ test('an import that stops halfway leaves no game, and none that was there is lo
   });
 
   // The tab goes while the pictures are converted: thousands of files are stored, and the next start offers no game.
-  await page.goto('/');
+  // `preview`: a build we have not opened to players yet is imported all the same.
+  await page.goto('/?preview');
   await page.locator('#rom-input').setInputFiles(ROM!);
   await expect.poll(async () => (await stored(page)).files, { timeout: 120_000 }).toBeGreaterThan(1000);
   expect((await stored(page)).imports).toEqual([]);

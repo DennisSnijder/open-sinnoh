@@ -94,7 +94,8 @@ test('Options › Data shows the storage and asks the browser to keep it; a miss
   console.log(`boot check of ${check.files} files: ${check.ms.toFixed(0)} ms`);
   expect(check.ms).toBeLessThan(3000);
 
-  await page.goto('/');
+  // `preview`: a build we have not opened to players yet is chosen again all the same.
+  await page.goto('/?preview');
   const notice = page.locator('#rom-notice .os-banner.info');
   await expect(notice).toContainText(appStrings().rom.reimport);
   await expect(notice).toContainText(`${check.files - 1} of ${check.files} files`);

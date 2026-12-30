@@ -104,14 +104,12 @@ test('the TV shows the programme and the Contest Hall segment in the field messa
   await page.waitForFunction(() => !window.openSinnohApp!.sceneLoading(), undefined, { timeout: 60_000 });
   await ticks(30);
   await pressA();
-  // The greeting (two pages), the lead-in, then the segment.
-  expect(await waitingMessage()).toContain(firstWords(text('platinum:TVBroadcast_Text_BattlingTrainers_GoodDay')));
-  await pressA();
-  await waitingMessage();
-  await pressA();
-  expect(await waitingMessage()).toContain(firstWords(text('platinum:TVBroadcast_Text_BattlingTrainers_LeadSegment')));
-  await pressA();
-  expect(await waitingMessage()).toContain(firstWords(text('platinum:TVProgramInterviews_Text_ContestHall_Win')));
+  // The greeting, the lead-in, then the segment, each with as many pages as the ROM's language gives it.
+  for (const id of ['TVBroadcast_Text_BattlingTrainers_GoodDay', 'TVBroadcast_Text_BattlingTrainers_LeadSegment', 'TVProgramInterviews_Text_ContestHall_Win']) {
+    const words = firstWords(text(`platinum:${id}`));
+    for (let i = 0; i < 4 && !(await waitingMessage()).includes(words); i++) await pressA();
+    expect(await waitingMessage()).toContain(words);
+  }
   expect((await snapshot()).state.tv).toMatchObject({ played: [1], interviews: [{ plays: 1 }, null, null, null] });
   await page.screenshot({ path: `${SHOTS}/${project}-tv-segment.png` });
   // The field's message box is on screen, inside the viewport.

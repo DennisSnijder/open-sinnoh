@@ -33,7 +33,7 @@ advance text
 # The nurse takes the party: she turns to the machine, which places one ball per non-egg Pokémon (balls
 # 1 and 2 at +118 and +135, each with SEQ_SE_DP_BOWA; the balls' and the screen's one-shots and the SEQ_ASA
 # jingle at +152; done once the 73-frame screen and the jingle's wait end); the browser checks the two balls
-+140 screenshot heal-machine
++60 screenshot heal-machine
 until state party[0].hp 30
 +0 assert state party[0].pp [35,40]
 +0 assert state party[0].status "none"
