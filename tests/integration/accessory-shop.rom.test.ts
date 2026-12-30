@@ -44,11 +44,12 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the Flower Shop (OPENSINNOH_ND
     };
     const have = (g: (typeof goods)[number]) => [game.state.fashionCase.accessories[g.accessory], itemCount(game.state, g.berry)];
     const purchase = game.registries.texts.get('platinum:FlowerShop_Text_Purchase' as Id)!.text;
+    const shop = (name: string, n: number) => game.registries.texts.get(`platinum:FlowerShop_Text_${name}` as Id)!.text.replace(/\{var \d\}/, String(n).padStart(3)).trim();
     const listOpen = () => !!view().menu && view().message?.text === purchase;
     game.scripts.start({ label: 'platinum:FlowerShop_Beauty' as Id, zone: game.state.player.zone, source: 'test' });
     until(listOpen);
     expect(view().menu!.entries).toHaveLength(23);
-    expect(view().floorWindow!.lines.map((l) => l.text.trim())).toEqual([game.registries.items.get(cheap.berry)!.name, 'Needed:   1', 'In Bag:   2']);
+    expect(view().floorWindow!.lines.map((l) => l.text.trim())).toEqual([game.registries.items.get(cheap.berry)!.name, shop('NeededBerries', 1), shop('BerriesInBag', 2)]);
     for (let i = 0; i < 4; i++) press();
     press('a');
     until(() => have(cheap)[0] === 1);

@@ -11,12 +11,23 @@ import { createScriptRunner } from '@opensinnoh/vm';
 import { createBattle } from '@opensinnoh/battle';
 import { createApp, RECEIVE_TICKS, SEARCH_TICKS } from '@opensinnoh/menus';
 import { allowTestGiftCodes, TEST_GIFT_CODES } from '@opensinnoh/services';
-import { DEFAULT_DEVICE_OPTIONS, type AppHost, type GameState, type MysteryGiftView } from '@opensinnoh/contracts';
-import { DEFAULT_CLOCK, type Button } from '@opensinnoh/core';
+import { DEFAULT_DEVICE_OPTIONS, type AppHost, type GameState, type MysteryGiftView, type Registries } from '@opensinnoh/contracts';
+import { DEFAULT_CLOCK, type Button, type Id } from '@opensinnoh/core';
 import { audioTrace, fixtureAudio } from '../fixtures/audio.ts';
 import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 import { SEEDS } from '../soak.ts';
+
+/** Puts the phrase's four words (the replay's last ones) in the order the ROM's language has them: French says "TOUS HEUREUX / CONNEXION Wi-Fi". */
+function inPhraseOrder(replay: string, registries: Registries): string {
+  const text = (id: string) => registries.texts.get(id as Id)!.text;
+  const [before, after] = replay.split('# The phrase:');
+  const picks = [...after!.matchAll(/\+1 tap group:\d+\n\+1 tap word:(\S+)/g)].map((m) => ({ lines: m[0], word: text(m[1]!) }));
+  const phrase = text('platinum:MysteryGiftPhrase_EveryoneHappyWiFiConnection');
+  const ordered = [...picks].sort((a, b) => phrase.indexOf(a.word) - phrase.indexOf(b.word));
+  let i = 0;
+  return `${before}# The phrase:${after!.replace(/\+1 tap group:\d+\n\+1 tap word:\S+/g, () => ordered[i++]!.lines)}`;
+}
 
 const REPLAYS = ['sys-mystery-gift-unlock', 'sys-mystery-gift-receive', 'sys-mystery-gift-regigigas'];
 
@@ -34,7 +45,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Mystery Gift (OPENSINNOH_NDS_R
         const { pack } = romSlice();
         const log = new CountingStubLog(() => {});
         const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2009-03-22T12:00:00Z' });
-        const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, resolve: resolveReplay, registries: game.registries, seed });
+        const result = await runReplay(gameDriver(game), file === 'sys-mystery-gift-unlock' ? inPhraseOrder(readReplay(`${file}.replay`), game.registries) : readReplay(`${file}.replay`), { name: `${file}.replay`, resolve: resolveReplay, registries: game.registries, seed });
         expect(result.error).toBeUndefined();
         expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
         expect(log.report().map((s) => s.key).sort()).toEqual([]);

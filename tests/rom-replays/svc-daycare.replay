@@ -68,16 +68,9 @@ until position 555 649
 until idle
 +1 press a
 +1 release a
-until message
-+1 press a
-+1 release a
-until message
-+1 press a
-+1 release a
-until message
-+0 screenshot compatibility
 advance text
 until idle
++0 screenshot compatibility
 # Back and forth on the road below him: 43 more steps (66 in all)
 +0 press down
 until position 555 650

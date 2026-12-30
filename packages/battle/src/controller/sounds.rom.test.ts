@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Battle, BattleChoice, BattleDeps } from '@opensinnoh/contracts';
 import { ROM } from '../../../../tests/rom.ts';
-import { P, type RomMon, romBattle, romRecords, tell } from './rom-battle.ts';
+import { nameOf, P, type RomMon, romBattle, romRecords, tell } from './rom-battle.ts';
 import { SE } from './sounds.ts';
 
 /** `SE`'s names by number. */
@@ -136,7 +136,7 @@ describe.skipIf(!ROM)('battle sounds (OPENSINNOH_NDS_ROM)', () => {
     for (let turn = 0; turn < 2; turn++) next({ kind: 'move', slot: 1 }, each);
     expect([...seen]).toEqual([]);
     next({ kind: 'switch', slot: 1 }, each);
-    expect([...seen]).toEqual(expect.arrayContaining(['STARLY small', 'STARLY out', 'BIDOOF small', 'BIDOOF out']));
+    expect([...seen]).toEqual(expect.arrayContaining(['STARLY', 'BIDOOF'].flatMap((x) => [`${nameOf(x)} small`, `${nameOf(x)} out`])));
   });
 
   it('U-turn and Baton Pass leave without the ball, and nobody is asked to switch', () => {

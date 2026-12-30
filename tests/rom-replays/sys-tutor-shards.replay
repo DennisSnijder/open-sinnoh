@@ -8,6 +8,7 @@ until idle
 # The board: the list of Route 212's moves, the first one's costs, A closes the window.
 +0 press a
 +1 release a
+advance text
 until menu
 +4 screenshot tutor-board
 +0 press a

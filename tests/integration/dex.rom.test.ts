@@ -77,7 +77,7 @@ const beats = (registries: Registries): Record<string, (v: PokedexListView | Pok
     expect(a.cells.length).toBeGreaterThan(10);
   },
   'dex-search': (v) => expect((v as PokedexSearchView).rows[0]!.value).toBe(1),
-  'dex-results': (v) => expect((v as PokedexListView).rows.map((r) => r.species)).toEqual([P('BIDOOF'), P('PIPLUP'), P('STARLY')]),
+  'dex-results': (v) => expect((v as PokedexListView).rows.map((r) => r.species)).toEqual([P('BIDOOF'), P('PIPLUP'), P('STARLY')].sort((a, b) => registries.species.get(a as Id)!.name.localeCompare(registries.species.get(b as Id)!.name))),
   };
 };
 

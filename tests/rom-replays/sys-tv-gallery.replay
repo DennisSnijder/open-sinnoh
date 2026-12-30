@@ -33,7 +33,7 @@ until state app.phase "intro" 60
 until printed
 +2 screenshot tv-gallery-help
 # The help's pages (seven in English)
-advance message 600
+advance message 1800
 +0 assert state app.phase "dress"
 +0 assert state app.message null
 # A White Fluff onto Staravia's head by keys

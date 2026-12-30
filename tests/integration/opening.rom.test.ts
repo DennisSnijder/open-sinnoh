@@ -74,7 +74,9 @@ describe.skipIf(!romPath)('Platinum opening (OPENSINNOH_NDS_ROM)', () => {
         async screenshot(name) {
           if (name === 'route201-rowan-speaks') {
             expect(drawn()).toEqual(expect.arrayContaining([{ sprite: 'platinum:OBJ_EVENT_GFX_PROF_ROWAN', x: 113, z: 853 }, { sprite: 'platinum:OBJ_EVENT_GFX_BARRY', x: 114, z: 853 }]));
-            expect(game.scripts.view().message?.text).toMatch(/^Professor:/);
+            const begun = game.scripts.view().message!.text;
+            expect(begun.length).toBeGreaterThan(8);
+            expect(game.registries.texts.get('platinum:Route201_Text_YouHaveNoPokemon')!.text.startsWith(begun)).toBe(true);
           }
           if (name === 'route201-counterpart') {
             // A row west of the rival: counterpart, Rowan, rival; the player one tile south of the rival.

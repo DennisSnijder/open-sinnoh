@@ -221,7 +221,7 @@ export interface AnswerOptions {
 }
 
 /** Words the player must never read: a slot, a value or a control code that was not filled in. */
-const BROKEN = /[{}<>]|undefined|NaN|null|\[object|platinum:|hgss:|johto:/;
+const BROKEN = /[{}<>]|\b(?:undefined|NaN|null)\b|\[object|platinum:|hgss:|johto:/;
 
 /** The lifts' cabins need the floor one came from: they are left out. */
 export function answerSweep(game: Game, walk: Walk, { reached, zones = () => true, part: [nth, of] = [0, 1], skip = [], battles }: AnswerOptions): Answers {

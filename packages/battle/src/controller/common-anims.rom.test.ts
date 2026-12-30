@@ -101,7 +101,7 @@ describe.skipIf(!ROM)('the common animations', () => {
     const [lead, benched] = b.party as [Pokemon, Pokemon];
     const first = open()!;
     expect(first.mon).toBeNull();
-    expect(first.stats.every((s) => /^\+\d+$/.test(s.value))).toBe(true);
+    expect(first.stats.every((s) => /^\+ ?\d+$/.test(s.value))).toBe(true);
     for (let t = 0; t < 100; t++) b.step(IDLE);
     expect(b.view().levelUp).toEqual(first);
     press();
