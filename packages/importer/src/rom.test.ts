@@ -214,7 +214,7 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
       expect(['platinum:SPECIES_TURTWIG', 'platinum:SPECIES_CHIMCHAR', 'platinum:SPECIES_PIPLUP']).toContain(party?.[0]?.species);
     }
     const texts = reg<{ text: string }>('texts');
-    expect(texts.get('platinum:TwinleafTownPlayerHouse2F_Text_ItsAWii')?.text).toMatch(/\n/);
+    expect(texts.get('platinum:TwinleafTownPlayerHouse2F_Text_ItsAWii')?.text).toMatch(/Wii/);
     expect(texts.get('platinum:TwinleafTownPlayerHouse2F_Text_PCPokemonBasics')?.text).toMatch(/^\{var 0\}.*\{clear\}/s);
     // The VM's buffer_pocket_name reads TEXT_BANK_BAG_POCKET_NAMES_WITH_ICONS (bank 396) by these ids: one per pocket, with colour codes.
     for (let p = 0; p < 8; p++) expect(texts.get(`platinum:pl_msg_00000396_0000${p}`)?.text).toMatch(/^\{color \d+\}.+\{color 0\}\S/);

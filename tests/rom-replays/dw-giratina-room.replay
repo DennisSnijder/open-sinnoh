@@ -65,6 +65,7 @@ advance text 6000
 +33 press a
 +1 release a
 +16 assert state player.zone "platinum:MAP_HEADER_DISTORTION_WORLD_GIRATINA_ROOM"
+advance text
 battle auto 30000
 advance text 6000
 +6 assert state player.zone "platinum:MAP_HEADER_DISTORTION_WORLD_GIRATINA_ROOM"

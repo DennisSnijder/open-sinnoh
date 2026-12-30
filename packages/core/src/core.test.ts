@@ -242,7 +242,7 @@ describe('replay', () => {
     expect(r.lines[0]!.action).toEqual({
       type: 'until',
       until: { kind: 'position', x: 0, z: 4 },
-      max: 1800,
+      max: 3600,
       read: { x: { path: ['mapFeatures', 'correctDoor'], source: 'mapFeatures.correctDoor', map: { 0: 4, 1: 8, 2: 12 } } },
     });
     expect(r.lines[1]!.action).toEqual({ type: 'until', until: { kind: 'position', x: 3, z: 0 }, max: 9, read: { z: { path: ['player', 'z'], source: 'player.z' } } });

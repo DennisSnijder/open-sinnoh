@@ -13,4 +13,5 @@ Research date: 2026-12-30. The Versione Platino imports with the US importer and
   status icons are its own; 51 of the 78 tiles are the US ones).
 - **Order:** the Pokédex A–Z, its letter groups and every Easy Chat list are what `Intl.Collator('it', { ignorePunctuation: true })` gives,
   with no difference.
+- **Scripts:** 717 distinct commands, one fewer than the others: a Berry's name is put in with the item's command.
 - **Game Corner:** no slot machines and blank machine art, as in every European build.
