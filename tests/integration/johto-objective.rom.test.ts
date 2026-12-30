@@ -9,6 +9,7 @@ import { currentObjective } from '@opensinnoh/menus';
 import { gameLanguage } from '@opensinnoh/services';
 import { johtoPacks, playedEnd, playJohto } from '../johto-game.ts';
 import { JOHTO_ROMS } from '../johto-rom.ts';
+import { SOAK } from '../soak.ts';
 
 /** The story's replays and the lines that come up in each (the first goes on with the last of the one before). */
 const STORY: Record<string, string[]> = {
@@ -87,7 +88,8 @@ async function linesOf(file: string): Promise<Id[]> {
 }
 
 describe.skipIf(!JOHTO_ROMS)('the objective through Johto (OPENSINNOH_NDS_ROM, OPENSINNOH_HGSS_ROM)', () => {
-  it('each line comes when the story has told of it, from the ship to the credits and after', async () => {
+  // The gate's only: the soak plays each replay's whole chain, and twice, so the lines would come again.
+  it.skipIf(SOAK)('each line comes when the story has told of it, from the ship to the credits and after', async () => {
     let last: string[] = [];
     for (const [file, names] of Object.entries(STORY)) {
       expect(await linesOf(file), file).toEqual([...last, ...names].map(johto));
