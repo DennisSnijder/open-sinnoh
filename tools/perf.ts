@@ -314,7 +314,10 @@ async function battleSave(page: Page, party: [string, number][], zone: string, x
   await page.locator('#dev-debug output').filter({ hasText: 'Done.' }).waitFor();
   const idle = await page.evaluate(() => window.openSinnohGame!.until({ kind: 'idle' }, 3000));
   if (idle === null) throw new Error(`${zone}: not idle after the warp`);
-  return moved(await bridgeSave(page), zone, x, z, facing);
+  // The map's people stay in it: a save without them has no trainer to walk up to (the DS restores them from the save too).
+  const save = JSON.parse(await bridgeSave(page)) as { state: { player: Record<string, unknown> } };
+  save.state.player.facing = facing;
+  return JSON.stringify(save);
 }
 
 /** A save at the zone with its people: the warp spawns them (`moved` leaves a zone empty). Continues `battleSave`'s page. */
