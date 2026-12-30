@@ -214,6 +214,9 @@ importers:
       '@opensinnoh/services':
         specifier: workspace:*
         version: link:../services
+      '@opensinnoh/world':
+        specifier: workspace:*
+        version: link:../world
 
   packages/cli:
     dependencies:

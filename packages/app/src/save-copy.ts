@@ -125,12 +125,14 @@ export function createSaveCopy(deps: { store: Pick<IndexedDbSaveStore, 'get' | '
     /**
      * A save file the player chose takes the place of their game: what that was is kept, and with `intoSlot` (at the
      * title) the file is the save now, all in one write. Without room for it nothing changes (SaveStorageFullError).
+     * `updated`: a file taken into the save that was here, which holds more than the player's file does.
      */
-    async importing(file: string, intoSlot: boolean): Promise<void> {
+    async importing(file: string, intoSlot: boolean, updated = false): Promise<void> {
       const now = await latest();
       const was = intoSlot ? await both() : now === undefined ? [] : [now];
       const kept = keeping(await read(), was.filter((json) => stamp(json) === '' || stamp(json) !== readStored(FILE_KEY)));
       await (intoSlot ? changeAndClear({ ...kept, [saveSlot]: file }) : store.change(kept));
+      if (updated) return;
       const err = storeSetting(FILE_KEY, stamp(file));
       if (err) console.warn(`the imported save is not remembered: ${err}`);
     },

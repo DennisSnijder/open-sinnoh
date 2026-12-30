@@ -47,6 +47,7 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean;
   ];
   const data: DataActions = {
     exportSave: async () => (calls.push('export'), 'Exported.'),
+    exportCart: async () => (calls.push('cart'), 'Exported.'),
     importSave: async () => (calls.push('import'), 'Loaded.'),
     demo: demo ? { leave: async () => (calls.push('leave'), '') } : null,
     rom: rom
@@ -86,7 +87,7 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean;
       return (answers.shift() ?? true) as boolean;
     },
     choose: async (title, _text, actions, { facts } = {}) => {
-      if (facts) calls.push(`facts ${facts.rows.length} ${facts.list.join(', ')}`);
+      if (facts) calls.push(`facts ${facts.rows.length} ${facts.lists.map((l) => l.items.join(', ')).join('; ')}`);
       calls.push(`choose ${title}: ${actions.map((a) => `${a.label}${a.danger ? ' (danger)' : ''}`).join(', ')}`);
       return answers.length ? (answers.shift() as number | null) : 0;
     },
@@ -132,7 +133,7 @@ describe('the settings registry', () => {
       zoom: 'device', renderScale: 'device', visualStyle: 'device', menuStyle: 'device', angledCamera: 'device', speed: 'device', followers: 'device', followerStyle: 'device', autoLowercase: 'device', volume: 'device', mute: 'device', tradeEvolution: 'device', theme: 'device', uiFrame: 'device', reduceFlashing: 'device', reduceMotion: 'device', bindings: 'none',
       controlSize: 'device', controlOpacity: 'device', haptics: 'device', keepAwake: 'device', fullscreen: 'none', photo: 'none',
       ...Object.fromEntries(['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => [`bind/${a}`, 'device'])), deadZone: 'device', resetControls: 'none',
-      exportSave: 'none', importSave: 'none', install: 'none', update: 'none', ownGame: 'none', storage: 'none', keptRom: 'none', keptHeartGold: 'none', reimport: 'none', addon: 'none', deleteRom: 'none',
+      exportSave: 'none', exportCart: 'none', importSave: 'none', install: 'none', update: 'none', ownGame: 'none', storage: 'none', keptRom: 'none', keptHeartGold: 'none', reimport: 'none', addon: 'none', deleteRom: 'none',
       reports: 'device', contact: 'none', cheats: 'none',
     });
   });
@@ -154,7 +155,7 @@ describe('the settings registry', () => {
       ['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'followers', 'followerStyle', 'followerTalk', 'repelPrompt', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'tradeEvolution', 'autoLowercase', 'introSkip', 'cheats'],
       ['controlSize', 'controlOpacity', 'haptics', 'zoom', 'renderScale', 'visualStyle', 'menuStyle', 'angledCamera', 'reduceMotion', 'reduceFlashing', 'keepAwake', 'photo', 'volume', 'mute', 'speed', 'character', 'theme', 'uiFrame'],
       ['autoRun', 'itemWheel', ...['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => `bind/${a}`), 'padLayout', 'deadZone', 'resetControls'],
-      ['exportSave', 'importSave', 'earlierSave', 'suspend', 'storage', 'keptRom', 'keptHeartGold', 'reimport', 'addon', 'deleteRom', ...MOD_ROWS],
+      ['exportSave', 'exportCart', 'importSave', 'earlierSave', 'suspend', 'storage', 'keptRom', 'keptHeartGold', 'reimport', 'addon', 'deleteRom', ...MOD_ROWS],
       ['reports', 'contact'],
     ]);
     // The touch group is a touch screen's only, a desktop browser that says it can vibrate or not.
@@ -165,7 +166,7 @@ describe('the settings registry', () => {
       ['game', ['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'followers', 'followerStyle', 'followerTalk', 'repelPrompt', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'tradeEvolution', 'autoLowercase', 'introSkip', 'cheats']],
       ['device', ['menuStyle', 'reduceMotion', 'reduceFlashing', 'character', 'theme', 'uiFrame']],
       ['controls', ['autoRun', 'itemWheel', ...['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => `bind/${a}`), 'padLayout', 'deadZone', 'resetControls']],
-      ['data', ['exportSave', 'importSave', 'earlierSave', 'suspend', ...MOD_ROWS]],
+      ['data', ['exportSave', 'exportCart', 'importSave', 'earlierSave', 'suspend', ...MOD_ROWS]],
     ]);
   });
 
@@ -447,7 +448,7 @@ it('Options: a row pressed as another page opens under it is not on that page, a
 describe('the data actions', () => {
   it('the demo (no imported ROM) has one game data row: the way to the ROM page', async () => {
     const { env, calls } = fakeEnv({ rom: false, demo: true });
-    expect(pages(env).find((p) => p.section.id === 'data')!.settings.map((s) => s.id)).toEqual(['exportSave', 'importSave', 'earlierSave', 'suspend', 'ownGame', ...MOD_ROWS]);
+    expect(pages(env).find((p) => p.section.id === 'data')!.settings.map((s) => s.id)).toEqual(['exportSave', 'exportCart', 'importSave', 'earlierSave', 'suspend', 'ownGame', ...MOD_ROWS]);
     expect([byId('ownGame').label(env), byId('ownGame').values(env)]).toEqual(['YOUR GAME', ['ROM PAGE']]);
     await byId('ownGame').run!(env);
     expect(calls).toEqual(['leave']);
@@ -455,8 +456,8 @@ describe('the data actions', () => {
 
   it('Import save shows what a cartridge save holds and takes the answer', async () => {
     const { env, calls, answers } = fakeEnv();
-    const facts = { rows: [['Name', 'Ari']] as [string, string][], listTitle: 'Not brought over', list: ['2 photos'] };
-    env.data.importSave = async (ask, review) => ((await review(facts)) && (await ask({ title: 'Replace?', yes: 'Replace', no: 'Keep it' })) ? 'Loaded.' : '');
+    const facts = { rows: [['Name', 'Ari']] as [string, string][], lists: [{ title: 'Not brought over', items: ['2 photos'] }] };
+    env.data.importSave = async (ask, sheet) => ((await sheet('Cartridge save', '', ['Use this save'], facts)) !== null && (await ask({ title: 'Replace?', yes: 'Replace', no: 'Keep it' })) ? 'Loaded.' : '');
     answers.push(null);
     expect(await byId('importSave').run!(env)).toBe('');
     expect(await byId('importSave').run!(env)).toBe('Loaded.');
@@ -480,8 +481,8 @@ describe('the data actions', () => {
 
   it('each row runs its action; the add-on row adds or removes by what is imported', async () => {
     const { env, calls, app } = fakeEnv();
-    for (const id of ['exportSave', 'importSave', 'reimport', 'deleteRom']) await byId(id).run!(env);
-    expect(calls).toEqual(['export', 'import', 'reimport', 'remove']);
+    for (const id of ['exportSave', 'exportCart', 'importSave', 'reimport', 'deleteRom']) await byId(id).run!(env);
+    expect(calls).toEqual(['export', 'cart', 'import', 'reimport', 'remove']);
     const addon = byId('addon');
     expect(addon.values(env)).toEqual(['REMOVE']);
     // Whether Johto is on with it: a player who has it off is told where to turn it on.
@@ -493,7 +494,7 @@ describe('the data actions', () => {
     app.addon = null;
     expect(addon.values(env)).toEqual(['ADD']);
     await addon.run!(env);
-    expect(calls.slice(4)).toEqual([expect.stringMatching(/^ask: Remove HeartGold\?/), 'removeAddon', 'addAddon']);
+    expect(calls.slice(5)).toEqual([expect.stringMatching(/^ask: Remove HeartGold\?/), 'removeAddon', 'addAddon']);
   });
 
   it('KEPT ROM says how large it is and deletes it after its question; without one it is listed, off, with why', async () => {

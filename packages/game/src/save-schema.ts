@@ -127,6 +127,11 @@ const POKEMON_V11_SCHEMA: Schema = obj(pokemonV11Fields, pokemonV11Check);
 /** contracts `BallSeal`: a seal id 1–80 at a u8 place. */
 const ballSealSchema: Schema = obj({ seal: int(1, SEALS.count), x: int(0, 255), y: int(0, 255) });
 const ballSealsSchema: Schema = arr(ballSealSchema);
+/** 0.145.0, same schema v27: what a cartridge save said beside what is kept, in threes (packages/cart-save `rest.ts`). */
+const cartridge = opt(arr(int(0, 0xffffffff)));
+/** How long each may be: every number of the cartridge's places it is for, and some room. */
+export const CARTRIDGE_REST = { state: 36_000, pokemon: 360, mail: 90 };
+const cartridgeCheck = (v: Record<string, unknown>, of: keyof typeof CARTRIDGE_REST) => ((v.cartridge as unknown[] | undefined)?.length ?? 0) > CARTRIDGE_REST[of] ? `cartridge has more than ${CARTRIDGE_REST[of]} numbers` : undefined;
 /** core `Mail` (schema v25). */
 const sentenceSchema: Schema = nullable(obj({ template: ref('texts'), words: arr(ref('texts')) }, (v) => ((v.words as unknown[]).length > MAIL.words ? `a sentence has at most ${MAIL.words} words` : undefined)));
 const mailSchema: Schema = obj(
@@ -135,8 +140,9 @@ const mailSchema: Schema = obj(
     writer: obj({ name: str(), id: int(0, 0xffffffff), gender: lit('male', 'female') }),
     icons: arr(obj({ species: ref('species'), form: int(0, 63), egg: opt(lit(true)) })),
     sentences: tuple(sentenceSchema, sentenceSchema, sentenceSchema),
+    cartridge,
   },
-  (v) => ((v.icons as unknown[]).length > MAIL.icons ? `mail shows at most ${MAIL.icons} Pokémon` : undefined),
+  (v) => ((v.icons as unknown[]).length > MAIL.icons ? `mail shows at most ${MAIL.icons} Pokémon` : cartridgeCheck(v, 'mail')),
 );
 /**
  * core `Pokemon` (schema v19: the contest condition, decomp MON_DATA_COOL … MON_DATA_SHEEN; v22: the optional Ball
@@ -148,8 +154,9 @@ export const POKEMON_SCHEMA: Schema = obj(
     condition: obj(Object.fromEntries(CONDITIONS.map((c) => [c, int(0, MAX_CONDITION)]))),
     capsule: opt(obj({ id: int(1, SEALS.capsules), seals: ballSealsSchema }, (v) => ((v.seals as unknown[]).length > SEALS.perCapsule ? `a capsule holds at most ${SEALS.perCapsule} seals` : undefined))),
     mail: opt(mailSchema),
+    cartridge,
   },
-  (v) => pokemonV11Check(v) ?? (v.mail !== undefined && (v.mail as { item: unknown }).item !== v.heldItem ? 'mail must be on the held item' : undefined),
+  (v) => pokemonV11Check(v) ?? (v.mail !== undefined && (v.mail as { item: unknown }).item !== v.heldItem ? 'mail must be on the held item' : cartridgeCheck(v, 'pokemon')),
 );
 
 // v5 replaces `items` with `bag`.
@@ -871,7 +878,7 @@ const frontierRun: Schema = obj({
   battle: opt(obj({ outcome: lit('won', 'lost', 'draw', 'fled', 'enemy-fled', 'caught'), turns: int(0), party: arr(POKEMON_SCHEMA), enemyParty: arr(POKEMON_SCHEMA) })),
 });
 const frontierWithRun: Schema = obj({ ...frontierSchema.fields, run: opt(frontierRun) }, frontierSchema.check);
-export const GAME_STATE_SCHEMA: Schema = obj({ ...stateV26Fields, frontier: opt(frontierWithRun), schemaVersion: lit(SAVE_SCHEMA_VERSION), mapHistory, modsOff: opt(arr(modOff)), cheats: opt(cheats), leagues: opt(dict(str(/^[a-z][a-z0-9-]*$/), leagueSchema)) }, (v) => stateV25Check(v) ?? modsOffCheck(v));
+export const GAME_STATE_SCHEMA: Schema = obj({ ...stateV26Fields, frontier: opt(frontierWithRun), schemaVersion: lit(SAVE_SCHEMA_VERSION), cartridge, mapHistory, modsOff: opt(arr(modOff)), cheats: opt(cheats), leagues: opt(dict(str(/^[a-z][a-z0-9-]*$/), leagueSchema)) }, (v) => stateV25Check(v) ?? modsOffCheck(v) ?? cartridgeCheck(v, 'state'));
 
 const envelope = (state: Schema): Schema =>
   obj({

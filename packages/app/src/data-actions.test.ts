@@ -319,6 +319,7 @@ describe('what removing HeartGold holds up', () => {
 
 describe('a save file and the player\'s own game', () => {
   const yes = async () => true;
+  const first = async () => 0;
   /** The running game's save as a file, moved on or back to `tick`; `seed`: another adventure's. */
   const other = (s: Awaited<ReturnType<typeof setup>>, tick: number, seed = 1): string => {
     const env = JSON.parse(JSON.stringify(s.session().game.save())) as SaveEnvelope;
@@ -335,7 +336,7 @@ describe('a save file and the player\'s own game', () => {
     const s = await setup({ atTitle: true });
     await s.store.change({ main: other(s, 5000), suspend: other(s, 6000) });
     file = strToU8(other(s, 100, 2));
-    await s.actions.importSave(yes, yes, yes);
+    await s.actions.importSave(yes, first, yes);
     expect(await ticks(s)).toEqual({ main: 100, suspend: null, [COPY_SLOT]: 6000 });
   });
 
@@ -345,7 +346,7 @@ describe('a save file and the player\'s own game', () => {
     const change = s.store.change.bind(s.store);
     s.store.change = () => Promise.reject(new SaveStorageFullError(new Error('full')));
     file = strToU8(other(s, 100, 2));
-    await expect(s.actions.importSave(yes, yes, yes)).rejects.toThrow('this file was not imported');
+    await expect(s.actions.importSave(yes, first, yes)).rejects.toThrow('this file was not imported');
     s.store.change = change;
     expect(await ticks(s)).toEqual({ main: 5000, suspend: 6000, [COPY_SLOT]: null });
   });
@@ -357,12 +358,12 @@ describe('a save file and the player\'s own game', () => {
       file = strToU8(text);
       // Checked before the question: nobody is asked to give up a game for a file that cannot take its place.
       const asked = vi.fn(yes);
-      await expect(s.actions.importSave(asked, yes, yes)).rejects.toThrow('This file is not a save');
+      await expect(s.actions.importSave(asked, first, yes)).rejects.toThrow('This file is not a save');
       expect(asked).not.toHaveBeenCalled();
     }
     expect(await ticks(s)).toEqual({ main: 5000, suspend: 6000, [COPY_SLOT]: null });
     file = strToU8(other(s, 100));
-    await s.actions.importSave(yes, yes, yes);
+    await s.actions.importSave(yes, first, yes);
     expect(s.session().game.state.tick).toBe(100);
     expect(await ticks(s)).toMatchObject({ main: 5000, [COPY_SLOT]: 6000 });
     // Options has its row at once.

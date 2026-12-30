@@ -290,6 +290,17 @@ export class CartWriter {
   }
 }
 
+/** `file` with its general block changed in both copies, as a save editor does it: the checksums hold. */
+export function resealed(file: Uint8Array, change: (general: Part) => void): Uint8Array {
+  const out = file.slice();
+  for (const copy of [0, HALF]) {
+    const general = new Part(out.subarray(copy, copy + GENERAL_SIZE));
+    change(general);
+    general.u16(GENERAL_SIZE - 2, crc(general.bytes.subarray(0, GENERAL_SIZE - 20)));
+  }
+  return out;
+}
+
 /** Flash as it comes: 512 KiB of 0xff. */
 export const blankFlash = (): Uint8Array => new Uint8Array(0x80000).fill(0xff);
 

@@ -5,7 +5,7 @@ Fame and the credits, and on into the post-game. The European English Platinum (
 French, Spanish and Italian ones import and play in their own language, OpenSinnoh's own words too. What's
 next is in [ROADMAP.md](ROADMAP.md); the design decisions are in [docs/decisions.md](docs/decisions.md).
 
-Versions: contracts 0.143.0, importer `platinum-125`, HeartGold importer `heartgold-14`, HeartGold asset pack `hgss-17` (1.1.0).
+Versions: contracts 0.145.0, importer `platinum-125`, HeartGold importer `heartgold-14`, HeartGold asset pack `hgss-17` (1.1.0).
 
 ## Works
 
@@ -44,8 +44,9 @@ Versions: contracts 0.143.0, importer `platinum-125`, HeartGold importer `heartg
   inscriptions; the Vista Lighthouse binoculars; the step, egg and evolution records; and several small NPC rules.
 - **Audio:** the ROM's sound archive on a DS sequencer and synth in an AudioWorklet: zone music by day and
   night, sound effects, fanfares and cries.
-- **App:** the ROM import in the browser, saves with file export and import, a one-way import of a Platinum cartridge save
-  (`.sav`/`.dsv`; tested with saves of our own making, not yet with a real cartridge's), the setup, Options, following
+- **App:** the ROM import in the browser, saves with file export and import, Platinum cartridge saves
+  (`.sav`/`.dsv`) in, out, and back into the save they came from (checked with two real saves and the ROM's own save code; not
+  yet in an emulator or PKHeX), the setup, Options, following
   Pokémon and the optional HeartGold sprites, quality-of-life options (the start menu's objective among them, its destination marked on the Town Map), remappable controls, zoom,
   fast-forward, photo mode, accessibility options, touch controls and an installable, offline-capable app; optional enhanced
   visuals (a visual style and an angled camera, asked once by Rowan in the introduction, DS by default); Modern menus for the party,

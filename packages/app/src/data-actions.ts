@@ -5,7 +5,7 @@
 import { nsOf, PackError, resolvePackOrder, type PackData } from '@opensinnoh/core';
 import { baseNs, type SaveEnvelope } from '@opensinnoh/contracts';
 import { checkSave, ENGINE_VERSION, loadGamePacks, PackMismatchError, SaveError, saveFromJson, saveToJson, SaveStorageFullError, type IndexedDbSaveStore, type PackChange } from '@opensinnoh/game';
-import { isCartFile, readCartSave } from './cart-save.ts';
+import { isCartFile, readCartSave, writeCart } from './cart-save.ts';
 import { DialogRefused, openFileDialog } from './file-dialog.ts';
 import type { GameOptions } from './game-view.ts';
 import { JOHTO, storeJohto } from './johto.ts';
@@ -22,7 +22,7 @@ import type { Session } from './boot.ts';
 import { storageRefused } from './store.ts';
 import { S, wordsLanguage } from './strings/index.ts';
 import { suspendOn } from './suspend.ts';
-import type { AppSettings, AskLoss, DataActions, ModRow } from './ui/settings.ts';
+import type { AppSettings, AskLoss, DataActions, ModRow, ShowFacts } from './ui/settings.ts';
 
 /** The pack of the player's HeartGold ROM (importer `HGSS_PACK`). */
 const HEARTGOLD = 'hgss';
@@ -271,22 +271,46 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
   if (imported) void refreshStorage();
   let keptRom = imported?.keptRom ?? null;
   let keptHeartGold = imported?.keptHeartGold ?? null;
+  /** The player's save. At the title nothing is played: what CONTINUE goes on from, a place never saved too. */
+  const mine = () => (host.atTitle() ? copy.latest() : saves.get(saveSlot));
   const actions: DataActions = {
     async exportSave() {
-      // At the title nothing is played: what CONTINUE goes on from, a place never saved too.
-      const json = host.atTitle() ? await copy.latest() : await saves.get(saveSlot);
+      const json = await mine();
       if (json === undefined) throw new Error(S.game.saveFirst);
       downloadSave(json, source.scope);
       return S.game.exported;
     },
-    async importSave(ask, review, askLoss) {
+    get exportCart() {
+      if (baseNs(session().game.registries) !== 'platinum') return null;
+      return async (sheet: ShowFacts) => {
+        const json = await mine();
+        if (json === undefined) throw new Error(S.game.saveFirst);
+        const { file, facts } = await writeCart(json, session().game).catch((e: unknown) => {
+          throw e instanceof SaveError ? new Error(saveImportMessage(e, host.modNames()), { cause: e }) : e;
+        });
+        if ((await sheet(S.cartExport.title, S.cartExport.text, [S.cartExport.download], facts)) === null) return '';
+        downloadSave(file, source.scope);
+        return S.cartExport.done;
+      };
+    },
+    async importSave(ask, sheet, askLoss) {
       const file = await pickFile('.json,.sav,.dsv,.duc,.srm,.SaveRAM,.bin,application/json,application/octet-stream');
       if (!file) return '';
       if (file.size > MAX_SAVE_FILE) throw new Error(S.game.saveTooLarge);
       const bytes = new Uint8Array(await file.arrayBuffer());
+      let updating = false;
       // A cartridge's save (told by its content) is turned into one of ours, shown, and then goes the same way.
-      const cart = isCartFile(bytes) ? await readCartSave(bytes, session().game, randomSeed()) : null;
-      const text = cart ? JSON.stringify(cart.save) : new TextDecoder().decode(bytes);
+      const cart = isCartFile(bytes) ? await readCartSave(bytes, session().game, randomSeed(), await mine()) : null;
+      const update = cart && typeof cart.update === 'object' ? cart.update : null;
+      let text = cart ? JSON.stringify(cart.save) : new TextDecoder().decode(bytes);
+      if (cart) {
+        // Of the save here: into it, or in its place.
+        const why = typeof cart.update === 'string' ? ` ${S.cartUpdate.refused[cart.update]}` : '';
+        const choice = update ? await sheet(S.cartSave.title, S.cartUpdate.text, [S.cartUpdate.update, S.cartUpdate.replace], update.facts) : await sheet(S.cartSave.title, S.cartSave.text + why, [S.cartSave.use], cart.facts);
+        if (choice === null) return '';
+        updating = update !== null && choice === 0;
+        if (updating) text = JSON.stringify(update!.save);
+      }
       const refused = (e: unknown) => new Error(e instanceof SaveStorageFullError ? S.storage.importFull : saveImportMessage(e, host.modNames()), { cause: e });
       // Validated (strictly: shape, packs, ids) before the player is asked to give anything up for it.
       let change: PackChange;
@@ -296,13 +320,12 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
       } catch (e) {
         throw refused(e);
       }
-      if (cart && !(await review(cart.facts))) return '';
-      if (!(await ask(host.atTitle() ? S.game.replaceSaved : S.game.replaceGame))) return '';
+      if (!(await ask(updating ? (host.atTitle() ? S.cartUpdate.askSaved : S.cartUpdate.askGame) : host.atTitle() ? S.game.replaceSaved : S.game.replaceGame))) return '';
       try {
         // At the title the file is stored as it is: CONTINUE asks. Then the player's game is kept, as the earlier save.
         if (host.atTitle()) await session().load(text);
         else if (!(await agree(text, change, session(), askLoss, { copied: false }))) return '';
-        await copy.importing(saveToJson(saveFromJson(text) as SaveEnvelope), host.atTitle());
+        await copy.importing(saveToJson(saveFromJson(text) as SaveEnvelope), host.atTitle(), updating);
         if (!host.atTitle()) {
           await refreshCopies();
           await session().load(text);

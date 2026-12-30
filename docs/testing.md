@@ -23,7 +23,7 @@
 - `menus` and `services`: headless menu models and service rules (marts, PC, Pokédex, daycare…).
 - `audio`: the SDAT sequencer and DS synth. `text`: font and message box.
 - `world`: the field simulation. `render`: three.js.
-- `game`: composition, saves and replays. `cart-save`: a cartridge's save into ours.
+- `game`: composition, saves and replays. `cart-save`: a cartridge's save into ours and back.
 - `cli`: `opensinnoh dev|new|build|check|test|eject|pack|import|coverage|sweep`.
 - `ui`: OpenSinnoh UI, the design system for our own screens and the website (`docs/design-system.md`).
 - `app`: the web app.

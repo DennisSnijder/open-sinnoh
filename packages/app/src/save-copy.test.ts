@@ -123,6 +123,17 @@ describe('the earlier save, whatever took its place', () => {
     expect([await tick('main'), await tick(COPY_SLOT)]).toEqual([90, 90]);
   });
 
+  it('a save that took a cartridge file in is no file the player has: an import after it keeps it', async () => {
+    const { copy, tick, copies } = setup();
+    await copy.replace(save(90, []));
+    await copy.importing(text(later(save(90, []), 100)), true, true);
+    expect([await tick('main'), await copies()]).toEqual([90, [90]]);
+    // Its own play is in it: the next file over it, of another adventure, leaves it as an earlier save.
+    await copy.importing(text(later(save(95, []), 110)), true, true);
+    await copy.importing(text(save(10, [], 2)), true);
+    expect([await tick('main'), await copies()]).toEqual([10, [95]]);
+  });
+
   it('a new game does not cost a place that was never saved', async () => {
     const { store, copy, tick } = setup();
     await copy.settle(text(save(30, [])));

@@ -179,8 +179,8 @@ The content of Platinum is in. 1.0 is about holding up for every player, on ever
 - **Full playthroughs by people:** a few players finish the story on one ordinary save, on a desktop, an iPhone and an
   Android phone.
 - **Safari and iPhone:** the import, saves, sound, memory and long sessions tested in Safari's engine, not only in Chromium.
-- **Safe saves:** a clear way to keep a backup, saves of every earlier beta still load, and the cartridge import tried with
-  a save from a real cartridge.
+- **Safe saves:** a clear way to keep a backup, saves of every earlier beta still load, and the cartridge import and
+  export tried on a real cartridge, in an emulator and in PKHeX.
 - **No visible faults on the way:** the battles, menus and scenes looked at by eye on a desktop, a phone both ways up and a tablet.
 - **A quiet beta:** a release candidate played for a few weeks without a crash, a blocked story or a lost save.
 
@@ -202,8 +202,8 @@ experimental and does not hold 1.0 up.
   and sounds. Its readers feed the Johto expansion.
 - **Beyond the original (opt-in):** higher resolution, widescreen camera options, texture filtering, replacement
   model and texture packs.
-- **Cartridge saves:** a Platinum `.sav`/`.dsv` imports (docs/research/cartridge-save.md); it still has to be tried with
-  saves from real cartridges.
+- **Cartridge saves:** a Platinum `.sav`/`.dsv` imports, exports and updates the save it came from
+  (docs/research/cartridge-save.md); checked with two real saves, still to be tried in emulators, on cartridges and in PKHeX.
 - **Later:** Diamond and Pearl, the Japanese and Korean Platinum (the German port is the
   pattern: `pnpm relocate`, a layout, a paths table, the files of docs/translating.md).
 

@@ -23,8 +23,8 @@ import { S } from '../strings/index.ts';
 export interface ContinueInfo {
   player: string;
   gender: 'male' | 'female';
-  /** Play time in 30 Hz ticks. */
-  ticks: number;
+  /** Play time. */
+  minutes: number;
   badges: number;
   /** The species seen; null before the Pokédex. */
   pokedex: number | null;
@@ -115,10 +115,9 @@ export class MainMenu {
     const list = el('div', 'tm-list');
     if (save) {
       const color: Palette = save.gender === 'female' ? 'female' : 'male';
-      const minutes = Math.floor(save.ticks / 30 / 60);
       const rows: [string, string][] = [
         [strings.t('player'), strings.t('playerName', save.player)],
-        [strings.t('time'), strings.t('playTime', String(Math.floor(minutes / 60)), String(minutes % 60).padStart(2, '0'))],
+        [strings.t('time'), strings.t('playTime', String(Math.floor(save.minutes / 60)), String(save.minutes % 60).padStart(2, '0'))],
         [strings.t('badges'), strings.t('badgeCount', String(save.badges))],
       ];
       if (save.pokedex !== null) rows.push([strings.t('pokedex'), String(save.pokedex)]);

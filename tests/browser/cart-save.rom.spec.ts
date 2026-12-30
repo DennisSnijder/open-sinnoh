@@ -58,7 +58,8 @@ test('a cartridge save is shown, asked about and continued; a file that cannot b
     ['not-platinum', blankFlash().map((_, i) => (i * 31 + (i >> 8)) & 0xff)],
     ['unused', blankFlash()],
     ['damaged', damaged],
-    ['language', midGame().player({ language: 1 }).file()],
+    // A Korean game's signature.
+    ['language', midGame().into(blankFlash(), 0, 1, { signature: 0x20070903 })],
     ['challenge', midGame().player({ language: LANGUAGE() }).var(0x40bf, 1).file()],
   ];
   for (const [code, bytes] of refused) {
@@ -97,6 +98,8 @@ test('a cartridge save is shown, asked about and continued; a file that cannot b
   await page.waitForFunction(() => window.openSinnohTitle?.phase !== 'menu', undefined, { timeout: 60_000 });
   await toMenu(page);
   await expect(page.locator('.tm-continue')).toContainText('Ari');
+  // The cartridge's play time, not what was played here.
+  await expect(page.locator('.tm-continue')).toContainText('31:07');
   await page.locator('.tm-continue').click();
   await page.waitForFunction(() => window.openSinnohApp?.game.state.player.zone === 'platinum:MAP_HEADER_HEARTHOME_CITY' && window.openSinnohApp.game.canSave(), undefined, { timeout: 90_000 });
   expect(await page.evaluate(() => { const s = window.openSinnohApp!.game.state; return [s.names.player, s.badges.length, s.party.length, s.flags['platinum:FLAG_HAS_POKEDEX']]; })).toEqual(['Ari', 5, 4, true]);

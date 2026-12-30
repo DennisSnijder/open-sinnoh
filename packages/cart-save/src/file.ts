@@ -14,14 +14,17 @@ export const FOOTER_SIZE = 0x14;
 export const SIGNATURE = 0x20060623;
 export const KOREAN_SIGNATURE = 0x20070903;
 /** The Hall of Fame's own block, in each copy's half: its footer is 16 bytes with the counter second. */
-export const HALL_OF_FAME = { at: 0x20000, size: 0x2ab0 } as const;
+export const HALL_OF_FAME = { id: 0, at: 0x20000, size: 0x2ab0 } as const;
+/** The blocks after it, with the same footer: the Battle Hall's list and the four battles recorded. `size` without the footer. */
+export const BATTLE_HALL = { id: 1, at: 0x23000, size: 0xba0, species: 495 } as const;
+const RECORDINGS = [2, 3, 4, 5].map((id) => ({ id, at: 0x20000 + id * 0x2000, size: 0x1d50 }));
 /** The general block's size in the other games of the generation. */
 const DIAMOND_PEARL_GENERAL = 0xc100;
 const HEARTGOLD_GENERAL = 0xf628;
 /**
  * Why a file cannot be brought over: `size` less than half the cartridge's memory, `diamond-pearl` / `heartgold` another game's save, `not-platinum`
- * no save of these games, `unused` a cartridge never saved on, `damaged` neither copy whole, `language` made in another
- * language than the loaded game, `challenge` saved inside a Battle Frontier challenge, `game` the loaded game is not Platinum.
+ * no save of these games, `unused` a cartridge never saved on, `damaged` neither copy whole, `language` a Korean
+ * game's, whose letters are others, `challenge` saved inside a Battle Frontier challenge, `game` the loaded game is not Platinum.
  */
 export type CartSaveErrorCode = 'size' | 'diamond-pearl' | 'heartgold' | 'not-platinum' | 'unused' | 'damaged' | 'language' | 'challenge' | 'game';
 
@@ -64,6 +67,23 @@ export class Bytes {
   at = (at: number, size: number): Bytes => new Bytes(this.slice(at, size));
 }
 
+/** The same with little-endian writes, each cut to its size as the game's stores are. */
+export class Writer extends Bytes {
+  private readonly out: DataView;
+
+  constructor(data: Uint8Array) {
+    super(data);
+    this.out = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  }
+
+  w8 = (at: number, v: number): void => this.out.setUint8(at, v);
+  w16 = (at: number, v: number): void => this.out.setUint16(at, v, true);
+  w32 = (at: number, v: number): void => this.out.setUint32(at, v, true);
+  w64 = (at: number, v: number): void => this.out.setBigInt64(at, BigInt(v), true);
+  put = (at: number, bytes: Uint8Array): void => this.data.set(bytes, at);
+  part = (at: number, size: number): Writer => new Writer(this.slice(at, size));
+}
+
 interface Block {
   bytes: Bytes;
   /** Counts whole saves (both blocks); a quick save writes the general block alone and leaves it. */
@@ -77,6 +97,8 @@ export interface CartSave {
   storage: Bytes;
   /** The Hall of Fame's block, null when neither copy is whole (none written yet). */
   hallOfFame: Bytes | null;
+  /** The Battle Hall's list of streaks, by the key the general block has for it. */
+  battleHall: (key: number) => Bytes | null;
   /**
    * `newest`; `older`: a part of the file is damaged, so this may be the save before the last one; `mixed`: and the two
    * blocks are of different saves, so the PC boxes may be older or newer than all the rest.
@@ -104,14 +126,24 @@ function byAge(blocks: readonly (Block | null)[]): Block[] {
   return blocks.filter((b) => b !== null).sort((a, b) => newer(b.saves, a.saves) || newer(b.writes, a.writes));
 }
 
-function hallOfFame(file: Uint8Array): Bytes | null {
-  const { at, size } = HALL_OF_FAME;
-  const copies = [0, COPY].flatMap((copy) => {
-    const b = new Bytes(file.subarray(copy + at, copy + at + size + 16));
-    const whole = b.u32(size) === SIGNATURE && b.u32(size + 8) === size && b.u16(size + 12) === 0 && b.u16(size + 14) === crc16(b.slice(0, size + 14));
-    return whole ? [{ bytes: b.at(0, size), saves: b.u32(size + 4) }] : [];
-  });
-  return copies.sort((a, b) => newer(b.saves, a.saves))[0]?.bytes ?? null;
+/** The copies of an extra block that are whole, the newest first. */
+const extraBlocks = (file: Uint8Array, { id, at, size }: { id: number; at: number; size: number }): Bytes[] =>
+  [0, COPY]
+    .flatMap((copy) => {
+      const b = new Bytes(file.subarray(copy + at, copy + at + size + 16));
+      const whole = b.u32(size) === SIGNATURE && b.u32(size + 8) === size && b.u16(size + 12) === id && b.u16(size + 14) === crc16(b.slice(0, size + 14));
+      return whole ? [{ bytes: b.at(0, size), saves: b.u32(size + 4) }] : [];
+    })
+    .sort((a, b) => newer(b.saves, a.saves))
+    .map((b) => b.bytes);
+
+/** Writes an extra block into both copies. */
+function putExtra(file: Uint8Array, { id, at, size }: { id: number; at: number; size: number }, data: Uint8Array): void {
+  const block = new Writer(new Uint8Array(size + 16));
+  block.put(0, data);
+  [SIGNATURE, 1, size, id].forEach((v, i) => block.w32(size + i * 4, v));
+  block.w16(size + 14, crc16(block.slice(0, size + 14)));
+  for (const copy of [0, COPY]) file.set(block.data, copy + at);
 }
 
 /**
@@ -181,5 +213,32 @@ export function openCartSave(input: Uint8Array): CartSave {
   if (!found) throw new CartSaveError('damaged', 'no pair of blocks the game would load');
   const [general, storage] = found;
   const newest = !damaged && general === generals[0] && storage === storages[0];
-  return { general: general.bytes, storage: storage.bytes, hallOfFame: hallOfFame(file), copy: general.saves !== storage.saves ? 'mixed' : newest ? 'newest' : 'older' };
+  return { general: general.bytes, storage: storage.bytes, hallOfFame: extraBlocks(file, HALL_OF_FAME)[0] ?? null, battleHall: (key) => extraBlocks(file, BATTLE_HALL).find((b) => b.u32(0) === key) ?? null, copy: general.saves !== storage.saves ? 'mixed' : newest ? 'newest' : 'older' };
+}
+
+/** Ends a block: its counters, size, signature, id and CRC. */
+function closeBlock(block: Writer, id: number, count: number): void {
+  const foot = block.data.length - FOOTER_SIZE;
+  [count, count, block.data.length, SIGNATURE, id].forEach((v, i) => block.w32(foot + i * 4, v));
+  block.w16(foot + 18, crc16(block.slice(0, foot)));
+}
+
+/**
+ * The cartridge's memory with this save in both copies, the first the newer, as after two saves in a row. Everything else
+ * is as an unused cartridge has it. With a Battle Hall list come the four empty battle recordings: the game makes these blocks together.
+ */
+export function writeCartSave(general: Writer, storage: Writer, fame: Uint8Array | null, battleHall: Uint8Array | null): Uint8Array {
+  const file = new Uint8Array(SAVE_SIZE).fill(0xff);
+  for (const [copy, count] of [[0, 2], [COPY, 1]] as const) {
+    closeBlock(general, GENERAL.id, count);
+    closeBlock(storage, STORAGE.id, count);
+    file.set(general.data, copy + GENERAL.at);
+    file.set(storage.data, copy + STORAGE.at);
+  }
+  if (fame) putExtra(file, HALL_OF_FAME, fame);
+  if (battleHall) {
+    putExtra(file, BATTLE_HALL, battleHall);
+    for (const r of RECORDINGS) putExtra(file, r, new Uint8Array([0xff, 0xff, 0xff, 0xff]));
+  }
+  return file;
 }
