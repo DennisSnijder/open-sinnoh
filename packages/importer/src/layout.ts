@@ -19,48 +19,45 @@ export interface RomBuild {
 }
 
 /**
- * The German build keeps its localized graphics (the ones with text drawn in) in `/resource/ger/<folder>/`; the US
- * build has some in `/resource/eng/` and the rest in the general folders. Measured on CPUD rev 0.
+ * A localized build keeps its graphics with text drawn in in `/resource/<ger>/<folder>/`; the US build has some in
+ * `/resource/eng/` and the rest in the general folders. The same files in all four (measured: German, French, Spanish, Italian).
  */
-const GERMAN_PATHS: Readonly<Record<string, string>> = Object.fromEntries(
-  [
-    ['/battle/graphic/pl_batt_obj.narc', 'battle_graphic/pl_batt_obj.narc'],
-    ['/contest/graphic/contest_bg.narc', 'contest_graphic/contest_bg.narc'],
-    ['/contest/graphic/contest_obj.narc', 'contest_graphic/contest_obj.narc'],
-    ['/data/namein.narc', 'nameinput/namein.narc'],
-    ['/data/slot.narc', 'slot/slot.narc'],
-    ['/demo/title/titledemo.narc', 'title/titledemo.narc'],
-    ['/fielddata/pokemon_trade/fld_trade.narc', 'pokemon_trade/fld_trade.narc'],
-    ['/graphic/box.narc', 'box/box.narc'],
-    ['/graphic/imageclip.narc', 'dress_up_graphic/imageclip.narc'],
-    ['/graphic/nutmixer.narc', 'nutmixer/nutmixer.narc'],
-    ['/graphic/pl_bag_gra.narc', 'bag/pl_bag_gra.narc'],
-    ['/graphic/pl_plist_gra.narc', 'pokelist/pl_plist_gra.narc'],
-    ['/graphic/pl_pst_gra.narc', 'p_status/pl_pst_gra.narc'],
-    ['/graphic/poketch.narc', 'poketch/poketch.narc'],
-    ['/graphic/touch_subwindow.narc', 'touch_subwindow/touch_subwindow.narc'],
-    ['/graphic/trainer_case.narc', 'trainer_case/trainer_case.narc'],
-    ['/resource/eng/zukan/zukan.narc', 'zukan/zukan.narc'],
-    ['/resource/eng/frontier_graphic/frontier_bg.narc', 'frontier_graphic/frontier_bg.narc'],
-    ['/resource/eng/frontier_graphic/frontier_obj.narc', 'frontier_graphic/frontier_obj.narc'],
-    ['/resource/eng/scratch/scratch.narc', 'scratch/scratch.narc'],
-  ].map(([us, de]) => [us, `/resource/ger/${de}`]),
-);
+const LOCALIZED_FILES: readonly (readonly [us: string, localized: string])[] = [
+  ['/battle/graphic/pl_batt_obj.narc', 'battle_graphic/pl_batt_obj.narc'],
+  ['/contest/graphic/contest_bg.narc', 'contest_graphic/contest_bg.narc'],
+  ['/contest/graphic/contest_obj.narc', 'contest_graphic/contest_obj.narc'],
+  ['/data/namein.narc', 'nameinput/namein.narc'],
+  ['/data/slot.narc', 'slot/slot.narc'],
+  ['/demo/title/titledemo.narc', 'title/titledemo.narc'],
+  ['/fielddata/pokemon_trade/fld_trade.narc', 'pokemon_trade/fld_trade.narc'],
+  ['/graphic/box.narc', 'box/box.narc'],
+  ['/graphic/imageclip.narc', 'dress_up_graphic/imageclip.narc'],
+  ['/graphic/mystery.narc', 'mysterycard/mystery.narc'],
+  ['/graphic/nutmixer.narc', 'nutmixer/nutmixer.narc'],
+  ['/graphic/pl_bag_gra.narc', 'bag/pl_bag_gra.narc'],
+  ['/graphic/pl_plist_gra.narc', 'pokelist/pl_plist_gra.narc'],
+  ['/graphic/pl_pst_gra.narc', 'p_status/pl_pst_gra.narc'],
+  ['/graphic/poketch.narc', 'poketch/poketch.narc'],
+  ['/graphic/touch_subwindow.narc', 'touch_subwindow/touch_subwindow.narc'],
+  ['/graphic/trainer_case.narc', 'trainer_case/trainer_case.narc'],
+  ['/resource/eng/zukan/zukan.narc', 'zukan/zukan.narc'],
+  ['/resource/eng/frontier_graphic/frontier_bg.narc', 'frontier_graphic/frontier_bg.narc'],
+  ['/resource/eng/frontier_graphic/frontier_obj.narc', 'frontier_graphic/frontier_obj.narc'],
+  ['/resource/eng/scratch/scratch.narc', 'scratch/scratch.narc'],
+  ['/resource/eng/pms_aikotoba/pms_aikotoba.narc', 'pms_aikotoba/pms_aikotoba.narc'],
+];
+const localized = (folder: string): Readonly<Record<string, string>> => Object.fromEntries(LOCALIZED_FILES.map(([us, file]) => [us, `/resource/${folder}/${file}`]));
 
-const PATHS: Readonly<Record<RomLanguage, Readonly<Record<string, string>>>> = { en: {}, de: GERMAN_PATHS };
+const PATHS: Readonly<Record<RomLanguage, Readonly<Record<string, string>>>> = { en: {}, de: localized('ger') };
 
 /**
  * Pins added since `pnpm relocate` last ran on a build. The importer looks for such a table by its US SHA-1
  * (`findTable`) and goes without its feature when that finds nothing; `pnpm relocate <rom> --layout` measures it, and
- * then the entry goes (layout.test.ts: a table is either placed or unmeasured).
+ * then the entry goes (layout.test.ts: a table is either placed or unmeasured). None today.
  */
-const UNMEASURED: Readonly<Record<string, readonly string[]>> = {
-  'platinum-de-rev0': ['platinum.accessoryShop', 'platinum.weatherSway', 'platinum.renderDetails'],
-};
+const UNMEASURED: Readonly<Record<string, readonly string[]>> = {};
 /** The same for files: `findFile` looks for the name where this build keeps its localized files. */
-const UNMEASURED_FILES: Readonly<Record<string, readonly string[]>> = {
-  'platinum-de-rev0': ['/resource/eng/pms_aikotoba/pms_aikotoba.narc', '/graphic/mail_gra.narc', '/graphic/mystery.narc'],
-};
+const UNMEASURED_FILES: Readonly<Record<string, readonly string[]>> = {};
 
 export function romBuild(rom: SupportedRom): RomBuild {
   return { rom, layout: layoutOf(rom.id), unmeasured: new Set(UNMEASURED[rom.id]), unmeasuredFiles: new Set(UNMEASURED_FILES[rom.id]), paths: PATHS[rom.language] };
