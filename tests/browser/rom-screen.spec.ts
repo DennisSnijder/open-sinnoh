@@ -312,7 +312,7 @@ test('a wrong file is told by its content, with what to do next, before any impo
     [file('504b0304', 4096), 'Unpack it first, then choose the .nds file inside'],
     [file('', 512 * 1024), 'Options › Data › Import save'],
     [file('ffd8ffe0', 4096), 'not a Nintendo DS ROM'],
-    [dsRom('CPUF'), 'in a language OpenSinnoh does not support yet'],
+    [dsRom('CPUJ'), 'in a language OpenSinnoh does not support yet'],
     [dsRom('ADAE'), 'This is Pokémon Diamond'],
   ] as const) {
     await page.locator('#rom-input').setInputFiles(wrong);

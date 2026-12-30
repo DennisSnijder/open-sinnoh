@@ -5,6 +5,9 @@
  */
 import { readHeader, sha1Hex, SUPPORTED_ROMS, type RomLanguage, type SupportedRom } from '@opensinnoh/nds';
 import { LAYOUT as PLATINUM_DE } from './layouts/platinum-de.ts';
+import { LAYOUT as PLATINUM_ES } from './layouts/platinum-es.ts';
+import { LAYOUT as PLATINUM_FR } from './layouts/platinum-fr.ts';
+import { LAYOUT as PLATINUM_IT } from './layouts/platinum-it.ts';
 
 /** What differs between the supported builds: the tables' places and where the localized files are. */
 export interface RomBuild {
@@ -48,7 +51,7 @@ const LOCALIZED_FILES: readonly (readonly [us: string, localized: string])[] = [
 ];
 const localized = (folder: string): Readonly<Record<string, string>> => Object.fromEntries(LOCALIZED_FILES.map(([us, file]) => [us, `/resource/${folder}/${file}`]));
 
-const PATHS: Readonly<Record<RomLanguage, Readonly<Record<string, string>>>> = { en: {}, de: localized('ger') };
+const PATHS: Readonly<Record<RomLanguage, Readonly<Record<string, string>>>> = { en: {}, de: localized('ger'), fr: localized('fra'), es: localized('spa'), it: localized('ita') };
 
 /**
  * Pins added since `pnpm relocate` last ran on a build. The importer looks for such a table by its US SHA-1
@@ -99,6 +102,9 @@ const LAYOUTS: Readonly<Record<string, Layout>> = {
   'platinum-us-rev1': {},
   'platinum-eu-rev10': {},
   'platinum-de-rev0': PLATINUM_DE,
+  'platinum-fr-rev0': PLATINUM_FR,
+  'platinum-es-rev0': PLATINUM_ES,
+  'platinum-it-rev0': PLATINUM_IT,
 };
 
 export function layoutOf(romId: string): Layout {

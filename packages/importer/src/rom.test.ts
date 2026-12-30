@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { REGISTRIES, type EncounterTable, type Item, type NewGame, type Ui2dSheet, type Zone } from '@opensinnoh/contracts';
-import { loadPacks, type Id, type JsonValue, type PackData, type RegistryRecord } from '@opensinnoh/core';
-import { importPlatinum, type ImportReport } from './platinum.ts';
+import { ENGLISH, loadPacks, type Id, type JsonValue, type PackData, type RegistryRecord } from '@opensinnoh/core';
+import { GAME_LANGUAGES, importPlatinum, type ImportReport } from './platinum.ts';
 import { decodeImage } from './ui2d/index.ts';
 import { CUT_IN_LEADERS, CUT_IN_LEAGUE } from './ui2d/cut-ins.ts';
 import { romBuildOfHeader } from './layout.ts';
@@ -20,11 +20,11 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
   let pack: PackData;
   let report: ImportReport;
   let assets: Map<string, Uint8Array>;
-  /** The build's game language (decomp LANGUAGE_ENGLISH 2, LANGUAGE_GERMAN 5). */
+  /** The build's game language (decomp LANGUAGE_*). */
   let language: number;
   beforeAll(async () => {
     const rom = new Uint8Array(readFileSync(romPath as string));
-    language = { en: 2, de: 5 }[romBuildOfHeader(rom).rom.language];
+    language = GAME_LANGUAGES[romBuildOfHeader(rom).rom.language];
     ({ pack, report, assets, stages } = await keptImport('named', async () => {
       const seen = new Set<string>();
       return { ...(await importPlatinum(rom, (s) => seen.add(s), { names: { player: 'Ari', rival: 'Bo' }, gender: 'female' })), stages: seen };
@@ -88,6 +88,7 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
     expect(doll.rgba.filter((v, i) => i % 4 === 3 && v).length).toBeGreaterThan(500);
   });
 
+  // The European builds have no slot machines, and the machine's art there is blank.
   it('lights only the lamps of the slot machine', () => {
     const lamps = reg<Ui2dSheet>('ui2d').get('platinum:ui2d/slots/lamps' as Id);
     if (!lamps) return expect(hasSlotMachines()).toBe(false);
@@ -95,7 +96,7 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
     for (const c of lamps.cells) {
       let lit = 0;
       for (let y = 0; y < c.h; y++) for (let x = 0; x < c.w; x++) if (img.rgba[((c.y + y) * img.width + c.x + x) * 4 + 3]) lit++;
-      expect(lit).toBeGreaterThan(0);
+      expect(lit > 0).toBe(hasSlotMachines());
       expect(lit / (256 * 192)).toBeLessThan(0.2);
     }
   });
@@ -363,10 +364,10 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
           labels: { outOfSteps: 'platinum:SafariGame_OutOfSteps', outOfBalls: 'platinum:SafariGame_OutOfSafariBalls_Field', outOfBallsBattle: 'platinum:SafariGame_OutOfSafariBalls_Battle', retire: 'platinum:SafariGame_Retire', noRoom: 'platinum:SafariGame_OutOfRoomForPokemon' },
           tram: 'platinum:prop/475',
         }),
-        // sEndCreditStringProps (overlay 99): 237 rows in US, 224 in German, the first two centred, the last the final screen's.
+        // sEndCreditStringProps (overlay 99): 237 rows in US, 224 in the localized builds, the first two centred, the last the final screen's.
         creditsRide: expect.objectContaining({ models: expect.any(Array), rows: expect.any(Array), nightTrees: expect.any(Array) }),
         credits: expect.arrayContaining(
-          language === 5
+          language !== ENGLISH
             ? [
                 { text: 'platinum:pl_msg_00000548_00000', y: 0, centered: true },
                 { text: 'platinum:pl_msg_00000548_00002', y: expect.any(Number), centered: false },
@@ -380,13 +381,13 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
         ),
       },
     ]);
-    expect((pack.registries.newGame![0] as unknown as NewGame).credits).toHaveLength(language === 5 ? 224 : 237);
+    expect((pack.registries.newGame![0] as unknown as NewGame).credits).toHaveLength(language === ENGLISH ? 237 : 224);
     // The check isHmItem makes for a pack's own HM holds on the ROM: of the move-teaching items, only the HMs can't be tossed.
     for (const item of reg<Item>('items').values()) if (item.tm) expect(item.preventToss, item.id).toBe(/ITEM_HM\d+$/.test(item.id));
-    // The keyboard from the ROM: the decomp's US pages on the English builds; the German build's keys are its own.
+    // The keyboard from the ROM: the decomp's US pages on the English builds; the localized builds' keys are their own.
     const keyboard = (pack.registries.newGame![0] as unknown as NewGame).keyboard!;
     const usPages = keyboardPages({ newGame: new Map([['t:NEW' as Id, {} as NewGame]]) }).map((page) => page.map((row) => row.join('')));
-    if (language === 5) expect(keyboard).not.toEqual(usPages);
+    if (language !== ENGLISH) expect(keyboard).not.toEqual(usPages);
     else expect(keyboard).toEqual(usPages);
     // The SHA1-checked gym tables (structure and names only; overlay 8 gym_features.c).
     const gyms = (pack.registries.newGame![0] as unknown as NewGame).gyms!;

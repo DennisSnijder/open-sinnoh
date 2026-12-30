@@ -4,7 +4,7 @@ import { animationFrames } from './gyms/index.ts';
 import { readSunyshoreTables, SUNYSHORE_REGION } from './gyms/sunyshore.ts';
 import type { Area, BgEvent, Model, Light, Camera, MapPopup, Chunk, CoordEvent, EncounterSlot, EncounterTable, Facing, Flag, Item, Matrix, NewGame, ObjectEvent, Prop, Sprite, SpriteGround, Text, TextBank, TileBehavior, Var, WarpEvent, Weather, WeatherSprites, Zone } from '@opensinnoh/contracts';
 import { EASY_CHAT_BANKS, GAME_RECORDS } from '@opensinnoh/contracts';
-import { asId, ENGLISH, GERMAN, type Id, type PackData, type RegistryRecord } from '@opensinnoh/core';
+import { asId, ENGLISH, FRENCH, GERMAN, ITALIAN, SPANISH, type Id, type PackData, type RegistryRecord } from '@opensinnoh/core';
 import { importFont } from '@opensinnoh/text';
 import { decodeScripts, MOVEMENT_ACTIONS, SCRIPT_FILES } from '@opensinnoh/vm';
 import { ASSET_STEPS, importAssets } from './assets/index.ts';
@@ -520,8 +520,8 @@ const SPECIAL_ENCOUNTERS = {
 const DEFAULT_NAMES = { player: 'platinum:pl_msg_00000553_00000', rival: 'platinum:RowanIntro_Text_RivalChoiceBarry' };
 /** The keys of a keyboard row (naming_screen.c). */
 const KEYBOARD_COLUMNS = 13;
-/** Decomp LANGUAGE_ENGLISH, LANGUAGE_GERMAN: the game's language id by ROM language. */
-const GAME_LANGUAGES: Record<RomLanguage, number> = { en: ENGLISH, de: GERMAN };
+/** Decomp LANGUAGE_*: the game's language id by ROM language. */
+export const GAME_LANGUAGES: Readonly<Record<RomLanguage, number>> = { en: ENGLISH, de: GERMAN, fr: FRENCH, es: SPANISH, it: ITALIAN };
 /** decomp SEQ_EYE_KID: FieldBGM_GetEyesMeetForTrainer's default. */
 const SEQ_EYE_KID = 1101;
 /** pl_font.narc member of the message font (decomp FONT_MESSAGE). */

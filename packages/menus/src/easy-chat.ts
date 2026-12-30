@@ -55,9 +55,9 @@ const ROWS: Record<EasyChatView['by'], readonly (readonly (number | undefined)[]
 export const EASY_CHAT_MESSAGES = [...Object.values(TEXT), ...GROUPS.map((g) => g.label), CLOSED, CANCEL];
 const SENTENCE = 'EasyChat_Text_ChooseWordOrPhrase';
 
-/** The place in ABC MODE of a word's first letter (an accent is the letter's). */
+/** The place in ABC MODE of a word's first letter (an accent is the letter's; ¿QUÉ? is under Q). */
 const letterOf = (text: string): number => {
-  const at = LETTERS.indexOf(text.normalize('NFD')[0]!.toUpperCase());
+  const at = LETTERS.indexOf(/\p{L}/u.exec(text.normalize('NFD'))?.[0].toUpperCase() ?? '!');
   return at < 0 ? LETTERS.length - 1 : at;
 };
 const M = LETTERS.indexOf('M');
@@ -71,7 +71,7 @@ interface Word {
 
 /**
  * A group's words: each bank's named entries, the duplicates the decomp keeps (sDummy*) once, in the game language's
- * order (services `wordOrder`; the German one is the German ROM's own word lists' order).
+ * order (services `wordOrder`: the localized ROMs' own word lists' order).
  */
 function groupWords(registries: Registries, text: MenuText, state: GameState, { banks, half }: (typeof GROUPS)[number]): Word[] {
   const seen = new Set(state.pokedex.seen);

@@ -4,7 +4,8 @@ import { openAsBlob } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SUPPORTED_ROMS } from '@opensinnoh/nds';
 import { identify, verifyRom, wholeImage } from './rom-check.ts';
-import { S, setLanguage } from './strings/index.ts';
+import { setLanguage } from './strings/all.ts';
+import { S } from './strings/index.ts';
 
 const KB = 1024;
 
@@ -59,11 +60,12 @@ describe('what a picked file is', () => {
   });
 
   it('tells Platinum in another language from another release of it', async () => {
-    expect(await identify(file(rom('CPUF')))).toEqual({ game: null, refusal: { message: S.rom.otherLanguage, details: 'Game code CPUF, revision 0.' } });
+    expect(await identify(file(rom('CPUK')))).toEqual({ game: null, refusal: { message: S.rom.otherLanguage, details: 'Game code CPUK, revision 0.' } });
     expect(await said(rom('CPUJ'))).toBe(S.rom.otherLanguage);
     // An untouched dump of it was not "changed".
-    expect(await said(rom('CPUE', { revision: 2 }))).toMatch(/release.*not supported yet.*Platinum \(US, rev 0\), Platinum \(US, rev 1\), Platinum \(Europe, rev 10\), Platin-Edition \(German, rev 0\)\.$/);
+    expect(await said(rom('CPUE', { revision: 2 }))).toMatch(/release.*not supported yet.*Platinum \(US, rev 0\), Platinum \(US, rev 1\), Platinum \(Europe, rev 10\), Platin-Edition \(German, rev 0\), Version Platine \(French, rev 0\), Edición Platino \(Spanish, rev 0\), Versione Platino \(Italian, rev 0\)\.$/);
     expect(await said(rom('CPUP'))).toMatch(/release.*not supported yet/);
+    for (const code of ['CPUD', 'CPUF', 'CPUS', 'CPUI']) expect(await identify(file(rom(code)))).toEqual({ game: 'platinum', refusal: null });
   });
 
   it('names the other Pokémon games, and knows a DS ROM from any other file', async () => {

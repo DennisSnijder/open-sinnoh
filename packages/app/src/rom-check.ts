@@ -27,8 +27,8 @@ export type RomGame = 'platinum' | 'heartgold' | 'soulsilver';
 const GAMES: Readonly<Record<string, RomGame>> = { CPU: 'platinum', IPK: 'heartgold', IPG: 'soulsilver' };
 /** The other Pokémon games of the DS, by name. */
 const OTHERS: Readonly<Record<string, string>> = { ADA: 'Diamond', APA: 'Pearl', IRB: 'Black', IRA: 'White', IRE: 'Black 2', IRD: 'White 2' };
-/** The code's last letter in the languages Platinum came out in and OpenSinnoh does not have: French, Italian, Spanish, Japanese, Korean. */
-const OTHER_LANGUAGES = 'FISJK';
+/** The code's last letter in the languages Platinum came out in and OpenSinnoh does not have: Japanese, Korean. */
+const OTHER_LANGUAGES = 'JK';
 
 const ARCHIVES = [
   [0x50, 0x4b, 0x03, 0x04], // zip

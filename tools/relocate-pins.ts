@@ -25,13 +25,30 @@ export interface ManualPin {
   why: string;
 }
 
+/** What every localized European build has of its own, at the same places: the same 224 staff rows and pool rows in all four. */
+const LOCALIZED: Record<string, ManualPin> = {
+  'platinum.credits': { offset: 0x3f64, count: 224, why: 'The localized builds’ staff rows: 224 (US 237), messages 0–223 in order; creditsRows after it moved −0x50.' },
+  'platinum.factoryLevel50Pools': { offset: 0x125ac, why: 'Other set ranges than US (no pointers); its ov104 neighbours are unmoved.' },
+  'platinum.factoryOpenOpponentPools': { offset: 0x125fc, why: 'Other set ranges than US (no pointers); its ov104 neighbours are unmoved.' },
+};
+
 export const MANUAL: Record<string, Record<string, ManualPin>> = {
   'CPUD-rev0': {
+    ...LOCALIZED,
     'platinum.weatherTasks': { offset: 0x31018, why: 'ov5 function pointers (code moves unlike data). Shift +0x20 (not the +0x1c before it): each 28-byte row has its task function at +24 there. formats/weather.ts matches the tasks by rank.' },
     'platinum.contestEffectClasses': { offset: 0x189bc, why: 'ov17 handler pointers (not read); at the ov17 shift +0x4, after contestActingMessages.' },
-    'platinum.credits': { offset: 0x3f64, count: 224, why: 'German staff rows: 224 (US 237), messages 0–223 in order; creditsRows after it moved −0x50.' },
-    'platinum.factoryLevel50Pools': { offset: 0x125ac, why: 'Other set ranges than US (no pointers); its ov104 neighbours are unmoved.' },
-    'platinum.factoryOpenOpponentPools': { offset: 0x125fc, why: 'Other set ranges than US (no pointers); its ov104 neighbours are unmoved.' },
     'ui2d.healthboxParts': { offset: 0x34588, why: 'German status icons; the ov16 shift +0x1c (the tiles line up at +0x1c, not +0x20).' },
+  },
+  'CPUF-rev0': {
+    ...LOCALIZED,
+    'ui2d.healthboxParts': { offset: 0x34674, why: 'French level mark, status icons and labels; 54 of the 78 tiles are the US ones at the ov16 shift +0x108 (typeChart’s), at most 4 at any other.' },
+  },
+  'CPUS-rev0': {
+    ...LOCALIZED,
+    'ui2d.healthboxParts': { offset: 0x34674, why: 'Spanish level mark, status icons and labels; 49 of the 78 tiles are the US ones at the ov16 shift +0x108 (typeChart’s), at most 4 at any other.' },
+  },
+  'CPUI-rev0': {
+    ...LOCALIZED,
+    'ui2d.healthboxParts': { offset: 0x34588, why: 'Italian level mark, status icons and labels; 51 of the 78 tiles are the US ones at the ov16 shift +0x1c (typeChart’s), at most 4 at any other.' },
   },
 };
