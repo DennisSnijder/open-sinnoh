@@ -44,6 +44,16 @@ describe('walk through walls', () => {
     expect(run()).toBe(person!.z + 1);
     expect(run(WALLS)).toBeLessThan(person!.z);
   });
+  it('a ledge is jumped as ever, on the same ticks', () => {
+    const run = (c?: Cheats) => {
+      const g = at('ROUTE_W', 14, 13, 'down', c);
+      return Array.from({ length: 30 }, () => (g.hold(['down'], 1), [...xz(g.state), !!g.world.view().actors[0]!.jump, !!g.world.view().actors[0]!.onTop]));
+    };
+    const ways = run();
+    expect(ways.some(([, , jumps]) => jumps)).toBe(true);
+    // Over the ledge itself (z 14, solid from above) and down behind it.
+    expect(run(WALLS).map(([x, z, jumps]) => [x, z, jumps])).toEqual(ways.map(([x, z, jumps]) => [x, z, jumps]));
+  });
   it('water still stops who walks, and the land ends where it ends', () => {
     const g = at('TERRAIN', 10, 5, 'left', WALLS);
     g.hold(['left'], 32);

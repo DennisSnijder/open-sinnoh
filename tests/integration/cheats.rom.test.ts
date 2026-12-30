@@ -13,6 +13,7 @@ import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { runReplay } from '../replay.ts';
 import { romPacks, romSlice } from '../rom.ts';
+import { resolveReplay } from '../rom-replays/sys-replays.ts';
 
 const Z = (n: string) => `platinum:MAP_HEADER_${n}` as Id;
 const DIRS: Button[] = ['up', 'down', 'left', 'right'];
@@ -144,6 +145,36 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('cheats (OPENSINNOH_NDS_ROM)', 
     }
     expect(buried).toBeGreaterThan(100);
   });
+
+  it('the Distortion World and the Underground keep their walls: the same keys lead the same way with the cheat', async () => {
+    const way = async (setup: string, walls: boolean) => {
+      const game = newGame();
+      const result = await runReplay(gameDriver(game), `${setup}\n`, { registries: game.registries, resolve: resolveReplay, seed: 1, name: 'cheats.replay', repeat: false });
+      expect(result.error).toBeUndefined();
+      if (walls) game.state.cheats = { on: true, since: '2009-03-22', walls: true };
+      const rng = new Prng(3);
+      const tiles: string[] = [];
+      let bumps = 0;
+      for (let i = 0; i < 400; i++) {
+        const dir = DIRS[rng.next() % 4]!;
+        const from = where(game);
+        game.press(dir);
+        tick(game, 24);
+        game.release(dir);
+        tick(game, 8);
+        tiles.push(where(game));
+        if (where(game) === from) bumps++;
+        expect(onTop(game)).toBe(false);
+      }
+      return { tiles, bumps };
+    };
+    for (const setup of ['warp platinum:MAP_HEADER_DISTORTION_WORLD_1F 55 40 down\nset var platinum:VAR_DISTORTION_WORLD_PROGRESS 1\nuntil idle 20000', 'from parts/underground-down.replay']) {
+      const plain = await way(setup, false);
+      expect(new Set(plain.tiles).size, setup).toBeGreaterThan(10);
+      expect(plain.bumps, setup).toBeGreaterThan(10);
+      expect((await way(setup, true)).tiles, setup).toEqual(plain.tiles);
+    }
+  }, 120_000);
 
   it('in the grass of Route 202: shiny and caught at once, with the values and moves of any wild one', async () => {
     const catches = async (cheats: string, seed: number) => {
