@@ -730,7 +730,7 @@ export const EN = {
     exportSave: 'EXPORT SAVE',
     export: 'EXPORT',
     exportSaveText: 'Downloads your last save as a file, with all of it: for a backup or another device. Save in the game first.',
-    exportCart: 'EXPORT .SAV',
+    exportCart: 'EXPORT AS .SAV',
     exportCartText: 'Your last save as a Pokémon Platinum file (.sav), for an emulator, a cartridge or PKHeX. What Platinum has no place for stays here.',
     exportRefused: 'Not exported',
     importSave: 'IMPORT SAVE',
