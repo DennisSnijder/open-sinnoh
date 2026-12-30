@@ -175,8 +175,7 @@ class TownMapScene {
     }
     for (const b of v.blocks) this.cell(this.art.sheet(path(map.blocks[b.palette - 5]!)), b.shape, b.x, b.y);
     if (v.dot) this.cell(this.art.sheet(path(map.dot)), 0, v.dot.x, v.dot.y);
-    const player = this.art.sheet(path(map.player[v.player.gender]));
-    this.cell(player, v.player.gender === 'male' ? 0 : 1, v.player.x, v.player.y);
+    if (v.player) this.cell(this.art.sheet(path(map.player[v.player.gender])), v.player.gender === 'male' ? 0 : 1, v.player.x, v.player.y);
     const cursor = this.art.sheet(path(map.cursor));
     this.cell(cursor, cursorCell(cursor, v.tick), v.cursor.x, v.cursor.y);
     if (v.fade) wipe(g, v.fade);

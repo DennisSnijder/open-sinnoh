@@ -5,7 +5,8 @@
  * app ends two frames after it.
  *
  * The cursor starts on the player's cell (the zone's tile position on the main matrix, else the exit location;
- * (3, 27) when that is (0, 0)). A held d-pad moves it one cell, diagonals too, within x 1–28 and z 6–28: the move
+ * (3, 27) when that is (0, 0)). In a place that is not on the map (`townMapPlace`: Johto, from where Fly leads home) it starts where
+ * the player was last on it, and no player is drawn. A held d-pad moves it one cell, diagonals too, within x 1–28 and z 6–28: the move
  * takes three frames (DoZoomedMapMvt), and the next is read only then. The cell's name shows when tmap_block.dat
  * names it (and its hidden location, if any, is found): the main matrix's zone there, LoadMapName's few cells off
  * it, else MAP_HEADER_EVERYWHERE. The fly location under the cursor (TownMap_GetFlyLocationAtPos: the first of the
@@ -27,6 +28,7 @@
 import type { Button } from '@opensinnoh/core';
 import { newGameRecord, type GameState, type InputFrame, type Registries, type TownMap, type TownMapDescription, type TownMapView } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
+import { townMapPlace } from '@opensinnoh/services';
 import type { MenuContext } from './context.ts';
 import { currentObjective } from './objective.ts';
 import { tapIndex, type Screen, type Step } from './stack.ts';
@@ -52,13 +54,11 @@ const DOT_FRAMES = 26;
 const DIRS: readonly Button[] = ['up', 'down', 'left', 'right'];
 
 /** The cursor's first cell (TownMapContext_Init, TownMap_Init's InitDefaultAppResources). */
-export function startCell(registries: Pick<Registries, 'zones' | 'matrices'>, state: GameState, map: TownMap): [number, number] {
-  const zone = registries.zones.get(state.player.zone)!;
-  const main = registries.matrices.get(map.matrix)!;
-  // Inside, where the player went in, when that is on this map (not Johto's or a mod's own).
-  const exit = state.escapeLocation;
-  const at = zone.matrix === main.id ? state.player : exit && registries.zones.get(exit.zone)!.matrix === main.id ? exit : { x: 0, z: 0 };
-  if (at.x === 0 && at.z === 0) return [3, 27];
+export function startCell(registries: Pick<Registries, 'zones' | 'newGame'>, state: GameState, map: TownMap): [number, number] {
+  const at = townMapPlace(registries, state, map);
+  const last = state.mapHistory.cells.at(-1);
+  if (!at && last) return [last.x, last.z];
+  if (!at || (at.x === 0 && at.z === 0)) return [3, 27];
   return [Math.trunc(at.x / CELL_TILES), Math.trunc(at.z / CELL_TILES)];
 }
 
@@ -132,6 +132,7 @@ export function townMapScreen(ctx: MenuContext, pick: (location: number) => Step
     else ctx.log.stub('audio:sequence-missing', `no sequence ${id} in the packs: not played`);
   };
   const [startX, startZ] = startCell(reg, ctx.state, map);
+  const onMap = townMapPlace(reg, ctx.state, map) !== null;
   let cursorX = startX;
   let cursorZ = startZ;
   let zone = cellZone(reg, map, cursorX, cursorZ);
@@ -271,7 +272,7 @@ export function townMapScreen(ctx: MenuContext, pick: (location: number) => Step
           const palette = blinking ? 8 + l.palette : 5 + l.palette + (unlocked[i] ? 1 : 0);
           return [{ location: i, palette, shape: l.shape, x: l.sprite[0] + GRID_X, y: l.sprite[1] + GRID_Y, unlocked: unlocked[i]!, ...(i === objective ? { objective: true as const } : {}) }];
         }),
-        player: { ...cellPosition(startX, startZ), gender: ctx.state.gender },
+        player: onMap ? { ...cellPosition(startX, startZ), gender: ctx.state.gender } : null,
         cursor: cellPosition(cursorX, cursorZ),
         tick,
         mode,

@@ -28,6 +28,9 @@ const REPELS = new Set(['ITEM_REPEL', 'ITEM_SUPER_REPEL', 'ITEM_MAX_REPEL']);
 
 const localName = (id: Id) => id.slice(id.indexOf(':') + 1);
 
+/** HeartGold's ITEM_APRICORN_BOX. */
+export const isApricornBox = (id: Id): boolean => localName(id) === 'ITEM_APRICORN_BOX';
+
 export function itemRecord(registries: Registries, id: Id): Item {
   const rec = registries.items.get(id);
   if (!rec) throw new Error(`items: unknown item ${id}`);
@@ -41,15 +44,16 @@ export function itemRecord(registries: Registries, id: Id): Item {
  * - `tm`: teach its move (TM/HM);
  * - `repel`: start Repel steps; `flute`: the Black and White Flutes' encounter rate;
  * - `points`: the Point Card's Battle Points; `wireless`: the Pal Pad and Vs. Recorder (no wireless play: refused);
- * - `mail`: look at the stationery;
+ * - `mail`: look at the stationery; `apricorn-box`: HeartGold's, by its name: from 22 on its games' numbers are not Platinum's;
  * - `coins`: the Coin Case's usage message in the bag (BagContext_FormatUsageMessage);
  * - `field`: the bag closes and the field runs the use (the Bicycle: UseBicycleFromMenu; a mod's item: its `useLabel`);
  * - `stub`: a use that is not implemented yet (logged by the caller);
  * - null: no USE entry (decomp ITEM_USE_FUNC_NONE).
  */
-export function fieldUseOf(registries: Registries, id: Id): 'party' | 'tm' | 'repel' | 'flute' | 'coins' | 'fashion' | 'seals' | 'points' | 'wireless' | 'poffin-case' | 'mail' | 'field' | 'stub' | null {
+export function fieldUseOf(registries: Registries, id: Id): 'party' | 'tm' | 'repel' | 'flute' | 'coins' | 'fashion' | 'seals' | 'points' | 'wireless' | 'poffin-case' | 'apricorn-box' | 'mail' | 'field' | 'stub' | null {
   const rec = itemRecord(registries, id);
   if (rec.useLabel) return 'field';
+  if (isApricornBox(id)) return 'apricorn-box';
   switch (rec.fieldUse) {
     case FIELD_USE.none:
       return null;

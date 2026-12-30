@@ -66,6 +66,18 @@ function fresh(): GameState {
   return s;
 }
 
+/** A mod's own place, off the map. */
+const ISLE = 'isle:SHORE' as Id;
+const withIsle: Registries = { ...registries, zones: new Map([...registries.zones, [ISLE, { ...registries.zones.get(TERRAIN)!, id: ISLE }]]) };
+/** The player there, last on the map on Terrain's cell. */
+function onIsle(): GameState {
+  const s = fresh();
+  s.player.zone = ISLE;
+  const last = { x: 9, z: 23, facing: 'down' as const };
+  s.mapHistory = { cells: [{ ...last, x: 6 }, last], current: last };
+  return s;
+}
+
 describe('the fly targets (sFlyLocations, sTownMapFlyLocationUnlockFlags)', () => {
   it('a location is selectable once its first-arrival flag is set', () => {
     const s = fresh();
@@ -105,6 +117,16 @@ describe('the fly targets (sFlyLocations, sTownMapFlyLocationUnlockFlags)', () =
     expect(startCell(registries, s, map)).toEqual([3, 27]);
     expect(cellPosition(6, 22)).toEqual({ x: 67, y: 120 });
   });
+
+  it('in a place that is not on the map, it starts where the player was last on it', () => {
+    const s = onIsle();
+    expect(startCell(withIsle, s, map)).toEqual([9, 23]);
+    s.mapHistory.cells = [];
+    expect(startCell(withIsle, s, map)).toEqual([3, 27]);
+    // A mod's own house on the map: its door is the place.
+    s.escapeLocation = { zone: ROUTE, x: 6 * 32 + 5, z: 22 * 32 + 31, facing: 'down' };
+    expect(startCell(withIsle, s, map)).toEqual([6, 22]);
+  });
 });
 
 describe('the Town Map screen (TOWN_MAP_MODE_FLY)', () => {
@@ -132,6 +154,12 @@ describe('the Town Map screen (TOWN_MAP_MODE_FLY)', () => {
     s.flags[FLAG_TOWN!] = true;
     return s;
   };
+
+  it('shows the player where they are, and nowhere when that is not on the map', () => {
+    expect(open(atTerrain()).view().player).toMatchObject(cellPosition(9, 23));
+    const { player, cursor } = open(onIsle(), withIsle).view();
+    expect({ player, cursor }).toEqual({ player: null, cursor: cellPosition(9, 23) });
+  });
 
   it('opens black, wipes in, then shows the player, the cursor, the blocks and the name', () => {
     const { app, view } = open(atTerrain());

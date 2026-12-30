@@ -13543,6 +13543,10 @@
    "text": "Head back to the title?"
   },
   {
+   "id": "demo:OpenSinnoh_TownMap_Elsewhere",
+   "text": "No {var 0} on this one."
+  },
+  {
    "id": "demo:MenuEntries_Text_Yes",
    "text": "YES"
   },

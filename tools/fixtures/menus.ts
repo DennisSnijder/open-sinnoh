@@ -203,6 +203,7 @@ export const menuTexts: Record<string, string> = {
   EggHatch_Text_Yes: 'Yes',
   EggHatch_Text_No: 'No',
   Lantern_StartMenu_QuitAsk: 'Head back to the title?',
+  OpenSinnoh_TownMap_Elsewhere: 'No {var 0} on this one.',
   MenuEntries_Text_Yes: 'YES',
   MenuEntries_Text_No: 'NO',
   PokemonSummary_Text_LabelPp: 'PP',

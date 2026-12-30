@@ -1422,6 +1422,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   zoomed map. The map takes the largest scale that leaves the panel at least 60 % of it; where that makes the panel's
   text small (a phone held sideways) the panel is narrower or wider and its lines wrap anew. The panel stays, empty,
   where the map names nothing, so the map never moves. A map on a wall has none, as on the DS.
+- **In Johto the Town Map says it is of Sinnoh** instead of opening on a wrong place (`townMapPlace`, which knows whether
+  the player's place is on the map; a mod's own places too). Fly's map still opens, since Fly leads home from there: it starts where the
+  player last was in Sinnoh and shows no player. Johto's wall maps answer in the message box with where they hang. HeartGold's own
+  map needs its pictures and tables imported (`docs/research/johto-expansion.md`, *Later*).
 - **Keyboard and accessibility:** menus trap Tab, follow the game cursor with focus and restore focus on
   close; Escape is B outside text fields. A question, action menu, waiting message or count (the mart's) makes
   the rest of the screen inert, so focus and Space/Enter go to it, not to the row picked before it. Canvas-drawn
@@ -2205,7 +2209,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   Gym and its south, J4 the way through Ilex Forest, J5 Route 34, Goldenrod and Route 35, J6 Routes 36 and 37 and Ecruteak
   (the National Park and Route 42 are shut, and Dark Cave's far side against Strength), J7 Routes 38 to 41, Olivine and Cianwood,
   whose edges are HeartGold's own (its workmen, its sailor, the Battle Frontier's man, and whirlpools), J8 Route 42 to the Lake of
-  Rage and the Whirl Islands (the RageCandyBar man holds Route 44 until Team Rocket is gone), J9 Route 44 and the Ice Path (a hiker before Blackthorn City); the Ruins of Alph's insides are shut. Cherrygrove's guide and the Apricorn Box scene play as decoded.
+  Rage and the Whirl Islands (the RageCandyBar man holds Route 44 until Team Rocket is gone), J9 Route 44 and the Ice Path (a hiker before Blackthorn City); the Ruins of Alph's insides are shut. Cherrygrove's guide (but for his Map Card, which needs a Pokégear) and the Apricorn Box scene play as decoded.
+- **The Apricorn Box is the bag's screen with one pocket**, HeartGold's words on it: a list to look at, in the look the player has
+  chosen, not a copy of HeartGold's touch screen. It is known by its name: from 22 on HeartGold's item-use numbers are not Platinum's.
 - **An expansion's badges have a page of their own on the card** (J3; `badgeCases`): the card's case opens on the base
   game's eight, and the page is there only once one of the expansion's badges is got, so Platinum's card never changes for
   a Platinum player. A page beside, not sixteen slots on one: Platinum's case is the ROM's art for eight. What counts

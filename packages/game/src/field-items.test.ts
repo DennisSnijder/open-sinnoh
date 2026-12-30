@@ -92,8 +92,8 @@ describe('field items (decomp sItemUseFuncs): the bag USE and Y share the check 
     y(ok.game);
     expect(ok.notices).toEqual([]);
     expect(ok.game.state.playerState).toBe('cycle');
-    expect(itemUseErrorText('partner', 'Ari').name).toBe('Bag_Text_CannotUseWithPartner');
-    expect(itemUseErrorText('fish', 'Ari').name).toBe('Bag_Text_CannotUseNoFishing');
+    expect(itemUseErrorText('partner', 'Ari', 'Town').name).toBe('Bag_Text_CannotUseWithPartner');
+    expect(itemUseErrorText('fish', 'Ari', 'Town').name).toBe('Bag_Text_CannotUseNoFishing');
   });
 
   it('checks the Poké Radar, Sprayduck, rods and Escape Rope as the decomp does; unimplemented uses are logged', () => {

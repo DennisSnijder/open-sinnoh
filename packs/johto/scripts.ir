@@ -1389,6 +1389,17 @@ johto:IcePath_WaterfallOwner/1::
   release_all
   end
 
+johto:WallMap::
+  play_se 1500
+  lock_all
+  get_current_map_id var(platinum:VAR_RESULT)
+  buffer_map_name 0, var(platinum:VAR_RESULT)
+  message text(johto:Text_WallMap)
+  wait_button
+  close_message
+  release_all
+  end
+
 johto:Call_ElmEgg::
   lock_all
   play_se 2168

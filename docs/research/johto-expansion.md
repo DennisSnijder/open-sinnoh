@@ -1021,6 +1021,11 @@ rival's three teams; the ending's var left halfway when a player walks away from
 
 - **Goldenrod's rest:** the National Park with its Bug-Catching Contest, the Game Corner's Voltorb Flip, the Pokégear's radio.
 - **Olivine's rest:** the S.S. Aqua's port as a second dock to Canalave, the Safari Zone.
+- **Johto's Town Map and flying inside Johto:** the import has the zones of each cell (matrix 0), their names and the words of the map
+  (`msg_0273`). It lacks the pictures (`application/pokegear/map/pgmap_gra`: the map, its frames, cursor, player and town blocks) and
+  two tables of overlay 101: `sLocationSpecs` (each place's cells and texts) and `gMapFlypointParams` (the fly points, their flags and
+  landing tiles). With them: a second `TownMap` and `flyDestinations` in `gameTables`, the arrival flags set in Johto, the map cut at
+  Johto's east edge, and the screen, the wall maps and Fly reading the table of the zone's game.
 - **Kanto is not planned:** its 199 zones and 29 MB of models would make another expansion.
 
 ## 5. Open questions (recommendation first)

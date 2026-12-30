@@ -15,7 +15,7 @@
 import { baseNs, DISTRIBUTION_EVENT_MAGIC, DISTRIBUTION_EVENT_VAR, itemCount, newGameRecord, takeItem, type AppHost, type GameState, type Item, type Registries, type ScriptRunner, type StubLog, wearsUniform, type World } from '@opensinnoh/contracts';
 import { bySource, hasNumber, onMainMatrix, type Id } from '@opensinnoh/core';
 import { exitLocation } from './field-moves.ts';
-import { battlePoints, facingSoil, totalAccessories, totalBackdrops, totalSeals } from '@opensinnoh/services';
+import { battlePoints, facingSoil, isApricornBox, townMapPlace, totalAccessories, totalBackdrops, totalSeals } from '@opensinnoh/services';
 import type { SoundSystem } from './sound.ts';
 
 /** Decomp ITEM_USE_FUNC_* (constants/items.h) the field checks or runs. */
@@ -43,7 +43,7 @@ export interface FieldItemDeps {
   /** The base pack's namespace (the messages are its `Bag_Text_*` and `CommonStrings_Text_*` texts). */
   ns: string;
   /** Opens a menu app over the field (the Poffin Case on Y, the journal, the Town Map, the party for the Gracidea). */
-  openApp(request: { app: 'poffin-case' } | { app: 'journal' } | { app: 'town-map' } | { app: 'party'; mode: 'use'; item: Id }): void;
+  openApp(request: { app: 'poffin-case' } | { app: 'apricorn-box'; item: Id } | { app: 'journal' } | { app: 'town-map' } | { app: 'party'; mode: 'use'; item: Id }): void;
 }
 
 const local = (id: Id) => id.slice(id.indexOf(':') + 1);
@@ -71,6 +71,10 @@ export function fieldItemCheck(d: Pick<FieldItemDeps, 'registries' | 'state' | '
   switch (fieldUse(d, item)) {
     case USE.explorerKit:
       return d.world.explorerKitCheck();
+    case USE.townMap: {
+      const map = newGameRecord(d.registries).townMap;
+      return map && !townMapPlace(d.registries, s, map) ? 'elsewhere' : null;
+    }
     case USE.bicycle:
       return d.world.bicycleCheck();
     case USE.vsSeeker:
@@ -118,8 +122,8 @@ export function fieldItemCheck(d: Pick<FieldItemDeps, 'registries' | 'state' | '
   }
 }
 
-/** The message of a refused use (decomp BagContext_FormatErrorMessage): a text name and its slots. */
-export function itemUseErrorText(error: ItemUseError, player: string): { name: string; slots: string[] } {
+/** The message of a refused use in `place` (decomp BagContext_FormatErrorMessage; the Town Map's is ours): a text name and its slots. */
+export function itemUseErrorText(error: ItemUseError, player: string, place: string): { name: string; slots: string[] } {
   switch (error) {
     case 'dismount':
       return { name: 'Bag_Text_CannotDismount', slots: [] };
@@ -129,6 +133,8 @@ export function itemUseErrorText(error: ItemUseError, player: string): { name: s
       return { name: 'Bag_Text_CannotUseNoFishing', slots: [] };
     case 'generic':
       return { name: 'CommonStrings_Text_CantDoThatRightNow', slots: [player] };
+    case 'elsewhere':
+      return { name: 'OpenSinnoh_TownMap_Elsewhere', slots: [place] };
   }
 }
 
@@ -212,13 +218,14 @@ export function useRegisteredItem(d: FieldItemDeps, item = d.state.registeredIte
   }
   // UseGracideaInField: the party, to pick the Shaymin.
   if (use === USE.gracidea) return d.openApp({ app: 'party', mode: 'use', item });
+  if (isApricornBox(item)) return d.openApp({ app: 'apricorn-box', item });
   // OpenSinnoh has no wireless play: the Pal Pad and the Vs. Recorder are refused as any item that can't be used now.
   if (use === USE.palPad || use === USE.vsRecorder) return say('CommonStrings_Text_CantDoThatRightNow', [d.state.names.player]);
   // UsePoffinCaseInField: the Poffin Case app over the field.
   if (use === USE.poffinCase) return d.openApp({ app: 'poffin-case' });
   const error = fieldItemCheck(d, item);
   if (error) {
-    const text = itemUseErrorText(error, d.state.names.player);
+    const text = itemUseErrorText(error, d.state.names.player, d.registries.zones.get(d.state.player.zone)!.name);
     return say(text.name, text.slots);
   }
   useFieldItem(d, item);
