@@ -4,7 +4,7 @@
  * and so on) reads as unused. tests/integration/cart-save-export.rom.test.ts holds it against the ROM's own code.
  */
 import { ACCESSORIES, MAIL, POFFIN_CASE_SIZE, POKETCH_DEFAULT_MARKERS } from '@opensinnoh/contracts';
-import { HONEY_TREES } from '@opensinnoh/core';
+import { HONEY_TREES, KOREAN } from '@opensinnoh/core';
 import { BADGE_POLISH, WORD_NONE } from '@opensinnoh/services';
 import { crc16, GENERAL, STORAGE, Writer } from './file.ts';
 import {
@@ -111,13 +111,15 @@ export function newGameSave(language: number): { general: Writer; storage: Write
   const wifi = part(PART.wifiList);
   wifi.w32(WIFI_LIST.userSize, 64);
   wifi.w32(WIFI_LIST.userFlags, 0x800);
-  wifi.w32(WIFI_LIST.userGame, 0x4144414a);
-  wifi.w32(WIFI_LIST.userCheck, 0xed76d06d);
+  // The network's name for the game, and the check of these fields.
+  wifi.w32(WIFI_LIST.userGame, language === KOREAN ? 0x4144414b : 0x4144414a);
+  wifi.w32(WIFI_LIST.userCheck, language === KOREAN ? 0x6c53b54a : 0xed76d06d);
   noNames(PART.wifiList + WIFI_LIST.friends, WIFI_LIST.friendSize, 32);
   noNames(PART.wifiList + WIFI_LIST.friends + 16, WIFI_LIST.friendSize, 32);
   for (const i of range(32)) wifi.w8(WIFI_LIST.friends + i * WIFI_LIST.friendSize + 46, 2);
   for (const i of range(PARTY.slots)) writeEmptyMon(g, PART.palPark + i * PARTY_MON, true);
-  g.w32(PART.words + WORDS.greetings, 1 << GREETING_LANGUAGES.findIndex((l) => l === language));
+  // The Korean game has no greeting of its own among them.
+  if (language !== KOREAN) g.w32(PART.words + WORDS.greetings, 1 << GREETING_LANGUAGES.findIndex((l) => l === language));
   g.w8(PART.email + 0x34, 1);
   g.w32(PART.plaza, 0xffffffff);
   closeParts(g);

@@ -9,7 +9,7 @@ import {
   type FrontierState, type GameState, type MapFeatures, type ObjectState, type PcBox, type Registries, type SeenForm, type Zone,
 } from '@opensinnoh/contracts';
 import {
-  bySharedSource, bySource, calcStats, HONEY_SLATHER_MINUTES, HONEY_TREES, levelFromExp, POISON_STEPS, RADAR_BATTERY_STEPS, RADAR_CHAIN_MAX, RADAR_RECORDS, STATS, UNDERGROUND_LIMITS,
+  bySharedSource, bySource, calcStats, HONEY_SLATHER_MINUTES, HONEY_TREES, KOREAN, levelFromExp, POISON_STEPS, RADAR_BATTERY_STEPS, RADAR_CHAIN_MAX, RADAR_RECORDS, STATS, UNDERGROUND_LIMITS,
   type BagSlot, type BallSeal, type Gender, type Id, type Mail, type Numbered, type Pokemon, type SecretBase, type Stats, type StatusCondition,
 } from '@opensinnoh/core';
 import { BADGE_POLISH, easyChatWordText, newArcadeState, newCastleState, newFactoryState, newFrontierState, newHallState, WORD_NONE } from '@opensinnoh/services';
@@ -75,6 +75,7 @@ export function importCartSave(file: Uint8Array, registries: Registries, base: G
   const ns = baseNs(registries);
   if (ns !== 'platinum') throw new CartSaveError('game', `the loaded game is ${ns}`);
   const save = openCartSave(file);
+  if (save.korean && newGameRecord(registries).language !== KOREAN) throw new CartSaveError('language', 'a Korean save');
   const reader = new CartReader(save, registries, base);
   const read = reader.read();
   reader.keepRest(read.state);

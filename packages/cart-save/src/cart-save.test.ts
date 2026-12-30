@@ -4,7 +4,7 @@ import type { GameState } from '@opensinnoh/contracts';
 import { blankFlash, CartWriter, dsv, otherGame, Part, partyMon, type CartMon } from '../../../tests/fixtures/cart-save.ts';
 import { base, check, id, registries } from '../../../tests/fixtures/cart-pack.ts';
 import { CartSaveError, crc16, SAVE_SIZE } from './file.ts';
-import { importCartSave } from './index.ts';
+import { exportCartSave, importCartSave } from './index.ts';
 
 const BADGES = ['COAL', 'FOREST', 'COBBLE', 'FEN', 'RELIC', 'MINE', 'ICICLE', 'BEACON'];
 
@@ -340,11 +340,39 @@ describe('a file that cannot be brought over', () => {
       zeros: codeOf(new Uint8Array(SAVE_SIZE)),
       damaged: codeOf(damaged),
       cut: codeOf(cut),
-      korean: codeOf(writer().into(blankFlash(), 0, 1, { signature: 0x20070903 })),
+      korean: codeOf(writer().player({ language: 8 }).file()),
       frontier: codeOf(writer().var(0x4104, 0xff).file()),
     }).toEqual({
       empty: 'size', quarter: 'size', blankHalf: 'unused', long: 'not-platinum', diamond: 'diamond-pearl', heartgold: 'heartgold', noise: 'not-platinum', unused: 'unused', zeros: 'unused', damaged: 'damaged', cut: 'damaged', korean: 'language', frontier: 'challenge',
     });
+  });
+});
+
+describe('a save of the Korean game', () => {
+  const korean = { ...registries, newGame: new Map([...registries.newGame].map(([k, v]) => [k, { ...v, language: 8 }])) };
+  const w = () => writer('한지우').player({ language: 8 }).box(0, 0, { ...MON, language: 8, nickname: '이상해씨', otName: '한지우' });
+
+  it('is read into the Korean game, and written with the Korean signature', () => {
+    const { state } = importCartSave(w().file(), korean, base());
+    expect(state.names.player).toBe('한지우');
+    expect(state.boxes[0]!.slots[0]).toMatchObject({ language: 8, nickname: '이상해씨', otName: '한지우' });
+    const { file } = exportCartSave(state, korean);
+    const view = new DataView(file.buffer);
+    // The footers of the general and the storage block, in both copies.
+    expect([0xcf2c, 0xcf2c + 0x121e4].flatMap((end) => [0, 0x40000].map((copy) => view.getUint32(copy + end - 8, true)))).toEqual(Array(4).fill(0x20070903));
+    const back = importCartSave(file, korean, base()).state;
+    expect([back.names, back.boxes, back.trainerId, back.playTime]).toEqual([state.names, state.boxes, state.trainerId, state.playTime]);
+  });
+
+  it('goes with no other game, while theirs go with the Korean one, whose font has their letters', () => {
+    expect(() => importCartSave(w().file(), registries, base())).toThrow(expect.objectContaining({ code: 'language' }));
+    expect(importCartSave(writer('Lucas').file(), korean, base()).state.names.player).toBe('Lucas');
+  });
+
+  it('is known when it is damaged', () => {
+    const file = w().file();
+    for (const at of [0x100, 0x40100]) file[at]! ^= 1;
+    expect(() => importCartSave(file, korean, base())).toThrow(expect.objectContaining({ code: 'damaged' }));
   });
 });
 

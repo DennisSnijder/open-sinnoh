@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { PARTICLE, particle } from '@opensinnoh/contracts';
-import { charTable } from '@opensinnoh/importer';
+import { charTable, type CharmapFile } from '@opensinnoh/importer';
 import charmap from '../../packages/importer/data/charmap.json' with { type: 'json' };
 import { NitroFs } from '@opensinnoh/nds';
 import { NdsCpu } from '../nds-cpu.ts';
@@ -15,7 +15,7 @@ it.skipIf(!ROM || romBuildId() !== 'platinum-ko-rev0')('chooses the particle the
   let at = fs.header.arm9RamAddress;
   while (cpu.u32(at) !== 0x401 || cpu.u32(at + 12) !== 0x121) at += 4;
   while (cpu.u16(at) !== 0xb538) at -= 2; // push {r3, r4, r5, lr}
-  const chars = charTable(charmap);
+  const chars = charTable(charmap as unknown as CharmapFile);
   let compared = 0;
   for (const [code, char] of chars) {
     for (const kind of Object.values(PARTICLE)) {

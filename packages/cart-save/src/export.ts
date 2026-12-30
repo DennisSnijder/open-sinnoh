@@ -116,7 +116,7 @@ export class CartWriter {
     const battleHall = this.battleHall();
     putBack(this.g, this.state.cartridge, GENERAL_REST);
     closeParts(this.g);
-    return { file: writeCartSave(this.g, this.boxes, this.hallOfFame(), battleHall), zone, left: [...this.counts].map(([code, count]) => ({ code, count })) };
+    return { file: writeCartSave(this.g, this.boxes, this.hallOfFame(), battleHall, this.language), zone, left: [...this.counts].map(([code, count]) => ({ code, count })) };
   }
 
   // ---------------------------------------------------------------- look-ups
