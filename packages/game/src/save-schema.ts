@@ -843,6 +843,9 @@ const modOff = obj(
   },
 );
 const modsOffCheck = (v: Record<string, unknown>) => ((v.modsOff as unknown[] | undefined)?.length ?? 0) > MODS_OFF.mods ? `modsOff has more than ${MODS_OFF.mods} mods` : undefined;
+const on = opt(lit(true));
+/** 0.143.0, same schema: the player's cheats. */
+const cheats = obj({ on: bool, since: date, walls: on, noWild: on, catch: on, shiny: on, exp: opt(lit(2, 4)) });
 /** 0.131.0, same schema: the add-on games' own Leagues, each as `hallOfFame` with its first clear's date. */
 const leagueSchema: Schema = obj({ first: date, ...hallOfFameFields }, hallOfFameCheck);
 /** 0.140.0, same schema: a Frontier challenge under way, in the kept place only. The parts of it that are a class's own fields are as this version wrote them (`FRONTIER_RUN_VERSION`, save.ts `checkRun`). */
@@ -868,7 +871,7 @@ const frontierRun: Schema = obj({
   battle: opt(obj({ outcome: lit('won', 'lost', 'draw', 'fled', 'enemy-fled', 'caught'), turns: int(0), party: arr(POKEMON_SCHEMA), enemyParty: arr(POKEMON_SCHEMA) })),
 });
 const frontierWithRun: Schema = obj({ ...frontierSchema.fields, run: opt(frontierRun) }, frontierSchema.check);
-export const GAME_STATE_SCHEMA: Schema = obj({ ...stateV26Fields, frontier: opt(frontierWithRun), schemaVersion: lit(SAVE_SCHEMA_VERSION), mapHistory, modsOff: opt(arr(modOff)), leagues: opt(dict(str(/^[a-z][a-z0-9-]*$/), leagueSchema)) }, (v) => stateV25Check(v) ?? modsOffCheck(v));
+export const GAME_STATE_SCHEMA: Schema = obj({ ...stateV26Fields, frontier: opt(frontierWithRun), schemaVersion: lit(SAVE_SCHEMA_VERSION), mapHistory, modsOff: opt(arr(modOff)), cheats: opt(cheats), leagues: opt(dict(str(/^[a-z][a-z0-9-]*$/), leagueSchema)) }, (v) => stateV25Check(v) ?? modsOffCheck(v));
 
 const envelope = (state: Schema): Schema =>
   obj({

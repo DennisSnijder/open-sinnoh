@@ -557,6 +557,12 @@ export interface AppHost {
    * the app closes and the item's use runs on the field (the Bicycle mounts or dismounts), as Y does.
    */
   useFieldItem(item: Id): void;
+  /**
+   * 0.143.0. The Cheats page's "Last Pokémon Center": why it cannot be used here (`partner`: somebody walks along), or null;
+   * `goToLastCenter` leaves for it once the menus have closed. Absent in hosts without a field.
+   */
+  lastCenterCheck?(): 'partner' | 'location' | null;
+  goToLastCenter?(): void;
   /** The game clock (0.17.0; replaces the unused `date()`). */
   clock(): ClockTime;
   /**

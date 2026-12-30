@@ -19,7 +19,7 @@ import { controls, gamepadFastForward, gamepadPoketch, InputState, onPadGesture,
 import { computeLayout, easedPixelRatio, readRenderScale, RENDER_SCALES, renderPixelRatio, cardCorner, storeRenderScale, type Insets, type Layout, type Rect, type RenderScale } from './layout.ts';
 import { createDataActions } from './data-actions.ts';
 import { wireInputs } from './input-wiring.ts';
-import { newLoopStats, startLoop, type LoopStats } from './loop.ts';
+import { newLoopStats, startLoop, TICK_HZ, type LoopStats } from './loop.ts';
 import { CONTROL_SIZES, fullscreenSupported, hapticsSupported, readPhone, ScreenAwake, standalone, storePhone, wakeLockSupported, type PhoneSettings } from './phone.ts';
 import { applyUpdate, canInstall, persistQuietly, promptInstall, updateWaiting } from './platform.ts';
 import { updateNeeds } from './update-roms.ts';
@@ -41,6 +41,7 @@ import { AutoQuality, DS_SLOW_MS, qualityOf, readQuality, storedStage, storeQual
 import { clearsWhenWritten } from './canvas-writes.ts';
 import { bottomFrame, drawPanel, type DsFrame } from './panel.ts';
 import { frontierFrame } from './frontier-scene.ts';
+import { cheatNames } from './ui/cheats.ts';
 import { mountUi, scriptBusy, type InGameUi } from './ui/index.ts';
 import type { PhotoScreen } from './photo/photo-screen.ts';
 import type { AppSettings } from './ui/settings.ts';
@@ -486,6 +487,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       eased: () => eased > 0 && (visuals.style !== 'ds' || easesField()),
     },
     data: dataActions,
+    cheats: titleActive ? null : { state: () => session.game.state, registries: () => session.game.registries, inWall: () => !!session.game.world.view().actors[0]?.onTop, ...cheatSave },
     reports: {
       get: reportsEnabled,
       set: (on) => {
@@ -660,6 +662,8 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
 
   /** CONTINUE went on from before what the player had stopped in: said at the first moment the field is the player's. */
   let backBefore: LeftIn | null = null;
+  /** CONTINUE opened a save with cheats on: they are named once, from this tick on. */
+  let tellCheats: number | null = null;
   const recorderModule = import.meta.env.DEV ? await import('./recorder.ts') : null;
   const tick = () => {
     if (!opts.replay && gamepadPoketch()) ui!.togglePoketch();
@@ -676,6 +680,11 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     if (backBefore && session.game.canSave() && !session.game.mapPopup()) {
       ui!.toast(S.game.backBefore[backBefore], 4000);
       backBefore = null;
+      if (tellCheats !== null) tellCheats = ticks + 5 * TICK_HZ;
+    } else if (tellCheats !== null && ticks >= tellCheats && session.game.canSave() && !session.game.mapPopup()) {
+      const names = cheatNames(session.game.state);
+      if (names.length) ui!.toast(S.cheats.playing(S.mods.list(names)), 5000);
+      tellCheats = null;
     }
     if (import.meta.env.DEV && recorder) recorder.observe(session.game);
     ticks++;
@@ -1236,7 +1245,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     void reloadPacks();
   };
   if (import.meta.hot && !opts.replay) import.meta.hot.on('opensinnoh:packs-changed', (data: { pack: string }) => packsChanged(data.pack));
-  const { actions: dataActions, refresh: refreshData, refreshCopies } = createDataActions({
+  const { actions: dataActions, refresh: refreshData, refreshCopies, cheatSave } = createDataActions({
     source,
     saves,
     saveSlot,
@@ -1434,6 +1443,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         await suspend.loaded(loadable(saveFromJson(json)), json !== save);
         await session.load(json);
         backBefore = suspend.before();
+        tellCheats = 0;
         // The title's CONTINUE (not a plain load): the roamers scatter, as on the DS.
         session.game.onContinue();
         ticks = 0;

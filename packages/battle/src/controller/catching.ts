@@ -274,7 +274,7 @@ export class Catching {
       own: { species: bare(thrower.species), gender: monGender(this.host.dex, thrower), level: thrower.level },
       fishing: this.host.setup.fishing === true,
     });
-    return catchShakes({ catchRate: rate, ball: bare(rec.id), ballMod, maxHp: team.sims[0]!.maxhp, hp: team.sims[0]!.hp, status: STATUS_FROM_SIM[team.sims[0]!.status] ?? 'none', rand16: () => this.host.rng.next16() });
+    return catchShakes({ ...(this.host.deps.cheats?.catch && { alwaysCatch: true }), catchRate: rate, ball: bare(rec.id), ballMod, maxHp: team.sims[0]!.maxhp, hp: team.sims[0]!.hp, status: STATUS_FROM_SIM[team.sims[0]!.status] ?? 'none', rand16: () => this.host.rng.next16() });
   }
 
   /** The scene fades to black, the Pokémon with it. */

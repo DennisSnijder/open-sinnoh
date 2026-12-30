@@ -1,0 +1,36 @@
+# fixture: the Cheats page (Options): turned on, walls and no wild Pokémon, an item and money, then through a wall in
+# TERRAIN, saved and loaded inside it, and out again. Its taps go through the open Options app, as the page sends them.
+warp fixture:TERRAIN 15 14 up
+until idle
+# Without the cheat the wall at 15,13 stops the player.
++0 press up
++20 release up
+until idle
++0 assert position fixture:TERRAIN 15 14
++0 press x
++2 release x
+until app start-menu
++0 tap entry:3
+until app options
++0 tap cheat:on
++2 tap cheat:set:walls:1
++2 tap cheat:set:noWild:1
++2 tap cheat:item:10:fixture:ITEM_CAPTURE_ORB
++2 tap cheat:money:10000
++2 tap close
++4 press b
++2 release b
+until idle
++0 assert state cheats.walls true
++0 assert state cheats.noWild true
++0 press up
++4 release up
+until idle
++0 assert position fixture:TERRAIN 15 13
++0 reload
+until idle
++0 assert position fixture:TERRAIN 15 13
++0 press up
++4 release up
+until idle
++0 assert position fixture:TERRAIN 15 12

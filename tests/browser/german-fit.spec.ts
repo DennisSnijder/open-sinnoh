@@ -1,10 +1,12 @@
 /**
  * OpenSinnoh's own screens in German (a German browser, the fixture pack: no import, so the shell speaks German) on
- * the narrowest phone (375 px) and a desktop: the ROM page, the first-run setup's questions and every Options page.
+ * the narrowest phone (375 px) and a desktop: the ROM page, the first-run setup's questions, every Options page and Cheats.
  * German runs longer than English, so nothing of its text may leave the screen, be clipped by a box, or run off its
  * button; the Options tabs fit their row without scrolling. Structure, not pixels (no ROM content).
  */
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { strings } from '../../packages/app/src/strings/index.ts';
+import { fastOpening, skipSetup } from './intro.ts';
 
 test.skip(({ isMobile }) => isMobile, 'each test sets its own size');
 
@@ -136,6 +138,48 @@ for (const s of SIZES) {
         expect(await textProblems(page), `${section}, screen ${i + 1}`).toEqual([]);
       }
     }
+    await page.context().close();
+  });
+
+  test(`${s.name}: the Cheats page, its first question and the item picker fit in German`, async ({ browser }) => {
+    test.setTimeout(120_000);
+    const page = await german(browser, s);
+    await skipSetup(page);
+    await fastOpening(page);
+    await page.goto('/?packs=fixture');
+    await page.waitForFunction(() => window.openSinnohApp?.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 60_000 });
+    await page.keyboard.press('KeyZ');
+    await page.waitForFunction(() => window.openSinnohApp!.game.canSave());
+    await page.locator('.hud-menu').click();
+    await page.locator('[data-screen="start-menu"] [data-entry="options"]').click();
+    const board = page.locator('[data-screen="options"]');
+    await expect(async () => {
+      await board.locator('[role="tab"][data-section="game"]').click({ timeout: 1500 });
+      await expect(board.locator('[data-setting="cheats"]')).toBeVisible({ timeout: 1500 });
+    }).toPass();
+    await board.locator('[data-setting="cheats"] button').click();
+    const fits = async (what: string) => {
+      const list = board.locator('.options-rows');
+      const steps = (await list.count()) ? await list.evaluate((e) => Math.ceil(e.scrollHeight / e.clientHeight)) : 1;
+      for (let i = 0; i < steps; i++) {
+        if (steps > 1) await list.evaluate((e, k) => (e.scrollTop = e.clientHeight * k), i);
+        expect(await textProblems(page), `${what}, screen ${i + 1}`).toEqual([]);
+      }
+    };
+    await expect(board.locator('[data-setting="cheat/on"]')).toBeVisible();
+    await fits('off');
+    await board.locator('[data-setting="cheat/on"] [role="switch"]').click();
+    await expect(page.getByRole('dialog', { name: strings('de').cheats.startTitle })).toBeVisible();
+    await fits('the first question');
+    await page.getByRole('button', { name: strings('de').cheats.startOnly }).click();
+    await fits('on');
+    await board.locator('[data-setting="cheat/money"] button').click();
+    await expect(page.getByRole('dialog', { name: strings('de').cheats.moneyTitle })).toBeVisible();
+    await fits('money');
+    await page.keyboard.press('Escape');
+    await board.locator('[data-setting="cheat/items"] button').click();
+    await expect(page.locator('.cheats-items')).toBeVisible();
+    await fits('the item picker');
     await page.context().close();
   });
 }

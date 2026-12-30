@@ -111,7 +111,7 @@ test('the title and the game open the same Options screen: five sections, the sa
   expect(title.tabs).toEqual(SECTIONS);
   // Kept-in-the-save options and the mods are listed, muted, with the reason as the description.
   const muted = (p: typeof title) => Object.values(p.rows).flatMap((r) => r.filter(([, off]) => off).map(([id]) => id));
-  expect(muted(title)).toEqual(['sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'followerTalk', 'photo', 'character', 'mod/demo-mod']);
+  expect(muted(title)).toEqual(['sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'followerTalk', 'cheats', 'photo', 'character', 'mod/demo-mod']);
   await board(page).locator('[role="tab"][data-section="game"]').click();
   await expect(board(page).locator('[data-setting="textSpeed"] .options-label')).toHaveText('Text pace');
   await expect(board(page).locator('[data-setting="battleScene"] .options-label')).toHaveText('Effects');
@@ -152,7 +152,7 @@ test('the title and the game open the same Options screen: five sections, the sa
   // Installing a mod from a folder is offered where the browser picks folders (not on a phone).
   expect(title.rows.data!.map(([id]) => id)).toEqual(['exportSave', 'importSave', 'suspend', 'installMod', ...(info.project.name === 'phone' ? [] : ['installModFolder']), 'mod/demo-mod']);
   // The QoL additions (OpenSinnoh): GAME after the DS's six, CONTROLS before the bindings.
-  expect(title.rows.game!.map(([id]) => id)).toEqual(['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'followers', 'followerStyle', 'followerTalk', 'repelPrompt', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'tradeEvolution', 'autoLowercase', 'introSkip']);
+  expect(title.rows.game!.map(([id]) => id)).toEqual(['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'followers', 'followerStyle', 'followerTalk', 'repelPrompt', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'tradeEvolution', 'autoLowercase', 'introSkip', 'cheats']);
   expect(title.rows.controls!.slice(0, 2).map(([id]) => id)).toEqual(['autoRun', 'itemWheel']);
   await board(page).locator('[role="tab"][data-section="game"]').click();
   await rowsFitTheList(page);

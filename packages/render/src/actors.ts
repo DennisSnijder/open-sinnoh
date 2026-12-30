@@ -619,7 +619,7 @@ export class Actors {
     // A jump (ActorView.jump) moves the sprite alone too.
     const jump = jumpAt(v, alpha);
     a.object.visible = v.visible;
-    this.drawnAs.push(a, p.x, p.y, p.z, air, jump.x, jump.y, jump.z, v.visible, v.facing, v.roll, v.sink, v.noShadow, v.paletteDarkness);
+    this.drawnAs.push(a, p.x, p.y, p.z, air, jump.x, jump.y, jump.z, v.visible, v.facing, v.roll, v.sink, v.noShadow, v.paletteDarkness, v.onTop);
     if (a.kind === 'model') {
       if (a.clips) this.drawnAs.push(v.anim, v.animTick, v.pose);
       a.object.position.copy(p).add(jump).setY(p.y + jump.y + air);
@@ -640,6 +640,9 @@ export class Actors {
     const roll = v.localId === LOCALID_PLAYER && v.home === undefined ? this.field.playerRoll : (v.roll ?? 0);
     a.object.material.rotation = -roll * DEG;
     a.paletteDarkness.value = v.paletteDarkness ?? 0;
+    // In a wall (ActorView.onTop): after all that would hide it, and of two the one in front last.
+    a.object.material.depthFunc = v.onTop ? THREE.AlwaysDepth : THREE.LessEqualDepth;
+    a.object.renderOrder = v.onTop ? 9 + p.z * 1e-6 : 0;
     a.object.material.color.copy(this.field.billboardColor);
     a.reflection.material.color.copy(this.field.billboardColor);
     // A turned sprite stands on a wall or the ceiling: no upright plane is behind it, and that surface never hides it.

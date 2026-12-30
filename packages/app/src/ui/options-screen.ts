@@ -32,7 +32,8 @@ import { backButton, button, cycle, dialog, footer, h, pick as osPick, row as os
 import { controls } from '../input.ts';
 import type { DrawContext } from './apps.ts';
 import { nearest } from '../pad-nav.ts';
-import { grouped, pages, stepSetting, type AppSettings, type Setting, type SettingsEnv, type SheetFacts, type SectionId } from './settings.ts';
+import { CHEAT_SETTINGS, ItemPicker } from './cheats.ts';
+import { grouped, pages, stepSetting, type AppSettings, type Setting, type SettingsEnv, type SheetFacts, type SectionId, type SubPage } from './settings.ts';
 import type { Question } from '../question.ts';
 import { language, S } from '../strings/index.ts';
 import './options.css';
@@ -49,13 +50,18 @@ const phoneRoom = ({ width, height }: { width: number; height: number }): boolea
 const TAKEN: readonly Button[] = ['up', 'down', 'left', 'right', 'a', 'l', 'r'];
 const DIRS: readonly Button[] = ['up', 'down', 'left', 'right'];
 /** Where the player left the screen, and each page's row (a setting's id): the title's and the game's screens share it. */
-const left: { section: SectionId | null; rows: Map<SectionId, string> } = { section: null, rows: new Map() };
+const left: { section: SectionId | null; rows: Map<SectionId | 'cheats', string> } = { section: null, rows: new Map() };
 
 /** How far up or down scrolls a sheet with one action, in CSS px. */
 const SHEET_SCROLL = 72;
 
 export class OptionsScreen {
   private page = 0;
+  /** The page a row opened in place of the sections (`goTo`), or null. */
+  private sub: SubPage | null = null;
+  /** The page the screen opens at next, instead of the one it was left on (`openAt`). */
+  private next: SubPage | null = null;
+  private readonly picker = new ItemPicker();
   /** An index into the page's slots (0 is the tab strip). */
   private cursor = 1;
   /** The setting the cursor is on: the cursor keeps to it when rows before it come or go. Null: whatever is at the index. */
@@ -85,7 +91,7 @@ export class OptionsScreen {
   /** Where the mouse last pointed at a row. */
   private mouse = '';
   /** The page last drawn (a redraw of the same one keeps its scroll). */
-  private drawnPage = -1;
+  private drawnPage = '';
   /** The screen last drawn (a press across columns reads where its rows are). */
   private drawn: HTMLElement | null = null;
   /** All that `drawn` shows but the cursor and what follows it (`point`); empty while a question or a sheet is open. */
@@ -107,7 +113,7 @@ export class OptionsScreen {
   ) {}
 
   env(view: OptionsView): SettingsEnv {
-    return { ...this.deps.settings(), where: this.deps.where, hasSave: this.deps.hasSave ?? true, view, tap: this.deps.tap, ask: (question, danger) => this.ask(question, danger), say: (text) => this.say(text), choose: (title, text, actions, o) => this.choose(title, text, actions, o) };
+    return { ...this.deps.settings(), where: this.deps.where, hasSave: this.deps.hasSave ?? true, view, tap: this.deps.tap, ask: (question, danger) => this.ask(question, danger), say: (text) => this.say(text), goTo: (page) => this.goTo(page), choose: (title, text, actions, o) => this.choose(title, text, actions, o) };
   }
 
   /** The question in a dialog, the cursor on its safe answer; resolves with the answer (B and leaving the screen are the safe one). */
@@ -165,22 +171,57 @@ export class OptionsScreen {
     else if (b === 'yes') q.answer(true);
   }
 
+  /** The page's settings: a section's, or the Cheats page's. */
+  private settings(env: SettingsEnv): readonly Setting[] {
+    return this.sub ? CHEAT_SETTINGS : pages(env)[this.page]!.settings;
+  }
+
+  /** The page the cursor's row is remembered for. */
+  private place(env: SettingsEnv): SectionId | 'cheats' {
+    return this.sub ? 'cheats' : pages(env)[this.page]!.section.id;
+  }
+
   private slots(env: SettingsEnv): Slot[] {
-    const p = pages(env)[this.page]!;
-    const slots: Slot[] = [{ kind: 'tabs' }, ...p.settings.map((setting) => ({ kind: 'setting' as const, setting })), { kind: 'close' }];
-    const at = this.row === null ? -1 : p.settings.findIndex((s) => s.id === this.row);
-    this.cursor = at < 0 ? Math.min(this.cursor, slots.length - 1) : at + 1;
+    const slots: Slot[] = [...(this.sub ? [] : [{ kind: 'tabs' as const }]), ...this.settings(env).map((setting) => ({ kind: 'setting' as const, setting })), { kind: 'close' }];
+    const at = this.row === null ? -1 : slots.findIndex((s) => s.kind === 'setting' && s.setting.id === this.row);
+    this.cursor = at < 0 ? Math.min(this.cursor, slots.length - 1) : at;
     const slot = slots[this.cursor]!;
     this.row = slot.kind === 'setting' ? slot.setting.id : null;
-    left.section = p.section.id;
-    if (this.row !== null) left.rows.set(p.section.id, this.row);
+    left.section = pages(env)[this.page]!.section.id;
+    if (this.row !== null) left.rows.set(this.place(env), this.row);
     return slots;
+  }
+
+  /** The next time the screen opens it is at this page (the field's mark for cheats); null: where it was left. */
+  openAt(page: SubPage | null): void {
+    this.next = page;
+  }
+
+  /** To a page of its own, its main row under the cursor; the picker opens at its start. */
+  private goTo(page: SubPage): void {
+    // Back returns to the row that opened it.
+    if (this.row !== null) left.rows.set(this.sub ? 'cheats' : left.section!, this.row);
+    this.sub = page;
+    this.status = '';
+    if (page === 'items') this.picker.open();
+    else {
+      this.cursor = 0;
+      this.row = null;
+    }
+  }
+
+  /** From the picker to the Cheats page, from that to the section its row is in. */
+  private back(env: SettingsEnv): void {
+    this.sub = this.sub === 'items' ? 'cheats' : null;
+    this.status = '';
+    this.toRow(env);
   }
 
   /** The state that changes the drawing (with the app's view and the settings' values). */
   key(view: OptionsView): string {
     const env = this.env(view);
-    return JSON.stringify([this.page, this.cursor, this.status, controls.device, this.asking && [this.asking.question.title, this.asking.cursor], this.choosing && [this.choosing.title, this.choosing.cursor], pages(env).flatMap((p) => p.settings.map((s) => [s.get(env), s.values(env), s.state?.(env) ?? null, s.disabled?.(env) ?? null]))]);
+    if (this.sub === 'items') return this.picker.key(env);
+    return JSON.stringify([this.sub, this.page, this.cursor, this.status, controls.device, this.asking && [this.asking.question.title, this.asking.cursor], this.choosing && [this.choosing.title, this.choosing.cursor], (this.sub ? CHEAT_SETTINGS : pages(env).flatMap((p) => p.settings)).map((s) => [s.get(env), s.values(env), s.state?.(env) ?? null, s.disabled?.(env) ?? null])]);
   }
 
   /** A line for the description strip (a DATA action's result). */
@@ -214,7 +255,9 @@ export class OptionsScreen {
   private enter(env: SettingsEnv): void {
     if (this.open) return;
     this.open = true;
-    this.page = Math.max(0, pages(env).findIndex((p) => p.section.id === left.section));
+    this.sub = this.next;
+    this.page = Math.max(0, pages(env).findIndex((p) => p.section.id === (this.next ? 'game' : left.section)));
+    this.next = null;
     this.toRow(env);
     this.status = '';
   }
@@ -236,22 +279,25 @@ export class OptionsScreen {
       // The question takes every button (B is its safe answer, not CLOSE) and its taps; nothing goes on to the app.
       if (frame.tap === 'settings:answer:yes' || frame.tap === 'settings:answer:no') this.answer(frame.tap === 'settings:answer:yes' ? 'yes' : 'no');
       else takeOne(applyButtonMode(frame, this.deps.buttonMode()).pressed, (b) => this.answer(b), () => this.asking?.cursor);
-      return { held: [], pressed: [], touch: frame.touch };
+      return this.kept(frame);
     }
     if (this.choosing) {
       // The sheet takes every button (B closes it, not the screen) and its taps.
       const picked = /^settings:choose:(close|\d)$/.exec(frame.tap ?? '')?.[1];
       if (picked !== undefined) this.pickAction(picked === 'close' ? 'close' : Number(picked));
       else takeOne(applyButtonMode(frame, this.deps.buttonMode()).pressed, (b) => this.pickAction(b), () => this.choosing?.cursor);
-      return { held: [], pressed: [], touch: frame.touch };
+      return this.kept(frame);
     }
     const mode = applyButtonMode(frame, this.deps.buttonMode());
     // One tap or button a tick, as the app's own stack takes (takeOne): the rest of the tick's are dropped, the app's too.
     const own = frame.tap?.startsWith('settings:') ? frame.tap.slice('settings:'.length) : null;
     // A row's tap only moves the cursor there: a key pressed on a focused row comes with one, and is for that row (index.ts).
-    const button = own === null || own.startsWith('row:') ? mode.pressed.find((b) => TAKEN.includes(b)) : undefined;
-    const taken = own !== null || button !== undefined;
+    // B, and a tap beside the window, leave a page of its own for the one before it.
+    const back = !!this.sub && (frame.tap === 'back' || mode.pressed.includes('b'));
+    const button = !back && (own === null || own.startsWith('row:')) ? mode.pressed.find((b) => TAKEN.includes(b)) : undefined;
+    const taken = own !== null || back || button !== undefined;
     if (own !== null) this.tap(env, own);
+    if (back) this.back(env);
     if (button) this.button(env, button);
     const dir = DIRS.find((d) => mode.held.includes(d)) ?? null;
     if (dir !== this.held || (dir && mode.pressed.includes(dir))) {
@@ -260,14 +306,21 @@ export class OptionsScreen {
     } else if (dir && ++this.heldFor >= REPEAT_DELAY && (this.heldFor - REPEAT_DELAY) % REPEAT_EVERY === 0 && !taken) this.button(env, dir, true);
     // The frame without what the screen takes (B, and the app's own taps, go on).
     const keep = (list: Button[]) => list.filter((b) => !TAKEN.includes(b));
-    const out: InputFrame = { held: keep(frame.held), pressed: taken ? [] : keep(frame.pressed), touch: frame.touch };
-    if (!taken && frame.tap !== undefined) out.tap = frame.tap;
+    if (taken) return this.kept(frame, keep(frame.held));
+    const out: InputFrame = { held: keep(frame.held), pressed: keep(frame.pressed), touch: frame.touch };
+    if (frame.tap !== undefined) out.tap = frame.tap;
     return out;
+  }
+
+  /** A tick the screen has taken, without its buttons and taps; what the Cheats page asked of the game still gets there. */
+  private kept(frame: InputFrame, held: Button[] = []): InputFrame {
+    return { held, pressed: [], touch: frame.touch, ...(frame.tap?.startsWith('cheat:') ? { tap: frame.tap } : {}) };
   }
 
   /** `repeat`: a held direction's repeat, which steps and walks but never jumps a column (it would step the row it lands on). */
   private button(env: SettingsEnv, b: Button, repeat = false): void {
     this.tapped = false;
+    if (this.sub === 'items') return this.picker.button(env, b, repeat);
     const slots = this.slots(env);
     const slot = slots[this.cursor]!;
     if (b === 'up' || b === 'down') this.moveTo((this.cursor + (b === 'up' ? slots.length - 1 : 1)) % slots.length);
@@ -281,8 +334,10 @@ export class OptionsScreen {
         else if (!repeat) this.activate(env, slot.setting);
       }
     } else if (b === 'a') {
-      if (slot.kind === 'close') env.tap('close');
-      else if (slot.kind === 'tabs') this.turn(env, 1);
+      if (slot.kind === 'close') {
+        if (this.sub) this.back(env);
+        else env.tap('close');
+      } else if (slot.kind === 'tabs') this.turn(env, 1);
       else if (slot.setting.run) this.activate(env, slot.setting);
       else stepSetting(env, slot.setting, 1);
     }
@@ -300,6 +355,7 @@ export class OptionsScreen {
 
   /** The next or previous page (wrapping); the cursor stays on the tabs, else goes to the page's own row. */
   private turn(env: SettingsEnv, delta: 1 | -1): void {
+    if (this.sub) return;
     const n = pages(env).length;
     this.page = (this.page + delta + n) % n;
     this.status = '';
@@ -308,14 +364,17 @@ export class OptionsScreen {
 
   /** To the row this page was left on, or its first. */
   private toRow(env: SettingsEnv): void {
-    this.cursor = 1;
-    this.row = left.rows.get(pages(env)[this.page]!.section.id) ?? null;
+    this.cursor = this.sub ? 0 : 1;
+    this.row = left.rows.get(this.place(env)) ?? null;
   }
 
-  /** A `settings:` tap of the DOM: `page:<i>`, `turn:<±1>`, `row:<slot>`, `value:<id>:<v>`, `step:<id>:<±1>`. */
+  /** A `settings:` tap of the DOM: `page:<i>`, `turn:<±1>`, `row:<slot>`, `value:<id>:<v>`, `step:<id>:<±1>`, `back`, `items:<what>:<i>`. */
   private tap(env: SettingsEnv, id: string): void {
     this.tapped = true;
     const [what, a, b] = id.split(':');
+    // Pressed twice before the page before it was drawn: once is enough.
+    if (what === 'back') return this.sub ? this.back(env) : undefined;
+    if (what === 'items') return this.sub === 'items' ? this.picker.tap(env, a!, Number(b)) : undefined;
     if (what === 'page') {
       this.page = Number(a);
       this.moveTo(0);
@@ -369,51 +428,73 @@ export class OptionsScreen {
   draw(d: DrawContext, view: OptionsView): HTMLElement {
     const env = this.env(view);
     this.enter(env);
+    const phone = phoneRoom(d.size ?? { width: innerWidth, height: innerHeight });
+    if (this.sub === 'items') {
+      this.drawnPage = this.still = '';
+      return (this.drawn = this.picker.draw(d, env, phone));
+    }
     const all = pages(env);
     const page = all[this.page]!;
+    const settings = this.settings(env);
     const slots = this.slots(env);
     const speed = view.rows.find((r) => r.key === 'textSpeed')!.value;
-    const still = this.asking || this.choosing ? '' : JSON.stringify([this.page, view, d.size, d.scale, d.unit, d.compact, d.frame, all.map((p) => p.section.label), page.settings.map((s) => [s.id, s.label(env), s.description(env), s.get(env), s.values(env), s.state?.(env), s.disabled?.(env), s.muted?.(env), s.kind === 'action' && s.danger?.(env)])]);
+    const still = this.asking || this.choosing ? '' : JSON.stringify([this.sub, this.page, view, d.size, d.scale, d.unit, d.compact, d.frame, all.map((p) => p.section.label), settings.map((s) => [s.id, s.label(env), s.description(env), s.get(env), s.values(env), s.state?.(env), s.disabled?.(env), s.muted?.(env), s.kind === 'action' && s.danger?.(env)])]);
     if (still && still === this.still && this.drawn?.isConnected) {
       this.point(this.drawn, slots, speed);
       return this.drawn;
     }
     this.still = still;
     const root = h('div', 'os os-screen os-options');
-    root.setAttribute('aria-label', view.title);
-    const phone = phoneRoom(d.size ?? { width: innerWidth, height: innerHeight });
+    root.setAttribute('aria-label', this.sub ? S.cheats.title : view.title);
     if (phone) root.dataset.layout = 'phone';
-    const panel = h('section', 'os-win os-panel');
+    const panel = h('section', `os-win os-panel${this.sub ? ' cheats-page' : ''}`);
     root.append(panel);
 
-    panel.append(titleTab(S.options.tab, { icon: 'gear', tone: 'system' }));
+    panel.append(this.sub ? titleTab(S.cheats.title, { icon: 'cheat', tone: 'system' }) : titleTab(S.options.tab, { icon: 'gear', tone: 'system' }));
 
-    // The sections; on the tab row the cursor is on the open page's tab.
-    const strip = tabs(
-      all.map((p) => ({ id: p.section.id, label: labelCase(p.section.label), icon: SECTION_ICONS[p.section.id] })),
-      page.section.id,
-      { label: S.options.sections, keyboard: false },
-    );
-    strip.classList.add('options-tabs');
-    for (const [i, t] of [...strip.querySelectorAll<HTMLButtonElement>('[role="tab"]')].entries()) {
-      t.classList.add('options-tab');
-      t.dataset.section = all[i]!.section.id;
-      tapOn(d, t, `settings:page:${i}`);
-      if (this.cursor === 0 && i === this.page) t.classList.add('is-cursor');
+    const pointed = (setting: Setting, slot: number) => {
+      const row = settingRow(d, env, setting, slot, this.cursor === slot);
+      // The mouse reads a row by pointing at it; off the rows the box is the cursor's again. A mouse that rests while
+      // the keys or a redraw move the rows under it sends its old place again: that is not pointing.
+      row.addEventListener('pointermove', (e) => {
+        const mouse = `${e.screenX},${e.screenY}`;
+        if (e.pointerType !== 'mouse' || mouse === this.mouse) return;
+        this.mouse = mouse;
+        describe(slot);
+      });
+      row.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && describe(this.cursor));
+      return row;
+    };
+    // The sections; on the tab row the cursor is on the open page's tab. The Cheats page has its main switch there.
+    if (this.sub) panel.append(h('div', 'cheats-main', pointed(settings[0]!, 0)));
+    else {
+      const strip = tabs(
+        all.map((p) => ({ id: p.section.id, label: labelCase(p.section.label), icon: SECTION_ICONS[p.section.id] })),
+        page.section.id,
+        { label: S.options.sections, keyboard: false },
+      );
+      strip.classList.add('options-tabs');
+      for (const [i, t] of [...strip.querySelectorAll<HTMLButtonElement>('[role="tab"]')].entries()) {
+        t.classList.add('options-tab');
+        t.dataset.section = all[i]!.section.id;
+        tapOn(d, t, `settings:page:${i}`);
+        if (this.cursor === 0 && i === this.page) t.classList.add('is-cursor');
+      }
+      panel.append(strip);
     }
-    panel.append(strip);
 
     const list = scrolls(h('div', 'options-rows'));
-    list.setAttribute('role', 'tabpanel');
-    list.setAttribute('aria-label', labelCase(page.section.label));
+    list.setAttribute('role', this.sub ? 'group' : 'tabpanel');
+    list.setAttribute('aria-label', this.sub ? S.cheats.title : labelCase(page.section.label));
     // The list is a new element on every change: it stands where the last one was (focus.ts scrollToCursor).
-    if (this.page === this.drawnPage) list.dataset.scrollTop = String(this.drawn!.querySelector('.options-rows')!.scrollTop);
+    const place = this.place(env);
+    if (place === this.drawnPage) list.dataset.scrollTop = String(this.drawn!.querySelector('.options-rows')!.scrollTop);
     if (this.tapped) list.style.scrollPadding = '0';
-    this.drawnPage = this.page;
-    // Slots count the tab strip first, so the page's first setting is slot 1.
+    this.drawnPage = place;
+    // Slots count the tab strip (or the main switch) first, so the list's first setting is slot 1.
     let at = 1;
     const flow = h('div', 'options-flow');
-    grouped(page.settings).forEach((group, i) => {
+    grouped(this.sub ? settings.slice(1) : settings).forEach((group, i) => {
       const box = h('section', 'os-list options-group');
       if (group.label) {
         const heading = h('h3', 'options-heading', group.label);
@@ -429,17 +510,7 @@ export class OptionsScreen {
       }
       for (const setting of group.settings) {
         const slot = at++;
-        const row = settingRow(d, env, setting, slot, this.cursor === slot);
-        // The mouse reads a row by pointing at it; off the rows the box is the cursor's again. A mouse that rests while
-        // the keys or a redraw move the rows under it sends its old place again: that is not pointing.
-        row.addEventListener('pointermove', (e) => {
-          const mouse = `${e.screenX},${e.screenY}`;
-          if (e.pointerType !== 'mouse' || mouse === this.mouse) return;
-          this.mouse = mouse;
-          describe(slot);
-        });
-        row.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && describe(this.cursor));
-        box.append(row);
+        box.append(pointed(setting, slot));
       }
       flow.append(box);
     });
@@ -451,7 +522,7 @@ export class OptionsScreen {
     const desc = h('p', `os-win os-desc options-desc${this.status ? ' is-status' : ''}`);
     desc.dataset.frame = 'slim';
     desc.setAttribute('aria-live', 'polite');
-    const help = (s: Slot) => (s.kind === 'setting' ? s.setting.disabled?.(env) ?? s.setting.muted?.(env) ?? s.setting.description(env) : s.kind === 'close' ? view.closeDescription : '');
+    const help = (s: Slot) => (s.kind === 'setting' ? s.setting.disabled?.(env) ?? s.setting.muted?.(env) ?? s.setting.description(env) : s.kind === 'close' && !this.sub ? view.closeDescription : '');
     const describe = (at: number, speed?: number) => {
       const text = oneLine(this.status || help(slots[at]!));
       if (speed === undefined || phone || text === this.typed) desc.textContent = text;
@@ -467,7 +538,7 @@ export class OptionsScreen {
     // The footer: Back (the CLOSE slot).
     const back = backButton();
     back.classList.add('options-close');
-    tapOn(d, back, 'close');
+    tapOn(d, back, this.sub ? 'settings:back' : 'close');
     if (slots[this.cursor]!.kind === 'close') {
       back.classList.add('is-cursor');
       back.setAttribute('aria-current', 'true');

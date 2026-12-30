@@ -102,6 +102,8 @@ export interface ActorView {
   roll?: number;
   /** 0.89.0. No shadow under it (decomp MAP_OBJ_STATUS_HIDE_SHADOW: a trainer still in disguise). */
   noShadow?: true;
+  /** 0.143.0. Inside something solid (the cheat "walk through walls"): drawn over the scenery that would hide it. */
+  onTop?: true;
   /** Black palette blend, 0–16, rounded in RGB555 (Giratina's field arrival). */
   paletteDarkness?: number;
   /**
