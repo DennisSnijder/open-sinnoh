@@ -6,6 +6,7 @@
  */
 
 import type { ModProblem } from '@opensinnoh/game';
+import type { RomRegion } from '@opensinnoh/nds';
 import type { Question } from '../question.ts';
 
 /** Names as a sentence lists them. */
@@ -19,9 +20,14 @@ const addonAt = (id: string, range: string) => (id === 'hgss' ? `HeartGold ${ran
 /** What a restart of the game costs. */
 const SINCE_SAVE = 'Progress since your last save is lost.';
 
+/** Where a release of the game is from, or its language. */
+const REGIONS: Record<RomRegion, string> = { us: 'US', eu: 'Europe', de: 'German', fr: 'French', es: 'Spanish', it: 'Italian' };
+
 export const EN = {
   /** The decimal separator in sizes (1.5 MB). */
   decimal: '.',
+  /** The units of sizes. */
+  units: { kb: 'KB', mb: 'MB', gb: 'GB' },
 
   rom: {
     beta: 'Beta',
@@ -90,6 +96,8 @@ export const EN = {
     otherGame: 'This is another DS game. Choose the .nds file made from your Pokémon Platinum cartridge.',
     otherPokemon: (name: string) => `This is Pokémon ${name}, which is not supported. Choose the .nds file of Pokémon Platinum.`,
     otherLanguage: 'This is Pokémon Platinum in a language OpenSinnoh does not support yet. Choose the English, French, German, Italian or Spanish version.',
+    /** A release of the game, by its own title, where it is from and its number. */
+    release: (title: string, region: RomRegion, revision: number) => `${title} (${REGIONS[region]}, rev ${revision})`,
     otherRelease: (names: string) => `This release of Pokémon Platinum is not supported yet. Choose one of these: ${names}.`,
     cutOff: (game: string) => `This is ${game}, but the end of the file is missing. Copy it again or make a new dump of your cartridge, then choose that file.`,
     changed: (game: string) => `This is ${game}, but not an exact copy of the cartridge: it was patched, or the dump has an error. Choose an untouched dump.`,
@@ -795,8 +803,8 @@ export const EN = {
   modSaves: {
     /** `off`: at least one of them is not in the game now; else they are at another version. */
     leave: (list: string, off: boolean) => (off ? `Go on without ${list}?` : `Go on with this version of ${list}?`),
-    leaveText: (n: number) => (n === 1 ? 'Your save holds 1 thing you did there, and this game has no place for it now.' : `Your save holds ${n} things you did there, and this game has no place for them now.`),
-    leaveLoss: 'If you go on, what you did there is left out of your save.',
+    leaveText: (n: number) => (n === 1 ? 'Your save holds 1 thing that has no place in this game now.' : `Your save holds ${n} things that have no place in this game now.`),
+    leaveLoss: 'If you go on, what has no place in this game is left out of your save.',
     goOn: 'Go on',
     goBack: 'Go back',
     copied: 'A copy of your save as it is now stays under Options › Data.',

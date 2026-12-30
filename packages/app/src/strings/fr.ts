@@ -5,6 +5,7 @@
  * space before ? ! : and “ ” for quotes.
  */
 import type { ModProblem } from '@opensinnoh/game';
+import type { RomRegion } from '@opensinnoh/nds';
 import type { Strings } from './en.ts';
 
 /** Des noms, comme une phrase les énumère. */
@@ -52,8 +53,12 @@ function modProblem(p: ModProblem): string {
   }
 }
 
+/** Where a release of the game is from, or its language. */
+const REGIONS: Record<RomRegion, string> = { us: 'États-Unis', eu: 'Europe', de: 'allemand', fr: 'français', es: 'espagnol', it: 'italien' };
+
 export const FR: Strings = {
   decimal: ',',
+  units: { kb: 'Ko', mb: 'Mo', gb: 'Go' },
 
   rom: {
     beta: 'Bêta',
@@ -114,6 +119,7 @@ export const FR: Strings = {
     otherGame: 'C’est un autre jeu DS. Choisissez le fichier .nds copié depuis votre cartouche de Pokémon Platine.',
     otherPokemon: (name) => `C’est Pokémon ${name}, qui n’est pas pris en charge. Choisissez le fichier .nds de Pokémon Platine.`,
     otherLanguage: 'C’est Pokémon Platine dans une langue qu’OpenSinnoh ne prend pas encore en charge. Choisissez la version française, allemande, anglaise, espagnole ou italienne.',
+    release: (title, region, revision) => `${title} (${REGIONS[region]}, rév. ${revision})`,
     otherRelease: (names) => `Cette édition de Pokémon Platine n’est pas encore prise en charge. Choisissez l’une de celles-ci: ${names}.`,
     cutOff: (game) => `C’est bien ${game}, mais il manque la fin du fichier. Copiez-le à nouveau ou refaites une copie de votre cartouche, puis choisissez ce fichier.`,
     changed: (game) => `C’est bien ${game}, mais pas une copie exacte de la cartouche: le fichier a été modifié, ou la copie contient une erreur. Choisissez une copie non modifiée.`,
@@ -753,7 +759,7 @@ export const FR: Strings = {
   modSaves: {
     leave: (list, off) => (off ? `Continuer sans ${list}?` : `Continuer avec cette version ${de(list)}?`),
     leaveText: (n) => (n === 1 ? 'Votre sauvegarde contient un élément qui en vient, et ce jeu n’a pas de place pour lui actuellement.' : `Votre sauvegarde contient ${n} éléments qui en viennent, et ce jeu n’a pas de place pour eux actuellement.`),
-    leaveLoss: 'Si vous continuez, ce que vous y avez fait sera retiré de votre sauvegarde.',
+    leaveLoss: 'Si vous continuez, ce qui n’a pas de place dans ce jeu sera retiré de votre sauvegarde.',
     goOn: 'Continuer',
     goBack: 'Retour',
     copied: 'Une copie de votre sauvegarde actuelle reste dans Options › Données.',

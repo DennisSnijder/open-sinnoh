@@ -59,7 +59,7 @@ function readHeader(head: Uint8Array): Header {
 export const cartridgeSize = (head: Uint8Array): number => Math.min(readHeader(head).full, MAX_ROM_BYTES);
 
 const supported = (h: Header): boolean => Object.values(SUPPORTED_ROMS).some((r) => r.gameCode === h.code && r.revision === h.revision);
-const namesOf = (base: RomBase): string => [...new Set(romsOfBase(base).map(([, r]) => r.name))].join(', ');
+const namesOf = (base: RomBase): string => [...new Set(romsOfBase(base).map(([, r]) => S.rom.release(r.title, r.region, r.revision)))].join(', ');
 
 /** Which game a file says it is, and why it cannot be used when that is plain from its first bytes. */
 export async function identify(file: Blob): Promise<{ game: RomGame | null; refusal: Refusal | null }> {

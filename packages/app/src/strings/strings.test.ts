@@ -118,6 +118,10 @@ describe('the chosen words (docs/design-system.md, Words)', () => {
     expect(said('de', /\b(drücke|tippe|versuche|gehe|suche|probiere|spiele|klicke|ziehe|schreibe|grabe)\b (?!ich)/i)).toEqual([]);
   });
 
+  it("Johto's places keep the names of the player's HeartGold ROM, which is the US one", () => {
+    for (const l of LANGUAGES) expect(strings(l).johtoSave.turnOff('Johto'), l).toContain('New Bark Town');
+  });
+
   it('more than one mod is spoken of in the plural', () => {
     for (const language of ['en', 'de'] as const) {
       const { mods, saveErrors } = strings(language);

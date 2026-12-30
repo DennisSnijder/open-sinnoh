@@ -1,11 +1,24 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { applyUpdate, importSpaceProblem, MIN_FREE_BYTES, registerServiceWorker, storageLine, UPDATE_EVERY_MS } from './platform.ts';
+import { applyUpdate, formatBytes, importSpaceProblem, MIN_FREE_BYTES, registerServiceWorker, storageLine, UPDATE_EVERY_MS } from './platform.ts';
+import { setLanguage } from './strings/all.ts';
 
 const MB = 1024 * 1024;
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  setLanguage('en');
+});
 
 const browser = (usage: number, quota: number) => vi.stubGlobal('navigator', { storage: { estimate: async () => ({ usage, quota }) } });
+
+it("writes sizes as the page's language does", () => {
+  const sizes = () => [3 * 1024, 1.5 * MB, 2 * 1024 * MB].map(formatBytes);
+  expect(sizes()).toEqual(['3 KB', '1.5 MB', '2.00 GB']);
+  setLanguage('fr');
+  expect(sizes()).toEqual(['3 Ko', '1,5 Mo', '2,00 Go']);
+  setLanguage('de');
+  expect(sizes()).toEqual(['3 KB', '1,5 MB', '2,00 GB']);
+});
 
 describe('the space check before an import', () => {
   it('refuses under the threshold, counting the space a replaced import gives back', async () => {

@@ -5,6 +5,7 @@
  * strumenti, squadra, Sala d’Onore. ROM and mod are feminine.
  */
 import type { ModProblem } from '@opensinnoh/game';
+import type { RomRegion } from '@opensinnoh/nds';
 import type { Strings } from './en.ts';
 
 /** I nomi come li elenca una frase. */
@@ -49,8 +50,12 @@ function modProblem(p: ModProblem): string {
   }
 }
 
+/** Where a release of the game is from, or its language. */
+const REGIONS: Record<RomRegion, string> = { us: 'USA', eu: 'Europa', de: 'tedesco', fr: 'francese', es: 'spagnolo', it: 'italiano' };
+
 export const IT: Strings = {
   decimal: ',',
+  units: { kb: 'KB', mb: 'MB', gb: 'GB' },
 
   rom: {
     beta: 'Beta',
@@ -111,6 +116,7 @@ export const IT: Strings = {
     otherGame: 'Questo è un altro gioco per DS. Scegli il file .nds ricavato dalla tua cartuccia di Pokémon Platino.',
     otherPokemon: (name) => `Questo è Pokémon ${name}, che non è supportato. Scegli il file .nds di Pokémon Platino.`,
     otherLanguage: 'Questo è Pokémon Platino in una lingua che OpenSinnoh non supporta ancora. Scegli la versione italiana, inglese, francese, spagnola o tedesca.',
+    release: (title, region, revision) => `${title} (${REGIONS[region]}, rev. ${revision})`,
     otherRelease: (names) => `Questa edizione di Pokémon Platino non è ancora supportata. Scegli una di queste: ${names}.`,
     cutOff: (game) => `Questo è ${game}, ma manca la fine del file. Copialo di nuovo o ricavalo un’altra volta dalla cartuccia, poi scegli quel file.`,
     changed: (game) => `Questo è ${game}, ma non è una copia esatta della cartuccia: è stato modificato con una patch o contiene un errore di copia. Scegli una copia non modificata.`,
@@ -749,8 +755,8 @@ export const IT: Strings = {
 
   modSaves: {
     leave: (list, off) => (off ? `Continuare senza ${list}?` : `Continuare con questa versione di ${list}?`),
-    leaveText: (n) => (n === 1 ? 'Il tuo salvataggio contiene una cosa che hai fatto lì, e ora in questo gioco non c’è posto per conservarla.' : `Il tuo salvataggio contiene ${n} cose che hai fatto lì, e ora in questo gioco non c’è posto per conservarle.`),
-    leaveLoss: 'Se continui, ciò che hai fatto lì viene escluso dal salvataggio.',
+    leaveText: (n) => (n === 1 ? 'Il tuo salvataggio contiene una cosa che ora non ha posto in questo gioco.' : `Il tuo salvataggio contiene ${n} cose che ora non hanno posto in questo gioco.`),
+    leaveLoss: 'Se continui, ciò che non ha posto in questo gioco viene escluso dal salvataggio.',
     goOn: 'Continua',
     goBack: 'Torna indietro',
     copied: 'Una copia del tuo salvataggio, così com’è ora, resta in Opzioni › Dati.',

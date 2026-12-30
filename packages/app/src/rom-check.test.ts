@@ -26,7 +26,7 @@ const file = (...parts: BlobPart[]) => new File(parts, 'platinum.nds');
 const said = async (...parts: BlobPart[]) => (await identify(file(...parts))).refusal?.message;
 
 const add = (sha1: string, code: string, base = 'platinum') => {
-  (SUPPORTED_ROMS as Record<string, unknown>)[sha1] = { id: 'test', name: 'Test', gameCode: code, revision: 0, language: 'en', base };
+  (SUPPORTED_ROMS as Record<string, unknown>)[sha1] = { id: 'test', name: 'Test', title: 'Test', region: 'us', gameCode: code, revision: 0, language: 'en', base };
   return () => delete (SUPPORTED_ROMS as Record<string, unknown>)[sha1];
 };
 const sha1 = (...parts: Uint8Array[]) => parts.reduce((h, p) => h.update(p), createHash('sha1')).digest('hex');
@@ -57,6 +57,16 @@ describe('what a picked file is', () => {
   it('says where a save goes: a cartridge\'s, an emulator\'s and our own', async () => {
     for (const size of [512 * KB, 256 * KB, 512 * KB + 122, 512 * KB + 500]) expect(await said(new Uint8Array(size).fill(0xff))).toMatch(/save file.*Options › Data › Import save/);
     expect(await said('{\n "format": "lantern-nds-save",\n "version": 1,', 'x'.repeat(4096))).toMatch(/save file/);
+  });
+
+  it('names the releases to choose from in the language of the page', async () => {
+    const other = file(rom('CPUE', { revision: 2 }));
+    setLanguage('fr');
+    expect((await identify(other)).refusal!.message).toContain('Platinum (États-Unis, rév. 0), Platinum (États-Unis, rév. 1), Platinum (Europe, rév. 10), Platin-Edition (allemand, rév. 0), Version Platine (français, rév. 0)');
+    for (const l of ['de', 'fr', 'es', 'it'] as const) {
+      setLanguage(l);
+      expect((await identify(other)).refusal!.message, l).not.toMatch(/\b(US|German|French|Spanish|Italian|rev) /);
+    }
   });
 
   it('tells Platinum in another language from another release of it', async () => {

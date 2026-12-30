@@ -1,6 +1,9 @@
 /** The game's language: its text, its `/resource/<dir>/` files and the language its Pokémon are from. */
 export type RomLanguage = 'en' | 'de' | 'fr' | 'es' | 'it';
 
+/** Where a release was sold; a release in a language of its own goes by the language. */
+export type RomRegion = 'us' | 'eu' | 'de' | 'fr' | 'es' | 'it';
+
 /** The base pack a supported ROM imports as (docs/research/heartgold-1.md decision 1: one base pack per edition). */
 export type RomBase = 'platinum' | 'heartgold';
 
@@ -14,6 +17,10 @@ export type RomBase = 'platinum' | 'heartgold';
  */
 export interface SupportedRom {
   id: string;
+  /** What its own cartridge calls it. */
+  title: string;
+  region: RomRegion;
+  /** Both and the revision, in English: the importers' messages and the docs. The app's screens say it in their language (`S.rom.release`). */
   name: string;
   gameCode: string;
   revision: number;
@@ -21,15 +28,18 @@ export interface SupportedRom {
   base: RomBase;
 }
 
-const PLATINUM_EU: SupportedRom = { id: 'platinum-eu-rev10', name: 'Platinum (Europe, rev 10)', gameCode: 'CPUE', revision: 10, language: 'en', base: 'platinum' };
-const PLATINUM_DE: SupportedRom = { id: 'platinum-de-rev0', name: 'Platin-Edition (German, rev 0)', gameCode: 'CPUD', revision: 0, language: 'de', base: 'platinum' };
-const PLATINUM_FR: SupportedRom = { id: 'platinum-fr-rev0', name: 'Version Platine (French, rev 0)', gameCode: 'CPUF', revision: 0, language: 'fr', base: 'platinum' };
-const PLATINUM_ES: SupportedRom = { id: 'platinum-es-rev0', name: 'Edición Platino (Spanish, rev 0)', gameCode: 'CPUS', revision: 0, language: 'es', base: 'platinum' };
-const PLATINUM_IT: SupportedRom = { id: 'platinum-it-rev0', name: 'Versione Platino (Italian, rev 0)', gameCode: 'CPUI', revision: 0, language: 'it', base: 'platinum' };
+const REGIONS: Record<RomRegion, string> = { us: 'US', eu: 'Europe', de: 'German', fr: 'French', es: 'Spanish', it: 'Italian' };
+const named = <T extends Pick<SupportedRom, 'title' | 'region' | 'revision'>>(r: T): T & { name: string } => ({ ...r, name: `${r.title} (${REGIONS[r.region]}, rev ${r.revision})` });
+
+const PLATINUM_EU: SupportedRom = named({ id: 'platinum-eu-rev10', title: 'Platinum', region: 'eu', gameCode: 'CPUE', revision: 10, language: 'en', base: 'platinum' });
+const PLATINUM_DE: SupportedRom = named({ id: 'platinum-de-rev0', title: 'Platin-Edition', region: 'de', gameCode: 'CPUD', revision: 0, language: 'de', base: 'platinum' });
+const PLATINUM_FR: SupportedRom = named({ id: 'platinum-fr-rev0', title: 'Version Platine', region: 'fr', gameCode: 'CPUF', revision: 0, language: 'fr', base: 'platinum' });
+const PLATINUM_ES: SupportedRom = named({ id: 'platinum-es-rev0', title: 'Edición Platino', region: 'es', gameCode: 'CPUS', revision: 0, language: 'es', base: 'platinum' });
+const PLATINUM_IT: SupportedRom = named({ id: 'platinum-it-rev0', title: 'Versione Platino', region: 'it', gameCode: 'CPUI', revision: 0, language: 'it', base: 'platinum' });
 
 export const SUPPORTED_ROMS: Readonly<Record<string, SupportedRom>> = {
-  ce81046eda7d232513069519cb2085349896dec7: { id: 'platinum-us-rev0', name: 'Platinum (US, rev 0)', gameCode: 'CPUE', revision: 0, language: 'en', base: 'platinum' },
-  '0862ec35b24de5c7e2dcb88c9eea0873110d755c': { id: 'platinum-us-rev1', name: 'Platinum (US, rev 1)', gameCode: 'CPUE', revision: 1, language: 'en', base: 'platinum' },
+  ce81046eda7d232513069519cb2085349896dec7: named({ id: 'platinum-us-rev0', title: 'Platinum', region: 'us', gameCode: 'CPUE', revision: 0, language: 'en', base: 'platinum' }),
+  '0862ec35b24de5c7e2dcb88c9eea0873110d755c': named({ id: 'platinum-us-rev1', title: 'Platinum', region: 'us', gameCode: 'CPUE', revision: 1, language: 'en', base: 'platinum' }),
   '8d15cd443d4e83e20493c79d3f9dc408c4f51ae0': PLATINUM_EU,
   '6b1bd310a0f7293b0d6b260cc6684183146270cc': PLATINUM_EU,
   d40f19ac24d67c721a4ab25e1c013154443d75b4: PLATINUM_DE,
@@ -40,7 +50,7 @@ export const SUPPORTED_ROMS: Readonly<Record<string, SupportedRom>> = {
   d30289ddffc5a5f91cdf72dc26fb66c8e9f17c4e: PLATINUM_ES,
   '19148e7a38e731680fb2a045ed112b115be90fc2': PLATINUM_IT,
   '7b888e056042b9018f9ea6903706c75dcabf37ad': PLATINUM_IT,
-  '4fcded0e2713dc03929845de631d0932ea2b5a37': { id: 'heartgold-us-rev0', name: 'HeartGold (US, rev 0)', gameCode: 'IPKE', revision: 0, language: 'en', base: 'heartgold' },
+  '4fcded0e2713dc03929845de631d0932ea2b5a37': named({ id: 'heartgold-us-rev0', title: 'HeartGold', region: 'us', gameCode: 'IPKE', revision: 0, language: 'en', base: 'heartgold' }),
 };
 
 /**
@@ -53,8 +63,8 @@ export interface HgssRom extends Omit<SupportedRom, 'base'> {
 }
 
 export const HGSS_ROMS: Readonly<Record<string, HgssRom>> = {
-  '4fcded0e2713dc03929845de631d0932ea2b5a37': { id: 'heartgold-us-rev0', name: 'HeartGold (US, rev 0)', gameCode: 'IPKE', revision: 0, language: 'en', edition: 'heartgold' },
-  f8dc38ea20c17541a43b58c5e6d18c1732c7e582: { id: 'soulsilver-us-rev0', name: 'SoulSilver (US, rev 0)', gameCode: 'IPGE', revision: 0, language: 'en', edition: 'soulsilver' },
+  '4fcded0e2713dc03929845de631d0932ea2b5a37': named({ id: 'heartgold-us-rev0', title: 'HeartGold', region: 'us', gameCode: 'IPKE', revision: 0, language: 'en', edition: 'heartgold' }),
+  f8dc38ea20c17541a43b58c5e6d18c1732c7e582: named({ id: 'soulsilver-us-rev0', title: 'SoulSilver', region: 'us', gameCode: 'IPGE', revision: 0, language: 'en', edition: 'soulsilver' }),
 };
 
 /** The supported ROMs of one base pack. */

@@ -4,6 +4,7 @@
  * CONTINUAR, GUARDAR), and the player is "tú", as there. Our own sentences are for Spain and Latin America alike.
  */
 import type { ModProblem } from '@opensinnoh/game';
+import type { RomRegion } from '@opensinnoh/nds';
 import type { Strings } from './en.ts';
 
 /** Nombres, como los enumera una frase. */
@@ -48,8 +49,12 @@ function modProblem(p: ModProblem): string {
   }
 }
 
+/** Where a release of the game is from, or its language. */
+const REGIONS: Record<RomRegion, string> = { us: 'EE. UU.', eu: 'Europa', de: 'alemán', fr: 'francés', es: 'español', it: 'italiano' };
+
 export const ES: Strings = {
   decimal: ',',
+  units: { kb: 'KB', mb: 'MB', gb: 'GB' },
 
   rom: {
     beta: 'Beta',
@@ -110,6 +115,7 @@ export const ES: Strings = {
     otherGame: 'Este es otro juego de DS. Elige el archivo .nds creado a partir de tu cartucho de Pokémon Platino.',
     otherPokemon: (name) => `Este es Pokémon ${name}, que no es compatible. Elige el archivo .nds de Pokémon Platino.`,
     otherLanguage: 'Este es Pokémon Platino en un idioma que OpenSinnoh todavía no admite. Elige la versión en español, inglés, francés, alemán o italiano.',
+    release: (title, region, revision) => `${title} (${REGIONS[region]}, rev. ${revision})`,
     otherRelease: (names) => `Esta edición de Pokémon Platino todavía no es compatible. Elige una de estas: ${names}.`,
     cutOff: (game) => `Este es ${game}, pero falta el final del archivo. Cópialo otra vez o vuelve a extraerlo de tu cartucho, y elige ese archivo.`,
     changed: (game) => `Este es ${game}, pero no es una copia exacta del cartucho: tiene un parche o hubo un error al extraerlo. Elige una copia sin modificar.`,
@@ -748,8 +754,8 @@ export const ES: Strings = {
 
   modSaves: {
     leave: (list, off) => (off ? `¿Continuar sin ${list}?` : `¿Continuar con esta versión de ${list}?`),
-    leaveText: (n) => (n === 1 ? 'Tu partida contiene algo que hiciste allí, y ahora este juego no tiene dónde ponerlo.' : `Tu partida contiene ${n} cosas que hiciste allí, y ahora este juego no tiene dónde ponerlas.`),
-    leaveLoss: 'Si continúas, lo que hiciste allí desaparecerá de tu partida.',
+    leaveText: (n) => (n === 1 ? 'Tu partida contiene algo que ahora no tiene sitio en este juego.' : `Tu partida contiene ${n} cosas que ahora no tienen sitio en este juego.`),
+    leaveLoss: 'Si continúas, lo que no tiene sitio en este juego desaparecerá de tu partida.',
     goOn: 'Continuar',
     goBack: 'Volver',
     copied: 'En Opciones › Datos queda una copia de tu partida tal como está ahora.',

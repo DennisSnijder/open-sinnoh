@@ -5,6 +5,7 @@
  * written).
  */
 import type { ModProblem } from '@opensinnoh/game';
+import type { RomRegion } from '@opensinnoh/nds';
 import type { Strings } from './en.ts';
 
 /** Namen, wie ein Satz sie aufzählt. */
@@ -49,8 +50,12 @@ function modProblem(p: ModProblem): string {
   }
 }
 
+/** Where a release of the game is from, or its language. */
+const REGIONS: Record<RomRegion, string> = { us: 'USA', eu: 'Europa', de: 'Deutsch', fr: 'Französisch', es: 'Spanisch', it: 'Italienisch' };
+
 export const DE: Strings = {
   decimal: ',',
+  units: { kb: 'KB', mb: 'MB', gb: 'GB' },
 
   rom: {
     beta: 'Beta',
@@ -111,6 +116,7 @@ export const DE: Strings = {
     otherGame: 'Das ist ein anderes DS-Spiel. Wähle die .nds-Datei von deinem Spielmodul von Pokémon Platin.',
     otherPokemon: (name) => `Das ist Pokémon ${name}, und das wird nicht unterstützt. Wähle die .nds-Datei von Pokémon Platin.`,
     otherLanguage: 'Das ist Pokémon Platin in einer Sprache, die OpenSinnoh noch nicht unterstützt. Wähle die deutsche, englische, französische, italienische oder spanische Version.',
+    release: (title, region, revision) => `${title} (${REGIONS[region]}, Rev. ${revision})`,
     otherRelease: (names) => `Diese Ausgabe von Pokémon Platin wird noch nicht unterstützt. Wähle eine von diesen: ${names}.`,
     cutOff: (game) => `Das ist ${game}, aber das Ende der Datei fehlt. Kopiere sie noch einmal oder lies dein Spielmodul neu aus und wähle dann diese Datei.`,
     changed: (game) => `Das ist ${game}, aber keine genaue Kopie des Spielmoduls: Die Datei wurde gepatcht, oder beim Auslesen ging etwas schief. Wähle einen unveränderten Dump.`,
@@ -294,7 +300,7 @@ export const DE: Strings = {
   johtoSave: {
     saved: (place) => `Dein Spielstand ist in Johto (${place}), und Johto ist aus. Schalte es unter Optionen › Daten ein und spiel dann weiter. Dein Spielstand wurde nicht verändert.`,
     file: (place) => `Dieser Spielstand ist in Johto (${place}), und Johto ist aus. Schalte es unter Optionen › Daten ein und importiere ihn dann noch einmal.`,
-    turnOff: (place) => `Dein Spielstand ist in Johto (${place}). Fahr erst mit dem Schiff von Neuborkia nach Hause und sichere in Sinnoh.`,
+    turnOff: (place) => `Dein Spielstand ist in Johto (${place}). Fahr erst mit dem Schiff von New Bark Town nach Hause und sichere in Sinnoh.`,
   },
 
   cartSave: {
@@ -749,8 +755,8 @@ export const DE: Strings = {
 
   modSaves: {
     leave: (list, off) => (off ? `Ohne ${list} weiterspielen?` : `Mit dieser Version von ${list} weiterspielen?`),
-    leaveText: (n) => (n === 1 ? 'Dein Spielstand enthält eine Sache, die du dort getan hast, und dieses Spiel hat dafür jetzt keinen Platz.' : `Dein Spielstand enthält ${n} Sachen, die du dort getan hast, und dieses Spiel hat dafür jetzt keinen Platz.`),
-    leaveLoss: 'Wenn du weiterspielst, fällt aus deinem Spielstand weg, was du dort getan hast.',
+    leaveText: (n) => (n === 1 ? 'Dein Spielstand enthält eine Sache, die in diesem Spiel jetzt keinen Platz hat.' : `Dein Spielstand enthält ${n} Sachen, die in diesem Spiel jetzt keinen Platz haben.`),
+    leaveLoss: 'Wenn du weiterspielst, fällt aus deinem Spielstand weg, was in diesem Spiel keinen Platz hat.',
     goOn: 'Weiterspielen',
     goBack: 'Zurück',
     copied: 'Eine Kopie deines Spielstands, wie er jetzt ist, bleibt unter Optionen › Daten.',
