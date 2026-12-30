@@ -5,6 +5,7 @@ import type { AssetCache } from './assets.ts';
 import { disposeGeometries, splitRef } from './assets.ts';
 import { billboardMaterial, type Upright, uprightAt } from './billboard.ts';
 import { fieldOutputs, type FieldOutput } from './composite.ts';
+import { ACTOR_ORDER } from './draw-order.ts';
 import { moveTexture, said, showAlpha } from './materials.ts';
 
 /**
@@ -48,13 +49,8 @@ const STAND_UP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0,
  * object's height too (ov5_021F3E54, ov5_021F636C).
  */
 const DS_HEIGHT = /^(BERRY_PATCH_SOIL|DISGUISE_MOUND|HEARTHOME_GYM_CLUE)_|^WARP_ARROW$/;
-/**
- * The DS draws every field effect 4 units nearer in depth than it stands (fieldmap.c shifts the projection for them), so
- * Hearthome Gym's floor symbols show although they lie 3 units down, under the first room's floor (2 down). Moved that far
- * toward the camera, they keep their place on the screen.
- */
-const SUNK = /^HEARTHOME_GYM_CLUE_/;
-const DS_NEARER = 4;
+/** What the player rides. */
+export const MOUNT = /^(SURF_BLOB|ROCK_CLIMB_MOUNT)$/;
 /** Models rotated by facing (DS: N 180°, S 0°, W 270°, E 90° about Y). */
 const ROTATED = /^(SURF_BLOB|ROCK_CLIMB_MOUNT|WARP_ARROW)$/;
 const YAW: Record<Facing, number> = { up: 180, down: 0, left: 270, right: 90 };
@@ -201,6 +197,7 @@ export class FieldEffects {
     const object = new THREE.Sprite(fieldOutputs(material, { polygonId: 0, fog: true }));
     object.center.set(0.5, 0);
     object.scale.set(record.frameSize, record.frameSize, 1);
+    object.renderOrder = ACTOR_ORDER;
     return { effect, object, sprite: { record, texture, anchorZ, upright }, materials: [], fades: [], scrolls: [], lift: 0 };
   }
 
@@ -214,7 +211,7 @@ export class FieldEffects {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       const source = mesh.material as THREE.MeshBasicMaterial;
-      const m = fieldOutputs(source.clone(), source.userData.fieldOutput as FieldOutput);
+      const m = fieldOutputs(source.clone(), { ...(source.userData.fieldOutput as FieldOutput), nearer: true });
       if (FADES.test(effect.name)) m.transparent = true;
       // A flat mound 3 units up: in the depth buffer the enhanced styles' occlusion would darken the ground around it.
       if (MOUNDS.test(effect.name)) {
@@ -312,7 +309,6 @@ export class FieldEffects {
     }
     const facingCamera = FACING_CAMERA.test(name);
     inst.object.position.set(p.x, p.y + (e.rotation || facingCamera ? 0 : inst.lift), p.z);
-    if (SUNK.test(name)) inst.object.position.add(camera.position.clone().sub(inst.object.position).setLength(DS_NEARER));
     inst.object.scale.setScalar(e.scale ?? 1);
     if (facingCamera) inst.object.quaternion.copy(camera.quaternion).multiply(STAND_UP);
     else if (e.rotation) inst.object.rotation.set(...e.rotation.map(v => v * Math.PI / 180) as [number, number, number], 'ZYX');

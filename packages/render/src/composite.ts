@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { disposeTree } from './assets.ts';
 import { CUTAWAY, CUTAWAY_GLSL, CUTAWAY_UNIFORM } from './cutaway.ts';
 import { fieldTarget } from './field-target.ts';
+import { AS_IT_STANDS, DS_NEARER } from './draw-order.ts';
 import { BED_GLSL, BED_SHIFT, WATER, type Water } from './water.ts';
 import type { Weather } from '@opensinnoh/contracts';
 import { patch } from './patch.ts';
@@ -126,6 +127,8 @@ export interface FieldOutput {
   actor?: boolean;
   /** Map and prop parts, not characters and signs: left out of what the angled camera's cutaway shows where they hide a character (cutaway.ts). */
   cutaway?: boolean;
+  /** Drawn `DS_NEARER` nearer in depth (draw-order.ts). */
+  nearer?: boolean;
   /** Water, for the enhanced visuals (green, in `WATER_STEP`s); a pond's bed also moves under the angled camera (water.ts). */
   water?: Water;
 }
@@ -175,7 +178,8 @@ const FIELD_OUT = 'layout(location = 1) out highp vec4 pc_fragField;\nuniform ve
 let plainShader: { vertexShader: string; fragmentShader: string } | null = null;
 function plain(from: { vertexShader: string; fragmentShader: string }): { vertexShader: string; fragmentShader: string } {
   if (plainShader) return plainShader;
-  const vertex = patch(from.vertexShader, 'void main() {', 'attribute vec4 color;\nvarying vec4 vFieldColor;\nuniform vec2 uBedShift;\nvoid main() {\n\tvFieldColor = color;');
+  const nearer = patch(from.vertexShader, '#include <project_vertex>', '#include <project_vertex>\n\tgl_Position.z += uNearer * projectionMatrix[2][2];');
+  const vertex = patch(nearer, 'void main() {', 'attribute vec4 color;\nvarying vec4 vFieldColor;\nuniform vec2 uBedShift;\nuniform float uNearer;\nvoid main() {\n\tvFieldColor = color;');
   const colored = patch(from.fragmentShader, '#include <color_fragment>', '\tdiffuseColor *= vFieldColor;');
   const texels = patch(colored, '#include <alphatest_fragment>', `#include <alphatest_fragment>${TEXEL_ALPHA}`);
   const declared = patch(texels, 'void main() {', `${FIELD_OUT}varying vec4 vFieldColor;\nuniform int uTexels;\n${CUTAWAY_UNIFORM}void main() {${CUTAWAY_GLSL}`);
@@ -203,13 +207,13 @@ export function fieldOutputs<M extends THREE.Material>(material: M, out: FieldOu
     if (material.transparent) material.alphaTest ||= LEAST_ALPHA;
     Object.assign(material, { defaultAttributeValues: DEFAULT_ATTRIBUTES });
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, { uFieldId: id(), uTexels: { value: TEXELS[out.texels ?? 'all'] }, uBedShift: out.water === WATER.bed ? BED_SHIFT : NO_SHIFT, uCutaway: out.cutaway ? CUTAWAY : NO_CUTAWAY });
+      Object.assign(shader.uniforms, { uFieldId: id(), uTexels: { value: TEXELS[out.texels ?? 'all'] }, uBedShift: out.water === WATER.bed ? BED_SHIFT : NO_SHIFT, uCutaway: out.cutaway ? CUTAWAY : NO_CUTAWAY, uNearer: out.nearer ? DS_NEARER : AS_IT_STANDS });
       Object.assign(shader, plain(shader));
     };
     material.customProgramCacheKey = () => 'field';
     return material;
   }
-  if (out.texels || out.cutaway || out.water) throw new Error('render: only a plain material draws part of its texels, water or a cutaway');
+  if (out.texels || out.cutaway || out.water || out.nearer) throw new Error('render: only a plain material draws part of its texels, water, a cutaway or nearer');
   const before = material.onBeforeCompile.bind(material);
   // Read now: three's default key is the text of `onBeforeCompile`, which is the function below for every material from
   // here on. Read later, a '!' drawn first gave the water's reflections its program, without their depth.
@@ -236,24 +240,6 @@ export function fogClearing<M extends THREE.Material>(material: M): M {
   material.blendDst = THREE.OneMinusSrcAlphaFactor;
   material.blendSrcAlpha = THREE.ZeroFactor;
   material.blendDstAlpha = THREE.ZeroFactor;
-  return material;
-}
-
-/**
- * The DS's polygon ID rule for translucent pixels (GBATEK "DS 3D Polygon Attributes", polygon ID): a translucent
- * pixel is not drawn over a translucent pixel of the same polygon ID, so overlapping translucent polygons of one ID
- * blend once. The stencil holds ID + 1 of the last translucent pixel drawn (0: none, cleared each frame; opaque
- * pixels are all drawn before translucent ones).
- */
-export function translucentId<M extends THREE.Material>(material: M, polygonId: number): M {
-  material.stencilWrite = true;
-  material.stencilRef = polygonId + 1;
-  material.stencilFunc = THREE.NotEqualStencilFunc;
-  material.stencilFuncMask = 0xff;
-  material.stencilWriteMask = 0xff;
-  material.stencilFail = THREE.KeepStencilOp;
-  material.stencilZFail = THREE.KeepStencilOp;
-  material.stencilZPass = THREE.ReplaceStencilOp;
   return material;
 }
 

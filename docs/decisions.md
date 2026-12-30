@@ -798,8 +798,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the grading adds no brightness or saturation and takes a little from texels that are both bright and strong.
 - **Flat field effect models** are lifted to 0.5 units over the ground, except the berry soil, the mounds and the exit mats' arrow, which keep their DS
   heights (2 to 3 units): the map draws berry plots 0.5 units up, and the soil at that height fought the plot for depth.
-  Hearthome Gym's floor symbols keep theirs too, 3 units down and under the first room's floor; they show because they are
-  moved 4 units toward the camera, the DS's own depth shift for field effects.
+  Hearthome Gym's floor symbols keep theirs too, 3 units down and under the first room's floor; the depth shift below shows them.
+- **Field effects and characters are drawn nearer in depth, by one rule** (`draw-order.ts` `DS_NEARER`): the DS moves their
+  depth nearer by 4 times its projection's depth scale (fieldmap.c), about 10 world units with the usual camera, and leaves
+  their place on the screen. Without it the water hid the surf mount's lower part, a slope, a bridge or a pier the flat
+  shadows and footprints on it, and deep snow the items in it. Our characters keep their own depth
+  plane (`billboard.ts`) where it is nearer than the DS's. They take the rule together with the effects, or soil, tracks and grass would
+  cover their feet. The rider's plane moves with the mount. A stencil mark keeps shadows off every character's pixels.
 - **Texture cards rest on the map:** a leaning single-quad prop is moved along the DS view direction
   until its lowest opaque row meets the ground, so it looks grounded from our wider camera too.
 - **Sprite frames follow the DS frame counter** (one update per tick, two on a step's last tick).

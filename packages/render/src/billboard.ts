@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Figure } from './cutaway.ts';
+import { actorPixels, DS_NEARER } from './draw-order.ts';
 import { patch } from './patch.ts';
 
 /**
@@ -20,10 +21,17 @@ const UNDER_CEILING = 0.03;
 /** How far north of the anchor the depth plane stands upright (the DS anchor is 6 units south of the object). */
 export const BILLBOARD_BACK = 6;
 
+/** `view` moved along its ray to where its window depth is `DS_NEARER` nearer. */
+function nearerBy(view: THREE.Vector3, projection: THREE.Matrix4, orthographic: boolean): THREE.Vector3 {
+  if (orthographic) return view.clone().setZ(view.z + DS_NEARER.value);
+  const [scale, offset] = [projection.elements[10]!, projection.elements[14]!];
+  return view.clone().multiplyScalar(offset / (offset + DS_NEARER.value * scale));
+}
+
 /**
  * Normalized depth (0 near … 1 far, the default depth range) of a billboard fragment: where the view ray through
  * `view` (a view-space point) meets the plane leaning back from `anchor` (world), or the upright plane
- * `BILLBOARD_BACK` north of it if that is nearer; under a ceiling at `ceilingY`, at that height (`UNDER_CEILING`). Mirrors the
+ * `BILLBOARD_BACK` north of it if that is nearer, or the DS's own depth (its anchor's, `DS_NEARER`) if that is; under a ceiling at `ceilingY`, at that height (`UNDER_CEILING`). Mirrors the
  * shader in `billboardMaterial`; exported for tests.
  */
 export function billboardDepth(view: THREE.Vector3, anchor: THREE.Vector3, viewMatrix: THREE.Matrix4, projection: THREE.Matrix4, orthographic: boolean, ceilingY = Infinity): number {
@@ -37,6 +45,9 @@ export function billboardDepth(view: THREE.Vector3, anchor: THREE.Vector3, viewM
   const p = meet(new THREE.Vector3(0, BILLBOARD_LEAN, 1), anchor);
   const back = meet(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, anchor.z - BILLBOARD_BACK));
   if (back.z > p.z) p.copy(back);
+  const deep = anchor.clone().applyMatrix4(viewMatrix).z;
+  const quad = nearerBy(orthographic ? view.clone().setZ(deep) : view.clone().multiplyScalar(deep / view.z), projection, orthographic);
+  if (quad.z > p.z) p.copy(quad);
   if (Number.isFinite(ceilingY)) {
     const up = new THREE.Vector3(0, 1, 0).transformDirection(viewMatrix);
     const top = up.dot(new THREE.Vector3(0, ceilingY, 0).applyMatrix4(viewMatrix));
@@ -132,12 +143,15 @@ export function slopeDepthLift(anchor: THREE.Vector3, toCamera: THREE.Vector3, s
  * A sprite material whose fragments take the billboard depth (`billboardDepth`: the sprite's position is the anchor,
  * `anchorZ.value` its z, `depthLift.value` a world offset of the lean plane's anchor: `slopeDepthLift`), or, with `plain.value` 1, that
  * of a sprite on a Distortion World wall or ceiling (`uprightDepth`, on `upright`), where no upright plane stands behind it.
+ * No fragment lies deeper than on the DS, whose quad has its anchor's depth all over and is drawn nearer (`DS_NEARER`): what
+ * stands low before a character leaves its legs in sight, and deep snow its chest. With `rider.value` 1 the plane itself comes
+ * nearer, with the mount it sits on.
  * The material colour is the billboard's lit colour (lighting.ts billboardLight), modulating the texture.
  * It is opaque (alpha-tested, not blended), like the DS quad (alpha 31): its pixels write their own
  * polygon ID to the field target, so edge marking outlines the sprite and never draws the edges of
  * the geometry behind it across the sprite.
  */
-export function billboardMaterial(map: THREE.Texture): { material: THREE.SpriteMaterial; anchorZ: { value: number }; depthLift: { value: THREE.Vector3 }; plain: { value: number }; upright: { value: Upright }; paletteDarkness: { value: number }; ceilingY: { value: number }; ceilingMin: { value: THREE.Vector3 }; ceilingMax: { value: THREE.Vector3 } } {
+export function billboardMaterial(map: THREE.Texture): { material: THREE.SpriteMaterial; anchorZ: { value: number }; depthLift: { value: THREE.Vector3 }; plain: { value: number }; upright: { value: Upright }; paletteDarkness: { value: number }; ceilingY: { value: number }; ceilingMin: { value: THREE.Vector3 }; ceilingMax: { value: THREE.Vector3 }; rider: { value: number } } {
   const anchorZ = { value: 0 };
   const depthLift = { value: new THREE.Vector3() };
   const plain = { value: 0 };
@@ -146,10 +160,13 @@ export function billboardMaterial(map: THREE.Texture): { material: THREE.SpriteM
   const ceilingY = { value: 1e9 };
   const ceilingMin = { value: new THREE.Vector3(-1e9, -1e9, -1e9) };
   const ceilingMax = { value: new THREE.Vector3(1e9, 1e9, 1e9) };
-  const material = new THREE.SpriteMaterial({ map, alphaTest: 0.5, transparent: false });
+  const rider = { value: 0 };
+  const material = actorPixels(new THREE.SpriteMaterial({ map, alphaTest: 0.5, transparent: false }));
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uAnchorZ = anchorZ;
     shader.uniforms.uDepthLift = depthLift;
+    shader.uniforms.uNearer = DS_NEARER;
+    shader.uniforms.uRider = rider;
     shader.uniforms.uPlain = plain;
     shader.uniforms.uUpright = upright;
     shader.uniforms.uPaletteDarkness = paletteDarkness;
@@ -166,7 +183,12 @@ export function billboardMaterial(map: THREE.Texture): { material: THREE.SpriteM
         sampledDiffuseColor.rgb = floor(base * (16.0 - uPaletteDarkness) / 16.0) / 31.0;
       }
       diffuseColor *= sampledDiffuseColor;`);
-    const declared = patch(texel, 'void main() {', 'uniform float uPaletteDarkness;\nuniform mat4 projectionMatrix;\nuniform float uAnchorZ;\nuniform float uPlain;\nstruct Upright { vec3 normal; float at; };\nuniform Upright uUpright;\nuniform float uCeilingY;\nuniform vec3 uCeilingMin;\nuniform vec3 uCeilingMax;\nvarying vec3 vBillboardView;\nvarying vec3 vAnchorView;\nvoid main() {');
+    const declared = patch(texel, 'void main() {', `uniform float uPaletteDarkness;\nuniform mat4 projectionMatrix;\nuniform float uAnchorZ;\nuniform float uPlain;\nuniform float uNearer;\nuniform float uRider;\nstruct Upright { vec3 normal; float at; };\nuniform Upright uUpright;\nuniform float uCeilingY;\nuniform vec3 uCeilingMin;\nuniform vec3 uCeilingMax;\nvarying vec3 vBillboardView;\nvarying vec3 vAnchorView;
+// \`view\` moved along its ray to where its window depth is \`uNearer\` nearer (draw-order.ts).
+vec3 nearerBy( vec3 view ) {
+	return isOrthographic ? view + vec3( 0.0, 0.0, uNearer ) : view * ( projectionMatrix[3][2] / ( projectionMatrix[3][2] + uNearer * projectionMatrix[2][2] ) );
+}
+void main() {`);
     shader.fragmentShader = patch(
       declared,
       '#include <alphatest_fragment>',
@@ -179,6 +201,10 @@ export function billboardMaterial(map: THREE.Texture): { material: THREE.SpriteM
 	float planeC = dot( planeN, ( viewMatrix * vec4( 0.0, 0.0, uAnchorZ - ${BILLBOARD_BACK.toFixed(1)}, 1.0 ) ).xyz );
 	vec3 back = rayO + rayD * ( ( planeC - dot( planeN, rayO ) ) / dot( planeN, rayD ) );
 	if ( back.z > hit.z ) hit = back;
+	// The DS's own depth of it, that of its anchor all over, nearer: at the feet that is in front of the plane above.
+	vec3 quad = nearerBy( vBillboardView );
+	if ( uRider > 0.5 ) hit = nearerBy( hit );
+	else if ( quad.z > hit.z ) hit = quad;
 	vec3 up = ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz;
 	float ceilingC = dot( up, ( viewMatrix * vec4( 0.0, uCeilingY, 0.0, 1.0 ) ).xyz );
 	if ( dot( up, hit ) > ceilingC ) {
@@ -200,12 +226,13 @@ export function billboardMaterial(map: THREE.Texture): { material: THREE.SpriteM
 		float c = dot( n, ( viewMatrix * vec4( uUpright.normal * uUpright.at, 1.0 ) ).xyz );
 		vec3 o = isOrthographic ? vec3( hit.xy, 0.0 ) : vec3( 0.0 );
 		if ( dot( n, hit ) < c && dot( n, rayD ) < 0.0 ) hit.z = min( o.z + rayD.z * ( c - dot( n, o ) ) / dot( n, rayD ), hit.z + ${UPRIGHT_REACH.toFixed(1)} );
+		hit = nearerBy( hit );
 	}
 	vec4 hitClip = projectionMatrix * vec4( hit, 1.0 );
 	gl_FragDepth = ( hitClip.z / hitClip.w ) * 0.5 + 0.5;`,
     );
   };
-  return { material, anchorZ, depthLift, plain, upright, paletteDarkness, ceilingY, ceilingMin, ceilingMax };
+  return { material, anchorZ, depthLift, plain, upright, paletteDarkness, ceilingY, ceilingMin, ceilingMax, rider };
 }
 
 /**

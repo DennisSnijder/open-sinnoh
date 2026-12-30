@@ -12,7 +12,10 @@
  *   reflective tile; standing on a puddle's top row, each reflection shows its whole height, also over Pastoria's
  *   shallow bed.
  * - Hearthome Gym's floor symbols (ov5_021F47B0.c): the tile that names the right door shows in both dark rooms, although
- *   it lies 3 units down and the first room's floor 2 (the DS draws the field effects 4 units nearer in depth).
+ *   it lies 3 units down and the first room's floor 2 (the DS draws field effects and characters nearer in depth).
+ * - The same depth rule (draw-order.ts): the surf mount on Route 218, the player's shadow on the Cycling Road's slope
+ *   and an item ball in Route 216's deep snow show as far as on the DS. Under Route 210's
+ *   bridge and under the Cycling Road the deck still hides the mount and the shadow.
  *
  * Screenshots go to test-artifacts/field-effect-depth (gitignored: ROM content, never commit).
  */
@@ -183,6 +186,100 @@ for (const [room, x, z, clue] of [[1, 5, 9, { correctDoor: 1, clueX: 6, clueZ: 9
     console.log(`room ${room}: ${seen}`);
     // The symbol is two tiles wide and high; a statue and the player hide a part of it.
     expect(seen).toBeGreaterThan(4000);
+  });
+}
+
+/**
+ * What the map leaves of one drawable: the pixels it changes, against those it changes drawn last without a depth test.
+ * The characters' sprites are left out, or a shadow would count as covered by its owner.
+ */
+const NEARER: { name: string; what: 'mount' | 'shadow' | 'item'; lines: string[]; least?: number; most?: number }[] = [
+  // The mount lies in the water, whose opaque surface hid up to a fifth of it (it bobs).
+  { name: 'surf-route-218', what: 'mount', lines: ['set state playerState "surf"', 'warp platinum:MAP_HEADER_ROUTE_218 110 745 down'], least: 0.99 },
+  // Up the river under the bridge's deck.
+  { name: 'surf-under-bridge', what: 'mount', lines: ['set state playerState "surf"', 'warp platinum:MAP_HEADER_ROUTE_210_NORTH 505 529 up'], most: 0 },
+  // The Cycling Road's slope rises out of the flat shadows, which did not show at all.
+  { name: 'shadow-cycling-road', what: 'shadow', lines: ['warp platinum:MAP_HEADER_ROUTE_206 300 656 down', 'set state player.y 80'], least: 0.95 },
+  // On the grass below the same deck.
+  { name: 'shadow-under-cycling-road', what: 'shadow', lines: ['warp platinum:MAP_HEADER_ROUTE_206 300 654 down', 'set state player.y 16'], most: 0 },
+  // The snow's surface left a thin line of the ball.
+  { name: 'item-route-216', what: 'item', lines: ['warp platinum:MAP_HEADER_ROUTE_216 378 392 down'], least: 0.2 },
+];
+
+for (const scene of NEARER) {
+  test(`${scene.most === 0 ? 'the bridge hides what passes under it' : 'the map hides no more than on the DS'}: ${scene.name}`, async ({ page }) => {
+    test.setTimeout(300_000);
+    await play(page, scene.name, [...scene.lines, 'until idle']);
+    await waitForScene(page);
+    await page.screenshot({ path: `${SHOTS}/${scene.name}.png` });
+    const { seen, whole } = await page.evaluate(async (what) => {
+      const store = (await new Function('return import("/__test/store.js")')()) as typeof import('../../packages/app/src/store.ts');
+      const { importedSource } = (await new Function('return import("/__test/pack-source.js")')()) as typeof import('../../packages/app/src/pack-source.ts');
+      const { mountFieldRenderer } = (await new Function('return import("/__test/renderer.js")')()) as typeof import('../../packages/render/src/renderer.ts');
+      const db = await store.connect(store.openDb);
+      const source = await importedSource(db, (await db.use(store.listImports))[0]!.key);
+      const game = window.openSinnohApp!.game;
+      const canvas = document.createElement('canvas');
+      const field = await mountFieldRenderer(canvas, { world: game.world, registries: game.registries, state: game.state, assets: source.assets, log: game.log });
+      field.resize(1280, 720, 1);
+      const internals = field as unknown as {
+        debug: { kept: boolean; edges: boolean };
+        effects: { live: Map<number, { effect: { name: string }; object: THREE.Object3D } | null> };
+        actors: { byKey: Map<string, { kind: string; object: THREE.Sprite; shadow: THREE.Object3D }> };
+      };
+      internals.debug.kept = false;
+      // Without its depth test the drawable writes no depth either, which would move the outlines.
+      internals.debug.edges = false;
+      const copy = document.createElement('canvas');
+      copy.width = canvas.width;
+      copy.height = canvas.height;
+      const g = copy.getContext('2d', { willReadFrequently: true })!;
+      const frame = () => {
+        field.render(1);
+        g.drawImage(canvas, 0, 0);
+        return g.getImageData(0, 0, copy.width, copy.height).data;
+      };
+      try {
+        // Loading is read right after a render, as in the soil test.
+        const deadline = performance.now() + 60_000;
+        for (;;) {
+          field.render(1);
+          if (!field.loading()) break;
+          if (performance.now() > deadline) throw new Error('the scene did not finish loading');
+          await new Promise(requestAnimationFrame);
+        }
+        const people = [...internals.actors.byKey].filter(([, a]) => a.kind === 'billboard');
+        const root = {
+          mount: () => [...internals.effects.live.values()].find((i) => i?.effect.name === 'SURF_BLOB')!.object,
+          shadow: () => people.find(([key]) => key.startsWith('255:'))![1].shadow,
+          item: () => people.find(([key]) => /^11:.*POKEBALL/.test(key))![1].object,
+        }[what]();
+        // All the shadows share one material: the others' and the sprites go to a layer the camera does not see.
+        for (const [, a] of people) for (const o of [a.object, a.shadow]) if (o !== root) o.traverse((c) => c.layers.set(31));
+        const materials: THREE.Material[] = [];
+        root.traverse((o) => {
+          if ((o as THREE.Mesh).isMesh || (o as THREE.Sprite).isSprite) materials.push((o as THREE.Mesh).material as THREE.Material);
+        });
+        const changes = (a: Uint8ClampedArray, b: Uint8ClampedArray) => {
+          let n = 0;
+          for (let k = 0; k < a.length; k += 4) if (a[k] !== b[k] || a[k + 1] !== b[k + 1] || a[k + 2] !== b[k + 2]) n++;
+          return n;
+        };
+        const shown = frame();
+        for (const m of materials) m.visible = false;
+        const without = frame();
+        for (const m of materials) Object.assign(m, { visible: true, depthTest: false });
+        root.traverse((o) => (o.renderOrder = 1000));
+        return { seen: changes(shown, without), whole: changes(frame(), without) };
+      } finally {
+        field.dispose();
+        db.close();
+      }
+    }, scene.what);
+    console.log(`${scene.name}: ${seen} of ${whole}`);
+    expect(whole, 'pixels without a depth test').toBeGreaterThan(500);
+    if (scene.least !== undefined) expect(seen / whole).toBeGreaterThan(scene.least);
+    if (scene.most !== undefined) expect(seen).toBe(scene.most);
   });
 }
 

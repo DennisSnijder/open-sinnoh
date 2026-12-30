@@ -6,7 +6,8 @@ import type { MapRecord, MaterialRecord } from './bake/gltf.ts';
 import { setTexture } from './bake/set-files.ts';
 import { boundTexture, fadeOf, materialKey, textureAnimation, type OpenSinnohExtras } from './bake/material-key.ts';
 import { alphasOf, pixelsOf, type TexelAlphas } from './bake/texels.ts';
-import { fieldOutputs, translucentId } from './composite.ts';
+import { fieldOutputs } from './composite.ts';
+import { translucentId } from './draw-order.ts';
 import type { GlowKind } from './enhanced/light-sources.ts';
 import { WATER, waterOf } from './water.ts';
 
