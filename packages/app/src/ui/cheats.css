@@ -54,6 +54,8 @@
 .os-options[data-layout] .cheats-one > .lab { margin-bottom: -8px; }
 .os-options[data-layout] .cheats-one > .count { grid-column: 1 / 3; width: auto; display: flex; align-items: center; }
 .os-options[data-layout] .cheats-one > .count > .q { display: none; }
+/* The four amounts in one row at 360 px, beside the longest button (OBTENER 99). */
+.os-options[data-layout] .cheats-one .os-pick { flex-wrap: nowrap; gap: 0; }
 .os-options[data-layout] .cheats-one > .os-btn { grid-column: 3; width: auto; }
 /* A phone on its side: the pockets as icons, the items, and the chosen one beside them. `.cheats-items` twice, over Options'
    own one-row header (options.css), whose title would widen the icons' column. */
