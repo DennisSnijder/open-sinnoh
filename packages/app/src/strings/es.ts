@@ -568,7 +568,7 @@ export const ES: Strings = {
     tab: 'Opciones',
     sections: 'Secciones de Opciones',
     groups: { platinum: 'Platino', additions: 'Extras', followers: 'Acompañantes', display: 'Pantalla', sound: 'Sonido', play: 'Juego', appearance: 'Aspecto', touch: 'Controles táctiles', dpad: 'Cruceta', face: 'Botones de acción', other: 'Otros botones', setup: 'Configuración', saves: 'Partidas', app: 'Aplicación', gameData: 'Datos del juego', adventures: 'Aventuras extra', mods: 'Mods' },
-    section: { game: 'JUEGO', device: 'DISPOSITIVO', controls: 'CONTROLES', data: 'DATOS', privacy: 'PRIVACIDAD' },
+    section: { game: 'JUEGO', device: 'SISTEMA', controls: 'CONTROL', data: 'DATOS', privacy: 'PRIVACIDAD' },
     needsGame: 'Se guarda en tu partida: cámbialo\ncuando tengas una abierta.',
     auto: 'AUTO',
     full: 'MÁXIMA',
