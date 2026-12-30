@@ -846,8 +846,8 @@ class Field implements FieldRenderer {
     this.effects.update(view.effects, alpha, this.billboardColor, this.camera);
     this.materials.animate(this.state.tick, this.debug.heldTextureAnimations, this.posedAnimations(view.features?.propPoses), this.stoppedAnimations(view.features?.stoppedProps));
     if (weather.pending?.length) this.reportOnce(`weather:${weather.id}`, 'render:weather', `${weather.id}: ${weather.pending.join(', ')} not decoded`);
-    // A map feature's fog (Hearthome Gym's FogManager) replaces the weather's; Ecruteak Gym's leaves the characters clear.
-    actorsFogged(!view.features?.clearActors);
+    // A map feature's fog (Hearthome Gym's FogManager) replaces the weather's; Ecruteak Gym's leaves the characters clear, Hearthome's their '!'.
+    actorsFogged(!view.features?.clearActors, !view.features?.clearActors && !view.features?.clearMarks);
     // The Distortion World's fog (InitFog) fades the far field into its sky; its edges are dark gray (InitEdgeColors).
     // The weather tasks move their particles with the camera target (ov5_021D7028).
     const rec = this.cameraRecord!;

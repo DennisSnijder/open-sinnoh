@@ -124,6 +124,8 @@ export interface FieldOutput {
   texels?: 'opaque' | 'blend';
   /** A character: its fog flag is `actorsFogged`'s, shared by all of them. */
   actor?: boolean;
+  /** With `actor`: the '!' or a bubble over one, whose fog flag is its own. */
+  mark?: boolean;
   /** Map and prop parts, not characters and signs: left out of what the angled camera's cutaway shows where they hide a character (cutaway.ts). */
   cutaway?: boolean;
   /** Water, for the enhanced visuals (green, in `WATER_STEP`s); a pond's bed also moves under the angled camera (water.ts). */
@@ -134,8 +136,11 @@ export interface FieldOutput {
 export const ACTOR_MARK = 0.25;
 /** Every character's outputs: polygon ID 0, the mark, the fog flag on unless a map feature keeps them clear of its fog. */
 const ACTOR_FIELD_ID = new THREE.Vector4(0, 0, ACTOR_MARK, 1);
-export function actorsFogged(on: boolean): void {
-  ACTOR_FIELD_ID.w = on ? 1 : 0;
+/** The same of every '!' and bubble. */
+const MARK_FIELD_ID = ACTOR_FIELD_ID.clone();
+export function actorsFogged(actors: boolean, marks: boolean): void {
+  ACTOR_FIELD_ID.w = actors ? 1 : 0;
+  MARK_FIELD_ID.w = marks ? 1 : 0;
 }
 
 /**
@@ -197,7 +202,7 @@ function plain(from: { vertexShader: string; fragmentShader: string }): { vertex
 export function fieldOutputs<M extends THREE.Material>(material: M, out: FieldOutput): M {
   // Kept in userData so a clone (which drops onBeforeCompile) can be given the same outputs.
   material.userData.fieldOutput = out;
-  const id = () => ({ value: out.actor ? ACTOR_FIELD_ID : new THREE.Vector4(out.polygonId / 63, material.transparent ? 0 : (out.water ?? 0) * WATER_STEP, 0, material.transparent || !out.fog ? 0 : 1) });
+  const id = () => ({ value: out.mark ? MARK_FIELD_ID : out.actor ? ACTOR_FIELD_ID : new THREE.Vector4(out.polygonId / 63, material.transparent ? 0 : (out.water ?? 0) * WATER_STEP, 0, material.transparent || !out.fog ? 0 : 1) });
   if (material instanceof THREE.MeshBasicMaterial && !Object.hasOwn(material, 'onBeforeCompile')) {
     material.vertexColors = false;
     if (material.transparent) material.alphaTest ||= LEAST_ALPHA;

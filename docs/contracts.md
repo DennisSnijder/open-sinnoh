@@ -37,6 +37,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
+- 0.144.0 (no save bump; no importer change): `FeaturesView.clearMarks`: the '!' over a character stands clear of a map feature's fog
+  (Hearthome Gym).
 - 0.140.0 (no save bump; no importer change): a Battle Frontier challenge in the kept place: `FrontierState.run` (`FrontierRun`,
   `FRONTIER_RUN_VERSION`), `ScriptSaves.keep`, `ScriptRunner.challenge` (`ChallengeKeeper`), `AppModel.settled`; `Battle.ending` answers
   for a Frontier battle as soon as it is decided.

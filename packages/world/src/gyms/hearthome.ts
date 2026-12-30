@@ -145,7 +145,7 @@ export class HearthomeGym implements MapFeature {
       models.push(this.beam(light, this.h.hero(), PLAYER_SIGHT));
       for (const t of this.lit()) models.push(this.beam(light, t, t.sight));
     }
-    return { effects, features: { models, fog: this.fog } };
+    return { effects, features: { models, fog: this.fog, clearMarks: true } };
   }
 
   /**
