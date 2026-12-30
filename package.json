@@ -29,6 +29,7 @@
     "test:replays": "pnpm -s opensinnoh test packs/fixture > /dev/null && pnpm -s opensinnoh test packs/demo-mod > /dev/null && pnpm -s opensinnoh test packs/demo > /dev/null",
     "test:browser": "playwright test",
     "test:browser:shard": "playwright test",
+    "test:visible": "playwright test --project=desktop tests/browser/visible.rom.spec.ts",
     "test:browser:changed": "node tools/browser-changed.ts",
     "test:browser:merge": "playwright merge-reports --config playwright.merge.config.ts",
     "sweep:browser": "tsx tools/sweep-browser.ts",
