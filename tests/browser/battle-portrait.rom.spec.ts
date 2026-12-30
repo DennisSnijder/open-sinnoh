@@ -211,7 +211,7 @@ test("Ember's flames are drawn on the foe", async () => {
   await page.setViewportSize(VIEWS[0]!);
   await commandPrompt(WILD, 'portrait-ember');
   // The game holds between the steps: the canvas with the animation's particles, and the same view without them.
-  const hit = await page.evaluate(async () => {
+  const hit = await page.evaluate(async (chimchar) => {
     const g = window.openSinnohGame!;
     g.battleChoose({ kind: 'move', slot: 0 });
     const battle = window.openSinnohApp!.game.battle as unknown as { view(): BattleView };
@@ -221,7 +221,7 @@ test("Ember's flames are drawn on the foe", async () => {
     for (let i = 0; i < 1500; i++) {
       g.advance(1);
       const v = g.battleView();
-      if (!v?.anim || !v.message?.text.includes('CHIMCHAR') || v.anim.particles.length < 6) continue;
+      if (!v?.anim || !v.message?.text.includes(chimchar) || v.anim.particles.length < 6) continue;
       // The particles' centre in the DS's own coordinates, by how much of the screen each covers (m: a unit quad's matrix).
       const parts = v.anim.particles.map(({ m, alpha }) => ({ x: m[4] + (m[0] + m[2]) / 2, y: m[5] + (m[1] + m[3]) / 2, w: alpha * Math.abs(m[0] * m[3] - m[1] * m[2]) }));
       const all = parts.reduce((n, p) => n + p.w, 0);
@@ -253,7 +253,7 @@ test("Ember's flames are drawn on the foe", async () => {
       return { ds, n, drawn: { x: box.x + sx / n / dpr, y: box.y + sy / n / dpr }, foe: info.drawnAt(192, 50), expected: info.drawnAt(ds.x, ds.y), k: info.scale / dpr };
     }
     return null;
-  });
+  }, registries.species.get('platinum:SPECIES_CHIMCHAR' as Id)!.name);
   expect(hit, 'Ember reached the foe').not.toBeNull();
   expect(hit!.n).toBeGreaterThan(200);
   // Where the DS has them about the foe, within a few DS px.

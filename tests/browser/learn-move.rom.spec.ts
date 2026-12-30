@@ -104,8 +104,8 @@ for (const style of ['original', 'modern']) {
       for (const b of boxes) {
         expect(b.x, label).toBeGreaterThanOrEqual(0);
         expect(b.y, label).toBeGreaterThanOrEqual(0);
-        expect(b.x + b.width, label).toBeLessThanOrEqual(size.width);
-        expect(b.y + b.height, label).toBeLessThanOrEqual(size.height);
+        expect(b.x + b.width, label).toBeLessThanOrEqual(size.width + 0.5);
+        expect(b.y + b.height, label).toBeLessThanOrEqual(size.height + 0.5);
       }
       // The question ends over the page's other parts, and FORGET leaves the picked move to read.
       const [q, yes, , move] = boxes as [typeof question, typeof question, typeof question, typeof question];

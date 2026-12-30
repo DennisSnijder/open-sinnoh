@@ -29,7 +29,7 @@ describe('the language', () => {
     expect(chooseLanguage(undefined, ['DE'])).toBe('de');
     expect(chooseLanguage('0'.repeat(40), ['de-AT'])).toBe('de');
     expect(chooseLanguage(undefined, ['en-GB', 'de-DE'])).toBe('en');
-    expect(['fr-CA', 'es-419', 'it', 'nl-NL', 'constructor'].map((l) => chooseLanguage(undefined, [l]))).toEqual(['fr', 'es', 'it', 'en', 'en']);
+    expect(['fr-CA', 'es-419', 'it', 'ja-JP', 'nl-NL', 'constructor'].map((l) => chooseLanguage(undefined, [l]))).toEqual(['fr', 'es', 'it', 'ja', 'en', 'en']);
     expect(chooseLanguage(undefined, [])).toBe('en');
   });
 
@@ -104,9 +104,9 @@ describe('the questions', () => {
       modStart.turnOn(['Johto']), modStart.turnOn(['The Fogbound Valley']), modStart.turnOn(['Johto', 'Aurora Isle']),
     ];
     for (const q of asked) {
-      expect(q.title).toMatch(/^[^.?!]*(\d\.\d\.\d[^.?!]*)*\?$/);
+      expect(q.title).toMatch(/^[^.?!。？！]*(\d\.\d\.\d[^.?!。？！]*)*[?？]$/);
       expect(q.title.length, q.title).toBeLessThan(48);
-      expect([q.yes, q.no].filter((a) => /^(yes|no|ja|nein|oui|non|s[íì])$/i.test(a) || a.length > 16)).toEqual([]);
+      expect([q.yes, q.no].filter((a) => /^(yes|no|ja|nein|oui|non|s[íì]|はい|いいえ)$/i.test(a) || a.length > 16)).toEqual([]);
       expect(q.text ?? '', q.title).not.toMatch(/\blost\b|verloren|perdue?s?\b|perdid|\bpers[oaie]\b/);
     }
   });
@@ -128,7 +128,7 @@ describe('the chosen words (docs/design-system.md, Words)', () => {
   });
 
   it("name no place of Johto: the player's HeartGold or SoulSilver may speak another language", () => {
-    for (const l of LANGUAGES.filter((x) => !UNWRITTEN.includes(x))) expect(said(l, /New Bark|Neuborkia|Pueblo Primavera|Foglianova|Bourg Geon/), l).toEqual([]);
+    for (const l of LANGUAGES.filter((x) => !UNWRITTEN.includes(x))) expect(said(l, /New Bark|Neuborkia|Pueblo Primavera|Foglianova|Bourg Geon|ワカバ/), l).toEqual([]);
   });
 
   it('more than one mod is spoken of in the plural', () => {
@@ -142,10 +142,11 @@ describe('the chosen words (docs/design-system.md, Words)', () => {
 
   it.each(LANGUAGES)('in %s: only a mod that waits for HeartGold sends the player to its ROM', (language) => {
     const { mods } = strings(language);
-    expect(mods.leftOffAddon('A', false, 'hgss')).toContain('HeartGold');
+    const heartGold = strings(language).rom.heartgold.replace(/^\S+ /, '');
+    expect(mods.leftOffAddon('A', false, 'hgss')).toContain(heartGold);
     const other = mods.leftOffAddon('A', false, 'big-map');
     expect(other).toContain('big-map');
-    expect(other).not.toContain('HeartGold');
+    expect(other).not.toContain(heartGold);
   });
 });
 

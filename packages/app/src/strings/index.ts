@@ -23,11 +23,11 @@ const LOAD: Record<Language, () => Promise<Strings>> = {
   fr: async () => orEnglish(EN, (await import('./fr.ts')).FR),
   es: async () => orEnglish(EN, (await import('./es.ts')).ES),
   it: async () => orEnglish(EN, (await import('./it.ts')).IT),
-  ja: async () => orEnglish(EN, {}),
+  ja: async () => (await import('./ja.ts')).JA,
   ko: async () => orEnglish(EN, {}),
 };
 /** The languages with a game but no words of ours yet: all they say is English, so a page without their game is an English one. */
-export const UNWRITTEN: readonly Language[] = ['ja', 'ko'];
+export const UNWRITTEN: readonly Language[] = ['ko'];
 
 export let S: Strings = EN;
 let current: Language = 'en';

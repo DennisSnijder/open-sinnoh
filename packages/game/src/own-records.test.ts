@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { baseRecord, ENGLISH, FRENCH, GERMAN, ITALIAN, SPANISH, type Id, type PackData, type RegistryRecord } from '@opensinnoh/core';
+import { baseRecord, ENGLISH, FRENCH, GERMAN, ITALIAN, JAPANESE, SPANISH, type Id, type PackData, type RegistryRecord } from '@opensinnoh/core';
 import type { ObjectiveTables } from '@opensinnoh/contracts';
 import { readPack } from '../test/packs.ts';
 import { JOHTO_WORDS } from './johto-words/index.ts';
@@ -31,7 +31,7 @@ describe('our own words', () => {
   it('are the same texts in every language, the objectives each in words of their own', () => {
     const en = ownTexts('platinum', ENGLISH);
     const de = ownTexts('platinum', GERMAN);
-    for (const language of [GERMAN, FRENCH, SPANISH, ITALIAN]) {
+    for (const language of [GERMAN, FRENCH, SPANISH, ITALIAN, JAPANESE]) {
       const own = ownTexts('platinum', language);
       expect(Object.keys(own)).toEqual(Object.keys(en));
       for (const id of Object.keys(en)) expect(own[id]!.includes('{var 0}'), `${language} ${id}`).toBe(en[id]!.includes('{var 0}'));
@@ -44,6 +44,10 @@ describe('our own words', () => {
     for (const id of objectives) expect(en[id]! + de[id]!).not.toContain('Barry');
     for (const { text } of OBJECTIVES.steps) expect(en).toHaveProperty(text.replace('platinum:', ''));
   });
+});
+
+it('the Japanese words are in the letters the Japanese font has: no kanji, no ー and no ASCII spaces', () => {
+  for (const [id, text] of Object.entries(ownTexts('platinum', JAPANESE))) expect(text.replace(/\{var \d\}|\n/g, ''), id).toMatch(/^[\u3041-\u3093\u30a1-\u30f3\uff01-\uff5a\u3000、。・「」]*$/);
 });
 
 it("the Johto expansion's objectives and our words for them are the same steps", () => {

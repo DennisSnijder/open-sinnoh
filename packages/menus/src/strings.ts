@@ -723,6 +723,12 @@ export class MenuText {
     return this.language === JAPANESE;
   }
 
+  /** The player's height or weight in the Pokédex (pokedex_height_check.c). The Japanese text is the number alone, and the game draws the unit after it (overlay 21, 0x21e5ce2 and 0x21e73ce). */
+  trainerMeasure(of: 'lucasheight' | 'dawnheight' | 'lucasweight' | 'dawnweight'): string {
+    const unit = this.language === JAPANESE ? this.message(`pl_msg_pokedex_${of.endsWith('height') ? 'ft' : 'lbs'}`) : '';
+    return this.message(`pl_msg_pokedex_${of}`) + unit;
+  }
+
   /** A stat name in HP, Attack, Defense, Speed, Sp. Atk, Sp. Def order. */
   statName(i: number): string {
     return this.message(STAT_NAMES[i]!);

@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CLOCK, readPackFolder, type Button, type Id } from '@opensinnoh/core';
+import { DEFAULT_CLOCK, JAPANESE, readPackFolder, type Button, type Id } from '@opensinnoh/core';
 import { DEFAULT_DEVICE_OPTIONS, EASY_CHAT_BANKS, type AppHost, type EasyChatView, type GameState, type Registries, type TextBank } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
 import { easyChatWord } from '@opensinnoh/services';
@@ -17,16 +17,18 @@ const WORDS: Partial<Record<(typeof EASY_CHAT_BANKS)[number], string[]>> = {
   TEXT_BANK_PEOPLE_WORDS: ['AUNT', 'BROTHER', 'ÉLAN', 'EVERYONE', 'NUDGE', '...', ...Array.from({ length: 13 }, (_, i) => `PAL ${String(i).padStart(2, '0')}`)],
   TEXT_BANK_FEELINGS: ['GLAD', '¿GOT IT?'],
 };
-const registries: Registries = (() => {
+const dictionary = (WORDS: Partial<Record<(typeof EASY_CHAT_BANKS)[number], string[]>>, language?: number): Registries => {
   const texts = new Map(base.texts);
   const banks = new Map(base.textBanks);
   const text = (name: string, t: string) => (texts.set(id(name), { id: id(name), text: t } as never), id(name));
   for (const n of EASY_CHAT_MESSAGES) text(n, n);
   for (const b of EASY_CHAT_BANKS) banks.set(id(b), { ...([...base.textBanks.values()][0] as TextBank), id: id(b), messages: (WORDS[b] ?? ['-----']).map((w, i) => text(`${b}_${i}`, w)) });
-  return { ...base, texts, textBanks: banks } as Registries;
-})();
+  const newGame = new Map([...base.newGame].map(([k, v]) => [k, { ...v, ...(language === undefined ? {} : { language }) }]));
+  return { ...base, texts, textBanks: banks, newGame } as Registries;
+};
+const ENGLISH_WORDS = dictionary(WORDS);
 
-function open(words: 1 | 2, change: (s: GameState) => void = () => {}) {
+function open(words: 1 | 2, change: (s: GameState) => void = () => {}, registries = ENGLISH_WORDS) {
   const state = newGameState([...registries.newGame.values()][0]!, registries, loaded.order, 1);
   change(state);
   const host: AppHost = { options: () => ({ ...DEFAULT_DEVICE_OPTIONS }), setOption: () => {}, save: () => {}, fieldMoveCheck: () => 'location', useFieldMove: () => {}, fieldItemCheck: () => null, useFieldItem: () => {}, clock: () => DEFAULT_CLOCK };
@@ -74,6 +76,29 @@ describe('Easy Chat', () => {
     expect(p.view()).toMatchObject({ mode: 'groups', by: 'group', cursor: 0 });
   });
 
+  it("the Japanese game's letters are the kana table: marks, small and katakana letters under their own, the cursor's ways as there", () => {
+    const words = ['アメ', 'ガム', 'ぎんが', 'ヴェ－ル', 'ナッツ', 'わたし', 'ＧＴＳ', 'トマト'];
+    const p = open(1, (s) => (s.records.hallOfFame = '2026-01-01'), dictionary({ TEXT_BANK_PEOPLE_WORDS: words, TEXT_BANK_MOVE_NAMES_UPPERCASE: ['－－－', 'とびはねる', 'なみのり'] }, JAPANESE));
+    p.press('select', 'a');
+    const { groups } = p.view();
+    expect(groups.map((g) => g.label).slice(0, -1).join('')).toBe('あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわ！');
+    expect([0, 19, 20, 35, 43, 44].map((i) => groups[i]!.at)).toEqual([{ x: 0, y: 0 }, { x: 52, y: 48 }, { x: 78, y: 0 }, { x: 156, y: 0 }, { x: 156, y: 16 }, { x: 169, y: 16 }]);
+    const under = (letter: string) => {
+      p.tap(`group:${groups.findIndex((g) => g.label === letter)}`);
+      const { words } = p.view();
+      p.press('b');
+      return words;
+    };
+    expect(['あ', 'う', 'か', 'き', 'と', 'な', 'わ', '！'].map(under)).toEqual([['アメ'], ['ヴェ－ル'], ['ガム'], ['ぎんが'], ['とびはねる', 'トマト'], ['ナッツ', 'なみのり'], ['わたし'], ['ＧＴＳ']]);
+    p.tap('by:group', 'by:letter');
+    p.press('left');
+    expect(p.view().cursor).toBe(37);
+    p.press('left', 'down', 'down');
+    expect(p.view().cursor).toBe(45);
+    p.tap('by:group', 'group:2');
+    expect(p.view().words).toEqual(['とびはねる']);
+  });
+
   it('the cursor goes around the rows, and through CANCEL back to its column', () => {
     const p = open(1);
     p.press('a', 'left');
@@ -119,6 +144,6 @@ describe('Easy Chat', () => {
     expect(p.view().message!.text).toBe('pl_msg_00000437_00006');
     // Not yet: CONFIRM asks again.
     p.tap('no', 'confirm');
-    expect(p.tap('yes')).toEqual({ app: 'easy-chat', words: [easyChatWord(registries, 'TEXT_BANK_FEELINGS', 0), easyChatWord(registries, 'TEXT_BANK_PEOPLE_WORDS', 0)] });
+    expect(p.tap('yes')).toEqual({ app: 'easy-chat', words: [easyChatWord(ENGLISH_WORDS, 'TEXT_BANK_FEELINGS', 0), easyChatWord(ENGLISH_WORDS, 'TEXT_BANK_PEOPLE_WORDS', 0)] });
   });
 });

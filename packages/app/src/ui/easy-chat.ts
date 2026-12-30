@@ -27,9 +27,9 @@ const BLANK = { width: 96, height: 16, x: { 1: [80], 2: [24, 136] } as Record<nu
 const BUTTONS = [16, 144].map((x) => [x, 48, 96, 16] as const);
 /** The lists: where they are open and as they wait, and their end as they are open (the message's top, WND0: easy-chat.css). */
 const LISTS = { open: 38, waiting: 62, end: 160 };
-/** A group's middle, a letter's and CANCEL's, from the lists' top. */
+/** A group's middle, a letter's (from its `at`) and CANCEL's, from the lists' top. */
 const GROUP = { x: 48, y: 16, dx: 80, dy: 24, columns: 3, height: 24 };
-const LETTER = { x: 54, y: 36, step: 16, columns: 10, last: [9, 2] };
+const LETTER = { x: 26, y: 24, height: 16 };
 const LIST_CANCEL = { x: 132, y: 112, width: 232, height: 20 };
 /** The words: the first one's text, the way to the next, and the arrows. */
 const WORDS = { top: 46, x: 32, y: 48, dx: 112, dy: 24, pad: 8, width: [104, 88] };
@@ -85,9 +85,7 @@ function lists(d: DrawContext, v: EasyChatView): HTMLElement {
     const [anim, x, y, w, h] = (() => {
       if (i === cancel) return [ANIM.cancel, LIST_CANCEL.x, LIST_CANCEL.y, LIST_CANCEL.width, LIST_CANCEL.height];
       if (v.by === 'group') return [ANIM.group, GROUP.x + (i % GROUP.columns) * GROUP.dx, GROUP.y + Math.floor(i / GROUP.columns) * GROUP.dy, GROUP.dx, GROUP.height];
-      // "!" ends the last row.
-      const [column, row] = i === cancel - 1 ? LETTER.last : [i % LETTER.columns, Math.floor(i / LETTER.columns)];
-      return [ANIM.letter, LETTER.x + column! * LETTER.step, LETTER.y + row! * LETTER.step, LETTER.step, LETTER.step];
+      return [ANIM.letter, LETTER.x + g.at!.x, LETTER.y + g.at!.y, v.groups[1]!.at!.x - v.groups[0]!.at!.x, LETTER.height];
     })() as [number, number, number, number, number];
     const on = open && v.cursor === i;
     const text = d.text(g.label, ink(d, g.empty ? 'closed' : 'text'));
