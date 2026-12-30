@@ -101,24 +101,29 @@ const sentryMaps: PluginOption[] = uploadMaps
  */
 export const isolated = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' };
 
+/**
+ * The chunks with a size budget of their own (tools/perf-check.ts) are told by their names: the mod sandbox (QuickJS; its .wasm is
+ * an asset beside it), loaded only when a mod has a Pokétch app, and our own words in a language, loaded when it is spoken.
+ */
+const chunkFileNames = ({ moduleIds }: { moduleIds: string[] }): string =>
+  moduleIds.some((id) => /packages[\\/]sandbox[\\/]src[\\/]/.test(id)) ? 'assets/sandbox-[hash].js' : moduleIds.some((id) => /app[\\/]src[\\/]strings[\\/](?!en|index)\w+\.ts$/.test(id)) ? 'assets/strings-[name]-[hash].js' : 'assets/[name]-[hash].js';
+
 // The app lives in packages/app; index.html and public/ sit at the root. Workers are ES modules.
 export default defineConfig({
   server: { headers: isolated },
   preview: { headers: isolated },
   plugins: [battleSim(), devCheckpoints(), splash(), thirdPartyNotices(), { ...demoPack(), apply: 'serve' }, precache(), ...sentryMaps],
-  worker: { format: 'es' },
+  worker: { format: 'es', rolldownOptions: { output: { chunkFileNames } } },
   // The dev server pre-bundles what the app's page imports, scanned from index.html only (site/ is its own Vite
   // project). The scan follows the on-demand report chunk's import too, so loading it never re-optimizes the page.
   optimizeDeps: { entries: ['index.html'] },
   build: {
     target: 'es2022',
     sourcemap: uploadMaps ? 'hidden' : false,
-    // The mod sandbox's lazy chunk (QuickJS; its .wasm is an asset beside it), loaded only when a mod has a Pokétch app,
-    // is named for its own size budget (tools/perf-check.ts).
     // The battle engine's chunk asks for its functions to be compiled as it downloads, off the main thread (tools/battle-sim.ts).
     rolldownOptions: {
       output: {
-        chunkFileNames: (chunk) => (chunk.moduleIds.some((id) => /packages[\\/]sandbox[\\/]src[\\/]/.test(id)) ? 'assets/sandbox-[hash].js' : 'assets/[name]-[hash].js'),
+        chunkFileNames,
         ...battleChunks,
       },
     },

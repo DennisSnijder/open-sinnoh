@@ -56,6 +56,9 @@ describe('bundleMetrics', () => {
     write('import-worker-d.js', 'w'.repeat(100));
     write('sentry-e.js', 's'.repeat(100) + 'q'.repeat(100));
     write('sandbox-f.js', 'v'.repeat(300));
+    // Two languages: a player loads one, so the larger counts.
+    write('strings-de-h.js', 'd'.repeat(900));
+    write('strings-fr-i.js', 'f'.repeat(90));
     writeFileSync(join(dist, 'assets', 'emscripten-module-g.wasm'), 'u'.repeat(300));
     const gz = (s: string) => gzipSync(s, { level: 9 }).length;
     const { metrics } = bundleMetrics(dist);
@@ -65,7 +68,7 @@ describe('bundleMetrics', () => {
     expect(metrics['sentry.gzipKB']).toBeCloseTo(gz('s'.repeat(100) + 'q'.repeat(100)) / 1000, 1);
     expect(metrics['sandbox.gzipKB']).toBe(Math.round((gz('v'.repeat(300)) + gz('u'.repeat(300))) / 100) / 10);
     const index = 'import{a as b}from"./shared-b.js";const g=()=>import("./game-c.js");' + 'x'.repeat(100);
-    expect(metrics['game.gzipKB']).toBeCloseTo((gz(index) + gz('export const a=1;' + 'y'.repeat(100)) + gz('import"./shared-b.js";' + 'z'.repeat(5000))) / 1000, 1);
+    expect(metrics['game.gzipKB']).toBeCloseTo((gz(index) + gz('export const a=1;' + 'y'.repeat(100)) + gz('import"./shared-b.js";' + 'z'.repeat(5000)) + gz('d'.repeat(900))) / 1000, 1);
     mkdirSync(join(dist, 'demo'));
     expect(() => bundleMetrics(dist)).toThrow(/has the demo/);
     rmSync(join(dist, 'demo'), { recursive: true });

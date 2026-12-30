@@ -55,7 +55,8 @@ const kB = (n: number) => Math.round(n / 100) / 10;
  * entry and the entry's static imports, transitively); the import worker is its own; the error-report chunk
  * (Sentry, loaded only when the player allows reports) is its own, as is the mod sandbox (QuickJS: its chunk, its Worker, the
  * Emscripten loader and the .wasm, loaded only when a mod has a Pokétch app); the game is every other JS file the app
- * can load (the lazy battle engine and the audio worklet included). gzip -9 kB. The demo
+ * can load (the lazy battle engine and the audio worklet included), of the languages' own words (`strings-*`, one is spoken at a
+ * time) only the largest. gzip -9 kB. The demo
  * (tools/demo-pack.ts) is for development and tests: a production build that has it is refused.
  */
 export function bundleMetrics(dist: string): { metrics: Metrics; files: Record<string, number> } {
@@ -85,7 +86,10 @@ export function bundleMetrics(dist: string): { metrics: Metrics; files: Record<s
   const eager = sandbox.find((f) => rom.has(f));
   if (eager) throw new Error(`${eager} is loaded by the ROM page: the mod sandbox must stay lazy`);
   const sum = (fs: Iterable<string>) => [...fs].reduce((n, f) => n + gz.get(f)!, 0);
-  const game = [...gz.keys()].filter((f) => f.endsWith('.js') && !worker.includes(f) && !sentry.includes(f) && !sandbox.includes(f));
+  const words = [...gz.keys()].filter((f) => f.startsWith('strings-')).sort((a, b) => gz.get(b)! - gz.get(a)!);
+  const spoken = words.find((f) => rom.has(f));
+  if (spoken) throw new Error(`${spoken} is loaded by every ROM page: a language must stay lazy`);
+  const game = [...gz.keys()].filter((f) => f.endsWith('.js') && !worker.includes(f) && !sentry.includes(f) && !sandbox.includes(f) && !words.slice(1).includes(f));
   if (existsSync(join(dist, 'demo'))) throw new Error(`${dist} has the demo, which production does not ship (tools/demo-pack.ts)`);
   return {
     metrics: { 'romPage.gzipKB': kB(sum(rom)), 'game.gzipKB': kB(sum(game)), 'importWorker.gzipKB': kB(sum(worker)), 'sentry.gzipKB': kB(sum(sentry)), 'sandbox.gzipKB': kB(sum(sandbox)) },

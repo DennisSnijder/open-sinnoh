@@ -1,7 +1,7 @@
 /**
  * OpenSinnoh's own words in English: the app shell's screens (the ROM page, the setup, Options, the crash and update
  * screens, notices and toasts) and the aria labels of the screens that recreate the DS. Never the game's text, which
- * comes from the ROM. `de.ts` has the same keys (a missing one is a type error); `index.ts` picks one.
+ * comes from the ROM. The other languages' files (`de.ts`, `fr.ts` …) have the same keys (docs/translating.md); `index.ts` picks one.
  * Labels in capitals follow the DS's Options style (options-screen.ts shows them in sentence case).
  */
 
@@ -32,7 +32,7 @@ export const EN = {
     chooseAgain: 'Add your Pokémon Platinum ROM again',
     chooseFile: 'Choose file',
     /** Which file, under the picker: `code` marks the file type. */
-    need: <T>(code: (s: string) => T): (T | string)[] => ['The US, European English or German version, as an ', code('.nds'), ' file made from your own cartridge.'],
+    need: <T>(code: (s: string) => T): (T | string)[] => ['The English, French, German, Italian or Spanish version, as an ', code('.nds'), ' file made from your own cartridge.'],
     /** Under the picker, the whole of it: kept, never sent, and where it can be deleted (kept-rom.ts). */
     private: 'OpenSinnoh keeps your ROMs on this device, so updates do not ask for them again. They are never uploaded, and you can delete them in Options\u00a0›\u00a0Data.',
     dropHint: 'or drop it anywhere on this page',
@@ -89,7 +89,7 @@ export const EN = {
     notARom: 'This is not a Nintendo DS ROM. Choose the .nds file made from your Pokémon Platinum cartridge.',
     otherGame: 'This is another DS game. Choose the .nds file made from your Pokémon Platinum cartridge.',
     otherPokemon: (name: string) => `This is Pokémon ${name}, which is not supported. Choose the .nds file of Pokémon Platinum.`,
-    otherLanguage: 'This is Pokémon Platinum in a language OpenSinnoh does not support yet. Choose the US, European English or German version.',
+    otherLanguage: 'This is Pokémon Platinum in a language OpenSinnoh does not support yet. Choose the English, French, German, Italian or Spanish version.',
     otherRelease: (names: string) => `This release of Pokémon Platinum is not supported yet. Choose one of these: ${names}.`,
     cutOff: (game: string) => `This is ${game}, but the end of the file is missing. Copy it again or make a new dump of your cartridge, then choose that file.`,
     changed: (game: string) => `This is ${game}, but not an exact copy of the cartridge: it was patched, or the dump has an error. Choose an untouched dump.`,

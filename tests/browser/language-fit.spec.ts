@@ -1,10 +1,12 @@
 /**
- * OpenSinnoh's own screens in German (a German browser, the fixture pack: no import, so the shell speaks German) on
- * the narrowest phone (375 px) and a desktop: the ROM page, the first-run setup's questions and every Options page.
- * German runs longer than English, so nothing of its text may leave the screen, be clipped by a box, or run off its
+ * OpenSinnoh's own screens in each language but English (its browser, the fixture pack: no import, so the shell speaks the
+ * browser's language) on the narrowest phone (375 px) and a desktop: the ROM page, the first-run setup's questions and
+ * every Options page. The others run longer than English, so nothing of their text may leave the screen, be clipped by a box, or run off its
  * button; the Options tabs fit their row without scrolling. Structure, not pixels (no ROM content).
  */
 import { expect, test, type Browser, type Page } from '@playwright/test';
+
+const LANGUAGES = [['de', 'de-DE'], ['fr', 'fr-FR'], ['es', 'es-ES'], ['it', 'it-IT']] as const;
 
 test.skip(({ isMobile }) => isMobile, 'each test sets its own size');
 
@@ -13,8 +15,8 @@ const SIZES = [
   { name: 'desktop', viewport: { width: 1280, height: 720 }, touch: false },
 ] as const;
 
-async function german(browser: Browser, s: (typeof SIZES)[number]): Promise<Page> {
-  const context = await browser.newContext({ locale: 'de-DE', viewport: s.viewport, hasTouch: s.touch, isMobile: s.touch, deviceScaleFactor: s.touch ? 3 : 1 });
+async function speaking(locale: string, browser: Browser, s: (typeof SIZES)[number]): Promise<Page> {
+  const context = await browser.newContext({ locale, viewport: s.viewport, hasTouch: s.touch, isMobile: s.touch, deviceScaleFactor: s.touch ? 3 : 1 });
   return context.newPage();
 }
 
@@ -80,13 +82,13 @@ async function textProblems(page: Page): Promise<string[]> {
   });
 }
 
-for (const s of SIZES) {
-  test(`${s.name}: the ROM page and the setup's questions fit in German`, async ({ browser }) => {
+for (const [language, locale] of LANGUAGES) for (const s of SIZES) {
+  test(`${language}, ${s.name}: the ROM page and the setup's questions fit`, async ({ browser }) => {
     test.setTimeout(120_000);
-    const page = await german(browser, s);
+    const page = await speaking(locale, browser, s);
     await page.goto('/');
     await expect(page.locator('.rom-panel')).toBeVisible();
-    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+    await expect(page.locator('html')).toHaveAttribute('lang', language);
     expect(await textProblems(page), 'the ROM page').toEqual([]);
 
     await page.goto('/?packs=fixture&title');
@@ -106,9 +108,9 @@ for (const s of SIZES) {
     await page.context().close();
   });
 
-  test(`${s.name}: every Options page fits in German, its tabs in one row`, async ({ browser }) => {
+  test(`${language}, ${s.name}: every Options page fits, its tabs in one row`, async ({ browser }) => {
     test.setTimeout(120_000);
-    const page = await german(browser, s);
+    const page = await speaking(locale, browser, s);
     await page.addInitScript(() => {
       localStorage.setItem('lantern-nds:setup', '["reports","addon","textSpeed","visualStyle","menuStyle"]');
       localStorage.setItem('lantern-nds:error-reports', 'false');

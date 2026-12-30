@@ -49,7 +49,8 @@
     "film": "tsx tools/film/index.ts",
     "flaky": "tsx tools/flaky.ts",
     "clean:worktrees": "tsx tools/clean-worktrees.ts",
-    "relocate": "tsx tools/relocate.ts"
+    "relocate": "tsx tools/relocate.ts",
+    "words": "tsx tools/words.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

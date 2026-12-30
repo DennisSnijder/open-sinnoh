@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BattlerView } from '@opensinnoh/contracts';
 import type { Game } from '@opensinnoh/game';
-import { setLanguage } from '../strings/index.ts';
+import { setLanguage } from '../strings/all.ts';
 import { markedText } from '@opensinnoh/text';
 import { Announcer, announceFrame, healthLines, spokenName } from './announce.ts';
 

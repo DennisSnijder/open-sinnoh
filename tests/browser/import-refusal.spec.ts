@@ -4,7 +4,8 @@
  * full at every size (measured, no scrolling). The fixture pack: it refuses any cartridge save, which opens the sheet.
  */
 import { expect, test } from '@playwright/test';
-import { strings, type Language } from '../../packages/app/src/strings/index.ts';
+import { strings } from '../../packages/app/src/strings/all.ts';
+import type { Language } from '../../packages/app/src/strings/index.ts';
 import { fileChooser } from './engine.ts';
 import { fastTitle, skipSetup } from './intro.ts';
 import { sheetIn } from './save.ts';

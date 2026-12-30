@@ -1,0 +1,25 @@
+# Translating OpenSinnoh's own words
+
+The game's text is the ROM's. What OpenSinnoh says itself has one file per language in three places, all typed against the
+English one:
+
+| File | What | Shown |
+| --- | --- | --- |
+| `packages/app/src/strings/<language>.ts` | the shell: the ROM page, the setup, Options, saves, mods, crash screens, screen-reader names | in OpenSinnoh's own fonts; a chunk of its own, loaded when the language is spoken |
+| `packages/game/src/own-words/<language>.ts` | our texts in the game's screens: the objectives, the modern options, the summary's stats | in the ROM's font, in the DS's windows |
+| `packages/menus/src/own-words/<language>.ts` | the gift-code prompt, our credits card, the Wonder Cards | in the ROM's font, in the DS's windows |
+
+- **An unfinished language** has the type `Partly<…>`: what it lacks is said in English (`orEnglish` in
+  `packages/core/src/own-words.ts`, the only fallback there is). `pnpm words` counts what is missing, `pnpm words fr` lists it with the
+  English. Once nothing is missing, give the table the whole type (`Strings`, `OwnWords`, `MenuWords`), as `de.ts` has: a
+  new English string is then a type error until it is translated.
+- **Use the game's own words** for its things: towns, people, items, menus and buttons are called what the ROM of that
+  language calls them.
+- **Keep** the keys, the functions and their arguments, `{var 0}`, and the line breaks (`\n`) of texts that are drawn in a DS
+  window. ROM, HGSS, EV and IV stay in capitals; labels in capitals are shown in sentence case (`labelCase`).
+- **Check** with `pnpm typecheck`, `pnpm vitest run packages/app/src/strings packages/game/src/own-records.test.ts` and
+  `pnpm test:browser tests/browser/language-fit.spec.ts`, which opens our screens in each language on a small phone and a
+  desktop and names every text that is cut off or runs out of its button.
+
+**A new language of the game** needs its files here, a line in each `index.ts` and in `strings/all.ts`, its build in
+`packages/nds/src/supported-roms.ts` with a layout (`pnpm relocate`), and its order in `packages/services/src/language.ts`.

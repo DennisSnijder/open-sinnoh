@@ -15,7 +15,7 @@ import { modsThatMayFail } from './mod-recheck.ts';
 import { openModsDb } from './mods-db.ts';
 import { connect, done } from './store.ts';
 import { bundledAsset, installedMods, modSource } from './pack-source.ts';
-import { strings } from './strings/index.ts';
+import { strings } from './strings/all.ts';
 
 const S = strings('en');
 const fixture = readPack('fixture');

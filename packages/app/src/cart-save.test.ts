@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { blankFlash } from '../../../tests/fixtures/cart-save.ts';
 import { cartFacts, isCartFile } from './cart-save.ts';
-import { setLanguage } from './strings/index.ts';
+import { setLanguage } from './strings/all.ts';
 
 const RESULT: Parameters<typeof cartFacts>[0] = {
   state: {} as never,

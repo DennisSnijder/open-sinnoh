@@ -525,8 +525,8 @@ export class OptionsScreen {
 const GERMAN_LOWER = new Set(['der', 'die', 'das', 'des', 'dem', 'den', 'und', 'oder', 'im', 'in', 'am', 'an', 'auf', 'aus', 'bei', 'mit', 'von', 'vom', 'zu', 'zum', 'zur', 'für']);
 
 /**
- * A label in capitals (ours, or the ROM's) in the game's casing; any other label is shown as written. English is
- * sentence case ("BATTLE STYLE" → "Battle style"); German capitalises each word and each part after a hyphen, as
+ * A label in capitals (ours, or the ROM's) in the game's casing; any other label is shown as written. All but German
+ * are sentence case ("BATTLE STYLE" → "Battle style"); German capitalises each word and each part after a hyphen, as
  * its nouns are ("TEXT-TEMPO" → "Text-Tempo"), except the small words. ROM, HGSS, EV and IV stay in capitals.
  */
 export const labelCase = (s: string): string => {

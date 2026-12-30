@@ -4,7 +4,7 @@ import type { SaveEnvelope, SaveWrite, StubLog } from '@opensinnoh/contracts';
 import { NewerSaveError, NotASaveError, PackMismatchError, SaveError, SaveStorageFullError } from '@opensinnoh/game';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { savedGameMessage, saveImportMessage } from './save-errors.ts';
-import { setLanguage, strings } from './strings/index.ts';
+import { setLanguage, strings } from './strings/all.ts';
 import { createDevice } from './ui/options.ts';
 
 describe('what the player reads when a save file cannot be used', () => {

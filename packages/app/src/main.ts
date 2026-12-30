@@ -55,7 +55,7 @@ import { splashDone, splashPhase } from './splash.ts';
 import { installTouchGuards } from './touch.ts';
 import { updateNeedsChanged, watchForUpdate } from './update-toast.ts';
 import { addContextSource, breadcrumb, captureError, initTelemetry, installGlobalHandlers, setTag } from './telemetry/index.ts';
-import { chooseLanguage, language, S, setLanguage, type Language } from './strings/index.ts';
+import { chooseLanguage, language, loadLanguage, S, type Language } from './strings/index.ts';
 import { readKeyboardLayout } from './controls.ts';
 
 // Error reports (telemetry/): only with a DSN in the build (Vercel's VITE_SENTRY_DSN) and the player's setting on.
@@ -69,8 +69,8 @@ initTelemetry({
 installUi();
 
 /** OpenSinnoh's own words in `lang` (strings/): the tables, the components' words and index.html's static parts. */
-function applyLanguage(lang: Language): void {
-  setLanguage(lang);
+async function applyLanguage(lang: Language): Promise<void> {
+  await loadLanguage(lang);
   setUiWords(S.ui);
   document.documentElement.lang = lang;
   const label = (selector: string, text: string) => document.querySelector(selector)!.setAttribute('aria-label', text);
@@ -82,8 +82,6 @@ function applyLanguage(lang: Language): void {
   const reload = document.querySelector('#splash-hint button');
   if (reload) reload.textContent = S.page.reload;
 }
-// The browser's language until the stored game's is known (`start`).
-applyLanguage(chooseLanguage(undefined, navigator.languages));
 // Key names in Options › Controls by the keyboard's layout, where the browser tells it (controls.ts).
 readKeyboardLayout();
 startFlashing();
@@ -753,6 +751,8 @@ async function start(): Promise<void> {
     await (await import('./ui-gallery.ts')).mountGallery();
     return splashDone();
   }
+  // The browser's language until the stored game's is known.
+  await applyLanguage(chooseLanguage(undefined, navigator.languages));
   registerServiceWorker();
   watchForUpdate();
   track('app_open');
@@ -780,14 +780,14 @@ async function start(): Promise<void> {
   // One tab at a time (one-tab.ts); replays keep no save. Its screen speaks the stored game's language.
   if (!replay && !(await holdGame())) {
     const stored = await db.use(listImports);
-    applyLanguage(chooseLanguage(stored.find((m) => !m.addon)?.romSha1, navigator.languages));
+    await applyLanguage(chooseLanguage(stored.find((m) => !m.addon)?.romSha1, navigator.languages));
     await showOtherTab();
     splashPhase('data');
   }
   let [imports, roms] = await Promise.all([db.use(listImports), findKeptRoms()]);
   const keptOf = (game: KeptRom['game']) => roms.find((r) => r.game === game) ?? null;
   // The stored game's language (an older import's too: its re-import notice speaks it), else the browser's.
-  applyLanguage(chooseLanguage(imports.find((m) => !m.addon)?.romSha1 ?? keptOf('platinum')?.sha1, navigator.languages));
+  await applyLanguage(chooseLanguage(imports.find((m) => !m.addon)?.romSha1 ?? keptOf('platinum')?.sha1, navigator.languages));
   if (upgradable(imports, roms).length && takeUpgrade()) {
     returning = true;
     const { ok, stopped, shown } = await upgradeImports(roms);
