@@ -29,7 +29,7 @@ import { tint, type Inks } from '../tint.ts';
 import { PALETTES } from '../ui/pixel-font.ts';
 import { levelMark } from '../ui/strings.ts';
 import { capFade, capFlash, FadeLimiter } from '@opensinnoh/render/flash';
-import { frameAt, trainerFlash, trainerFrame } from './frames.ts';
+import { frameAt, trainerFlash, trainerFrame, windowBelow } from './frames.ts';
 import { litGround, litPicture, shadeImage, type BattleLight } from './light.ts';
 import { cutInDrawsArt, cutInEnded, CutIns, cutInSheets } from './cut-ins.ts';
 import { type ArtRows, carry, limitFlash, veil, waveRows, type WideArt, wideArt, wrap } from './wide.ts';
@@ -1327,7 +1327,8 @@ export class BattleScene {
     const frame = this.deps.registries().ui2d.get(this.ns(messageFrame(this.deps.frame())));
     // Portrait: the box fills the deck, its two lines in the middle.
     const more = this.stage ? Math.max(0, Math.floor(this.stage.deck.height / this.scale) - (SCENE.height - TEXTBOX.y + 8)) : 0;
-    const r = { ...TEXTBOX, height: TEXTBOX.height + more };
+    const below = view.opening && !this.calm.matches ? windowBelow(SCENE.height - TEXTBOX.y + 8 + more, view.fade) : 0;
+    const r = { ...TEXTBOX, y: TEXTBOX.y + below, height: TEXTBOX.height + more };
     if (frame?.nineSlice) {
       const img = this.image(frame.atlas);
       const cell = frame.cells[0]!;

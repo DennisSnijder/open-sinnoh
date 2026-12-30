@@ -39,3 +39,10 @@ export function trainerFlash(animations: Ui2dAnimation[] | undefined, introAt: n
   const start = introAt + Math.ceil(intro.slice(0, k).reduce((n, f) => n + f.ticks, 0) / SPEED);
   return FLASH[tick - start] ?? 0;
 }
+
+/**
+ * How far below its place the message window still is at a battle's start, of `rows` it comes up over: it rises from under
+ * the screen in the scene's first 17 frames, 3 px each (decomp SysTask_FlyInMessageBox), which are the 8 ticks of our fade
+ * out of black (`fade` 1 to 0).
+ */
+export const windowBelow = (rows: number, fade: number): number => Math.round(rows * fade);
