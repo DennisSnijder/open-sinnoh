@@ -43,13 +43,13 @@ Hall of Fame and the credits, then on into the post-game:
 - **Post-game:** the National Pokédex, Stark Mountain, the five Battle Frontier facilities (the Tower also with
   a partner), legendaries and roamers, and the event legendaries through Mystery Gift with gift codes.
 - **Quality of life (optional):** following Pokémon (with HeartGold's follower sprites as an add-on imported
-  from your own HeartGold ROM), auto-run, fast-forward, a registered-item wheel, the repeat-Repel prompt,
+  from your own HeartGold or SoulSilver ROM), auto-run, fast-forward, a registered-item wheel, the repeat-Repel prompt,
   EV/IV view, renaming from the summary, a Pokédex name search, a suspend point, remappable controls, zoom,
   and accessibility options (reduce flashing, screen-reader announcements).
 - **Mobile:** a single-screen layout made for phones in portrait and landscape, touch controls, offline play
   after the first visit.
 - **Johto (optional, early):** after the Hall of Fame, a boat from Canalave to New Bark Town, with your own team and
-  save. Johto comes from your own HeartGold ROM (see [Johto](#johto) below); its
+  save. Johto comes from your own HeartGold or SoulSilver ROM (see [Johto](#johto) below); its
   whole story, from New Bark Town over the eight Johto badges and Team Rocket's end to Ho-Oh, Lugia, the Indigo Plateau
   and the credits.
 - **Mods (optional):** installed from a .zip in Options › Data, and made with the tools and guide in
@@ -87,16 +87,16 @@ Still to come: Johto's side trips. Wireless and Wi-Fi features are out of scope:
 | Pokémon Edición Plata SoulSilver | Spain, rev 0 | `beaae88bb1dc7d09de5f393a67ef0559bde508c8` | Optional add-on: Johto and follower sprites, in Spanish (not tried yet) |
 | Pokémon Versione Argento SoulSilver | Italy, rev 0 | `e137acf711e0b14c297abf0254e5b4a9263338e7` | Optional add-on: Johto and follower sprites, in Italian (not tried yet) |
 
-The game and OpenSinnoh's own screens speak the ROM's language ([docs/translating.md](docs/translating.md)). Other dumps are refused with a message. The list lives in `packages/nds/src/supported-roms.ts`.
+The game and OpenSinnoh's own screens speak the ROM's language ([docs/translating.md](docs/translating.md)). Johto speaks the language of the ROM it comes from, also beside a Platinum in another language. Other dumps are refused with a message. The list lives in `packages/nds/src/supported-roms.ts`.
 
 ### Johto
 
-Johto is an optional expansion for after the story, for players who also own Pokémon HeartGold:
+Johto is an optional expansion for after the story, for players who also own Pokémon HeartGold or SoulSilver:
 
-1. Add your HeartGold ROM under **Sail on to Johto** on the ROM page, before, while or after Platinum imports, or later
-   in **Options › Data › HeartGold ROM**. Nothing from it is uploaded; what is imported stays in your browser like
+1. Add your HeartGold or SoulSilver ROM under **Sail on to Johto** on the ROM page, before, while or after Platinum imports, or later
+   in **Options › Data › Johto ROM**. Nothing from it is uploaded; what is imported stays in your browser like
    Platinum's, with a copy of the ROM for updates when there is room (about 210 MB more in all). It also gives every Pokémon its HeartGold sprite to follow you with.
-2. That turns Johto on. **Options › Data** has the switch (if you added HeartGold in an earlier version, turn it on there).
+2. That turns Johto on. **Options › Data** has the switch (if you added your ROM in an earlier version, turn it on there).
 3. After you have entered the Hall of Fame, a sailor waits on Canalave City's dock, beside Eldritch. He sails to
    New Bark Town, and the sailor on New Bark's shore takes you home at any time.
 

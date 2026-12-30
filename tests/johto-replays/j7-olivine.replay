@@ -165,7 +165,7 @@ until idle
 +0 press left
 until message 900
 +0 release left
-advance text 3000
+advance text 6000
 until idle 3000
 +0 press left
 until position 277 171 600
@@ -201,7 +201,7 @@ until idle
 +1 press a
 +1 release a
 until message 600
-advance text 3000
+advance text 6000
 until idle 3000
 +0 press down
 until position 6 9 600
@@ -229,65 +229,65 @@ until idle
 +1 press a
 +1 release a
 until message 600
-advance text 3000
+advance text 6000
 until yesno 900
 +1 press a
 +1 release a
-advance text 3000
+advance text 6000
 until idle 3000
 +1 press a
 +1 release a
 until message 600
-advance text 3000
+advance text 6000
 until yesno 900
 +1 press a
 +1 release a
-advance text 3000
+advance text 6000
 until idle 3000
 +1 press a
 +1 release a
 until message 600
-advance text 3000
+advance text 6000
 until yesno 900
 +1 press a
 +1 release a
-advance text 3000
+advance text 6000
 until idle 3000
 +1 press a
 +1 release a
 until message 600
-advance text 3000
+advance text 6000
 until yesno 900
 +1 press a
 +1 release a
-advance text 3000
+advance text 6000
 until idle 3000
 +1 press a
 +1 release a
 until message 600
-advance text 3000
+advance text 6000
 until yesno 900
 +1 press a
 +1 release a
-advance text 3000
+advance text 6000
 until idle 3000
 +1 press a
 +1 release a
 until message 600
-advance text 3000
+advance text 6000
 until yesno 900
 +1 press a
 +1 release a
-advance text 3000
+advance text 6000
 until idle 3000
 +1 press a
 +1 release a
 until message 600
-advance text 3000
+advance text 6000
 until yesno 900
 +1 press a
 +1 release a
-advance text 3000
+advance text 6000
 until idle 3000
 # the twins: the Seal Case, and Seals
 +0 press left
@@ -300,7 +300,7 @@ until idle
 +1 press a
 +1 release a
 until message 600
-advance text 3000
+advance text 6000
 until idle 3000
 +0 press right
 until position 8 6 600
@@ -312,7 +312,7 @@ until idle
 +1 press a
 +1 release a
 until message 600
-advance text 3000
+advance text 6000
 until idle 3000
 +0 press down
 until position 8 8 600
@@ -349,11 +349,11 @@ until idle
 +1 press a
 +1 release a
 until message 300
-advance text 900
+advance text 6000
 until menu 900
 +15 press a
 +1 release a
-advance text 1800
+advance text 6000
 until idle 1800
 +0 press right
 until position 8 5 600
@@ -365,7 +365,7 @@ until idle
 +1 press a
 +1 release a
 until message 600
-advance text 3000
+advance text 6000
 until idle 3000
 +0 press down
 until position 8 9 600
@@ -403,13 +403,13 @@ until idle
 +0 press down
 until message 900
 +0 release down
-advance text 3000
+advance text 6000
 battle auto 20000
 until idle 3000
 +0 press down
 until message 900
 +0 release down
-advance text 3000
+advance text 6000
 battle auto 20000
 until idle 3000
 +0 press down
@@ -443,7 +443,7 @@ until idle
 +0 press left
 until message 900
 +0 release left
-advance text 3000
+advance text 6000
 until idle 3000
 +0 press up
 until position 272 240 600
@@ -485,9 +485,9 @@ until idle
 +1 press a
 +1 release a
 until message 600
-advance text 3000
+advance text 6000
 until yesno 900
 +1 press a
 +1 release a
-advance text 3000
+advance text 6000
 until idle 3000

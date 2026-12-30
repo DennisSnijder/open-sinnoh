@@ -4,10 +4,10 @@ Your ROM, its files and your save files never leave your device. The importer in
 ROM; the imported data and your saves live in the browser's storage (IndexedDB).
 
 A copy of your Platinum ROM stays there too (the browser's private file storage, about 105 MB), when there is room for it,
-so that an update can prepare the game again without asking you for the file. If you add HeartGold, a copy of that ROM is kept
+so that an update can prepare the game again without asking you for the file. If you add HeartGold or SoulSilver, a copy of that ROM is kept
 the same way (about 121 MB). Only the game in your browser reads them: they are never uploaded, and they are in no error
-report, no save file and no cache. Delete each in Options › Data (Kept ROM, Kept HeartGold ROM); deleting the game there
-deletes both, and removing HeartGold deletes its own.
+report, no save file and no cache. Delete each in Options › Data (Kept ROM, Kept Johto ROM); deleting the game there
+deletes both, and removing the Johto ROM deletes its own.
 
 Two things can be sent, both anonymous and without cookies. The game asks about the first; the second goes on
 whatever you answer, and only your browser's Do Not Track or Global Privacy Control turns it off.
@@ -48,8 +48,8 @@ Visits, play time and progress are counted anonymously, without cookies (PostHog
 | Event | When | With it |
 |---|---|---|
 | `app_open` | the game is opened | |
-| `rom_import_start`, `rom_import_done` | a ROM import starts, and finishes | whether it is the HeartGold add-on (`addon`); how long it took, in five steps (`duration`) |
-| `hgss_addon_enabled` | the HeartGold add-on is added | |
+| `rom_import_start`, `rom_import_done` | a ROM import starts, and finishes | whether it is the HeartGold or SoulSilver add-on (`addon`); how long it took, in five steps (`duration`) |
+| `hgss_addon_enabled` | the HeartGold or SoulSilver add-on is added | |
 | `game_new`, `game_continue` | a new game, or CONTINUE | |
 | `play_heartbeat` | every 5 minutes of play | |
 | `milestone` | the number of badges or of Hall of Fame entries changes | both numbers (`badges`, `hall_of_fame`) |

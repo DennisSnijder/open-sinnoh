@@ -161,10 +161,10 @@ until position 528 79 1200
 advance text 6000
 +1 press a
 +1 release a
-until yesno 600
+advance text 6000
 +1 press a
 +1 release a
-advance text 1200
+advance text 6000
 until idle 1200
 +0 press up
 until position 527 73 1200

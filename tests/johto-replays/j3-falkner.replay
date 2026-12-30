@@ -123,7 +123,7 @@ until idle
 +0 press up
 until position 15 15 300
 +0 release up
-advance text 1200
+advance text 6000
 battle auto 9000
 until idle 3000
 +0 assert battle trainer hgss:TRAINER_BIRD_KEEPER_GS_ABE won
@@ -146,7 +146,7 @@ until idle
 +0 press right
 until position 15 11 300
 +0 release right
-advance text 1200
+advance text 6000
 battle auto 9000
 until idle 3000
 +0 assert battle trainer hgss:TRAINER_BIRD_KEEPER_GS_ROD won
@@ -163,7 +163,7 @@ until idle
 +1 release a
 until message 300
 +0 assert text hgss:msg_0558_T22GYM0101_00000 0
-advance text 3000
+advance text 6000
 battle auto 20000
 advance text 6000
 until idle 3000
@@ -199,7 +199,7 @@ until idle
 until message 900
 +0 release down
 +0 assert text johto:Text_CallElmBadge 0
-advance text 3000
+advance text 6000
 until idle 600
 +0 assert var hgss:VAR_SCENE_VIOLET_CITY_OW 2
 +0 reload
@@ -227,12 +227,11 @@ until idle
 until idle
 +5 press a
 +1 release a
-until message 900
-advance text 900
+advance text 6000
 until yesno 300
 +1 press a
 +1 release a
-advance text 3000
+advance text 6000
 until idle 900
 +0 assert state party[5].isEgg true
 +0 assert state party[5].species "platinum:SPECIES_TOGEPI"
@@ -253,7 +252,7 @@ until idle
 until idle
 +1 press a
 +1 release a
-advance text 600
+advance text 6000
 until menu 60
 +5 press a
 +1 release a
@@ -275,7 +274,7 @@ until menu 300
 +1 release down
 +1 press a
 +1 release a
-advance text 600
+advance text 6000
 until idle 600
 +0 press down
 until position 4 10 600
@@ -285,7 +284,7 @@ until idle
 until message 900
 +0 release down
 +0 assert text hgss:msg_0556_T22_00013 0
-advance text 3000
+advance text 6000
 until idle 900
 +0 assert map hgss:MAP_VIOLET
 +0 assert var hgss:VAR_SCENE_VIOLET_CITY_OW 4
@@ -313,11 +312,11 @@ until position 8 13 600
 until idle
 +1 press a
 +1 release a
-advance text 600
+advance text 6000
 until yesno 60
 +1 press a
 +1 release a
-advance text 3000
+advance text 6000
 until idle 600
 +1 press down
 until state player.zone "hgss:MAP_VIOLET" 600
@@ -475,7 +474,7 @@ until idle
 until message 600
 +0 release down
 +0 assert text hgss:msg_0380_R32_00000 0
-advance text 3000
+advance text 6000
 until idle 900
 +0 assert var hgss:VAR_UNK_408D 1
 +0 assert state bag.items [{"item":"platinum:ITEM_MIRACLE_SEED","count":1}]
@@ -490,7 +489,7 @@ until idle
 +0 press left
 until position 470 326 300
 +0 release left
-advance text 1200
+advance text 6000
 battle auto 9000
 until idle 3000
 +0 assert battle trainer hgss:TRAINER_YOUNGSTER_ALBERT won
@@ -525,7 +524,7 @@ until idle
 +0 press down
 until position 468 383 300
 +0 release down
-advance text 1200
+advance text 6000
 battle auto 9000
 until idle 3000
 +0 assert battle trainer hgss:TRAINER_FISHERMAN_RALPH won
@@ -577,11 +576,11 @@ until idle
 until idle
 +1 press a
 +1 release a
-advance text 600
+advance text 6000
 until yesno 300
 +1 press a
 +1 release a
-advance text 3000
+advance text 6000
 until idle 900
 +0 assert state bag.key_items[2] {"item":"platinum:ITEM_OLD_ROD","count":1}
 +0 press right

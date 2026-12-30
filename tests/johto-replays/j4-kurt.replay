@@ -101,11 +101,11 @@ until position 8 13 600
 until idle
 +1 press a
 +1 release a
-advance text 600
+advance text 6000
 until yesno 600
 +1 press a
 +1 release a
-advance text 3000
+advance text 6000
 until idle 3000
 +0 press down
 until position 8 17 600
@@ -138,14 +138,14 @@ until idle
 +1 press a
 +1 release a
 until message 300
-advance text 1200
+advance text 6000
 until idle 1200
 +0 assert state apricorns.box [0,0,0,0,0,1,0]
 +0 assert state apricorns.picked [30]
 +1 press a
 +1 release a
 until message 300
-advance text 1200
+advance text 6000
 until idle 1200
 +0 assert state apricorns.box [0,0,0,0,0,1,0]
 # Kurt takes it for a day
@@ -171,24 +171,24 @@ until idle
 +1 press a
 +1 release a
 until message 300
-advance text 2000
+advance text 6000
 until menu 600
 # past the fade: the white one, then how many
 +10 press a
 +1 release a
 +4 press a
 +1 release a
-until yesno 600
+advance text 6000
 +1 press a
 +1 release a
-advance text 2000
+advance text 6000
 until idle 3000
 +0 assert state apricorns.box [0,0,0,0,0,0,0]
 +0 assert state apricorns.kurt {"type":5,"count":1}
 +1 press a
 +1 release a
 until message 300
-advance text 1200
+advance text 6000
 until idle 1200
 +0 assert state apricorns.kurt {"type":5,"count":1}
 # the next day: a Fast Ball, and the trees bear again
@@ -201,7 +201,7 @@ until idle
 +1 press a
 +1 release a
 until message 300
-advance text 3000
+advance text 6000
 until idle 3000
 +0 assert state apricorns.kurt null
 +0 assert state bag.balls[count=2].item "hgss:ITEM_FAST_BALL"

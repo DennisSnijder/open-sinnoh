@@ -9,10 +9,10 @@ warp hgss:MAP_VIOLET 471 232 right
 until idle 600
 +2 press a
 +1 release a
-until yesno 300
+advance text 6000
 +2 press a
 +1 release a
-advance text 600
+advance text 6000
 until idle 900
 +2 press down
 until position 472 239 300

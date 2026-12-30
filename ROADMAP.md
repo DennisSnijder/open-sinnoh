@@ -193,7 +193,7 @@ experimental and does not hold 1.0 up.
 - **Platinum first.** The full Platinum experience is the product; HeartGold/SoulSilver content, mods and expansion
   packs are optional extras for players who want more after it.
 - **The Johto expansion** (plan: docs/research/johto-expansion.md): postgame Johto on top of a Platinum save, from
-  the player's HeartGold ROM through the `hgss` add-on, opt-in. J1 to J11 are done: the boat from Canalave, Elm's
+  the player's HeartGold or SoulSilver ROM through the `hgss` add-on, opt-in. J1 to J11 are done: the boat from Canalave, Elm's
   partner and errand, the rival, the eight Gym Leaders from Falkner to Clair, Kurt's balls, the roaming beasts, Team Rocket's hideout
   and its end in the Radio Tower, Ho-Oh and Lugia, all of Johto's ring, with level bands, and Johto's League with
   its ending. What is left are side trips: the National Park, the Game Corner, the Safari Zone.

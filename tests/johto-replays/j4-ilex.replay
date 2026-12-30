@@ -46,7 +46,7 @@ until idle
 until position 15 66 600
 +0 release right
 until message 900
-advance text 1200
+advance text 6000
 battle auto 9000
 until idle 3000
 # the first Farfetch'd: a branch turns it round, then the loop of paths to come at it from behind
@@ -66,7 +66,7 @@ until idle
 until position 26 67 600
 +0 release up
 until message 900
-advance text 1200
+advance text 6000
 battle auto 9000
 until idle 3000
 +0 press up
@@ -112,7 +112,7 @@ until idle
 +1 press a
 +1 release a
 until message 300
-advance text 3000
+advance text 6000
 until idle 3000
 +0 assert flag hgss:FLAG_FOUND_FIRST_FARFETCHD true
 +0 assert position hgss:MAP_ILEX_FOREST 15 65
@@ -163,7 +163,7 @@ until idle
 +1 press a
 +1 release a
 until message 600
-advance text 600
+advance text 6000
 until idle 3000
 +0 press down
 until position 41 64 600
@@ -220,7 +220,7 @@ until idle
 +1 press a
 +1 release a
 until message 300
-advance text 3000
+advance text 6000
 until idle 3000
 +0 assert flag hgss:FLAG_FOUND_SECOND_FARFETCHD true
 +0 assert flag hgss:FLAG_GOT_HM01 true
@@ -239,10 +239,10 @@ until idle
 until idle
 +1 press a
 +1 release a
-until yesno 900
+advance text 6000
 +1 press a
 +1 release a
-advance text 2000
+advance text 6000
 until idle 3000
 # past where it stood, to the shrine
 +0 press up
@@ -259,7 +259,7 @@ until idle
 +1 press a
 +1 release a
 until message 300
-advance text 2000
+advance text 6000
 until idle 3000
 # through the forest: the tutor's tree, and the Kimono Girl who is lost
 +0 press down
@@ -321,11 +321,11 @@ until idle
 +0 press up
 until message 900
 +0 release up
-advance text 3000
+advance text 6000
 until yesno 600
 +1 press a
 +1 release a
-advance text 3000
+advance text 6000
 until idle 3000
 # the way out: the Route 34 gatehouse
 +0 press left

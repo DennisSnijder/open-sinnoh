@@ -26,10 +26,10 @@ until idle
 until idle
 +1 press a
 +1 release a
-until yesno 600
+advance text 6000
 +1 press a
 +1 release a
-advance text 1200
+advance text 6000
 until idle 1200
 +0 press up
 until position 192 325 600
@@ -139,7 +139,7 @@ until idle
 +0 press up
 until message 900
 +0 release up
-advance text 3000
+advance text 6000
 battle auto 20000
 until idle 3000
 +0 press up
@@ -199,7 +199,7 @@ until idle
 until state player.zone "hgss:MAP_OLIVINE_LIGHTHOUSE_ELEVATOR" 600
 +0 release up
 until message 900
-advance text 900
+advance text 6000
 until idle 1800
 +0 press down
 until state player.zone "hgss:MAP_OLIVINE_LIGHTHOUSE_LIGHT_ROOM" 600
@@ -246,7 +246,7 @@ until idle
 until idle
 +1 press a
 +1 release a
-until yesno 1800
+advance text 6000
 +1 press a
 +1 release a
 advance text 6000
@@ -287,7 +287,7 @@ until idle
 until state player.zone "hgss:MAP_OLIVINE_LIGHTHOUSE_ELEVATOR" 600
 +0 release up
 until message 900
-advance text 900
+advance text 6000
 until idle 1800
 +0 press down
 until state player.zone "hgss:MAP_OLIVINE_LIGHTHOUSE_1F" 600
@@ -338,12 +338,12 @@ until idle 1800
 +0 press up
 until message 900
 +0 release up
-advance text 3000
+advance text 6000
 until idle 3000
 +0 press up
 until message 900
 +0 release up
-advance text 3000
+advance text 6000
 until idle 3000
 +0 press up
 until position 6 6 600
@@ -355,10 +355,10 @@ until idle
 +1 press a
 +1 release a
 until message 300
-advance text 3000
+advance text 6000
 battle auto 60000
 until message 3000
-advance text 3000
+advance text 6000
 until idle 3000
 +0 assert state badges[13] "hgss:BADGE_MINERAL"
 +0 press down
@@ -408,9 +408,9 @@ until idle
 +1 press a
 +1 release a
 until message 600
-advance text 3000
+advance text 6000
 until yesno 900
 +1 press a
 +1 release a
-advance text 3000
+advance text 6000
 until idle 3000

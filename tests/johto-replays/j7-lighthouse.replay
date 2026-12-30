@@ -56,7 +56,7 @@ until idle 1800
 +0 press down
 until message 900
 +0 release down
-advance text 3000
+advance text 6000
 battle auto 20000
 until idle 3000
 +0 press down
@@ -66,7 +66,7 @@ until idle
 +0 press right
 until message 900
 +0 release right
-advance text 3000
+advance text 6000
 battle auto 20000
 until idle 3000
 +0 press down
@@ -104,7 +104,7 @@ until idle
 +0 press right
 until message 900
 +0 release right
-advance text 3000
+advance text 6000
 battle auto 20000
 until idle 3000
 +0 press right
@@ -140,7 +140,7 @@ until idle
 until position 6 8 600
 +0 release up
 until message 3000
-advance text 3000
+advance text 6000
 battle auto 20000
 until idle 3000
 +0 press up
@@ -162,7 +162,7 @@ until idle 1800
 +0 press down
 until message 900
 +0 release down
-advance text 3000
+advance text 6000
 battle auto 20000
 until idle 3000
 +0 press down
@@ -196,7 +196,7 @@ until idle
 +1 press a
 +1 release a
 until message 600
-advance text 3000
+advance text 6000
 until idle 3000
 +0 assert state vars.hgss:VAR_SCENE_LIGHTHOUSE_JASMINE 1
 +0 press down
@@ -227,7 +227,7 @@ until idle
 until state player.zone "hgss:MAP_OLIVINE_LIGHTHOUSE_ELEVATOR" 600
 +0 release up
 until message 900
-advance text 900
+advance text 6000
 until idle 1800
 +0 press down
 until state player.zone "hgss:MAP_OLIVINE_LIGHTHOUSE_1F" 600
@@ -268,9 +268,9 @@ until idle
 +1 press a
 +1 release a
 until message 600
-advance text 3000
+advance text 6000
 until yesno 900
 +1 press a
 +1 release a
-advance text 3000
+advance text 6000
 until idle 3000

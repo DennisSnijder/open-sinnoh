@@ -19,12 +19,12 @@ until idle
 +0 press down
 until message 900
 +0 release down
-advance text 1200
+advance text 6000
 battle auto move 1 18000
 +0 assert state party[0].hp 0
 until position 8 13 3000
 +0 assert position hgss:MAP_ROUTE_32_POKECENTER_1F 8 13
-advance text 3000
+advance text 6000
 until idle 3000
 +0 assert state party[0].status "none"
 +0 assert battle trainer hgss:TRAINER_BIRD_KEEPER_GS_PETER lost

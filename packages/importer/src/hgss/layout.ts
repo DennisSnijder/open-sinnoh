@@ -30,7 +30,7 @@ export interface HgssLayout {
   staleVertexCounts: readonly number[];
 }
 
-/** Measured (`pnpm relocate:hgss`): English and Spanish and Italian on HeartGold, German on SoulSilver. */
+/** Measured: English, Spanish and Italian on HeartGold, German on SoulSilver. */
 export const HGSS_LAYOUTS: Readonly<Partial<Record<RomLanguage, HgssLayout>>> = {
   en: { constants: 0, data: 0, credits: { moved: 0, lines: 251, sha1: 'a1cf0e403ff0eee29bfcd10d56e1e8f31da525e1' }, staleVertexCounts: [468, 473, 475, 476] },
   de: { constants: -0x4c, data: -0x20, credits: { moved: 0, lines: 255, sha1: '73d0599ae0ae953d14e1bbd4619430709d819ab1' }, staleVertexCounts: [468, 475, 476] },
