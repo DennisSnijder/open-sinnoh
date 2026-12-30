@@ -15,11 +15,6 @@ test('menus contain focus, activate the focused control, and return focus when c
   await expect(menu).toBeVisible();
   await page.keyboard.up('Enter');
   await page.waitForFunction(() => !window.openSinnohApp!.lastInput?.held.includes('start'));
-  // A press beside the menu leaves the focus in it.
-  const focused = () => page.evaluate(() => !!document.activeElement!.closest('[data-screen="start-menu"]'));
-  expect(await focused()).toBe(true);
-  await page.mouse.click(8, page.viewportSize()!.height / 2);
-  expect(await focused()).toBe(true);
   await menu.getByRole('button', { name: 'SETTINGS', exact: true }).click();
   const options = page.locator('[data-screen="options"]');
   await expect(options).toBeVisible();
@@ -105,4 +100,20 @@ test('Backspace does not leave the game for the page before it', async ({ page }
   await page.keyboard.press('Backspace');
   await page.waitForTimeout(500);
   expect(new URL(page.url()).pathname).toBe('/');
+});
+
+test('a mouse pressed beside an open menu leaves the focus in it', async ({ page }) => {
+  await fastOpening(page);
+  await page.goto('/?packs=fixture');
+  await page.waitForFunction(() => window.openSinnohApp?.game.scripts.view().message?.waitingForInput);
+  await page.keyboard.press('KeyZ');
+  await page.waitForFunction(() => window.openSinnohApp!.game.canSave() && !window.openSinnohApp!.game.scripts.running());
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-screen="start-menu"]')).toBeVisible();
+  const focused = () => page.evaluate(() => !!document.activeElement!.closest('[data-screen="start-menu"]'));
+  expect(await focused()).toBe(true);
+  // Only the press: the click it ends in closes the menu.
+  await page.mouse.move(8, page.viewportSize()!.height / 2);
+  await page.mouse.down();
+  expect(await focused()).toBe(true);
 });
