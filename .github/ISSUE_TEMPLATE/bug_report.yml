@@ -63,6 +63,7 @@ body:
       multiple: true
       options:
         - Platinum (US, rev 0)
+        - Platinum (US, rev 1)
         - Platinum (Europe, rev 10)
         - Platin-Edition (German, rev 0)
         - HeartGold (US, rev 0)

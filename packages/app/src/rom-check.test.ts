@@ -39,6 +39,7 @@ afterEach(() => {
 describe('what a picked file is', () => {
   it('sends each game to its place', async () => {
     expect(await identify(file(rom('CPUE')))).toEqual({ game: 'platinum', refusal: null });
+    expect(await identify(file(rom('CPUE', { revision: 1 })))).toEqual({ game: 'platinum', refusal: null });
     expect(await identify(file(rom('CPUE', { revision: 10 })))).toEqual({ game: 'platinum', refusal: null });
     expect(await identify(file(rom('CPUD')))).toEqual({ game: 'platinum', refusal: null });
     expect((await identify(file(rom('IPKE')))).game).toBe('heartgold');
@@ -61,7 +62,7 @@ describe('what a picked file is', () => {
     expect(await identify(file(rom('CPUF')))).toEqual({ game: null, refusal: { message: S.rom.otherLanguage, details: 'Game code CPUF, revision 0.' } });
     expect(await said(rom('CPUJ'))).toBe(S.rom.otherLanguage);
     // An untouched dump of it was not "changed".
-    expect(await said(rom('CPUE', { revision: 1 }))).toMatch(/release.*not supported yet.*Platinum \(US, rev 0\), Platinum \(Europe, rev 10\), Platin-Edition \(German, rev 0\)\.$/);
+    expect(await said(rom('CPUE', { revision: 2 }))).toMatch(/release.*not supported yet.*Platinum \(US, rev 0\), Platinum \(US, rev 1\), Platinum \(Europe, rev 10\), Platin-Edition \(German, rev 0\)\.$/);
     expect(await said(rom('CPUP'))).toMatch(/release.*not supported yet/);
   });
 

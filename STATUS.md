@@ -1,6 +1,6 @@
 # Status
 
-OpenSinnoh is in beta. Pokémon Platinum (US, rev 0) plays from a new game through the Elite Four, the Hall of
+OpenSinnoh is in beta. Pokémon Platinum (US, rev 0 and 1) plays from a new game through the Elite Four, the Hall of
 Fame and the credits, and on into the post-game. The European English Platinum (rev 10) plays as the US game. The German
 Platin-Edition (rev 0) imports and shows its game in German, with the shell in German too; the story chain and the
 system replays pass on both headless (see Tests). What's

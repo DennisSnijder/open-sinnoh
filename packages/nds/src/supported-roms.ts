@@ -5,9 +5,9 @@ export type RomLanguage = 'en' | 'de';
 export type RomBase = 'platinum' | 'heartgold';
 
 /**
- * Supported ROMs, keyed by whole-file SHA-1: US rev 0 from pret/pokeplatinum platinum.us/rom_rev0.sha1; German rev 0
+ * Supported ROMs, keyed by whole-file SHA-1: US rev 0 from pret/pokeplatinum platinum.us/rom_rev0.sha1; US rev 1, German rev 0
  * and the European English build (game code CPUE like the US one, header revision 10) measured on dumps
- * (docs/research/german-rom.md, docs/research/european-rom.md). These two have two dumps each: a whole one, and one whose
+ * (docs/research/german-rom.md, docs/research/european-rom.md). The last two have two dumps each: a whole one, and one whose
  * tool left the signature in the header's rest (0x378 on, 168 bytes) empty; the game is the same. Each Platinum id has a table layout in the importer
  * (importer/src/layout.ts). HeartGold US 1.0 (pret/pokeheartgold heartgold.us/rom.sha1) is the `heartgold` base
  * (importer/src/hgss/base.ts).
@@ -26,6 +26,7 @@ const PLATINUM_DE: SupportedRom = { id: 'platinum-de-rev0', name: 'Platin-Editio
 
 export const SUPPORTED_ROMS: Readonly<Record<string, SupportedRom>> = {
   ce81046eda7d232513069519cb2085349896dec7: { id: 'platinum-us-rev0', name: 'Platinum (US, rev 0)', gameCode: 'CPUE', revision: 0, language: 'en', base: 'platinum' },
+  '0862ec35b24de5c7e2dcb88c9eea0873110d755c': { id: 'platinum-us-rev1', name: 'Platinum (US, rev 1)', gameCode: 'CPUE', revision: 1, language: 'en', base: 'platinum' },
   '8d15cd443d4e83e20493c79d3f9dc408c4f51ae0': PLATINUM_EU,
   '6b1bd310a0f7293b0d6b260cc6684183146270cc': PLATINUM_EU,
   d40f19ac24d67c721a4ab25e1c013154443d75b4: PLATINUM_DE,
