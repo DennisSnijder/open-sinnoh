@@ -327,7 +327,7 @@ export const EN = {
       mixedCopies: () => 'Part of the file is damaged: your PC boxes may be older or newer than your party, so a Pokémon can be missing or there twice',
       badEggs: (n: number) => `${n} damaged Pokémon`,
       unknown: (n: number) => `${n} ${n === 1 ? 'thing' : 'things'} this game does not know`,
-      metPlaces: (n: number) => `Where ${n} Pokémon or ${n === 1 ? 'Egg' : 'Eggs'} came from, as it is no place on the map (a trade, the Day Care couple)`,
+      metPlaces: (n: number) => `Where ${n} Pokémon or ${n === 1 ? 'Egg' : 'Eggs'} came from, as it is no place on the map`,
       gts: () => 'Your Pokémon on the GTS',
       palPark: (n: number) => `${n} Pokémon waiting in Pal Park`,
       wonderCards: (n: number) => `${n} Wonder ${n === 1 ? 'Card' : 'Cards'}`,
@@ -349,6 +349,56 @@ export const EN = {
       challenge: 'This save was made during a Battle Frontier challenge. Finish the challenge or give it up, save, and copy the file again.',
       game: 'A cartridge save needs Pokémon Platinum. Import your ROM first.',
     },
+  },
+
+  /** The player's save as a Platinum cartridge file (Options › Data). */
+  cartExport: {
+    title: 'Platinum save (.sav)',
+    text: 'For an emulator, a cartridge or PKHeX. Your save here does not change. To bring the file back, choose it at Import save.',
+    download: 'Download .sav',
+    done: 'Exported as .sav. Keep a backup of the save it replaces.',
+    goesOn: 'Goes on in',
+    stays: 'Not in the file',
+    /** What a Platinum save has no place for (`LeftCode`), with how many. */
+    left: {
+      center: () => 'The place you saved in: the file goes on outside the last Pokémon Center in Sinnoh',
+      johto: () => 'Everything from Johto: badges, the Pokégear, the story there',
+      mods: () => 'What you did in your mods',
+      pokemon: (n: number) => `${n} Pokémon that Platinum does not have`,
+      items: (n: number) => `${n} ${n === 1 ? 'kind of item' : 'kinds of items'} that Platinum does not have`,
+      moves: (n: number) => `${n} ${n === 1 ? 'move' : 'moves'} that Platinum does not have`,
+      metPlaces: (n: number) => `Where ${n} Pokémon or ${n === 1 ? 'Egg' : 'Eggs'} came from, as Platinum has no such place`,
+      names: (n: number) => `Letters of ${n} ${n === 1 ? 'name' : 'names'} that Platinum cannot write (a ? stands for each)`,
+      wonderCards: (n: number) => `${n} Wonder ${n === 1 ? 'Card' : 'Cards'} and gifts not picked up`,
+      photos: (n: number) => `${n} contest and dress-up ${n === 1 ? 'photo' : 'photos'}`,
+      tv: () => 'TV reports about you',
+      hallRecords: () => 'The Battle Hall record of each Pokémon',
+      journal: (n: number) => `${n} Journal ${n === 1 ? 'page' : 'pages'} from Johto`,
+      start: () => 'Your text speed, and where the people around you stand',
+    },
+    /** Why no file can be made (`CartExportErrorCode`). */
+    refused: {
+      challenge: 'This save was made during a Battle Frontier challenge. Finish the challenge or give it up, save, and export again.',
+      party: 'Platinum has none of the Pokémon in your party. Take one along that it has, save, and export again.',
+      game: 'Only a Pokémon Platinum save can be a .sav file.',
+    },
+  },
+
+  /** A .sav of the save that is here: the file taken into it. */
+  cartUpdate: {
+    text: 'This is your save here, played on or changed. Update it and it keeps what the file cannot hold.',
+    update: 'Update my save',
+    replace: 'Use the file alone',
+    kept: 'Stays from your save here',
+    noRoom: (n: number) => `${n} Pokémon or ${n === 1 ? 'item' : 'items'} of your save here: there is no room beside the file's`,
+    /** Why it can only take the save's place (`CartUpdateRefusal`). */
+    refused: {
+      older: 'It is not as far as your save here, so it can only take its place.',
+      busy: 'Your save here is in the middle of something the file does not know, so it can only take its place.',
+      party: 'Platinum has none of the Pokémon in your party here, so it can only take that save’s place.',
+    },
+    askSaved: { title: 'Update your saved game?', text: 'The save as it is now stays as “Earlier save”.', yes: 'Update', no: 'Not now' },
+    askGame: { title: 'Update your last save?', text: 'The game goes on from it. The save as it is now stays as “Earlier save”.', loss: 'Progress since your last save may be lost.', yes: 'Update', no: 'Not now' },
   },
 
   newGame: {
@@ -679,7 +729,10 @@ export const EN = {
     bindingsText: 'Lists the keys and controller buttons. They\nshow by themselves once you use either.',
     exportSave: 'EXPORT SAVE',
     export: 'EXPORT',
-    exportSaveText: 'Downloads your last save as a file.\nSave in the game first.',
+    exportSaveText: 'Downloads your last save as a file, with all of it: for a backup or another device. Save in the game first.',
+    exportCart: 'EXPORT .SAV',
+    exportCartText: 'Your last save as a Pokémon Platinum file (.sav), for an emulator, a cartridge or PKHeX. What Platinum has no place for stays here.',
+    exportRefused: 'Not exported',
     importSave: 'IMPORT SAVE',
     chooseFile: 'CHOOSE FILE',
     importRefused: 'Save not imported',

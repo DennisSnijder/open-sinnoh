@@ -96,9 +96,10 @@ export async function savedGame(): Promise<string | null> {
   return save ?? saves.get(platinums(saves.keys())[0] ?? '') ?? null;
 }
 
-/** Gives a save to the player as a file. `scope`: the game it is of (game-scope.ts), none for the imported Platinum. */
-export function downloadSave(json: string, scope: string | null): void {
-  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-  Object.assign(document.createElement('a'), { href: url, download: `opensinnoh-${scope === null ? '' : `${scope}-`}save-${new Date().toISOString().slice(0, 10)}.json` }).click();
+/** Gives a save to the player as a file, ours or a cartridge's (bytes). `scope`: the game it is of (game-scope.ts), none for the imported Platinum. */
+export function downloadSave(save: string | Uint8Array<ArrayBuffer>, scope: string | null): void {
+  const text = typeof save === 'string';
+  const url = URL.createObjectURL(new Blob([save], { type: text ? 'application/json' : 'application/octet-stream' }));
+  Object.assign(document.createElement('a'), { href: url, download: `opensinnoh-${scope === null ? '' : `${scope}-`}save-${new Date().toISOString().slice(0, 10)}.${text ? 'json' : 'sav'}` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

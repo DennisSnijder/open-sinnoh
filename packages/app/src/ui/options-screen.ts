@@ -539,10 +539,10 @@ export const labelCase = (s: string): string => {
   return cased.replace(/\b(rom|hgss|ev|iv)\b/gi, (word) => word.toUpperCase());
 };
 
-/** A sheet's named values and its titled list. */
-function factsBody({ rows, listTitle, list }: SheetFacts): HTMLElement[] {
+/** A sheet's named values and its titled lists. */
+function factsBody({ rows, lists }: SheetFacts): HTMLElement[] {
   const value = (v: string | string[]) => (typeof v === 'string' ? h('dd', '', v) : h('dd', '', ...v.map((line) => h('div', '', line))));
-  return [h('dl', 'options-facts', ...rows.flatMap(([label, v]) => [h('dt', '', label), value(v)])), h('h4', 'options-facts-title', listTitle), h('ul', 'options-facts-list', ...list.map((line) => h('li', '', line)))];
+  return [h('dl', 'options-facts', ...rows.flatMap(([label, v]) => [h('dt', '', label), value(v)])), ...lists.flatMap(({ title, items }) => [h('h4', 'options-facts-title', title), h('ul', 'options-facts-list', ...items.map((line) => h('li', '', line)))])];
 }
 
 /** The DS descriptions break lines for its window; ours wrap. */

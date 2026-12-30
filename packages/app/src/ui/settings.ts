@@ -52,11 +52,13 @@ export const SECTIONS: readonly { id: SectionId; readonly label: string }[] = ([
 export interface DataActions {
   /** Downloads the last save. */
   exportSave(): Promise<string>;
+  /** Shows what of the last save a Platinum cartridge file (.sav) can hold and what not, then downloads one; null when the game is not Platinum. */
+  exportCart: ((sheet: ShowFacts) => Promise<string>) | null;
   /**
    * Asks for a save file and puts it in the game (in a game) or in the save slot (at the title), once `ask` says yes. A
-   * cartridge save is shown first: `review` says whether the player wants it.
+   * cartridge save is shown on a sheet first, with what the player can do with it.
    */
-  importSave(ask: (q: Question) => Promise<boolean>, review: (facts: SheetFacts) => Promise<boolean>, askLoss: AskLoss): Promise<string>;
+  importSave(ask: (q: Question) => Promise<boolean>, sheet: ShowFacts, askLoss: AskLoss): Promise<string>;
   /** The demo's way to the ROM page (the player's own game); null when this is not the demo. */
   demo: { leave(): Promise<string> } | null;
   /** The imported game's actions; null when the run has no imported ROM (dev packs, the demo). */
@@ -106,12 +108,14 @@ export interface DataActions {
 /** Asks whether a save may lose something. */
 export type AskLoss = (q: Question) => Promise<boolean>;
 
-/** What a sheet lists under its line: named values (several lines for a list) and a titled list. */
+/** What a sheet lists under its line: named values (several lines for a list) and titled lists. */
 export interface SheetFacts {
   rows: [label: string, value: string | string[]][];
-  listTitle: string;
-  list: string[];
+  lists: { title: string; items: string[] }[];
 }
+
+/** Shows a cartridge save's facts on a sheet with a button for each action: the one chosen, null for none. */
+export type ShowFacts = (title: string, text: string, actions: readonly string[], facts: SheetFacts) => Promise<number | null>;
 
 /** A mod as its DATA rows show it. */
 export interface ModRow {
@@ -745,21 +749,13 @@ export const SETTINGS: readonly Setting[] = [
   },
   // DATA: the save file, the imported game, the optional HeartGold ROM (Johto and the followers' art), and the mods.
   action('exportSave', () => S.options.exportSave, () => S.options.export, () => S.options.exportSaveText, (env) => env.data.exportSave(), { group: 'saves' }),
+  action('exportCart', () => S.options.exportCart, () => S.options.export, () => S.options.exportCartText, (env) => reasonOnSheet(env, S.options.exportRefused, () => env.data.exportCart!(showFacts(env))), { group: 'saves', available: (env) => env.data.exportCart !== null }),
   action(
     'importSave',
     () => S.options.importSave,
     () => S.options.chooseFile,
     (env) => (env.where === 'title' ? S.options.importSaveTitle : S.options.importSaveGame),
-    async (env) => {
-      try {
-        return await env.data.importSave((q) => env.ask(q), async (facts) => (await env.choose(S.cartSave.title, S.cartSave.text, [{ label: S.cartSave.use }], { icon: 'file', facts })) !== null, askLoss(env));
-      } catch (e) {
-        if (e instanceof DialogRefused) throw e;
-        // Why a file cannot be used takes more than the help line's room: a sheet with the whole reason.
-        await env.choose(S.options.importRefused, (e as Error).message, [{ label: S.options.ok }], { icon: 'file' });
-        return '';
-      }
-    },
+    (env) => reasonOnSheet(env, S.options.importRefused, () => env.data.importSave((q) => env.ask(q), showFacts(env), askLoss(env))),
     { group: 'saves' },
   ),
   // The suspend point (suspend.ts): the game is kept when the app is hidden; CONTINUE picks up there once.
@@ -860,6 +856,17 @@ export const SETTINGS: readonly Setting[] = [
 ];
 
 /** The question before a save loses something (`AskLoss`), in OPTIONS' own dialog. */
+/** Why a file cannot be used or made takes more than the help line's room: a sheet with the whole reason. */
+async function reasonOnSheet(env: SettingsEnv, title: string, run: () => Promise<string>): Promise<string> {
+  try {
+    return await run();
+  } catch (e) {
+    if (e instanceof DialogRefused) throw e;
+    await env.choose(title, (e as Error).message, [{ label: S.options.ok }], { icon: 'file' });
+    return '';
+  }
+}
+const showFacts = (env: SettingsEnv): ShowFacts => (title, text, actions, facts) => env.choose(title, text, actions.map((label) => ({ label })), { icon: 'file', facts });
 const askLoss =
   (env: SettingsEnv): AskLoss =>
   (q) =>
