@@ -97,6 +97,12 @@ test('the first time: a backup file and a kept copy; then the switches, the mark
   await expect.poll(async () => (await cheats(page))?.on).toBe(false);
   await closed(page);
   await expect(wand(page)).toBeHidden();
+  // On again without a question. The page keeps the place as it goes, and CONTINUE goes on from there.
+  await openCheats(page);
+  await row(page, 'cheat/on').getByRole('switch').click();
+  await expect.poll(() => cheats(page)).toMatchObject({ on: true, walls: true, exp: 4 });
+  await expect(page.getByRole('dialog', { name: 'Turn cheats on?' })).toHaveCount(0);
+  await closed(page);
 
   await fastTitle(page);
   await page.goto('/?packs=fixture&title');
