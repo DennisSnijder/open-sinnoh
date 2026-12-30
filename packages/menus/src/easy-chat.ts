@@ -10,7 +10,7 @@
  * Sentence mode (EASY_CHAT_TYPE_SENTENCE: a line of Mail): the same blanks inside a sentence; left and right turn through
  * the 100 sentences, keeping the words.
  */
-import { bySharedSource, type Button, type Id } from '@opensinnoh/core';
+import { bySharedSource, ENGLISH, forLanguage, FRENCH, GERMAN, ITALIAN, JAPANESE, KOREAN, SPANISH, type Button, type Id } from '@opensinnoh/core';
 import { EASY_CHAT_GENERAL, EASY_CHAT_SENTENCE_BANKS, MAIL, type EasyChatBank, type EasyChatView, type GameState, type MailSentence, type Registries } from '@opensinnoh/contracts';
 import { easyChatWord, gameLanguage, isToughWordUnlocked, wordOrder, WORD_NONE } from '@opensinnoh/services';
 import { INSTANT, menuDialog, menuSe, type MenuContext } from './context.ts';
@@ -28,7 +28,7 @@ const TEXT = {
   prompt: 'pl_msg_00000437_00007', confirm: 'pl_msg_00000437_00006', quit: 'pl_msg_00000437_00008', yes: 'pl_msg_00000437_00009', no: 'pl_msg_00000437_00010',
   group: 'pl_msg_00000437_00011', letter: 'pl_msg_00000437_00012', ok: 'pl_msg_00000438_00000', cancel: 'pl_msg_00000438_00001',
 } as const;
-/** Decomp EasyChatGroup: its EasyChatGroups label and banks; the species' and the moves' second groups start at M. */
+/** Decomp EasyChatGroup: its EasyChatGroups label and banks; the species' and the moves' second groups start at the letters' `second`. */
 const GROUPS: readonly { label: string; banks: readonly EasyChatBank[]; half?: 0 | 1 }[] = [
   { label: 'EasyChatGroups_Text_Pokemon', banks: ['TEXT_BANK_SPECIES_NAME'], half: 0 },
   { label: 'EasyChatGroups_Text_Pokemon2', banks: ['TEXT_BANK_SPECIES_NAME'], half: 1 },
@@ -45,22 +45,45 @@ const GROUPS: readonly { label: string; banks: readonly EasyChatBank[]; half?: 0
 ];
 const CLOSED = 'EasyChatGroups_Text_QuestionMarks';
 const CANCEL = 'EasyChatGroups_Text_Cancel';
-/** ABC MODE's letters; "!" is every other first character. */
-const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ!'];
-/** Both modes' rows, for the cursor (decomp adjacentGroups, sABCModeChars): "!" is under J and T. CANCEL is below them all. */
-const ROWS: Record<EasyChatView['by'], readonly (readonly (number | undefined)[])[]> = {
-  group: [[0, 1, 2], [3, 4, 5], [6, 7, 8], [9, 10, 11]],
-  letter: [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [10, 11, 12, 13, 14, 15, 16, 17, 18, 19], [20, 21, 22, 23, 24, 25, undefined, undefined, undefined, 26]],
+type Rows = readonly (readonly (number | undefined)[])[];
+/** GROUP MODE's rows, for the cursor (decomp adjacentGroups). CANCEL is below them all. */
+const GROUP_ROWS: Rows = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [9, 10, 11]];
+
+/** ABC MODE's letters (decomp sABCModeChars): "!" is every other first character, a space no letter. The first one's place and the way to the next. */
+interface Letters {
+  rows: readonly string[];
+  x: number;
+  y: number;
+  step: number;
+  /** The first letter of the species' and the moves' second groups. */
+  second: string;
+}
+const LATIN: Letters = { rows: ['ABCDEFGHIJ', 'KLMNOPQRST', 'UVWXYZ   !'], x: 28, y: 12, step: 16, second: 'M' };
+const LETTERS: Readonly<Record<number, Letters>> = {
+  ...Object.fromEntries([ENGLISH, GERMAN, FRENCH, SPANISH, ITALIAN, JAPANESE].map((l) => [l, LATIN])),
+  // The syllables' first consonants (ㄱ to ㅅ, ㅇ to ㅎ), as `letterOf`'s decomposition writes them.
+  [KOREAN]: { rows: ['\u1100\u1102\u1103\u1105\u1106\u1107\u1109 ', '\u110b\u110c\u110e\u110f\u1110\u1111\u1112!'], x: 30, y: 18, step: 20, second: '\u1109' },
 };
+/** The letters in order, their places and their rows for the cursor. */
+function lettersOf(registries: Registries): { letters: string[]; at: [number, number][]; rows: Rows; second: number } {
+  const { rows, x, y, step, second } = forLanguage(gameLanguage(registries), LETTERS);
+  const letters = [...rows.join('').replaceAll(' ', '')];
+  return {
+    letters,
+    at: rows.flatMap((r, row) => [...r].flatMap((l, column): [number, number][] => (l === ' ' ? [] : [[x + column * step, y + row * step]]))),
+    rows: rows.map((r) => [...r].map((l) => (l === ' ' ? undefined : letters.indexOf(l)))),
+    second: letters.indexOf(second),
+  };
+}
 export const EASY_CHAT_MESSAGES = [...Object.values(TEXT), ...GROUPS.map((g) => g.label), CLOSED, CANCEL];
 const SENTENCE = 'EasyChat_Text_ChooseWordOrPhrase';
 
-/** The place in ABC MODE of a word's first letter (an accent is the letter's; ¿QUÉ? is under Q). */
-const letterOf = (text: string): number => {
-  const at = LETTERS.indexOf(/\p{L}/u.exec(text.normalize('NFD'))?.[0].toUpperCase() ?? '!');
-  return at < 0 ? LETTERS.length - 1 : at;
+/** The place in ABC MODE of a word's first letter (an accent is the letter's; ¿QUÉ? is under Q), a doubled Korean consonant's under the single one. */
+const letterOf = (letters: readonly string[], text: string): number => {
+  const first = /[\p{L}\p{N}]/u.exec(text.normalize('NFD'))?.[0].toUpperCase() ?? '!';
+  const at = letters.indexOf(/[\u1101\u1104\u1108\u110a\u110d]/.test(first) ? String.fromCharCode(first.charCodeAt(0) - 1) : first);
+  return at < 0 ? letters.length - 1 : at;
 };
-const M = LETTERS.indexOf('M');
 
 /** A listed word: its number (`easyChatWord`), its text record and that text. */
 interface Word {
@@ -73,7 +96,7 @@ interface Word {
  * A group's words: each bank's named entries, the duplicates the decomp keeps (sDummy*) once, in the game language's
  * order (services `wordOrder`: the localized ROMs' own word lists' order).
  */
-function groupWords(registries: Registries, text: MenuText, state: GameState, { banks, half }: (typeof GROUPS)[number]): Word[] {
+function groupWords(registries: Registries, { letters, second }: ReturnType<typeof lettersOf>, text: MenuText, state: GameState, { banks, half }: (typeof GROUPS)[number]): Word[] {
   const seen = new Set(state.pokedex.seen);
   const words = new Map<string, Word>();
   const ns = text.ns;
@@ -90,7 +113,8 @@ function groupWords(registries: Registries, text: MenuText, state: GameState, { 
       const s = text.text(id);
       // Entry 0 of the name banks ("-----") and the empty ones are not words.
       if (!/[\p{L}\p{N}]/u.test(s) || words.has(s)) return;
-      if (half !== undefined && half !== Number(letterOf(s) >= M)) return;
+      // A figure (10만볼트) is before every letter.
+      if (half !== undefined && half !== Number(letterOf(letters, s) >= second && !/^\d/.test(s))) return;
       words.set(s, { word: easyChatWord(registries, bank, entry), id, text: s });
     });
   }
@@ -143,12 +167,13 @@ function picker(ctx: MenuContext, t: MenuText, kind: Kind): Screen {
     t.text(sentences[sentence]!, ...BLANKS).split('\n').map((line) => line.split(/([\ue000\ue001])/).filter((p) => p !== '').map((p) => (BLANKS.includes(p) ? BLANKS.indexOf(p) : p)));
   /** The blanks to fill: all of the word pickers', the shown sentence's. */
   const count = (): number => ('count' in kind ? kind.count : lines().flat().filter((p) => typeof p === 'number').length);
-  const byGroup = GROUPS.map((g) => groupWords(registries, t, state, g));
+  const abc = lettersOf(registries);
+  const byGroup = GROUPS.map((g) => groupWords(registries, abc, t, state, g));
   const byLetter = (() => {
     const once = new Map<string, Word>();
     for (const w of byGroup.flat()) if (!once.has(w.text)) once.set(w.text, w);
-    const lists = LETTERS.map((): Word[] => []);
-    for (const w of sorted(registries, [...once.values()])) lists[letterOf(w.text)]!.push(w);
+    const lists = abc.letters.map((): Word[] => []);
+    for (const w of sorted(registries, [...once.values()])) lists[letterOf(abc.letters, w.text)]!.push(w);
     return lists;
   })();
   let by: EasyChatView['by'] = 'group';
@@ -223,7 +248,7 @@ function picker(ctx: MenuContext, t: MenuText, kind: Kind): Screen {
   };
   /** The lists' cursor: around a row, down a column to CANCEL and on from it. */
   const moveGroup = (b: Button): undefined => {
-    const rows = ROWS[by];
+    const rows = by === 'group' ? GROUP_ROWS : abc.rows;
     const cancel = lists().length;
     const to = (() => {
       if (group === cancel) {
@@ -299,7 +324,7 @@ function picker(ctx: MenuContext, t: MenuText, kind: Kind): Screen {
         cursor: mode === 'slots' ? slot : mode === 'groups' ? group : cursor,
         by,
         modes: [t.message(TEXT.group), t.message(TEXT.letter)],
-        groups: [...lists().map((l, g) => ({ label: by === 'letter' ? LETTERS[g]! : t.message(l.length ? GROUPS[g]!.label : CLOSED), empty: !l.length })), { label: t.message(CANCEL), empty: false }],
+        groups: [...lists().map((l, g) => ({ ...(by === 'letter' ? { label: abc.letters[g]!, at: abc.at[g]! } : { label: t.message(l.length ? GROUPS[g]!.label : CLOSED) }), empty: !l.length })), { label: t.message(CANCEL), empty: false }],
         words: open.map((w) => w.text),
         top,
         rows: EASY_CHAT_ROWS,

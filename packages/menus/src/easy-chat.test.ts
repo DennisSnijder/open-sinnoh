@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CLOCK, readPackFolder, type Button, type Id } from '@opensinnoh/core';
+import { DEFAULT_CLOCK, ENGLISH, KOREAN, readPackFolder, type Button, type Id } from '@opensinnoh/core';
 import { DEFAULT_DEVICE_OPTIONS, EASY_CHAT_BANKS, type AppHost, type EasyChatView, type GameState, type Registries, type TextBank } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
 import { easyChatWord } from '@opensinnoh/services';
@@ -17,20 +17,21 @@ const WORDS: Partial<Record<(typeof EASY_CHAT_BANKS)[number], string[]>> = {
   TEXT_BANK_PEOPLE_WORDS: ['AUNT', 'BROTHER', 'ÉLAN', 'EVERYONE', 'NUDGE', '...', ...Array.from({ length: 13 }, (_, i) => `PAL ${String(i).padStart(2, '0')}`)],
   TEXT_BANK_FEELINGS: ['GLAD', '¿GOT IT?'],
 };
-const registries: Registries = (() => {
+const dictionary = (words: typeof WORDS, language = ENGLISH): Registries => {
   const texts = new Map(base.texts);
   const banks = new Map(base.textBanks);
   const text = (name: string, t: string) => (texts.set(id(name), { id: id(name), text: t } as never), id(name));
   for (const n of EASY_CHAT_MESSAGES) text(n, n);
-  for (const b of EASY_CHAT_BANKS) banks.set(id(b), { ...([...base.textBanks.values()][0] as TextBank), id: id(b), messages: (WORDS[b] ?? ['-----']).map((w, i) => text(`${b}_${i}`, w)) });
-  return { ...base, texts, textBanks: banks } as Registries;
-})();
+  for (const b of EASY_CHAT_BANKS) banks.set(id(b), { ...([...base.textBanks.values()][0] as TextBank), id: id(b), messages: (words[b] ?? ['-----']).map((w, i) => text(`${b}_${i}`, w)) });
+  return { ...base, texts, textBanks: banks, newGame: new Map([...base.newGame].map(([k, v]) => [k, { ...v, language }])) } as Registries;
+};
+const registries = dictionary(WORDS);
 
-function open(words: 1 | 2, change: (s: GameState) => void = () => {}) {
-  const state = newGameState([...registries.newGame.values()][0]!, registries, loaded.order, 1);
+function open(words: 1 | 2, change: (s: GameState) => void = () => {}, reg = registries) {
+  const state = newGameState([...reg.newGame.values()][0]!, reg, loaded.order, 1);
   change(state);
   const host: AppHost = { options: () => ({ ...DEFAULT_DEVICE_OPTIONS }), setOption: () => {}, save: () => {}, fieldMoveCheck: () => 'location', useFieldMove: () => {}, fieldItemCheck: () => null, useFieldItem: () => {}, clock: () => DEFAULT_CLOCK };
-  const app = createApp({ app: 'easy-chat', words }, { registries, state, log: { stub: () => {} }, host });
+  const app = createApp({ app: 'easy-chat', words }, { registries: reg, state, log: { stub: () => {} }, host });
   const idle = { held: [] as Button[], pressed: [] as Button[], touch: null };
   return {
     view: () => app.view() as EasyChatView,
@@ -72,6 +73,24 @@ describe('Easy Chat', () => {
     // From the words, the other mode's lists.
     p.tap('by:group');
     expect(p.view()).toMatchObject({ mode: 'groups', by: 'group', cursor: 0 });
+  });
+
+  it('the Korean game has the fourteen consonants, a doubled one under the single one, figures and Latin letters under "!"', () => {
+    const p = open(1, (s) => (s.records.hallOfFame = '2026-01-01'), dictionary({ TEXT_BANK_MOVE_NAMES_UPPERCASE: ['-----', '10킬로', '바람', '사과', '아침'], TEXT_BANK_PEOPLE_WORDS: ['까치', '가족', '하루', 'TV'] }, KOREAN));
+    p.press('select', 'a');
+    expect(p.view().groups.slice(0, -1).map((g) => g.label.normalize('NFKD')).join('')).toBe('ᄀᄂᄃᄅᄆᄇᄉᄋᄌᄎᄏᄐᄑᄒ!');
+    expect([0, 6, 7, 14].map((i) => p.view().groups[i]!.at)).toEqual([[30, 18], [150, 18], [30, 38], [170, 38]]);
+    const words = (g: number) => (p.tap(`group:${g}`), p.view().words);
+    expect(words(0)).toEqual(['가족', '까치']);
+    p.press('b');
+    expect(words(14)).toEqual(['10킬로', 'TV']);
+    // The last row is one longer: "!" goes up to CANCEL.
+    p.press('b', 'up');
+    expect(p.view().cursor).toBe(15);
+    p.tap('by:group');
+    expect(words(2)).toEqual(['10킬로', '바람']);
+    p.press('b');
+    expect(words(3)).toEqual(['사과', '아침']);
   });
 
   it('the cursor goes around the rows, and through CANCEL back to its column', () => {
