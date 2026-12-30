@@ -8,7 +8,7 @@
  * CANCEL: A pressed too often forgets nothing. On RIBBONS, A (or a tap on a ribbon) selects one: its name and description,
  * the cursor moving and scrolling by the DS's rules (ChangeSelectedRibbon); A or B lets go.
  */
-import { CONDITIONS, eggWatchMessage, isShiny, MAX_CONDITION, MAX_LEVEL, monGender, natureIndex, type Button, type Id, type Pokemon, type StatName } from '@opensinnoh/core';
+import { CONDITIONS, eggWatchMessage, evolutionTarget, isShiny, MAX_CONDITION, MAX_LEVEL, monGender, natureIndex, type Button, type Id, type Pokemon, type StatName } from '@opensinnoh/core';
 import { dexOf, isHmMove, newGameRecord, type Poffin, type SummaryPageId, type SummaryView } from '@opensinnoh/contracts';
 import { feedPoffin, flavorPreference, takenOut, wontEat } from '@opensinnoh/services';
 import { INSTANT, menuDialog, menuSe, type MenuContext } from './context.ts';
@@ -336,11 +336,10 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
   /** OpenSinnoh: with trade evolutions by level on, a Pokémon that needs a trade says so: nothing else in the game would. */
   const tradeHint = (m: Pokemon): string[] => {
     if (ctx.host.options().tradeEvolution !== 0 || m.level >= MAX_LEVEL) return [];
-    const trades = dex.species(m.species).evolutions.filter((e) => e.method === 'TRADE' || e.method === 'TRADE_WITH_HELD_ITEM');
-    if (!trades.length) return [];
-    if (trades.some((e) => e.method === 'TRADE' || e.item === m.heldItem)) return t.marked('OpenSinnoh_Summary_Evolves').split('\n');
-    const items = trades.map((e) => ctx.registries.items.get(e.item!)!.name).join('\n/ ');
-    return t.marked('OpenSinnoh_Summary_EvolvesHolding', items).split('\n');
+    const trigger = { kind: 'level', isNight: false, partySpecies: [], tradeSubstitute: true } as const;
+    if (evolutionTarget(dex, m, trigger)?.method.startsWith('TRADE')) return t.marked(MENU_TEXT.sumEvolves).split('\n');
+    const items = dex.species(m.species).evolutions.filter((e) => e.method === 'TRADE_WITH_HELD_ITEM').map((e) => ctx.registries.items.get(e.item!)!.name);
+    return items.length ? t.marked(MENU_TEXT.sumEvolvesHolding, items.join('\n/ ')).split('\n') : [];
   };
   const characteristic = (m: Pokemon): number => {
     const start = (m.pid >>> 0) % 6;

@@ -1621,7 +1621,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   device has seen Rowan's intro; a suspend point when the page hides; follower talk with the HGSS add-on
   (its global interaction rules; mood is not saved); auto lowercase after the first capital on the naming
   keyboard (not Platinum's); trade evolutions without a trade (labelled, off is faithful; the held
-  item decides before a level, so a Slowpoke with the King's Rock becomes Slowking at any level).
+  item decides before a level, so a Slowpoke with the King's Rock becomes Slowking at any level; the summary's TRAINER MEMO says it of a Pokémon it
+  concerns, on a hatched one's full page in place of the egg's receipt).
 - **The start menu's EXIT goes back to the title** (not the DS's, where it only closes the menu, as B still does): it
   asks first in the save window (our words; NO stays), then the DS's save question; YES saves, and either answer
   reloads the page to the title without `?continue`. The suspend point is cleared and not written on the way out, so

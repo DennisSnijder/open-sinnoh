@@ -141,6 +141,8 @@ export const menuTexts: Record<string, string> = {
   OpenSinnoh_Objective_FindGuide: 'Find the guide east of here.',
   OpenSinnoh_Objective_CoalToken: 'Earn the Coal token.',
   Lantern_Summary_Rename: 'RENAME',
+  OpenSinnoh_Summary_Evolves: 'Next level: it changes.',
+  OpenSinnoh_Summary_EvolvesHolding: 'Next level: it changes\nwith {var 0}.',
   Lantern_Summary_CantRename: '{var 0} is not yours to rename.',
   Lantern_Summary_Stats: 'STATS',
   Lantern_Summary_Evs: 'EFFORT',

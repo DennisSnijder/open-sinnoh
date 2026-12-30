@@ -12464,6 +12464,14 @@
    "text": "RENAME"
   },
   {
+   "id": "fixture:OpenSinnoh_Summary_Evolves",
+   "text": "Next level: it changes."
+  },
+  {
+   "id": "fixture:OpenSinnoh_Summary_EvolvesHolding",
+   "text": "Next level: it changes\nwith {var 0}."
+  },
+  {
    "id": "fixture:Lantern_Summary_CantRename",
    "text": "{var 0} is not yours to rename."
   },

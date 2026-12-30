@@ -496,6 +496,8 @@ export const MENU_TEXT = {
   dexByName: 'Lantern_Pokedex_ByName',
   nameDexSearch: 'Lantern_Naming_DexSearch',
   sumRename: 'Lantern_Summary_Rename',
+  sumEvolves: 'OpenSinnoh_Summary_Evolves',
+  sumEvolvesHolding: 'OpenSinnoh_Summary_EvolvesHolding',
   /** {var 0} = the Pokémon. */
   sumCantRename: 'Lantern_Summary_CantRename',
   sumStatsView: 'Lantern_Summary_Stats',
