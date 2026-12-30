@@ -337,7 +337,7 @@ export class OptionsScreen {
       if (slot.kind === 'close') {
         if (this.sub) this.back(env);
         else env.tap('close');
-      }      else if (slot.kind === 'tabs') this.turn(env, 1);
+      } else if (slot.kind === 'tabs') this.turn(env, 1);
       else if (slot.setting.run) this.activate(env, slot.setting);
       else stepSetting(env, slot.setting, 1);
     }
