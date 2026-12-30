@@ -8,6 +8,7 @@
  * its middle, the pointing hand bobs over a ball, and the Pokémon taken out pops up on its white disc in front of the lid.
  * See docs/research/starter-choice.md.
  */
+import { steady } from '@opensinnoh/render/canvas-reads';
 import { reducedMotion } from '@opensinnoh/render/motion';
 import type { Id } from '@opensinnoh/core';
 import { baseNs, choiceRects, type AssetSource, type LoadedFont, type NineSliceArt, type OverlayFrames, type Registries, type ScriptView, type StarterSceneView, type Ui2dSheet } from '@opensinnoh/contracts';
@@ -98,7 +99,7 @@ function crop(src: CanvasImageSource, x: number, y: number, w: number, h: number
 
 /** Offset of the opaque pixels' centre from the frame's centre (the disc shows the Pokémon centred). */
 function opaqueCentre(c: HTMLCanvasElement): { x: number; y: number } {
-  const px = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+  const px = steady(c.getContext('2d')!.getImageData(0, 0, c.width, c.height)).data;
   let [x0, y0, x1, y1] = [c.width, c.height, -1, -1];
   for (let y = 0; y < c.height; y++)
     for (let x = 0; x < c.width; x++)
@@ -231,7 +232,7 @@ export class StarterScene {
       scene3d.dispose();
       return;
     }
-    const px = crop(colorsImg, 0, 0, 16, 1, true).getContext('2d')!.getImageData(0, 0, 16, 1).data;
+    const px = steady(crop(colorsImg, 0, 0, 16, 1, true).getContext('2d')!.getImageData(0, 0, 16, 1)).data;
     const colour = (i: number) => `#${[0, 1, 2].map((c) => px[i * 4 + c]!.toString(16).padStart(2, '0')).join('')}`;
     this.art = {
       cursor: { img: cursorImg, sheet: cursorSheet },

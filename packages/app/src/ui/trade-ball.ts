@@ -1,4 +1,5 @@
 /** The trade scene's 3D Poké Ball (`TradeView.ball`), drawn at 256×192 as the DS does and laid over the scene's canvas. */
+import { steady } from '@opensinnoh/render/canvas-reads';
 import * as THREE from 'three';
 import type { AssetSource, TradeBallView } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
@@ -68,7 +69,7 @@ export class TradeBall {
 
   /** The outermost pixels in the edge colour. */
   private edge(): void {
-    const img = this.g.getImageData(0, 0, W, H);
+    const img = steady(this.g.getImageData(0, 0, W, H));
     const { data } = img;
     const solid = Uint8Array.from({ length: W * H }, (_, i) => (data[i * 4 + 3]! ? 1 : 0));
     for (let i = 0; i < solid.length; i++) {

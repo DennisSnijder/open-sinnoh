@@ -1,3 +1,4 @@
+import { steady } from '@opensinnoh/render/canvas-reads';
 import type { Weather, Zone } from '@opensinnoh/contracts';
 import { goldenAt, isCavern, nightAt, type Place } from '@opensinnoh/render';
 
@@ -111,7 +112,7 @@ function painted(w: number, h: number, paint: (data: Uint8ClampedArray) => void,
   // The pixels are worked on in a canvas of their own: one that was read from is not drawn by the GPU.
   const work = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true })!;
   if (art) work.drawImage(art, 0, 0);
-  const img = art ? work.getImageData(0, 0, w, h) : work.createImageData(w, h);
+  const img = art ? steady(work.getImageData(0, 0, w, h)) : work.createImageData(w, h);
   paint(img.data);
   const out = Object.assign(document.createElement('canvas'), { width: w, height: h });
   out.getContext('2d')!.putImageData(img, 0, 0);

@@ -9,6 +9,7 @@
  * (or freely), A touches, B or Y leaves; the field gets no buttons meanwhile. Outside touch mode B closes the card,
  * unless a direction is held (the field keeps running under it, and B is the running shoes).
  */
+import { steady } from '@opensinnoh/render/canvas-reads';
 import { POKETCH_SCREEN, type PoketchRect, type PoketchSprite, type PoketchView, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
 import { nsOf, type Button, type Id } from '@opensinnoh/core';
 import type { InputFrame } from '@opensinnoh/contracts';
@@ -266,7 +267,7 @@ export class PoketchCard {
     c.height = 16;
     const g = c.getContext('2d', { willReadFrequently: true })!;
     g.drawImage(img, 0, 0);
-    const px = g.getImageData(0, 0, 16, 16).data;
+    const px = steady(g.getImageData(0, 0, 16, 16)).data;
     this.palettes = new Palettes(Array.from({ length: 16 }, (_, r) => Array.from({ length: 16 }, (_, i) => [px[(r * 16 + i) * 4]!, px[(r * 16 + i) * 4 + 1]!, px[(r * 16 + i) * 4 + 2]!] as Rgb)));
     return this.palettes;
   }
@@ -363,7 +364,7 @@ export class PoketchCard {
   /** Recolours the LCD (or `area`) from the green palette to the screen colour; `invert` swaps 1↔4 and 8↔15 (the app counter). */
   private recolour(pal: Palettes, color: number, light: boolean, invert: boolean, area: { x: number; y: number; width: number; height: number } = LCD): void {
     if (color === 0 && !light && !invert) return;
-    const img = this.g.getImageData(area.x, area.y, area.width, area.height);
+    const img = steady(this.g.getImageData(area.x, area.y, area.width, area.height));
     const px = img.data;
     const slots = pal.slots();
     const target = pal.theme(color, light);

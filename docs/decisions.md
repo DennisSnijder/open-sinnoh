@@ -463,6 +463,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   `pagehide` the point is also left in localStorage (`opensinnoh:suspend-left:<slot>`), and the next start moves it to the
   suspend slot before the title reads the save, unless the slot holds a newer one. A full disk takes no write: then it
   stays in localStorage and CONTINUE reads it there.
+- **What a canvas reads back can be noise.** Brave and add-ons against fingerprinting change some channels by one, and Rowan's
+  intro stopped the game over two edge pixels that should be equal. Code that compares colours or reads alphas exactly goes
+  through `steady` (render `canvas-reads.ts`): where one flat colour does not read back whole, each colour goes to the
+  nearest of the DS's 32 steps. Elsewhere nothing changes. What only shifts a tint by one is left alone.
 - **Safari cancels a page's loads at `beforeunload`,** and the page runs on until the next one answers. What fails then is
   held back for five seconds (`leaving.ts`): no crash screen, no report, and no crash counted against the kept place.
 - **Installed mods are stored as bytes, not Blobs,** which Safari's private windows refuse; older installs' Blobs are read.

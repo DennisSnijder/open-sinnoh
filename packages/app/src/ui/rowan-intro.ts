@@ -10,6 +10,7 @@
  */
 import type { OakIntroView, RowanIntroView, Ui2dSheet } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
+import { readsAreNoisy, steady } from '@opensinnoh/render/canvas-reads';
 import { capFlash } from '@opensinnoh/render/flash';
 import { uiScales } from '../layout.ts';
 import { drawApp, framed, messageBox, stop, type DrawContext } from './apps.ts';
@@ -43,7 +44,8 @@ export function introScale(width: number, height: number, dpr: number): number {
 /**
  * The backdrop's edge colour per row (read at runtime, so nothing of the ROM is stored): the colour the screen's
  * backdrop runs on with past its sides. The picture itself is drawn on the stage (ADVENTURE INFO's backdrop has a
- * box in its middle); a row whose two edge pixels differ fails loudly, as it could not run on past the screen.
+ * box in its middle); a row whose two edge pixels differ fails loudly, as it could not run on past the screen
+ * (not in a browser that changes what a canvas reads back: there the art is not at fault).
  */
 function bandRows(img: HTMLImageElement, c: Ui2dSheet['cells'][number]): string[] {
   const canvas = document.createElement('canvas');
@@ -52,11 +54,11 @@ function bandRows(img: HTMLImageElement, c: Ui2dSheet['cells'][number]): string[
   const g = canvas.getContext('2d', { willReadFrequently: true })!;
   g.drawImage(img, c.x, c.y, 1, c.h, 0, 0, 1, c.h);
   g.drawImage(img, c.x + c.w - 1, c.y, 1, c.h, 1, 0, 1, c.h);
-  const px = g.getImageData(0, 0, 2, c.h).data;
+  const px = steady(g.getImageData(0, 0, 2, c.h)).data;
   const rows: string[] = [];
   for (let y = 0; y < c.h; y++) {
     const [l, r] = [y * 8, y * 8 + 4].map((i) => `rgb(${px[i]} ${px[i + 1]} ${px[i + 2]})`);
-    if (px[y * 8 + 3] !== 255 || px[y * 8 + 7] !== 255 || l !== r) throw new Error(`ui: the intro backdrop's row ${y} has edges ${l} and ${r}, not one opaque colour`);
+    if (!readsAreNoisy() && (px[y * 8 + 3] !== 255 || px[y * 8 + 7] !== 255 || l !== r)) throw new Error(`ui: the intro backdrop's row ${y} has edges ${l} and ${r}, not one opaque colour`);
     rows.push(l!);
   }
   return rows;

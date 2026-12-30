@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./canvas-reads": "./src/canvas-reads.ts",
     "./flash": "./src/flash.ts",
     "./motion": "./src/motion.ts"
   },
