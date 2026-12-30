@@ -79,6 +79,8 @@ describe.skipIf(!HGSS_ROM)('HeartGold H4: menus and services (OPENSINNOH_HGSS_RO
     // The price question takes the count and the total (HeartGold names no item there).
     expect(registries.texts.get(hg('pl_msg_00000543_00005'))!.text).toBe('For {var 1}, that will\nbe ${var 2}, please.');
     expect(menuTextNames().every((n) => registries.texts.has(hg(n)))).toBe(true);
+    // Named as the pack loads, not by the import (packages/game own-records.ts).
+    expect(registries.texts.get(hg('BattleBag_Text_CantUseBallPokemonHidden'))!.text).toBe(registries.texts.get(hg('msg_0005_00047'))!.text);
   });
 
   it('opens every start menu entry, the PC, a mart, the naming keyboard and the Day Care pick, and closes them', () => {
