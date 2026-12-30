@@ -6,7 +6,7 @@ import { createSuspend, type LeftIn } from './suspend.ts';
 
 /** A game whose state is its tick, saveable when `idle`; `walking`, only between two of its steps. */
 function fake(slots = new Map<string, string>(), from = 0) {
-  const g = { tick: from, idle: true, walking: false, sound: true, busy: null as LeftIn | null, challenge: null as SaveMoment | null };
+  const g = { tick: from, idle: true, walking: false, sound: true, busy: null as LeftIn | null, menu: false, challenge: null as SaveMoment | null };
   /** What the point goes through, in order. */
   const did: string[] = [];
   /** A moment takes two ticks to read and two to write. */
@@ -27,7 +27,7 @@ function fake(slots = new Map<string, string>(), from = 0) {
     return { savedAt, tick, read, write, save: () => save, text: () => write() ?? write()! };
   };
   const now = () => momentOf({ format: 'lantern-nds-save', version: 1, savedAt: 'x', state: { tick: g.tick } } as unknown as SaveEnvelope);
-  const game = { canSave: () => g.idle, momentOf, readMoment: () => (g.idle || (g.walking && g.tick % 8 === 0) ? now() : null), challengeMoment: () => g.challenge } as unknown as Game;
+  const game = { canSave: () => g.idle, app: () => (g.menu ? { app: 'bag' } : null), momentOf, readMoment: () => (g.idle || (g.walking && g.tick % 8 === 0) ? now() : null), challengeMoment: () => g.challenge } as unknown as Game;
   const store = {
     change: async (texts: Readonly<Record<string, string>>) => Object.entries(texts).forEach(([slot, text]) => slots.set(slot, text)),
     get: async (slot: string) => slots.get(slot),
@@ -59,6 +59,31 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('the suspend point (OpenSinnoh)', () => {
+  it('says what leaving now would go back to', () => {
+    const f = fake();
+    f.g.idle = false;
+    // A new game before its first moment: there is no place yet.
+    expect(f.suspend.keeps()).toBe('save');
+    f.g.idle = true;
+    f.tick(100);
+    expect(f.suspend.keeps()).toBe('here');
+    f.g.idle = false;
+    f.tick(20);
+    expect(f.suspend.keeps(), 'between two steps').toBe('here');
+    f.g.menu = true;
+    expect(f.suspend.keeps(), 'in a menu').toBe('scene');
+    f.g.menu = false;
+    f.g.busy = 'scene';
+    expect(f.suspend.keeps()).toBe('scene');
+    f.g.busy = 'battle';
+    f.tick(1);
+    expect(f.suspend.keeps()).toBe('battle');
+    f.g.busy = 'scene';
+    expect(f.suspend.keeps(), 'after the battle, no moment since').toBe('battle');
+    f.off();
+    expect(f.suspend.keeps()).toBe('save');
+  });
+
   it('about once a minute of play the last idle moment is written, for a tab that is killed', () => {
     const f = fake();
     f.tick(1700);
@@ -210,6 +235,10 @@ describe('the suspend point (OpenSinnoh)', () => {
     Object.assign(next.g, { idle: false, challenge: next.now() });
     next.tick(3);
     expect(next.stored()).toBe(1200);
+    expect(next.suspend.keeps(), 'between two battles').toBe('here');
+    next.g.busy = 'battle';
+    expect(next.suspend.keeps(), 'a battle in it').toBe('battle');
+    next.g.busy = null;
     next.g.idle = true;
     next.tick(100);
     next.g.idle = false;

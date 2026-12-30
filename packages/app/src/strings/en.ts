@@ -263,6 +263,14 @@ export const EN = {
     withoutMods: 'Start without mods',
   },
 
+  /** Back while the game is played (leave-guard.ts), by what the suspend point keeps (suspend.ts `keeps`). */
+  leave: {
+    here: { title: 'Leave the game?', text: 'Your place is kept: CONTINUE goes on from here.', yes: 'Leave', no: 'Keep playing' },
+    battle: { title: 'Leave the game?', loss: 'The battle is not kept: CONTINUE goes on from before it.', yes: 'Leave', no: 'Keep playing' },
+    scene: { title: 'Leave the game?', loss: 'What you are doing now is not kept: CONTINUE goes on from before it.', yes: 'Leave', no: 'Keep playing' },
+    save: { title: 'Leave the game?', loss: SINCE_SAVE, yes: 'Leave', no: 'Keep playing' },
+  },
+
   /** Another tab or window has the game open (one-tab.ts). */
   otherTab: {
     title: 'OpenSinnoh is already open',

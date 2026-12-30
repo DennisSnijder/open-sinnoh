@@ -201,6 +201,16 @@ export function createSuspend(deps: SuspendDeps) {
     },
     /** What the place this game went on from was left in, a moment later than it: null when it is where the player stopped. */
     before: (): LeftIn | null => from,
+    /** What CONTINUE would go on from if the page went away now: `here`, before the `battle` or the `scene` (a menu too), or the last `save` alone. */
+    keeps(): 'here' | LeftIn | 'save' {
+      const game = deps.game();
+      if (!deps.on() || (!game.canSave() && !last())) return 'save';
+      if (game.canSave()) return 'here';
+      // A Frontier challenge goes on where it stands, but a battle in it starts over.
+      if (challenge && last() === challenge) return deps.busy() === 'battle' ? 'battle' : 'here';
+      if (fought || deps.busy() === 'battle') return 'battle';
+      return deps.busy() || game.app() || played - idleAt >= SCENE_LONG ? 'scene' : 'here';
+    },
     /** The last idle moment as JSON, or null. */
     place(): string | null {
       const point = last();

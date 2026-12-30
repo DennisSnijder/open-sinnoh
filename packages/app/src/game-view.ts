@@ -27,7 +27,8 @@ import { isChunkError, loadChunk } from './chunk.ts';
 import { savedGameMessage, saveWriteMessage } from './save-errors.ts';
 import { agreeToLoss, COPY_SLOTS, createSaveCopy } from './save-copy.ts';
 import { RoomySaveStore } from './save-room.ts';
-import { askCalmly, askOver, askRetry } from './save-retry.ts';
+import { guardPlay, reopen } from './leave-guard.ts';
+import { askCalmly, askLeave, askOver, askRetry } from './save-retry.ts';
 import { setKnownMods } from './mods-on.ts';
 import { beforeTaken } from './one-tab.ts';
 import { setPlaying } from './update-toast.ts';
@@ -698,9 +699,12 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   /** Opens the page again at the title, with no suspend point written on the way out and without `?continue`. */
   const openAgain = () => {
     quitting = true;
+    toTitle();
+  };
+  const toTitle = () => {
     const url = new URL(location.href);
     url.searchParams.delete('continue');
-    location.replace(url);
+    reopen(url);
   };
   /** The reset: back to the title once `save` is written (null: it was refused, and the player told), however often that is tried. */
   const leaveWith = async (save: SaveEnvelope | null) => {
@@ -713,7 +717,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         await askRetry(saveWriteMessage(e as Error));
       }
     }
-    location.reload();
+    reopen();
   };
   let resetting = false;
   let quitting = false;
@@ -827,6 +831,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   onPadGesture(() => {
     audio.unlock();
     sawPhysical();
+    armBack();
   });
 
   const wired = wireInputs({
@@ -1014,11 +1019,13 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   // Anything that throws in a tick or frame stops the game: reported, and the crash screen shows it (telemetry/crash.ts).
   // A watchdog that stops the game calls `fatal` too.
   const reimport = opts.imported ? { secondary: { label: S.crash.reimportRom, run: () => opts.imported!.reimport() } } : {};
-  const fatal = (e: Error) =>
+  const fatal = (e: Error) => {
+    stopped = true;
     crash(e, 'loop', {
       ...reimport,
       ...(opts.replay ? {} : { keep: () => (isChunkError(e) || e instanceof GraphicsLostError ? suspend.keep() : suspend.crashed()) }),
     });
+  };
   if (!opts.replay) {
     watchPerf(loopStats, mainCanvas, () => ({ renderDpr: fieldDpr, style: visuals.style, eased: eased > 0 }));
     // Analytics: the play heartbeat and milestones (badges, Hall of Fame), checked once a second.
@@ -1072,9 +1079,37 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     graphicsLost = false;
     redraw = true;
   });
+  // Leaving in play asks first (leave-guard.ts). A Back asks over whatever is open, a menu of the game too: it never stands in
+  // for B, or who presses it to leave closes the bag, then runs from a battle.
+  /** The question is open, and the game stands still under it. */
+  let asking = false;
+  /** An error stopped the game. */
+  let stopped = false;
+  let armBack = () => {};
+  if (!opts.replay) {
+    let focused: HTMLElement | null = null;
+    armBack = guardPlay({
+      playing: () => playing && !quitting && !stopped && !root.hidden,
+      ask: async (signal) => !resetting && (await askLeave(S.leave[suspend.keeps()], signal)),
+      hold: (on) => {
+        asking = on;
+        if (on) {
+          wired.letGo();
+          focused = document.activeElement as HTMLElement | null;
+        } else heldAt = null;
+        root.inert = on;
+        if (!on) focused?.focus({ preventScroll: true });
+      },
+      stopping: () => {
+        wired.letGo();
+        heldAt = null;
+      },
+      toTitle,
+    });
+  }
   const loopTick = () => {
     // The dev packs' reload moves the state to the rebuilt game: nothing may change in between.
-    if (holdForReload || (photo && !graphicsLost)) return;
+    if (holdForReload || asking || (photo && !graphicsLost)) return;
     watch.tick();
     const holding = graphicsLost ? 'graphics' : battle.holding() ? 'battle' : starterLoading() ? 'starter' : revealing() ? 'field' : null;
     if (holding !== heldFor) {
