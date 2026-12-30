@@ -59,6 +59,12 @@ const PROFILES: Profile[] = [
   { name: 'phone-6x', rate: 6, viewport: { width: 390, height: 844 }, dpr: 3, mobile: true },
 ];
 
+/**
+ * The fixture's heap check: `desktop` in a small window of the same shape. The JS heap holds the zones, not the pixels, and
+ * in software GL nearly all of a round trip went into drawing pixels (1.7 s at 1280×720, 0.1 s here).
+ */
+const FIXTURE_PROFILE: Profile = { ...PROFILES[0]!, name: 'fixture', viewport: { width: 320, height: 180 } };
+
 /** Field scenes: CONTINUE from a new game's save moved there. */
 const FIELD: [string, string, number, number][] = [
   ['route201', 'platinum:MAP_HEADER_ROUTE_201', 115, 853],
@@ -479,7 +485,7 @@ async function loadZone(page: Page, save: string): Promise<void> {
 if (flag('fixture')) {
   await startServer();
   const dir = join(tmpdir(), `opensinnoh-perf-fixture-${process.pid}`);
-  const { context, page, cdp } = await launch(PROFILES[0]!, dir);
+  const { context, page, cdp } = await launch(FIXTURE_PROFILE, dir);
   try {
     await page.goto(`${BASE}/?packs=fixture&replay`);
     await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 120_000 });

@@ -7,27 +7,37 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  check:
+  # `pnpm check`, spread over runners: together its three steps share four cores and take twice as long.
+  lint-types:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with: { version: 10.29.2 }
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: pnpm }
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm check
+      - uses: ./.github/actions/setup
+      # Lint results and the type check's build info, by file content: only what changed since the branch's last run (or main's)
+      # is checked again. A changed lockfile starts afresh.
+      - uses: actions/cache@v4
+        with:
+          path: .opensinnoh-cache
+          key: lint-types-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: lint-types-${{ hashFiles('pnpm-lock.yaml') }}-
+      - run: pnpm check lint typecheck
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm check test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
   # The performance budgets that hold on a CI runner: bundle sizes and the fixture's heap growth.
   # Frame times are never judged here (software GL, 2 cores); the ROM run is local (`pnpm perf`).
   budgets:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with: { version: 10.29.2 }
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: pnpm }
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - run: pnpm exec playwright install chromium-headless-shell
       - run: pnpm build
       - run: pnpm perf --bundle --fixture
