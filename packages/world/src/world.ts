@@ -9,6 +9,7 @@ import {
   type WildSpec,
   type BattleSetup,
   baseNs,
+  cheatsNow,
   dexOf,
   pokeBallOf,
   GAME_RECORDS,
@@ -447,6 +448,7 @@ export class FieldWorld implements OpenSinnohWorld {
       behaviour: (x, z) => this.behaviour(x, z),
       // Decomp TerrainCollisionManager_WillPlayerCollide: the map feature's collision is the player's only.
       blocked: (x, z) => (this.feature?.collides ? this.feature.collides(x, z) : this.tileBlocked(x, z) || !!this.feature?.blocks?.(x, z) || this.dynamicHeightCollision(x, z, this.hero.y)),
+      throughWalls: (x, z) => this.throughWalls(x, z),
       featureJump: (x, z, dir) => !!this.feature?.jumps?.(x, z, dir),
       occupant: (x, z, except) => this.occupant(x, z, except),
       partner: () => (this.state.hasPartner ? this.follower() : null),
@@ -544,6 +546,23 @@ export class FieldWorld implements OpenSinnohWorld {
   private tileBlocked(tx: number, tz: number): boolean {
     // SecretBases_AreCoordinatesWalkable: the own base's goods (CommPlayer_CheckCollision in the Underground).
     return this.grid.blocked(tx, tz) || !!this.ug?.baseBlocked(tx, tz);
+  }
+
+  /**
+   * The cheat "walk through walls": whether the player may stand on this tile whatever blocks it. The map still ends where
+   * its land or its zones do. The Distortion World and the Underground keep their own walls.
+   */
+  private throughWalls(tx: number, tz: number): boolean {
+    if (!cheatsNow(this.state)?.walls || this.ug || this.distortion() || this.grid.tile(tx, tz) === null) return false;
+    const next = this.matrix.zones?.[this.grid.cell(tx, tz)!];
+    return !next || this.get('zones', next).matrix === this.zone.matrix;
+  }
+
+  /** In a wall, where the cheat brings the player (and leaves them when it is turned off), and who follows them. */
+  private inWall(a: Actor): boolean {
+    if (!this.state.cheats || this.warpState || a.script || this.ug || this.distortion()) return false;
+    const m = a.motion;
+    return this.grid.blocked(a.x, a.z) || (m?.kind === 'walk' && this.grid.blocked(m.fromX, m.fromZ));
   }
 
   private heightAt(wx: number, wz: number, current: number): number {
@@ -1602,7 +1621,7 @@ export class FieldWorld implements OpenSinnohWorld {
    */
   private checkWildEncounter(): boolean {
     const p = this.hero;
-    if (!this.zone.encounters || this.state.party.length === 0) return false;
+    if (!this.zone.encounters || this.state.party.length === 0 || cheatsNow(this.state)?.noWild) return false;
     const behaviour = this.behaviour(p.x, p.z);
     if (!ENCOUNTER_BEHAVIOURS.has(behaviour)) return false;
     // The slots by the clock's period (decomp GetTimeOfDay, the RTC); the battle palette by the saved clock.
@@ -2701,6 +2720,12 @@ export class FieldWorld implements OpenSinnohWorld {
     out.push({ key: COVER_EFFECT_KEY + a.z * 0x1000 + a.x, effect, cur: at, prev: at, anim, tick: 0 });
   }
 
+  /** The player and who follows them are drawn over the hill or house they stand in. */
+  private showInWalls(actors: ActorView[]): void {
+    const partner = this.state.hasPartner ? this.follower() : null;
+    for (const a of [this.hero, partner, this.pet.actor]) if (a && this.inWall(a)) for (const v of actors) if (v.localId === a.localId && (a !== this.hero || v.home === undefined)) v.onTop = true;
+  }
+
   view(): FieldView {
     const under: EffectView[] = [];
     const previews = this.previews(under);
@@ -2709,6 +2734,7 @@ export class FieldWorld implements OpenSinnohWorld {
     if (this.pet.actor) {
       actors.push(this.pet.drawView(this.actorView(this.pet.actor, false)));
     }
+    if (this.state.cheats) this.showInWalls(actors);
     const feature = this.feature?.view();
     const weather = this.weather();
     const clock = this.clock();

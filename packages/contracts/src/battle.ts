@@ -739,6 +739,8 @@ export interface BattleDeps {
   pc: { current: { box: number; name: string }; free: { box: number; name: string } | null; metBebe: boolean };
   /** A caught Pokémon's met data (0.12.0): the zone and the date. */
   met: { zone: Id | null; date: string | null };
+  /** 0.143.0. The cheats that change a battle: every ball that may be thrown catches, experience times so much. */
+  cheats?: Pick<import('./cheats.ts').Cheats, 'catch' | 'exp'>;
   /** Frames per character of battle messages (the text speed option). */
   textSpeed: number;
   log: StubLog;

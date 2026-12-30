@@ -71,6 +71,7 @@ import {
   journalEvent,
   levelledTrainers,
   blackOutZone,
+  cheatsNow,
   gameTables,
   scriptGame,
 } from '@opensinnoh/contracts';
@@ -79,7 +80,7 @@ import { repelPrompt } from './repel-prompt.ts';
 import { followerTalk } from './follower-talk.ts';
 import { clearPartnerTrainer, partnerOfOldSave } from './partner.ts';
 import { flagSeen } from './battle-dex.ts';
-import { exitLocation, fieldMoveError, fieldMoveStart, flyDestination, isTaskMove, systemFlag, teleportDestination, usableFieldMoves } from './field-moves.ts';
+import { exitLocation, fieldMoveError, fieldMoveStart, flyDestination, isTaskMove, lastCenterCheck, systemFlag, teleportDestination, usableFieldMoves } from './field-moves.ts';
 import { applyButtonMode, InputState } from './input.ts';
 import { fieldItemCheck, unregisterGoneItems, useFieldItem, useRegisteredItem, type FieldItemDeps } from './field-items.ts';
 import { MapPopupState } from './map-popup.ts';
@@ -643,6 +644,7 @@ export function createGame(options: GameOptions): Game {
     // Fresh sandboxes for the mod apps' code: nothing of a module's own variables carries into a new game or a save.
     modApps.reset();
     pendingFieldMove = null;
+    pendingCenter = false;
     modMoments.clear();
     popup.hide();
     seen = null;
@@ -675,7 +677,8 @@ export function createGame(options: GameOptions): Game {
       },
     };
     scripts = options.createScriptRunner({ registries, labels, state, field: () => world, rng, textSpeed: () => TEXT_FRAME_DELAY[textSpeed], log, battleLog, clock, audio: sound, saves });
-    const start = (setup: BattleSetup) => {
+    const start = (asked: BattleSetup) => {
+      const setup = asked.wild.length && asked.kind !== 'tutorial' && cheatsNow(state)?.shiny ? { ...asked, wild: asked.wild.map((w) => (w.roamer ? w : { ...w, shiny: true as const })) } : asked;
       if (battle) throw new Error('startBattle: a battle is already running');
       lastResult = null;
       // HeartGold's base has no record tables yet.
@@ -873,6 +876,8 @@ export function createGame(options: GameOptions): Game {
       world.teleport(slot, dest);
     }
   };
+  /** The Cheats page's "Last Pokémon Center": left for once the menus have closed. */
+  let pendingCenter = false;
   /** A field item used from the bag: its use runs once the app has closed (decomp FieldSystem_StartFieldMap, then the use). */
   let pendingFieldItem: Id | null = null;
   const onDaily = (days: number) => daysPassed(registries, state, days);
@@ -911,6 +916,8 @@ export function createGame(options: GameOptions): Game {
       pendingFieldMove = { slot, move, ...(location !== undefined ? { location } : {}) };
     },
     fieldReturn: () => scripts.fieldReturn(),
+    lastCenterCheck: () => lastCenterCheck(registries, state),
+    goToLastCenter: () => void (pendingCenter = true),
     fieldItemCheck: (item) => fieldItemCheck(fieldItems(), item),
     useFieldItem(item) {
       pendingFieldItem = item;
@@ -1059,6 +1066,7 @@ export function createGame(options: GameOptions): Game {
         player: { name: state.names.player, gender: state.gender, trainerId: state.trainerId, rival: state.names.rival, hgssLook: inHgssLook(registries, device.options()) },
         money: state.money,
         badges: state.badges.length,
+        ...(!b.setup.frontier && cheatsNow(state) ? { cheats: cheatsNow(state)! } : {}),
         caught: state.pokedex.caught,
         pc: {
           current: { box: state.currentBox, name: state.boxes[state.currentBox]!.name },
@@ -1389,6 +1397,11 @@ export function createGame(options: GameOptions): Game {
             pendingFieldMove = null;
             fieldReturn();
             runFieldMove(slot, move, location);
+          }
+          if (pendingCenter) {
+            pendingCenter = false;
+            fieldReturn();
+            world.teleport(null, teleportDestination(registries, state));
           }
           if (pendingFieldItem) {
             fieldReturn();

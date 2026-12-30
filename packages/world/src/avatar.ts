@@ -116,6 +116,8 @@ export interface AvatarHost {
   autoRun(): boolean;
   behaviour(x: number, z: number): string;
   blocked(x: number, z: number): boolean;
+  /** The cheat "walk through walls" is on, and x/z is a place to stand on: what blocks that tile does not stop the player. */
+  throughWalls(x: number, z: number): boolean;
   /** A map feature's jump tile (decomp DynamicMapFeatures_WillPlayerJumpEternaGymClock, before the ledges). */
   featureJump(x: number, z: number, dir: Facing): boolean;
   occupant(x: number, z: number, except: Actor): Actor | null;
@@ -303,6 +305,17 @@ export class Avatar {
       if (onWater(next, this.elevated) || onSnow(next, this.elevated) || isVeryTallGrass(next) || isMud(next) || isMudWithGrass(next)) c |= C.WILL_COLLIDE;
     } else if (onBikeBridgeNS(next, this.elevated) || onBikeBridgeEW(next, this.elevated)) c |= C.BIKE_BRIDGE | C.WILL_COLLIDE;
     return c;
+  }
+
+  /**
+   * `collision` for a step the player takes themselves: with the cheat, neither walls nor people stop it. Water, ledges and
+   * ramps are what they were, and what moves the player by itself (ice, slopes, a scene) collides as ever.
+   */
+  private ownCollision(dir: Facing): number {
+    const c = this.collision(dir);
+    const [dx, dz] = DELTA[dir];
+    if (!(c & (C.WILL_COLLIDE | C.OBJECT)) || !this.h.throughWalls(this.p.x + dx, this.p.z + dz)) return c;
+    return c & ~(C.WILL_COLLIDE | C.OBJECT | (this.cycling ? 0 : C.BIKE_BRIDGE));
   }
 
   /** On an elevated bike bridge, turning across it is not allowed (PlayerAvatar_IsOnBikeBridgeWrongDirection). */
@@ -660,7 +673,7 @@ export class Avatar {
     const surface = this.h.distortion()?.surface();
     if (surface === 'floor') return this.supportFloor(dir, input);
     if (surface === 'west-wall' || surface === 'east-wall' || surface === 'ceiling') return this.supportUpright(surface, dir, input);
-    const c = this.collision(dir);
+    const c = this.ownCollision(dir);
     if (!this.surfing) {
       if (c & C.JUMP) return this.ledge(dir);
       if (c & C.JUMP_TWICE) return this.distortionJump(dir);
@@ -763,7 +776,7 @@ export class Avatar {
     this.moving = true;
     if (state === 'brake') return this.bikeBrake();
     const d = dir!;
-    const c = this.collision(d);
+    const c = this.ownCollision(d);
     // PlayerAvatar_IncrementStepsRecord: every bike step but the fourth gear's ramp.
     if (c & C.JUMP) {
       if (gear === 1) this.accelerate();
@@ -826,7 +839,7 @@ export class Avatar {
     }
     if (this.brake && this.speed === 0) this.brake = false;
     const dir = this.movingDir;
-    const c = this.collision(dir);
+    const c = this.ownCollision(dir);
     if (c & C.JUMP) this.ledge(dir);
     else if (c & C.JUMP_TWICE) this.distortionJump(dir);
     else if (c & C.BIKE_BRIDGE) this.faceMoving();
@@ -870,7 +883,7 @@ export class Avatar {
 
   /** ov5_021E032C: surfing toward free land jumps off the blob. */
   private tryDismount(dir: Facing): boolean {
-    let c = this.collision(dir);
+    let c = this.ownCollision(dir);
     if (c === C.WATER) return false;
     c &= ~C.WATER;
     if (c !== C.NONE) return false;
