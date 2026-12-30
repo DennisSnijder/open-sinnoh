@@ -4,6 +4,7 @@ export * from './narc.ts';
 export * from './message.ts';
 export * from './sha1.ts';
 export * from './supported-roms.ts';
+export * from './text-banks.ts';
 export * from './lz.ts';
 export * from './blz.ts';
 export * from './writer.ts';

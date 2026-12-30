@@ -18,8 +18,7 @@ import namesFile from '../packages/importer/data/names.json' with { type: 'json'
 import { decodeText } from '../packages/importer/src/formats/text.ts';
 import { romBuild } from '../packages/importer/src/layout.ts';
 import { charTable, type CharmapFile, type NamesFile } from '../packages/importer/src/names.ts';
-import { ownBanks, US_BANKS } from '../packages/importer/src/text-banks.ts';
-import { decodeMessageBank, NitroFs, readNarc, SUPPORTED_ROMS } from '../packages/nds/src/index.ts';
+import { decodeMessageBank, NitroFs, ownBanks, readNarc, SUPPORTED_ROMS, US_BANKS } from '../packages/nds/src/index.ts';
 import { MANUAL, PINS } from './relocate-pins.ts';
 import { relocate, sha1, type Modules, type Where } from './relocate-scan.ts';
 
@@ -67,10 +66,10 @@ const chars = charTable(charmapFile as CharmapFile);
 const own = readNarc(target.fs.file('/msgdata/pl_msg.narc'));
 const stats = { unknownChars: new Map<number, number>() };
 const bankMismatches: string[] = [];
-// A supported build's declared differences (packages/importer/src/text-banks.ts) are applied; without any, its numbers are the US ones.
+// A supported build's declared differences (packages/nds/src/text-banks.ts) are applied; without any, its numbers are the US ones.
 const known = SUPPORTED_ROMS[target.sha1];
 const changes = known ? romBuild(known).textBanks : US_BANKS;
-const banks = known ? ownBanks(changes, names.textBanks.length, own.length) : own.map((_, b) => b);
+const banks = known ? ownBanks(changes, own.length) : own.map((_, b) => b);
 banks.forEach((n, b) => {
   if (n === null) return;
   const msgs = decodeMessageBank(own[n]!);

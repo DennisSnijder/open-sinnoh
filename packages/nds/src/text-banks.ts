@@ -1,8 +1,10 @@
 /**
- * Which member of a build's `pl_msg.narc` is which text bank. Our numbers and message names are the US build's (names.json);
+ * Which member of a build's `pl_msg.narc` is which text bank. Our numbers and message names are the US build's (importer/data/names.json);
  * the Japanese and Korean games came first and lack some banks (the ones with articles, plurals and capitals), so every number after a gap
  * is lower there, and some Japanese banks end earlier. Each difference is declared here; any other is an error.
  */
+
+import type { RomLanguage } from './supported-roms.ts';
 
 /** What a US bank the build lacks holds in the pack: another bank's texts, texts given here, or nothing (no script or screen of this build reads it). */
 export type MissingBank = { sameAs: number } | { texts: readonly string[] } | 'unused';
@@ -14,8 +16,8 @@ export interface TextBankChanges {
   extra: readonly number[];
   /** By US number: the messages this build's bank has, the first ones of the US bank. */
   shorter: Readonly<Record<number, number>>;
-  /** By US number: what follows a shorter bank's end where our screens need it, each a message of the same bank. */
-  added: Readonly<Record<number, readonly number[]>>;
+  /** By US number: what follows a shorter bank's end where our screens need it, each a message of the same bank, or a text of ours. */
+  added: Readonly<Record<number, readonly (number | string)[]>>;
 }
 
 /** The builds whose banks are the US build's. */
@@ -49,11 +51,17 @@ export const JAPANESE_BANKS: TextBankChanges = {
   extra: [],
   shorter: { 20: 95, 147: 26, 212: 4, 338: 74, 344: 18, 354: 50, 397: 35, 534: 5, 548: 184, 616: 14, 637: 25, 671: 176, 674: 150, 675: 61, 697: 125 },
   // The Pokédex: the Japanese page's name (unused), the search's no name group (its line for no name) and no type (for nothing).
-  added: { 697: [99, 99, 100] },
+  // The Trainer Card: its values' forms (money, hours and minutes, twice, a date, won, lost, no date, two counts), which the
+  // Japanese game does not have as texts; ours, after the forms its other banks have.
+  added: { 616: ['{var 5}¥', '{var 0}：{var 1}', '{var 0}　{var 1}', '２０{var 2}ねん{var 3}がつ{var 4}にち', 'かち', 'まけ', '－－－－ねん－－がつ－－にち', '{var 5}ひき', '{var 5}かい'], 697: [99, 99, 100] },
 };
 
-/** The build's own bank number per US number (null: `missing`), for a build with `ownCount` banks against the US build's `usCount`. */
-export function ownBanks(changes: TextBankChanges, usCount: number, ownCount: number): (number | null)[] {
+export const TEXT_BANKS: Readonly<Record<RomLanguage, TextBankChanges>> = { en: US_BANKS, de: US_BANKS, fr: US_BANKS, es: US_BANKS, it: US_BANKS, ja: JAPANESE_BANKS, ko: KOREAN_BANKS };
+/** The US build's banks. */
+export const US_BANK_COUNT = 724;
+
+/** The build's own bank number per US number (null: `missing`), for a build with `ownCount` banks (`usCount`: for tests). */
+export function ownBanks(changes: TextBankChanges, ownCount: number, usCount = US_BANK_COUNT): (number | null)[] {
   let own = 0;
   const extra = new Set(changes.extra);
   const banks = Array.from({ length: usCount }, (_, us) => {
@@ -75,12 +83,12 @@ export function usBank(banks: readonly (number | null)[], own: number): number {
 
 /** Every US-numbered bank's messages, from the build's own banks with `changes` applied. `counts`: the US build's messages per bank (null: not listed). */
 export function usBankTexts(changes: TextBankChanges, own: readonly (readonly string[])[], counts: readonly (number | null)[]): string[][] {
-  const banks = ownBanks(changes, counts.length, own.length);
+  const banks = ownBanks(changes, own.length, counts.length);
   const real = (us: number): string[] => {
     const texts = own[banks[us]!]!;
     const expected = changes.shorter[us] ?? counts[us]!;
     if (expected !== null && texts.length !== expected) throw new Error(`text bank ${us} has ${texts.length} messages, expected ${expected}`);
-    return [...texts, ...(changes.added[us] ?? []).map((m) => texts[m]!)];
+    return [...texts, ...(changes.added[us] ?? []).map((m) => (typeof m === 'string' ? m : texts[m]!))];
   };
   return counts.map((count, us) => {
     const missing = changes.missing[us];

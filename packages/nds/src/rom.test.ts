@@ -21,7 +21,7 @@ describe.skipIf(!romPath)('real ROM (OPENSINNOH_NDS_ROM)', () => {
     expect(fs.header.gameCode).toBe(SUPPORTED_ROMS[await sha1Hex(rom)]!.gameCode);
     expect(fs.listPaths().length).toBeGreaterThan(300);
     const banks = readNarc(fs.file('/msgdata/pl_msg.narc'));
-    expect(banks.length).toBe(724);
+    expect(banks.length).toBe({ ja: 709, ko: 714 }[SUPPORTED_ROMS[await sha1Hex(rom)]!.language as string] ?? 724);
     for (const bank of banks) {
       for (const msg of decodeMessageBank(bank)) {
         if (msg.length) expect(msg[msg.length - 1]).toBe(0xffff);

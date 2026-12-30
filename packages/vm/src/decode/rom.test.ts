@@ -26,7 +26,8 @@ describe.skipIf(!romPath)('decode scr_seq on the ROM', () => {
     // its bonus-streak prize (0x267, 0x275), as their Game Corner has no playable slot machines.
     const us = rom!.gameCode === 'CPUE' && rom!.revision < 10;
     // The Italian one names a Berry with the item's command, never with buffer_berry_name.
-    expect(r.opcodes.size).toBe(us ? 720 : rom!.gameCode === 'CPUI' ? 717 : 718);
+    // The Japanese one has the slot machines and lacks fourteen others the US scripts have (most for articles and plurals), with two of its own.
+    expect(r.opcodes.size).toBe(us ? 720 : ({ CPUI: 717, CPUJ: 708 }[rom!.gameCode] ?? 718));
   });
 
   it('decodes every level-script table', () => {
@@ -97,7 +98,7 @@ function roughMarkup(codes: Uint16Array): string {
       const n = codes[i + 2]!;
       const args = [...codes.subarray(i + 3, i + 3 + n)];
       const hi = type >> 8;
-      s += hi === 0x01 || hi === 0x05 || hi === 0x06 ? `{var ${args[0]}}` : `{raw ${type.toString(16).padStart(4, '0').toUpperCase()}${args.length ? ' ' + args.join(',') : ''}}`;
+      s += hi === 0x01 || hi === 0x03 || hi === 0x05 || hi === 0x06 ? `{var ${args[0]}}` : `{raw ${type.toString(16).padStart(4, '0').toUpperCase()}${args.length ? ' ' + args.join(',') : ''}}`;
       i += 2 + n;
     } else s += 'x';
   }

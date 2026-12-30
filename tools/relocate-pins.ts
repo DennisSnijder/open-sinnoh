@@ -51,7 +51,7 @@ export const MANUAL: Record<string, Record<string, ManualPin>> = {
     ...LOCALIZED,
     'ui2d.healthboxParts': { offset: 0x34588, why: 'Italian level mark, status icons and labels; 51 of the 78 tiles are the US ones at the ov16 shift +0x1c (typeChart’s), at most 4 at any other.' },
   },
-  // The Asian games number their text banks otherwise (importer/src/text-banks.ts), so the tables that name one are not the US bytes.
+  // The Asian games number their text banks otherwise (packages/nds/src/text-banks.ts), so the tables that name one are not the US bytes.
   'CPUJ-rev0': {
     'platinum.zoneHeaders': { offset: 0xe56f0, why: 'The 593 US headers, but for the text bank, which is the US one by the Japanese build’s bank map in every row.' },
     'platinum.credits': { offset: 0x3f68, count: 184, why: 'The Japanese staff rows: 184 (US 237), messages 0–183 in order; the next pinned table follows.' },

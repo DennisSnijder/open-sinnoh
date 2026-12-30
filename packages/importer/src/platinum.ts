@@ -27,7 +27,7 @@ import { matrixVariants } from './matrix-variants.ts';
 import { flyDestinations, readTownMap } from './town-map.ts';
 import { frontierSceneEntry, importFrontier, type FrontierRomTables } from './frontier.ts';
 import { PLATINUM_FOLLOW_MODES, platinumFollowers } from './followers.ts';
-import { decodeMessageBank, NitroFs, Reader, readNarc, romsOfBase, sha1Hex, SUPPORTED_ROMS, type HashedRom, type RomLanguage } from '@opensinnoh/nds';
+import { decodeMessageBank, NitroFs, Reader, readNarc, romsOfBase, sha1Hex, SUPPORTED_ROMS, type HashedRom, type RomLanguage, ownBanks, usBank, usBankTexts } from '@opensinnoh/nds';
 import charmapFile from '../data/charmap.json' with { type: 'json' };
 import namesFile from '../data/names.json' with { type: 'json' };
 import { readCameraTable } from './formats/camera.ts';
@@ -47,7 +47,6 @@ import { readZoneHeaders, type ZoneHeader } from './formats/zone-headers.ts';
 import { ACCESSORY_SHOP_ROW, isAccessoryShop, readAccessoryShop } from './accessory-shop.ts';
 import { PASSWORD_WORDS_PATH, readPasswordWords } from './password-words.ts';
 import { findFile, findTable, placeTables, romBuild } from './layout.ts';
-import { ownBanks, usBank, usBankTexts } from './text-banks.ts';
 import { charTable, Names, type CharmapFile, type NamesFile } from './names.ts';
 import { convertBaseCursor, readUndergroundTables } from './underground.ts';
 import { readContestTables } from './contests.ts';
@@ -613,7 +612,7 @@ export async function importPlatinum(
     };
   };
   const bankMembers = readNarc(fs.file('/msgdata/pl_msg.narc'));
-  const banks = ownBanks(build.textBanks, names.file.textBanks.length, bankMembers.length);
+  const banks = ownBanks(build.textBanks, bankMembers.length);
   const headers = readZoneHeaders(await table('zoneHeaders'), T.zoneHeaders.count).map((h) => ({ ...h, textBank: usBank(banks, h.textBank) }));
   /** Decomp Script_GetHiddenItemFlag / Script_GetHiddenItemRange: a hidden item's bg script is 8000 + n, its flag HIDDEN_ITEM_FLAGS_START + n. */
   const hiddenItems = new Map<number, NonNullable<BgEvent['hiddenItem']>>();
