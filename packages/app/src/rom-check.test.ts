@@ -61,7 +61,7 @@ describe('what a picked file is', () => {
     expect(await identify(file(rom('CPUF')))).toEqual({ game: null, refusal: { message: S.rom.otherLanguage, details: 'Game code CPUF, revision 0.' } });
     expect(await said(rom('CPUJ'))).toBe(S.rom.otherLanguage);
     // An untouched dump of it was not "changed".
-    expect(await said(rom('CPUE', { revision: 1 }))).toMatch(/release.*not supported yet.*Platinum \(US, rev 0\), Platinum \(Europe, rev 10\), Platin-Edition/);
+    expect(await said(rom('CPUE', { revision: 1 }))).toMatch(/release.*not supported yet.*Platinum \(US, rev 0\), Platinum \(Europe, rev 10\), Platin-Edition \(German, rev 0\)\.$/);
     expect(await said(rom('CPUP'))).toMatch(/release.*not supported yet/);
   });
 
