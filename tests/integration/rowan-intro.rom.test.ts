@@ -81,7 +81,7 @@ describe.skipIf(!romPath)("Rowan's intro (OPENSINNOH_NDS_ROM)", () => {
     const pages = [page('platinum:RowanIntro_Text_HelloThere', 0), page('platinum:RowanIntro_Text_HelloThere', 1), page('platinum:RowanIntro_Text_MyNameRowan', 0)];
     expect(pages.map((p) => seen.indexOf(p))).toEqual([...pages.map((p) => seen.indexOf(p))].sort((a, b) => a - b));
     for (const p of pages) expect(seen).toContain(p);
-    expect(seen).toContain(page('platinum:RowanIntro_Text_ConfirmNameMale', 0, ['Lucas']));
+    expect(seen).toContain(page('platinum:RowanIntro_Text_ConfirmNameMale', 0, [typedName(game.registries, 'Lucas')]));
     expect(seen).toContain(page('platinum:RowanIntro_Text_ConfirmRivalName', 0, ['', rival]));
     const starts = sent.flatMap((c) => (c.op === 'start' ? [c.seq] : []));
     expect(starts).toContain('platinum:SEQ_OPENING');

@@ -68,9 +68,9 @@ until app naming 600
 +1 release b
 +1 press b
 +1 release b
-+0 assert state app.text ""
++1 assert state app.text ""
 +1 tap type:ACey
-+0 assert state app.text typed:ACey
++1 assert state app.text typed:ACey
 +1 tap ok
 until app none
 # "You're happy with the nickname?": YES; then Rowan gives the Pokédex
