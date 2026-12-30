@@ -98,7 +98,7 @@ export const IT: Strings = {
     upgradeStopped: 'Non è stato ancora possibile aggiornare il gioco.',
     upgradeRefused: 'Il browser non è riuscito a salvare le modifiche. Succede quando il dispositivo è quasi pieno o quando la pagina passa in secondo piano. Il gioco e il salvataggio sono al sicuro e il file della ROM non serve: libera un po’ di spazio, se necessario, e riprova.',
     addonUnusable: 'Questo file non si può usare per Johto.',
-    addLater: ' Puoi giocare lo stesso e aggiungerla più tardi nelle Opzioni.',
+    addLater: ' Puoi giocare lo stesso e aggiungere HeartGold più tardi nelle Opzioni.',
     gameReady: 'Il tuo gioco è pronto.',
     tooSmall: (bytes) => `Questo file è troppo piccolo per essere una ROM per DS (${bytes} byte). Forse non è stato copiato del tutto: copialo di nuovo, poi sceglilo.`,
     tooLarge: (mb) => `Questo file è troppo grande per essere una ROM per DS (${mb} MB). Scegli il file .nds ricavato dalla tua cartuccia di Pokémon Platino.`,
@@ -511,7 +511,7 @@ export const IT: Strings = {
       title: 'Saltare l’introduzione?',
       text: 'Su questo dispositivo hai già visto l’introduzione del Prof. Rowan.',
       entries: [
-        { label: 'Salta', description: 'Scegli tra ragazza e ragazzo e i nomi, poi giochi subito.' },
+        { label: 'Salta', description: 'Scegli ragazza o ragazzo e i nomi, poi inizi subito a giocare.' },
         { label: 'Guarda', description: 'L’introduzione completa, come sul DS.' },
       ],
     },
