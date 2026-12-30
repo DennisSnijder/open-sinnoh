@@ -199,8 +199,8 @@ The save as it was becomes an earlier save (`save-copy.ts`), for an update as fo
   export is one of: the DS and its owner, the map set up anew (its people, the trail behind the player, the special location),
   counters, keys and checksums, letters behind the end of a box name, and values no game can make in the Underground's lists. They
   showed four faults, now fixed: the language check, the origin game and foreign names of Pokémon, the Battle Hall ranks (two to
-  a word, not four), and the Pokétch history's icon for species with forms. Played on headless from both: every menu, all 18
-  boxes, over 500 maps, wild battles, saving.
+  a word, not four), and the Pokétch history's icon for species with forms. Played on from both, headless (every menu, all 18
+  boxes, over 500 maps, wild battles, saving) and in the browser on a desktop and a phone.
 - **Not checked:** PKHeX (its legality check may ask about encounters: for a Pokémon caught here we write no terrain), an emulator,
   a cartridge. On another DS the game notices another owner and holds daily events back for 24 hours, as it does for any save
   moved between consoles.
