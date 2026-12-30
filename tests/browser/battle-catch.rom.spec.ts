@@ -181,7 +181,12 @@ test('a species already owned: the question without the entry; with a full party
   await shot('owned-question');
   await page.evaluate(() => window.openSinnohGame!.battleChoose({ kind: 'nickname', give: false }));
   await advance(1);
-  await untilMessage('BOX');
+  await untilMessage(
+    await page.evaluate(() => {
+      const { newGame, texts } = window.openSinnohApp!.game.registries;
+      return texts.get([...newGame.values()][0]!.boxNames[0]!)!.text;
+    }),
+  );
   await sceneChecks();
   await shot('owned-box');
   expect(errors).toEqual([]);

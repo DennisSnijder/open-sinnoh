@@ -243,7 +243,8 @@ export class TitleScreens {
     if (this.touch) for (const t of [...taps, 'ok']) await naming.locator(`[data-tap="${t}"]`).click();
     else {
       await this.page.keyboard.type(text);
-      if (text) await expect(naming.locator('.naming-cell').first()).toContainText(text[0]!);
+      // Japanese types full-width letters.
+      if (text) await expect.poll(async () => (await naming.locator('.naming-cell').first().innerText()).normalize('NFKC')).toContain(text[0]!);
       await this.page.keyboard.press('Enter');
     }
     await expect(naming).toHaveCount(0);

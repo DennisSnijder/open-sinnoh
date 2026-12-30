@@ -15,7 +15,10 @@ import { runReplay } from './replay.ts';
 import { resetRomDevice, romContext } from './rom-context.ts';
 import { settle } from './settle.ts';
 
-const OPEN = `+1 open mystery-gift
+const OPEN = `party 0 platinum:SPECIES_TURTWIG 10 platinum:MOVE_TACKLE
+warp platinum:MAP_HEADER_SANDGEM_TOWN 187 844 up
+until idle
++1 open mystery-gift
 until app mystery-gift
 +1 tap menu:0
 until app naming
@@ -59,7 +62,8 @@ const view = () => page.evaluate(() => window.openSinnohApp!.game.app() as Namin
 /** What the entry shows, by its letters' labels. */
 const entry = () => page.locator('.naming-cell').allInnerTexts().then((cells) => cells.join('').trim());
 
-test('every page, and a name tapped key by key', async ({}, info) => {
+test('every page, and a name tapped key by key', async () => {
+  const info = test.info();
   test.setTimeout(180_000);
   const board = page.locator('[data-screen="naming"]');
   const pages = (await view()).pages.length;
@@ -81,7 +85,8 @@ test('every page, and a name tapped key by key', async ({}, info) => {
   await page.screenshot({ path: `test-artifacts/naming/${info.project.name}-tapped.png` });
 });
 
-test('an input method composes in the entry, and its text is typed', async ({}, info) => {
+test('an input method composes in the entry, and its text is typed', async () => {
+  const info = test.info();
   test.skip(info.project.name !== 'desktop', 'a keyboard');
   const samples = COMPOSED[language];
   test.skip(!samples, 'no sample in this language');
