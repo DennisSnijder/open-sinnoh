@@ -549,13 +549,15 @@ export class FieldWorld implements OpenSinnohWorld {
   }
 
   /**
-   * The cheat "walk through walls": whether the player may stand on this tile whatever blocks it. The map still ends where
-   * its land or its zones do. The Distortion World and the Underground keep their own walls.
+   * The cheat "walk through walls": the player may stand on any tile, whatever blocks it. The map still ends where its land
+   * or its zones do; the land that fills the gaps between Platinum's zones (EVERYWHERE, the "Mystery Zone") is no place to
+   * be. The Distortion World and the Underground keep their own walls.
    */
-  private throughWalls(tx: number, tz: number): boolean {
-    if (!cheatsNow(this.state)?.walls || this.ug || this.distortion() || this.grid.tile(tx, tz) === null) return false;
+  private throughWalls(tx: number, tz: number): 'free' | 'edge' | null {
+    if (!cheatsNow(this.state)?.walls || this.ug || this.distortion()) return null;
+    if (this.grid.tile(tx, tz) === null) return 'edge';
     const next = this.matrix.zones?.[this.grid.cell(tx, tz)!];
-    return !next || this.get('zones', next).matrix === this.zone.matrix;
+    return !next || (!next.endsWith(':MAP_HEADER_EVERYWHERE') && this.get('zones', next).matrix === this.zone.matrix) ? 'free' : 'edge';
   }
 
   /** In a wall, where the cheat brings the player (and leaves them when it is turned off), and who follows them. */
@@ -1447,7 +1449,9 @@ export class FieldWorld implements OpenSinnohWorld {
         }
       }
       const w = this.warpAt(p.x, p.z);
-      if (w && BEHAVIOUR_STEP_WARP.has(this.behaviour(p.x, p.z))) return this.warpToEvent(w.toZone, w.toWarp, p.x, p.z);
+      // Through a wall an escalator can be stepped on from its side: that is no way in.
+      const aside = (p.facing === 'up' || p.facing === 'down') && this.behaviour(p.x, p.z).startsWith('ESCALATOR') && !!cheatsNow(this.state)?.walls;
+      if (w && !aside && BEHAVIOUR_STEP_WARP.has(this.behaviour(p.x, p.z))) return this.warpToEvent(w.toZone, w.toWarp, p.x, p.z);
       // The Underground's field has none of these (FieldInput_Process_Underground).
       if (!this.ug && this.stepEvents()) return true;
     }
@@ -2580,6 +2584,8 @@ export class FieldWorld implements OpenSinnohWorld {
       const shut = this.tileBlocked(p.x + dx, p.z + dz);
       // A script may set the player down behind a door that the place's own scene opens (HeartGold's Ecruteak Gym).
       if (shut && !w.event) return;
+      // Someone who left through a wall can arrive with one before them.
+      if (shut && cheatsNow(this.state)?.walls) return;
       if (shut) throw new Error(`world: arrival at blocked ${p.x},${p.z} with no way out facing ${p.facing}`);
       walk(p, p.facing, WALK_NORMAL_TICKS, 'walk', 'auto');
     }

@@ -16,12 +16,12 @@ import { moveMod, toggleMod, type PackSource } from './pack-source.ts';
 import { formatBytes, requestPersistence, storageLine, storageStatus, type StorageStatus } from './platform.ts';
 import { agreeToLoss, packNames, type CopyInfo, type SaveCopy } from './save-copy.ts';
 import { saveImportMessage, whereUsed } from './save-errors.ts';
-import { downloadSave, readSave } from './saved-game.ts';
+import { downloadSave, otherAdventure, readSave } from './saved-game.ts';
 import type { Session } from './boot.ts';
 import { storageRefused } from './store.ts';
 import { language, S } from './strings/index.ts';
 import { suspendOn } from './suspend.ts';
-import type { AskLoss, DataActions, ModRow } from './ui/settings.ts';
+import type { AppSettings, AskLoss, DataActions, ModRow } from './ui/settings.ts';
 
 /** The pack of the player's HeartGold ROM (importer `HGSS_PACK`). */
 const HEARTGOLD = 'hgss';
@@ -113,7 +113,7 @@ async function addonProblem(source: Pick<PackSource, 'load' | 'mods'>, on: reado
   return broken.length ? S.mods.brokenRefs(mod.name, broken.slice(0, 3).join('; ')) : null;
 }
 
-export function createDataActions(host: DataHost): { actions: DataActions; refresh(): Promise<void>; refreshCopies(): Promise<void> } {
+export function createDataActions(host: DataHost): { actions: DataActions; refresh(): Promise<void>; refreshCopies(): Promise<void>; cheatSave: Pick<NonNullable<AppSettings['cheats']>, 'lastSave' | 'keepSave'> } {
   const { source, saves, saveSlot, copy, imported, demo, session, mods, open, swapIn } = host;
   /** The mods the packs offer (read when the game starts and after a change): those that are on first, in load order. */
   let modList: ModRow[] = [];
@@ -507,5 +507,21 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
       },
     },
   };
-  return { actions, refresh, refreshCopies };
+  /** This adventure's save, or undefined: a new game not saved yet may stand over another one's. */
+  const ownSave = async () => {
+    const json = await saves.get(saveSlot);
+    const { tick, seed, trainerId } = session().game.state;
+    return json === undefined || otherAdventure(json, JSON.stringify({ state: { tick, seed, trainerId } })) ? undefined : json;
+  };
+  /** What the Cheats page asks about the save before cheats are turned on (ui/cheats.ts). */
+  const cheatSave = {
+    lastSave: async () => (await ownSave()) !== undefined,
+    async keepSave() {
+      const json = await ownSave();
+      const kept = json !== undefined && (await copy.keep(json, readSave(json)?.packs ?? []));
+      await refreshCopies();
+      return kept;
+    },
+  };
+  return { actions, refresh, refreshCopies, cheatSave };
 }

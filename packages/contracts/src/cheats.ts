@@ -32,10 +32,10 @@ export const cheatsPaused = (state: Pick<GameState, 'player'>): boolean => FACIL
 /** The cheats that work now; null while they are off, or paused. */
 export const cheatsNow = (state: GameState): Readonly<Cheats> | null => (state.cheats?.on && !cheatsPaused(state) ? state.cheats : null);
 
-/** What "Get an item" never gives: what a base's story and its HMs count on, mail (it carries a message), and records without a use. */
-const POCKETS_KEPT = new Set(['POCKET_KEY_ITEMS', 'POCKET_MAIL']);
+/** What "Get an item" never gives: what the story counts on (key items and HMs), mail (it carries a message), the balls of one place, and number 0. */
+const POCKETS_KEPT = new Set(['key_items', 'mail']);
 const BALLS_KEPT = /:ITEM_(SAFARI|SPORT|PARK)_BALL$/;
-export const cheatItem = (item: Item): boolean => !item.preventToss && !POCKETS_KEPT.has(item.pocket) && !BALLS_KEPT.test(item.id) && item.name !== '???';
+export const cheatItem = (item: Item): boolean => !item.preventToss && item.sourceIndex !== 0 && !POCKETS_KEPT.has(item.pocket) && !BALLS_KEPT.test(item.id);
 /** The most of an item the page gives at a time. */
 export const CHEAT_ITEMS_MAX = 99;
 

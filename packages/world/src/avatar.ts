@@ -116,8 +116,8 @@ export interface AvatarHost {
   autoRun(): boolean;
   behaviour(x: number, z: number): string;
   blocked(x: number, z: number): boolean;
-  /** The cheat "walk through walls" is on, and x/z is a place to stand on: what blocks that tile does not stop the player. */
-  throughWalls(x: number, z: number): boolean;
+  /** The cheat "walk through walls": what blocks x/z does not stop the player, or the map ends there ('edge', also where nothing blocks); null while it is off. */
+  throughWalls(x: number, z: number): 'free' | 'edge' | null;
   /** A map feature's jump tile (decomp DynamicMapFeatures_WillPlayerJumpEternaGymClock, before the ledges). */
   featureJump(x: number, z: number, dir: Facing): boolean;
   occupant(x: number, z: number, except: Actor): Actor | null;
@@ -314,7 +314,9 @@ export class Avatar {
   private ownCollision(dir: Facing): number {
     const c = this.collision(dir);
     const [dx, dz] = DELTA[dir];
-    if (!(c & (C.WILL_COLLIDE | C.OBJECT)) || !this.h.throughWalls(this.p.x + dx, this.p.z + dz)) return c;
+    const cheat = this.h.throughWalls(this.p.x + dx, this.p.z + dz);
+    if (cheat === null) return c;
+    if (cheat === 'edge') return c | C.WILL_COLLIDE;
     return c & ~(C.WILL_COLLIDE | C.OBJECT | (this.cycling ? 0 : C.BIKE_BRIDGE));
   }
 
