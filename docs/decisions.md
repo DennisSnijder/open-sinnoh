@@ -1572,7 +1572,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   language decides it; before an import, the browser's, else English. Only English is in the app's code: another language is a
   chunk of its own, loaded before the first screen that speaks it, so a player loads one and the size budget counts one.
   No setting: the shell speaks the game's language. Key names follow the keyboard layout where the browser reports it
-  (`navigator.keyboard.getLayoutMap()`).
+  (`navigator.keyboard.getLayoutMap()`). The key that toggles fast-forward has
+  another character on most European keyboards: without the layout it is named by its place, "the key left of 1".
 - **A language can be added before it is translated:** its tables are `Partly`, and `orEnglish` says the rest in English. That is
   the only fallback, it is typed, and `pnpm words` prints what is left. Refusing the game until every word is there would keep it
   from players for the sake of our own screens ([translating.md](translating.md)).
