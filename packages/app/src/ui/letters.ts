@@ -6,6 +6,7 @@
  */
 import type { AppMessage, AppView } from '@opensinnoh/contracts';
 import { spokenText } from '@opensinnoh/text';
+import { wordsOf } from './pixel-font.ts';
 
 /** What messages are drawn in: the box (or its text) that says `text`. */
 export function says(box: HTMLElement, text: string): HTMLElement {
@@ -80,15 +81,12 @@ export class Letters {
     let at = 0;
     page.split('\n').forEach((line, i) => {
       const words = flow.querySelectorAll<HTMLElement>('.px-flow-line')[i]!.children;
-      let n = 0;
-      for (const word of line.split(' ')) {
-        if (word) {
-          const letters = Math.min(word.length, Math.max(0, printed - at));
-          const hidden = letters === word.length ? 0 : 1 - this.measure(word.slice(0, letters)) / this.measure(word);
-          (words[n++] as HTMLElement).style.clipPath = hidden ? `inset(0 ${hidden * 100}% 0 0)` : '';
-        }
-        at += word.length + 1;
-      }
+      wordsOf(line).forEach(({ word, start }, n) => {
+        const letters = Math.min(word.length, Math.max(0, printed - at - start));
+        const hidden = letters === word.length ? 0 : 1 - this.measure(word.slice(0, letters)) / this.measure(word);
+        (words[n] as HTMLElement).style.clipPath = hidden ? `inset(0 ${hidden * 100}% 0 0)` : '';
+      });
+      at += line.length + 1;
     });
   }
 }

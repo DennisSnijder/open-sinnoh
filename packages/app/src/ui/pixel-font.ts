@@ -46,6 +46,12 @@ const writers = new WeakMap<HTMLCanvasElement, (text: string) => void>();
 /** Puts another text on a `PixelFont.panel`. */
 export const rewrite = (panel: HTMLCanvasElement, text: string): void => writers.get(panel)!(text);
 
+/**
+ * What a line is broken into, with where each starts: at its spaces, and after the full-width ones that Japanese text has
+ * between its words, which stay with the word before them.
+ */
+export const wordsOf = (line: string): { word: string; start: number }[] => [...line.matchAll(/[^ \u3000]*\u3000+|[^ \u3000]+/g)].map((m) => ({ word: m[0], start: m.index }));
+
 export class PixelFont {
   constructor(private readonly font: LoadedFont) {}
 
@@ -99,15 +105,20 @@ export class PixelFont {
       mark = Array.from(w).filter(styleOf).at(-1) ?? mark;
       return canvas;
     };
-    const row = (words: string[]) => {
+    const row = (words: readonly { word: string }[]) => {
       const r = document.createElement('span');
       r.className = 'px-flow-line';
       r.style.minHeight = `${(LINE_HEIGHT * k) / dpr}px`;
-      for (const w of words) if (w) r.append(word(w));
+      for (const w of words) {
+        const canvas = word(w.word);
+        // The full-width space it ends with is the whole gap.
+        if (w.word.endsWith('\u3000')) canvas.style.marginRight = 'calc(-1 * var(--space))';
+        r.append(canvas);
+      }
       return r;
     };
     const paragraphs = lines ? text.split('\n') : [text.replace(/\n/g, ' ')];
-    for (const p of paragraphs) span.append(row(p.split(' ')));
+    for (const p of paragraphs) span.append(row(wordsOf(p)));
     const hidden = document.createElement('span');
     hidden.className = 'sr-only';
     hidden.textContent = spokenText(text).replace(/\n/g, ' ');
@@ -148,16 +159,15 @@ export class PixelFont {
         let line: [string, number][] = [];
         let x = 0;
         lines.push(line);
-        for (const word of paragraph.split(' ')) {
-          if (!word) continue;
+        for (const { word } of wordsOf(paragraph)) {
           const w = this.measure(word);
-          if (line.length && x + w > room) {
+          if (line.length && x + this.measure(word.replace(/\u3000+$/, '')) > room) {
             lines.push((line = []));
             x = 0;
           }
           line.push([mark + word, x]);
           mark = Array.from(word).filter(styleOf).at(-1) ?? mark;
-          x += w + space;
+          x += w + (word.endsWith('\u3000') ? 0 : space);
         }
       }
       const ctx = canvas.getContext('2d')!;
