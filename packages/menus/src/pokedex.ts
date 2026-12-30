@@ -4,8 +4,8 @@
  * national dex is unlocked, then either (SELECT). Everything a page shows comes from the species' `dex`
  * record and the base pack's `pl_msg_pokedex_*` texts.
  */
-import { dayPeriod, type Button, type DayPeriod, type Gender, type Id } from '@opensinnoh/core';
-import { dexNameOrder, gameLanguage, nameInitial } from '@opensinnoh/services';
+import { dayPeriod, nameLengths, type Button, type DayPeriod, type Gender, type Id } from '@opensinnoh/core';
+import { dexNameOrder, gameLanguage, nameGroups, nameInitial } from '@opensinnoh/services';
 import { newGameRecord, type PokedexEntryView, type PokedexFacts, type PokedexListView, type PokedexPageId, type PokedexRow, type PokedexSearchView, type Registries, type Species, type SpeciesDex, type GameState, type SeenForm } from '@opensinnoh/contracts';
 import { hgssLook, menuSe, type MenuContext } from './context.ts';
 import { scaleFrames, trainerWeight } from './dex-scale.ts';
@@ -31,8 +31,6 @@ type DexKey = (typeof DEX_TEXT)[number];
 /** Its sounds (decomp applications/pokedex): a button (SEQ_SE_DP_DECIDE), a step to another row, page or form (DENSI06), the list opening (BUTTON01) and a search running (Z_SEARCH). */
 const SE = { button: 1501, step: 1675, list: 1669, search: 1535 } as const;
 
-/** Name groups of the search (decomp pokedex_search.c): the first letter of the name. */
-const NAME_GROUPS: [DexKey, string][] = [['abc', 'ABC'], ['def', 'DEF'], ['ghi', 'GHI'], ['jkl', 'JKL'], ['mno', 'MNO'], ['pqr', 'PQR'], ['stu', 'STU'], ['vwx', 'VWX'], ['yz', 'YZ']];
 const ORDERS: DexKey[] = ['numerical', 'alphabetical', 'heaviest', 'lightest', 'tallest', 'smallest'];
 /** Body shapes, decomp enum PokemonBodyShape. */
 export const BODY_SHAPES = 14;
@@ -83,7 +81,7 @@ export function dexLists(registries: Registries): DexLists {
 
 /**
  * A search (decomp pokedex_search.c): order 0–5; name, type and shape 0 = none, else the option index + 1. With the
- * name search (OpenSinnoh option `dexNameSearch`), name `TYPED_NAME` looks for `text` (a typed name) in the names.
+ * name search (OpenSinnoh option `dexNameSearch`), name `typedName` looks for `text` (a typed name) in the names.
  */
 export interface DexQuery {
   order: number;
@@ -94,10 +92,8 @@ export interface DexQuery {
   text: string;
 }
 export const NO_QUERY: Readonly<DexQuery> = { order: 0, name: 0, type1: 0, type2: 0, shape: 0, text: '' };
-/** The NAME row's typed-name option (after the nine letter groups). */
-export const TYPED_NAME = 10;
-/** Decomp MON_NAME_LEN: the longest name the search keyboard takes. */
-const NAME_LENGTH = 10;
+/** The NAME row's typed-name option (after the game language's letter groups). */
+export const typedName = (language: number): number => nameGroups(language).length + 1;
 
 type DexSort = (a: DexEntry, b: DexEntry) => number;
 /** The A–Z order: the names in the game language's order (services `dexNameOrder`), ties by number. */
@@ -124,11 +120,11 @@ export function searchDex(base: DexEntry[], q: DexQuery, state: GameState, types
   if (sort === undefined) throw new Error(`pokedex: order ${q.order}`);
   if (q.order >= 2) out = out.filter((e) => caught.has(e.species.id));
   if (sort) out = [...out].sort(sort === 'name' ? byName(dexNameOrder(language)) : sort);
-  if (q.name === TYPED_NAME) {
+  if (q.name === typedName(language)) {
     const text = q.text.toLowerCase();
     out = out.filter((e) => e.species.name.toLowerCase().includes(text));
   } else if (q.name) {
-    const letters = NAME_GROUPS[q.name - 1]![1];
+    const { letters } = nameGroups(language)[q.name - 1]!;
     out = out.filter((e) => letters.includes(nameInitial(e.species.name)));
   }
   for (const t of [q.type1, q.type2]) {
@@ -609,12 +605,15 @@ function searchScreen(ctx: MenuContext, text: DexText, types: Id[], query: DexQu
   let cursor = 0;
   let message: string | null = null;
   const byName = ctx.host.options().dexNameSearch === 0;
-  const counts = { order: ORDERS.length, name: NAME_GROUPS.length + (byName ? 2 : 1), type1: types.length + 1, type2: types.length + 1, shape: BODY_SHAPES + 1 };
+  const language = gameLanguage(ctx.registries);
+  const groups = nameGroups(language);
+  const typed = typedName(language);
+  const counts = { order: ORDERS.length, name: groups.length + (byName ? 2 : 1), type1: types.length + 1, type2: types.length + 1, shape: BODY_SHAPES + 1 };
   /** The typed name (OpenSinnoh): the naming screen; an empty name leaves the row at none. */
   const typeName = (): Step => ({
     push: namingScreen(
       ctx,
-      { app: 'naming', kind: 'dex-search', initial: query.text, maxLength: NAME_LENGTH, gender: ctx.state.gender, pokemon: null },
+      { app: 'naming', kind: 'dex-search', initial: query.text, maxLength: nameLengths(language).pokemon, gender: ctx.state.gender, pokemon: null },
       (name) => {
         if (name !== null) query.text = name;
         if (!query.text) query.name = 0;
@@ -645,7 +644,7 @@ function searchScreen(ctx: MenuContext, text: DexText, types: Id[], query: DexQu
   const back = (): Step => { menuSe(ctx, SE.button); return 'pop'; };
   const ok = (): Step => {
     menuSe(ctx, SE.search);
-    if (query.name === TYPED_NAME && !query.text) query.name = 0;
+    if (query.name === typed && !query.text) query.name = 0;
     if (run(query)) return 'pop';
     message = text.t('nonefound');
     return;
@@ -660,7 +659,7 @@ function searchScreen(ctx: MenuContext, text: DexText, types: Id[], query: DexQu
         title: text.t('search').replace('\n', ' '),
         rows: [
           { id: 'order', label: text.t('order'), options: ORDERS.map((k) => text.t(k)), value: query.order },
-          { id: 'name', label: text.t('name'), options: [text.t('nonealphabetical'), ...NAME_GROUPS.map(([k]) => text.t(k)), ...(byName ? [query.text || ctx.text.t('dexByName')] : [])], value: query.name },
+          { id: 'name', label: text.t('name'), options: [text.t('nonealphabetical'), ...groups.map((g) => text.t(g.label)), ...(byName ? [query.text || ctx.text.t('dexByName')] : [])], value: query.name },
           { id: 'type1', label: text.t('type'), options: [text.t('nonetype'), ...types.map(nameOfType)], value: query.type1 },
           { id: 'type2', label: text.t('type'), options: [text.t('nonetype'), ...types.map(nameOfType)], value: query.type2 },
           { id: 'shape', label: text.t('form'), options: [text.t('nonetype'), ...Array.from({ length: BODY_SHAPES }, () => '')], value: query.shape },
@@ -683,7 +682,7 @@ function searchScreen(ctx: MenuContext, text: DexText, types: Id[], query: DexQu
           const row = m[1] as (typeof SEARCH_ROWS)[number];
           cursor = SEARCH_ROWS.indexOf(row);
           set(row, Number(m[2]));
-          if (row === 'name' && query.name === TYPED_NAME) return typeName();
+          if (row === 'name' && query.name === typed) return typeName();
         }
         return;
       }
@@ -691,7 +690,7 @@ function searchScreen(ctx: MenuContext, text: DexText, types: Id[], query: DexQu
       if (b === 'up' || b === 'down') moveTo(cursor + (b === 'up' ? -1 : 1));
       else if ((b === 'left' || b === 'right') && cursor < SEARCH_ROWS.length) cycle(SEARCH_ROWS[cursor]!, b === 'left' ? -1 : 1);
       else if (b === 'a' && cursor === SEARCH_ROWS.length) return ok();
-      else if (b === 'a' && SEARCH_ROWS[cursor] === 'name' && query.name === TYPED_NAME) return typeName();
+      else if (b === 'a' && SEARCH_ROWS[cursor] === 'name' && query.name === typed) return typeName();
       else if (b === 'a') moveTo(cursor + 1);
       else if (b === 'b') return back();
       return;

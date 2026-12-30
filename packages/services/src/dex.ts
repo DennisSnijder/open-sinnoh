@@ -4,7 +4,7 @@
  */
 import { bySource, type Id } from '@opensinnoh/core';
 import { baseNs, type GameState, type Registries, type Species } from '@opensinnoh/contracts';
-import { dexNameOrder, gameLanguage, nameInitial } from './language.ts';
+import { dexNameOrder, gameLanguage, nameGroups, nameInitial } from './language.ts';
 
 /**
  * The species of the Pokédex list in order: the regional dex (by `regionalDex`) or, once the national dex
@@ -87,18 +87,16 @@ export function cardStars(state: GameState, registries: Registries): number {
   return stars;
 }
 
-/** The nine name groups of the A–Z lists (decomp zukan_data members 18–26: ABC … YZ). */
-export const NAME_GROUP_LETTERS = ['ABC', 'DEF', 'GHI', 'JKL', 'MNO', 'PQR', 'STU', 'VWX', 'YZ'] as const;
-
 /**
  * A name group's species, A–Z (decomp zukan_data members 18–26, which the Battle Hall's record list reads): the
  * national list whose names start with the group's letters (`nameInitial`), in the game language's A–Z order
  * (`dexNameOrder`), ties by number.
  */
 export function nameGroupSpecies(registries: Registries, group: number): Species[] {
-  const letters = NAME_GROUP_LETTERS[group];
+  const language = gameLanguage(registries);
+  const letters = nameGroups(language)[group]?.letters;
   if (!letters) throw new Error(`dex: name group ${group}`);
-  const order = dexNameOrder(gameLanguage(registries));
+  const order = dexNameOrder(language);
   return dexList(registries, true)
     .filter((s) => letters.includes(nameInitial(s.name)))
     .sort((a, b) => order(a.name, b.name) || a.sourceIndex! - b.sourceIndex!);

@@ -15,7 +15,8 @@
  * its frame; the frame's blink is the view's `gender`. Marill's cry plays only where the packs have it.
  */
 import type { AppMessage, AudioHost, InputFrame, OakIntroView, Registries, StubLog } from '@opensinnoh/contracts';
-import type { Id } from '@opensinnoh/core';
+import { gameLanguage } from '@opensinnoh/services';
+import { nameLengths, type Id } from '@opensinnoh/core';
 import { plainMarkup, TextPrinter, toPrintOps } from '@opensinnoh/text';
 import { namingScreen } from './naming.ts';
 import type { Screen, Step } from './stack.ts';
@@ -54,7 +55,6 @@ const MARILL = { x: 160, y: 80, ball: 3, appear: 1, cry: 2 } as const;
 const OAK_SLIDE = 52;
 /** The gender frames' centres on the lower screen (sprites 1 and 2 at x 64 and 192): the pictures sit 64 px either side. */
 const GENDER_X = 64;
-const TRAINER_NAME_LEN = 7;
 
 const framedRect = (left: number, top: number, width: number, height: number) => ({ x: (left - 1) * 8, y: (top - 1) * 8, w: (width + 2) * 8, h: (height + 2) * 8 });
 /** The topic menu under the topics' text (rows 6–11), the YES/NO above the message box at the right. */
@@ -318,7 +318,7 @@ export function oakIntroScreen(o: OakIntroOptions, done: (result: { names: { pla
 
   /** The naming keyboard, its own application: the screens fade out first, and in again after. */
   const naming = (): Step => {
-    const keyboard = namingScreen({ registries: o.registries, text, log: o.log, host: o.sound ? { sound: o.sound } : {} }, { app: 'naming', kind: 'player', initial: '', maxLength: TRAINER_NAME_LEN, gender, pokemon: null }, (name) => {
+    const keyboard = namingScreen({ registries: o.registries, text, log: o.log, host: o.sound ? { sound: o.sound } : {} }, { app: 'naming', kind: 'player', initial: '', maxLength: nameLengths(gameLanguage(o.registries)).trainer, gender, pokemon: null }, (name) => {
       player = name ?? o.defaults.player;
       state = 'name-back';
       return 'pop';

@@ -9,8 +9,9 @@
  * (EggHatchCutscene_Manaphy, ManaphyEggAnimation): its own glow and sparkles play over 160 ticks, then the same white.
  * The `hatch_egg` op has already hatched the Pokémon.
  */
-import { isShiny, monGender, type Button, type Id } from '@opensinnoh/core';
+import { isShiny, monGender, nameLengths, type Button, type Id } from '@opensinnoh/core';
 import { dexOf, type HatchView } from '@opensinnoh/contracts';
+import { gameLanguage } from '@opensinnoh/services';
 import { menuDialog, type MenuContext } from './context.ts';
 import { FrontAnim } from './front-anim.ts';
 import { namingScreen } from './naming.ts';
@@ -19,8 +20,6 @@ import type { Screen, Step } from './stack.ts';
 
 type Input = { button: Button } | { tap: string };
 
-/** Decomp MON_NAME_LEN. */
-const MON_NAME_LEN = 10;
 /** Decomp EggHatch_CreateSprites: the egg's position; the bars rest at y −16 and 144 (48 px tall). */
 const EGG_X = 128;
 const EGG_Y = 120;
@@ -232,7 +231,7 @@ export function hatchScreen(ctx: MenuContext, slot: number): Screen {
     if (!yes) return { close: { app: 'hatch', nickname: null } };
     const pokemon = { species: mon.species, form: mon.form, gender: monGender(dexOf(ctx.registries), mon) };
     return {
-      push: namingScreen(ctx, { app: 'naming', kind: 'pokemon', initial: name, maxLength: MON_NAME_LEN, gender: ctx.state.gender, pokemon }, (nickname) => ({ close: { app: 'hatch', nickname } }), () => ctx.host.options().autoLowercase === 0),
+      push: namingScreen(ctx, { app: 'naming', kind: 'pokemon', initial: name, maxLength: nameLengths(gameLanguage(ctx.registries)).pokemon, gender: ctx.state.gender, pokemon }, (nickname) => ({ close: { app: 'hatch', nickname } }), () => ctx.host.options().autoLowercase === 0),
     };
   };
 

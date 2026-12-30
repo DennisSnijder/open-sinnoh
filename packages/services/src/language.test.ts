@@ -5,11 +5,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ENGLISH, FRENCH, GERMAN, ITALIAN, SPANISH, readPackFolder, type Id } from '@opensinnoh/core';
+import { ENGLISH, FRENCH, GERMAN, ITALIAN, JAPANESE, KOREAN, SPANISH, readPackFolder, type Id } from '@opensinnoh/core';
 import { isHmItem, type Item, type NewGame, type Registries, type Species } from '@opensinnoh/contracts';
 import { loadGamePacks } from '@opensinnoh/game';
 import { nameGroupSpecies } from './dex.ts';
-import { dexNameOrder, gameLanguage, nameInitial, wordOrder } from './language.ts';
+import { dexNameOrder, gameLanguage, nameGroups, nameInitial, wordOrder } from './language.ts';
 import { keyboardPages, typedChars } from './naming.ts';
 
 const root = join(import.meta.dirname, '../../../packs/fixture');
@@ -36,13 +36,30 @@ describe('game language', () => {
     expect([...names].sort(dexNameOrder(GERMAN))).toEqual(['OBA', 'OB-AB', 'OBB', 'ÖBB', 'OBZ', 'PA']);
     // The word lists leave out spaces and punctuation too: ÄH, JA (AHJA) after AHA, TOR! (TOR) before TO RE (TORE).
     expect(['ÄH, JA', 'AHA', 'AAH', 'TO RE', 'TOR!'].sort(wordOrder(GERMAN))).toEqual(['AAH', 'AHA', 'ÄH, JA', 'TOR!', 'TO RE']);
-    expect(() => dexNameOrder(1)).toThrow(/language 1/);
+    expect(() => dexNameOrder(6)).toThrow(/language 6/);
   });
 
   it('sorts the other localized builds by letters alone too, the Spanish Ñ after N', () => {
     expect(['MACHA', 'M. MIMA', 'MIMIT'].sort(dexNameOrder(FRENCH))).toEqual(['MACHA', 'MIMIT', 'M. MIMA']);
     expect(['¿QUE?', 'QUAR', 'QUER', 'ÑA', 'NU', 'OA'].sort(wordOrder(SPANISH))).toEqual(['NU', 'ÑA', 'OA', 'QUAR', '¿QUE?', 'QUER']);
     expect(['HONCO', 'HO-OX', 'HOP'].sort(dexNameOrder(ITALIAN))).toEqual(['HONCO', 'HO-OX', 'HOP']);
+  });
+
+  it('sorts Japanese by kana with the long mark in its place, Korean by syllable', () => {
+    // The game's text has the long mark as a full-width minus.
+    expect(['モノ', 'モ－タ', 'カナ', 'ガク', 'アメ'].sort(dexNameOrder(JAPANESE))).toEqual(['アメ', 'ガク', 'カナ', 'モ－タ', 'モノ']);
+    expect(['하늘', '가지', '바다', '나무'].sort(dexNameOrder(KOREAN))).toEqual(['가지', '나무', '바다', '하늘']);
+  });
+
+  it('has the name groups of the language: letters, rows of kana, first consonants', () => {
+    const groupOf = (name: string, language: number) => nameGroups(language).find((g) => g.letters.includes(nameInitial(name)))?.label;
+    expect(nameGroups(FRENCH)).toBe(nameGroups(ENGLISH));
+    expect(['Zebra', 'Ärger'].map((n) => groupOf(n, GERMAN))).toEqual(['yz', 'abc']);
+    expect(['イヌ', 'ガク', 'パン', 'リス', 'ワニ', 'ヤマ'].map((n) => groupOf(n, JAPANESE))).toEqual(['abc', 'def', 'pqr', 'yz', 'vwx', 'vwx']);
+    expect(['가지', '나무', '빵', '하늘', '쌀'].map((n) => groupOf(n, KOREAN))).toEqual(['abc', 'abc', 'ghi', 'stu', 'jkl']);
+    // The rows in the game's order: the ra row before ya, yu, yo and wa.
+    expect(nameGroups(JAPANESE).map((g) => g.label).slice(6)).toEqual(['stu', 'yz', 'vwx']);
+    expect(nameGroups(KOREAN)).toHaveLength(7);
   });
 
   it('files a name under its first letter without accents', () => {

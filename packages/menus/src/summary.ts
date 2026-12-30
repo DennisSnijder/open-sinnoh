@@ -8,7 +8,7 @@
  * CANCEL: A pressed too often forgets nothing. On RIBBONS, A (or a tap on a ribbon) selects one: its name and description,
  * the cursor moving and scrolling by the DS's rules (ChangeSelectedRibbon); A or B lets go.
  */
-import { CONDITIONS, eggWatchMessage, evolutionTarget, isShiny, MAX_CONDITION, MAX_LEVEL, monGender, natureIndex, type Button, type Id, type Pokemon, type StatName } from '@opensinnoh/core';
+import { CONDITIONS, eggWatchMessage, evolutionTarget, isShiny, MAX_CONDITION, MAX_LEVEL, monGender, nameLengths, natureIndex, type Button, type Id, type Pokemon, type StatName } from '@opensinnoh/core';
 import { dexOf, isHmMove, newGameRecord, type Poffin, type SummaryPageId, type SummaryView } from '@opensinnoh/contracts';
 import { feedPoffin, flavorPreference, takenOut, wontEat } from '@opensinnoh/services';
 import { INSTANT, menuDialog, menuSe, type MenuContext } from './context.ts';
@@ -50,8 +50,6 @@ const VALUE_MODES = [
   { mode: 'evs', label: 'sumEvsView' },
   { mode: 'ivs', label: 'sumIvsView' },
 ] as const satisfies readonly { mode: string; label: MenuKey }[];
-/** Decomp MON_NAME_LEN (the naming screen's length for a nickname). */
-const MON_NAME_LEN = 10;
 /** Decomp RIBBONS_PER_ROW; RIBBONS_PER_PAGE / RIBBONS_PER_ROW rows show while browsing, two while selecting. */
 const RIBBONS_PER_ROW = 4;
 const BROWSE_ROWS = 3;
@@ -149,7 +147,7 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
     return {
       push: namingScreen(
         ctx,
-        { app: 'naming', kind: 'pokemon', initial: monName(ctx, m), maxLength: MON_NAME_LEN, gender: ctx.state.gender, pokemon: { species: m.species, form: m.form, gender: monGender(dex, m) } },
+        { app: 'naming', kind: 'pokemon', initial: monName(ctx, m), maxLength: nameLengths(dex.language).pokemon, gender: ctx.state.gender, pokemon: { species: m.species, form: m.form, gender: monGender(dex, m) } },
         (name) => {
           if (name !== null) m.nickname = name === species ? null : name;
           return 'pop';

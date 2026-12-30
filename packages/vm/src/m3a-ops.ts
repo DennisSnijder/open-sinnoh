@@ -7,15 +7,13 @@
  * window (decomp scrcmd_money.c).
  */
 import { JOURNAL_EVENT, journalEvent, journalMart } from '@opensinnoh/contracts';
-import { bySource, createUnderground, monGender, undergroundInitSeed, type Id, type Pokemon } from '@opensinnoh/core';
+import { bySource, createUnderground, monGender, nameLengths, undergroundInitSeed, type Id, type Pokemon } from '@opensinnoh/core';
 import { dexOf, STORAGE_MODES, tvRibbon } from '@opensinnoh/contracts';
 import { addToGameRecord, cardStars, decorStock, incrementTrainerScore, localDexCompleted, nationalDexCompleted } from '@opensinnoh/services';
 import { toPrintOps } from '@opensinnoh/text';
 import { formatNumber, PADDING_SPACES } from './m1b-ops.ts';
 import type { Handler, Runner } from './runner.ts';
 
-/** Decomp MON_NAME_LEN: a nickname's length on the naming screen. */
-const MON_NAME_LEN = 10;
 
 /** Decomp PARTY_SLOT_NONE: no Pokémon was picked. */
 const PARTY_SLOT_NONE = 0xff;
@@ -173,8 +171,9 @@ export function m3aHandlers(r: Runner): Record<string, Handler> {
       const mon = r.state.party[slot];
       if (!mon) throw new Error(`open_pokemon_naming_screen: no Pokémon in party slot ${slot}`);
       const species = r.registries.species.get(mon.species)!.name;
-      const pokemon = { species: mon.species, form: mon.form, gender: monGender(dexOf(r.registries), mon) };
-      return r.openApp(c, { app: 'naming', kind: 'pokemon', initial: mon.nickname ?? species, maxLength: MON_NAME_LEN, gender: r.state.gender, pokemon }, (result) => {
+      const dex = dexOf(r.registries);
+      const pokemon = { species: mon.species, form: mon.form, gender: monGender(dex, mon) };
+      return r.openApp(c, { app: 'naming', kind: 'pokemon', initial: mon.nickname ?? species, maxLength: nameLengths(dex.language).pokemon, gender: r.state.gender, pokemon }, (result) => {
         if (result.app !== 'naming') throw new Error(`open_pokemon_naming_screen: got a ${result.app} result`);
         if (result.name !== null) mon.nickname = result.name === species ? null : result.name;
         r.setVar(t, r.ref(a[1], 'var'), result.name === null ? 1 : 0);

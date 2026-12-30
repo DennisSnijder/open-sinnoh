@@ -16,7 +16,8 @@
  * questions (`IntroLook`: how the game should look) come in the middle of Rowan's first message, once he has said his name.
  */
 import { baseSequence, type AppMessage, type AudioHost, type InputFrame, type PartyView, type Registries, type RowanIntroView, type StubLog } from '@opensinnoh/contracts';
-import type { Id } from '@opensinnoh/core';
+import { gameLanguage } from '@opensinnoh/services';
+import { nameLengths, type Id } from '@opensinnoh/core';
 import { plainMarkup, TextPrinter, toPrintOps } from '@opensinnoh/text';
 import { namingScreen } from './naming.ts';
 import type { Screen, Step } from './stack.ts';
@@ -39,7 +40,6 @@ const SE_BALL = 1744;
 const BUNEARY_TINT = 0x6a3c;
 /** Buneary's 10×10-tile picture on main BG2 at tile (11, 9). */
 const BUNEARY_AT = { x: 88, y: 72 };
-const TRAINER_NAME_LEN = 7;
 /** Decomp GenericNames_PlayerMale, _PlayerFemale and _Rival: the first and last message of TEXT_BANK_GENERIC_NAMES. */
 const GENERIC_NAMES = { male: [0, 17], female: [18, 35], rival: [88, 89] } as const;
 
@@ -474,7 +474,7 @@ export function rowanIntroScreen(o: RowanIntroOptions, done: (result: { names: {
 
   /** The naming keyboard, a new application: the frame that opens it is the intro's (its presses do not type). */
   const naming = (kind: 'player' | 'rival'): Step => {
-    const keyboard = namingScreen({ registries: o.registries, text, log: o.log, host: o.sound ? { sound: o.sound } : {} },{ app: 'naming', kind, initial: '', maxLength: TRAINER_NAME_LEN, gender, pokemon: null }, (name) => {
+    const keyboard = namingScreen({ registries: o.registries, text, log: o.log, host: o.sound ? { sound: o.sound } : {} },{ app: 'naming', kind, initial: '', maxLength: nameLengths(gameLanguage(o.registries)).trainer, gender, pokemon: null }, (name) => {
       if (kind === 'player') player = name ?? defaultName(gender, o.defaults.player);
       else rival = name ?? defaultName('rival', o.defaults.rival);
       // RI_APP_STATE_INIT_AGAIN: the graphics again, black, BG0 cleared.
