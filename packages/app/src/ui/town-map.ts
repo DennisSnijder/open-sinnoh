@@ -17,6 +17,7 @@ import { el } from './core.ts';
 import { layoutScene, place, sceneContext } from './evolution.ts';
 import { panelScale } from '../battle/scene.ts';
 import './evolution.css';
+import { hgssPlayerIcon } from '../player-picture.ts';
 import { S } from '../strings/index.ts';
 
 const W = 256;
@@ -148,7 +149,7 @@ class TownMapScene {
   }
 
   /** Draws cell `cell` of a sheet with its origin at (x, y) (nothing while its atlas loads). */
-  private cell(sheet: Ui2dSheet | undefined, cell: number, x: number, y: number): void {
+  private cell(sheet: Pick<Ui2dSheet, 'atlas' | 'cells'> | undefined, cell: number, x: number, y: number): void {
     const c = sheet?.cells[cell];
     const img = sheet && c ? this.image(sheet.atlas) : null;
     if (!img || !c) return;
@@ -175,7 +176,14 @@ class TownMapScene {
     }
     for (const b of v.blocks) this.cell(this.art.sheet(path(map.blocks[b.palette - 5]!)), b.shape, b.x, b.y);
     if (v.dot) this.cell(this.art.sheet(path(map.dot)), 0, v.dot.x, v.dot.y);
-    if (v.player) this.cell(this.art.sheet(path(map.player[v.player.gender])), v.player.gender === 'male' ? 0 : 1, v.player.x, v.player.y);
+    if (v.player?.hgssLook) {
+      const { atlas, cell } = hgssPlayerIcon(d.registries, v.player.gender, 'head');
+      this.cell({ atlas, cells: [cell] }, 0, v.player.x, v.player.y);
+    } else if (v.player) {
+      // Both heads from Dawn's sheet: it has each in its own colours (TownMap CreateSprites' palettes 1 and 0), where the
+      // importer's `player_male` counts Lucas's palette twice.
+      this.cell(this.art.sheet(path(map.player.female)), v.player.gender === 'male' ? 0 : 1, v.player.x, v.player.y);
+    }
     const cursor = this.art.sheet(path(map.cursor));
     this.cell(cursor, cursorCell(cursor, v.tick), v.cursor.x, v.cursor.y);
     if (v.fade) wipe(g, v.fade);

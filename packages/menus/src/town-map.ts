@@ -29,7 +29,7 @@ import type { Button } from '@opensinnoh/core';
 import { newGameRecord, type GameState, type InputFrame, type Registries, type TownMap, type TownMapDescription, type TownMapView } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { townMapPlace } from '@opensinnoh/services';
-import type { MenuContext } from './context.ts';
+import { hgssLook, type MenuContext } from './context.ts';
 import { currentObjective } from './objective.ts';
 import { tapIndex, type Screen, type Step } from './stack.ts';
 
@@ -272,7 +272,7 @@ export function townMapScreen(ctx: MenuContext, pick: (location: number) => Step
           const palette = blinking ? 8 + l.palette : 5 + l.palette + (unlocked[i] ? 1 : 0);
           return [{ location: i, palette, shape: l.shape, x: l.sprite[0] + GRID_X, y: l.sprite[1] + GRID_Y, unlocked: unlocked[i]!, ...(i === objective ? { objective: true as const } : {}) }];
         }),
-        player: onMap ? { ...cellPosition(startX, startZ), gender: ctx.state.gender } : null,
+        player: onMap ? { ...cellPosition(startX, startZ), gender: ctx.state.gender, ...hgssLook(ctx) } : null,
         cursor: cellPosition(cursorX, cursorZ),
         tick,
         mode,

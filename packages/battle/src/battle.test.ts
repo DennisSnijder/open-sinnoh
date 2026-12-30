@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createPokemon, readPackFolder, type Id, type Pokemon } from '@opensinnoh/core';
-import { dexOf, type Battle, type BattleDeps, type BattleSetup, type BattleView, type InputFrame } from '@opensinnoh/contracts';
+import { dexOf, HGSS_PLAYER_CLASSES, type Battle, type BattleDeps, type BattleSetup, type BattleView, type InputFrame } from '@opensinnoh/contracts';
 import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
 import { barColor, canEscape, ppColor, createBattle, gaugeCells, gaugeFrame, pages } from './index.ts';
 import { idle } from './controller/idle.ts';
@@ -338,6 +338,37 @@ describe('wild battle (fixture pack)', () => {
     press('a');
     expect(b.view().prompt).toBeNull();
     expect(until(b).messages[0]).toMatch(/^Mosslet tries\n|^The wild Skylet tries\n/);
+  });
+});
+
+describe("the player's picture", () => {
+  const picture = (hgssLook: boolean, gender: 'male' | 'female', kind: 'wild' | 'tutorial' = 'wild') => {
+    const classes = ['fixture:TRAINER_CLASS_PLAYER_MALE', 'fixture:TRAINER_CLASS_PLAYER_FEMALE', ...Object.values(HGSS_PLAYER_CLASSES)] as Id[];
+    const trainerSprites = new Map(classes.map((id) => [id, { id, sourceIndex: 0, front: f('ui2d/a'), back: f('ui2d/b') }]));
+    const lesson = kind === 'tutorial' ? { counterpart: { name: 'Bea', gender: 'female' as const, species: f('SPECIES_MOSSLET') } } : {};
+    return createBattle({ kind, trainers: [], wild: [{ species: f('SPECIES_SKYLET'), level: 5 }], background: null, terrain: null, time: 'day', ...lesson }, {
+      registries: { ...registries, trainerSprites },
+      party: [mon('SPECIES_MOSSLET', 40, { moves: ['MOVE_BOP'] })],
+      bag: {},
+      pc: { current: { box: 0, name: 'CRATE 1' }, free: { box: 0, name: 'CRATE 1' }, metBebe: false },
+      met: { zone: null, date: null },
+      player: { name: 'Ash', gender, trainerId: 77, rival: 'Bo', hgssLook },
+      money: 3000,
+      badges: 0,
+      caught: [],
+      seed: 3,
+      textSpeed: 4,
+      log: new CountingStubLog(() => {}),
+    }).view().trainer?.class;
+  };
+
+  it("is their trainer class's, and Ethan's or Lyra's in the HGSS look", () => {
+    expect([picture(false, 'male'), picture(false, 'female')]).toEqual(['fixture:TRAINER_CLASS_PLAYER_MALE', 'fixture:TRAINER_CLASS_PLAYER_FEMALE']);
+    expect([picture(true, 'male'), picture(true, 'female')]).toEqual([HGSS_PLAYER_CLASSES.male, HGSS_PLAYER_CLASSES.female]);
+  });
+
+  it("stays the counterpart's in their catching lesson", () => {
+    expect(picture(true, 'male', 'tutorial')).toBe('fixture:TRAINER_CLASS_PLAYER_FEMALE');
   });
 });
 

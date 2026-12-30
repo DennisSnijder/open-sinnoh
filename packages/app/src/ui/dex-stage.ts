@@ -9,6 +9,7 @@ import type { AssetRef, DexScaleFrame, PokedexEntryView, Ui2dSheet } from '@open
 import type { DrawContext } from './apps.ts';
 import { at } from './board.ts';
 import { el } from './core.ts';
+import { hgssPlayerIcon } from '../player-picture.ts';
 
 type Rect = readonly [number, number, number, number];
 type Size = NonNullable<PokedexEntryView['size']>;
@@ -79,7 +80,8 @@ export function scaleStage(d: DrawContext, v: PokedexEntryView, size: Size): HTM
   const beam = d.art.sheet('pokedex/weight_scale');
   const sprites = d.registries.pokemonSprites.get(v.species);
   const icon = (sprites?.forms[v.form] ?? sprites?.forms[0])?.icon;
-  const art = pictures(d, [icons?.atlas, beam?.atlas, icon]);
+  const own = size.trainer.hgssLook && hgssPlayerIcon(d.registries, size.trainer.gender, 'body');
+  const art = pictures(d, [icons?.atlas, beam?.atlas, icon, own ? own.atlas : undefined]);
   return stage(d, SCALE_VIEW, 'dex-scale', weigh.since, art.ready, (g, t) => {
     const f = weigh.frames[Math.min(t, weigh.frames.length - 1)]!;
     const more = t < weigh.frames.length - 1;
@@ -88,7 +90,8 @@ export function scaleStage(d: DrawContext, v: PokedexEntryView, size: Size): HTM
     // The things stand on the trays, the beam is over them and the pivot in front of it.
     put(g, img, cellOf(icons, SCALE_ANIMS.tray), f.trainer.tray[0], f.trainer.tray[1] + 24);
     put(g, img, cellOf(icons, SCALE_ANIMS.tray), f.pokemon.tray[0], f.pokemon.tray[1] + 24);
-    put(g, img, cellOf(icons, SCALE_ANIMS[size.trainer.gender]), f.trainer.x, f.trainer.y);
+    if (own) put(g, art.get(own.atlas), own.cell, f.trainer.x, f.trainer.y);
+    else put(g, img, cellOf(icons, SCALE_ANIMS[size.trainer.gender]), f.trainer.x, f.trainer.y);
     g.drawImage(art.get(icon), 0, 0, 32, 32, f.pokemon.x - 16, f.pokemon.y - 16, 32, 32);
     const b = beam.cells[0]!;
     g.save();

@@ -25,6 +25,7 @@ import { sceneContext } from './evolution.ts';
 import { drawConfetti } from './hof-confetti.ts';
 import { drawSpotlights } from './hof-spotlights.ts';
 import { bikePose } from './credits-bike.ts';
+import { hgssPlayerFront } from '../player-picture.ts';
 import { S } from '../strings/index.ts';
 
 const W = 256;
@@ -209,8 +210,9 @@ function record(d0: DrawContext, v: HallOfFameRecordView): HTMLElement {
       // The player in front, then the team from its first member (ov86_0223BAC8's sprite priorities).
       for (const p of [...v.group.party].reverse()) s.mon(d, p.mon, p.x, p.y);
       const ns = baseNs(d.registries);
-      const trainer = d.registries.trainerSprites.get(`${ns}:TRAINER_CLASS_PLAYER_${v.group.player.gender === 'female' ? 'FEMALE' : 'MALE'}` as Id);
-      const sheet = trainer && d.registries.ui2d.get(trainer.front);
+      const { gender, hgssLook } = v.group.player;
+      const trainer = d.registries.trainerSprites.get(`${ns}:TRAINER_CLASS_PLAYER_${gender === 'female' ? 'FEMALE' : 'MALE'}` as Id);
+      const sheet = hgssLook ? hgssPlayerFront(d.registries, gender) : trainer && d.registries.ui2d.get(trainer.front);
       const img = sheet ? s.image(sheet.atlas) : null;
       const c = sheet?.cells[0];
       if (img && c) g.drawImage(img, c.x, c.y, c.w, c.h, 128 - c.ox, v.group.player.y - c.oy, c.w, c.h);

@@ -1,0 +1,147 @@
+/**
+ * The player's pictures outside the field in the app (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM; desktop): in
+ * the HeartGold look Ethan or Lyra throws the ball in battle and stands on the Trainer Card, in the Hall of Fame, in the
+ * Pokédex's size and weight checks and on the Town Map; in Platinum's look it is Lucas or Dawn, on the Town Map in their
+ * own colours. The menus' views come from the menus themselves, shown in place of the game's.
+ * Screenshots go to test-artifacts/heartgold-look (gitignored: ROM content, never commit).
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { DEFAULT_DEVICE_OPTIONS, HGSS_PLAYER_CLASSES, markCaught, setupPokemon, type AppHost, type AppRequest, type AppView, type GameState } from '@opensinnoh/contracts';
+import { DEFAULT_CLOCK, type Button, type Id } from '@opensinnoh/core';
+import { loadGamePacks, newGameState } from '@opensinnoh/game';
+import { createApp } from '../fixtures/settled.ts';
+import { johtoSlice } from '../johto-rom.ts';
+import { romSlice } from '../rom.ts';
+import { seedHgssAddon, seedRomImport } from './seed.ts';
+import { settle } from './settle.ts';
+
+const SHOTS = 'test-artifacts/heartgold-look';
+const GENDERS = ['male', 'female'] as const;
+test.skip(!process.env.OPENSINNOH_NDS_ROM || !process.env.OPENSINNOH_HGSS_ROM, 'OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM are needed');
+test.describe.configure({ mode: 'serial', timeout: 300_000 });
+
+let page: Page;
+const errors: string[] = [];
+test.beforeAll(async ({ browser }, info) => {
+  test.skip(info.project.name !== 'desktop', 'desktop');
+  test.setTimeout(300_000);
+  const use = info.project.use;
+  page = await (await browser.newContext({ baseURL: use.baseURL, viewport: use.viewport })).newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  await seedRomImport(page);
+  await seedHgssAddon(page);
+});
+test.afterAll(async () => {
+  await page?.context().close();
+});
+
+/** The views the menus make for a player of that gender: the card, the size and weight checks, the map, the Hall of Fame's group. */
+function views(character: number, gender: 'male' | 'female'): { views: Record<'card' | 'size' | 'weight' | 'map' | 'fame', AppView>; party: GameState['party'] } {
+  const { registries, loaded } = loadGamePacks([romSlice().pack, johtoSlice()]);
+  const id = (s: string) => `platinum:${s}` as Id;
+  const state: GameState = newGameState([...registries.newGame.values()][0]!, registries, loaded.order, 1);
+  state.gender = gender;
+  state.player = { ...state.player, zone: id('MAP_HEADER_JUBILIFE_CITY'), x: 170, z: 750 };
+  state.party.push(setupPokemon(state, registries, 0, id('SPECIES_TURTWIG'), 12));
+  // Turtwig, the Sinnoh Pokédex's first entry.
+  state.pokedex.obtained = true;
+  markCaught(state, registries, state.party[0]!);
+  const options = { ...DEFAULT_DEVICE_OPTIONS, character };
+  const host = { options: () => options, setOption: () => {}, save: () => {}, fieldMoveCheck: () => 'location', useFieldMove: () => {}, fieldItemCheck: () => null, useFieldItem: () => {}, clock: () => DEFAULT_CLOCK } as unknown as AppHost;
+  const open = (request: AppRequest) => {
+    const app = createApp(request, { registries, state, log: { stub: () => {} }, host });
+    const step = (pressed: Button[] = [], tap?: string) => void app.step({ held: pressed, pressed, touch: null, ...(tap ? { tap } : {}) });
+    const until = (ok: (v: AppView) => boolean): AppView => {
+      for (let i = 0; i < 5000; i++, step()) if (ok(app.view()!)) return structuredClone(app.view()!);
+      throw new Error(`the ${request.app} never got there`);
+    };
+    return { step, until };
+  };
+  const menu = (entry: string) => {
+    const m = open({ app: 'start-menu' });
+    const v = m.until((v) => v.app === 'start-menu');
+    m.step([], `entry:${v.app === 'start-menu' ? v.entries.findIndex((e) => e.id === entry) : -1}`);
+    return m;
+  };
+  const dex = menu('pokedex');
+  dex.until((v) => v.app === 'pokedex');
+  for (let i = 0; i < 30; i++) dex.step();
+  dex.step(['a']);
+  for (let i = 0; i < 60; i++) dex.step();
+  dex.step([], 'page:3');
+  const size = dex.until((v) => 'size' in v && !!v.size);
+  dex.step(['a']);
+  const weight = dex.until((v) => 'size' in v && !!v.size && typeof v.size === 'object' && 'weigh' in v.size && !!v.size.weigh);
+  const party = structuredClone(state.party);
+  const all = {
+    card: menu('trainer').until((v) => v.app === 'trainer-card'),
+    size,
+    weight,
+    map: open({ app: 'town-map' }).until((v) => v.app === 'town-map' && !v.fade && !!v.player),
+    fame: open({ app: 'hall-of-fame', mode: 'record' }).until((v) => v.app === 'hall-of-fame' && v.mode === 'record' && !!v.group && v.group.lines.length > 0),
+  };
+  return { views: all, party };
+}
+
+/** The Town Map's canvas, 24×24 DS px about the player. */
+const head = (x: number, y: number) =>
+  page.evaluate(([x, y]) => [...document.querySelector<HTMLCanvasElement>('.town-map-scene canvas')!.getContext('2d')!.getImageData(x! - 12, y! - 12, 24, 24).data], [x, y] as const);
+
+for (const [look, character] of [['heartgold', 1], ['platinum', 0]] as const) {
+  test(`the ${look} look: the battle and the menus`, async () => {
+    await page.goto('/?replay');
+    await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 120_000 });
+    const shot = async (name: string) => {
+      await settle(page);
+      await page.screenshot({ path: `${SHOTS}/${look}-${name}.png` });
+    };
+    for (const gender of GENDERS) {
+      const shown = views(character, gender);
+      const heads: number[][] = [];
+      for (const [name, view] of Object.entries(shown.views)) {
+        await page.evaluate((v) => {
+          const { game } = window.openSinnohApp!;
+          (window as unknown as { ownApp?: typeof game.app }).ownApp ??= game.app;
+          game.app = () => v;
+        }, view);
+        await page.evaluate(() => window.openSinnohGame!.advance(1));
+        await expect(page.locator(`[data-screen="${view.app}"]`).first()).toBeVisible();
+        await page.waitForTimeout(1500);
+        await shot(`${gender}-${name}`);
+        if (view.app === 'town-map') heads.push(await head(view.player!.x, view.player!.y));
+      }
+      // The beret's red; dark hair and a yellow band on the cap; white hats.
+      const px = heads[0]!;
+      const count = (is: (r: number, g: number, b: number) => boolean) => Array.from({ length: px.length / 4 }, (_, i) => is(px[i * 4]!, px[i * 4 + 1]!, px[i * 4 + 2]!)).filter(Boolean).length;
+      const red = count((r, g, b) => r > 150 && g < 120 && b < 130);
+      const yellow = count((r, g, b) => r > 230 && g > 150 && g < 200 && b < 90);
+      const white = count((r, g, b) => r > 215 && g > 210 && b > 225);
+      if (gender === 'female') expect(white, 'a white hat').toBeGreaterThan(20);
+      else if (look === 'platinum') expect(red, "Lucas's red beret").toBeGreaterThan(30);
+      else expect(yellow, "Ethan's yellow band").toBeGreaterThan(15);
+
+      await page.evaluate(async ({ gender, character, party }) => {
+        const { game } = window.openSinnohApp!;
+        game.app = (window as unknown as { ownApp: typeof game.app }).ownApp;
+        await window.openSinnohGame!.reset(1);
+        window.openSinnohGame!.setOption('character', character);
+        Object.assign(game.state, { gender, party });
+      }, { gender, character, party: shown.party });
+      await page.evaluate(() => window.openSinnohApp!.game.loadBattleEngine());
+      const cls = await page.evaluate(() => {
+        const g = window.openSinnohGame!;
+        window.openSinnohApp!.game.world.startBattle({ kind: 'wild', trainers: [], wild: [{ species: 'platinum:SPECIES_BIDOOF' as never, level: 4 }] });
+        for (let i = 0; i < 5000; i++) {
+          const t = g.battleView()?.trainer;
+          if (t && t.throwTick !== null && t.throwTick > 14) return t.class;
+          g.advance(1);
+        }
+        return null;
+      });
+      expect(cls).toBe(look === 'heartgold' ? HGSS_PLAYER_CLASSES[gender] : `platinum:TRAINER_CLASS_PLAYER_${gender.toUpperCase()}`);
+      await page.waitForTimeout(1500);
+      await shot(`${gender}-battle`);
+    }
+    expect(errors).toEqual([]);
+  });
+}

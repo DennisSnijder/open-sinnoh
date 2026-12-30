@@ -34,7 +34,7 @@
  */
 import { type Battle as SimBattle, PRNG, toID } from '@pkmn/sim';
 import { battlePokerus, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, leadAbility, leadPid, runningNumbers, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, nsOf, Prng, randomIvs, rollWildHeldItem, setMoveSlot, updateFriendship, type BattleCondition, type Dex, type Id, type Pokemon, type Stats, type StatusCondition } from '@opensinnoh/core';
-import { dexOf, HAND_TICKS, isHmMove, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battle, type BattleChoice, type BattleDeps, type BattleOwner, type BattleTopology, type BattleMoveView, type BattleOutcome, type BattlePrompt, type BattleResult, type BattlerView, type BattleSetup, type BattleView, type CreateBattle, type CryMod, type AppRequest, type AppResult, type BattleAnimation, type InputFrame, type Item, type Move, type PointingHand, type Trainer, pokeBallOf } from '@opensinnoh/contracts';
+import { dexOf, HAND_TICKS, HGSS_PLAYER_CLASSES, isHmMove, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battle, type BattleChoice, type BattleDeps, type BattleOwner, type BattleTopology, type BattleMoveView, type BattleOutcome, type BattlePrompt, type BattleResult, type BattlerView, type BattleSetup, type BattleView, type CreateBattle, type CryMod, type AppRequest, type AppResult, type BattleAnimation, type InputFrame, type Item, type Move, type PointingHand, type Trainer, pokeBallOf } from '@opensinnoh/contracts';
 import { barColor, canEscape, EXP_PIXELS, gaugeFrame, gaugeCells, gaugeTemp, HP_PIXELS, moneyPenalty, prizeMoney } from './formulas.ts';
 import { CAUGHT, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './catch.ts';
 import { BattleText, plainText, type PartyString, type Who } from './messages.ts';
@@ -575,8 +575,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.memory = createAiMemory(this.battleType, this.trainers.map((t) => (t ? t.items.map((i) => runningNumbers(this.deps.registries.items).of(i)!) : [])));
 
     const ns = newGameRecord(reg).id.slice(0, newGameRecord(reg).id.indexOf(':'));
-    const gender = setup.kind === 'tutorial' ? setup.counterpart!.gender : deps.player.gender;
-    const playerClass = `${ns}:${PLAYER_CLASSES[ns]?.[gender === 'male' ? 0 : 1] ?? `TRAINER_CLASS_PLAYER_${gender === 'male' ? 'MALE' : 'FEMALE'}`}` as Id;
+    // The catching lesson is the counterpart's; only the player's own picture follows the HGSS look.
+    const lesson = setup.kind === 'tutorial';
+    const gender = lesson ? setup.counterpart!.gender : deps.player.gender;
+    const playerClass = deps.player.hgssLook && !lesson ? (HGSS_PLAYER_CLASSES[gender] as Id) : `${ns}:${PLAYER_CLASSES[ns]?.[gender === 'male' ? 0 : 1] ?? `TRAINER_CLASS_PLAYER_${gender === 'male' ? 'MALE' : 'FEMALE'}`}` as Id;
     this.playerTrainer = reg.trainerSprites.has(playerClass) ? { class: playerClass, dx: 0, throwTick: null } : null;
     this.battlers = this.teams.map((team, b) => this.side(team.party[team.active]!, b));
     this.participants = this.teams.map((_, b) => new Set(b & 1 ? this.playerOut() : []));

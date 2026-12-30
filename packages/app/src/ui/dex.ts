@@ -18,6 +18,7 @@ import { PANEL } from './dex-cry-panel.ts';
 import { formsStage, scaleStage } from './dex-stage.ts';
 import { bgPicture, playing, sprite } from './sprites.ts';
 import './dex.css';
+import { FRONT_INSET, hgssPlayerFront } from '../player-picture.ts';
 import { S } from '../strings/index.ts';
 
 
@@ -499,6 +500,9 @@ function weightPage(d: DrawContext, v: PokedexEntryView): HTMLElement[] {
   return [checks(d, s), scaleStage(d, v, s), ...texts];
 }
 
+/** The front picture's origin that puts Ethan or Lyra where Platinum's trainer stands (`FRONT_INSET`): that one starts at (16, 13) or (17, 13) of a 64×96 cell about its middle. */
+const HEIGHT_ORIGIN = { male: { ox: 32 - 16 + FRONT_INSET.male.x, oy: 48 - 13 + FRONT_INSET.male.y }, female: { ox: 32 - 17 + FRONT_INSET.female.x, oy: 48 - 13 + FRONT_INSET.female.y } } as const;
+
 function sizePage(d: DrawContext, v: PokedexEntryView): HTMLElement[] {
   const s = v.size!;
   if (s.check) return weightPage(d, v);
@@ -506,12 +510,14 @@ function sizePage(d: DrawContext, v: PokedexEntryView): HTMLElement[] {
   const bg = sheetOf(d, 'pokedex/height_check');
   const icons = sheetOf(d, 'pokedex/size_check_icons');
   const pic = frontPicture(d, v.species, v.form, v.female);
-  void Promise.all([bg ? d.art.image(bg.atlas) : null, icons ? d.art.image(icons.atlas) : null, pic]).then(([bgImg, iconImg, mon]) => {
+  const own = s.trainer.hgssLook && hgssPlayerFront(d.registries, s.trainer.gender);
+  const shape = own || icons;
+  void Promise.all([bg ? d.art.image(bg.atlas) : null, shape ? d.art.image(shape.atlas) : null, pic]).then(([bgImg, iconImg, mon]) => {
     if (bg && bgImg) drawCell(g, bgImg, bg, 0, 0, 0);
     // Decomp pokedex_height_check.c: the trainer at (168, 88 + y), the Pokémon centred at (88, 88 + y), both scaled by 256 / scale and black.
     if (icons && iconImg) {
       const t = document.createElement('canvas');
-      const cell = icons.cells[animCell(icons, s.trainer.gender === 'male' ? 5 : 6)]!;
+      const cell = own ? { ...own.cells[0]!, ...HEIGHT_ORIGIN[s.trainer.gender] } : icons.cells[animCell(icons, s.trainer.gender === 'male' ? 5 : 6)]!;
       t.width = cell.w;
       t.height = cell.h;
       t.getContext('2d')!.drawImage(iconImg, cell.x, cell.y, cell.w, cell.h, 0, 0, cell.w, cell.h);

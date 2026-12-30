@@ -1,4 +1,4 @@
-import { engineSequence, type AppHost, type GameState, type Registries, type StubLog } from '@opensinnoh/contracts';
+import { engineSequence, inHgssLook, type AppHost, type GameState, type Registries, type StubLog } from '@opensinnoh/contracts';
 import { TEXT_SPEED } from '@opensinnoh/text';
 import { Dialog, type DialogOptions } from './dialog.ts';
 import { EVOLUTION_STRINGS } from './evolution.ts';
@@ -102,3 +102,6 @@ export function playTime(ctx: MenuContext): string {
   const p = ctx.state.playTime;
   return ctx.text.t('cardTimeFormat', String(p.hours), String(p.minutes).padStart(2, '0'));
 }
+
+/** The views' `hgssLook`: set where the player is drawn as Ethan or Lyra. */
+export const hgssLook = (ctx: Pick<MenuContext, 'registries' | 'host'>): { hgssLook?: true } => (inHgssLook(ctx.registries, ctx.host.options()) ? { hgssLook: true } : {});

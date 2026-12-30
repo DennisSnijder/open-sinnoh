@@ -112,6 +112,11 @@ export const HGSS_PLAYER_SPRITES = {
   save: { male: 'hgss:SPRITE_SAVEHERO', female: 'hgss:SPRITE_SAVEHEROINE' },
   fishing: { male: 'hgss:SPRITE_FISHINGHERO', female: 'hgss:SPRITE_FISH_HEROINE' },
 } as const;
+/** 0.139.0. Ethan's and Lyra's trainer classes in the HGSS pack: their pictures in battle, on the Trainer Card and in the Hall of Fame. */
+export const HGSS_PLAYER_CLASSES = { male: 'hgss:TRAINERCLASS_PKMN_TRAINER_ETHAN', female: 'hgss:TRAINERCLASS_PKMN_TRAINER_LYRA' } as const;
+/** 0.139.0. Whether the player is drawn in the HGSS look: the option is on and the packs have HeartGold's sprites. */
+export const inHgssLook = (registries: Pick<Registries, 'sprites'>, options: Pick<DeviceOptions, 'character'>): boolean =>
+  options.character === 1 && registries.sprites.has(HGSS_PLAYER_SPRITES.walk.male as Id);
 /** 0.32.1. The registered-item wheel's slots (`GameState.registeredWheel`). */
 export const ITEM_WHEEL_SIZE = 4;
 
@@ -1120,6 +1125,8 @@ export interface TrainerCardView {
   /** Back: Hall of Fame debut, times linked, link battles and trades. */
   back: AppField[];
   gender: 'male' | 'female';
+  /** 0.139.0. The player is in the HGSS look (`inHgssLook`). */
+  hgssLook?: true;
   /** Badge i of the eight (decomp badge order) obtained. */
   badges: boolean[];
   /**
@@ -1260,7 +1267,8 @@ export interface PokedexEntryView {
     checks: [string, string];
     check: 0 | 1;
     pokemon: { name: string; height: string; weight: string; scale: number; y: number };
-    trainer: { name: string; height: string; weight: string; gender: 'male' | 'female'; scale: number; y: number };
+    /** 0.139.0 `hgssLook`: the player is in the HGSS look (`inHgssLook`). */
+    trainer: { name: string; height: string; weight: string; gender: 'male' | 'female'; hgssLook?: true; scale: number; y: number };
     weightLabel: string;
     weigh: { since: number; frames: DexScaleFrame[] } | null;
   } | null;
@@ -1694,8 +1702,8 @@ export interface TownMapView {
    * on): drawn even where the DS hides a locked block, blinking in the hovered palette at half the hover's speed.
    */
   blocks: { location: number; palette: number; shape: number; x: number; y: number; unlocked: boolean; objective?: true }[];
-  /** 0.138.0. Null in a place that is not on the map (Fly from Johto, which leads home). */
-  player: { x: number; y: number; gender: 'male' | 'female' } | null;
+  /** 0.138.0. Null in a place that is not on the map (Fly from Johto, which leads home). 0.139.0 `hgssLook`: `inHgssLook`. */
+  player: { x: number; y: number; gender: 'male' | 'female'; hgssLook?: true } | null;
   cursor: { x: number; y: number };
   tick: number;
   /** 0.73.0 (decomp TOWN_MAP_MODE_*): choosing where to fly, the item in the bag, or a map on a wall (no `details`, no `dot`). */
@@ -1769,7 +1777,8 @@ export interface HallOfFameRecordView {
   brightness: number;
   member: { mon: HallOfFameSprite; picture: 0 | 1; x: number; frame: { x: number; y: number } | null; lines: SceneLine[] } | null;
   group: {
-    player: { gender: 'male' | 'female'; y: number };
+    /** 0.139.0 `hgssLook`: the player is in the HGSS look (`inHgssLook`). */
+    player: { gender: 'male' | 'female'; hgssLook?: true; y: number };
     frame: { left: number; right: number; top: number };
     lines: SceneLine[];
     party: { mon: HallOfFameSprite; x: number; y: number }[];

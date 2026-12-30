@@ -717,8 +717,11 @@ export interface BattleDeps {
   registries: Registries;
   /** A copy of the party: the battle works on it and returns it in the result. */
   party: Pokemon[];
-  /** The player; `rival` is the rival's name (decomp Trainer_Encounter names TRAINER_CLASS_RIVAL trainers after it). */
-  player: { name: string; gender: 'male' | 'female'; trainerId: number; rival: string; language?: number };
+  /**
+   * The player; `rival` is the rival's name (decomp Trainer_Encounter names TRAINER_CLASS_RIVAL trainers after it). 0.139.0
+   * `hgssLook`: they throw as Ethan or Lyra (`inHgssLook`).
+   */
+  player: { name: string; gender: 'male' | 'female'; trainerId: number; rival: string; language?: number; hgssLook?: boolean };
   /** Money and badge count (prize money, the loss penalty; 0.14.0). */
   money: number;
   badges: number;

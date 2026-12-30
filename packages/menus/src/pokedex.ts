@@ -7,7 +7,7 @@
 import { dayPeriod, type Button, type DayPeriod, type Gender, type Id } from '@opensinnoh/core';
 import { dexNameOrder, gameLanguage, nameInitial } from '@opensinnoh/services';
 import { newGameRecord, type PokedexEntryView, type PokedexFacts, type PokedexListView, type PokedexPageId, type PokedexRow, type PokedexSearchView, type Registries, type Species, type SpeciesDex, type GameState, type SeenForm } from '@opensinnoh/contracts';
-import { menuSe, type MenuContext } from './context.ts';
+import { hgssLook, menuSe, type MenuContext } from './context.ts';
 import { scaleFrames, trainerWeight } from './dex-scale.ts';
 import { DexScroll } from './pokedex-scroll.ts';
 import { namingScreen } from './naming.ts';
@@ -556,7 +556,7 @@ function entryScreen(
           checks: [text.t('heightcheck_topscreen'), text.t('weightcheck_topscreen')],
           check,
           pokemon: { name: entry.species.name, height: text.record(dex.heightText), weight: text.record(dex.weightText), scale: size.pokemonScale, y: size.pokemonY },
-          trainer: { name: state.names.player, height: text.t(gender === 'male' ? 'lucasheight' : 'dawnheight'), weight: text.t(gender === 'male' ? 'lucasweight' : 'dawnweight'), gender, scale: size.trainerScale, y: size.trainerY },
+          trainer: { name: state.names.player, height: text.t(gender === 'male' ? 'lucasheight' : 'dawnheight'), weight: text.t(gender === 'male' ? 'lucasweight' : 'dawnweight'), gender, ...hgssLook(ctx), scale: size.trainerScale, y: size.trainerY },
           weightLabel: text.t('wt'),
           weigh,
         },

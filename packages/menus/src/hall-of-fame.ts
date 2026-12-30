@@ -15,7 +15,7 @@
  */
 import { dexOf, HALL_OF_FAME_ENTRIES, type HallOfFameMon, type HallOfFamePcView, type HallOfFameRecordView, type HallOfFameSprite, type SceneLine } from '@opensinnoh/contracts';
 import { genderOf, isShiny, type Button, type Gender, type Id, type Pokemon } from '@opensinnoh/core';
-import type { MenuContext } from './context.ts';
+import { hgssLook, type MenuContext } from './context.ts';
 import { FrontAnim } from './front-anim.ts';
 import type { Screen, Step } from './stack.ts';
 import { plainText } from './strings.ts';
@@ -275,7 +275,7 @@ export function hallOfFameRecordScreen(ctx: MenuContext): Screen {
         member: member.shown && phase === 'members' ? { mon: sprites[index]!, picture: anim?.view?.frame ?? 0, x: Math.round(member.x), frame: member.frame && { x: Math.round(member.frame.x), y: Math.round(member.frame.y) }, lines: member.rows.map((r) => ({ ...r, y: r.y - Math.round(member.textOffset) })).filter((r) => r.y > -ROW) } : null,
         group: group.shown
           ? {
-              player: { gender: ctx.state.gender, y: Math.round(group.playerY) },
+              player: { gender: ctx.state.gender, ...hgssLook(ctx), y: Math.round(group.playerY) },
               frame: { left: Math.round(group.frame.left), right: Math.round(group.frame.right), top: Math.round(group.frame.top) },
               lines: group.lines,
               party: group.party.slice(0, group.partyShown).map((p, i) => ({ mon: sprites[i]!, x: Math.round(p.x), y: p.y })),

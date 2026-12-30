@@ -6,7 +6,7 @@
 import type { Button, Id } from '@opensinnoh/core';
 import { encodeSignature, engineSequence, newGameRecord, type TrainerCardView } from '@opensinnoh/contracts';
 import { addToGameRecord, cardStars, dexCounts, dexList, incrementTrainerScore, polishBadge, polishLevel, polishOf, SignaturePad, type PenPoint } from '@opensinnoh/services';
-import { menuDialog, menuSe, playTime, type MenuContext } from './context.ts';
+import { hgssLook, menuDialog, menuSe, playTime, type MenuContext } from './context.ts';
 import type { Screen, Step } from './stack.ts';
 
 type Input = { button: Button } | { tap: string };
@@ -188,6 +188,7 @@ export function trainerCardScreen(ctx: MenuContext, mode: 'card' | 'signature' =
           { label: t.t('cardLinkTrades'), value: number(s.records.linkTrades) },
         ],
         gender: s.gender,
+        ...hgssLook(ctx),
         badges: badgesGot(ctx),
         ...(cloth ? { polish: cloth.levels() } : {}),
         ...(extra ? { extra: { title: extra.title, open: extraOpen, badges: extra.badges.map((b) => ({ name: b.name, got: s.badges.includes(b.badge) })), ...(extra.art ? { art: extra.art } : {}) } } : {}),

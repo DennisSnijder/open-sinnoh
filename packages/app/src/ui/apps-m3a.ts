@@ -14,6 +14,7 @@ import { el } from './core.ts';
 import type { Palette } from './pixel-font.ts';
 import { turnButton, turnedTo } from './turn.ts';
 import { bgPicture, playing, sprite, tapButton } from './sprites.ts';
+import { FRONT_INSET, hgssPlayerFront } from '../player-picture.ts';
 import { S } from '../strings/index.ts';
 
 /** Front: ID, name, money, Pokédex, score (17 tiles wide), time, adventure started (28 tiles) at card_text.c's windows; `started` is the last. */
@@ -139,8 +140,11 @@ function cardBoard(d: DrawContext, v: TrainerCardView): HTMLElement {
   });
   if (v.side === 'front') {
     const p = d.art.sheet(`trainer_case/portrait_${v.gender}`)?.cells[0];
-    const pic = p && d.art.cells(`trainer_case/portrait_${v.gender}`, [0], d.unit);
-    if (pic) root.append(at(el('div', 'card-portrait-art', pic), -p.ox, -p.oy, p.w, p.h));
+    const own = v.hgssLook && hgssPlayerFront(d.registries, v.gender);
+    const pic = p && d.art.cells(own ? own.id : `trainer_case/portrait_${v.gender}`, [0], d.unit);
+    const { x, y } = own ? FRONT_INSET[v.gender] : { x: 0, y: 0 };
+    const { w, h } = own ? own.cells[0]! : (p ?? { w: 0, h: 0 });
+    if (pic) root.append(at(el('div', 'card-portrait-art', pic), -p.ox - x, -p.oy - y, w, h));
   } else {
     const sig = v.signing ? signaturePad(d, v.signature) : tapButton(d, 'sign', 'card-sign', [signatureCanvas(v.signature, d.unit)], S.aria.signCard);
     root.append(at(sig, SIGNATURE_AT.x, SIGNATURE_AT.y, SIGNATURE_WIDTH, SIGNATURE_HEIGHT));
