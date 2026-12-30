@@ -61,7 +61,8 @@ describe.skipIf(!ROM)('the memo of a Pokémon that evolves by trading (OPENSINNO
   });
 
   it('fits the page, a hatched one too, in both languages', () => {
-    const font = registries.fonts.get('platinum:FONT_MESSAGE' as Id)!;
+    const [newGame] = registries.newGame.values();
+    const font = registries.fonts.get(newGame!.menuFont ?? newGame!.messageFont)!;
     const chars = [...font.chars];
     const width = (s: string) => [...s].reduce((n, c) => n + font.widths[chars.indexOf(c)]!, 0);
     const hatched = (m: Pokemon) => void (m.met = { ...m.met, date: '2026-12-29', egg: { zone: m.met.zone, date: '2026-12-28' } } as Pokemon['met']);

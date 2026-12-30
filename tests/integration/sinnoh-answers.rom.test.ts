@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { SaveEnvelope } from '@opensinnoh/contracts';
+import type { Id } from '@opensinnoh/core';
 import { answerSweep, quickGame, savedGame, withChallengers, withParty } from '../answers.ts';
 import { regionWalk } from '../region-walk.ts';
 import { ROM, romSlice } from '../rom.ts';
@@ -54,7 +55,11 @@ describe.skipIf(!ROM)('Sinnoh: every answer of every menu (OPENSINNOH_NDS_ROM)',
     expect(wrong).toEqual([]);
     // Each facility's challenge was under way, its battles over.
     const heard = [...said.values()].flatMap((lines) => [...lines]).join('\n');
-    expect(heard.match(/save the last battle/g)?.length).toBeGreaterThanOrEqual(5);
+    const asked = ['BattleCastleScene', 'BattleFactoryScene', 'BattleArcadeScene', 'BattleHallScene', 'BattleTowerBattleRoom', 'BattleTowerMultiBattleRoom'].filter((room) => {
+      const text = game.registries.texts.get(`platinum:${room}_Text_${room === 'BattleTowerMultiBattleRoom' ? 'AskSaveBattleVideo' : 'SaveAsVideo'}` as Id)!.text;
+      return heard.includes(text.split(/\{(?:clear|scroll)\}/)[0]!);
+    });
+    expect(asked.length).toBeGreaterThanOrEqual(5);
     expect(answers).toBeGreaterThan(400);
     expect(resumed).toBeGreaterThan(30);
   }, 600_000);

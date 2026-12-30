@@ -39,7 +39,7 @@ describe.skipIf(!ROM)('a trapped Pokémon stays in (OPENSINNOH_NDS_ROM)', () => 
     b.choose({ kind: 'move', slot: 0 });
     untilPrompt();
     expect(b.view().prompt).toMatchObject({ kind: 'command' });
-    expect(() => b.choose({ kind: 'switch', slot: 1 })).toThrow("LUCARIO can't be switched out");
+    expect(() => b.choose({ kind: 'switch', slot: 1 })).toThrow(`${reg.species.get(P('SPECIES_LUCARIO'))!.name} can't be switched out`);
     b.choose({ kind: 'party' });
     b.step(IDLE);
     expect(b.app()).toMatchObject({ app: 'party-select', forced: false, trapped: true });

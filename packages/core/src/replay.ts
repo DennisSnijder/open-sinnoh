@@ -41,8 +41,9 @@ import { isId, type Id } from './ids.ts';
  *                                     as its text id)
  *   assert text <json string>         the message box's text as drawn now (the current page, in full; the
  *                                     script's, else the open menu app's)
- *   assert text <text id> <page> [<n>=<value>…]
- *                                     … page <page> (0-based, split at {clear}) of that text record, its
+ *   assert text <text id> <page>|last [<n>=<value>…]
+ *                                     … page <page> (0-based, split at {clear}; `last`: the last one, however
+ *                                     many the text has in the game's language) of that text record, its
  *                                     {var n} as the given values (no spaces; a record id such as
  *                                     platinum:SPECIES_BIDOOF is that record's name in the game's
  *                                     language, a text id that text), others any line text, its
@@ -212,7 +213,7 @@ export type ReplayAction =
   | { type: 'assert'; what: 'message'; open: boolean }
   /** `assert text <json string>`: the message box's text as drawn now (its current page, the whole page). */
   | { type: 'assert'; what: 'text'; text: string }
-  /** `assert text <text id> <page> [<n>=<value>…]`: the message box shows that page of the text record. */
+  /** `assert text <text id> <page>|last [<n>=<value>…]`: the message box shows that page of the text record (-1: the last). */
   | { type: 'assert'; what: 'text-id'; id: Id; page: number; vars: Record<number, string> }
   /** `assert facing player <dir>` or `assert facing <localId> <dir>` (an object in the current zone). */
   | { type: 'assert'; what: 'facing'; target: 'player' | number; facing: ReplayFacing }
@@ -486,7 +487,7 @@ function parseAction(verb: string | undefined, rest: string[], tail: string, err
       const m = /^(\d+)=(\S+)$/.exec(v) ?? err();
       vars[Number(m[1])] = m[2]!;
     }
-    return { type: 'assert', what: 'text-id', id: id(a, err), page: int(b, err), vars };
+    return { type: 'assert', what: 'text-id', id: id(a, err), page: b === 'last' ? -1 : int(b, err), vars };
   }
   if (what === 'text' && rest.length >= 2) {
     const value = parseJson(/^assert\s+text\s+(.*)$/.exec(tail)?.[1] ?? err())?.value;
