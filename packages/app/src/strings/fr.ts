@@ -173,7 +173,7 @@ export const FR: Strings = {
     optional: 'Facultatif',
     title: 'Cap sur Johto',
     offer: (b) => ['Vous avez aussi ', b('Pokémon HeartGold'), ' ou ', b('SoulSilver'), '? Ajoutez-le: après le Panthéon, un bateau vous emmènera à Johto avec votre équipe. Et tous les Pokémon pourront vous suivre.'],
-    facts: 'Version américaine, allemande, italienne ou espagnole: Johto parle sa langue, pas encore le français. Johto est récent et continue de grandir. Environ 210 Mo et 20 secondes de plus.',
+    facts: 'Version américaine, allemande, italienne ou espagnole: Johto parle sa langue (pas encore le français) et continue de grandir. Environ 210 Mo et 20 secondes de plus.',
     short: 'Facultatif. Avec votre ROM HeartGold ou SoulSilver, un bateau vous attend après le Panthéon.',
     again: 'Cette version d’OpenSinnoh a de nouveau besoin de votre ROM HeartGold ou SoulSilver.',
     add: 'Ajouter HeartGold ou SoulSilver',

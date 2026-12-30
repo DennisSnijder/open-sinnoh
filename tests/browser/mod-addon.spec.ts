@@ -14,7 +14,7 @@ import { fastOpening } from './intro.ts';
 const SHOTS = process.env.OPENSINNOH_ADDON_SHOTS ?? 'test-artifacts/mod-addon';
 const data = (page: Page) => page.locator('[data-screen="options"]');
 const sheet = (page: Page) => data(page).locator('.options-sheet');
-const NEEDS = 'Needs your HeartGold ROM. Add it under Data › HeartGold ROM.';
+const NEEDS = 'Needs your HeartGold or SoulSilver ROM. Add it under Data › Johto ROM.';
 
 test('a mod that needs the HGSS asset pack installs, is muted with how to add it, and can only be removed', async ({ page }) => {
   test.setTimeout(120_000);
@@ -31,7 +31,7 @@ test('a mod that needs the HGSS asset pack installs, is muted with how to add it
   const zip = modZip(modFiles(modManifest({ dependencies: { fixture: '^0.1.0', hgss: '^1.0.0' } })));
   const [chooser] = await Promise.all([fileChooser(page), data(page).locator('[data-setting="installMod"] .options-value').click()]);
   await chooser.setFiles({ name: 'lantern-folk.zip', mimeType: 'application/zip', buffer: Buffer.from(zip) });
-  await expect(data(page).locator('.options-desc.is-status')).toContainText('Installed Lantern folk 1.2.0. It needs your HeartGold ROM before it can be turned on.');
+  await expect(data(page).locator('.options-desc.is-status')).toContainText('Installed Lantern folk 1.2.0. It needs your HeartGold or SoulSilver ROM before it can be turned on.');
 
   // The row is muted and says what it needs and where to add it, there and in the description box.
   const row = data(page).locator('[data-setting="mod/lantern-folk"]');

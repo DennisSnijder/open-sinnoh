@@ -159,8 +159,8 @@ export const EN = {
   johto: {
     optional: 'Optional',
     title: 'Sail on to Johto',
-    offer: <T>(b: (s: string) => T): (T | string)[] => ['Have ', b('Pokémon HeartGold'), ' or ', b('SoulSilver'), ' too? Add it, and after the Hall of Fame a boat takes you and your team to Johto. It also lets every Pokémon follow you.'],
-    facts: 'US, German, Italian or Spanish version: Johto speaks its language. Johto is new and still growing. About 210 MB and 20 seconds more.',
+    offer: <T>(b: (s: string) => T): (T | string)[] => ['Have ', b('Pokémon HeartGold'), ' or ', b('SoulSilver'), ' too? Your team can sail to Johto after the Hall of Fame, and every Pokémon can follow you.'],
+    facts: 'US, German, Italian or Spanish version: Johto speaks its language, and is still growing. About 210 MB and 20 seconds more.',
     /** While the game imports: the same offer, in a line. */
     short: 'Optional. With your HeartGold or SoulSilver ROM, a boat waits after the Hall of Fame.',
     again: 'This version of OpenSinnoh needs your HeartGold or SoulSilver ROM once more.',

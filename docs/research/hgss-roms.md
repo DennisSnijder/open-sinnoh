@@ -26,10 +26,11 @@ All are revision 0 (`HGSS_ROMS`, `packages/nds/src/supported-roms.ts`; the SHA-1
 
 ## What differs
 
-- **Between the versions of a language** (HeartGold US and SoulSilver US by their decomp; HeartGold and SoulSilver files in one
-  ROM): both ROMs hold both versions' encounter archives, `/a/0/3/7` (HeartGold) and `/a/1/3/6` (SoulSilver), and both credits
-  titles; the program picks. The rock items in overlay 1 are other ones at the same place. Every other pinned table is the
-  same bytes at the same place.
+- **Between the versions of a language** (the decomp's SHA-1 lists of both US builds, and the German SoulSilver beside three
+  HeartGolds): three archives, none of which we read (`/a/0/7/5`, `/a/1/3/3`, and `/a/2/5/2`, Headbutt's), and a few bytes of the
+  program. In overlay 1 only the rock items are others, at the same place (US HeartGold's with those changed has US
+  SoulSilver's SHA-1). Both ROMs hold both versions' encounters, `/a/0/3/7` (HeartGold) and `/a/1/3/6` (SoulSilver), and both credits
+  titles; the program picks. Every other pinned table is the same bytes at the same place.
 - **Between the languages:** the 513 files are the same ones in the same order. The program is a little longer or shorter, so the tables
   move together (`HGSS_LAYOUTS`, `packages/importer/src/hgss/layout.ts`):
 

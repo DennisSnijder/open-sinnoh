@@ -170,7 +170,7 @@ export const DE: Strings = {
     optional: 'Optional',
     title: 'Weiter nach Johto',
     offer: (b) => ['Du hast auch ', b('Pokémon HeartGold'), ' oder ', b('SoulSilver'), '? Füge es hinzu, und nach der Ruhmeshalle bringt ein Schiff dich und dein Team nach Johto. Außerdem kann dir damit jedes Pokémon folgen.'],
-    facts: 'Deutsche, amerikanische, italienische oder spanische Version: Johto spricht ihre Sprache. Johto ist neu und wächst noch. Etwa 210 MB und 20 Sekunden mehr.',
+    facts: 'Deutsche, amerikanische, italienische oder spanische Version: Johto spricht ihre Sprache und wächst noch. Etwa 210 MB und 20 Sekunden mehr.',
     short: 'Optional. Mit deinem HeartGold- oder SoulSilver-ROM wartet nach der Ruhmeshalle ein Schiff.',
     again: 'Diese Version von OpenSinnoh braucht dein HeartGold- oder SoulSilver-ROM noch einmal.',
     add: 'HeartGold oder SoulSilver hinzufügen',

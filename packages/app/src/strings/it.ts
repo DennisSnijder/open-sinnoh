@@ -170,7 +170,7 @@ export const IT: Strings = {
     optional: 'Facoltativo',
     title: 'Salpa per Johto',
     offer: (b) => ['Hai anche ', b('Pokémon HeartGold'), ' o ', b('SoulSilver'), '? Aggiungilo e, dopo la Sala d’Onore, una nave porterà te e la tua squadra a Johto. In più, ogni Pokémon potrà seguirti.'],
-    facts: 'Versione italiana, americana, spagnola o tedesca: Johto parla la sua lingua. Johto è una novità ancora in crescita. Circa 210 MB e 20 secondi in più.',
+    facts: 'Versione italiana, americana, spagnola o tedesca: Johto parla la sua lingua ed è ancora in crescita. Circa 210 MB e 20 secondi in più.',
     short: 'Facoltativo. Con la tua ROM di HeartGold o SoulSilver, dopo la Sala d’Onore ti aspetta una nave.',
     again: 'Questa versione di OpenSinnoh ha bisogno ancora una volta della tua ROM di HeartGold o SoulSilver.',
     add: 'Aggiungi HeartGold o SoulSilver',

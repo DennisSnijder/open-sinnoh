@@ -100,8 +100,8 @@ test('cut off, it is said once with the button, and the game plays without it fr
   await importProgress(page, 0, 'world', 0.4);
   // The tab ends in the middle.
   await page.reload();
-  await expect(johto(page)).toContainText('HeartGold is not ready yet.');
-  await expect(johto(page)).toContainText('OpenSinnoh still has your HeartGold ROM, so you do not need the file.');
+  await expect(johto(page)).toContainText('Your Johto ROM is not ready yet.');
+  await expect(johto(page)).toContainText('OpenSinnoh still has your Johto ROM, so you do not need the file.');
   await expect(start(page)).not.toHaveAttribute('aria-disabled');
   expect(await fakeImports(page)).toEqual([]);
   await page.screenshot({ path: `${SHOTS}/cut-off-${info.project.name}.png`, fullPage: true });
@@ -112,7 +112,7 @@ test('cut off, it is said once with the button, and the game plays without it fr
   await expect(start(page)).toBeHidden();
   await crashImport(page, 0, '');
   await expect(johto(page)).toContainText('Your device may have run out of memory.');
-  await expect(johto(page)).toContainText('You can play without HeartGold for now');
+  await expect(johto(page)).toContainText('You can play without it for now');
   await start(page).click();
   await played(page);
   // No loop: neither the page nor a conversion comes up again.
@@ -153,7 +153,7 @@ test("both games in one update: Platinum's first, then HeartGold's; cut off in b
   await expect(johto(page)).toContainText('Building the world');
   await storeFixture(page, IMPORTER_VERSION);
   await page.goto('/');
-  await expect(johto(page)).toContainText('HeartGold is not ready yet.');
+  await expect(johto(page)).toContainText('Your Johto ROM is not ready yet.');
   expect(await fakeImports(page)).toEqual([]);
 });
 
@@ -175,7 +175,7 @@ test('Platinum needs its file and HeartGold is kept: it is converted after the f
   await page.locator('#rom-input').setInputFiles(fakeRom());
   await importDone(page, 0);
   await addonDone(page, 1);
-  await expect(johto(page)).toContainText('HeartGold is added');
+  await expect(johto(page)).toContainText('Your Johto ROM is added');
   await expect(start(page)).not.toHaveAttribute('aria-disabled');
   expect(await fakeImports(page)).toEqual([{ name: 'platinum.nds', addon: false }, heartgold]);
 });
@@ -195,7 +195,7 @@ test('no room for its conversion: said, and the game plays', async ({ page }) =>
 test('a damaged copy is deleted and its file asked for, and the game plays', async ({ page }, info) => {
   await updated(page, { copy: 'a'.repeat(40) });
   await page.goto('/');
-  await expect(johto(page)).toContainText('It is damaged, so OpenSinnoh deleted it. Add your HeartGold ROM file again.');
+  await expect(johto(page)).toContainText('It is damaged, so OpenSinnoh deleted it. Add your Johto ROM file again.');
   await expect(tryAgain(page)).toHaveCount(0);
   await expect(page.locator('#addon-input')).toBeEnabled();
   expect(await keptInBrowser(page, 'heartgold')).toBeNull();
@@ -214,8 +214,8 @@ test("it gives its room to Platinum's conversion, and then its file is asked for
   await importProgress(page, 0, 'world', 0.4);
   expect([await keptInBrowser(page), await keptInBrowser(page, 'heartgold')]).toEqual([expect.anything(), null]);
   await importDone(page, 0);
-  await expect(johto(page)).toContainText('This version of OpenSinnoh needs your HeartGold ROM once more.');
-  await expect(johto(page)).toContainText('Your HeartGold ROM could not be kept on this device');
+  await expect(johto(page)).toContainText('This version of OpenSinnoh needs your HeartGold or SoulSilver ROM once more.');
+  await expect(johto(page)).toContainText('Your Johto ROM could not be kept on this device');
   await expect(start(page)).not.toHaveAttribute('aria-disabled');
   expect(await fakeImports(page)).toEqual([platinum]);
 });
@@ -230,8 +230,8 @@ test("a HeartGold ROM that is not kept is said in Johto's place, and the import 
   await importStarted(page, 1);
   await expect(page.locator('#johto-not-kept')).toBeHidden();
   await sendImport(page, 1, { type: 'done', ms: 14_000, meta, notKept: 'no room' });
-  await expect(johto(page)).toContainText('HeartGold is added');
-  await expect(page.locator('#johto-not-kept')).toHaveText('Your HeartGold ROM could not be kept on this device, so an update can ask for it again.');
+  await expect(johto(page)).toContainText('Your Johto ROM is added');
+  await expect(page.locator('#johto-not-kept')).toHaveText('Your Johto ROM could not be kept on this device, so an update can ask for it again.');
   await expect(page.locator('#rom-not-kept')).toBeHidden();
   await page.screenshot({ path: `${SHOTS}/not-kept-${info.project.name}.png`, fullPage: true });
 });

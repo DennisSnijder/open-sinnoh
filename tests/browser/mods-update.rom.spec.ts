@@ -146,7 +146,7 @@ test('from v0.36.0, which left Aurora Isle off beside Johto: CONTINUE asks to tu
 
 test('from v0.35.1, whose HeartGold import is too old: the title says what is off, with the way to add it, until HeartGold is back; then all is on as it was', async ({ page }) => {
   const words = appStrings();
-  const needed = 'This version of OpenSinnoh needs your HeartGold ROM once more. Off until you add it: Johto, The Fogbound Valley, most following Pokémon and your HeartGold look.';
+  const needed = 'This version of OpenSinnoh needs your HeartGold or SoulSilver ROM once more. Off until you add it: Johto, The Fogbound Valley, most following Pokémon and your Johto look.';
   await leftBy(page, 'v0.35.1', ALL);
   for (let i = 0; i < 2; i++) {
     await menu(page);
@@ -177,7 +177,7 @@ test('from v0.35.1, whose HeartGold import is too old: the title says what is of
     await expect(options.locator('[data-section="data"]')).toHaveAttribute('aria-selected', 'true', { timeout: 1500 });
   }).toPass();
   const row = options.locator('[data-setting="mod/johto"]');
-  await expect(row).toContainText('Needs your HeartGold ROM.');
+  await expect(row).toContainText('Needs your HeartGold or SoulSilver ROM.');
   await row.locator('.options-label').click();
   await shot(page, 'johto-row');
   // The player adds the ROM.

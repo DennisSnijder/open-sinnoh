@@ -169,7 +169,7 @@ export const ES: Strings = {
     optional: 'Opcional',
     title: 'Zarpa rumbo a Johto',
     offer: (b) => ['¿También tienes ', b('Pokémon HeartGold'), ' o ', b('SoulSilver'), '? Añádelo y, después del Hall de la Fama, un barco te llevará a Johto con tu equipo. Además, cualquier Pokémon podrá seguirte.'],
-    facts: 'Versión en español, alemán o italiano, o la de EE. UU.: Johto habla su idioma. Johto es nuevo y sigue creciendo. Unos 210 MB y 20 segundos más.',
+    facts: 'Versión en español, alemán o italiano, o la de EE. UU.: Johto habla su idioma y sigue creciendo. Unos 210 MB y 20 segundos más.',
     short: 'Opcional. Con tu ROM de HeartGold o SoulSilver, un barco te espera después del Hall de la Fama.',
     again: 'Esta versión de OpenSinnoh necesita tu ROM de HeartGold o SoulSilver una vez más.',
     add: 'Añadir HeartGold o SoulSilver',

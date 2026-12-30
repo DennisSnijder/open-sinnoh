@@ -41,7 +41,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto: what people say (OPENSINNOH_NDS_ROM, OPENSI
     const names = game.registries.textBanks.get('hgss:msg_0015' as Id)!.messages;
     const given = game.state.sealCase.counts.map((_, i) => i + 1).filter((id) => sealsOwned(game.state.sealCase, id));
     expect(given).toHaveLength(3);
-    for (const id of given) expect(said.join('\n')).toContain(` ${text(game, names[id]!)} `);
+    for (const id of given) expect(said.join(' ')).toContain(` ${text(game, names[id]!)} `);
   }, 300_000);
 
   it("the PC in the player's room opens the Mailbox when it holds letters", async () => {
