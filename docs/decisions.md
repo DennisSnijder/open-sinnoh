@@ -1572,7 +1572,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Fast-forward's speed is on its button.** Without touch controls there is no such button (keys and pads have their
   own), so the same face stands in the corner row as a mark while it runs, not as one more control.
 - **Page zoom:** gameplay and game-drawn screens disable page zoom (the game has its own); OpenSinnoh's
-  screens keep pinch zoom. iOS's loupe and double-tap zoom are cancelled on the game surfaces.
+  screens keep pinch zoom. iOS's loupe and double-tap zoom are cancelled on the game surfaces. The click
+  that cancel synthesizes is skipped on a disabled control: a click on its nested label would otherwise
+  reach the button's listener.
 - **Title:** the finished scene from the ROM with our wordmark over it, no intro. CONTINUE, NEW GAME,
   OPTIONS. NEW GAME is Rowan's intro from the ROM, after a one-time setup.
 - **Rowan asks how the game should look,** once per device, after he has said who he is: the text speed on a line typed at

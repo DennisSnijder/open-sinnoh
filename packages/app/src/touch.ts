@@ -5,7 +5,8 @@
  * shows the loupe on a long press and zooms on a fast double tap. So, on the game view (`#game`) and the title and its
  * DS screens (`.title`), outside OpenSinnoh's own screens (`.os-screen`, which keep selection and pinch zoom):
  * - the touch controls and the canvases cancel `touchstart` (they read pointer events, which still come);
- * - a second tap within `DOUBLE_TAP_MS` of the last cancels its `touchend` (no zoom) and clicks its target itself;
+ * - a second tap within `DOUBLE_TAP_MS` of the last cancels its `touchend` (no zoom) and clicks its target itself
+ *   (not a disabled control: a click on its child would still reach the button's listener);
  * - a zoomed page (from before, or a gesture that got through) is zoomed back out: a moment of `maximum-scale=1`.
  */
 
@@ -43,7 +44,8 @@ export function installTouchGuards(): void {
       if (!fast || e.cancelable === false) return;
       e.preventDefault();
       // Cancelling the touchend also cancels its click: the menus and the intro's text still get the tap.
-      if (!e.target.closest(POINTER_ONLY)) e.target.click();
+      // A click on a child of a disabled button still bubbles to its listener (`button.click()` would not).
+      if (!e.target.closest(POINTER_ONLY) && !e.target.closest(':disabled')) e.target.click();
     },
     { passive: false },
   );
