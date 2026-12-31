@@ -2637,7 +2637,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (the pack layout plus `files.json`) under `demo/<hash>/`, read by the same `readPackFolder` as the dev
   server's packs, so there is no server and no second format. The hash of its files names the folder: a new
   demo is a new URL (never stale), and a tab of an older build that asks for the old
-  folder gets a 404, shown as the "updated" crash with its reload. It is not precached: the service worker
+  folder gets a 404: the start restarts once into the latest build (a waiting service worker takes over first),
+  and a second failure is the "updated" crash with its reload. It is not precached: the service worker
   caches it whole the first time it is played (its file list's request), so the ROM page costs a ROM player
   nothing and the demo then plays offline. Not bundled: the JS stays the same size whatever the demo holds.
   The ROM page offers it under the picker ("Play the demo", `?demo`);

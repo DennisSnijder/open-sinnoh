@@ -355,7 +355,7 @@ const PACK_FILES = ['pack.json', 'data.json', 'patches.json', 'remove.json', 'sc
  * The demo: a base pack served as a static pack folder of the build under `root` (`/demo/<hash>/`, tools/demo-pack.ts),
  * plus the bundled mods for that base (none yet), the installed ones and those of a running dev server. Its saves and
  * game settings are its own (`scope`: its pack id). A file list the server does not have means a newer build replaced
- * this one (a tab or service worker of the old build): the crash screen offers the reload.
+ * this one (a tab or service worker of the old build): the start restarts once into that build (stale-build.ts).
  */
 export async function staticSource(root: string, request: typeof fetch = fetch, db?: Connection): Promise<PackSource> {
   const get = retried(request);
@@ -367,7 +367,15 @@ export async function staticSource(root: string, request: typeof fetch = fetch, 
   const list = await get(`${root}files.json`);
   if (list.status === 404) throw new StaleBuildError(`GET ${root}files.json: 404 (the demo of another build)`);
   if (!list.ok) throw new Error(`GET ${root}files.json: ${list.status} ${await list.text()}`);
-  const { files } = (await list.json()) as { files: string[] };
+  // A host's SPA fallback answers a missing folder with index.html: the same stale build as a 404.
+  let listed: { files?: unknown };
+  try {
+    listed = (await list.json()) as { files?: unknown };
+  } catch {
+    throw new StaleBuildError(`GET ${root}files.json: not the demo of this build`);
+  }
+  if (!Array.isArray(listed.files)) throw new StaleBuildError(`GET ${root}files.json: not the demo of this build`);
+  const { files } = listed as { files: string[] };
   const texts = new Map(await Promise.all(PACK_FILES.filter((f) => files.includes(f)).map(async (f) => [f, await (await file(f)).text()] as const)));
   const base = readPackFolder((p) => texts.get(p), `the demo (${root})`);
   const id = base.manifest.id;
