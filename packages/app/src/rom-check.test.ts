@@ -75,21 +75,11 @@ describe('what a picked file is', () => {
     }
   });
 
-  it('tells Platinum in another language from another release of it', async () => {
-    expect(await identify(file(rom('CPUK')))).toEqual({ game: null, refusal: { message: S.rom.otherLanguage, details: 'Game code CPUK, revision 0.' } });
-    expect(await said(rom('CPUJ'))).toBe(S.rom.otherLanguage);
+  it('takes Platinum in every language, and names the releases it has for any other', async () => {
+    for (const code of ['CPUE', 'CPUD', 'CPUF', 'CPUS', 'CPUI', 'CPUJ', 'CPUK']) expect(await identify(file(rom(code)))).toEqual({ game: 'platinum', refusal: null });
     // An untouched dump of it was not "changed".
-    expect(await said(rom('CPUE', { revision: 2 }))).toMatch(/release.*not supported yet.*Platinum \(US, rev 0\), Platinum \(US, rev 1\), Platinum \(Europe, rev 10\), Platin-Edition \(German, rev 0\), Version Platine \(French, rev 0\), Edición Platino \(Spanish, rev 0\), Versione Platino \(Italian, rev 0\)\.$/);
-    expect(await said(rom('CPUP'))).toMatch(/release.*not supported yet/);
-    for (const code of ['CPUD', 'CPUF', 'CPUS', 'CPUI']) expect(await identify(file(rom(code)))).toEqual({ game: 'platinum', refusal: null });
-  });
-
-  it('takes a build that is not finished only with the preview on', async () => {
-    for (const code of ['CPUJ', 'CPUK']) {
-      expect(await said(rom(code))).toBe(S.rom.otherLanguage);
-      expect(await identify(file(rom(code)), true)).toEqual({ game: 'platinum', refusal: null });
-    }
-    expect((await identify(file(rom('CPUJ', { revision: 1 })), true)).refusal?.message).toBe(S.rom.otherLanguage);
+    expect(await said(rom('CPUE', { revision: 2 }))).toMatch(/release.*not supported yet.*Platinum \(US, rev 0\), Platinum \(US, rev 1\), Platinum \(Europe, rev 10\), Platin-Edition \(German, rev 0\), Version Platine \(French, rev 0\), Edición Platino \(Spanish, rev 0\), Versione Platino \(Italian, rev 0\), プラチナ \(Japan, rev 0\), Pt 기라티나 \(Korea, rev 0\)\.$/);
+    for (const [code, revision] of [['CPUP', 0], ['CPUJ', 1], ['CPUK', 1]] as const) expect(await said(rom(code, { revision }))).toMatch(/release.*not supported yet/);
   });
 
   it('names the other Pokémon games, and knows a DS ROM from any other file', async () => {

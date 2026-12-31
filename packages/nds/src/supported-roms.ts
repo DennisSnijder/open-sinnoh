@@ -26,11 +26,6 @@ export interface SupportedRom {
   revision: number;
   language: RomLanguage;
   base: RomBase;
-  /**
-   * A build whose support is being made: the importer, the tests and the tools take it, the app refuses it as any other release
-   * it does not have (app rom-check.ts) unless the page was opened with `?preview`. The last lane of the language removes the mark.
-   */
-  preview?: true;
 }
 
 const REGIONS: Record<RomRegion, string> = { us: 'US', eu: 'Europe', de: 'German', fr: 'French', es: 'Spanish', it: 'Italian', ja: 'Japan', ko: 'Korea' };
@@ -41,8 +36,8 @@ const PLATINUM_DE: SupportedRom = named({ id: 'platinum-de-rev0', title: 'Platin
 const PLATINUM_FR: SupportedRom = named({ id: 'platinum-fr-rev0', title: 'Version Platine', region: 'fr', gameCode: 'CPUF', revision: 0, language: 'fr', base: 'platinum' });
 const PLATINUM_ES: SupportedRom = named({ id: 'platinum-es-rev0', title: 'Edición Platino', region: 'es', gameCode: 'CPUS', revision: 0, language: 'es', base: 'platinum' });
 const PLATINUM_IT: SupportedRom = named({ id: 'platinum-it-rev0', title: 'Versione Platino', region: 'it', gameCode: 'CPUI', revision: 0, language: 'it', base: 'platinum' });
-const PLATINUM_JA: SupportedRom = named({ id: 'platinum-ja-rev0', title: 'プラチナ', region: 'ja', gameCode: 'CPUJ', revision: 0, language: 'ja', base: 'platinum', preview: true });
-const PLATINUM_KO: SupportedRom = named({ id: 'platinum-ko-rev0', title: 'Pt 기라티나', region: 'ko', gameCode: 'CPUK', revision: 0, language: 'ko', base: 'platinum', preview: true });
+const PLATINUM_JA: SupportedRom = named({ id: 'platinum-ja-rev0', title: 'プラチナ', region: 'ja', gameCode: 'CPUJ', revision: 0, language: 'ja', base: 'platinum' });
+const PLATINUM_KO: SupportedRom = named({ id: 'platinum-ko-rev0', title: 'Pt 기라티나', region: 'ko', gameCode: 'CPUK', revision: 0, language: 'ko', base: 'platinum' });
 
 export const SUPPORTED_ROMS: Readonly<Record<string, SupportedRom>> = {
   ce81046eda7d232513069519cb2085349896dec7: named({ id: 'platinum-us-rev0', title: 'Platinum', region: 'us', gameCode: 'CPUE', revision: 0, language: 'en', base: 'platinum' }),
@@ -101,5 +96,5 @@ export const HGSS_ROMS: Readonly<Record<string, HgssRom>> = {
   e137acf711e0b14c297abf0254e5b4a9263338e7: SOULSILVER_IT,
 };
 
-/** The ROMs of one base pack that a player can use (not the `preview` ones). */
-export const romsOfBase = (base: RomBase): [string, SupportedRom][] => Object.entries(SUPPORTED_ROMS).filter(([, r]) => r.base === base && !r.preview);
+/** The ROMs of one base pack. */
+export const romsOfBase = (base: RomBase): [string, SupportedRom][] => Object.entries(SUPPORTED_ROMS).filter(([, r]) => r.base === base);

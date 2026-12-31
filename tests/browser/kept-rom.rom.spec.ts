@@ -39,7 +39,7 @@ const stored = (page: Page) =>
 
 /** Picks the ROM file on the ROM page and waits for the end of the import. */
 async function importFile(page: Page): Promise<number> {
-  await page.goto('/?preview');
+  await page.goto('/');
   const t0 = Date.now();
   await page.locator('#rom-input').setInputFiles(ROM!);
   await expect(page.locator('#start-playing')).not.toHaveAttribute('aria-disabled', { timeout: 300_000 });

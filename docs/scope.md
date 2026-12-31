@@ -6,7 +6,7 @@ the decisions and why.
 
 ## 1. Goal and choice of game
 
-The engine reimplements the game in TypeScript. **Pokémon Platinum** (US, European English, German, French, Spanish and Italian) is the first base pack. The player imports it
+The engine reimplements the game in TypeScript. **Pokémon Platinum** (US, European English, German, French, Spanish, Italian, Japanese and Korean) is the first base pack. The player imports it
 locally from their own ROM, and it is never distributed. **HeartGold** or **SoulSilver** adds Johto
 to a Platinum game (docs/research/johto-expansion.md); a HeartGold game of its own is paused.
 Diamond and Pearl may follow as variant packs.
@@ -51,7 +51,7 @@ Format names here are the community's common names. Each one is verified against
 | Clock | The device's real-time clock drives time of day, berries, honey trees, daily events and the Pokétch, as on the DS. Replays freeze and step it. |
 | UI | Screens that recreate the DS (battle, bag, party, summary, Pokédex, PC, naming) stay faithful and use the ROM's art. OpenSinnoh's own screens (Options, setup, crash, data, mods) use OpenSinnoh UI (`docs/design-system.md`). |
 | QoL | Each quality-of-life change is an option whose contract default is the DS behaviour, so replays and tests are unaffected. |
-| ROM support | Platinum US rev0 and rev1, European English rev10, and German, French, Spanish and Italian rev0, keyed by SHA-1. HeartGold and SoulSilver rev0 in English (US), German, Spanish and Italian as an add-on (Johto and follower sprites). |
+| ROM support | Platinum US rev0 and rev1, European English rev10, and German, French, Spanish, Italian, Japanese and Korean rev0, keyed by SHA-1. HeartGold and SoulSilver rev0 in English (US), German, Spanish and Italian as an add-on (Johto and follower sprites). |
 
 ## 4. Hard rules
 

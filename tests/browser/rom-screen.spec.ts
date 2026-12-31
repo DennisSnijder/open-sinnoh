@@ -83,7 +83,7 @@ for (const v of VIEWPORTS) {
     await expect(page.locator('#rom-tab')).toHaveText('Your game');
     await expect(page.getByLabel(/Add your Pokémon Platinum ROM/)).toHaveAttribute('id', 'rom-input');
     await expect(page.locator('.rom-win .os-btn.primary:visible')).toHaveText(['Choose file']);
-    await expect(page.locator('#rom-need')).toContainText('English, French, German, Italian or Spanish');
+    await expect(page.locator('#rom-need')).toContainText('English, French, German, Italian, Spanish, Japanese or Korean');
     await expect(page.locator('#picker .rom-private')).toContainText('They are never uploaded');
     const johto = page.locator('#johto');
     await expect(johto).toBeVisible();
@@ -312,7 +312,7 @@ test('a wrong file is told by its content, with what to do next, before any impo
     [file('504b0304', 4096), 'Unpack it first, then choose the .nds file inside'],
     [file('', 512 * 1024), 'Options › Data › Import save'],
     [file('ffd8ffe0', 4096), 'not a Nintendo DS ROM'],
-    [dsRom('CPUJ'), 'in a language OpenSinnoh does not support yet'],
+    [dsRom('CPUP'), 'This release of Pokémon Platinum is not supported yet'],
     [dsRom('ADAE'), 'This is Pokémon Diamond'],
   ] as const) {
     await page.locator('#rom-input').setInputFiles(wrong);

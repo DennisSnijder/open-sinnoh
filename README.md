@@ -74,6 +74,8 @@ Still to come: Johto's side trips. Wireless and Wi-Fi features are out of scope:
 | Pokémon Edición Platino | Spain, rev 0, header signature empty | `d30289ddffc5a5f91cdf72dc26fb66c8e9f17c4e` | The game, in Spanish |
 | Pokémon Versione Platino | Italy, rev 0 | `19148e7a38e731680fb2a045ed112b115be90fc2` | The game, in Italian |
 | Pokémon Versione Platino | Italy, rev 0, header signature empty | `7b888e056042b9018f9ea6903706c75dcabf37ad` | The game, in Italian |
+| ポケットモンスター プラチナ | Japan, rev 0 | `5b460ab10358fba74d14a704db0d9517172ee3b6` | The game, in Japanese |
+| 포켓몬스터Pt 기라티나 | Korea, rev 0 | `f811d9c7ab5262f593012da794c2fa81dbcdbcc1` | The game, in Korean |
 | Pokémon HeartGold | US, rev 0 | `4fcded0e2713dc03929845de631d0932ea2b5a37` | Optional add-on: Johto and follower sprites |
 | Pokémon HeartGold | US, rev 0, header signature empty | `30793e274fb4c7ba070ae226edbdfe355504b1f5` | Optional add-on: Johto and follower sprites |
 | Pokémon Goldene Edition HeartGold | Germany, rev 0 | `13b6853aa93121069df1d17446d3ecb36872aecf` | Optional add-on: Johto and follower sprites, in German (not tried yet) |

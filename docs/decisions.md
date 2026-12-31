@@ -122,9 +122,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the language new Pokémon get.
 - **Japanese and Korean Platinum** are builds too, with fewer text banks: the US numbers stay the names of all text, and one
   map per language (`packages/nds/src/text-banks.ts`) says which banks a build lacks, which it has more, which are shorter
-  and which words we add for ours, checked against the ROM at every import. A bank the map does not declare is an error. Both
-  are marked `preview` in `supported-roms.ts`: the player's file check refuses them unless the page has `?preview`; tests and
-  tools take them. A message slot that no script filled prints as nothing, as on the DS (the Japanese and Korean games have a few);
+  and which words we add for ours, checked against the ROM at every import. A bank the map does not declare is an error. A message slot that no script filled prints as nothing, as on the DS (the Japanese and Korean games have a few);
   it is logged, and the US replays allow no log.
 - **Korean particles** (은/는, 이/가, 을/를 …) are part of the slot in the ROM's text, so the importer keeps them (`{var 0 2}`)
   and `fillVars` picks the form from the letter before it, by the rule of the ROM's own routine (0x0200C4F0): a final consonant
