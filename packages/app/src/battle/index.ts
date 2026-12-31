@@ -185,6 +185,11 @@ export function mountBattle(deps: {
     if (on === shown) return;
     shown = on;
     deps.canvas.hidden = !on;
+    if (!on) {
+      preloaded = null;
+      scene.release();
+      card.release();
+    }
   };
 
   return {

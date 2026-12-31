@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Registries, ShipScene, ShipSceneView } from '@opensinnoh/contracts';
-import { AssetCache, disposeGeometries, pixelTexture } from './assets.ts';
+import { AssetCache, collectTreeRefs, disposeGeometries, pixelTexture, type TextureSource } from './assets.ts';
 import { faceCameraNodes } from './billboard.ts';
 import { fieldOutputs } from './composite.ts';
 import type { LightTemplate } from './lighting.ts';
@@ -67,6 +67,7 @@ export class Ships {
   private passes: ScenePass[] = [];
   private disposed = false;
   private loaded = false;
+  private pending = false;
   private start: (() => void) | null = null;
 
   /**
@@ -77,13 +78,31 @@ export class Ships {
     const scenes = records ?? [...reg.newGame.values()][0]?.boat?.scenes;
     if (!scenes) return;
     this.start = () => {
-      void Promise.all(scenes.map(s => this.load(s, reg, assets))).then(passes => {
-        this.passes = passes;
-        if (prepare) passes.forEach(prepare);
-        this.loaded = true;
-        if (this.disposed) this.dispose();
-      }, failed);
+      this.pending = true;
+      void Promise.all(scenes.map(s => this.load(s, reg, assets)))
+        .then(passes => {
+          this.passes = passes;
+          if (prepare) passes.forEach(prepare);
+          this.loaded = true;
+          if (this.disposed) this.dispose();
+        }, failed)
+        .finally(() => {
+          this.pending = false;
+        });
     };
+  }
+
+  /** True while a started load is still in flight. */
+  loading(): boolean {
+    return this.pending;
+  }
+
+  /** Marks texture sources and geometries held by loaded cinematic passes. */
+  liveRefs(sources: Set<TextureSource>, geometries: Set<THREE.BufferGeometry>): void {
+    for (const p of this.passes) {
+      collectTreeRefs(p.root, null, sources, geometries);
+      for (const t of p.textures.values()) sources.add(t.source);
+    }
   }
 
   /** Starts the load on first use; true once the scenes can be posed. */
@@ -217,6 +236,7 @@ export class Ships {
     this.disposed = true;
     for (const p of this.passes) {
       p.mixer.stopAllAction();
+      p.mixer.uncacheRoot(p.root);
       for (const m of p.materials) m.dispose();
       // Not `p.scene`: a posed story model is in StoryScenes' scene.
       disposeGeometries(p.root);

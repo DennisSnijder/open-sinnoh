@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Registries, StoryAssets, StorySceneView } from '@opensinnoh/contracts';
 import { Ships } from './ships.ts';
-import { disposeTree, type AssetCache } from './assets.ts';
+import { disposeTree, type AssetCache, type TextureSource } from './assets.ts';
 import type { LightTemplate, Vec3 } from './lighting.ts';
 
 const unit = (x: number, y: number, z: number): Vec3 => new THREE.Vector3(x, y, z).normalize().toArray();
@@ -115,6 +115,13 @@ export class StoryScenes {
       start();
     }
     return this.models.ready() && !this.pendingBackgrounds;
+  }
+  loading(): boolean {
+    return this.models.loading() || this.pendingBackgrounds;
+  }
+  liveRefs(sources: Set<TextureSource>, geometries: Set<THREE.BufferGeometry>): void {
+    this.models.liveRefs(sources, geometries);
+    for (const t of this.backgrounds.values()) sources.add(t.source);
   }
   /** `area`: the zone's area light, which lights the effects on the field; the summoning has its own. Neither changes the models' colours. */
   pose(view: StorySceneView, aspect: number, area: LightTemplate): { scene: THREE.Scene; camera: THREE.PerspectiveCamera } | null {

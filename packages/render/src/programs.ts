@@ -7,6 +7,8 @@ import * as THREE from 'three';
 export interface Rehearsal {
   target: THREE.WebGLRenderTarget | null;
   objects: THREE.Object3D[];
+  /** Extra non-material GPU resources created solely for rehearsal (e.g. an intermediate target), freed after rehearsing. */
+  cleanup?: () => void;
 }
 
 interface Draw {
@@ -121,11 +123,23 @@ export class Programs {
 }
 
 /** What a rehearsal uploaded, less the programs. Every sprite shares three.js's one quad. */
-function free({ target, objects }: Rehearsal): void {
+function free({ target, objects, cleanup }: Rehearsal): void {
   target?.dispose();
+  cleanup?.();
+  const seen = new Set<THREE.Texture>();
   for (const o of objects as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[]) {
     if (!(o instanceof THREE.Sprite)) o.geometry.dispose();
-    for (const u of Object.values(o.material.uniforms ?? {})) if (u.value instanceof THREE.Texture) u.value.dispose();
+    const map = (o.material as unknown as { map?: unknown }).map;
+    if (map instanceof THREE.Texture && !seen.has(map)) {
+      seen.add(map);
+      map.dispose();
+    }
+    for (const u of Object.values(o.material.uniforms ?? {})) {
+      if (u.value instanceof THREE.Texture && !seen.has(u.value)) {
+        seen.add(u.value);
+        u.value.dispose();
+      }
+    }
   }
 }
 

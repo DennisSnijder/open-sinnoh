@@ -15,6 +15,8 @@ export type Ask =
   | { field: number; rig: AssetRef }
   /** A file the page read for the worker, or could not. */
   | { field: number; file: AssetRef; blob: Blob | null }
+  /** Evicted from the page's caches so future bakes re-send them. */
+  | { field: number; forget: { textures?: readonly AssetRef[]; rigs?: readonly AssetRef[] } }
   | { field: number; close: true };
 /** A failure; `file`: the one the page could not read, whose error it still has. */
 export interface Failure {
@@ -123,13 +125,14 @@ self.onmessage = ({ data }: MessageEvent<Ask>) => {
   if ('close' in data) return void fields.delete(field);
   const { baker, arrived } = fields.get(field)!;
   if ('file' in data) arrived(data.file, data.blob);
+  else if ('forget' in data) baker.forget(data.forget);
   else if ('bake' in data)
     baker.bake(data.bake).then(
       (baked) => post({ field, id: data.id, baked }, buffersOf(baked)),
       (e: unknown) => post({ field, id: data.id, failed: failure(e) }),
     );
   else {
-    const [ref, asked] = 'set' in data ? [setList(data.set), baker.set(data.set)] : 'rig' in data ? [data.rig, baker.rig(data.rig)] : [data.texture, baker.texture(data.texture)];
+    const [ref, asked] = 'set' in data ? [setList(data.set), baker.set(data.set)] : 'rig' in data ? [data.rig, baker.sendRig(data.rig)] : [data.texture, baker.sendTexture(data.texture)];
     asked.catch((e: unknown) => post({ field, ref, failed: failure(e) }));
   }
 };

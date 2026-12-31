@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Id } from '@opensinnoh/core';
 import type { BillboardSprite, EffectView, Facing, FieldEffect, Registries, StubLog, TextureAnimation, Vec3 } from '@opensinnoh/contracts';
-import type { AssetCache } from './assets.ts';
+import type { AssetCache, TextureSource } from './assets.ts';
 import { disposeGeometries, splitRef } from './assets.ts';
 import { billboardMaterial, type Upright, uprightAt } from './billboard.ts';
 import { fieldOutputs, type FieldOutput } from './composite.ts';
@@ -87,8 +87,8 @@ interface Instance {
   object: THREE.Object3D;
   /** Billboard: its texture and record. */
   sprite?: { record: BillboardSprite; texture: THREE.Texture; anchorZ: { value: number }; upright: { value: Upright } };
-  /** Model: per-instance materials (fades, patterns), the pattern frames, and the lift to the ground. */
-  materials: THREE.MeshBasicMaterial[];
+  /** Per-instance materials (billboard SpriteMaterial, model fades/patterns), the pattern frames, and the lift to the ground. */
+  materials: THREE.Material[];
   pattern?: { frames: { texture: THREE.Texture; ticks: number }[]; total: number; materials: THREE.MeshBasicMaterial[] };
   /** Model: its glTF joint clip (the destroy-obstacle animations), posed at the effect's tick. */
   joint?: { mixer: THREE.AnimationMixer; action: THREE.AnimationAction; ticks: number };
@@ -134,6 +134,14 @@ export class FieldEffects {
     return n;
   }
 
+  /** Marks texture sources held by live effects' pattern animation frames. */
+  liveSources(out: Set<TextureSource>): void {
+    for (const inst of this.live.values()) {
+      if (!inst?.pattern) continue;
+      for (const f of inst.pattern.frames) out.add(f.texture.source);
+    }
+  }
+
   clear(): void {
     this.wanted.clear();
     for (const i of this.live.values()) if (i) this.remove(i);
@@ -145,6 +153,10 @@ export class FieldEffects {
     i.sprite?.texture.dispose();
     // A billboard's quad is every sprite's (three.js).
     if (!i.sprite) disposeGeometries(i.object);
+    if (i.joint) {
+      i.joint.mixer.stopAllAction();
+      i.joint.mixer.uncacheRoot(i.object);
+    }
     for (const m of i.materials) m.dispose();
     for (const s of i.scrolls) s.map.dispose();
   }
@@ -205,7 +217,7 @@ export class FieldEffects {
     object.center.set(0.5, 0);
     object.scale.set(record.frameSize, record.frameSize, 1);
     object.renderOrder = ACTOR_ORDER;
-    return { effect, object, sprite: { record, texture, anchorZ, upright }, materials: [], fades: [], scrolls: [], lift: 0 };
+    return { effect, object, sprite: { record, texture, anchorZ, upright }, materials: [object.material], fades: [], scrolls: [], lift: 0 };
   }
 
   private async modelInstance(effect: FieldEffect, modelId: Id): Promise<Instance> {

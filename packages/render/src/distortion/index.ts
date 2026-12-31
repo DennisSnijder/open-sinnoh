@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Id } from '@opensinnoh/core';
 import type { AssetRef, Camera as CameraRecord, DistortionView, DistortionWorldTables, Weather } from '@opensinnoh/contracts';
-import { disposeGeometries, disposeTree } from '../assets.ts';
+import { collectMaterialSources, collectTreeRefs, disposeGeometries, disposeTree, type TextureSource } from '../assets.ts';
 import { fieldOutputs, type FieldOutput } from '../composite.ts';
 
 /**
@@ -77,6 +77,7 @@ export class DistortionSky {
   private readonly sets: ({ geometry: THREE.BufferGeometry; material: THREE.ShaderMaterial } | null)[] = [];
   private readonly clouds: THREE.Mesh[] = [];
   private pending = 0;
+  private disposed = false;
 
   constructor(
     sky: DistortionWorldTables['sky'],
@@ -86,6 +87,8 @@ export class DistortionSky {
     this.pending = 1 + sky.clouds.length;
     void texture(sky.background)
       .then((map) => {
+        this.pending--;
+        if (this.disposed) return;
         const t = map.clone();
         t.wrapS = THREE.RepeatWrapping;
         t.magFilter = t.minFilter = THREE.NearestFilter;
@@ -95,13 +98,14 @@ export class DistortionSky {
         this.background = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
         this.background.renderOrder = 0;
         this.scene.add(this.background);
-        this.pending--;
       })
       .catch(failed('the Distortion World sky'));
     sky.clouds.forEach((c, i) => {
       this.sets[i] = null;
       void texture(c.image)
         .then((map) => {
+          this.pending--;
+          if (this.disposed) return;
           const img = map.image as { width: number; height: number };
           // The quad's (0, 0) is the sprite position, the image's origin. Under the y-down camera a plane's +y
           // edge is its lower one, where v = 1 (the image's last row: textures are not flipped).
@@ -110,7 +114,6 @@ export class DistortionSky {
           t.magFilter = t.minFilter = THREE.NearestFilter;
           t.needsUpdate = true;
           this.sets[i] = { geometry, material: tinted(t, CLOUD_TINT) };
-          this.pending--;
         })
         .catch(failed(`the Distortion World cloud set ${i}`));
     });
@@ -118,6 +121,12 @@ export class DistortionSky {
 
   loading(): boolean {
     return this.pending > 0;
+  }
+
+  /** Marks texture sources used by the sky background and cloud sets. */
+  liveSources(out: Set<TextureSource>): void {
+    collectTreeRefs(this.scene, null, out);
+    for (const s of this.sets) if (s) collectMaterialSources(s.material, out);
   }
 
   /** Draws the sky for a view `width`×`height` DS px around the DS screen's centre. */
@@ -158,6 +167,7 @@ export class DistortionSky {
   }
 
   dispose(): void {
+    this.disposed = true;
     // A set no cloud showed yet too.
     for (const s of this.sets) if (s) this.scene.add(new THREE.Mesh(s.geometry, s.material));
     disposeTree(this.scene);
@@ -169,8 +179,9 @@ export class DistortionSky {
  * materials its own so its opacity (GX polygon alpha, 0–31) is its own, posed at its joint clip's frame.
  */
 export class DistortionProps {
-  private readonly live = new Map<string, { root: THREE.Object3D | null; mixer?: THREE.AnimationMixer; opacity: number }>();
+  private readonly live = new Map<string, { root: THREE.Object3D | null; mixer?: THREE.AnimationMixer; opacity: number; ownedMaterials: THREE.Material[] }>();
   private loads = -1;
+  private disposed = false;
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -183,18 +194,21 @@ export class DistortionProps {
     if (loads !== this.loads) this.clear(loads);
     const want = new Map(props.map((p) => [p.key, p]));
     for (const [key, e] of this.live) {
-      if (!want.has(key)) this.remove(key, e.root);
+      if (!want.has(key)) this.remove(key, e);
     }
     for (const p of want.values()) {
       let e = this.live.get(p.key);
       if (!e) {
-        const entry: { root: THREE.Object3D | null; mixer?: THREE.AnimationMixer; opacity: number } = { root: null, opacity: 31 };
+        const entry: { root: THREE.Object3D | null; mixer?: THREE.AnimationMixer; opacity: number; ownedMaterials: THREE.Material[] } = { root: null, opacity: 31, ownedMaterials: [] };
         e = entry;
         this.live.set(p.key, entry);
         void this.loadModel(this.tables.props[p.prop].model)
           .then((root) => {
-            if (this.live.get(p.key) !== entry) return;
-            own(root, p.prop === 'portal');
+            if (this.disposed || this.live.get(p.key) !== entry) {
+              disposeGeometries(root);
+              return;
+            }
+            entry.ownedMaterials = own(root, p.prop === 'portal');
             entry.root = root;
             this.scene.add(root);
           })
@@ -221,21 +235,32 @@ export class DistortionProps {
     return false;
   }
 
+  dispose(): void {
+    this.disposed = true;
+    this.clear(-1);
+  }
+
   private clear(loads: number): void {
-    for (const [key, e] of this.live) this.remove(key, e.root);
+    for (const [key, e] of this.live) this.remove(key, e);
     this.loads = loads;
   }
 
-  private remove(key: string, root: THREE.Object3D | null): void {
+  private remove(key: string, entry: { root: THREE.Object3D | null; mixer?: THREE.AnimationMixer; ownedMaterials: THREE.Material[] }): void {
     this.live.delete(key);
-    if (!root) return;
-    this.scene.remove(root);
-    disposeGeometries(root);
+    if (!entry.root) return;
+    this.scene.remove(entry.root);
+    if (entry.mixer) {
+      entry.mixer.stopAllAction();
+      entry.mixer.uncacheRoot(entry.root);
+    }
+    disposeGeometries(entry.root);
+    for (const m of entry.ownedMaterials) m.dispose();
   }
 }
 
 /** Gives every mesh its own material (keeping the field outputs), so one prop's opacity is not another's. */
-function own(root: THREE.Object3D, portal: boolean): void {
+function own(root: THREE.Object3D, portal: boolean): THREE.Material[] {
+  const owned: THREE.Material[] = [];
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
@@ -256,7 +281,9 @@ function own(root: THREE.Object3D, portal: boolean): void {
     m.userData.baseOpacity = source.opacity;
     m.userData.baseTransparent = m.transparent;
     mesh.material = m;
+    owned.push(m);
   });
+  return owned;
 }
 
 /** SetPropOpacity: the polygon alpha of every material (31 = as authored). */

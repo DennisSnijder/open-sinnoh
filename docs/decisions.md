@@ -2590,6 +2590,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   Frame work percentiles now mix the empty frames in: compare them with care across this change.
 - **Left out because it did not pay:** taking a chunk's merged meshes out of three.js's matrix walk: its self time
   stayed (277 → 280 ms over the same 8 s walk at phone-4×); the walk is doors, props and characters.
+- **Session-lifetime caches are LRU-pruned at idle, and texture animations step only active materials** (`renderer.ts`
+  `pruneCaches` / `syncActiveMaterials`, `assets.ts`, `materials.ts`, `bake/client.ts`, `battle/scene.ts`, `ui/art.ts`).
+  Over multi-hour play across many zones and battles, unbounded texture/material/glTF/worker caches, off-screen material
+  animations, retained rehearsal targets, and undisposed battle/UI canvases grew until GC pauses and VRAM pressure caused
+  progressive lag spikes. Field caches now prune back to soft LRU limits when idle (keeping everything live in the scene
+  or active subsystems), mirror evictions to the map worker (`forget`), and dispose transient battle/UI resources when a
+  battle or menu closes.
 
 ## Privacy and telemetry
 

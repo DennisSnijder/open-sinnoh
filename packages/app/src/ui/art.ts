@@ -5,7 +5,7 @@
  */
 import { steady } from '@opensinnoh/render/canvas-reads';
 import { baseNs, type AssetRef, type AssetSource, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
-import { loadOnce, nsOf, type Id } from '@opensinnoh/core';
+import { loadOnce, nsOf, touch, type Id } from '@opensinnoh/core';
 import { S } from '../strings/index.ts';
 import { speciesPlaceholder } from './icons.ts';
 import { recolour } from '../tint.ts';
@@ -82,6 +82,7 @@ export function hpColor(hp: number, max: number): 'max' | 'green' | 'yellow' | '
 
 export class Art {
   private readonly urls = new Map<string, Promise<string>>();
+  private readonly resolvedUrls = new Map<string, string>();
   private readonly images = new Map<string, Promise<HTMLImageElement>>();
   private readonly ready = new Map<string, HTMLImageElement>();
   /** What was asked of a canvas last (`paint`). */
@@ -116,10 +117,28 @@ export class Art {
   }
 
   url(ref: AssetRef): Promise<string> {
-    return loadOnce(this.urls, ref, () => this.assets().get(ref).then((blob) => URL.createObjectURL(blob)).catch(this.report(ref)));
+    if (this.urls.has(ref)) {
+      touch(this.resolvedUrls, ref);
+      return this.urls.get(ref)!;
+    }
+    return loadOnce(this.urls, ref, () =>
+      this.assets()
+        .get(ref)
+        .then((blob) => {
+          const url = URL.createObjectURL(blob);
+          this.resolvedUrls.set(ref, url);
+          return url;
+        })
+        .catch(this.report(ref)),
+    );
   }
 
   image(ref: AssetRef): Promise<HTMLImageElement> {
+    if (this.images.has(ref)) {
+      touch(this.ready, ref);
+      touch(this.resolvedUrls, ref);
+      return this.images.get(ref)!;
+    }
     return loadOnce(this.images, ref, async () => {
       const src = await this.url(ref);
       return new Promise<HTMLImageElement>((resolve, reject) => {
@@ -137,8 +156,39 @@ export class Art {
   /** The picture if it has loaded; else null, and `then` once it has. */
   loaded(ref: AssetRef, then: () => void): HTMLImageElement | null {
     const img = this.ready.get(ref);
-    if (!img) void this.image(ref).then(then);
-    return img ?? null;
+    if (img) {
+      touch(this.ready, ref);
+      touch(this.resolvedUrls, ref);
+      return img;
+    }
+    void this.image(ref).then(then);
+    return null;
+  }
+
+  /**
+   * Evicts least-recently-used decoded images and blob URLs past the given limits, revoking evicted blob URLs.
+   * Keeps blob URLs for any image still in-flight or retained in `ready` so cached `HTMLImageElement`s can always
+   * re-decode if the browser drops decoded pixels under memory pressure.
+   * Call only when no active DOM screen is referencing blob URLs from this `Art` instance.
+   */
+  prune(maxUrls = 256, maxImages = 256): void {
+    if (this.ready.size > maxImages) {
+      for (const [ref] of this.ready) {
+        if (this.ready.size <= maxImages) break;
+        this.ready.delete(ref);
+        this.images.delete(ref);
+      }
+    }
+    if (this.resolvedUrls.size > maxUrls) {
+      for (const [ref, url] of this.resolvedUrls) {
+        if (this.resolvedUrls.size <= maxUrls) break;
+        // Keep the blob URL alive while an `HTMLImageElement` for it is still cached or decoding.
+        if (this.images.has(ref)) continue;
+        this.resolvedUrls.delete(ref);
+        this.urls.delete(ref);
+        URL.revokeObjectURL(url);
+      }
+    }
   }
 
   /** An empty canvas of `width` × `height` DS px, for `drawPieces`. */

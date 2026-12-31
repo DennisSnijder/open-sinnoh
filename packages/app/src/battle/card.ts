@@ -353,6 +353,12 @@ export class BattleCard {
     return [...this.pending];
   }
 
+  /** Prunes cached Pokémon icon art when a battle closes and resets the preload gate so evicted icons reload cleanly. */
+  release(): void {
+    this.pictures.prune(64, 64);
+    this.loadedIcons.clear();
+  }
+
   /** Warm the active opponents' form icons before the target screen, with the same load/error gate as the buttons. */
   private loadPokemonIcons(view: BattleView): void {
     for (const b of view.battlers) {

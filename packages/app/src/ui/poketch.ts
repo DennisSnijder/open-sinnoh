@@ -11,7 +11,7 @@
  */
 import { steady } from '@opensinnoh/render/canvas-reads';
 import { POKETCH_SCREEN, type PoketchRect, type PoketchSprite, type PoketchView, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
-import { nsOf, type Button, type Id } from '@opensinnoh/core';
+import { nsOf, touch, type Button, type Id } from '@opensinnoh/core';
 import type { InputFrame } from '@opensinnoh/contracts';
 import type { Game } from '@opensinnoh/game';
 import type { Art } from './art.ts';
@@ -84,7 +84,6 @@ export class PoketchCard {
   private drawn = '';
   shown = false;
   private palettes: Palettes | null = null;
-  private readonly images = new Map<string, HTMLImageElement | 'loading'>();
   private readonly icons = new Map<string, HTMLCanvasElement>();
   /** Touches the card makes (pointer on the card, L/R, touch mode), in DS px; null = none. */
   private pointer: Point | null = null;
@@ -244,16 +243,9 @@ export class PoketchCard {
   }
 
   private image(ref: Id): HTMLImageElement | null {
-    const got = this.images.get(ref);
-    if (got && got !== 'loading') return got;
-    if (!got) {
-      this.images.set(ref, 'loading');
-      void this.deps.art.image(ref).then((img) => {
-        this.images.set(ref, img);
-        this.drawn = '';
-      });
-    }
-    return null;
+    return this.deps.art.loaded(ref, () => {
+      this.drawn = '';
+    });
   }
 
   private loadPalettes(): Palettes | null {
@@ -463,7 +455,9 @@ export class PoketchCard {
     if (!img) return;
     const k = `${ref}|${i.frame}|${i.silhouette ? 1 : 0}`;
     let c = this.icons.get(k);
-    if (!c) {
+    if (c) {
+      touch(this.icons, k);
+    } else {
       c = document.createElement('canvas');
       c.width = 32;
       c.height = 32;
@@ -478,6 +472,12 @@ export class PoketchCard {
         d.data.set([...out, 255], p);
       }
       g.putImageData(d, 0, 0);
+      if (this.icons.size >= 128) {
+        const oldest = this.icons.keys().next().value!;
+        const evicted = this.icons.get(oldest)!;
+        evicted.width = evicted.height = 0;
+        this.icons.delete(oldest);
+      }
       this.icons.set(k, c);
     }
     const g = this.g;

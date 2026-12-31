@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Registries } from '@opensinnoh/contracts';
-import type { AssetCache } from '../assets.ts';
+import type { AssetCache, TextureSource } from '../assets.ts';
 import type { LightTemplate } from '../lighting.ts';
 import { Ships } from '../ships.ts';
 
@@ -28,6 +28,8 @@ export class DistortionWarp {
     this.scenes = new Ships(reg, assets, failed, record ? [record] : []);
   }
   ready(): boolean { return this.scenes.ready(); }
+  loading(): boolean { return this.scenes.loading(); }
+  liveRefs(sources: Set<TextureSource>, geometries: Set<THREE.BufferGeometry>): void { this.scenes.liveRefs(sources, geometries); }
   dispose(): void { this.scenes.dispose(); }
   pose(tick: number, aspect: number) {
     const pass = this.scenes.pose({ direction: 0, tick: tick + 1, frames: 123 }, aspect, LIGHT);

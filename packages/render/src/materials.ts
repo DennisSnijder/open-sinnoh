@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { AssetRef, StubLog, TextureAnimation } from '@opensinnoh/contracts';
-import { loadOnce, type Id } from '@opensinnoh/core';
-import { pixelTexture, texelAlphas as scanned, type AssetCache } from './assets.ts';
+import { loadOnce, touch, type Id } from '@opensinnoh/core';
+import { pixelTexture, texelAlphas as scanned, type AssetCache, type TextureSource } from './assets.ts';
 import type { MapRecord, MaterialRecord } from './bake/gltf.ts';
 import { setTexture } from './bake/set-files.ts';
 import { boundTexture, fadeOf, materialKey, textureAnimation, type OpenSinnohExtras } from './bake/material-key.ts';
@@ -173,17 +173,26 @@ function blendTextures(a: THREE.Texture, b: THREE.Texture): THREE.Texture {
   return t;
 }
 
+interface CachedMaterial {
+  material: THREE.MeshBasicMaterial;
+  part: THREE.MeshBasicMaterial | null;
+  made: THREE.Texture[];
+  frames?: readonly { shown: THREE.Texture | null }[];
+}
+
 /**
  * Converts glTF materials to plain three.js materials with the DS state (alpha, cull, vertex colours) and binds textures by name from an area texture set. Materials are shared by key.
  */
 export class Materials {
   private cache = new Map<string, Promise<THREE.Material>>();
+  private resolved = new Map<string, CachedMaterial>();
+  private keyByMaterial = new WeakMap<THREE.Material, string>();
   private animated: Animated[] = [];
   private fading: Fading[] = [];
+  private pendingCount = 0;
+  private disposed = false;
   /** Counts what `animate` changed. */
   changes = 0;
-  /** Textures made here (an animated material's own copy, blended pattern frames); the others are the AssetCache's. */
-  private readonly made: THREE.Texture[] = [];
 
   /**
    * `textureAnimations`: those that apply to every model by texture name (Platinum map frame swaps).
@@ -194,6 +203,16 @@ export class Materials {
     readonly textureAnimations: readonly TextureAnimation[],
     private readonly log: StubLog,
   ) {}
+
+  /** Any material conversion is currently in flight. */
+  pending(): boolean {
+    return this.pendingCount > 0;
+  }
+
+  /** Number of cached material entries. */
+  get size(): number {
+    return this.cache.size;
+  }
 
   /**
    * A texture bound by name from a set, or null when the set does not list it (`index.json`): the DS
@@ -224,6 +243,16 @@ export class Materials {
     return Promise.all(anim.frames.map((f) => this.setTexture(set, f.texture, ex.palette, name)));
   }
 
+  /** Refreshes LRU order for `material` and its underlying textures (e.g. on `Chunks.converted` cache hits). */
+  touchMaterial(material: THREE.Material): void {
+    const key = this.keyByMaterial.get(material);
+    if (!key) return;
+    const entry = this.resolved.get(key);
+    if (!entry) return;
+    touch(this.resolved, key);
+    this.assets.touchSources(entrySources(entry));
+  }
+
   /** `whole`: of a character or a sign, which the cutaway never opens (cutaway.ts). */
   convert(from: THREE.Material | MaterialRecord, set: AssetRef | undefined, vertexColors: boolean, modelAnimations: readonly TextureAnimation[] = [], own?: AssetRef, whole = false): Promise<THREE.Material> {
     if (own === set) own = undefined;
@@ -232,7 +261,31 @@ export class Materials {
     const anim = textureAnimation(name, ex.texture ?? map?.name ?? '', modelAnimations, this.textureAnimations);
     const fade = fadeOf(name, modelAnimations);
     const key = materialKey(name, ex, map ? ('id' in map && typeof map.id === 'string' ? map.id : (map as THREE.Texture).uuid) : undefined, src.color.getHexString(), { set, own }, vertexColors, anim, fade);
-    return loadOnce(this.cache, whole ? `whole|${key}` : key, () => this.build(src, set, anim, fade, own, !whole));
+    const fullKey = whole ? `whole|${key}` : key;
+    if (this.cache.has(fullKey)) {
+      const entry = this.resolved.get(fullKey);
+      if (entry) {
+        touch(this.resolved, fullKey);
+        this.assets.touchSources(entrySources(entry));
+      }
+      return this.cache.get(fullKey)!;
+    }
+    return loadOnce(this.cache, fullKey, async () => {
+      this.pendingCount++;
+      try {
+        const built = await this.build(src, set, anim, fade, own, !whole);
+        if (this.disposed) {
+          for (const t of built.made) t.dispose();
+        } else {
+          this.resolved.set(fullKey, built);
+          this.keyByMaterial.set(built.material, fullKey);
+          if (built.part) this.keyByMaterial.set(built.part, fullKey);
+        }
+        return built.material;
+      } finally {
+        this.pendingCount--;
+      }
+    });
   }
 
   private async build(
@@ -242,13 +295,20 @@ export class Materials {
     fade: Fading['anim'] | undefined,
     own: AssetRef | undefined,
     cutaway: boolean,
-  ): Promise<THREE.Material> {
+  ): Promise<CachedMaterial> {
+    const made: THREE.Texture[] = [];
     let map = glMap ? (glMap instanceof THREE.Texture ? pixelTexture(glMap) : await this.assets.texture(glMap.id)) : ex.texture ? await this.setTexture(set, ex.texture, ex.palette, name, own) : null;
-    if (map && anim) this.made.push((map = map.clone()));
+    if (map && anim) made.push((map = map.clone()));
     const alpha = ex.alpha ?? 31;
     const opacity = alpha === 0 ? 1 : alpha / 31; // DS alpha 0 = wireframe; drawn opaque for now
     // A frame the set lacks is unbound like the base texture: that frame draws untextured.
-    const frameTextures = anim?.kind === 'frames' && map ? await Promise.all(anim.frames.map((f) => this.setTexture(set, f.texture, ex.palette, name, own))) : [];
+    let frameTextures: (THREE.Texture | null)[];
+    try {
+      frameTextures = anim?.kind === 'frames' && map ? await Promise.all(anim.frames.map((f) => this.setTexture(set, f.texture, ex.palette, name, own))) : [];
+    } catch (e) {
+      for (const t of made) t.dispose();
+      throw e;
+    }
     // Per-texel alpha (glTF BLEND at polygon alpha 31: a3i5/a5i3): the DS sorts the polygon as translucent, but draws
     // its alpha-31 pixels as opaque ones (depth, polygon ID and fog flag), its alpha-0 pixels not at all.
     let texels: TexelAlphas | null = null;
@@ -303,35 +363,45 @@ export class Materials {
     } else material = opaque(false);
     material.name = name;
     if (part) part.name = `${name}:translucent`;
+    let frames: { shown: THREE.Texture | null; ticks: number }[] | undefined;
     if (anim && map) {
-      const frames =
+      frames =
         anim.kind === 'frames'
           ? anim.frames.map((f, k) => {
               const texture = frameTextures[k]!;
               const blend = patternBlend(anim.frames, k);
               const before = blend === null ? null : frameTextures[blend]!;
               const blended = texture && before ? blendTextures(before, texture) : null;
-              if (blended) this.made.push(blended);
+              if (blended) made.push(blended);
               return { shown: blended ?? texture, ticks: f.ticks };
             })
           : undefined;
       for (const m of part ? [material, part] : [material]) this.animated.push(frames ? { material: m, anim, frames } : { material: m, anim });
     }
-    return material;
+    return frames ? { material, part, made, frames } : { material, part, made };
   }
 
   /**
    * Applies texture animations for a simulation tick; `held` ones (a test switch) stay at tick 0, `posed` ones
-   * (a map feature's: `FeaturesView.propPoses`) show the frame at their own tick, `stopped` ones stand.
+   * (a map feature's: `FeaturesView.propPoses`) show the frame at their own tick, `stopped` ones stand. When `active`
+   * is given, skips cached materials not currently in the scene so unloaded areas neither burn CPU nor bump `changes`.
    */
-  animate(simTick: number, held: readonly string[] = [], posed: ReadonlyMap<Id, number> = new Map(), stopped: ReadonlySet<Id> = new Set()): void {
+  animate(
+    simTick: number,
+    held: readonly string[] = [],
+    posed: ReadonlyMap<Id, number> = new Map(),
+    stopped: ReadonlySet<Id> = new Set(),
+    active?: ReadonlySet<THREE.Material>,
+  ): void {
     for (const { opaque, part, partial, rest, anim } of this.fading) {
+      if (active && !active.has(opaque) && !active.has(part)) continue;
       const tick = posed.get(anim.id);
       const alpha = tick === undefined ? rest : anim.alpha[tick]!;
       if (part.opacity !== alpha / 31) this.changes++;
       showAlpha(opaque, part, partial, alpha);
     }
     for (const { material, anim, frames } of this.animated) {
+      if (active && !active.has(material)) continue;
       const tick = posed.get(anim.id) ?? (held.includes(anim.id) ? 0 : simTick);
       if (anim.kind === 'scroll') {
         if (!material.map) continue;
@@ -351,11 +421,95 @@ export class Materials {
     }
   }
 
+  /** Marks all texture sources (including non-current pattern animation frames) of `liveMaterials` as live. */
+  liveSources(liveMaterials: ReadonlySet<THREE.Material>, out: Set<TextureSource>): void {
+    for (const entry of this.resolved.values()) {
+      if (!entryLive(entry, liveMaterials)) continue;
+      for (const s of entrySources(entry)) out.add(s);
+    }
+  }
+
+  /**
+   * Evicts least-recently-used materials past `limit` that are not in `live`, disposing any owned textures not still
+   * shared by a live cloned material. The `MeshBasicMaterial` objects themselves are left to GC (as in `dispose()`)
+   * so compiled `WebGLProgram`s (e.g. skinned props or non-zero UV channels) are never dropped mid-session.
+   */
+  prune(live: ReadonlySet<THREE.Material>, limit: number, liveTextures?: ReadonlySet<THREE.Texture>): Set<THREE.Material> {
+    const evicted = new Set<THREE.Material>();
+    if (this.resolved.size <= limit) return evicted;
+    for (const [key, entry] of this.resolved) {
+      if (this.resolved.size <= limit) break;
+      if (entryLive(entry, live)) continue;
+      this.evictEntry(key, entry, evicted, liveTextures);
+    }
+    this.dropEvictedAnimations(evicted);
+    return evicted;
+  }
+
+  /**
+   * Evicts any non-live cached material referencing a texture source in `evictedSources`, ensuring cached materials
+   * never retain a disposed texture or closed ImageBitmap after `AssetCache.prune`.
+   */
+  pruneSources(
+    live: ReadonlySet<THREE.Material>,
+    evictedSources: ReadonlySet<TextureSource>,
+    liveTextures?: ReadonlySet<THREE.Texture>,
+  ): Set<THREE.Material> {
+    const evicted = new Set<THREE.Material>();
+    if (!evictedSources.size) return evicted;
+    for (const [key, entry] of this.resolved) {
+      if (entryLive(entry, live)) continue;
+      for (const s of entrySources(entry)) {
+        if (evictedSources.has(s)) {
+          this.evictEntry(key, entry, evicted, liveTextures);
+          break;
+        }
+      }
+    }
+    this.dropEvictedAnimations(evicted);
+    return evicted;
+  }
+
+  private evictEntry(
+    key: string,
+    entry: CachedMaterial,
+    evicted: Set<THREE.Material>,
+    liveTextures?: ReadonlySet<THREE.Texture>,
+  ): void {
+    this.resolved.delete(key);
+    this.cache.delete(key);
+    evicted.add(entry.material);
+    if (entry.part) evicted.add(entry.part);
+    for (const t of entry.made) if (!liveTextures?.has(t)) t.dispose();
+  }
+
+  private dropEvictedAnimations(evicted: ReadonlySet<THREE.Material>): void {
+    if (!evicted.size) return;
+    this.animated = this.animated.filter((a) => !evicted.has(a.material));
+    this.fading = this.fading.filter((f) => !evicted.has(f.opaque) && !evicted.has(f.part));
+  }
+
   /**
    * Frees the textures made here. The materials are left to the garbage collector: disposing them would drop their
    * compiled programs, which the next Field on the canvas draws with (renderer.ts `rendererFor`).
    */
   dispose(): void {
-    for (const t of this.made) t.dispose();
+    this.disposed = true;
+    for (const entry of this.resolved.values()) for (const t of entry.made) t.dispose();
+    this.resolved.clear();
+    this.cache.clear();
+    this.animated.length = 0;
+    this.fading.length = 0;
   }
+}
+
+function entryLive(entry: CachedMaterial, live: ReadonlySet<THREE.Material>): boolean {
+  return live.has(entry.material) || (entry.part !== null && live.has(entry.part));
+}
+
+function* entrySources(entry: CachedMaterial): Iterable<TextureSource> {
+  if (entry.material.map) yield entry.material.map.source;
+  if (entry.part?.map) yield entry.part.map.source;
+  for (const t of entry.made) yield t.source;
+  if (entry.frames) for (const f of entry.frames) if (f.shown) yield f.shown.source;
 }

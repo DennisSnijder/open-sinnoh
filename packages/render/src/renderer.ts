@@ -9,7 +9,7 @@ import { storyOnField, type Area, type Camera as CameraRecord, type FieldRendere
 import { MapGrid, TILE, gridOffset, type FieldView, type OpenSinnohWorld, type Vec3 } from '@opensinnoh/world';
 import { Actors, lerp3, type DrawnActor } from './actors.ts';
 import { MapWorker } from './bake/client.ts';
-import { AssetCache, disposeGeometries, disposeTree } from './assets.ts';
+import { AssetCache, collectTreeRefs, disposeGeometries, disposeTree, type TextureSource } from './assets.ts';
 import { Chunks } from './chunks.ts';
 import { billboardMatrix, faceCameraNodes, nodeBillboard } from './billboard.ts';
 import { actorsFogged, Composite, topDepth } from './composite.ts';
@@ -141,6 +141,12 @@ function rendererFor(canvas: HTMLCanvasElement): { renderer: THREE.WebGLRenderer
  */
 const FARTHER = 1.8;
 
+/**
+ * Soft LRU limits for session-lifetime field caches (`Field.pruneCaches`). Pruned only when idle, keeping every
+ * material, texture source, and geometry currently referenced by the scene or active subsystems.
+ */
+const CACHE_LIMITS = { textures: 256, models: 24, rigs: 64, materials: 256 } as const;
+
 class Field implements FieldRenderer {
   private readonly renderer: THREE.WebGLRenderer;
   readonly programs: Programs;
@@ -246,6 +252,13 @@ class Field implements FieldRenderer {
   /** A chunk build that threw: `loading()` rethrows it, so a broken scene fails instead of loading forever. */
   private failure: Error | null = null;
   private disposed = false;
+  /** Materials currently in `this.scene`, rebuilt only when `this.scene.children` changes. */
+  private activeMaterials = new Set<THREE.Material>();
+  private sceneChildren: THREE.Object3D[] = [];
+  /** Whether a map load or chunk drop happened since the last prune attempt. */
+  private pruneCheck = false;
+  private lastChunkDrops = 0;
+  private lastCacheSizes = { textures: 0, models: 0, rigs: 0, materials: 0 };
   readonly debug: RenderDebug = { spritesOnly: false, heldTextureAnimations: [], edges: true, polygonIds: false, weather: true, kept: true, syncTiming: false };
   readonly stats: RenderStats = { frames: 0, renderMs: [], gpuMs: [], enhanced: null, enhancedFrame: null, chunks: 0, chunkBuilds: 0, doors: 0, doorsPosed: 0, geometries: 0, textures: 0, cachedModels: 0, actors: [], weather: [], camera: null };
 
@@ -343,7 +356,10 @@ class Field implements FieldRenderer {
       this.lift = entry;
       void this.loadProp(want.prop, need(this.reg.areas, view.area, 'area'), 'own')
         .then((root) => {
-          if (this.lift !== entry || this.disposed) return;
+          if (this.lift !== entry || this.disposed) {
+            disposeGeometries(root);
+            return;
+          }
           entry.root = root;
           this.scene.add(root);
         })
@@ -706,6 +722,7 @@ class Field implements FieldRenderer {
       this.actors.clear();
       this.sight.clear();
       this.loads = view.loads;
+      this.pruneCheck = true;
       const area = need(this.reg.areas, view.area, 'area');
       if (this.area && this.area.id !== area.id) this.chunks.clear();
       this.area = area;
@@ -844,7 +861,8 @@ class Field implements FieldRenderer {
     if (enhanced) enhanced.castShadows(this.scene, this.actors.casters(), view.clock.seconds, place, this.weather.overGround().fair, (x, z, y) => this.grid!.heightAt(x, z, y));
     else this.enhanced?.dropShadows();
     this.effects.update(view.effects, alpha, this.billboardColor, this.camera);
-    this.materials.animate(this.state.tick, this.debug.heldTextureAnimations, this.posedAnimations(view.features?.propPoses), this.stoppedAnimations(view.features?.stoppedProps));
+    this.syncActiveMaterials();
+    this.materials.animate(this.state.tick, this.debug.heldTextureAnimations, this.posedAnimations(view.features?.propPoses), this.stoppedAnimations(view.features?.stoppedProps), this.activeMaterials);
     if (weather.pending?.length) this.reportOnce(`weather:${weather.id}`, 'render:weather', `${weather.id}: ${weather.pending.join(', ')} not decoded`);
     // A map feature's fog (Hearthome Gym's FogManager) replaces the weather's; Ecruteak Gym's leaves the characters clear, Hearthome's their '!'.
     actorsFogged(!view.features?.clearActors, !view.features?.clearActors && !view.features?.clearMarks);
@@ -948,6 +966,7 @@ class Field implements FieldRenderer {
       if (this.stats.gpuMs.length > 2048) this.stats.gpuMs.shift();
     }
     if (this.debug.syncTiming) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    this.pruneCaches();
     const s = this.stats;
     s.frames++;
     s.renderMs.push(performance.now() - t0);
@@ -958,6 +977,78 @@ class Field implements FieldRenderer {
     s.cachedModels = this.assets.sizes().models;
     s.enhanced = this.enhanced ? this.enhancedConfig : null;
     s.enhancedFrame = enhanced ? { angled: this.enhancedCamera, lamps: this.enhancedConfig!.lamps ? this.lightSources(place, lit).length : 0, quality: enhanced.quality } : null;
+  }
+
+  /** Rebuilds `activeMaterials` whenever `this.scene`'s top-level children change. */
+  private syncActiveMaterials(): void {
+    const children = this.scene.children;
+    if (children.length === this.sceneChildren.length && children.every((c, i) => c === this.sceneChildren[i])) return;
+    this.sceneChildren = [...children];
+    this.activeMaterials.clear();
+    collectTreeRefs(this.scene, this.activeMaterials, null);
+  }
+
+  /** True when no chunk, actor, effect, weather, cinematic, or cache load is in flight. */
+  private idle(): boolean {
+    if (this.chunks.busy() || this.actors.loading() || this.effects.pending() > 0 || this.weather.loading()) return false;
+    if (this.lift && !this.lift.root) return false;
+    if (this.featureModels.loading() || this.worldProps.loading()) return false;
+    if (this.dwSky?.loading() || this.dwProps?.loading()) return false;
+    if (this.ships.loading() || this.dwWarp.loading() || this.stories.loading() || this.legends.loading()) return false;
+    if (this.assets.pending() || this.materials.pending()) return false;
+    return true;
+  }
+
+  /**
+   * Evicts unused LRU entries from `Materials`, `Chunks.converted`, `AssetCache`, and unconsumed `MapWorker.early`
+   * bitmaps once idle. Only traverses the scene when caches exceed `CACHE_LIMITS` and either grew or a chunk/map dropped.
+   */
+  private pruneCaches(): void {
+    if (!this.idle()) return;
+    this.assets.pruneEarly();
+    if (this.chunks.drops !== this.lastChunkDrops) {
+      this.lastChunkDrops = this.chunks.drops;
+      this.pruneCheck = true;
+    }
+    const sizes = this.assets.sizes();
+    const matSize = this.materials.size;
+    const over =
+      sizes.textures > CACHE_LIMITS.textures ||
+      sizes.gltfModels > CACHE_LIMITS.models ||
+      sizes.rigs > CACHE_LIMITS.rigs ||
+      matSize > CACHE_LIMITS.materials;
+    if (!over) return;
+    const grew =
+      sizes.textures > this.lastCacheSizes.textures ||
+      sizes.gltfModels > this.lastCacheSizes.models ||
+      sizes.rigs > this.lastCacheSizes.rigs ||
+      matSize > this.lastCacheSizes.materials;
+    if (!this.pruneCheck && !grew) return;
+    this.pruneCheck = false;
+    const liveMaterials = new Set<THREE.Material>();
+    const liveSources = new Set<TextureSource>();
+    const liveGeometries = new Set<THREE.BufferGeometry>();
+    const liveTextures = new Set<THREE.Texture>();
+    collectTreeRefs(this.scene, liveMaterials, liveSources, liveGeometries, liveTextures);
+    this.actors.liveRefs(liveSources, liveGeometries);
+    this.chunks.liveSources(liveSources);
+    this.effects.liveSources(liveSources);
+    this.weather.liveSources(liveSources);
+    this.dwSky?.liveSources(liveSources);
+    this.ships.liveRefs(liveSources, liveGeometries);
+    this.dwWarp.liveRefs(liveSources, liveGeometries);
+    this.stories.liveRefs(liveSources, liveGeometries);
+    this.legends.liveRefs(liveSources, liveGeometries);
+    this.materials.liveSources(liveMaterials, liveSources);
+    const evictedMaterials = this.materials.prune(liveMaterials, CACHE_LIMITS.materials, liveTextures);
+    this.chunks.pruneConverted(evictedMaterials);
+    const { evictedSources } = this.assets.prune(liveSources, liveGeometries, CACHE_LIMITS);
+    if (evictedSources.size) {
+      const staleMaterials = this.materials.pruneSources(liveMaterials, evictedSources, liveTextures);
+      this.chunks.pruneConverted(staleMaterials);
+    }
+    const after = this.assets.sizes();
+    this.lastCacheSizes = { textures: after.textures, models: after.gltfModels, rigs: after.rigs, materials: this.materials.size };
   }
 
   /**
@@ -1049,6 +1140,19 @@ class Field implements FieldRenderer {
     this.chunks.clear();
     this.actors.dispose();
     this.effects.clear();
+    this.featureModels.dispose();
+    this.worldProps.dispose();
+    this.dwProps?.dispose();
+    if (this.lift?.root) {
+      this.scene.remove(this.lift.root);
+      disposeGeometries(this.lift.root);
+    }
+    this.lift = null;
+    if (this.gpuQueries?.pending.length) {
+      const gl = this.renderer.getContext() as WebGL2RenderingContext;
+      for (const q of this.gpuQueries.pending) gl.deleteQuery(q);
+      this.gpuQueries.pending.length = 0;
+    }
     this.ships.dispose();
     this.dwWarp.dispose();
     this.stories.dispose();

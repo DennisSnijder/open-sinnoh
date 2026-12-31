@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { loadOnce, type DayPeriod, type Id } from '@opensinnoh/core';
 import type { Area, AssetRef, Camera as CameraRecord, Chunk as ChunkRecord, DoorView, GameState, Matrix, Prop, Registries, TextureAnimation } from '@opensinnoh/contracts';
 import { CHUNK_SIZE, TILE, type FieldView, type Vec3 } from '@opensinnoh/world';
-import { disposeGeometries, objectsOf, type AssetCache } from './assets.ts';
+import { disposeGeometries, objectsOf, type AssetCache, type TextureSource } from './assets.ts';
 import type { BakedMaterial, BakeJob, Buffers, MovingMesh } from './bake/bake.ts';
 import type { MaterialRecord } from './bake/gltf.ts';
 import type { AnimationTarget } from './bake/material-key.ts';
@@ -10,7 +10,8 @@ import { cameraOffset, DEG } from './camera.ts';
 import type { Land } from './camera-hold.ts';
 import { keepTops } from './camera-rise.ts';
 import { keepCeilings } from './ceilings.ts';
-import { Composite, fieldOutputs } from './composite.ts';
+import { fieldOutputs } from './composite.ts';
+import { fieldTarget } from './field-target.ts';
 import { enhancedVisuals } from './enhanced/config.ts';
 import { glowKind } from './enhanced/light-sources.ts';
 import { capFlash } from './flash.ts';
@@ -139,14 +140,34 @@ interface PosedProp {
 const HEAL_BALL_OFFSETS: Vec3[] = [-1, 0, 1].flatMap((z) => [-1, 1].map((x): Vec3 => [x * 4.5, 12, z * 4.5]));
 interface HealPart { root: THREE.Object3D; ball: boolean; pose(frame: number | undefined): void }
 
-interface ChunkEntry {
-  cell: number;
-  group: THREE.Group | null;
+interface BuiltChunk {
+  group: THREE.Group;
   doors: Door[];
   loops: LoopingProp[];
   posed: PosedProp[];
   healBalls: HealPart[];
   elevators: ElevatorLights[];
+  ownedMaterials: THREE.Material[];
+  ownedTextures: THREE.Texture[];
+  pinnedTextures: THREE.Texture[];
+  mixers: THREE.AnimationMixer[];
+}
+
+function disposeBuiltChunk(built: BuiltChunk): void {
+  disposeGeometries(built.group);
+  for (const d of built.doors) d.rest();
+  for (const m of built.mixers) {
+    m.stopAllAction();
+    m.uncacheRoot(m.getRoot());
+  }
+  for (const t of built.ownedTextures) t.dispose();
+  for (const m of built.ownedMaterials) m.dispose();
+}
+
+interface ChunkEntry {
+  cell: number;
+  group: THREE.Group | null;
+  built: BuiltChunk | null;
   cancelled: boolean;
   started: boolean;
 }
@@ -186,13 +207,14 @@ export class Chunks {
   /** The cells the view shows (`wantedCells` priority 0): `loading()` waits for these chunks, not the ones around them. */
   private viewCells = new Set<number>();
   /** The Distortion World's floors past the current one, drawn whole at their offsets (decomp inactive floor). */
-  private readonly floors = new Map<Id, { groups: THREE.Group[]; pending: number; cancelled: boolean }>();
+  private readonly floors = new Map<Id, { chunks: BuiltChunk[]; pending: number; cancelled: boolean }>();
   /** Builds under way (MAX_BUILDS). */
   private builds = 0;
 
   /** The materials the map's worker names by number, and what they are drawn with. */
   private readonly materials = new Map<number, BakedMaterial>();
   private readonly converted = new Map<number, Promise<THREE.Material>>();
+  private readonly convertedResolved = new Map<number, THREE.Material>();
   /** The texture animations of every model, as the map's worker takes them. */
   private everywhere: AnimationTarget[] | null = null;
 
@@ -205,15 +227,24 @@ export class Chunks {
     return false;
   }
 
+  /** Any chunk or floor build is in flight (including background lookahead chunks). */
+  busy(): boolean {
+    if (this.builds > 0) return true;
+    for (const f of this.floors.values()) if (f.pending > 0) return true;
+    return false;
+  }
+
   /** How many chunks were built whose land is smaller than their cell. */
   partCells = 0;
+  /** Increments whenever a built chunk or floor is dropped, signalling idle cache pruning. */
+  drops = 0;
 
   /** Where the land of a cell's chunk is, from the cell's corner: all of the cell until the chunk is built. */
   readonly landIn = (cell: number): Land => (this.byCell.get(cell)?.group?.userData.land as Land | undefined) ?? WHOLE_CELL;
 
   /** A built chunk holds a looping prop. */
   looping(): boolean {
-    for (const c of this.byCell.values()) if (c.loops.length) return true;
+    for (const c of this.byCell.values()) if (c.built?.loops.length) return true;
     return false;
   }
 
@@ -221,7 +252,7 @@ export class Chunks {
    * Chunk model + props, merged per material in chunk-local coordinates (bake/bake.ts); what moves stays separate objects.
    * `sides`: where the land's edge folds down (skirts.ts).
    */
-  private async buildChunk(chunkId: Id, area: Area, view: THREE.Quaternion, origin: THREE.Vector3, own: Area | null, sides: readonly Side[]): Promise<{ group: THREE.Group; doors: Door[]; loops: LoopingProp[]; posed: PosedProp[]; healBalls: HealPart[]; elevators: ElevatorLights[] }> {
+  private async buildChunk(chunkId: Id, area: Area, view: THREE.Quaternion, origin: THREE.Vector3, own: Area | null, sides: readonly Side[]): Promise<BuiltChunk> {
     const { reg, assets, materials, modelAnimations } = this.field;
     const chunk = need(reg.chunks, chunkId, 'chunk');
     const template = this.field.lightTemplate;
@@ -235,6 +266,10 @@ export class Chunks {
     const posed: PosedProp[] = [];
     const healBalls: HealPart[] = [];
     const elevators: ElevatorLights[] = [];
+    const ownedMaterials: THREE.Material[] = [];
+    const ownedTextures: THREE.Texture[] = [];
+    const pinnedTextures: THREE.Texture[] = [];
+    const mixers: THREE.AnimationMixer[] = [];
     // Enhanced visuals' night glows (enhanced/): the light-source parts, found only with a config on, so the DS path
     // does no work. By the source material: one converted material can serve a light and a roof that share a texture
     // (Materials.convert keys by texture), and only the light glows.
@@ -321,7 +356,9 @@ export class Chunks {
       }
       withTranslucentParts(root);
       out.add(root);
-      return { root, animations, meshes, mixer: new THREE.AnimationMixer(root) };
+      const mixer = new THREE.AnimationMixer(root);
+      mixers.push(mixer);
+      return { root, animations, meshes, mixer };
     };
     type Animated = Awaited<ReturnType<typeof animatedProp>>;
     const addLooping = (prop: Prop, { animations, mixer }: Animated) => {
@@ -356,6 +393,8 @@ export class Chunks {
           .map(({ mesh, src }) => {
             const shared = mesh.material as THREE.MeshBasicMaterial;
             const material = fieldOutputs(shared.clone(), shared.userData.fieldOutput);
+            ownedMaterials.push(material);
+            if (shared.map) pinnedTextures.push(shared.map);
             mesh.material = material;
             rests.push(() => setMap(material, shared.map));
             return { material, src };
@@ -373,6 +412,8 @@ export class Chunks {
             const shared = mesh.material as THREE.MeshBasicMaterial;
             const material = fieldOutputs(shared.clone(), shared.userData.fieldOutput);
             const map = shared.map!.clone();
+            ownedMaterials.push(material);
+            ownedTextures.push(map);
             setMap(material, map);
             mesh.material = material;
             rests.push(() => map.offset.set(0, 0));
@@ -399,7 +440,11 @@ export class Chunks {
             };
           }
           if (anim.kind === 'alpha') throw new Error(`render: door ${prop.id} has an alpha animation`);
-          const targets = await Promise.all(targetsOf(anim.texture).map(async (t) => ({ material: t.material, frames: await this.field.materials.patternTextures(t.src, set, anim) })));
+          const targets = await Promise.all(targetsOf(anim.texture).map(async (t) => {
+            const frames = await this.field.materials.patternTextures(t.src, set, anim);
+            for (const f of frames) if (f) pinnedTextures.push(f);
+            return { material: t.material, frames };
+          }));
           return { ticks: a.ticks, pose: (frame) => targets.forEach((t) => setMap(t.material, t.frames[patternAt(anim.frames, Math.floor(frame))]!)) };
         }
         const c = animations.find((x) => x.name === a.clip);
@@ -438,7 +483,10 @@ export class Chunks {
         .map(({ mesh }) => {
           const shared = mesh.material as THREE.MeshBasicMaterial;
           const material = fieldOutputs(shared.clone(), shared.userData.fieldOutput);
-          material.map = shared.map?.clone() ?? null;
+          const map = shared.map?.clone() ?? null;
+          material.map = map;
+          ownedMaterials.push(material);
+          if (map) ownedTextures.push(map);
           mesh.material = material;
           return material;
         });
@@ -454,14 +502,18 @@ export class Chunks {
         const shared = mesh.material as THREE.MeshBasicMaterial;
         const amount = { value: 1 };
         const material = healing(shared, amount);
+        ownedMaterials.push(material);
         const { side, transparent } = shared;
         this.field.programs.ask(`healing ${side} ${transparent}`, () => {
           const like = shared.clone();
           like.map = new THREE.Texture();
-          return [{ target: new Composite().target, objects: [drawnWith(healing(like, amount))] }];
+          return [{ target: fieldTarget(), objects: [drawnWith(healing(like, amount))] }];
         });
         mesh.material = material;
-        return { material, rest: shared.map, amount, frames: await this.field.materials.patternTextures(src, set, anim) };
+        const frames = await this.field.materials.patternTextures(src, set, anim);
+        if (shared.map) pinnedTextures.push(shared.map);
+        for (const f of frames) if (f) pinnedTextures.push(f);
+        return { material, rest: shared.map, amount, frames };
       }));
       if (!targets.length) throw new Error(`render: healing machine part ${prop.id} does not bind ${anim.texture}`);
       const part: HealPart = { root, ball, pose: (frame) => {
@@ -494,11 +546,17 @@ export class Chunks {
     if (baked.land) out.userData.land = baked.land;
     keepCeilings(out, baked.overhead);
     if (baked.tops) keepTops(out, baked.tops);
-    const converted = await Promise.all(baked.meshes.map(({ material: id }) => loadOnce(this.converted, id, () => {
-      const { material, model, of, vertexColors } = this.materials.get(id)!;
-      const { set, own } = of === 'land' ? landSets : propSets;
-      return materials.convert(material, set, vertexColors, modelAnimations.get(model as Id), own);
-    })));
+    const converted = await Promise.all(baked.meshes.map(({ material: id }) => {
+      const hit = this.convertedResolved.get(id);
+      if (hit) materials.touchMaterial(hit);
+      return loadOnce(this.converted, id, async () => {
+        const { material, model, of, vertexColors } = this.materials.get(id)!;
+        const { set, own } = of === 'land' ? landSets : propSets;
+        const m = await materials.convert(material, set, vertexColors, modelAnimations.get(model as Id), own);
+        this.convertedResolved.set(id, m);
+        return m;
+      });
+    }));
     for (const [i, baking] of baked.meshes.entries()) {
       const { glow, cave, said } = baking;
       const { geometry, lit } = geometryOf(baking);
@@ -513,7 +571,28 @@ export class Chunks {
     withTranslucentParts(out);
     out.userData.lightKey = lightKey;
     if (glows) out.userData.glows = meshesOf(out).filter((m) => !!m.userData.glow || !!m.userData.cave);
-    return { group: out, doors, loops, posed, healBalls, elevators };
+    return { group: out, doors, loops, posed, healBalls, elevators, ownedMaterials, ownedTextures, pinnedTextures, mixers };
+  }
+
+  /** Marks pattern-animation frame and resting textures held by live doors and healing machines. */
+  liveSources(out: Set<TextureSource>): void {
+    for (const c of this.byCell.values()) {
+      if (!c.built) continue;
+      for (const t of c.built.pinnedTextures) out.add(t.source);
+    }
+    for (const f of this.floors.values()) {
+      for (const c of f.chunks) for (const t of c.pinnedTextures) out.add(t.source);
+    }
+  }
+
+  /** Drops converted material aliases that `Materials.prune` evicted so future chunks re-convert cleanly. */
+  pruneConverted(evicted: ReadonlySet<THREE.Material>): void {
+    if (!evicted.size) return;
+    for (const [id, m] of this.convertedResolved) {
+      if (!evicted.has(m)) continue;
+      this.convertedResolved.delete(id);
+      this.converted.delete(id);
+    }
   }
 
   /** Drops every chunk and floor; builds under way are dropped as they finish. */
@@ -533,7 +612,7 @@ export class Chunks {
     for (const f of floors.slice(1)) {
       if (this.floors.has(f.zone)) continue;
       const matrix = need(this.field.reg.matrices, f.matrix, 'matrix');
-      const entry: { groups: THREE.Group[]; pending: number; cancelled: boolean } = { groups: [], pending: 0, cancelled: false };
+      const entry: { chunks: BuiltChunk[]; pending: number; cancelled: boolean } = { chunks: [], pending: 0, cancelled: false };
       this.floors.set(f.zone, entry);
       matrix.chunks.forEach((chunk, cell) => {
         if (!chunk) return;
@@ -542,11 +621,14 @@ export class Chunks {
         const origin = new THREE.Vector3(mx * CHUNK_SIZE + CHUNK_SIZE / 2 + f.offset[0], (matrix.altitudes?.[cell] ?? 0) * 8 + f.offset[1], mz * CHUNK_SIZE + CHUNK_SIZE / 2 + f.offset[2]);
         entry.pending++;
         void this.buildChunk(chunk, area, this.field.viewToWorld(), origin, null, [])
-          .then(({ group }) => {
-            if (entry.cancelled) return;
-            group.position.copy(origin);
-            entry.groups.push(group);
-            this.field.scene.add(group);
+          .then((built) => {
+            if (entry.cancelled) {
+              disposeBuiltChunk(built);
+              return;
+            }
+            built.group.position.copy(origin);
+            entry.chunks.push(built);
+            this.field.scene.add(built.group);
           })
           .catch(this.field.failed(`floor chunk ${chunk}`))
           .finally(() => entry.pending--);
@@ -557,22 +639,22 @@ export class Chunks {
   private dropFloor(zone: Id): void {
     const entry = this.floors.get(zone)!;
     entry.cancelled = true;
-    for (const g of entry.groups) {
-      this.field.scene.remove(g);
-      disposeGeometries(g);
+    for (const c of entry.chunks) {
+      this.field.scene.remove(c.group);
+      disposeBuiltChunk(c);
+      this.drops++;
     }
     this.floors.delete(zone);
   }
 
   private dropChunk(entry: ChunkEntry): void {
     entry.cancelled = true;
-    if (!entry.group) return;
-    this.field.scene.remove(entry.group);
-    disposeGeometries(entry.group);
-    for (const d of entry.doors) d.rest();
-    for (const l of [...entry.loops, ...entry.posed]) l.mixer.stopAllAction();
-    // Each prop's own copies, for its scroll.
-    for (const e of entry.elevators) for (const m of e.materials) m.map?.dispose();
+    if (!entry.built) return;
+    this.field.scene.remove(entry.built.group);
+    disposeBuiltChunk(entry.built);
+    entry.group = null;
+    entry.built = null;
+    this.drops++;
   }
 
   /**
@@ -634,7 +716,7 @@ export class Chunks {
     }
     for (const [cell] of [...wanted].sort((a, b) => a[1] - b[1])) {
       if (!matrix.chunks[cell] || this.byCell.has(cell)) continue;
-      this.byCell.set(cell, { cell, group: null, doors: [], loops: [], posed: [], healBalls: [], elevators: [], cancelled: false, started: false });
+      this.byCell.set(cell, { cell, group: null, built: null, cancelled: false, started: false });
     }
     const queued = [...this.byCell.values()].filter((c) => !c.started && !c.cancelled).sort((a, b) => (wanted.get(a.cell) ?? 9) - (wanted.get(b.cell) ?? 9));
     for (const entry of queued) {
@@ -649,22 +731,19 @@ export class Chunks {
       const cellZone = matrix.zones?.[cell];
       const own = cellZone ? need(this.field.reg.areas, need(this.field.reg.zones, cellZone, 'zone').area, 'area') : null;
       void this.buildChunk(matrix.chunks[cell]!, area, this.field.viewToWorld(), origin, own, sky ? foldedSides(matrix, cell) : [])
-        .then(({ group, doors, loops, posed, healBalls, elevators }) => {
+        .then((built) => {
           this.field.stats.chunkBuilds++;
           if (entry.cancelled) {
-            disposeGeometries(group);
+            disposeBuiltChunk(built);
             return;
           }
+          const { group } = built;
           group.position.copy(origin);
           // Built under a template the clock has since passed: light it with the current one.
           if (group.userData.lightKey !== this.field.lightKey) relight(group, this.field.lightTemplate, this.field.viewToWorld());
           entry.group = group;
+          entry.built = built;
           if (group.userData.land) this.partCells++;
-          entry.doors = doors;
-          entry.loops = loops;
-          entry.posed = posed;
-          entry.healBalls = healBalls;
-          entry.elevators = elevators;
           this.field.scene.add(group);
         })
         .catch(this.field.failed(`chunk ${matrix.chunks[cell]}`))
@@ -677,7 +756,7 @@ export class Chunks {
     this.field.stats.doors = 0;
     this.field.stats.doorsPosed = 0;
     for (const chunk of this.byCell.values()) {
-      for (const door of chunk.doors) {
+      for (const door of chunk.built?.doors ?? []) {
         this.field.stats.doors++;
         const want = doors.find((d) => d.z === door.tileZ && Math.abs(d.x - door.tileX) <= 1 && door.clips[d.anim]);
         if (!want) {
@@ -701,7 +780,7 @@ export class Chunks {
   /** The elevator lights play the view's direction at its frame (frames loop), or rest at no offset. */
   updateElevators(lights: FieldView['elevatorLights']): void {
     for (const chunk of this.byCell.values())
-      for (const e of chunk.elevators) {
+      for (const e of chunk.built?.elevators ?? []) {
         const anim = lights ? e.clips[lights.direction] : null;
         const i = lights && anim ? lights.tick % anim.frames : 0;
         const at = (v: number[] | number) => (typeof v === 'number' ? v : v[i]!);
@@ -713,7 +792,7 @@ export class Chunks {
   updateLoops(alpha: number, period: DayPeriod): void {
     const t = this.field.state.tick + alpha;
     for (const chunk of this.byCell.values())
-      for (const l of chunk.loops) {
+      for (const l of chunk.built?.loops ?? []) {
         for (const { action, ticks, periods } of l.actions) {
           action.enabled = !periods || periods.includes(period);
           action.time = (t % ticks) / FRAME_RATE;
@@ -725,7 +804,7 @@ export class Chunks {
   /** The props a map feature poses by joint clip (`FeaturesView.propPoses`). */
   updatePosed(poses: NonNullable<FieldView['features']>['propPoses'] = []): void {
     for (const chunk of this.byCell.values())
-      for (const p of chunk.posed) {
+      for (const p of chunk.built?.posed ?? []) {
         const pose = poses.find((x) => x.prop === p.prop);
         for (const [name, action] of Object.entries(p.actions)) {
           if (name !== pose?.clip) {
@@ -754,7 +833,7 @@ export class Chunks {
     const balls = machine?.balls ?? 0;
     for (const chunk of this.byCell.values()) {
       let i = 0;
-      for (const part of chunk.healBalls) {
+      for (const part of chunk.built?.healBalls ?? []) {
         if (part.ball) part.root.visible = i++ < balls;
         part.pose(machine?.frame);
       }

@@ -3,7 +3,7 @@ import { steady } from '@opensinnoh/render/canvas-reads';
 import * as THREE from 'three';
 import type { AssetSource, TradeBallView } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
-import { AssetCache } from '@opensinnoh/render';
+import { AssetCache, disposeTree } from '@opensinnoh/render';
 import { dsMaterials } from '../title/model3d.ts';
 
 const W = 256;
@@ -19,10 +19,13 @@ export class TradeBall {
   private readonly root = new THREE.Group();
   private readonly picture_ = document.createElement('canvas');
   private readonly g: CanvasRenderingContext2D;
+  private readonly assets: AssetCache;
   private loaded = false;
+  private disposed = false;
 
   /** `ready` runs once the model has loaded. */
   constructor(assets: AssetSource, gltf: Id, ready: () => void) {
+    this.assets = new AssetCache(assets);
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.setPixelRatio(1);
@@ -32,7 +35,8 @@ export class TradeBall {
     this.g = this.picture_.getContext('2d', { willReadFrequently: true })!;
     this.root.rotation.order = 'XYZ';
     this.scene.add(this.root);
-    void new AssetCache(assets).model(gltf).then(({ scene }) => {
+    void this.assets.model(gltf).then(({ scene }) => {
+      if (this.disposed) return;
       // One white light into the screen.
       const only = (i: number) => new THREE.Vector3().setScalar(i === 0 ? 1 : 0);
       dsMaterials(scene, { dir: [0, 1, 2, 3].map(() => new THREE.Vector3(0, 0, -1)), color: [0, 1, 2, 3].map(only) }, 1);
@@ -40,6 +44,18 @@ export class TradeBall {
       this.loaded = true;
       ready();
     });
+  }
+
+  /** Releases the WebGL context, scene, and cached model when leaving the trade scene. */
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.loaded = false;
+    disposeTree(this.scene);
+    this.assets.dispose();
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+    this.picture_.width = this.picture_.height = 0;
   }
 
   /** The ball alone on a clear screen, `edged` with the DS's edge marking and `white` (0–1) of the way to white; null until loaded. */
