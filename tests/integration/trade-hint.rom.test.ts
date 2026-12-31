@@ -19,8 +19,8 @@ describe.skipIf(!ROM)('the memo of a Pokémon that evolves by trading (OPENSINNO
   const record = [...registries.newGame.values()][0]!;
   const words = ownTexts('platinum', record.language ?? ENGLISH);
   const EVOLVES = words.OpenSinnoh_Summary_Evolves!;
-  /** Its words beside the item's name, which Korean puts first. */
-  const HOLDING = words.OpenSinnoh_Summary_EvolvesHolding!.split(/\{[^}]*\}/).reduce((x, y) => (y.length > x.length ? y : x));
+  // What stands around the items' names.
+  const HOLDING = words.OpenSinnoh_Summary_EvolvesHolding!.split(/\{var 0(?: \d)?\}/);
   const traders = [...registries.species.values()].filter((s) => s.evolutions.some((e) => e.method.startsWith('TRADE')));
 
   const memo = (species: Id, change: (m: Pokemon) => void = () => {}, tradeEvolution = 0): string => {
@@ -46,9 +46,10 @@ describe.skipIf(!ROM)('the memo of a Pokémon that evolves by trading (OPENSINNO
         const mon = setupPokemon(newGameState(record, registries, loaded.order, 1), registries, 0, s.id, 30);
         mon.heldItem = held;
         const evolves = !!evolutionTarget(dex, mon, { kind: 'level', isNight: false, partySpecies: [], tradeSubstitute: true });
-        const holding = text.includes(HOLDING);
-        expect(holding, `${s.id} ${held}`).toBe(!evolves && items.length > 0);
+        // The line with an item can hold the one without.
+        const holding = HOLDING.every((part) => text.includes(part));
         expect(text.includes(EVOLVES) && !holding, `${s.id} ${held}`).toBe(evolves);
+        expect(holding, `${s.id} ${held}`).toBe(!evolves && items.length > 0);
         if (!evolves) for (const i of items) expect(text).toContain(registries.items.get(i)!.name);
       }
     }
@@ -63,7 +64,8 @@ describe.skipIf(!ROM)('the memo of a Pokémon that evolves by trading (OPENSINNO
   });
 
   it('fits the page, a hatched one too, in both languages', () => {
-    const font = registries.fonts.get('platinum:FONT_MESSAGE' as Id)!;
+    const [newGame] = registries.newGame.values();
+    const font = registries.fonts.get(newGame!.menuFont ?? newGame!.messageFont)!;
     const chars = [...font.chars];
     const width = (s: string) => [...s].reduce((n, c) => n + font.widths[chars.indexOf(c)]!, 0);
     const hatched = (m: Pokemon) => void (m.met = { ...m.met, date: '2026-12-29', egg: { zone: m.met.zone, date: '2026-12-28' } } as Pokemon['met']);

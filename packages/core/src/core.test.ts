@@ -49,13 +49,10 @@ describe('replay', () => {
   });
 
   it('parses text asserts by literal and by text id, page and slot values', () => {
-    expect(parseReplay('0 assert text "Hi\\nthere"\n0 assert text fixture:Text_Hi 1 0=3 2=ab\n').lines.map((l) => l.action)).toEqual([
+    expect(parseReplay('0 assert text "Hi\\nthere"\n0 assert text fixture:Text_Hi 1 0=3 2=ab\n0 assert text fixture:Text_Hi last\n').lines.map((l) => l.action)).toEqual([
       { type: 'assert', what: 'text', text: 'Hi\nthere' },
       { type: 'assert', what: 'text-id', id: 'fixture:Text_Hi', page: 1, vars: { 0: '3', 2: 'ab' } },
-    ]);
-    expect(parseReplay('0 assert text fixture:Text_Hi last\nadvance to fixture:Text_Hi 2 0=3\n').lines.map((l) => l.action)).toEqual([
       { type: 'assert', what: 'text-id', id: 'fixture:Text_Hi', page: -1, vars: {} },
-      { type: 'advance-to', page: { what: 'text-id', id: 'fixture:Text_Hi', page: 2, vars: { 0: '3' } } },
     ]);
     expect(() => parseReplay('0 assert text fixture:Text_Hi x')).toThrow(/line 1/);
     expect(() => parseReplay('0 assert text fixture:Text_Hi 0 var=3')).toThrow(/line 1/);

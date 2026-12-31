@@ -46,8 +46,8 @@ const REPLAY = [
   '+0 press a',
   '+1 release a',
   'until app credits 600',
-  '+600 screenshot credits-scroll',
-  '+4400 screenshot credits-day',
+  '+660 screenshot credits-scroll',
+  '+4340 screenshot credits-day',
   '+2600 screenshot credits-night',
   '+200 screenshot credits-stars',
   '+700 screenshot credits-final',
@@ -236,7 +236,7 @@ test('the induction, the credits and the OpenSinnoh card on one screen, then CON
       } else if (name === 'credits-card') {
         expect(app).toMatchObject({ app: 'credits', scene: 'card' });
         // The card's disclaimer in the game's language (its first line's last sentence).
-        expect(s.card, name).toContain(MENU_WORDS[gameLanguage(registries)]!.creditsCard[0]!.split('. ').at(-1)!);
+        expect(s.card, name).toContain(MENU_WORDS[gameLanguage(registries)]!.creditsCard[0]!.split(/\. |。\u3000/).at(-1)!);
         // The brand's wordmark, 174 DS px wide at the scene's scale.
         expect(s.mark / s.stage.w, name).toBeCloseTo(174 / 256, 2);
       }

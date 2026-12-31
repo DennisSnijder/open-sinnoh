@@ -61,8 +61,10 @@ import { S } from '../strings/index.ts';
 export interface DrawContext {
   /** A label in the game font; `scale` (CSS px per font px) defaults to the UI's. */
   text(s: string, palette?: Palette, className?: string, scale?: number): HTMLSpanElement;
-  /** Text that wraps to its box (PixelFont.flow): `lines` keeps its line breaks (messages), else it reflows (descriptions). */
+  /** Text that wraps to its box (PixelFont.flow): `lines` keeps its line breaks, else it reflows (descriptions). */
   flow(s: string, lines: boolean, palette?: Palette, scale?: number): HTMLSpanElement;
+  /** A message in its box: `flow` in the message font, which is another one than the menus' in the Japanese and Korean games, with its line breaks. */
+  say(s: string, palette?: Palette, scale?: number): HTMLSpanElement;
   /** A description's text for a box `width` × `height` (font px) that other texts are put in (PixelFont.panel). */
   panel(s: string, palette: Palette, width: number, height: number, scale?: number): HTMLCanvasElement;
   tap(id: string): void;
@@ -129,7 +131,7 @@ const waitDial = (d: DrawContext): HTMLElement[] => playing({ ...d, unit: d.scal
  * `arrow` draws the waiting arrow, which the DS has only while the text goes on; `dial` the waiting dial in its place.
  */
 export function messageBox(d: DrawContext, { text, waiting, arrow, dial }: AppMessage): HTMLElement {
-  const box = says(el('div', `msg-box${waiting ? ' waiting' : ''}${arrow ? ' more' : ''}`, d.flow(text, true)), text);
+  const box = says(el('div', `msg-box${waiting ? ' waiting' : ''}${arrow ? ' more' : ''}`, d.say(text)), text);
   d.art.frame(box, d.messageFrame ?? `windows/message_box_${String(d.frame).padStart(2, '0')}`);
   box.setAttribute('aria-live', 'polite');
   // The waiting arrow on the frame's right, in its colours (apps.css); packs without it get a drawn one.
@@ -402,11 +404,11 @@ function save(d: DrawContext, v: SaveView): HTMLElement {
     const choices = saveChoices(d, v);
     // YES and NO have their room while the question prints.
     if (v.message.asks) choices.classList.add('to-come');
-    box.append(el('p', 'message', says(d.flow(v.message.text, true), v.message.text)), choices);
+    box.append(el('p', 'message', says(d.say(v.message.text), v.message.text)), choices);
   } else if (v.retry) {
     box.append(el('p', 'message', el('span', 'ui-error', v.message.text)), saveChoices(d, v));
   } else {
-    const msg = v.phase === 'error' ? el('span', 'ui-error', v.message.text) : says(d.flow(v.message.text, true), v.message.text);
+    const msg = v.phase === 'error' ? el('span', 'ui-error', v.message.text) : says(d.say(v.message.text), v.message.text);
     box.append(v.phase === 'saving' ? el('p', 'message', msg) : stop(d, 'ok', [msg], 'message message-button', true));
     if (v.message.dial) box.append(...waitDial(d));
   }

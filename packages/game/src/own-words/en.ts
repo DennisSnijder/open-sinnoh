@@ -4,9 +4,6 @@
  */
 export const EN = {
   // The options' rows and descriptions, and the words the quality-of-life additions show.
-  /** On and off for our own rows: the ROM's are those of the battle animations, which Korean words as watching them. */
-  OpenSinnoh_Options_On: 'ON',
-  OpenSinnoh_Options_Off: 'OFF',
   Lantern_Options_TradeEvolution: 'TRADE EVOS',
   Lantern_Options_TradeEvolutionDescription: 'Pokémon that evolve by trading\nevolve by leveling up instead.',
   Lantern_Options_FollowerStyle: 'FOLLOWER STYLE',

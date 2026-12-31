@@ -9,7 +9,7 @@ import { expect, test, type Browser, type Locator, type Page } from '@playwright
 import { strings } from '../../packages/app/src/strings/all.ts';
 import { toField } from './fixture-play.ts';
 
-const LANGUAGES = [['de', 'de-DE'], ['fr', 'fr-FR'], ['es', 'es-ES'], ['it', 'it-IT'], ['ko', 'ko-KR']] as const;
+const LANGUAGES = [['de', 'de-DE'], ['fr', 'fr-FR'], ['es', 'es-ES'], ['it', 'it-IT'], ['ja', 'ja-JP'], ['ko', 'ko-KR']] as const;
 
 /** The Options screen of the title's menu, in a browser of that language. */
 async function openOptions(page: Page): Promise<Locator> {

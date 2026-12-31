@@ -37,7 +37,7 @@ facilitySpec(
       await dsAppDrawn(page, name, 'castle', '.frontier-tap', 4);
       // The levels and the HP in the party screen's small characters: 8 px high, the HP one line with its slash.
       const { k, lines } = await page.evaluate(() => ({ k: document.querySelector('.frontier-app .ds-scene-stage')!.getBoundingClientRect().height / 192, lines: [...document.querySelectorAll('.frontier-app .ds-small')].map((e) => ({ text: e.textContent!, h: e.querySelector('canvas')!.getBoundingClientRect().height })) }));
-      expect(lines.map((l) => l.text.replace(/\d+/g, '9')), name).toEqual([...Array(3).fill(['Lv.9', '9/9']).flat()]);
+      expect(lines.map((l) => l.text.normalize('NFKC').replace(/\d+/g, '9')), name).toEqual([...Array(3).fill(['Lv.9', '9/9']).flat()]);
       for (const l of lines) expect(l.h, name).toBeCloseTo(8 * k, 1);
     },
     'castle-rental': async (page, name) => {

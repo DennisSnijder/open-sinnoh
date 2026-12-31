@@ -412,9 +412,9 @@ function infoPage(d: DrawContext, v: PokedexEntryView): HTMLElement[] {
     textAt(d, v.category, ...INFO.category, 'center', 'dex-category'),
     at(typeIcons(d, v.types), ...INFO.types),
     textAt(d, v.height.label, INFO.ht[0], INFO.ht[1], 32, 16),
-    textAt(d, v.height.value, value, INFO.ht[1], INFO.value.width, 16),
+    textAt(d, v.height.value, value, INFO.ht[1], INFO.value.width, 16, 'left', 'dex-measure'),
     textAt(d, v.weight.label, INFO.wt[0], INFO.wt[1], 32, 16),
-    textAt(d, v.weight.value, value, INFO.wt[1], INFO.value.width, 16),
+    textAt(d, v.weight.value, value, INFO.wt[1], INFO.value.width, 16, 'left', 'dex-measure'),
     footprint(d, v.footprint),
   ];
   if (v.description) out.push(at(el('div', 'dex-entry-text', d.flow(v.description, true)), ...INFO.entry));

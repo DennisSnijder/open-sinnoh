@@ -80,6 +80,8 @@ describe('colours and sizes', () => {
     // The French ROM's raised letters.
     expect(spokenText('니드런㊚, 니드런㊛')).toBe('니드런♂, 니드런♀');
     expect(spokenText('Au 1¹ étage, la 1² Arène, le 2⁴ Badge')).toBe('Au 1er étage, la 1re Arène, le 2e Badge');
+    // The Japanese ROM's male sign and long marks; a dash alone stays one.
+    expect(spokenText('ニドラン㊚の　カ－ド　ど－－ん　－－－')).toBe('ニドラン♂の　カード　どーーん　－－－');
   });
 });
 

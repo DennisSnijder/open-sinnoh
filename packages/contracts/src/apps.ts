@@ -630,6 +630,11 @@ export type CreateApp = (request: AppRequest, deps: { registries: Registries; st
 export interface AppField {
   label: string;
   value: string;
+  /**
+   * 0.150.0. The Japanese Trainer Card, whose units are painted on it: the value's pieces, each ending at `end` or starting at `x`
+   * (DS px in the row), in place of one value at the row's end.
+   */
+  places?: { text: string; end?: number; x?: number }[];
 }
 
 /** A small list window (context menus, YES/NO-style choices): taps `menu:<i>`. */
@@ -1506,7 +1511,7 @@ export interface StorageCompareSide {
  * without blanks has the cursor itself. Taps: also `sentence:prev`, `sentence:next`.
  * 0.73.0: `by`, words by group or by first letter (taps `by:group`, `by:letter`, labels `modes`), `buttons`, the groups'
  * `empty` (no words: closed) and the sentence's `kind` (its place in `EASY_CHAT_SENTENCE_BANKS`: its colour).
- * 0.149.0: `groups[].at`, a letter's place on the page (the games of the world have their own alphabets there).
+ * 0.150.0: a letter's place in its table, `at` (decomp sABCModeChars; the Japanese one is the kana's, the Korean one the consonants').
  */
 export interface EasyChatView {
   app: 'easy-chat';
@@ -1518,7 +1523,7 @@ export interface EasyChatView {
   cursor: number;
   by: 'group' | 'letter';
   modes: [string, string];
-  groups: { label: string; empty: boolean; at?: [number, number] }[];
+  groups: { label: string; empty: boolean; at?: { x: number; y: number } }[];
   words: string[];
   top: number;
   rows: number;

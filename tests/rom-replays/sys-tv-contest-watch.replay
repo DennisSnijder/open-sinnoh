@@ -19,12 +19,11 @@ until message 300
 +1 release a
 until message 300
 +0 assert text platinum:TVBroadcast_Text_BattlingTrainers_LeadSegment 0
-# (its lead-in scrolls in some languages)
-advance to platinum:TVProgramInterviews_Text_ContestHall_Win 0 0=platinum:SPECIES_STARAVIA
-+0 assert state tv.played [1]
-+0 assert state tv.interviews[0].plays 1
+# The segment's own words: tv.rom.test.ts
 advance text 3000
 until idle 600
++0 assert state tv.played [1]
++0 assert state tv.interviews[0].plays 1
 +0 assert state records.counts["48"] 1
 # The second watch: the early farewell (no segment left), and the programme is over
 +0 press a

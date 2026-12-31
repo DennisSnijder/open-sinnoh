@@ -357,27 +357,6 @@ async function playReplay(run: Run, replay: Replay, name: string | undefined, ma
         if (result) result.ticks = run.ticks;
         break;
       }
-      case 'advance-to': {
-        for (let pages = 0; ; pages++) {
-          const n = await driver.until({ kind: 'message' }, TO_PAGE_TICKS);
-          const failure = n === null ? `no message after ${TO_PAGE_TICKS} ticks` : checkAssert({ type: 'assert', ...a.page }, await driver.snapshot(), run.options.registries);
-          if (n === null || (failure && pages === TO_PAGE_MAX)) throw new Error(`${where}: advance to: ${failure}${await stateHint(driver)}`);
-          let ticks = n;
-          if (failure) {
-            await driver.press('a');
-            await driver.advance(1);
-            await driver.release('a');
-            await driver.advance(1);
-            ticks += 2;
-          }
-          cursor += ticks;
-          run.ticks += ticks;
-          if (result) result.ticks = run.ticks;
-          if (!failure) break;
-        }
-        if (result) result.assertions++;
-        break;
-      }
       case 'screenshot':
         // A chained replay runs for its state; its screenshots belong to its own run, unless asked for.
         if (!result || (!main && !(name && run.options.chainedScreenshots?.test(name)))) break;
@@ -551,10 +530,6 @@ function firstDifference(a: string, b: string): string {
 }
 
 type Assert = Extract<ReplayAction, { type: 'assert' }>;
-
-/** `advance to`: how long a page may take to print, and how many pages may come before the one it looks for. */
-const TO_PAGE_TICKS = 600;
-const TO_PAGE_MAX = 30;
 
 /**
  * An `assert text` slot value: a record id (`ns:NAME`) stands for that record's name in the game's language (a

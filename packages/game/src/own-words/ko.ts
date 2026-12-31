@@ -3,8 +3,6 @@ import type { OwnWords } from './en.ts';
 
 export const KO: OwnWords = {
   // The options' rows and descriptions, and the words the quality-of-life additions show.
-  OpenSinnoh_Options_On: '켬',
-  OpenSinnoh_Options_Off: '끔',
   Lantern_Options_TradeEvolution: '교환 진화',
   Lantern_Options_TradeEvolutionDescription: '교환으로 진화하는 포켓몬이\n레벨업으로 진화합니다.',
   Lantern_Options_FollowerStyle: '따라오는 모습',

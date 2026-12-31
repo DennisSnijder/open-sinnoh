@@ -130,6 +130,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   and `fillVars` picks the form from the letter before it, by the rule of the ROM's own routine (0x0200C4F0): a final consonant
   or none, ㄹ counted as none for 으로. Everything that fills a slot goes through it; `tests/integration/particles.rom.test.ts`
   runs the ROM's routine over every letter.
+- **Japanese screens** follow the Japanese game where it differs: a second font for all but messages (`NewGame.menuFont`; Korean has
+  one too, the western games have the same font twice), full-width digits wherever the engine puts a number into a text (only the five-digit
+  trainer ids of the link screens are half-width there), the Trainer Card's places between its painted units (overlay 71), the
+  Pokédex's units after the player's bare height and weight (overlay 21), Easy Chat's kana table (overlay 20), and the windows that stand
+  elsewhere (berry tag, summary's info page, scratch-off prizes, Poffin Case, Castle items). OpenSinnoh's words are kana with full-width spaces where the ROM's font draws them, which has no kanji, and normal Japanese elsewhere.
 - **Packs:** `pack.json` manifest, `PackData` registries, `RecordPatch` (RFC 6902 JSON Patch), load order
   base, then add-ons, then mods; later packs win. Records are strictly validated on every load; dangling
   references are reported by `opensinnoh check`, not by `createGame`.

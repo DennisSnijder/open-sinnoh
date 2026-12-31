@@ -136,7 +136,8 @@ function cardBoard(d: DrawContext, v: TrainerCardView): HTMLElement {
   const rows = v.side === 'front' ? FRONT_ROWS : BACK_ROWS;
   fields.forEach((f, i) => {
     const [y, w] = rows[i]!;
-    root.append(at(el('div', 'card-row', d.text(f.label, ink), d.text(f.value, ink)), 16, y, w, 16));
+    const value = f.places?.map((p) => at(el('span', '', d.text(p.text, ink)), p.x ?? p.end! - d.measure(p.text), 0, d.measure(p.text), 16)) ?? [d.text(f.value, ink)];
+    root.append(at(el('div', 'card-row', d.text(f.label, ink), ...value), 16, y, w, 16));
   });
   if (v.side === 'front') {
     const p = d.art.sheet(`trainer_case/portrait_${v.gender}`)?.cells[0];

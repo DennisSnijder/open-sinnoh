@@ -11,7 +11,7 @@ import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
 import type { Battle as SimBattle } from '@pkmn/sim';
 import { ROM, romSlice } from '../../../../tests/rom.ts';
 import { createBattle } from '../controller.ts';
-import { line, nameOf } from './rom-battle.ts';
+import { BattleText } from '../messages.ts';
 
 const IDLE: InputFrame = { held: [], pressed: [], touch: null };
 const P = (s: string) => `platinum:${s}` as Id;
@@ -53,6 +53,7 @@ describe.skipIf(!ROM)('an item turn is no move (OPENSINNOH_NDS_ROM)', () => {
     // Taunted and locked onto a status move, nothing can be used, yet the command card came each turn (the DS's
     // STRUGGLING_ALL); FIGHT opens no move list: "LUCARIO has no moves left!", and it struggles.
     me.removeVolatile('confusion');
+    const { name } = reg.species.get(P('SPECIES_LUCARIO'))!;
     b.choose({ kind: 'fight' });
     expect(b.view().prompt?.kind).not.toBe('fight');
     const said = new Set<string>();
@@ -61,8 +62,7 @@ describe.skipIf(!ROM)('an item turn is no move (OPENSINNOH_NDS_ROM)', () => {
       said.add(b.view().message?.text ?? '');
       b.step(IDLE);
     }
-    const lucarioName = nameOf('LUCARIO');
-    expect([...said].some((t) => line('PokemonHasNoMovesLeft', undefined, [lucarioName]).test(t))).toBe(true);
-    expect(b.sim.log.join('\n')).toContain(`|move|p1a: ${lucarioName}|Struggle`);
+    expect([...said]).toContain(new BattleText(reg).get('PokemonHasNoMovesLeft', [name]).replace('{clear}', ''));
+    expect(b.sim.log.join('\n')).toContain(`|move|p1a: ${name}|Struggle`);
   }, 60_000);
 });

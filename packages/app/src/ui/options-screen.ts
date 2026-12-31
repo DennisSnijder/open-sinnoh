@@ -28,6 +28,7 @@ import type { InputFrame, OptionsView } from '@opensinnoh/contracts';
 import { applyButtonMode } from '@opensinnoh/game';
 import { REPEAT_DELAY, REPEAT_EVERY, takeOne } from '@opensinnoh/menus';
 import type { Button } from '@opensinnoh/core';
+import { spokenText } from '@opensinnoh/text';
 import { backButton, button, cycle, dialog, footer, h, pick as osPick, row as osRow, scrolls, sheet, slider, tabs, titleTab, toggle, typeText, type IconName } from '@opensinnoh/ui';
 import { controls } from '../input.ts';
 import type { DrawContext } from './apps.ts';
@@ -522,7 +523,7 @@ export class OptionsScreen {
     const desc = h('p', `os-win os-desc options-desc${this.status ? ' is-status' : ''}`);
     desc.dataset.frame = 'slim';
     desc.setAttribute('aria-live', 'polite');
-    const help = (s: Slot) => (s.kind === 'setting' ? s.setting.disabled?.(env) ?? s.setting.muted?.(env) ?? s.setting.description(env) : s.kind === 'close' && !this.sub ? view.closeDescription : '');
+    const help = (s: Slot) => (s.kind === 'setting' ? spokenText(s.setting.disabled?.(env) ?? s.setting.muted?.(env) ?? s.setting.description(env)) : s.kind === 'close' && !this.sub ? view.closeDescription : '');
     const describe = (at: number, speed?: number) => {
       const text = oneLine(this.status || help(slots[at]!));
       if (speed === undefined || phone || text === this.typed) desc.textContent = text;
@@ -598,10 +599,11 @@ const GERMAN_LOWER = new Set(['der', 'die', 'das', 'des', 'dem', 'den', 'und', '
 /**
  * A label in capitals (ours, or the ROM's) in the game's casing; any other label is shown as written. All but German
  * are sentence case ("BATTLE STYLE" → "Battle style"); German capitalises each word and each part after a hyphen, as
- * its nouns are ("TEXT-TEMPO" → "Text-Tempo"), except the small words. ROM, HGSS, EV and IV stay in capitals.
+ * its nouns are ("TEXT-TEMPO" → "Text-Tempo"), except the small words. ROM, HGSS, EV and IV stay in capitals. A Japanese
+ * label is written as it shows.
  */
 export const labelCase = (s: string): string => {
-  if (s !== s.toUpperCase()) return s;
+  if (language() === 'ja' || s !== s.toUpperCase()) return s;
   const lower = s.toLowerCase();
   const cased =
     language() === 'de'
@@ -632,9 +634,9 @@ function tapOn(d: DrawContext, e: HTMLElement, id: string): void {
 function settingRow(d: DrawContext, env: SettingsEnv, s: Setting, slot: number, cursor: boolean): HTMLElement {
   const off = s.disabled?.(env) ?? null;
   const muted = off ? null : (s.muted?.(env) ?? null);
-  const label = labelCase(s.label(env));
+  const label = labelCase(spokenText(s.label(env)));
   const v = s.get(env);
-  const values = s.values(env);
+  const values = s.values(env).map(spokenText);
   const id = s.id;
   const pick = (value: number) => d.tap(`settings:value:${id}:${value}`);
   let control: HTMLElement;
@@ -672,7 +674,7 @@ function settingRow(d: DrawContext, env: SettingsEnv, s: Setting, slot: number, 
   // A working control's click is its own; a muted one's moves the cursor to the row and shows why.
   if (!off) control.addEventListener('click', (e) => e.stopPropagation());
   const told = s.told?.(env);
-  const r = osRow(label, told ?? oneLine(off ?? muted ?? s.description(env)), control, { disabled: !!off, muted: !!muted, cursor });
+  const r = osRow(label, told ?? oneLine(spokenText(off ?? muted ?? s.description(env))), control, { disabled: !!off, muted: !!muted, cursor });
   r.classList.add('options-row', `kind-${s.kind}`);
   if (told) {
     r.classList.add('is-told');

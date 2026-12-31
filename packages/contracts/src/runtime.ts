@@ -630,4 +630,6 @@ export interface LoadedFont {
   cellWidth: number;
   cellHeight: number;
   glyph: Map<string, { index: number; width: number }>;
+  /** 0.150.0. A message font's: the game's font for menus and windows where that is another one (`NewGame.menuFont`). */
+  menu?: LoadedFont;
 }

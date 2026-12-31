@@ -3,8 +3,6 @@ import type { OwnWords } from './en.ts';
 
 export const FR: OwnWords = {
   // The options' rows and descriptions, and the words the quality-of-life additions show.
-  OpenSinnoh_Options_On: 'OUI',
-  OpenSinnoh_Options_Off: 'NON',
   Lantern_Options_TradeEvolution: 'ÉVOL. ÉCHANGE',
   Lantern_Options_TradeEvolutionDescription: 'Les Pokémon évoluant par échange\névoluent en montant de niveau.',
   Lantern_Options_FollowerStyle: 'POSE COMPAGNON',

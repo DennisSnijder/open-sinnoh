@@ -13,7 +13,7 @@ import type { AnimParticle, BattleView, EncounterCutIn, FieldView, LoadedFont, R
 import type { Id } from '@opensinnoh/core';
 import { ParticleCamera, ParticleManager, SplRandom } from '@opensinnoh/battle/particles';
 import { capFlash, reduceFlashing } from '@opensinnoh/render/flash';
-import { drawText } from '@opensinnoh/text';
+import { drawText, menuFont } from '@opensinnoh/text';
 import { tint } from '../tint.ts';
 import { mosaicImage, ParticleTextures } from './anim/draw.ts';
 
@@ -638,7 +638,7 @@ export class CutIns implements CutInArt {
 
   font(): LoadedFont {
     const { fg, shadow } = this.deps.registries().ui2d.get(this.deps.ns('ui2d/cut_in/name'))!.textColors![0]!;
-    return tint(this.deps.font(), [fg, shadow]);
+    return tint(menuFont(this.deps.font()), [fg, shadow]);
   }
 
   gender(): 'male' | 'female' {

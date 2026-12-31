@@ -41,9 +41,9 @@ import { isId, type Id } from './ids.ts';
  *                                     as its text id)
  *   assert text <json string>         the message box's text as drawn now (the current page, in full; the
  *                                     script's, else the open menu app's)
- *   assert text <text id> <page> [<n>=<value>…]
- *                                     … page <page> (0-based, split at {clear}; `last`: its last, for a text
- *                                     that has more pages in one language than in another) of that text record, its
+ *   assert text <text id> <page>|last [<n>=<value>…]
+ *                                     … page <page> (0-based, split at {clear}; `last`: the last one, however
+ *                                     many the text has in the game's language) of that text record, its
  *                                     {var n} as the given values (no spaces; a record id such as
  *                                     platinum:SPECIES_BIDOOF is that record's name in the game's
  *                                     language, a text id that text), others any line text, its
@@ -72,9 +72,6 @@ import { isId, type Id } from './ids.ts';
  *                                     that five runs did not get away from is fought as `battle auto` does);
  *                                     without, other wild battles are the replay's `wild` mode's (`auto` fights
  *                                     them, as every wait does)
- *   advance to <text id> <page> [<n>=<value>…]
- *                                     press A on every message waiting for input until that page (as `assert text`
- *                                     has it) waits: for texts whose pages differ between the languages
  *   advance text [max]                press A (one tick down, one up) on every message waiting for input,
  *                                     until a yes/no, menu or choice is up, a battle waits for a choice
  *                                     (not a wild one under `wild auto`), or the game is idle
@@ -178,14 +175,6 @@ export type ReplayBattleChoice =
  */
 export type StatePath = (string | number | { field: string; equals: string | number })[];
 
-/** A page of a text record (`last`: -1), its `{var n}` as `vars` has them. */
-export interface TextPage {
-  what: 'text-id';
-  id: Id;
-  page: number;
-  vars: Record<number, string>;
-}
-
 export type ReplayAction =
   | { type: 'press' | 'release'; button: Button }
   | { type: 'touch'; x: number; y: number }
@@ -224,10 +213,8 @@ export type ReplayAction =
   | { type: 'assert'; what: 'message'; open: boolean }
   /** `assert text <json string>`: the message box's text as drawn now (its current page, the whole page). */
   | { type: 'assert'; what: 'text'; text: string }
-  /** `assert text <text id> <page> [<n>=<value>…]`: the message box shows that page of the text record. */
-  | ({ type: 'assert' } & TextPage)
-  /** `advance to <text id> <page> [<n>=<value>…]`. */
-  | { type: 'advance-to'; page: TextPage }
+  /** `assert text <text id> <page>|last [<n>=<value>…]`: the message box shows that page of the text record (-1: the last). */
+  | { type: 'assert'; what: 'text-id'; id: Id; page: number; vars: Record<number, string> }
   /** `assert facing player <dir>` or `assert facing <localId> <dir>` (an object in the current zone). */
   | { type: 'assert'; what: 'facing'; target: 'player' | number; facing: ReplayFacing }
   /**
@@ -361,16 +348,6 @@ export function parseStatePath(s: string): StatePath | null {
   return out;
 }
 
-/** `<text id> <page>|last [<n>=<value>…]`. */
-function textPage([text, page, ...slots]: string[], err: () => never): TextPage {
-  const vars: Record<number, string> = {};
-  for (const v of slots) {
-    const m = /^(\d+)=(\S+)$/.exec(v) ?? err();
-    vars[Number(m[1])] = m[2]!;
-  }
-  return { what: 'text-id', id: id(text, err), page: page === 'last' ? -1 : int(page, err), vars };
-}
-
 function parseAction(verb: string | undefined, rest: string[], tail: string, err: () => never): ReplayAction {
   if (verb === 'press' || verb === 'release') {
     const button = rest[0] as Button;
@@ -435,7 +412,6 @@ function parseAction(verb: string | undefined, rest: string[], tail: string, err
     err();
   }
   if (verb === 'advance' && rest[0] === 'text' && rest.length <= 2) return { type: 'advance-text', max: maxOf(rest[1]) };
-  if (verb === 'advance' && rest[0] === 'to' && rest.length >= 3) return { type: 'advance-to', page: textPage(rest.slice(1), err) };
   if (verb === 'advance' && rest[0] === 'message' && rest.length <= 2) return { type: 'advance-text', max: maxOf(rest[1]), close: true };
   if (verb === 'field' && rest[0] === 'move' && rest.length === 3) {
     const slot = int(rest[1], err);
@@ -506,7 +482,12 @@ function parseAction(verb: string | undefined, rest: string[], tail: string, err
   if (what === 'party' && rest.length === 3) return { type: 'assert', what, index: int(a, err), species: id(b, err) };
   if (what === 'message' && rest.length === 2 && (a === 'open' || a === 'closed')) return { type: 'assert', what, open: a === 'open' };
   if (what === 'text' && rest.length >= 3 && !a!.startsWith('"')) {
-    return { type: 'assert', ...textPage(rest.slice(1), err) };
+    const vars: Record<number, string> = {};
+    for (const v of rest.slice(3)) {
+      const m = /^(\d+)=(\S+)$/.exec(v) ?? err();
+      vars[Number(m[1])] = m[2]!;
+    }
+    return { type: 'assert', what: 'text-id', id: id(a, err), page: b === 'last' ? -1 : int(b, err), vars };
   }
   if (what === 'text' && rest.length >= 2) {
     const value = parseJson(/^assert\s+text\s+(.*)$/.exec(tail)?.[1] ?? err())?.value;
@@ -638,7 +619,7 @@ export function parseReplay(text: string): Replay {
       at = { tick };
     }
     const action = parseAction(words[1], words.slice(2), trimmed.slice(first.length).trim(), err);
-    if (action.type === 'until' || action.type === 'advance-text' || action.type === 'advance-to' || action.type === 'battle-auto' || action.type === 'battle-catch' || action.type === 'grind') cursor = null;
+    if (action.type === 'until' || action.type === 'advance-text' || action.type === 'battle-auto' || action.type === 'battle-catch' || action.type === 'grind') cursor = null;
     replay.lines.push({ line, at, action });
   });
   return replay;

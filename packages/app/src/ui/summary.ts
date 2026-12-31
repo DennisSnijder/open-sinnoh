@@ -22,7 +22,7 @@ import { STATUS_CELLS, sprite, textColor } from './party.ts';
 import { inksOf, type Palette } from './pixel-font.ts';
 import { baseText, levelMark } from './strings.ts';
 import './summary.css';
-import { S } from '../strings/index.ts';
+import { language, S } from '../strings/index.ts';
 
 /** The moves page's PP label (decomp PrintMoveNameAndPP: PokemonSummary_Text_LabelPp of the base pack). */
 const ppLabel = (d: DrawContext): string => baseText(d.registries, 'PokemonSummary_Text_LabelPp');
@@ -70,6 +70,9 @@ const W = {
   /** CONDITION (window.c): SHEEN, FAVORITE FOOD and its line (y 16), the feed mode's OK, the feed message. */
   condition: { sheen: [14, 20, 5, 2], food: [1, 20, 12, 4], prompt: [26, 0, 5, 2], feedMessage: [2, 21, 27, 2] },
 } as const;
+
+/** The Japanese game's info values, all printed from the left of their windows, and its word before the points left (summary message 20). */
+const JAPANESE_INFO = { values: [[23, 5, 6], [23, 7, 8], null, [23, 11, 8], [23, 13, 5], [23, 17, 7], [23, 21, 6]], left: [19, 21, 3, 2] } as const;
 
 /** The widest question (DS px) that leaves the page hint its place. */
 const QUESTION_WITH_HINT = 200;
@@ -187,13 +190,15 @@ function page(d: DrawContext, v: SummaryView, c: Colors): Node[] {
     case 'info': {
       const f = v.info.fields;
       const types = v.info.types;
+      const japanese = language() === 'ja';
+      if (japanese) out.push(label(d, baseText(d.registries, 'pl_msg_00000455_00020'), c.black, JAPANESE_INFO.left));
       f.forEach((field, i) => {
         const [x, y, w] = W.info.labels[i]!;
         out.push(label(d, field.label, c.white, [x, y, w, 2]));
-        const at = W.info.values[i];
+        const at = (japanese ? JAPANESE_INFO : W.info).values[i];
         // DrawInfoPageWindows: a shiny one's number is red, the OT's name blue or red by gender.
         const color = i === 0 && v.mon.shiny ? c.red : i === OT_FIELD ? (v.mon.otGender === 'male' ? c.blue : c.red) : c.black;
-        if (at) out.push(label(d, field.value, color, [at[0], at[1], at[2], 2], i >= 5 ? 'right' : 'center'));
+        if (at) out.push(label(d, field.value, color, [at[0], at[1], at[2], 2], japanese ? 'left' : i >= 5 ? 'right' : 'center'));
         // The Type row's value is its pictures.
         else types.forEach((t, k) => out.push(typeIcon(d, t.id, t.name, types.length === 1 ? INFO_TYPES.solo : INFO_TYPES.pair[k]!, INFO_TYPES.y)));
       });

@@ -93,7 +93,7 @@ test('the bundled platinum-demo mod: on swaps the starters and the collector lin
   const starterSlots = () =>
     page.evaluate(() => ['platinum:SPECIES_CHIMCHAR', 'platinum:SPECIES_PIPLUP'].map((id) => window.openSinnohApp!.game.registries.species.get(id as never)?.starterSlot));
   const loadOrder = () => page.evaluate(() => window.openSinnohApp!.game.loadOrder.map((p) => p.id));
-  const vanillaStart = registries.texts.get('platinum:TwinleafTown_Text_TechnologyBlowsMeAway' as never)!.text.split(/\s+/).slice(0, 3).join(' ');
+  const vanillaStart = registries.texts.get('platinum:TwinleafTown_Text_TechnologyBlowsMeAway' as never)!.text.split(/\s+|\{/).slice(0, 3).join(' ');
   const toggle = async (on: boolean) => {
     // The start menu opens on an idle field: finish what the last step left on screen (the collector's message).
     await page.evaluate(() => {

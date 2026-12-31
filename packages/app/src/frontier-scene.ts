@@ -17,7 +17,7 @@
  */
 import { newGameRecord, type AssetRef, type AssetSource, type FrontierView, type LoadedFont, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
 import { nsOf, type Id } from '@opensinnoh/core';
-import { drawText } from '@opensinnoh/text';
+import { drawText, menuFont } from '@opensinnoh/text';
 import { ParticleTextures } from './battle/anim/draw.ts';
 import type { Insets } from './layout.ts';
 import { tint } from './tint.ts';
@@ -160,7 +160,7 @@ export function createFrontierDrawer(assets: AssetSource, registries: () => Regi
     }
     if (cutIn.mugshot) at(sheetOf(brain.mugshot), cutIn.mugshot.cell, cutIn.mugshot.x, cutIn.mugshot.y, 1, cutIn.mugshot.dark ? 14 : 0);
     if (cutIn.name) {
-      drawText(ctx, tint(font, [art.nameColors.fg, art.nameColors.shadow]), cutIn.name.text, cutIn.name.x * scale, cutIn.name.y * scale, scale);
+      drawText(ctx, tint(menuFont(font), [art.nameColors.fg, art.nameColors.shadow]), cutIn.name.text, cutIn.name.x * scale, cutIn.name.y * scale, scale);
     }
     const vs = sheetOf(art.vs);
     for (const v of cutIn.vs) at(vs, v.cell, v.x, v.y, v.scale);

@@ -37,7 +37,12 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
-- 0.149.0 (no save bump; no importer change for any language but Korean): markup `{var N P}`, the Korean particle P behind a slot's text; `particle`, `PARTICLE` and `fillVars` (contracts `text.ts`), which everything that fills slots goes through. Replays: `last` as the page of `assert text <text id>`, and `advance to <text id> <page>|last`. `EasyChatView.groups[].at`, a letter's place in ABC MODE
+- 0.151.0 (no save bump; no importer change but for the Korean build): Korean and Japanese together: `NewGame.menuFont` for Korean too,
+  the consonants' places in `EasyChatView.groups[].at`.
+- 0.150.0 (no save bump; no importer change for the languages there were): Japanese Platinum: `NewGame.menuFont`, the font of
+  menus and windows where it is not the messages', and `LoadedFont.menu`; `AppField.places`, a Trainer Card value's pieces between
+  painted units; `EasyChatView.groups[].at`, a letter's place in its table. Replays: `assert text <text id> last`, the text's last page.
+- 0.149.0 (no save bump; no importer change for any language but Korean): markup `{var N P}`, the Korean particle P behind a slot's text; `particle`, `PARTICLE` and `fillVars` (contracts `text.ts`), which everything that fills slots goes through. Replays: `last` as the page of `assert text <text id>`
 - 0.148.0 (no save bump; no importer change but for the Japanese and Korean builds): `NamingView.composing?` (the last character still
   takes letters, Korean); its home row counts its columns by its pages, then BACK, then OK (three pages, Japanese four). `NewGame.keyboard`
   can have a fourth page and the keys ゛ and ゜. Replays: `typed:<text>` for a value in `assert state` and `assert text`, what the tap `type:<text>` enters.

@@ -10,6 +10,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import type { FrontierRecordsView, FrontierView, Registries } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { loadGamePacks } from '@opensinnoh/game';
+import { spokenText } from '../../packages/text/src/index.ts';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 import { romSlice } from '../rom.ts';
 import { canvasStats } from './canvas.ts';
@@ -74,7 +75,9 @@ const view = () => page.evaluate(() => window.openSinnohApp!.game.scripts.view()
 
 test("the record viewer: the Hall's record list, then Kadabra's record from the ROM's art", async () => {
   test.setTimeout(900_000);
-  const kadabra = registries.species.get('platinum:SPECIES_KADABRA' as Id)!.name;
+  // The Hall's list names Lucario in the western games, Medicham in the Japanese and the Korean one (sys-frontier-records.replay).
+  const names = ['LUCARIO', 'MEDICHAM'].map((s) => registries.species.get(`platinum:SPECIES_${s}` as Id)!.name);
+  let shown = '';
   const project = test.info().project.name;
   const base = pageDriver(page, SHOTS, `${project}-records`);
   let checked = 0;
@@ -83,7 +86,9 @@ test("the record viewer: the Hall's record list, then Kadabra's record from the 
     async screenshot(name: string) {
       if (name === 'records-list') {
         const menu = await page.evaluate(() => window.openSinnohGame!.snapshot().view.menu?.entries ?? null);
-        expect(menu, name).toEqual([kadabra, registries.texts.get('platinum:MenuEntries_Text_ListMenu_Exit' as Id)!.text]);
+        shown = menu![0]!;
+        expect(names).toContain(shown);
+        expect(menu!.slice(1), name).toEqual([registries.texts.get('platinum:MenuEntries_Text_ListMenu_Exit' as Id)!.text]);
         checked++;
       }
       if (name === 'records-hall') {
@@ -101,7 +106,7 @@ test("the record viewer: the Hall's record list, then Kadabra's record from the 
         expect(box!.x + box!.width, name).toBeLessThanOrEqual(vp.width + 0.5);
         expect(box!.y + box!.height, name).toBeLessThanOrEqual(vp.height + 0.5);
         expect(Math.abs(box!.width / box!.height - 256 / 192), name).toBeLessThan(0.01);
-        expect(await page.locator('.frontier-records .sr-only').textContent(), name).toContain(kadabra);
+        expect(await page.locator('.frontier-records .sr-only').textContent(), name).toContain(spokenText(shown));
         checked++;
       }
       return base.screenshot!(name);

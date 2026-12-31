@@ -11,6 +11,7 @@
  * moves along.
  */
 import type { BagMove, BagView, NumberedName } from '@opensinnoh/contracts';
+import { spokenText } from '@opensinnoh/text';
 import { framed, messageBox, stop, type DrawContext } from './apps.ts';
 import { drawParts, wholePixels, type Piece } from './art.ts';
 import { CursorLayer, cursorPlace, dropCursor, windowPlaces } from './cursor-layer.ts';
@@ -293,11 +294,11 @@ function pockets(d: DrawContext, v: BagView, types: number[], dy: number): HTMLE
   v.pockets.forEach((p, i) => {
     const on = i === v.pocket;
     const icon = d.art.cells('bag/pocket_icons', [types[i]! * 2 + (on ? 1 : 0)], d.unit);
-    const tab = tapButton(d, `pocket:${i}`, `pocket-tab${on ? ' on' : ''}`, [...(icon ? [icon] : []), el('span', 'sr-only', p)]);
+    const tab = tapButton(d, `pocket:${i}`, `pocket-tab${on ? ' on' : ''}`, [...(icon ? [icon] : []), el('span', 'sr-only', spokenText(p))]);
     tab.setAttribute('role', 'tab');
     tab.setAttribute('aria-selected', String(on));
     tab.tabIndex = on ? 0 : -1;
-    tab.title = p;
+    tab.title = spokenText(p);
     tabs.append(at(tab, iconsX + spacing * i - (spacing - ICON) / 2, ICON_Y + dy - 3, spacing, 16));
   });
   const out: HTMLElement[] = [];

@@ -30,7 +30,7 @@ function turns(reg: Registries, move: string): string[] {
   for (let i = 0; i < 3 && b.view().prompt?.kind === 'command'; i++) said.push(...tell(b, { kind: 'move', slot: 0 }));
   const id = move.includes(':') ? move : P(`MOVE_${move}`);
   const plain = (s: string) => s.replaceAll('~', '').replaceAll('\n', ' ');
-  // A copy of Struggle has no PP: it is Struggle itself that is used.
+  // Struggle's, too: the game's own stands in for a copy of it that has no PP left.
   const used = [id, P('MOVE_STRUGGLE')].map((m) => plain(usedBy(reg, m, 'Ally', speciesName('SNORLAX'))));
   const hp = b.view().battlers.map((x) => x?.hp);
   return [...said.map((s) => (used.includes(plain(s)) ? 'used' : plain(s))), JSON.stringify(hp), ...log.report().map((x) => x.key).filter((x) => !/^(anim|battle:moves):/.test(x))];

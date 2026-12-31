@@ -20,7 +20,7 @@ import { drawFront } from './front-picture.ts';
 import { animCell, bgPicture, sprite, tapButton } from './sprites.ts';
 import './evolution.css';
 import './poffin.css';
-import { S } from '../strings/index.ts';
+import { language, S } from '../strings/index.ts';
 
 type Img = HTMLImageElement;
 const W = DS_WIDTH;
@@ -255,6 +255,8 @@ const CASE = {
   yesNo: [26, 13, 5, 4] as const,
   header: [0, 0, 16, 2] as const,
   filterText: [6, 0, 20, 3] as const,
+  /** The Japanese game's. */
+  filterTextJa: [0, 0, 32, 2] as const,
   row: 16,
   selectBox: { x: 105, y: 40 },
   arrows: { x: 80, up: 18, down: 140 },
@@ -301,7 +303,8 @@ export function poffinCase(wide: DrawContext, v: PoffinCaseView): HTMLElement {
 
   const touch = board('poffin-case-touch');
   touch.append(bgPicture(d, 'poffin_case/sub', 0, 0) ?? at(el('span', 'poffin-css-screen sub'), 0, 0, W, H));
-  if (v.filterText) touch.append(atTiles(el('span', 'poffin-case-text center', d.text(v.filterText, 'ink')), ...CASE.filterText));
+  const [fx, fy, fw, fh] = language() === 'ja' ? CASE.filterTextJa : CASE.filterText;
+  if (v.filterText) touch.append(atTiles(el('span', 'poffin-case-text center', d.text(v.filterText, 'ink')), fx, fy, fw, fh));
   v.filters.forEach((label, i) => {
     const [x, y] = CASE.buttons[i]!;
     // Each button's animations (PoffinManager_UpdateFilterButton: i·3 idle, i·3 + 1 the chosen one); its label over it.

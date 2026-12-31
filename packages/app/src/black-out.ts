@@ -5,7 +5,7 @@
  * sub_02052AA4 centres the block by its widest line), faded by the view's alpha.
  */
 import type { BlackOutView, LoadedFont } from '@opensinnoh/contracts';
-import { drawText } from '@opensinnoh/text';
+import { drawText, menuFont } from '@opensinnoh/text';
 import { tint } from './tint.ts';
 
 /** The font's line height in DS px. */
@@ -13,7 +13,7 @@ const LINE = 16;
 
 export function drawBlackOut(ctx: CanvasRenderingContext2D, view: BlackOutView | null, font: LoadedFont, scale: number): void {
   if (!view) return;
-  const white = tint(font, ['#f8f8f8', '#686868']);
+  const white = tint(menuFont(font), ['#f8f8f8', '#686868']);
   const { width, height } = ctx.canvas;
   ctx.save();
   ctx.fillStyle = '#000';

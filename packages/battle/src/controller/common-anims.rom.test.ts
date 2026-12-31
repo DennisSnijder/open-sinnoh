@@ -12,7 +12,7 @@ import { P, romBattle, type RomMon } from './rom-battle.ts';
 const IDLE: InputFrame = { held: [], pressed: [], touch: null };
 const move = (slot = 0): BattleChoice => ({ kind: 'move', slot });
 
-/** The turns' common animations (name and battler), messages ("...") and HP bars, in order. */
+/** The turns' common animations (name and battler), messages ("...", one after another as one: a language breaks a line into its own number of pages) and HP bars, in order. */
 function shown(own: RomMon, foe: RomMon, turns: BattleChoice[], o: { deps?: Partial<BattleDeps>; wild?: boolean } = {}): string[] {
   const b = romBattle([own, { species: 'SHUCKLE' }], [foe], o);
   const out: string[] = [];
@@ -102,7 +102,7 @@ describe.skipIf(!ROM)('the common animations', () => {
     const [lead, benched] = b.party as [Pokemon, Pokemon];
     const first = open()!;
     expect(first.mon).toBeNull();
-    expect(first.stats.every((s) => /^\+ ?\d+$/.test(s.value))).toBe(true);
+    expect(first.stats.every((s) => /^[+＋] ?\d+$/.test(s.value))).toBe(true);
     for (let t = 0; t < 100; t++) b.step(IDLE);
     expect(b.view().levelUp).toEqual(first);
     press();

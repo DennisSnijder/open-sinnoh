@@ -39,7 +39,6 @@ const stored = (page: Page) =>
 
 /** Picks the ROM file on the ROM page and waits for the end of the import. */
 async function importFile(page: Page): Promise<number> {
-  // `preview`: a build we have not opened to players yet is imported all the same.
   await page.goto('/?preview');
   const t0 = Date.now();
   await page.locator('#rom-input').setInputFiles(ROM!);
@@ -162,7 +161,7 @@ test('a private window in Safari keeps no ROM: the import counts, and says it on
   await skipSetup(own);
   await fastTitle(own);
   await importFile(own);
-  await expect(own.locator('#rom-not-kept')).toHaveText((await pageStrings(page)).rom.notKept);
+  await expect(own.locator('#rom-not-kept')).toHaveText((await pageStrings(own)).rom.notKept);
   expect(await keptInBrowser(own)).toBeNull();
   await own.locator('#start-playing').click();
   await own.waitForFunction(() => window.openSinnohTitle?.phase === 'title', undefined, { timeout: 60_000 });

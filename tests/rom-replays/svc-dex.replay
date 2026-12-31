@@ -114,10 +114,10 @@ until message 600
 +1 release a
 until message 600
 +0 assert text platinum:PokedexRatings_Text_RowanPokemonSeenUpTo15 0
-# the last page (Korean has only the one) waits in wait_ab_press (no arrow)
-advance to platinum:PokedexRatings_Text_RowanPokemonSeenUpTo15 last
 +1 press a
 +1 release a
+# the last page waits in wait_ab_press (no arrow); how many pages it has is the language's
+advance text 600
 # back on the PC menu: B closes it
 until menu
 +5 press b
