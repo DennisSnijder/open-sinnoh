@@ -259,7 +259,7 @@ until app naming 600
 +1 tap ok
 until yesno 600
 +0 assert state names.rival platinum:RowanIntro_Text_RivalChoiceBarry
-+0 assert state names.extra {"hgss:rival":"Soren"}
++0 assert state names.extra.hgss:rival typed:Soren
 +1 press a
 +1 release a
 advance text 12000
@@ -707,7 +707,7 @@ until message 3000
 +0 assert text hgss:msg_0056_D15R0103_00000 0
 advance message 6000
 until message 1200
-+0 assert text hgss:msg_0056_D15R0103_00001 0 0=Soren
++0 assert text hgss:msg_0056_D15R0103_00001 0 0=typed:Soren
 advance text 6000
 until idle 1200
 +0 press up

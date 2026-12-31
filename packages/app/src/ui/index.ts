@@ -21,6 +21,7 @@ import { PixelFont } from './pixel-font.ts';
 import { readMenuStyle, type MenuStyle } from '../menu-style.ts';
 import { partyListInput } from './modern-party.ts';
 import { moveSummaryPicture } from './front-picture.ts';
+import { whileComposing } from './naming.ts';
 import { summaryDrawn } from './modern-summary.ts';
 import { cryDrawn, moveCry } from './dex-cry.ts';
 import { dexDrawn } from './modern-dex.ts';
@@ -145,10 +146,12 @@ const WALK = Object.values(TYPING_KEYS);
 /**
  * The naming screen takes physical typing: its hidden text field holds focus on devices
  * with a fine pointer (on phones, where a soft keyboard would pop up, the screen itself does), characters become `type:<text>` taps,
- * Backspace deletes and Enter is OK; arrows still move the on-screen cursor.
+ * Backspace deletes and Enter is OK; arrows still move the on-screen cursor. An input method's keys and text are its own
+ * until it is done (naming.ts `composes`).
  */
 export function wireTyping(input: HTMLInputElement, deps: Pick<UiDeps, 'tap' | 'pulse'>): void {
   input.addEventListener('beforeinput', (e) => {
+    if (e.isComposing || e.inputType.includes('Composition')) return;
     e.preventDefault();
     if (e.inputType.startsWith('insert') && e.data) {
       nameTyped();
@@ -156,7 +159,8 @@ export function wireTyping(input: HTMLInputElement, deps: Pick<UiDeps, 'tap' | '
     }
   });
   input.addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    // 229: a key the input method took, also the one that ends its text (Safari).
+    if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.keyCode === 229) return;
     const dir = TYPING_KEYS[e.key];
     if (e.key === 'Backspace') deps.tap('erase');
     else if (e.key === 'Enter') deps.tap('ok');
@@ -475,6 +479,7 @@ export function mountUi(deps: UiDeps): InGameUi {
     const key = view ? `${scale}|${unit}|${deps.frame()}|${view.app === 'options' ? options.key(view) : turned()}|${JSON.stringify(view.app === 'summary' ? { ...(modern() ? summaryDrawn(view) : view), mon: { ...view.mon, entrance: null } } : view.app === 'pokedex' ? registeredDrawn(cryDrawn(modern() ? dexDrawn(view) : view)) : view)}` : '';
     // The summary's picture and the Pokédex's cry machine move in place: rebuilt for it, the page's buttons would be replaced under a finger.
     if (view?.app === 'pokedex') moveCry(view);
+    if (view?.app === 'naming' && drawnApp === 'naming' && page && whileComposing(page, view)) return;
     if (key === drawn) return view?.app === 'summary' ? moveSummaryPicture(view) : undefined;
     const entering = view !== null && view.app !== drawnApp;
     const resized = drawn === null;

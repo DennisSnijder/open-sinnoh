@@ -46,7 +46,7 @@
 .naming-slide { clip-path: inset(0); pointer-events: none; }
 :is(.ui-scrim.opaque + .ui-frame, .tm-flow) .naming-slide { clip-path: inset(0 0 -100vmax -100vmax); }
 .naming-keys.arriving, .naming-keys.arriving .naming-key:not(.is-cursor) { background: none !important; box-shadow: none; }
-.naming-keys.arriving .naming-glyph { visibility: hidden; }
+.naming-keys.arriving :is(.naming-glyph, .naming-mark) { visibility: hidden; }
 .naming-key:active { background: rgb(255 255 255 / 0.35); }
 /* A key's glyph where NamingScreen_PrintChars prints it in its cell (naming.ts). */
 .naming-glyph { position: absolute; left: calc(var(--unit) * var(--glyph-x)); top: calc(var(--unit) * var(--glyph-y)); }

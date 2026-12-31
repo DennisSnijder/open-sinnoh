@@ -36,7 +36,7 @@ until app naming 3000
 +1 tap ok
 until app none 600
 advance text 3000
-+0 assert state tabletName "Mom"
++0 assert state tabletName typed:Mom
 +0 press a
 +1 release a
 advance text 6000
@@ -44,7 +44,7 @@ until idle 6000
 +0 assert flag platinum:FLAG_WROTE_ON_ROUTE_224_TABLET true
 +0 assert flag platinum:FLAG_HIDE_ROUTE_224_PROF_OAK true
 +0 assert flag platinum:FLAG_HIDE_ROUTE_224_MARLEY true
-+0 assert state tabletName "Mom"
++0 assert state tabletName typed:Mom
 # The tablet now reads the word back (buffer_tablet_name).
 +0 press up
 +1 release up
@@ -52,6 +52,6 @@ until idle 60
 +0 press a
 +1 release a
 until message 600
-+0 assert text platinum:Route224_Text_NameWhomIThank 0 1=Mom
++0 assert text platinum:Route224_Text_NameWhomIThank 0 1=typed:Mom
 advance text 600
 until idle 600

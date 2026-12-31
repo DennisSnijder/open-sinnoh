@@ -56,5 +56,5 @@ until app naming
 until app none
 advance text
 until idle
-+0 assert state party[1].nickname "Bido"
++0 assert state party[1].nickname typed:Bido
 +0 assert state party[0].nickname null

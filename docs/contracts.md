@@ -37,6 +37,9 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
+- 0.148.0 (no save bump; no importer change but for the Japanese and Korean builds): `NamingView.composing?` (the last character still
+  takes letters, Korean); its home row counts its columns by its pages, then BACK, then OK (three pages, Japanese four). `NewGame.keyboard`
+  can have a fourth page and the keys ゛ and ゜. Replays: `typed:<text>` for a value in `assert state` and `assert text`, what the tap `type:<text>` enters.
 - 0.147.0 (no save bump; no importer change for the US HeartGold): `GameTables.language`, the add-on's language, absent for English
 - 0.145.0 (no save bump; no importer change): `cartridge?` on `Pokemon`, `Mail` and `GameState`: what an imported Platinum
   cartridge save said beside what is kept, for the way back (docs/research/cartridge-save.md).
