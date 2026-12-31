@@ -10,7 +10,7 @@ import type { Game } from './game.ts';
 import { canonicalState } from './save.ts';
 import { saveFromJson, saveToJson } from './storage.ts';
 import { advanceMessage, advanceText, battleAuto, battleCatch, grind, runUntil, type UntilTarget } from './until.ts';
-import { allowTestGiftCodes } from '@opensinnoh/services';
+import { allowTestGiftCodes, typedChars } from '@opensinnoh/services';
 
 type MaybePromise<T> = T | Promise<T>;
 
@@ -533,9 +533,11 @@ type Assert = Extract<ReplayAction, { type: 'assert' }>;
 
 /**
  * An `assert text` slot value: a record id (`ns:NAME`) stands for that record's name in the game's language (a
- * species, item, move or ability) or a text record's words; anything else is the slot's text itself.
+ * species, item, move or ability) or a text record's words, `typed:<text>` for what the tap `type:<text>` enters in this
+ * game (full-width letters in Japanese); anything else is the slot's text itself.
  */
 function slotValue(value: string, registries: Registries): string {
+  if (value.startsWith('typed:')) return typedChars(value.slice(6), registries).join('');
   if (!/^[a-z0-9-]+:/.test(value)) return value;
   const id = value as Id;
   const named = registries.species.get(id) ?? registries.items.get(id) ?? registries.moves.get(id) ?? registries.abilities.get(id) ?? registries.zones.get(id);

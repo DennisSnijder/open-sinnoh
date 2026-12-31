@@ -252,7 +252,7 @@ const TABLES = {
   danceShades: { where: 17, offset: 0x19880, count: DANCE_POSITIONS, size: 1, sha1: 'e103557ffbeb74541a66d7815fcf0bb85ebbe780' },
   /** sMonFindableAccessories: the 6 pools of 10 accessories a walking Pokémon finds. */
   amityFinds: { where: 'arm9', offset: 0xebf84, count: 60, size: 2, sha1: '496aec185ca0a68b2a9477ffc26efa183a81953f' },
-  /** naming_screen.c sCharCodes: pointers to the rows (5 a page) of the keyboard's UPPER, lower and Others pages. */
+  /** naming_screen.c sCharCodes: pointers to the rows (5 a page) of the keyboard's UPPER, lower and Others pages (Japanese: hiragana, katakana, Latin, symbols). */
   keyboardRows: { where: 'arm9', offset: 0x100c54, count: 15, size: 4, sha1: '03fe308aa30cc4e79ba9c6a1e1729ae5f98340fe' },
   /** end_credits/strings.c sEndCreditStringProps (the end_credits overlay): {u16 message, u16 y, u16 centred} per staff row. */
   credits: { where: 99, offset: 0x3f64, count: 237, size: 6, sha1: '95df5e39b155b5bc01cb31e1ac31ff83a5fa5378' },
@@ -520,8 +520,8 @@ const SPECIAL_ENCOUNTERS = {
 const DEFAULT_NAMES = { player: 'platinum:pl_msg_00000553_00000', rival: 'platinum:RowanIntro_Text_RivalChoiceBarry' };
 /** The keys of a keyboard row (naming_screen.c). */
 const KEYBOARD_COLUMNS = 13;
-/** The Japanese keyboard's keys that change the last character typed, by code: not implemented. */
-const KEYBOARD_VOICING: ReadonlyMap<number, string> = new Map([[0xd001, 'adds the voiced mark'], [0xd002, 'adds the half-voiced mark']]);
+/** The Japanese keyboard's keys that change the last character typed: the voiced and the half-voiced mark (services VOICED_KEY, HALF_VOICED_KEY). */
+const KEYBOARD_MARKS: ReadonlyMap<number, string> = new Map([[0xd001, '゛'], [0xd002, '゜']]);
 /** Decomp LANGUAGE_*: the game's language id by ROM language. */
 export const GAME_LANGUAGES: Readonly<Record<RomLanguage, number>> = { en: ENGLISH, de: GERMAN, fr: FRENCH, es: SPANISH, it: ITALIAN, ja: JAPANESE, ko: KOREAN };
 /** decomp SEQ_EYE_KID: FieldBGM_GetEyesMeetForTrainer's default. */
@@ -593,15 +593,11 @@ export async function importPlatinum(
           if (c !== 0xffff) throw new ImportError(`keyboard row at 0x${at.toString(16)} is not ${KEYBOARD_COLUMNS} keys long`);
           return '';
         }
-        const char = chars.get(c);
-        if (KEYBOARD_VOICING.has(c)) {
-          unknown('keyboard', `the key that ${KEYBOARD_VOICING.get(c)} is a blank one`);
-          return '　';
-        }
+        const char = KEYBOARD_MARKS.get(c) ?? chars.get(c);
         if (char === undefined) throw new ImportError(`keyboard row at 0x${at.toString(16)}: unknown character code ${c}`);
         return char;
       }).join('');
-    return Array.from({ length: 3 }, (_, page) => Array.from({ length: 5 }, (_, r) => row(pointers.u32((page * 5 + r) * 4) - fs.header.arm9RamAddress)));
+    return Array.from({ length: T.keyboardRows.count / 5 }, (_, page) => Array.from({ length: 5 }, (_, r) => row(pointers.u32((page * 5 + r) * 4) - fs.header.arm9RamAddress)));
   };
   const readGameRecordTables = async (): Promise<NewGame['gameRecords']> => {
     const scores = new Reader(await table('trainerScoreIncrements'));

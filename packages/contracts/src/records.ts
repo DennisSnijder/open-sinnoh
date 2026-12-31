@@ -1255,7 +1255,8 @@ export interface NewGame {
   language?: number;
   /**
    * The naming keyboard's pages UPPER, lower and Others (0.50.2; decomp sCharCodes): 5 rows of 13 characters each, a
-   * space for an empty key. Absent: the decomp's US pages (services `keyboardPages`).
+   * space for an empty key. Absent: the decomp's US pages (services `keyboardPages`). Japanese has four: hiragana,
+   * katakana, Latin letters and symbols, with ゛ and ゜ for the keys that change the last kana (0.148.0).
    */
   keyboard?: string[][];
   playerSprite: { male: Id; female: Id };

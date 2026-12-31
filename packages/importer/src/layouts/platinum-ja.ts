@@ -73,7 +73,7 @@ export const LAYOUT: Layout = {
   'platinum.danceTints': { offset: 0x19598, sha1: '42a74eb957bd05544df1707a1ce02807dab6cbbb' },
   'platinum.danceShades': { offset: 0x1987c, sha1: 'e103557ffbeb74541a66d7815fcf0bb85ebbe780' },
   'platinum.amityFinds': { offset: 0xeb614, sha1: '496aec185ca0a68b2a9477ffc26efa183a81953f' },
-  'platinum.keyboardRows': { offset: 0x100048, sha1: 'c6917813e9c82f374b4d2344647b6683e678646f' },
+  'platinum.keyboardRows': { offset: 0x100048, sha1: '556c8bb05a2b3ab6c90de2c7bb3ffef06523741b', count: 20 },
   'platinum.credits': { offset: 0x3f68, sha1: '42ea56c2b69896a15a52329e7fbf2a7b608cc1b7', count: 184 },
   'platinum.creditsRows': { offset: 0x4578, sha1: 'a58fb22e4fe0854a129637d1edcabefa24d1e2d7' },
   'platinum.creditsTrees': { offset: 0x3f30, sha1: '8c372dcca2be868b72778a81f3194054152f676f' },

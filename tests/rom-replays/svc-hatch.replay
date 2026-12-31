@@ -28,14 +28,14 @@ until state app.yesNo.cursor 0
 +0 screenshot hatch-question
 +0 tap yes
 until app naming
-+1 tap type:Sparky
++1 tap type:Spark
 +1 tap ok
 until app none
 advance text
 until idle
-+0 assert state party[2].nickname "Sparky"
++0 assert state party[2].nickname typed:Spark
 +0 assert state party[2].met.level 0
 +0 assert state party[2].met.zone "platinum:MAP_HEADER_SOLACEON_TOWN"
 +1 reload
-+0 assert state party[2].nickname "Sparky"
++0 assert state party[2].nickname typed:Spark
 until idle

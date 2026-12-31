@@ -358,7 +358,7 @@ until app none 600
 until message 900
 advance text 6000
 until idle 900
-+0 assert state party[0].nickname "Kong"
++0 assert state party[0].nickname typed:Kong
 +0 press down
 until position 5 7 600
 +0 release down

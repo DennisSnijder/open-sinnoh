@@ -262,6 +262,8 @@ writeCompactJson(join(outDir, 'names.json'), names as unknown as Record<string, 
  * the decomp's list has the first fifteen one code too low, which only the Korean game shows.
  */
 const HANGUL = { first: 0x401, count: 2350 };
+/** The Korean keyboard's single letters: the decomp's list has them as parts of a syllable (U+1100…), here they stand alone, as keyboards type them. */
+const JAMO = { first: 0xd31, letters: 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎㅏㅐㅑㅒㅓㅔㅕㅖㅗㅛㅜㅠㅡㅣ' };
 const chars: [number, string][] = [];
 for (const raw of read('tools/msgenc/charmap.txt').split('\n')) {
   const line = raw.replace(/^[ \t]+/, '');
@@ -271,7 +273,7 @@ for (const raw of read('tools/msgenc/charmap.txt').split('\n')) {
   const ch = line.slice(eq + 1);
   if ([...ch].length !== 1) continue; // \x0000, \n, \r, \f and {COMMANDS}
   if (code >= HANGUL.first - 1 && code < HANGUL.first + HANGUL.count) continue;
-  chars.push([code, ch]);
+  chars.push([code, JAMO.letters[code - JAMO.first] ?? ch]);
 }
 const ksx1001 = new TextDecoder('euc-kr', { fatal: true });
 for (let i = 0; i < HANGUL.count; i++) chars.push([HANGUL.first + i, ksx1001.decode(Uint8Array.of(0xb0 + Math.floor(i / 94), 0xa1 + (i % 94)))]);

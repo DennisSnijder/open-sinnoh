@@ -13,6 +13,7 @@ import type { Button } from '@opensinnoh/core';
 import { drawApp, type DrawContext } from '../ui/apps.ts';
 import { Art, runOn } from '../ui/art.ts';
 import { wireTyping } from '../ui/index.ts';
+import { whileComposing } from '../ui/naming.ts';
 import type { PixelFont } from '../ui/pixel-font.ts';
 import { SetupFlow, SetupScreen, type SetupDeps } from './setup.ts';
 import type { GameScope } from '../game-scope.ts';
@@ -115,7 +116,8 @@ export class TitleFlow {
       return;
     }
     const key = `${scale}|${unit}|${box.width}x${box.height}|${this.root.dataset.mode}|${JSON.stringify(view)}`;
-    if (key === this.drawn) return;
+    const board = this.root.querySelector<HTMLElement>('[data-screen="naming"]');
+    if (key === this.drawn || (board && whileComposing(board, view))) return;
     this.drawn = key;
     const { root } = drawApp(d, view as NamingView);
     root.dataset.screen = 'naming';

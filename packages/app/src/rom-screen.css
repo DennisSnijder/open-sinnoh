@@ -65,11 +65,6 @@
 .returning :is(.rom-pitch, .rom-runs, .johto-tag, .johto-facts, .johto-text .long) { display: none; }
 .returning .johto-text .short { display: inline; }
 #importing .johto-offer { gap: 4px 12px; }
-@container rom-step (min-width: 441px) {
-  #importing .johto-offer { grid-template-columns: minmax(0, 1fr) auto; }
-  #importing .johto-offer > :is(.rom-error, .johto-note) { grid-column: 1 / -1; grid-row: 3; }
-  #importing .johto-offer .os-file { grid-area: 1 / 2 / span 2; align-self: center; margin-top: 0; }
-}
 
 /* ---------- The session: the imports ---------- */
 .rom-job { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 0 12px; padding: 16px 12px; }

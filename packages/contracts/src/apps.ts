@@ -1568,9 +1568,9 @@ export interface WonderCardView {
 
 /**
  * The naming screen (decomp naming_screen.c): the prompt, the entity icon, the entered text and the
- * keyboard: pages UPPER, lower and Others (5 rows × 13), the home row's page buttons, BACK and OK.
- * Physical typing fills the same buffer. Taps: `key:<row>:<col>`, `page:<i>`, `del`, `ok`,
- * `type:<text>` (characters typed on a keyboard, entered in order; ones not on the pages are ignored) and `erase` (its
+ * keyboard: pages UPPER, lower and Others (5 rows × 13; the Japanese and Korean games' own), the home row's page buttons,
+ * BACK and OK. Physical typing fills the same buffer. Taps: `key:<row>:<col>`, `page:<i>`, `del`, `ok`,
+ * `type:<text>` (characters typed on a keyboard, entered in order; ones the game cannot enter are ignored) and `erase` (its
  * Backspace).
  */
 export interface NamingView {
@@ -1582,12 +1582,14 @@ export interface NamingView {
   gender: 'male' | 'female';
   pokemon: NamingRequest['pokemon'];
   text: string;
+  /** 0.148.0. The last character still takes letters (Korean): the entry's mark stays at it. */
+  composing?: true;
   maxLength: number;
   pages: string[];
   page: number;
-  /** The page's characters, 5 rows of 13 (a space key enters a space). */
+  /** The page's characters, 5 rows of 13 (a space key enters a space; ゛ and ゜ change the last kana). */
   keys: string[][];
-  /** Row -1 is the home row: columns 0–2 the page buttons, 3 BACK, 4 OK. */
+  /** Row -1 is the home row: the page buttons from column 0 (three, Japanese four), then BACK, then OK. */
   cursor: { row: number; col: number };
   /** 0.74.0. After a touch the cursor is not shown; the next button only shows it again. */
   cursorHidden?: true;

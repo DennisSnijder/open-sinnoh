@@ -18,12 +18,21 @@ import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 import { SEEDS } from '../soak.ts';
 
-/** Puts the phrase's four words (the replay's last ones) in the order the ROM's language has them: French says "TOUS HEUREUX / CONNEXION Wi-Fi". */
+/**
+ * The phrase's four words (the replay's last ones) as the ROM's language has them: in its order (French says "TOUS HEUREUX /
+ * CONNEXION Wi-Fi"), and where it has another word of the same list (Korean's second one), that one.
+ */
 function inPhraseOrder(replay: string, registries: Registries): string {
   const text = (id: string) => registries.texts.get(id as Id)!.text;
   const [before, after] = replay.split('# The phrase:');
-  const picks = [...after!.matchAll(/\+1 tap group:\d+\n\+1 tap word:(\S+)/g)].map((m) => ({ lines: m[0], word: text(m[1]!) }));
   const phrase = text('platinum:MysteryGiftPhrase_EveryoneHappyWiFiConnection');
+  const words = phrase.split(/\s/);
+  const inPhrase = (id: string) => {
+    if (phrase.includes(text(id))) return id;
+    const list = id.slice(0, id.lastIndexOf('_') + 1);
+    return [...registries.texts.values()].find((t) => t.id.startsWith(list) && words.includes(t.text))!.id;
+  };
+  const picks = [...after!.matchAll(/(\+1 tap group:\d+\n\+1 tap word:)(\S+)/g)].map((m) => ((id) => ({ lines: m[1]! + id, word: text(id) }))(inPhrase(m[2]!)));
   const ordered = [...picks].sort((a, b) => phrase.indexOf(a.word) - phrase.indexOf(b.word));
   let i = 0;
   return `${before}# The phrase:${after!.replace(/\+1 tap group:\d+\n\+1 tap word:\S+/g, () => ordered[i++]!.lines)}`;

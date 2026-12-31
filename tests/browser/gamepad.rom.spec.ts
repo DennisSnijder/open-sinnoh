@@ -3,6 +3,9 @@
  * and its naming keyboard, to the field with the player in control. Nothing here is a key, a click or a tap.
  */
 import { expect, test } from '@playwright/test';
+import type { Id } from '@opensinnoh/core';
+import { loadGamePacks } from '@opensinnoh/game';
+import { romSlice } from '../rom.ts';
 import { fastTitle, inRealTime, skipSetup } from './intro.ts';
 import { installPads, PAD, press } from './pad.ts';
 import { seedRomImport } from './seed.ts';
@@ -36,6 +39,7 @@ test('the title to the field by pad alone', async ({ page }, info) => {
   // topics comes round until its last entry says enough, so the pad moves there first.
   // A only on what waits for it: pressed at a page that is still typing, it could land on the list that opens next.
   const waiting = page.locator('.msg-box.waiting, .intro-block[role="button"], .intro-ball, .intro-avatar, .intro-menu [data-tap^="menu:"], [data-naming]');
+  const yes = loadGamePacks([romSlice().pack]).registries.texts.get('platinum:RowanIntro_Text_ChoiceYes' as Id)!.text;
   const inField = () => page.evaluate(() => !window.openSinnohTitle && !!window.openSinnohApp);
   await expect(async () => {
     if (await inField()) return;
@@ -44,7 +48,7 @@ test('the title to the field by pad alone', async ({ page }, info) => {
     if (naming) await press(page, PAD.start);
     const list = page.locator('.intro-menu [data-tap^="menu:"]');
     const entries = await list.count();
-    const yesNo = entries > 0 && /^(yes|ja|oui|sí|sì|はい)$/i.test((await list.first().getAttribute('aria-label')) ?? (await list.first().innerText()));
+    const yesNo = entries > 0 && ((await list.first().getAttribute('aria-label')) ?? (await list.first().innerText())).toLowerCase() === yes.toLowerCase();
     if (entries > 1 && !yesNo) {
       const cursor = () => page.locator('.intro-menu [aria-current="true"]').getAttribute('data-tap');
       // In real time: a press lasts 3 frames, which on the faster clock can reach the held repeat and step over the entry.

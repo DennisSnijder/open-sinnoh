@@ -15,6 +15,7 @@ import { levelledTrainer } from '@opensinnoh/contracts';
 import { expectJohtoStubs, johtoGame, playedEnd, playedFrom, playedTo, playJohto, readJohtoReplay, savedGame, talkSweep } from '../johto-game.ts';
 import { DETERMINISM } from '../replay.ts';
 import { JOHTO_ROMS } from '../johto-rom.ts';
+import { typedName } from '../rom.ts';
 import { SEEDS, SOAK } from '../soak.ts';
 
 /** The stubs on J2's path: J1's (see johto-trip.rom.test.ts), none on the story's path. */
@@ -46,7 +47,7 @@ describe.skipIf(!JOHTO_ROMS)("Johto J2: Elm's errand, to Violet City (OPENSINNOH
       expectJohtoStubs(game, STUBS, ['battle:wild-flee', 'cmd:hg_cmd_599']);
       expect(game.state.player.zone).toBe('hgss:MAP_SPROUT_TOWER_3F');
       const rival = game.registries.texts.get('platinum:RowanIntro_Text_RivalChoiceBarry' as Id)!.text;
-      expect(game.state.names).toMatchObject({ rival, extra: { 'hgss:rival': 'Soren' } });
+      expect(game.state.names).toMatchObject({ rival, extra: { 'hgss:rival': typedName(game.registries, 'Soren') } });
       expect(Object.values(game.state.bag).flat().map((i) => i!.item)).not.toContain('hgss:ITEM_MYSTERY_EGG');
       for (const seq of ['hgss:SEQ_GS_OHKIDO', 'hgss:SEQ_GS_VS_RIVAL', 'hgss:SEQ_GS_C_KIKYOU']) expect(started, seq).toContain(seq);
       // Barry keeps his name in Platinum's text (Oreburgh's passer-by, who names him), the Johto rival in his own.
@@ -60,7 +61,7 @@ describe.skipIf(!JOHTO_ROMS)("Johto J2: Elm's errand, to Violet City (OPENSINNOH
         game.tick();
       }
       expect(said).toContain(rival);
-      expect(said).not.toContain('Soren');
+      expect(said).not.toContain(typedName(game.registries, 'Soren'));
     }, 600_000);
 
   for (const seed of SEEDS)
@@ -90,7 +91,7 @@ describe.skipIf(!JOHTO_ROMS)("Johto J2: Elm's errand, to Violet City (OPENSINNOH
     const call = 'until message 6000\n+0 assert text johto:Text_CallElmBack 0\nadvance text\nuntil idle\n+0 assert var johto:VAR_JOHTO 3\n+0 reload\n';
     const { game, change } = await playedFrom(save, `${boat.slice(0, boat.lastIndexOf('advance text'))}until message\nadvance message\n${call}${SOAK ? errand.slice(leave) : ''}`);
     expect(change.updated).toEqual(['johto@0.1.0→0.11.1']);
-    if (SOAK) expect(game.state.names.extra).toEqual({ 'hgss:rival': 'Soren' });
+    if (SOAK) expect(game.state.names.extra).toEqual({ 'hgss:rival': typedName(game.registries, 'Soren') });
   }, 300_000);
 
   it('a J1 save on Route 30: Elm calls there', async () => {
