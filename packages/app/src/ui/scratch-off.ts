@@ -20,7 +20,7 @@ import type { Art } from './art.ts';
 import { el } from './core.ts';
 import { place, sceneContext } from './evolution.ts';
 import './scratch-off.css';
-import { S } from '../strings/index.ts';
+import { language, S } from '../strings/index.ts';
 
 type Img = HTMLImageElement;
 const W = 256;
@@ -350,8 +350,10 @@ class ScratchOffScene {
     const parts: HTMLElement[] = [];
     if (playing) {
       v.items.forEach((it, i) => {
-        const name = el('span', 'scratch-name', d.text(it.name));
-        place(name, { x: 136 + dx, y: ITEM_Y[i]! + ITEM_DY[i]!, w: 88, h: 16 });
+        // Centred on the plate; the Japanese game prints them from its left (window 19, 4 px in).
+        const japanese = language() === 'ja';
+        const name = el('span', japanese ? 'scratch-name start' : 'scratch-name', d.text(it.name));
+        place(name, { x: (japanese ? 156 : 136) + dx, y: ITEM_Y[i]! + ITEM_DY[i]!, w: 88, h: 16 });
         parts.push(name);
       });
     }

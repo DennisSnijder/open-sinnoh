@@ -217,7 +217,7 @@ export function promptSheet(d: DrawContext, rows: HTMLElement[], prompt: string 
 /** Something is held: the bag, or the letter as the party draws Mail (party.ts), named by the item. */
 export function heldMark(d: DrawContext, id: Id): HTMLElement {
   const rec = d.registries.items.get(id);
-  return h('span', 'mm-held', icon(rec?.pocket === 'mail' ? 'mail' : 'bag', 16, rec?.name ?? S.modern.heldItem));
+  return h('span', 'mm-held', icon(rec?.pocket === 'mail' ? 'mail' : 'bag', 16, rec ? spokenText(rec.name) : S.modern.heldItem));
 }
 
 /** The nature's mark beside a stat's name. */

@@ -421,7 +421,7 @@ test('the PC: the ROM icons, front picture, types and marks; the d-pad on the gr
     await page.keyboard.press(key);
     await expect.poll(cursor).toBe(at);
   }
-  await expect(root.locator('.mm-right')).toContainText(registries.species.get('platinum:SPECIES_KRICKETOT' as Id)!.name);
+  await expect(root.locator('.mm-right')).toContainText(spokenText(registries.species.get('platinum:SPECIES_KRICKETOT' as Id)!.name));
   await expect(root.locator('.mm-right')).toContainText(itemName('ITEM_POTION'));
   await tap(root.locator('[data-tap="slot:8"]'));
   await expect(root.locator('.mm-prompt')).toBeVisible();
