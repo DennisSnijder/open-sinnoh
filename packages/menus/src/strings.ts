@@ -6,7 +6,7 @@
  * name is checked when the strings are made, so a pack that lacks one fails loudly.
  */
 import { newGameRecord, parseTextMarkup, type Registries } from '@opensinnoh/contracts';
-import { KOREAN, type Id } from '@opensinnoh/core';
+import { JAPANESE, KOREAN, type Id } from '@opensinnoh/core';
 import { gameLanguage } from '@opensinnoh/services';
 import { expandTemplate, markedText, plainMarkup, toPrintOps } from '@opensinnoh/text';
 import type { Text } from './dialog.ts';
@@ -15,6 +15,8 @@ const POCKET_NAMES = Array.from({ length: 8 }, (_, i) => `pl_msg_00000395_0000${
 const MONTHS = Array.from({ length: 12 }, (_, i) => `pl_msg_00000414_${String(i).padStart(5, '0')}`);
 /** Decomp TEXT_BANK_POKEMON_STAT_NAMES: HP, Attack, Defense, Speed, Sp. Atk, Sp. Def. */
 const STAT_NAMES = Array.from({ length: 6 }, (_, i) => `pl_msg_00000551_${String(i).padStart(5, '0')}`);
+/** Our own options' ON and OFF where the game's pair says something else (`onOff`). */
+const ON_OFF: Readonly<Record<number, [string, string]>> = { [JAPANESE]: ['オン', 'オフ'], [KOREAN]: ['켬', '끔'] };
 const FRAME_TYPES = Array.from({ length: 20 }, (_, i) => `OptionsMenu_Text_MessageBoxStyle_${String(i + 1).padStart(2, '0')}`);
 /** Shop menu bank (decomp TEXT_BANK_UNK_0543, shop_menu.c). */
 const shop = (n: number) => `pl_msg_00000543_${String(n).padStart(5, '0')}`;
@@ -414,10 +416,12 @@ export const MENU_TEXT = {
   cardW: 'TrainerCard_Text_W',
   cardL: 'TrainerCard_Text_L',
   cardBlankDate: 'TrainerCard_Text_BlankDate',
+  cardNoDate: 'TrainerCard_Text_TwoDashes',
   /** {var 2} = year (2 digits), {var 3} = month, {var 4} = day. */
   cardDate: 'TrainerCard_Text_Format_MMDD20YY',
-  /** {var 5} = number. */
+  /** {var 5} = number: of Pokémon, and of times, which has another counting word in Korean. */
   cardNumber: 'TrainerCard_Text_Format_Number_1',
+  cardTimes: 'TrainerCard_Text_Format_Number_2',
   /** The signature app (decomp TEXT_BANK_DRAWING). */
   signPrompt: 'Drawing_Text_WriteYourAutograph',
   signOk: 'Drawing_Text_IsThisOK',
@@ -715,6 +719,22 @@ export class MenuText {
   /** A month in a date, 0 = January (decomp TEXT_BANK_MONTH_NAMES). The Korean dates have the word for month themselves, and take a number. */
   month(i: number): string {
     return this.language === KOREAN ? String(i + 1) : this.message(MONTHS[i]!);
+  }
+
+  /** ON and OFF of our own options: the battle scene's words, but in Japanese and Korean those are "watch" and "do not watch". */
+  get onOff(): [string, string] {
+    return ON_OFF[this.language] ?? [this.t('optOn'), this.t('optOff')];
+  }
+
+  /** The Japanese Trainer Card has its values' units painted on it, and no texts for them. */
+  get cardUnitsPainted(): boolean {
+    return this.language === JAPANESE;
+  }
+
+  /** The player's height or weight in the Pokédex (pokedex_height_check.c). The Japanese text is the number alone, and the game draws the unit after it (overlay 21, 0x21e5ce2 and 0x21e73ce). */
+  trainerMeasure(of: 'lucasheight' | 'dawnheight' | 'lucasweight' | 'dawnweight'): string {
+    const unit = this.language === JAPANESE ? this.message(`pl_msg_pokedex_${of.endsWith('height') ? 'ft' : 'lbs'}`) : '';
+    return this.message(`pl_msg_pokedex_${of}`) + unit;
   }
 
   /** A stat name in HP, Attack, Defense, Speed, Sp. Atk, Sp. Def order. */

@@ -11,6 +11,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import type { Id, ReplayLine } from '@opensinnoh/core';
 import { setupPokemon, type Registries } from '@opensinnoh/contracts';
 import { loadGamePacks } from '@opensinnoh/game';
+import { spokenText } from '../../packages/text/src/index.ts';
 import { romSlice } from '../rom.ts';
 import { runReplay } from './replay.ts';
 import { itemIconsShown } from './canvas.ts';
@@ -145,8 +146,8 @@ test('svc-pokecenter: the nurse heals; the machine shows one ball per non-egg Po
     repeat: false,
     async beforeLine(line: ReplayLine) {
       if (line.action.type === 'screenshot') {
-        // The beat is 5 ticks after the second ball (its +140 on the US ROM). A nurse whose words take longer to print
-        // (the German build's) starts the machine later: tick on to the same moment of the machine.
+        // The beat is 5 ticks after the second ball. How long the nurse's words take to print differs by language (the
+        // Korean ROM's are the shortest), so the replay stops before the machine and this ticks on to that moment.
         await page.evaluate(() => {
           const g = window.openSinnohGame!;
           const heard = (window as unknown as { healHeard: { tick: number; seq: string }[] }).healHeard;
@@ -311,7 +312,7 @@ test('svc-dept-store-4f: the decoration counters in the goods mode (no item icon
   test.setTimeout(300_000);
   const min = project === 'phone' ? 48 : 40;
   const bank = registries.textBanks.get('platinum:TEXT_BANK_UNDERGROUND_GOODS' as Id)!.messages;
-  const goodsText = (i: number) => plainText(registries.texts.get(bank[i]!)!.text).replace(/\s+/g, ' ').trim();
+  const goodsText = (i: number) => spokenText(plainText(registries.texts.get(bank[i]!)!.text)).replace(/\s+/g, ' ').trim();
   const close = bank.indexOf('platinum:UndergroundGoods_Text_CloseDescription' as Id);
   // The first row's good at each beat: its name in the list, its description at CloseDescription + good − 1.
   const first: Record<string, number> = { 'dept-4f-up': 7, 'dept-4f-down': 115 };
@@ -394,7 +395,7 @@ test('party and bag sheets: Pokémon icons, HP bars, status, held items, item ic
   const potion = registries.items.get('platinum:ITEM_POTION' as Id)!;
   const escape = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   await expect(bag.locator('.item-row').first()).toHaveText(new RegExp(`^${escape(potion.name)}.3$`));
-  const description = registries.texts.get(potion.description)!.text.replace(/\s+/g, ' ');
+  const description = spokenText(registries.texts.get(potion.description)!.text).replace(/\s+/g, ' ');
   expect((await bag.locator('.item-panel-text').textContent())!.replace(/\s+/g, ' ').trim()).toBe(description);
   // The DS bag shows the selected item's icon (beside its description).
   await expect.poll(() => itemIconsShown(page)).toBe(1);

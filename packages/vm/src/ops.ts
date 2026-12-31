@@ -352,13 +352,13 @@ export function savingWait(write: boolean | SaveWrite): () => boolean {
 }
 
 const measures = new WeakMap<Runner, (s: string) => number>();
-/** Text width in px in the new-game message font (the menu windows are as wide as their widest entry). */
+/** Text width in px in the menus' font (the menu windows are as wide as their widest entry). */
 export function measureText(r: Runner, s: string): number {
   let measure = measures.get(r);
   if (!measure) {
     const ng = [...r.registries.newGame.values()][0];
-    const font = ng && r.registries.fonts.get(ng.messageFont);
-    if (!font) throw new Error('menus need the new-game message font');
+    const font = ng && r.registries.fonts.get(ng.menuFont ?? ng.messageFont);
+    if (!font) throw new Error('menus need the new-game font');
     const widths = new Map(Array.from(font.chars).map((ch, i) => [ch, font.widths[i]!]));
     measure = (x) => Array.from(x).reduce((w, ch) => {
       if (styleOf(ch)) return w;

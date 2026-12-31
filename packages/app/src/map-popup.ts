@@ -7,7 +7,7 @@
  */
 import type { AssetSource, LoadedFont, MapPopupView, Registries, Ui2dSheet } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
-import { drawText } from '@opensinnoh/text';
+import { drawText, menuFont } from '@opensinnoh/text';
 import { tint } from './tint.ts';
 
 /** Where the name starts on the board (decomp MapNamePopUp_DrawWindowFrame: centred by its own rule). */
@@ -60,7 +60,7 @@ export class MapPopupLayer {
         .get(sheet.atlas)
         .then((blob) => createImageBitmap(blob))
         .then((image) => {
-          const board = { image, sheet, font: tint(this.font(), [colors.fg, colors.shadow]) };
+          const board = { image, sheet, font: tint(menuFont(this.font()), [colors.fg, colors.shadow]) };
           this.ready.set(window, board);
           return board;
         });

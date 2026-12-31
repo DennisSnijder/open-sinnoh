@@ -5,6 +5,8 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import type { ImportMessage, ImportRequest } from '../../packages/app/src/import-worker.ts';
+import { SUPPORTED_ROMS } from '@opensinnoh/nds';
+import { romSha1 } from '../rom.ts';
 import { skipSetup } from './intro.ts';
 import { appStrings } from './words.ts';
 
@@ -36,7 +38,7 @@ async function runWorker(page: Page, options: { stop?: number; full?: boolean })
   });
   await page.locator('#own-rom').setInputFiles(ROM!);
   const last = await page.evaluate(
-    ({ stop, full }) =>
+    ({ stop, full, language }) =>
       new Promise<ImportMessage>((resolve) => {
         const url = localStorage.getItem('test:import-worker')!;
         const refuse = `let n = 0; const put = IDBObjectStore.prototype.put;
@@ -49,9 +51,9 @@ async function runWorker(page: Page, options: { stop?: number; full?: boolean })
           resolve(data);
         };
         const rom = document.querySelector<HTMLInputElement>('#own-rom')!.files![0]!;
-        worker.postMessage({ rom, language: 'en', heartgold: false } satisfies ImportRequest);
+        worker.postMessage({ rom, language, heartgold: false } satisfies ImportRequest);
       }),
-    options,
+    { ...options, language: SUPPORTED_ROMS[romSha1()]!.language },
   );
   await page.locator('#own-rom').evaluate((e) => e.remove());
   return last;

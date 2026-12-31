@@ -55,7 +55,9 @@ until app naming
 until app mystery-gift
 +65 until printed
 +0 assert text platinum:MysteryGiftMenu_Text_AlreadyReceivedCantGetAnotherOne 0
+# The message scrolls once in Japanese and Korean; after a message that does not, the menu ignores the second tap.
 +1 tap next
++60 tap next
 +1 assert state mysteryGift.cards[1] null
 +1 tap menu:2
 until app none

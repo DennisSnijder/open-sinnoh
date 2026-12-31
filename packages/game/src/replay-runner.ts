@@ -5,12 +5,12 @@
  * state byte for byte. Grammar: core `replay.ts`.
  */
 import { jsonEqual, MAX_MOVES, PARTY_SIZE, parseReplay, readStatePath, resolveStateArg, withClock, type Button, type Id, type Replay, type ReplayAction, type ReplayBattleChoice, type ReplayLine, type ReplaySetup, type UntilCondition } from '@opensinnoh/core';
-import { DEV_EVENTS, giveItem, grantDevEvent, markCaught, MONEY_MAX, setupPokemon, withoutMarks, type GameSnapshot, type GameState, type Registries, type WildBattleMode, type EvolutionMode, type DevEvent, type MapEntry } from '@opensinnoh/contracts';
+import { DEV_EVENTS, fillVars, giveItem, grantDevEvent, markCaught, MONEY_MAX, parseTextMarkup, setupPokemon, withoutMarks, type GameSnapshot, type GameState, type Registries, type WildBattleMode, type EvolutionMode, type DevEvent, type MapEntry } from '@opensinnoh/contracts';
 import type { Game } from './game.ts';
 import { canonicalState } from './save.ts';
 import { saveFromJson, saveToJson } from './storage.ts';
 import { advanceMessage, advanceText, battleAuto, battleCatch, grind, runUntil, type UntilTarget } from './until.ts';
-import { allowTestGiftCodes } from '@opensinnoh/services';
+import { allowTestGiftCodes, typedChars } from '@opensinnoh/services';
 
 type MaybePromise<T> = T | Promise<T>;
 
@@ -533,9 +533,11 @@ type Assert = Extract<ReplayAction, { type: 'assert' }>;
 
 /**
  * An `assert text` slot value: a record id (`ns:NAME`) stands for that record's name in the game's language (a
- * species, item, move or ability) or a text record's words; anything else is the slot's text itself.
+ * species, item, move or ability) or a text record's words, `typed:<text>` for what the tap `type:<text>` enters in this
+ * game (full-width letters in Japanese); anything else is the slot's text itself.
  */
 function slotValue(value: string, registries: Registries): string {
+  if (value.startsWith('typed:')) return typedChars(value.slice(6), registries).join('');
   if (!/^[a-z0-9-]+:/.test(value)) return value;
   const id = value as Id;
   const named = registries.species.get(id) ?? registries.items.get(id) ?? registries.moves.get(id) ?? registries.abilities.get(id) ?? registries.zones.get(id);
@@ -574,13 +576,17 @@ export function checkAssert(a: Assert, snap: GameSnapshot, registries: Registrie
     case 'text-id': {
       const rec = registries.texts.get(a.id);
       if (!rec) return `assert text: unknown text ${a.id}`;
-      const page = rec.text.split('{clear}')[a.page]?.replace(/\{(color|size) \d+\}/g, '');
+      // A text that ends on a page break has no page after it.
+      const page = rec.text.replace(/\{clear\}$/, '').split('{clear}').at(a.page)?.replace(/\{(color|size) \d+\}/g, '');
       if (page === undefined) return `assert text ${a.id} ${a.page}: the text has no such page`;
       const escape = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       // A page may scroll: then any of what it shows, each time the last line kept and the next below it.
-      const source = page.split('{scroll}').map((part, i, parts) => (i ? `${parts[i - 1]!.split('\n').at(-1)}\n${part}` : part)).map((shown) => shown.split(/(\{var \d+\})/).map((part) => {
-        const v = /^\{var (\d+)\}$/.exec(part);
-        if (v) return a.vars[Number(v[1])] !== undefined ? escape(slotValue(a.vars[Number(v[1])]!, registries)) : '[^\\n]*';
+      const source = page.split('{scroll}').map((part, i, parts) => (i ? `${parts[i - 1]!.split('\n').at(-1)}\n${part}` : part)).map((shown) => shown.split(/(\{var [\d ]+\})/).map((part) => {
+        const v = part.startsWith('{var ') ? parseTextMarkup(part) : [];
+        if (v[0]?.kind === 'var') {
+          const given = a.vars[v[0].slot];
+          return given === undefined ? '[^\\n]*' : escape(fillVars(v, () => [{ kind: 'chars', value: slotValue(given, registries) }]).map((t) => (t.kind === 'chars' ? t.value : '')).join(''));
+        }
         if (/\{[^}]*\}/.test(part)) throw new Error(`assert text ${a.id} ${a.page}: the page has a control code other than {var n}`);
         return escape(part);
       }).join(''));

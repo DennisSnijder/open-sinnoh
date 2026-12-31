@@ -122,10 +122,17 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the language new Pokémon get.
 - **Japanese and Korean Platinum** are builds too, with fewer text banks: the US numbers stay the names of all text, and one
   map per language (`packages/nds/src/text-banks.ts`) says which banks a build lacks, which it has more, which are shorter
-  and which words we add for ours, checked against the ROM at every import. A bank the map does not declare is an error. Both
-  are marked `preview` in `supported-roms.ts`: the player's file check refuses them unless the page has `?preview`; tests and
-  tools take them. A message slot that no script filled prints as nothing, as on the DS (the Japanese and Korean games have a few);
+  and which words we add for ours, checked against the ROM at every import. A bank the map does not declare is an error. A message slot that no script filled prints as nothing, as on the DS (the Japanese and Korean games have a few);
   it is logged, and the US replays allow no log.
+- **Korean particles** (은/는, 이/가, 을/를 …) are part of the slot in the ROM's text, so the importer keeps them (`{var 0 2}`)
+  and `fillVars` picks the form from the letter before it, by the rule of the ROM's own routine (0x0200C4F0): a final consonant
+  or none, ㄹ counted as none for 으로. Everything that fills a slot goes through it; `tests/integration/particles.rom.test.ts`
+  runs the ROM's routine over every letter.
+- **Japanese screens** follow the Japanese game where it differs: a second font for all but messages (`NewGame.menuFont`; Korean has
+  one too, the western games have the same font twice), full-width digits wherever the engine puts a number into a text (only the five-digit
+  trainer ids of the link screens are half-width there), the Trainer Card's places between its painted units (overlay 71), the
+  Pokédex's units after the player's bare height and weight (overlay 21), Easy Chat's kana table (overlay 20), and the windows that stand
+  elsewhere (berry tag, summary's info page, scratch-off prizes, Poffin Case, Castle items). OpenSinnoh's words are kana with full-width spaces where the ROM's font draws them, which has no kanji, and normal Japanese elsewhere.
 - **Packs:** `pack.json` manifest, `PackData` registries, `RecordPatch` (RFC 6902 JSON Patch), load order
   base, then add-ons, then mods; later packs win. Records are strictly validated on every load; dangling
   references are reported by `opensinnoh check`, not by `createGame`.
@@ -551,7 +558,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   names something the records lack, goes on a list the player reads before anything is kept or made; nothing is made up
   for it, and what the original keeps and we do not has the values of its own new game, never zeros. Any save file that cannot
   be used says why on a sheet with one button, not in the help line, which types itself out and has room for less. A save of any
-  language but Korean goes with any ROM, as the game does not ask either; a save inside a Frontier challenge is refused both ways
+  language but Korean goes with any ROM, as the game does not ask either, a Korean one with the Korean ROM; a save inside a Frontier challenge is refused both ways
   rather than half read. A player who cannot be left in place goes outside the last Pokémon Center through the game's own special
   location.
 - **What a cartridge save says beside our state stays with it** as threes (place, what our writer puts there, what the file has) in an
@@ -1469,6 +1476,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   there it is shown from the start. The page row, cursors and key mark are the ROM's sprites. The mark takes no input
   away (the DS waits 18 ticks for it), so the next input ends it. The row shakes as a new page is in; a full name
   refuses more letters silently, as on the DS.
+- **Japanese and Korean names** follow their games (services `nameEntry`): Japanese has a fourth page, two keys that put a mark on the
+  last kana or take it off, and R for its next form; Korean puts the letters together into syllables of its font, and Backspace takes
+  them apart again. A player's, a rival's and a Pokémon's name have 5 characters there, a box 8 and the Route 224 tablet 10 as in the US game (read from the ROMs' calls).
+  Letters, digits and spaces typed on a real keyboard are full-width ones in Japanese, as its keys are.
+- **An input method's text stands in the entry while it composes**, and the board is not drawn anew until it is done, as a new text field
+  would end the composition. Kana turned into kanji, which no name can hold, is typed as the kana it was.
 - **The Pokédex, Pokétch, Town Map and others are headless models** with ROM art. The Pokétch runs next
   to the field and keeps the decomp's saved data (the memo is lost on app change, as on the DS); its
   timers count game ticks so replays are exact.

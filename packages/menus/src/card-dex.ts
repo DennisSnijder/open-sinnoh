@@ -4,7 +4,7 @@
  * card's back here; from the card itself, `sign` on the back opens it too). The Pokédex is pokedex.ts.
  */
 import type { Button, Id } from '@opensinnoh/core';
-import { encodeSignature, engineSequence, newGameRecord, type TrainerCardView } from '@opensinnoh/contracts';
+import { encodeSignature, engineSequence, newGameRecord, type AppField, type TrainerCardView } from '@opensinnoh/contracts';
 import { addToGameRecord, cardStars, dexCounts, dexList, incrementTrainerScore, polishBadge, polishLevel, polishOf, SignaturePad, type PenPoint } from '@opensinnoh/services';
 import { hgssLook, menuDialog, menuSe, playTime, type MenuContext } from './context.ts';
 import type { Screen, Step } from './stack.ts';
@@ -19,6 +19,12 @@ function badgesGot(ctx: MenuContext): boolean[] {
   const own = newGameRecord(ctx.registries).badges;
   return own ? own.map((b) => got.includes(b)) : BADGES.map((b) => got.some((id) => id.endsWith(`:BADGE_ID_${b}`)));
 }
+
+/**
+ * Where the Japanese game ends a value beside the units painted on its card, or starts the colon and a missing date's dashes: DS px in
+ * the row, measured in that ROM's trainer case code (overlay 71). A date is year, month, day.
+ */
+const PAINTED = { money: 120, dex: 112, hours: 200, colon: 202, minutes: 224, date: [168, 192, 216], noDate: [0x98, 0xb0, 0xc8], linked: 208, wins: 160, losses: 224 } as const;
 
 /** Polishing and chiming the case's badges with the stylus (decomp trainer_case main.c, badge_chimes.c). */
 class BadgeCloth {
@@ -119,10 +125,12 @@ export function trainerCardScreen(ctx: MenuContext, mode: 'card' | 'signature' =
   // HeartGold's sixteen have no polish.
   const cloth = mode === 'card' && !newGameRecord(ctx.registries).badges ? new BadgeCloth(ctx) : null;
   const dialog = menuDialog(ctx);
-  const dateText = (date: string | null): string => {
-    if (!date) return t.t('cardBlankDate');
+  const field = (label: string, value: string, places?: AppField['places']): AppField => (places && t.cardUnitsPainted ? { label, value: places.map((p) => p.text).join(' '), places } : { label, value });
+  const dateField = (label: string, date: string | null): AppField => {
+    if (!date) return field(label, t.t('cardBlankDate'), PAINTED.noDate.map((x) => ({ text: t.t('cardNoDate'), x })));
     const [y, m, d] = date.split('-').map(Number);
-    return t.t('cardDate', '', '', String(y! % 100).padStart(2, '0'), t.month(m! - 1), String(d));
+    const two = (n: number) => String(n).padStart(2, '0');
+    return field(label, t.t('cardDate', '', '', two(y! % 100), t.month(m! - 1), String(d)), [two(y! % 100), two(m!), two(d!)].map((text, i) => ({ text, end: PAINTED.date[i]! })));
   };
   // Decomp SignatureApp_ConfirmDone YES: the score counts every signing (TRAINER_SCORE_EVENT_SIGNED_TRAINER_CARD), and the app saves the window.
   const save = (p: SignaturePad): Step => {
@@ -165,7 +173,8 @@ export function trainerCardScreen(ctx: MenuContext, mode: 'card' | 'signature' =
     view(): TrainerCardView {
       const s = ctx.state;
       const counts = dexCounts(s, dexList(ctx.registries, s.pokedex.national));
-      const number = (n: number) => t.slot('cardNumber', 5, String(n));
+      const count = (label: string, n: number, end: number, format: 'cardNumber' | 'cardTimes' = 'cardNumber') => field(label, t.slot(format, 5, String(n)), [{ text: String(n), end }]);
+      const { hours, minutes } = s.playTime;
       return {
         app: 'trainer-card',
         title: t.t('startTrainer', s.names.player),
@@ -174,19 +183,22 @@ export function trainerCardScreen(ctx: MenuContext, mode: 'card' | 'signature' =
           // Decomp TrainerInfo_ID_LowHalf: the card shows the low 16 bits, five digits.
           { label: t.t('cardIdNo'), value: String(s.trainerId & 0xffff).padStart(5, '0') },
           { label: t.t('cardName'), value: s.names.player },
-          { label: t.t('cardMoney'), value: t.slot('cardMoneyFormat', 5, String(s.money)) },
+          field(t.t('cardMoney'), t.slot('cardMoneyFormat', 5, String(s.money)), [{ text: String(s.money), end: PAINTED.money }]),
           // Decomp TrainerCard_DrawFrontText: the Pokédex row stays blank until the Pokédex is obtained.
-          s.pokedex.obtained ? { label: t.t('cardPokedex'), value: number(counts.seen) } : { label: '', value: '' },
+          s.pokedex.obtained ? count(t.t('cardPokedex'), counts.seen, PAINTED.dex) : { label: '', value: '' },
           // A bare number (TrainerCard_DrawNumber): no word for a count after it.
           { label: t.t('cardScore'), value: String(s.records.score) },
-          { label: t.t('cardTime'), value: playTime(ctx) },
+          field(t.t('cardTime'), playTime(ctx), [{ text: String(hours), end: PAINTED.hours }, { text: ':', x: PAINTED.colon }, { text: String(minutes).padStart(2, '0'), end: PAINTED.minutes }]),
         ],
-        started: { label: t.t('cardStarted'), value: dateText(s.startDate) },
+        started: dateField(t.t('cardStarted'), s.startDate),
         back: [
-          { label: t.t('cardHallOfFame'), value: dateText(s.records.hallOfFame) },
-          { label: t.t('cardTimesLinked'), value: number(s.records.timesLinked) },
-          { label: t.t('cardLinkBattles'), value: `${t.t('cardW')}${s.records.linkBattleWins} ${t.t('cardL')}${s.records.linkBattleLosses}` },
-          { label: t.t('cardLinkTrades'), value: number(s.records.linkTrades) },
+          dateField(t.t('cardHallOfFame'), s.records.hallOfFame),
+          count(t.t('cardTimesLinked'), s.records.timesLinked, PAINTED.linked, 'cardTimes'),
+          field(t.t('cardLinkBattles'), `${t.t('cardW')}${s.records.linkBattleWins} ${t.t('cardL')}${s.records.linkBattleLosses}`, [
+            { text: String(s.records.linkBattleWins), end: PAINTED.wins },
+            { text: String(s.records.linkBattleLosses), end: PAINTED.losses },
+          ]),
+          count(t.t('cardLinkTrades'), s.records.linkTrades, PAINTED.linked, 'cardTimes'),
         ],
         gender: s.gender,
         ...hgssLook(ctx),

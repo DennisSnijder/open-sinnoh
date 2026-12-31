@@ -12,15 +12,19 @@ export const BLUE = ['#0073ff', '#7bbdef'] as const;
 /** The message window's palette (screen_indicators.NCLR, FieldMessage_AddWindow); then two blacks and two whites. */
 const MESSAGE = ['', '', ...RED, ...BLUE, '#000000', '#000000', '#000000', '#000000', '#ffffff', '#ffbdc5', '#dedede', '#94d6ff'];
 
-const rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const bgr = (c: string) => parseInt(c.slice(5, 7) + c.slice(3, 5) + c.slice(1, 3), 16);
 
 /** Recolours a canvas in place. */
 export function recolour(canvas: HTMLCanvasElement, letters: string, shadow: string): void {
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const [fg, bg] = [rgb(letters), rgb(shadow)];
-  const px = img.data;
-  for (let i = 0; i < px.length; i += 4) if (px[i + 3]) px.set(px[i]! < 140 ? fg : bg, i);
+  const [fg, bg] = [bgr(letters), bgr(shadow)];
+  // A whole pixel at a time (alpha, blue, green, red): the Korean font's picture has 737,000 of them.
+  const px = new Uint32Array(img.data.buffer);
+  for (let i = 0; i < px.length; i++) {
+    const p = px[i]!;
+    if (p >>> 24) px[i] = (p & 0xff000000) | ((p & 0xff) < 140 ? fg : bg);
+  }
   ctx.putImageData(img, 0, 0);
 }
 
@@ -49,7 +53,7 @@ export function tint(font: LoadedFont, inks: Inks): LoadedFont {
       if (!canvas) colors.set(n, (canvas = atlas(font, inks[2 * n] ?? MESSAGE[2 * n]!, inks[2 * n + 1] ?? MESSAGE[2 * n + 1]!)));
       return canvas;
     };
-    fonts.set(key, (f = { ...font, image: ink(0), ink }));
+    fonts.set(key, (f = { ...font, image: ink(0), ink, ...(font.menu ? { menu: tint(font.menu, inks) } : {}) }));
   }
   return f;
 }

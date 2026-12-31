@@ -506,7 +506,7 @@ const forJohto = (game: RomGame | null): boolean => game === 'heartgold' || game
  * the two can come in either order, together, or to the wrong place; one that does not say is tried where it was given.
  */
 async function takeFiles(files: readonly File[], place: RomPlace): Promise<void> {
-  const found = await Promise.all(files.map((f) => identify(f, params.has('preview'))));
+  const found = await Promise.all(files.map((f) => identify(f)));
   const games = found.map((f) => f.game);
   clearRomError();
   session.alone = false;

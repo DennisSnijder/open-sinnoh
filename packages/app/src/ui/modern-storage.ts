@@ -6,6 +6,7 @@
  */
 import { genderMark, h, icon, scrolls } from '@opensinnoh/ui';
 import type { BoxListView, BoxMonView, StorageCompare, StorageView } from '@opensinnoh/contracts';
+import { spokenText } from '@opensinnoh/text';
 import { ICON_ANIM, MARK_COUNT, markCell } from './art.ts';
 import { stop, type DrawContext } from './apps.ts';
 import { dragFrom } from './box-drag.ts';
@@ -41,7 +42,7 @@ function cell(d: DrawContext, v: StorageView, id: string, m: BoxMonView | null, 
   const b = stop(d, id, [m ? monIcon(d, m) : h('span'), m?.heldItem ? heldMark(d, m.heldItem) : null, hand].filter((n): n is HTMLElement => !!n), `mm-cell${m ? ' filled' : ''}${slot !== null && v.selecting?.includes(slot) ? ' selecting' : ''}`, cursor);
   if (slot !== null) dragFrom(b, slot, v, (t) => d.tap(t));
   b.tabIndex = cursor ? 0 : -1;
-  b.setAttribute('aria-label', label);
+  b.setAttribute('aria-label', spokenText(label));
   if (m) b.dataset.species = m.species;
   return b;
 }
@@ -56,7 +57,7 @@ function header(d: DrawContext, v: StorageView): HTMLElement {
 function box(d: DrawContext, v: StorageView): HTMLElement {
   const grid = h('div', 'mm-box', ...v.slots.map((m, i) => cell(d, v, `slot:${i}`, m, v.area === 'box' && v.cursor === i, m ? speciesName(d, m) : S.modern.emptySlot(i + 1), i)));
   grid.setAttribute('role', 'group');
-  grid.setAttribute('aria-label', v.box.name);
+  grid.setAttribute('aria-label', spokenText(v.box.name));
   const party = v.partyOpen ? h('div', 'mm-boxparty', ...v.party.map((m, i) => cell(d, v, `party:${i}`, m, v.area === 'party' && v.cursor === i, m ? speciesName(d, m) : S.modern.emptySlot(i + 1)))) : null;
   if (party) {
     party.setAttribute('role', 'group');
@@ -75,7 +76,7 @@ function stage(d: DrawContext, v: StorageView, f: Frame, window: HTMLElement | n
   if (!p) return [h('div', 'os-win mm-win mm-plate mm-nothing', h('p', 'mm-prompt-line', S.modern.nothingHere)), ...over];
   const small = f.layout === 'phone' || f.layout === 'side';
   const front = d.art.pokemonFront(p.mon.species, p.mon.form, p.shiny, p.gender === 'female', small ? 1 : stageScale(f, FRONT_PX), p.mon.egg);
-  const named = p.gender === 'none' || /[♂♀]/.test(p.name) ? null : genderMark(p.gender);
+  const named = p.gender === 'none' || /[♂♀㊚㊛]/.test(p.name) ? null : genderMark(p.gender);
   return [
     h('span', 'mm-pic', front ?? monIcon(d, p.mon)),
     plate(

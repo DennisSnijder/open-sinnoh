@@ -32,7 +32,7 @@ import { DsScene } from './journal.ts';
 import type { Palette } from './pixel-font.ts';
 import './frontier.css';
 import { levelMark } from './strings.ts';
-import { S as words } from '../strings/index.ts';
+import { language, S as words } from '../strings/index.ts';
 
 const W = 256;
 const H = 192;
@@ -454,6 +454,8 @@ const CASTLE_TEXT = {
   monLevel: { x: 12, y: 56, gender: 56 },
   monHp: { x: 12, y: 104 },
   itemText: { x: 40, y: 134, w: 216, h: 48 },
+  /** The Japanese game's, whose panel is narrower: (7, 17) 23 × 6. */
+  itemTextJa: { x: 56, y: 136, w: 184, h: 48 },
   panel: { x: 40, y: 80 },
 };
 /** Taps over the art: the slots, EXIT's window, the panels' side strips and their body. */
@@ -618,7 +620,7 @@ class CastleScene extends FrontierScene<CastleView> {
       });
       if (it.item) {
         const about = el('div', 'frontier-label frontier-item-text', d.text(d.registries.texts.get(d.registries.items.get(it.item)!.description)!.text));
-        place(about, CASTLE_TEXT.itemText);
+        place(about, language() === 'ja' ? CASTLE_TEXT.itemTextJa : CASTLE_TEXT.itemText);
         parts.push(about);
       }
     } else {

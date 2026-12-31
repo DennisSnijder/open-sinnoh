@@ -42,7 +42,7 @@ const HEARTGOLD_TEXTS: Record<string, string> = {
 };
 
 /** Messages the menus name that an import made before does not name yet, by HeartGold's own: named as it loads, so nobody imports again. */
-const HEARTGOLD_NAMES: Record<string, string> = { BattleBag_Text_CantUseBallPokemonHidden: 'msg_0005_00047' };
+const HEARTGOLD_NAMES: Record<string, string> = { BattleBag_Text_CantUseBallPokemonHidden: 'msg_0005_00047', TrainerCard_Text_Format_Number_2: 'msg_0727_00027' };
 
 /** Our texts in a base game (text id without its namespace → words), in the game's language (decomp `LANGUAGE_*`). */
 export function ownTexts(base: 'platinum' | 'heartgold', language: number): Record<string, string> {

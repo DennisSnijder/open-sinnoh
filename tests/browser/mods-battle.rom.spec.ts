@@ -10,6 +10,8 @@ import { pageDriver } from '../../packages/cli/src/browser.ts';
 import { romSlice } from '../rom.ts';
 import { runReplay } from './replay.ts';
 import { seedRomImport } from './seed.ts';
+import { plainText } from '../../packages/app/src/ui/strings.ts';
+import { appStrings } from './words.ts';
 
 test.skip(!process.env.OPENSINNOH_NDS_ROM, 'OPENSINNOH_NDS_ROM is not set');
 
@@ -86,9 +88,12 @@ until idle
     next();
     g.battleChoose({ kind: 'move', slot: 0 });
     next();
-    return said.join(' ').replaceAll('\n', ' ');
+    return said.join(' ').replace(/\s+/g, ' ');
   }, setup);
 }
+
+/** A battle text of the game with its slots filled, as `fight` returns what was said. */
+const says = (id: string, slots: string[] = []) => plainText(loadGamePacks([romSlice().pack]).registries.texts.get(id as Id)!.text, slots).replace(/\s+/g, ' ');
 
 test('battles with a mod on: its own records on either side, a changed type chart and move, and both mods', async ({ page }, info) => {
   test.setTimeout(400_000);
@@ -99,22 +104,30 @@ test('battles with a mod on: its own records on either side, a changed type char
   const its: [string, string] = ['glint:SPECIES_GLINT', 'glint:MOVE_GLINT'];
   const snorlax: [string, string] = ['platinum:SPECIES_SNORLAX', 'platinum:MOVE_TACKLE'];
   const trainer = { kind: 'trainer', trainers: ['glint:TRAINER_GLINT'], wild: [] };
+  // A mod's move has another move's line (messages.ts `moveUsed`), Pound's, with its own name.
+  const { registries } = loadGamePacks([romSlice().pack]);
+  const pound = registries.moves.get('platinum:MOVE_POUND' as Id)!.name;
+  const foeUsed = says('platinum:text/0/5', ['GLINTMON']).replace(pound, 'Glint Burn');
+  const effective = says('platinum:BattleStrings_Text_ItsSuperEffective');
   const geodude = { kind: 'wild', trainers: [], wild: [{ species: 'platinum:SPECIES_GEODUDE', level: 30 }] };
 
   await open(page, [glint, changes], ['glint']);
-  expect(await fight(page, [glint], its, trainer)).toMatch(/foe’s GLINTMON used Glint Burn!/);
+  expect(await fight(page, [glint], its, trainer)).toContain(foeUsed);
   // Its move in the list: the type has no icon of the ROM's, so its name.
   await page.waitForFunction(() => window.openSinnohApp?.sceneLoading() === false, undefined, { timeout: 120_000 });
   await page.locator('.bc-fight').click();
-  await expect(page.locator('.bc-move').first()).toHaveAttribute('aria-label', /^Glint Burn, GLINT, PP 9 of 10$/);
+  await expect(page.locator('.bc-move').first()).toHaveAttribute('aria-label', appStrings().aria.battleMove('Glint Burn', 'GLINT', 9, 10));
   await page.screenshot({ path: info.outputPath('glint-moves.png') });
-  expect(await fight(page, [glint], snorlax, trainer)).toMatch(/super effective!.*SNORLAX was burned!/);
+  const burned = await fight(page, [glint], snorlax, trainer);
+  const name = registries.species.get(snorlax[0] as Id)!.name;
+  expect(burned.slice(burned.indexOf(effective))).toContain(says('platinum:BattleStrings_Text_PokemonWasBurned_Ally', [name]));
+  expect(burned).toContain(effective);
 
   await open(page, [glint, changes], ['changes']);
-  expect(await fight(page, [changes], snorlax, geodude)).toMatch(/super effective/);
+  expect(await fight(page, [changes], snorlax, geodude)).toContain(effective);
 
   await open(page, [glint, changes], ['glint', 'changes']);
-  expect(await fight(page, [glint, changes], its, trainer)).toMatch(/foe’s GLINTMON used Glint Burn!/);
-  expect(await fight(page, [glint, changes], snorlax, geodude)).toMatch(/super effective/);
+  expect(await fight(page, [glint, changes], its, trainer)).toContain(foeUsed);
+  expect(await fight(page, [glint, changes], snorlax, geodude)).toContain(effective);
   expect(errors).toEqual([]);
 });

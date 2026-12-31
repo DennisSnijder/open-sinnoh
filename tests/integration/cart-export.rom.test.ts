@@ -114,7 +114,7 @@ describe.skipIf(!ROM)('a save of ours as a cartridge file (OPENSINNOH_NDS_ROM)',
 
   it("loads in the original whatever its trainer's language says, and in ours", () => {
     for (const language of [1, 5, 200]) {
-      const file = midGame().player({ language }).file();
+      const file = midGame().player({ language: newGameRecord(game.registries).language ?? 2 }).player({ language }).file();
       expect(original.start(file.slice())).toBe(0);
       const { state } = importCartSave(file, game.registries, baseOf(game));
       put(exportCartSave(state, game.registries).file);

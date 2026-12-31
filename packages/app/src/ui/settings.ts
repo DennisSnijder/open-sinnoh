@@ -285,8 +285,8 @@ function dsOption(key: keyof DeviceOptions, section: SectionId, kind: 'choice' |
   };
 }
 
-/** ON and OFF in the pack's words (the BATTLE SCENE row's: 0 on, 1 off). */
-export const onOff = (env: SettingsEnv) => dsRow(env, 'battleScene').row.values;
+/** ON and OFF in the pack's words (menus `onOff`, as the row of our own option FOLLOWERS has them: 0 on, 1 off). */
+export const onOff = (env: SettingsEnv) => dsRow(env, 'followers').row.values;
 
 /** A row with one button (DATA's, unless `extra` says otherwise). */
 export function action(id: string, label: () => string, button: (env: SettingsEnv) => string, description: (env: SettingsEnv) => string, run: Setting['run'], extra: Partial<Setting> = {}): Setting {

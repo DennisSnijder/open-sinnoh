@@ -3,6 +3,7 @@
  * file, made by our own writer, is shown before it is kept, asks before it replaces, and CONTINUE goes on from it.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { KOREAN } from '@opensinnoh/core';
 import { GAME_LANGUAGES } from '@opensinnoh/importer';
 import { SUPPORTED_ROMS } from '@opensinnoh/nds';
 import { blankFlash, dsv, midGame, otherGame } from '../fixtures/cart-save.ts';
@@ -58,8 +59,8 @@ test('a cartridge save is shown, asked about and continued; a file that cannot b
     ['not-platinum', blankFlash().map((_, i) => (i * 31 + (i >> 8)) & 0xff)],
     ['unused', blankFlash()],
     ['damaged', damaged],
-    // A Korean game's signature.
-    ['language', midGame().into(blankFlash(), 0, 1, { signature: 0x20070903 })],
+    // A Korean save goes with the Korean game alone.
+    ...(LANGUAGE() === KOREAN ? [] : [['language', midGame().player({ language: KOREAN }).file()] as [keyof typeof S.cartSave.refused, Uint8Array]]),
     ['challenge', midGame().player({ language: LANGUAGE() }).var(0x40bf, 1).file()],
   ];
   for (const [code, bytes] of refused) {
@@ -99,7 +100,7 @@ test('a cartridge save is shown, asked about and continued; a file that cannot b
   await toMenu(page);
   await expect(page.locator('.tm-continue')).toContainText('Ari');
   // The cartridge's play time, not what was played here.
-  await expect(page.locator('.tm-continue')).toContainText('31:07');
+  await expect(page.locator('.tm-continue')).toContainText(/31[:：]07/);
   await page.locator('.tm-continue').click();
   await page.waitForFunction(() => window.openSinnohApp?.game.state.player.zone === 'platinum:MAP_HEADER_HEARTHOME_CITY' && window.openSinnohApp.game.canSave(), undefined, { timeout: 90_000 });
   expect(await page.evaluate(() => { const s = window.openSinnohApp!.game.state; return [s.names.player, s.badges.length, s.party.length, s.flags['platinum:FLAG_HAS_POKEDEX']]; })).toEqual(['Ari', 5, 4, true]);

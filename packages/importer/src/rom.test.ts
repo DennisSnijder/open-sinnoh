@@ -42,7 +42,7 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
     expect(pack.manifest).toMatchObject({ id: 'platinum', version: '0.1.0', engine: '^1.0.0' });
     expect(pack.provenance).toBe('rom-derived');
     expect([...stages]).toEqual(['verify', 'text', 'sound', 'zones', 'maps', 'data', 'scripts', 'assets', 'pictures']);
-    expect(report.counts).toMatchObject({ zones: 593, matrices: 292, chunks: 666, areas: 75, props: 527, cameras: 17, lights: 4, models: 1368, sprites: 468, weathers: 36, fieldEffects: 104, fonts: 2, titleScreens: 1, species: 496, trainers: 928, ui2d: 1839, pokemonSprites: 494, trainerSprites: 105, battleBackgrounds: 23, battleTerrains: 24, aiScripts: 1, battleAnimations: 518, particleSystems: 596, battleAnimData: 1 });
+    expect(report.counts).toMatchObject({ zones: 593, matrices: 292, chunks: 666, areas: 75, props: 527, cameras: 17, lights: 4, models: 1368, sprites: 468, weathers: 36, fieldEffects: 104, fonts: language === JAPANESE || language === KOREAN ? 3 : 2, titleScreens: 1, species: 496, trainers: 928, ui2d: language === JAPANESE ? 1841 : 1839, pokemonSprites: 494, trainerSprites: 105, battleBackgrounds: 23, battleTerrains: 24, aiScripts: 1, battleAnimations: 518, particleSystems: 596, battleAnimData: 1 });
     expect(report.unknowns.char).toBeUndefined();
   });
 
@@ -215,7 +215,7 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
     }
     const texts = reg<{ text: string }>('texts');
     expect(texts.get('platinum:TwinleafTownPlayerHouse2F_Text_ItsAWii')?.text).toMatch(/Wii|ウィ/);
-    expect(texts.get('platinum:TwinleafTownPlayerHouse2F_Text_PCPokemonBasics')?.text).toMatch(/^\{var 0\}.*\{clear\}/s);
+    expect(texts.get('platinum:TwinleafTownPlayerHouse2F_Text_PCPokemonBasics')?.text).toMatch(/^\{var 0( \d)?\}.*\{clear\}/s);
     // The VM's buffer_pocket_name reads TEXT_BANK_BAG_POCKET_NAMES_WITH_ICONS (bank 396) by these ids: one per pocket, with colour codes.
     for (let p = 0; p < 8; p++) expect(texts.get(`platinum:pl_msg_00000396_0000${p}`)?.text).toMatch(/^\{color \d+\}.+\{color 0\}\S/);
   });
@@ -287,6 +287,7 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
         playerCycleSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M_BIKE', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F_BIKE' },
         playerSurfSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M_SURF', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F_SURF' },
         messageFont: 'platinum:FONT_MESSAGE',
+        ...(language === JAPANESE || language === KOREAN ? { menuFont: 'platinum:FONT_SYSTEM' } : {}),
         unownFont: 'platinum:FONT_UNOWN',
         trainerApproach: 'platinum:scripts_battles/928',
         exclamationSprite: 'platinum:SPRITE_EXCLAMATION',
@@ -390,6 +391,9 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
     const usPages = keyboardPages({ newGame: new Map([['t:NEW' as Id, {} as NewGame]]) }).map((page) => page.map((row) => row.join('')));
     if (language !== ENGLISH) expect(keyboard).not.toEqual(usPages);
     else expect(keyboard).toEqual(usPages);
+    // The Japanese one has a page more, and two keys on the kana pages that change the last character.
+    expect(keyboard).toHaveLength(language === JAPANESE ? 4 : 3);
+    expect(keyboard.map((page) => [...page.join('')].filter((c) => '゛゜'.includes(c)).length)).toEqual(language === JAPANESE ? [2, 2, 0, 0] : [0, 0, 0]);
     // The SHA1-checked gym tables (structure and names only; overlay 8 gym_features.c).
     const gyms = (pack.registries.newGame![0] as unknown as NewGame).gyms!;
     expect(gyms.eterna).toMatchObject({ zone: 'platinum:MAP_HEADER_ETERNA_CITY_GYM', clockVar: 'platinum:VAR_ETERNA_GYM_FLOWER_CLOCK_STATE', message: 'platinum:EternaGym_Text_FountainWaterLevelDropped' });

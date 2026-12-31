@@ -13135,6 +13135,14 @@
    "text": "KNOWS"
   },
   {
+   "id": "demo:OpenSinnoh_Options_On",
+   "text": "YES PLEASE"
+  },
+  {
+   "id": "demo:OpenSinnoh_Options_Off",
+   "text": "NO THANKS"
+  },
+  {
    "id": "demo:Lantern_Options_TradeEvolution",
    "text": "SWAP GROWTH"
   },
@@ -16056,6 +16064,10 @@
   },
   {
    "id": "demo:TrainerCard_Text_Format_Number_1",
+   "text": "{var 5}"
+  },
+  {
+   "id": "demo:TrainerCard_Text_Format_Number_2",
    "text": "{var 5}"
   },
   {

@@ -2,10 +2,10 @@
 
 OpenSinnoh is in beta. Pokémon Platinum (US, rev 0 and 1) plays from a new game through the Elite Four, the Hall of
 Fame and the credits, and on into the post-game. The European English Platinum (rev 10) plays as the US game. The German,
-French, Spanish and Italian ones import and play in their own language, OpenSinnoh's own words too. What's
+French, Spanish, Italian, Japanese and Korean ones import and play in their own language, OpenSinnoh's own words too. What's
 next is in [ROADMAP.md](ROADMAP.md); the design decisions are in [docs/decisions.md](docs/decisions.md).
 
-Versions: contracts 0.147.0, importer `platinum-125`, HeartGold importer `heartgold-14`, HeartGold asset pack `hgss-17` (1.1.0).
+Versions: contracts 0.151.0, importer `platinum-125`, HeartGold importer `heartgold-14`, HeartGold asset pack `hgss-17` (1.1.0).
 
 ## Works
 
@@ -104,4 +104,5 @@ Versions: contracts 0.147.0, importer `platinum-125`, HeartGold importer `heartg
 - ROM `pnpm test:browser`: the app on desktop and phone viewports, incl. the story in the browser.
 - German, French, Spanish, Italian and European English ROMs: ROM `pnpm test` passes as on the US game (the replays wait on the game, the tests
   name texts by id); the Game Corner's slot replays skip, as the European builds have no slot machines. ROM `pnpm test:browser` passes on German and
-  European English too (the specs look their words up); in French, Spanish and Italian the specs of the menus, texts, battles and the import ran.
+  European English too (the specs look their words up); in French, Spanish, Italian, Japanese and Korean the specs of the menus, texts, battles and the import ran.
+- Japanese and Korean ROMs: the ROM tests pass too; those that read the US game's own files or places skip.

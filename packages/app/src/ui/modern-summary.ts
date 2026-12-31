@@ -37,7 +37,7 @@ function hero(d: DrawContext, v: SummaryView, f: Frame, steps: HTMLElement[]): N
     ball.setAttribute('role', 'img');
     ball.setAttribute('aria-label', ballName);
   }
-  const named = m.gender === 'none' || /[♂♀]/.test(m.name) ? null : genderMark(m.gender);
+  const named = m.gender === 'none' || /[♂♀㊚㊛]/.test(m.name) ? null : genderMark(m.gender);
   const star = m.shiny && !m.egg ? icon('star', 16, S.aria.shiny) : null;
   const level = m.egg ? null : h('span', 'os-num mm-lv', `${levelMark(d.registries)}${m.level}`);
   // A phone's title bar has the name.

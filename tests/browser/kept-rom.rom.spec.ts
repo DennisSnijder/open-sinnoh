@@ -8,7 +8,7 @@ import { inWebKit } from './engine.ts';
 import { fastTitle, skipSetup } from './intro.ts';
 import { keptInBrowser, test } from './kept.ts';
 import { romSha1 } from '../rom.ts';
-import { appStrings } from './words.ts';
+import { appStrings, pageStrings } from './words.ts';
 
 const ROM = process.env.OPENSINNOH_NDS_ROM;
 test.skip(!ROM, 'OPENSINNOH_NDS_ROM is not set');
@@ -161,7 +161,7 @@ test('a private window in Safari keeps no ROM: the import counts, and says it on
   await skipSetup(own);
   await fastTitle(own);
   await importFile(own);
-  await expect(own.locator('#rom-not-kept')).toHaveText(appStrings().rom.notKept);
+  await expect(own.locator('#rom-not-kept')).toHaveText((await pageStrings(own)).rom.notKept);
   expect(await keptInBrowser(own)).toBeNull();
   await own.locator('#start-playing').click();
   await own.waitForFunction(() => window.openSinnohTitle?.phase === 'title', undefined, { timeout: 60_000 });
@@ -178,7 +178,7 @@ test('without the room for the ROM the import counts, and says it once', async (
   await skipSetup(page);
   await fastTitle(page);
   await importFile(page);
-  await expect(page.locator('#rom-not-kept')).toHaveText(appStrings().rom.notKept);
+  await expect(page.locator('#rom-not-kept')).toHaveText((await pageStrings(page)).rom.notKept);
   expect(await keptInBrowser(page)).toBeNull();
   await page.locator('#start-playing').click();
   await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title', undefined, { timeout: 60_000 });

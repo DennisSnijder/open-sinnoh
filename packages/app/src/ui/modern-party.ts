@@ -48,7 +48,7 @@ export function marks(d: DrawContext, markings: number): HTMLElement {
 
 const level = (m: PartySlotView) => (m.egg ? null : h('span', 'os-num mm-lv', `${m.levelLabel}${m.level}`));
 /** A name with the symbol in it (NIDORAN♂) says it already. */
-const gender = (m: PartySlotView) => (m.gender === 'none' || /[♂♀]/.test(m.name) ? null : genderMark(m.gender));
+const gender = (m: PartySlotView) => (m.gender === 'none' || /[♂♀㊚㊛]/.test(m.name) ? null : genderMark(m.gender));
 
 function iconAnim(m: PartySlotView): number {
   if (m.egg) return ICON_ANIM.hpMax;

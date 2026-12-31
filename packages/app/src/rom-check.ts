@@ -30,8 +30,6 @@ export type RomGame = 'platinum' | 'heartgold' | 'soulsilver';
 const GAMES: Readonly<Record<string, RomGame>> = { CPU: 'platinum', IPK: 'heartgold', IPG: 'soulsilver' };
 /** The other Pokémon games of the DS, by name. */
 const OTHERS: Readonly<Record<string, string>> = { ADA: 'Diamond', APA: 'Pearl', IRB: 'Black', IRA: 'White', IRE: 'Black 2', IRD: 'White 2' };
-/** The code's last letter in the languages Platinum came out in and OpenSinnoh does not offer: Japanese, Korean. */
-const OTHER_LANGUAGES = 'JK';
 
 const ARCHIVES = [
   [0x50, 0x4b, 0x03, 0x04], // zip
@@ -63,15 +61,12 @@ export const cartridgeSize = (head: Uint8Array): number => Math.min(readHeader(h
 
 const isBuild = (h: Header) => (r: { gameCode: string; revision: number }): boolean => r.gameCode === h.code && r.revision === h.revision;
 const buildsOf = (h: Header): SupportedRom[] => Object.values(SUPPORTED_ROMS).filter(isBuild(h));
-/** Whether a release of ours has this header: one of the games (in preview too), or HeartGold's and SoulSilver's for Johto. */
+/** Whether a release of ours has this header: one of the games, or HeartGold's and SoulSilver's for Johto. */
 const supported = (h: Header): boolean => buildsOf(h).length > 0 || Object.values(HGSS_ROMS).some(isBuild(h));
 const platinumNames = (): string => [...new Set(romsOfBase('platinum').map(([, r]) => S.rom.release(r.title, r.region, r.revision)))].join(', ');
 
-/**
- * Which game a file says it is, and why it cannot be used when that is plain from its first bytes. `preview`: the page was
- * opened with `?preview`, for work on a build that players cannot use yet (`SupportedRom.preview`).
- */
-export async function identify(file: Blob, preview = false): Promise<{ game: RomGame | null; refusal: Refusal | null }> {
+/** Which game a file says it is, and why it cannot be used when that is plain from its first bytes. */
+export async function identify(file: Blob): Promise<{ game: RomGame | null; refusal: Refusal | null }> {
   let head: Uint8Array;
   try {
     head = new Uint8Array(await file.slice(0, HEADER_BYTES).arrayBuffer());
@@ -87,9 +82,9 @@ export async function identify(file: Blob, preview = false): Promise<{ game: Rom
   const game = GAMES[h.code.slice(0, 3)];
   const details = S.rom.gameCode(h.code, h.revision);
   if (game) {
-    if (game !== 'platinum') return supported(h) ? { game, refusal: null } : refuse(Object.values(HGSS_ROMS).some((r) => r.gameCode === h.code) ? 'other_release' : 'other_language', S.rom.otherJohto, details);
-    if (buildsOf(h).some((r) => preview || !r.preview)) return { game, refusal: null };
-    return OTHER_LANGUAGES.includes(h.code[3]!) ? refuse('other_language', S.rom.otherLanguage, details) : refuse('other_release', S.rom.otherRelease(platinumNames()), details);
+    if (supported(h)) return { game, refusal: null };
+    if (game === 'platinum') return refuse('other_release', S.rom.otherRelease(platinumNames()), details);
+    return refuse(Object.values(HGSS_ROMS).some((r) => r.gameCode === h.code) ? 'other_release' : 'other_language', S.rom.otherJohto, details);
   }
   const other = OTHERS[h.code.slice(0, 3)];
   if (other) return refuse('other_game', S.rom.otherPokemon(other), details);

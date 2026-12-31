@@ -149,12 +149,12 @@ function messageFontRecord(game: Game): Font {
   return record;
 }
 
-/** The Unown font of `message_unown` (`NewGame.unownFont`), or undefined for packs without one. */
-function unownFontRecord(game: Game): Font | undefined {
-  const id = [...game.registries.newGame.values()][0]!.unownFont;
+/** The menus' font where the game has one of its own (`NewGame.menuFont`), or the Unown font of `message_unown` (undefined for packs without one). */
+function otherFontRecord(game: Game, which: 'menuFont' | 'unownFont'): Font | undefined {
+  const id = [...game.registries.newGame.values()][0]![which];
   if (!id) return undefined;
   const record = game.registries.fonts.get(id);
-  if (!record) throw new Error(`newGame.unownFont ${id} is not a font record`);
+  if (!record) throw new Error(`newGame.${which} ${id} is not a font record`);
   return record;
 }
 
@@ -181,10 +181,12 @@ export async function createSession(
   const fontRecord = messageFontRecord(game);
   const chosen = newGame?.(fontRecord.chars);
   if (chosen) game.reset(seed, chosen);
-  const unownRecord = unownFontRecord(game);
+  const unownRecord = otherFontRecord(game, 'unownFont');
+  const menuRecord = otherFontRecord(game, 'menuFont');
   // Asked for together: the stored reads share one transaction (store.ts batchedReader).
   const bitmap = async (atlas: AssetRef) => createImageBitmap(await assets.get(atlas));
-  const fontLoading = bitmap(fontRecord.atlas).then((image) => tint(loadFont(fontRecord, image), PALETTES.ink));
+  const fontLoading = Promise.all([bitmap(fontRecord.atlas), menuRecord && bitmap(menuRecord.atlas)]).then(([image, menuImage]) =>
+    tint({ ...loadFont(fontRecord, image), ...(menuRecord ? { menu: loadFont(menuRecord, menuImage!) } : {}) }, PALETTES.ink));
   const [font, unownImage, frameArt] = await Promise.all([fontLoading, unownRecord ? bitmap(unownRecord.atlas) : undefined, fontLoading.then((f) => loadFrames(game, assets, f))]);
   const unownFont = unownRecord ? tint(loadFont(unownRecord, unownImage!), PALETTES.ink) : undefined;
   const underground = frameArt?.underground;

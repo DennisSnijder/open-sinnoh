@@ -9,7 +9,8 @@ import { expect, test, type BrowserContext, type Locator, type Page } from '@pla
 import { forLanguage } from '@opensinnoh/core';
 import { loadGamePacks } from '@opensinnoh/game';
 import { MENU_WORDS } from '@opensinnoh/menus';
-import { gameLanguage } from '@opensinnoh/services';
+import { gameLanguage, keyboardPages } from '@opensinnoh/services';
+import { spokenText } from '../../packages/text/src/index.ts';
 import { romSlice } from '../rom.ts';
 import { boxOf } from './box.ts';
 import { saveSlot } from './save.ts';
@@ -27,11 +28,15 @@ const errors: string[] = [];
 /** The gift code prompt and the Member Card's title in the game's language. */
 let giftCode: string;
 let memberCard: string;
+/** The naming keyboard's pages in the game's language. */
+let pages: ReturnType<typeof keyboardPages>;
 
 test.beforeAll(async ({ browser }, info) => {
   test.skip(info.project.name !== 'desktop' && info.project.name !== 'phone', 'desktop and phone');
   test.setTimeout(180_000);
-  const language = gameLanguage(loadGamePacks([romSlice().pack]).registries);
+  const { registries } = loadGamePacks([romSlice().pack]);
+  const language = gameLanguage(registries);
+  pages = keyboardPages(registries);
   const words = forLanguage(language, MENU_WORDS);
   giftCode = words.giftCode;
   memberCard = words.wonderCards.darkrai.title;
@@ -98,15 +103,19 @@ async function fits(board: Locator): Promise<void> {
   expect(box.y + box.height).toBeLessThanOrEqual(view.height + 0.5);
 }
 
-/** UPPER page keys (services keyboardPages, English) for the phone's taps. */
-const KEYS: Record<string, string> = { A: 'key:0:0', D: 'key:0:3', E: 'key:0:4', K: 'key:1:0', Q: 'key:1:6', R: 'key:1:7', S: 'key:1:8', T: 'key:1:9' };
+/** The phone's taps for a code: the page with its letters (Japanese has them on the third, full-width), then their keys. */
+function codeTaps(code: string): string[] {
+  const keysOn = (page: (typeof pages)[number]) => [...code].map((c) => page.flatMap((row, r) => row.flatMap((key, k) => (key.normalize('NFKC') === c ? [`key:${r}:${k}`] : [])))[0]);
+  const at = pages.findIndex((page) => keysOn(page).every(Boolean));
+  return [`page:${at}`, ...keysOn(pages[at]!)] as string[];
+}
 
 async function enterCode(code: string, touch: boolean): Promise<void> {
   const naming = page.locator('[data-screen="naming"]');
   await expect(naming).toBeVisible();
-  await expect(naming).toContainText(giftCode);
+  await expect(naming).toContainText(spokenText(giftCode));
   await fits(naming);
-  if (touch) for (const t of [...[...code].map((c) => KEYS[c]!), 'ok']) await naming.locator(`[data-tap="${t}"]`).click();
+  if (touch) for (const t of [...codeTaps(code), 'ok']) await naming.locator(`[data-tap="${t}"]`).click();
   else {
     await page.keyboard.type(code.toLowerCase());
     await page.keyboard.press('Enter');

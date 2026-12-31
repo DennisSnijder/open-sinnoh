@@ -11,7 +11,7 @@ import { createBattle } from '@opensinnoh/battle';
 import { createRowanIntro, plainPages, plainText } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { romPacks, romSlice } from '../rom.ts';
+import { romPacks, romSlice, typedName } from '../rom.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 
@@ -74,14 +74,14 @@ describe.skipIf(!romPath)("Rowan's intro (OPENSINNOH_NDS_ROM)", () => {
     until(() => !!intro()?.menu);
     step([], 'menu:0');
     until(() => result !== null);
-    expect(result).toEqual({ app: 'rowan-intro', names: { player: 'Lucas', rival }, gender: 'male' });
+    expect(result).toEqual({ app: 'rowan-intro', names: { player: typedName(game.registries, 'Lucas'), rival }, gender: 'male' });
     /** One page of a ROM text by id (split at {clear}), its {var n} filled in. */
     const page = (id: Id, n: number, vars: string[] = []) =>
-      game.registries.texts.get(id)!.text.split('{clear}')[n]!.replace(/\{var (\d+)\}/g, (_, i) => vars[Number(i)]!);
+      plainText(game.registries.texts.get(id)!.text.split('{clear}')[n]!, vars);
     const pages = [page('platinum:RowanIntro_Text_HelloThere', 0), page('platinum:RowanIntro_Text_HelloThere', 1), page('platinum:RowanIntro_Text_MyNameRowan', 0)];
     expect(pages.map((p) => seen.indexOf(p))).toEqual([...pages.map((p) => seen.indexOf(p))].sort((a, b) => a - b));
     for (const p of pages) expect(seen).toContain(p);
-    expect(seen).toContain(page('platinum:RowanIntro_Text_ConfirmNameMale', 0, ['Lucas']));
+    expect(seen).toContain(page('platinum:RowanIntro_Text_ConfirmNameMale', 0, [typedName(game.registries, 'Lucas')]));
     expect(seen).toContain(page('platinum:RowanIntro_Text_ConfirmRivalName', 0, ['', rival]));
     const starts = sent.flatMap((c) => (c.op === 'start' ? [c.seq] : []));
     expect(starts).toContain('platinum:SEQ_OPENING');

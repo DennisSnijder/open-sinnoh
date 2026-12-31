@@ -1255,7 +1255,8 @@ export interface NewGame {
   language?: number;
   /**
    * The naming keyboard's pages UPPER, lower and Others (0.50.2; decomp sCharCodes): 5 rows of 13 characters each, a
-   * space for an empty key. Absent: the decomp's US pages (services `keyboardPages`).
+   * space for an empty key. Absent: the decomp's US pages (services `keyboardPages`). Japanese has four: hiragana,
+   * katakana, Latin letters and symbols, with ゛ and ゜ for the keys that change the last kana (0.148.0).
    */
   keyboard?: string[][];
   playerSprite: { male: Id; female: Id };
@@ -1289,6 +1290,11 @@ export interface NewGame {
   playerFishingSprite?: { male: Id; female: Id };
   playerPoketchSprite?: { male: Id; female: Id };
   messageFont: Id;
+  /**
+   * 0.150.0. The font of menus and windows, everything but messages (decomp FONT_SYSTEM), of a game that has another one for them:
+   * the Japanese and the Korean one, whose letters are narrower there. Absent: the message font, as in the western games.
+   */
+  menuFont?: Id;
   /** 0.41.0. The Unown font (decomp FONT_UNOWN) of `message_unown`'s messages (`ScriptView.message.font`). */
   unownFont?: Id;
   /** Started when a trainer spots the player (decomp script 3928, `Battles_ApproachingTrainer`). */

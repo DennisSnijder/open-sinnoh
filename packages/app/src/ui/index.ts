@@ -21,6 +21,7 @@ import { PixelFont } from './pixel-font.ts';
 import { readMenuStyle, type MenuStyle } from '../menu-style.ts';
 import { partyListInput } from './modern-party.ts';
 import { moveSummaryPicture } from './front-picture.ts';
+import { whileComposing } from './naming.ts';
 import { summaryDrawn } from './modern-summary.ts';
 import { cryDrawn, moveCry } from './dex-cry.ts';
 import { dexDrawn } from './modern-dex.ts';
@@ -145,10 +146,12 @@ const WALK = Object.values(TYPING_KEYS);
 /**
  * The naming screen takes physical typing: its hidden text field holds focus on devices
  * with a fine pointer (on phones, where a soft keyboard would pop up, the screen itself does), characters become `type:<text>` taps,
- * Backspace deletes and Enter is OK; arrows still move the on-screen cursor.
+ * Backspace deletes and Enter is OK; arrows still move the on-screen cursor. An input method's keys and text are its own
+ * until it is done (naming.ts `composes`).
  */
 export function wireTyping(input: HTMLInputElement, deps: Pick<UiDeps, 'tap' | 'pulse'>): void {
   input.addEventListener('beforeinput', (e) => {
+    if (e.isComposing || e.inputType.includes('Composition')) return;
     e.preventDefault();
     if (e.inputType.startsWith('insert') && e.data) {
       nameTyped();
@@ -156,7 +159,8 @@ export function wireTyping(input: HTMLInputElement, deps: Pick<UiDeps, 'tap' | '
     }
   });
   input.addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    // 229: a key the input method took, also the one that ends its text (Safari).
+    if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.keyCode === 229) return;
     const dir = TYPING_KEYS[e.key];
     if (e.key === 'Backspace') deps.tap('erase');
     else if (e.key === 'Enter') deps.tap('ok');
@@ -209,7 +213,7 @@ export function mountUi(deps: UiDeps): InGameUi {
   const poketch = new PoketchCard({ game: deps.game, strings, font, art, close: () => poketch.show(false) });
   const pen = new SignaturePen(deps.tap);
   /** Screen readers: the canvas-drawn message pages and cursor rows, as text (announce.ts). */
-  const letters = new Letters((s) => font().measure(s));
+  const letters = new Letters((s) => font().messages.measure(s));
   const live = liveRegion();
   /** The battle's healthboxes as text beside its canvas, to read again. */
   const health = el('div', 'sr-only');
@@ -351,7 +355,7 @@ export function mountUi(deps: UiDeps): InGameUi {
   /** What the last draw put on the page beside what stayed (a long list; Options, all of it), or null when the whole screen is new. */
   let newParts: readonly HTMLElement[] | null = null;
   const build = (view: AppView, dot: number, u: number, resized: boolean) => {
-    const ctx: DrawContext = { text: (s, palette = 'ink', className, k = dot) => font().label(s, palette, k, className), flow: (s, lines, palette = 'ink', k = dot) => font().flow(s, palette, k, lines), panel: (s, palette, width, height, k = dot) => font().panel(s, palette, k, width * k, height), measure: (s) => font().measure(s), paint: (g, s, palette, x, y) => font().draw(g, s, palette, x, y), tap: deps.tap, ...(deps.fieldTile ? { fieldTile: deps.fieldTile } : {}), art, registries: deps.game().registries, frame: deps.frame(), scale: dot, unit: u, modern: modern(), compact: layer.dataset.mode === 'compact', options, size: roomSize(), gender: deps.game().state.gender, sound: () => ({ tick: deps.game().state.tick, cryTicks: deps.game().sound.cryTicks() }) };
+    const ctx: DrawContext = { text: (s, palette = 'ink', className, k = dot) => font().label(s, palette, k, className), flow: (s, lines, palette = 'ink', k = dot) => font().flow(s, palette, k, lines), say: (s, palette = 'ink', k = dot) => font().messages.flow(s, palette, k, true), panel: (s, palette, width, height, k = dot) => font().panel(s, palette, k, width * k, height), measure: (s) => font().measure(s), paint: (g, s, palette, x, y) => font().draw(g, s, palette, x, y), tap: deps.tap, ...(deps.fieldTile ? { fieldTile: deps.fieldTile } : {}), art, registries: deps.game().registries, frame: deps.frame(), scale: dot, unit: u, modern: modern(), compact: layer.dataset.mode === 'compact', options, size: roomSize(), gender: deps.game().state.gender, sound: () => ({ tick: deps.game().state.tick, cryTicks: deps.game().sound.cryTicks() }) };
     const { kind, root } = drawApp(ctx, view);
     // A view that patches itself in place (the Pokédex list keeps its rows and scroll position).
     if (root.isConnected) {
@@ -475,6 +479,7 @@ export function mountUi(deps: UiDeps): InGameUi {
     const key = view ? `${scale}|${unit}|${deps.frame()}|${view.app === 'options' ? options.key(view) : turned()}|${JSON.stringify(view.app === 'summary' ? { ...(modern() ? summaryDrawn(view) : view), mon: { ...view.mon, entrance: null } } : view.app === 'pokedex' ? registeredDrawn(cryDrawn(modern() ? dexDrawn(view) : view)) : view)}` : '';
     // The summary's picture and the Pokédex's cry machine move in place: rebuilt for it, the page's buttons would be replaced under a finger.
     if (view?.app === 'pokedex') moveCry(view);
+    if (view?.app === 'naming' && drawnApp === 'naming' && page && whileComposing(page, view)) return;
     if (key === drawn) return view?.app === 'summary' ? moveSummaryPicture(view) : undefined;
     const entering = view !== null && view.app !== drawnApp;
     const resized = drawn === null;

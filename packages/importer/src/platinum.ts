@@ -252,7 +252,7 @@ const TABLES = {
   danceShades: { where: 17, offset: 0x19880, count: DANCE_POSITIONS, size: 1, sha1: 'e103557ffbeb74541a66d7815fcf0bb85ebbe780' },
   /** sMonFindableAccessories: the 6 pools of 10 accessories a walking Pokémon finds. */
   amityFinds: { where: 'arm9', offset: 0xebf84, count: 60, size: 2, sha1: '496aec185ca0a68b2a9477ffc26efa183a81953f' },
-  /** naming_screen.c sCharCodes: pointers to the rows (5 a page) of the keyboard's UPPER, lower and Others pages. */
+  /** naming_screen.c sCharCodes: pointers to the rows (5 a page) of the keyboard's UPPER, lower and Others pages (Japanese: hiragana, katakana, Latin, symbols). */
   keyboardRows: { where: 'arm9', offset: 0x100c54, count: 15, size: 4, sha1: '03fe308aa30cc4e79ba9c6a1e1729ae5f98340fe' },
   /** end_credits/strings.c sEndCreditStringProps (the end_credits overlay): {u16 message, u16 y, u16 centred} per staff row. */
   credits: { where: 99, offset: 0x3f64, count: 237, size: 6, sha1: '95df5e39b155b5bc01cb31e1ac31ff83a5fa5378' },
@@ -520,14 +520,16 @@ const SPECIAL_ENCOUNTERS = {
 const DEFAULT_NAMES = { player: 'platinum:pl_msg_00000553_00000', rival: 'platinum:RowanIntro_Text_RivalChoiceBarry' };
 /** The keys of a keyboard row (naming_screen.c). */
 const KEYBOARD_COLUMNS = 13;
-/** The Japanese keyboard's keys that change the last character typed, by code: not implemented. */
-const KEYBOARD_VOICING: ReadonlyMap<number, string> = new Map([[0xd001, 'adds the voiced mark'], [0xd002, 'adds the half-voiced mark']]);
+/** The Japanese keyboard's keys that change the last character typed: the voiced and the half-voiced mark (services VOICED_KEY, HALF_VOICED_KEY). */
+const KEYBOARD_MARKS: ReadonlyMap<number, string> = new Map([[0xd001, '゛'], [0xd002, '゜']]);
 /** Decomp LANGUAGE_*: the game's language id by ROM language. */
 export const GAME_LANGUAGES: Readonly<Record<RomLanguage, number>> = { en: ENGLISH, de: GERMAN, fr: FRENCH, es: SPANISH, it: ITALIAN, ja: JAPANESE, ko: KOREAN };
 /** decomp SEQ_EYE_KID: FieldBGM_GetEyesMeetForTrainer's default. */
 const SEQ_EYE_KID = 1101;
 /** pl_font.narc member of the message font (decomp FONT_MESSAGE). */
 const MESSAGE_FONT = 1;
+/** Its member of the font of menus and windows (decomp FONT_SYSTEM): the message font's file again in the western games. */
+const MENU_FONT = 0;
 /** pl_font.narc member of the Unown font (decomp FONT_UNOWN, `message_unown`). */
 const UNOWN_FONT = 3;
 /** Seconds since midnight of the area light template a `Light` carries outside its schedule (title and scene models). */
@@ -550,6 +552,9 @@ export async function importPlatinum(
     throw new ImportError(`Unsupported ROM: SHA1 ${sha1}. OpenSinnoh needs an untrimmed dump of ${known.join(' or ')}.`);
   }
   const build = romBuild(supported);
+  const japanese = supported.language === 'ja';
+  /** The menus and windows have a narrower font than the messages there. */
+  const ownMenuFont = japanese || supported.language === 'ko';
   const T = placeTables(TABLES, build.layout, 'platinum');
   const fs = new NitroFs(rom, { paths: build.paths });
   const names = new Names(namesFile as NamesFile);
@@ -590,15 +595,11 @@ export async function importPlatinum(
           if (c !== 0xffff) throw new ImportError(`keyboard row at 0x${at.toString(16)} is not ${KEYBOARD_COLUMNS} keys long`);
           return '';
         }
-        const char = chars.get(c);
-        if (KEYBOARD_VOICING.has(c)) {
-          unknown('keyboard', `the key that ${KEYBOARD_VOICING.get(c)} is a blank one`);
-          return '　';
-        }
+        const char = KEYBOARD_MARKS.get(c) ?? chars.get(c);
         if (char === undefined) throw new ImportError(`keyboard row at 0x${at.toString(16)}: unknown character code ${c}`);
         return char;
       }).join('');
-    return Array.from({ length: 3 }, (_, page) => Array.from({ length: 5 }, (_, r) => row(pointers.u32((page * 5 + r) * 4) - fs.header.arm9RamAddress)));
+    return Array.from({ length: T.keyboardRows.count / 5 }, (_, page) => Array.from({ length: 5 }, (_, r) => row(pointers.u32((page * 5 + r) * 4) - fs.header.arm9RamAddress)));
   };
   const readGameRecordTables = async (): Promise<NewGame['gameRecords']> => {
     const scores = new Reader(await table('trainerScoreIncrements'));
@@ -1169,6 +1170,7 @@ export async function importPlatinum(
     playerCycleSprite: { male: playerGfx('OBJ_EVENT_GFX_PLAYER_M_BIKE'), female: playerGfx('OBJ_EVENT_GFX_PLAYER_F_BIKE') },
     playerSurfSprite: { male: playerGfx('OBJ_EVENT_GFX_PLAYER_M_SURF'), female: playerGfx('OBJ_EVENT_GFX_PLAYER_F_SURF') },
     messageFont: asId('platinum:FONT_MESSAGE'),
+    ...(ownMenuFont ? { menuFont: asId('platinum:FONT_SYSTEM') } : {}),
     unownFont: asId('platinum:FONT_UNOWN'),
     trainerApproach: names.scriptLabel(SCRIPT_ID_TRAINER_APPROACH, 0)!,
     repelWoreOff: repelWoreOff(),
@@ -1275,9 +1277,13 @@ export async function importPlatinum(
   const converted = await importAssets(fs, { slice: options.slice ?? false, save: options.save, onProgress: (done) => onProgress('assets', done, ASSET_STEPS), objectGfx, doorModels, sliceModels: new Set([...Object.values(HEAL_MACHINE), ...Object.values(PLATFORM_LIFT_PROPS), ...Object.values(PASTORIA_PROPS), ...CANALAVE_PROPS, 458, 459, 460, 461, 462, 463, 464, 496, ...VILLA_FURNITURE_MODELS, BOAT_PROPS.ship, BOAT_PROPS.snowpointShip, ...BOAT_PROPS.bridges, SPECIAL_ENCOUNTERS.honeyTreeProp]) });
   for (const w of converted.warnings) unknown('asset', w);
   const assets = new Map(converted.assets);
-  const font = importFont(readNarc(fs.file('/graphic/pl_font.narc'))[MESSAGE_FONT] as Uint8Array, chars, { id: asId('platinum:FONT_MESSAGE'), atlas: asId('platinum:fonts/message.png') });
+  // The Japanese game formats every number it puts into a text full-width (CHARSET_MODE_JP; only the Wi-Fi screens' trainer ids are
+  // not), and none of its texts that show has a half-width digit: its fonts' digits are the full-width ones.
+  const font = importFont(readNarc(fs.file('/graphic/pl_font.narc'))[MESSAGE_FONT] as Uint8Array, chars, { id: asId('platinum:FONT_MESSAGE'), atlas: asId('platinum:fonts/message.png'), wideDigits: japanese });
   if (font.skipped) unknown('font', `${font.skipped} message-font glyphs have no single-character mapping (left out)`);
   assets.set('fonts/message.png', font.png);
+  const menuFont = ownMenuFont ? importFont(readNarc(fs.file('/graphic/pl_font.narc'))[MENU_FONT] as Uint8Array, chars, { id: asId('platinum:FONT_SYSTEM'), atlas: asId('platinum:fonts/system.png'), wideDigits: japanese }) : null;
+  if (menuFont) assets.set('fonts/system.png', menuFont.png);
   const unownFont = importFont(readNarc(fs.file('/graphic/pl_font.narc'))[UNOWN_FONT] as Uint8Array, chars, { id: asId('platinum:FONT_UNOWN'), atlas: asId('platinum:fonts/unown.png'), drawnOnly: true });
   if (unownFont.skipped) unknown('font', `${unownFont.skipped} Unown-font glyphs have no single-character mapping (left out)`);
   assets.set('fonts/unown.png', unownFont.png);
@@ -1905,7 +1911,7 @@ export async function importPlatinum(
     sprites,
     followers,
     movements: decoded.movements,
-    fonts: [font.record, unownFont.record],
+    fonts: [font.record, ...(menuFont ? [menuFont.record] : []), unownFont.record],
     texts,
     textBanks,
     flags,

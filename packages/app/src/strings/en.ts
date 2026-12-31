@@ -38,7 +38,7 @@ export const EN = {
     chooseAgain: 'Add your Pokémon Platinum ROM again',
     chooseFile: 'Choose file',
     /** Which file, under the picker: `code` marks the file type. */
-    need: <T>(code: (s: string) => T): (T | string)[] => ['The English, French, German, Italian or Spanish version, as an ', code('.nds'), ' file made from your own cartridge.'],
+    need: <T>(code: (s: string) => T): (T | string)[] => ['The English, French, German, Italian, Spanish, Japanese or Korean version, as an ', code('.nds'), ' file made from your own cartridge.'],
     /** Under the picker, the whole of it: kept, never sent, and where it can be deleted (kept-rom.ts). */
     private: 'OpenSinnoh keeps your ROMs on this device, so updates do not ask for them again. They are never uploaded, and you can delete them in Options\u00a0›\u00a0Data.',
     dropHint: 'or drop it anywhere on this page',
@@ -100,7 +100,6 @@ export const EN = {
     notARom: 'This is not a Nintendo DS ROM. Choose the .nds file made from your Pokémon Platinum cartridge.',
     otherGame: 'This is another DS game. Choose the .nds file made from your Pokémon Platinum cartridge.',
     otherPokemon: (name: string) => `This is Pokémon ${name}, which is not supported. Choose the .nds file of Pokémon Platinum.`,
-    otherLanguage: 'This is Pokémon Platinum in a language OpenSinnoh does not support yet. Choose the English, French, German, Italian or Spanish version.',
     /** A release of the game, by its own title, where it is from and its number. */
     release: (title: string, region: RomRegion, revision: number) => `${title} (${REGIONS[region]}, rev ${revision})`,
     otherRelease: (names: string) => `This release of Pokémon Platinum is not supported yet. Choose one of these: ${names}.`,
@@ -366,7 +365,7 @@ export const EN = {
       'not-platinum': 'There is no Pokémon Platinum save in this file. Nothing was changed.',
       unused: 'There is no save in this file yet. Save in the game, then copy the file again.',
       damaged: 'This save is damaged: neither of its two copies is whole. Copy it from the cartridge again.',
-      language: 'This save is from a Korean Pokémon Platinum, which cannot be read here. Nothing was changed.',
+      language: 'This save is from a Korean Pokémon Platinum. It only goes with the Korean game. Nothing was changed.',
       challenge: 'This save was made during a Battle Frontier challenge. Finish the challenge or give it up, save, and copy the file again.',
       game: 'A cartridge save needs Pokémon Platinum. Import your ROM first.',
     },

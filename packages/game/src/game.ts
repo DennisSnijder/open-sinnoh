@@ -51,6 +51,7 @@ import {
   type BlackOutView,
   inHgssLook,
   isSavedOption,
+  fillVars,
   parseTextMarkup,
   type PoketchModel,
   type PoketchView,
@@ -783,9 +784,8 @@ export function createGame(options: GameOptions): Game {
     const text = id && registries.texts.get(id);
     if (!text) throw new Error(`blackOut: the ${ns} pack has no TEXT_BANK_BLACK_OUT_SCENE message ${home ? 4 : 3}`);
     let out = '';
-    for (const t of parseTextMarkup(text.text)) {
+    for (const t of fillVars(parseTextMarkup(text.text), (n) => [{ kind: 'chars', value: n === 0 ? state.names.player : '' }])) {
       if (t.kind === 'chars') out += t.value;
-      else if (t.kind === 'var') out += t.slot === 0 ? state.names.player : '';
       else if (t.kind === 'newline' || t.kind === 'clear' || t.kind === 'scroll') out += '\n';
     }
     return out;

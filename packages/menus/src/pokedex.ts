@@ -552,7 +552,7 @@ function entryScreen(
           checks: [text.t('heightcheck_topscreen'), text.t('weightcheck_topscreen')],
           check,
           pokemon: { name: entry.species.name, height: text.record(dex.heightText), weight: text.record(dex.weightText), scale: size.pokemonScale, y: size.pokemonY },
-          trainer: { name: state.names.player, height: text.t(gender === 'male' ? 'lucasheight' : 'dawnheight'), weight: text.t(gender === 'male' ? 'lucasweight' : 'dawnweight'), gender, ...hgssLook(ctx), scale: size.trainerScale, y: size.trainerY },
+          trainer: { name: state.names.player, height: ctx.text.trainerMeasure(gender === 'male' ? 'lucasheight' : 'dawnheight'), weight: ctx.text.trainerMeasure(gender === 'male' ? 'lucasweight' : 'dawnweight'), gender, ...hgssLook(ctx), scale: size.trainerScale, y: size.trainerY },
           weightLabel: text.t('wt'),
           weigh,
         },

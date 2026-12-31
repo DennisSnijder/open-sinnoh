@@ -1,6 +1,6 @@
 /**
- * The game's own message font in DOM UI: labels are small canvases drawn with the imported bitmap
- * font at an integer device-pixel scale (crisp at any devicePixelRatio), recoloured per palette.
+ * The game's own fonts in DOM UI (messages in the message font, everything else in the menus' font, which is another one in
+ * the Japanese and Korean games): labels are small canvases drawn with the imported bitmap font at an integer device-pixel scale (crisp at any devicePixelRatio), recoloured per palette.
  * Each label also carries its text in a visually hidden span, so it has an accessible name.
  */
 import { styleOf, type LoadedFont } from '@opensinnoh/contracts';
@@ -53,7 +53,14 @@ export const rewrite = (panel: HTMLCanvasElement, text: string): void => writers
 export const wordsOf = (line: string): { word: string; start: number }[] => [...line.matchAll(/[^ \u3000]*\u3000+|[^ \u3000]+/g)].map((m) => ({ word: m[0], start: m.index }));
 
 export class PixelFont {
-  constructor(private readonly font: LoadedFont) {}
+  private readonly font: LoadedFont;
+  /** The message font, for messages in their box; this one is the menus'. */
+  readonly messages: PixelFont;
+
+  constructor({ menu, ...font }: LoadedFont) {
+    this.font = menu ?? font;
+    this.messages = menu ? new PixelFont(font) : this;
+  }
 
   /** Width of a line in font pixels (unknown characters take a cell, as `drawText` does). */
   measure(s: string): number {
@@ -115,6 +122,9 @@ export class PixelFont {
         if (w.word.endsWith('\u3000')) canvas.style.marginRight = 'calc(-1 * var(--space))';
         r.append(canvas);
       }
+      // A Japanese message's line may be a pixel or two wider than its window: the empty edge of its last letter, which the game cuts off.
+      const last = r.lastElementChild as HTMLElement | null;
+      if (lines && last && words.at(-1)!.word.at(-1)! > '\u3000') last.style.marginRight = `${(-2 * k) / dpr}px`;
       return r;
     };
     const paragraphs = lines ? text.split('\n') : [text.replace(/\n/g, ' ')];

@@ -7,8 +7,8 @@
  * map, the height check, forms, cry); the search (rows of ◀ value ▶ over the search screen, the message box).
  * The list is patched in place, sampling the headless 30 Hz position without a browser scroll container.
  */
-import type { AssetRef, InputFrame, PokedexEntryView, PokedexListView, PokedexPageId, PokedexRow, PokedexSearchView, PokedexView, Ui2dSheet } from '@opensinnoh/contracts';
-import type { Id } from '@opensinnoh/core';
+import { dexOf, type AssetRef, type InputFrame, type PokedexEntryView, type PokedexListView, type PokedexPageId, type PokedexRow, type PokedexSearchView, type PokedexView, type Ui2dSheet } from '@opensinnoh/contracts';
+import { KOREAN, type Id } from '@opensinnoh/core';
 import { messageBox, stop, type DrawContext } from './apps.ts';
 import { at, board, boardContext } from './board.ts';
 import { el } from './core.ts';
@@ -373,10 +373,10 @@ function drawList(wide: DrawContext, v: PokedexListView): HTMLElement {
 
 /**
  * infomain.c: the picture in the species window at tile (0, 3), the category box at (192, 52), the type icons' centres at
- * (170, 72) and (220, 72) (48 × 16 each), HT/WT at (152, 88/104) with their values from x 184, the footprint at (120, 88) in its
+ * (170, 72) and (220, 72) (48 × 16 each), HT/WT at (152, 88/104) with their values from x 184 (192 in the Korean game), the footprint at (120, 88) in its
  * window at tile (12, 8), the entry text from y 136 in the entry window at tile (0, 16).
  */
-const INFO = { picture: [8, 32], plate: [104, 24, 144, 16], category: [144, 44, 96, 16], types: [146, 64, 98, 16], ht: [152, 88], wt: [152, 104], value: [184, 64], foot: [112, 80, 16, 16], entry: [8, 136, 240, 48] } as const;
+const INFO = { picture: [8, 32], plate: [104, 24, 144, 16], category: [144, 44, 96, 16], types: [146, 64, 98, 16], ht: [152, 88], wt: [152, 104], value: { x: 184, korean: 192, width: 64 }, foot: [112, 80, 16, 16], entry: [8, 136, 240, 48] } as const;
 /** The banner's row (BG2's top 16 px): its mark (back to the list), the page tabs, the caught ball, previous/next; over a new catch's entry only its line (ov21_021E998C). */
 const BANNER = { registered: [32, 0, 224, 16], back: [0, 0, 16, 16], tabs: [16, 0, 184, 16], ball: [208, 8], prev: [216, 0, 16, 16], next: [232, 0, 16, 16] } as const;
 
@@ -405,15 +405,16 @@ function footprint(d: DrawContext, ref: AssetRef | null): HTMLElement {
 const pictureAt = (d: DrawContext, v: PokedexEntryView, form = v.form, female = v.female) => at(el('div', 'dex-pic', frontCanvas(d, v.species, form, female, kOf(d), v.registered?.shiny)), INFO.picture[0], INFO.picture[1], 80, 80);
 
 function infoPage(d: DrawContext, v: PokedexEntryView): HTMLElement[] {
+  const value = dexOf(d.registries).language === KOREAN ? INFO.value.korean : INFO.value.x;
   const out = [
     pictureAt(d, v),
     at(el('div', 'dex-plate-text', d.text(v.number), d.text(v.name)), ...INFO.plate),
     textAt(d, v.category, ...INFO.category, 'center', 'dex-category'),
     at(typeIcons(d, v.types), ...INFO.types),
     textAt(d, v.height.label, INFO.ht[0], INFO.ht[1], 32, 16),
-    textAt(d, v.height.value, INFO.value[0], INFO.ht[1], INFO.value[1], 16),
+    textAt(d, v.height.value, value, INFO.ht[1], INFO.value.width, 16, 'left', 'dex-measure'),
     textAt(d, v.weight.label, INFO.wt[0], INFO.wt[1], 32, 16),
-    textAt(d, v.weight.value, INFO.value[0], INFO.wt[1], INFO.value[1], 16),
+    textAt(d, v.weight.value, value, INFO.wt[1], INFO.value.width, 16, 'left', 'dex-measure'),
     footprint(d, v.footprint),
   ];
   if (v.description) out.push(at(el('div', 'dex-entry-text', d.flow(v.description, true)), ...INFO.entry));

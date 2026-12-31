@@ -13,6 +13,7 @@ import type { Button } from '@opensinnoh/core';
 import { drawApp, type DrawContext } from '../ui/apps.ts';
 import { Art, runOn } from '../ui/art.ts';
 import { wireTyping } from '../ui/index.ts';
+import { whileComposing } from '../ui/naming.ts';
 import type { PixelFont } from '../ui/pixel-font.ts';
 import { SetupFlow, SetupScreen, type SetupDeps } from './setup.ts';
 import type { GameScope } from '../game-scope.ts';
@@ -100,7 +101,7 @@ export class TitleFlow {
     this.root.style.setProperty('--dot', `${scale}px`);
     this.root.style.setProperty('--unit', `${unit}px`);
     this.root.dataset.mode = box.width < 700 && box.height > box.width ? 'compact' : 'wide';
-    const d: DrawContext = { text: (t, palette = 'ink', className, k = scale) => this.deps.font.label(t, palette, k, className), flow: (t, lines, palette = 'ink', k = scale) => this.deps.font.flow(t, palette, k, lines), panel: (t, palette, width, height, k = scale) => this.deps.font.panel(t, palette, k, width * k, height), measure: (t) => this.deps.font.measure(t), tap: (id) => this.deps.tap(id), art: this.art, registries: this.deps.registries, frame: this.deps.frame(), scale, unit, compact: this.root.dataset.mode === 'compact', size: box };
+    const d: DrawContext = { text: (t, palette = 'ink', className, k = scale) => this.deps.font.label(t, palette, k, className), flow: (t, lines, palette = 'ink', k = scale) => this.deps.font.flow(t, palette, k, lines), say: (t, palette = 'ink', k = scale) => this.deps.font.messages.flow(t, palette, k, true), panel: (t, palette, width, height, k = scale) => this.deps.font.panel(t, palette, k, width * k, height), measure: (t) => this.deps.font.measure(t), tap: (id) => this.deps.tap(id), art: this.art, registries: this.deps.registries, frame: this.deps.frame(), scale, unit, compact: this.root.dataset.mode === 'compact', size: box };
     if (view.app !== 'naming') {
       // The intros redraw themselves in place (their canvas changes every frame); the other screens (Mystery Gift, its
       // Easy Chat) only when their view changes, so a tap's target stays in place.
@@ -115,7 +116,8 @@ export class TitleFlow {
       return;
     }
     const key = `${scale}|${unit}|${box.width}x${box.height}|${this.root.dataset.mode}|${JSON.stringify(view)}`;
-    if (key === this.drawn) return;
+    const board = this.root.querySelector<HTMLElement>('[data-screen="naming"]');
+    if (key === this.drawn || (board && whileComposing(board, view))) return;
     this.drawn = key;
     const { root } = drawApp(d, view as NamingView);
     root.dataset.screen = 'naming';

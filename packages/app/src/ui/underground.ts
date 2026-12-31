@@ -48,7 +48,7 @@ function ugContext(d: DrawContext, root: HTMLElement): DrawContext {
   root.classList.add('ug-rom');
   root.style.setProperty('--cursor', colors.fg);
   const ink = [colors.fg, colors.shadow, ...UNDERGROUND_INKS];
-  return { ...d, messageFrame: MESSAGE_FRAME, text: (s, palette = ink, className, k) => d.text(s, palette, className, k), flow: (s, lines, palette = ink, k) => d.flow(s, lines, palette, k), panel: (s, palette, width, height, k) => d.panel(s, palette, width, height, k) };
+  return { ...d, messageFrame: MESSAGE_FRAME, text: (s, palette = ink, className, k) => d.text(s, palette, className, k), flow: (s, lines, palette = ink, k) => d.flow(s, lines, palette, k), say: (s, palette = ink, k) => d.say(s, palette, k), panel: (s, palette, width, height, k) => d.panel(s, palette, width, height, k) };
 }
 
 /** A board over the field and its context. */
