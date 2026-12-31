@@ -24,7 +24,7 @@ import { loadGamePacks } from '@opensinnoh/game';
 import { mainCanvasStats, pageDriver, waitForScene } from '../../packages/cli/src/browser.ts';
 import { johtoFullFiles, johtoPack, johtoSlice } from '../johto-rom.ts';
 import { PACK_DATA_PATH } from '../../packages/app/src/store.ts';
-import { romSlice } from '../rom.ts';
+import { romSlice, typedName } from '../rom.ts';
 import { runReplay } from './replay.ts';
 import { openData } from './save.ts';
 import { appStrings } from './words.ts';
@@ -197,7 +197,7 @@ test("the police ask the thief's name on Platinum's naming screen: he has his ow
     const { game } = window.openSinnohApp!;
     return { names: game.state.names, rival: game.registries.texts.get('platinum:RowanIntro_Text_RivalChoiceBarry' as never)!.text };
   });
-  expect(names).toMatchObject({ rival, extra: { 'hgss:rival': 'Soren' } });
+  expect(names).toMatchObject({ rival, extra: { 'hgss:rival': typedName(loadGamePacks([romSlice().pack]).registries, 'Soren') } });
 });
 
 test('Violet City: the gatehouse, the town and its Pokémon Center, and Sprout Tower', async () => {

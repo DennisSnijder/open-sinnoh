@@ -600,7 +600,7 @@ export interface BerryPatch {
   growing: boolean;
 }
 
-/** Decomp the Shaymin tablet naming screen's length (NAMING_SCREEN_TYPE_SHAYMIN_TABLET, 10 characters). */
+/** Decomp the Shaymin tablet naming screen's length (NAMING_SCREEN_TYPE_SHAYMIN_TABLET, 10 characters, in the Japanese and Korean games too). */
 export const TABLET_NAME_LENGTH = 10;
 
 export interface SaveEnvelope {

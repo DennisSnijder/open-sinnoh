@@ -38,6 +38,9 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 ## Changelog
 A number that is not here was never used.
 - 0.149.0 (no save bump; no importer change for any language but Korean): markup `{var N P}`, the Korean particle P behind a slot's text; `particle`, `PARTICLE` and `fillVars` (contracts `text.ts`), which everything that fills slots goes through. Replays: `last` as the page of `assert text <text id>`, and `advance to <text id> <page>|last`. `EasyChatView.groups[].at`, a letter's place in ABC MODE
+- 0.148.0 (no save bump; no importer change but for the Japanese and Korean builds): `NamingView.composing?` (the last character still
+  takes letters, Korean); its home row counts its columns by its pages, then BACK, then OK (three pages, Japanese four). `NewGame.keyboard`
+  can have a fourth page and the keys ゛ and ゜. Replays: `typed:<text>` for a value in `assert state` and `assert text`, what the tap `type:<text>` enters.
 - 0.147.0 (no save bump; no importer change for the US HeartGold): `GameTables.language`, the add-on's language, absent for English
 - 0.145.0 (no save bump; no importer change): `cartridge?` on `Pokemon`, `Mail` and `GameState`: what an imported Platinum
   cartridge save said beside what is kept, for the way back (docs/research/cartridge-save.md).

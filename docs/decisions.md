@@ -1473,6 +1473,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   there it is shown from the start. The page row, cursors and key mark are the ROM's sprites. The mark takes no input
   away (the DS waits 18 ticks for it), so the next input ends it. The row shakes as a new page is in; a full name
   refuses more letters silently, as on the DS.
+- **Japanese and Korean names** follow their games (services `nameEntry`): Japanese has a fourth page, two keys that put a mark on the
+  last kana or take it off, and R for its next form; Korean puts the letters together into syllables of its font, and Backspace takes
+  them apart again. A player's, a rival's and a Pokémon's name have 5 characters there, a box 8 and the Route 224 tablet 10 as in the US game (read from the ROMs' calls).
+  Letters, digits and spaces typed on a real keyboard are full-width ones in Japanese, as its keys are.
+- **An input method's text stands in the entry while it composes**, and the board is not drawn anew until it is done, as a new text field
+  would end the composition. Kana turned into kanji, which no name can hold, is typed as the kana it was.
 - **The Pokédex, Pokétch, Town Map and others are headless models** with ROM art. The Pokétch runs next
   to the field and keeps the decomp's saved data (the memo is lost on app change, as on the DS); its
   timers count game ticks so replays are exact.

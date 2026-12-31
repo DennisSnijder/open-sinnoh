@@ -5,7 +5,7 @@
  */
 import { baseNs, dexOf, giveItem, levelledWild, markCaught, newGameRecord, objectById, pokeBallOf, UNIFORM_FLAG } from '@opensinnoh/contracts';
 import { plainMarkup } from '@opensinnoh/text';
-import { createEgg, createRandomPokemon, jsonEqual, monGender, PARTY_SIZE, setMoveSlot, type Id, type Mail } from '@opensinnoh/core';
+import { createEgg, createRandomPokemon, jsonEqual, monGender, nameLengths, PARTY_SIZE, setMoveSlot, type Id, type Mail } from '@opensinnoh/core';
 import { bySource, cardStars, createTradeMon, giveOrTakeSeal, isMail, npcTrade, revertForm, scoreCatch, sealsOwned, wirelessCornerKind } from '@opensinnoh/services';
 import movementActions from './data/hgss-movements.json' with { type: 'json' };
 import { floorEntry, M1B_BANKS, showFloorWindow } from './m1b-ops.ts';
@@ -26,8 +26,8 @@ const PHONE_CONTACTS = 75;
 
 /** The starter app's messages (choose_starter_app.c, msg_0190): 0 asks which one the player takes. */
 const STARTER_APP = { bank: 190, prompt: 0 };
-/** The naming screen's words (naming_screen.c, msg_0249): 3 asks the rival's name; a trainer's name is up to 7 letters. */
-const NAMING = { bank: 249, rivalPrompt: 3, length: 7 };
+/** The naming screen's words (naming_screen.c, msg_0249): 3 asks the rival's name. */
+const NAMING = { bank: 249, rivalPrompt: 3 };
 /** choose_starter.c CreateStarter: the starters are level 5. */
 const STARTER_LEVEL = 5;
 
@@ -215,12 +215,12 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     },
     // scrcmd_c.c ScrCmd_SetStarterChoice → Save_VarsFlags_SetStarter: VAR_PLAYER_STARTER, as on Platinum.
     set_starter_choice: (t, _c, a) => (r.setVar(t, r.source('vars', r.game.vars.playerStarter)!, r.val(t, a[0])), 'continue'),
-    // scrcmd_c.c ScrCmd_NameRival: the naming screen for the rival, seven letters, in this game's words; the var reads
+    // scrcmd_c.c ScrCmd_NameRival: the naming screen for the rival, a trainer's name long, in this game's words; the var reads
     // 1 when nothing was typed (the scripts ask again). A game beside the base keeps the name in its own slot.
     name_rival: (t, c, a) => {
       const v = r.ref(a[0], 'var');
       const prompt = r.plainText(r.bankText(NAMING.bank, NAMING.rivalPrompt));
-      return r.openApp(c, { app: 'naming', kind: 'rival', initial: '', maxLength: NAMING.length, gender: r.state.gender, pokemon: null, prompt }, (result) => {
+      return r.openApp(c, { app: 'naming', kind: 'rival', initial: '', maxLength: nameLengths(dexOf(r.registries).language).trainer, gender: r.state.gender, pokemon: null, prompt }, (result) => {
         if (result.app !== 'naming') throw new Error(`name_rival: got a ${result.app} result`);
         if (result.name !== null) r.setRivalName(result.name);
         r.setVar(t, v, result.name === null ? 1 : 0);

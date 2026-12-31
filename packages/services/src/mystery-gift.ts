@@ -29,9 +29,9 @@ export function allowTestGiftCodes(allow = true): void {
   testCodes = allow;
 }
 
-/** The gift a code names, or null. Case and spaces do not matter. */
+/** The gift a code names, or null. Case, spaces and the Japanese keyboard's full-width letters do not matter. */
 export function giftForCode(code: string): MysteryGiftId | null {
-  const c = code.replace(/\s+/g, '').toUpperCase();
+  const c = code.normalize('NFKC').replace(/\s+/g, '').toUpperCase();
   const gifts = Object.keys(CODE_HASHES) as MysteryGiftId[];
   if (testCodes) {
     const test = gifts.find((g) => TEST_GIFT_CODES[g] === c);
