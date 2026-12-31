@@ -30,6 +30,7 @@ import { OptionsScreen } from './options-screen.ts';
 import { PoketchCard } from './poketch.ts';
 import { Screens } from './screen-change.ts';
 import { SignaturePen } from './signature-pen.ts';
+import { disposeTrade } from './trade.ts';
 import { turned, turnInput } from './turn.ts';
 import type { AppSettings } from './settings.ts';
 import { UiStrings } from './strings.ts';
@@ -204,6 +205,7 @@ export function mountUi(deps: UiDeps): InGameUi {
     return p;
   };
   let pictureMissed = false;
+  let pruneUi = false;
   // One notice a visit: storage that is gone fails every picture.
   const art = new Art(deps.assets, () => deps.game().registries, () => {
     if (!pictureMissed) api.notice(S.game.pictureFailed);
@@ -772,8 +774,14 @@ export function mountUi(deps: UiDeps): InGameUi {
     frame() {
       const game = deps.game();
       const view = game.app();
+      if (view) pruneUi = true;
       const still = view ? settle(view) : null;
       draw(still?.view ?? null);
+      if (screens.idle && !poketch.shown && pruneUi) {
+        pruneUi = false;
+        disposeTrade(art);
+        art.prune();
+      }
       moveRegistered(screens.host, view, deps.caughtAt);
       letters.show(screens.host, still?.printing ?? null);
       announceFrame(announcer, game, spokenName(deps.root.querySelector('.battle-card:not([hidden]) .bc-button.is-cursor')), performance.now());

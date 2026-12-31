@@ -177,7 +177,7 @@ async function digest(f: BenchField): Promise<{ hash: string; meshes: string[] }
       const over = index.above(o.x + x, o.y, o.z + z, (x + z) % 2 === 0);
       probes.push(`${cell} ${x} ${z} ${heights.sort((a, b) => a - b).map((h) => h.toFixed(3)).join()} ${over ? [over.height, ...over.bounds.min.toArray(), ...over.bounds.max.toArray()].map((v) => v.toFixed(3)).join() : '-'}`);
     }
-    lines.push(`chunk ${cell} ${JSON.stringify(c.group!.userData.land ?? null)} cards ${(c.group!.userData.cardFeet as THREE.Vector3[]).map((p) => p.toArray().map((v) => v.toFixed(3)).join()).sort().join(';')} doors ${c.doors.map((d) => `${d.tileX},${d.tileZ},${Object.keys(d.clips).join()}`).sort().join(';')} loops ${c.loops.length}`);
+    lines.push(`chunk ${cell} ${JSON.stringify(c.group!.userData.land ?? null)} cards ${(c.group!.userData.cardFeet as THREE.Vector3[]).map((p) => p.toArray().map((v) => v.toFixed(3)).join()).sort().join(';')} doors ${c.built!.doors.map((d) => `${d.tileX},${d.tileZ},${Object.keys(d.clips).join()}`).sort().join(';')} loops ${c.built!.loops.length}`);
   }
   lines.push(`probes ${await hex(new TextEncoder().encode(probes.join('\n')))}`);
   lines.sort();

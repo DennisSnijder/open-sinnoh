@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { drawnWith } from './programs.ts';
-import { disposeTree } from './assets.ts';
+import { disposeTree, type TextureSource } from './assets.ts';
 import { WEATHER_FOG_STEPS, WEATHER_LOAD_TICKS, weatherFadeTicks, type AssetRef, type FieldView, type Weather } from '@opensinnoh/contracts';
 import { FlashLimiter } from './flash.ts';
 import { WEATHER_POOL, WeatherSim } from './weather-particles.ts';
@@ -608,6 +608,15 @@ export class WeatherOverlay {
   /** Whether anything is drawn over the field (skip the pass otherwise). */
   active(): boolean {
     return this.layer.visible || this.dark.visible || this.flash.visible || [...this.drawings.values()].some((d) => d.quads?.visible);
+  }
+
+  /** Marks texture sources currently used by active weather layers and particle sheets. */
+  liveSources(out: Set<TextureSource>): void {
+    for (const d of this.drawings.values()) {
+      if (d.sprites) out.add(d.sprites.source);
+      if (d.layer) out.add(d.layer.source);
+    }
+    if ((this.layer.visible || this.layerUnder.visible) && this.layerUniforms.uMap.value) out.add(this.layerUniforms.uMap.value.source);
   }
 }
 

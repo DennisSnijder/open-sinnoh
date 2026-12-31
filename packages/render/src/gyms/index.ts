@@ -14,8 +14,9 @@ const DEG = Math.PI / 180;
  * fog under it (composite `fogClearing`).
  */
 export class FeatureModels {
-  private readonly live = new Map<string, { key: string; root: THREE.Object3D | null; mixer?: THREE.AnimationMixer }>();
+  private readonly live = new Map<string, { key: string; root: THREE.Object3D | null; mixer?: THREE.AnimationMixer; ownedMaterials: THREE.Material[] }>();
   private loads = -1;
+  private disposed = false;
   /** What the last `update` placed, in values that are the same as long as the picture of it is. */
   readonly drawnAs: unknown[] = [];
 
@@ -33,19 +34,22 @@ export class FeatureModels {
     this.drawnAs.length = 0;
     const want = new Map((features?.models ?? []).map((m) => [m.key, m]));
     for (const [key, entry] of this.live) {
-      if (!want.has(key)) this.remove(key, entry.root);
+      if (!want.has(key)) this.remove(key, entry);
     }
     for (const m of want.values()) {
       let entry = this.live.get(m.key);
       if (!entry) {
-        const e: { key: string; root: THREE.Object3D | null } = { key: m.key, root: null };
+        const e: { key: string; root: THREE.Object3D | null; ownedMaterials: THREE.Material[] } = { key: m.key, root: null, ownedMaterials: [] };
         entry = e;
         this.live.set(m.key, e);
         const load = m.prop ? this.loadProp(m.prop, m.zone) : m.model ? this.loadModel(m.model) : Promise.reject(new Error(`feature model ${m.key} names neither a prop nor a model`));
         void load
           .then((root) => {
-            if (this.live.get(m.key) !== e) return;
-            if (m.light) light(root);
+            if (this.disposed || this.live.get(m.key) !== e) {
+              disposeGeometries(root);
+              return;
+            }
+            if (m.light) e.ownedMaterials = light(root);
             e.root = root;
             this.scene.add(root);
           })
@@ -64,16 +68,26 @@ export class FeatureModels {
     return false;
   }
 
+  dispose(): void {
+    this.disposed = true;
+    this.clear(-1);
+  }
+
   private clear(loads: number): void {
-    for (const [key, e] of this.live) this.remove(key, e.root);
+    for (const [key, e] of this.live) this.remove(key, e);
     this.loads = loads;
   }
 
-  private remove(key: string, root: THREE.Object3D | null): void {
+  private remove(key: string, entry: { root: THREE.Object3D | null; mixer?: THREE.AnimationMixer; ownedMaterials: THREE.Material[] }): void {
     this.live.delete(key);
-    if (!root) return;
-    this.scene.remove(root);
-    disposeGeometries(root);
+    if (!entry.root) return;
+    this.scene.remove(entry.root);
+    if (entry.mixer) {
+      entry.mixer.stopAllAction();
+      entry.mixer.uncacheRoot(entry.root);
+    }
+    disposeGeometries(entry.root);
+    for (const m of entry.ownedMaterials) m.dispose();
   }
 }
 
@@ -101,11 +115,15 @@ function place(root: THREE.Object3D, m: FeatureModelView, alpha: number): void {
 }
 
 /** A light's own materials: a field effect on the DS, so drawn nearer (draw-order.ts), or a wall it reaches cuts it off; they clear the fog flag where they draw (the beam's a5i3 texels blend as on every map material). */
-function light(root: THREE.Object3D): void {
+function light(root: THREE.Object3D): THREE.Material[] {
+  const owned: THREE.Material[] = [];
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     const source = mesh.material as THREE.MeshBasicMaterial;
-    mesh.material = fogClearing(fieldOutputs(source.clone(), { ...(source.userData.fieldOutput as FieldOutput), nearer: true }));
+    const material = fogClearing(fieldOutputs(source.clone(), { ...(source.userData.fieldOutput as FieldOutput), nearer: true }));
+    mesh.material = material;
+    owned.push(material);
   });
+  return owned;
 }

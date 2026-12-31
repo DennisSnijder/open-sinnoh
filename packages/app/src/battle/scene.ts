@@ -17,7 +17,7 @@
  * as the DS loads during the encounter flash), and until it is in the scene stays black.
  */
 import { reducedMotion } from '@opensinnoh/render/motion';
-import type { Id } from '@opensinnoh/core';
+import { touch, type Id } from '@opensinnoh/core';
 import type { Game } from '@opensinnoh/game';
 import { deskScale, type Rect } from '../layout.ts';
 import { type Frame, portraitStage, type Stage, type StageInsets } from './stage.ts';
@@ -224,8 +224,24 @@ export class BattleScene {
   /** The view `resize` gave, kept to place the scene again when the battle's topology changes the allowed crop. */
   private size: { width: number; height: number; dpr: number; portrait: StageInsets | null } = { width: 1, height: 1, dpr: 1, portrait: null };
 
-  private layoutScene(): void {
+  private clearMoveBgs(): void {
+    for (const bg of this.moveBgs.values()) {
+      if (bg.img instanceof HTMLCanvasElement) bg.img.width = bg.img.height = 0;
+    }
     this.moveBgs.clear();
+  }
+
+  private clearLit(): void {
+    for (const c of this.lit.values()) c.width = c.height = 0;
+    this.lit.clear();
+    if (this.shade) {
+      this.shade.img.width = this.shade.img.height = 0;
+      this.shade = null;
+    }
+  }
+
+  private layoutScene(): void {
+    this.clearMoveBgs();
     const { width, height, dpr, portrait } = this.size;
     const W = this.canvas.width;
     const H = this.canvas.height;
@@ -327,8 +343,28 @@ export class BattleScene {
   /** Lights the battle (null: the DS's look). */
   setLight(light: BattleLight | null): void {
     this.light = light;
-    this.lit.clear();
-    this.shade = null;
+    this.clearLit();
+  }
+
+  /** Releases transient battle canvases and prunes least-recently-used decoded battle images once a battle closes. */
+  release(maxImages = 128): void {
+    this.particles.clear();
+    this.cutIns.clear();
+    this.clearMoveBgs();
+    this.clearLit();
+    this.battlerFades.clear();
+    this.need = [];
+    this.battlers = [];
+    this.scratch.width = this.scratch.height = 0;
+    this.blocks.width = this.blocks.height = 0;
+    this.bgMonCanvas.width = this.bgMonCanvas.height = 0;
+    if (this.images.size <= maxImages) return;
+    for (const [ref, img] of this.images) {
+      if (this.images.size <= maxImages) break;
+      if (!img) continue;
+      this.images.delete(ref);
+      img.close();
+    }
   }
 
   /** An image in the battle's light: a part of the scene, or someone in it. */
@@ -341,7 +377,11 @@ export class BattleScene {
   }
 
   private image(ref: AssetRef): Img | null {
-    if (this.images.has(ref)) return this.images.get(ref)!;
+    if (this.images.has(ref)) {
+      const img = this.images.get(ref)!;
+      if (img) touch(this.images, ref);
+      return img;
+    }
     this.images.set(ref, null);
     this.pending++;
     void this.deps.assets
@@ -651,10 +691,7 @@ export class BattleScene {
     const pic = this.picture(m.picture);
     if (!pic?.img) return;
     const c = this.bgMonCanvas;
-    c.width = 80;
-    c.height = 80;
-    const g = c.getContext('2d')!;
-    g.imageSmoothingEnabled = false;
+    const g = resetCanvas(c, 80, 80);
     g.drawImage(pic.img, pic.x, pic.y, 80, 80, 0, 0, 80, 80);
     fadeImage(g, 80, 80, m.fade);
     // Where its middle shows on the screen (the layer wraps at 512; a line of its own scroll sways around it).
@@ -940,14 +977,9 @@ export class BattleScene {
     if (ball.stars !== null) this.drawStars(name, ball.x, ball.y, ball.stars);
   }
 
-  /** The scratch canvas cleared at w×h, its context reset. */
+  /** The scratch canvas cleared at w×h, its context reset without reallocating backing storage when unchanged. */
   private scratchCtx(w: number, h: number): CanvasRenderingContext2D {
-    const c = this.scratch;
-    c.width = w;
-    c.height = h;
-    const g = c.getContext('2d')!;
-    g.imageSmoothingEnabled = false;
-    return g;
+    return resetCanvas(this.scratch, w, h);
   }
 
   /**
@@ -1105,10 +1137,7 @@ export class BattleScene {
       const fade = copy ? capFade(wanted) : this.battlerFade(b.battler).apply(wanted);
       if (fade || mosaic > 1) {
         const c = mosaic > 1 ? this.blocks : this.scratch;
-        c.width = 80;
-        c.height = 80;
-        const g = c.getContext('2d', { willReadFrequently: mosaic > 1 })!;
-        g.clearRect(0, 0, 80, 80);
+        const g = resetCanvas(c, 80, 80, mosaic > 1);
         g.drawImage(pic.img, pic.x + frameX, pic.y, 80, 80, 0, 0, 80, 80);
         fadeImage(g, 80, 80, fade);
         mosaicImage(g, 80, 80, mosaic);
@@ -1370,6 +1399,21 @@ export class BattleScene {
       this.blit(img, c.x + c.w - r, sy, r, sh, X + W - r, dy);
     }
   }
+}
+
+/** Resizes a scratch canvas only when its dimensions change, resetting context state and clearing pixels. */
+function resetCanvas(c: HTMLCanvasElement, w: number, h: number, willReadFrequently = false): CanvasRenderingContext2D {
+  if (c.width !== w || c.height !== h) {
+    c.width = w;
+    c.height = h;
+  }
+  const g = c.getContext('2d', willReadFrequently ? { willReadFrequently: true } : undefined)!;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'source-over';
+  g.imageSmoothingEnabled = false;
+  g.clearRect(0, 0, w, h);
+  return g;
 }
 
 /**

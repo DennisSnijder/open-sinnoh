@@ -68,6 +68,11 @@ export class Screens {
     return this.open.app;
   }
 
+  /** True when no menu screen is open and no leaving screen or fade curtain remains in the DOM. */
+  get idle(): boolean {
+    return this.open.app === null && this.was === null && this.black === null;
+  }
+
   is(app: string | null, full: boolean): boolean {
     return this.open.app === app && this.open.full === full;
   }

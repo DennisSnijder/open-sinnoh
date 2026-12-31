@@ -233,6 +233,13 @@ class TradeCanvas {
     place(box, MESSAGE);
     this.boxes.append(box);
   }
+
+  dispose(): void {
+    this.ball?.dispose();
+    this.images.clear();
+    this.last = null;
+    this.canvas.width = this.canvas.height = 0;
+  }
 }
 
 const scenes = new WeakMap<Art, TradeCanvas>();
@@ -241,4 +248,12 @@ export function trade(ctx: DrawContext, v: TradeView): HTMLElement {
   let scene = scenes.get(ctx.art);
   if (!scene) scenes.set(ctx.art, (scene = new TradeCanvas(ctx.art, ctx.registries)));
   return scene.draw(ctx, v);
+}
+
+/** Disposes the trade scene's dedicated WebGL context once the trade UI has closed. */
+export function disposeTrade(art: Art): void {
+  const scene = scenes.get(art);
+  if (!scene) return;
+  scene.dispose();
+  scenes.delete(art);
 }
