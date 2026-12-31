@@ -42,7 +42,7 @@ Checked against the ROM's own save code, run in an interpreter (now `tests/nds-c
 or, like ours, none. Its setters and its save routine also wrote files whose fields the import read back.
 
 **Refused**, each with its own words: less than 256 KiB; Diamond/Pearl (general block 0xC100) and HeartGold/SoulSilver (0xF628),
-told by the size and signature in their footers; a Korean Platinum (its signature); no footer at all; never saved on; no whole pair; a save inside a Battle Frontier challenge (a
+told by the size and signature in their footers; a Korean Platinum's save when the loaded game is not the Korean one; no footer at all; never saved on; no whole pair; a save inside a Battle Frontier challenge (a
 `VAR_BATTLE_*_LOBBY_LOAD_ACTION` is not 0; its half-played state has parts we do not read).
 
 ## 2. The Pokémon
@@ -111,9 +111,11 @@ The player reads these in the summary, with how many, when there are any:
 Not told, as nothing shows it: the game a Pokémon was caught in (its memo names Kanto, Hoenn or Johto for a guest on the DS),
 and the name of a Pokémon without a nickname from another language's game, which goes by its name in the loaded game.
 
-**Language.** Every Platinum but the Korean one has the same layout and signature. The trainer has a language byte that the game
+**Language.** Every Platinum has the same layout, and every one but the Korean the same signature. A Korean save is read and
+written with the Korean ROM alone; no real one was at hand: ours were loaded and saved over by that ROM's own save code
+(`tests/original-save.ts`), and its new-game save is ours byte for byte but for the clock and the random seeds. The trainer has a language byte that the game
 never checks when it loads (only the trainer card, TV reports, Underground flags and the link read it), and tools leave
-anything in it, so the import does not ask either: any of these saves goes with any of these ROMs. A Pokémon's language is in our
+anything in it, so the import does not ask either: any of the other saves goes with any ROM. A Pokémon's language is in our
 state; the trainer's, a Mail's and those of the Pokédex's foreign entries are in the rest (below). Names of every language
 are read: the table has the kana and the Korean syllables too.
 

@@ -173,7 +173,7 @@ export function trainerCardScreen(ctx: MenuContext, mode: 'card' | 'signature' =
     view(): TrainerCardView {
       const s = ctx.state;
       const counts = dexCounts(s, dexList(ctx.registries, s.pokedex.national));
-      const count = (label: string, n: number, end: number) => field(label, t.slot('cardNumber', 5, String(n)), [{ text: String(n), end }]);
+      const count = (label: string, n: number, end: number, format: 'cardNumber' | 'cardTimes' = 'cardNumber') => field(label, t.slot(format, 5, String(n)), [{ text: String(n), end }]);
       const { hours, minutes } = s.playTime;
       return {
         app: 'trainer-card',
@@ -193,12 +193,12 @@ export function trainerCardScreen(ctx: MenuContext, mode: 'card' | 'signature' =
         started: dateField(t.t('cardStarted'), s.startDate),
         back: [
           dateField(t.t('cardHallOfFame'), s.records.hallOfFame),
-          count(t.t('cardTimesLinked'), s.records.timesLinked, PAINTED.linked),
+          count(t.t('cardTimesLinked'), s.records.timesLinked, PAINTED.linked, 'cardTimes'),
           field(t.t('cardLinkBattles'), `${t.t('cardW')}${s.records.linkBattleWins} ${t.t('cardL')}${s.records.linkBattleLosses}`, [
             { text: String(s.records.linkBattleWins), end: PAINTED.wins },
             { text: String(s.records.linkBattleLosses), end: PAINTED.losses },
           ]),
-          count(t.t('cardLinkTrades'), s.records.linkTrades, PAINTED.linked),
+          count(t.t('cardLinkTrades'), s.records.linkTrades, PAINTED.linked, 'cardTimes'),
         ],
         gender: s.gender,
         ...hgssLook(ctx),

@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CLOCK, JAPANESE, readPackFolder, type Button, type Id } from '@opensinnoh/core';
+import { DEFAULT_CLOCK, JAPANESE, KOREAN, readPackFolder, type Button, type Id } from '@opensinnoh/core';
 import { DEFAULT_DEVICE_OPTIONS, EASY_CHAT_BANKS, type AppHost, type EasyChatView, type GameState, type Registries, type TextBank } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
 import { easyChatWord } from '@opensinnoh/services';
@@ -76,9 +76,27 @@ describe('Easy Chat', () => {
     expect(p.view()).toMatchObject({ mode: 'groups', by: 'group', cursor: 0 });
   });
 
+  it('the Korean game has the fourteen consonants, a doubled one under the single one, figures and Latin letters under "!"', () => {
+    const p = open(1, (s) => (s.records.hallOfFame = '2026-01-01'), dictionary({ TEXT_BANK_MOVE_NAMES_UPPERCASE: ['-----', '10킬로', '바람', '사과', '아침'], TEXT_BANK_PEOPLE_WORDS: ['까치', '가족', '하루', 'TV'] }, KOREAN));
+    p.press('select', 'a');
+    expect(p.view().groups.slice(0, -1).map((g) => g.label.normalize('NFKD')).join('')).toBe('ᄀᄂᄃᄅᄆᄇᄉᄋᄌᄎᄏᄐᄑᄒ!');
+    expect([0, 6, 7, 14].map((i) => p.view().groups[i]!.at)).toEqual([{ x: 30, y: 18 }, { x: 150, y: 18 }, { x: 30, y: 38 }, { x: 170, y: 38 }]);
+    const words = (g: number) => (p.tap(`group:${g}`), p.view().words);
+    expect(words(0)).toEqual(['가족', '까치']);
+    p.press('b');
+    expect(words(14)).toEqual(['10킬로', 'TV']);
+    // The last row is one longer: "!" goes up to CANCEL.
+    p.press('b', 'up');
+    expect(p.view().cursor).toBe(15);
+    p.tap('by:group');
+    expect(words(2)).toEqual(['10킬로', '바람']);
+    p.press('b');
+    expect(words(3)).toEqual(['사과', '아침']);
+  });
+
   it("the Japanese game's letters are the kana table: marks, small and katakana letters under their own, the cursor's ways as there", () => {
     const words = ['アメ', 'ガム', 'ぎんが', 'ヴェ－ル', 'ナッツ', 'わたし', 'ＧＴＳ', 'トマト'];
-    const p = open(1, (s) => (s.records.hallOfFame = '2026-01-01'), dictionary({ TEXT_BANK_PEOPLE_WORDS: words, TEXT_BANK_MOVE_NAMES_UPPERCASE: ['－－－', 'とびはねる', 'なみのり'] }, JAPANESE));
+    const p = open(1, (s) => (s.records.hallOfFame = '2026-01-01'), dictionary({ TEXT_BANK_PEOPLE_WORDS: words, TEXT_BANK_MOVE_NAMES_UPPERCASE: ['－－－', '１０まんボルト', 'とびはねる', 'なみのり'] }, JAPANESE));
     p.press('select', 'a');
     const { groups } = p.view();
     expect(groups.map((g) => g.label).slice(0, -1).join('')).toBe('あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわ！');
@@ -89,14 +107,14 @@ describe('Easy Chat', () => {
       p.press('b');
       return words;
     };
-    expect(['あ', 'う', 'か', 'き', 'と', 'な', 'わ', '！'].map(under)).toEqual([['アメ'], ['ヴェ－ル'], ['ガム'], ['ぎんが'], ['とびはねる', 'トマト'], ['ナッツ', 'なみのり'], ['わたし'], ['ＧＴＳ']]);
+    expect(['あ', 'う', 'か', 'き', 'と', 'な', 'わ', '！'].map(under)).toEqual([['アメ'], ['ヴェ－ル'], ['ガム'], ['ぎんが'], ['とびはねる', 'トマト'], ['ナッツ', 'なみのり'], ['わたし'], ['１０まんボルト', 'ＧＴＳ']]);
     p.tap('by:group', 'by:letter');
     p.press('left');
     expect(p.view().cursor).toBe(37);
     p.press('left', 'down', 'down');
     expect(p.view().cursor).toBe(45);
     p.tap('by:group', 'group:2');
-    expect(p.view().words).toEqual(['とびはねる']);
+    expect(p.view().words).toEqual(['１０まんボルト', 'とびはねる']);
   });
 
   it('the cursor goes around the rows, and through CANCEL back to its column', () => {

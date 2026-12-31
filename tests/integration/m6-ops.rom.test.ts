@@ -48,6 +48,7 @@ until idle
 advance text 600
 +0 press a
 +1 release a
+until message 600
 advance text 3000
 until idle 3000
 +0 assert flag platinum:FLAG_SKIP_POKEMON_MANSION_OFFICE_BOOK_SEEN_MANAPHY_CHECK true

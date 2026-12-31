@@ -8,6 +8,7 @@ const GENERAL_SIZE = 0xcf2c;
 const STORAGE_SIZE = 0x121e4;
 const HALF = 0x40000;
 const DATE_SIGNATURE = 0x20060623;
+export const KOREAN_SIGNATURE = 0x20070903;
 const CODES = new Map((charmap.runs as [number, string][]).flatMap(([first, chars]) => [...chars].map((c, i) => [c, first + i] as const)));
 
 /** CRC-16-CCITT a bit at a time over the message (the reader has its own). */
@@ -170,6 +171,7 @@ export class CartWriter {
   readonly storage = new Part(STORAGE_SIZE);
   /** The Hall of Fame's block, when there is one. */
   fame: Part | null = null;
+  private signature = DATE_SIGNATURE;
 
   constructor(name = 'Ari') {
     const g = this.general;
@@ -205,6 +207,8 @@ export class CartWriter {
     if (p.money !== undefined) g.u32(0x68 + 20, p.money);
     if (p.female !== undefined) g.u8(0x68 + 24, p.female ? 1 : 0);
     if (p.language !== undefined) g.u8(0x68 + 25, p.language);
+    // The Korean game's saves are signed as its own; another language set after that is a trainer's from elsewhere.
+    if (p.language === 8) this.signature = KOREAN_SIGNATURE;
     if (p.badges !== undefined) g.u8(0x68 + 26, p.badges);
     if (p.appearance !== undefined) g.u8(0x68 + 27, p.appearance);
     if (p.coins !== undefined) g.u16(0x64 + 36, p.coins);
@@ -265,7 +269,7 @@ export class CartWriter {
     return this;
   }
 
-  private static footer(part: Part, id: number, saves: number, writes: number, signature = DATE_SIGNATURE): Uint8Array {
+  private static footer(part: Part, id: number, saves: number, writes: number, signature: number): Uint8Array {
     const out = new Part(part.bytes.slice());
     const at = out.bytes.length - 20;
     return out.u32(at, saves, writes, out.bytes.length, signature).u8(at + 16, id, 0).u16(at + 18, crc(out.bytes.subarray(0, at))).bytes;
@@ -274,11 +278,12 @@ export class CartWriter {
   /** This save's two blocks into `file`'s copy 0 or 1, with their counters. */
   into(file: Uint8Array, copy: 0 | 1, saves: number, o: { writes?: number; signature?: number; only?: 'general' | 'storage' } = {}): Uint8Array {
     const at = copy * HALF;
-    if (o.only !== 'storage') file.set(CartWriter.footer(this.general, 0, saves, o.writes ?? saves, o.signature), at);
-    if (o.only !== 'general') file.set(CartWriter.footer(this.storage, 1, saves, o.writes ?? saves, o.signature), at + GENERAL_SIZE);
+    const { writes = saves, signature = this.signature } = o;
+    if (o.only !== 'storage') file.set(CartWriter.footer(this.general, 0, saves, writes, signature), at);
+    if (o.only !== 'general') file.set(CartWriter.footer(this.storage, 1, saves, writes, signature), at + GENERAL_SIZE);
     if (this.fame) {
       const size = 0x2ab0;
-      const block = new Part(size + 16).put(0, this.fame.bytes).u32(size, DATE_SIGNATURE, saves, size);
+      const block = new Part(size + 16).put(0, this.fame.bytes).u32(size, signature, saves, size);
       file.set(block.u16(size + 14, crc(block.bytes.subarray(0, size + 14))).bytes, at + 0x20000);
     }
     return file;

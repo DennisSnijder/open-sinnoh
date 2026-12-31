@@ -77,7 +77,7 @@ describe.skipIf(!romPath)("Rowan's intro (OPENSINNOH_NDS_ROM)", () => {
     expect(result).toEqual({ app: 'rowan-intro', names: { player: typedName(game.registries, 'Lucas'), rival }, gender: 'male' });
     /** One page of a ROM text by id (split at {clear}), its {var n} filled in. */
     const page = (id: Id, n: number, vars: string[] = []) =>
-      game.registries.texts.get(id)!.text.split('{clear}')[n]!.replace(/\{var (\d+)\}/g, (_, i) => vars[Number(i)]!);
+      plainText(game.registries.texts.get(id)!.text.split('{clear}')[n]!, vars);
     const pages = [page('platinum:RowanIntro_Text_HelloThere', 0), page('platinum:RowanIntro_Text_HelloThere', 1), page('platinum:RowanIntro_Text_MyNameRowan', 0)];
     expect(pages.map((p) => seen.indexOf(p))).toEqual([...pages.map((p) => seen.indexOf(p))].sort((a, b) => a - b));
     for (const p of pages) expect(seen).toContain(p);

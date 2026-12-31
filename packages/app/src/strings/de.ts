@@ -349,7 +349,7 @@ export const DE: Strings = {
       'not-platinum': 'In dieser Datei ist kein Spielstand aus Pokémon Platin. Es wurde nichts verändert.',
       unused: 'In dieser Datei ist noch kein Spielstand. Sichere im Spiel und kopiere die Datei dann noch einmal.',
       damaged: 'Dieser Spielstand ist beschädigt: Keine seiner beiden Kopien ist vollständig. Kopiere ihn noch einmal vom Modul.',
-      language: 'Dieser Spielstand ist aus einem koreanischen Pokémon Platin und kann hier nicht gelesen werden. Es wurde nichts geändert.',
+      language: 'Dieser Spielstand ist aus einem koreanischen Pokémon Platin. Er passt nur zum koreanischen Spiel. Es wurde nichts geändert.',
       challenge: 'Dieser Spielstand wurde während einer Herausforderung in der Kampfzone gesichert. Beende sie oder gib sie auf, sichere und kopiere die Datei dann noch einmal.',
       game: 'Ein Modul-Spielstand braucht Pokémon Platin. Importiere zuerst dein ROM.',
     },

@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Id, PackData } from '@opensinnoh/core';
-import { parseTextMarkup, type Registries } from '@opensinnoh/contracts';
+import { fillVars, parseTextMarkup, type Registries } from '@opensinnoh/contracts';
 import { BattleText, createBattle, pages } from '@opensinnoh/battle';
 import { CountingStubLog, createGame, gameDriver, loadGamePacks, type ReplayResolver } from '@opensinnoh/game';
 import { DETERMINISM, RUNS, runReplay } from '../replay.ts';
@@ -28,9 +28,8 @@ const P = (n: string) => `platinum:${n}` as Id;
 function blackOutLine(reg: Registries, player: string): string {
   const id = reg.textBanks.get(P('TEXT_BANK_BLACK_OUT_SCENE'))!.messages[3]!;
   let out = '';
-  for (const t of parseTextMarkup(reg.texts.get(id)!.text)) {
+  for (const t of fillVars(parseTextMarkup(reg.texts.get(id)!.text), (slot) => (slot === 0 ? [{ kind: 'chars', value: player }] : []))) {
     if (t.kind === 'chars') out += t.value;
-    else if (t.kind === 'var') out += t.slot === 0 ? player : '';
     else if (t.kind === 'newline' || t.kind === 'clear' || t.kind === 'scroll') out += '\n';
   }
   return out;

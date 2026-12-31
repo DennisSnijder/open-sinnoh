@@ -20,7 +20,7 @@ describe.skipIf(!ROM)('the memo of a Pokémon that evolves by trading (OPENSINNO
   const words = ownTexts('platinum', record.language ?? ENGLISH);
   const EVOLVES = words.OpenSinnoh_Summary_Evolves!;
   // What stands around the items' names.
-  const HOLDING = words.OpenSinnoh_Summary_EvolvesHolding!.split('{var 0}');
+  const HOLDING = words.OpenSinnoh_Summary_EvolvesHolding!.split(/\{var 0(?: \d)?\}/);
   const traders = [...registries.species.values()].filter((s) => s.evolutions.some((e) => e.method.startsWith('TRADE')));
 
   const memo = (species: Id, change: (m: Pokemon) => void = () => {}, tradeEvolution = 0): string => {
@@ -73,7 +73,7 @@ describe.skipIf(!ROM)('the memo of a Pokémon that evolves by trading (OPENSINNO
     const items = traders.flatMap((s) => s.evolutions).filter((e) => e.item).map((e) => registries.items.get(e.item!)!.name);
     for (const language of [ENGLISH, GERMAN]) {
       const own = ownTexts('platinum', language);
-      const lines = [own.OpenSinnoh_Summary_Evolves!, ...items.flatMap((i) => [own.OpenSinnoh_Summary_EvolvesHolding!.replace('{var 0}', i), `/ ${i}.`])].flatMap((x) => x.split('\n'));
+      const lines = [own.OpenSinnoh_Summary_Evolves!, ...items.flatMap((i) => [own.OpenSinnoh_Summary_EvolvesHolding!.replace(/\{var 0(?: \d)?\}/, i), `/ ${i}.`])].flatMap((x) => x.split('\n'));
       for (const l of lines) expect(width(l), l).toBeLessThanOrEqual(WIDTH);
     }
   });

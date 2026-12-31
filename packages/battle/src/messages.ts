@@ -4,7 +4,7 @@
  * TEXT_BANK_MOVES_USED_IN_BATTLE (3 per move: ally, wild, foe) and the stat names from
  * TEXT_BANK_POKEMON_STAT_NAMES. The fixture pack carries original strings under the same names.
  */
-import { parseTextMarkup, printTextMarkup, type Move, type Registries } from '@opensinnoh/contracts';
+import { fillVars, parseTextMarkup, printTextMarkup, type Move, type Registries, type TextToken } from '@opensinnoh/contracts';
 import { baseRecord, nsOf } from '@opensinnoh/core';
 import type { Id } from '@opensinnoh/core';
 
@@ -428,15 +428,15 @@ export class BattleText {
  * {clear}, {scroll} and the other commands stay for the text printer.
  */
 export function fill(markup: string, vars: readonly string[]): string {
-  return printTextMarkup(
-    parseTextMarkup(markup).map((t) => {
-      if (t.kind !== 'var') return t;
-      const v = vars[t.slot];
-      if (v === undefined) throw new Error(`battle: text slot ${t.slot} not set in "${markup}"`);
-      return { kind: 'chars' as const, value: v };
-    }),
-  );
+  return printTextMarkup(filled(markup, vars));
 }
+
+const filled = (markup: string, vars: readonly string[]): TextToken[] =>
+  fillVars(parseTextMarkup(markup), (n) => {
+    const v = vars[n];
+    if (v === undefined) throw new Error(`battle: text slot ${n} not set in "${markup}"`);
+    return [{ kind: 'chars', value: v }];
+  });
 
 /** A name's markup (a stat or trainer class name) as plain text: its characters and line breaks. */
 export function plainText(markup: string): string {
@@ -454,13 +454,9 @@ export function pages(markup: string, vars: readonly string[]): string[] {
     if (lines.some((l) => l)) out.push(lines.join('\n'));
     lines = keep ? [lines[lines.length - 1]!, ''] : [''];
   };
-  for (const t of parseTextMarkup(markup)) {
+  for (const t of filled(markup, vars)) {
     if (t.kind === 'chars') lines[lines.length - 1] += t.value;
-    else if (t.kind === 'var') {
-      const v = vars[t.slot];
-      if (v === undefined) throw new Error(`battle: text slot ${t.slot} not set in "${markup}"`);
-      lines[lines.length - 1] += v;
-    } else if (t.kind === 'newline') lines.push('');
+    else if (t.kind === 'newline') lines.push('');
     else if (t.kind === 'clear') flush(false);
     else if (t.kind === 'scroll') flush(true);
   }

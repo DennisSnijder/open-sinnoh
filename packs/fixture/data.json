@@ -12300,6 +12300,14 @@
    "text": "KNOWS"
   },
   {
+   "id": "fixture:OpenSinnoh_Options_On",
+   "text": "YES PLEASE"
+  },
+  {
+   "id": "fixture:OpenSinnoh_Options_Off",
+   "text": "NO THANKS"
+  },
+  {
    "id": "fixture:Lantern_Options_TradeEvolution",
    "text": "SWAP GROWTH"
   },
@@ -15221,6 +15229,10 @@
   },
   {
    "id": "fixture:TrainerCard_Text_Format_Number_1",
+   "text": "{var 5}"
+  },
+  {
+   "id": "fixture:TrainerCard_Text_Format_Number_2",
    "text": "{var 5}"
   },
   {

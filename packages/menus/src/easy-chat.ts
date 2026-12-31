@@ -10,7 +10,7 @@
  * Sentence mode (EASY_CHAT_TYPE_SENTENCE: a line of Mail): the same blanks inside a sentence; left and right turn through
  * the 100 sentences, keeping the words.
  */
-import { bySharedSource, JAPANESE, type Button, type Id } from '@opensinnoh/core';
+import { bySharedSource, JAPANESE, KOREAN, type Button, type Id } from '@opensinnoh/core';
 import { EASY_CHAT_GENERAL, EASY_CHAT_SENTENCE_BANKS, MAIL, type EasyChatBank, type EasyChatView, type GameState, type MailSentence, type Registries } from '@opensinnoh/contracts';
 import { easyChatWord, gameLanguage, isToughWordUnlocked, wordOrder, WORD_NONE } from '@opensinnoh/services';
 import { INSTANT, menuDialog, menuSe, type MenuContext } from './context.ts';
@@ -28,7 +28,7 @@ const TEXT = {
   prompt: 'pl_msg_00000437_00007', confirm: 'pl_msg_00000437_00006', quit: 'pl_msg_00000437_00008', yes: 'pl_msg_00000437_00009', no: 'pl_msg_00000437_00010',
   group: 'pl_msg_00000437_00011', letter: 'pl_msg_00000437_00012', ok: 'pl_msg_00000438_00000', cancel: 'pl_msg_00000438_00001',
 } as const;
-/** Decomp EasyChatGroup: its EasyChatGroups label and banks; the species' and the moves' second groups start at M. */
+/** Decomp EasyChatGroup: its EasyChatGroups label and banks; the species' and the moves' second groups start at the letters' `second`. */
 const GROUPS: readonly { label: string; banks: readonly EasyChatBank[]; half?: 0 | 1 }[] = [
   { label: 'EasyChatGroups_Text_Pokemon', banks: ['TEXT_BANK_SPECIES_NAME'], half: 0 },
   { label: 'EasyChatGroups_Text_Pokemon2', banks: ['TEXT_BANK_SPECIES_NAME'], half: 1 },
@@ -46,7 +46,7 @@ const GROUPS: readonly { label: string; banks: readonly EasyChatBank[]; half?: 0
 const CLOSED = 'EasyChatGroups_Text_QuestionMarks';
 const CANCEL = 'EasyChatGroups_Text_Cancel';
 /**
- * ABC MODE's table (decomp sABCModeChars; the Japanese ROM's own, あいうえお MODE): its rows with a space where there is no
+ * ABC MODE's table (decomp sABCModeChars; the Japanese and the Korean ROM's own): its rows with a space where there is no
  * letter, the columns' and rows' places, and the letter the species' and the moves' second groups start at. The last
  * letter ("!") is every other first character.
  */
@@ -54,23 +54,32 @@ interface Letters {
   rows: readonly string[];
   x: readonly number[];
   y: number;
+  height: number;
   half: string;
 }
-const LATIN: Letters = { rows: ['ABCDEFGHIJ', 'KLMNOPQRST', 'UVWXYZ   !'], x: Array.from({ length: 10 }, (_, i) => 28 + 16 * i), y: 12, half: 'M' };
-const KANA: Letters = {
-  rows: ['あいうえおなにぬねのやゆよ', 'かきくけこはひふへほわ！ ', 'さしすせそまみむめも   ', 'たちつてとらりるれろ   '],
-  x: [0, 13, 26, 39, 52, 78, 91, 104, 117, 130, 156, 169, 182], y: 0, half: 'な',
+const LATIN: Letters = { rows: ['ABCDEFGHIJ', 'KLMNOPQRST', 'UVWXYZ   !'], x: Array.from({ length: 10 }, (_, i) => 28 + 16 * i), y: 12, height: 16, half: 'M' };
+const ASIAN: Readonly<Record<number, Letters>> = {
+  [JAPANESE]: {
+    rows: ['あいうえおなにぬねのやゆよ', 'かきくけこはひふへほわ！ ', 'さしすせそまみむめも   ', 'たちつてとらりるれろ   '],
+    x: [0, 13, 26, 39, 52, 78, 91, 104, 117, 130, 156, 169, 182], y: 0, height: 16, half: 'な',
+  },
+  // The syllables' first consonants (ㄱ to ㅅ, ㅇ to ㅎ), as a syllable's decomposition writes them.
+  [KOREAN]: { rows: ['\u1100\u1102\u1103\u1105\u1106\u1107\u1109 ', '\u110b\u110c\u110e\u110f\u1110\u1111\u1112!'], x: Array.from({ length: 8 }, (_, i) => 30 + 20 * i), y: 18, height: 20, half: '\u1109' },
 };
-const ROW_HEIGHT = 16;
+/** A first letter's own: katakana as hiragana, a doubled consonant (ㄲ) as the single one. */
+const plainLetter = (c: string): string => {
+  if (c >= 'ァ' && c <= 'ヶ') return String.fromCharCode(c.charCodeAt(0) - 0x60);
+  return /[\u1101\u1104\u1108\u110a\u110d]/.test(c) ? String.fromCharCode(c.charCodeAt(0) - 1) : c;
+};
 
 /** The rows of the groups, for the cursor (decomp adjacentGroups). CANCEL is below them all. */
 const GROUP_ROWS: readonly (readonly (number | undefined)[])[] = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [9, 10, 11]];
 
 /** A table's letters in the ROM's order ("!" is the last), their places and rows, and where a word files in it. */
-function letterTable({ rows, x, y, half }: Letters) {
+function letterTable({ rows, x, y, height, half }: Letters) {
   const other = (letter: string) => Number(!/\p{L}/u.test(letter));
   const letters = rows
-    .flatMap((row, r) => [...row].map((letter, c) => ({ letter, at: { x: x[c]!, y: y + r * ROW_HEIGHT } })))
+    .flatMap((row, r) => [...row].map((letter, c) => ({ letter, at: { x: x[c]!, y: y + r * height } })))
     .filter((l) => l.letter !== ' ')
     .sort((a, b) => other(a.letter) - other(b.letter) || (a.letter < b.letter ? -1 : 1));
   const index = (letter: string) => letters.findIndex((l) => l.letter === letter);
@@ -78,10 +87,10 @@ function letterTable({ rows, x, y, half }: Letters) {
     letters,
     rows: rows.map((row) => [...row].map((letter) => (letter === ' ' ? undefined : index(letter)))),
     half: index(half),
-    /** By the word's first letter: without accents (¿QUÉ? is under Q, ガ under か), katakana as hiragana. */
+    /** By the word's first letter or figure: without accents (¿QUÉ? is under Q, ガ under か), katakana as hiragana. */
     letterOf(text: string): number {
-      const first = /\p{L}/u.exec(text.normalize('NFD'))?.[0].toUpperCase() ?? '';
-      const at = index(first >= 'ァ' && first <= 'ヶ' ? String.fromCharCode(first.charCodeAt(0) - 0x60) : first);
+      const first = /[\p{L}\p{N}]/u.exec(text.normalize('NFD'))?.[0].toUpperCase() ?? '';
+      const at = index(plainLetter(first));
       return at < 0 ? letters.length - 1 : at;
     },
   };
@@ -119,7 +128,8 @@ function groupWords(registries: Registries, text: MenuText, state: GameState, ta
       const s = text.text(id);
       // Entry 0 of the name banks ("-----") and the empty ones are not words.
       if (!/[\p{L}\p{N}]/u.test(s) || words.has(s)) return;
-      if (half !== undefined && half !== Number(table.letterOf(s) >= table.half)) return;
+      // A figure (10만볼트) is before every letter.
+      if (half !== undefined && half !== Number(table.letterOf(s) >= table.half && !/^\p{N}/u.test(s))) return;
       words.set(s, { word: easyChatWord(registries, bank, entry), id, text: s });
     });
   }
@@ -172,7 +182,7 @@ function picker(ctx: MenuContext, t: MenuText, kind: Kind): Screen {
     t.text(sentences[sentence]!, ...BLANKS).split('\n').map((line) => line.split(/([\ue000\ue001])/).filter((p) => p !== '').map((p) => (BLANKS.includes(p) ? BLANKS.indexOf(p) : p)));
   /** The blanks to fill: all of the word pickers', the shown sentence's. */
   const count = (): number => ('count' in kind ? kind.count : lines().flat().filter((p) => typeof p === 'number').length);
-  const table = letterTable(gameLanguage(registries) === JAPANESE ? KANA : LATIN);
+  const table = letterTable(ASIAN[gameLanguage(registries)] ?? LATIN);
   const byGroup = GROUPS.map((g) => groupWords(registries, t, state, table, g));
   const byLetter = (() => {
     const once = new Map<string, Word>();

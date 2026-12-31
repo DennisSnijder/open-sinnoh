@@ -6,11 +6,12 @@ import { ES } from './es.ts';
 import { FR } from './fr.ts';
 import { IT } from './it.ts';
 import { JA } from './ja.ts';
+import { KO } from './ko.ts';
 
 export type { OwnWords };
 
-/** What each language's file has, complete or not; Korean has no file yet. */
-export const WRITTEN = { en: EN, de: DE, fr: FR, es: ES, it: IT, ja: JA, ko: {} } satisfies Record<string, Partly<OwnWords>>;
+/** What each language's file has, complete or not. */
+export const WRITTEN = { en: EN, de: DE, fr: FR, es: ES, it: IT, ja: JA, ko: KO } satisfies Record<string, Partly<OwnWords>>;
 
 export const OWN_WORDS: Readonly<Record<number, OwnWords>> = {
   [ENGLISH]: EN,
@@ -19,5 +20,5 @@ export const OWN_WORDS: Readonly<Record<number, OwnWords>> = {
   [SPANISH]: orEnglish(EN, ES),
   [ITALIAN]: orEnglish(EN, IT),
   [JAPANESE]: JA,
-  [KOREAN]: orEnglish(EN, WRITTEN.ko),
+  [KOREAN]: KO,
 };

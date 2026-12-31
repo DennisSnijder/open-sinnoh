@@ -18,7 +18,7 @@ import { BattleTower } from '@opensinnoh/services';
  */
 import { bySharedSource, bySource, DAY_PERIODS, dayPeriod, scriptNumber, unnumberedRecord, type Arg, type Command, type Id, type Numbered, type Rng } from '@opensinnoh/core';
 import type { Button } from '@opensinnoh/core';
-import { baseNs, engineSequence, FRONTIER_RUN_VERSION, gameTables, LOCALID_FOLLOWER, hitYesNo, newGameRecord, objectById, scriptGame, scriptGameOf, SHARED_NUMBERS, WAIT_DIAL, withoutMarks, type AppRequest, type AppResult, type BattleResult, type ChallengeKeeper, type CreateScriptRunner, type Facing, type FadeShape, type FieldHost, type FrontierRun, type GameState, type InputFrame, type KeptContext, type Labels, type PanelView, type Registries, type ScriptGame, type ScriptPlace, type ScriptRunner, type ScriptSaves, type ScriptStart, type ScriptView, type SignpostKind, type StarterSceneView, type StubLog } from '@opensinnoh/contracts';
+import { baseNs, engineSequence, FRONTIER_RUN_VERSION, gameTables, LOCALID_FOLLOWER, hitYesNo, newGameRecord, objectById, parseTextMarkup, scriptGame, scriptGameOf, SHARED_NUMBERS, WAIT_DIAL, withoutMarks, type AppRequest, type AppResult, type BattleResult, type ChallengeKeeper, type CreateScriptRunner, type Facing, type FadeShape, type FieldHost, type FrontierRun, type GameState, type InputFrame, type KeptContext, type Labels, type PanelView, type Registries, type ScriptGame, type ScriptPlace, type ScriptRunner, type ScriptSaves, type ScriptStart, type ScriptView, type SignpostKind, type StarterSceneView, type StubLog } from '@opensinnoh/contracts';
 import { TEXT_SPEED, TextPrinter, hitChoice, markedText, plainMarkup, toPrintOps } from '@opensinnoh/text';
 import { classifyOp, stubDefault } from './classify.ts';
 import { COMMAND_BY_NAME, CONDITIONS } from './commands.ts';
@@ -909,10 +909,10 @@ export class Runner implements ScriptRunner {
     const rec = this.registries.texts.get(text);
     if (!rec) throw new Error(`unknown text ${text}`);
     const slots = [...t.slots];
-    for (const [, n] of rec.text.matchAll(/\{var (\d+)\}/g)) {
-      if (slots[Number(n)] !== undefined) continue;
-      this.log.stub(`text-slot:${text}`, `slot ${n} of this message is not set: nothing is printed for it, as on the DS`);
-      slots[Number(n)] = '';
+    for (const v of parseTextMarkup(rec.text)) {
+      if (v.kind !== 'var' || slots[v.slot] !== undefined) continue;
+      this.log.stub(`text-slot:${text}`, `slot ${v.slot} of this message is not set: nothing is printed for it, as on the DS`);
+      slots[v.slot] = '';
     }
     const printer = new TextPrinter(toPrintOps(rec.text, slots), { speed, canSpeedUp: opts.canSpeedUp ?? true, ...(opts.autoScroll ? { autoScroll: opts.autoScroll } : {}) });
     this.ui.message = { printer, id: text };

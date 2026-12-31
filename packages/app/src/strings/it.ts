@@ -349,7 +349,7 @@ export const IT: Strings = {
       'not-platinum': 'In questo file non c’è un salvataggio di Pokémon Platino. Non è cambiato nulla.',
       unused: 'In questo file non c’è ancora un salvataggio. Salva nel gioco, poi copia di nuovo il file.',
       damaged: 'Questo salvataggio è danneggiato: nessuna delle sue due copie è completa. Copialo di nuovo dalla cartuccia.',
-      language: 'Questo salvataggio è di un Pokémon Platino coreano, che qui non si può leggere. Non è cambiato nulla.',
+      language: 'Questo salvataggio è di un Pokémon Platino coreano. Va solo con il gioco coreano. Non è cambiato nulla.',
       challenge: 'Questo salvataggio è stato creato durante una sfida del Parco Lotta. Finisci la sfida o rinuncia, salva e copia di nuovo il file.',
       game: 'Per usare il salvataggio di una cartuccia serve Pokémon Platino. Importa prima la tua ROM.',
     },

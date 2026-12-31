@@ -1292,7 +1292,7 @@ export interface NewGame {
   messageFont: Id;
   /**
    * 0.150.0. The font of menus and windows, everything but messages (decomp FONT_SYSTEM), of a game that has another one for them:
-   * the Japanese one, whose kana are narrower there. Absent: the message font, as in the western games.
+   * the Japanese and the Korean one, whose letters are narrower there. Absent: the message font, as in the western games.
    */
   menuFont?: Id;
   /** 0.41.0. The Unown font (decomp FONT_UNOWN) of `message_unown`'s messages (`ScriptView.message.font`). */

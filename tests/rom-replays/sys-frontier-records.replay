@@ -44,7 +44,7 @@ until menu 600
 +2 press a
 +1 release a
 until menu 600
-# The letters' EXIT (the tenth; the list kept JKL)
+# The letters' EXIT (the last: the tenth, the eighth in Korean; the list kept JKL and stops at its end)
 +5 press down
 +1 release down
 +2 press down

@@ -1,6 +1,6 @@
 /**
  * The game's own fonts in DOM UI (messages in the message font, everything else in the menus' font, which is another one in
- * the Japanese game): labels are small canvases drawn with the imported bitmap font at an integer device-pixel scale (crisp at any devicePixelRatio), recoloured per palette.
+ * the Japanese and Korean games): labels are small canvases drawn with the imported bitmap font at an integer device-pixel scale (crisp at any devicePixelRatio), recoloured per palette.
  * Each label also carries its text in a visually hidden span, so it has an accessible name.
  */
 import { styleOf, type LoadedFont } from '@opensinnoh/contracts';

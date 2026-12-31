@@ -3,6 +3,7 @@
  * file, made by our own writer, is shown before it is kept, asks before it replaces, and CONTINUE goes on from it.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { KOREAN } from '@opensinnoh/core';
 import { GAME_LANGUAGES } from '@opensinnoh/importer';
 import { SUPPORTED_ROMS } from '@opensinnoh/nds';
 import { blankFlash, dsv, midGame, otherGame } from '../fixtures/cart-save.ts';
@@ -58,8 +59,8 @@ test('a cartridge save is shown, asked about and continued; a file that cannot b
     ['not-platinum', blankFlash().map((_, i) => (i * 31 + (i >> 8)) & 0xff)],
     ['unused', blankFlash()],
     ['damaged', damaged],
-    // A Korean game's signature.
-    ['language', midGame().into(blankFlash(), 0, 1, { signature: 0x20070903 })],
+    // A Korean save goes with the Korean game alone.
+    ...(LANGUAGE() === KOREAN ? [] : [['language', midGame().player({ language: KOREAN }).file()] as [keyof typeof S.cartSave.refused, Uint8Array]]),
     ['challenge', midGame().player({ language: LANGUAGE() }).var(0x40bf, 1).file()],
   ];
   for (const [code, bytes] of refused) {

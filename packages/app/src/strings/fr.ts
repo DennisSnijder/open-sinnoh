@@ -352,7 +352,7 @@ export const FR: Strings = {
       'not-platinum': 'Il n’y a pas de sauvegarde de Pokémon Platine dans ce fichier. Rien n’a été modifié.',
       unused: 'Il n’y a pas encore de sauvegarde dans ce fichier. Sauvegardez dans le jeu, puis copiez à nouveau le fichier.',
       damaged: 'Cette sauvegarde est endommagée: aucune de ses deux copies n’est complète. Copiez-la à nouveau depuis la cartouche.',
-      language: 'Cette sauvegarde vient d’un Pokémon Platine coréen, qui ne peut pas être lu ici. Rien n’a été modifié.',
+      language: 'Cette sauvegarde vient d’un Pokémon Platine coréen. Elle ne marche qu’avec le jeu coréen. Rien n’a été modifié.',
       challenge: 'Cette sauvegarde a été faite pendant un défi de la Zone de Combat. Terminez ou abandonnez le défi, sauvegardez, puis copiez à nouveau le fichier.',
       game: 'Une sauvegarde de cartouche a besoin de Pokémon Platine. Importez d’abord votre ROM.',
     },

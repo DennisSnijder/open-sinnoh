@@ -6,9 +6,10 @@ import { ES } from './es.ts';
 import { FR } from './fr.ts';
 import { IT } from './it.ts';
 import { JA } from './ja.ts';
+import { KO } from './ko.ts';
 
-/** What each language's file has, complete or not; Korean has no file yet. */
-export const WRITTEN = { en: EN, de: DE, fr: FR, es: ES, it: IT, ja: JA, ko: {} } satisfies Record<string, Partly<MenuWords>>;
+/** What each language's file has, complete or not. */
+export const WRITTEN = { en: EN, de: DE, fr: FR, es: ES, it: IT, ja: JA, ko: KO } satisfies Record<string, Partly<MenuWords>>;
 
 export const MENU_WORDS: Readonly<Record<number, MenuWords>> = {
   [ENGLISH]: EN,
@@ -17,5 +18,5 @@ export const MENU_WORDS: Readonly<Record<number, MenuWords>> = {
   [SPANISH]: orEnglish(EN, ES),
   [ITALIAN]: orEnglish(EN, IT),
   [JAPANESE]: JA,
-  [KOREAN]: orEnglish(EN, WRITTEN.ko),
+  [KOREAN]: KO,
 };

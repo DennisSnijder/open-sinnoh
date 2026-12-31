@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { baseRecord, ENGLISH, FRENCH, GERMAN, ITALIAN, JAPANESE, SPANISH, type Id, type PackData, type RegistryRecord } from '@opensinnoh/core';
+import { baseRecord, ENGLISH, FRENCH, GERMAN, ITALIAN, JAPANESE, KOREAN, SPANISH, type Id, type PackData, type RegistryRecord } from '@opensinnoh/core';
 import type { ObjectiveTables } from '@opensinnoh/contracts';
 import { readPack } from '../test/packs.ts';
 import { JOHTO_WORDS } from './johto-words/index.ts';
@@ -31,10 +31,10 @@ describe('our own words', () => {
   it('are the same texts in every language, the objectives each in words of their own', () => {
     const en = ownTexts('platinum', ENGLISH);
     const de = ownTexts('platinum', GERMAN);
-    for (const language of [GERMAN, FRENCH, SPANISH, ITALIAN, JAPANESE]) {
+    for (const language of [GERMAN, FRENCH, SPANISH, ITALIAN, JAPANESE, KOREAN]) {
       const own = ownTexts('platinum', language);
       expect(Object.keys(own)).toEqual(Object.keys(en));
-      for (const id of Object.keys(en)) expect(own[id]!.includes('{var 0}'), `${language} ${id}`).toBe(en[id]!.includes('{var 0}'));
+      for (const id of Object.keys(en)) expect(/\{var 0( \d)?\}/.test(own[id]!), `${language} ${id}`).toBe(en[id]!.includes('{var 0}'));
     }
     const objectives = Object.keys(en).filter((id) => id.includes('Objective'));
     for (const id of objectives) expect(de[id], id).not.toBe(en[id]);

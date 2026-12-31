@@ -9,7 +9,7 @@ import { DETERMINISM, runReplay } from '../replay.ts';
 import { createWorld } from '@opensinnoh/world';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createBattle, createContestMoveAnimation } from '@opensinnoh/battle';
-import { createApp } from '@opensinnoh/menus';
+import { createApp, plainText } from '@opensinnoh/menus';
 import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 import { SEEDS } from '../soak.ts';
@@ -31,8 +31,8 @@ export function poffinReplay(file: string, said?: { text: Id; species: Id }): vo
       expect(result.error).toBeUndefined();
       expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
       if (!said) return;
-      const line = game.registries.texts.get(said.text)!.text.split(/\n|\{(?:clear|scroll)\}/).find((l) => l.includes('{var 0}'))!;
-      const [before, after] = line.replace('{var 0}', game.registries.species.get(said.species)!.name).split(/\{var \d+\}/);
+      const line = game.registries.texts.get(said.text)!.text.split(/\n|\{(?:clear|scroll)\}/).find((l) => /\{var 0[ }]/.test(l))!;
+      const [before, after] = plainText(line.replace(/\{var [1-9][^}]*\}/g, '|'), [game.registries.species.get(said.species)!.name]).split('|');
       expect([...shown].some((l) => l.startsWith(before!) && l.endsWith(after ?? ''))).toBe(true);
     }, 600000);
   }

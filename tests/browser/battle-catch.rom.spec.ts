@@ -177,7 +177,7 @@ test('a species already owned: the question without the entry; with a full party
   test.setTimeout(300_000);
   // "… was transferred to BOX 1 in Someone's PC!": the longest part that is the message's own.
   const toBox = loadGamePacks([romSlice().pack]).registries.texts.get(id('BattleStrings_Text_PokemonWasTransferredToBoxInSomeonesPC'))!
-    .text.split(/\{var \d\}|\n/).reduce((a, b) => (b.length > a.length ? b : a));
+    .text.split(/\{var [\d ]+\}|\n/).reduce((a, b) => (b.length > a.length ? b : a));
   await start(6, 'SPECIES_BIDOOF');
   await catchOne({ kind: 'wild', trainers: [], wild: [{ species: id('SPECIES_BIDOOF'), level: 4 }] }, id('ITEM_MASTER_BALL'), 'nickname');
   await sceneChecks();

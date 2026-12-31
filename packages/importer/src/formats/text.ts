@@ -118,7 +118,7 @@ export function decodeText(codes: ArrayLike<number>, chars: ReadonlyMap<number, 
       const hi = type >> 8;
       const numeric = NUMERIC_COMMANDS[type];
       // 0x03xx is the Japanese game's 0x06xx.
-      if ((hi === 0x01 || hi === 0x03 || hi === 0x05 || hi === 0x06) && nargs >= 1) tokens.push({ kind: 'var', slot: args[0] as number });
+      if ((hi === 0x01 || hi === 0x03 || hi === 0x05 || hi === 0x06) && nargs >= 1) tokens.push({ kind: 'var', slot: args[0] as number, ...(args[1] ? { particle: args[1] } : {}) });
       else if (numeric && nargs === 1) tokens.push({ kind: numeric, value: args[0] as number });
       else tokens.push({ kind: 'raw', type, args });
     } else char(c);

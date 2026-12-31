@@ -12,6 +12,8 @@ html, body { margin: 0; height: 100%; background: var(--os-bg); color: var(--ink
 body { overflow: hidden; overscroll-behavior: none; }
 /* No double-tap zoom anywhere (touch-action applies through the ancestors); pinch zoom stays where an element allows it. */
 html, body { touch-action: manipulation; }
+/* Korean breaks its lines between words; without this a browser breaks between any two syllables. */
+:root:lang(ko) { word-break: keep-all; overflow-wrap: break-word; }
 [hidden] { display: none !important; }
 .small { font-size: 13px; color: var(--muted); }
 

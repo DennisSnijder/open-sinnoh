@@ -7,9 +7,10 @@ import { FR } from './fr.ts';
 import { useStrings, type Language, type Strings } from './index.ts';
 import { IT } from './it.ts';
 import { JA } from './ja.ts';
+import { KO } from './ko.ts';
 
-/** What each language's file has, complete or not (`UNWRITTEN`: no file yet). */
-export const WRITTEN: Readonly<Record<Language, Partly<Strings>>> = { en: EN, de: DE, fr: FR, es: ES, it: IT, ja: JA, ko: {} };
+/** What each language's file has, complete or not. */
+export const WRITTEN: Readonly<Record<Language, Partly<Strings>>> = { en: EN, de: DE, fr: FR, es: ES, it: IT, ja: JA, ko: KO };
 
 const TABLES = Object.fromEntries(Object.entries(WRITTEN).map(([language, words]) => [language, orEnglish(EN, words)])) as Record<Language, Strings>;
 

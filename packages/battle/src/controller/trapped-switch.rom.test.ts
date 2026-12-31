@@ -10,6 +10,7 @@ import { dexOf, type InputFrame, type Registries } from '@opensinnoh/contracts';
 import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
 import { ROM, romSlice } from '../../../../tests/rom.ts';
 import { createBattle } from '../controller.ts';
+import { nameOf } from './rom-battle.ts';
 
 const IDLE: InputFrame = { held: [], pressed: [], touch: null };
 const P = (s: string) => `platinum:${s}` as Id;
@@ -39,7 +40,7 @@ describe.skipIf(!ROM)('a trapped Pokémon stays in (OPENSINNOH_NDS_ROM)', () => 
     b.choose({ kind: 'move', slot: 0 });
     untilPrompt();
     expect(b.view().prompt).toMatchObject({ kind: 'command' });
-    expect(() => b.choose({ kind: 'switch', slot: 1 })).toThrow(`${reg.species.get(P('SPECIES_LUCARIO'))!.name} can't be switched out`);
+    expect(() => b.choose({ kind: 'switch', slot: 1 })).toThrow(`${nameOf('LUCARIO')} can't be switched out`);
     b.choose({ kind: 'party' });
     b.step(IDLE);
     expect(b.app()).toMatchObject({ app: 'party-select', forced: false, trapped: true });

@@ -22,8 +22,8 @@ export function romRecords(): { reg: Registries; text: BattleText } {
   return (loaded = { reg, text: new BattleText(reg) });
 }
 
-/** Text as a pattern: a run of spaces and line breaks as any other, `\0` as anything. */
-const pattern = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+').replaceAll('\0', '.+'));
+/** Text as a pattern: a run of spaces and line breaks as any other, `\0` as anything (with the Korean particle behind it, which goes by the name). */
+const pattern = (text: string) => new RegExp(text.replace(/\0[는를가와야]/g, '\0').replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+').replaceAll('\0', '.+'));
 
 /** A battle string's first page (or `page`; -1: the last) in the ROM's language, with `vars` in its slots; one not given is anything. */
 export function line(name: string, who?: Who | WhoPair, vars: (string | undefined)[] = [], page = 0): RegExp {

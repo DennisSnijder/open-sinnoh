@@ -28,6 +28,7 @@ function shown(own: RomMon, foe: RomMon, turns: BattleChoice[], o: { deps?: Part
     for (let t = 0; t < 60_000; t++) {
       b.step(idle(b));
       const v = b.view();
+      // However many boxes the ROM's language takes to say it.
       if (v.message?.done && v.message.text !== text && out.at(-1) !== '...') out.push('...');
       text = v.message?.done ? v.message.text : '';
       v.battlers.forEach((x, i) => {

@@ -366,7 +366,7 @@ export const EN = {
       'not-platinum': 'There is no Pokémon Platinum save in this file. Nothing was changed.',
       unused: 'There is no save in this file yet. Save in the game, then copy the file again.',
       damaged: 'This save is damaged: neither of its two copies is whole. Copy it from the cartridge again.',
-      language: 'This save is from a Korean Pokémon Platinum, which cannot be read here. Nothing was changed.',
+      language: 'This save is from a Korean Pokémon Platinum. It only goes with the Korean game. Nothing was changed.',
       challenge: 'This save was made during a Battle Frontier challenge. Finish the challenge or give it up, save, and copy the file again.',
       game: 'A cartridge save needs Pokémon Platinum. Import your ROM first.',
     },

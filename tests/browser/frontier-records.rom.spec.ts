@@ -1,7 +1,7 @@
 /**
  * The Frontier's record viewer and the facilities' pre-battle wipes in the app on the real ROM (OPENSINNOH_NDS_ROM;
  * desktop and phone): sys-frontier-records (after the Hall singles challenge, the Hall's record list and the singles
- * record, moved to Lucario, a DS scene inside the screen from the ROM's art with its lines), the Hall's block wipe (sys-hall-single: part
+ * record, moved to Kadabra, a DS scene inside the screen from the ROM's art with its lines), the Hall's block wipe (sys-hall-single: part
  * of the room black, the rest still drawn) and the Factory's line wipe (sys-factory-single: the room's rows still drawn,
  * darker), each sampled as the overlay draws it. Screenshots go to test-artifacts/frontier-records (ROM content, never
  * commit).
@@ -73,7 +73,7 @@ function region(x0: number, y0: number, x1: number, y1: number) {
 
 const view = () => page.evaluate(() => window.openSinnohApp!.game.scripts.view().frontier ?? null) as Promise<FrontierView | null>;
 
-test("the record viewer: the Hall's record list, then Lucario's record from the ROM's art", async () => {
+test("the record viewer: the Hall's record list, then Kadabra's record from the ROM's art", async () => {
   test.setTimeout(900_000);
   // The Hall's list names Lucario in the western games, Medicham in the Japanese and the Korean one (sys-frontier-records.replay).
   const names = ['LUCARIO', 'MEDICHAM'].map((s) => registries.species.get(`platinum:SPECIES_${s}` as Id)!.name);

@@ -63,7 +63,7 @@ export interface DrawContext {
   text(s: string, palette?: Palette, className?: string, scale?: number): HTMLSpanElement;
   /** Text that wraps to its box (PixelFont.flow): `lines` keeps its line breaks, else it reflows (descriptions). */
   flow(s: string, lines: boolean, palette?: Palette, scale?: number): HTMLSpanElement;
-  /** A message in its box: `flow` in the message font, which is another one than the menus' in the Japanese game, with its line breaks. */
+  /** A message in its box: `flow` in the message font, which is another one than the menus' in the Japanese and Korean games, with its line breaks. */
   say(s: string, palette?: Palette, scale?: number): HTMLSpanElement;
   /** A description's text for a box `width` × `height` (font px) that other texts are put in (PixelFont.panel). */
   panel(s: string, palette: Palette, width: number, height: number, scale?: number): HTMLCanvasElement;

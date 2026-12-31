@@ -1511,7 +1511,7 @@ export interface StorageCompareSide {
  * without blanks has the cursor itself. Taps: also `sentence:prev`, `sentence:next`.
  * 0.73.0: `by`, words by group or by first letter (taps `by:group`, `by:letter`, labels `modes`), `buttons`, the groups'
  * `empty` (no words: closed) and the sentence's `kind` (its place in `EASY_CHAT_SENTENCE_BANKS`: its colour).
- * 0.150.0: a letter's place in its table, `at` (decomp sABCModeChars; the Japanese one is the kana's).
+ * 0.150.0: a letter's place in its table, `at` (decomp sABCModeChars; the Japanese one is the kana's, the Korean one the consonants').
  */
 export interface EasyChatView {
   app: 'easy-chat';

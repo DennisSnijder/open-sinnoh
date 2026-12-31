@@ -553,6 +553,8 @@ export async function importPlatinum(
   }
   const build = romBuild(supported);
   const japanese = supported.language === 'ja';
+  /** The menus and windows have a narrower font than the messages there. */
+  const ownMenuFont = japanese || supported.language === 'ko';
   const T = placeTables(TABLES, build.layout, 'platinum');
   const fs = new NitroFs(rom, { paths: build.paths });
   const names = new Names(namesFile as NamesFile);
@@ -1168,7 +1170,7 @@ export async function importPlatinum(
     playerCycleSprite: { male: playerGfx('OBJ_EVENT_GFX_PLAYER_M_BIKE'), female: playerGfx('OBJ_EVENT_GFX_PLAYER_F_BIKE') },
     playerSurfSprite: { male: playerGfx('OBJ_EVENT_GFX_PLAYER_M_SURF'), female: playerGfx('OBJ_EVENT_GFX_PLAYER_F_SURF') },
     messageFont: asId('platinum:FONT_MESSAGE'),
-    ...(japanese ? { menuFont: asId('platinum:FONT_SYSTEM') } : {}),
+    ...(ownMenuFont ? { menuFont: asId('platinum:FONT_SYSTEM') } : {}),
     unownFont: asId('platinum:FONT_UNOWN'),
     trainerApproach: names.scriptLabel(SCRIPT_ID_TRAINER_APPROACH, 0)!,
     repelWoreOff: repelWoreOff(),
@@ -1280,7 +1282,7 @@ export async function importPlatinum(
   const font = importFont(readNarc(fs.file('/graphic/pl_font.narc'))[MESSAGE_FONT] as Uint8Array, chars, { id: asId('platinum:FONT_MESSAGE'), atlas: asId('platinum:fonts/message.png'), wideDigits: japanese });
   if (font.skipped) unknown('font', `${font.skipped} message-font glyphs have no single-character mapping (left out)`);
   assets.set('fonts/message.png', font.png);
-  const menuFont = japanese ? importFont(readNarc(fs.file('/graphic/pl_font.narc'))[MENU_FONT] as Uint8Array, chars, { id: asId('platinum:FONT_SYSTEM'), atlas: asId('platinum:fonts/system.png'), wideDigits: true }) : null;
+  const menuFont = ownMenuFont ? importFont(readNarc(fs.file('/graphic/pl_font.narc'))[MENU_FONT] as Uint8Array, chars, { id: asId('platinum:FONT_SYSTEM'), atlas: asId('platinum:fonts/system.png'), wideDigits: japanese }) : null;
   if (menuFont) assets.set('fonts/system.png', menuFont.png);
   const unownFont = importFont(readNarc(fs.file('/graphic/pl_font.narc'))[UNOWN_FONT] as Uint8Array, chars, { id: asId('platinum:FONT_UNOWN'), atlas: asId('platinum:fonts/unown.png'), drawnOnly: true });
   if (unownFont.skipped) unknown('font', `${unownFont.skipped} Unown-font glyphs have no single-character mapping (left out)`);

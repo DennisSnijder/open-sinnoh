@@ -1,7 +1,7 @@
 /**
  * OpenSinnoh's own screens in each language but English (its browser, the fixture pack: no import, so the shell speaks the
  * browser's language) on the narrowest phone (375 px) and a desktop: the ROM page, the first-run setup's questions and
- * every Options page. The others run longer than English, so nothing of their text may leave the screen, be clipped by a box, or run off its
+ * every Options page. The others run longer than English (Korean is shorter, but breaks its lines in other places), so nothing of their text may leave the screen, be clipped by a box, or run off its
  * button; the Options tabs fit their row without scrolling, also at 360 px. At 320 px they may scroll, and the open page's
  * tab is shown whole. So for Cheats and the question before leaving the game. Structure, not pixels (no ROM content).
  */
@@ -9,7 +9,7 @@ import { expect, test, type Browser, type Locator, type Page } from '@playwright
 import { strings } from '../../packages/app/src/strings/all.ts';
 import { toField } from './fixture-play.ts';
 
-const LANGUAGES = [['de', 'de-DE'], ['fr', 'fr-FR'], ['es', 'es-ES'], ['it', 'it-IT'], ['ja', 'ja-JP']] as const;
+const LANGUAGES = [['de', 'de-DE'], ['fr', 'fr-FR'], ['es', 'es-ES'], ['it', 'it-IT'], ['ja', 'ja-JP'], ['ko', 'ko-KR']] as const;
 
 /** The Options screen of the title's menu, in a browser of that language. */
 async function openOptions(page: Page): Promise<Locator> {
