@@ -56,7 +56,7 @@ const BEATS: Record<string, (game: Game, said: ReadonlySet<string>) => void> = {
     if (dexOf(game.registries).language === ENGLISH) expect(v.memo.join(' ')).toMatch(/Egg received from.*Solaceon Town.*The Egg Watch.*It appears to move/s);
   },
   'hatch-shake': (game) => expect((game.app() as HatchView).egg).toMatchObject({ frame: 2 }),
-  'hatch-mon': (game) => expect(game.app()).toMatchObject({ egg: null, bars: null, showMon: true, message: { text: romText(game, 'platinum:EggHatch_Text_MonHatched').replace('{var 0}', speciesName(game, 'PICHU')) } }),
+  'hatch-mon': (game) => expect(game.app()).toMatchObject({ egg: null, bars: null, showMon: true, message: { text: new MenuText(game.registries).text('platinum:EggHatch_Text_MonHatched' as Id, speciesName(game, 'PICHU')) } }),
   'hatch-question': (game) => {
     const menu = new MenuText(game.registries);
     expect((game.app() as HatchView).yesNo).toMatchObject({ yes: menu.t('hatchYes'), no: menu.t('hatchNo') });
