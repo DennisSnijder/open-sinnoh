@@ -19,7 +19,8 @@ describe.skipIf(!ROM)('the memo of a Pokémon that evolves by trading (OPENSINNO
   const record = [...registries.newGame.values()][0]!;
   const words = ownTexts('platinum', record.language ?? ENGLISH);
   const EVOLVES = words.OpenSinnoh_Summary_Evolves!;
-  const HOLDING = words.OpenSinnoh_Summary_EvolvesHolding!.split('{var 0}')[0]!;
+  // What stands around the items' names.
+  const HOLDING = words.OpenSinnoh_Summary_EvolvesHolding!.split('{var 0}');
   const traders = [...registries.species.values()].filter((s) => s.evolutions.some((e) => e.method.startsWith('TRADE')));
 
   const memo = (species: Id, change: (m: Pokemon) => void = () => {}, tradeEvolution = 0): string => {
@@ -45,8 +46,10 @@ describe.skipIf(!ROM)('the memo of a Pokémon that evolves by trading (OPENSINNO
         const mon = setupPokemon(newGameState(record, registries, loaded.order, 1), registries, 0, s.id, 30);
         mon.heldItem = held;
         const evolves = !!evolutionTarget(dex, mon, { kind: 'level', isNight: false, partySpecies: [], tradeSubstitute: true });
-        expect(text.includes(EVOLVES), `${s.id} ${held}`).toBe(evolves);
-        expect(text.includes(HOLDING), `${s.id} ${held}`).toBe(!evolves && items.length > 0);
+        // The line with an item can hold the one without.
+        const holding = HOLDING.every((part) => text.includes(part));
+        expect(text.includes(EVOLVES) && !holding, `${s.id} ${held}`).toBe(evolves);
+        expect(holding, `${s.id} ${held}`).toBe(!evolves && items.length > 0);
         if (!evolves) for (const i of items) expect(text).toContain(registries.items.get(i)!.name);
       }
     }
