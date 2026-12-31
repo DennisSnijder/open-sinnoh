@@ -8,7 +8,7 @@ import type { ImportMessage, ImportRequest } from '../../packages/app/src/import
 import { SUPPORTED_ROMS } from '@opensinnoh/nds';
 import { romSha1 } from '../rom.ts';
 import { skipSetup } from './intro.ts';
-import { strings } from '../../packages/app/src/strings/all.ts';
+import { appStrings } from './words.ts';
 
 const ROM = process.env.OPENSINNOH_NDS_ROM;
 test.skip(!ROM, 'OPENSINNOH_NDS_ROM is not set');
@@ -83,7 +83,7 @@ test('an import that stops halfway leaves no game, and none that was there is lo
   await expect.poll(() => stored(page)).toEqual({ files: 0, imports: [] });
 
   // The storage is full halfway.
-  expect(await runWorker(page, { full: true })).toEqual({ type: 'error', heading: strings('en').rom.notEnoughStorage, message: strings('en').rom.quota });
+  expect(await runWorker(page, { full: true })).toEqual({ type: 'error', heading: appStrings().rom.notEnoughStorage, message: appStrings().rom.quota });
   expect(await stored(page)).toEqual({ files: 0, imports: [] });
 
   // A whole one, and the same again, stopped where the files of the first one were stored.

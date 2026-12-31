@@ -419,8 +419,7 @@ export const MENU_TEXT = {
   cardNoDate: 'TrainerCard_Text_TwoDashes',
   /** {var 2} = year (2 digits), {var 3} = month, {var 4} = day. */
   cardDate: 'TrainerCard_Text_Format_MMDD20YY',
-  /** {var 5} = number. */
-  /** Counts of Pokémon and of times: the same number, but with another counting word in Korean and Japanese. */
+  /** {var 5} = number: of Pokémon, and of times, which has another counting word in Korean. */
   cardNumber: 'TrainerCard_Text_Format_Number_1',
   cardTimes: 'TrainerCard_Text_Format_Number_2',
   /** The signature app (decomp TEXT_BANK_DRAWING). */

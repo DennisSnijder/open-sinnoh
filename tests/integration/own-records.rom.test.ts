@@ -30,7 +30,7 @@ describe.skipIf(!ROM)('our own records over the import (OPENSINNOH_NDS_ROM)', ()
 
   it("our words for Johto fit the message window, two lines a page, in every language", () => {
     const [font] = pack.registries.fonts as unknown as Parameters<typeof loadFont>[0][];
-    const width = (line: string) => textWidth(loadFont(font!, {} as never), line.replaceAll(/\{var \d\}/g, 'Dominik').replaceAll(/\{indicator \d\}/g, ''));
+    const width = (line: string) => textWidth(loadFont(font!, {} as never), line.replaceAll(/\{var [\d ]+\}/g, 'Dominik').replaceAll(/\{indicator \d\}/g, ''));
     const english = Object.fromEntries((johtoPack().registries.texts as unknown as { id: string; text: string }[]).map((t) => [t.id, t.text]));
     const bad: string[] = [];
     for (const [language, texts] of Object.entries({ english, ...Object.fromEntries(Object.entries(JOHTO_WORDS).map(([l, w]) => [l, w.texts])) }))
