@@ -252,7 +252,10 @@ export class BattleCard {
       const button = (i: number, cls: string, text: string, onClick: () => void, art = cls.slice(3)) => {
         const b = this.button(cls, art, p.cursor === i, this.label(text));
         b.disabled = !p.enabled[i];
-        b.addEventListener('click', onClick);
+        b.addEventListener('click', () => {
+          if (b.disabled) return;
+          onClick();
+        });
         return b;
       };
       // Safari (decomp BattleSubscreen_DrawActionMenu with BATTLE_TYPE_SAFARI): BALL, BAIT and MUD on the FIGHT, BAG and
