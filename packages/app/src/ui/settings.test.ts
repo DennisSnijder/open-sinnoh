@@ -30,7 +30,7 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean;
   const view: OptionsView = {
     app: 'options',
     title: 'OPTIONS',
-    rows: keys.map((key) => ({ key, label: key.toUpperCase(), values: Array.from({ length: DEVICE_OPTION_COUNTS[key] }, (_, i) => (key === 'battleScene' ? ['ON', 'OFF'][i]! : `${key}${i}`)), value: DEFAULT_DEVICE_OPTIONS[key], description: `${key} help` })),
+    rows: keys.map((key) => ({ key, label: key.toUpperCase(), values: Array.from({ length: DEVICE_OPTION_COUNTS[key] }, (_, i) => (key === 'followers' ? ['ON', 'OFF'][i]! : `${key}${i}`)), value: DEFAULT_DEVICE_OPTIONS[key], description: `${key} help` })),
     close: 'CLOSE',
     closeDescription: 'close help',
     description: '',

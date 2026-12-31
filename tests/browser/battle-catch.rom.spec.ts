@@ -175,18 +175,16 @@ async function catchQuestion(): Promise<void> {
 
 test('a species already owned: the question without the entry; with a full party the box\'s message is over the Pokémon', async () => {
   test.setTimeout(300_000);
+  // "… was transferred to BOX 1 in Someone's PC!": the longest part that is the message's own.
+  const toBox = loadGamePacks([romSlice().pack]).registries.texts.get(id('BattleStrings_Text_PokemonWasTransferredToBoxInSomeonesPC'))!
+    .text.split(/\{var \d\}|\n/).reduce((a, b) => (b.length > a.length ? b : a));
   await start(6, 'SPECIES_BIDOOF');
   await catchOne({ kind: 'wild', trainers: [], wild: [{ species: id('SPECIES_BIDOOF'), level: 4 }] }, id('ITEM_MASTER_BALL'), 'nickname');
   await sceneChecks();
   await shot('owned-question');
   await page.evaluate(() => window.openSinnohGame!.battleChoose({ kind: 'nickname', give: false }));
   await advance(1);
-  await untilMessage(
-    await page.evaluate(() => {
-      const { newGame, texts } = window.openSinnohApp!.game.registries;
-      return texts.get([...newGame.values()][0]!.boxNames[0]!)!.text;
-    }),
-  );
+  await untilMessage(toBox);
   await sceneChecks();
   await shot('owned-box');
   expect(errors).toEqual([]);

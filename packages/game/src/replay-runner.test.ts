@@ -18,6 +18,8 @@ describe('checkAssert text by id', () => {
     expect(checkAssert(a(0), snap('Hello, Ari.'), registries)).toBeUndefined();
     expect(checkAssert(a(1, { 1: '120' }), snap('You have 120 coins\nleft.'), registries)).toBeUndefined();
     expect(checkAssert(a(1, { 1: '12' }), snap('You have 120 coins\nleft.'), registries)).toMatch(/expected that page/);
+    // The last page, however many there are.
+    expect(checkAssert(a(-1), snap('You have 120 coins\nleft.'), registries)).toBeUndefined();
     expect(checkAssert(a(0), snap(null), registries)).toMatch(/got null/);
     expect(checkAssert(a(5), snap('x'), registries)).toMatch(/no such page/);
     expect(checkAssert({ ...a(0), id: 't:Nope' as never }, snap('x'), registries)).toMatch(/unknown text/);

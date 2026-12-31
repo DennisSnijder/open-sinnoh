@@ -63,8 +63,8 @@ until idle
 const snapshot = () => page.evaluate(() => window.openSinnohGame!.snapshot()) as Promise<GameSnapshot>;
 const ticks = (n: number) => page.evaluate((t) => window.openSinnohGame!.advance(t), n);
 const text = (id: string) => (registries.texts.get(id as never) as { text: string }).text;
-/** The visible chars of a text's first page (the markup's codes dropped), to compare with the message box. */
-const firstWords = (markup: string) => markup.replace(/\{[^}]*\}/g, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 2).join(' ');
+/** The first two words of a text (the markup's codes and the line breaks dropped), to compare with the message box. */
+const firstWords = (markup: string) => markup.replace(/\{[^}]*\}/g, ' ').trim().split(/\s+/).slice(0, 2).join(' ');
 
 /** A press of A with the device's input: the Z key, or the on-screen A button. */
 async function pressA() {
@@ -88,11 +88,22 @@ async function pressA() {
 async function waitingMessage(): Promise<string> {
   for (let i = 0; i < 300; i++) {
     const m = (await snapshot()).view.message;
-    if (m?.waitingForInput) return m.text;
+    if (m?.waitingForInput) return m.text.replace(/\s+/g, ' ');
     await ticks(10);
   }
   const s = await snapshot();
   throw new Error(`no message waits for input: ${JSON.stringify({ running: s.scriptRunning, player: s.state.player, message: s.view.message, input: await page.evaluate(() => window.openSinnohApp!.lastInput) })}`);
+}
+
+/** Turns the pages until the message box waits on the text's first page. */
+async function readUntil(id: string): Promise<void> {
+  const words = firstWords(text(id));
+  let shown = await waitingMessage();
+  for (let page = 0; page < 3 && !shown.includes(words); page++) {
+    await pressA();
+    shown = await waitingMessage();
+  }
+  expect(shown).toContain(words);
 }
 
 test('the TV shows the programme and the Contest Hall segment in the field message box', async () => {
@@ -104,14 +115,10 @@ test('the TV shows the programme and the Contest Hall segment in the field messa
   await page.waitForFunction(() => !window.openSinnohApp!.sceneLoading(), undefined, { timeout: 60_000 });
   await ticks(30);
   await pressA();
-  // The greeting (two pages), the lead-in, then the segment.
-  expect(await waitingMessage()).toContain(firstWords(text('platinum:TVBroadcast_Text_BattlingTrainers_GoodDay')));
-  await pressA();
-  await waitingMessage();
-  await pressA();
-  expect(await waitingMessage()).toContain(firstWords(text('platinum:TVBroadcast_Text_BattlingTrainers_LeadSegment')));
-  await pressA();
-  expect(await waitingMessage()).toContain(firstWords(text('platinum:TVProgramInterviews_Text_ContestHall_Win')));
+  // The greeting, the lead-in, then the segment, each on as many pages as the language takes.
+  await readUntil('platinum:TVBroadcast_Text_BattlingTrainers_GoodDay');
+  await readUntil('platinum:TVBroadcast_Text_BattlingTrainers_LeadSegment');
+  await readUntil('platinum:TVProgramInterviews_Text_ContestHall_Win');
   expect((await snapshot()).state.tv).toMatchObject({ played: [1], interviews: [{ plays: 1 }, null, null, null] });
   await page.screenshot({ path: `${SHOTS}/${project}-tv-segment.png` });
   // The field's message box is on screen, inside the viewport.

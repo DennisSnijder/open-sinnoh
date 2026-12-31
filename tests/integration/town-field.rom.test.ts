@@ -131,7 +131,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('town field commands (OPENSINNO
     // ending on the count.
     const missing = text(game, 'VsSeeker_Text_BatteryIsntChargedEnough').replace('{var 0}', '60');
     expect(read).toHaveLength(missing.split(/\{(?:clear|scroll)\}/).length);
-    expect(read[0]).toBe(missing.split('{clear}')[0]);
+    expect(read[0]).toBe(missing.split(/\{(?:clear|scroll)\}/)[0]);
     expect(read.at(-1)!.endsWith(missing.split(/\{[^}]*\}/).at(-1)!)).toBe(true);
     game.state.vars['platinum:VAR_VS_SEEKER_BATTERY_LEVEL' as Id] = 100;
     step(game, 'y');

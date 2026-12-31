@@ -11,20 +11,36 @@ import { at, atTiles, board, boardContext, DS_HEIGHT, DS_WIDTH } from './board.t
 import { el } from './core.ts';
 import type { Palette } from './pixel-font.ts';
 import { bgPicture, sprite, tapButton } from './sprites.ts';
-import { S } from '../strings/index.ts';
+import { language, S } from '../strings/index.ts';
 import './berry-tag.css';
 
 /** The windows (sBerryTagWindowTemplates), in tiles: the flavours spicy, dry, sweet, bitter, sour. */
 const WINDOWS = {
   title: [1, 0, 12, 2],
   name: [1, 3, 14, 2],
-  flavors: [[18, 1, 7, 2], [26, 6, 6, 2], [23, 12, 6, 2], [14, 12, 6, 2], [11, 6, 6, 2]],
   sizeLabel: [2, 13, 6, 2],
   size: [8, 13, 6, 2],
   firmLabel: [2, 15, 6, 2],
   firm: [8, 15, 15, 2],
   description: [2, 17, 28, 6],
 } as const;
+/**
+ * The flavours' windows and plates on the picture, and how far the graph stands from the other games' place: the Japanese
+ * game has narrower plates and the graph 8 px on (its own templates and sGraphRectBounds).
+ */
+const FLAVORS = {
+  windows: [[18, 1, 7, 2], [26, 6, 6, 2], [23, 12, 6, 2], [14, 12, 6, 2], [11, 6, 6, 2]],
+  plates: [[149, 8, 46], [209, 48, 46], [185, 96, 46], [113, 96, 46], [89, 48, 46]],
+  shift: 0,
+  sizeEnd: 101,
+};
+const JAPANESE: typeof FLAVORS = {
+  windows: [[20, 1, 5, 2], [27, 6, 5, 2], [24, 12, 5, 2], [16, 12, 5, 2], [12, 6, 6, 2]],
+  plates: [[161, 8, 38], [217, 48, 38], [193, 96, 38], [129, 96, 38], [97, 48, 46]],
+  shift: 8,
+  sizeEnd: 109,
+};
+const flavorsOf = () => (language() === 'ja' ? JAPANESE : FLAVORS);
 /** The picture's window (2, 5), 8 × 8 tiles; the arrows beside its frame are ours (the DS reads its pad), clear of SOUR's plate. */
 const PICTURE = { x: 16, y: 40, size: 64 };
 const ARROW = { x: 78, y: 50, step: 32 };
@@ -109,11 +125,12 @@ export function berryTag(wide: DrawContext, v: BerryTagView): HTMLElement {
 
 /** The flavours' names on their plates and the graph, from the DS screen's place moved by (dx, dy). */
 function graph(d: DrawContext, v: BerryTagView, dx: number, dy: number): HTMLElement[] {
+  const { windows, shift } = flavorsOf();
   const names = v.flavors.map((f, i) => {
-    const [x, y, w, h] = WINDOWS.flavors[i]!;
-    return at(label(d, f.label, 'center'), x * 8 + dx, y * 8 + dy, w * 8, h * 8);
+    const [x, y, w, h] = windows[i]!;
+    return at(label(d, f.label, 'center'), x! * 8 + dx, y! * 8 + dy, w! * 8, h! * 8);
   });
-  return [at(el('span', 'berry-graph-field', flavorGraph(v, false, true)), FIELD.x + dx, FIELD.y + dy, FIELD.w, FIELD.h), ...names];
+  return [at(el('span', 'berry-graph-field', flavorGraph(v, false, true)), FIELD.x + shift + dx, FIELD.y + dy, FIELD.w, FIELD.h), ...names];
 }
 
 function facts(d: DrawContext, v: BerryTagView, dy: number): HTMLElement[] {
@@ -148,11 +165,10 @@ const PAGE = {
   light: { y: 50, h: 44 },
   frame: { x: 19, y: 43, size: 58 },
   /** The size's row and the firmness's, with their right ends. */
-  facts: { y: 104, size: 16, sizeEnd: 101, firm: 15, firmEnd: 181 },
-  /** The graph's disc and the flavours' plates (spicy, dry, sweet, bitter, sour). */
+  facts: { y: 104, size: 16, firm: 15, firmEnd: 181 },
+  /** The graph's disc (moved by `FLAVORS.shift`), and the height of the flavours' plates. */
   disc: [128, 16, 92, 96],
-  plates: [[149, 8], [209, 48], [185, 96], [113, 96], [89, 48]],
-  plate: [46, 15],
+  plate: 15,
   /** From the first plate's column to the screen's edge. */
   graph: { x: 89, y: 8, w: 167, h: 104 },
   /** The description's panel, at the DS unit: the rows from the lines over it to the end, and how many are over it. */
@@ -217,6 +233,7 @@ function tall(wide: DrawContext, v: BerryTagView): HTMLElement {
 /** The page's picture (without the foot), from the pieces of `PAGE`. */
 function pagePicture(d: DrawContext, width: number, height: number, p: { name: number; frame: number; fact: number; flavors: number; right: number; frameX: number; graphX: number }): HTMLElement | null {
   const { name, light, frame, facts: f, graph: g } = PAGE;
+  const { plates, shift, sizeEnd } = flavorsOf();
   const [w, h] = [width + 2 * BLEED.x, height + 2 * BLEED.y];
   // Over the whole page first, then each part in the page's own px.
   const out: Piece[] = [{ from: [...PAGE.plain, 1, 1], to: [0, 0, w, h] }];
@@ -239,14 +256,14 @@ function pagePicture(d: DrawContext, width: number, height: number, p: { name: n
   plate(name.y, name.h, p.name, p.right, name.end);
   put(0, light.y, 1, light.h, -BLEED.x, p.frame + light.y - frame.y, w);
   put(frame.x, frame.y, frame.size, frame.size, p.frameX, p.frame);
-  plate(f.y, f.size, p.fact, p.right, f.sizeEnd);
+  plate(f.y, f.size, p.fact, p.right, sizeEnd);
   plate(f.y + f.size, f.firm, p.fact + f.size, p.right, f.firmEnd);
   // The firmness's right end is rounded above, where the size's now meets it.
-  put(f.sizeEnd, f.y + 4, name.w, 8, p.right - name.w, p.fact + f.size);
+  put(sizeEnd, f.y + 4, name.w, 8, p.right - name.w, p.fact + f.size);
   const [dx, dy] = [p.graphX - g.x, p.flavors - g.y];
   const [x, y, dw, dh] = PAGE.disc;
-  put(x, y, dw, dh, x + dx, y + dy);
-  for (const [px, py] of PAGE.plates) put(px, py, ...PAGE.plate, px + dx, py + dy);
+  put(x + shift, y, dw, dh, x + shift + dx, y + dy);
+  for (const [px, py, w] of plates) put(px!, py!, w!, PAGE.plate, px! + dx, py! + dy);
   const canvas = d.art.pieces('berry_tag/main', w, h, out, d.unit);
   return canvas && at(el('span', 'ds-picture', canvas), -BLEED.x, -BLEED.y, w, h);
 }

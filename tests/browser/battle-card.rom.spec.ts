@@ -312,6 +312,7 @@ test('the acting healthbox bobs while a command is picked, and stands still for 
     const bridge = window.openSinnohGame!;
     for (let tick = 0; tick < 5000 && bridge.battleView()?.prompt?.kind !== 'command'; tick++) bridge.advance(1);
   });
+  await page.waitForFunction(() => !window.openSinnohApp!.sceneLoading() && window.openSinnohApp!.battleScene().healthboxes.length === 2);
   /** How far each healthbox moves over one turn of the bob (18 ticks), in DS px. */
   const travel = () =>
     page.evaluate(async () => {

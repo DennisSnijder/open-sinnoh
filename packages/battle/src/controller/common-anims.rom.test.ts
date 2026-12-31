@@ -12,7 +12,7 @@ import { P, romBattle, type RomMon } from './rom-battle.ts';
 const IDLE: InputFrame = { held: [], pressed: [], touch: null };
 const move = (slot = 0): BattleChoice => ({ kind: 'move', slot });
 
-/** The turns' common animations (name and battler), messages ("...") and HP bars, in order. */
+/** The turns' common animations (name and battler), messages ("...", one after another as one: a language breaks a line into its own number of pages) and HP bars, in order. */
 function shown(own: RomMon, foe: RomMon, turns: BattleChoice[], o: { deps?: Partial<BattleDeps>; wild?: boolean } = {}): string[] {
   const b = romBattle([own, { species: 'SHUCKLE' }], [foe], o);
   const out: string[] = [];
@@ -28,7 +28,7 @@ function shown(own: RomMon, foe: RomMon, turns: BattleChoice[], o: { deps?: Part
     for (let t = 0; t < 60_000; t++) {
       b.step(idle(b));
       const v = b.view();
-      if (v.message?.done && v.message.text !== text) out.push('...');
+      if (v.message?.done && v.message.text !== text && out.at(-1) !== '...') out.push('...');
       text = v.message?.done ? v.message.text : '';
       v.battlers.forEach((x, i) => {
         if (x.hp !== hp[i] && out.at(-1) !== `hp ${i}`) out.push(`hp ${i}`);
@@ -60,7 +60,7 @@ describe.skipIf(!ROM)('the common animations', () => {
     ['Wrap: animation, message, HP', ['damage_wrap 1', '...', 'hp 1'], { ...OWN, moves: ['WRAP'] }, { species: 'SHUCKLE' }, [move()]],
     ['Moonlight: its own, then the healing', ['MOONLIGHT', 'restore_hp 0', 'hp 0', '...'], { ...OWN, moves: ['MOONLIGHT'], hp: 100 }, FOE, [move()]],
     ['Belly Drum: HP, arrows, message', ['BELLY_DRUM', 'hp 0', 'stat_boost 0', '...'], { ...OWN, moves: ['BELLY_DRUM'] }, FOE, [move()]],
-    ['Dragon Dance: the arrows once for both stats', ['DRAGON_DANCE', 'stat_boost 0', '...', '...'], { ...OWN, moves: ['DRAGON_DANCE'] }, FOE, [move()]],
+    ['Dragon Dance: the arrows once for both stats', ['DRAGON_DANCE', 'stat_boost 0', '...'], { ...OWN, moves: ['DRAGON_DANCE'] }, FOE, [move()]],
     ['Sandstorm at the turn\'s end: message, animation, then each hit', ['...', 'weather_sandstorm 0', '...', 'hp 0', '...', 'hp 1'], { ...OWN, moves: ['SANDSTORM', 'SPLASH'] }, FOE, [move(), move(1)]],
   ])('%s', (_, order, own, foe, turns) => {
     const all = shown(own, foe, turns).join(', ');
@@ -101,7 +101,7 @@ describe.skipIf(!ROM)('the common animations', () => {
     const [lead, benched] = b.party as [Pokemon, Pokemon];
     const first = open()!;
     expect(first.mon).toBeNull();
-    expect(first.stats.every((s) => /^\+ ?\d+$/.test(s.value))).toBe(true);
+    expect(first.stats.every((s) => /^[+＋] ?\d+$/.test(s.value))).toBe(true);
     for (let t = 0; t < 100; t++) b.step(IDLE);
     expect(b.view().levelUp).toEqual(first);
     press();

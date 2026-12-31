@@ -42,7 +42,7 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
     expect(pack.manifest).toMatchObject({ id: 'platinum', version: '0.1.0', engine: '^1.0.0' });
     expect(pack.provenance).toBe('rom-derived');
     expect([...stages]).toEqual(['verify', 'text', 'sound', 'zones', 'maps', 'data', 'scripts', 'assets', 'pictures']);
-    expect(report.counts).toMatchObject({ zones: 593, matrices: 292, chunks: 666, areas: 75, props: 527, cameras: 17, lights: 4, models: 1368, sprites: 468, weathers: 36, fieldEffects: 104, fonts: 2, titleScreens: 1, species: 496, trainers: 928, ui2d: language === JAPANESE ? 1841 : 1839, pokemonSprites: 494, trainerSprites: 105, battleBackgrounds: 23, battleTerrains: 24, aiScripts: 1, battleAnimations: 518, particleSystems: 596, battleAnimData: 1 });
+    expect(report.counts).toMatchObject({ zones: 593, matrices: 292, chunks: 666, areas: 75, props: 527, cameras: 17, lights: 4, models: 1368, sprites: 468, weathers: 36, fieldEffects: 104, fonts: language === JAPANESE ? 3 : 2, titleScreens: 1, species: 496, trainers: 928, ui2d: language === JAPANESE ? 1841 : 1839, pokemonSprites: 494, trainerSprites: 105, battleBackgrounds: 23, battleTerrains: 24, aiScripts: 1, battleAnimations: 518, particleSystems: 596, battleAnimData: 1 });
     expect(report.unknowns.char).toBeUndefined();
   });
 
@@ -287,6 +287,7 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
         playerCycleSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M_BIKE', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F_BIKE' },
         playerSurfSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M_SURF', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F_SURF' },
         messageFont: 'platinum:FONT_MESSAGE',
+        ...(language === JAPANESE ? { menuFont: 'platinum:FONT_SYSTEM' } : {}),
         unownFont: 'platinum:FONT_UNOWN',
         trainerApproach: 'platinum:scripts_battles/928',
         exclamationSprite: 'platinum:SPRITE_EXCLAMATION',

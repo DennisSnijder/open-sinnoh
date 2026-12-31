@@ -126,6 +126,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   are marked `preview` in `supported-roms.ts`: the player's file check refuses them unless the page has `?preview`; tests and
   tools take them. A message slot that no script filled prints as nothing, as on the DS (the Japanese and Korean games have a few);
   it is logged, and the US replays allow no log.
+- **Japanese screens** follow the Japanese game where it differs: a second font for all but messages (`NewGame.menuFont`; the
+  western games have the same font twice), full-width digits wherever the engine puts a number into a text (only the five-digit
+  trainer ids of the link screens are half-width there), the Trainer Card's places between its painted units (overlay 71), the
+  Pokédex's units after the player's bare height and weight (overlay 21), Easy Chat's kana table (overlay 20), and the windows that stand
+  elsewhere (berry tag, summary's info page, scratch-off prizes, Poffin Case, Castle items). OpenSinnoh's words are kana with full-width spaces where the ROM's font draws them, which has no kanji, and normal Japanese elsewhere.
 - **Packs:** `pack.json` manifest, `PackData` registries, `RecordPatch` (RFC 6902 JSON Patch), load order
   base, then add-ons, then mods; later packs win. Records are strictly validated on every load; dangling
   references are reported by `opensinnoh check`, not by `createGame`.

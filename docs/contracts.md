@@ -37,6 +37,9 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
+- 0.150.0 (no save bump; no importer change for the languages there were): Japanese Platinum: `NewGame.menuFont`, the font of
+  menus and windows where it is not the messages', and `LoadedFont.menu`; `AppField.places`, a Trainer Card value's pieces between
+  painted units; `EasyChatView.groups[].at`, a letter's place in its table. Replays: `assert text <text id> last`, the text's last page.
 - 0.148.0 (no save bump; no importer change but for the Japanese and Korean builds): `NamingView.composing?` (the last character still
   takes letters, Korean); its home row counts its columns by its pages, then BACK, then OK (three pages, Japanese four). `NewGame.keyboard`
   can have a fourth page and the keys ゛ and ゜. Replays: `typed:<text>` for a value in `assert state` and `assert text`, what the tap `type:<text>` enters.

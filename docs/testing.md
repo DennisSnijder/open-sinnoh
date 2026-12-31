@@ -100,7 +100,7 @@ The grammar is documented at the top of `packages/core/src/replay.ts`. Ticks are
 - Setup lines (`set flag`, `give item`, `party`, `warp`, `date`, …) run only before the first timed line and are
   echoed in the output.
 - `assert state <path> <json>` checks any `GameState` value and the battle log. ROM replays name texts by id, never
-  by their words: `assert text <text id> <page>`, `assert state <path> <record id>` (a nickname from a text bank),
+  by their words: `assert text <text id> <page>` (or `last`), `assert state <path> <record id>` (a nickname from a text bank),
   `assert state <path> typed:<text>` (what `tap type:<text>` entered: full-width letters in Japanese; five letters fit every language),
   `tap word:<text id>` (an Easy Chat word, wherever the language sorts it).
 - A conversation is answered with `advance message` (one box, however many pages) or `advance text` (until a choice

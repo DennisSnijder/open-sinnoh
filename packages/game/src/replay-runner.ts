@@ -576,7 +576,7 @@ export function checkAssert(a: Assert, snap: GameSnapshot, registries: Registrie
     case 'text-id': {
       const rec = registries.texts.get(a.id);
       if (!rec) return `assert text: unknown text ${a.id}`;
-      const page = rec.text.split('{clear}')[a.page]?.replace(/\{(color|size) \d+\}/g, '');
+      const page = rec.text.replace(/\{clear\}$/, '').split('{clear}').at(a.page)?.replace(/\{(color|size) \d+\}/g, '');
       if (page === undefined) return `assert text ${a.id} ${a.page}: the text has no such page`;
       const escape = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       // A page may scroll: then any of what it shows, each time the last line kept and the next below it.

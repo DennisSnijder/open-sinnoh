@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { NewGame } from '@opensinnoh/contracts';
+import type { Id } from '@opensinnoh/core';
 import { romSlice } from '../rom.ts';
 import { poffinReplay } from './poffin-replays.ts';
 
@@ -20,5 +21,5 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('TV (OPENSINNOH_NDS_ROM)', () =
   });
 
   poffinReplay('sys-tv-contest');
-  poffinReplay('sys-tv-contest-watch');
+  poffinReplay('sys-tv-contest-watch', { text: 'platinum:TVProgramInterviews_Text_ContestHall_Win' as Id, species: 'platinum:SPECIES_STARAVIA' as Id });
 });

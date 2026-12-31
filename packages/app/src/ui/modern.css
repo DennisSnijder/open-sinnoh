@@ -231,6 +231,7 @@
 .mm-taghead { display: grid; justify-items: center; gap: 8px; }
 .mm-tagchart { container: tag-chart / size; display: grid; place-items: center; min-height: 0; }
 .mm-flavors { position: relative; width: max(80px, round(down, min(100cqw - 152px, 100cqh - 64px, 400px), 2px)); aspect-ratio: 59 / 57; }
+.mm-flavors:lang(ja) { width: max(80px, round(down, min(100cqw - 184px, 100cqh - 64px, 400px), 2px)); }
 .mm-flavors > .lab { position: absolute; }
 .mm-flavors > .lab:nth-of-type(1) { left: 50%; bottom: calc(100% + 4px); translate: -50% 0; }
 .mm-flavors > .lab:nth-of-type(2) { left: calc(100% + 8px); top: 30%; }

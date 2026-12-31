@@ -23,7 +23,7 @@ import { deskScale, type Rect } from '../layout.ts';
 import { type Frame, portraitStage, type Stage, type StageInsets } from './stage.ts';
 import { type AnimBattlerView, type AnimBgMonView, type AnimParticle, type AnimPicture, type AnimSpriteView, type AssetRef, type AssetSource, type BattlerView, type BattleView, type LoadedFont, type PartyGaugeView, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
 import { barColor, gaugeCells } from '@opensinnoh/battle/formulas';
-import { drawText, textWidth } from '@opensinnoh/text';
+import { drawText, menuFont, textWidth } from '@opensinnoh/text';
 import { plainText } from '@opensinnoh/menus';
 import { tint, type Inks } from '../tint.ts';
 import { PALETTES } from '../ui/pixel-font.ts';
@@ -1292,10 +1292,9 @@ export class BattleScene {
     });
   }
 
-  /** One line of the message font at DS (x, y), in a window's inks. */
-  private text(s: string, x: number, y: number, colors: Inks): void {
-    const font = tint(this.deps.font(), colors);
-    drawText(this.ctx, font, s, this.origin.x + x * this.scale, this.origin.y + y * this.scale, this.scale);
+  /** One line at DS (x, y), in a window's inks: in the menus' font, or another. */
+  private text(s: string, x: number, y: number, colors: Inks, font = menuFont(this.deps.font())): void {
+    drawText(this.ctx, tint(font, colors), s, this.origin.x + x * this.scale, this.origin.y + y * this.scale, this.scale);
   }
 
   /** The level-up window (decomp Window_Add 17, 7, 14 × 12 tiles): names, and the values to their right edge; above it, a benched Pokémon. */
@@ -1305,7 +1304,7 @@ export class BattleScene {
     this.window(x, y, width, height);
     stats.forEach((s, i) => {
       this.text(s.name, x, y + 16 * i, ink);
-      this.text(s.value, x + width - 4 - textWidth(this.deps.font(), s.value), y + 16 * i, ink);
+      this.text(s.value, x + width - 4 - textWidth(menuFont(this.deps.font()), s.value), y + 16 * i, ink);
     });
     if (!mon) return;
     this.window(x, 8, width, 32);
@@ -1348,7 +1347,7 @@ export class BattleScene {
     }
     const m = view.message;
     if (!m) return;
-    m.text.split('\n').slice(0, 2).forEach((line, i) => this.text(line, r.x, r.y + Math.floor(more / 2) + i * 16, ['#484848', '#d0d0c8']));
+    m.text.split('\n').slice(0, 2).forEach((line, i) => this.text(line, r.x, r.y + Math.floor(more / 2) + i * 16, ['#484848', '#d0d0c8'], this.deps.font()));
   }
 
   /** The window frame around an interior rect: corners, repeated edges, and the centre as the fill. */

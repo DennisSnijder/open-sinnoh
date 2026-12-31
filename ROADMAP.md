@@ -204,8 +204,8 @@ experimental and does not hold 1.0 up.
   model and texture packs.
 - **Cartridge saves:** a Platinum `.sav`/`.dsv` imports, exports and updates the save it came from
   (docs/research/cartridge-save.md); checked with two real saves, still to be tried in emulators, on cartridges and in PKHeX.
-- **Later:** Diamond and Pearl, the Japanese and Korean Platinum (the German port is the
-  pattern: `pnpm relocate`, a layout, a paths table, the files of docs/translating.md).
+- **Later:** Diamond and Pearl, the Korean Platinum (the German port is the
+  pattern: `pnpm relocate`, a layout, a paths table, the files of docs/translating.md). The Japanese one plays behind `?preview`.
 
 ## Out of scope
 

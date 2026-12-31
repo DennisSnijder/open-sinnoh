@@ -15,6 +15,7 @@ import { runReplay } from './replay.ts';
 import { romContext, resetRomDevice } from './rom-context.ts';
 import { saveSlot } from './save.ts';
 import { settle } from './settle.ts';
+import { spokenText } from '../../packages/text/src/index.ts';
 import { appStrings } from './words.ts';
 
 const ROM = process.env.OPENSINNOH_NDS_ROM;
@@ -50,7 +51,7 @@ let context: BrowserContext;
 let page: Page;
 const errors: string[] = [];
 const itemName = (item: string) => registries.items.get(`platinum:${item}` as Id)!.name;
-const romText = (name: string) => registries.texts.get(`platinum:${name}` as Id)!.text;
+const romText = (name: string) => spokenText(registries.texts.get(`platinum:${name}` as Id)!.text);
 const tap = (target: Locator) => (test.info().project.name === 'phone' ? target.tap() : target.click());
 /** The room's layout (modern.ts menuLayout): a phone's two show one page at a time. */
 const layoutOf = (root: Locator) => root.getAttribute('data-layout');
@@ -111,7 +112,7 @@ test('the party: ROM icons and the front picture, status, HP, held item, ♂ as 
   await expect(root.locator('.mm-slot').nth(1).locator('.lab .os-ico[data-icon="male"]')).toHaveCount(1);
   // Status: the ROM's picture, named in words; two statuses, two pictures.
   const status = (i: number) => root.locator('.mm-slot').nth(i).locator('.mm-status');
-  await expect(status(1)).toHaveAttribute('aria-label', 'Poisoned');
+  await expect(status(1)).toHaveAttribute('aria-label', appStrings().aria.condition.poison);
   const picture = (i: number) => status(i).locator('canvas').evaluate((c: HTMLCanvasElement) => [c.width, c.height, c.toDataURL()]);
   const [poison, fainted] = [await picture(1), await picture(2)];
   expect(poison[0]).toBeGreaterThan(0);
@@ -148,7 +149,7 @@ test('the bag: ROM item icons, pockets, the description', async () => {
   await expect(root.locator('.mm-bagrow')).toHaveCount(2);
   await expect(root.locator('.mm-bagrow').first()).toContainText(itemName('ITEM_POTION'));
   await expect(root.locator('.mm-bagrow .item-icon').first()).toHaveCSS('background-image', /url\(/);
-  await expect(root.locator('.mm-desc')).toContainText(/HP|KP/);
+  await expect(root.locator('.mm-desc')).toContainText(/HP|KP|ＨＰ/);
   await shot('bag');
   await closeAll();
   expect(errors).toEqual([]);
@@ -166,9 +167,9 @@ test('the bag: every item stands with its whole name, in every pocket at every s
   await entry('bag');
   const root = page.locator('[data-screen="bag"]');
   const sizes = test.info().project.name === 'phone' ? [[360, 640], [390, 844], [667, 375], [844, 390]] : [[768, 1024], [820, 1180], [1024, 768], [1180, 820], [1280, 720], [1366, 768], [1440, 900], [1920, 1080]];
-  // Whole: nothing past its box, and on one line where the room is not a phone's (two at most there, in the row's height).
+  // Whole: nothing past its box, and on one line where the room is not a phone's (two at most there, in the row's height, and in Japanese, whose letters are wide).
   const cut = () => root.evaluate((e) => {
-    const lines = e.matches("[data-layout='side'], [data-layout='phone']") ? 2 : 1;
+    const lines = e.matches("[data-layout='side'], [data-layout='phone'], :lang(ja)") ? 2 : 1;
     const words = [...e.querySelectorAll<HTMLElement>('.mm-bagrow .lab, .mm-name .lab, .os-rail .rl')].filter((n) => getComputedStyle(n).position !== 'absolute');
     return words.filter((n) => n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > lines * parseFloat(getComputedStyle(n).lineHeight) + 4 || (n.closest('.mm-bagrow')?.clientHeight ?? 0) > 46).map((n) => n.textContent);
   });
@@ -225,7 +226,7 @@ test('Mail: a letter marks its holder, its MAIL menu reads and takes it, and the
     s.party[1]!.mail = { item, writer: { name: s.names.player, id: s.trainerId, gender: s.gender }, icons: [], sentences: [null, null, null] };
     s.bag.mail = [{ item, count: 1 }];
   });
-  const letter = itemName('ITEM_AIR_MAIL');
+  const letter = spokenText(itemName('ITEM_AIR_MAIL'));
   await entry('pokemon');
   const root = page.locator('[data-screen="party"]');
   const holder = root.locator('.mm-slot').nth(1);
@@ -420,7 +421,7 @@ test('the PC: the ROM icons, front picture, types and marks; the d-pad on the gr
     await page.keyboard.press(key);
     await expect.poll(cursor).toBe(at);
   }
-  await expect(root.locator('.mm-right')).toContainText(registries.species.get('platinum:SPECIES_KRICKETOT' as Id)!.name);
+  await expect(root.locator('.mm-right')).toContainText(spokenText(registries.species.get('platinum:SPECIES_KRICKETOT' as Id)!.name));
   await expect(root.locator('.mm-right')).toContainText(itemName('ITEM_POTION'));
   await tap(root.locator('[data-tap="slot:8"]'));
   await expect(root.locator('.mm-prompt')).toBeVisible();

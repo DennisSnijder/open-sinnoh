@@ -110,7 +110,7 @@ export function tapButton(d: DrawContext, id: string, content: Node[], className
   b.type = 'button';
   b.dataset.tap = id;
   if (label) {
-    b.setAttribute('aria-label', label);
+    b.setAttribute('aria-label', spokenText(label));
     b.title = label;
   }
   b.addEventListener('click', () => d.tap(id));
@@ -151,7 +151,7 @@ export function screen(p: ScreenParts): HTMLElement {
   root.dataset.layout = layout;
   root.style.setProperty('--main', `${p.frame.main}px`);
   root.style.setProperty('--info', `${p.frame.info}px`);
-  root.setAttribute('aria-label', p.title.replace(/\s*\n\s*/g, ' '));
+  root.setAttribute('aria-label', spokenText(p.title.replace(/\s*\n\s*/g, ' ')));
   return root;
 }
 
@@ -178,7 +178,7 @@ export function typeMark(d: DrawContext, type: Id | 'physical' | 'special' | 'st
   const art = d.art.typeIcon(type, scale);
   const e = art ? h('span', 'mm-type', art) : h('span', 'os-chip mm-type', ...gameText(name));
   e.setAttribute('role', 'img');
-  e.setAttribute('aria-label', name);
+  e.setAttribute('aria-label', spokenText(name));
   e.title = name;
   return e;
 }
@@ -217,7 +217,7 @@ export function promptSheet(d: DrawContext, rows: HTMLElement[], prompt: string 
 /** Something is held: the bag, or the letter as the party draws Mail (party.ts), named by the item. */
 export function heldMark(d: DrawContext, id: Id): HTMLElement {
   const rec = d.registries.items.get(id);
-  return h('span', 'mm-held', icon(rec?.pocket === 'mail' ? 'mail' : 'bag', 16, rec?.name ?? S.modern.heldItem));
+  return h('span', 'mm-held', icon(rec?.pocket === 'mail' ? 'mail' : 'bag', 16, rec ? spokenText(rec.name) : S.modern.heldItem));
 }
 
 /** The nature's mark beside a stat's name. */

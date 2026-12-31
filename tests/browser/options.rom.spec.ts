@@ -243,7 +243,7 @@ test('the DS options apply in the game: text speed, FRAME, battle style, BUTTON 
   await key('ArrowRight');
   expect((await state()).frame).toBe(1);
   await expect(chosen('frame')).not.toHaveText(first);
-  await expect(chosen('frame')).toHaveText(/2$/);
+  await expect(chosen('frame')).toHaveText(/[2２]$/);
   await shot('frame-2');
   // Taps: the FRAME arrows step it back.
   const frameLabel = await setting('frame').locator('.options-label').innerText();

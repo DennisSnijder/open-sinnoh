@@ -6,7 +6,7 @@
  * name is checked when the strings are made, so a pack that lacks one fails loudly.
  */
 import { newGameRecord, parseTextMarkup, type Registries } from '@opensinnoh/contracts';
-import { KOREAN, type Id } from '@opensinnoh/core';
+import { JAPANESE, KOREAN, type Id } from '@opensinnoh/core';
 import { gameLanguage } from '@opensinnoh/services';
 import { expandTemplate, markedText, plainMarkup, toPrintOps } from '@opensinnoh/text';
 import type { Text } from './dialog.ts';
@@ -414,6 +414,7 @@ export const MENU_TEXT = {
   cardW: 'TrainerCard_Text_W',
   cardL: 'TrainerCard_Text_L',
   cardBlankDate: 'TrainerCard_Text_BlankDate',
+  cardNoDate: 'TrainerCard_Text_TwoDashes',
   /** {var 2} = year (2 digits), {var 3} = month, {var 4} = day. */
   cardDate: 'TrainerCard_Text_Format_MMDD20YY',
   /** {var 5} = number. */
@@ -715,6 +716,22 @@ export class MenuText {
   /** A month in a date, 0 = January (decomp TEXT_BANK_MONTH_NAMES). The Korean dates have the word for month themselves, and take a number. */
   month(i: number): string {
     return this.language === KOREAN ? String(i + 1) : this.message(MONTHS[i]!);
+  }
+
+  /** ON and OFF of our own options: the battle scene's words, but in Japanese those are "watch" and "do not watch". */
+  get onOff(): [string, string] {
+    return this.language === JAPANESE ? ['オン', 'オフ'] : [this.t('optOn'), this.t('optOff')];
+  }
+
+  /** The Japanese Trainer Card has its values' units painted on it, and no texts for them. */
+  get cardUnitsPainted(): boolean {
+    return this.language === JAPANESE;
+  }
+
+  /** The player's height or weight in the Pokédex (pokedex_height_check.c). The Japanese text is the number alone, and the game draws the unit after it (overlay 21, 0x21e5ce2 and 0x21e73ce). */
+  trainerMeasure(of: 'lucasheight' | 'dawnheight' | 'lucasweight' | 'dawnweight'): string {
+    const unit = this.language === JAPANESE ? this.message(`pl_msg_pokedex_${of.endsWith('height') ? 'ft' : 'lbs'}`) : '';
+    return this.message(`pl_msg_pokedex_${of}`) + unit;
   }
 
   /** A stat name in HP, Attack, Defense, Speed, Sp. Atk, Sp. Def order. */

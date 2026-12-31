@@ -79,6 +79,7 @@ export class OptionsFlow {
     const d: DrawContext = {
       text: (s, palette = 'ink', className, k = dot) => font.label(s, palette, k, className),
       flow: (s, lines, palette = 'ink', k = dot) => font.flow(s, palette, k, lines),
+      say: (s, palette = 'ink', k = dot) => font.messages.flow(s, palette, k, true),
       panel: (s, palette, width, height, k = dot) => font.panel(s, palette, k, width * k, height),
       measure: (s) => font.measure(s),
       tap: (id) => this.deps.tap(id),

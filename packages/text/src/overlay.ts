@@ -42,7 +42,9 @@ const SIGN_FRAMES: Record<SignpostKind, Frame> = {
 
 type Rect = { x: number; y: number; width: number; height: number };
 
-export const drawScriptOverlay: DrawScriptOverlay = (ctx, view, font, scale, frames, unown) => {
+export const drawScriptOverlay: DrawScriptOverlay = (ctx, view, messages, scale, frames, unown) => {
+  // Everything but the message is in the menus' font.
+  const font = menuFont(messages);
   if (!Number.isInteger(scale) || scale < 1) throw new Error(`drawScriptOverlay: scale must be a positive integer, got ${scale}`);
   const ox = Math.floor((ctx.canvas.width / scale - SCREEN.width) / 2);
   const oy = Math.floor(ctx.canvas.height / scale - SCREEN.height);
@@ -88,7 +90,7 @@ export const drawScriptOverlay: DrawScriptOverlay = (ctx, view, font, scale, fra
     } else if (sign) drawSignpost(px, drawn, sign.kind, at, dy);
     else messageFrame(at);
     // Decomp ScrCmd_MessageUnown prints with FONT_UNOWN.
-    const messageFont = view.message.font === 'unown' ? unown : (art?.font ?? font);
+    const messageFont = view.message.font === 'unown' ? unown : (art?.font ?? messages);
     if (!messageFont) throw new Error('drawScriptOverlay: an Unown message without the Unown font');
     view.message.text.split('\n').slice(0, 2).forEach((line, i) => drawText(ctx, messageFont, line, (ox + at.x) * scale, (oy + at.y + i * LINE_HEIGHT) * scale, scale));
     if (view.message.arrow !== undefined) {
@@ -233,6 +235,9 @@ export function drawNineSlice(ctx: CanvasRenderingContext2D, art: NineSliceArt, 
   blit(l, t + ch, cw, b, 0, y1, x1, b);
   blit(l + cw, t + ch, rr, b, x1, y1, rr, b);
 }
+
+/** The font of menus and windows, by the message font (`NewGame.menuFont`). */
+export const menuFont = (messages: LoadedFont): LoadedFont => messages.menu ?? messages;
 
 /** A string's advance width in font pixels (Font_CalcStringWidth; unknown chars count their cell width, as drawText skips them). */
 export function textWidth(font: LoadedFont, s: string): number {

@@ -43,18 +43,17 @@ export const KOREAN_BANKS: TextBankChanges = { ...US_BANKS, missing: PLAIN_NAMES
 export const JAPANESE_BANKS: TextBankChanges = {
   missing: {
     ...PLAIN_NAMES,
-    414: { texts: Array.from({ length: 12 }, (_, i) => `${i + 1}`) }, // the months: the Japanese dates have the word after a number
+    414: { texts: Array.from({ length: 12 }, (_, i) => `${i + 1}`) }, // the months: the Japanese game puts a number in its dates, which have the word after it
     698: 'unused', // Diamond's Pokédex entries
     717: 'unused', // the Japanese names and categories for the other games' Pokédex pages
     723: 'unused',
   },
   extra: [],
   shorter: { 20: 95, 147: 26, 212: 4, 338: 74, 344: 18, 354: 50, 397: 35, 534: 5, 548: 184, 616: 14, 637: 25, 671: 176, 674: 150, 675: 61, 697: 125 },
-  // The Pokédex: the Japanese page's name (unused), the search's no name group (its line for no name) and no type (for nothing).
-  // The Trainer Card: its values' forms (money, hours and minutes, twice, a date, won, lost, no date, two counts), which the
-  // Japanese game does not have as texts: it draws bare numbers beside units that are painted on the card (円, ひき, ねん, がつ,
-  // にち, かち, まけ). Ours leave those room; the numbers' own places are not measured yet.
-  added: { 616: ['{var 5}　', '{var 0}:{var 1}', '{var 0}　{var 1}', '２０{var 2}　{var 3}　{var 4}　', '　', '　', '－－－－　－－　－－　', '{var 5}　　', '{var 5}　　'], 697: [99, 99, 100] },
+  // The Pokédex: the Japanese page's name (unused); the search's no name group and no type, one line in the Japanese game.
+  // The Trainer Card: the Japanese game has no texts for its values' forms, it draws bare numbers between units that are painted on
+  // the card (menus card-dex.ts has their places). The hours and minutes are for our other screens.
+  added: { 616: ['', '{var 0}:{var 1}', '', '', '', '', '', '', ''], 697: [99, 100, 100] },
 };
 
 export const TEXT_BANKS: Readonly<Record<RomLanguage, TextBankChanges>> = { en: US_BANKS, de: US_BANKS, fr: US_BANKS, es: US_BANKS, it: US_BANKS, ja: JAPANESE_BANKS, ko: KOREAN_BANKS };

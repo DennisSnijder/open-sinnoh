@@ -49,7 +49,7 @@ export function tint(font: LoadedFont, inks: Inks): LoadedFont {
       if (!canvas) colors.set(n, (canvas = atlas(font, inks[2 * n] ?? MESSAGE[2 * n]!, inks[2 * n + 1] ?? MESSAGE[2 * n + 1]!)));
       return canvas;
     };
-    fonts.set(key, (f = { ...font, image: ink(0), ink }));
+    fonts.set(key, (f = { ...font, image: ink(0), ink, ...(font.menu ? { menu: tint(font.menu, inks) } : {}) }));
   }
   return f;
 }
