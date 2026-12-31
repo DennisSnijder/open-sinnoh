@@ -52,7 +52,7 @@ function use(game: Game, item: Id): BagView {
   game.tap(`row:${row}`);
   for (let i = 0; i < 30; i++) game.tick();
   const { menu } = view();
-  expect(menu?.entries[0]?.label).toBe('USE');
+  expect(menu?.entries[0]?.label).toBe(game.registries.texts.get('platinum:Bag_Text_Use' as Id)!.text);
   game.tap('menu:0');
   for (let i = 0; i < 90; i++) game.tick();
   return view();

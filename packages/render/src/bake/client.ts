@@ -122,6 +122,8 @@ export class MapWorker {
   private wait<K, T>(list: Map<K, Waiting<T>>, key: K, ask: Ask): Promise<T> {
     return new Promise((resolve, reject) => {
       if (this.failed) return reject(this.failed);
+      // A closing field's loads go no further. The answer may have come already and been let go, and the field would wait for it for good.
+      if (this.closing) return;
       list.set(key, { resolve, reject });
       this.post(ask);
     });

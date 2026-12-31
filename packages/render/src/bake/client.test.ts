@@ -45,6 +45,22 @@ it('a closed field says nothing more to the worker: it has forgotten the field, 
   expect(texture).not.toHaveBeenCalled();
 });
 
+it('a closing field asks for nothing more, so it closes: a texture that came before anyone asked for it is not answered twice', async () => {
+  const { MapWorker } = await import('./client.ts');
+  const field = new MapWorker({ get: () => Promise.reject(new Error('no file')) } as AssetSource);
+  const [{ asked, onmessage: answered }] = FakeWorker.all as [FakeWorker];
+  const answer = (data: Answer) => answered({ data });
+  const id = asked[0]!.field;
+  void field.set('x:first');
+  void field.set('x:second');
+  answer({ field: id, ref: 'x:early.png', piece: { names: [] } });
+  field.close();
+  answer({ field: id, ref: 'x:first/index.json', piece: { names: [] } });
+  void field.texture('x:early.png');
+  answer({ field: id, ref: 'x:second/index.json', piece: { names: [] } });
+  expect(asked.at(-1)).toEqual({ field: id, close: true });
+});
+
 it('a worker that does not start gets a second try with all it was asked; after that its fields are lost, and the next field has a new one', async () => {
   const { MapWorker } = await import('./client.ts');
   const source = { get: () => Promise.reject(new Error('no file')) } as AssetSource;
