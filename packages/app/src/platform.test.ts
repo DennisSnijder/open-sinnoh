@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { applyUpdate, formatBytes, importSpaceProblem, MIN_FREE_BYTES, registerServiceWorker, storageLine, UPDATE_EVERY_MS } from './platform.ts';
+import { applyUpdate, formatBytes, importSpaceProblem, lookForWaitingUpdate, MIN_FREE_BYTES, registerServiceWorker, storageLine, UPDATE_EVERY_MS } from './platform.ts';
 import { setLanguage } from './strings/all.ts';
 
 const MB = 1024 * 1024;
@@ -101,5 +101,51 @@ describe('Restart to update', () => {
     const reload = await registered(null);
     await applyUpdate();
     expect(reload).toHaveBeenCalledOnce();
+  });
+});
+
+describe('looking for a waiting version', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('is true at once when one already waits', async () => {
+    vi.stubEnv('PROD', true);
+    vi.stubGlobal('document', { addEventListener: () => {} });
+    vi.stubGlobal('navigator', { serviceWorker: { register: async () => ({ waiting: {}, active: {}, installing: null, addEventListener: () => {}, removeEventListener: () => {}, update: async () => {} }) } });
+    registerServiceWorker();
+    await new Promise((r) => setTimeout(r, 0));
+    await expect(lookForWaitingUpdate()).resolves.toBe(true);
+  });
+
+  it('is false when the check finds none', async () => {
+    vi.stubEnv('PROD', true);
+    vi.stubGlobal('document', { addEventListener: () => {} });
+    const update = vi.fn(async () => {});
+    vi.stubGlobal('navigator', { serviceWorker: { register: async () => ({ waiting: null, active: {}, installing: null, addEventListener: () => {}, removeEventListener: () => {}, update }) } });
+    registerServiceWorker();
+    await new Promise((r) => setTimeout(r, 0));
+    await expect(lookForWaitingUpdate()).resolves.toBe(false);
+    expect(update).toHaveBeenCalledOnce();
+  });
+
+  it('waits for a version that is still installing', async () => {
+    vi.stubEnv('PROD', true);
+    vi.stubGlobal('document', { addEventListener: () => {} });
+    const installing = Object.assign(new EventTarget(), { state: 'installing' as ServiceWorkerState });
+    const reg = {
+      waiting: null as ServiceWorker | null,
+      active: {},
+      installing: installing as unknown as ServiceWorker,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      update: async () => {},
+    };
+    vi.stubGlobal('navigator', { serviceWorker: { register: async () => reg } });
+    registerServiceWorker();
+    await new Promise((r) => setTimeout(r, 0));
+    const found = lookForWaitingUpdate();
+    installing.state = 'installed';
+    reg.waiting = installing as unknown as ServiceWorker;
+    installing.dispatchEvent(new Event('statechange'));
+    await expect(found).resolves.toBe(true);
   });
 });

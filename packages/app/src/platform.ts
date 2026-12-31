@@ -70,14 +70,22 @@ export function storageLine({ persistent, usage, quota }: StorageStatus): string
  * (the "Restart to update" action) lets it take over and reloads.
  */
 let registration: ServiceWorkerRegistration | null = null;
+/** Settles when `registerServiceWorker` has a registration, or with null when there is none. */
+let registered: Promise<ServiceWorkerRegistration | null> = Promise.resolve(null);
 /** How often a page that stays in view looks for a new version. */
 export const UPDATE_EVERY_MS = 3 * 60 * 60 * 1000;
+/** How long a stale start waits for a new version to finish installing (stale-build.ts). */
+export const WAITING_UPDATE_MS = 15_000;
 const updateListeners = new Set<() => void>();
 
 export function registerServiceWorker(): void {
   const enabled = import.meta.env.PROD || (import.meta.env.OPENSINNOH_SW && new URLSearchParams(location.search).has('sw'));
-  if (!enabled || !('serviceWorker' in navigator)) return;
-  navigator.serviceWorker.register('/sw.js').then(
+  if (!enabled || !('serviceWorker' in navigator)) {
+    registration = null;
+    registered = Promise.resolve(null);
+    return;
+  }
+  registered = navigator.serviceWorker.register('/sw.js').then(
     (reg) => {
       registration = reg;
       const announce = () => {
@@ -96,9 +104,18 @@ export function registerServiceWorker(): void {
       };
       document.addEventListener('visibilitychange', look);
       setInterval(look, UPDATE_EVERY_MS);
+      return reg;
     },
-    (e: Error) => console.error('service worker registration failed', e),
+    (e: Error) => {
+      console.error('service worker registration failed', e);
+      return null;
+    },
   );
+}
+
+/** The registration once `registerServiceWorker` has settled; null when the worker is off or did not register. */
+export function serviceWorkerReady(): Promise<ServiceWorkerRegistration | null> {
+  return registered;
 }
 
 /** A new version is installed and waiting for the restart (there is a running version to wait behind). */
@@ -113,6 +130,43 @@ export const waitingVersion = (): ServiceWorker | null => (updateWaiting() ? reg
 export function onUpdateWaiting(cb: () => void): void {
   updateListeners.add(cb);
   if (updateWaiting()) cb();
+}
+
+/**
+ * Asks for a new version and waits until one is waiting, or until none is coming. A stale start uses this: the
+ * running worker may still be serving the old build, so a reload has to wait for the one that replaces it.
+ */
+export async function lookForWaitingUpdate(timeoutMs = WAITING_UPDATE_MS): Promise<boolean> {
+  const reg = registration ?? (await registered);
+  if (!reg?.active) return false;
+  if (updateWaiting()) return true;
+  return await new Promise<boolean>((resolve) => {
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reg.removeEventListener('updatefound', onFound);
+      resolve(ok);
+    };
+    const watch = (worker: ServiceWorker | null) => {
+      worker?.addEventListener('statechange', () => {
+        if (updateWaiting()) finish(true);
+        else if (worker.state === 'redundant' || worker.state === 'activated') finish(updateWaiting());
+      });
+    };
+    const onFound = () => watch(reg.installing);
+    const timer = setTimeout(() => finish(updateWaiting()), timeoutMs);
+    reg.addEventListener('updatefound', onFound);
+    watch(reg.installing);
+    void reg.update().then(
+      () => {
+        if (updateWaiting()) finish(true);
+        else if (!reg.installing) finish(false);
+      },
+      () => finish(updateWaiting()),
+    );
+  });
 }
 
 /**

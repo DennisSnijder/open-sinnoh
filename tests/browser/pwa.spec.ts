@@ -30,6 +30,20 @@ test.beforeAll(({ browserName: _ }, info) => {
 test.beforeEach(({ browserName: _ }, info) => test.skip(info.project.name !== 'desktop', 'one project: the specs edit the served sw.js and share its build'));
 test.afterEach(({ browserName: _ }, info) => info.project.name === 'desktop' && writeFileSync(SW_FILE, ORIGINAL_SW));
 
+/** The demo's file list, which a stale build asks for and a newer deploy no longer has. */
+const DEMO_LIST = /\/demo\/[^/]+\/files\.json(?:\?|$)/;
+
+/**
+ * Answers the demo's file list with a 404 while `allow` is false. The service worker fetches that list itself, so the
+ * route is on the context. A page that is navigating cannot be asked: the restart is under way, and the request goes through.
+ */
+async function blockDemoList(page: Page, allow: () => Promise<boolean>): Promise<void> {
+  await page.context().route(DEMO_LIST, async (route) => {
+    if (await allow().catch(() => true)) return route.continue();
+    return route.fulfill({ status: 404, body: 'gone' });
+  });
+}
+
 /** The page registered the worker and it is active (and caches are filled: install finished). */
 async function swActive(page: Page): Promise<void> {
   await page.evaluate(async () => {
@@ -175,6 +189,40 @@ for (const when of ['before', 'after'] as const)
     await page.waitForFunction(() => !!window.openSinnohApp);
     await expect.poll(() => cacheNames(page)).toEqual([`opensinnoh-build-${next}`]);
   });
+
+test('a stale demo folder restarts once into the waiting version', async ({ page }) => {
+  await skipSetup(page);
+  await page.goto('/?sw');
+  await controlled(page);
+  const next = deployNewVersion();
+  // The first start has not restarted yet: its file list is gone. Once the restart is recorded, the list is served.
+  let restarted = false;
+  await blockDemoList(page, async () => (restarted ||= await page.evaluate(() => sessionStorage.getItem('opensinnoh:stale-build') === '1')));
+  await page.goto('/?demo&sw');
+  await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title', undefined, { timeout: 30_000 });
+  await expect(page.locator('.crash')).toHaveCount(0);
+  await expect.poll(() => cacheNames(page)).toEqual(expect.arrayContaining([`opensinnoh-build-${next}`]));
+  expect(await page.evaluate(() => sessionStorage.getItem('opensinnoh:stale-build'))).toBeNull();
+});
+
+test('a stale demo folder that is still gone after the restart shows the crash screen, and does not reload again', async ({ page }) => {
+  await skipSetup(page);
+  await page.goto('/?sw');
+  await controlled(page);
+  deployNewVersion();
+  await page.evaluate(async () => void (await navigator.serviceWorker.getRegistration('/'))!.update());
+  await expect.poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration('/'))!.waiting), { timeout: 20_000 }).toBe(true);
+  await blockDemoList(page, async () => false);
+  let navs = 0;
+  page.on('framenavigated', (frame) => frame === page.mainFrame() && navs++);
+  await page.goto('/?demo&sw');
+  await expect(page.locator('.crash')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('#crash-title')).toHaveText('OpenSinnoh needs a reload');
+  const after = navs;
+  await page.waitForTimeout(1500);
+  await expect(page.locator('.crash')).toBeVisible();
+  expect(navs).toBe(after);
+});
 
 test('a crash with a new version that asks for a ROM: the crash screen only reloads', async ({ page }) => {
   await skipSetup(page);

@@ -10,7 +10,7 @@ export function isChunkError(e: unknown): boolean {
   return e instanceof StaleBuildError || (e instanceof Error && /dynamically imported module|Importing a module script failed|error loading dynamically imported/i.test(e.message));
 }
 
-/** A file of this build that the server no longer has (the demo's, pack-source.ts `staticSource`): a deploy replaced the build. */
+/** A file of this build that the server no longer has (the demo's, pack-source.ts `staticSource`): a deploy replaced the build. The start restarts once into the latest (stale-build.ts). */
 export class StaleBuildError extends Error {}
 
 export function loadChunk<T>(load: () => Promise<T>): Promise<T> {
