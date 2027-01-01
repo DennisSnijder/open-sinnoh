@@ -359,7 +359,7 @@ describe('AssetCache pruning and worker re-fetch safety', () => {
         origin: [0, 0, 0],
         models: { land: { gltf: 'p:land.gltf', animations: [] }, prop: { gltf: `p:prop_${i}.gltf` as AssetRef, animations: [] } },
         animations: [],
-        land: { model: 'land', sets: {}, colours: 'own', sides: [] },
+        land: { model: 'land', sets: {}, colours: 'own', sides: [], goesOn: false },
         props: { sets: {}, colours: 'own', placed: [{ model: 'prop', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] }], moving: [] },
         light,
         view: { x: 0, y: 0, z: 0, w: 1 },

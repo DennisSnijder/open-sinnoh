@@ -1026,6 +1026,14 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   up to 128 units over a route's, with nothing between, and a tall or wide view saw the haze or black through the gap
   (Route 208). The walls take the edge's own texture and light, in the land's own meshes, so they add no draw call.
   A side that a pond without a bed crosses has none: they would show through its water (the lakefronts' far ponds).
+- **Iron Island goes on past its chunk** (`goes-on.ts`): its mountain is cut straight off at the chunk's north and east, with
+  open sea beside it, which a wide window and the angled camera showed. A survey of Sinnoh's chunk borders found no other
+  like it: where high land ends in view there is land on the other side too, and the walls above make a cliff of the step,
+  or it is a low bank by the sea. So its land is built on in the browser from its own tiles, in the same meshes: the terraces
+  run on to the east, and the west coast's cliffs turn the corner behind the mountain. Mirroring the whole chunk was tried: a
+  second stair, pit and cave mouth showed on a phone. Holding the view there would take the player out of the middle, and the
+  angled camera would still see past the corners. What goes on north lies a hair under the chunk's own cliffs, which reach a
+  few tiles past that edge, so the DS's own picture stays as it was.
 - **The summoning's dark sky is carried on over its top** (`story-scenes.ts`): the scene's own ends just over the DS's top
   row, and the pink picture a tall view saw above it belongs to the DS's other screen.
 - **At the map's end a view larger than the DS's stops and the player walks on** (`camera-hold.ts`), as far as the ground

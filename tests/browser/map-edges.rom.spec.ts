@@ -2,7 +2,8 @@
  * What a view larger than the DS's shows at the map's edges (OPENSINNOH_NDS_ROM; the phone's tall field and the
  * desktop's wide one). In the DS look: Route 208's land folds down to the filler land over it (skirts.ts), a small
  * garden and a lake keep the view on themselves (camera-hold.ts), and the low woods past Valor Lakefront's cliff are not
- * cut off by the DS's far plane. Under the angled camera the garden's far edge has a sky. Spear Pillar's sky has one top.
+ * cut off by the DS's far plane. Under the angled camera the garden's far edge has a sky, and Iron Island's mountain goes
+ * on past its chunk (goes-on.ts). Spear Pillar's sky has one top.
  * A foggy cave's near edge is held too, and with the room camera a room's sides.
  */
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
@@ -38,7 +39,7 @@ async function arrive(zone: string, x: number, z: number): Promise<void> {
   await waitForScene(page);
 }
 
-/** The shares of the field that are black, white and its last pixel's colour to the bit, and the colours down its left edge. */
+/** The shares of the field that are black, white and its last pixel's colour to the bit, and the colours down its left edge and its right one. */
 const picture = () =>
   page.evaluate(async () => {
     await new Promise(requestAnimationFrame);
@@ -55,8 +56,8 @@ const picture = () =>
       if (sum === 765) white++;
       if (px[i] === red && px[i + 1] === green && px[i + 2] === blue) last++;
     }
-    const left = Array.from({ length: Math.floor(c.height / 4) }, (_, y) => [...px.slice((y * c.width + 2) * 4, (y * c.width + 2) * 4 + 3)].join());
-    return { black: (black * 4) / px.length, white: (white * 4) / px.length, last: (last * 4) / px.length, left };
+    const edge = (x: number) => Array.from({ length: Math.floor(c.height / 4) }, (_, y) => [...px.slice((y * c.width + x) * 4, (y * c.width + x) * 4 + 3)].join());
+    return { black: (black * 4) / px.length, white: (white * 4) / px.length, last: (last * 4) / px.length, left: edge(2), right: edge(c.width - 3) };
   });
 
 test('the DS look shows no gap in the land, no void past it and none beyond the far plane', async () => {
@@ -69,17 +70,31 @@ test('the DS look shows no gap in the land, no void past it and none beyond the 
   }
 });
 
-test("a sky over the map's far edge under the angled camera", async () => {
-  await arrive('TROPHY_GARDEN', 12, 9);
+/** The angled camera, once its picture is there. */
+async function angle(): Promise<void> {
   await page.evaluate(() => (window as unknown as { openSinnohEnhanced: (c: string | null) => void }).openSinnohEnhanced('camera'));
   await expect.poll(() => page.evaluate(() => (globalThis as unknown as { openSinnohRenderStats: { enhancedFrame: { angled: boolean } | null } }).openSinnohRenderStats.enhancedFrame?.angled ?? null), { timeout: 20_000 }).toBe(true);
   await page.evaluate(() => window.openSinnohGame!.advance(10));
   await waitForScene(page);
+}
+
+test("a sky over the map's far edge under the angled camera", async () => {
+  await arrive('TROPHY_GARDEN', 12, 9);
+  await angle();
   const { black, left } = await picture();
   expect(black).toBeLessThan(0.005);
   const [r, g, b] = left[0]!.split(',').map(Number);
   expect(b).toBeGreaterThan(240);
   expect(r).toBeLessThan(g!);
+  await page.evaluate(() => (window as unknown as { openSinnohEnhanced: (c: string | null) => void }).openSinnohEnhanced(null));
+});
+
+test("Iron Island's mountain goes on past its chunk, in place of a straight cut with the sea beside it", async ({ isMobile }) => {
+  test.skip(isMobile, 'an upright phone sees the east cut from nowhere');
+  await arrive('IRON_ISLAND', 117, 490);
+  await angle();
+  const sea = (await picture()).right.map((c) => c.split(',').map(Number)).filter(([r, , b]) => b! > r! + 40);
+  expect(sea).toEqual([]);
   await page.evaluate(() => (window as unknown as { openSinnohEnhanced: (c: string | null) => void }).openSinnohEnhanced(null));
 });
 

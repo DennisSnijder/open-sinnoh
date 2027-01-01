@@ -2,6 +2,7 @@ import type { AssetRef } from '@opensinnoh/contracts';
 import { loadOnce, resolvePackPath } from '@opensinnoh/core';
 import { cardFoot, cardOf, restCards } from '../cards.ts';
 import { caveLight, glowKind, type CaveLight, type GlowKind } from '../enhanced/light-sources.ts';
+import { goneOn } from '../goes-on.ts';
 import type { LightTemplate } from '../lighting.ts';
 import { withSkirts, type Side } from '../skirts.ts';
 import { compose, floats, meant, moved, movePositions, multiply, recompose, sphereOf, turned, type Attribute, type Geometry, type Numbers, type Sphere, type Vec3 } from './geometry.ts';
@@ -28,7 +29,8 @@ export interface BakeJob {
   models: Record<string, { gltf: AssetRef; animations: readonly AnimationTarget[] }>;
   /** Texture animations that apply to every model. */
   animations: readonly AnimationTarget[];
-  land: { model: string; sets: Sets; colours: MaterialSource; sides: readonly Side[] };
+  /** `goesOn`: the land is drawn on past its cut edges (goes-on.ts). */
+  land: { model: string; sets: Sets; colours: MaterialSource; sides: readonly Side[]; goesOn: boolean };
   /** `placed`: those that never move, which become part of the chunk; `moving`: those the page draws as objects of their own. */
   props: { sets: Sets; colours: MaterialSource; placed: readonly Placed[]; moving: readonly Placed[] };
   light: LightTemplate;
@@ -312,7 +314,9 @@ export class Baker {
     const ground = models.get(job.land.model)!.meshes.map((m) => moved(m.geometry, worldOf(m)));
     const bounds = landOf(ground);
     if (bounds.maxX - bounds.minX < 2 * HALF || bounds.maxZ - bounds.minZ < 2 * HALF) land = bounds;
-    await add('land', job.land.model, withSkirts(ground, job.land.sides, models.get(job.land.model)!.meshes.map((m) => m.material.blend)));
+    const landMaterials = models.get(job.land.model)!.meshes.map((m) => m.material);
+    const whole = job.land.goesOn ? goneOn(ground, landMaterials.map((m) => m.extras.texture)) : ground;
+    await add('land', job.land.model, withSkirts(whole, job.land.sides, landMaterials.map((m) => m.blend)));
     for (const { model, position, rotation, scale } of job.props.placed) {
       const placement = compose(position, turned(rotation), scale);
       await add('props', model, models.get(model)!.meshes.map((m) => moved(m.geometry, multiply(placement, worldOf(m)))));
