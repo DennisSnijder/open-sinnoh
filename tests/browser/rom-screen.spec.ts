@@ -576,8 +576,12 @@ test('drops: both ROMs at once, one on Johto\'s place, and anything else refused
   await page.goto('/');
   await page.locator('#rom-input').setInputFiles(fakeRom());
   await expect(page.locator('#importing')).toBeVisible();
-  await page.evaluate(() => document.body.dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() })));
-  await expect(page.locator('#johto-add')).toHaveClass(/over/);
+  const lit = () =>
+    page.evaluate(() => {
+      document.body.dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() }));
+      return document.querySelector('#johto-add')!.classList.contains('over');
+    });
+  await expect.poll(lit).toBe(true);
   await dropOn(page, 'body', [fakeRom('IPKE')]);
   await expect(page.locator('#addon-stage')).toContainText('Waiting for Pokémon Platinum');
 });
@@ -585,26 +589,29 @@ test('drops: both ROMs at once, one on Johto\'s place, and anything else refused
 test('the drop light goes out when a drag ends or leaves the page, also after a part of the page was drawn anew under it', async ({ page }) => {
   await fakeImportWorker(page);
   await page.goto('/');
+  /** One drag event; whether the light is on right after it. */
   const drag = (type: string, on: string, to: string | null = null) =>
     page.evaluate(
-      ([type, on, to]) => document.querySelector(on)!.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: new DataTransfer(), relatedTarget: to === null ? null : document.querySelector(to) })),
+      ([type, on, to]) => {
+        document.querySelector(on)!.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: new DataTransfer(), relatedTarget: to === null ? null : document.querySelector(to) }));
+        return document.querySelector('#drop')!.classList.contains('over');
+      },
       [type, on, to] as const,
     );
   const drop = page.locator('#drop');
+  await expect(drop).toBeVisible();
   await drag('dragenter', 'body');
-  await drag('dragover', 'body');
-  await expect(drop).toHaveClass(/over/);
+  // Asked with each event: the light goes out by itself 800 ms after the last one, and a busy machine looks later than that.
+  await expect.poll(() => drag('dragover', 'body')).toBe(true);
   // Onto a part that is gone when the file leaves: it gets a dragenter and no dragleave.
   await drag('dragenter', '#drop', 'body');
   await drag('dragleave', 'body', '#drop');
-  await drag('dragover', '#drop');
-  await expect(drop).toHaveClass(/over/);
+  expect(await drag('dragover', '#drop')).toBe(true);
   await drag('dragenter', 'body');
   await drag('dragleave', 'body');
   await expect(drop).not.toHaveClass(/over/);
   // Ended without a word (Escape, another window).
-  await drag('dragenter', 'body');
-  await expect(drop).toHaveClass(/over/);
+  expect(await drag('dragenter', 'body')).toBe(true);
   await expect(drop).not.toHaveClass(/over/);
 });
 
