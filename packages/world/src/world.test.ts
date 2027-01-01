@@ -137,6 +137,23 @@ describe('movement', () => {
     expect(hero(setup(undefined, { regs, hgssCharacter: () => on }))).toBe(platinum);
   });
 
+  it('the HGSS look in a story scene: the player\'s card shows them; the others keep their own', () => {
+    const sprites = new Map(registries.sprites);
+    const walk = sprites.get(f('SPRITE_HERO'))!;
+    for (const id of Object.values(HGSS_PLAYER_SPRITES.walk)) sprites.set(id as Id, { ...walk, id: id as Id });
+    const regs = { ...registries, sprites } as Registries;
+    const shown = (on: boolean, gender: 'male' | 'female') => {
+      const g = setup(undefined, { regs, hgssCharacter: () => on });
+      g.state.gender = gender;
+      const actor = (key: string) => ({ key, asset: '1', tick: 0, position: [0, 0, 0] as [number, number, number] });
+      g.world.setStoryScene({ kind: 'spear-app', phase: 'summoning', tick: 1, actors: [actor('player'), actor('cyrus')], brightness: 0 });
+      return g.world.view().storyScene!.actors.map((a) => a.sprite);
+    };
+    expect(shown(true, 'male')).toEqual([HGSS_PLAYER_SPRITES.walk.male, undefined]);
+    expect(shown(true, 'female')).toEqual([HGSS_PLAYER_SPRITES.walk.female, undefined]);
+    expect(shown(false, 'male')).toEqual([undefined, undefined]);
+  });
+
   it('the HGSS look in the poses: HeartGold\'s own at the counter and saving; standing where it has none', () => {
     const sprites = new Map(registries.sprites);
     const walk = sprites.get(f('SPRITE_HERO'))! as BillboardSprite;

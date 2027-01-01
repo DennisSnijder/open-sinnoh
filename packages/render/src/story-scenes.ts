@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import type { Registries, StoryAssets, StorySceneView } from '@opensinnoh/contracts';
+import type { BillboardSprite, Registries, StoryAssets, StorySceneView } from '@opensinnoh/contracts';
+import type { Id } from '@opensinnoh/core';
 import { Ships } from './ships.ts';
 import { disposeTree, type AssetCache, type TextureSource } from './assets.ts';
 import type { LightTemplate, Vec3 } from './lighting.ts';
@@ -54,6 +55,8 @@ export class StoryScenes {
   private readonly backgrounds = new Map<string, THREE.Texture>();
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera();
+  /** The atlases of the field sprites cards show (`StoryActor.sprite`); null while loading. */
+  private readonly atlases = new Map<Id, THREE.Texture | null>();
   private pendingBackgrounds = false;
   private startBackgrounds: (() => void) | null = null;
   private readonly backdrop = new THREE.Mesh(
@@ -80,7 +83,7 @@ export class StoryScenes {
   });
   private readonly overlayScene = new THREE.Scene();
   private readonly overlayPlanes: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
-  constructor(reg: Registries, assets: AssetCache, failed: (e: unknown) => void, data: StoryAssets | undefined) {
+  constructor(private readonly reg: Registries, private readonly assets: AssetCache, private readonly failed: (e: unknown) => void, data: StoryAssets | undefined) {
     this.backdrop.frustumCulled = false;
     this.backdrop.renderOrder = -10000;
     this.feedbackScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.feedbackMaterial));
@@ -117,15 +120,24 @@ export class StoryScenes {
     return this.models.ready() && !this.pendingBackgrounds;
   }
   loading(): boolean {
-    return this.models.loading() || this.pendingBackgrounds;
+    return this.models.loading() || this.pendingBackgrounds || [...this.atlases.values()].includes(null);
   }
   liveRefs(sources: Set<TextureSource>, geometries: Set<THREE.BufferGeometry>): void {
     this.models.liveRefs(sources, geometries);
-    for (const t of this.backgrounds.values()) sources.add(t.source);
+    for (const t of [...this.backgrounds.values(), ...this.atlases.values()]) if (t) sources.add(t.source);
+  }
+  /** The atlas of a field sprite, loaded when a card first shows it; null until then. */
+  private atlas(id: Id): THREE.Texture | null {
+    const loaded = this.atlases.get(id);
+    if (loaded !== undefined) return loaded;
+    this.atlases.set(id, null);
+    void this.assets.texture((this.reg.sprites.get(id) as BillboardSprite).atlas).then((t) => this.atlases.set(id, t), this.failed);
+    return null;
   }
   /** `area`: the zone's area light, which lights the effects on the field; the summoning has its own. Neither changes the models' colours. */
   pose(view: StorySceneView, aspect: number, area: LightTemplate): { scene: THREE.Scene; camera: THREE.PerspectiveCamera } | null {
-    if (!this.ready()) return null;
+    const atlases = view.actors.map((a) => (a.sprite ? this.atlas(a.sprite) : undefined));
+    if (!this.ready() || atlases.includes(null)) return null;
     const lights = view.kind === 'spear-app' ? SUMMONING_LIGHTS : area.lights;
     this.scene.clear();
     this.scene.background = null;
@@ -137,7 +149,7 @@ export class StoryScenes {
       this.scene.add(this.backdrop);
     }
     const instances = new Map<string, number>();
-    for (const a of view.actors) {
+    for (const [i, a] of view.actors.entries()) {
       const n = instances.get(a.asset) ?? 0;
       instances.set(a.asset, n + 1);
       if (n >= placements(a.asset)) throw new Error(`story: too many instances of ${a.asset}`);
@@ -150,6 +162,17 @@ export class StoryScenes {
       const r = a.rotation ?? [0, 0, 0];
       p.root.rotation.set(...(r.map((v) => (v * Math.PI) / 180) as [number, number, number]));
       for (const m of p.materials) m.uniforms.actorAlpha!.value = a.alpha ?? 1;
+      const atlas = atlases[i];
+      if (atlas) {
+        const { frameSize, animations } = this.reg.sprites.get(a.sprite!) as BillboardSprite;
+        const { width, height } = atlas.image as { width: number; height: number };
+        const cols = width / frameSize;
+        const frame = animations['stand-up']![0]!.frame;
+        for (const m of p.materials) {
+          m.uniforms.map!.value = atlas;
+          (m.uniforms.uvMatrix!.value as THREE.Matrix3).setUvTransform((frame % cols) / cols, (Math.floor(frame / cols) * frameSize) / height, 1 / cols, frameSize / height, 0, 0, 0);
+        }
+      }
       this.scene.add(p.root);
     }
     if (view.camera) {

@@ -6,7 +6,8 @@
  * save round trip at its end. The per-room story replays are `dw-*` (dw-replays.ts).
  */
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { PackData } from '@opensinnoh/core';
+import type { ActorView } from '@opensinnoh/contracts';
+import type { Id, PackData } from '@opensinnoh/core';
 import { CountingStubLog, createGame, gameDriver } from '@opensinnoh/game';
 import { DETERMINISM, runReplay } from '../replay.ts';
 import { createBattle } from '@opensinnoh/battle';
@@ -162,4 +163,29 @@ describe.skipIf(!ROM)('Distortion World supports, jumps and elevators (OPENSINNO
       }, 120_000);
     }
   }
+
+  it('the arrival: Cynthia is not seen at the elevator before the scene\'s own Cynthia has gone there', () => {
+    const game = newGame(1);
+    game.world.warp(`${R('1F')}` as Id, 55, 40, 'down');
+    const progress = () => game.state.vars['platinum:VAR_DISTORTION_WORLD_PROGRESS' as Id] ?? 0;
+    let most = 0;
+    let left = 0;
+    for (let i = 0; i < 20000 && !(progress() === 1 && game.canSave() && !game.world.view().leaving); i++) {
+      if (game.scripts.view().message?.waitingForInput) game.press('a');
+      game.tick();
+      game.release('a');
+      const view = game.world.view();
+      const hers = (a: ActorView) => a.sprite.endsWith('GFX_CYNTHIA') && a.visible;
+      // One who comes is not drawn before her first tick (`arrived`).
+      const there = view.actors.filter((a) => hers(a) && !(a.arrival?.ticks === 0)).length;
+      const leaving = (view.leaving ?? []).filter((l) => hers(l.actor)).length;
+      left += leaving;
+      most = Math.max(most, there + leaving);
+    }
+    expect(progress()).toBe(1);
+    expect(left).toBeGreaterThan(0);
+    expect(most).toBe(1);
+    for (let i = 0; i < 60; i++) game.tick();
+    expect(game.world.view().actors.filter((a) => a.sprite.endsWith('GFX_CYNTHIA')).map((a) => [a.visible, a.arrival])).toEqual([[true, undefined]]);
+  }, 120_000);
 });

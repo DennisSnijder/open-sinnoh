@@ -729,6 +729,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   nor through the DS's picture, until they are out of ours or at a door, stairs or an exit that takes them. Not into a
   house, as the map does not say whose it is, and not while someone who looks the same stands near: then they fade. Nobody
   flies off: the one who does in the story, Lance at the Lake of Rage, does so by his script, and the others walk.
+- **Nobody is seen twice in the Distortion World.** Cynthia stands at the first elevator from the start, past the DS's picture, while
+  the arrival's scene has a Cynthia of its own. A bigger view draws the one at the elevator only once the scene's has gone
+  (`DistortionWorld.awaited`). Presentation only: the object is there, as on the DS.
 - **Loading builds every chunk,** so ops that snap objects with unknown terrain height do nothing here.
 - **Heights:** the player stands at the terrain height nearest the saved y on load; the bridge layer is
   derived from the underfoot tile. The player collides on a height step of 20 units or more.

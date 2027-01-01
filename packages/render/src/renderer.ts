@@ -1124,7 +1124,10 @@ class Field implements FieldRenderer {
     if (this.loads !== view.loads) return true;
     if (view.shipScene && !this.ships.ready()) return true;
     if (view.storyScene?.kind === 'dw-warp' && !this.dwWarp.ready()) return true;
-    if (view.storyScene && view.storyScene.kind !== 'dw-warp' && !(view.storyScene.kind.startsWith('legend') ? this.legends : this.stories).ready()) return true;
+    if (view.storyScene && view.storyScene.kind !== 'dw-warp') {
+      const cast = view.storyScene.kind.startsWith('legend') ? this.legends : this.stories;
+      if (!cast.ready() || cast.loading()) return true;
+    }
     if (this.actors.loading() || this.effects.pending() > 0 || this.weather.loading()) return true;
     if (this.lift && !this.lift.root) return true;
     if (this.featureModels.loading() || this.worldProps.loading()) return true;

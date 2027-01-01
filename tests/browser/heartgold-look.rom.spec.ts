@@ -180,3 +180,58 @@ for (const [look, character] of [['heartgold', 1], ['platinum', 0]] as const) {
     expect(errors).toEqual([]);
   });
 }
+
+/** The pixels of a beret's red, a cap's band's yellow and a hat's white about the player's card at Spear Pillar. */
+const cardColours = () =>
+  page.evaluate(() => new Promise<{ red: number; yellow: number; white: number }>((resolve) => requestAnimationFrame(() => {
+    const src = document.getElementById('main-canvas') as HTMLCanvasElement;
+    const copy = document.createElement('canvas');
+    [copy.width, copy.height] = [src.width, src.height];
+    const c = copy.getContext('2d')!;
+    c.drawImage(src, 0, 0);
+    const { data } = c.getImageData(Math.round(src.width * 0.46), Math.round(src.height * 0.64), Math.round(src.width * 0.08), Math.round(src.height * 0.16));
+    const n = { red: 0, yellow: 0, white: 0 };
+    for (let i = 0; i < data.length; i += 4) {
+      const [r, g, b] = [data[i]!, data[i + 1]!, data[i + 2]!];
+      if (r > 150 && g < 120 && b < 130) n.red++;
+      if (r > 230 && g > 150 && g < 200 && b < 90) n.yellow++;
+      if (r > 215 && g > 210 && b > 225) n.white++;
+    }
+    resolve(n);
+  })));
+
+test('the summoning at Spear Pillar: the player in their look with their back to us, as Cyrus turns to them', async () => {
+  await page.goto('/?replay');
+  await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 120_000 });
+  for (const [look, character] of [['heartgold', 1], ['platinum', 0]] as const) {
+    for (const gender of GENDERS) {
+      await page.evaluate(async ({ gender, character }) => {
+        await window.openSinnohGame!.reset(1);
+        window.openSinnohGame!.setOption('character', character);
+        const { game } = window.openSinnohApp!;
+        game.state.gender = gender;
+        game.state.vars['platinum:VAR_SPEAR_PILLAR_STATE'] = 2;
+        game.world.warp('platinum:MAP_HEADER_SPEAR_PILLAR' as never, 31, 35, 'up');
+        window.openSinnohGame!.advance(200);
+        game.scripts.start({ label: 'platinum:SpearPillar_Cyrus' as never, zone: game.state.player.zone, source: 'test' });
+        for (let i = 0; i < 20000; i++) {
+          const scene = game.world.view().storyScene;
+          if (scene?.phase === 'giratina' && scene.actors.some((a) => a.key === 'cyrus' && a.tick === 16)) return;
+          if (game.scripts.view().message?.waitingForInput) game.press('a');
+          game.tick();
+          game.release('a');
+        }
+        throw new Error('Cyrus never turned round');
+      }, { gender, character });
+      await settle(page);
+      await page.screenshot({ path: `${SHOTS}/${look}-${gender}-pillar.png` });
+      const { red, yellow, white } = await cardColours();
+      if (gender === 'female') expect(white, `${look}: a white hat`).toBeGreaterThan(500);
+      else if (look === 'platinum') expect(red, "Lucas's red beret").toBeGreaterThan(1000);
+      else expect(yellow, "Ethan's yellow band").toBeGreaterThan(200);
+      if (look === 'heartgold') cutIns.set(`${gender}-pillar`, JSON.stringify([red, yellow, white]));
+      else expect(JSON.stringify([red, yellow, white]), `${gender}: another character`).not.toBe(cutIns.get(`${gender}-pillar`));
+    }
+  }
+  expect(errors).toEqual([]);
+});
