@@ -12348,6 +12348,22 @@
    "text": "Vendors count for Spiritomb."
   },
   {
+   "id": "fixture:OpenSinnoh_Options_FieldHms",
+   "text": "Trail skills for all"
+  },
+  {
+   "id": "fixture:OpenSinnoh_Options_FieldHmsDescription",
+   "text": "Trail skills work untaught."
+  },
+  {
+   "id": "fixture:OpenSinnoh_Options_CatchExp",
+   "text": "Points for catching"
+  },
+  {
+   "id": "fixture:OpenSinnoh_Options_CatchExpDescription",
+   "text": "A caught creature gives points too."
+  },
+  {
    "id": "fixture:Lantern_Options_Followers",
    "text": "FOLLOW"
   },

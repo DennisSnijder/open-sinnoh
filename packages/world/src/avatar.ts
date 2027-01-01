@@ -1,4 +1,4 @@
-import { baseNs, johtoHmBadge } from '@opensinnoh/contracts';
+import { baseNs, fieldMoveStandIns, johtoHmBadge } from '@opensinnoh/contracts';
 import { nsOf, hasNumber } from '@opensinnoh/core';
 import type { FieldSound } from './sound.ts';
 import type { Id } from '@opensinnoh/core';
@@ -114,6 +114,7 @@ export interface AvatarHost {
   hero(): Actor;
   /** The auto-run option (OpenSinnoh): B held walks instead of running. */
   autoRun(): boolean;
+  fieldHms(): boolean;
   behaviour(x: number, z: number): string;
   blocked(x: number, z: number): boolean;
   /** The cheat "walk through walls": what blocks x/z does not stop the player, or the map ends there ('edge', also where nothing blocks); null while it is off. */
@@ -490,7 +491,12 @@ export class Avatar {
   private partyHasFieldMove(behaviour: string, kind: (b: string) => boolean): boolean {
     if (!kind(behaviour)) return false;
     const move = this.behaviourRecord(behaviour)?.fieldMove?.move;
-    return !!move && this.h.state.party.some((m) => m.moves?.includes(move));
+    return !!move && this.partyUses(move);
+  }
+
+  /** A party Pokémon knows the move, or stands in for an HM's (the `fieldHms` option). */
+  private partyUses(move: Id): boolean {
+    return this.h.state.party.some((m) => m.moves?.includes(move)) || (this.h.fieldHms() && fieldMoveStandIns(this.h.reg, this.h.state, move).length > 0);
   }
 
   private behaviourRecord(name: string) {
@@ -1247,7 +1253,7 @@ export class Avatar {
   /**
    * The `FIELD_MOVES` script for the facing tile, if its behaviour carries one and the DS would start it:
    * a waterfall always, Rock Climb along its axis, Surf when not surfing, not from an elevated bridge,
-   * with the Fen Badge and a party Pokémon that knows the move. In Johto only with Johto's badge for the move, and
+   * with the Fen Badge and a party Pokémon that knows the move (or stands in: `partyUses`). In Johto only with Johto's badge for the move, and
    * nothing from the brink of a waterfall (GetInteractedMetatileScript).
    */
   fieldMoveScript(fx: number, fz: number, behaviour?: string): Id | null {
@@ -1264,6 +1270,6 @@ export class Avatar {
     const here = this.h.behaviour(p.x, p.z);
     if ((isBridge(here) || isBridgeStart(here)) && this.elevated) return null;
     if (!johto && !badges.includes(`${nsOf(fm.move)}:BADGE_ID_FEN` as Id)) return null;
-    return this.h.state.party.some((m) => m.moves?.includes(fm.move)) ? fm.label : null;
+    return this.partyUses(fm.move) ? fm.label : null;
   }
 }

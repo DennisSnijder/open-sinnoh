@@ -4,9 +4,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from 'vitest';
 import { createBattle } from '@opensinnoh/battle';
-import type { AudioCommand, GameState } from '@opensinnoh/contracts';
+import type { AudioCommand, DeviceOptions, GameState } from '@opensinnoh/contracts';
 import { parseReplay, type Button, type Id, type PackData, type ReplayLine } from '@opensinnoh/core';
-import { CountingStubLog, createGame, gameDriver, SAVE_SCHEMA_VERSION, type Game, type ReplayResult } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver, memoryDevice, SAVE_SCHEMA_VERSION, type Game, type ReplayResult } from '@opensinnoh/game';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
@@ -30,8 +30,8 @@ let packs: { platinum: PackData; hgss: PackData; johto: PackData } | undefined;
 /** Platinum's slice, the add-on's and the expansion, loaded once per test file. */
 export const johtoPacks = () => (packs ??= { platinum: romSlice().pack, hgss: johtoSlice(), johto: johtoPack() });
 
-export function johtoGame(seed: number, use: PackData[] = Object.values(johtoPacks()), audio?: { send(c: AudioCommand): void }): Game {
-  return createGame({ packs: use, createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z', ...(audio ? { audio } : {}) });
+export function johtoGame(seed: number, use: PackData[] = Object.values(johtoPacks()), audio?: { send(c: AudioCommand): void }, options: Partial<DeviceOptions> = {}): Game {
+  return createGame({ packs: use, createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z', device: memoryDevice(options), ...(audio ? { audio } : {}) });
 }
 
 /** Plays a replay; the battles' enemy levels and the music started while each is up, by battle. `look` sees the game before each line. */
@@ -165,8 +165,8 @@ export async function playedTo(text: string): Promise<Game> {
 }
 
 /** A new session that loads `save` (`arrival`: its place was moved, so its zone is set up anew) and plays on by a replay's timed lines. */
-export async function playedFrom(save: ReturnType<Game['save']>, text: string, how?: 'arrival'): Promise<{ game: Game; change: ReturnType<Game['load']> }> {
-  const game = johtoGame(1);
+export async function playedFrom(save: ReturnType<Game['save']>, text: string, how?: 'arrival', options: Partial<DeviceOptions> = {}): Promise<{ game: Game; change: ReturnType<Game['load']> }> {
+  const game = johtoGame(1, undefined, undefined, options);
   const base = gameDriver(game);
   let change: ReturnType<Game['load']> | undefined;
   const driver = { ...base, reset: (seed: number) => (game.reset(seed), void (change = game.load(structuredClone(save), how))) };

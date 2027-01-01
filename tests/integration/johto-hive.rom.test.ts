@@ -13,7 +13,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { createBattle } from '@opensinnoh/battle';
-import { dexOf, johtoHmBadge, levelledTrainer, type BattleSetup } from '@opensinnoh/contracts';
+import { dexOf, fieldMoveStandIns, johtoHmBadge, levelledTrainer, type BattleSetup } from '@opensinnoh/contracts';
 import { createPokemon, genderOf, type Id } from '@opensinnoh/core';
 import { fieldMoveError, type Game } from '@opensinnoh/game';
 import { isSurfable, MapGrid } from '@opensinnoh/world';
@@ -89,6 +89,10 @@ describe.skipIf(!JOHTO_ROMS)('Johto J4: Azalea and Ilex Forest (OPENSINNOH_NDS_R
     expect(state.badges).toContain('platinum:BADGE_ID_FOREST');
     expect(fieldMoveError(registries, state, slot, cut)).toBe('badge');
     expect(fieldMoveError(registries, { ...state, badges: [...state.badges, HIVE] }, slot, cut)).toBeNull();
+    // Nor with HMs untaught (the `fieldHms` option): the tree asks for Johto's badge of whoever stands in, too.
+    const bare = { ...state, party: state.party.map((m) => ({ ...m, moves: ['platinum:MOVE_TACKLE' as Id] })), bag: { ...state.bag, tmhms: [{ item: 'platinum:ITEM_HM01' as Id, count: 1 }] } };
+    expect(fieldMoveStandIns(registries, bare, cut)).toEqual([]);
+    expect(fieldMoveStandIns(registries, { ...bare, badges: [...state.badges, HIVE] }, cut)).not.toEqual([]);
   }, 300_000);
 
   it("j4-surf: Sinnoh's Surf leaves the land only Surf reaches, and opens nothing from the other shore", async () => {

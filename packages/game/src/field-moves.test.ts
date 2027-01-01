@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Id, PackData } from '@opensinnoh/core';
-import { setupPokemon, type CreateScriptRunner, type ScriptStart } from '@opensinnoh/contracts';
+import { fieldMoveStandIns, setupPokemon, type CreateScriptRunner, type Item, type ScriptStart } from '@opensinnoh/contracts';
 import { fieldMoveError, fieldMoveStart, lastCenterCheck, taskMoveCheck } from './field-moves.ts';
-import { createGame } from './game.ts';
+import { createGame, memoryDevice } from './game.ts';
 import { CountingStubLog } from './stub-log.ts';
 import { createFakeScriptRunner, createFakeWorld } from '../test/fakes.ts';
 import { readPack } from '../test/packs.ts';
@@ -11,7 +11,7 @@ import { readPack } from '../test/packs.ts';
  * The fixture town with a river on row 0 (Surf), a Rock Smash rock at (10, 20) and the FIELD_MOVES menu
  * labels. The fake VM records each script start.
  */
-function setup() {
+function setup(options: Parameters<typeof memoryDevice>[0] = {}) {
   const pack = structuredClone(readPack('fixture')) as PackData;
   const reg = pack.registries;
   const river = reg.tileBehaviors!.find((b) => b.id === 'fixture:TILE_BEHAVIOR_WATER_RIVER')!;
@@ -28,7 +28,7 @@ function setup() {
     const r = createFakeScriptRunner(deps);
     return { ...r, start: (s) => (starts.push(s), r.start(s)), running: () => r.running(), step: (i) => r.step(i), view: () => r.view(), runImmediate: (s) => r.runImmediate(s), takeStartMenuRequest: () => r.takeStartMenuRequest() };
   };
-  const game = createGame({ packs: [pack], createWorld: createFakeWorld, createScriptRunner, seed: 1, log: new CountingStubLog(() => {}) });
+  const game = createGame({ packs: [pack], createWorld: createFakeWorld, createScriptRunner, seed: 1, log: new CountingStubLog(() => {}), device: memoryDevice(options) });
   const place = (x: number, z: number, facing: 'up' | 'down' | 'left' | 'right') => {
     const state = structuredClone(game.state);
     state.player = { zone: 'fixture:TOWN', x, z, y: 0, facing };
@@ -39,6 +39,73 @@ function setup() {
   const mon = (slot: number, moves: string[]) => setupPokemon(game.state, game.registries, slot, 'fixture:SPECIES_MOSSLET' as Id, 9, moves as Id[]);
   return { game, starts, place, mon };
 }
+
+describe('HMs without teaching them (the fieldHms option)', () => {
+  const SURF = 'fixture:MOVE_SURF' as Id;
+  const HM = 'fixture:ITEM_HM03' as Id;
+  /** Facing the river with Surf's HM, its badge and a party that does not know it. */
+  const ready = (on = true) => {
+    const s = setup({ fieldHms: on ? 0 : 1 });
+    const { game, place, mon } = s;
+    (game.registries.items as Map<Id, Item>).set(HM, { ...game.registries.items.get('fixture:ITEM_LESSON_DIG' as Id)!, id: HM, tm: SURF });
+    place(5, 1, 'up');
+    game.state.party = [{ ...mon(0, ['fixture:MOVE_TACKLE']), isEgg: true }, mon(1, ['fixture:MOVE_TACKLE']), mon(2, ['fixture:MOVE_TACKLE'])];
+    game.state.bag.tmhms = [{ item: HM, count: 1 }];
+    game.state.badges.push('fixture:BADGE_ID_FEN');
+    return s;
+  };
+  const standIns = ({ game }: ReturnType<typeof setup>, move = SURF) => fieldMoveStandIns(game.registries, game.state, move);
+
+  it('needs the HM in the bag and its badge, and is for HMs only', () => {
+    const s = ready();
+    expect(standIns(s)).toEqual([1]);
+    s.game.state.badges = [];
+    expect(standIns(s)).toEqual([]);
+    s.game.state.badges = ['fixture:BADGE_ID_FEN' as Id];
+    s.game.state.bag.tmhms = [];
+    expect(standIns(s)).toEqual([]);
+    // Dig's lesson is no HM, nor is Flash's.
+    s.game.state.bag.tmhms = [{ item: 'fixture:ITEM_LESSON_DIG' as Id, count: 1 }];
+    expect(standIns(s, 'fixture:MOVE_DIG_PAW' as Id)).toEqual([]);
+  });
+
+  it('takes those that could learn it before the first that is no egg, and nobody while one knows it', () => {
+    const s = ready();
+    const { game, mon } = s;
+    const skylet = { ...mon(1, ['fixture:MOVE_TACKLE']), species: 'fixture:SPECIES_SKYLET' as Id };
+    game.registries.species.get('fixture:SPECIES_MOSSLET' as Id)!.tms.push(HM);
+    game.state.party[1] = skylet;
+    expect(standIns(s)).toEqual([2]);
+    game.state.party = [game.state.party[0]!, skylet, skylet];
+    expect(standIns(s)).toEqual([1]);
+    game.state.party[2] = mon(2, [SURF]);
+    expect(standIns(s)).toEqual([]);
+    // An egg that knows it surfs nobody.
+    game.state.party = [{ ...mon(0, [SURF]), isEgg: true }, skylet];
+    expect(standIns(s)).toEqual([1]);
+    game.state.party = [{ ...mon(0, [SURF]), isEgg: true }];
+    expect(standIns(s)).toEqual([]);
+  });
+
+  it('the move is used by the one that stands in, where it could be used at all', () => {
+    const { game, starts, place } = ready();
+    expect(game.usableFieldMoves()).toEqual([{ slot: 1, move: SURF }]);
+    expect(() => game.useFieldMove(2, SURF)).toThrow('does not know');
+    game.state.hasPartner = true;
+    expect(() => game.useFieldMove(1, SURF)).toThrow('(partner)');
+    game.state.hasPartner = false;
+    game.useFieldMove(1, SURF);
+    expect(starts.at(-1)).toEqual({ label: 'fixture:FieldMoves_UseSurfFromMenu', zone: 'fixture:TOWN', source: 'field-move', params: [1] });
+    place(5, 1, 'down');
+    expect(game.usableFieldMoves()).toEqual([]);
+  });
+
+  it('off, only a Pokémon that knows the move uses it', () => {
+    const { game } = ready(false);
+    expect(game.usableFieldMoves()).toEqual([]);
+    expect(() => game.useFieldMove(1, SURF)).toThrow('does not know');
+  });
+});
 
 describe('field moves from the party menu (FieldMoves_SetUsableMoves)', () => {
   it('Surf: facing a behaviour with a fieldMove, with the badge; the menu script gets the slot', () => {

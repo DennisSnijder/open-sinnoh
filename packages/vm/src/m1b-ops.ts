@@ -5,7 +5,7 @@
  * a field task the decomp waits on (FieldTask_InitCall) is polled with `pause`.
  */
 import { bySource, secondsSinceMidnight, type Arg, type Id } from '@opensinnoh/core';
-import { baseNs, BOX_SIZE, weatherAt } from '@opensinnoh/contracts';
+import { baseNs, BOX_SIZE, fieldMoveStandIns, weatherAt } from '@opensinnoh/contracts';
 import { plainMarkup, toPrintOps } from '@opensinnoh/text';
 import { bikeMusic } from './audio-ops.ts';
 import type { Handler, Result, Runner, Thread } from './runner.ts';
@@ -193,7 +193,9 @@ export function m1bHandlers(r: Runner): Record<string, Handler> {
       const move = val(t, a[1]);
       // Eggs are skipped (decomp ScrCmd_FindPartySlotWithMove).
       const i = r.state.party.findIndex((m) => !m.isEgg && m.moves.some((id) => r.numberOf('moves', id) === move));
-      dest(t, a[0], i < 0 ? NO_SLOT : i);
+      // The `fieldHms` option: who stands in for an HM's move that nobody knows.
+      const standIn = i < 0 && r.fieldHms() ? fieldMoveStandIns(r.registries, r.state, r.source('moves', move)!)[0] : undefined;
+      dest(t, a[0], i < 0 ? (standIn ?? NO_SLOT) : i);
       return 'continue';
     },
     check_has_partner: (t, _c, a) => (dest(t, a[0], r.state.hasPartner ? 1 : 0), 'continue'),

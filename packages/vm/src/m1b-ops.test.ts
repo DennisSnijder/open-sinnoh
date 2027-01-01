@@ -1,7 +1,7 @@
 /** The field commands on synthetic IR, synthetic records and a fake field (no ROM). */
 import { describe, expect, it } from 'vitest';
 import { parseIR, type Id } from '@opensinnoh/core';
-import { SCRIPT_GAMES, type Registries, type RegistryTypes } from '@opensinnoh/contracts';
+import { SCRIPT_GAMES, type Item, type Registries, type RegistryTypes } from '@opensinnoh/contracts';
 import { CUT_IN_TICKS, Driver, loadFixture, newState, replaceByNumber, testMon } from './test-support.ts';
 import { FIELD_MOVE_FLAGS, M1B_BANKS, formatNumber } from './m1b-ops.ts';
 
@@ -40,8 +40,8 @@ const registries = merge(
   bank(M1B_BANKS.npcTrainerNames, 'TRAINER_NAMES', ['-', 'barry', 'Roark']),
   bank(M1B_BANKS.undergroundGoods, 'GOODS', ['Close', 'Bronze Flag']),
   {
-    // Moves the party knows (their numbers come from the decomp names: Tackle 33, Pound 1).
-    moves: ['TACKLE', 'POUND'].map((n) => ({ ...fixture.registries.moves.get('fixture:MOVE_BOP' as Id)!, id: `fixture:MOVE_${n}` as Id })),
+    // Moves the party knows.
+    moves: ['TACKLE', 'POUND'].map((n, i) => ({ ...fixture.registries.moves.get('fixture:MOVE_BOP' as Id)!, id: `fixture:MOVE_${n}` as Id, sourceIndex: 901 + i })),
     flags: [
       { id: 'fixture:T_FLAG_STRENGTH_ACTIVE' as Id, sourceIndex: FIELD_MOVE_FLAGS.strength, initial: false, scope: 'saved' },
       { id: 'fixture:T_FLAG_FLASH_ACTIVE' as Id, sourceIndex: FIELD_MOVE_FLAGS.flash, initial: false, scope: 'saved' },
@@ -86,6 +86,26 @@ fixture:Find::
     run(d, 'fixture:Find');
     expect(d.state.vars['fixture:VAR_Y' as Id]).toBe(1);
     expect(d.state.vars['fixture:VAR_X' as Id]).toBe(6);
+  });
+
+  it('with HMs untaught it finds who stands in for an HM in the bag with its badge, and no one for any other move', () => {
+    const d = drive(`
+fixture:Find::
+  find_party_slot_with_move var(fixture:VAR_X), 13
+  find_party_slot_with_move var(fixture:VAR_Y), 14
+  end
+`);
+    (d.registries.items as Map<Id, Item>).set('fixture:ITEM_HM04' as Id, { ...d.registries.items.get('fixture:ITEM_LESSON_DIG' as Id)!, id: 'fixture:ITEM_HM04' as Id, tm: 'fixture:MOVE_STRENGTH' as Id });
+    const found = (untaught: boolean, badge = true) => {
+      d.fieldHms = untaught;
+      d.state.bag.tmhms = [{ item: 'fixture:ITEM_HM04' as Id, count: 1 }];
+      d.state.badges = badge ? ['fixture:BADGE_ID_MINE' as Id] : [];
+      run(d, 'fixture:Find');
+      return ['X', 'Y'].map((v) => d.state.vars[`fixture:VAR_${v}` as Id] ?? 0);
+    };
+    expect(found(false)).toEqual([6, 6]);
+    expect(found(true)).toEqual([0, 6]);
+    expect(found(true, false)).toEqual([6, 6]);
   });
 
   it('use_surf / use_waterfall / use_rock_climb start the world task with the slot and wait for it', () => {

@@ -402,6 +402,9 @@ export const SETTINGS: readonly Setting[] = [
   dsOption('objective', 'game', 'toggle', 'additions'),
   // The modern trade-evolution rule.
   dsOption('tradeEvolution', 'game', 'toggle', 'additions'),
+  // The modern comforts, off until the player turns them on: HMs without teaching them, experience for catching.
+  dsOption('fieldHms', 'game', 'toggle', 'additions'),
+  dsOption('catchExp', 'game', 'toggle', 'additions'),
   // Naming keyboard: lowercase after the first capital.
   dsOption('autoLowercase', 'game', 'toggle', 'additions'),
   // Repeat play: NEW GAME offers to skip Rowan's intro once this device has finished it (OpenSinnoh, title/intro-skip.ts).

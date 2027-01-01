@@ -1,7 +1,10 @@
-/** The battle's two cheats (BattleDeps.cheats) on the fixture pack: every ball catches, and experience times two or four. */
+/**
+ * The battle's two cheats (BattleDeps.cheats) on the fixture pack: every ball catches, and experience times two or four;
+ * and the option for experience from a catch (BattleDeps.catchExp).
+ */
 import { describe, expect, it } from 'vitest';
 import { createPokemon, type Id, type Pokemon } from '@opensinnoh/core';
-import { dexOf, type Battle, type BattleResult, type BattleSetup, type Cheats } from '@opensinnoh/contracts';
+import { dexOf, type Battle, type BattleDeps, type BattleResult, type BattleSetup, type Cheats } from '@opensinnoh/contracts';
 import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
 import { readPack } from '../../game/test/packs.ts';
 import { idle } from './controller/idle.ts';
@@ -13,7 +16,7 @@ const f = (n: string) => `fixture:${n}` as Id;
 const mon = (species: string, level: number, more: Partial<Pokemon> = {}): Pokemon => ({ ...createPokemon(dex, { species: f(species), level, pid: 0x1234, ivs: 15, otId: 77, otName: 'Ash', otGender: 'male', ball: f('ITEM_CAPTURE_ORB') }), ...more });
 const cheats = (c: Partial<Cheats>): Cheats => ({ on: true, since: '2009-03-22', ...c });
 
-function battle(party: Pokemon[], c: Cheats | undefined, seed = 1, setup: Partial<BattleSetup> = {}): Battle {
+function battle(party: Pokemon[], c: Cheats | undefined, seed = 1, setup: Partial<BattleSetup> = {}, more: Partial<BattleDeps> = {}): Battle {
   return createBattle({ kind: 'wild', trainers: [], wild: [{ species: f('SPECIES_SKYLET'), level: 3 }], background: null, terrain: null, time: 'day', ...setup }, {
     registries, party, seed,
     bag: { items: [], medicine: [], balls: [{ item: f('ITEM_CAPTURE_ORB'), count: 99 }], tmhms: [], berries: [], mail: [], battle_items: [], key_items: [] },
@@ -22,6 +25,7 @@ function battle(party: Pokemon[], c: Cheats | undefined, seed = 1, setup: Partia
     player: { name: 'Ash', gender: 'male', trainerId: 77, rival: 'Bo' },
     money: 3000, badges: 0, caught: [], textSpeed: 4, log: new CountingStubLog(() => {}),
     ...(c ? { cheats: c } : {}),
+    ...more,
   });
 }
 /** Plays on, answering the command prompt with `command`, until it is over. */
@@ -93,5 +97,54 @@ describe('experience', () => {
     expect(fight(12)).toMatchObject({ level: 12, moves: [f('MOVE_BOP')] });
     expect(fight(12, cheats({ exp: 4 }))).toEqual({ level: 14, moves: [f('MOVE_BOP'), f('MOVE_BARK_SHIELD')], leveled: [0] });
     expect(fight(15, cheats({ exp: 4 }))).toEqual({ level: 16, moves: [f('MOVE_BOP'), f('MOVE_QUICK_DASH')], leveled: [0] });
+  });
+});
+
+describe('experience for a catch (BattleDeps.catchExp)', () => {
+  const sure = cheats({ catch: true });
+  const lead = (level = 30, more: Partial<Pokemon> = {}) => mon('SPECIES_MOSSLET', level, { moves: [f('MOVE_BOP')], pp: [30], ppUps: [0], ...more });
+  const gains = (party: Pokemon[], r: BattleResult) => party.map((m, i) => [r.party[i]!.exp - m.exp, r.party[i]!.evs]);
+  const fought = (party: () => Pokemon[], how: typeof orb | typeof bop, catchExp: boolean | undefined, c: Cheats = sure, setup: Partial<BattleSetup> = {}) =>
+    play(battle(structuredClone(party()), c, 1, setup, catchExp === undefined ? {} : { catchExp }), how)!;
+
+  it('is what beating it gives, effort values, Exp. Share and the cheat too', () => {
+    const party = () => [lead(), mon('SPECIES_EMBERKIT', 30, { heldItem: f('ITEM_SHARE_CHARM') }), mon('SPECIES_EMBERKIT', 30)];
+    for (const c of [sure, cheats({ catch: true, exp: 4 })]) {
+      const [beaten, caught] = [fought(party, bop, true, c), fought(party, orb, true, c)];
+      expect([beaten.outcome, caught.outcome]).toEqual(['won', 'caught']);
+      const given = gains(party(), caught);
+      expect(given).toEqual(gains(party(), beaten));
+      expect(given.map(([exp]) => (exp as number) > 0)).toEqual([true, true, false]);
+      // The caught one joins as it was.
+      expect(caught.party[3]).toMatchObject({ species: f('SPECIES_SKYLET'), level: 3 });
+    }
+  });
+
+  it('off, a catch gives nothing and is the same battle as ever', () => {
+    const off = fought(() => [lead()], orb, false);
+    expect(off).toEqual(fought(() => [lead()], orb, undefined));
+    expect(off.party[0]!.exp).toBe(lead().exp);
+    expect(off.levelled).toEqual([]);
+  });
+
+  it('levels up, learns the moves and leaves the evolution for after the battle', () => {
+    const r = fought(() => [lead(15)], orb, true, cheats({ catch: true, exp: 4 }), { wild: [{ species: f('SPECIES_SKYLET'), level: 40 }] });
+    expect({ outcome: r.outcome, level: r.party[0]!.level, moves: r.party[0]!.moves, levelled: r.levelled }).toEqual({ outcome: 'caught', level: 16, moves: [f('MOVE_BOP'), f('MOVE_QUICK_DASH')], levelled: [0] });
+  });
+
+  it('comes after the line of the catch and before the Pokédex and the nickname', () => {
+    const b = battle([lead()], sure, 1, {}, { catchExp: true });
+    const seen: string[] = [];
+    for (let i = 0; i < 30000 && !b.done(); i++) {
+      const p = b.view().prompt;
+      const text = b.view().message?.text ?? '';
+      const what = p?.kind === 'pokedex' || p?.kind === 'nickname' ? p.kind : ['is yours!', 'experience!'].find((line) => text.includes(line));
+      if (what && seen.at(-1) !== what) seen.push(what);
+      if (p?.kind === 'command') b.choose(orb());
+      else if (p?.kind === 'nickname') b.choose({ kind: 'nickname', give: false });
+      else if (p?.kind === 'pokedex') b.appDone({ app: 'pokedex-entry' });
+      b.step(idle(b));
+    }
+    expect(seen).toEqual(['is yours!', 'experience!', 'pokedex', 'nickname']);
   });
 });

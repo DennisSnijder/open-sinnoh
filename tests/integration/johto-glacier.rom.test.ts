@@ -127,6 +127,18 @@ describe.skipIf(!JOHTO_ROMS)('Johto J8: Mahogany, the Lake of Rage, Team Rocket\
     save.state.badges = save.state.badges.filter((b) => b !== GLACIER);
     const { game: shut } = await playedFrom(save, `until idle\n${TALK}until message 600\nadvance text 1800\nuntil idle 600`, 'arrival');
     expect(shut.state.player).toMatchObject({ x: 217, z: 332 });
+    // HMs untaught (the `fieldHms` option): with the HM in the bag and the badge nobody needs to know it.
+    save.state.party[3]!.moves[0] = 'platinum:MOVE_TACKLE' as Id;
+    expect(count(save.state, 'hgss:ITEM_HM05')).toBe(1);
+    expect(save.state.party.some((m) => m.moves.includes('platinum:MOVE_WHIRLPOOL' as Id))).toBe(false);
+    const still = `until idle\n${TALK}until message 600\nadvance text 1800\nuntil idle 600`;
+    const { game: noBadge } = await playedFrom(save, still, 'arrival', { fieldHms: 0 });
+    expect(noBadge.state.player).toMatchObject({ x: 217, z: 332 });
+    save.state.badges.push(GLACIER);
+    const { game: untaught } = await playedFrom(save, cross, 'arrival', { fieldHms: 0 });
+    expect(untaught.state.player).toMatchObject({ x: 213, z: 332 });
+    const { game: off } = await playedFrom(save, still, 'arrival');
+    expect(off.state.player).toMatchObject({ x: 217, z: 332 });
   }, 300_000);
 
   it('no way past the edges on foot or by Surf, with every tree and boulder gone, and a way back from every place reached', () => {

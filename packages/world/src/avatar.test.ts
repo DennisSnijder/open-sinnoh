@@ -3,19 +3,27 @@
  * Timings are the decomp movement actions (player_move.c, ov5_021DFB54.c) in 30 Hz ticks.
  */
 import { describe, expect, it } from 'vitest';
-import { RECORD_STEPS, type Button } from '@opensinnoh/core';
-import type { Facing, GameState } from '@opensinnoh/contracts';
+import { RECORD_STEPS, type Button, type Id } from '@opensinnoh/core';
+import type { Facing, GameState, Item } from '@opensinnoh/contracts';
 import { f, mon, newState, pos, registries, setup, type Harness } from './testing.ts';
 import { HM_CUT_IN_TICKS } from './avatar.ts';
 
 const SURFER = mon('SPECIES_DRIPLING', 20, ['MOVE_SURF', 'MOVE_WATERFALL', 'MOVE_ROCK_CLIMB']);
 
-function terrain(x: number, z: number, facing: Facing, edit: (s: GameState) => void = () => {}) {
+/** With the option for HMs without teaching them, and the HM of `move` in the bag. */
+const untaught = (move: string) => (s: GameState) => {
+  const item = f('ITEM_HM99');
+  (registries.items as Map<Id, Item>).set(item, { ...registries.items.get(f('ITEM_LESSON_DIG'))!, id: item, tm: f(move) });
+  s.bag.tmhms = [{ item, count: 1 }];
+  s.party = [mon('SPECIES_SKYLET', 5)];
+};
+
+function terrain(x: number, z: number, facing: Facing, edit: (s: GameState) => void = () => {}, options: Parameters<typeof setup>[1] = {}) {
   const s = newState('TERRAIN', x, z, facing);
   s.party = [SURFER];
   s.badges = [f('BADGE_ID_FEN')];
   edit(s);
-  return setup(s);
+  return setup(s, options);
 }
 
 /** Ticks until `done` (fails after `max`). */
@@ -66,6 +74,21 @@ describe('surfing (FieldTask_StartUseSurf, PlayerAvatar_SetMovement_Normal)', ()
     const noMove = terrain(10, 5, 'left', (s) => (s.party = [mon('SPECIES_SKYLET', 5)]));
     noMove.tick(['a']);
     expect(noMove.scripts.starts).toEqual([]);
+  });
+
+  it('with HMs untaught, A starts it for a party that only has the HM and its badge; the partner still says no', () => {
+    const starts = (edit: (s: GameState) => void, on = true) => {
+      const g = terrain(10, 5, 'left', edit, { fieldHms: () => on });
+      g.tick(['a']);
+      return g.scripts.starts.map((s) => s.label);
+    };
+    const hm = untaught('MOVE_SURF');
+    expect(starts(hm)).toEqual([f('FieldMoves_Surf')]);
+    expect(starts(hm, false)).toEqual([]);
+    expect(starts((s) => (hm(s), (s.badges = [])))).toEqual([]);
+    expect(starts((s) => (hm(s), (s.bag.tmhms = [])))).toEqual([]);
+    const partner = (s: GameState) => void (s.hasPartner = true);
+    expect(starts((s) => (hm(s), partner(s)))).toEqual(starts(partner));
   });
 
   it('walking into water bumps; surf mounts after the cut-in with a jump, shows the blob and moves 4 ticks a tile', () => {
@@ -232,6 +255,17 @@ describe('waterfall and rock climb', () => {
     expect(g.world.idle()).toBe(false);
     expect(until(g, () => g.world.idle())).toBe(96);
     expect(pos(g.state)).toEqual([f('TERRAIN'), 5, 4, 'down']);
+  });
+
+  it('with HMs untaught, the HM and its badge are enough to come down', () => {
+    const ticks = (on: boolean, badges: string[]) => {
+      const g = terrain(5, 2, 'down', (s) => (untaught('MOVE_WATERFALL')(s), (s.playerState = 'surf'), (s.badges = badges.map(f))), { fieldHms: () => on });
+      g.tick(['down']);
+      return until(g, () => g.world.idle());
+    };
+    const plain = ticks(false, ['BADGE_ID_BEACON']);
+    expect(plain).toBeLessThan(96);
+    expect([ticks(true, ['BADGE_ID_BEACON']), ticks(true, [])]).toEqual([96, plain]);
   });
 
   it('use_rock_climb hops on, climbs the wall at WALK_FAST and hops off past its end', () => {

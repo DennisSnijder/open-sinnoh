@@ -37,6 +37,9 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
+- 0.152.0 (no save bump; no importer change): `DeviceOptions.fieldHms` and `catchExp`, both off by default: HMs without teaching
+  them, and experience for catching. `hmsInBag`, `fieldMoveBadge` and `fieldMoveStandIns` say who uses an HM's move nobody
+  knows; `CreateWorld` and `CreateScriptRunner` take an optional `fieldHms`, `BattleDeps` an optional `catchExp` (absent: the DS).
 - 0.151.0 (no save bump; no importer change but for the Korean build): Korean and Japanese together: `NewGame.menuFont` for Korean too,
   the consonants' places in `EasyChatView.groups[].at`.
 - 0.150.0 (no save bump; no importer change for the languages there were): Japanese Platinum: `NewGame.menuFont`, the font of

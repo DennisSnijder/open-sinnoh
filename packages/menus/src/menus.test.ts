@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CLOCK, readPackFolder, REPEAT_DELAY, type Button, type Id } from '@opensinnoh/core';
-import { DEFAULT_DEVICE_OPTIONS, SAVING_TICKS, setupPokemon, type AppHost, type AppModel, type BagView, type GameState, type MartView, type SaveView, type SaveWrite, type StartMenuView } from '@opensinnoh/contracts';
+import { DEFAULT_DEVICE_OPTIONS, SAVING_TICKS, setupPokemon, type AppHost, type AppModel, type BagView, type GameState, type Item, type MartView, type Move, type PartyView, type SaveView, type SaveWrite, type StartMenuView } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
 import { buy, martStock, maxBuy, maxSell, sell, sellPrice } from '@opensinnoh/services';
 import { createApp } from '../../../tests/fixtures/settled.ts';
@@ -364,5 +364,41 @@ describe('menu strings', () => {
     expect(() => new MenuText({ texts: partial, newGame: registries.newGame })).toThrow(/fixture:pl_msg_00000543_00015/);
     expect(plainPages('A{clear}B\n{var 0}', ['{x}'])).toEqual(['A', 'B\n{x}']);
     expect(moveCursor(6, 7, 2, 'up')).toBe(4);
+  });
+});
+
+describe("the party's field moves of HMs nobody was taught (the fieldHms option)", () => {
+  const more = loadGamePacks([pack]).registries;
+  const moves = [['HM02', 'FLY', 'COBBLE'], ['HM03', 'SURF', 'FEN'], ['HM05', 'DEFOG', 'RELIC']].map(([hm, move, badge]) => ({ hm: id(`ITEM_${hm}`), move: id(`MOVE_${move}`), badge: id(`BADGE_ID_${badge}`) }));
+  moves.forEach(({ hm, move }, i) => {
+    (more.items as Map<Id, Item>).set(hm, { ...more.items.get(id('ITEM_LESSON_DIG'))!, id: hm, tm: move });
+    (more.moves as Map<Id, Move>).set(move, { ...more.moves.get(id('MOVE_SURF'))!, id: move, sourceIndex: 900 + i, name: move.replace('fixture:MOVE_', '') });
+  });
+  more.species.get(id('SPECIES_MOSSLET'))!.tms.push(...moves.map((m) => m.hm));
+
+  /** What the menu of each Pokémon offers between SUMMARY and SWITCH. */
+  function offers(fieldHms: number, { knows = [], refused = [] }: { knows?: string[]; refused?: string[] } = {}): string[][] {
+    const s = fresh();
+    s.party = [['SKYLET', []], ['MOSSLET', knows], ['MOSSLET', []]].map(([species, m], i) => setupPokemon(s, more, i, id(`SPECIES_${species as string}`), 9, [id('MOVE_BOP'), ...(m as string[]).map((n) => id(`MOVE_${n}`))]));
+    s.bag.tmhms = moves.map((m) => ({ item: m.hm, count: 1 }));
+    s.badges = moves.map((m) => m.badge);
+    const h = host();
+    h.setOption('fieldHms', fieldHms);
+    const app = createApp({ app: 'start-menu' }, { registries: more, state: s, log: { stub: () => {} }, host: { ...h, fieldMoveCheck: (_, move) => (refused.some((n) => move === id(`MOVE_${n}`)) ? 'location' : null) } });
+    tap(app, 'entry:0');
+    return s.party.map((_, i) => {
+      tap(app, `slot:${i}`);
+      const labels = (app.view() as PartyView).menu!.entries.map((e) => e.label.replace(/[^A-Z]/g, ''));
+      press(app, 'b');
+      return labels.slice(1, labels.indexOf('SWAP'));
+    });
+  }
+  it('only Fly and Defog, where they work, on those that could learn them', () => {
+    expect(offers(0)).toEqual([[], ['FLY', 'DEFOG'], ['FLY', 'DEFOG']]);
+    expect(offers(0, { refused: ['FLY'] })).toEqual([[], ['DEFOG'], ['DEFOG']]);
+  });
+  it('not while a Pokémon knows the move; off, only what each knows', () => {
+    expect(offers(0, { knows: ['FLY'] })).toEqual([[], ['FLY', 'DEFOG'], ['DEFOG']]);
+    expect(offers(1, { knows: ['FLY'] })).toEqual([[], ['FLY'], []]);
   });
 });

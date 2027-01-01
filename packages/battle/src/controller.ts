@@ -545,7 +545,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
           if (!(fainted.side.n & 1)) return;
           this.foeFell = true;
           pauseEndEffects(this.sim);
-          this.expAlive.set(fainted, new Set(this.own.sims.flatMap((sm, i) => sm && sm.hp > 0 ? [i] : [])));
+          this.noteStanding(fainted);
         },
         ...(frontier ? {} : obedienceRules({ max: obeyLevel(deps.badges), traded: (sim) => this.traded(sim), rand16: () => this.rng.next16() })),
       },
@@ -2535,6 +2535,21 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    */
   *payExp(): Tick {
     for (const side of this.expDue.splice(0).sort((a, b) => a.id - b.id)) yield* this.grantExp(side);
+  }
+
+  /**
+   * `BattleDeps.catchExp` (not the DS's): the Pokémon just caught pays what it would have paid beaten, to those that
+   * stand now. Not in the Safari Game, where no Pokémon fought it.
+   */
+  *catchExp(caught: Side): Tick {
+    if (!this.deps.catchExp || this.safari) return;
+    this.noteStanding(this.activeSim(this.teams[caught.id]!));
+    yield* this.grantExp(caught);
+  }
+
+  /** Who of the player's stands as a foe leaves the battle: no other gains from it. */
+  private noteStanding(foe: SimMon): void {
+    this.expAlive.set(foe, new Set(this.own.sims.flatMap((sm, i) => (sm && sm.hp > 0 ? [i] : []))));
   }
 
   speedRank(battler: number): number {

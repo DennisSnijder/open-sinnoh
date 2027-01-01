@@ -14,16 +14,14 @@
  * the link rooms.
  */
 import { bySource, nsOf, secondsSinceMidnight, type Id } from '@opensinnoh/core';
-import { baseNs, blackOutZone, cheatsPaused, gameOf, johtoHmBadge, loadedMatrix, newGameRecord, objectById, SCRIPT_GAMES, wearsUniform, weatherAt, type DwObject, type Facing, type GameState, type ObjectEvent, type ObjectState, type Registries } from '@opensinnoh/contracts';
+import { baseNs, blackOutZone, cheatsPaused, fieldMoveBadge, fieldMoveStandIns, gameOf, hmsInBag, loadedMatrix, newGameRecord, objectById, SCRIPT_GAMES, wearsUniform, weatherAt, type DwObject, type Facing, type GameState, type ObjectEvent, type ObjectState, type Registries } from '@opensinnoh/contracts';
 
 /** Why a move cannot be used now (decomp enum FieldMoveError). */
 export type FieldMoveError = 'location' | 'badge' | 'partner' | 'state';
 
 interface FieldMoveSpec {
-  /** Move name without the namespace (`MOVE_CUT`); the move id is `<ns>:<name>`, and so are `badge` and `label` (unless it names its own). */
+  /** Move name without the namespace (`MOVE_CUT`); the move id is `<ns>:<name>`, and so is `label` (unless it names its own). Its badge is contracts `fieldMoveBadge`. */
   move: string;
-  /** Required badge (`BADGE_ID_*`), none for Flash. */
-  badge?: string;
   /** The FIELD_MOVES menu script (SCRIPT_ID(FIELD_MOVES, 8..15)). */
   label: string;
   /** The facing object is passed to the script (Cut, Rock Smash, Strength). */
@@ -36,19 +34,19 @@ interface FieldMoveSpec {
 
 /** In decomp enum FieldMoveList order (the party menu lists a Pokémon's moves in its own move order). */
 const FIELD_MOVES: readonly FieldMoveSpec[] = [
-  { move: 'MOVE_CUT', badge: 'BADGE_ID_FOREST', label: 'FieldMoves_UseCutFromMenu', object: 'OBJ_EVENT_GFX_CUT_TREE' },
-  { move: 'MOVE_SURF', badge: 'BADGE_ID_FEN', label: 'FieldMoves_UseSurfFromMenu', surfing: 'state', partner: true },
-  { move: 'MOVE_STRENGTH', badge: 'BADGE_ID_MINE', label: 'FieldMoves_UseStrengthFromMenu', object: 'OBJ_EVENT_GFX_STRENGTH_BOULDER' },
-  { move: 'MOVE_DEFOG', badge: 'BADGE_ID_RELIC', label: 'FieldMoves_UseDefogFromMenu' },
-  { move: 'MOVE_ROCK_SMASH', badge: 'BADGE_ID_COAL', label: 'FieldMoves_UseRockSmashFromMenu', object: 'OBJ_EVENT_GFX_ROCK_SMASH', surfing: 'location' },
-  { move: 'MOVE_WATERFALL', badge: 'BADGE_ID_BEACON', label: 'FieldMoves_UseWaterfallFromMenu' },
-  { move: 'MOVE_ROCK_CLIMB', badge: 'BADGE_ID_ICICLE', label: 'FieldMoves_UseRockClimbFromMenu', partner: true },
+  { move: 'MOVE_CUT', label: 'FieldMoves_UseCutFromMenu', object: 'OBJ_EVENT_GFX_CUT_TREE' },
+  { move: 'MOVE_SURF', label: 'FieldMoves_UseSurfFromMenu', surfing: 'state', partner: true },
+  { move: 'MOVE_STRENGTH', label: 'FieldMoves_UseStrengthFromMenu', object: 'OBJ_EVENT_GFX_STRENGTH_BOULDER' },
+  { move: 'MOVE_DEFOG', label: 'FieldMoves_UseDefogFromMenu' },
+  { move: 'MOVE_ROCK_SMASH', label: 'FieldMoves_UseRockSmashFromMenu', object: 'OBJ_EVENT_GFX_ROCK_SMASH', surfing: 'location' },
+  { move: 'MOVE_WATERFALL', label: 'FieldMoves_UseWaterfallFromMenu' },
+  { move: 'MOVE_ROCK_CLIMB', label: 'FieldMoves_UseRockClimbFromMenu', partner: true },
   { move: 'MOVE_FLASH', label: 'FieldMoves_UseFlashFromMenu' },
   // FieldMoves_CheckChatter: anywhere but the Distortion World (usable bit below); FieldMoves_ChatterTask's script.
   { move: 'MOVE_CHATTER', label: 'RecordChatotCry_Chatter' },
 ];
 
-/** Johto's own obstacles and menu scripts (scr_seq_0146) for Cut, Rock Smash and Strength; its badges are `johtoHmBadge`'s. */
+/** Johto's own obstacles and menu scripts (scr_seq_0146) for Cut, Rock Smash and Strength. */
 const JOHTO_NS = 'hgss';
 const JOHTO_RULES: Readonly<Record<string, Partial<FieldMoveSpec>>> = {
   MOVE_CUT: { label: 'hgss:scr_seq_0146_007', object: 'SPRITE_TREE' },
@@ -57,8 +55,8 @@ const JOHTO_RULES: Readonly<Record<string, Partial<FieldMoveSpec>>> = {
 };
 const JOHTO_MOVES: readonly FieldMoveSpec[] = [
   ...FIELD_MOVES.map((m) => ({ ...m, ...JOHTO_RULES[m.move] })),
-  // Its badge is `johtoHmBadge`'s too; it is a Johto move only.
-  { move: 'MOVE_WHIRLPOOL', badge: 'BADGE_GLACIER', label: 'hgss:scr_seq_0146_016' },
+  // A Johto move only.
+  { move: 'MOVE_WHIRLPOOL', label: 'hgss:scr_seq_0146_016' },
 ];
 
 /** The field moves' rules in a zone. */
@@ -165,7 +163,7 @@ export function systemFlag(registries: Registries, state: GameState, index: numb
 export function flyCheck(registries: Registries, state: GameState, move: 'MOVE_FLY' | 'MOVE_TELEPORT', ns: string): FieldMoveError | 'unsupported' | null {
   const game = newGameRecord(registries);
   if (!game.flyDestinations || (move === 'MOVE_FLY' && !game.townMap)) return 'unsupported';
-  if (move === 'MOVE_FLY' && !state.badges.includes(`${ns}:BADGE_ID_COBBLE` as Id)) return 'badge';
+  if (move === 'MOVE_FLY' && !state.badges.includes(fieldMoveBadge(registries, state.player, `${ns}:MOVE_FLY` as Id)!)) return 'badge';
   const zone = registries.zones.get(state.player.zone)!;
   if (!zone.flags.fly || (move === 'MOVE_TELEPORT' && zone.mapType === 'town')) return 'location';
   if (state.hasPartner) return 'partner';
@@ -243,7 +241,8 @@ export function teleportDestination(registries: Registries, state: GameState): {
 
 /** FieldMoves_Check<Move>: null when the move can be used now. */
 export function checkFieldMove(registries: Registries, spec: FieldMoveSpec, ns: string, state: GameState, ctx: FieldMoveContext): FieldMoveError | null {
-  if (spec.badge && !state.badges.includes(johtoHmBadge(registries, state.player, `${ns}:${spec.move}` as Id) ?? (`${ns}:${spec.badge}` as Id))) return 'badge';
+  const badge = fieldMoveBadge(registries, state.player, `${ns}:${spec.move}` as Id);
+  if (badge && !state.badges.includes(badge)) return 'badge';
   if (spec.surfing && state.playerState === 'surf') return spec.surfing;
   if (!ctx.usable.has(spec.move)) return 'location';
   // The boulders that fell onto the Ice Path's second basement floor stay (FieldMove_CheckStrength).
@@ -262,13 +261,18 @@ const TASK_MOVES = new Set(['MOVE_FLY', 'MOVE_TELEPORT', 'MOVE_DIG', 'MOVE_SWEET
 /** Fly, Teleport, Dig or Sweet Scent: a field task, not a FIELD_MOVES script. */
 export const isTaskMove = (move: Id): boolean => TASK_MOVES.has(split(move).name);
 
-/** The party's field moves that can be used now, in party order and each Pokémon's move order. */
-export function usableFieldMoves(registries: Registries, state: GameState): { slot: number; move: Id }[] {
+/** Whether the Pokémon in `slot` uses `move`: it knows it, or `untaught` (the `fieldHms` option) it stands in for an HM's. */
+const uses = (registries: Registries, state: GameState, slot: number, move: Id, untaught: boolean): boolean =>
+  state.party[slot]!.moves.includes(move) || (untaught && fieldMoveStandIns(registries, state, move).includes(slot));
+
+/** The party's field moves that can be used now, in party order and each Pokémon's move order; then, `untaught`, the HMs it stands in for. */
+export function usableFieldMoves(registries: Registries, state: GameState, untaught = false): { slot: number; move: Id }[] {
   const ctx = fieldMoveContext(registries, state);
+  const standIns = untaught ? hmsInBag(registries, state).map(({ move }) => ({ move, slots: fieldMoveStandIns(registries, state, move) })) : [];
   const out: { slot: number; move: Id }[] = [];
   state.party.forEach((mon, slot) => {
     if (mon.isEgg) return;
-    for (const move of mon.moves) {
+    for (const move of [...mon.moves, ...standIns.flatMap((s) => (s.slots.includes(slot) ? [s.move] : []))]) {
       const { ns, name } = split(move);
       if (TASK_MOVES.has(name)) {
         if (taskMoveCheck(registries, state, move) === null) out.push({ slot, move });
@@ -282,11 +286,11 @@ export function usableFieldMoves(registries: Registries, state: GameState): { sl
 }
 
 /** The script start for `useFieldMove`; throws (with the decomp error kind) when the move is not usable. */
-export function fieldMoveStart(registries: Registries, state: GameState, slot: number, move: Id) {
+export function fieldMoveStart(registries: Registries, state: GameState, slot: number, move: Id, untaught = false) {
   const mon = state.party[slot];
   if (!mon) throw new Error(`no Pokémon in party slot ${slot}`);
   if (mon.isEgg) throw new Error(`party slot ${slot} is an egg`);
-  if (!mon.moves.includes(move)) throw new Error(`party slot ${slot} (${mon.species}) does not know ${move}`);
+  if (!uses(registries, state, slot, move, untaught)) throw new Error(`party slot ${slot} (${mon.species}) does not know ${move}`);
   const spec = fieldMoveSpec(move, state.player.zone);
   if (!spec) throw new Error(`${move} is not a field move run by a script (Fly, Teleport, Dig and Sweet Scent are field tasks)`);
   const { ns } = split(move);
@@ -307,9 +311,8 @@ export function fieldMoveStart(registries: Registries, state: GameState, slot: n
  * `unsupported`: a field move from the party menu that the game does not run (Softboiled and Milk Drink stay in the
  * party menu), or one the packs lack the data for.
  */
-export function fieldMoveError(registries: Registries, state: GameState, slot: number, move: Id): FieldMoveError | 'unsupported' | null {
-  const mon = state.party[slot];
-  if (!mon?.moves.includes(move)) throw new Error(`party slot ${slot} does not know ${move}`);
+export function fieldMoveError(registries: Registries, state: GameState, slot: number, move: Id, untaught = false): FieldMoveError | 'unsupported' | null {
+  if (!state.party[slot] || !uses(registries, state, slot, move, untaught)) throw new Error(`party slot ${slot} does not know ${move}`);
   if (TASK_MOVES.has(split(move).name)) return taskMoveCheck(registries, state, move);
   const spec = fieldMoveSpec(move, state.player.zone);
   if (!spec) return 'unsupported';

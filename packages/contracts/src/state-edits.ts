@@ -6,7 +6,7 @@
 import { addItem, bagCount, bySource, nsOf, canAddItem, createPokemon, dayPeriod, Dex, heal, isNight, monGender, PARTY_SIZE, Prng, randomIvs, randomPid, removeItem, type BagPocket, type ClockTime, type EvolutionTrigger, type Id, type Pokemon, type Stats } from '@opensinnoh/core';
 import type { NewGame, Zone } from './records.ts';
 import type { Registries } from './runtime.ts';
-import { baseNs, sharedRecord } from './script-games.ts';
+import { baseNs, fieldMoveBadge, sharedRecord } from './script-games.ts';
 import { HALL_OF_FAME_ENTRIES, HALL_OF_FAME_TOTAL_MAX, ROAMING_SLOTS, SIGNATURE_HEIGHT, SIGNATURE_WIDTH, type GameState, type HallOfFameMon, type MysteryGiftId, type RoamerState, type SeenForm } from './state.ts';
 
 const dexes = new WeakMap<Registries, Dex>();
@@ -76,6 +76,33 @@ export function isHmItem(registries: Registries, id: Id): boolean {
 export function isHmMove(registries: Registries, move: Id): boolean {
   for (const rec of registries.items.values()) if (rec.tm === move && isHmItem(registries, rec.id)) return true;
   return false;
+}
+
+/** 0.152.0. The HMs in the bag, in its order, each with the move it teaches. */
+export function hmsInBag(registries: Registries, state: GameState): { item: Id; move: Id }[] {
+  return Object.values(state.bag).flatMap((pocket) =>
+    pocket.flatMap(({ item }) => {
+      const move = registries.items.get(item)?.tm;
+      return move && isHmItem(registries, item) ? [{ item, move }] : [];
+    }),
+  );
+}
+
+/**
+ * 0.152.0. HMs without teaching them (`DeviceOptions.fieldHms`): the party slots that use an HM's field move although no
+ * party Pokémon knows it, when the HM is in the bag and the player has the badge it asks for where they are. Those that
+ * could learn it, else the first that is no egg; the first slot is the one the field's own scripts take. Empty for any
+ * other move, and while a Pokémon knows it: that one goes first.
+ */
+export function fieldMoveStandIns(registries: Registries, state: GameState, move: Id): number[] {
+  const hm = hmsInBag(registries, state).find((h) => h.move === move);
+  const badge = fieldMoveBadge(registries, state.player, move);
+  if (!hm || !badge || !state.badges.includes(badge)) return [];
+  const slots = state.party.flatMap((m, i) => (m.isEgg ? [] : [i]));
+  if (slots.some((i) => state.party[i]!.moves.includes(move))) return [];
+  const dex = dexOf(registries);
+  const able = slots.filter((i) => dex.form(state.party[i]!.species, state.party[i]!.form).tms.includes(hm.item));
+  return able.length ? able : slots.slice(0, 1);
 }
 
 /** The base's Poké Ball item (`NewGame.pokeBall`); a base without one (no items yet) fails here, where a ball is needed. */

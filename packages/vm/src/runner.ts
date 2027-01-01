@@ -214,6 +214,8 @@ export class Runner implements ScriptRunner {
   readonly rng: () => number;
   /** Field message delay per character (the game's text speed option). */
   readonly textSpeed: () => number;
+  /** HMs without teaching them (`DeviceOptions.fieldHms`). */
+  readonly fieldHms: () => boolean;
   readonly log: StubLog;
   readonly battleLog: Parameters<CreateScriptRunner>[0]['battleLog'];
   readonly audio: Parameters<CreateScriptRunner>[0]['audio'];
@@ -247,6 +249,7 @@ export class Runner implements ScriptRunner {
     this.fieldFn = deps.field;
     this.rng = deps.rng;
     this.textSpeed = deps.textSpeed;
+    this.fieldHms = deps.fieldHms ?? (() => false);
     this.log = deps.log;
     this.battleLog = deps.battleLog;
     this.audio = deps.audio;

@@ -512,6 +512,10 @@ export const MENU_TEXT = {
   optSpiritombVendorsDesc: 'Lantern_Options_SpiritombVendorsDescription',
   optObjective: 'OpenSinnoh_Options_Objective',
   optObjectiveDesc: 'OpenSinnoh_Options_ObjectiveDescription',
+  optFieldHms: 'OpenSinnoh_Options_FieldHms',
+  optFieldHmsDesc: 'OpenSinnoh_Options_FieldHmsDescription',
+  optCatchExp: 'OpenSinnoh_Options_CatchExp',
+  optCatchExpDesc: 'OpenSinnoh_Options_CatchExpDescription',
   optClose: 'OptionsMenu_Text_CloseLabel',
   optCloseDesc: 'OptionsMenu_Text_CloseDescription',
 

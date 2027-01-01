@@ -1746,6 +1746,14 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   shows none.
 - **Off by default:** EV/IV view on the summary; RENAME on the summary; the HGSS player characters with
   the add-on; the Spiritomb substitute (Underground vendor talks count in place of link players).
+- **HMs without teaching them** (off by default, `fieldHms`): the HM in the bag and the badge it asks for where the
+  player is are enough, never less, so the story opens in its order; partner, Safari and facility rules are untouched. A
+  Pokémon that knows the move goes first, then one that could learn it, then the first that is no Egg: one rule
+  (contracts `fieldMoveStandIns`) for A in the field, the scripts' "which slot knows it" and the party menu, so
+  "X used Surf!" names the one that stands in. The party menu adds only Fly and Defog, which nothing in the field asks for, to
+  those that stand in and only where they work; the others would only make the window long.
+- **Experience for catching** (off by default, `catchExp`): a caught wild Pokémon pays what it would have paid beaten, by
+  the same code, after "Gotcha!" and before its Pokédex page. Not in the Safari Game, the facilities or the catching lesson.
 - **Game speed:** fast-forward at 2x to 8x, presentation only (the same 30 Hz ticks, more per wall
   second); the device clock is not sped up. Fast ticks run only while a frame's work stays under 10 ms;
   the rest is dropped, never owed.

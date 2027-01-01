@@ -489,6 +489,8 @@ export type CreateWorld = (deps: {
   autoRun?: () => boolean;
   /** 0.32.1. The HGSS look (`DeviceOptions.character` 1): HGSS_PLAYER_SPRITES where the packs have them. Absent: off. */
   hgssCharacter?: () => boolean;
+  /** 0.152.0. HMs without teaching them (`DeviceOptions.fieldHms`): water and waterfalls answer to `fieldMoveStandIns` too. Absent: off (the DS). */
+  fieldHms?: () => boolean;
   /**
    * 0.95.0. A step the player took, after the game's own step events and before the wild encounter roll (`moments` records):
    * true when it started a mod's script, which ends the step's events. Absent: none.
@@ -509,6 +511,8 @@ export type CreateScriptRunner = (deps: {
    * fast 1). A device option, not game state: read when each message starts.
    */
   textSpeed: () => number;
+  /** 0.152.0. `CreateWorld`'s: `find_party_slot_with_move` finds who stands in for an HM nobody was taught. Absent: off (the DS). */
+  fieldHms?: () => boolean;
   log: StubLog;
   /** Appends to the game's battle log (battle stubs report each stubbed battle here; the game sets `tick`). */
   battleLog: (entry: Omit<BattleLogEntry, 'tick'>) => void;

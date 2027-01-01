@@ -21,7 +21,7 @@
  * The battle's party (`party-select`) and the battle bag's target are battle.ts.
  */
 import { evolutionTarget, isShiny, maxPp, monGender, movesAtLevel, setMoveSlot, type Button, type Id, type Mail, type Pokemon, type Stats } from '@opensinnoh/core';
-import { canGiveItem, dexOf, itemCount, levelEvolutionTrigger, markCaught, newGameRecord, saveTvSegment, styleMark, takeItem as takeBagItem, type AppMenu, type AppResult, type PartyView } from '@opensinnoh/contracts';
+import { canGiveItem, dexOf, fieldMoveStandIns, hmsInBag, itemCount, levelEvolutionTrigger, markCaught, newGameRecord, saveTvSegment, styleMark, takeItem as takeBagItem, type AppMenu, type AppResult, type PartyView } from '@opensinnoh/contracts';
 import { bySource, canShayminSky, contestEligible, detachCapsule, setCapsule, frontierBanned, HALL, canHold, canUseItemOn, giveHeldItem, giveMailFromPc, giveWrittenMail, isMail, sendMailToPc, stationeryOf, ITEM_GRACIDEA, itemPicksMove, itemRecord, setShayminForm, SHAYMIN_SKY, takeHeldItem, teachTm, tmCompatibility, useItemOnMon, type ItemUsedMessage } from '@opensinnoh/services';
 import { menuDialog, menuSe, type MenuContext } from './context.ts';
 import type { Text } from './dialog.ts';
@@ -44,6 +44,11 @@ const FIELD_MOVES = new Set([
   'MOVE_CUT', 'MOVE_FLY', 'MOVE_SURF', 'MOVE_STRENGTH', 'MOVE_DEFOG', 'MOVE_ROCK_SMASH', 'MOVE_WATERFALL', 'MOVE_WHIRLPOOL', 'MOVE_ROCK_CLIMB',
   'MOVE_FLASH', 'MOVE_TELEPORT', 'MOVE_DIG', 'MOVE_SWEET_SCENT', 'MOVE_CHATTER', 'MOVE_SOFTBOILED', 'MOVE_MILK_DRINK',
 ]);
+/**
+ * The HM moves a Pokémon that only stands in for them lists (the `fieldHms` option): those that no press of A in the
+ * field starts. The others ask by themselves in front of their tree, rock or water, and would only make the window long.
+ */
+const STAND_IN_MOVES = new Set(['MOVE_FLY', 'MOVE_DEFOG']);
 const localName = (id: Id) => id.slice(id.indexOf(':') + 1);
 /** The party-menu field moves that give HP to another member (decomp ACTION_SOFTBOILED, ACTION_MILK_DRINK). */
 const HP_TRANSFER = new Set(['MOVE_SOFTBOILED', 'MOVE_MILK_DRINK']);
@@ -212,11 +217,19 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
   const forgotAndLearned = (slot: number, old: Id, move: Id): Text[] => [t.print('partyForgot', name(slot), moveName(old)), t.print('partyLearned', name(slot), moveName(move))];
 
   // --- field: the context window ---
+  /** What the Pokémon offers without knowing it, where it works now (not where the DS would say why it does not). */
+  const standInMoves = (slot: number): Id[] =>
+    ctx.host.options().fieldHms !== 0
+      ? []
+      : hmsInBag(ctx.registries, ctx.state).flatMap(({ move }) =>
+          STAND_IN_MOVES.has(localName(move)) && fieldMoveStandIns(ctx.registries, ctx.state, move).includes(slot) && ctx.host.fieldMoveCheck(slot, move) === null ? [move] : [],
+        );
   const context = (slot: number): Step => {
     const mon = party()[slot]!;
     const entries: Entry[] = [{ label: t.t('partySummary'), run: () => openSummary(slot) }];
     if (!mon.isEgg) {
       for (const move of mon.moves) if (FIELD_MOVES.has(localName(move))) entries.push({ label: FIELD_MOVE_INK + moveName(move), run: () => fieldMove(slot, move) });
+      for (const move of standInMoves(slot)) entries.push({ label: FIELD_MOVE_INK + moveName(move), run: () => fieldMove(slot, move) });
     }
     entries.push({ label: t.t('partySwitch'), run: () => startSwitch(slot) });
     if (mon.mail) entries.push({ label: mailText(ctx.registries).message('PartyMenu_Text_Mail'), run: () => mailMenu(slot, mon.mail!) });

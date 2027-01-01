@@ -87,6 +87,8 @@ export interface CatchingHost extends BattleHost {
   comeOut(sides: Side[], how: { each: () => void; ball: Id }): Tick;
   /** The battlers, healthboxes, trainers and the message leave the scene. */
   clearScene(): void;
+  /** The experience of the Pokémon just caught, with the option for it (`BattleDeps.catchExp`). */
+  catchExp(caught: Side): Tick;
   /** Sim → party: HP, status, PP, the held item. */
   pull(mon: Pokemon, sim: SimMon): void;
   /** Shows the prompt with its message and waits for the answer. */
@@ -302,8 +304,8 @@ export class Catching {
   }
 
   /**
-   * Caught (decomp SEQ_CATCH_MON_*): "Gotcha!", the Pokédex line and entry for a new species, then, with only the caught
-   * Pokémon left on the scene, the nickname and the party or the PC.
+   * Caught (decomp SEQ_CATCH_MON_*): "Gotcha!", the experience (an option, not the DS's), the Pokédex line and entry for
+   * a new species, then, with only the caught Pokémon left on the scene, the nickname and the party or the PC.
    */
   *caughtMon(rec: Item): Tick {
     const foe = this.side!;
@@ -313,6 +315,7 @@ export class Catching {
     this.host.victory();
     yield* this.say(this.text.get('GotchaPokemonWasCaught', [foe.view.name]));
     yield* this.ballFadeOut();
+    yield* this.host.catchExp(foe);
     const mon = team.party[0]!;
     this.host.pull(mon, team.sims[0]!);
     mon.ball = rec.id;

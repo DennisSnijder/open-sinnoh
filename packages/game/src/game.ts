@@ -528,6 +528,7 @@ export function createGame(options: GameOptions): Game {
    */
   let blackOut: { phase: 'pending' | 'screen' | 'warping'; label: Id; text: string; t: number; out: boolean } | null = null;
   const device = options.device ?? memoryDevice();
+  const fieldHms = () => device.options().fieldHms === 0;
   /**
    * The open menu app; `script` when a script op waits on it, `evolution` for the evolution scene after a
    * battle. Not saved (saves happen without one).
@@ -689,7 +690,7 @@ export function createGame(options: GameOptions): Game {
         while (challenge && !challenge.read());
       },
     };
-    scripts = options.createScriptRunner({ registries, labels, state, field: () => world, rng, textSpeed: () => TEXT_FRAME_DELAY[textSpeed], log, battleLog, clock, audio: sound, saves });
+    scripts = options.createScriptRunner({ registries, labels, state, field: () => world, rng, textSpeed: () => TEXT_FRAME_DELAY[textSpeed], fieldHms, log, battleLog, clock, audio: sound, saves });
     const start = (asked: BattleSetup) => {
       const setup = asked.wild.length && asked.kind !== 'tutorial' && cheatsNow(state)?.shiny ? { ...asked, wild: asked.wild.map((w) => (w.roamer ? w : { ...w, shiny: true as const })) } : asked;
       if (battle) throw new Error('startBattle: a battle is already running');
@@ -718,7 +719,7 @@ export function createGame(options: GameOptions): Game {
       else sound.playForZone(zone);
       heard = { zone, loads };
     };
-    const worldDeps = { audio: sound, mapLoaded, registries, state, scripts, log, battleLog, battles: { start, done: () => lastResult, blackOut: startBlackOut }, clock, followers: () => device.options().followers === 0, followerWalkInPlace: () => device.options().followerStyle === 1, autoRun: () => device.options().autoRun === 0, hgssCharacter: () => device.options().character === 1, stepMoment: () => modMoments.stepped() };
+    const worldDeps = { audio: sound, mapLoaded, registries, state, scripts, log, battleLog, battles: { start, done: () => lastResult, blackOut: startBlackOut }, clock, followers: () => device.options().followers === 0, followerWalkInPlace: () => device.options().followerStyle === 1, autoRun: () => device.options().autoRun === 0, fieldHms, hgssCharacter: () => device.options().character === 1, stepMoment: () => modMoments.stepped() };
     world = options.createWorld(worldDeps);
   };
 
@@ -887,10 +888,10 @@ export function createGame(options: GameOptions): Game {
    */
   const runFieldMove = (slot: number, move: Id, location?: number) => {
     if (!isTaskMove(move)) {
-      scripts.start(fieldMoveStart(registries, state, slot, move));
+      scripts.start(fieldMoveStart(registries, state, slot, move, fieldHms()));
       return;
     }
-    const error = fieldMoveError(registries, state, slot, move);
+    const error = fieldMoveError(registries, state, slot, move, fieldHms());
     if (error) throw new Error(`${move} cannot be used here (${error})`);
     // The journal's field-move entries (FIELD_MOVE_*): Sweet Scent and Dig on the map used, Fly on the destination
     // (StartMenu_FlyTask), Teleport on the map it lands on (CreateJournalEntryForTeleport after ChangeMap).
@@ -945,7 +946,7 @@ export function createGame(options: GameOptions): Game {
       return sound;
     },
     fieldMoveCheck: (slot, move) => {
-      const error = fieldMoveError(registries, state, slot, move);
+      const error = fieldMoveError(registries, state, slot, move, fieldHms());
       if (error === 'unsupported') log.stub(`menus:field-move:${move}`, `${move} from the party menu is not implemented yet`);
       return error;
     },
@@ -1104,6 +1105,7 @@ export function createGame(options: GameOptions): Game {
         money: state.money,
         badges: state.badges.length,
         ...(!b.setup.frontier && cheatsNow(state) ? { cheats: cheatsNow(state)! } : {}),
+        catchExp: device.options().catchExp === 0,
         caught: state.pokedex.caught,
         pc: {
           current: { box: state.currentBox, name: state.boxes[state.currentBox]!.name },
@@ -1360,7 +1362,7 @@ export function createGame(options: GameOptions): Game {
       if (!canSave()) throw new Error('field moves are used from the party menu, which needs the idle field (no script, no movement)');
       runFieldMove(slot, move, location);
     },
-    usableFieldMoves: () => usableFieldMoves(registries, state),
+    usableFieldMoves: () => usableFieldMoves(registries, state, fieldHms()),
     press: (b) => input.press(b),
     release: (b) => input.release(b),
     touch: (x, y) => input.touch(x, y),

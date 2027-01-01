@@ -227,7 +227,7 @@ export function bgFacingMatches(required: BgEvent['facing'], facing: Facing): bo
 
 export type WorldDeps = Parameters<CreateWorld>[0];
 
-export const createWorld: CreateWorld = (deps) => new FieldWorld(deps.registries, deps.state, deps.scripts, deps.log, deps.battles, deps.clock, deps.audio, deps.mapLoaded, deps.followers ?? (() => true), deps.followerWalkInPlace ?? (() => false), deps.autoRun ?? (() => false), deps.hgssCharacter ?? (() => false), deps.stepMoment ?? (() => false));
+export const createWorld: CreateWorld = (deps) => new FieldWorld(deps.registries, deps.state, deps.scripts, deps.log, deps.battles, deps.clock, deps.audio, deps.mapLoaded, deps.followers ?? (() => true), deps.followerWalkInPlace ?? (() => false), deps.autoRun ?? (() => false), deps.hgssCharacter ?? (() => false), deps.stepMoment ?? (() => false), deps.fieldHms ?? (() => false));
 
 /**
  * Seed of an object's own PRNG stream: FNV-1a over zone and local id, mixed with the game seed. Not the
@@ -430,6 +430,7 @@ export class FieldWorld implements OpenSinnohWorld {
     autoRun: () => boolean,
     private readonly hgssCharacter: () => boolean,
     private readonly stepMoment: () => boolean,
+    fieldHms: () => boolean,
   ) {
     this.sound = new FieldSound(audio, reg, log);
     this.weatherTasks = new WeatherTasks(this.sound, baseNs(reg));
@@ -445,6 +446,7 @@ export class FieldWorld implements OpenSinnohWorld {
       cutInDone: () => this.hmCutInDone(),
       hero: () => this.hero,
       autoRun,
+      fieldHms,
       behaviour: (x, z) => this.behaviour(x, z),
       // Decomp TerrainCollisionManager_WillPlayerCollide: the map feature's collision is the player's only.
       blocked: (x, z) => (this.feature?.collides ? this.feature.collides(x, z) : this.tileBlocked(x, z) || !!this.feature?.blocks?.(x, z) || this.dynamicHeightCollision(x, z, this.hero.y)),

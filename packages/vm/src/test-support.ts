@@ -498,6 +498,8 @@ export class Driver {
   ticks = 0;
   /** Frames per character for field messages (the game's text speed option). */
   textSpeed: number = TEXT_SPEED.normal;
+  /** HMs without teaching them (the `fieldHms` option). */
+  fieldHms = false;
   /** The game clock the runner reads (`clock` dep); tests may replace it. */
   clock: ClockTime = { ...DEFAULT_CLOCK };
   constructor(
@@ -508,7 +510,7 @@ export class Driver {
   ) {
     this.field = new FakeField(state);
     let seed = 7;
-    this.vm = createScriptRunner({ registries, labels, state, field: () => this.field, rng: () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0), textSpeed: () => this.textSpeed, log: this.log, battleLog: (e) => void this.battles.push(e), clock: () => this.clock, audio: this.audio, ...(saves ? { saves } : {}) });
+    this.vm = createScriptRunner({ registries, labels, state, field: () => this.field, rng: () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0), textSpeed: () => this.textSpeed, fieldHms: () => this.fieldHms, log: this.log, battleLog: (e) => void this.battles.push(e), clock: () => this.clock, audio: this.audio, ...(saves ? { saves } : {}) });
   }
   tick(input: Partial<InputFrame> = {}): void {
     this.vm.step({ held: input.held ?? [], pressed: input.pressed ?? [], touch: input.touch ?? null });

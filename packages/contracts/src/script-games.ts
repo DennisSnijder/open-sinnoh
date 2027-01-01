@@ -205,6 +205,24 @@ export function johtoHmBadge(registries: Pick<Registries, 'zones'>, at: { zone: 
   return free ? null : (JOHTO_HM_BADGES[move.slice(move.indexOf(':') + 1)] ?? null);
 }
 
+/** The badge each HM asks for in Sinnoh (decomp FieldMoves_Check*), by move name, in the move's own namespace; Whirlpool is a move of Johto's only. */
+const HM_BADGES: Readonly<Record<string, string>> = {
+  MOVE_CUT: 'BADGE_ID_FOREST',
+  MOVE_FLY: 'BADGE_ID_COBBLE',
+  MOVE_SURF: 'BADGE_ID_FEN',
+  MOVE_STRENGTH: 'BADGE_ID_MINE',
+  MOVE_DEFOG: 'BADGE_ID_RELIC',
+  MOVE_ROCK_SMASH: 'BADGE_ID_COAL',
+  MOVE_WATERFALL: 'BADGE_ID_BEACON',
+  MOVE_ROCK_CLIMB: 'BADGE_ID_ICICLE',
+  MOVE_WHIRLPOOL: 'BADGE_GLACIER',
+};
+/** 0.152.0. The badge a field move asks for where the player is (Johto's rule, else Sinnoh's); null for one without (Flash). */
+export function fieldMoveBadge(registries: Pick<Registries, 'zones'>, at: { zone: Id; x: number; z: number }, move: Id): Id | null {
+  const name = HM_BADGES[move.slice(move.indexOf(':') + 1)];
+  return johtoHmBadge(registries, at, move) ?? (name ? (`${nsOf(move)}:${name}` as Id) : null);
+}
+
 /** 0.121.0. HeartGold's player in Team Rocket's uniform (SPRITE_RHERO, SPRITE_RHEROINE). */
 export const UNIFORM_SPRITES = { male: 'hgss:SPRITE_RHERO', female: 'hgss:SPRITE_RHEROINE' } as const;
 /** FLAG_SYS_ROCKET_COSTUME. */
