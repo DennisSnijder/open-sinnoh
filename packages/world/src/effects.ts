@@ -82,6 +82,8 @@ interface Live {
   follow: Occupant | null;
   /** Held on a tile by the object standing on it (grass): ends once its clip has played and the object has left the tile, or when the object is gone. */
   held?: { who: Occupant; x: number; z: number; clip: number };
+  /** What it goes over into when it ends (the waterfall's splash into the water of the ride). */
+  next?: Pick<Live, 'effect' | 'anim' | 'ticks'>;
 }
 
 /** A track's piece by the way before and the way of the step (Unk_ov5_022003C4): straight along an axis, a corner where they turn. */
@@ -172,10 +174,20 @@ export class Effects {
   }
 
   /**
-   * Starts a one-shot effect found by record name (the destroy-obstacle animations, which no
-   * FIELD_EFFECT_RENDERER drives). It lasts its record clip `anim`. A pack without the record logs a stub.
+   * Starts an effect found by record name (the field moves' animations, which no FIELD_EFFECT_RENDERER drives). It lasts its
+   * record clip `anim`, a looping one until it is removed, and goes over into `then` when it ends, under the same key. A pack
+   * without the record logs a stub.
    */
-  addNamed(name: string, anim: string, at: Vec3): number | null {
+  addNamed(name: string, anim: string, at: Vec3, opts: { follow?: Occupant; then?: { name: string; anim: string } } = {}): number | null {
+    const play = this.named(name, anim);
+    if (!play) return null;
+    const next = opts.then && this.named(opts.then.name, opts.then.anim);
+    const key = this.nextKey++;
+    this.live.push({ key, ...play, renderer: -1, tick: 0, cur: [...at], prev: [...at], follow: opts.follow ?? null, ...(next ? { next } : {}) });
+    return key;
+  }
+
+  private named(name: string, anim: string): Pick<Live, 'effect' | 'anim' | 'ticks'> | null {
     const effect = [...this.reg.fieldEffects.values()].find((e) => e.name === name);
     if (!effect) {
       this.log.stub(`fldeff:${name}`, `no fieldEffects record named ${name}`);
@@ -183,9 +195,7 @@ export class Effects {
     }
     const clip = effect.animations?.[anim];
     if (!clip) throw new Error(`world: fieldEffects ${effect.id} has no '${anim}' animation`);
-    const key = this.nextKey++;
-    this.live.push({ key, effect: effect.id, renderer: -1, anim, tick: 0, ticks: clip.ticks, cur: [...at], prev: [...at], follow: null });
-    return key;
+    return { effect: effect.id, anim, ticks: clip.loop ? null : clip.ticks };
   }
 
   /** The live effect of a renderer that follows `who`, or null. */
@@ -230,6 +240,10 @@ export class Effects {
       if (e.follow) {
         e.cur = [...e.follow.cur];
         e.facing = e.follow.facing;
+      }
+      if (e.next && e.tick === e.ticks) {
+        Object.assign(e, e.next, { tick: 0 });
+        delete e.next;
       }
     }
     this.live = this.live.filter((e) => {

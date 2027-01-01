@@ -67,6 +67,7 @@ export function undergroundBaseScreen(ctx: MenuContext, prompt: UndergroundBaseP
     timed.t++;
     if (timed.t <= DRILL_WAIT) return;
     timed = null;
+    ctx.host.undergroundCavern?.();
     return dialog.say(line('DiscoveredCavern'), drillPrompt);
   };
 

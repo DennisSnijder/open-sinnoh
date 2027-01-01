@@ -174,3 +174,18 @@ describe('naming keyboard sounds (naming_screen.c)', () => {
     expect(g.trace().map(([tick, , source]) => [tick, source])).toEqual([[0, 1694], [1, 1515], [5, 1694], [19, 1691]]);
   });
 });
+
+it("the Digger Drill's hole is there as its wait ends, before the prompt says so (DRILL_STATE_CREATE_ENTRANCE)", () => {
+  const regs = { ...registries, texts: new Map(registries.texts), textBanks: new Map(registries.textBanks) };
+  const say = (name: string) => regs.texts.set(f(name), { id: f(name), text: name });
+  for (const name of ['ItemWasUsed', 'DiscoveredCavern', 'MakeBasePrompt']) say(`UndergroundCommon_Text_${name}`);
+  say('UndergroundTraps_Text_Drill');
+  regs.textBanks.set(f('TEXT_BANK_UNDERGROUND_TRAPS'), { id: f('TEXT_BANK_UNDERGROUND_TRAPS'), messages: Array.from({ length: 40 }, () => f('UndergroundTraps_Text_Drill')) } as never);
+  let found = 0;
+  const app = createApp({ app: 'ug-base', prompt: 'drill' }, { registries: regs, state: newState(), host: { sound: fixtureAudio(regs, newState()), options: () => ({ ...DEFAULT_DEVICE_OPTIONS }), undergroundCavern: () => void found++ } as unknown as AppHost, log: { stub: () => {} } });
+  let ticks = 0;
+  while (!found && ticks++ < 400) app.step({ held: [], pressed: [], touch: null });
+  expect(JSON.stringify(app.view())).toContain('Cavern');
+  for (let i = 0; i < 100; i++) app.step({ held: [], pressed: [], touch: null });
+  expect(found).toBe(1);
+});

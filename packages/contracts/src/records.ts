@@ -458,6 +458,8 @@ export interface Prop {
    * `elevator-up` / `elevator-down` name `scroll` TextureAnimation ids (the elevator lights, decomp
    * FieldTask_PlayElevatorAnimation): they play on this prop's materials only, while
    * `FieldView.elevatorLights` names their direction.
+   * 0.152.0: `slope-bottom` / `slope-top` name `scroll` TextureAnimation ids (the mud of a bike slope's two halves), `escalator` /
+   * `escalator-2` `frames` ones (an escalator's steps, two materials at once), played from `FieldView.doors`.
    */
   animations?: Record<string, PropAnimation>;
 }
@@ -2066,6 +2068,8 @@ export interface GameTables {
   legendScenes?: import('./story-scenes.ts').StoryAssets;
   /** 0.131.0. HeartGold's credits, which its League's clear plays. */
   staffCredits?: StaffCredits;
+  /** 0.152.0. HeartGold's map of its region, for a Town Map and a Fly of Johto's. Data and pictures only: no screen draws it yet. */
+  regionMap?: RegionMap;
   /**
    * 0.131.0. The add-on game's own League, an expansion's data: its clear sets `cleared`, writes `GameState.leagues` and
    * leaves every field of the base game's clear alone; the load after it goes on at `start`, once (`resume` is set until then).
@@ -2073,6 +2077,32 @@ export interface GameTables {
   league?: { cleared: Id; resume: Id; start: { zone: Id; x: number; z: number; facing: Facing } };
   /** 0.137.0. The start menu's objectives in the add-on game's own zones, an expansion's data; without one none is shown there. */
   objectives?: ObjectiveTables;
+}
+
+/**
+ * 0.152.0. HeartGold's map (the Pokégear's and Fly's, overlay 101), in tiles of 8 px from the region's top left. `ui2d`
+ * sheets: `map`, whose first 47 × 20 tiles are the region and the rest the pieces that go over it; `plans`, the towns'
+ * plans, 7 × 7 tiles each and four in a row; the `frame` around the map, the `panel` under it, and the `marks` on it.
+ * - `places`: what the cursor stands on, the first that holds its cell: the `text` about it, its `plan`, and `lit`, the piece
+ *   of `map` shown over it (one tile up and left where it covers nine tiles or more). `offset`: px from the middle for a mark.
+ * - `flyPoints`: open once `flag` is set; `hidden`, the piece of `map` that goes `at` its place until then.
+ */
+export interface RegionMap {
+  map: Id;
+  plans: Id;
+  frame: Id;
+  panel: Id;
+  marks: Id;
+  places: { zone: Id; x: number; y: number; width: number; height: number; offset: [number, number]; text: Id; plan?: number; lit?: MapPiece }[];
+  flyPoints: { zone: Id; flag: Id; lands: { zone: Id; x: number; z: number }; x: number; y: number; width: number; height: number; hidden?: MapPiece & { at: [number, number] } }[];
+}
+
+/** A piece of `RegionMap.map`, in tiles. */
+export interface MapPiece {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 /**

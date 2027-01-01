@@ -35,12 +35,16 @@ const OFFSETS: [RegExp, Vec3][] = [
   [/^UG_FLOOR_/, [0.5, 0, -3]],
   // ov5_021F5284.c / ov5_021F5428.c: the '!' and OK over an Underground player at its position, z −10, then up 25 and z −5.
   [/^UG_EMOTE_/, [0, 25, -15]],
+  // ov5_021F55CC.c: the puff stands 10 up over the north edge of its tile.
+  [/^UG_SMOKE$/, [0, 10, -8]],
+  // BerryPatchSparkleEffect_Render: half a tile in front of the plant.
+  [/^BERRY_GROWTH_SPARKLE$/, [0, 0, 8]],
 ];
 /**
- * Squares turned to face the camera, as the DS draws them (the Underground's '!' and OK: rotated 90° about X, then by
- * the inverse camera matrix).
+ * Squares turned to face the camera, as the DS draws them (the Underground's '!', OK and puffs of smoke: rotated 90° about
+ * X, then by the inverse camera matrix).
  */
-const FACING_CAMERA = /^UG_EMOTE_/;
+const FACING_CAMERA = /^UG_(EMOTE_|SMOKE$)/;
 const STAND_UP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
 /**
  * Flat models drawn at their own height over the anchor (the object position), as the DS draws them: the berry soil
@@ -87,9 +91,9 @@ interface Instance {
   object: THREE.Object3D;
   /** Billboard: its texture and record. */
   sprite?: { record: BillboardSprite; texture: THREE.Texture; anchorZ: { value: number }; upright: { value: Upright } };
-  /** Per-instance materials (billboard SpriteMaterial, model fades/patterns), the pattern frames, and the lift to the ground. */
+  /** Per-instance materials (billboard SpriteMaterial, model fades/patterns), the materials whose pictures change, and the lift to the ground. */
   materials: THREE.Material[];
-  pattern?: { frames: { texture: THREE.Texture; ticks: number }[]; total: number; materials: THREE.MeshBasicMaterial[] };
+  patterns: { frames: { texture: THREE.Texture; ticks: number }[]; total: number; materials: THREE.MeshBasicMaterial[] }[];
   /** Model: its glTF joint clip (the destroy-obstacle animations), posed at the effect's tick. */
   joint?: { mixer: THREE.AnimationMixer; action: THREE.AnimationAction; ticks: number };
   /** Model: its materials whose polygon alpha goes by frame (`Model.animations` `alpha`: a floor trap's smoke, Cut's slashes). */
@@ -137,8 +141,7 @@ export class FieldEffects {
   /** Marks texture sources held by live effects' pattern animation frames. */
   liveSources(out: Set<TextureSource>): void {
     for (const inst of this.live.values()) {
-      if (!inst?.pattern) continue;
-      for (const f of inst.pattern.frames) out.add(f.texture.source);
+      for (const p of inst?.patterns ?? []) for (const f of p.frames) out.add(f.texture.source);
     }
   }
 
@@ -217,7 +220,7 @@ export class FieldEffects {
     object.center.set(0.5, 0);
     object.scale.set(record.frameSize, record.frameSize, 1);
     object.renderOrder = ACTOR_ORDER;
-    return { effect, object, sprite: { record, texture, anchorZ, upright }, materials: [object.material], fades: [], scrolls: [], lift: 0 };
+    return { effect, object, sprite: { record, texture, anchorZ, upright }, materials: [object.material], patterns: [], fades: [], scrolls: [], lift: 0 };
   }
 
   private async modelInstance(effect: FieldEffect, modelId: Id): Promise<Instance> {
@@ -240,10 +243,10 @@ export class FieldEffects {
       mesh.material = m;
       materials.push(m);
     });
-    const inst: Instance = { effect, object, materials, fades: [], scrolls: [], lift };
+    const inst: Instance = { effect, object, materials, patterns: [], fades: [], scrolls: [], lift };
     const anim = Object.values(effect.animations ?? {})[0];
-    // A clip names a texture animation, or a glTF joint clip; a joint clip plays the model's own pattern
-    // (`Model.animations`) on the same tick (Rock Smash's dust).
+    // A clip names a texture animation, or a glTF joint clip; a joint clip plays the model's own patterns
+    // (`Model.animations`) on the same tick (Rock Smash's dust, the waterfall's spray).
     const textureAnim = anim && this.reg.textureAnimations.get(anim.clip as Id);
     const model = this.reg.models.get(modelId);
     if (!model) throw new Error(`render: missing models ${modelId}`);
@@ -268,15 +271,16 @@ export class FieldEffects {
         inst.joint = { mixer, action, ticks: anim.ticks };
       }
     }
-    const pattern = textureAnim ?? (inst.joint ? model.animations?.map((id) => this.reg.textureAnimations.get(id)).find((a) => a?.kind === 'frames') : undefined);
-    if (pattern?.kind === 'frames') {
+    const patterns = textureAnim ? [textureAnim] : inst.joint ? (model.animations ?? []).map((id) => this.reg.textureAnimations.get(id)) : [];
+    for (const pattern of patterns) {
+      if (pattern?.kind !== 'frames') continue;
       // Only the materials binding the pattern's texture swap (the glTF's own materials name it).
       const names = new Set<string>();
       scene.traverse((o) => {
         const mesh = o as THREE.Mesh;
         if (mesh.isMesh && said(mesh.material as THREE.Material).texture === pattern.texture) names.add((mesh.material as THREE.Material).name);
       });
-      inst.pattern = { ...(await this.patternFrames(modelId, pattern)), materials: materials.filter((m) => [...names].some((n) => m.name === n || m.name === partOf(n))) };
+      inst.patterns.push({ ...(await this.patternFrames(modelId, pattern)), materials: materials.filter((m) => [...names].some((n) => m.name === n || m.name === partOf(n))) });
     }
     return inst;
   }
@@ -334,19 +338,20 @@ export class FieldEffects {
     else if (ROTATED.test(name) && e.facing) inst.object.rotation.set(0, (YAW[e.facing] * Math.PI) / 180, 0);
     const opacity = FADES.test(name) ? fadeAlpha(e.tick) : 1;
     if (FADES.test(name)) for (const m of inst.materials) m.opacity = opacity;
-    // Past the end of its animations its tick changes nothing.
-    const last = Math.max(0, inst.joint?.ticks ?? 0, ...inst.fades.map((f) => f.alpha.length), ...inst.scrolls.map((s) => s.anim.frames), inst.pattern?.total ?? 0);
-    this.drawnAs.push(inst, ...inst.object.position, ...inst.object.quaternion, inst.object.scale.x, opacity, Math.min(e.tick, last));
+    // Over and over, or once: past the end of its animations its tick changes nothing.
+    const at = (ticks: number) => (clip?.loop ? e.tick % ticks : Math.min(e.tick, ticks - 1));
+    const last = Math.max(1, inst.joint?.ticks ?? 0, ...inst.fades.map((f) => f.alpha.length), ...inst.scrolls.map((s) => s.anim.frames), ...inst.patterns.map((p) => p.total));
+    this.drawnAs.push(inst, ...inst.object.position, ...inst.object.quaternion, inst.object.scale.x, opacity, at(last));
     if (inst.joint) {
-      inst.joint.action.time = Math.min(e.tick, inst.joint.ticks - 1) / FRAME_RATE;
+      inst.joint.action.time = at(inst.joint.ticks) / FRAME_RATE;
       inst.joint.mixer.update(0);
     }
-    for (const f of inst.fades) f.opaque.forEach((m, i) => showAlpha(m, f.parts[i]!, f.parts[i]!.userData.partial as boolean, f.alpha[Math.min(e.tick, f.alpha.length - 1)]!));
-    for (const { anim, map } of inst.scrolls) moveTexture(map, anim, Math.min(e.tick, anim.frames - 1));
-    if (inst.pattern) {
-      let t = Math.min(e.tick, inst.pattern.total - 1);
-      const frame = inst.pattern.frames.find((f) => (t -= f.ticks) < 0) ?? inst.pattern.frames[inst.pattern.frames.length - 1]!;
-      for (const m of inst.pattern.materials) {
+    for (const f of inst.fades) f.opaque.forEach((m, i) => showAlpha(m, f.parts[i]!, f.parts[i]!.userData.partial as boolean, f.alpha[at(f.alpha.length)]!));
+    for (const { anim, map } of inst.scrolls) moveTexture(map, anim, at(anim.frames));
+    for (const pattern of inst.patterns) {
+      let t = at(pattern.total);
+      const frame = pattern.frames.find((f) => (t -= f.ticks) < 0) ?? pattern.frames[pattern.frames.length - 1]!;
+      for (const m of pattern.materials) {
         if (m.map && m.map !== frame.texture) {
           m.map = frame.texture;
           m.needsUpdate = true;

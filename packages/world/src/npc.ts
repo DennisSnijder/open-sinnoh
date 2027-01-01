@@ -166,7 +166,7 @@ export function createActor(localId: number, sprite: Id | null, x: number, z: nu
   };
 }
 
-export function walk(a: Actor, dir: Facing, ticks: number, anim: 'walk' | 'run', source: Motion['source']): void {
+export function walk(a: Actor, dir: Facing, ticks: number, anim: 'walk' | 'run' | 'stand', source: Motion['source']): void {
   a.pose = null;
   const faced = a.facing;
   if (!a.dirLocked) a.facing = dir;

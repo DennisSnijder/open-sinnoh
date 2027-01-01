@@ -64,3 +64,66 @@ describe('an effect that changes under its key', () => {
     expect([shown(), field.pending()]).toEqual([[], 1]);
   });
 });
+
+/** The effect SPRAY (a clip `ride` of 6 ticks): two materials with a pattern each and a fade, on a joint clip. */
+async function spray(loop: boolean) {
+  const scene = new THREE.Scene();
+  const mesh = (name: string) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({ name, map: new THREE.Texture() }));
+    m.material.userData.lantern = { texture: `tex_${name}` };
+    return m;
+  };
+  const source = new THREE.Group().add(mesh('foam'), mesh('mist'));
+  const drawn = new THREE.Group().add(mesh('foam'), mesh('mist'));
+  const frames = (material: string, ticks: number[]) => ({ kind: 'frames', texture: `tex_${material}`, frames: ticks.map((t, i) => ({ texture: `${material}${i}`, ticks: t })) });
+  const reg = {
+    fieldEffects: new Map([['t:SPRAY', { id: 't:SPRAY', name: 'SPRAY', model: 't:M', animations: { ride: { clip: 'joint', ticks: 6, ...(loop ? { loop } : {}) } } }]]),
+    models: new Map([['t:M', { gltf: 'p:m/m.gltf', animations: ['t:foam', 't:mist'] }]]),
+    textureAnimations: new Map([['t:foam', frames('foam', [2, 4])], ['t:mist', frames('mist', [3, 3])]]),
+  } as unknown as Registries;
+  const textures = new Map<string, THREE.Texture>();
+  const assets = {
+    model: async () => ({ scene: source, animations: [new THREE.AnimationClip('joint', 6 / 30, [new THREE.NumberKeyframeTrack('.position[x]', [0, 6 / 30], [0, 6])])] }),
+    textureSet: async () => new Set(['foam0__p', 'foam1__p', 'mist0__p', 'mist1__p']),
+    texture: async (ref: string) => {
+      const name = ref.slice(ref.lastIndexOf('/') + 1, ref.indexOf('__'));
+      const t = textures.get(name) ?? new THREE.Texture();
+      textures.set(name, Object.assign(t, { name }));
+      return t;
+    },
+  } as unknown as AssetCache;
+  const field = new FieldEffects(scene, reg, assets, async () => drawn, { stub: () => {} } as never, () => (e) => { throw e; });
+  const draw = (tick: number | null) => field.update(tick === null ? [] : [{ key: 1, effect: 't:SPRAY', anim: 'ride', cur: [0, 0, 0], prev: [0, 0, 0], tick } as unknown as EffectView], 1, new THREE.Color(), new THREE.PerspectiveCamera());
+  draw(0);
+  for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r));
+  const maps = () => drawn.children.map((o) => ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).map!.name);
+  return { scene, field, draw, maps, materials: () => drawn.children.map((o) => (o as THREE.Mesh).material as THREE.Material), textures };
+}
+
+describe("a model effect with several patterns (the waterfall's water)", () => {
+  it('runs each on its own material, over and over when its clip loops', async () => {
+    const { draw, maps } = await spray(true);
+    const seen = [0, 2, 3, 5, 6, 8, 9, 600].map((tick) => (draw(tick), maps().join()));
+    expect(seen).toEqual(['foam0,mist0', 'foam1,mist0', 'foam1,mist1', 'foam1,mist1', 'foam0,mist0', 'foam1,mist0', 'foam1,mist1', 'foam0,mist0']);
+  });
+
+  it('holds its last picture when its clip plays once', async () => {
+    const { draw, maps } = await spray(false);
+    draw(60);
+    expect(maps()).toEqual(['foam1', 'mist1']);
+  });
+
+  it('keeps every picture it will show for as long as it is there, and lets its materials go with it', async () => {
+    const { field, scene, draw, materials, textures } = await spray(true);
+    const pinned = () => {
+      const out = new Set<THREE.Texture['source']>();
+      field.liveSources(out);
+      return [...textures].filter(([, t]) => out.has(t.source)).map(([name]) => name).sort();
+    };
+    expect(pinned()).toEqual(['foam0', 'foam1', 'mist0', 'mist1']);
+    let gone = 0;
+    for (const m of materials()) m.addEventListener('dispose', () => gone++);
+    draw(null);
+    expect([gone, scene.children.length, pinned()]).toEqual([2, 0, []]);
+  });
+});

@@ -5,7 +5,11 @@
  * footprints and tracks, ov5_021F2A7C.c/ov5_021F2BD0.c puddle and mud splashes, ov5_021F2D20.c tall
  * grass, ov5_021F3284.c shallow-water ripple, ov5_021F348C.c landing dust, ov5_021F37A8.c very tall
  * grass, ov5_021F3A50.c mud grass, ov5_021F3E74.c reveal smoke, ov5_021F3D00.c disguise mounds,
- * surf_mount_renderer.c, ov5_021F2850.c rock-climb mount, ov5_021F61BC.c warp arrow, berry_patch_effects.c soil moisture).
+ * surf_mount_renderer.c, ov5_021F2850.c rock-climb mount, ov5_021F61BC.c warp arrow, berry_patch_effects.c soil moisture
+ * and growth sparkle, ov5_021F55CC.c and ov5_021F5894.c the Underground's smoke and the drill's sparks).
+ *
+ * Left out: what only other players show (21, 22 the captured flag, 87 the Union Room's frame) and what no code of the
+ * game loads (the texture sets 10 and 11 with their sequences 178 and 179).
  *
  * - Model effects: the BMD0 with its embedded textures, `models/fldeff/<member>/model.gltf`. A BTP0
  *   pattern on it becomes a `frames` texture animation whose frame images sit next to the model as
@@ -47,6 +51,10 @@ const MODEL_EFFECTS: { name: string; renderer: number; member: number; pattern?:
   // the OK of an escape (24), squares turned to face the camera.
   { name: 'UG_EMOTE_EXCLAMATION', renderer: 0x06, member: 23 },
   { name: 'UG_EMOTE_OK', renderer: 0x07, member: 24 },
+  // ov5_021F55CC.c (renderer 8): the puff of a trap that goes off and of the drill's hole, facing the camera.
+  { name: 'UG_SMOKE', renderer: 0x08, member: 58, pattern: { use: 'smoke', member: 162 } },
+  // ov5_021F5894.c (renderer 10): the Digger Drill's sparks on the tile ahead.
+  { name: 'UG_DRILL', renderer: 0x0a, member: 91, pattern: { use: 'drill', member: 163 } },
 ];
 
 /**
@@ -70,11 +78,19 @@ function mirrored(px: Uint8Array, at: (x: number, y: number) => [number, number]
   return out;
 }
 
+/** A picture narrower than it is high, in the middle of a square frame. */
+function centred(px: Uint8Array, width: number, height: number): Uint8Array {
+  const out = new Uint8Array(height * height * 4);
+  const left = (height - width) / 2;
+  for (let y = 0; y < height; y++) out.set(px.subarray(y * width * 4, (y + 1) * width * 4), (y * height + left) * 4);
+  return out;
+}
+
 /**
  * Billboard effects: BTX0 member, frame-sequence member, the animation (use, last frame, loop) as the
  * renderer plays it (BillboardAnim {start, end, type}). One-shot animations hold their last frame.
  */
-const SPRITE_EFFECTS: { name: string; renderer?: number; textures: number; sequence: number; use: string; end: number; loop?: true; mirrored?: keyof typeof MIRRORED }[] = [
+const SPRITE_EFFECTS: { name: string; renderer?: number; textures: number; sequence: number; use: string; end: number; loop?: true; mirrored?: keyof typeof MIRRORED; speeds?: readonly number[] }[] = [
   { name: 'TALL_GRASS', renderer: 0x13, textures: 0, sequence: 170, use: 'rustle', end: 12 },
   { name: 'SHALLOW_WATER_RIPPLE', renderer: 0x15, textures: 5, sequence: 174, use: 'ripple', end: 12, loop: true },
   { name: 'LANDING_DUST', renderer: 0x17, textures: 7, sequence: 175, use: 'dust', end: 9, mirrored: 'floor' },
@@ -90,7 +106,29 @@ const SPRITE_EFFECTS: { name: string; renderer?: number; textures: number; seque
   { name: 'RADAR_GRASS_SOFT', textures: 1, sequence: 171, use: 'shake', end: 40 },
   { name: 'RADAR_GRASS_HARD', textures: 2, sequence: 172, use: 'shake', end: 24 },
   { name: 'RADAR_GRASS_SHINY', textures: 3, sequence: 173, use: 'shake', end: 40 },
+  // berry_patch_effects.c BerryPatchSparkleEffect_Update: played five times over, the third and fourth twice as fast.
+  { name: 'BERRY_GROWTH_SPARKLE', textures: 14, sequence: 181, use: 'sparkle', end: 9, speeds: [1, 1, 2, 2, 1] },
 ];
+
+/**
+ * The start frames of a sequence over several plays of it (billboard.c AdvanceAnim, a play ending on the tick it cannot go
+ * on and the next one starting a step in): each tick's frame, run together.
+ */
+function plays(starts: readonly number[], end: number, speeds: readonly number[]): { frame: number; ticks: number }[] {
+  const out: { frame: number; ticks: number }[] = [];
+  const show = (at: number) => {
+    const frame = starts.filter((s) => s <= at).length - 1;
+    const last = out[out.length - 1];
+    if (last?.frame === frame) last.ticks++;
+    else out.push({ frame, ticks: 1 });
+  };
+  show(0);
+  for (const speed of speeds) {
+    for (let at = speed; at <= end; at += speed) show(at);
+    show(end);
+  }
+  return out;
+}
 
 export interface FieldEffectAssets {
   fieldEffects: FieldEffect[];
@@ -152,11 +190,11 @@ export function importFieldEffects(fldeff: Uint8Array[], assets: Map<string, Uin
       const t = tex0.textures[f.texture];
       const p = tex0.palettes[f.palette];
       if (!t || !p) throw new Error(`fldeff ${e.sequence}: frame names texture ${f.texture}/palette ${f.palette} beyond fldeff ${e.textures}`);
-      if (t.width !== t.height || t.width !== tex0.textures[0]!.width) throw new Error(`fldeff ${e.textures}: ${t.name} is not square at the set's size`);
+      if (t.width > t.height || t.width !== tex0.textures[0]!.width || t.height !== tex0.textures[0]!.height) throw new Error(`fldeff ${e.textures}: ${t.name} is not upright at the set's size`);
       const px = decodeTexture(tex0, t, p);
-      return e.mirrored ? mirrored(px, MIRRORED[e.mirrored]) : px;
+      return e.mirrored ? mirrored(px, MIRRORED[e.mirrored]) : t.width === t.height ? px : centred(px, t.width, t.height);
     });
-    const size = e.mirrored ? 32 : tex0.textures[0]!.width;
+    const size = e.mirrored ? 32 : tex0.textures[0]!.height;
     const width = size * frames.length;
     const rgba = new Uint8Array(width * size * 4);
     frames.forEach((px, slot) => {
@@ -165,7 +203,7 @@ export function importFieldEffects(fldeff: Uint8Array[], assets: Map<string, Uin
     const path = `sprites/fldeff/${e.name.toLowerCase()}.png`;
     assets.set(path, encodePng(width, size, rgba));
     // Frame i shows from its start to the next start; the last one lasts to the animation's end (≥ 1 tick).
-    const anim = used.map((f, i) => ({ frame: i, ticks: Math.max(1, (used[i + 1]?.start ?? e.end) - f.start) }));
+    const anim = e.speeds ? plays(used.map((f) => f.start), e.end, e.speeds) : used.map((f, i) => ({ frame: i, ticks: Math.max(1, (used[i + 1]?.start ?? e.end) - f.start) }));
     const ticks = anim.reduce((n, f) => n + f.ticks, 0);
     const spriteId = `platinum:SPRITE_FLDEFF_${e.name}` as Id;
     const animations: BillboardSprite['animations'] = { [e.use]: anim };
@@ -180,15 +218,20 @@ export function importFieldEffects(fldeff: Uint8Array[], assets: Map<string, Uin
 }
 
 /**
- * The destroy-obstacle animations (decomp ov6_02248050.c, `/graphic/hiden_effect.narc`): Cut
- * (ov6_0224825C: model 3, animations 0–2) and Rock Smash (ov6_02248340: model 8, animations 4–7), 45
- * frames, played once: the BCA0 joint animation (a glTF clip named after the use) and, as the model's own texture
- * animations on the same tick, the BMA0's polygon alpha (the slashes, the flash, the leaves and the rubble fade; its
- * colours are the materials' own), the BTA0 (leaves and rubble turn) and Rock Smash's dust pattern (BTP0).
+ * The field moves' animations (decomp ov6_02248050.c, `/graphic/hiden_effect.narc`): each a BCA0 joint animation (a glTF clip
+ * named after the use) and, as the model's own texture animations on the same tick, the BMA0's polygon alpha (the slashes,
+ * the flash, the leaves and the rubble fade; its colours are the materials' own), the BTA0 (leaves and rubble turn) and the
+ * BTP0 patterns (the dust, the falling water):
+ * - Cut (ov6_0224825C: model 3, animations 0–2) and Rock Smash (ov6_02248340: model 8, animations 4–7), 45 frames, played
+ *   once; Rock Climb throws up Rock Smash's rubble too (ov6_022487F8);
+ * - Waterfall (ov6_02248498): the splash as the player sets off (model 14, animations 12 and 13), 16 frames, then the
+ *   water round them over and over (model 11, animations 9 and 10).
  */
-const OBSTACLE_EFFECTS: { name: string; model: number; joint: number; colour: number; srt: number; use: string; pattern?: number }[] = [
+const OBSTACLE_EFFECTS: { name: string; model: number; joint: number; colour?: number; srt?: number; use: string; pattern?: number; loop?: true }[] = [
   { name: 'CUT', model: 3, joint: 0, colour: 1, srt: 2, use: 'cut' },
   { name: 'ROCK_SMASH', model: 8, joint: 4, colour: 5, srt: 7, use: 'smash', pattern: 6 },
+  { name: 'WATERFALL_START', model: 14, joint: 12, pattern: 13, use: 'start' },
+  { name: 'WATERFALL_RIDE', model: 11, joint: 9, pattern: 10, use: 'ride', loop: true },
 ];
 
 export function importObstacleEffects(hiden: Uint8Array[], assets: Map<string, Uint8Array>, warn: (w: string) => void): FieldEffectAssets {
@@ -222,9 +265,9 @@ export function importObstacleEffects(hiden: Uint8Array[], assets: Map<string, U
       if (animations.length !== 1 || animations[0]!.frames !== joint.frames) throw new Error(`hiden_effect ${m}: expected one animation of ${joint.frames} frames`);
       return animations[0]!;
     };
-    for (const { material, alpha } of timed(e.colour, readColorAnimations(member(e.colour))).materials)
+    for (const { material, alpha } of e.colour === undefined ? [] : timed(e.colour, readColorAnimations(member(e.colour))).materials)
       animate(material, '_alpha', (id) => ({ id, kind: 'alpha', material, alpha: typeof alpha === 'number' ? Array.from({ length: joint.frames }, () => alpha) : alpha }));
-    for (const m of timed(e.srt, readSrtAnimations(member(e.srt))).materials) {
+    for (const m of e.srt === undefined ? [] : timed(e.srt, readSrtAnimations(member(e.srt))).materials) {
       if (m.scaleS !== 1 || m.scaleT !== 1 || !m.rotationFrames) throw new Error(`hiden_effect ${e.srt}: ${m.material} scales or does not turn`);
       const rotation = m.rotationFrames.map(([sin, cos]) => (Math.atan2(sin, cos) * 180) / Math.PI);
       animate(m.material, '_turn', (id) => ({ id, kind: 'scroll', material: m.material, frames: joint.frames, translateS: m.translateS, translateT: m.translateT, rotation }));
@@ -246,7 +289,7 @@ export function importObstacleEffects(hiden: Uint8Array[], assets: Map<string, U
       assets.set(`${dir}/index.json`, enc.encode(JSON.stringify(listed.sort())));
     }
     out.models.push(record);
-    out.fieldEffects.push({ id: `platinum:FIELD_EFFECT_${e.name}` as Id, name: e.name, model: modelId, animations: { [e.use]: { clip: e.use, ticks: joint.frames } } });
+    out.fieldEffects.push({ id: `platinum:FIELD_EFFECT_${e.name}` as Id, name: e.name, model: modelId, animations: { [e.use]: { clip: e.use, ticks: joint.frames, ...(e.loop ? { loop: true } : {}) } } });
   }
   return out;
 }

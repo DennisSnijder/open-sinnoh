@@ -24,14 +24,4 @@ export interface StoredImport {
 /** `rom`: for the steps whose entry says that they read it. */
 export type Step = (stored: StoredImport, rom: HashedRom | null) => void | Promise<void>;
 
-export const STEPS: Record<(typeof UPGRADES)[number]['from'], Step> = {
-  /** OpenSinnoh's own words and objectives come from the app (game own-records.ts), and the default names from the game's texts: "Lucius" and "Lutz" in German. */
-  'platinum-124'({ pack: { registries } }) {
-    const texts = registries.texts!.filter((t) => !/^platinum:(Lantern|OpenSinnoh)_/.test(t.id));
-    const text = (id: string) => texts.find((t) => t.id === id)!.text as string;
-    const newGame = registries.newGame![0]!;
-    newGame.names = { player: text('platinum:pl_msg_00000553_00000'), rival: text('platinum:RowanIntro_Text_RivalChoiceBarry') };
-    delete newGame.objectives;
-    registries.texts = texts;
-  },
-};
+export const STEPS: Record<(typeof UPGRADES)[number]['from'], Step> = {};
