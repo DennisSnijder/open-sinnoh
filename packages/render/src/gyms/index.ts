@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Id } from '@opensinnoh/core';
 import type { FeatureModelView, FeaturesView } from '@opensinnoh/contracts';
-import { disposeGeometries } from '../assets.ts';
+import { disposeGeometries, sharedCopy } from '../assets.ts';
 import { fieldOutputs, fogClearing, type FieldOutput } from '../composite.ts';
 
 const DEG = Math.PI / 180;
@@ -121,7 +121,7 @@ function light(root: THREE.Object3D): THREE.Material[] {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     const source = mesh.material as THREE.MeshBasicMaterial;
-    const material = fogClearing(fieldOutputs(source.clone(), { ...(source.userData.fieldOutput as FieldOutput), nearer: true }));
+    const material = fogClearing(fieldOutputs(sharedCopy(source), { ...(source.userData.fieldOutput as FieldOutput), nearer: true }));
     mesh.material = material;
     owned.push(material);
   });

@@ -53,6 +53,7 @@ import { expectMods, modsLine, startWithoutMods } from './mods-on.ts';
 import { holdGame, showOtherTab } from './one-tab.ts';
 import { startPadNav } from './pad-nav.ts';
 import { splashDone, splashPhase } from './splash.ts';
+import { keepPageAtOrigin } from './page-origin.ts';
 import { installTouchGuards } from './touch.ts';
 import { recoverStaleBuild, staleBuildStarted } from './stale-build.ts';
 import { updateNeedsChanged, watchForUpdate } from './update-toast.ts';
@@ -98,6 +99,8 @@ addContextSource(() => ({ viewport: `${innerWidth}x${innerHeight}`, dpr: deviceP
 installGlobalHandlers();
 // iPhone: no loupe, callout or page zoom on the game's surfaces (touch.ts).
 installTouchGuards();
+// iPhone: touches land where things are drawn after the phone was turned (page-origin.ts).
+keepPageAtOrigin();
 // WebKit goes back a page on Backspace, out of the game, where nothing else takes the key (it is the game's SELECT).
 addEventListener('keydown', (e) => {
   if (e.key === 'Backspace' && !(e.target instanceof HTMLElement && e.target.matches('input, textarea'))) e.preventDefault();

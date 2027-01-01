@@ -513,6 +513,18 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   picked, and says to install first; later it would send the player away from the game and save just made.
 - **As a Home Screen app, the page starts 24 px below the safe area** (`--sat`, os.css): iOS blurs and dims what is under the
   status bar, and fades that out over some 35 px more (measured on a player's iPhone). A page cannot turn that off.
+- **The page is put back at its origin after a turn** (`page-origin.ts`): on iOS 27 a Home Screen app that is turned sideways
+  and back starts under the status bar with the document moved up by that bar's height. Fixed boxes are painted in place, but
+  touches go by the moved ones, so each button is pressed some 60 px above where it is drawn (issue 31; the numbers, `scrollY`
+  0 or 62 with the body at minus the bar's height, are other apps' measurements). The page never scrolls by itself, so any such move is undone.
+- **The page's `body` and the boxes at its edges have a plain `background-color`** (style.css, title.css): iOS colours its
+  strip under the status bar, and the one behind Safari's toolbar. A Home Screen app takes `body`'s colour (tried in iOS 27's
+  simulator: `html`'s does nothing), Safari that of the fixed box at the edge; a box without one is sampled once, at
+  whatever the field shows then, and the strip keeps that (WebKit, `LocalFrameView::fixedContainerEdges`). Black while the
+  game shows, as around a room; the page's own under Options and the setup; the controls' own under them.
+- **A Home Screen app's page is `100vh` high**: on iOS 27 `100%`, `100dvh` and `innerHeight` leave out the status bar's height (894
+  of 956 px), so an empty strip stood under the controls, and a start or a return with the phone sideways laid the
+  controls out 62 px off. With `100vh` on `html` and `body` all of them, and every `position: fixed` box, get the whole glass.
 - **The screen is held on during an import:** a phone that locks itself stops the worker.
 - **A lost connection to the save database** (iOS, after a long time in the background) is opened again once and the
   call repeated; every call is one whole put, get or delete, so twice is the same as once.
@@ -1214,6 +1226,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A battle in its window fades to what comes next** (`Game.afterBattle`): it dissolves only into the field. Before an
   evolution the window alone goes black, and the scene opens in that window; before a blackout the whole view does. On the
   DS the screen stays black there.
+- **Under a notch the backdrop goes on to the edges of the glass**, sideways as upright: the canvas covers the whole view and
+  the scene, the boxes and the card are placed in the part that is clear of it, pixel for pixel where they would be without the
+  rest. The starter scene's floor goes on the same way.
 - **Past the DS's screen a battle's pictures go on by a few rules** (`battle/wide.ts`), not one per move; the DS-sized middle
   and the window stay as on the DS. Rows go on to and fro (the sky above, the ground beside and under the textbox), columns
   repeat or go on mirrored, rays go on in the colour each has at the picture's edge, a veil (sand, haze) repeats on every

@@ -5,7 +5,8 @@
  * from it moved as a whole (each table at the same offset inside), and the credits have a list of staff per language.
  *
  * Every table is checked by its SHA-1 wherever it is read, one with pointers after its pointers are put back to the US
- * places: a wrong layout fails, it never gives other data.
+ * places: a wrong layout fails, it never gives other data. A table up to 64 bytes from its place is found by that SHA-1:
+ * the Spanish SoulSilver, a ROM nobody here has, has its follower tables 8 bytes after the Spanish HeartGold's.
  */
 import { sha1Hex, type HgssRom, type NitroFs, type RomLanguage } from '@opensinnoh/nds';
 
@@ -30,7 +31,7 @@ export interface HgssLayout {
   staleVertexCounts: readonly number[];
 }
 
-/** Measured: English, Spanish and Italian on HeartGold, German on SoulSilver. */
+/** Measured: English, Spanish and Italian on HeartGold, German on SoulSilver. The other version may be a few bytes off (`NEAR`). */
 export const HGSS_LAYOUTS: Readonly<Partial<Record<RomLanguage, HgssLayout>>> = {
   en: { constants: 0, data: 0, credits: { moved: 0, lines: 251, sha1: 'a1cf0e403ff0eee29bfcd10d56e1e8f31da525e1' }, staleVertexCounts: [468, 473, 475, 476] },
   de: { constants: -0x4c, data: -0x20, credits: { moved: 0, lines: 255, sha1: '73d0599ae0ae953d14e1bbd4619430709d819ab1' }, staleVertexCounts: [468, 475, 476] },
@@ -80,17 +81,32 @@ export class HgssCode {
       typeof pin.where === 'number'
         ? [this.overlay(pin.where).code, pin.at - US_OVERLAYS[pin.where]! + moved]
         : [this.arm9, pin.at + (pin.where === 'arm9' ? constants : data)];
-    const bytes = code.subarray(at, at + pin.size);
-    const got = await sha1Hex(pin.pointers ? this.usPointers(bytes, pin) : bytes);
-    if (got !== pin.sha1) throw new Error(`ROM table ${name} at ${pin.where}:0x${at.toString(16)} has SHA1 ${got}, expected ${pin.sha1}`);
-    return bytes;
+    const own = typeof pin.where === 'number' ? US_OVERLAYS[pin.where]! - this.overlay(pin.where).ram : -constants;
+    const is = async (by: number, pointersBy: number) => {
+      const bytes = code.subarray(at + by, at + by + pin.size);
+      return (await sha1Hex(pin.pointers ? usPointers(bytes, pin.pointers, own - pointersBy) : bytes)) === pin.sha1 ? bytes : null;
+    };
+    const there = await is(0, 0);
+    if (there) return there;
+    // A version's own words (its title) can push what follows a few bytes on: look around, by the table's own SHA-1.
+    for (const by of NEAR) {
+      for (const pointersBy of pin.pointers ? NEAR : [0]) {
+        const found = await is(by, pointersBy);
+        if (found) return found;
+      }
+    }
+    const got = await sha1Hex(code.subarray(at, at + pin.size));
+    throw new Error(`ROM table ${name} at ${pin.where}:0x${at.toString(16)} has SHA1 ${got}, expected ${pin.sha1}`);
   }
+}
 
-  private usPointers(bytes: Uint8Array, pin: HgssPin): Uint8Array {
-    const by = typeof pin.where === 'number' ? US_OVERLAYS[pin.where]! - this.overlay(pin.where).ram : -this.layout.constants;
-    const copy = bytes.slice();
-    const view = new DataView(copy.buffer);
-    for (let o = pin.pointers!.from; o < copy.length; o += pin.pointers!.every) view.setUint32(o, view.getUint32(o, true) + by, true);
-    return copy;
-  }
+/** How far a table may be from its place in the layout: the nearest first, a word at a time (what is before it is aligned). */
+const NEAR = [0, ...Array.from({ length: 16 }, (_, i) => [(i + 1) * 4, (i + 1) * -4]).flat()];
+
+/** `bytes` with its pointers moved by `by`. */
+function usPointers(bytes: Uint8Array, { from, every }: NonNullable<HgssPin['pointers']>, by: number): Uint8Array {
+  const copy = bytes.slice();
+  const view = new DataView(copy.buffer);
+  for (let o = from; o < copy.length; o += every) view.setUint32(o, view.getUint32(o, true) + by, true);
+  return copy;
 }

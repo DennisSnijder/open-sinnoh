@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Id } from '@opensinnoh/core';
 import type { AssetRef, Camera as CameraRecord, DistortionView, DistortionWorldTables, Weather } from '@opensinnoh/contracts';
-import { collectMaterialSources, collectTreeRefs, disposeGeometries, disposeTree, type TextureSource } from '../assets.ts';
+import { collectMaterialSources, collectTreeRefs, disposeGeometries, disposeTree, sharedCopy, type TextureSource } from '../assets.ts';
 import { fieldOutputs, type FieldOutput } from '../composite.ts';
 
 /**
@@ -265,7 +265,7 @@ function own(root: THREE.Object3D, portal: boolean): THREE.Material[] {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     const source = mesh.material as THREE.Material;
-    const m = fieldOutputs(source.clone(), source.userData.fieldOutput as FieldOutput);
+    const m = fieldOutputs(sharedCopy(source), source.userData.fieldOutput as FieldOutput);
     if (portal) {
       // The portal's alpha-textured glow lies on the cliff face. Keep the full
       // alpha ramp and bias the translucent decal against that near-coplanar face.

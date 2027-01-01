@@ -3,7 +3,7 @@
  * what `evolutionTarget` does, and it fits the DS's window, in English and in German.
  */
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CLOCK, ENGLISH, evolutionTarget, GERMAN, MAX_LEVEL, type Id, type PackData, type Pokemon } from '@opensinnoh/core';
+import { DEFAULT_CLOCK, ENGLISH, evolutionTarget, GERMAN, MAX_LEVEL, type Id, type Pokemon } from '@opensinnoh/core';
 import { DEFAULT_DEVICE_OPTIONS, dexOf, setupPokemon, type AppHost, type StartMenuView, type SummaryView } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState, ownTexts } from '@opensinnoh/game';
 import { createApp } from '@opensinnoh/menus';
@@ -14,7 +14,9 @@ const WIDTH = 17 * 8;
 const LINES = 9;
 
 describe.skipIf(!ROM)('the memo of a Pokémon that evolves by trading (OPENSINNOH_NDS_ROM)', () => {
-  const { registries, loaded } = loadGamePacks([ROM ? romSlice().pack : ({} as PackData)]);
+  // A skipped describe's body still runs.
+  if (!ROM) return void it('needs a ROM', () => {});
+  const { registries, loaded } = loadGamePacks([romSlice().pack]);
   const dex = dexOf(registries);
   const record = [...registries.newGame.values()][0]!;
   const words = ownTexts('platinum', record.language ?? ENGLISH);

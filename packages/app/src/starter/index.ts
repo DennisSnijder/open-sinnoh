@@ -244,7 +244,8 @@ export class StarterScene {
     };
     this.scene3d = scene3d;
     this.el.prepend(scene3d.canvas);
-    this.el.style.background = scene3d.floorEdge;
+    // The floor's own colour goes on around the scene, to the glass's edges under a notch (starter.css).
+    this.el.style.setProperty('--floor', scene3d.floorEdge);
     this.resize(this.box);
   }
 

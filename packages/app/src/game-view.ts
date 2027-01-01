@@ -163,6 +163,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   const buttons = $('buttons');
   const selectPill = $('select-pill');
   const startPill = $('start-pill');
+  const controlStrip = $('control-strip');
   const controlBoxes = [dpad, buttons, selectPill, startPill];
   for (const d of ['up', 'down', 'left', 'right'] as const) dpad.querySelector(`[data-button="${d}"] .arrow`)!.replaceChildren(icon(d, 32));
   const insetProbe = $('safe-area-probe');
@@ -777,6 +778,9 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     panel.height = PANEL_HEIGHT * k;
     panelCtx.setTransform(k, 0, 0, k, 0, 0);
     for (const box of controlBoxes) box.hidden = !layout.controls;
+    const strip = innerHeight - layout.main.height;
+    controlStrip.hidden = strip <= 0;
+    controlStrip.style.height = `${strip}px`;
     if (layout.controls) {
       // style.css draws the controls at the sizes the layout placed (smaller than chosen where they do not fit).
       const c = layout.controls.metrics;
