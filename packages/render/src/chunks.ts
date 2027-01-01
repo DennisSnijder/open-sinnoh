@@ -15,6 +15,7 @@ import { fieldTarget } from './field-target.ts';
 import { enhancedVisuals } from './enhanced/config.ts';
 import { glowKind } from './enhanced/light-sources.ts';
 import { capFlash } from './flash.ts';
+import { goesOn } from './goes-on.ts';
 import type { LightTemplate } from './lighting.ts';
 import { meshesOf, relight, singleMaterial, type Lit, type MaterialSource } from './lit.ts';
 import { said, type Materials, patternAt, withTranslucentParts } from './materials.ts';
@@ -254,9 +255,9 @@ export class Chunks {
 
   /**
    * Chunk model + props, merged per material in chunk-local coordinates (bake/bake.ts); what moves stays separate objects.
-   * `sides`: where the land's edge folds down (skirts.ts).
+   * `sides`: where the land's edge folds down (skirts.ts). `on`: its land goes on past them (goes-on.ts).
    */
-  private async buildChunk(chunkId: Id, area: Area, view: THREE.Quaternion, origin: THREE.Vector3, own: Area | null, sides: readonly Side[]): Promise<BuiltChunk> {
+  private async buildChunk(chunkId: Id, area: Area, view: THREE.Quaternion, origin: THREE.Vector3, own: Area | null, sides: readonly Side[], on = false): Promise<BuiltChunk> {
     const { reg, assets, materials, modelAnimations } = this.field;
     const chunk = need(reg.chunks, chunkId, 'chunk');
     const template = this.field.lightTemplate;
@@ -323,7 +324,7 @@ export class Chunks {
     const baking = assets.worker!.bake({
       chunk: chunkId,
       origin: origin.toArray(),
-      land: { model: model(chunk.model), sets: landSets, colours: indoor ? 'own' : 'global', sides },
+      land: { model: model(chunk.model), sets: landSets, colours: indoor ? 'own' : 'global', sides, goesOn: on },
       props: { sets: propSets, colours: propColours, placed, moving: moving.map((m) => m.at) },
       models,
       animations: this.everywhere,
@@ -741,7 +742,7 @@ export class Chunks {
       this.builds++;
       const cellZone = matrix.zones?.[cell];
       const own = cellZone ? need(this.field.reg.areas, need(this.field.reg.zones, cellZone, 'zone').area, 'area') : null;
-      void this.buildChunk(matrix.chunks[cell]!, area, this.field.viewToWorld(), origin, own, sky ? foldedSides(matrix, cell) : [])
+      void this.buildChunk(matrix.chunks[cell]!, area, this.field.viewToWorld(), origin, own, sky ? foldedSides(matrix, cell) : [], goesOn(matrix, cell))
         .then((built) => {
           this.field.stats.chunkBuilds++;
           if (entry.cancelled) {
