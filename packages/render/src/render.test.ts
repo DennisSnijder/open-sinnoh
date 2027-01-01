@@ -616,6 +616,21 @@ it('keeps the sprite behind an overhead surface even when its upright head would
   }
 });
 
+it('a counter beside a character is no deck over its head: no ceiling puts it behind the DS\'s own depth', () => {
+  // Canalave's library: the receptionist stands in the corner of a counter 16 units high, a tile to the west and one to the north.
+  const camera = new THREE.OrthographicCamera(-128, 128, 96, -96, 150, 900);
+  camera.position.set(0, 572, 343);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+  const anchor = new THREE.Vector3(0, 0, 6);
+  const own = anchor.clone().project(camera).z * 0.5 + 0.5;
+  for (let row = 0; row < 32; row++) {
+    const view = anchor.clone().addScaledVector(up, row).applyMatrix4(camera.matrixWorldInverse);
+    expect(billboardDepth(view, anchor, camera.matrixWorldInverse, camera.projectionMatrix, true, 11), `row ${row}`).toBeLessThan(own);
+  }
+});
+
 it('keeps the Galactic interior haze light while retaining its colour and depth gradient', async () => {
   const { fieldFog } = await import('./weather.ts');
   const { fogDensity } = await import('./composite.ts');
@@ -717,8 +732,8 @@ it('keeps two characters under one deck in order: the follower stays behind the 
     const view = player.clone().addScaledVector(up, row).applyMatrix4(camera.matrixWorldInverse);
     const depth = (anchor: THREE.Vector3, ceiling: number) => billboardDepth(view, anchor, camera.matrixWorldInverse, camera.projectionMatrix, false, ceiling);
     expect(depth(player, 8), `row ${row}`).toBeLessThan(depth(follower, 8));
-    // Both are still under the deck itself.
-    expect(depth(player, 8), `row ${row}`).toBeGreaterThan(depth(player, 12));
+    // A lower deck never brings it nearer; what stands out over the flowers keeps the DS's own depth.
+    expect(depth(player, 8), `row ${row}`).toBeGreaterThanOrEqual(depth(player, 12));
   }
 });
 

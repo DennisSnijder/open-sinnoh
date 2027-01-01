@@ -876,7 +876,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   depth nearer by 4 times its projection's depth scale (fieldmap.c), about 10 world units with the usual camera, and leaves
   their place on the screen. Without it the water hid the surf mount's lower part, a slope, a bridge or a pier the flat
   shadows and footprints on it, a wall Hearthome Gym's beams, and deep snow the items in it. Our characters keep their own depth
-  plane (`billboard.ts`) where it is nearer than the DS's. They take the rule together with the effects, or soil, tracks and grass would
+  plane (`billboard.ts`) where it is nearer than the DS's. A deck overhead puts it back under the deck, but never behind the DS's:
+  a counter or a flower bed north of someone beside it took the hat off every clerk in a corner of one. They take the rule together with the effects, or soil, tracks and grass would
   cover their feet. The rider's plane moves with the mount. A stencil mark keeps shadows off every character's pixels.
   Cinematic's contact shade skips characters, which now stand nearer than their feet and cast a shadow of their own.
 - **The moves', machines' and floors' effects are the ROM's own models and clips** (`platinum-126`): Rock Climb's rubble every five ticks,
