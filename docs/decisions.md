@@ -880,6 +880,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   - *Effects step while an Underground box is open* (`World.stepUnderApp`): the drill's sparks and the puff belong to its messages.
   - *The base's own puffs at its entrance are not drawn:* on the DS they are another player's, seen from outside.
   - *`platinum-126` has no upgrade step:* it adds models and textures that only the ROM has.
+- **The Underground's puff covers the player, and the angled camera's cutaway leaves effects whole** (`effects.ts`): a
+  character's upper part is drawn nearer than on the DS (`billboard.ts`), so a square turned to the camera covered only its
+  feet. The puff and the '!' take the depth of an upright plane where that is nearer (`FieldOutput.standing`). The cutaway
+  took Rock Climb's dust for land in the way; of the effects it now cuts only Veilstone Gym's tyres.
 - **Texture cards rest on the map:** a leaning single-quad prop is moved along the DS view direction
   until its lowest opaque row meets the ground, so it looks grounded from our wider camera too.
 - **Sprite frames follow the DS frame counter** (one update per tick, two on a step's last tick).

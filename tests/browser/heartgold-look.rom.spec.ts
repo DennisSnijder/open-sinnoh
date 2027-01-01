@@ -153,7 +153,7 @@ for (const [look, character] of [['heartgold', 1], ['platinum', 0]] as const) {
         const { world } = window.openSinnohApp!.game;
         world.flyScene = () => ({ gender, ...(hgss ? { hgssLook: true as const } : {}), band: { x1: 0, y1: 56, x2: 256, y2: 136, pattern: true }, wind: [], mon: null, player: { x: 128, y: 96, scale: 1, rotation: 0, anim: 0, tick: 0 }, bird: null });
       }, { gender, hgss: look === 'heartgold' });
-      await differs('fly', '#overlay-canvas', 640);
+      await differs('fly', '#overlay-canvas', 520); // the cut-in is about the player, who stands left of the middle
       await page.evaluate(() => delete (window.openSinnohApp!.game.world as { flyScene?: unknown }).flyScene);
       await page.evaluate(() => window.openSinnohApp!.game.loadBattleEngine());
       const cls = await page.evaluate(() => {
