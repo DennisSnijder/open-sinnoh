@@ -168,7 +168,7 @@ const previewSquare = (x: number, z: number) => x * 65536 + z;
  */
 
 export type { Vec3, ActorView, FieldView } from '@opensinnoh/contracts';
-import type { BerryPatch, NewGame, Vec3, ActorView, DwObject, EffectView, FadeShape, FadeView, FeatureModelView, FieldView, FlySceneView, MapEntry, UndergroundDecorationView } from '@opensinnoh/contracts';
+import type { BerryPatch, NewGame, Vec3, ActorView, DwObject, EffectView, FadeShape, FadeView, FeatureModelView, FieldView, FlySceneView, MapEntry, StorySceneView, UndergroundDecorationView } from '@opensinnoh/contracts';
 import { countPoketchStep, objectById, saveTvSegment } from '@opensinnoh/contracts';
 import { berryPatch } from '@opensinnoh/services';
 
@@ -2229,7 +2229,9 @@ export class FieldWorld implements OpenSinnohWorld {
       a.way = wayOf(a, m, this.stepCount);
       this.stepStarted(a, m);
     }
-    for (const a of this.actors.values()) if (a.arrival) a.arrival = stepArrival(a, a.arrival, this.edges);
+    // In the Distortion World who comes waits for who left: it is the same person, further on (`distortionObject`).
+    const wait = !!this.distortion() && this.leavers.actors().length > 0;
+    for (const a of this.actors.values()) if (a.arrival && !wait) a.arrival = stepArrival(a, a.arrival, this.edges);
     if (!this.warpState) this.checkZoneBoundary();
     this.moveSlope();
     // PokeRadar_ClearIfAllOutOfView (no field task): patches off the DS screen stop being live.
@@ -2740,7 +2742,7 @@ export class FieldWorld implements OpenSinnohWorld {
       prev: a.prev,
       facing: a.facing,
       ...spriteAnimView(a.frames),
-      visible: a.visible,
+      visible: a.visible && !this.distortion()?.awaited(a),
       emote: a.emote > 0,
       ...(a.emote > 0 && a.emoteDouble ? { emoteDouble: true as const } : {}),
       ...(a.pose ? { pose: a.pose, animTick: a.poseTick } : {}),
@@ -2849,7 +2851,7 @@ export class FieldWorld implements OpenSinnohWorld {
       clock: { seconds: secondsSinceMidnight(clock), period: dayPeriod(clock.hour) },
       previews,
     };
-    if (this.storyScene) view.storyScene = this.storyScene;
+    if (this.storyScene) view.storyScene = this.storyInLook(this.storyScene);
     if (this.storyScene?.fieldCamera) view.viewCamera = this.storyScene.fieldCamera;
     const fly = this.flyScene();
     if (fly) view.fly = fly;
@@ -3139,7 +3141,13 @@ export class FieldWorld implements OpenSinnohWorld {
     const dw = this.dw(add ? 'add_distortion_world_map_object' : 'delete_distortion_world_map_object');
     // AddMapObjectFromEvent still checks the object's condition (a manual add passes manual-add-only).
     if (add) dw.addObject(this.zone.id, localId, true);
-    else dw.deleteObject(localId);
+    else {
+      const a = this.actors.get(localId);
+      dw.deleteObject(localId);
+      // A bigger view sees them go, and come to where they stand next (`awaited`).
+      if (a?.visible && this.fadeAlpha < 1) this.leavers.add(a, this.stepCount);
+      for (const o of this.actors.values()) if (dw.awaited(o)) o.arrival = { ticks: 0 };
+    }
     this.syncState();
   }
 
@@ -3736,6 +3744,13 @@ export class FieldWorld implements OpenSinnohWorld {
     if (!this.flyTask) return null;
     const mon = this.state.party[this.flyTask.slot]!;
     return this.inLook(this.flyTask.task.view(this.state.gender, { species: mon.species, form: mon.form, shiny: isShiny(mon.otId, mon.pid), female: monGender(dexOf(this.reg), mon) === 'female' }));
+  }
+
+  /** A story scene with the player's card (Spear Pillar's) in the look the player has on the field. */
+  private storyInLook(scene: StorySceneView): StorySceneView {
+    if (!this.hgssLook()) return scene;
+    const sprite = HGSS_PLAYER_SPRITES.walk[this.state.gender] as Id;
+    return { ...scene, actors: scene.actors.map((a) => (a.key === 'player' ? { ...a, sprite } : a)) };
   }
 
   /** `view` in the look the player has on the field: what is drawn over it has pictures of the player of its own. */

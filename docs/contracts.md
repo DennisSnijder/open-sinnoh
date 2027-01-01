@@ -37,6 +37,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
+- 0.156.0 (no save bump; no importer change): `StoryActor.sprite`: a story scene's card shows a field sprite in place of its own
+  pictures. The world sets it on the player's card at Spear Pillar in the HGSS look.
 - 0.155.0 (no save bump; no importer change): `DeviceOptions.forgetHms`, off by default: a new move may take the place of an
   HM's while that HM is in the bag (`keepsHmMove`). `BattleDeps` takes an optional `forgetHms` (absent: the DS).
 - 0.154.0 (no save bump; no importer change): `DeviceOptions.fieldHms` and `catchExp`, both off by default: HMs without teaching

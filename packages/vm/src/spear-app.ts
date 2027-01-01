@@ -8,9 +8,42 @@ export function cameraTranslation(delta: number, calls: number): number {
   return (Math.trunc((delta * FX) / calls) * (calls - 1)) / FX;
 }
 
+/** A move of a card: the pictures of its cycle (a picture every fourth call), how many cycles, and its z on each call. */
+type CardMove = readonly [pictures: readonly [number, number, number, number], cycles: number, dz: number];
+/** Cyrus's moves in Giratina's part (ov100_021D1C44's tables): he turns to the player, turns back, and backs off twice. */
+const TURN_ROUND: CardMove = [[4, 4, 4, 4], 4, 0];
+const TURN_BACK: CardMove = [[0, 0, 0, 0], 4, 0];
+const STEP_BACK: CardMove = [[1, 2, 3, 2], 2, 0.25];
+const PUSHED_BACK: CardMove = [[0, 0, 0, 0], 2, 0.25];
+
+/** A person's card (decomp ov100_021D45A4 and ov100_021D4510): it stands on its first picture until it is given moves. */
+export class Card {
+  private moves: CardMove[] = [];
+  private cycles = 0;
+  private entry = 0;
+  private calls = 0;
+  constructor(private readonly actor: Pick<StoryActor, 'tick' | 'position'>) {}
+  play(...moves: CardMove[]): void {
+    this.moves = moves;
+    this.cycles = this.entry = this.calls = 0;
+  }
+  step(): void {
+    if (this.entry === 4) {
+      this.entry = 0;
+      if (++this.cycles === this.moves[0]![1]) {
+        this.cycles = 0;
+        this.moves = this.moves.slice(1);
+      }
+    } else if (this.moves[0] && (this.entry || this.cycles)) this.actor.position[2] += this.moves[0][2];
+    // A picture is four frames of the pattern animation.
+    if (this.moves[0] && ++this.calls % 4 === 0) this.actor.tick = this.moves[0][0][this.entry++]! * 4;
+  }
+}
+
 /** An awaited application: printer and animation endpoints gate its three resource lifetimes. */
 export class SpearPillarApplication {
   private actors = new Map<string, StoryActor & { speed: number; loop: boolean }>();
+  private cyrus: Card | null = null;
   private tick = 0;
   private phase = 'summoning';
   private brightness = -16;
@@ -35,6 +68,10 @@ export class SpearPillarApplication {
     for (const a of this.actors.values()) {
       const frames = this.data.models[a.asset]!.frames;
       a.tick = a.loop ? (a.tick + a.speed) % frames : Math.min(frames - 1, a.tick + a.speed);
+    }
+    if (this.cyrus) {
+      this.cyrus.step();
+      this.actors.get('cyrus-shadow')!.position[2] = this.actors.get('cyrus')!.position[2];
     }
     const next = this.task.next();
     if (next.done) {
@@ -117,8 +154,9 @@ export class SpearPillarApplication {
     this.add('center', 24, [0, 0, 0], 1, true);
     this.add('player-shadow', 65, [1, 0.1, 140]);
     this.add('cyrus-shadow', 65, [1, 0.1, 60]);
-    this.add('player', this.r.state.gender === 'male' ? 61 : 63, [1, 0, 140], 0.25, true);
-    this.add('cyrus', 13, [1, 0, 60], 0.25, true);
+    // The cards do not play: the player stands with their back to us throughout, and Cyrus moves when he is told to.
+    this.add('player', this.r.state.gender === 'male' ? 61 : 63, [1, 0, 140], 0);
+    this.cyrus = new Card(this.add('cyrus', 13, [1, 0, 60], 0));
   }
   private *run(): Generator<void> {
     this.stage();
@@ -189,6 +227,7 @@ export class SpearPillarApplication {
     }
     yield* this.fade(-16, 6);
     this.actors.clear();
+    this.cyrus = null;
     this.feedback = false;
 
     this.phase = 'guardians';
@@ -251,6 +290,7 @@ export class SpearPillarApplication {
     yield* this.print(20);
     yield* this.pan(70, 60);
     yield* this.wait(9);
+    this.cyrus!.play(TURN_ROUND);
     yield* this.print(21);
     this.r.audio.fadeOutBgm(0, 10);
     yield* this.print(22);
@@ -261,15 +301,19 @@ export class SpearPillarApplication {
       yield;
     }
     yield* this.print(23);
+    this.cyrus!.play(TURN_ROUND, TURN_BACK);
     yield* this.pan(-80, 90);
     this.add('opening', 41);
-    yield* this.animation('opening');
-    this.add('opening', 42);
     this.music('SEQ_PL_EV_GIRA');
+    for (let t = 1; this.actors.get('opening')!.tick < this.data.models['41']!.frames - 1; t++) {
+      if (t === 60) this.cyrus!.play(STEP_BACK);
+      if ([15, 45, 75, 95, 115, 130, 145].includes(t)) this.se('SEQ_SE_PL_W060');
+      yield;
+    }
+    this.add('opening', 42);
     this.add('giratina', 26, [0, -90, 0]);
     for (let i = 0; i < 80; i++) {
       this.actors.get('giratina')!.position[1] += 0.5;
-      if ([15, 45, 75].includes(i)) this.se('SEQ_SE_PL_W060');
       yield;
     }
     yield* this.animation('giratina');
@@ -279,6 +323,7 @@ export class SpearPillarApplication {
       this.actors.get('dialga')!.position[2] -= i >= 40 ? 0.5 : 0.25;
       this.actors.get('palkia')!.position[2] -= i >= 65 ? 0.5 : 0.25;
       if (i === 1) this.se('SEQ_SE_PL_W082C');
+      if (i === 20) this.cyrus!.play(PUSHED_BACK);
       if (i === 40) this.cry(483, -80, 40);
       if (i === 65) this.cry(484, 80, 40);
       yield;
@@ -297,6 +342,7 @@ export class SpearPillarApplication {
       yield;
     }
     this.r.ui.message = null;
+    this.cyrus = null;
     this.brightness = -16;
     this.r.audio.stopBgm();
     yield;

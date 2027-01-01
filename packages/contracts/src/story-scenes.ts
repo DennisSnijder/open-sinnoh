@@ -18,6 +18,8 @@ export interface StoryActor {
   rotation?: Vec3;
   scale?: Vec3;
   alpha?: number;
+  /** 0.156.0. A card that shows this billboard sprite standing with its back to us, in place of its model's own pictures (the HGSS look). */
+  sprite?: Id;
 }
 /** A temporary presentation; never a progression flag or a serialized native task. */
 export interface StorySceneView {

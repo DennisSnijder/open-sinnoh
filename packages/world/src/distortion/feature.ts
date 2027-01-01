@@ -48,7 +48,7 @@ const SHADOW_EXTERNAL: Extract<DwCommand, { kind: 'show-giratina-shadow' }>[] = 
   { kind: 'show-giratina-shadow', x: 6, y: 297, z: 42, rotation: 3, sound: 1, scale: { x: 4096, y: 4096, z: 4096 }, step: { x: 48 * 4096, y: 0, z: 0 }, steps: 64 },
 ];
 /** Decomp DistWorldProgress values the room code tests. */
-const PROGRESS = { WON_CYRUS_BATTLE: 10, GIRATINA_ROOM_SECOND_SHADOW: 12, GIRATINA_ARRIVED: 13, BATTLED_GIRATINA: 14 } as const;
+const PROGRESS = { NONE: 0, WON_CYRUS_BATTLE: 10, GIRATINA_ROOM_SECOND_SHADOW: 12, GIRATINA_ARRIVED: 13, BATTLED_GIRATINA: 14 } as const;
 /**
  * The teleport tiles between B7F and the Giratina room (B7F_TELEPORT_TILE_*, GIRATINA_ROOM_TELEPORT_TILE_*): the tile,
  * the facing that takes it, the second tile of the position check and the collision tile beyond, and the script
@@ -325,6 +325,14 @@ export class DistortionWorld implements MapFeature, AvatarDistortion {
     const a = [...this.h.objects()].find((o) => o.heightFixed && o.zone === this.room.id && o.localId === localId);
     if (!a) throw new Error(`world: ${this.room.id} has no Distortion World object ${localId} to delete`);
     this.h.deleteObject(a);
+  }
+
+  /**
+   * Someone who stands further on from the start, past the edge of the DS's picture (Cynthia at the first elevator), while
+   * the arrival's scene has yet to bring them in and send them there: a bigger view must not see them twice.
+   */
+  awaited(a: Actor): boolean {
+    return a.heightFixed && this.progress() === PROGRESS.NONE && this.room.objects.some((o) => o.when.kind === 'manual-add-only' && o.sprite === a.sprite && o.localId !== a.localId);
   }
 
   private flagById(id: Id): boolean {
