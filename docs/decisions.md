@@ -1034,6 +1034,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   second stair, pit and cave mouth showed on a phone. Holding the view there would take the player out of the middle, and the
   angled camera would still see past the corners. What goes on north lies a hair under the chunk's own cliffs, which reach a
   few tiles past that edge, so the DS's own picture stays as it was.
+- **Cave mouths get a back** (`cave-backs.ts`): the game models one as a floor and two sides behind a hole in the cliff. The
+  DS's camera looks down on the floor; the angled one looked through the top of the hole at the sea or grass beyond. Each gets
+  a wall at the floor's far edge, found by the floor's shape, in the floor's own shade and in the land's own meshes.
 - **The summoning's dark sky is carried on over its top** (`story-scenes.ts`): the scene's own ends just over the DS's top
   row, and the pink picture a tall view saw above it belongs to the DS's other screen.
 - **At the map's end a view larger than the DS's stops and the player walks on** (`camera-hold.ts`), as far as the ground

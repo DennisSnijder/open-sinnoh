@@ -1,6 +1,7 @@
 import type { AssetRef } from '@opensinnoh/contracts';
 import { loadOnce, resolvePackPath } from '@opensinnoh/core';
 import { cardFoot, cardOf, restCards } from '../cards.ts';
+import { withCaveBacks } from '../cave-backs.ts';
 import { caveLight, glowKind, type CaveLight, type GlowKind } from '../enhanced/light-sources.ts';
 import { goneOn } from '../goes-on.ts';
 import type { LightTemplate } from '../lighting.ts';
@@ -315,7 +316,9 @@ export class Baker {
     const bounds = landOf(ground);
     if (bounds.maxX - bounds.minX < 2 * HALF || bounds.maxZ - bounds.minZ < 2 * HALF) land = bounds;
     const landMaterials = models.get(job.land.model)!.meshes.map((m) => m.material);
-    const whole = job.land.goesOn ? goneOn(ground, landMaterials.map((m) => m.extras.texture)) : ground;
+    const textures = landMaterials.map((m) => m.extras.texture);
+    const closed = withCaveBacks(ground, textures);
+    const whole = job.land.goesOn ? goneOn(closed, textures) : closed;
     await add('land', job.land.model, withSkirts(whole, job.land.sides, landMaterials.map((m) => m.blend)));
     for (const { model, position, rotation, scale } of job.props.placed) {
       const placement = compose(position, turned(rotation), scale);
