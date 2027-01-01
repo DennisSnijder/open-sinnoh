@@ -35,8 +35,11 @@ export function contrastFailures(page: Page, scope: string): Promise<string[]> {
       let acc: number[] | null = null;
       for (let n: Element | null = el; n; n = n.parentElement) {
         const add = (c: number[]) => (acc = acc ? over(acc, c) : c);
-        const c = parse(getComputedStyle(n).backgroundColor);
-        if (c && c[3]! > 0) add(c);
+        // A touch control's face is its ::before (style.css, the shell over the game).
+        for (const part of n.matches('.controls button, .hud-button') ? ['::before', null] : [null]) {
+          const c = parse(getComputedStyle(n, part).backgroundColor);
+          if (c && c[3]! > 0) add(c);
+        }
         if (acc && acc[3]! >= 0.999) return acc;
         const skin = SKINS.find(([sel]) => n.matches(sel));
         if (skin) {

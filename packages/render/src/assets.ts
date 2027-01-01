@@ -78,6 +78,16 @@ export function collectMaterialSources(material: THREE.Material, out: Set<Textur
   }
 }
 
+/** The shared material each `sharedCopy` was made of. */
+const copied = new WeakMap<THREE.Material, THREE.Material>();
+
+/** A copy of a shared material that draws the same texture: while the copy is in the scene, the shared one counts as in it too, as its animation moves that texture. */
+export function sharedCopy<T extends THREE.Material>(source: T): T {
+  const copy = source.clone();
+  copied.set(copy, source);
+  return copy;
+}
+
 /** Adds every material, texture source, geometry, and texture object currently referenced under `root`. */
 export function collectTreeRefs(
   root: THREE.Object3D,
@@ -92,6 +102,8 @@ export function collectTreeRefs(
     if (!mesh.material) return;
     for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
       materials?.add(m);
+      const source = copied.get(m);
+      if (source) materials?.add(source);
       if (sources) collectMaterialSources(m, sources, textures);
     }
   });
