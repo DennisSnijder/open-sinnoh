@@ -45,6 +45,8 @@ const OFFSETS: [RegExp, Vec3][] = [
  * X, then by the inverse camera matrix).
  */
 const FACING_CAMERA = /^UG_(EMOTE_|SMOKE$)/;
+/** The puff of smoke around a player covers all of them, as on the DS: it stands this far south of its middle, before their feet (billboard.ts). */
+const SMOKE_STANDS = 15;
 const STAND_UP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
 /**
  * Flat models drawn at their own height over the anchor (the object position), as the DS draws them: the berry soil
@@ -101,6 +103,8 @@ interface Instance {
   /** Model: its textures that turn or move by frame (`scroll`: Cut's leaves, Rock Smash's rubble), copies of its own. */
   scrolls: { anim: Extract<TextureAnimation, { kind: 'scroll' }>; map: THREE.Texture }[];
   lift: number;
+  /** Model: the z of the upright plane whose depth it takes (`FieldOutput.standing`). */
+  standing?: { value: number };
 }
 
 /** DS frames per second: a joint clip plays one frame per tick. */
@@ -229,11 +233,12 @@ export class FieldEffects {
     // Flat models are lifted to just above the anchor; models with volume (surf blob, mount) keep their DS height.
     const lift = box.max.y - box.min.y < 0.01 && !DS_HEIGHT.test(effect.name) ? 0.5 - box.min.y : 0;
     const materials: THREE.MeshBasicMaterial[] = [];
+    const standing = effect.name === 'UG_SMOKE' ? { value: 0 } : undefined;
     object.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       const source = mesh.material as THREE.MeshBasicMaterial;
-      const m = fieldOutputs(source.clone(), { ...(source.userData.fieldOutput as FieldOutput), nearer: true });
+      const m = fieldOutputs(source.clone(), { ...(source.userData.fieldOutput as FieldOutput), nearer: true, ...(standing && { standing }) });
       if (FADES.test(effect.name)) m.transparent = true;
       // A flat mound 3 units up: in the depth buffer the enhanced styles' occlusion would darken the ground around it.
       if (MOUNDS.test(effect.name)) {
@@ -243,7 +248,7 @@ export class FieldEffects {
       mesh.material = m;
       materials.push(m);
     });
-    const inst: Instance = { effect, object, materials, patterns: [], fades: [], scrolls: [], lift };
+    const inst: Instance = { effect, object, materials, patterns: [], fades: [], scrolls: [], lift, ...(standing && { standing }) };
     const anim = Object.values(effect.animations ?? {})[0];
     // A clip names a texture animation, or a glTF joint clip; a joint clip plays the model's own patterns
     // (`Model.animations`) on the same tick (Rock Smash's dust, the waterfall's spray).
@@ -333,6 +338,7 @@ export class FieldEffects {
     const facingCamera = FACING_CAMERA.test(name);
     inst.object.position.set(p.x, p.y + (e.rotation || facingCamera ? 0 : inst.lift), p.z);
     inst.object.scale.setScalar(e.scale ?? 1);
+    if (inst.standing) inst.standing.value = p.z + SMOKE_STANDS;
     if (facingCamera) inst.object.quaternion.copy(camera.quaternion).multiply(STAND_UP);
     else if (e.rotation) inst.object.rotation.set(...e.rotation.map(v => v * Math.PI / 180) as [number, number, number], 'ZYX');
     else if (ROTATED.test(name) && e.facing) inst.object.rotation.set(0, (YAW[e.facing] * Math.PI) / 180, 0);

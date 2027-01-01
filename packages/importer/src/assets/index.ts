@@ -178,9 +178,9 @@ export async function importAssets(fs: NitroFs, opts: ImportAssetsOptions = {}):
     propSetIds = [...new Set(areaData.map((a) => a.propSet))].filter((s) => s < propSets.length);
   }
   const listed = new Set(propSetIds.flatMap((s) => must(areaBuild[s], `area_build ${s}`)));
-  // The slice also converts every listed door, PC and the elevator lights, so their animations import the same everywhere.
+  // The slice also converts every listed door, PC, escalator, muddy slope and the elevator lights, so their animations import the same everywhere.
   const doorModels = opts.doorModels ?? new Set<number>();
-  if (opts.slice) for (const id of [...doorModels, ...PC_MODELS, ELEVATOR_LIGHTS_MODEL, ...(opts.sliceModels ?? [])]) if (areaBuild.some((list) => list.includes(id))) listed.add(id);
+  if (opts.slice) for (const id of [...doorModels, ...PC_MODELS, ELEVATOR_LIGHTS_MODEL, ...SLOPE_MODELS, ...ESCALATOR_MODELS, ...(opts.sliceModels ?? [])]) if (areaBuild.some((list) => list.includes(id))) listed.add(id);
   const buildIds = [...listed].sort((a, b) => a - b);
 
   const landResult = await importLandAssets({

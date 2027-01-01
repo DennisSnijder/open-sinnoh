@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { EffectView, Registries } from '@opensinnoh/contracts';
 import type { AssetCache } from './assets.ts';
+import { BILLBOARD_BACK } from './billboard.ts';
+import type { FieldOutput } from './composite.ts';
 import { FieldEffects } from './effects.ts';
 
 /** `FieldEffects` over records of these names; `models` lets a model load finish, by its id. */
@@ -21,6 +23,7 @@ function effects(names: string[]) {
       await new Promise((r) => setTimeout(r));
     },
     shown: () => scene.children.map((o) => o.name),
+    materials: () => scene.children.flatMap((o) => o.children.map((c) => (c as THREE.Mesh).material as THREE.Material)),
   };
 }
 
@@ -63,6 +66,17 @@ describe('an effect that changes under its key', () => {
     await load('DRY');
     expect([shown(), field.pending()]).toEqual([[], 1]);
   });
+});
+
+it('a puff of smoke stands before the feet of who is in it (6 south of their middle), and behind who stands a tile further south', async () => {
+  const { draw, load, materials } = effects(['UG_SMOKE']);
+  const smoke = { effect: 't:UG_SMOKE', cur: [24, 0, 40], prev: [24, 0, 40] } satisfies Partial<EffectView>;
+  draw(smoke);
+  await load('UG_SMOKE');
+  draw(smoke);
+  const at = (materials()[0]!.userData.fieldOutput as FieldOutput).standing!.value;
+  expect(at).toBeGreaterThan(40 + BILLBOARD_BACK);
+  expect(at).toBeLessThan(40 + 16);
 });
 
 /** The effect SPRAY (a clip `ride` of 6 ticks): two materials with a pattern each and a fade, on a joint clip. */
