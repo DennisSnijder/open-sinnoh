@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Id } from '@opensinnoh/core';
-import type { Facing, FieldView, GameState } from '@opensinnoh/contracts';
+import type { Chunk, Facing, FieldView, GameState } from '@opensinnoh/contracts';
 import { LEAVE_TICKS } from './scene-edges.ts';
 import { f, newState, registries, setup, type Harness } from './testing.ts';
 
@@ -149,6 +149,80 @@ describe('who leaves a scene (FieldView.leaving)', () => {
     // Turned where they stand, they stay.
     g.world.setPositionLive(6, 40, 10, 'left');
     expect(g.world.view().leaving).toBeUndefined();
+  });
+
+  describe('whose way is blocked (wayOut)', () => {
+    /** ROUTE_E with its tiles in the boxes [x, z, x, z] blocked and warps on `ways`. */
+    const land = (walls: readonly number[][], ways: readonly { x: number; z: number; behaviour: string; to: string }[] = []) => {
+      const zone = structuredClone(regs.zones.get(f('ROUTE_E'))!);
+      const id = regs.matrices.get(zone.matrix)!.chunks[1]!;
+      const chunk = structuredClone(regs.chunks.get(id)!) as Chunk;
+      const at = (x: number, z: number) => x - 32 + z * 32;
+      for (const [x0, z0, x1, z1] of walls as [number, number, number, number][]) for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) chunk.tiles[at(x, z)] = 0x8000;
+      for (const { x, z, behaviour, to } of ways) {
+        chunk.tiles[at(x, z)] = [...regs.tileBehaviors.values()].find((b) => b.name === behaviour)!.sourceIndex | (behaviour === 'DOOR' ? 0x8000 : 0);
+        zone.events.warps.push({ x, z, toZone: f(to), toWarp: 0 });
+      }
+      return { ...regs, zones: new Map(regs.zones).set(zone.id, zone), chunks: new Map(regs.chunks).set(id, chunk) };
+    };
+    /** The helper comes to x/z with `move`, with nobody about who looks the same, and is removed. */
+    const gone = (x: number, z: number, move: string, use: typeof regs) => {
+      const g = scene(x, z, 'down', use);
+      for (const twin of [5, 7]) g.world.setPositionLive(twin, 33, 30, 'down');
+      g.hold([], 100);
+      walks(g, move);
+      g.world.removeObject(6);
+      return leave(g);
+    };
+    /** The tiles they came by. */
+    const went = (seen: ReturnType<typeof leave>) => {
+      return [...new Set(seen.map((l) => l.at).filter((at) => at.every(Number.isInteger)).map(String))];
+    };
+
+    it('turns where the road does, once, and is out of sight before they fade', () => {
+      // East of the player (48, 4) a wall at 62: south is the way out of a wide picture.
+      const seen = gone(56, 6, 'EAST', land([[62, 0, 62, 31]]));
+      const tiles = went(seen);
+      expect(tiles.slice(0, 2)).toEqual(['58,6', '59,6']);
+      const turned = tiles.findIndex((t) => !t.endsWith(',6'));
+      expect(tiles.slice(0, turned).every((t) => t.endsWith(',6'))).toBe(true);
+      expect(new Set(tiles.slice(turned).map((t) => t.split(',')[0])).size).toBe(1);
+      expect(seen.find((l) => l.fade < 1)!.at[1]).toBeGreaterThan(12);
+      // At the pace they had, all the way.
+      expect(seen.every((l, i) => !i || Math.abs(Math.hypot(l.at[0]! - seen[i - 1]!.at[0]!, l.at[1]! - seen[i - 1]!.at[1]!) - 1 / 8) < 1e-6)).toBe(true);
+    });
+
+    it('takes the door the road leads to, but nobody’s house', () => {
+      const pocket = [[57, 0, 62, 4], [61, 5, 62, 31], [57, 8, 60, 8]];
+      const door = (to: string) => land(pocket, [{ x: 60, z: 4, behaviour: 'DOOR', to }]);
+      const seen = gone(56, 6, 'EAST', door('ROOM'));
+      expect(went(seen).slice(-2)).toEqual(['60,6', '60,5']);
+      expect(seen.at(-1)!.at[1]).toBeCloseTo(4 + 1 / 8);
+      expect(seen.at(-1)!.fade).toBeCloseTo(1 / LEAVE_TICKS);
+      const house = gone(56, 6, 'EAST', door('OLD_HOUSE'));
+      expect(went(house).at(-1)).not.toBe('60,5');
+    });
+
+    it('takes the stairs and mats they come to', () => {
+      const seen = gone(56, 6, 'EAST', land([[57, 0, 62, 5], [61, 6, 62, 31], [57, 9, 60, 9]], [{ x: 60, z: 8, behaviour: 'WARP_ENTRANCE_SOUTH', to: 'ROOM' }]));
+      expect(went(seen)).toContain('60,7');
+      expect(seen.at(-1)!.at[1]).toBeGreaterThan(7.5);
+    });
+
+    it('fades where the way ends when there is no way out, or only back, or past the player', () => {
+      const dead = gone(56, 6, 'EAST', land([[57, 0, 62, 5], [60, 6, 62, 6], [57, 7, 62, 7]]));
+      expect(went(dead)).toEqual(['58,6', '59,6']);
+      // Only the DS's own picture is open to them.
+      const past = gone(56, 6, 'EAST', land([[57, 0, 62, 5], [60, 6, 62, 31], [32, 7, 59, 7]]));
+      expect(went(past)).toEqual(['58,6', '59,6']);
+    });
+
+    it('goes straight on and fades while someone who looks the same is there', () => {
+      const g = scene(56, 6, 'down', land([[61, 0, 61, 31]]));
+      walks(g, 'EAST');
+      g.world.removeObject(6);
+      expect(went(leave(g)).every((t) => t.endsWith(',6'))).toBe(true);
+    });
   });
 
   it('takes their grass along, marked as theirs', () => {

@@ -292,6 +292,8 @@ export class FieldWorld implements OpenSinnohWorld {
   /** Who comes into a scene and leaves it, for a view bigger than the DS's (scene-edges.ts). */
   private readonly edges: EdgeHost = {
     walkable: (a, x, z, y, dir) => this.walkable(a, x, z, y, dir),
+    exit: (a, x, z, y, dir) => this.leadsOut(a, x, z, y, dir),
+    twin: (a, near) => [...this.actors.values()].some((o) => o.visible && o.sprite === a.sprite && Math.max(Math.abs(o.x - a.x), Math.abs(o.z - a.z)) <= near),
     moved: (a, ended) => {
       if (ended?.kind === 'walk') {
         this.stepEnded(a);
@@ -915,6 +917,16 @@ export class FieldWorld implements OpenSinnohWorld {
     const from = this.heightAt(tileCentre(x), tileCentre(z), y);
     const height = this.heightAt(tileCentre(nx), tileCentre(nz), from);
     return Math.abs(height - from) > TILE ? null : height;
+  }
+
+  /** `EdgeHost.exit`: the next tile is a door, or one whose warp takes who comes onto it. Nobody just walks into someone's house. */
+  private leadsOut(a: Actor, x: number, z: number, y: number, dir: Facing): boolean {
+    const [nx, nz] = [x + DELTA[dir][0], z + DELTA[dir][1]];
+    const next = this.behaviour(nx, nz);
+    const opens = next === 'DOOR' ? dir === 'up' : BEHAVIOUR_STEP_WARP.has(next) || BEHAVIOUR_PUSH_WARP[next] !== undefined;
+    const warp = this.warpAt(nx, nz);
+    if (!opens || !warp || (next === 'DOOR' && /_HOUSE/.test(warp.toZone)) || this.occupant(nx, nz, a) || blocksMovement(this.behaviour(x, z), dir)) return false;
+    return Math.abs(this.heightAt(tileCentre(nx), tileCentre(nz), y) - y) <= TILE;
   }
 
   /**

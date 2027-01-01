@@ -725,6 +725,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   collision), whom it added comes with their first walk. The renderer decides who is shown, as only it knows the camera: a
   change the DS's picture shows, or that ours does not, stays as it was. One who walks in starts further back and
   catches up by the end of their first walk, at no more than twice their pace, so the script's timing holds.
+  One whose straight way out ends in sight looks once for another (`wayOut`): on over free tiles with few turns, never back
+  nor through the DS's picture, until they are out of ours or at a door, stairs or an exit that takes them. Not into a
+  house, as the map does not say whose it is, and not while someone who looks the same stands near: then they fade. Nobody
+  flies off: the one who does in the story, Lance at the Lake of Rage, does so by his script, and the others walk.
 - **Loading builds every chunk,** so ops that snap objects with unknown terrain height do nothing here.
 - **Heights:** the player stands at the terrain height nearest the saved y on load; the bridge layer is
   derived from the underfoot tile. The player collides on a height step of 20 units or more.
