@@ -17,7 +17,7 @@ import type { Caster } from './enhanced/cast-shadows.ts';
 import { sharedLightClone, type MaterialSource } from './lit.ts';
 import { photoMode } from './photo.ts';
 import { need } from './records.ts';
-import { arrived, onTheWayIn, wayIn, type WayIn } from './scene-edges.ts';
+import { arrived, onTheWayIn, wayIn } from './scene-edges.ts';
 
 /** The round shadow's place from the character's. */
 const SHADOW_X = -0.5;
@@ -334,8 +334,8 @@ export class Actors {
    */
   readonly leavers = new Set<number>();
   private lastLeaver = 0;
-  /** The arriving objects (`ActorView.arrival`) by `objectKey`: `there` where the DS has it, `edge` before its way in is known. */
-  private readonly arrivals = new Map<string, 'there' | 'edge' | WayIn>();
+  /** The arriving objects (`ActorView.arrival`) by `objectKey`: the tiles further out it starts (0 where the DS has it), `fade`, or `edge` before its first walk is known. */
+  private readonly arrivals = new Map<string, number | 'fade' | 'edge'>();
   /** The first frame of a map load: previews appear on screen with the rest of the scene. */
   private fresh = true;
   private readonly pendingSprites = new Set<string>();
@@ -685,17 +685,15 @@ export class Actors {
   private arriving(v: ActorView): { view: ActorView; fade: number } {
     const object = objectKey(v);
     const arrival = v.arrival!;
-    let way = this.arrivals.get(object) ?? (this.pastDs(v) ? 'edge' : 'there');
+    let way = this.arrivals.get(object) ?? (this.pastDs(v) ? 'edge' : 0);
     if (way === 'edge' && arrival.walk) {
       const [dx, dz] = DELTA[arrival.walk.dir];
-      const moved = (p: Vec3, n: number): Vec3 => [p[0] - dx * n * TILE, p[1], p[2] - dz * n * TILE];
-      way = wayIn(arrival.walk, (n) => this.onScreen({ ...v, cur: moved(v.cur, n) }));
+      way = wayIn(arrival.walk, (n) => this.onScreen({ ...v, cur: [v.cur[0] - dx * n * TILE, v.cur[1], v.cur[2] - dz * n * TILE] })) ?? 'fade';
     }
     this.arrivals.set(object, way);
-    if (way === 'there') return { view: v, fade: 1 };
-    const fade = arrived(arrival, way === 'edge' ? null : way);
-    const on = way === 'edge' ? v : onTheWayIn(v, way.behind, (x, z, y) => this.field.grid!.heightAt(x, z, y));
-    return { view: fade > 0 ? on : { ...on, visible: false }, fade };
+    if (typeof way === 'number') return { view: onTheWayIn(v, way, (x, z, y) => this.field.grid!.heightAt(x, z, y)), fade: 1 };
+    const fade = arrived(arrival);
+    return { view: fade > 0 ? v : { ...v, visible: false }, fade };
   }
 
   /** How much of a character shows, its shadow and reflection too: below 1 it is blended, and no edge is marked around it. */

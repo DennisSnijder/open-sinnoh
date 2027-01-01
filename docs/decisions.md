@@ -712,7 +712,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   picture about it: whom it removed walks on in `world/scene-edges.ts` (the map's walls are known there; no state, no
   collision), whom it added comes with their first walk. The renderer decides who is shown, as only it knows the camera: a
   change the DS's picture shows, or that ours does not, stays as it was. One who walks in starts further back and
-  catches up by the end of their first walk, so the script's timing holds.
+  catches up by the end of their first walk, at no more than twice their pace, so the script's timing holds.
 - **Loading builds every chunk,** so ops that snap objects with unknown terrain height do nothing here.
 - **Heights:** the player stands at the terrain height nearest the saved y on load; the bridge layer is
   derived from the underfoot tile. The player collides on a height step of 20 units or more.

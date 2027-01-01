@@ -9,23 +9,19 @@ import { ARRIVAL_WAIT, DELTA, LEAVE_TICKS, TILE, type ActorView, type Vec3 } fro
 /** Nobody hurries in faster than this (ticks a tile), nor at more than twice their pace. */
 const FASTEST = 3;
 
-/** An object on its way in: how many tiles further out it starts, and whether it is in the picture there already. */
-export interface WayIn {
-  behind: number;
-  fades: boolean;
-}
-
-/** The way in for a first walk; `seen` tells whether the view shows the object that many tiles behind its place. */
-export function wayIn(walk: NonNullable<NonNullable<ActorView['arrival']>['walk']>, seen: (behind: number) => boolean): WayIn {
+/**
+ * How many tiles further out a first walk starts, out of the picture; null where it cannot, and the object fades in
+ * where it is. `seen` tells whether the view shows the object that many tiles behind its place.
+ */
+export function wayIn(walk: NonNullable<NonNullable<ActorView['arrival']>['walk']>, seen: (behind: number) => boolean): number | null {
   const most = Math.max(0, Math.min(walk.behind, walk.tiles, Math.floor(walk.ticks / FASTEST) - walk.tiles));
-  for (let behind = 0; behind <= most; behind++) if (!seen(behind)) return { behind, fades: false };
-  return { behind: most, fades: true };
+  for (let behind = 0; behind <= most; behind++) if (!seen(behind)) return behind;
+  return null;
 }
 
-/** How much of an arriving object shows, 0–1. */
-export function arrived({ ticks, walk }: NonNullable<ActorView['arrival']>, way: WayIn | null): number {
-  if (!walk) return Math.max(0, Math.min(1, (ticks - ARRIVAL_WAIT) / LEAVE_TICKS));
-  return way?.fades ? Math.min(1, walk.done / Math.min(walk.ticks, LEAVE_TICKS)) : 1;
+/** How much of an object that fades in shows, 0–1: from its first step on, or once it is known to stand. */
+export function arrived({ ticks, walk }: NonNullable<ActorView['arrival']>): number {
+  return walk ? Math.min(1, walk.done / Math.min(walk.ticks, LEAVE_TICKS)) : Math.max(0, Math.min(1, (ticks - ARRIVAL_WAIT) / LEAVE_TICKS));
 }
 
 /** The object `behind` tiles further out, catching up over its walk; its legs keep up with what it is drawn to walk. */

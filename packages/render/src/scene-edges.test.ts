@@ -11,13 +11,14 @@ const walk = (over: Partial<Walk> = {}): Walk => ({ dir: 'right', tiles: 8, tick
 const person = (over: Partial<ActorView> = {}): ActorView => ({ localId: 1, sprite: 'p:HERO' as Id, home: 'p:ZONE' as Id, prev: [0, 0, 0], cur: [0, 0, 0], visible: true, facing: 'right', anim: 'stand', animTick: 0, emote: false, ...over });
 
 describe('the way in', () => {
-  it('starts where the picture ends, or in it where the way is not free or too long', () => {
-    expect(wayIn(walk(), (n) => n < 5)).toEqual({ behind: 5, fades: false });
-    expect(wayIn(walk({ behind: 3 }), (n) => n < 5)).toEqual({ behind: 3, fades: true });
-    expect(wayIn(walk({ behind: 0 }), () => true)).toEqual({ behind: 0, fades: true });
+  it('starts where the picture ends; none where the way is not free or too long', () => {
+    expect(wayIn(walk(), (n) => n < 5)).toBe(5);
+    expect(wayIn(walk(), () => false)).toBe(0);
+    expect(wayIn(walk({ behind: 4 }), (n) => n < 5)).toBeNull();
     // At most twice their pace, and nobody faster than three ticks a tile.
-    expect(wayIn(walk({ tiles: 2, ticks: 16 }), () => true)).toEqual({ behind: 2, fades: true });
-    expect(wayIn(walk({ tiles: 9, ticks: 36, behind: 9 }), () => true)).toEqual({ behind: 3, fades: true });
+    expect(wayIn(walk({ tiles: 2, ticks: 16 }), (n) => n < 3)).toBeNull();
+    expect(wayIn(walk({ tiles: 9, ticks: 36, behind: 9 }), (n) => n < 4)).toBeNull();
+    expect(wayIn(walk({ tiles: 9, ticks: 36, behind: 9 }), (n) => n < 3)).toBe(3);
   });
 
   it('is caught up evenly by the end of the walk, the legs with it', () => {
@@ -30,11 +31,10 @@ describe('the way in', () => {
     expect([1, 2, 4, 64].map((done) => at(done).animTick)).toEqual([1, 3, 6, 0]);
   });
 
-  it('shows one who walks in from outside at once, fades the others in, and hides them until it is known', () => {
-    expect(arrived({ ticks: 3, walk: walk() }, { behind: 5, fades: false })).toBe(1);
-    expect(arrived({ ticks: 3, walk: walk({ done: 6 }) }, { behind: 2, fades: true })).toBe(0.5);
-    expect(arrived({ ticks: 3, walk: walk({ ticks: 8, tiles: 1, done: 8 }) }, { behind: 0, fades: true })).toBe(1);
-    expect([0, 4, 10, 16, 20].map((ticks) => arrived({ ticks }, null))).toEqual([0, 0, 0.5, 1, 1]);
+  it('others fade in over their first steps, or once it is known that they stand', () => {
+    expect([1, 6, 12, 40].map((done) => arrived({ ticks: 3, walk: walk({ done }) }))).toEqual([1 / 12, 0.5, 1, 1]);
+    expect(arrived({ ticks: 3, walk: walk({ ticks: 8, tiles: 1, done: 8 }) })).toBe(1);
+    expect([0, 4, 10, 16, 20].map((ticks) => arrived({ ticks }))).toEqual([0, 0, 0.5, 1, 1]);
   });
 });
 
@@ -127,6 +127,9 @@ describe('Actors', () => {
     expect(drawn).toMatchObject({ visible: true, fade: 1 });
     expect(drawn!.at[0]).toBeLessThan(-180);
     expect(s.draw({ actors: [arriving(-12)] })[0]!.at[0]).toBe(-12);
+    const shut = await stage();
+    await load(shut, arriving(-140, { ticks: 1 }));
+    expect(shut.draw({ actors: [arriving(-140, { ticks: 2, walk: walk({ done: 3, behind: 1 }) })] })[0]).toMatchObject({ visible: true, fade: 0.25, at: [-140, expect.anything(), expect.anything()] });
     const inside = await stage();
     expect(await load(inside, arriving(-100, { ticks: 1 }))).toMatchObject({ visible: true, fade: 1 });
     expect(inside.draw({ actors: [arriving(-100, { ticks: 2, walk: walk() })] })[0]!.at[0]).toBe(-100);
