@@ -68,15 +68,17 @@ describe('an effect that changes under its key', () => {
   });
 });
 
-it('a puff of smoke stands before the feet of who is in it (6 south of their middle), and behind who stands a tile further south', async () => {
-  const { draw, load, materials } = effects(['UG_SMOKE']);
-  const smoke = { effect: 't:UG_SMOKE', cur: [24, 0, 40], prev: [24, 0, 40] } satisfies Partial<EffectView>;
-  draw(smoke);
+it("a puff of smoke stands before the feet of who is in it (6 south of their middle), and behind the '!' and who stands a tile further south", async () => {
+  const { draw, load, materials } = effects(['UG_SMOKE', 'UG_EMOTE_ALERT']);
+  const views = ['UG_SMOKE', 'UG_EMOTE_ALERT'].map((name, key): Partial<EffectView> => ({ key, effect: `t:${name}`, cur: [24, 0, 40], prev: [24, 0, 40] }));
+  draw(...views);
   await load('UG_SMOKE');
-  draw(smoke);
-  const at = (materials()[0]!.userData.fieldOutput as FieldOutput).standing!.value;
-  expect(at).toBeGreaterThan(40 + BILLBOARD_BACK);
-  expect(at).toBeLessThan(40 + 16);
+  await load('UG_EMOTE_ALERT');
+  draw(...views);
+  const [smoke, mark] = materials().map((m) => (m.userData.fieldOutput as FieldOutput).standing!.value);
+  expect(smoke).toBeGreaterThan(40 + BILLBOARD_BACK);
+  expect(mark).toBeGreaterThan(smoke!);
+  expect(mark).toBeLessThan(40 + 16);
 });
 
 /** The effect SPRAY (a clip `ride` of 6 ticks): two materials with a pattern each and a fade, on a joint clip. */
