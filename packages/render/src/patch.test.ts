@@ -19,7 +19,7 @@ function compile(material: THREE.Material) {
 function shadows() {
   const casts = new CastShadows();
   const scene = new THREE.Scene();
-  const caster = (texture: THREE.Texture): Caster => ({ key: 'a', texture, at: new THREE.Vector3(), size: 32, footing: { empty: 0, reach: 8 }, feet: new THREE.Vector3(), visible: true, round: new THREE.Object3D() });
+  const caster = (texture: THREE.Texture): Caster => ({ key: 'a', texture, at: new THREE.Vector3(), size: 32, footing: { empty: 0, reach: 8 }, feet: new THREE.Vector3(), visible: true, fade: 1, round: new THREE.Object3D() });
   const show = (textures: THREE.Texture[]) => {
     casts.update(scene, textures.map(caster), () => ({ away: new THREE.Vector2(1, -0.5), alpha: 0.4 }), () => 0);
     return (scene.children[0]!.children as THREE.Mesh[]).map((m) => m.material as THREE.Material);

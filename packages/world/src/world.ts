@@ -99,6 +99,7 @@ import { AzaleaGym, CianwoodGym, EcruteakGym, EternaGym, PastoriaGym, SunyshoreG
 import { DistortionWorld } from './distortion/feature.ts';
 import { SPARKLE_RENDERER, UndergroundField, undergroundArrival, undergroundTables } from './underground.ts';
 import { UndergroundTransit } from './underground-transit.ts';
+import { Leavers, stepArrival, wayOf, type EdgeHost } from './scene-edges.ts';
 import { EntranceZoom, OPENS_FROM, passage, type Passage } from './entrance-zoom.ts';
 
 /**
@@ -156,6 +157,8 @@ const CAMERA_Y_DELAY = 6;
  * past the edge of any view the renderer draws (DS framing: 12 tiles high when wide, 16 wide when tall).
  */
 const PREVIEW_RANGE = 32;
+/** Tiles nobody leaves a scene over (`walkable`): ledges, doors, stairs and other ways to another map. */
+const NO_WAY_OUT = /^(JUMP_|WARP|DOOR|ESCALATOR|LADDER)|WATERFALL/;
 /** A key for a PREVIEW_RANGE-sized square of tiles (world.previews); square coordinates stay far inside ±32768. */
 const previewSquare = (x: number, z: number) => x * 65536 + z;
 
@@ -285,6 +288,20 @@ export class FieldWorld implements OpenSinnohWorld {
   /** Zone connections so far, and the objects the latest one deleted (FieldView.departed; null after a map load). */
   private crossings = 0;
   private departed: FieldView['departed'] | null = null;
+  /** Who comes into a scene and leaves it, for a view bigger than the DS's (scene-edges.ts). */
+  private readonly edges: EdgeHost = {
+    walkable: (a, x, z, y, dir) => this.walkable(a, x, z, y, dir),
+    moved: (a, ended) => {
+      if (ended?.kind === 'walk') {
+        this.stepEnded(a);
+        this.sink(a);
+      }
+      this.updatePosition(a);
+    },
+    stepStarted: (a, m) => this.stepStarted(a, m),
+    player: () => this.hero,
+  };
+  private readonly leavers = new Leavers(this.edges);
   /**
    * Every object event of the zones in the matrix's cells, for FieldView.previews (built once per matrix), and their
    * indices by PREVIEW_RANGE-sized square of the map: a view reads only the nine squares around the player.
@@ -879,6 +896,16 @@ export class FieldWorld implements OpenSinnohWorld {
     return bits;
   }
 
+  /** `EdgeHost.walkable`: no wall, water, ledge, way into a building, cliff or anyone else on the next tile. */
+  private walkable(a: Actor, x: number, z: number, y: number, dir: Facing): number | null {
+    const [nx, nz] = [x + DELTA[dir][0], z + DELTA[dir][1]];
+    const [here, next] = [this.behaviour(x, z), this.behaviour(nx, nz)];
+    if (this.tileBlocked(nx, nz) || blocksMovement(here, dir) || blocksMovement(next, OPPOSITE[dir])) return null;
+    if ((isSurfable(next) && !isBridge(next) && !isSurfable(here)) || NO_WAY_OUT.test(next) || this.occupant(nx, nz, a)) return null;
+    const height = this.heightAt(tileCentre(nx), tileCentre(nz), y);
+    return Math.abs(height - y) > TILE ? null : height;
+  }
+
   /**
    * The height under an actor. One that stands still stays on its plate: the height closest to the one it has is that one.
    * Only the map's own land is fixed so: a lift or a feature's plate moves under it.
@@ -956,6 +983,7 @@ export class FieldWorld implements OpenSinnohWorld {
     this.events = structuredClone(this.zone.events) as ZoneEvents;
     this.actors.clear();
     this.departed = null;
+    this.leavers.clear();
     this.lockedObjects.clear();
     this.sighting = [];
     this.approaches = [];
@@ -2171,8 +2199,10 @@ export class FieldWorld implements OpenSinnohWorld {
       const m = a.motion;
       if (m?.kind !== 'walk' || m.elapsed !== 0 || this.stepsSeen.has(m)) continue;
       this.stepsSeen.add(m);
+      a.way = wayOf(a, m, this.stepCount);
       this.stepStarted(a, m);
     }
+    for (const a of this.actors.values()) if (a.arrival) a.arrival = stepArrival(a, a.arrival, this.edges);
     if (!this.warpState) this.checkZoneBoundary();
     // PokeRadar_ClearIfAllOutOfView (no field task): patches off the DS screen stop being live.
     if (this.radar?.isActive() && !this.radarTask && !this.scripts.running()) this.radar.dropUnseen((x, z) => onDsScreen(x, z, this.hero));
@@ -2216,8 +2246,13 @@ export class FieldWorld implements OpenSinnohWorld {
       this.updatePosition(a);
       airborne(a);
     }
+    this.leavers.step((key, step) => {
+      this.effects.leaver = key;
+      step();
+      this.effects.leaver = undefined;
+    });
     this.stepExitArrow();
-    this.effects.step(this.allActors());
+    this.effects.step([...this.allActors(), ...this.leavers.actors()]);
     this.updateCamera();
     this.stepDoors();
     this.syncState();
@@ -2665,6 +2700,7 @@ export class FieldWorld implements OpenSinnohWorld {
       ...(a.roll ? { roll: a.roll } : {}),
       ...(disguised(a) || this.shadowless() ? { noShadow: true as const } : {}),
       ...(a.paletteDarkness !== undefined ? { paletteDarkness: a.paletteDarkness } : {}),
+      ...(a.arrival ? { arrival: a.arrival } : {}),
     };
   }
 
@@ -2771,6 +2807,8 @@ export class FieldWorld implements OpenSinnohWorld {
     if (this.teleportTask) view.cameraDistance = this.teleportTask.cameraDistance();
     if (this.entranceZoom) view.cameraFov = this.entranceZoom.view();
     if (this.departed) view.departed = this.departed;
+    const leaving = this.leavers.view();
+    if (leaving.length) view.leaving = leaving.map(({ key, actor, fade }) => ({ key, actor: this.actorView(actor, true), fade }));
     if (this.doors.length) view.doors = this.doors.map(({ x, z, anim, tick }) => ({ x, z, anim, tick }));
     if (this.healMachine) view.healMachine = this.healMachine.view();
     const lights = this.elevatorRide?.view();
@@ -4003,7 +4041,14 @@ export class FieldWorld implements OpenSinnohWorld {
     this.updatePosition(a);
     a.prev = [...a.cur];
     this.placed(a);
+    this.leavers.back(a);
+    if (this.seen(a)) a.arrival = { ticks: 0 };
     this.syncState();
+  }
+
+  /** Someone could see the object come or go now: the screen is open. The Distortion World and the Underground have their own ways. */
+  private seen(a: Actor): boolean {
+    return a.visible && a.sprite !== null && this.fadeAlpha < 1 && !this.distortion() && !this.ug;
   }
 
   /**
@@ -4038,6 +4083,7 @@ export class FieldWorld implements OpenSinnohWorld {
       else this.state.flags[a.hideFlag] = true;
     }
     for (const [key, actor] of this.actors) if (actor === a) this.actors.delete(key);
+    if (this.seen(a)) this.effects.handOver(a, this.leavers.add(a, this.stepCount));
     this.syncState();
   }
 
@@ -4091,6 +4137,7 @@ export class FieldWorld implements OpenSinnohWorld {
     a.z = z;
     a.facing = facing;
     a.motion = null;
+    a.way = null;
     a.y = this.heightAt(tileCentre(x), tileCentre(z), a.y);
     this.updatePosition(a);
     a.prev = [...a.cur];

@@ -82,6 +82,7 @@ interface Live {
   follow: Occupant | null;
   /** Held on a tile by the object standing on it (grass): ends once its clip has played and the object has left the tile, or when the object is gone. */
   held?: { who: Occupant; x: number; z: number; clip: number };
+  leaver?: number;
 }
 
 /** A track's piece by the way before and the way of the step (Unk_ov5_022003C4): straight along an axis, a corner where they turn. */
@@ -121,6 +122,8 @@ export function leaveTracks(effects: Effects, tracks: 'footprints' | 'bike', fro
 export class Effects {
   private live: Live[] = [];
   private nextKey = 1;
+  /** What starts now is of this leaver (EffectView.leaver). */
+  leaver: number | undefined;
   private readonly byIndex = new Map<number, { id: Id; name: string }[]>();
 
   constructor(
@@ -167,7 +170,7 @@ export class Effects {
       }
     }
     const key = this.nextKey++;
-    this.live.push({ key, effect, renderer, anim, tick, ticks, cur: [...at], prev: [...at], follow: opts.follow ?? null, ...(opts.facing ? { facing: opts.facing } : {}), ...(held ? { held } : {}) });
+    this.live.push({ key, effect, renderer, anim, tick, ticks, cur: [...at], prev: [...at], follow: opts.follow ?? null, ...(opts.facing ? { facing: opts.facing } : {}), ...(held ? { held } : {}), ...(this.leaver === undefined ? {} : { leaver: this.leaver }) });
     return key;
   }
 
@@ -191,6 +194,11 @@ export class Effects {
   /** The live effect of a renderer that follows `who`, or null. */
   following(renderer: number, who: Occupant): number | null {
     return this.live.find((e) => e.renderer === renderer && e.follow === who)?.key ?? null;
+  }
+
+  /** What `who` stands in or takes along is a leaver's from now on. */
+  handOver(who: Occupant, leaver: number): void {
+    for (const e of this.live) if (e.follow === who || e.held?.who === who) e.leaver = leaver;
   }
 
   has(key: number | null): boolean {
@@ -241,6 +249,6 @@ export class Effects {
   }
 
   view(): EffectView[] {
-    return this.live.map((e) => ({ key: e.key, effect: e.effect, cur: [...e.cur], prev: [...e.prev], anim: e.anim, tick: e.tick, ...(e.facing ? { facing: e.facing } : {}) }));
+    return this.live.map((e) => ({ key: e.key, effect: e.effect, cur: [...e.cur], prev: [...e.prev], anim: e.anim, tick: e.tick, ...(e.facing ? { facing: e.facing } : {}), ...(e.leaver === undefined ? {} : { leaver: e.leaver }) }));
   }
 }

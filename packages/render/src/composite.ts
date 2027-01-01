@@ -125,6 +125,8 @@ export interface FieldOutput {
   texels?: 'opaque' | 'blend';
   /** A character: its fog flag is `actorsFogged`'s, shared by all of them. */
   actor?: boolean;
+  /** With `actor`: it is blended for now (actors.ts `fade`) and leaves the pixels under it theirs. */
+  fading?: boolean;
   /** With `actor`: the '!' or a bubble over one, whose fog flag is its own. */
   mark?: boolean;
   /** Map and prop parts, not characters and signs: left out of what the angled camera's cutaway shows where they hide a character (cutaway.ts). */
@@ -139,6 +141,8 @@ export interface FieldOutput {
 export const ACTOR_MARK = 0.25;
 /** Every character's outputs: polygon ID 0, the mark, the fog flag on unless a map feature keeps them clear of its fog. */
 const ACTOR_FIELD_ID = new THREE.Vector4(0, 0, ACTOR_MARK, 1);
+/** A character that fades. */
+const FADING_FIELD_ID = new THREE.Vector4(0, 0, 0, 0);
 /** The same of every '!' and bubble. */
 const MARK_FIELD_ID = ACTOR_FIELD_ID.clone();
 export function actorsFogged(actors: boolean, marks: boolean): void {
@@ -225,7 +229,7 @@ export function fieldOutputs<M extends THREE.Material>(material: M, out: FieldOu
   const key = material.customProgramCacheKey();
   material.onBeforeCompile = (shader, renderer) => {
     before(shader, renderer);
-    shader.uniforms.uFieldId = id();
+    shader.uniforms.uFieldId = out.actor && !out.mark ? { get value() { return out.fading ? FADING_FIELD_ID : ACTOR_FIELD_ID; } } : id();
     shader.fragmentShader = write(patch(shader.fragmentShader, 'void main() {', `${FIELD_OUT}void main() {`));
   };
   material.customProgramCacheKey = () => `${key}|field`;
