@@ -33,6 +33,46 @@ function dataTex(rgba: [number, number, number, number] = [255, 255, 255, 255]):
 }
 
 describe('Materials active-set animation and pruning', () => {
+  it('reads no picture of a field that goes away while its materials load', async () => {
+    const closed = new Set<unknown>();
+    vi.stubGlobal('createImageBitmap', async () => {
+      const image = { width: 1, height: 1, close: () => closed.add(image) };
+      return image;
+    });
+    const read: unknown[] = [];
+    vi.stubGlobal('OffscreenCanvas', class {
+      getContext() {
+        return {
+          drawImage: (image: unknown) => {
+            if (closed.has(image)) throw new Error('The image source is detached');
+            read.push(image);
+          },
+          getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+        };
+      }
+    });
+    let second!: (b: Blob) => void;
+    const assets = new AssetCache({
+      get: (ref) => (ref.endsWith('index.json') ? Promise.resolve(new Blob(['["a__p","b__p"]'])) : ref.endsWith('b__p.png') ? new Promise<Blob>((r) => (second = r)) : Promise.resolve(new Blob())),
+    });
+    const frames: TextureAnimation = { id: 'p:SEA' as Id, kind: 'frames', texture: 'a', frames: [{ texture: 'a', ticks: 1 }, { texture: 'b', ticks: 1 }] };
+    const materials = new Materials(assets, [], stubLog);
+    const source = Object.assign(new THREE.MeshStandardMaterial({ transparent: true }), { name: 'sea', userData: { lantern: { texture: 'a', palette: 'p', alpha: 31 } } });
+    const settled = vi.fn();
+    materials.convert(source, 'p:set' as AssetRef, false, [frames]).then(settled, settled);
+    await vi.waitFor(() => expect(second).toBeDefined());
+    await new Promise((r) => setTimeout(r));
+    // As `Field.dispose` does (a save is loaded, the game is reset): the first picture is closed, the second still on its way.
+    materials.dispose();
+    assets.dispose();
+    await vi.waitFor(() => expect(closed.size).toBe(1));
+    second(new Blob());
+    await vi.waitFor(() => expect(closed.size).toBe(2));
+    await new Promise((r) => setTimeout(r));
+    expect(settled).not.toHaveBeenCalled();
+    expect(read).toEqual([]);
+  });
+
   it('skips inactive animated and fading materials when an active set is given, and restores exact state on re-entry', async () => {
     const materials = new Materials(new AssetCache({ get: () => Promise.reject(new Error('no assets')) }), [], stubLog);
     const scroll: TextureAnimation = { id: 'p:WATER' as Id, kind: 'scroll', material: 'water', frames: 4, translateS: 0, translateT: [0, 0.25, 0.5, 0.75] };
