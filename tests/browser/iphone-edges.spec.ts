@@ -60,11 +60,18 @@ test("iOS's strips have a plain colour: black over the title and the field, the 
   await page.goto('/?packs=fixture&title');
   await expect(page.locator('#title')).toBeVisible({ timeout: 20_000 });
   await splashGone(page);
-  const strip = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  /** A Home Screen app's strip under the status bar goes by `body`. */
+  const body = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const strip = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+  expect(await body()).toBe('rgb(0, 0, 0)');
   expect([await edgeColour(page, 'top'), await edgeColour(page, 'bottom')]).toEqual(['rgb(0, 0, 0)', strip]);
   await field(page);
   await splashGone(page);
+  expect(await body()).toBe('rgb(0, 0, 0)');
   expect([await edgeColour(page, 'top'), await edgeColour(page, 'bottom')]).toEqual(['rgb(0, 0, 0)', strip]);
+  // Under Options, a light screen over the whole page, the strip is that screen's own.
+  await page.evaluate(() => document.body.append(Object.assign(document.createElement('div'), { className: 'os-options' })));
+  expect(await body()).toBe(strip);
 });
 
 test('a battle sideways reaches the edges of the glass, its buttons and boxes inside the safe area', async ({ page }) => {

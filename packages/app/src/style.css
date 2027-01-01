@@ -10,6 +10,8 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--os-bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, sans-serif; }
 body { overflow: hidden; overscroll-behavior: none; }
+/* A Home Screen app on iOS 27 gets a page the status bar's height short of the glass (`100%`, `innerHeight`); `100vh` is all of it. */
+@supports (-webkit-touch-callout: none) { @media (display-mode: standalone) { html, body { height: 100vh; } } }
 /* No double-tap zoom anywhere (touch-action applies through the ancestors); pinch zoom stays where an element allows it. */
 html, body { touch-action: manipulation; }
 /* Korean breaks its lines between words; without this a browser breaks between any two syllables. */
@@ -18,11 +20,12 @@ html, body { touch-action: manipulation; }
 .small { font-size: 13px; color: var(--muted); }
 
 /*
- * The colours iOS gives its own strips, the one under the status bar and the one behind Safari's toolbar: it takes the
- * `background-color` of the fixed box at that edge. A box without one it samples once, at whatever the field showed
- * then, and keeps that (a tan strip over a black room). So the boxes at the edges have a plain colour each: black at
- * the top, as around a room, and the controls' strip its own at the bottom.
+ * The colours iOS gives its own strips, the one under the status bar and the one behind Safari's toolbar: a Home Screen app
+ * takes `body`'s `background-color`, Safari that of the fixed box at the edge (a box without one it samples once, at whatever
+ * the field showed then, and keeps that: a tan strip over a black room). So both are black while the game shows, as around a
+ * room, and the page's own under OpenSinnoh's light screens; the controls' strip has its own at the bottom.
  */
+body:has(> #game:not([hidden]), .title):not(:has(.os-options, .tm-setup, #splash:not(.out))) { background-color: #000; }
 #game { position: fixed; inset: 0; background-color: #000; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 #game > canvas { position: absolute; display: block; }
 /* At the title (title.css, z 30, laid out in the field's area by game-view.ts) only the touch controls show, over it. */

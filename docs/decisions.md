@@ -517,10 +517,14 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   and back starts under the status bar with the document moved up by that bar's height. Fixed boxes are painted in place, but
   touches go by the moved ones, so each button is pressed some 60 px above where it is drawn (issue 31; the numbers, `scrollY`
   0 or 62 with the body at minus the bar's height, are other apps' measurements). The page never scrolls by itself, so any such move is undone.
-- **The boxes at the page's edges have a plain `background-color`** (style.css, title.css): iOS gives its strip under the
-  status bar, and the one behind Safari's toolbar, the colour of the fixed box at that edge. A box without one is sampled once,
-  at whatever the field shows then, and the strip keeps that (WebKit, `LocalFrameView::fixedContainerEdges`). Black above the
-  field, as around a room; the controls' own under them.
+- **The page's `body` and the boxes at its edges have a plain `background-color`** (style.css, title.css): iOS colours its
+  strip under the status bar, and the one behind Safari's toolbar. A Home Screen app takes `body`'s colour (tried in iOS 27's
+  simulator: `html`'s does nothing), Safari that of the fixed box at the edge; a box without one is sampled once, at
+  whatever the field shows then, and the strip keeps that (WebKit, `LocalFrameView::fixedContainerEdges`). Black while the
+  game shows, as around a room; the page's own under Options and the setup; the controls' own under them.
+- **A Home Screen app's page is `100vh` high**: on iOS 27 `100%`, `100dvh` and `innerHeight` leave out the status bar's height (894
+  of 956 px), so an empty strip stood under the controls, and a start or a return with the phone sideways laid the
+  controls out 62 px off. With `100vh` on `html` and `body` all of them, and every `position: fixed` box, get the whole glass.
 - **The screen is held on during an import:** a phone that locks itself stops the worker.
 - **A lost connection to the save database** (iOS, after a long time in the background) is opened again once and the
   call repeated; every call is one whole put, get or delete, so twice is the same as once.
