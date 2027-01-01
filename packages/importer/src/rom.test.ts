@@ -42,7 +42,7 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
     expect(pack.manifest).toMatchObject({ id: 'platinum', version: '0.1.0', engine: '^1.0.0' });
     expect(pack.provenance).toBe('rom-derived');
     expect([...stages]).toEqual(['verify', 'text', 'sound', 'zones', 'maps', 'data', 'scripts', 'assets', 'pictures']);
-    expect(report.counts).toMatchObject({ zones: 593, matrices: 292, chunks: 666, areas: 75, props: 527, cameras: 17, lights: 4, models: 1368, sprites: 468, weathers: 36, fieldEffects: 104, fonts: language === JAPANESE || language === KOREAN ? 3 : 2, titleScreens: 1, species: 496, trainers: 928, ui2d: language === JAPANESE ? 1841 : 1839, pokemonSprites: 494, trainerSprites: 105, battleBackgrounds: 23, battleTerrains: 24, aiScripts: 1, battleAnimations: 518, particleSystems: 596, battleAnimData: 1 });
+    expect(report.counts).toMatchObject({ zones: 593, matrices: 292, chunks: 666, areas: 75, props: 527, cameras: 17, lights: 4, models: 1372, sprites: 469, weathers: 36, fieldEffects: 109, fonts: language === JAPANESE || language === KOREAN ? 3 : 2, titleScreens: 1, species: 496, trainers: 928, ui2d: language === JAPANESE ? 1841 : 1839, pokemonSprites: 494, trainerSprites: 105, battleBackgrounds: 23, battleTerrains: 24, aiScripts: 1, battleAnimations: 518, particleSystems: 596, battleAnimData: 1 });
     expect(report.unknowns.char).toBeUndefined();
   });
 
@@ -533,13 +533,34 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
     }
     const anims = reg<{ id: string; kind: string; texture?: string; frames: unknown }>('textureAnimations');
     const patterns = [...anims.values()].filter((a) => a.kind === 'frames' && a.id.startsWith('platinum:TEXANIM_BUILD_'));
-    // 16 loops, the elevator doors, 4 PCs' boot/shutdown patterns, and the healing ball's and machine screen's one-shots.
-    expect(patterns.length).toBe(28);
+    // 16 loops, the elevator doors, 4 PCs' boot/shutdown patterns, the 4 escalators' two, and the healing ball's and machine screen's one-shots.
+    expect(patterns.length).toBe(36);
     // Every pattern frame is a listed texture in some prop set.
     const listed = new Set([...assets.keys()].filter((k) => k.startsWith('textures/build/') && k.endsWith('.png')).map((k) => k.replace(/^.*\//, '').replace(/__.*$/, '')));
     for (const a of patterns) for (const f of a.frames as { texture: string }[]) expect(listed.has(f.texture), f.texture).toBe(true);
-    // Scripted animations (bike slopes, gym puzzles) are not loops.
+    // Scripted animations (gym puzzles) are not loops.
     expect(report.unknowns.asset!.some((w) => w.startsWith('prop animation not converted (scripted/one-shot'))).toBe(true);
+  });
+
+  it('every escalator and bike slope tile has the prop it sets going, where the DS looks for it', () => {
+    const behaviours = new Map([...reg<{ name: string; sourceIndex: number }>('tileBehaviors').values()].map((b) => [b.sourceIndex, b.name]));
+    const props = reg<{ animations?: Record<string, unknown> }>('props');
+    const use = (name: string) => (name.startsWith('ESCALATOR') ? 'escalator' : name === 'BIKE_SLOPE_BOTTOM' ? 'slope-bottom' : name === 'BIKE_SLOPE_TOP' ? 'slope-top' : null);
+    const found: Record<string, number> = {};
+    const without: string[] = [];
+    for (const chunk of reg<{ id: string; tiles: number[]; props: { prop: Id; position: [number, number, number] }[] }>('chunks').values())
+      chunk.tiles.forEach((t, i) => {
+        const anim = use(behaviours.get(t & 0xff) ?? '');
+        if (!anim) return;
+        // A slope stands on its bottom tile.
+        const [x, z] = [(i % 32) * 16 - 256, (Math.floor(i / 32) + (anim === 'slope-top' ? 1 : 0)) * 16 - 256];
+        const at = chunk.props.some(({ prop, position: [px, , pz] }) => props.get(prop)!.animations?.[anim] && px >= x - 16 && px <= x + 32 && pz >= z && pz <= z + 16);
+        if (at) found[anim] = (found[anim] ?? 0) + 1;
+        else without.push(`${chunk.id} ${i % 32},${Math.floor(i / 32)}`);
+      });
+    expect(found).toEqual({ escalator: 16, 'slope-bottom': 17, 'slope-top': 17 });
+    // A tile of Pal Park's lobby with no warp on it.
+    expect(without).toEqual(['platinum:chunk/274 10,13']);
   });
 
   it('decodes the weather task table: fog, particles, darkness and yearly weathers', () => {
