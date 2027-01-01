@@ -902,8 +902,10 @@ export class FieldWorld implements OpenSinnohWorld {
     const [here, next] = [this.behaviour(x, z), this.behaviour(nx, nz)];
     if (this.tileBlocked(nx, nz) || blocksMovement(here, dir) || blocksMovement(next, OPPOSITE[dir])) return null;
     if ((isSurfable(next) && !isBridge(next) && !isSurfable(here)) || NO_WAY_OUT.test(next) || this.occupant(nx, nz, a)) return null;
-    const height = this.heightAt(tileCentre(nx), tileCentre(nz), y);
-    return Math.abs(height - y) > TILE ? null : height;
+    // From the tile's own height: on stairs, someone in the middle of a step to it is not there yet.
+    const from = this.heightAt(tileCentre(x), tileCentre(z), y);
+    const height = this.heightAt(tileCentre(nx), tileCentre(nz), from);
+    return Math.abs(height - from) > TILE ? null : height;
   }
 
   /**

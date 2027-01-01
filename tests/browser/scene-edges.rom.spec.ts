@@ -47,9 +47,9 @@ async function scene(page: Page): Promise<{ added: Rowan[][]; removed: Rowan[][]
   });
 }
 
-test('someone a scene adds or removes beside the DS’s picture walks in and out over the edge of a wide one', async ({ browser }) => {
+test('someone a scene adds or removes beside the DS’s picture walks in and out over the edge of a wide one', async ({ browser }, info) => {
   test.setTimeout(240_000);
-  const context = await romContext(browser, { viewport: { width: 1680, height: 720 } });
+  const context = await romContext(browser, { ...info.project.use, viewport: { width: 1680, height: 720 } });
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

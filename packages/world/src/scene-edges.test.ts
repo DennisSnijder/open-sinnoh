@@ -5,11 +5,11 @@ import { LEAVE_TICKS } from './scene-edges.ts';
 import { f, newState, registries, setup, type Harness } from './testing.ts';
 
 const moves = (name: string, ...steps: [string, number][]) => ({ id: f(name), steps: steps.map(([op, count]) => ({ op, count })) });
-const LIST = [moves('EAST', ['walk_normal_east', 2]), moves('WEST_FAST', ['walk_fast_west', 2]), moves('NORTH', ['walk_normal_north', 1]), moves('IN', ['walk_normal_west', 3], ['walk_normal_north', 2]), moves('TURN', ['face_south', 1]), moves('HOP', ['jump_near_fast_east', 1])];
+const LIST = [moves('EAST', ['walk_normal_east', 2]), moves('WEST_FAST', ['walk_fast_west', 2]), moves('NORTH', ['walk_normal_north', 1]), moves('SOUTH', ['walk_normal_south', 1]), moves('IN', ['walk_normal_west', 3], ['walk_normal_north', 2]), moves('TURN', ['face_south', 1]), moves('HOP', ['jump_near_fast_east', 1])];
 const regs = { ...registries, movements: new Map([...registries.movements, ...LIST.map((m) => [m.id, m] as [Id, typeof m])]) };
 /** ROUTE_E, open from x 32 to 62, the player at its north; its helper (object 6) put on x/z. */
-function scene(x: number, z: number, facing: Facing = 'down'): Harness {
-  const g = setup(newState('ROUTE_E', 48, 4, 'up'), { regs });
+function scene(x: number, z: number, facing: Facing = 'down', use = regs): Harness {
+  const g = setup(newState('ROUTE_E', 48, 4, 'up'), { regs: use });
   g.world.switchMovementType(6, 0);
   g.world.setPositionLive(6, x, z, facing);
   g.hold([], 20);
@@ -101,13 +101,19 @@ describe('who leaves a scene (FieldView.leaving)', () => {
     expect(play(false)).toEqual(states);
   });
 
-  it('fades at once when the script puts them elsewhere, and none is kept on a closed screen or over a map load', () => {
-    const g = scene(50, 28);
+  it('fades at once when they are there again nearby, and none is kept on a closed screen or over a map load', () => {
+    const g = scene(44, 28);
     walks(g, 'EAST');
     g.world.removeObject(6);
     g.hold([], 4);
     g.world.addObject(6);
     expect(leave(g)).toHaveLength(LEAVE_TICKS - 1);
+    // Further away they walk on: nobody sees both.
+    const far = scene(53, 28);
+    walks(far, 'EAST');
+    far.world.removeObject(6);
+    far.world.addObject(6);
+    expect(leave(far).at(-1)!.at[0]).toBeGreaterThan(61);
     g.world.removeObject(6);
     expect(g.world.view().leaving).toHaveLength(1);
     g.world.enter('load');
@@ -118,6 +124,17 @@ describe('who leaves a scene (FieldView.leaving)', () => {
     for (let i = 0; i < 10 && !dark.world.fadeDone(); i++) dark.tick();
     dark.world.removeObject(6);
     expect(dark.world.view().leaving).toBeUndefined();
+  });
+
+  it('walks on over stairs', () => {
+    // Twelve units down a tile, going south.
+    const id = regs.matrices.get(regs.zones.get(f('ROUTE_E'))!.matrix)!.chunks[1]!;
+    const chunk = structuredClone(regs.chunks.get(id)!);
+    chunk.terrain.normals = [[0, 1, 0.75]];
+    const g = scene(50, 10, 'down', { ...regs, chunks: new Map(regs.chunks).set(id, chunk) });
+    walks(g, 'SOUTH');
+    g.world.removeObject(6);
+    expect(leave(g).at(-1)!.at[1]).toBeGreaterThan(29);
   });
 
   it('a script that puts someone elsewhere has them leave the one place and arrive at the other', () => {

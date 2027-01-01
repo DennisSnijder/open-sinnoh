@@ -14,6 +14,8 @@ export const LEAVE_TICKS = 12;
 const STOOD = 90;
 /** A leaver this near to the player (tiles) is gone before they meet. */
 const MEET = 3;
+/** One who is there again this near to where they left (tiles) is not to be seen twice. */
+const TWICE = 16;
 /** The renderer draws none as far away as this (tiles). */
 const FAR = 32;
 
@@ -76,9 +78,12 @@ export class Leavers {
     return this.last;
   }
 
-  /** The object is there again: whoever of it is still on the way out fades at once. */
+  /** The object is there again: whoever of it is still on the way out nearby fades at once. */
   back(a: Actor): void {
-    for (const l of this.list) if (l.actor.localId === a.localId && l.actor.zone === a.zone) l.fading ||= 1;
+    for (const l of this.list) {
+      const { localId, zone, x, z } = l.actor;
+      if (localId === a.localId && zone === a.zone && Math.max(Math.abs(x - a.x), Math.abs(z - a.z)) <= TWICE) l.fading ||= 1;
+    }
   }
 
   clear(): void {
