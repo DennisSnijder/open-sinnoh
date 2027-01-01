@@ -41,7 +41,7 @@ export const HGSS_LAYOUTS: Readonly<Partial<Record<RomLanguage, HgssLayout>>> = 
 /** The decompressed ARM9's RAM address (its load address), in every build. */
 export const ARM9_RAM = 0x02000000;
 /** The RAM addresses of the overlays with tables, in HeartGold US 1.0. */
-const US_OVERLAYS: Readonly<Record<number, number>> = { 1: 0x021e5900, 10: 0x0221be20, 12: 0x022378c0, 76: 0x021e5900 };
+const US_OVERLAYS: Readonly<Record<number, number>> = { 1: 0x021e5900, 10: 0x0221be20, 12: 0x022378c0, 76: 0x021e5900, 101: 0x021e7740 };
 
 /** One ROM's pinned tables. */
 export class HgssCode {

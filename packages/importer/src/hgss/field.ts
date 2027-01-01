@@ -142,6 +142,8 @@ const VAR_OBJ_0 = 0x4020;
 export const TRAINER_FLAG_BASE = 0x550;
 /** A warp to "where you came from" (the saved dynamic warp), as on Platinum. */
 const MAP_DYNAMIC = 4095;
+/** An object event with this script is a clone: its zone's copy of a neighbour's object. */
+const CLONE_SCRIPT = 0xffff;
 const SPRITE_VAR_0 = 100;
 /** The follower sets start at this mmodel member (MMODEL_FOLLOWER_MON_*): their sprites are the follower art's. */
 const FOLLOWER_MMODELS = 297;
@@ -374,19 +376,26 @@ export async function importHgssField(ctx: HgssFieldContext): Promise<HgssField>
       if (!decoded.ir.labels[row.label]) throw new HgssFieldError(`${zid} onFrame ${i}: ${row.label} is no label`);
       return { var: row.var, value: row.value, label: row.label };
     });
-    const objects: ObjectEvent[] = ev.objects.map((o, i) => {
+    const objects: ObjectEvent[] = ev.objects.flatMap((o, i): ObjectEvent[] => {
       const facing = OBJECT_DIRS[o.dir];
       if (!facing) throw new HgssFieldError(`${zid} object ${i}: direction ${o.dir}`);
-      const label = labelFor(o.script, h.scripts, where('object', i));
+      // A clone, as in Platinum: its hide flag holds the zone it copies an object of (map_object.c).
+      const clone = o.script === CLONE_SCRIPT;
+      if (clone && o.hiddenFlag >= headers.length) throw new HgssFieldError(`${zid} object ${i}: clone of zone ${o.hiddenFlag}`);
+      if (clone && !keep(o.hiddenFlag)) {
+        unknown('clone-left-out', `${zid} object ${i}: a clone of ${names.zone(o.hiddenFlag)} (a zone the import leaves out)`);
+        return [];
+      }
+      const label = clone ? undefined : labelFor(o.script, h.scripts, where('object', i));
       // Trainer scripts (script_manager.c Script_GetTrainerID): singleBattles + trainer − 1, doubleBattles + … for battler 1.
       const battler: 0 | 1 = o.script >= ids.doubleBattles ? 1 : 0;
       const trainer = o.script >= ids.singleBattles && o.script < ids.visibleItems ? { id: names.trainer(o.script - (battler ? ids.doubleBattles : ids.singleBattles) + 1), battler } : undefined;
-      return {
+      return [{
         localId: o.localId,
         sprite: o.gfx >= SPRITE_VAR_0 && o.gfx < SPRITE_VAR_0 + 16 ? { var: needVar(VAR_OBJ_0 + o.gfx - SPRITE_VAR_0) } : names.sprite(o.gfx),
         movementType: o.movementType,
         trainerType: o.trainerType,
-        ...(o.hiddenFlag ? { hideFlag: needFlag(o.hiddenFlag) } : {}),
+        ...(clone ? { cloneOf: names.zone(o.hiddenFlag) } : o.hiddenFlag ? { hideFlag: needFlag(o.hiddenFlag) } : {}),
         ...(label ? { label } : {}),
         ...(trainer ? { trainer } : {}),
         facing,
@@ -395,7 +404,7 @@ export async function importHgssField(ctx: HgssFieldContext): Promise<HgssField>
         x: o.x,
         z: o.z,
         y: o.y,
-      };
+      }];
     });
     const warps: WarpEvent[] = ev.warps.flatMap((w, i): WarpEvent[] => {
       if (w.destZone === MAP_DYNAMIC) return [{ x: w.x, z: w.z, toZone: 'dynamic', toWarp: w.destWarp }];
