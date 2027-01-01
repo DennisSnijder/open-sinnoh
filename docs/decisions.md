@@ -719,6 +719,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Departed and preview objects** are a renderer concern: on screens wider than the DS's 16×12 tiles
   the renderer keeps a deleted object drawn until it is off screen and shows the next zone's objects
   only once off screen. The world still deletes and spawns as the DS does.
+- **People a scene adds or removes** outside the DS's picture but inside a wide or tall one walk out of it, or in from its edge;
+  where the way is not free, or they stood, they fade. The world deletes and adds as the DS does and only tells the
+  picture about it: whom it removed walks on in `world/scene-edges.ts` (the map's walls are known there; no state, no
+  collision), whom it added comes with their first walk. The renderer decides who is shown, as only it knows the camera: a
+  change the DS's picture shows, or that ours does not, stays as it was. One who walks in starts further back and
+  catches up by the end of their first walk, at no more than twice their pace, so the script's timing holds.
 - **Loading builds every chunk,** so ops that snap objects with unknown terrain height do nothing here.
 - **Heights:** the player stands at the terrain height nearest the saved y on load; the bridge layer is
   derived from the underfoot tile. The player collides on a height step of 20 units or more.

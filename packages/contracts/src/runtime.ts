@@ -111,6 +111,13 @@ export interface ActorView {
    * billboard `sprite`, `rise` world units above its resting place (EmoteBubbleEffect: up and back down as it appears).
    */
   bubble?: { sprite: Id; frame: number; rise: number };
+  /**
+   * 0.152.0. A script added this object `ticks` ago; absent once its arrival is over. `walk`: its first walk in one
+   * direction, which began within a few ticks: `done` of its `ticks` ticks over `tiles` tiles are walked, and `behind` more
+   * tiles are free to walk on the other way from where it was added. Without `walk` after a few ticks it stands there. The
+   * object is where its script has it; a view bigger than the DS's 16×12 tiles may draw it on its way in from further out.
+   */
+  arrival?: { ticks: number; walk?: { dir: import('./records.ts').Facing; tiles: number; ticks: number; done: number; behind: number } };
 }
 
 /** A door prop animating (or held open) at a tile, as passed to `FieldHost.playDoor`. */
@@ -139,6 +146,8 @@ export interface EffectView {
   rotation?: Vec3;
   /** 0.37.0. A uniform scale (ov5_DrawFloorTexture's size: the Underground's floor marks and holes); absent = 1. */
   scale?: number;
+  /** 0.152.0. It belongs to one of `FieldView.leaving`, by key: drawn only while they are. */
+  leaver?: number;
 }
 
 /**
@@ -272,6 +281,13 @@ export interface FieldView {
    * they leave it. Absent after a map load until the next connection.
    */
   departed?: { crossing: number; actors: ActorView[] };
+  /**
+   * 0.152.0. Objects a script removed in front of an open screen, each with a number of its own (counting up per world):
+   * they walk on the way they went while they can, and `fade` falls from 1 to 0 before they have to stop. Presentation
+   * only: they are gone for the player, scripts and saves. The DS removes people just outside its 16×12 tiles; a bigger
+   * view that saw one there draws them until they are off the screen, and nobody else. Absent when there are none.
+   */
+  leaving?: { key: number; actor: ActorView; fade: number }[];
   /**
    * Objects of the other zones in this matrix's cells (`Matrix.zones`) near the player (0.17.1) that a zone connection into their
    * zone would spawn now, standing on their event tile, with the flags as they are now. Clones are left

@@ -16,7 +16,7 @@ function terrain(x: number, z: number, facing: Facing, edit: (s: GameState) => v
 }
 
 const centre = (n: number) => n * 16 + 8;
-const live = (g: Harness, name: string) => g.world.view().effects.filter((e) => e.effect === f(`FLDEFF_${name}`));
+const live = (g: Harness, name: string) => g.world.view().effects.filter((e) => e.effect === f(`FLDEFF_${name}`) && e.leaver === undefined);
 
 describe("the exit mat's arrow (ov5_021F61BC.c)", () => {
   it('shows on the tile beyond the mat while the player faces the way out', () => {

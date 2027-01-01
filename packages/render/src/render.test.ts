@@ -32,6 +32,8 @@ it('a view is still between ticks only while nothing it draws moves', () => {
     { camera: { prev: at, cur: moved } },
     { actors: [actor, walker] },
     { previews: [walker] },
+    { actors: [{ ...actor, arrival: { ticks: 1 } }] },
+    { leaving: [{ key: 1, actor, fade: 0.5 }] },
     { effects: [{ prev: at, cur: moved }] },
     { doors: [{}] },
     { props: [{ key: 'a', position: moved, rotation: at, prev: at }] },

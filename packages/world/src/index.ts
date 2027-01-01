@@ -1,7 +1,8 @@
 export * from './world.ts';
 export { terrainHeight } from './terrain.ts';
 export { MapGrid, BEHAVIOUR_PUSH_WARP, BEHAVIOUR_WARP_NORTH, gridOffset, type GridOffset } from './tiles.ts';
-export { parseAction, type Action } from './movement.ts';
+export { DELTA, parseAction, type Action } from './movement.ts';
+export { ARRIVAL_WAIT, LEAVE_TICKS } from './scene-edges.ts';
 export { isSurfable, INERT_UNKNOWN } from './behaviours.ts';
 export { FLDEFF } from './effects.ts';
 export { landSlot } from './encounters.ts';

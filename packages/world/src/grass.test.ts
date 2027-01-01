@@ -9,7 +9,7 @@ import { f, newState, setup, type Harness } from './testing.ts';
 const grass = (g: Harness) =>
   g.world
     .view()
-    .effects.filter((e) => e.anim === 'rustle')
+    .effects.filter((e) => e.anim === 'rustle' && e.leaver === undefined)
     .map((e) => ({ effect: e.effect, tile: [(e.cur[0] - 8) / 16, (e.cur[2] - 8) / 16], tick: e.tick }));
 
 describe('grass field effects', () => {

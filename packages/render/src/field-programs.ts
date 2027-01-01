@@ -18,7 +18,9 @@ export function fieldPrograms(): Rehearsal[] {
     ...[THREE.FrontSide, THREE.BackSide, THREE.DoubleSide].map((side) => new THREE.MeshBasicMaterial({ map: m, side, alphaTest: 0.5 })),
     new THREE.MeshBasicMaterial({ map: m, side: THREE.DoubleSide, transparent: true }),
   ]);
-  const sprites = [fieldOutputs(billboardMaterial(map).material, out), fieldOutputs(reflectionMaterial(map).material, out), markMaterial(map)];
+  // A character that fades is blended (actors.ts `fade`).
+  const fading = Object.assign(fieldOutputs(billboardMaterial(map).material, out), { transparent: true });
+  const sprites = [fieldOutputs(billboardMaterial(map).material, out), fading, fieldOutputs(reflectionMaterial(map).material, out), markMaterial(map)];
   const composite = new Composite();
   return [
     { target: composite.target, objects: [...surfaces.map((m) => drawnWith(fieldOutputs(m, out))), ...sprites.map((m) => new THREE.Sprite(m))] },
