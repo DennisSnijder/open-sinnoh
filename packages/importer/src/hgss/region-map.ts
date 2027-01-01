@@ -24,8 +24,6 @@ export const REGION_MAP_TABLES = {
   /** gMapFlypointParams: {u16 map, u16 map flown to, u8 fly point, u8, u8 x, y, u8 piece x, y, u4 width, height, piece width, height, x, y, 1 unused} × 27. */
   flyPoints: { where: OVERLAY, at: 0x021f79b4, size: 27 * 14, sha1: 'aea1b23ac14e0f087bf7f4beb70bf7723b7766e9' },
 } as const;
-/** How far the overlay's tables are from their US places in the other languages. */
-const MOVED: Readonly<Partial<Record<HgssCode['language'], number>>> = { de: 12, es: 12, it: 8 };
 /** The map's words (msg_0273). */
 const TEXT_BANK = 273;
 /** Fly points start two rows below their row in the picture (ov101_021EA4D0). */
@@ -69,7 +67,7 @@ export async function importHgssRegionMap(ctx: RegionMapContext): Promise<Region
     return sheets.image(`region_map/${name}`, { width: s.width, height: s.height, rgba });
   };
   const table = async (key: keyof typeof REGION_MAP_TABLES): Promise<DataView> => {
-    const bytes = await code.table(REGION_MAP_TABLES[key], `region map ${key}`, MOVED[code.language] ?? 0);
+    const bytes = await code.table(REGION_MAP_TABLES[key], `region map ${key}`);
     return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   };
 
