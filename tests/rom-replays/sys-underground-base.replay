@@ -31,8 +31,8 @@ until app ug-menu
 +1 tap entry:0
 +1 tap row:3
 until app ug-base
-+1 screenshot drill
-+40 until printed
++41 until printed
++0 screenshot drill
 +0 tap next
 until printed
 +1 assert state app.yesNo.cursor 0

@@ -138,6 +138,8 @@ for (const [look, character] of [['heartgold', 1], ['platinum', 0]] as const) {
         await window.openSinnohGame!.reset(1);
         window.openSinnohGame!.setOption('character', character);
         Object.assign(game.state, { gender, party });
+        // The fade that the reset begins with lies over Fly's picture too.
+        for (let i = 0; i < 300 && window.openSinnohGame!.snapshot().fade; i++) window.openSinnohGame!.advance(1);
       }, { gender, character, party: shown.party });
       const differs = async (name: string, canvas: string, x: number) => {
         // Its pictures load as it is first drawn.

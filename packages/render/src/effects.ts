@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Id } from '@opensinnoh/core';
 import type { BillboardSprite, EffectView, Facing, FieldEffect, Registries, StubLog, TextureAnimation, Vec3 } from '@opensinnoh/contracts';
 import type { AssetCache, TextureSource } from './assets.ts';
-import { disposeGeometries, splitRef } from './assets.ts';
+import { disposeGeometries, sharedCopy, splitRef } from './assets.ts';
 import { billboardMaterial, type Upright, uprightAt } from './billboard.ts';
 import { fieldOutputs, type FieldOutput } from './composite.ts';
 import { ACTOR_ORDER } from './draw-order.ts';
@@ -244,7 +244,7 @@ export class FieldEffects {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       const source = mesh.material as THREE.MeshBasicMaterial;
-      const m = fieldOutputs(source.clone(), { ...(source.userData.fieldOutput as FieldOutput), nearer: true, cutaway: SOLID.test(effect.name), ...(standing && { standing }) });
+      const m = fieldOutputs(sharedCopy(source), { ...(source.userData.fieldOutput as FieldOutput), nearer: true, cutaway: SOLID.test(effect.name), ...(standing && { standing }) });
       if (FADES.test(effect.name)) m.transparent = true;
       // A flat mound 3 units up: in the depth buffer the enhanced styles' occlusion would darken the ground around it.
       if (MOUNDS.test(effect.name)) {
