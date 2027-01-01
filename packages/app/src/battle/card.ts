@@ -252,7 +252,10 @@ export class BattleCard {
       const button = (i: number, cls: string, text: string, onClick: () => void, art = cls.slice(3)) => {
         const b = this.button(cls, art, p.cursor === i, this.label(text));
         b.disabled = !p.enabled[i];
-        b.addEventListener('click', onClick);
+        b.addEventListener('click', () => {
+          if (b.disabled) return;
+          onClick();
+        });
         return b;
       };
       // Safari (decomp BattleSubscreen_DrawActionMenu with BATTLE_TYPE_SAFARI): BALL, BAIT and MUD on the FIGHT, BAG and
@@ -348,6 +351,12 @@ export class BattleCard {
   /** The art still loading (for the hold watchdog's error). */
   loadingArt(): AssetRef[] {
     return [...this.pending];
+  }
+
+  /** Prunes cached Pokémon icon art when a battle closes and resets the preload gate so evicted icons reload cleanly. */
+  release(): void {
+    this.pictures.prune(64, 64);
+    this.loadedIcons.clear();
   }
 
   /** Warm the active opponents' form icons before the target screen, with the same load/error gate as the buttons. */

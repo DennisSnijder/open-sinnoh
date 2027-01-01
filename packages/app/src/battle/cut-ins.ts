@@ -571,6 +571,16 @@ export class CutIns implements CutInArt {
     this.textures = new ParticleTextures((id) => deps.sheet(id));
   }
 
+  /** Releases cached cut-in particle canvases and the full-screen trail canvas once the battle ends. */
+  clear(): void {
+    this.textures.clear();
+    if (this.past) {
+      this.past.canvas.width = this.past.canvas.height = 0;
+      this.past = null;
+    }
+    this.running = null;
+  }
+
   /** The cut-in's pictures are in. */
   ready(t: Transition): boolean {
     return cutInSheets(t.cutIn).every((name) => this.deps.sheet(this.deps.ns(name)));

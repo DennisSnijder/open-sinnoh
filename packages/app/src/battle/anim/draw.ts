@@ -8,7 +8,7 @@
  * - the backdrop's fade and scroll through `bgEffect`.
  */
 import type { AnimBattlerView, AnimBgMonView, AnimParticle, AnimView, PokemonEntranceView, Ui2dSheet } from '@opensinnoh/contracts';
-import type { Id } from '@opensinnoh/core';
+import { touch, type Id } from '@opensinnoh/core';
 
 type Img = CanvasImageSource & { width: number; height: number };
 
@@ -24,14 +24,23 @@ export class ParticleTextures {
 
   constructor(
     private readonly sheet: (id: Id) => { sheet: Ui2dSheet; img: Img } | null,
-    private readonly limit = 2048,
+    private readonly limit = 512,
   ) {}
+
+  /** Releases all cached canvases (e.g. when a battle ends). */
+  clear(): void {
+    for (const c of this.cache.values()) c.width = c.height = 0;
+    this.cache.clear();
+  }
 
   /** The particle's texture as drawn: null while its atlas loads. */
   texture(p: AnimParticle): HTMLCanvasElement | null {
     const key = `${p.textures}/${p.cell}/${p.tile.join(',')}/${p.mirror.join(',')}/${p.color}`;
     const hit = this.cache.get(key);
-    if (hit) return hit;
+    if (hit) {
+      touch(this.cache, key);
+      return hit;
+    }
     const s = this.sheet(p.textures);
     const cell = s?.sheet.cells[p.cell];
     if (!s || !cell) return null;
@@ -64,6 +73,7 @@ export class ParticleTextures {
       h.drawImage(c, 0, 0);
       g.clearRect(0, 0, c.width, c.height);
       g.drawImage(m, 0, 0);
+      m.width = m.height = 0;
     }
     if ((p.color & 0x7fff) !== 0x7fff) {
       // Modulate: texel × colour / 31 per channel, the texel's alpha kept.
@@ -77,8 +87,14 @@ export class ParticleTextures {
       g.globalCompositeOperation = 'destination-in';
       g.drawImage(shape, 0, 0);
       g.globalCompositeOperation = 'source-over';
+      shape.width = shape.height = 0;
     }
-    if (this.cache.size >= this.limit) this.cache.delete(this.cache.keys().next().value!);
+    if (this.cache.size >= this.limit) {
+      const oldest = this.cache.keys().next().value!;
+      const evicted = this.cache.get(oldest)!;
+      evicted.width = evicted.height = 0;
+      this.cache.delete(oldest);
+    }
     this.cache.set(key, c);
     return c;
   }

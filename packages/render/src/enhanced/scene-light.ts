@@ -754,14 +754,22 @@ export class SceneLightPass extends Pass {
     this.quad.render(renderer);
   }
 
-  override dispose(): void {
+  /** Frees targets and any materials not kept by `Programs` rehearsal. */
+  disposeUnused(keep: ReadonlySet<THREE.Material>): void {
     this.target?.dispose();
+    this.target = null;
     this.horizon?.dispose();
-    this.noise.dispose();
-    this.horizonMaterial.dispose();
-    this.lightMaterial.dispose();
-    this.applyMaterial.dispose();
+    this.horizon = null;
+    this.light.tHorizon.value = null;
     this.quad.dispose();
+    if (!keep.has(this.lightMaterial) && !keep.has(this.applyMaterial)) this.noise.dispose();
+    if (!keep.has(this.horizonMaterial)) this.horizonMaterial.dispose();
+    if (!keep.has(this.lightMaterial)) this.lightMaterial.dispose();
+    if (!keep.has(this.applyMaterial)) this.applyMaterial.dispose();
+  }
+
+  override dispose(): void {
+    this.disposeUnused(new Set());
   }
 }
 

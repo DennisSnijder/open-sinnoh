@@ -15,7 +15,7 @@ import { LampLight } from './lamp-light.ts';
 import { PEOPLE, SceneLightPass } from './scene-light.ts';
 import { photoMode } from '../photo.ts';
 import { reduceFlashing } from '../flash.ts';
-import { Composite } from '../composite.ts';
+import { fieldTarget } from '../field-target.ts';
 import { Cutaway } from '../cutaway.ts';
 import { drawnWith, type Rehearsal } from '../programs.ts';
 import { ashAt, bloomAt, goldenAt, gradeAt, nightAt, skyAt, sunSide, woodsAt } from './time.ts';
@@ -445,6 +445,34 @@ export class EnhancedPipeline {
       .slice(0, PEOPLE);
   }
 
+  /** Frees everything not kept by `Programs` rehearsal, including the canvas listener and unused render targets. */
+  disposeUnused(keep: ReadonlySet<THREE.Material>): void {
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.restored);
+    this.composer.renderTarget1.dispose();
+    this.composer.renderTarget2.dispose();
+    this.composer.dispose();
+    for (const pass of [this.sun, this.dofH, this.grade, this.focusGrade]) {
+      uniforms(pass).tBloom!.value = null;
+      if (!keep.has(pass.material)) pass.dispose();
+    }
+    for (const u of ['blurTexture1', 'blurTexture2', 'blurTexture3', 'blurTexture4', 'blurTexture5']) {
+      if (this.bloom.compositeMaterial.uniforms[u]) this.bloom.compositeMaterial.uniforms[u]!.value = null;
+    }
+    for (const rt of this.bloom.renderTargetsHorizontal) rt.dispose();
+    for (const rt of this.bloom.renderTargetsVertical) rt.dispose();
+    this.bloom.renderTargetBright.dispose();
+    this.bloom.blendMaterial.dispose();
+    if (!keep.has(this.bloom.materialHighPassFilter)) this.bloom.materialHighPassFilter.dispose();
+    for (const m of this.bloom.separableBlurMaterials) if (!keep.has(m)) m.dispose();
+    if (!keep.has(this.bloom.compositeMaterial)) this.bloom.compositeMaterial.dispose();
+    this.light.disposeUnused(keep);
+    this.pools?.dispose();
+    this.casts.dispose();
+    this.particles.dispose();
+    this.ground.dispose();
+    this.lamps.dispose();
+  }
+
   dispose(): void {
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.restored);
     this.composer.renderTarget1.dispose();
@@ -468,18 +496,26 @@ export function enhancedPrograms(renderer: THREE.WebGLRenderer, config: Enhanced
   const p = new EnhancedPipeline(renderer, config);
   const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
   const { bloom, light } = p;
+  const lampLight = config.pools > 0 || config.caves ? new LampLight(1) : null;
   const passes: THREE.Material[] = [
     ...(needsPost(config) ? [...light.materials, p.grade.material] : []),
     ...(config.bloom || config.lamps ? [bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial] : []),
     ...(config.sun ? [p.sun.material] : []),
     ...(config.dof ? [p.focusGrade.material, ...(config.lowPower ? [] : [p.dofH.material])] : []),
     ...(config.lamps ? LampGlows.rehearsal(config.caves) : []),
-    ...(config.pools > 0 || config.caves ? new LampLight(1).materials : []),
+    ...(lampLight ? lampLight.materials : []),
   ];
-  return [
-    { target, objects: [...passes.map(drawnWith), ...(config.particles ? [Particles.rehearsal()] : [])] },
-    { target: new Composite().target, objects: [...(config.casts ? [CastShadows.rehearsal()] : []), ...(config.camera !== 'off' ? new Cutaway().quads : [])] },
-  ].filter((r) => r.objects.length);
+  p.disposeUnused(new Set(passes));
+  lampLight?.disposeUnused();
+  const cutaway = config.camera !== 'off' ? new Cutaway() : null;
+  const postObjects = [...passes.map(drawnWith), ...(config.particles ? [Particles.rehearsal()] : [])];
+  const fieldObjects = [...(config.casts ? [CastShadows.rehearsal()] : []), ...(cutaway ? cutaway.quads : [])];
+  const rehearsals: Rehearsal[] = [];
+  if (postObjects.length) rehearsals.push({ target, objects: postObjects });
+  else target.dispose();
+  if (fieldObjects.length) rehearsals.push({ target: fieldTarget(), objects: fieldObjects, ...(cutaway ? { cleanup: () => cutaway.disposePicture() } : {}) });
+  else cutaway?.dispose();
+  return rehearsals;
 }
 
 /** What brings a character under the area light `light` near its own colours, as it stands in the player's light. */

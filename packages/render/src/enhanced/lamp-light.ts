@@ -257,6 +257,12 @@ export class LampLight {
     return [this.material, this.smoothing.material];
   }
 
+  /** Frees geometries while keeping the rehearsed materials alive (programs.ts). */
+  disposeUnused(): void {
+    this.quads.dispose();
+    this.smoothing.dispose();
+  }
+
   get texture(): THREE.Texture | null {
     return this.light?.texture ?? null;
   }

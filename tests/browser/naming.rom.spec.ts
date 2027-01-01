@@ -10,6 +10,7 @@ import { loadGamePacks } from '@opensinnoh/game';
 import { gameLanguage } from '@opensinnoh/services';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 import { romSlice } from '../rom.ts';
+import { inWebKit } from './engine.ts';
 import { expectNamingGrid } from './naming-grid.ts';
 import { runReplay } from './replay.ts';
 import { resetRomDevice, romContext } from './rom-context.ts';
@@ -87,7 +88,7 @@ test('every page, and a name tapped key by key', async () => {
 
 test('an input method composes in the entry, and its text is typed', async () => {
   const info = test.info();
-  test.skip(info.project.name !== 'desktop', 'a keyboard');
+  test.skip(info.project.name !== 'desktop' || inWebKit(page), 'a keyboard, and an input method, which only Chromium can stand in for');
   const samples = COMPOSED[language];
   test.skip(!samples, 'no sample in this language');
   const cdp: CDPSession = await page.context().newCDPSession(page);

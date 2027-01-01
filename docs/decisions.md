@@ -1572,7 +1572,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Fast-forward's speed is on its button.** Without touch controls there is no such button (keys and pads have their
   own), so the same face stands in the corner row as a mark while it runs, not as one more control.
 - **Page zoom:** gameplay and game-drawn screens disable page zoom (the game has its own); OpenSinnoh's
-  screens keep pinch zoom. iOS's loupe and double-tap zoom are cancelled on the game surfaces.
+  screens keep pinch zoom. iOS's loupe and double-tap zoom are cancelled on the game surfaces. The click
+  that cancel synthesizes is skipped on a disabled control: a click on its nested label would otherwise
+  reach the button's listener.
 - **Title:** the finished scene from the ROM with our wordmark over it, no intro. CONTINUE, NEW GAME,
   OPTIONS. NEW GAME is Rowan's intro from the ROM, after a one-time setup.
 - **Rowan asks how the game should look,** once per device, after he has said who he is: the text speed on a line typed at
@@ -2588,6 +2590,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   Frame work percentiles now mix the empty frames in: compare them with care across this change.
 - **Left out because it did not pay:** taking a chunk's merged meshes out of three.js's matrix walk: its self time
   stayed (277 → 280 ms over the same 8 s walk at phone-4×); the walk is doors, props and characters.
+- **Session-lifetime caches are LRU-pruned at idle, and texture animations step only active materials** (`renderer.ts`
+  `pruneCaches` / `syncActiveMaterials`, `assets.ts`, `materials.ts`, `bake/client.ts`, `battle/scene.ts`, `ui/art.ts`).
+  Over multi-hour play across many zones and battles, unbounded texture/material/glTF/worker caches, off-screen material
+  animations, retained rehearsal targets, and undisposed battle/UI canvases grew until GC pauses and VRAM pressure caused
+  progressive lag spikes. Field caches now prune back to soft LRU limits when idle (keeping everything live in the scene
+  or active subsystems), mirror evictions to the map worker (`forget`), and dispose transient battle/UI resources when a
+  battle or menu closes.
 
 ## Privacy and telemetry
 
@@ -2653,7 +2662,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (the pack layout plus `files.json`) under `demo/<hash>/`, read by the same `readPackFolder` as the dev
   server's packs, so there is no server and no second format. The hash of its files names the folder: a new
   demo is a new URL (never stale), and a tab of an older build that asks for the old
-  folder gets a 404, shown as the "updated" crash with its reload. It is not precached: the service worker
+  folder gets a 404: the start restarts once into the latest build (a waiting service worker takes over first),
+  and a second failure is the "updated" crash with its reload. It is not precached: the service worker
   caches it whole the first time it is played (its file list's request), so the ROM page costs a ROM player
   nothing and the demo then plays offline. Not bundled: the JS stays the same size whatever the demo holds.
   The ROM page offers it under the picker ("Play the demo", `?demo`);

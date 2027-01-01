@@ -108,10 +108,12 @@ export type Piece = Decoded | { names: string[] } | { rig: Rig | null };
 /** Half a chunk, world units. */
 const HALF = 256;
 /**
- * Models whose geometry is copied out at each use (land chunks) stay parsed for this many of the latest: a map visited
- * again (out of a house, back into the town) builds without reading them from storage again, which took 60–400 ms each.
+ * Models whose geometry is copied out at each use (land chunks and props) stay parsed for this many of the latest:
+ * a map visited again (out of a house, back into the town) builds without reading them from storage again, which took
+ * 60–400 ms each, while capping worker heap over long sessions.
  */
 const KEPT_LANDS = 32;
+const KEPT_PROPS = 96;
 
 /** What the bake asks of a texture: its texels' alphas, and the V of its lowest opaque row. */
 interface Looked {
@@ -133,14 +135,19 @@ interface Part extends BakedMaterial {
 /** Builds the chunks of one field, from its files (`read`); hands their textures to the page as they come (`send`). */
 export class Baker {
   private readonly models = new Map<AssetRef, Promise<Model>>();
-  /** The lands among them, least recently used first. */
+  /** The lands and props among them, least recently used first. */
   private lands: AssetRef[] = [];
+  private props: AssetRef[] = [];
   /** The materials sent, by key: their numbers. */
   private readonly materials = new Map<string, number>();
-  private readonly rigs = new Map<AssetRef, Promise<void>>();
+  private readonly sentRigs = new Set<AssetRef>();
+  private readonly sendingRigs = new Map<AssetRef, Promise<void>>();
   private readonly sets = new Map<AssetRef, Promise<ReadonlySet<string>>>();
-  /** By the ref it is sent as. */
+  /** By the ref it is sent as: looked-up texel metadata and in-flight sends. */
   private readonly textures = new Map<AssetRef, Promise<Looked>>();
+  private readonly sendingTextures = new Map<AssetRef, Promise<Looked>>();
+  /** Embedded model textures, so an evicted texture can be re-read from its glTF even after the model was evicted. */
+  private readonly embedded = new Map<AssetRef, { gltf: AssetRef; map: MapRecord }>();
 
   constructor(
     private readonly read: (ref: AssetRef) => Promise<Blob>,
@@ -162,26 +169,83 @@ export class Baker {
     });
   }
 
-  /** Sends what moves a model. */
-  rig(ref: AssetRef): Promise<void> {
-    return loadOnce(this.rigs, ref, async () => this.send(ref, { rig: (await this.model(ref)).rig }));
+  /** Sends what moves a model, once while the page still holds it (or always when `force` is set). */
+  rig(ref: AssetRef, force = false): Promise<void> {
+    if (!force && this.sentRigs.has(ref)) return Promise.resolve();
+    const inflight = this.sendingRigs.get(ref);
+    if (inflight) return inflight;
+    const promise = (async () => {
+      const model = await this.model(ref);
+      if (!this.lands.includes(ref)) this.usedModel(ref, 'prop', new Set([ref]));
+      this.send(ref, { rig: model.rig });
+      this.sentRigs.add(ref);
+    })();
+    this.sendingRigs.set(ref, promise);
+    const clear = () => {
+      if (this.sendingRigs.get(ref) === promise) this.sendingRigs.delete(ref);
+    };
+    promise.then(clear, clear);
+    return promise;
+  }
+
+  /** Explicit rig request from the page: always sends even if sent before (safe after page-side eviction). */
+  sendRig(ref: AssetRef): Promise<void> {
+    return this.rig(ref, true);
   }
 
   /** Reads a texture, looks at its texels and sends it. `map`: a model's own, `image`. */
-  texture(ref: AssetRef, map?: MapRecord, image: () => Promise<Blob> = () => this.read(ref)): Promise<Looked> {
-    return loadOnce(this.textures, ref, async () => {
-      const bitmap = await createImageBitmap(await image(), { premultiplyAlpha: 'none', ...(map ? { colorSpaceConversion: 'none' as const } : {}) });
+  texture(ref: AssetRef, map?: MapRecord, image?: () => Promise<Blob>, force = false): Promise<Looked> {
+    const inflight = this.sendingTextures.get(ref);
+    if (inflight) return inflight;
+    if (!force && this.textures.has(ref)) return this.textures.get(ref)!;
+    const readBlob =
+      image ??
+      (() => {
+        const emb = this.embedded.get(ref);
+        if (!emb) return this.read(ref);
+        return this.model(emb.gltf).then((m) => {
+          if (!this.lands.includes(emb.gltf)) this.usedModel(emb.gltf, 'prop', new Set([emb.gltf]));
+          return m.image(emb.map.image);
+        });
+      });
+    const resolvedMap = map ?? this.embedded.get(ref)?.map;
+    const promise = (async () => {
+      const bitmap = await createImageBitmap(await readBlob(), { premultiplyAlpha: 'none', ...(resolvedMap ? { colorSpaceConversion: 'none' as const } : {}) });
       const pixels = pixelsOf(bitmap);
       const alphas = alphasOf(pixels.data);
-      this.send(ref, { image: bitmap, alphas, ...(map ? { map } : {}) });
+      this.send(ref, { image: bitmap, alphas, ...(resolvedMap ? { map: resolvedMap } : {}) });
       return { alphas, foot: footV(pixels) };
-    });
+    })();
+    this.sendingTextures.set(ref, promise);
+    this.textures.set(ref, promise);
+    promise.then(
+      () => {
+        if (this.sendingTextures.get(ref) === promise) this.sendingTextures.delete(ref);
+      },
+      () => {
+        if (this.sendingTextures.get(ref) === promise) this.sendingTextures.delete(ref);
+        if (this.textures.get(ref) === promise) this.textures.delete(ref);
+      },
+    );
+    return promise;
+  }
+
+  /** Explicit texture request from the page: always sends even if sent before (safe after page-side eviction). */
+  sendTexture(ref: AssetRef): Promise<Looked> {
+    return this.texture(ref, undefined, undefined, true);
+  }
+
+  /** The page evicted these textures or rigs from its caches, so future bakes must send them again. */
+  forget({ textures, rigs }: { textures?: readonly AssetRef[]; rigs?: readonly AssetRef[] }): void {
+    for (const ref of textures ?? []) this.textures.delete(ref);
+    for (const ref of rigs ?? []) this.sentRigs.delete(ref);
   }
 
   /** Sends what a material shows on its way, and answers with a look at its own texture: undefined where it has no texture. */
-  private async shown(m: MaterialRecord, model: Model, { set, own }: Sets, anim: AnimationTarget | undefined): Promise<(() => Promise<Looked>) | undefined> {
+  private async shown(m: MaterialRecord, gltf: AssetRef, model: Model, { set, own }: Sets, anim: AnimationTarget | undefined): Promise<(() => Promise<Looked>) | undefined> {
     if (m.map) {
       const { id, image } = m.map;
+      this.embedded.set(id, { gltf, map: m.map });
       const sent = this.texture(id, m.map, () => model.image(image));
       sent.catch(() => {}); // The page hears of it as it asks for the texture.
       return () => sent;
@@ -208,20 +272,23 @@ export class Baker {
     let land: Land | null = null;
     const all = await Promise.all(Object.entries(job.models).map(async ([id, { gltf }]) => [id, await this.model(gltf)] as const));
     const models = new Map(all);
-    this.usedLand(job.models[job.land.model]!.gltf);
+    const pinned = new Set(Object.values(job.models).map((m) => m.gltf));
+    const landGltf = job.models[job.land.model]!.gltf;
+    this.usedModel(landGltf, 'land', pinned);
+    for (const [id, { gltf }] of Object.entries(job.models)) if (id !== job.land.model && gltf !== landGltf) this.usedModel(gltf, 'prop', pinned);
 
     const add = async (of: 'land' | 'props', id: string, placed: Geometry[]): Promise<void> => {
       const { sets, colours } = job[of];
       const model = models.get(id)!;
+      const { gltf, animations } = job.models[id]!;
       for (const [i, geometry] of placed.entries()) {
         const { material } = model.meshes[i]!;
         const { name, extras } = material;
         // First the light: it is the vertex colours of a model that brings none (a mod's).
         const lit = lightGeometry(name, extras, geometry, null, light, view, colours);
         const texture = extras.texture ?? material.map?.name ?? '';
-        const { animations } = job.models[id]!;
         const anim = textureAnimation(name, texture, animations, job.animations);
-        const look = await this.shown(material, model, sets, anim);
+        const look = await this.shown(material, gltf, model, sets, anim);
         // A card is a whole prop model; one quad of a larger model belongs to that model's shape.
         const card = job.cards && look && placed.length === 1 ? cardOf(geometry) : null;
         if (card) {
@@ -271,7 +338,7 @@ export class Baker {
     const moving = await Promise.all(job.props.moving.map(async ({ model, position, rotation, scale }) => {
       const { gltf, animations } = job.models[model]!;
       const { meshes } = models.get(model)!;
-      await Promise.all([this.rig(gltf), ...meshes.map(({ material: m }) => this.shown(m, models.get(model)!, job.props.sets, textureAnimation(m.name, m.extras.texture ?? m.map?.name ?? '', animations, job.animations)))]);
+      await Promise.all([this.rig(gltf), ...meshes.map(({ material: m }) => this.shown(m, gltf, models.get(model)!, job.props.sets, textureAnimation(m.name, m.extras.texture ?? m.map?.name ?? '', animations, job.animations)))]);
       const root = recompose(compose(position, turned(rotation), scale));
       return meshes.map((m) => {
         const geometry = { ...m.geometry };
@@ -301,10 +368,21 @@ export class Baker {
     return { buffers, materials, meshes, moving, land, cardFeet, overhead, tops };
   }
 
-  /** Keeps the lands used last, and lets go of the oldest. */
-  private usedLand(ref: AssetRef): void {
-    this.lands = [...this.lands.filter((r) => r !== ref), ref];
-    if (this.lands.length > KEPT_LANDS) this.models.delete(this.lands.shift()!);
+  /** Keeps the lands and props used last, and lets go of the oldest not pinned by the current bake. */
+  private usedModel(ref: AssetRef, kind: 'land' | 'prop', pin: ReadonlySet<AssetRef>): void {
+    const list = kind === 'land' ? this.lands : this.props;
+    const limit = kind === 'land' ? KEPT_LANDS : KEPT_PROPS;
+    const i = list.indexOf(ref);
+    if (i >= 0) list.splice(i, 1);
+    list.push(ref);
+    while (list.length > limit) {
+      const evict = list.findIndex((r) => !pin.has(r));
+      if (evict < 0) break;
+      const [dropped] = list.splice(evict, 1);
+      // Keep the parsed model if the other LRU list still tracks the same glTF.
+      const other = kind === 'land' ? this.props : this.lands;
+      if (!other.includes(dropped!)) this.models.delete(dropped!);
+    }
   }
 }
 

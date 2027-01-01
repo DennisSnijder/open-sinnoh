@@ -45,10 +45,13 @@ describe('the demo (a static pack source)', () => {
     expect(asked.filter((u) => u.startsWith(ROOT))).toEqual([`${ROOT}files.json`, `${ROOT}pack.json`, `${ROOT}data.json`, `${ROOT}models/a%20b.gltf`, `${ROOT}models/gone.gltf`]);
   });
 
-  it('a missing file list is a build that was replaced (the crash screen offers the reload); a mod or a bad manifest is refused', async () => {
+  it('a missing file list is a build that was replaced (the start restarts once into the latest); a mod or a bad manifest is refused', async () => {
     const gone = await staticSource(ROOT, server({}).get, await connect(openModsDb)).catch((e: unknown) => e);
     expect(gone).toBeInstanceOf(StaleBuildError);
     expect(isChunkError(gone)).toBe(true);
+    const spa = (async () => new Response('<!doctype html><title>OpenSinnoh</title>', { status: 200, headers: { 'content-type': 'text/html' } })) as typeof fetch;
+    const fallback = await staticSource(ROOT, spa, await connect(openModsDb)).catch((e: unknown) => e);
+    expect(fallback).toBeInstanceOf(StaleBuildError);
     const mod = { ...manifest, id: 'demo-mod', base: 'fixture', dependencies: { fixture: '^0.1.0' }, loadAfter: ['fixture'] };
     await expect(staticSource(ROOT, server(folder({ 'pack.json': mod })).get, await connect(openModsDb))).rejects.toThrow('demo-mod is a mod (its base is fixture), not a base pack');
     await expect(staticSource(ROOT, server(folder({ 'pack.json': { id: 'demo' } })).get, await connect(openModsDb))).rejects.toThrow(/pack\.json/);

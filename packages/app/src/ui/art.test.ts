@@ -72,3 +72,55 @@ it('asks for a canvas it can read back when the cells take an ink, with its firs
     expect(contexts[0]![1]!.willReadFrequently).toBe(ink !== undefined);
   }
 });
+
+it('prunes least-recently-used images and blob URLs, keeps URLs backing retained or in-flight images, and re-fetches evicted refs', async () => {
+  let seq = 0;
+  vi.spyOn(URL, 'createObjectURL').mockImplementation(() => `blob:${++seq}`);
+  const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+  let loads = 0;
+  const source = { get: () => { loads++; return Promise.resolve(new Blob()); } } as unknown as AssetSource;
+  const a = new Art(() => source, () => ({}) as Registries, () => {});
+
+  // Pure URL entries + two decoded images (`p:3.png` older, `p:4.png` newer).
+  const u1 = await a.url('p:1.png');
+  const u2 = await a.url('p:2.png');
+  await a.image('p:3.png'); // blob:3
+  await a.image('p:4.png'); // blob:4
+  // Touch p:1.png so p:2.png is oldest URL-only entry.
+  await a.url('p:1.png');
+
+  // Prune to 1 image and 2 URLs: p:3.png is evicted from `ready` and blob:3 + u2 are revoked,
+  // while blob:4 stays alive (pinned by retained p:4.png) along with touched u1.
+  a.prune(2, 1);
+  expect(revoke).toHaveBeenCalledWith(u2);
+  expect(revoke).toHaveBeenCalledWith('blob:3');
+  expect(revoke).not.toHaveBeenCalledWith('blob:4');
+  expect(revoke).not.toHaveBeenCalledWith(u1);
+
+  // An in-flight `image()` decode also pins its blob URL against revocation.
+  let finishDecode!: () => void;
+  vi.stubGlobal(
+    'Image',
+    class {
+      onload = () => {};
+      onerror = () => {};
+      set src(_: string) {
+        finishDecode = () => this.onload();
+      }
+    },
+  );
+  const inflight = a.image('p:5.png'); // blob:5
+  await vi.waitFor(() => expect(finishDecode).toBeDefined());
+  a.prune(0, 0);
+  expect(revoke).toHaveBeenCalledWith(u1);
+  expect(revoke).toHaveBeenCalledWith('blob:4');
+  expect(revoke).not.toHaveBeenCalledWith('blob:5');
+  finishDecode();
+  await inflight;
+
+  // Evicted ref re-fetches a fresh blob URL.
+  const before = loads;
+  const u2Again = await a.url('p:2.png');
+  expect(loads).toBe(before + 1);
+  expect(u2Again).not.toBe(u2);
+});

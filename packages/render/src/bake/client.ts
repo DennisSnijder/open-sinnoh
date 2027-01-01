@@ -44,6 +44,8 @@ export class MapWorker {
   /** Textures, set lists and rigs by ref: those waited for, and those that came before anyone asked. */
   private readonly waiting = new Map<AssetRef, Waiting<Piece>>();
   private readonly early = new Map<AssetRef, Piece>();
+  /** Count of texture/rig pieces in `early` (excluding tiny set lists), so `pruneEarly()` is O(1) when none sit there. */
+  private earlyMedia = 0;
   /** Why the page could not read a file the worker asked for. */
   private readonly unread = new Map<AssetRef, unknown>();
   private failed: Error | null = null;
@@ -72,10 +74,47 @@ export class MapWorker {
     return ((await this.piece(model, { field: this.field, rig: model })) as Extract<Piece, { rig: unknown }>).rig;
   }
 
+  /** Tells the worker the page evicted these refs so future bakes re-send them. */
+  forget(what: { textures?: readonly AssetRef[]; rigs?: readonly AssetRef[] }): void {
+    const textures = what.textures?.length ? what.textures : undefined;
+    const rigs = what.rigs?.length ? what.rigs : undefined;
+    if (!textures && !rigs) return;
+    for (const ref of [...(textures ?? []), ...(rigs ?? [])]) {
+      const piece = this.early.get(ref);
+      if (piece) {
+        this.dropEarly(ref, piece);
+      }
+    }
+    this.post({ field: this.field, forget: { ...(textures ? { textures } : {}), ...(rigs ? { rigs } : {}) } });
+  }
+
+  /**
+   * Drops unconsumed proactive textures/rigs once no builds or waits are in flight, closing their bitmaps.
+   * Only notifies the worker via `forget` for refs the page does NOT already hold in `held` (avoiding re-decode churn
+   * when an explicit request raced with a proactive send).
+   */
+  pruneEarly(held?: { texture(ref: AssetRef): boolean; rig(ref: AssetRef): boolean }): void {
+    if (this.builds.size || this.waiting.size || !this.earlyMedia) return;
+    const textures: AssetRef[] = [];
+    const rigs: AssetRef[] = [];
+    for (const [ref, piece] of this.early) {
+      if ('image' in piece) {
+        this.dropEarly(ref, piece);
+        if (!held?.texture(ref)) textures.push(ref);
+      } else if ('rig' in piece) {
+        this.dropEarly(ref, piece);
+        if (!held?.rig(ref)) rigs.push(ref);
+      }
+    }
+    if (textures.length || rigs.length) this.post({ field: this.field, forget: { textures, rigs } });
+  }
+
   /** Lets the worker forget the field, once what was asked of it is here. */
   close(): void {
     this.closing = true;
+    for (const piece of this.early.values()) closePiece(piece);
     this.early.clear();
+    this.earlyMedia = 0;
     if (this.builds.size || this.waiting.size) return;
     this.post({ field: this.field, close: true });
     open.delete(this.field);
@@ -98,7 +137,13 @@ export class MapWorker {
     if ('failed' in answer) waiting?.reject(this.errorOf(answer.failed));
     else if ('baked' in answer) waiting?.resolve(answer.baked);
     else if (waiting) waiting.resolve(answer.piece);
-    else if (!this.closing) this.early.set(answer.ref, answer.piece);
+    else if (this.closing) closePiece(answer.piece);
+    else {
+      const prev = this.early.get(answer.ref);
+      if (prev) this.dropEarly(answer.ref, prev);
+      this.early.set(answer.ref, answer.piece);
+      if (isMediaPiece(answer.piece)) this.earlyMedia++;
+    }
     if (this.closing) this.close();
   }
 
@@ -115,13 +160,25 @@ export class MapWorker {
 
   private piece(ref: AssetRef, ask: Ask): Promise<Piece> {
     const early = this.early.get(ref);
+    if (early) {
+      this.early.delete(ref);
+      if (isMediaPiece(early)) this.earlyMedia--;
+      return Promise.resolve(early);
+    }
+    return this.wait(this.waiting, ref, ask);
+  }
+
+  private dropEarly(ref: AssetRef, piece: Piece): void {
+    closePiece(piece);
     this.early.delete(ref);
-    return early ? Promise.resolve(early) : this.wait(this.waiting, ref, ask);
+    if (isMediaPiece(piece)) this.earlyMedia--;
   }
 
   private wait<K, T>(list: Map<K, Waiting<T>>, key: K, ask: Ask): Promise<T> {
     return new Promise((resolve, reject) => {
       if (this.failed) return reject(this.failed);
+      // A closing field's loads go no further. The answer may have come already and been let go, and the field would wait for it for good.
+      if (this.closing) return;
       list.set(key, { resolve, reject });
       this.post(ask);
     });
@@ -133,4 +190,12 @@ export class MapWorker {
     unanswered?.push(ask);
     worker!.postMessage(ask);
   }
+}
+
+function isMediaPiece(piece: Piece): boolean {
+  return 'image' in piece || 'rig' in piece;
+}
+
+function closePiece(piece: Piece): void {
+  if ('image' in piece) piece.image.close();
 }

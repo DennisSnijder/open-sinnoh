@@ -31,6 +31,10 @@ All are revision 0 (`HGSS_ROMS`, `packages/nds/src/supported-roms.ts`; the SHA-1
   program. In overlay 1 only the rock items are others, at the same place (US HeartGold's with those changed has US
   SoulSilver's SHA-1). Both ROMs hold both versions' encounters, `/a/0/3/7` (HeartGold) and `/a/1/3/6` (SoulSilver), and both credits
   titles; the program picks. Every other pinned table is the same bytes at the same place.
+- **The Spanish SoulSilver's tables are not at the Spanish HeartGold's places** (an import of it in January 2027 stopped at the followers'
+  first table, and the bytes it found there are those 8 bytes before it in every version we have). So a version can push its tables a few
+  bytes on, and `HgssCode.table` looks up to 64 bytes around a table's place for its SHA-1. Not seen: where the other tables of that
+  ROM are.
 - **Between the languages:** the 513 files are the same ones in the same order. The program is a little longer or shorter, so the tables
   move together (`HGSS_LAYOUTS`, `packages/importer/src/hgss/layout.ts`):
 

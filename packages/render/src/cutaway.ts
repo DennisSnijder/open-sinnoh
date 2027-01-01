@@ -177,6 +177,11 @@ export class Cutaway {
     return [...this.scene.children];
   }
 
+  /** Frees the scratch target while keeping the rehearsed materials alive (programs.ts). */
+  disposePicture(): void {
+    this.picture.dispose();
+  }
+
   /** Opens the holes in the field `camera` has just drawn into `into`. */
   draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, into: THREE.WebGLRenderTarget, holes: readonly Hole[]): void {
     const { width, height } = into;

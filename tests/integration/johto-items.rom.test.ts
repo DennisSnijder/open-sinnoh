@@ -2,7 +2,7 @@
  * What the player carries, in Johto (both ROMs): HeartGold's Apricorn Box shows the Apricorns in it, and Sinnoh's Town Map does
  * not pretend to show Johto, from the bag, on Y, on the walls or for Fly.
  */
-import type { BagView, StartMenuView, TownMapView } from '@opensinnoh/contracts';
+import { fillVars, parseTextMarkup, printTextMarkup, type BagView, type StartMenuView, type TownMapView } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import type { Game } from '@opensinnoh/game';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -52,7 +52,7 @@ function use(game: Game, item: Id): BagView {
   game.tap(`row:${row}`);
   for (let i = 0; i < 30; i++) game.tick();
   const { menu } = view();
-  expect(menu?.entries[0]?.label).toBe('USE');
+  expect(menu?.entries[0]?.label).toBe(game.registries.texts.get('platinum:Bag_Text_Use' as Id)!.text);
   game.tap('menu:0');
   for (let i = 0; i < 90; i++) game.tick();
   return view();
@@ -100,9 +100,12 @@ describe.skipIf(!JOHTO_ROMS)('Johto: the Apricorn Box and the Town Map (OPENSINN
 
   it('the Town Map says it is of Sinnoh in Johto, whichever door was last, and opens in Sinnoh', () => {
     const place = olivine();
+    const { text } = johtoGame(1).registries.texts.get('platinum:OpenSinnoh_TownMap_Elsewhere' as Id)!;
+    const elsewhere = printTextMarkup(fillVars(parseTextMarkup(text), () => [{ kind: 'chars', value: place }]));
     for (const change of [carry, (s: Save['state']) => (carry(s), (s.escapeLocation = { zone: 'platinum:MAP_HEADER_CANALAVE_CITY' as Id, x: 44, z: 751, facing: 'down' }))]) {
       const v = use(arrive(save, CENTER, 6, 9, change), TOWN_MAP);
-      expect(v.message?.page).toBe(`This is a map of Sinnoh.\n${place} isn’t on it.`);
+      // The whole page, or a short one's text that is there by now.
+      expect(v.message?.page ?? v.message?.text).toBe(elsewhere);
     }
     const game = arrive(save, CENTER, 6, 9, (s) => (carry(s), (s.registeredItem = TOWN_MAP)));
     press(game, 'y');

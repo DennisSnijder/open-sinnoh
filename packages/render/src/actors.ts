@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Id } from '@opensinnoh/core';
 import type { BillboardSprite, Facing, GameState, ModelSprite, Registries, TextureAnimation } from '@opensinnoh/contracts';
 import { TILE, type ActorView, type FieldView, type MapGrid, type Vec3 } from '@opensinnoh/world';
-import { disposeGeometries, disposeTree, type AssetCache } from './assets.ts';
+import { collectTreeRefs, disposeGeometries, disposeTree, type AssetCache, type TextureSource } from './assets.ts';
 import { meshesOf } from './lit.ts';
 import type { Figure, Standing } from './cutaway.ts';
 import { REFLECTION } from './water.ts';
@@ -348,13 +348,24 @@ export class Actors {
   private playerDrawn: { view: ActorView; id: string } | null = null;
   /** Goes up with every `clear`: a sprite whose load a clear overtakes is dropped. */
   private clears = 0;
+  private disposed = false;
 
   constructor(private readonly field: ActorField) {
     void this.loadExclamation().catch(field.failed('the exclamation sprite'));
   }
 
   loading(): boolean {
-    return this.pendingSprites.size > 0 || this.exclamationPending || this.shadowPending;
+    if (this.pendingSprites.size > 0 || this.exclamationPending || this.shadowPending) return true;
+    for (const t of this.bubbleAtlases.values()) if (t === null) return true;
+    return false;
+  }
+
+  /** Marks texture sources and geometries held by Actors outside the scene graph (emotes, bubble atlases, shadow template). */
+  liveRefs(sources: Set<TextureSource>, geometries: Set<THREE.BufferGeometry>): void {
+    if (this.exclamation) sources.add(this.exclamation.texture.source);
+    if (this.doubleExclamation) sources.add(this.doubleExclamation.texture.source);
+    for (const t of this.bubbleAtlases.values()) if (t) sources.add(t.source);
+    if (this.shadowModel) collectTreeRefs(this.shadowModel, null, sources, geometries);
   }
 
   private async loadExclamation(): Promise<void> {
@@ -366,18 +377,33 @@ export class Actors {
       frameUv(texture, record, spriteFrame(record, 'stand', 'down', 0));
       return { texture, size: record.frameSize };
     };
-    this.exclamation = ng?.exclamationSprite ? await load(ng.exclamationSprite) : { texture: drawnExclamation(), size: 16 };
-    if (ng?.doubleExclamationSprite) this.doubleExclamation = await load(ng.doubleExclamationSprite);
+    const ex = ng?.exclamationSprite ? await load(ng.exclamationSprite) : { texture: drawnExclamation(), size: 16 };
+    if (this.disposed) {
+      ex.texture.dispose();
+      this.exclamationPending = false;
+      return;
+    }
+    this.exclamation = ex;
+    if (ng?.doubleExclamationSprite) {
+      const dbl = await load(ng.doubleExclamationSprite);
+      if (this.disposed) dbl.texture.dispose();
+      else this.doubleExclamation = dbl;
+    }
     this.exclamationPending = false;
   }
 
   /** Loads the DS shadow model, once; without one (a pack without FIELD_EFFECT_SHADOW) the ellipse stays. */
   async loadShadow(): Promise<void> {
-    if (this.shadowModel || this.shadowPending) return;
+    if (this.shadowModel || this.shadowPending || this.disposed) return;
     const effect = [...this.field.reg.fieldEffects.values()].find((e) => e.name === 'SHADOW');
     if (!effect?.model) return;
     this.shadowPending = true;
     const object = await this.field.modelObject(effect.model);
+    if (this.disposed) {
+      disposeGeometries(object);
+      this.shadowPending = false;
+      return;
+    }
     const box = new THREE.Box3().setFromObject(object);
     object.traverse((o) => {
       const mesh = o as THREE.Mesh;
@@ -409,14 +435,24 @@ export class Actors {
       a.reflection.material.dispose();
     } else {
       this.field.scene.remove(a.object);
-      a.clips?.mixer.uncacheRoot(a.object);
+      if (a.clips) {
+        a.clips.mixer.stopAllAction();
+        a.clips.mixer.uncacheRoot(a.object);
+      }
       disposeGeometries(a.object);
     }
+  }
+
+  private removeEmote(id: string, e: { object: THREE.Sprite }): void {
+    this.field.scene.remove(e.object);
+    e.object.material.dispose();
+    this.emotes.delete(id);
   }
 
   private removeBubble(id: string, b: THREE.Sprite): void {
     this.field.scene.remove(b);
     b.material.map!.dispose();
+    b.material.dispose();
     this.bubbles.delete(id);
   }
 
@@ -436,8 +472,7 @@ export class Actors {
     this.ghosts.clear();
     this.lastLive.clear();
     this.fresh = true;
-    for (const e of this.emotes.values()) this.field.scene.remove(e.object);
-    this.emotes.clear();
+    for (const [id, e] of this.emotes) this.removeEmote(id, e);
     for (const [id, b] of this.bubbles) this.removeBubble(id, b);
   }
 
@@ -585,10 +620,7 @@ export class Actors {
       }
     }
     for (const [id, e] of this.emotes) {
-      if (!live.has(id)) {
-        this.field.scene.remove(e.object);
-        this.emotes.delete(id);
-      }
+      if (!live.has(id)) this.removeEmote(id, e);
     }
     for (const [id, b] of this.bubbles) {
       if (!live.has(id)) this.removeBubble(id, b);
@@ -775,8 +807,7 @@ export class Actors {
     let e = this.emotes.get(id);
     const double = !!v.emoteDouble && this.doubleExclamation !== null;
     if (e && (!v.emote || !v.visible || e.double !== double)) {
-      this.field.scene.remove(e.object);
-      this.emotes.delete(id);
+      this.removeEmote(id, e);
       e = undefined;
     }
     if (!v.emote || !v.visible || !this.exclamation) return;
@@ -808,7 +839,9 @@ export class Actors {
     if (!('atlas' in record)) throw new Error(`render: bubble sprite ${want.sprite} is not a billboard`);
     if (!this.bubbleAtlases.has(want.sprite)) {
       this.bubbleAtlases.set(want.sprite, null);
-      void this.field.assets.texture(record.atlas).then((t) => this.bubbleAtlases.set(want.sprite, t), this.field.failed(`the bubble ${want.sprite}`));
+      void this.field.assets.texture(record.atlas).then((t) => {
+        if (!this.disposed) this.bubbleAtlases.set(want.sprite, t);
+      }, this.field.failed(`the bubble ${want.sprite}`));
     }
     const atlas = this.bubbleAtlases.get(want.sprite);
     if (!atlas) return;
@@ -865,7 +898,9 @@ export class Actors {
   }
 
   dispose(): void {
+    this.disposed = true;
     this.clear();
+    this.bubbleAtlases.clear();
     this.exclamation?.texture.dispose();
     this.doubleExclamation?.texture.dispose();
     if (this.shadowModel) disposeTree(this.shadowModel);

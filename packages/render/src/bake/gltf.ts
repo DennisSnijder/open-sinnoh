@@ -165,20 +165,26 @@ export async function readGltf(text: string, ref: AssetRef, file: (uri: string) 
     for (const child of n.children ?? []) visit(child, place, nodes);
   };
   for (const node of json.scenes?.[json.scene ?? 0]?.nodes ?? []) visit(node, null, []);
-  return {
-    meshes: out,
-    rig: rigOf(json, rigged, places, (index) => {
-      const a = once(index);
-      return a.array instanceof Float32Array ? a.array.slice() : Float32Array.from(a.array, (_, i) => meant(a)(i));
-    }),
-    async image(index) {
-      const { uri, bufferView, mimeType = '' } = json.images![index]!;
-      if (uri === undefined) {
-        const { buffer, byteOffset = 0, byteLength } = json.bufferViews![bufferView!]!;
-        return new Blob([buffers[buffer]!.slice(byteOffset, byteOffset + byteLength) as Uint8Array<ArrayBuffer>], { type: mimeType });
-      }
-      return uri.startsWith('data:') ? new Blob([bytesOf(uri) as Uint8Array<ArrayBuffer>], { type: uri.slice(5, uri.search(/[;,]/)) }) : file(uri);
-    },
+  const rig = rigOf(json, rigged, places, (index) => {
+    const a = once(index);
+    return a.array instanceof Float32Array ? a.array.slice() : Float32Array.from(a.array, (_, i) => meant(a)(i));
+  });
+  // Keep only the image data needed by `image()`, extracted into a top-level helper so V8 does not pin `json`/`buffers`.
+  const images: ImageEntry[] = (json.images ?? []).map(({ uri, bufferView, mimeType = '' }) => {
+    if (uri !== undefined) return { uri };
+    const { buffer, byteOffset = 0, byteLength } = json.bufferViews![bufferView!]!;
+    return { bytes: buffers[buffer]!.slice(byteOffset, byteOffset + byteLength) as Uint8Array<ArrayBuffer>, mimeType };
+  });
+  return { meshes: out, rig, image: imageReader(images, file) };
+}
+
+type ImageEntry = { uri: string } | { bytes: Uint8Array<ArrayBuffer>; mimeType: string };
+
+function imageReader(images: readonly ImageEntry[], file: (uri: string) => Promise<Blob>): Model['image'] {
+  return async (index) => {
+    const entry = images[index]!;
+    if ('bytes' in entry) return new Blob([entry.bytes], { type: entry.mimeType });
+    return entry.uri.startsWith('data:') ? new Blob([bytesOf(entry.uri) as Uint8Array<ArrayBuffer>], { type: entry.uri.slice(5, entry.uri.search(/[;,]/)) }) : file(entry.uri);
   };
 }
 

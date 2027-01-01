@@ -39,7 +39,7 @@ import { captureInstallPrompt, formatBytes, importSpaceProblem, installSafeAreaH
 import { dropPlayEntry, reopen } from './leave-guard.ts';
 import { unlessLeaving } from './leaving.ts';
 import { ScreenAwake } from './phone.ts';
-import { isChunkError, loadChunk } from './chunk.ts';
+import { isChunkError, loadChunk, StaleBuildError } from './chunk.ts';
 import { identify, type Refusal, type RomGame } from './rom-check.ts';
 import { downloadSave, hasSavedGame, savedGame } from './saved-game.ts';
 import { showStorageProblem } from './storage-screen.ts';
@@ -56,6 +56,7 @@ import { holdGame, showOtherTab } from './one-tab.ts';
 import { startPadNav } from './pad-nav.ts';
 import { splashDone, splashPhase } from './splash.ts';
 import { installTouchGuards } from './touch.ts';
+import { recoverStaleBuild, staleBuildStarted } from './stale-build.ts';
 import { updateNeedsChanged, watchForUpdate } from './update-toast.ts';
 import { addContextSource, breadcrumb, captureError, initTelemetry, installGlobalHandlers, setTag } from './telemetry/index.ts';
 import { chooseLanguage, language, loadLanguage, S, wordsLanguage, type Language } from './strings/index.ts';
@@ -808,7 +809,10 @@ async function start(): Promise<void> {
     track('demo_start');
     const [{ mountGame }, { staticSource }] = await Promise.all([loadChunk(() => import('./game-view.ts')), loadChunk(() => import('./pack-source.ts'))]);
     // The ROM page is one step back (Play the demo is a link-like step forward); Options › Data goes there too.
-    return mountGame(await staticSource(DEMO), { replay, title, imported: null, demo: { leave: goHome }, ...(clock ? { clock } : {}) });
+    const source = await staticSource(DEMO);
+    // The demo of this build loaded: a later stale folder in this tab may restart once more.
+    staleBuildStarted();
+    return mountGame(source, { replay, title, imported: null, demo: { leave: goHome }, ...(clock ? { clock } : {}) });
   }
   if (packs !== null) {
     const [{ mountGame }, { devSource }] = await Promise.all([loadChunk(() => import('./game-view.ts')), loadChunk(() => import('./pack-source.ts'))]);
@@ -999,6 +1003,12 @@ async function start(): Promise<void> {
 start().catch((e: Error) => unlessLeaving(() => void startFailed(e)));
 
 async function startFailed(e: Error): Promise<void> {
+  // The demo of a replaced build: one restart into the latest, then the crash screen if that start fails too.
+  if (e instanceof StaleBuildError) {
+    breadcrumb('start', 'stale demo build');
+    if (await recoverStaleBuild()) return;
+    return crash(e, 'start');
+  }
   // A stale chunk after a deploy: the crash screen says so and offers a reload.
   if (isChunkError(e)) return crash(e, 'start');
   forgetChecked();

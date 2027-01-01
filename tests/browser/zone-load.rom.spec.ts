@@ -118,8 +118,7 @@ test('loads free the last scene: GL objects and the heap stay level over round t
   // every geometry per load (what a disposed Field leaves: gpu-memory.rom.spec.ts).
   expect(last.geometries).toBeLessThanOrEqual(first.geometries + 3);
   expect(last.textures).toBeLessThanOrEqual(first.textures);
-  // The heap wobbles by up to ~4 MB under a loaded machine (3.2 and 3.8 in full runs; level when run alone); the scene
-  // leak shows above as every texture and geometry per load.
-  expect(last.objects - first.objects).toBeLessThan(5);
+  // 0.6 MB, most of it the browser's own list of requests. A field that never closes keeps its chunks: 3 or 6 MB at once (bake/client.ts).
+  expect(last.objects - first.objects).toBeLessThan(2);
   expect(errors).toEqual([]);
 });
