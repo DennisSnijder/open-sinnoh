@@ -10,11 +10,12 @@ import { HM_CUT_IN_TICKS } from './avatar.ts';
 
 const SURFER = mon('SPECIES_DRIPLING', 20, ['MOVE_SURF', 'MOVE_WATERFALL', 'MOVE_ROCK_CLIMB']);
 
-/** With the option for HMs without teaching them, and the HM of `move` in the bag. */
-const untaught = (move: string) => (s: GameState) => {
-  const item = f('ITEM_HM99');
-  (registries.items as Map<Id, Item>).set(item, { ...registries.items.get(f('ITEM_LESSON_DIG'))!, id: item, tm: f(move) });
-  s.bag.tmhms = [{ item, count: 1 }];
+/** The fixture's registries with an HM for `move` (a copy: the files of a worker share theirs). */
+const HM = f('ITEM_HM99');
+const withHm = (move: string) => ({ ...registries, items: new Map<Id, Item>([...registries.items, [HM, { ...registries.items.get(f('ITEM_LESSON_DIG'))!, id: HM, sourceIndex: 999, tm: f(move) }]]) });
+/** The HM in the bag and nobody who knows its move. */
+const untaught = (s: GameState) => {
+  s.bag.tmhms = [{ item: HM, count: 1 }];
   s.party = [mon('SPECIES_SKYLET', 5)];
 };
 
@@ -78,17 +79,16 @@ describe('surfing (FieldTask_StartUseSurf, PlayerAvatar_SetMovement_Normal)', ()
 
   it('with HMs untaught, A starts it for a party that only has the HM and its badge; the partner still says no', () => {
     const starts = (edit: (s: GameState) => void, on = true) => {
-      const g = terrain(10, 5, 'left', edit, { fieldHms: () => on });
+      const g = terrain(10, 5, 'left', edit, { fieldHms: () => on, regs: withHm('MOVE_SURF') });
       g.tick(['a']);
       return g.scripts.starts.map((s) => s.label);
     };
-    const hm = untaught('MOVE_SURF');
-    expect(starts(hm)).toEqual([f('FieldMoves_Surf')]);
-    expect(starts(hm, false)).toEqual([]);
-    expect(starts((s) => (hm(s), (s.badges = [])))).toEqual([]);
-    expect(starts((s) => (hm(s), (s.bag.tmhms = [])))).toEqual([]);
+    expect(starts(untaught)).toEqual([f('FieldMoves_Surf')]);
+    expect(starts(untaught, false)).toEqual([]);
+    expect(starts((s) => (untaught(s), (s.badges = [])))).toEqual([]);
+    expect(starts((s) => (untaught(s), (s.bag.tmhms = [])))).toEqual([]);
     const partner = (s: GameState) => void (s.hasPartner = true);
-    expect(starts((s) => (hm(s), partner(s)))).toEqual(starts(partner));
+    expect(starts((s) => (untaught(s), partner(s)))).toEqual(starts(partner));
   });
 
   it('walking into water bumps; surf mounts after the cut-in with a jump, shows the blob and moves 4 ticks a tile', () => {
@@ -259,7 +259,7 @@ describe('waterfall and rock climb', () => {
 
   it('with HMs untaught, the HM and its badge are enough to come down', () => {
     const ticks = (on: boolean, badges: string[]) => {
-      const g = terrain(5, 2, 'down', (s) => (untaught('MOVE_WATERFALL')(s), (s.playerState = 'surf'), (s.badges = badges.map(f))), { fieldHms: () => on });
+      const g = terrain(5, 2, 'down', (s) => (untaught(s), (s.playerState = 'surf'), (s.badges = badges.map(f))), { fieldHms: () => on, regs: withHm('MOVE_WATERFALL') });
       g.tick(['down']);
       return until(g, () => g.world.idle());
     };

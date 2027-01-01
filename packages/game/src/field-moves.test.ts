@@ -47,7 +47,7 @@ describe('HMs without teaching them (the fieldHms option)', () => {
   const ready = (on = true) => {
     const s = setup({ fieldHms: on ? 0 : 1 });
     const { game, place, mon } = s;
-    (game.registries.items as Map<Id, Item>).set(HM, { ...game.registries.items.get('fixture:ITEM_LESSON_DIG' as Id)!, id: HM, tm: SURF });
+    (game.registries.items as Map<Id, Item>).set(HM, { ...game.registries.items.get('fixture:ITEM_LESSON_DIG' as Id)!, id: HM, sourceIndex: 999, tm: SURF });
     place(5, 1, 'up');
     game.state.party = [{ ...mon(0, ['fixture:MOVE_TACKLE']), isEgg: true }, mon(1, ['fixture:MOVE_TACKLE']), mon(2, ['fixture:MOVE_TACKLE'])];
     game.state.bag.tmhms = [{ item: HM, count: 1 }];

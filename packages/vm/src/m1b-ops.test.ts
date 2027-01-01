@@ -95,7 +95,7 @@ fixture:Find::
   find_party_slot_with_move var(fixture:VAR_Y), 14
   end
 `);
-    (d.registries.items as Map<Id, Item>).set('fixture:ITEM_HM04' as Id, { ...d.registries.items.get('fixture:ITEM_LESSON_DIG' as Id)!, id: 'fixture:ITEM_HM04' as Id, tm: 'fixture:MOVE_STRENGTH' as Id });
+    (d.registries.items as Map<Id, Item>).set('fixture:ITEM_HM04' as Id, { ...d.registries.items.get('fixture:ITEM_LESSON_DIG' as Id)!, id: 'fixture:ITEM_HM04' as Id, sourceIndex: 999, tm: 'fixture:MOVE_STRENGTH' as Id });
     const found = (untaught: boolean, badge = true) => {
       d.fieldHms = untaught;
       d.state.bag.tmhms = [{ item: 'fixture:ITEM_HM04' as Id, count: 1 }];

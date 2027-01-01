@@ -371,7 +371,7 @@ describe("the party's field moves of HMs nobody was taught (the fieldHms option)
   const more = loadGamePacks([pack]).registries;
   const moves = [['HM02', 'FLY', 'COBBLE'], ['HM03', 'SURF', 'FEN'], ['HM05', 'DEFOG', 'RELIC']].map(([hm, move, badge]) => ({ hm: id(`ITEM_${hm}`), move: id(`MOVE_${move}`), badge: id(`BADGE_ID_${badge}`) }));
   moves.forEach(({ hm, move }, i) => {
-    (more.items as Map<Id, Item>).set(hm, { ...more.items.get(id('ITEM_LESSON_DIG'))!, id: hm, tm: move });
+    (more.items as Map<Id, Item>).set(hm, { ...more.items.get(id('ITEM_LESSON_DIG'))!, id: hm, sourceIndex: 990 + i, tm: move });
     (more.moves as Map<Id, Move>).set(move, { ...more.moves.get(id('MOVE_SURF'))!, id: move, sourceIndex: 900 + i, name: move.replace('fixture:MOVE_', '') });
   });
   more.species.get(id('SPECIES_MOSSLET'))!.tms.push(...moves.map((m) => m.hm));
