@@ -514,6 +514,8 @@ export const MENU_TEXT = {
   optObjectiveDesc: 'OpenSinnoh_Options_ObjectiveDescription',
   optFieldHms: 'OpenSinnoh_Options_FieldHms',
   optFieldHmsDesc: 'OpenSinnoh_Options_FieldHmsDescription',
+  optForgetHms: 'OpenSinnoh_Options_ForgetHms',
+  optForgetHmsDesc: 'OpenSinnoh_Options_ForgetHmsDescription',
   optCatchExp: 'OpenSinnoh_Options_CatchExp',
   optCatchExpDesc: 'OpenSinnoh_Options_CatchExpDescription',
   optClose: 'OptionsMenu_Text_CloseLabel',

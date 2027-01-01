@@ -79,13 +79,21 @@ export function isHmMove(registries: Registries, move: Id): boolean {
 }
 
 /** 0.154.0. The HMs in the bag, in its order, each with the move it teaches. */
-export function hmsInBag(registries: Registries, state: GameState): { item: Id; move: Id }[] {
+export function hmsInBag(registries: Registries, state: Pick<GameState, 'bag'>): { item: Id; move: Id }[] {
   return Object.values(state.bag).flatMap((pocket) =>
     pocket.flatMap(({ item }) => {
       const move = registries.items.get(item)?.tm;
       return move && isHmItem(registries, item) ? [{ item, move }] : [];
     }),
   );
+}
+
+/**
+ * 0.155.0. Whether a new move may not take the place of this one: an HM's move, as on the DS, unless the player's option
+ * lets it go (`DeviceOptions.forgetHms`) and the HM to teach it again is in the bag.
+ */
+export function keepsHmMove(registries: Registries, state: Pick<GameState, 'bag'>, move: Id, forgetHms: boolean): boolean {
+  return isHmMove(registries, move) && !(forgetHms && hmsInBag(registries, state).some((h) => h.move === move));
 }
 
 /**

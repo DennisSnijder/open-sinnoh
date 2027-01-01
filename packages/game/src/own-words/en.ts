@@ -44,6 +44,8 @@ export const EN = {
   Lantern_Options_SpiritombVendorsDescription: 'Underground vendors you talk to\ncount as people met for Spiritomb.',
   OpenSinnoh_Options_FieldHms: 'HMs without teaching',
   OpenSinnoh_Options_FieldHmsDescription: 'An HM and its Badge are enough to use it.\nFly and Defog are in the party menu.',
+  OpenSinnoh_Options_ForgetHms: 'Replace HM moves',
+  OpenSinnoh_Options_ForgetHmsDescription: 'A new move can replace an HM move, as\nlong as you have the HM in your Bag.',
   OpenSinnoh_Options_CatchExp: 'Exp. for catching',
   OpenSinnoh_Options_CatchExpDescription: 'A wild Pokémon you catch gives as\nmuch Exp. as one you beat.',
   Lantern_Contest_Placeholder: '{var 0}\nPlaceholder: scored by condition.',

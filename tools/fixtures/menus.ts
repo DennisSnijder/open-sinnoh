@@ -114,6 +114,8 @@ export const menuTexts: Record<string, string> = {
   Lantern_Options_SpiritombVendorsDescription: 'Vendors count for Spiritomb.',
   OpenSinnoh_Options_FieldHms: 'Trail skills for all',
   OpenSinnoh_Options_FieldHmsDescription: 'Trail skills work untaught.',
+  OpenSinnoh_Options_ForgetHms: 'Replace trail skills',
+  OpenSinnoh_Options_ForgetHmsDescription: 'A new skill may replace a trail skill.',
   OpenSinnoh_Options_CatchExp: 'Points for catching',
   OpenSinnoh_Options_CatchExpDescription: 'A caught creature gives points too.',
   Lantern_Options_Followers: 'FOLLOW',

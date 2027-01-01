@@ -9,7 +9,7 @@
  * the cursor moving and scrolling by the DS's rules (ChangeSelectedRibbon); A or B lets go.
  */
 import { CONDITIONS, eggWatchMessage, evolutionTarget, isShiny, MAX_CONDITION, MAX_LEVEL, monGender, nameLengths, natureIndex, type Button, type Id, type Pokemon, type StatName } from '@opensinnoh/core';
-import { dexOf, isHmMove, newGameRecord, type Poffin, type SummaryPageId, type SummaryView } from '@opensinnoh/contracts';
+import { dexOf, keepsHmMove, newGameRecord, type Poffin, type SummaryPageId, type SummaryView } from '@opensinnoh/contracts';
 import { feedPoffin, flavorPreference, takenOut, wontEat } from '@opensinnoh/services';
 import { INSTANT, menuDialog, menuSe, type MenuContext } from './context.ts';
 import { FrontAnim } from './front-anim.ts';
@@ -212,7 +212,7 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
     if (teach) {
       if (i === mon().moves.length) return teach.done(null);
       // Decomp: HM moves are refused only when a new move waits (summary data move != MOVE_NONE).
-      if (teach.move && isHmMove(ctx.registries, mon().moves[i]!)) return dialog.say(t.print('sumHmCantForget'));
+      if (teach.move && keepsHmMove(ctx.registries, ctx.state, mon().moves[i]!, ctx.host.options().forgetHms === 0)) return dialog.say(t.print('sumHmCantForget'));
       return teach.done(i);
     }
     if (battle) return;

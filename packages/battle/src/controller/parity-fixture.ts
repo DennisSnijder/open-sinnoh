@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Battle as SimBattle, Dex as SimDex, type Pokemon as SimMon } from '@pkmn/sim';
 import { createPokemon, readPackFolder, type Id, type Pokemon } from '@opensinnoh/core';
-import { dexOf, type Battle, type BattleSetup, type Registries } from '@opensinnoh/contracts';
+import { dexOf, type Battle, type BattleDeps, type BattleSetup, type Registries } from '@opensinnoh/contracts';
 import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
 import { createBattle } from '../controller.ts';
 import { battleTexts } from '../../../../tools/fixtures/battle.ts';
@@ -47,8 +47,8 @@ export function mon(name: string, level = 50, move = 'SEISMIC_TOSS'): Pokemon {
   return p;
 }
 export type Harness = Battle & { sim: SimBattle; victory(): void; teams: { party: Pokemon[]; sims: SimMon[]; active: number }[]; battlers: { view: { hp: number; maxHp: number } }[] };
-export function battle(party: Pokemon[], setup: Partial<BattleSetup> = {}, reg = registries, language = 2): Harness {
-  return createBattle({ kind: 'wild', trainers: [], wild: [{ species: f('SPECIES_MAGIKARP'), level: 5 }], background: null, terrain: null, time: 'day', ...setup }, { registries: reg, party, bag: {}, pc: { current: { box: 0, name: 'CRATE' }, free: null, metBebe: false }, met: { zone: null, date: null }, player: { name: 'Ash', gender: 'male', trainerId: 77, rival: 'Bo', language }, money: 0, badges: 8, caught: [], seed: 1, textSpeed: 4, log: new CountingStubLog(() => {}) }) as Harness;
+export function battle(party: Pokemon[], setup: Partial<BattleSetup> = {}, reg = registries, language = 2, deps: Partial<BattleDeps> = {}): Harness {
+  return createBattle({ kind: 'wild', trainers: [], wild: [{ species: f('SPECIES_MAGIKARP'), level: 5 }], background: null, terrain: null, time: 'day', ...setup }, { registries: reg, party, bag: {}, pc: { current: { box: 0, name: 'CRATE' }, free: null, metBebe: false }, met: { zone: null, date: null }, player: { name: 'Ash', gender: 'male', trainerId: 77, rival: 'Bo', language }, money: 0, badges: 8, caught: [], seed: 1, textSpeed: 4, log: new CountingStubLog(() => {}), ...deps }) as Harness;
 }
 export function configure(b: Harness, battler: number, p: Pokemon) {
   const team = b.teams[battler]!;

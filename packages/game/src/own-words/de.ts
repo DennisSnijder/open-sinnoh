@@ -43,6 +43,8 @@ export const DE: OwnWords = {
   Lantern_Options_SpiritombVendorsDescription: 'Händler im Untergrund, die du\nansprichst, zählen für Kryppuk.',
   OpenSinnoh_Options_FieldHms: 'VMs ohne Beibringen',
   OpenSinnoh_Options_FieldHmsDescription: 'Die VM und ihr Orden reichen. Fliegen\nund Auflockern stehen im Team-Menü.',
+  OpenSinnoh_Options_ForgetHms: 'VM-Attacken ersetzen',
+  OpenSinnoh_Options_ForgetHmsDescription: 'Eine neue Attacke darf eine VM-Attacke\nersetzen, wenn du die VM im Beutel hast.',
   OpenSinnoh_Options_CatchExp: 'Erfahrung fürs Fangen',
   OpenSinnoh_Options_CatchExpDescription: 'Ein gefangenes Pokémon bringt so viel\nErfahrung wie ein besiegtes.',
   Lantern_Contest_Placeholder: '{var 0}\nPlatzhalter: nach Zustand bewertet.',

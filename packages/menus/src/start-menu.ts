@@ -325,6 +325,7 @@ export function optionsScreen(ctx: Pick<MenuContext, 'registries' | 'text' | 'ho
     { key: 'objective', label: 'optObjective', desc: 'optObjectiveDesc', values: () => ctx.text.onOff },
     // OpenSinnoh, not Platinum: HMs without teaching them, and experience for catching.
     { key: 'fieldHms', label: 'optFieldHms', desc: 'optFieldHmsDesc', values: () => ctx.text.onOff },
+    { key: 'forgetHms', label: 'optForgetHms', desc: 'optForgetHmsDesc', values: () => ctx.text.onOff },
     { key: 'catchExp', label: 'optCatchExp', desc: 'optCatchExpDesc', values: () => ctx.text.onOff },
   ];
   const step = (row: number, delta: number) => {

@@ -43,6 +43,8 @@ export const IT: OwnWords = {
   Lantern_Options_SpiritombVendorsDescription: 'Parlare ai mercanti dei Sotterranei\nvale come incontro per Spiritomb.',
   OpenSinnoh_Options_FieldHms: 'MN senza insegnarle',
   OpenSinnoh_Options_FieldHmsDescription: 'Bastano la MN e la sua Medaglia. Volo e\nScacciabruma sono nel menu della squadra.',
+  OpenSinnoh_Options_ForgetHms: 'Sostituire le MN',
+  OpenSinnoh_Options_ForgetHmsDescription: 'Una nuova mossa può sostituire una MN,\nse hai quella MN nella Borsa.',
   OpenSinnoh_Options_CatchExp: 'Esperienza di cattura',
   OpenSinnoh_Options_CatchExpDescription: 'Un Pokémon selvatico catturato dà la\nstessa esperienza di uno sconfitto.',
   Lantern_Contest_Placeholder: '{var 0}\nProvvisorio: contano le Virtù.',

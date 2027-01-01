@@ -1,13 +1,14 @@
 /**
- * The two comfort options on the real ROM (OPENSINNOH_NDS_ROM), both off unless the player turns them on:
+ * The three comfort options on the real ROM (OPENSINNOH_NDS_ROM), all off unless the player turns them on:
  * - HMs without teaching them (`fieldHms`): the systems replays of the field HMs with the HM in the bag and a party that
  *   does not know it, by A in the field (Defog from the party menu) and Fly from the party's menu; the same places without
  *   the HM, without the badge and with the option off.
+ * - a new move in an HM move's place (`forgetHms`): each of the eight, while that HM is in the bag.
  * - experience for a catch (`catchExp`): a level and the evolution after the battle, and none in the Safari Game.
  */
 import { describe, expect, it } from 'vitest';
 import { createBattle } from '@opensinnoh/battle';
-import type { DeviceOptions, PartyView } from '@opensinnoh/contracts';
+import { keepsHmMove, type DeviceOptions, type PartyView } from '@opensinnoh/contracts';
 import { CountingStubLog, createGame, gameDriver, memoryDevice } from '@opensinnoh/game';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
@@ -40,6 +41,15 @@ async function play(text: string, options: Partial<DeviceOptions>, name = 'comfo
   return { game, result };
 }
 const passed = { ok: true, determinism: DETERMINISM, roundTrip: 'identical' };
+
+describe.skipIf(!ROM)("a new move in an HM move's place (OPENSINNOH_NDS_ROM)", () => {
+  it.each(HMS)('%s goes only with the option on and its HM in the bag', async (name) => {
+    const { game } = await play('', {});
+    const held = { bag: { tmhms: [{ item: `platinum:ITEM_HM0${HMS.indexOf(name) + 1}` as const, count: 1 }] } };
+    const keeps = (bag: typeof held | { bag: Record<string, never> }, on: boolean) => keepsHmMove(game.registries, bag, `platinum:MOVE_${name}`, on);
+    expect([keeps(held, true), keeps({ bag: {} }, true), keeps(held, false)]).toEqual([false, true, true]);
+  });
+});
 
 describe.skipIf(!ROM)('HMs without teaching them (OPENSINNOH_NDS_ROM)', () => {
   const REPLAYS = ['sys-surf', 'sys-cut', 'sys-rock-smash', 'sys-strength', 'sys-waterfall', 'sys-rock-climb', 'sys-fog-defog'].map((name) => `${name}.replay`);

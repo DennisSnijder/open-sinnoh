@@ -34,7 +34,7 @@
  */
 import { type Battle as SimBattle, PRNG, toID } from '@pkmn/sim';
 import { battlePokerus, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, leadAbility, leadPid, runningNumbers, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, nameLengths, nsOf, Prng, randomIvs, rollWildHeldItem, setMoveSlot, updateFriendship, type BattleCondition, type Dex, type Id, type Pokemon, type Stats, type StatusCondition } from '@opensinnoh/core';
-import { dexOf, HAND_TICKS, HGSS_PLAYER_CLASSES, isHmMove, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battle, type BattleChoice, type BattleDeps, type BattleOwner, type BattleTopology, type BattleMoveView, type BattleOutcome, type BattlePrompt, type BattleResult, type BattlerView, type BattleSetup, type BattleView, type CreateBattle, type CryMod, type AppRequest, type AppResult, type BattleAnimation, type InputFrame, type Item, type Move, type PointingHand, type Trainer, pokeBallOf } from '@opensinnoh/contracts';
+import { dexOf, HAND_TICKS, HGSS_PLAYER_CLASSES, keepsHmMove, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battle, type BattleChoice, type BattleDeps, type BattleOwner, type BattleTopology, type BattleMoveView, type BattleOutcome, type BattlePrompt, type BattleResult, type BattlerView, type BattleSetup, type BattleView, type CreateBattle, type CryMod, type AppRequest, type AppResult, type BattleAnimation, type InputFrame, type Item, type Move, type PointingHand, type Trainer, pokeBallOf } from '@opensinnoh/contracts';
 import { barColor, canEscape, EXP_PIXELS, gaugeFrame, gaugeCells, gaugeTemp, HP_PIXELS, moneyPenalty, prizeMoney } from './formulas.ts';
 import { CAUGHT, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './catch.ts';
 import { BattleText, plainText, type PartyString, type Who } from './messages.ts';
@@ -2786,7 +2786,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    * "X learned Y!". NO, or cancelling the forget screen: "Well, then…" and "Should this Pokémon give up on learning
    * this new move?" YES: "X did not learn Y."; NO: it starts over. Each line follows the one before it at once.
    * The moves are the party Pokémon's own, not what Transform or Mimic lent it (battle_party.c reads the party), and an
-   * HM's stays: "HM moves can't be forgotten now.", then the moves again (CheckSelectedMoveIsHM).
+   * HM's stays: "HM moves can't be forgotten now.", then the moves again (CheckSelectedMoveIsHM); `BattleDeps.forgetHms` lets it go.
    */
   private *learnPrompt(index: number, move: Move): Tick {
     const mon = this.own.party[index]!;
@@ -2798,7 +2798,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       if (forget.kind === 'answer' && forget.yes) {
         const which = () => this.ask({ kind: 'learn', slot: index, move: this.moveView(move, move.pp, move.pp), moves: mon.moves.map((_, i) => this.partyMoveView(mon, i)) }, this.text.get('WhichMoveShouldBeForgotten2'));
         let pick = yield* which();
-        while (pick.kind === 'forget' && isHmMove(this.deps.registries, mon.moves[pick.slot]!)) {
+        while (pick.kind === 'forget' && keepsHmMove(this.deps.registries, { bag: this.bag }, mon.moves[pick.slot]!, this.deps.forgetHms ?? false)) {
           yield* this.alert(this.text.hmMove());
           pick = yield* which();
         }

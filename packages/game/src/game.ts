@@ -1107,6 +1107,7 @@ export function createGame(options: GameOptions): Game {
         badges: state.badges.length,
         ...(!b.setup.frontier && cheatsNow(state) ? { cheats: cheatsNow(state)! } : {}),
         catchExp: device.options().catchExp === 0,
+        forgetHms: device.options().forgetHms === 0,
         caught: state.pokedex.caught,
         pc: {
           current: { box: state.currentBox, name: state.boxes[state.currentBox]!.name },

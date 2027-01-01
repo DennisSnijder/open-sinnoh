@@ -13191,6 +13191,14 @@
    "text": "Trail skills work untaught."
   },
   {
+   "id": "demo:OpenSinnoh_Options_ForgetHms",
+   "text": "Replace trail skills"
+  },
+  {
+   "id": "demo:OpenSinnoh_Options_ForgetHmsDescription",
+   "text": "A new skill may replace a trail skill."
+  },
+  {
    "id": "demo:OpenSinnoh_Options_CatchExp",
    "text": "Points for catching"
   },

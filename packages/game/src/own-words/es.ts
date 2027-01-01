@@ -43,6 +43,8 @@ export const ES: OwnWords = {
   Lantern_Options_SpiritombVendorsDescription: 'Los vendedores del Subsuelo con los\nque hables cuentan para Spiritomb.',
   OpenSinnoh_Options_FieldHms: 'MO sin enseñarlas',
   OpenSinnoh_Options_FieldHmsDescription: 'Basta con la MO y su medalla. Vuelo y\nDespejar están en el menú del equipo.',
+  OpenSinnoh_Options_ForgetHms: 'Reemplazar las MO',
+  OpenSinnoh_Options_ForgetHmsDescription: 'Un movimiento nuevo puede reemplazar a\nuna MO si tienes esa MO en la Bolsa.',
   OpenSinnoh_Options_CatchExp: 'Experiencia al capturar',
   OpenSinnoh_Options_CatchExpDescription: 'Un Pokémon salvaje capturado da tanta\nexperiencia como uno derrotado.',
   Lantern_Contest_Placeholder: '{var 0}\nProvisional: puntúa la aptitud.',
