@@ -676,6 +676,8 @@ export const ES: Strings = {
     autoFound: (pad) => `AUTO ha detectado: ${pad}.`,
     angledCamera: 'CÁMARA INCLINADA',
     angledCameraText: 'Una cámara más baja que te sigue en pueblos,\nciudades y rutas. Las cuevas se ven como en la DS.',
+    roomCamera: 'CÁMARA DE INTERIORES',
+    roomCameraText: 'En una pantalla ancha, la vista se detiene en las\nparedes. Si no, te quedas siempre en el centro.',
     controlSize: 'TAMAÑO DE BOTONES',
     controlSizeText: 'El tamaño de los botones en pantalla.\nS, M o L.',
     controlOpacity: 'OPACIDAD DE BOTONES',

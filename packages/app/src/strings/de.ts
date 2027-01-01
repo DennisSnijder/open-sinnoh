@@ -679,6 +679,8 @@ export const DE: Strings = {
     autoFound: (pad) => `AUTO erkannt: ${pad}.`,
     angledCamera: 'Schräge Kamera',
     angledCameraText: 'Eine tiefere Kamera, die dir folgt, in Städten\nund auf Routen. Höhlen behalten die DS-Ansicht.',
+    roomCamera: 'Raumkamera',
+    roomCameraText: 'Auf breiten Bildschirmen hält das Bild an den\nWänden eines Raums. Aus: Du bleibst in der Mitte.',
     controlSize: 'Tastengröße',
     controlSizeText: 'Die Größe der Tasten am Bildschirm.\nS, M oder L.',
     controlOpacity: 'Tastendeckkraft',

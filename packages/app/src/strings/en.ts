@@ -726,6 +726,8 @@ export const EN = {
     autoFound: (pad: string) => `AUTO found: ${pad}.`,
     angledCamera: 'ANGLED CAMERA',
     angledCameraText: 'A lower camera that follows you, in\ntowns and on routes. Caves keep the DS view.',
+    roomCamera: 'ROOM CAMERA',
+    roomCameraText: "On a wide screen the view stops at a room's\nwalls. Off, you stay in the middle.",
     controlSize: 'CONTROL SIZE',
     controlSizeText: 'The size of the on-screen buttons.\nS, M or L.',
     controlOpacity: 'CONTROL OPACITY',

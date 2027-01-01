@@ -680,6 +680,8 @@ export const KO: Strings = {
     autoFound: (pad) => `자동으로 찾은 컨트롤러: ${pad}.`,
     angledCamera: '비스듬한 카메라',
     angledCameraText: '마을과 도로에서 낮은 카메라가 따라옵니다.\n동굴에서는 DS와 같습니다.',
+    roomCamera: '방 카메라',
+    roomCameraText: '넓은 화면에서는 방의 벽에서 화면이 멈춥니다.\n끄면 언제나 내가 가운데에 있습니다.',
     controlSize: '버튼 크기',
     controlSizeText: '화면에 있는 버튼의 크기입니다.\nS, M, L 중에서 고릅니다.',
     controlOpacity: '버튼 진하기',

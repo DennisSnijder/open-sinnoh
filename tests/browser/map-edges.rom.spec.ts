@@ -3,7 +3,7 @@
  * desktop's wide one). In the DS look: Route 208's land folds down to the filler land over it (skirts.ts), a small
  * garden and a lake keep the view on themselves (camera-hold.ts), and the low woods past Valor Lakefront's cliff are not
  * cut off by the DS's far plane. Under the angled camera the garden's far edge has a sky. Spear Pillar's sky has one top.
- * A foggy cave's near edge is held too, and a room's sides.
+ * A foggy cave's near edge is held too, and with the room camera a room's sides.
  */
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import type { GameState } from '@opensinnoh/contracts';
@@ -100,9 +100,12 @@ test("a foggy cave's near edge stays low in a tall view", async ({ isMobile }) =
   expect((await picture()).last).toBeLessThan(0.3);
 });
 
-test("a wide window shows no more black beside a gym's wall than the DS", async ({ isMobile }) => {
+test("with the room camera a wide window shows no more black beside a gym's wall than the DS; without it the player stays in the middle", async ({ isMobile }) => {
   test.skip(isMobile, "an upright phone's view is hardly wider than the DS's");
   await arrive('ETERNA_CITY_GYM', 2, 14);
   // 32 % is what the DS's picture shows past the west wall; with the player in the middle of this one it was 43 %.
+  expect((await picture()).black).toBeGreaterThan(0.4);
+  await page.evaluate(() => (window as unknown as { openSinnohRoomCamera: (on: boolean) => void }).openSinnohRoomCamera(true));
+  await page.evaluate(() => window.openSinnohGame!.advance(2));
   expect((await picture()).black).toBeLessThan(0.36);
 });

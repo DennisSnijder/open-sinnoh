@@ -969,7 +969,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Characters' shadows are their own sprite laid on the ground** (`cast-shadows.ts`), one quad each, away from the sun,
   the moon or the lamps around them; in rain, fog, woods, caves and rooms the DS's round shadow stays. Each starts at the
   ground behind the drawn feet as the camera sees them, from the frame's first filled row, measured in the picture; it
-  is darkest there, and a short one is faint.
+  is darkest there, and a short one is faint. The sun's leans at least 0.7 of the sprite's height to one side, as straight
+  north it lay behind its own character from ten to two; it changes sides at noon, within twelve minutes.
 - **SUBTLE is the DS's picture in better light:** lamplight at 0.6, shaped shadows, glints and rain puddles. It has no
   mirror on real water, clouds, leaf light, contact shade or blur: those change what a place looks like.
 - **CINEMATIC's noon is as bright as the DS's.** The clouds' shadows were wider than the screen, so a cloud dulled the whole
@@ -1017,7 +1018,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   Room 2, Turnback Cave, Mt. Coronet's B1F) are held at their near edge and sides; not at the far one, as a player who
   walks away from the camera there walks out of sight. The far plane goes out with it: from a height the DS's cut the low land off just past its own picture
   (Valor Lakefront's woods, Route 216), and the fog still reads the DS's depth.
-- **A room holds the view at its sides only.** In the middle of a wide window a player by a gym's wall had up to half the
+- **The room camera holds the view at a room's sides** (an option, off: the owner played with it and prefers to stay in the
+  middle, as on the DS). In the middle of a wide window a player by a gym's wall had up to half the
   picture black; now it is no more than the DS shows there. Its south edge is not held: the DS shows the black under the
   door as well, and an upright phone's player would go up to the top of the screen.
 - **Over the map's far edge the angled camera sees a plain sky** of the hour, the colour water shows; holding the view there

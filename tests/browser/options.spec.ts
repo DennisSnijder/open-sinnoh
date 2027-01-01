@@ -148,7 +148,7 @@ test('the title and the game open the same Options screen: five sections, the sa
   // The phone rows are listed where the device has the feature: haptics (not in Safari), fullscreen (not on an iPhone) and keep-screen-on, haptics and the touch controls' size and opacity on a touch screen, where the group comes first.
   const touch = ['controlSize', 'controlOpacity'];
   const missing = inWebKit(page) ? ['haptics', ...(phone ? ['fullscreen'] : [])] : [];
-  expect(title.rows.device!.map(([id]) => id)).toEqual([...(phone ? [...touch, 'haptics'] : []), 'zoom', ...(phone ? ['renderScale'] : []), 'visualStyle', 'menuStyle', 'angledCamera', 'reduceMotion', 'reduceFlashing', 'fullscreen', 'keepAwake', 'photo', 'volume', 'mute', 'speed', 'character', 'theme', 'uiFrame'].filter((id) => !missing.includes(id)));
+  expect(title.rows.device!.map(([id]) => id)).toEqual([...(phone ? [...touch, 'haptics'] : []), 'zoom', ...(phone ? ['renderScale'] : []), 'visualStyle', 'menuStyle', 'angledCamera', 'roomCamera', 'reduceMotion', 'reduceFlashing', 'fullscreen', 'keepAwake', 'photo', 'volume', 'mute', 'speed', 'character', 'theme', 'uiFrame'].filter((id) => !missing.includes(id)));
   // Installing a mod from a folder is offered where the browser picks folders (not on a phone).
   expect(title.rows.data!.map(([id]) => id)).toEqual(['exportSave', 'importSave', 'suspend', 'installMod', ...(info.project.name === 'phone' ? [] : ['installModFolder']), 'mod/demo-mod']);
   // The QoL additions (OpenSinnoh): GAME after the DS's six, CONTROLS before the bindings.

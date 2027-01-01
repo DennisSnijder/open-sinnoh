@@ -103,12 +103,13 @@ describe('the kind of place', () => {
 
   it("stops the view at the map's end under the sky and in a cave whose emptiness shows through a haze", () => {
     const haze = (under?: boolean) => ({ layer: { alpha: 0.5, under } }) as unknown as Weather;
-    expect(endsHeld('open', {} as Weather)).toBe('all');
-    expect(endsHeld('woods', haze())).toBe('all');
-    expect(endsHeld('cave', haze())).toBe('all'); // Victory Road's foggy room
-    expect(endsHeld('cave', {} as Weather)).toBe(null);
-    expect(endsHeld('cave', haze(true))).toBe(null);
-    expect(endsHeld('indoors', haze())).toBe('sides'); // the Lost Tower
+    expect(endsHeld('open', {} as Weather, true)).toBe('all');
+    expect(endsHeld('woods', haze(), true)).toBe('all');
+    expect(endsHeld('cave', haze(), true)).toBe('all'); // Victory Road's foggy room
+    expect(endsHeld('cave', {} as Weather, true)).toBe(null);
+    expect(endsHeld('cave', haze(true), true)).toBe(null);
+    expect(endsHeld('indoors', haze(), true)).toBe('sides'); // the Lost Tower
+    expect(endsHeld('indoors', {} as Weather, false), 'without the room camera').toBe(null);
   });
 });
 
@@ -296,8 +297,9 @@ describe('shadows in their own shape', () => {
       const { away } = fallAt(hour);
       expect(away.x * sun.x + away.y * sun.z, String(hour)).toBeLessThan(0);
     }
-    expect(shows(fallAt(12)), 'at noon it lies behind the character').toBeLessThan(0.3);
-    expect(shows(fallAt(16))).toBe(1);
+    for (const hour of [9, 10, 11, 11.8, 12.2, 13, 14, 16]) expect(shows(fallAt(hour)), `at ${hour} it lies beside the character`).toBe(1);
+    expect(shows(fallAt(12)), 'it changes sides at noon').toBe(0);
+    expect(fallAt(11).away.x * fallAt(13).away.x).toBeLessThan(0);
     expect(fallAt(17.8).away.length()).toBeGreaterThan(fallAt(12).away.length() * 2);
   });
 

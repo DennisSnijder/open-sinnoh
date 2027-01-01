@@ -9,7 +9,7 @@ import { checkNewGame, randomSeed, readNewGame, storeNewGame } from './new-game.
 import { scoped } from './game-scope.ts';
 import { forget, readStored, store } from './device-store.ts';
 import { createSession, warmBattleEngine, type Session } from './boot.ts';
-import { easeSteps, parseEnhanced, setEnhancedVisuals, setPhotoMode, visualStyleConfig, type EnhancedConfig, type PhotoMode } from '@opensinnoh/render';
+import { easeSteps, parseEnhanced, setEnhancedVisuals, setPhotoMode, setRoomCamera, visualStyleConfig, type EnhancedConfig, type PhotoMode } from '@opensinnoh/render';
 import { readVisuals, storeVisuals, VISUAL_STYLES, visualStyleChosen, type Visuals } from './visuals.ts';
 import { MENU_STYLES, menuStyleChosen, readMenuStyle, storeMenuStyle } from './menu-style.ts';
 import { createBridge, type AppBridge } from './bridge.ts';
@@ -334,9 +334,13 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   let eased = storedStage(quality[visuals.style] ?? null, qualitySteps());
   let kept = eased;
   const autoQuality = new AutoQuality(opts.replay ? 'off' : (quality[visuals.style] ?? null));
-  const applyVisuals = () => setEnhancedVisuals(opts.replay ? null : visualStyleConfig(visuals.style, visuals.angledCamera, lowPower(), eased));
+  const applyVisuals = () => {
+    setEnhancedVisuals(opts.replay ? null : visualStyleConfig(visuals.style, visuals.angledCamera, lowPower(), eased));
+    setRoomCamera(!opts.replay && visuals.roomCamera);
+  };
   applyVisuals();
   // A preset or switch list takes this device's power, as the Options' style does.
+  if (import.meta.env.DEV) (window as { openSinnohRoomCamera?: typeof setRoomCamera }).openSinnohRoomCamera = setRoomCamera;
   if (import.meta.env.DEV)
     (window as { openSinnohEnhanced?: (c: string | EnhancedConfig | null) => void }).openSinnohEnhanced = (c) => {
       const config = typeof c === 'string' ? parseEnhanced(c) : c;
@@ -483,6 +487,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         setVisuals({ ...visuals, style });
       },
       setAngled: (on) => setVisuals({ ...visuals, angledCamera: on }),
+      setRoom: (on) => setVisuals({ ...visuals, roomCamera: on }),
       phone: coarse.matches,
       // Not on the DS look with the render scale on FULL: that is the player's word on the field's sharpness.
       eased: () => eased > 0 && (visuals.style !== 'ds' || easesField()),

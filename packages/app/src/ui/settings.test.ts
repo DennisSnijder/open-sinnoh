@@ -40,7 +40,7 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean;
   const calls: string[] = [];
   /** The answers to the questions and sheets, in turn (YES and the first action when none is left); each is recorded in `calls`. */
   const answers: (boolean | number | null)[] = [];
-  const app = { audio: { volume: 80, muted: false }, zoom: 'auto' as Zoom, renderScale: 'auto' as RenderScale, visuals: { style: 'ds', angledCamera: false } as Visuals, speed: 2, sharper: true, heartGold: true, reports: true, addon: 'HeartGold (US, rev 0)' as string | null, holds: { mods: [], save: null } as Awaited<ReturnType<NonNullable<DataActions['rom']>['addonHolds']>>, keptRom: '105.0 MB' as string | null, keptHeartGold: '120.8 MB' as string | null, phone: { size: 1, opacity: 100, haptics: true, keepAwake: true } };
+  const app = { audio: { volume: 80, muted: false }, zoom: 'auto' as Zoom, renderScale: 'auto' as RenderScale, visuals: { style: 'ds', angledCamera: false, roomCamera: false } as Visuals, speed: 2, sharper: true, heartGold: true, reports: true, addon: 'HeartGold (US, rev 0)' as string | null, holds: { mods: [], save: null } as Awaited<ReturnType<NonNullable<DataActions['rom']>['addonHolds']>>, keptRom: '105.0 MB' as string | null, keptHeartGold: '120.8 MB' as string | null, phone: { size: 1, opacity: 100, haptics: true, keepAwake: true } };
   const mods: ModRow[] = [
     { id: 'demo', name: 'Demo', version: '0.1.0', author: 'OpenSinnoh', description: 'A demo.', source: 'bundled', on: false, needs: [] },
     { id: 'folk', name: 'Lantern folk', version: '1.2.0', source: 'installed', on: false, needs: [] },
@@ -98,7 +98,7 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean;
     audio: withApp ? { get: () => ({ volume: app.audio.volume, muted: app.audio.muted }), set: (s) => (app.audio = s) } : null,
     zoom: withApp ? { get: () => app.zoom, choices: () => zoomChoices(1280, 960, app.zoom), set: (z) => (app.zoom = z) } : null,
     renderScale: withApp ? { get: () => app.renderScale, set: (s) => (app.renderScale = s), matters: () => app.sharper } : null,
-    visuals: withApp ? { get: () => app.visuals, pick: (style) => (app.visuals = { ...app.visuals, style }), setAngled: (angledCamera) => (app.visuals = { ...app.visuals, angledCamera }), phone: true, eased: () => false } : null,
+    visuals: withApp ? { get: () => app.visuals, pick: (style) => (app.visuals = { ...app.visuals, style }), setAngled: (angledCamera) => (app.visuals = { ...app.visuals, angledCamera }), setRoom: (roomCamera) => (app.visuals = { ...app.visuals, roomCamera }), phone: true, eased: () => false } : null,
     heartGold: () => app.heartGold,
     speed: withApp ? { get: () => app.speed, choices: () => [2, 3, 4, 8], set: (n) => (app.speed = n) } : null,
     data,
@@ -130,7 +130,7 @@ describe('the settings registry', () => {
     expect(storage).toEqual({
       textSpeed: 'device', sound: 'save', battleScene: 'save', battleStyle: 'save', buttonMode: 'save', frame: 'save',
       introSkip: 'device', suspend: 'device', repelPrompt: 'device', followerTalk: 'device', statView: 'device', summaryRename: 'device', dexNameSearch: 'device', spiritombVendors: 'device', objective: 'device', character: 'device', autoRun: 'device', itemWheel: 'device', padLayout: 'device',
-      zoom: 'device', renderScale: 'device', visualStyle: 'device', menuStyle: 'device', angledCamera: 'device', speed: 'device', followers: 'device', followerStyle: 'device', autoLowercase: 'device', volume: 'device', mute: 'device', tradeEvolution: 'device', theme: 'device', uiFrame: 'device', reduceFlashing: 'device', reduceMotion: 'device', bindings: 'none',
+      zoom: 'device', renderScale: 'device', visualStyle: 'device', menuStyle: 'device', angledCamera: 'device', roomCamera: 'device', speed: 'device', followers: 'device', followerStyle: 'device', autoLowercase: 'device', volume: 'device', mute: 'device', tradeEvolution: 'device', theme: 'device', uiFrame: 'device', reduceFlashing: 'device', reduceMotion: 'device', bindings: 'none',
       controlSize: 'device', controlOpacity: 'device', haptics: 'device', keepAwake: 'device', fullscreen: 'none', photo: 'none',
       ...Object.fromEntries(['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => [`bind/${a}`, 'device'])), deadZone: 'device', resetControls: 'none',
       exportSave: 'none', exportCart: 'none', importSave: 'none', install: 'none', update: 'none', ownGame: 'none', storage: 'none', keptRom: 'none', keptHeartGold: 'none', reimport: 'none', addon: 'none', deleteRom: 'none',
@@ -153,7 +153,7 @@ describe('the settings registry', () => {
     expect(p.map((x) => x.section.id)).toEqual(['game', 'device', 'controls', 'data', 'privacy']);
     expect(p.map((x) => x.settings.map((s) => s.id))).toEqual([
       ['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'followers', 'followerStyle', 'followerTalk', 'repelPrompt', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'tradeEvolution', 'autoLowercase', 'introSkip', 'cheats'],
-      ['controlSize', 'controlOpacity', 'haptics', 'zoom', 'renderScale', 'visualStyle', 'menuStyle', 'angledCamera', 'reduceMotion', 'reduceFlashing', 'keepAwake', 'photo', 'volume', 'mute', 'speed', 'character', 'theme', 'uiFrame'],
+      ['controlSize', 'controlOpacity', 'haptics', 'zoom', 'renderScale', 'visualStyle', 'menuStyle', 'angledCamera', 'roomCamera', 'reduceMotion', 'reduceFlashing', 'keepAwake', 'photo', 'volume', 'mute', 'speed', 'character', 'theme', 'uiFrame'],
       ['autoRun', 'itemWheel', ...['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => `bind/${a}`), 'padLayout', 'deadZone', 'resetControls'],
       ['exportSave', 'exportCart', 'importSave', 'earlierSave', 'suspend', 'storage', 'keptRom', 'keptHeartGold', 'reimport', 'addon', 'deleteRom', ...MOD_ROWS],
       ['reports', 'contact'],
@@ -230,7 +230,7 @@ describe('the settings registry', () => {
     // The DS-model options with two values that are not ON and OFF (STEREO and MONO, SHIFT and SET…).
     const two = Object.entries(DEVICE_OPTION_COUNTS).filter(([, n]) => n === 2).map(([k]) => k);
     expect(two.filter((id) => byId(id).kind !== 'toggle').sort()).toEqual(['battleStyle', 'character', 'followerStyle', 'sound']);
-    expect(['introSkip', 'angledCamera', 'reduceFlashing', 'fullscreen', 'mute', 'haptics', 'keepAwake', 'suspend', 'reports'].map((id) => SETTINGS.find((s) => s.id === id)!.kind)).toEqual(Array(9).fill('toggle'));
+    expect(['introSkip', 'angledCamera', 'roomCamera', 'reduceFlashing', 'fullscreen', 'mute', 'haptics', 'keepAwake', 'suspend', 'reports'].map((id) => SETTINGS.find((s) => s.id === id)!.kind)).toEqual(Array(10).fill('toggle'));
   });
 
   it('photo mode opens from its row, not at the title, and says why it cannot elsewhere', async () => {
@@ -733,7 +733,7 @@ describe('the visual style', () => {
     expect(camera.get(env)).toBe(1);
     style.set(env, 2);
     camera.set(env, 0);
-    expect(app.visuals).toEqual({ style: 'cinematic', angledCamera: true });
+    expect(app.visuals).toEqual({ style: 'cinematic', angledCamera: true, roomCamera: false });
     expect(style.description(env)).toMatch(/Heavier/);
   });
 });

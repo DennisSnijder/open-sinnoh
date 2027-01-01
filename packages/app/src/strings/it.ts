@@ -677,6 +677,8 @@ export const IT: Strings = {
     autoFound: (pad) => `AUTO ha trovato: ${pad}.`,
     angledCamera: 'VISUALE INCLINATA',
     angledCameraText: 'Una visuale più bassa che ti segue nelle città\ne nei percorsi. Nelle grotte resta quella del DS.',
+    roomCamera: 'VISUALE INTERNI',
+    roomCameraText: 'Su uno schermo largo la visuale si ferma ai muri\ndi una stanza. Senza, resti sempre al centro.',
     controlSize: 'GRANDEZZA PULSANTI',
     controlSizeText: 'La grandezza dei pulsanti sullo schermo.\nS, M o L.',
     controlOpacity: 'OPACITÀ PULSANTI',

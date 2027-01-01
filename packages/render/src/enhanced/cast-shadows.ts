@@ -45,6 +45,13 @@ const LIFT = 1.2;
 /** A ground step the shadow does not climb (world units). */
 const STEP = 10;
 
+/**
+ * A shadow of the sun falls at least this far to its side (heights of the sprite): to the north it lies behind its own
+ * character, hardly seen from nine to three. It changes sides at noon, over this long before and after (hours).
+ */
+const ASIDE = 0.7;
+const TURN = 0.1;
+
 /** Shadows at an hour under the open sky, without lamps. */
 export function fallAt(hour: number): Fall {
   const night = nightAt(hour);
@@ -52,6 +59,7 @@ export function fallAt(hour: number): Fall {
   const flat = Math.hypot(sun.x, sun.z);
   const long = THREE.MathUtils.clamp((flat / Math.max(0.05, sun.y)) * 0.7, SHORTEST, LONGEST);
   const away = new THREE.Vector2(-sun.x, -sun.z).multiplyScalar(long / flat);
+  if (Math.abs(away.x) < ASIDE) away.x = ASIDE * THREE.MathUtils.clamp((hour - 12) / TURN, -1, 1);
   return { away: away.lerp(MOON, night), alpha: DARK.sun * (1 - night) + DARK.moon * night };
 }
 
@@ -76,7 +84,7 @@ export function fallByLamps(at: THREE.Vector3, sky: Fall, lamps: readonly SceneL
 }
 
 /**
- * How much of a fall shows, 0..1: at noon, or before a lamp to the south, it lies behind its own character, and midway
+ * How much of a fall shows, 0..1: as noon strikes, or before a lamp to the south, it lies behind its own character, and midway
  * between two lamps it has no way to fall. There the round shadow is better.
  */
 export function shows({ away }: Fall): number {

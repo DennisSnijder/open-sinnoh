@@ -677,6 +677,8 @@ export const JA: Strings = {
     autoFound: (pad) => `自動で見つかったもの：${pad}。`,
     angledCamera: 'ななめのカメラ',
     angledCameraText: '町と道路で、低い位置からついてくるカメラにします。洞窟ではDSのままです。',
+    roomCamera: 'へやのカメラ',
+    roomCameraText: '横に広い画面では、部屋のかべでカメラが止まります。オフなら、いつも自分がまんなかです。',
     controlSize: 'ボタンの大きさ',
     controlSizeText: '画面のボタンの大きさ。S、M、Lから選びます。',
     controlOpacity: 'ボタンの濃さ',

@@ -18,7 +18,7 @@ import { Cutaway, type Hole } from './cutaway.ts';
 import { clearFieldTarget } from './field-target.ts';
 import { Sight } from './sight.ts';
 import type { EnhancedPipeline } from './enhanced/pipeline.ts';
-import { endsHeld, isCavern, placeOf, underSky, type Place } from './enhanced/place.ts';
+import { endsHeld, isCavern, placeOf, underSky, type Place, roomCamera } from './enhanced/place.ts';
 import { FieldEffects } from './effects.ts';
 import { FeatureModels } from './gyms/index.ts';
 import { DISTORTION_FOG, DistortionProps, DistortionSky, distortionCamera } from './distortion/index.ts';
@@ -812,7 +812,7 @@ class Field implements FieldRenderer {
     const angled = !!enhanced && this.enhancedConfig!.camera !== 'off' && underSky(place) && this.camera instanceof THREE.PerspectiveCamera;
     const pitch = angled ? this.angledPitch(view, alpha) : dsPitch;
     const aim = target.clone().add(new THREE.Vector3(...view.cameraOffset));
-    const held = !zone.cameraBounds && !dw && !view.viewCamera ? endsHeld(place, need(this.reg.weathers, zone.weather, 'weather')) : null;
+    const held = !zone.cameraBounds && !dw && !view.viewCamera ? endsHeld(place, need(this.reg.weathers, zone.weather, 'weather'), roomCamera()) : null;
     // A foggy cave's far edge is lost in its fog, and so would a player be who walked on towards it.
     const shift = held ? this.viewShift(aim, view.cameraOffset[1], angled ? pitch : null, !angled && underSky(place)) : new THREE.Vector3();
     if (held === 'sides') shift.z = 0;

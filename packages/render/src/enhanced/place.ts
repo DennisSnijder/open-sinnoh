@@ -29,14 +29,19 @@ export const isCavern = (zone: Zone, place: Place): boolean => place === 'cave' 
 
 export const underSky = (place: Place): boolean => place === 'open' || place === 'woods';
 
+let rooms = false;
+/** The Options' room camera: the view stops at a room's sides. Off, the player stays in the middle, as on the DS. */
+export const setRoomCamera = (on: boolean): void => void (rooms = on);
+export const roomCamera = (): boolean => rooms;
+
 /**
  * Which of the map's ends the view stops at (camera-hold.ts): all under the sky, and in a cave whose own weather lays a
- * haze over the picture (Victory Road's foggy room, Turnback Cave), as it turns the emptiness into a flat grey. A room's
- * are its sides: a wide window shows black beside it that the DS does not, while the black south of its door is the
+ * haze over the picture (Victory Road's foggy room, Turnback Cave), as it turns the emptiness into a flat grey. With the
+ * room camera (`rooms`) a room's are its sides: a wide window shows black beside it that the DS does not, while the black south of its door is the
  * DS's own. Any other cave's is black like the dark between its walls. `weather` is the zone's own, so Defog does not
  * move the view.
  */
-export function endsHeld(place: Place, weather: Weather): 'all' | 'sides' | null {
-  if (place === 'indoors') return 'sides';
+export function endsHeld(place: Place, weather: Weather, rooms: boolean): 'all' | 'sides' | null {
+  if (place === 'indoors') return rooms ? 'sides' : null;
   return underSky(place) || (place === 'cave' && !!weather.layer && !weather.layer.under) ? 'all' : null;
 }

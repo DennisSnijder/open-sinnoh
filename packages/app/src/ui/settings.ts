@@ -150,7 +150,7 @@ export interface AppSettings {
    * `eased`: the automatic quality step is on (auto-quality.ts), which the style's row says. `pick` is the player's
    * answer to it, for that style, also when it is the one shown already.
    */
-  visuals: { get(): Visuals; pick(style: VisualStyle): void; setAngled(on: boolean): void; phone: boolean; eased(): boolean } | null;
+  visuals: { get(): Visuals; pick(style: VisualStyle): void; setAngled(on: boolean): void; setRoom(on: boolean): void; phone: boolean; eased(): boolean } | null;
   /** Page fullscreen, where the browser has it and the app is not installed (the HUD's button; a pad reaches this row). */
   fullscreen: { run(): Promise<void>; active(): boolean } | null;
   /** Photo mode (photo/photo-screen.ts): opens it, and says why it cannot where the player is. */
@@ -503,6 +503,20 @@ export const SETTINGS: readonly Setting[] = [
     values: onOff,
     get: (env) => (env.visuals!.get().angledCamera ? 0 : 1),
     set: (env, v) => env.visuals!.setAngled(v === 0),
+  },
+  // The room camera (`opensinnoh:room-camera`): in a wide window the view stops at a room's side walls.
+  {
+    id: 'roomCamera',
+    group: 'display',
+    section: 'device',
+    kind: 'toggle',
+    storage: 'device',
+    available: (env) => !!env.visuals,
+    label: () => S.options.roomCamera,
+    description: () => S.options.roomCameraText,
+    values: onOff,
+    get: (env) => (env.visuals!.get().roomCamera ? 0 : 1),
+    set: (env, v) => env.visuals!.setRoom(v === 0),
   },
   // Reduce motion (`lantern-nds:reduce-motion`, reduce-motion.ts): the system's setting, or always. Presentation only.
   {
