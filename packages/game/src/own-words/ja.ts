@@ -45,7 +45,7 @@ export const JA: OwnWords = {
   Lantern_Options_SpiritombVendors: 'ミカルゲ',
   Lantern_Options_SpiritombVendorsDescription: 'ミカルゲに必要な人数に、地下通路の商人と話した分も数えます。',
   OpenSinnoh_Options_FieldHms: '教えずにひでん技',
-  OpenSinnoh_Options_FieldHmsDescription: 'ひでんマシンとバッジがあれば、わざを教えなくても使えます。「そらをとぶ」と「きりばらい」は手持ちの画面にあります。',
+  OpenSinnoh_Options_FieldHmsDescription: 'ひでんマシンとバッジがあれば使えます。「そらをとぶ」と「きりばらい」は手持ちの画面から。',
   OpenSinnoh_Options_CatchExp: '捕まえても経験値',
   OpenSinnoh_Options_CatchExpDescription: '野生のポケモンを捕まえたときも、たおしたときと同じ経験値をもらえます。',
   Lantern_Contest_Placeholder: '{var 0}\nかり：　コンディションで　さいてんします',
