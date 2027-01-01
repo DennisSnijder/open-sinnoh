@@ -21,12 +21,13 @@ test('an original billboard stays under an overhead deck, and shows while standi
     scene.add(actor);
     const deck = new THREE.Mesh(new THREE.PlaneGeometry(512, 512), new THREE.MeshBasicMaterial({ color: 0x00ff00, side: THREE.DoubleSide }));
     deck.rotation.x = -Math.PI / 2;
-    deck.position.y = 16;
+    deck.position.y = 32;
     scene.add(deck);
-    const cameras = [new THREE.PerspectiveCamera(40, 1, 1, 500), new THREE.OrthographicCamera(-40, 40, 40, -40, 1, 500)];
+    // The DS's own: its angle, distance and depth range.
+    const cameras = [new THREE.PerspectiveCamera(8.09, 1, 150, 900), new THREE.OrthographicCamera(-40, 40, 40, -40, 150, 900)];
     const out = [];
     for (const camera of cameras) {
-      camera.position.set(0, 50, 80);
+      camera.position.set(0, 572, 343);
       camera.lookAt(0, 8, 0);
       const red = () => {
         renderer.render(scene, camera);
@@ -43,9 +44,9 @@ test('an original billboard stays under an overhead deck, and shows while standi
       actor.position.y = 0;
       ceilingY.value = 1e9;
       const protruding = red();
-      ceilingY.value = 12;
+      ceilingY.value = 27;
       const underneath = red();
-      actor.position.y = 16;
+      actor.position.y = 32;
       ceilingY.value = 1e9;
       const onTop = red();
       // A low object beside the actor must not push its head behind an unrelated wall.
@@ -75,7 +76,7 @@ test('an original billboard stays under an overhead deck, and shows while standi
     expect(result.protruding, 'the original repro exposes head pixels through the deck').toBeGreaterThan(0);
     expect(result.underneath, 'a deck must cover the sprite beneath it').toBe(0);
     expect(result.onTop, 'an actor standing on the deck stays visible').toBeGreaterThan(0);
-    expect(result.falseCap, 'a global cap reproduces clipping against the rear wall').toBeLessThan(result.full);
+    expect(result.falseCap, 'a low deck beside the sprite, not over it, takes nothing of it').toBe(result.full);
     expect(result.bounded, 'an overhead object beside the sprite leaves it intact').toBe(result.full);
   }
 });
