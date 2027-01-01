@@ -178,9 +178,9 @@ export async function importAssets(fs: NitroFs, opts: ImportAssetsOptions = {}):
     propSetIds = [...new Set(areaData.map((a) => a.propSet))].filter((s) => s < propSets.length);
   }
   const listed = new Set(propSetIds.flatMap((s) => must(areaBuild[s], `area_build ${s}`)));
-  // The slice also converts every listed door, PC and the elevator lights, so their animations import the same everywhere.
+  // The slice also converts every listed door, PC, escalator, muddy slope and the elevator lights, so their animations import the same everywhere.
   const doorModels = opts.doorModels ?? new Set<number>();
-  if (opts.slice) for (const id of [...doorModels, ...PC_MODELS, ELEVATOR_LIGHTS_MODEL, ...(opts.sliceModels ?? [])]) if (areaBuild.some((list) => list.includes(id))) listed.add(id);
+  if (opts.slice) for (const id of [...doorModels, ...PC_MODELS, ELEVATOR_LIGHTS_MODEL, ...SLOPE_MODELS, ...ESCALATOR_MODELS, ...(opts.sliceModels ?? [])]) if (areaBuild.some((list) => list.includes(id))) listed.add(id);
   const buildIds = [...listed].sort((a, b) => a - b);
 
   const landResult = await importLandAssets({
@@ -498,7 +498,7 @@ export async function importBuildAssets(o: {
     const [model, ...rest] = readModels(bytes);
     if (!model || rest.length) throw new Error(`build_model ${i}: expected one model`);
     const specials = o.platinumSpecials ? i : -1;
-    const { texture: animations, patterns, joints, door, elevator } = buildAnimations(specials, `${ns}:TEXANIM_BUILD_${name.id.slice('MODEL_BUILD_'.length)}`, archive.doors.has(i) || !!archive.pcs?.has(i) || (o.platinumSpecials && PC_MODELS.has(i)), must(archive.animeList[i], `bm_anime_list ${archive.kind}${i}`), archive.listIdsAt, anime, model.materials, !!archive.posed?.has(i), warn);
+    const { texture: animations, patterns, joints, door, played } = buildAnimations(specials, `${ns}:TEXANIM_BUILD_${name.id.slice('MODEL_BUILD_'.length)}`, archive.doors.has(i) || !!archive.pcs?.has(i) || (o.platinumSpecials && PC_MODELS.has(i)), must(archive.animeList[i], `bm_anime_list ${archive.kind}${i}`), archive.listIdsAt, anime, model.materials, !!archive.posed?.has(i), warn);
     if (archive.stopping?.has(i)) stopScrolls(animations, must(archive.animeList[i], `bm_anime_list ${archive.kind}${i}`), archive.listIdsAt, anime, `build_model ${i}`);
     const lender = archive.borrowed?.get(i);
     if (lender !== undefined) {
@@ -524,9 +524,9 @@ export async function importBuildAssets(o: {
         return { clip: c.pattern.id, ticks: c.ticks };
       };
       propAnimations.set(name.id, (specials >= 0 && PC_MODELS.has(i)) || archive.pcs?.has(i) ? { 'pc-on': clip('open'), 'pc-off': clip('close') } : { open: clip('open'), close: clip('close') });
-    } else if (elevator.length) {
-      textureAnimations.push(...elevator);
-      propAnimations.set(name.id, Object.fromEntries(elevator.map((a, k) => [ELEVATOR_USES[k], { clip: a.id, ticks: a.frames }])));
+    } else if (played.length) {
+      textureAnimations.push(...played.map((p) => p.animation));
+      propAnimations.set(name.id, Object.fromEntries(played.map((p) => [p.use, { clip: p.animation.id, ticks: p.ticks }])));
     } else if (joints.length) propAnimations.set(name.id, Object.fromEntries(joints.map((j) => [j.clip, { clip: j.clip, ticks: j.animation.frames, ...(j.clip === 'bridge' || j.clip === 'opening' || j.clip === 'tram' || j.clip.startsWith('shake-') || j.clip.startsWith('pose-') ? {} : { loop: true }), ...(j.periods ? { periods: j.periods } : {}) }])));
     if (animations.length) {
       // The healing machine's ball and screen: their one-shot patterns (healing_machine_animation/pokecenter.c).
@@ -667,6 +667,18 @@ const DOOR_USES = ['open', 'close'] as const;
 const ELEVATOR_LIGHTS_MODEL = 498;
 const ELEVATOR_USES = ['elevator-up', 'elevator-down'] as const;
 /**
+ * bike_muddy_slope and bike_dungeon_muddy_slope: their BTA0 scrolls slide the mud of the half the player is on, once
+ * (ov5_021EE768, ov5_021D4D78: animation 0 on the bottom tile, 1 on the top one).
+ */
+const SLOPE_MODELS = new Set([303, 304]);
+const SLOPE_USES = ['slope-bottom', 'slope-top'] as const;
+/**
+ * pokecenter_stair_up_left, _down_left, _up_right, _down_right (the department store's too): the escalators' steps, one
+ * BTP0 on two materials, played once as the player rides in and backwards as they ride out (ov5_021D4A24, ov5_021D4858).
+ */
+const ESCALATOR_MODELS = new Set([130, 131, 425, 426]);
+const ESCALATOR_USES = ['escalator', 'escalator-2'] as const;
+/**
  * The healing machine's one-shot patterns (decomp prop_models.naix pokecenter_healing_machine_tv,
  * pokecenter_healing_machine_mini_pokeball): one BTP0 each, imported as the prop's `flash` clip.
  */
@@ -699,8 +711,8 @@ type DoorClip = { joint: JointAnimation } | { pattern: TextureAnimation; ticks: 
  * neither (and not a bike slope) every listed animation loops from map load (BTA0 scrolls, BTP0
  * patterns, BCA0 joint loops). Doors (the ROM's door models) carry their open and close clips as
  * entries 0 and 1 (DoorAnimation_PlayOpenAnimation/PlayCloseAnimation): BCA0 joint animations, or BTP0
- * texture patterns (the elevator door). Everything else is scripted (gym puzzles, lifts, bike slopes)
- * and not converted. Flags 8 (HeartGold): one of the four by the time of day (ov01_02204834); of textures the first is kept.
+ * texture patterns (the elevator door). `played`: the texture animations the game plays itself, by use (the elevator
+ * lights, the bike slopes, the escalators). What else is scripted is not converted. Flags 8 (HeartGold): one of the four by the time of day (ov01_02204834); of textures the first is kept.
  */
 function buildAnimations(
   model: number,
@@ -717,7 +729,7 @@ function buildAnimations(
   patterns: PatternFrames[];
   joints: { clip: string; animation: JointAnimation; periods?: DayPeriod[] }[];
   door: { open: DoorClip; close: DoorClip } | null;
-  elevator: Extract<TextureAnimation, { kind: 'scroll' }>[];
+  played: { use: string; animation: TextureAnimation; ticks: number }[];
 } {
   const r = new Reader(list);
   const loops = (r.u8(1) & 3) === 0 && r.u8(2) === 0;
@@ -726,7 +738,7 @@ function buildAnimations(
   const patterns: PatternFrames[] = [];
   const joints: ReturnType<typeof buildAnimations>['joints'] = [];
   const doorClips: DoorClip[] = [];
-  const elevator: Extract<TextureAnimation, { kind: 'scroll' }>[] = [];
+  const played: ReturnType<typeof buildAnimations>['played'] = [];
   const idOf = (material: string): Id => asId(`${texanim}_${material.replace(/[^A-Za-z0-9_.-]/g, '_')}`);
   /** HeartGold lists alternative animations of one material (one plays at a time, chosen by the game): the first is kept. */
   const taken = (material: string) => {
@@ -773,14 +785,25 @@ function buildAnimations(
       doorClips.push({ pattern: { id: `${idOf(m.material)}_${DOOR_USES[doorClips.length]!}`, kind: 'scroll', material: m.material, frames: a.frames, translateS: m.translateS, translateT: m.translateT }, ticks: a.frames });
       continue;
     }
-    if (model === ELEVATOR_LIGHTS_MODEL && magic === 'BTA0' && elevator.length < ELEVATOR_USES.length) {
-      const use = ELEVATOR_USES[elevator.length]!;
+    const scrolls = model === ELEVATOR_LIGHTS_MODEL ? ELEVATOR_USES : SLOPE_MODELS.has(model) ? SLOPE_USES : null;
+    if (scrolls && magic === 'BTA0' && played.length < scrolls.length) {
+      const use = scrolls[played.length]!;
       const [a, ...more] = readSrtAnimations(file);
       const m = a?.materials[0];
-      if (!a || !m || more.length || a.materials.length !== 1) throw new Error(`bm_anime ${id}: the elevator lights need one SRT animation on one material`);
-      if (!a.name.endsWith(use.slice('elevator'.length).replace('-', '_'))) throw new Error(`bm_anime ${id}: elevator animation ${a.name} is not the ${use} one`);
-      if (m.scaleS !== 1 || m.scaleT !== 1 || m.rotation[0] !== 0 || m.rotation[1] !== 1) throw new Error(`bm_anime ${id}: the elevator lights scale or rotate`);
-      elevator.push({ id: `${idOf(m.material)}_${use.slice('elevator-'.length)}`, kind: 'scroll', material: m.material, frames: a.frames, translateS: m.translateS, translateT: m.translateT });
+      if (!a || !m || more.length || a.materials.length !== 1) throw new Error(`bm_anime ${id}: ${use} needs one SRT animation on one material`);
+      if (!a.name.endsWith({ 'elevator-up': '_up', 'elevator-down': '_down', 'slope-bottom': '_botm', 'slope-top': '_top' }[use])) throw new Error(`bm_anime ${id}: animation ${a.name} is not the ${use} one`);
+      if (m.scaleS !== 1 || m.scaleT !== 1 || m.rotation[0] !== 0 || m.rotation[1] !== 1) throw new Error(`bm_anime ${id}: ${use} scales or rotates`);
+      played.push({ use, animation: { id: `${idOf(m.material)}_${use.slice(use.indexOf('-') + 1)}`, kind: 'scroll', material: m.material, frames: a.frames, translateS: m.translateS, translateT: m.translateT }, ticks: a.frames });
+      continue;
+    }
+    if (ESCALATOR_MODELS.has(model) && magic === 'BTP0') {
+      const [a, ...more] = readPatternAnimations(file);
+      if (!a || more.length || a.materials.length !== ESCALATOR_USES.length) throw new Error(`bm_anime ${id}: the escalator needs one animation on two materials`);
+      for (const [n, m] of a.materials.entries()) {
+        const p = patternOf(a, m);
+        patterns.push({ ...p, prefix: '' });
+        played.push({ use: ESCALATOR_USES[n]!, animation: { id: idOf(m.material), kind: 'frames', texture: p.base, frames: p.frames.map((f, i) => ({ texture: `${p.base}~${i}`, ticks: f.ticks })) }, ticks: a.frames });
+      }
       continue;
     }
     if (BRIDGE_MODELS.has(model) && magic === 'BCA0') {
@@ -850,8 +873,8 @@ function buildAnimations(
   }
   if (isDoor && doorClips.length < 2) warn('door model without open/close animations (drawn closed)');
   const [open, close] = doorClips;
-  if (model === ELEVATOR_LIGHTS_MODEL && elevator.length !== ELEVATOR_USES.length) throw new Error(`build_model ${model}: the elevator lights have ${elevator.length} of 2 animations`);
-  return { texture: out, patterns, joints, door: open && close ? { open, close } : null, elevator };
+  if ((model === ELEVATOR_LIGHTS_MODEL || SLOPE_MODELS.has(model) || ESCALATOR_MODELS.has(model)) && played.length !== 2) throw new Error(`build_model ${model}: ${played.length} of its 2 texture animations`);
+  return { texture: out, patterns, joints, door: open && close ? { open, close } : null, played };
 }
 
 /** Puts the still offsets of a model's second scroll file on the scrolls of its first (`BuildArchive.stopping`). */

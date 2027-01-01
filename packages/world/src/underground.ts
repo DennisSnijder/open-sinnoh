@@ -134,6 +134,10 @@ export interface UndergroundHost {
   /** The ground's height at a tile's centre (effects and props stand on it). */
   groundY(x: number, z: number): number;
   sparkle(x: number, z: number): void;
+  /** ov5_021F5634: a puff of smoke on a tile, with its sound. */
+  smoke(x: number, z: number): void;
+  /** ov5_021F58FC: the drill's sparks on the tile ahead of the player. */
+  drillSparks(x: number, z: number): void;
   playSe(name: string): void;
   clock(): ClockTime;
   /** A text record's markup (names in slots keep their colour codes). */
@@ -178,7 +182,7 @@ export class UndergroundField {
   /** SecretBasesEnv playerAffectedByTool: a tool went off and the player has not escaped it yet. */
   private toolSpent = false;
   /** The Digger Drill's pending entrance (SecretBases_SetBaseEntrancePropLocation before the prompt) and its trap slot. */
-  private drilling: { x: number; z: number; dir: Facing; slot: number } | null = null;
+  private drilling: { x: number; z: number; dir: Facing; slot: number; open: boolean } | null = null;
   /** The base the player is in has its entrance closed (CommServerClient_IsInClosedSecretBase). */
   private closed = false;
   private touch: { x: number; z: number; tick: number; found: ReturnType<typeof touchRadar> } | null = null;
@@ -455,10 +459,12 @@ export class UndergroundField {
     return true;
   }
 
-  /** Traps_HandleTriggeredTrap for the player: the trap's sound, the '!', the records, its screen. */
+  /** Traps_HandleTriggeredTrap for the player: the trap's sound, its puff (Traps_NotifyTrapTriggered), the '!', the records, its screen. */
   private trigger(trap: number, tool: Running['tool'], own: boolean): void {
     const u = underground(this.h.state);
     this.h.playSe('SEQ_SE_DP_UG_007');
+    const { x, z } = this.h.hero();
+    this.h.smoke(x, z);
     this.emote = { kind: 'exclamation' };
     u.records.trapsTriggered = Math.min(999999, u.records.trapsTriggered + 1);
     const name = this.h.state.names.player;
@@ -649,7 +655,7 @@ export class UndergroundField {
 
   /**
    * The Digger Drill (SecretBases_ProcessBaseCreateRequest): the wall ahead and the tiles beside it must all be walls,
-   * outside a base; then the drill's prompt (with the entrance drawn where it would be).
+   * outside a base; then sparks fly and the drill's prompt opens.
    */
   drill(slot: number): void {
     const p = this.h.hero();
@@ -660,8 +666,16 @@ export class UndergroundField {
     const wall = this.h.blocked(x, z) && this.h.blocked(x + sx, z + sz) && this.h.blocked(x - sx, z - sz);
     if (!wall || (base && base.entrance.x === x && base.entrance.z === z)) return this.say('UndergroundCommon_Text_CantBeUsedHere');
     this.h.playSe('SEQ_SE_DP_DORIRU');
-    this.drilling = { x, z, dir: OPPOSITE[p.facing], slot };
+    this.h.drillSparks(x, z);
+    this.drilling = { x, z, dir: OPPOSITE[p.facing], slot, open: false };
     this.prompt('drill');
+  }
+
+  /** DRILL_STATE_CREATE_ENTRANCE: in a puff of smoke the hole is there, drawn as the entrance it would be. */
+  cavernFound(): void {
+    if (!this.drilling) throw new Error('underground: a cavern without the drill');
+    this.drilling.open = true;
+    this.h.smoke(this.drilling.x, this.drilling.z);
   }
 
   private basePromptDone(prompt: UndergroundBasePrompt, answer: 'yes' | 'no' | 'open' | 'close'): void {
@@ -669,7 +683,10 @@ export class UndergroundField {
       case 'drill': {
         const d = this.drilling!;
         this.drilling = null;
-        if (answer !== 'yes') return this.say('UndergroundCommon_Text_ClosedHole');
+        if (answer !== 'yes') {
+          this.h.smoke(d.x, d.z);
+          return this.say('UndergroundCommon_Text_ClosedHole');
+        }
         const u = underground(this.h.state);
         if (u.traps[d.slot] !== TRAP.diggerDrill) throw new Error(`underground: trap slot ${d.slot} is not the Digger Drill`);
         u.traps.splice(d.slot, 1);
@@ -801,7 +818,7 @@ export class UndergroundField {
     const chunk = this.baseChunk(p.x, p.z);
     const prop = (good: number) => goods[good]?.prop ?? null;
     if (chunk === null) {
-      const entrances = [u.base?.entrance, this.drilling].filter((e): e is { x: number; z: number; dir: Facing } => !!e);
+      const entrances = [u.base?.entrance, this.drilling?.open ? this.drilling : null].filter((e): e is { x: number; z: number; dir: Facing } => !!e);
       for (const [i, e] of entrances.entries()) {
         const id = prop(ENTRANCE_GOOD + DIR_INDEX[e.dir]);
         if (id) out.push({ key: `ug-entrance-${i}`, prop: id, position: [tileCentre(e.x), this.h.groundY(e.x, e.z), tileCentre(e.z)], rotation: [0, 0, 0] });

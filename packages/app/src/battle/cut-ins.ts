@@ -33,12 +33,15 @@ const endsWhite = (cutIn: EncounterCutIn) => cutIn === 'mythical' || cutIn === '
 const BURST = { system: 'cut_in_particles/107', emitters: 3 } as const;
 const STRIPES = { system: 'cut_in_particles/108', emitters: 4 } as const;
 
-/** The sheets a cut-in draws. */
+/** The name of the player's picture among the sheets. */
+const PLAYER = 'player';
+
+/** The sheets a cut-in draws; `player`, the player's picture, is not among them (`CutInDeps.player`). */
 export function cutInSheets(cutIn: EncounterCutIn): string[] {
   const [, name] = cutIn.split('-');
   if (cutIn.startsWith('leader-')) return ['vs', `${name}_banner`, `${name}_mugshot`].map((n) => `ui2d/cut_in/${n}`);
   if (cutIn.startsWith('league-')) {
-    return [...['vs', `${name}_banner`, `${name}_mugshot`, 'player_male', 'player_female'].map((n) => `ui2d/cut_in/${n}`), `ui2d/battle/${BURST.system}`, `ui2d/battle/${STRIPES.system}`];
+    return [...['vs', `${name}_banner`, `${name}_mugshot`].map((n) => `ui2d/cut_in/${n}`), `ui2d/battle/${BURST.system}`, `ui2d/battle/${STRIPES.system}`];
   }
   if (cutIn === 'galactic-boss') return ['ui2d/cut_in/galactic'];
   if (cutIn === 'trainer-grass-lower' || cutIn === 'trainer-water-lower') return ['ui2d/cut_in/ball_large'];
@@ -156,7 +159,6 @@ interface CutInArt {
   trail(field: HTMLCanvasElement, tick: number, now: number, old: number): HTMLCanvasElement;
   /** The message font in the names' colours. */
   font(): LoadedFont;
-  gender(): 'male' | 'female';
 }
 
 /** One cut-in frame: the canvas, and where the DS's places are on it. */
@@ -544,7 +546,7 @@ function league(f: Frame, t: number, name: string): void {
   const run = coloured && lively ? t - at.colour - 4 : 0;
   f.put(`${name}_banner`, run % 12, player.x + 16 * k, player.y + 4 * k);
   f.put(`${name}_banner`, 12 + (run % 11), foe.x - 16 * k, foe.y + 4 * k);
-  f.put(`player_${f.art.gender()}`, 0, player.x, player.y, { dark: !coloured });
+  f.put(PLAYER, 0, player.x, player.y, { dark: !coloured });
   f.put(`${name}_mugshot`, 0, foe.x, foe.y, { dark: !coloured });
   if (t >= at.burst && t <= at.apart) f.name(foe.x - 32 * k, foe.y + (f.narrow ? 6 : 12) * k);
   f.vs(t - at.vs, W / 2, H / 2);
@@ -558,7 +560,8 @@ export interface CutInDeps {
   sheet(id: Id): { sheet: Ui2dSheet; img: Img } | null;
   ns(path: string): Id;
   font(): LoadedFont;
-  gender(): 'male' | 'female';
+  /** The sheet of the player's picture, which faces the League. */
+  player(): Id;
 }
 
 export class CutIns implements CutInArt {
@@ -583,11 +586,11 @@ export class CutIns implements CutInArt {
 
   /** The cut-in's pictures are in. */
   ready(t: Transition): boolean {
-    return cutInSheets(t.cutIn).every((name) => this.deps.sheet(this.deps.ns(name)));
+    return cutInSheets(t.cutIn).every((name) => this.deps.sheet(this.deps.ns(name))) && (!t.cutIn.startsWith('league-') || !!this.sheet(PLAYER));
   }
 
   sheet(name: string, dark = false): { sheet: Ui2dSheet; img: Img } | null {
-    const s = this.deps.sheet(this.deps.ns(`ui2d/cut_in/${name}`));
+    const s = this.deps.sheet(name === PLAYER ? this.deps.player() : this.deps.ns(`ui2d/cut_in/${name}`));
     if (!s || !dark) return s;
     let img = this.shadows.get(s.img);
     if (!img) {
@@ -649,10 +652,6 @@ export class CutIns implements CutInArt {
   font(): LoadedFont {
     const { fg, shadow } = this.deps.registries().ui2d.get(this.deps.ns('ui2d/cut_in/name'))!.textColors![0]!;
     return tint(menuFont(this.deps.font()), [fg, shadow]);
-  }
-
-  gender(): 'male' | 'female' {
-    return this.deps.gender();
   }
 
   /** Draws the cut-in at its tick over the (cleared) canvas; `field` is the field's canvas, just rendered. */

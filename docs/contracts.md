@@ -37,6 +37,10 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
+- 0.153.0 (no save bump; importers platinum-126 and hgss-18): the field effects that were missing. `DoorView.anim` has `escalator`, `slope-bottom` and
+  `slope-top`, and `reverse?`; `Prop.animations` the same uses (and `escalator-2`); `AppHost.undergroundCavern?` and
+  `World.undergroundCavern` (the Digger Drill is through the wall); `World.stepSavePose` is now `stepUnderApp`.
+  `GameTables.regionMap` is HeartGold's map of Johto with its places and fly points (`RegionMap`, `MapPiece`); nothing draws it yet.
 - 0.152.0 (no save bump; no importer change): who comes and goes at the edge of a wide or tall view: `FieldView.leaving` (people a script
   removed, walking on or fading), `ActorView.arrival` (one a script just added, with their first walk), `EffectView.leaver`. All three are for
   the picture only.

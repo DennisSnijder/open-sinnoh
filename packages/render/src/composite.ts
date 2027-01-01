@@ -133,6 +133,8 @@ export interface FieldOutput {
   cutaway?: boolean;
   /** Drawn `DS_NEARER` nearer in depth (draw-order.ts). */
   nearer?: boolean;
+  /** A square turned to the camera: where that is nearer, in the depth of an upright plane at this z (`STANDING_GLSL`). */
+  standing?: { value: number };
   /** Water, for the enhanced visuals (green, in `WATER_STEP`s); a pond's bed also moves under the angled camera (water.ts). */
   water?: Water;
 }
@@ -175,6 +177,21 @@ const TEXEL_ALPHA = /* glsl */ `
 /** No hole, and a bed that stays: what the materials without them read. */
 const NO_CUTAWAY = { value: CUTAWAY.value.map((plane) => plane.clone()) };
 const NO_SHIFT = { value: new THREE.Vector2() };
+/** Everything else. */
+const NOT_STANDING = { value: -1e6 };
+/**
+ * A square turned to the camera is as deep as its middle all over, but a character's upper part is drawn as if it stood
+ * (billboard.ts): a puff around one would cover its feet only. Each corner takes the depth at which its view ray meets
+ * the plane z = uStanding, if that is nearer.
+ */
+const STANDING_GLSL = /* glsl */ `
+	if ( uStanding > -1e5 ) {
+		vec3 n = ( viewMatrix * vec4( 0.0, 0.0, 1.0, 0.0 ) ).xyz;
+		float away = dot( n, ( viewMatrix * vec4( 0.0, 0.0, uStanding, 1.0 ) ).xyz - mvPosition.xyz );
+		vec3 stood = mvPosition.xyz + ( isOrthographic ? vec3( 0.0, 0.0, away / n.z ) : mvPosition.xyz * ( away / dot( n, mvPosition.xyz ) ) );
+		vec4 stoodClip = projectionMatrix * vec4( stood, 1.0 );
+		gl_Position.z = min( gl_Position.z, stoodClip.z / stoodClip.w * gl_Position.w );
+	}`;
 /** Of a geometry without vertex colours (three.js reads this of any material). */
 const DEFAULT_ATTRIBUTES = { color: [1, 1, 1] };
 /** An alpha test that only a texel of alpha 0 fails, which no blend draws. */
@@ -187,8 +204,8 @@ const FIELD_OUT = 'layout(location = 1) out highp vec4 pc_fragField;\nuniform ve
 let plainShader: { vertexShader: string; fragmentShader: string } | null = null;
 function plain(from: { vertexShader: string; fragmentShader: string }): { vertexShader: string; fragmentShader: string } {
   if (plainShader) return plainShader;
-  const nearer = patch(from.vertexShader, '#include <project_vertex>', '#include <project_vertex>\n\tgl_Position.z += uNearer * projectionMatrix[2][2];');
-  const vertex = patch(nearer, 'void main() {', 'attribute vec4 color;\nvarying vec4 vFieldColor;\nuniform vec2 uBedShift;\nuniform float uNearer;\nvoid main() {\n\tvFieldColor = color;');
+  const nearer = patch(from.vertexShader, '#include <project_vertex>', '#include <project_vertex>\n\tgl_Position.z += uNearer * projectionMatrix[2][2];' + STANDING_GLSL);
+  const vertex = patch(nearer, 'void main() {', 'attribute vec4 color;\nvarying vec4 vFieldColor;\nuniform vec2 uBedShift;\nuniform float uNearer;\nuniform float uStanding;\nvoid main() {\n\tvFieldColor = color;');
   const colored = patch(from.fragmentShader, '#include <color_fragment>', '\tdiffuseColor *= vFieldColor;');
   const texels = patch(colored, '#include <alphatest_fragment>', `#include <alphatest_fragment>${TEXEL_ALPHA}`);
   const declared = patch(texels, 'void main() {', `${FIELD_OUT}varying vec4 vFieldColor;\nuniform int uTexels;\n${CUTAWAY_UNIFORM}void main() {${CUTAWAY_GLSL}`);
@@ -216,13 +233,13 @@ export function fieldOutputs<M extends THREE.Material>(material: M, out: FieldOu
     if (material.transparent) material.alphaTest ||= LEAST_ALPHA;
     Object.assign(material, { defaultAttributeValues: DEFAULT_ATTRIBUTES });
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, { uFieldId: id(), uTexels: { value: TEXELS[out.texels ?? 'all'] }, uBedShift: out.water === WATER.bed ? BED_SHIFT : NO_SHIFT, uCutaway: out.cutaway ? CUTAWAY : NO_CUTAWAY, uNearer: out.nearer ? DS_NEARER : AS_IT_STANDS });
+      Object.assign(shader.uniforms, { uFieldId: id(), uTexels: { value: TEXELS[out.texels ?? 'all'] }, uBedShift: out.water === WATER.bed ? BED_SHIFT : NO_SHIFT, uCutaway: out.cutaway ? CUTAWAY : NO_CUTAWAY, uNearer: out.nearer ? DS_NEARER : AS_IT_STANDS, uStanding: out.standing ?? NOT_STANDING });
       Object.assign(shader, plain(shader));
     };
     material.customProgramCacheKey = () => 'field';
     return material;
   }
-  if (out.texels || out.cutaway || out.water || out.nearer) throw new Error('render: only a plain material draws part of its texels, water, a cutaway or nearer');
+  if (out.texels || out.cutaway || out.water || out.nearer || out.standing) throw new Error('render: only a plain material draws part of its texels, water, a cutaway, nearer or standing');
   const before = material.onBeforeCompile.bind(material);
   // Read now: three's default key is the text of `onBeforeCompile`, which is the function below for every material from
   // here on. Read later, a '!' drawn first gave the water's reflections its program, without their depth.

@@ -601,6 +601,8 @@ export interface AppHost {
    * circle at the size given, growing while the boulder falls), or null when it is gone.
    */
   undergroundTrapShadow?(size: number | null): void;
+  /** 0.153.0. The Digger Drill is through the wall (SecretBases_DiggerDrillTask's DRILL_STATE_CREATE_ENTRANCE): smoke, and the hole is there. */
+  undergroundCavern?(): void;
   /**
    * 0.37.0. Where the player is in the Underground (UndergroundMan_AreCoordinatesInSecretBase): in their base with the
    * entrance `open` or `closed` (CommServerClient_IsInClosedSecretBase), in the corridors (`corridor`), or null off it.

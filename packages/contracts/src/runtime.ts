@@ -120,14 +120,19 @@ export interface ActorView {
   arrival?: { ticks: number; walk?: { dir: import('./records.ts').Facing; tiles: number; ticks: number; done: number; behind: number } };
 }
 
-/** A door prop animating (or held open) at a tile, as passed to `FieldHost.playDoor`. */
+/** A map prop playing an animation (or held at its end) at a tile: a door, as passed to `FieldHost.playDoor`, and since 0.153.0 what the player's way sets going. */
 export interface DoorView {
   x: number;
   z: number;
-  /** A door's `open`/`close`, or a PC's `pc-on`/`pc-off` (the PC prop at x,z boots up or shuts down). */
-  anim: 'open' | 'close' | 'pc-on' | 'pc-off';
+  /**
+   * A door's `open`/`close`, a PC's `pc-on`/`pc-off` (the PC prop at x,z boots up or shuts down); 0.153.0: an escalator's
+   * steps (`escalator`), a muddy bike slope sliding under the wheels (`slope-bottom`, `slope-top`).
+   */
+  anim: 'open' | 'close' | 'pc-on' | 'pc-off' | 'escalator' | 'slope-bottom' | 'slope-top';
   /** Ticks since the animation started; the renderer clamps to the clip end. */
   tick: number;
+  /** 0.153.0. It runs backwards (an escalator the player rides out of). */
+  reverse?: true;
 }
 
 /**
@@ -332,8 +337,11 @@ export interface World extends FieldHost {
   eventDue(): boolean;
   /** Tick step 4. */
   step(input: InputFrame): void;
-  /** 0.83.0. A tick of the player's saving pose under the start menu, while the field waits. */
-  stepSavePose(): void;
+  /**
+   * 0.153.0 (0.83.0 as `stepSavePose`). A tick of what goes on behind an open app while the field waits: the player's saving pose
+   * under the start menu, and in the Underground, whose boxes and traps stand over the field, its smoke and sparks.
+   */
+  stepUnderApp(): void;
   /**
    * 0.34.4. One game tick of the weather tasks' sound and lightning (decomp ov5_021D5EB8.c), on every tick the game counts:
    * `field` is false while a battle or a menu app replaces the field map (FieldMap_Exit stops the weather's loop; the
@@ -459,6 +467,8 @@ export interface World extends FieldHost {
   undergroundDecoration(view: import('./underground.ts').UndergroundDecorationView | null): void;
   /** 0.45.0. The rock trap's shadow (`AppHost.undergroundTrapShadow`); null ends it. */
   undergroundTrapShadow(size: number | null): void;
+  /** 0.153.0. The Digger Drill is through the wall (`AppHost.undergroundCavern`). */
+  undergroundCavern(): void;
   /** 0.45.0. The way down or up while it is drawn (`UndergroundTransitionView`); null otherwise. */
   undergroundTransition(): import('./underground.ts').UndergroundTransitionView | null;
   /** 0.37.0. Where the player is in the Underground (`AppHost.undergroundPlace`). */

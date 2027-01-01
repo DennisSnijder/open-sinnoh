@@ -879,6 +879,17 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   plane (`billboard.ts`) where it is nearer than the DS's. They take the rule together with the effects, or soil, tracks and grass would
   cover their feet. The rider's plane moves with the mount. A stencil mark keeps shadows off every character's pixels.
   Cinematic's contact shade skips characters, which now stand nearer than their feet and cast a shadow of their own.
+- **The moves', machines' and floors' effects are the ROM's own models and clips** (`platinum-126`): Rock Climb's rubble every five ticks,
+  the waterfall's splash and water, a trap's puff, the drill's sparks, a berry plant's sparkle, the mud of a bike slope and an
+  escalator's steps. An escalator and a slope are props that the field sets going through `FieldView.doors`, but nothing waits for
+  them. A plant sparkles when what is drawn of it changes while it is loaded, not when the patch is first seen or picked.
+  - *Effects step while an Underground box is open* (`World.stepUnderApp`): the drill's sparks and the puff belong to its messages.
+  - *The base's own puffs at its entrance are not drawn:* on the DS they are another player's, seen from outside.
+  - *`platinum-126` has no upgrade step:* it adds models and textures that only the ROM has.
+- **The Underground's puff covers the player, and the angled camera's cutaway leaves effects whole** (`effects.ts`): a
+  character's upper part is drawn nearer than on the DS (`billboard.ts`), so a square turned to the camera covered only its
+  feet. The puff and the '!' take the depth of an upright plane where that is nearer (`FieldOutput.standing`). The cutaway
+  took Rock Climb's dust for land in the way; of the effects it now cuts only Veilstone Gym's tyres.
 - **Texture cards rest on the map:** a leaning single-quad prop is moved along the DS view direction
   until its lowest opaque row meets the ground, so it looks grounded from our wider camera too.
 - **Sprite frames follow the DS frame counter** (one update per tick, two on a step's last tick).

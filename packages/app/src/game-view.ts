@@ -556,6 +556,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     canvas: battleCanvas,
     field: mainCanvas,
     game: () => session.game,
+    options: () => device.options(),
     assets: source.assets,
     font: () => session.font,
     pixelFont: () => {

@@ -966,6 +966,7 @@ export function createGame(options: GameOptions): Game {
     shopCamera: (x) => world.shakeCamera(x),
     savePose: (on) => world.savePose(on),
     undergroundTrapShadow: (size) => world.undergroundTrapShadow(size),
+    undergroundCavern: () => world.undergroundCavern(),
     undergroundPlace: () => world.undergroundPlace(),
     spiritombVendors: () => device.options().spiritombVendors === 0,
     get contestAnimation() {
@@ -1409,7 +1410,7 @@ export function createGame(options: GameOptions): Game {
         // The contest app waits for the move animations' chunk (like a battle for its engine): nothing moves meanwhile.
         if (app.name === 'contest' && contestAnimation && !contestAnimation.get()) return;
         const result = app.model.step(frame);
-        world.stepSavePose();
+        world.stepUnderApp();
         const settled = app.script && !result ? app.model.settled?.() : null;
         if (settled && settled !== app.settled) scripts.challenge?.appSettled((app.settled = settled));
         // The start menu's own screens (the bag, the party …) replace the map as well; a press or a tap opens them.
