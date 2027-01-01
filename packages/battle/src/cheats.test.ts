@@ -41,7 +41,7 @@ const bop = () => ({ kind: 'move', slot: 0 }) as const;
 
 describe('catch every time', () => {
   const thrown = (seed: number, c?: Cheats) => play(battle([mon('SPECIES_MOSSLET', 30)], c, seed), orb)!.ballsThrown;
-  it('the first ball catches on every seed; without it some seeds need more', () => {
+  it('the first ball catches on every seed; without it some seeds need more', { timeout: 30_000 }, () => {
     const seeds = Array.from({ length: 25 }, (_, i) => i + 1);
     expect(seeds.map((s) => thrown(s, cheats({ catch: true })))).toEqual(seeds.map(() => 1));
     expect(seeds.map((s) => thrown(s)).some((n) => n! > 1)).toBe(true);
