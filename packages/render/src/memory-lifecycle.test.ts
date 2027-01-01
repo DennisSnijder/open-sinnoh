@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AssetRef, AssetSource, Registries, TextureAnimation } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
-import { AssetCache } from './assets.ts';
+import { AssetCache, collectTreeRefs } from './assets.ts';
 import { Baker } from './bake/bake.ts';
 import type { MapWorker } from './bake/client.ts';
 import { readGltf } from './bake/gltf.ts';
@@ -407,6 +407,29 @@ describe('Explicit GPU disposal in effects, actors, gyms, and distortion props',
     actors.draw({ actors: [{ ...actor, emote: false, bubble: undefined }], previews: [], effects: [] } as never, 0);
     for (const spy of matDisposes) expect(spy).toHaveBeenCalledTimes(1);
     actors.dispose();
+  });
+
+  it("keeps a gym light's and a Distortion World prop's texture moving, which they draw on materials of their own", async () => {
+    const beam: TextureAnimation = { id: 'p:BEAM' as Id, kind: 'scroll', material: 'beam', frames: 4, translateS: 0, translateT: [0, 0.25, 0.5, 0.75] };
+    const portal: TextureAnimation = { ...beam, id: 'p:PORTAL' as Id, material: 'portal' };
+    const materials = new Materials(new AssetCache({ get: () => Promise.reject(new Error('no assets')) }), [beam, portal], stubLog);
+    const load = async (name: string) => new THREE.Mesh(new THREE.BoxGeometry(), await materials.convert(Object.assign(new THREE.MeshStandardMaterial({ map: dataTex() }), { name, userData: { lantern: { alpha: 31 } } }), undefined, false));
+    const failed = () => (e: unknown) => { throw e; };
+    const scene = new THREE.Scene();
+    new FeatureModels(scene, () => load('beam'), () => load('beam'), failed).update({ models: [{ key: 'beam', model: 'p:B' as Id, position: [0, 0, 0], rotation: [0, 0, 0], light: true }] }, 1, 0);
+    new DistortionProps(scene, { props: { portal: { model: 'p:P' as Id } } } as never, () => load('portal'), failed).update([{ key: 'portal', prop: 'portal', prev: [0, 0, 0], cur: [0, 0, 0], opacity: 31 }] as never, 1, 0);
+    await vi.waitFor(() => expect(scene.children).toHaveLength(2));
+    const maps = scene.children.map((c) => ((c as THREE.Mesh).material as THREE.MeshBasicMaterial).map!);
+    const live = new Set<THREE.Material>();
+    collectTreeRefs(scene, live, null);
+
+    materials.animate(1, [], new Map(), new Set(), live);
+    expect(maps.map((m) => m.offset.y)).toEqual([0.25, 0.25]);
+
+    // Nor does a prune take the shared materials away from under them.
+    materials.prune(live, 0);
+    materials.animate(2, [], new Map(), new Set(), live);
+    expect(maps.map((m) => m.offset.y)).toEqual([0.5, 0.5]);
   });
 
   it('disposes cloned materials on remove and geometries on cancelled async loads in FeatureModels and DistortionProps', async () => {
