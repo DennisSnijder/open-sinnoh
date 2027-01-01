@@ -65,6 +65,16 @@ describe('native field audio on the 30 Hz simulation clock', () => {
     expect(g.world.surfDone()).toBe(true);
   });
 
+  it("Rock Climb crunches with each piece of rubble, every five updates of the climb", () => {
+    const state = newState('TERRAIN', 20, 17, 'up');
+    state.party = [mon('SPECIES_DRIPLING', 20)];
+    const g = heard(state);
+    g.world.rockClimb(0);
+    for (let i = 0; i < 200 && !g.world.rockClimbDone(); i++) g.tick();
+    const crunches = g.sounds.filter((s) => s.source === 1575).map((s) => s.tick);
+    expect(crunches.map((t) => t - crunches[0]!)).toEqual([0, 5, 10, 15]);
+  });
+
   it('the VM-facing HM presenter has the same cry phase and completes on callback 59', () => {
     const state = newState();
     state.party = [mon('SPECIES_MOSSLET', 10)];
