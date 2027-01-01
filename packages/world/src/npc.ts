@@ -2,6 +2,7 @@ import type { Id } from '@opensinnoh/core';
 import type { Facing, MovementStep, Vec3 } from '@opensinnoh/contracts';
 import { DELTA, WARP_LIFT_HEIGHT, WARP_LIFT_STEP, type Action, type Leap, type Lift } from './movement.ts';
 import type { TypeState } from './movement-types.ts';
+import type { Arrival, Way } from './scene-edges.ts';
 import { TILE, tileCentre, type MapGrid } from './tiles.ts';
 import { animCode, createSpriteAnim, drawSpriteAnim, type SpriteAnim } from './sprite-anim.ts';
 
@@ -82,6 +83,9 @@ export interface Actor {
   trainer?: { id: Id; battler: 0 | 1 };
   range: { x: number; z: number };
   motion: Motion | null;
+  /** Its latest walk, and how it came into a scene (scene-edges.ts). Drawn only. */
+  way?: Way | null;
+  arrival?: Arrival | null;
   /** A movement running: its steps, the step and how many of its actions have started; `from`: the altitude it started at. */
   script: { steps: MovementStep[]; index: number; done: number; from?: number } | null;
   emote: number;
@@ -166,7 +170,7 @@ export function createActor(localId: number, sprite: Id | null, x: number, z: nu
   };
 }
 
-export function walk(a: Actor, dir: Facing, ticks: number, anim: 'walk' | 'run', source: Motion['source']): void {
+export function walk(a: Actor, dir: Facing, ticks: number, anim: 'walk' | 'run' | 'stand', source: Motion['source']): void {
   a.pose = null;
   const faced = a.facing;
   if (!a.dirLocked) a.facing = dir;

@@ -17,9 +17,15 @@ CLI uploads (`vercel deploy` from a local folder).
 **Cross-origin isolation.** The app is served with `Cross-Origin-Opener-Policy: same-origin` and
 `Cross-Origin-Embedder-Policy: require-corp` (vercel.json; `vite.config.ts` for the dev and preview servers): the mod
 sandbox's Worker answers the page through a SharedArrayBuffer, which only an isolated page has. Any other host needs
-the same two headers on every file. Everything the app loads is its own; error reports and analytics are sent by
-fetch, which isolation allows. Without the headers (or over plain http other than localhost) the game runs, but mod
+the same two headers on every file. Everything the app loads is its own; error reports are sent by
+fetch, which isolation allows, and the counts to the app's own address. Without the headers (or over plain http other than localhost) the game runs, but mod
 Pokétch apps are off, with a notice; the same in a frame of another site's page, which is never isolated.
+
+**Counts.** `vercel.json` (and `site/vercel.json`) rewrites `/counts` to PostHog's capture endpoint
+([privacy](privacy.md)). Only a production deployment on Vercel sends any; PostHog's project needs cookieless tracking on and client IP addresses discarded; the key is in `packages/ui/src/counts.ts`. After
+going live, `pnpm tsx tools/check-counts.ts https://play.opensinnoh.com https://opensinnoh.com` checks that the address answers
+and sends two events to compare in PostHog: they have one distinct id when the visitor's address gets
+through. Another host needs a rewrite of its own, or its counts go nowhere.
 
 **Error reports (optional).** Set these environment variables; without them the build sends nothing and makes
 no source maps:

@@ -19,6 +19,7 @@ import { agreeToLoss, packNames, type CopyInfo, type SaveCopy } from './save-cop
 import { saveImportMessage, whereUsed } from './save-errors.ts';
 import { downloadSave, otherAdventure, readSave } from './saved-game.ts';
 import type { Session } from './boot.ts';
+import { feature } from './telemetry/analytics.ts';
 import { storageRefused } from './store.ts';
 import { S, wordsLanguage } from './strings/index.ts';
 import { suspendOn } from './suspend.ts';
@@ -278,6 +279,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
       const json = await mine();
       if (json === undefined) throw new Error(S.game.saveFirst);
       downloadSave(json, source.scope);
+      feature('save_export');
       return S.game.exported;
     },
     get exportCart() {
@@ -290,6 +292,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
         });
         if ((await sheet(S.cartExport.title, S.cartExport.text, [S.cartExport.download], facts)) === null) return '';
         downloadSave(file, source.scope);
+        feature('sav_export');
         return S.cartExport.done;
       };
     },
@@ -333,6 +336,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
       } catch (e) {
         throw refused(e);
       }
+      feature(cart ? 'sav_import' : 'save_import');
       if (!host.atTitle()) {
         await host.loadedSave();
         // The load closes the OPTIONS app that asked, so the line goes where it is still read.
@@ -425,7 +429,9 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
       list: () => modList,
       atTitle: source.remember !== undefined,
       async set(id, on, ask) {
-        const name = modList.find((m) => m.id === id)!.name;
+        const { name, source: from } = modList.find((m) => m.id === id)!;
+        // A mod that does not come with OpenSinnoh is the player's own business.
+        const count = () => on && from === 'bundled' && feature('adventure', id);
         const lacks = on ? await addonProblem(source, mods(), id) : null;
         if (lacks) throw new Error(S.game.modKept(true, name, lacks));
         const next = toggleMod(mods(), id, on);
@@ -433,12 +439,14 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
         if (host.atTitle()) {
           const text = await setModsAtTitle(next, kept);
           if (id === JOHTO) storeJohto(on);
+          count();
           host.openAgain();
           return text;
         }
         const result = await setMods(next, '', kept, ask);
         if (result === null) return S.modSaves.stayed;
         if (id === JOHTO) storeJohto(on);
+        count();
         await refresh();
         const hint = on && !result.restored && inEarlier(id) ? ` ${S.modSaves.copyHasIt(name)}` : '';
         const text = `${S.game.modToggled(on, name, result.text)}${also(id)}${hint}`;

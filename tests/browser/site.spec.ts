@@ -144,7 +144,7 @@ test('landing page: the look comparison, by keys, pointer and place', async ({ b
 });
 
 /**
- * Anonymous analytics (site/src/analytics.ts), PostHog intercepted: the page view, Play now and Discord with only
+ * Anonymous analytics (site/src/analytics.ts), our own address intercepted: the page view, Play now, Discord, GitHub and the video with only
  * their properties, cookieless (no cookie, nothing stored); nothing under Do Not Track or without the test opt-in
  * (the page sends only on opensinnoh.com itself).
  */
@@ -152,32 +152,41 @@ for (const mode of ['opt-in', 'Do Not Track', 'no opt-in'] as const) {
   test(`landing page: analytics (${mode})`, async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
     const sent: { api_key: string; event: string; distinct_id: string; properties: Record<string, unknown> }[] = [];
-    await context.route(/^https:\/\/[^/]*\.posthog\.com\//, async (route) => {
-      if (route.request().method() === 'POST') sent.push(JSON.parse(route.request().postData()!));
-      await route.fulfill({ status: 200, body: '{"status":"Ok"}', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' } });
+    await context.route(`${SITE}counts`, async (route) => {
+      sent.push(JSON.parse(route.request().postData()!));
+      await route.fulfill({ status: 200, body: '{"status":"Ok"}' });
     });
+    // Nothing goes to PostHog itself.
+    const direct: string[] = [];
+    await context.route(/posthog\.com/, (route) => (direct.push(route.request().url()), route.abort()));
     // The links' targets stay on this machine.
-    await context.route(/^https:\/\/(play\.opensinnoh\.com|discord\.gg)\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>away</title>' }));
+    await context.route(/^https:\/\/(play\.opensinnoh\.com|discord\.gg|github\.com)\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>away</title>' }));
     if (mode !== 'no opt-in') await context.addInitScript(() => ((window as { openSinnohTestAnalytics?: boolean }).openSinnohTestAnalytics = true));
     if (mode === 'Do Not Track') await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'doNotTrack', { get: () => '1' }));
     const page = await context.newPage();
     await page.goto(SITE);
-    await expect(page.locator('#faq')).toContainText('Visits, play time and progress are counted anonymously, without cookies.');
+    await expect(page.locator('#faq')).toContainText('Visits, play time, progress and features used are counted without cookies.');
     await page.locator('a[data-play]').click();
     await page.waitForURL('https://play.opensinnoh.com/');
     await page.goto(SITE);
     await page.getByRole('link', { name: 'Join our Discord' }).click();
     await page.waitForURL(DISCORD);
+    await page.goto(SITE);
+    // The montage is still with reduced motion: started, stopped and started, it counts once.
+    for (let i = 0; i < 3; i++) await page.locator('[data-loop-toggle]').click();
+    await page.getByRole('link', { name: 'View on GitHub' }).click();
+    await page.waitForURL(/github\.com/);
+    expect(direct).toEqual([]);
     if (mode !== 'opt-in') {
       expect(sent).toEqual([]);
       return context.close();
     }
-    await expect.poll(() => sent.map((e) => e.event)).toEqual(['$pageview', 'play_now_click', '$pageview', 'discord_click']);
-    const common = ['site', 'version', 'device', 'viewport', '$cookieless_mode', '$process_person_profile', '$host', '$raw_user_agent', '$timezone'];
+    await expect.poll(() => sent.map((e) => e.event)).toEqual(['$pageview', 'play_now_click', '$pageview', 'discord_click', '$pageview', 'video_play', 'github_click']);
+    const common = ['site', 'version', 'device', 'viewport', '$browser', '$browser_version', '$os', '$cookieless_mode', '$process_person_profile', '$host', '$raw_user_agent', '$timezone'];
     for (const e of sent) {
       expect(e).toMatchObject({ api_key: 'phc_nt86bScPDMTWrGxzRg6TirzTKa6CHprPKNnU2sCo4Yqt', distinct_id: '$posthog_cookieless' });
       expect(e.properties).toMatchObject({ site: 'landing', device: 'desktop', viewport: 'large', $cookieless_mode: true, $process_person_profile: false });
-      expect(Object.keys(e.properties).sort()).toEqual([...common, ...(e.event === '$pageview' ? ['$current_url', '$pathname'] : [])].sort());
+      expect(Object.keys(e.properties).sort()).toEqual([...common, ...(e.event === '$pageview' ? ['$current_url', '$pathname', '$referring_domain'] : [])].sort());
     }
     expect(sent[0]!.properties.$current_url).toBe(SITE);
     await page.goto(SITE);

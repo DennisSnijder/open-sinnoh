@@ -18,6 +18,7 @@ import { PackError, type Id, type PackData } from '@opensinnoh/core';
 import { gameDriver, loadGamePacks, PackMismatchError } from '@opensinnoh/game';
 import { DETERMINISM, runReplay } from '../replay.ts';
 import { levelledTrainer } from '@opensinnoh/contracts';
+import { stepsDone } from '../../packages/app/src/telemetry/progress.ts';
 import { layoutMessage, measureWith, overflow } from '../../packages/text/src/layout.ts';
 import { at, expectJohtoStubs, johtoGame, johtoPacks, part, playedFrom, playedTo, playJohto, readJohtoReplay, savedGame, talkSweep } from '../johto-game.ts';
 import { JOHTO_ROMS } from '../johto-rom.ts';
@@ -52,6 +53,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1: the trip to New Bark and Cherrygrove (OP
       expect(result.error).toBeUndefined();
       expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
       expectJohtoStubs(game, STUBS, STUBS);
+      expect(stepsDone(game.state).at(-1)).toBe('johto');
       // Elm's partner, at the band of no Johto badge (45).
       expect(game.state.party.find((m) => m.species === 'platinum:SPECIES_CYNDAQUIL')?.level).toBe(45);
       // Wild Pokémon 5 below the band and up (Route 29's slots are Lv. 2–4: 40–42); Route 30's trainers' best at 45.

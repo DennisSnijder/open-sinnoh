@@ -78,7 +78,7 @@ export function isHmMove(registries: Registries, move: Id): boolean {
   return false;
 }
 
-/** 0.152.0. The HMs in the bag, in its order, each with the move it teaches. */
+/** 0.154.0. The HMs in the bag, in its order, each with the move it teaches. */
 export function hmsInBag(registries: Registries, state: GameState): { item: Id; move: Id }[] {
   return Object.values(state.bag).flatMap((pocket) =>
     pocket.flatMap(({ item }) => {
@@ -89,7 +89,7 @@ export function hmsInBag(registries: Registries, state: GameState): { item: Id; 
 }
 
 /**
- * 0.152.0. HMs without teaching them (`DeviceOptions.fieldHms`): the party slots that use an HM's field move although no
+ * 0.154.0. HMs without teaching them (`DeviceOptions.fieldHms`): the party slots that use an HM's field move although no
  * party Pokémon knows it, when the HM is in the bag and the player has the badge it asks for where they are. Those that
  * could learn it, else the first that is no egg; the first slot is the one the field's own scripts take. Empty for any
  * other move, and while a Pokémon knows it: that one goes first.

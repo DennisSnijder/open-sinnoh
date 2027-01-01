@@ -168,6 +168,8 @@ export interface AppSettings {
   cheats: { state(): GameState; registries(): Registries; inWall(): boolean; lastSave(): Promise<boolean>; keepSave(): Promise<boolean> } | null;
   /** Anonymous error reports on or off. */
   reports: { get(): boolean; set(on: boolean): void } | null;
+  /** Whether the player's visits are linked in the counts (telemetry/link.ts). */
+  links: { get(): boolean; set(on: boolean): void } | null;
   /**
    * The phone settings of this device (phone.ts); each row is listed only where this device has the feature:
    * `touch` (on-screen controls: a touch screen), `haptics` (`navigator.vibrate`), `wakeLock`.
@@ -877,6 +879,19 @@ export const SETTINGS: readonly Setting[] = [
     values: onOff,
     get: (env) => (env.reports!.get() ? 0 : 1),
     set: (env, v) => env.reports!.set(v === 0),
+  },
+  // A word of its own: reports without links, or links without reports (`lantern-nds:linked-visits`).
+  {
+    id: 'links',
+    section: 'privacy',
+    kind: 'toggle',
+    storage: 'device',
+    available: (env) => !!env.links,
+    label: () => S.options.links,
+    description: () => S.options.linksText,
+    values: onOff,
+    get: (env) => (env.links!.get() ? 0 : 1),
+    set: (env, v) => env.links!.set(v === 0),
   },
   // Where to tell the developer what went wrong (links.ts), as on the crash screen.
   action('contact', () => S.options.contact, () => S.options.contactOpen, () => S.options.contactText, async (env) => {

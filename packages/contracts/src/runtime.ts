@@ -111,16 +111,28 @@ export interface ActorView {
    * billboard `sprite`, `rise` world units above its resting place (EmoteBubbleEffect: up and back down as it appears).
    */
   bubble?: { sprite: Id; frame: number; rise: number };
+  /**
+   * 0.152.0. A script added this object `ticks` ago; absent once its arrival is over. `walk`: its first walk in one
+   * direction, which began within a few ticks: `done` of its `ticks` ticks over `tiles` tiles are walked, and `behind` more
+   * tiles are free to walk on the other way from where it was added. Without `walk` after a few ticks it stands there. The
+   * object is where its script has it; a view bigger than the DS's 16×12 tiles may draw it on its way in from further out.
+   */
+  arrival?: { ticks: number; walk?: { dir: import('./records.ts').Facing; tiles: number; ticks: number; done: number; behind: number } };
 }
 
-/** A door prop animating (or held open) at a tile, as passed to `FieldHost.playDoor`. */
+/** A map prop playing an animation (or held at its end) at a tile: a door, as passed to `FieldHost.playDoor`, and since 0.153.0 what the player's way sets going. */
 export interface DoorView {
   x: number;
   z: number;
-  /** A door's `open`/`close`, or a PC's `pc-on`/`pc-off` (the PC prop at x,z boots up or shuts down). */
-  anim: 'open' | 'close' | 'pc-on' | 'pc-off';
+  /**
+   * A door's `open`/`close`, a PC's `pc-on`/`pc-off` (the PC prop at x,z boots up or shuts down); 0.153.0: an escalator's
+   * steps (`escalator`), a muddy bike slope sliding under the wheels (`slope-bottom`, `slope-top`).
+   */
+  anim: 'open' | 'close' | 'pc-on' | 'pc-off' | 'escalator' | 'slope-bottom' | 'slope-top';
   /** Ticks since the animation started; the renderer clamps to the clip end. */
   tick: number;
+  /** 0.153.0. It runs backwards (an escalator the player rides out of). */
+  reverse?: true;
 }
 
 /**
@@ -139,6 +151,8 @@ export interface EffectView {
   rotation?: Vec3;
   /** 0.37.0. A uniform scale (ov5_DrawFloorTexture's size: the Underground's floor marks and holes); absent = 1. */
   scale?: number;
+  /** 0.152.0. It belongs to one of `FieldView.leaving`, by key: drawn only while they are. */
+  leaver?: number;
 }
 
 /**
@@ -273,6 +287,13 @@ export interface FieldView {
    */
   departed?: { crossing: number; actors: ActorView[] };
   /**
+   * 0.152.0. Objects a script removed in front of an open screen, each with a number of its own (counting up per world):
+   * they walk on the way they went while they can, and `fade` falls from 1 to 0 before they have to stop. Presentation
+   * only: they are gone for the player, scripts and saves. The DS removes people just outside its 16×12 tiles; a bigger
+   * view that saw one there draws them until they are off the screen, and nobody else. Absent when there are none.
+   */
+  leaving?: { key: number; actor: ActorView; fade: number }[];
+  /**
    * Objects of the other zones in this matrix's cells (`Matrix.zones`) near the player (0.17.1) that a zone connection into their
    * zone would spawn now, standing on their event tile, with the flags as they are now. Clones are left
    * out (their object is live, or previewed in its own zone), and so are objects whose sprite a var names
@@ -316,8 +337,11 @@ export interface World extends FieldHost {
   eventDue(): boolean;
   /** Tick step 4. */
   step(input: InputFrame): void;
-  /** 0.83.0. A tick of the player's saving pose under the start menu, while the field waits. */
-  stepSavePose(): void;
+  /**
+   * 0.153.0 (0.83.0 as `stepSavePose`). A tick of what goes on behind an open app while the field waits: the player's saving pose
+   * under the start menu, and in the Underground, whose boxes and traps stand over the field, its smoke and sparks.
+   */
+  stepUnderApp(): void;
   /**
    * 0.34.4. One game tick of the weather tasks' sound and lightning (decomp ov5_021D5EB8.c), on every tick the game counts:
    * `field` is false while a battle or a menu app replaces the field map (FieldMap_Exit stops the weather's loop; the
@@ -443,6 +467,8 @@ export interface World extends FieldHost {
   undergroundDecoration(view: import('./underground.ts').UndergroundDecorationView | null): void;
   /** 0.45.0. The rock trap's shadow (`AppHost.undergroundTrapShadow`); null ends it. */
   undergroundTrapShadow(size: number | null): void;
+  /** 0.153.0. The Digger Drill is through the wall (`AppHost.undergroundCavern`). */
+  undergroundCavern(): void;
   /** 0.45.0. The way down or up while it is drawn (`UndergroundTransitionView`); null otherwise. */
   undergroundTransition(): import('./underground.ts').UndergroundTransitionView | null;
   /** 0.37.0. Where the player is in the Underground (`AppHost.undergroundPlace`). */
@@ -489,7 +515,7 @@ export type CreateWorld = (deps: {
   autoRun?: () => boolean;
   /** 0.32.1. The HGSS look (`DeviceOptions.character` 1): HGSS_PLAYER_SPRITES where the packs have them. Absent: off. */
   hgssCharacter?: () => boolean;
-  /** 0.152.0. HMs without teaching them (`DeviceOptions.fieldHms`): water and waterfalls answer to `fieldMoveStandIns` too. Absent: off (the DS). */
+  /** 0.154.0. HMs without teaching them (`DeviceOptions.fieldHms`): water and waterfalls answer to `fieldMoveStandIns` too. Absent: off (the DS). */
   fieldHms?: () => boolean;
   /**
    * 0.95.0. A step the player took, after the game's own step events and before the wild encounter roll (`moments` records):
@@ -511,7 +537,7 @@ export type CreateScriptRunner = (deps: {
    * fast 1). A device option, not game state: read when each message starts.
    */
   textSpeed: () => number;
-  /** 0.152.0. `CreateWorld`'s: `find_party_slot_with_move` finds who stands in for an HM nobody was taught. Absent: off (the DS). */
+  /** 0.154.0. `CreateWorld`'s: `find_party_slot_with_move` finds who stands in for an HM nobody was taught. Absent: off (the DS). */
   fieldHms?: () => boolean;
   log: StubLog;
   /** Appends to the game's battle log (battle stubs report each stubbed battle here; the game sets `tick`). */

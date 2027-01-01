@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Id } from '@opensinnoh/core';
 import type { BillboardSprite, Facing, GameState, ModelSprite, Registries, TextureAnimation } from '@opensinnoh/contracts';
-import { TILE, type ActorView, type FieldView, type MapGrid, type Vec3 } from '@opensinnoh/world';
+import { DELTA, TILE, type ActorView, type FieldView, type MapGrid, type Vec3 } from '@opensinnoh/world';
 import { collectTreeRefs, disposeGeometries, disposeTree, type AssetCache, type TextureSource } from './assets.ts';
 import { meshesOf } from './lit.ts';
 import type { Figure, Standing } from './cutaway.ts';
@@ -9,7 +9,7 @@ import { REFLECTION } from './water.ts';
 import { BILLBOARD_BACK, billboardMaterial, feetOnGround, figureOf, type Footing, footings, reflectionMaterial, slopeDepthLift, type Upright, uprightAt } from './billboard.ts';
 import { DEG } from './camera.ts';
 import { ceilingsFor, climbTop, type Ceiling } from './ceilings.ts';
-import { fieldOutputs } from './composite.ts';
+import { fieldOutputs, type FieldOutput } from './composite.ts';
 import { ACTOR_ORDER, underActors } from './draw-order.ts';
 import { MOUNT } from './effects.ts';
 import { SHADOW_ALPHA_STEP, SHADOW_BY_PERIOD, SHADOW_SCALE_STEP } from './lighting.ts';
@@ -17,6 +17,7 @@ import type { Caster } from './enhanced/cast-shadows.ts';
 import { sharedLightClone, type MaterialSource } from './lit.ts';
 import { photoMode } from './photo.ts';
 import { need } from './records.ts';
+import { arrived, onTheWayIn, wayIn } from './scene-edges.ts';
 
 /** The round shadow's place from the character's. */
 const SHADOW_X = -0.5;
@@ -27,6 +28,10 @@ const SHADOW_Z = 1;
  * ov5_021EDEB4). Its depth is the DS quad's, no further back than the object's own position (billboard.ts).
  */
 const BILLBOARD_ANCHOR_Z = 6;
+/** From so far out (`ActorField.reachOf`) the DS's own picture shows less than half of a character. */
+const DS_EDGE = 0.95;
+/** The alpha test of the characters' sprites. */
+const SOLID = 0.5;
 /** The player's local id in `ActorView` (decomp LOCALID_PLAYER). */
 const LOCALID_PLAYER = 255;
 /** Character shadow ellipse (world units, x by z) and opacity. */
@@ -227,7 +232,8 @@ function drawnExclamation(): THREE.Texture {
 /**
  * An actor drawn in the last frame: key (`actorKeys`), sprite, position, `visible` from the view, the drawable's scene
  * object uuid (a rebuilt drawable gets a new one; null while it loads), `kind` (a live actor, or a departed or preview
- * object: `FieldView.departed`, `.previews`), whether it is on screen, and the atlas frame actually drawn (billboards only).
+ * object: `FieldView.departed`, `.previews`, or one leaving a scene: `.leaving`), whether it is on screen, how much of it shows
+ * (0–1), and the atlas frame actually drawn (billboards only).
  */
 export interface DrawnActor {
   key: string;
@@ -235,8 +241,9 @@ export interface DrawnActor {
   at: Vec3;
   visible: boolean;
   object: string | null;
-  kind: 'live' | 'departed' | 'preview';
+  kind: 'live' | 'departed' | 'preview' | 'leaving';
   onScreen: boolean;
+  fade: number;
   frame?: number;
 }
 
@@ -258,6 +265,7 @@ export interface ActorField {
   readonly billboardColor: THREE.Color;
   /** The player sprite's roll (degrees), 0 outside the Distortion World. */
   readonly playerRoll: number;
+  reachOf(at: THREE.Vector3): { ds: number; view: number };
   modelObject(modelId: Id, source?: MaterialSource, fades?: readonly TextureAnimation[], whole?: boolean): Promise<THREE.Object3D>;
   failed(what: string): (e: unknown) => never;
   reportOnce(key: string, stub: string, detail: string): void;
@@ -320,6 +328,14 @@ export class Actors {
   private readonly lastLive = new Map<string, string>();
   /** The zone connection whose `FieldView.departed` was handled. */
   private crossing = 0;
+  /**
+   * Those of `FieldView.leaving` that are drawn, and were until they had faded, by their number, and the last one looked at.
+   * Their drawables are `leaver:<number>` in `byKey`.
+   */
+  readonly leavers = new Set<number>();
+  private lastLeaver = 0;
+  /** The arriving objects (`ActorView.arrival`) by `objectKey`: the tiles further out it starts (0 where the DS has it), `fade`, or `edge` before its first walk is known. */
+  private readonly arrivals = new Map<string, number | 'fade' | 'edge'>();
   /** The first frame of a map load: previews appear on screen with the rest of the scene. */
   private fresh = true;
   private readonly pendingSprites = new Set<string>();
@@ -428,6 +444,7 @@ export class Actors {
 
   private removeActor(a: ActorDraw): void {
     if (a.kind === 'billboard') {
+      this.fade(a, 1);
       this.field.scene.remove(a.object, a.shadow, a.reflection);
       a.texture.dispose();
       a.reflection.material.map?.dispose();
@@ -471,6 +488,9 @@ export class Actors {
     this.byKey.clear();
     this.ghosts.clear();
     this.lastLive.clear();
+    this.leavers.clear();
+    this.lastLeaver = 0;
+    this.arrivals.clear();
     this.fresh = true;
     for (const [id, e] of this.emotes) this.removeEmote(id, e);
     for (const [id, b] of this.bubbles) this.removeBubble(id, b);
@@ -547,6 +567,10 @@ export class Actors {
    * When the object is live again (it spawned, or the player crossed back), the live actor takes over
    * the stand-in's drawable. A departed object that is a preview too stays where it was until it and
    * its event tile are both off screen.
+   *
+   * A script removes and adds people outside the DS's tiles too. One who leaves (`FieldView.leaving`) from there, in this
+   * picture, walks on and fades with the drawable they had; one who arrives there walks in from further out or fades in
+   * (`arriving`). What happens inside the DS's own picture happens here as it does there.
    */
   draw(view: FieldView, alpha: number): DrawnActor[] {
     this.field.camera.updateMatrixWorld();
@@ -575,10 +599,31 @@ export class Actors {
         this.ghosts.set(objectKey(v), { view: { ...v, prev: v.cur, emote: false }, kind: 'departed' });
       }
     }
+    // Before the live ones: an object that is there again may have the key of the one that leaves.
+    for (const { key, actor, fade } of view.leaving ?? []) {
+      const id = `leaver:${key}`;
+      if (key > this.lastLeaver) {
+        this.lastLeaver = key;
+        const from = this.lastLive.get(objectKey(actor));
+        const draw = from === undefined ? undefined : this.byKey.get(from);
+        if (draw?.kind !== 'billboard' || !this.pastDs(actor)) continue;
+        this.byKey.delete(from!);
+        this.byKey.set(id, draw);
+        this.leavers.add(key);
+      } else if (!this.leavers.has(key)) continue;
+      else if (!this.onScreen(actor)) {
+        this.leavers.delete(key);
+        continue;
+      }
+      live.add(id);
+      drawn.push(this.drawActor(actor, id, alpha, 'leaving', fade));
+    }
     this.lastLive.clear();
-    for (const [i, v] of view.actors.entries()) {
+    for (const [object] of this.arrivals) if (!view.actors.some((v) => v.arrival && v.home && objectKey(v) === object)) this.arrivals.delete(object);
+    for (const [i, seen] of view.actors.entries()) {
       const id = keys[i]!;
       live.add(id);
+      const { view: v, fade } = seen.arrival && seen.home ? this.arriving(seen) : { view: seen, fade: 1 };
       if (v.home) {
         const object = objectKey(v);
         this.lastLive.set(object, id);
@@ -593,7 +638,7 @@ export class Actors {
       this.drawBubble(v, id, spriteAt(v, alpha));
       const held = v.localId === LOCALID_PLAYER && v.home === undefined ? this.heldPlayer(v, id) : null;
       if (held) live.add(held.id);
-      drawn.push(this.drawActor(held?.view ?? v, held?.id ?? id, alpha, 'live'));
+      drawn.push(this.drawActor(held?.view ?? v, held?.id ?? id, alpha, 'live', fade));
     }
     const previews = new Set<string>();
     for (const v of view.previews) {
@@ -628,6 +673,61 @@ export class Actors {
     return drawn;
   }
 
+  /** The object is in this picture, where the DS's own does not show it. On a screen of 16×12 tiles there is no such place. */
+  private pastDs(v: ActorView): boolean {
+    if (!this.onScreen(v)) return false;
+    const record = need(this.field.reg.sprites, v.sprite, 'sprite');
+    const reach = this.field.reachOf(new THREE.Vector3(v.cur[0], v.cur[1] + ('atlas' in record ? record.frameSize : 2 * TILE) / 2, v.cur[2]));
+    return reach.ds > DS_EDGE && reach.view < reach.ds - 0.01;
+  }
+
+  /** How an object a script just added is drawn (scene-edges.ts). Until it is known whether it walks, it waits out of sight. */
+  private arriving(v: ActorView): { view: ActorView; fade: number } {
+    const object = objectKey(v);
+    const arrival = v.arrival!;
+    let way = this.arrivals.get(object) ?? (this.pastDs(v) ? 'edge' : 0);
+    if (way === 'edge' && arrival.walk) {
+      const [dx, dz] = DELTA[arrival.walk.dir];
+      way = wayIn(arrival.walk, (n) => this.onScreen({ ...v, cur: [v.cur[0] - dx * n * TILE, v.cur[1], v.cur[2] - dz * n * TILE] })) ?? 'fade';
+    }
+    this.arrivals.set(object, way);
+    if (typeof way === 'number') return { view: onTheWayIn(v, way, (x, z, y) => this.field.grid!.heightAt(x, z, y)), fade: 1 };
+    const fade = arrived(arrival);
+    return { view: fade > 0 ? v : { ...v, visible: false }, fade };
+  }
+
+  /** How much of a character shows, its shadow and reflection too: below 1 it is blended, and no edge is marked around it. */
+  private fade(a: BillboardActor, fade: number): void {
+    const { material } = a.object;
+    const fading = fade < 1;
+    if (fading !== material.transparent) {
+      (material.userData.fieldOutput as FieldOutput).fading = fading;
+      material.transparent = fading;
+      material.depthWrite = !fading;
+      material.needsUpdate = true;
+    }
+    for (const m of [material, a.reflection.material]) {
+      m.opacity = fade;
+      m.alphaTest = SOLID * Math.max(fade, 0.01);
+    }
+    a.shadow.traverse((o) => {
+      const mesh = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+      if (!mesh.isMesh) return;
+      let shared = mesh.userData.shared as THREE.Material | undefined;
+      if (fading) {
+        if (!shared) {
+          mesh.userData.shared = shared = mesh.material;
+          mesh.material = underActors(fieldOutputs(shared.clone(), shared.userData.fieldOutput as FieldOutput));
+        }
+        mesh.material.opacity = shared.opacity * fade;
+      } else if (shared) {
+        mesh.material.dispose();
+        mesh.material = shared;
+        delete mesh.userData.shared;
+      }
+    });
+  }
+
   /**
    * While the player's new sprite loads (a pose at the counter, saving, the bicycle): the picture before it, at the player's
    * place, so that they do not blink out. Null once it is there.
@@ -642,9 +742,9 @@ export class Actors {
   }
 
   /** Places an actor's drawable (built on first use) for this frame. */
-  private drawActor(v: ActorView, id: string, alpha: number, kind: DrawnActor['kind']): DrawnActor {
+  private drawActor(v: ActorView, id: string, alpha: number, kind: DrawnActor['kind'], fade = 1): DrawnActor {
     const a = this.actorDraw(v, id);
-    const stats: DrawnActor = { key: id, sprite: v.sprite, at: v.cur, visible: v.visible, object: a?.object.uuid ?? null, kind, onScreen: this.onScreen(v) };
+    const stats: DrawnActor = { key: id, sprite: v.sprite, at: v.cur, visible: v.visible, object: a?.object.uuid ?? null, kind, onScreen: this.onScreen(v), fade };
     if (!a) return stats;
     const p = lerp3(v.prev, v.cur, alpha);
     // Most of a map's actors stand far off the screen: nothing of them is worked out, their shadows and reflections neither.
@@ -657,7 +757,7 @@ export class Actors {
     // A jump (ActorView.jump) moves the sprite alone too.
     const jump = jumpAt(v, alpha);
     a.object.visible = v.visible;
-    this.drawnAs.push(a, p.x, p.y, p.z, air, jump.x, jump.y, jump.z, v.visible, v.facing, v.roll, v.sink, v.noShadow, v.paletteDarkness, v.onTop);
+    this.drawnAs.push(a, p.x, p.y, p.z, air, jump.x, jump.y, jump.z, v.visible, v.facing, v.roll, v.sink, v.noShadow, v.paletteDarkness, v.onTop, fade);
     if (a.kind === 'model') {
       if (a.clips) this.drawnAs.push(v.anim, v.animTick, v.pose);
       a.object.position.copy(p).add(jump).setY(p.y + jump.y + air);
@@ -702,6 +802,7 @@ export class Actors {
     }
 
     this.drawShadow(a, v, p);
+    this.fade(a, fade);
     let frame: number;
     if (v.pose && !a.record.animations[`pose-${v.pose}-${v.facing}`] && !a.record.animations[`pose-${v.pose}`]) {
       this.field.reportOnce(`${v.sprite}|${v.pose}`, 'render:pose', `sprite ${v.sprite} has no pose-${v.pose} (drawn standing)`);
@@ -893,7 +994,7 @@ export class Actors {
       const at = new THREE.Vector3(x - SHADOW_X, y, z - SHADOW_Z);
       const footing = shapeOf(a.texture, a.record).footings[a.frame]!;
       const feet = feetOnGround(this.field.camera, at.clone().setZ(at.z + BILLBOARD_ANCHOR_Z), footing.empty);
-      return [{ key, texture: a.texture, at, size: a.record.frameSize, footing, feet, visible: a.shadow.visible, round: a.shadow }];
+      return [{ key, texture: a.texture, at, size: a.record.frameSize, footing, feet, visible: a.shadow.visible, fade: a.object.material.opacity, round: a.shadow }];
     });
   }
 

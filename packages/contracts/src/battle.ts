@@ -745,7 +745,7 @@ export interface BattleDeps {
   /** 0.143.0. The cheats that change a battle: every ball that may be thrown catches, experience times so much. */
   cheats?: Pick<import('./cheats.ts').Cheats, 'catch' | 'exp'>;
   /**
-   * 0.152.0. `DeviceOptions.catchExp`: a caught wild Pokémon gives experience as a beaten one does, after "Gotcha!" and
+   * 0.154.0. `DeviceOptions.catchExp`: a caught wild Pokémon gives experience as a beaten one does, after "Gotcha!" and
    * before its Pokédex page. Nowhere that beating one gives none. Absent: off (the DS).
    */
   catchExp?: boolean;

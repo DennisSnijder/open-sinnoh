@@ -2,7 +2,8 @@
  * The player's pictures outside the field in the app (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM; desktop): in
  * the HeartGold look Ethan or Lyra throws the ball in battle and stands on the Trainer Card, in the Hall of Fame, in the
  * Pokédex's size and weight checks and on the Town Map; in Platinum's look it is Lucas or Dawn, on the Town Map in their
- * own colours. The menus' views come from the menus themselves, shown in place of the game's.
+ * own colours. Fly's and the League's cut-ins show them too, in each game's own pictures. The menus' views come from the
+ * menus themselves, shown in place of the game's.
  * Screenshots go to test-artifacts/heartgold-look (gitignored: ROM content, never commit).
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -87,6 +88,17 @@ function views(character: number, gender: 'male' | 'female'): { views: Record<'c
 const head = (x: number, y: number) =>
   page.evaluate(([x, y]) => [...document.querySelector<HTMLCanvasElement>('.town-map-scene canvas')!.getContext('2d')!.getImageData(x! - 12, y! - 12, 24, 24).data], [x, y] as const);
 
+/** What the two cut-ins drew in the HeartGold look, by gender and name: Platinum's look must draw something else. */
+const cutIns = new Map<string, string>();
+/** The picture on a canvas that fills the view, about `x` at its middle height, as one number. */
+const drawn = (canvas: string, x: number) =>
+  page.evaluate(([canvas, x]) => {
+    const c = document.querySelector<HTMLCanvasElement>(canvas)!;
+    const k = c.width / innerWidth;
+    const [w, h] = [Math.round(200 * k), Math.round(160 * k)];
+    return [...c.getContext('2d')!.getImageData(Math.round(x * k - w / 2), Math.round((c.height - h) / 2), w, h).data].reduce((n, v) => (Math.imul(n, 31) + v) | 0, 7).toString();
+  }, [canvas, x] as const);
+
 for (const [look, character] of [['heartgold', 1], ['platinum', 0]] as const) {
   test(`the ${look} look: the battle and the menus`, async () => {
     await page.goto('/?replay');
@@ -126,7 +138,23 @@ for (const [look, character] of [['heartgold', 1], ['platinum', 0]] as const) {
         await window.openSinnohGame!.reset(1);
         window.openSinnohGame!.setOption('character', character);
         Object.assign(game.state, { gender, party });
+        // The fade that the reset begins with lies over Fly's picture too.
+        for (let i = 0; i < 300 && window.openSinnohGame!.snapshot().fade; i++) window.openSinnohGame!.advance(1);
       }, { gender, character, party: shown.party });
+      const differs = async (name: string, canvas: string, x: number) => {
+        // Its pictures load as it is first drawn.
+        await page.waitForTimeout(1500);
+        await shot(`${gender}-${name}`);
+        const now = await drawn(canvas, x);
+        if (look === 'heartgold') cutIns.set(`${gender}-${name}`, now);
+        else expect(now, `${gender} ${name}`).not.toBe(cutIns.get(`${gender}-${name}`));
+      };
+      await page.evaluate(({ gender, hgss }) => {
+        const { world } = window.openSinnohApp!.game;
+        world.flyScene = () => ({ gender, ...(hgss ? { hgssLook: true as const } : {}), band: { x1: 0, y1: 56, x2: 256, y2: 136, pattern: true }, wind: [], mon: null, player: { x: 128, y: 96, scale: 1, rotation: 0, anim: 0, tick: 0 }, bird: null });
+      }, { gender, hgss: look === 'heartgold' });
+      await differs('fly', '#overlay-canvas', 520); // the cut-in is about the player, who stands left of the middle
+      await page.evaluate(() => delete (window.openSinnohApp!.game.world as { flyScene?: unknown }).flyScene);
       await page.evaluate(() => window.openSinnohApp!.game.loadBattleEngine());
       const cls = await page.evaluate(() => {
         const g = window.openSinnohGame!;
@@ -141,6 +169,13 @@ for (const [look, character] of [['heartgold', 1], ['platinum', 0]] as const) {
       expect(cls).toBe(look === 'heartgold' ? HGSS_PLAYER_CLASSES[gender] : `platinum:TRAINER_CLASS_PLAYER_${gender.toUpperCase()}`);
       await page.waitForTimeout(1500);
       await shot(`${gender}-battle`);
+      await page.evaluate(() => {
+        const battle = window.openSinnohApp!.game.battle as unknown as { view(): object };
+        const view = battle.view.bind(battle);
+        battle.view = () => ({ ...view(), transition: { cutIn: 'league-aaron', tick: 90, foe: 'Foe' } });
+      });
+      await differs('league', '#battle-canvas', 180);
+      await page.evaluate(() => delete (window.openSinnohApp!.game.battle as unknown as { view?: unknown }).view);
     }
     expect(errors).toEqual([]);
   });

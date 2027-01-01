@@ -18,6 +18,8 @@ export interface Caster {
   /** The ground its drawn feet touch in the picture (billboard.ts `feetOnGround`). */
   feet: THREE.Vector3;
   visible: boolean;
+  /** How much of it shows, 0–1. */
+  fade: number;
   /** The DS's round shadow under it. */
   round: THREE.Object3D;
 }
@@ -124,7 +126,7 @@ export class CastShadows {
       cast.away.lerp(away, 0.18);
       if (cast.away.distanceTo(away) < SETTLED) cast.away.copy(away);
       // A short one is squashed to a lump: it stays faint.
-      cast.dark.value = alpha * THREE.MathUtils.mapLinear(Math.min(1.2, cast.away.length()), 0, 1.2, 0.45, 1);
+      cast.dark.value = alpha * THREE.MathUtils.mapLinear(Math.min(1.2, cast.away.length()), 0, 1.2, 0.45, 1) * c.fade;
       cast.mesh.visible = c.visible && alpha > FAINT;
       if (!cast.mesh.visible) continue;
       c.round.visible = false;

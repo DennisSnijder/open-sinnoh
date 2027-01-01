@@ -80,7 +80,7 @@ export interface DeviceOptions {
    */
   objective: number;
   /**
-   * 0.152.0. Comfort additions, not Platinum's: 0 on, 1 off (players too: opt-in). Device only.
+   * 0.154.0. Comfort additions, not Platinum's: 0 on, 1 off (players too: opt-in). Device only.
    * - `fieldHms`: an HM's move works in the field with the HM in the bag and its badge, though no Pokémon knows it
    *   (`fieldMoveStandIns`).
    * - `catchExp`: a caught wild Pokémon gives the experience and effort values of a beaten one (`BattleDeps.catchExp`).
@@ -609,6 +609,8 @@ export interface AppHost {
    * circle at the size given, growing while the boulder falls), or null when it is gone.
    */
   undergroundTrapShadow?(size: number | null): void;
+  /** 0.153.0. The Digger Drill is through the wall (SecretBases_DiggerDrillTask's DRILL_STATE_CREATE_ENTRANCE): smoke, and the hole is there. */
+  undergroundCavern?(): void;
   /**
    * 0.37.0. Where the player is in the Underground (UndergroundMan_AreCoordinatesInSecretBase): in their base with the
    * entrance `open` or `closed` (CommServerClient_IsInClosedSecretBase), in the corridors (`corridor`), or null off it.

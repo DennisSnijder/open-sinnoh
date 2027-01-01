@@ -35,7 +35,7 @@ function page({ saved = true, room = true, edit = () => {} }: { saved?: boolean;
   const entries = (app.view() as { entries: { id: string }[] }).entries;
   app.step({ held: [], pressed: [], touch: null, tap: `entry:${entries.findIndex((e) => e.id === 'options')}` });
   const data = { exportSave: async () => (calls.push('backup'), ''), earlier: [], mods: { list: () => [], atTitle: false, folders: false } } as unknown as DataActions;
-  const none = { audio: null, zoom: null, renderScale: null, visuals: null, heartGold: () => false, speed: null, reports: null, phone: null, install: null, update: null, fullscreen: null, photo: null };
+  const none = { audio: null, zoom: null, renderScale: null, visuals: null, heartGold: () => false, speed: null, reports: null, links: null, phone: null, install: null, update: null, fullscreen: null, photo: null };
   let inWall = false;
   const settings = (): AppSettings => ({ ...none, data, cheats: { state: () => state, registries: () => registries, inWall: () => inWall, lastSave: async () => saved, keepSave: async () => (calls.push('keep'), room) } }) as AppSettings;
   const taps: string[] = [];

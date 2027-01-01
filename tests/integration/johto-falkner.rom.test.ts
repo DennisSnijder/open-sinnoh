@@ -14,6 +14,7 @@ import { describe, expect, it } from 'vitest';
 import { baseBadgeCount, levelledTrainer, type AppView } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import type { Game } from '@opensinnoh/game';
+import { stepsDone } from '../../packages/app/src/telemetry/progress.ts';
 import { expectJohtoStubs, johtoGame, playedEnd, playedFrom, playedTo, playJohto, readJohtoReplay, savedGame, talkSweep } from '../johto-game.ts';
 import { DETERMINISM } from '../replay.ts';
 import { JOHTO_ROMS } from '../johto-rom.ts';
@@ -63,6 +64,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J3: Falkner and the first Johto badge (OPENS
       // The Zephyr Badge beside Sinnoh's eight, which stay eight where the base game counts them.
       expect(game.state.badges).toHaveLength(9);
       expect(game.state.badges).toContain(ZEPHYR);
+      expect(stepsDone(game.state).at(-1)).toBe('johto_badge_1');
       expect(baseBadgeCount(game.state.badges, game.registries)).toBe(8);
       const view = openCard(game);
       expect(view.badges).toHaveLength(8);

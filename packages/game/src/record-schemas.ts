@@ -168,6 +168,8 @@ const pokemonSpriteAnim = obj({
   cryDelay: int(0),
 });
 const ivec3 = tuple(int(), int(), int());
+/** contracts MapPiece. */
+const mapPiece = { x: int(0), y: int(0), width: int(1), height: int(1) };
 const particleEmitter = obj({
   flags: int(0, 0xffffffff),
   basePos: ivec3,
@@ -1440,6 +1442,17 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
         cloud: int(0),
         cutscenes: arr(obj({ until: int(0), sprites: arr(obj({ sheet: ref('ui2d'), girl: opt(ref('ui2d')), sequence: int(0), x: int(), y: int(), at: int(0) })) })),
         end: ref('ui2d'),
+      }),
+    ),
+    regionMap: opt(
+      obj({
+        map: ref('ui2d'),
+        plans: ref('ui2d'),
+        frame: ref('ui2d'),
+        panel: ref('ui2d'),
+        marks: ref('ui2d'),
+        places: arr(obj({ zone: ref('zones'), ...mapPiece, offset: tuple(int(0, 15), int(0, 15)), text: ref('texts'), plan: opt(int(0)), lit: opt(obj(mapPiece)) })),
+        flyPoints: arr(obj({ zone: ref('zones'), flag: ref('flags'), lands: obj({ zone: ref('zones'), x: int(0), z: int(0) }), ...mapPiece, hidden: opt(obj({ ...mapPiece, at: tuple(int(), int()) })) })),
       }),
     ),
     league: opt(obj({ cleared: ref('flags'), resume: ref('flags'), start: obj({ zone: ref('zones'), x: int(0), z: int(0), facing }) })),

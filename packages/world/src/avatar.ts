@@ -94,7 +94,7 @@ type Task =
   | { kind: 'dismount'; dir: Facing; phase: 'start' | 'jump' }
   | { kind: 'waterfall'; dir: 'up' | 'down'; phase: 'cut-in' | 'move'; t: number; from: Vec3; to: Vec3; tx: number; tz: number }
   | { kind: 'whirlpool'; dir: Facing; phase: 'cut-in' | 'swim' }
-  | { kind: 'rockClimb'; dir: Facing; phase: 'cut-in' | 'hop-on' | 'move' | 'hop-off' }
+  | { kind: 'rockClimb'; dir: Facing; phase: 'cut-in' | 'hop-on' | 'move' | 'hop-off'; rubble?: { wait: number; last: Vec3; keys: (number | null)[] } }
   | { kind: 'strength'; dir: Facing; boulder: Actor; phase: 'wait' | 'push'; fall?: Generator<void, void, void> }
   | { kind: 'iceBlock'; dir: Facing; block: Actor }
   | { kind: 'mud'; count: number; phase: 'start' | 'ready' | 'input' }
@@ -178,6 +178,8 @@ export class Avatar {
   private task: Task | null = null;
   /** The surf blob and the Rock Climb mount (effect keys). */
   private mount: number | null = null;
+  /** The waterfall's water round the player (an effect key). */
+  private splash: number | null = null;
   /** Position override while a waterfall task moves the player off the grid. */
   private override: Vec3 | null = null;
   private lastStep: Motion | null = null;
@@ -243,6 +245,7 @@ export class Avatar {
     this.elevated = !this.surfing && (isBridgeStart(here) || (isBridge(here) && !this.underBridge()));
     this.h.effects.clear();
     this.mount = null;
+    this.splash = null;
     if (this.surfing) this.mount = this.h.effects.add(FLDEFF.SURF_MOUNT, 'mount', this.p.cur, { follow: this.p, ticks: null });
   }
 
@@ -962,6 +965,10 @@ export class Avatar {
   private waterfallStart(): void {
     this.override = [...this.p.cur];
     wait(this.p, WATERFALL_TICKS[0] + WATERFALL_TICKS[1], 'auto');
+    // ov6_02248498 and ov6_02248520, up and down alike: SEQ_SE_DP_FW463 and the splash of setting off, then the water
+    // round the player until they are over the fall.
+    this.h.sound.play(1613);
+    this.splash = this.h.effects.addNamed('WATERFALL_START', 'start', this.p.cur, { follow: this.p, then: { name: 'WATERFALL_RIDE', anim: 'ride' } });
   }
 
   // ---------- spin tiles (ov5_021E1154) ----------
@@ -1025,7 +1032,6 @@ export class Avatar {
       case 'waterfall': {
         if (t.phase === 'cut-in') {
           if (!this.h.cutInDone()) return;
-          this.h.sound.play(1613); // SEQ_SE_DP_FW463: the ride after a cut-in; surfing down into a waterfall has none.
           t.phase = 'move';
           t.t = 0;
           this.waterfallStart();
@@ -1051,6 +1057,8 @@ export class Avatar {
         p.y = t.to[1];
         p.motion = null;
         this.override = null;
+        this.h.effects.remove(this.splash);
+        this.splash = null;
         this.task = null;
         return;
       }
@@ -1188,6 +1196,20 @@ export class Avatar {
     this.task = null;
   }
 
+  /**
+   * ov6_022488D8: every 5 ticks of the climb, rubble (Rock Smash's) breaks off beside the Pokémon with a crunch: ahead of it
+   * and up the wall, or below it on the way down a wall that faces the camera (ov6_02248728, by the way since the last).
+   */
+  private throwRubble(r: { wait: number; last: Vec3; keys: (number | null)[] }): void {
+    if (--r.wait >= 0) return;
+    r.wait = 4;
+    const [x, y, z] = this.p.cur;
+    const down = x === r.last[0] && y < r.last[1] && z > r.last[2];
+    r.last = [x, y, z];
+    r.keys.push(this.h.effects.addNamed('ROCK_SMASH', 'smash', down ? [x, y, z + 32] : [x, y + 32, z + 16]));
+    this.h.sound.play(1575); // SEQ_SE_DP_UG_023
+  }
+
   private stepRockClimb(t: Extract<Task, { kind: 'rockClimb' }>): void {
     const p = this.p;
     switch (t.phase) {
@@ -1195,24 +1217,28 @@ export class Avatar {
         if (!this.h.cutInDone()) return;
         const [dx, dz] = DELTA[t.dir];
         this.mount = this.h.effects.add(FLDEFF.ROCK_CLIMB_MOUNT, 'mount', [tileCentre(p.x + dx), p.y, tileCentre(p.z + dz)], { ticks: null });
-        this.h.sound.play(1575); // SEQ_SE_DP_UG_023
+        t.rubble = { wait: 0, last: [...p.cur], keys: [] };
+        this.throwRubble(t.rubble);
         this.hop(t.dir, HOP, 'auto');
         t.phase = 'hop-on';
         return;
       }
       case 'hop-on':
+        this.throwRubble(t.rubble!);
         if (p.motion) return;
         this.h.effects.setFollow(this.mount, this.p);
         this.step(t.dir, WALK_FAST, 'walk', 'auto', false);
         t.phase = 'move';
         return;
       case 'move': {
+        this.throwRubble(t.rubble!);
         if (p.motion) return;
         const [dx, dz] = DELTA[this.movingDir];
         if (canRockClimb(this.h.behaviour(p.x + dx, p.z + dz), this.movingDir)) {
           this.step(t.dir, WALK_FAST, 'walk', 'auto', false);
           return;
         }
+        for (const key of t.rubble!.keys) this.h.effects.remove(key);
         this.h.effects.setFollow(this.mount, null);
         this.hop(t.dir, HOP, 'auto');
         t.phase = 'hop-off';

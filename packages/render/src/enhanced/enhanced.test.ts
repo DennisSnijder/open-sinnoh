@@ -342,7 +342,7 @@ describe('shadows in their own shape', () => {
     const onScreen = (p: THREE.Vector3) => p.clone().project(camera).y * 360;
     const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
     const soles = onScreen(anchor.clone().addScaledVector(up, empty));
-    const caster = { key: '', texture: new THREE.Texture(), at, size, footing: { empty, reach: size / 4 }, feet: feetOnGround(camera, anchor, empty), visible: true, round: new THREE.Object3D() };
+    const caster = { key: '', texture: new THREE.Texture(), at, size, footing: { empty, reach: size / 4 }, feet: feetOnGround(camera, anchor, empty), visible: true, fade: 1, round: new THREE.Object3D() };
     for (let turn = 0; turn < 8; turn++)
       for (const long of [0.45, 1.7]) {
         const away = new THREE.Vector2(Math.sin((turn * Math.PI) / 4), Math.cos((turn * Math.PI) / 4)).multiplyScalar(long);

@@ -195,7 +195,7 @@ function themeColumn(theme: 'dark' | 'light'): HTMLElement {
           { label: "Don't allow", description: 'No error reports and no speed summary are sent.' },
         ],
         0,
-        { label: 'Send error reports?' },
+        { label: 'Send reports and link visits?' },
       ),
       filePicker('Add your ROM', { action: 'Choose file', hint: 'or drop it anywhere on this page', accept: '.nds', icon: 'file' }),
       over,

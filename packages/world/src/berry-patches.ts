@@ -33,6 +33,12 @@ export function plantSprite(tables: BerryTables, p: BerryPatch): Id | null {
   return b.sprites[p.stage];
 }
 
+/**
+ * Decomp berry_patch_graphics.c: a plant that is drawn anew sparkles (planted, grown a stage, or dropped and sprouting
+ * again), and one that is gone by itself; not one the player picks (`picked`), nor one seen for the first time.
+ */
+export const sparkles = (before: BerryPatch['stage'] | undefined, now: BerryPatch['stage'], picked: boolean): boolean => before !== undefined && before !== now && !(now === 'none' && picked);
+
 /** The soil actor drawn as its plant (hidden while there is none). */
 export function patchActorView(tables: BerryTables, view: ActorView, p: BerryPatch): ActorView {
   const sprite = plantSprite(tables, p);

@@ -38,6 +38,8 @@ import type { HgssCode } from './layout.ts';
 import { importLegendScenes } from './legend-scenes.ts';
 import { HGSS_PATHS, HGSS_TABLES, HgssRomTables, importHgssField, isJohto, LEAGUE_ZONES, LOCATION_BANK } from './field.ts';
 import { HgssNames, type HgssNamesFile } from './names.ts';
+import { importHgssPlayerPictures } from './player-pictures.ts';
+import { importHgssRegionMap } from './region-map.ts';
 import { importHgssTexts } from './texts.ts';
 
 /** The add-on's namespace. */
@@ -171,6 +173,7 @@ export async function importHgssContent(code: HgssCode, onProgress: ImportProgre
   const art = importHgssTrainerSprites(fs, names.file.trainerClasses.map((_, i) => names.trainerClass(i)), ns);
   const cardSheets = new Sheets(ns);
   importHgssBadges(fs, cardSheets);
+  importHgssPlayerPictures(fs, cardSheets);
   const staffCredits = await importHgssCredits(
     code,
     cardSheets,
@@ -181,7 +184,7 @@ export async function importHgssContent(code: HgssCode, onProgress: ImportProgre
     },
     (name) => asId(`${ns}:${name}`),
   );
-  for (const [p, b] of [...art.assets, ...cardSheets.assets]) assets.set(p, b);
+  for (const [p, b] of art.assets) assets.set(p, b);
 
   // --- the blackout spawns (sSpawnMaps): the Pokémon Centers of Johto ---
   const spawnRows = await rom.table('spawns');
@@ -204,11 +207,12 @@ export async function importHgssContent(code: HgssCode, onProgress: ImportProgre
       return zi;
     }),
   );
+  const keep = (zi: number) => isJohto(headers[zi]!) || league.has(zi);
   const field = await importHgssField({
     rom,
     names,
     headers,
-    keep: (zi) => isJohto(headers[zi]!) || league.has(zi),
+    keep,
     slice: options.slice ? { zones: (name) => OPEN_ZONES.test(name), around: OPEN_OUTDOORS } : null,
     zoneName: (h) => bankText(LOCATION_BANK, h.mapSection),
     // Platinum's backdrop of the same name (the scene is Platinum's), by HeartGold's BattleBg number.
@@ -260,6 +264,19 @@ export async function importHgssContent(code: HgssCode, onProgress: ImportProgre
   const smashOdds = readNarc(fs.file(ROCK_SMASH_ODDS));
   const learnsets = fs.file(TUTOR_LEARNSETS);
   const u16 = (b: Uint8Array, at: number) => b[at]! | (b[at + 1]! << 8);
+  const regionMap = await importHgssRegionMap({
+    code,
+    sheets: cardSheets,
+    spawns: spawnRows,
+    zone: (n) => (keep(n) ? names.zone(n) : null),
+    text: (bank, n) => {
+      const id = names.text(bank, n);
+      if (!texts.some((t) => t.id === id)) throw new Error(`region map: no text ${id}`);
+      return id;
+    },
+    flag: field.needFlag,
+  });
+  for (const [p, b] of cardSheets.assets) assets.set(p, b);
   const tables: GameTables = {
     id: asId(`${ns}:GAME`),
     ...(code.language === 'en' ? {} : { language: GAME_LANGUAGES[code.language] }),
@@ -296,6 +313,7 @@ export async function importHgssContent(code: HgssCode, onProgress: ImportProgre
     },
     legendScenes: legends.tables,
     staffCredits,
+    regionMap,
     npcTrades: readNpcTrades({ fs, item: itemByNumber, species: (n) => platinum.species(n), tradeName: (n) => bankText(NPC_TRADES.names, n) }, NPC_TRADES.path, NPC_TRADES.size),
   };
 

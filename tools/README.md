@@ -21,6 +21,7 @@ top of each file says what it takes. The mod commands (`pnpm opensinnoh …`) ar
 | `battle-sim.ts` | The build's battle simulator, its gen 4 data worked out ahead (used by `vite.config.ts`) |
 | `battle-soak.ts` | Plays hundreds of seeded Battle Frontier battles and groups what goes wrong. ROM |
 | `battle-chunk-check.ts` | Plays a battle with the built battle bundle, whose simulator's data `battle-sim.ts` writes out |
+| `check-counts.ts` | After going live: whether the sites' `/counts` reaches PostHog with the visitor's address ([deploying.md](../docs/deploying.md)). Sends real events |
 | `sweep-browser.ts` | `pnpm sweep:browser`: draws every zone of an imported pack in the browser. ROM |
 
 ## Speed and size

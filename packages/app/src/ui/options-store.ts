@@ -37,7 +37,7 @@ export function parseOptions(raw: string | null, touch = false): { options: Opti
   const options = { ...defaults };
   for (const key of Object.keys(DEVICE_OPTION_COUNTS) as (keyof Options)[]) {
     // Stored before the option existed (trade evolutions 0.19, followers 0.27.11, their style 0.27.21, auto lowercase
-    // 0.29.3, the quality-of-life options 0.31.0, the objective 0.44.0, the comfort options 0.152.0): it starts at the default, every stored setting kept.
+    // 0.29.3, the quality-of-life options 0.31.0, the objective 0.44.0, the comfort options 0.154.0): it starts at the default, every stored setting kept.
     if (ADDED_LATER.includes(key) && !(key in v)) continue;
     const x = v[key];
     if (!Number.isInteger(x) || (x as number) < 0 || (x as number) >= DEVICE_OPTION_COUNTS[key]) return { options: { ...defaults }, problem: `${key} is ${JSON.stringify(x)}` };

@@ -73,7 +73,8 @@ export function stillBetweenTicks(view: FieldView): boolean {
   if (!sameVec(view.camera.prev, view.camera.cur)) return false;
   if ((view.cameraFov && view.cameraFov.prev !== view.cameraFov.cur) || view.darkness?.opening) return false;
   for (const m of [...(view.features?.models ?? []), ...(view.props ?? [])]) if (m.prev && !sameVec(m.prev, m.position)) return false;
-  for (const a of view.actors) if (!sameVec(a.prev, a.cur) || a.jump) return false;
+  if (view.leaving) return false;
+  for (const a of view.actors) if (!sameVec(a.prev, a.cur) || a.jump || a.arrival) return false;
   for (const a of view.previews) if (!sameVec(a.prev, a.cur)) return false;
   // An effect's frame, fade and bob follow its tick; between two ticks only its position moves.
   for (const e of view.effects) if (!sameVec(e.prev, e.cur)) return false;
@@ -189,6 +190,8 @@ class Field implements FieldRenderer {
   private dsPixel = 1;
   camera: THREE.PerspectiveCamera | THREE.OrthographicCamera = new THREE.PerspectiveCamera();
   private cameraRecord: CameraRecord | null = null;
+  /** What the DS's camera would look at this frame, and how much further away it stands. */
+  private dsTarget = { at: new THREE.Vector3(), zoom: 0 };
   /**
    * The preset the field is built and lit for (view-space lights baked into vertex colours, cards rested toward it): the
    * zone's, the binoculars' or the Distortion World's. A camera region (`cameraRegions`) changes only `cameraRecord`,
@@ -482,6 +485,19 @@ class Field implements FieldRenderer {
     this.camera.updateProjectionMatrix();
     this.baseReach = this.reach = groundReach(this.camera, rec);
     if (this.camera instanceof THREE.PerspectiveCamera) this.dsFov = this.camera.fov;
+  }
+
+  /** How far out a place lies in the DS's 16×12 tiles and in this view: 0 in the middle, 1 on the edge of the picture. */
+  reachOf(at: THREE.Vector3): { ds: number; view: number } {
+    const rec = this.cameraRecord!;
+    const tan = Math.tan((rec.fovY / 2) * DEG);
+    const [w, h] = [tan * rec.distance * DS_ASPECT, tan * rec.distance];
+    const ds = rec.projection === 'perspective' ? new THREE.PerspectiveCamera(rec.fovY, DS_ASPECT) : new THREE.OrthographicCamera(-w, w, h, -h);
+    cameraOffset(rec, ds.position, this.dsTarget.zoom).add(this.dsTarget.at);
+    ds.quaternion.copy(viewToWorld(rec));
+    ds.updateMatrixWorld();
+    const [a, b] = [ds, this.camera].map((c) => at.clone().project(c));
+    return { ds: Math.max(Math.abs(a!.x), Math.abs(a!.y)), view: Math.max(Math.abs(b!.x), Math.abs(b!.y)) };
   }
 
   /**
@@ -857,10 +873,11 @@ class Field implements FieldRenderer {
     this.photo = !!photo;
     setBedShift(photo ? photo.view!.tilt : this.enhancedCamera ? pitch : dsPitch, dsPitch, photo?.view!.turn);
     if (view.cameraFov) this.magnify(view.cameraFov.prev + (view.cameraFov.cur - view.cameraFov.prev) * alpha);
+    this.dsTarget = { at: target.clone().add(new THREE.Vector3(...view.cameraOffset)), zoom: view.cameraDistance ?? 0 };
     this.stats.actors = this.actors.draw(view, alpha);
     if (enhanced) enhanced.castShadows(this.scene, this.actors.casters(), view.clock.seconds, place, this.weather.overGround().fair, (x, z, y) => this.grid!.heightAt(x, z, y));
     else this.enhanced?.dropShadows();
-    this.effects.update(view.effects, alpha, this.billboardColor, this.camera);
+    this.effects.update(view.effects.filter((e) => e.leaver === undefined || this.actors.leavers.has(e.leaver)), alpha, this.billboardColor, this.camera);
     this.syncActiveMaterials();
     this.materials.animate(this.state.tick, this.debug.heldTextureAnimations, this.posedAnimations(view.features?.propPoses), this.stoppedAnimations(view.features?.stoppedProps), this.activeMaterials);
     if (weather.pending?.length) this.reportOnce(`weather:${weather.id}`, 'render:weather', `${weather.id}: ${weather.pending.join(', ')} not decoded`);

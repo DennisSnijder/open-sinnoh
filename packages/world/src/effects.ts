@@ -82,6 +82,9 @@ interface Live {
   follow: Occupant | null;
   /** Held on a tile by the object standing on it (grass): ends once its clip has played and the object has left the tile, or when the object is gone. */
   held?: { who: Occupant; x: number; z: number; clip: number };
+  leaver?: number;
+  /** What it goes over into when it ends (the waterfall's splash into the water of the ride). */
+  next?: Pick<Live, 'effect' | 'anim' | 'ticks'>;
 }
 
 /** A track's piece by the way before and the way of the step (Unk_ov5_022003C4): straight along an axis, a corner where they turn. */
@@ -121,6 +124,8 @@ export function leaveTracks(effects: Effects, tracks: 'footprints' | 'bike', fro
 export class Effects {
   private live: Live[] = [];
   private nextKey = 1;
+  /** What starts now is of this leaver (EffectView.leaver). */
+  leaver: number | undefined;
   private readonly byIndex = new Map<number, { id: Id; name: string }[]>();
 
   constructor(
@@ -167,15 +172,25 @@ export class Effects {
       }
     }
     const key = this.nextKey++;
-    this.live.push({ key, effect, renderer, anim, tick, ticks, cur: [...at], prev: [...at], follow: opts.follow ?? null, ...(opts.facing ? { facing: opts.facing } : {}), ...(held ? { held } : {}) });
+    this.live.push({ key, effect, renderer, anim, tick, ticks, cur: [...at], prev: [...at], follow: opts.follow ?? null, ...(opts.facing ? { facing: opts.facing } : {}), ...(held ? { held } : {}), ...(this.leaver === undefined ? {} : { leaver: this.leaver }) });
     return key;
   }
 
   /**
-   * Starts a one-shot effect found by record name (the destroy-obstacle animations, which no
-   * FIELD_EFFECT_RENDERER drives). It lasts its record clip `anim`. A pack without the record logs a stub.
+   * Starts an effect found by record name (the field moves' animations, which no FIELD_EFFECT_RENDERER drives). It lasts its
+   * record clip `anim`, a looping one until it is removed, and goes over into `then` when it ends, under the same key. A pack
+   * without the record logs a stub.
    */
-  addNamed(name: string, anim: string, at: Vec3): number | null {
+  addNamed(name: string, anim: string, at: Vec3, opts: { follow?: Occupant; then?: { name: string; anim: string } } = {}): number | null {
+    const play = this.named(name, anim);
+    if (!play) return null;
+    const next = opts.then && this.named(opts.then.name, opts.then.anim);
+    const key = this.nextKey++;
+    this.live.push({ key, ...play, renderer: -1, tick: 0, cur: [...at], prev: [...at], follow: opts.follow ?? null, ...(next ? { next } : {}) });
+    return key;
+  }
+
+  private named(name: string, anim: string): Pick<Live, 'effect' | 'anim' | 'ticks'> | null {
     const effect = [...this.reg.fieldEffects.values()].find((e) => e.name === name);
     if (!effect) {
       this.log.stub(`fldeff:${name}`, `no fieldEffects record named ${name}`);
@@ -183,14 +198,17 @@ export class Effects {
     }
     const clip = effect.animations?.[anim];
     if (!clip) throw new Error(`world: fieldEffects ${effect.id} has no '${anim}' animation`);
-    const key = this.nextKey++;
-    this.live.push({ key, effect: effect.id, renderer: -1, anim, tick: 0, ticks: clip.ticks, cur: [...at], prev: [...at], follow: null });
-    return key;
+    return { effect: effect.id, anim, ticks: clip.loop ? null : clip.ticks };
   }
 
   /** The live effect of a renderer that follows `who`, or null. */
   following(renderer: number, who: Occupant): number | null {
     return this.live.find((e) => e.renderer === renderer && e.follow === who)?.key ?? null;
+  }
+
+  /** What `who` stands in or takes along is a leaver's from now on. */
+  handOver(who: Occupant, leaver: number): void {
+    for (const e of this.live) if (e.follow === who || e.held?.who === who) e.leaver = leaver;
   }
 
   has(key: number | null): boolean {
@@ -231,6 +249,10 @@ export class Effects {
         e.cur = [...e.follow.cur];
         e.facing = e.follow.facing;
       }
+      if (e.next && e.tick === e.ticks) {
+        Object.assign(e, e.next, { tick: 0 });
+        delete e.next;
+      }
     }
     this.live = this.live.filter((e) => {
       const h = e.held;
@@ -241,6 +263,6 @@ export class Effects {
   }
 
   view(): EffectView[] {
-    return this.live.map((e) => ({ key: e.key, effect: e.effect, cur: [...e.cur], prev: [...e.prev], anim: e.anim, tick: e.tick, ...(e.facing ? { facing: e.facing } : {}) }));
+    return this.live.map((e) => ({ key: e.key, effect: e.effect, cur: [...e.cur], prev: [...e.prev], anim: e.anim, tick: e.tick, ...(e.facing ? { facing: e.facing } : {}), ...(e.leaver === undefined ? {} : { leaver: e.leaver }) }));
   }
 }

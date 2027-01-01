@@ -18,6 +18,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { GameState } from '@opensinnoh/contracts';
+import { stepsDone, type Step } from '../../packages/app/src/telemetry/progress.ts';
 import { CountingStubLog, gameDriver, runReplay, type ReplayResult } from '@opensinnoh/game';
 import { ROM } from '../rom.ts';
 import { anchoredDriver, anchoredText, branchParent, chainAnchor, chunkParent, engineKey, M5A, M5B, M5C, M6, readReplay, saveHash, storeAnchor, storedAnchor, storyGame } from './checkpoints-anchors.ts';
@@ -164,6 +165,8 @@ interface Played {
   partner: string | undefined;
   /** The save it started from; null from a new game. */
   start: string | null;
+  /** The steps the counts have (telemetry/progress.ts) passed on the way, as they came. */
+  steps: Step[];
   /** The save at its end (the runner's round trip makes it). */
   end: string;
 }
@@ -177,6 +180,15 @@ async function play(file: string, seed: number, shift = 0): Promise<Played> {
   const base = gameDriver(game);
   let partner: string | undefined;
   let end = '';
+  const before = start === null ? [] : stepsDone((JSON.parse(start) as { state: GameState }).state);
+  const steps: Step[] = [];
+  const tick = game.tick.bind(game);
+  Object.assign(game, {
+    tick: (...args: Parameters<typeof tick>) => {
+      tick(...args);
+      for (const step of stepsDone(game.state)) if (!before.includes(step) && !steps.includes(step)) steps.push(step);
+    },
+  });
   const driver = { ...(start === null ? base : anchoredDriver(base, start)), save: () => (end = base.save() as string) };
   const result = await runReplay(driver, shifted(parent ? anchoredText(file, parent) : readReplay(file), shift), {
     registries: game.registries,
@@ -188,19 +200,41 @@ async function play(file: string, seed: number, shift = 0): Promise<Played> {
       if (line.action.type === 'screenshot') partner ??= game.battleSetup()?.partner;
     },
   });
-  return { result, log, partner, start, end };
+  return { result, log, partner, start, steps, end };
 }
+
+/** The steps the counts have (telemetry/progress.ts) that each of the chain's replays passes, in order; the ones not here pass none. */
+export const STEPS: Record<string, readonly Step[]> = {
+  'cp4.replay': ['starter', 'pokedex', 'coal_badge'],
+  'cp5.replay': ['valley_windworks'],
+  'cp6.replay': ['forest_badge'],
+  'cp7.replay': ['relic_badge'],
+  'cp8.replay': ['cobble_badge'],
+  'cp9.replay': ['fen_badge'],
+  'cp11.replay': ['mine_badge'],
+  'cp13.replay': ['icicle_badge'],
+  'cp14.replay': ['galactic_hq'],
+  'cp15-dw-cyrus.replay': ['spear_pillar'],
+  'cp15.replay': ['distortion_world'],
+  'cp16.replay': ['beacon_badge'],
+  'cp17.replay': ['victory_road'],
+  'cp19.replay': ['hall_of_fame'],
+  'cp20.replay': ['battle_zone'],
+  'cp21f.replay': ['national_pokedex'],
+  'cp22.replay': ['stark_mountain'],
+};
 
 const stubs = (log: CountingStubLog) => log.report().map((s) => `${s.key}×${s.count}`).join(', ');
 
 async function expectPlays(file: string, seed: number): Promise<Played> {
   const t0 = Date.now();
   const played = await play(file, seed);
-  const { result, log, partner } = played;
-  console.log(`${file} seed ${seed}: ${result.ticks} ticks, ${result.assertions} asserts, ${Date.now() - t0} ms; stubs ${stubs(log)}`);
+  const { result, log, partner, steps } = played;
+  console.log(`${file} seed ${seed}: ${result.ticks} ticks, ${result.assertions} asserts, ${Date.now() - t0} ms; steps ${steps.join(', ') || 'none'}; stubs ${stubs(log)}`);
   expect(result.error).toBeUndefined();
   expect(result).toMatchObject({ ok: true, roundTrip: 'identical' });
   if (PARTNERS[file]) expect(partner).toBe(PARTNERS[file]);
+  if (STORY.includes(file)) expect(steps).toEqual(STEPS[file] ?? []);
   expectStubs(file, seed, log);
   return played;
 }

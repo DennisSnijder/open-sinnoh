@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newLoopStats } from '../loop.ts';
-import { deviceClass, gpuKind, perfSummary } from '../telemetry/perf.ts';
+import { deviceClass } from '@opensinnoh/ui/counts';
+import { gpuKind, perfSummary } from '../telemetry/perf.ts';
 import { frameStats } from './perf.ts';
 
 describe('frameStats', () => {

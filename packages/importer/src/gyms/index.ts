@@ -21,7 +21,7 @@
  */
 import type { EternaGymTables, Facing, FieldEffect, GymTables, HearthomeGymRoom, HearthomeGymTables, Model, PastoriaGymTables, TextureAnimation } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
-import { block, decodeTexture, encodePng, findPalette, findTexture, modelToGltf, readDict, readJointAnimations, readModels, readNitroFile, readPatternAnimations, readSrtAnimations, readTex0, type Tex0 } from '@opensinnoh/g3d';
+import { block, decodeTexture, encodePng, findPalette, findTexture, modelToGltf, readColorAnimations, readDict, readJointAnimations, readModels, readNitroFile, readPatternAnimations, readSrtAnimations, readTex0, type Tex0 } from '@opensinnoh/g3d';
 import { Reader } from '@opensinnoh/nds';
 
 /** The pinned region's overlay offset (its first table). */
@@ -323,13 +323,16 @@ export function importGymEffects(fldeff: Uint8Array[], light: HearthomeLight['me
     bag.animations.map((a) => [a.clip, effect(`VEILSTONE_GYM_BAG_${a.clip.toUpperCase().replace('-', '_')}`, bag.record.id, { [a.clip]: { clip: a.clip, ticks: a.animation.frames } })]),
   );
   const stack = convert(FLDEFF.stack, [], []);
-  // The toppled stack plays four clips together and is removed when all have ended: its joint clip and its
-  // pattern are drawn; the material (BMA0) and texture SRT (BTA0) clips only time it.
+  // The toppled stack plays four clips together and is removed when all have ended: its joint clip, its pattern and its
+  // material clip's alpha (the tyres and their dust fade; the colours are the materials' own). The texture SRT clip is empty.
   const t = FLDEFF.topple;
   const toppled = convert(FLDEFF.toppled, [{ clip: 'topple', member: t.joint }], [t.pattern]);
-  toppled.record.animations = toppled.patternIds.map((p) => p.id);
+  const [fading, ...others] = readColorAnimations(member(t.material));
+  if (!fading || others.length || readSrtAnimations(member(t.srt)).some((a) => a.materials.length)) throw new GymFormatError(`fldeff ${t.material}, ${t.srt}: expected one material clip and an empty texture one`);
+  const fades = fading.materials.map(({ material, alpha }): TextureAnimation => ({ id: `platinum:TEXANIM_FLDEFF_${FLDEFF.toppled}_${material}_alpha` as Id, kind: 'alpha', material, alpha: typeof alpha === 'number' ? [alpha] : alpha }));
+  out.textureAnimations.push(...fades);
+  toppled.record.animations = [...toppled.patternIds.map((p) => p.id), ...fades.map((a) => a.id)];
   const toppleTicks = Math.max(...[t.joint, t.material, t.srt, t.pattern].map((m) => animationFrames(member(m))));
-  warn('Veilstone Gym toppled stack: material (BMA0 195) and texture SRT (BTA0 196) clips are timed, not drawn');
 
   const symbols = light.symbols.map((m, door) => effect(`HEARTHOME_GYM_CLUE_${door}`, convert(m, [], []).record.id));
   // The light beam (ov5_021F47B0.c): one model, its BTA0 a texture scroll on its one material, advanced one

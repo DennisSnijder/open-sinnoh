@@ -217,7 +217,7 @@ const HM_BADGES: Readonly<Record<string, string>> = {
   MOVE_ROCK_CLIMB: 'BADGE_ID_ICICLE',
   MOVE_WHIRLPOOL: 'BADGE_GLACIER',
 };
-/** 0.152.0. The badge a field move asks for where the player is (Johto's rule, else Sinnoh's); null for one without (Flash). */
+/** 0.154.0. The badge a field move asks for where the player is (Johto's rule, else Sinnoh's); null for one without (Flash). */
 export function fieldMoveBadge(registries: Pick<Registries, 'zones'>, at: { zone: Id; x: number; z: number }, move: Id): Id | null {
   const name = HM_BADGES[move.slice(move.indexOf(':') + 1)];
   return johtoHmBadge(registries, at, move) ?? (name ? (`${nsOf(move)}:${name}` as Id) : null);

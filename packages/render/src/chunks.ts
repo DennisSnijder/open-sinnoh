@@ -99,7 +99,11 @@ interface DoorClip {
   pose(frame: number): void;
 }
 
-/** A door prop (or a PC: `pc-on`/`pc-off`): kept out of the merged chunk geometry so its joints (or its pattern texture) can change. */
+/** What `FieldView.doors` sets going on one prop (`addDoor`): its clips hold until the next, but a slope's two halves run at once. */
+const PLAYED: readonly (readonly DoorView['anim'][])[] = [['open', 'close'], ['pc-on', 'pc-off'], ['escalator'], ['slope-bottom'], ['slope-top']];
+const playedOf = (prop: Prop) => PLAYED.filter(([first]) => prop.animations?.[first!]);
+
+/** A door prop (or a PC: `pc-on`/`pc-off`, an escalator, half a bike slope): kept out of the merged chunk geometry so its joints (or its pattern texture) can change. */
 interface Door {
   tileX: number;
   tileZ: number;
@@ -304,7 +308,7 @@ export class Chunks {
       // Platform lifts move: drawn on their own at FieldView.platformLift (updateLift).
       if (liftProps.has(prop.id)) continue;
       const clips = prop.animations;
-      const moves = machine?.screen === prop.id || (clips && (clips.open || clips['pc-on'] || clips['elevator-up'] || clips['pose-0'] || Object.values(clips).some((a) => a.loop)));
+      const moves = machine?.screen === prop.id || (clips && (playedOf(prop).length || clips['elevator-up'] || clips['pose-0'] || Object.values(clips).some((a) => a.loop)));
       if (moves) moving.push({ prop, ball: false, at: at(prop, p) });
       else placed.push(at(prop, p));
       // The Pokémon Center's machine, or the Hall of Fame's (the same balls and offsets, decomp hall_of_fame.c).
@@ -381,7 +385,7 @@ export class Chunks {
       }));
       posed.push({ prop: prop.id, mixer, actions });
     };
-    const addDoor = async (prop: Prop, set: AssetRef | undefined, { mixer, animations, meshes }: Animated, position: THREE.Vector3) => {
+    const addDoor = async (prop: Prop, uses: readonly DoorView['anim'][], set: AssetRef | undefined, { mixer, animations, meshes }: Animated, position: THREE.Vector3) => {
       const rests: (() => void)[] = [() => mixer.stopAllAction()];
       // Pattern clips swap the texture on this door's own copies of the materials that bind it.
       const patternTargets = new Map<string, { material: THREE.MeshBasicMaterial; src: THREE.Material | MaterialRecord }[]>();
@@ -403,7 +407,7 @@ export class Chunks {
         patternTargets.set(texture, list);
         return list;
       };
-      // Scroll clips (HeartGold's Gym doors) slide this door's own copy of the material's texture.
+      // Scroll clips (HeartGold's Gym doors, a bike slope's mud) slide this door's own copy of the material's texture.
       let scrolled: THREE.Texture[] | null = null;
       const scrollTargets = (name: string): THREE.Texture[] => {
         scrolled ??= meshes
@@ -422,7 +426,7 @@ export class Chunks {
         if (!scrolled.length) throw new Error(`render: door ${prop.id} has no material ${name}`);
         return scrolled;
       };
-      const clip = async (use: DoorView['anim']): Promise<DoorClip> => {
+      const clip = async (use: DoorView['anim'] | 'escalator-2'): Promise<DoorClip> => {
         const a = prop.animations![use];
         if (!a) throw new Error(`render: door ${prop.id} has no ${use} animation`);
         const anim = this.field.reg.textureAnimations.get(a.clip as Id);
@@ -462,10 +466,17 @@ export class Chunks {
           },
         };
       };
+      const clips: Door['clips'] = {};
+      for (const use of uses) clips[use] = await clip(use);
+      // An escalator's steps are two materials' patterns.
+      if (clips.escalator) {
+        const [a, b] = [clips.escalator, await clip('escalator-2')];
+        clips.escalator = { ticks: a.ticks, pose: (frame) => { a.pose(frame); b.pose(frame); } };
+      }
       doors.push({
         tileX: Math.floor((origin.x + position.x) / TILE),
         tileZ: Math.floor((origin.z + position.z) / TILE),
-        clips: prop.animations!['pc-on'] ? { 'pc-on': await clip('pc-on'), 'pc-off': await clip('pc-off') } : { open: await clip('open'), close: await clip('close') },
+        clips,
         playing: null,
         rest: () => rests.forEach((r) => r()),
       });
@@ -534,7 +545,7 @@ export class Chunks {
       const placement = new THREE.Matrix4().compose(position, new THREE.Quaternion().setFromEuler(rotation), new THREE.Vector3(...at.scale));
       const object = await animatedProp(prop, area.propTextures, placement, baked.moving[i]!.map(geometryOf));
       if (ball) (await addHealPattern(prop, area.propTextures, object, true)).root.visible = false;
-      else if (prop.animations?.open || prop.animations?.['pc-on']) await addDoor(prop, area.propTextures, object, position);
+      else if (playedOf(prop).length) for (const uses of playedOf(prop)) await addDoor(prop, uses, area.propTextures, object, position);
       else if (prop.animations?.['elevator-up']) addElevatorLights(prop, object);
       else if (machine?.screen === prop.id) await addHealPattern(prop, area.propTextures, object, false);
       else if (prop.animations && Object.values(prop.animations).some((a) => a.loop)) addLooping(prop, object);
@@ -772,7 +783,8 @@ export class Chunks {
           door.rest();
           door.playing = clip;
         }
-        clip.pose(Math.max(0, Math.min(want.tick - 1 + alpha, clip.ticks - 1)));
+        const frame = Math.max(0, Math.min(want.tick - 1 + alpha, clip.ticks - 1));
+        clip.pose(want.reverse ? clip.ticks - 1 - frame : frame);
       }
     }
   }

@@ -86,7 +86,8 @@ export const createFakeWorld: CreateWorld = ({ registries, state, scripts }) => 
     },
     setPlayerAvatar() {},
     savePose() {},
-    stepSavePose() {},
+    stepUnderApp() {},
+    undergroundCavern() {},
     cameraFlash() {},
     trainerApproach() {
       throw new Error('fake world: trainerApproach not implemented');
