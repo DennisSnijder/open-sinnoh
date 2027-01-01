@@ -538,8 +538,8 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
     // Every pattern frame is a listed texture in some prop set.
     const listed = new Set([...assets.keys()].filter((k) => k.startsWith('textures/build/') && k.endsWith('.png')).map((k) => k.replace(/^.*\//, '').replace(/__.*$/, '')));
     for (const a of patterns) for (const f of a.frames as { texture: string }[]) expect(listed.has(f.texture), f.texture).toBe(true);
-    // Scripted animations (gym puzzles) are not loops.
-    expect(report.unknowns.asset!.some((w) => w.startsWith('prop animation not converted (scripted/one-shot'))).toBe(true);
+    // None is left over: what does not loop is set going by the field or a machine.
+    expect(report.unknowns.asset!.filter((w) => w.startsWith('prop animation not converted'))).toEqual([]);
   });
 
   it('every escalator and bike slope tile has the prop it sets going, where the DS looks for it', () => {
