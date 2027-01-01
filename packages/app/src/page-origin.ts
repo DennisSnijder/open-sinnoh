@@ -11,6 +11,8 @@ const AGAIN_MS = [300, 1000];
 
 /** The page is somewhere else than where it is drawn. Not while a text field has the keyboard up, or the page is zoomed: those move it on purpose. */
 export function pageMoved(w: Window): boolean {
+  // The style gallery (dev builds) is one long page that does scroll.
+  if (w.document.body.classList.contains('os-gallery')) return false;
   if ((w.visualViewport?.scale ?? 1) > 1.01 || w.document.activeElement?.matches('input, textarea')) return false;
   return Math.abs(w.scrollY) >= 1 || Math.abs(w.document.body.getBoundingClientRect().top) >= 1;
 }

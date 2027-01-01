@@ -3,13 +3,13 @@ import { keepPageAtOrigin, pageMoved } from './page-origin.ts';
 
 /** A page as iOS leaves it: where the document is, and who listens. `scrollTo` puts both back. */
 function phone() {
-  const at = { scrollY: 0, bodyTop: 0, scale: 1, typing: false };
+  const at = { scrollY: 0, bodyTop: 0, scale: 1, typing: false, gallery: false };
   const heard = new Map<string, (() => void)[]>();
   const listen = (on: string) => (type: string, cb: () => void) => void heard.set(`${on}${type}`, [...(heard.get(`${on}${type}`) ?? []), cb]);
   const w = {
     get scrollY() { return at.scrollY; },
     visualViewport: { get scale() { return at.scale; }, addEventListener: listen('view ') },
-    document: { body: { getBoundingClientRect: () => ({ top: at.bodyTop }) }, get activeElement() { return { matches: () => at.typing }; } },
+    document: { body: { getBoundingClientRect: () => ({ top: at.bodyTop }), classList: { contains: () => at.gallery } }, get activeElement() { return { matches: () => at.typing }; } },
     addEventListener: listen(''),
     setTimeout: (cb: () => void, ms: number) => setTimeout(cb, ms),
     clearTimeout: (t: ReturnType<typeof setTimeout>) => clearTimeout(t),
@@ -43,7 +43,7 @@ it('looks again once iOS has settled after the turn', () => {
   expect(at.bodyTop).toBe(0);
 });
 
-it('a page in its place, zoomed in, or moved for the keyboard is left alone', () => {
+it('a page in its place, zoomed in, moved for the keyboard or made to scroll is left alone', () => {
   const { at, w, fire, scrollTo } = phone();
   keepPageAtOrigin(w);
   fire('resize');
@@ -51,6 +51,8 @@ it('a page in its place, zoomed in, or moved for the keyboard is left alone', ()
   fire('view scroll');
   Object.assign(at, { scale: 1, typing: true });
   fire('view resize');
+  Object.assign(at, { typing: false, gallery: true });
+  fire('scroll');
   vi.advanceTimersByTime(2000);
   expect(pageMoved(w)).toBe(false);
   expect(scrollTo).not.toHaveBeenCalled();
