@@ -111,13 +111,14 @@ describe('a Pokémon\'s facts beside a list (MonSheetView)', () => {
 
 describe('the move to forget in a battle (request summary-teach with the battle\'s party)', () => {
   const four = ['BOP', 'STARE', 'LEAF_TAP', 'SURF'].map((m) => id(`MOVE_${m}`));
-  const teach = (fieldMove = false) => {
+  const teach = (fieldMove = false, option?: { held: boolean }) => {
     const s = fresh();
     const party = [s.party[0]!, setupPokemon(s, registries, 1, id('SPECIES_DRIPLING'), 9, four)];
     party[1]!.pp[0] = 3;
     const surf = registries.moves.get(id('MOVE_SURF'))!;
     const reg = fieldMove ? { ...registries, items: new Map([...registries.items, [id('ITEM_HM03'), { ...[...registries.items.values()].find((i) => i.tm)!, id: id('ITEM_HM03'), tm: surf.id }]]) } : registries;
-    return open(s, { app: 'summary-teach', slot: 1, move: id('MOVE_DIG_PAW'), party }, {}, reg);
+    if (option?.held) s.bag.tmhms = [{ item: id('ITEM_HM03'), count: 1 }];
+    return open(s, { app: 'summary-teach', slot: 1, move: id('MOVE_DIG_PAW'), party }, option ? { options: () => ({ ...DEFAULT_DEVICE_OPTIONS, forgetHms: 0 }) } : {}, reg);
   };
   const moves = (app: AppModel) => (app.view() as SummaryView).moves;
 
@@ -159,6 +160,16 @@ describe('the move to forget in a battle (request summary-teach with the battle\
     dismiss(app);
     expect(moves(app)).toMatchObject({ cursor: 3, forget: null });
   });
+  it('with the forgetHms option an HM\'s move goes too, while that HM is in the bag', () => {
+    const app = (held: boolean) => teach(true, { held });
+    const refused = app(false);
+    tap(refused, 'move:3');
+    expect(tap(refused, 'yes')).toBeNull();
+    const goes = app(true);
+    tap(goes, 'move:3');
+    expect(tap(goes, 'yes')).toEqual({ app: 'summary-teach', forget: 3 });
+  });
+
 });
 
 describe('party menu (field)', () => {

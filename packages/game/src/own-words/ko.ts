@@ -43,6 +43,8 @@ export const KO: OwnWords = {
   Lantern_Options_SpiritombVendorsDescription: '지하통로의 상인과 이야기해도\n화강돌에 필요한 인원에 들어갑니다.',
   OpenSinnoh_Options_FieldHms: '가르치지 않고 비전기술',
   OpenSinnoh_Options_FieldHmsDescription: '비전머신과 배지만 있으면 쓸 수 있습니다.\n공중날기와 안개제거는 포켓몬 메뉴에 있습니다.',
+  OpenSinnoh_Options_ForgetHms: '비전기술 잊기',
+  OpenSinnoh_Options_ForgetHmsDescription: '가방에 비전머신이 있으면 비전기술을\n새 기술로 바꿀 수 있습니다.',
   OpenSinnoh_Options_CatchExp: '잡아도 경험치',
   OpenSinnoh_Options_CatchExpDescription: '야생 포켓몬을 잡으면 쓰러뜨렸을 때와\n같은 경험치를 얻습니다.',
   Lantern_Contest_Placeholder: '{var 0}\n임시: 컨디션으로 채점합니다.',

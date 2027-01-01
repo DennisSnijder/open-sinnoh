@@ -1,5 +1,6 @@
 /** Experience and a new move for a Pokémon with copied moves (decomp BattleSystem_ReloadPokemon, battle_party.c), on the parity fixture. */
 import { describe, expect, it } from 'vitest';
+import type { BattleDeps } from '@opensinnoh/contracts';
 import type { Pokemon } from '@opensinnoh/core';
 import { battle, dex, f, mon, registries, untilPrompt, type Harness } from './parity-fixture.ts';
 
@@ -28,11 +29,11 @@ function beat(b: Harness, slot = 0): string[] {
   return untilPrompt(b);
 }
 
-function start(m: Pokemon, r = reg): Harness {
+function start(m: Pokemon, r = reg, deps: Partial<BattleDeps> = {}): Harness {
   const trainer = registries.trainers.values().next().value!;
   const foe = { ...trainer, id: f('TRAINER_COPIES'), items: [], double: false, party: ['MAGIKARP', 'MAGIKARP'].map((n) => ({ ...trainer.party[0]!, species: f(`SPECIES_${n}`), level: 5, moves: [f('MOVE_SPLASH')], item: undefined })) };
   const withFoe = { ...r, trainers: new Map([...r.trainers, [foe.id, foe]]) } as typeof registries;
-  const b = battle([m], { kind: 'trainer', trainers: [foe.id], wild: [] }, withFoe);
+  const b = battle([m], { kind: 'trainer', trainers: [foe.id], wild: [] }, withFoe, 2, deps);
   untilPrompt(b);
   return b;
 }
@@ -108,5 +109,18 @@ describe('Exp. Points for a Pokémon with copied moves', () => {
     b.choose({ kind: 'forget', slot: 3 });
     untilPrompt(b);
     expect(b.teams[0]!.party[0]!.moves).toEqual(['TRANSFORM', 'QUICK_ATTACK', 'WATER_GUN', 'SYNTHESIS'].map((n) => f(`MOVE_${n}`)));
+  });
+
+  it("with the option (BattleDeps.forgetHms) a new move takes an HM move's place, while that HM is in the bag", () => {
+    for (const held of [true, false]) {
+      const b = start(lead(1), hmReg, { forgetHms: true, ...(held ? { bag: { tmhms: [{ item: HM.id, count: 1 }] } } : {}) });
+      beat(b, 1);
+      b.choose({ kind: 'answer', yes: true });
+      untilPrompt(b);
+      b.choose({ kind: 'forget', slot: 2 });
+      untilPrompt(b);
+      expect(b.teams[0]!.party[0]!.moves[2]).toBe(f(held ? 'MOVE_SYNTHESIS' : 'MOVE_WATER_GUN'));
+      expect(b.view().prompt?.kind === 'learn').toBe(!held);
+    }
   });
 });

@@ -749,6 +749,8 @@ export interface BattleDeps {
    * before its Pokédex page. Nowhere that beating one gives none. Absent: off (the DS).
    */
   catchExp?: boolean;
+  /** 0.155.0. `DeviceOptions.forgetHms`: a new move may take the place of an HM's (`keepsHmMove`). Absent: off (the DS). */
+  forgetHms?: boolean;
   /** Frames per character of battle messages (the text speed option). */
   textSpeed: number;
   log: StubLog;

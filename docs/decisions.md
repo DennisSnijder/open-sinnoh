@@ -1785,6 +1785,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (contracts `fieldMoveStandIns`) for A in the field, the scripts' "which slot knows it" and the party menu, so
   "X used Surf!" names the one that stands in. The party menu adds only Fly and Defog, which nothing in the field asks for, to
   those that stand in and only where they work; the others would only make the window long.
+- **Replacing HM moves** (off by default, `forgetHms`): a new move may take an HM move's place, after a level-up as from
+  the bag, only while that HM is in the bag to teach again. So nobody is left across the water without Surf: a traded
+  Pokémon's Surf stays until the player has HM03. The Move Deleter is as it was.
 - **Experience for catching** (off by default, `catchExp`): a caught wild Pokémon pays what it would have paid beaten, by
   the same code, after "Gotcha!" and before its Pokédex page. Not in the Safari Game, the facilities or the catching lesson.
 - **Game speed:** fast-forward at 2x to 8x, presentation only (the same 30 Hz ticks, more per wall

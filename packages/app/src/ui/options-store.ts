@@ -11,13 +11,13 @@ export const OPTIONS_KEY = 'lantern-nds:options'; // pre-rename name, kept: play
  * The OpenSinnoh additions (not the DS's): their contract default is the DS behaviour, which replays and tests run
  * (`DEFAULT_DEVICE_OPTIONS`); players get `DEFAULT_OPTIONS` (docs/decisions.md).
  */
-export const OPENSINNOH_OPTIONS = ['autoLowercase', 'autoRun', 'repelPrompt', 'itemWheel', 'followerTalk', 'statView', 'summaryRename', 'dexNameSearch', 'character', 'spiritombVendors', 'objective', 'fieldHms', 'catchExp'] as const satisfies readonly (keyof DeviceOptions)[];
+export const OPENSINNOH_OPTIONS = ['autoLowercase', 'autoRun', 'repelPrompt', 'itemWheel', 'followerTalk', 'statView', 'summaryRename', 'dexNameSearch', 'character', 'spiritombVendors', 'objective', 'fieldHms', 'catchExp', 'forgetHms'] as const satisfies readonly (keyof DeviceOptions)[];
 /** On for players: auto lowercase, the repeat-Repel prompt, the item wheel, follower talk, the Pokédex name search and the start menu's objective. Auto-run is on for touch screens only (`playerDefaults`). */
 export const DEFAULT_OPTIONS: Readonly<DeviceOptions> = { ...DEFAULT_DEVICE_OPTIONS, autoLowercase: 0, repelPrompt: 0, itemWheel: 0, followerTalk: 0, dexNameSearch: 0, objective: 0 };
 /** The player's defaults on this device: auto-run on where the screen is a touch screen (phones). */
 export const playerDefaults = (touch: boolean): DeviceOptions => ({ ...DEFAULT_OPTIONS, autoRun: touch ? 0 : 1 });
 /** Options of earlier versions start at the default when stored without them. */
-const ADDED_LATER: readonly (keyof DeviceOptions)[] = ['tradeEvolution', 'followers', 'followerStyle', 'autoLowercase', 'autoRun', 'repelPrompt', 'itemWheel', 'followerTalk', 'statView', 'summaryRename', 'dexNameSearch', 'character', 'spiritombVendors', 'objective', 'fieldHms', 'catchExp'];
+const ADDED_LATER: readonly (keyof DeviceOptions)[] = ['tradeEvolution', 'followers', 'followerStyle', 'autoLowercase', 'autoRun', 'repelPrompt', 'itemWheel', 'followerTalk', 'statView', 'summaryRename', 'dexNameSearch', 'character', 'spiritombVendors', 'objective', 'fieldHms', 'catchExp', 'forgetHms'];
 
 /** Options not applied to the game yet, and why (logged when changed). */
 export const NOT_APPLIED: Readonly<Partial<Record<keyof Options, string>>> = {};

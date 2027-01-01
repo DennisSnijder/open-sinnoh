@@ -37,6 +37,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
+- 0.155.0 (no save bump; no importer change): `DeviceOptions.forgetHms`, off by default: a new move may take the place of an
+  HM's while that HM is in the bag (`keepsHmMove`). `BattleDeps` takes an optional `forgetHms` (absent: the DS).
 - 0.154.0 (no save bump; no importer change): `DeviceOptions.fieldHms` and `catchExp`, both off by default: HMs without teaching
   them, and experience for catching. `hmsInBag`, `fieldMoveBadge` and `fieldMoveStandIns` say who uses an HM's move nobody
   knows; `CreateWorld` and `CreateScriptRunner` take an optional `fieldHms`, `BattleDeps` an optional `catchExp` (absent: the DS).

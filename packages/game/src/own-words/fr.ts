@@ -43,6 +43,8 @@ export const FR: OwnWords = {
   Lantern_Options_SpiritombVendorsDescription: 'Parler aux marchands du Souterrain\ncompte pour faire venir Spiritomb.',
   OpenSinnoh_Options_FieldHms: 'CS sans apprentissage',
   OpenSinnoh_Options_FieldHmsDescription: 'La CS et son Badge suffisent. Vol et\nAnti-Brume sont dans le menu de l’équipe.',
+  OpenSinnoh_Options_ForgetHms: 'Remplacer les CS',
+  OpenSinnoh_Options_ForgetHmsDescription: 'Une nouvelle capacité peut remplacer une\nCS si tu as cette CS dans ton Sac.',
   OpenSinnoh_Options_CatchExp: 'Expérience de capture',
   OpenSinnoh_Options_CatchExpDescription: 'Un Pokémon sauvage capturé rapporte\nautant d’expérience qu’un vaincu.',
   Lantern_Contest_Placeholder: '{var 0}\nProvisoire: noté sur la condition.',
