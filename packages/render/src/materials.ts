@@ -274,13 +274,9 @@ export class Materials {
       this.pendingCount++;
       try {
         const built = await this.build(src, set, anim, fade, own, !whole);
-        if (this.disposed) {
-          for (const t of built.made) t.dispose();
-        } else {
-          this.resolved.set(fullKey, built);
-          this.keyByMaterial.set(built.material, fullKey);
-          if (built.part) this.keyByMaterial.set(built.part, fullKey);
-        }
+        this.resolved.set(fullKey, built);
+        this.keyByMaterial.set(built.material, fullKey);
+        if (built.part) this.keyByMaterial.set(built.part, fullKey);
         return built.material;
       } finally {
         this.pendingCount--;
@@ -308,6 +304,11 @@ export class Materials {
     } catch (e) {
       for (const t of made) t.dispose();
       throw e;
+    }
+    // The field went away meanwhile and closed the pictures read below (`AssetCache.dispose`): its loads go no further.
+    if (this.disposed) {
+      for (const t of made) t.dispose();
+      return new Promise(() => {});
     }
     // Per-texel alpha (glTF BLEND at polygon alpha 31: a3i5/a5i3): the DS sorts the polygon as translucent, but draws
     // its alpha-31 pixels as opaque ones (depth, polygon ID and fog flag), its alpha-0 pixels not at all.
