@@ -4,6 +4,7 @@
  * the visual style, frame work and frame interval percentiles, dropped ticks and, after an import, its seconds. No game state. It goes through the same path as error reports and only when
  * they are on (index.ts `sendSummary`).
  */
+import { deviceClass } from '@opensinnoh/ui/counts';
 import { frameStats } from '../debug/perf.ts';
 import type { LoopStats } from '../loop.ts';
 import { sendSummary } from './index.ts';
@@ -12,12 +13,6 @@ import { sendSummary } from './index.ts';
 export const SUMMARY_TICKS = 3600;
 /** sessionStorage: the last import's seconds, kept across the reload that follows it (main.ts). */
 export const IMPORT_SECONDS_KEY = 'lantern-nds:import-seconds'; // pre-rename name, kept: players' stored data uses it
-
-export type DeviceClass = 'phone' | 'tablet' | 'desktop';
-
-export function deviceClass(coarse: boolean, screenMin: number): DeviceClass {
-  return !coarse ? 'desktop' : screenMin < 600 ? 'phone' : 'tablet';
-}
 
 /** The makers a WebGL renderer's name can tell, the software ones first (they name the chip they stand in for, or none). */
 const GPUS: [string, RegExp][] = [

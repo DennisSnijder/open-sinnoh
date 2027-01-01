@@ -12,9 +12,9 @@ function worker(urls: string[]) {
   const cache = { match: (url: string) => Promise.resolve(urls.includes(url) ? `cached ${url}` : undefined) };
   // The worker's own script, in a scope of its own.
   new Function('self', 'caches', 'fetch', source)(self, { open: () => Promise.resolve(cache) }, () => Promise.resolve('network'));
-  return (path: string) => {
+  return (path: string, method = 'GET', mode = 'navigate') => {
     let answer: unknown = 'not taken';
-    listeners.fetch!({ request: { method: 'GET', mode: 'navigate', url: ORIGIN + path }, respondWith: (a: unknown) => (answer = a), waitUntil: () => {} });
+    listeners.fetch!({ request: { method, mode, url: ORIGIN + path }, respondWith: (a: unknown) => (answer = a), waitUntil: () => {} });
     return answer;
   };
 }
@@ -24,4 +24,8 @@ it('opens the licences as the file they are, and any other address as the game',
   expect(await open('/third-party-notices.txt')).toBe('cached /third-party-notices.txt');
   expect(await open('/?replay')).toBe('cached /');
   expect(await open('/old/address')).toBe('cached /');
+});
+
+it('leaves the counts to the network', () => {
+  expect(worker(['/'])('/counts', 'POST', 'cors')).toBe('not taken');
 });

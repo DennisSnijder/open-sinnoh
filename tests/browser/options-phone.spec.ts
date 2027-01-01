@@ -133,12 +133,12 @@ test('a gamepad reaches every setting, the row under the cursor in sight, and Ba
         expect(shown, `${width}×${height} ${id}`).toBe(true);
       }
     }
-    // Error reports, the last page's row above the last: right turns it; past the last, down is Back, and A closes.
+    // Link visits, the last page's row above the last: right turns it; past the last, down is Back, and A closes.
     await step(page, PAD.up);
-    const reports = () => page.evaluate(() => localStorage.getItem('lantern-nds:error-reports'));
-    const before = await reports();
+    const linked = () => page.evaluate(() => localStorage.getItem('lantern-nds:linked-visits') !== null);
+    const before = await linked();
     await step(page, PAD.right);
-    await expect.poll(reports).not.toBe(before);
+    await expect.poll(linked).toBe(!before);
     await step(page, PAD.down);
     await step(page, PAD.down);
     await expect(board(page).locator('.options-close')).toHaveClass(/is-cursor/);

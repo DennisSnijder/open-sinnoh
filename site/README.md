@@ -15,8 +15,8 @@ pnpm site:preview  # the build, http://localhost:5181
   device bezels come from `tokensCss` and `nineSlice` as the CSS module `virtual:os-tokens.css`.
 - `src/site.css` lays the page out; colours, frames, buttons, title tabs and rows are the design system's.
 - `src/main.ts` is the only script (about 3 kB gzip): the theme pick, the gameplay video's play and pause, the DS and Cinematic comparison, the
-  whole-pixel snap, and `src/analytics.ts`: anonymous, cookieless visit counting with PostHog EU (the page view,
-  Play now, Discord; only on opensinnoh.com, nothing under Do Not Track or Global Privacy Control).
+  whole-pixel snap, and `src/analytics.ts`: anonymous, cookieless visit counting with PostHog EU through `/counts` (`vercel.json`; the page view,
+  Play now, Discord, GitHub, the video; only on opensinnoh.com, nothing under Do Not Track or Global Privacy Control).
 - `public/`: the favicons and the link card (a gameplay frame, see Screenshots), written by `pnpm brand:assets` (`tools/brand-assets.ts`).
 - Checked by `tests/browser/site.spec.ts` (`pnpm test:browser tests/browser/site.spec.ts --project=desktop`). In WebKit at a
   phone size: `pnpm exec playwright install webkit` once, then `OPENSINNOH_TEST_WEBKIT=1 pnpm test:browser tests/browser/site.spec.ts --project=site-webkit`.

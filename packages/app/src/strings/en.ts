@@ -575,11 +575,11 @@ export const EN = {
   /** The setup's questions (title/setup-questions.ts): an answer's index is the stored choice. */
   ask: {
     reports: {
-      title: 'Send error reports?',
-      text: 'If something breaks, OpenSinnoh can send a report so it gets fixed. Visits, play time and progress are counted anonymously either way, without cookies.',
+      title: 'Send reports and link visits?',
+      text: 'If something breaks, OpenSinnoh can send a report so it gets fixed. It can also link your visits with a random number kept on this device, to see how many players come back. Visits, play time, progress and features used are counted either way.',
       entries: [
-        { label: 'Allow', description: 'Sends errors and a speed summary, never names or saves.' },
-        { label: "Don't allow", description: 'No error reports and no speed summary are sent.' },
+        { label: 'Allow', description: 'Sends errors and a speed summary, never names or saves, and links your visits.' },
+        { label: "Don't allow", description: 'No error reports, no speed summary, and visits are not linked.' },
       ],
     },
     addon: {
@@ -816,7 +816,9 @@ export const EN = {
     deleteRomText: 'Deletes the game and every kept ROM from\nthis browser. Your saves are kept.',
     deleteRomConfirm: { title: 'Delete the imported game?', text: 'Its data and every kept ROM are deleted from this browser. Your saves are kept. To play again you need the ROM file.', yes: 'Delete', no: 'Keep it' },
     reports: 'ERROR REPORTS',
-    reportsText: 'Error reports and a speed summary, no names. Visits, play time and progress are counted without cookies either way, unless Do Not Track is on.',
+    reportsText: 'Error reports and a speed summary, no names.',
+    links: 'LINK VISITS',
+    linksText: 'Links the counts of your visits with a random number on this device. Off deletes the number. Visits, play time, progress and features used are counted either way, unless Do Not Track is on.',
     contact: 'Report a problem',
     contactText: 'Something wrong, or an idea? Tell us on Discord or GitHub.',
     contactOpen: 'OPEN',

@@ -534,11 +534,11 @@ export const FR: Strings = {
 
   ask: {
     reports: {
-      title: 'Envoyer des rapports d’erreurs?',
-      text: 'En cas de problème, OpenSinnoh peut envoyer un rapport pour qu’il soit corrigé. Dans tous les cas, les visites, la durée de jeu et la progression sont comptées anonymement, sans cookies.',
+      title: 'Envoyer des rapports et relier les visites?',
+      text: 'En cas de problème, OpenSinnoh peut envoyer un rapport pour qu’il soit corrigé. Il peut aussi relier vos visites par un nombre aléatoire gardé sur cet appareil, pour savoir combien de joueurs reviennent. Les visites, la durée de jeu, la progression et les fonctions utilisées sont comptées dans tous les cas.',
       entries: [
-        { label: 'Autoriser', description: 'Envoie les erreurs et un résumé des performances, jamais de noms ni de sauvegardes.' },
-        { label: 'Ne pas autoriser', description: 'Aucun rapport d’erreur ni résumé des performances n’est envoyé.' },
+        { label: 'Autoriser', description: 'Envoie les erreurs et un résumé des performances, jamais de noms ni de sauvegardes, et relie vos visites.' },
+        { label: 'Ne pas autoriser', description: 'Aucun rapport d’erreur ni résumé des performances, et les visites ne sont pas reliées.' },
       ],
     },
     addon: {
@@ -767,7 +767,9 @@ export const FR: Strings = {
     deleteRomText: 'Supprime le jeu et toutes les ROM gardées de\nce navigateur. Vos sauvegardes sont conservées.',
     deleteRomConfirm: { title: 'Supprimer le jeu importé?', text: 'Ses données et toutes les ROM gardées seront supprimées de ce navigateur. Vos sauvegardes sont conservées. Pour rejouer, il vous faudra le fichier ROM.', yes: 'Supprimer', no: 'Garder' },
     reports: 'RAPPORTS D’ERREURS',
-    reportsText: 'Des rapports d’erreurs et un résumé des performances, sans noms. Dans tous les cas, les visites, la durée de jeu et la progression sont comptées sans cookies, sauf si “Do Not Track” est activé.',
+    reportsText: 'Des rapports d’erreurs et un résumé des performances, sans noms.',
+    links: 'RELIER LES VISITES',
+    linksText: 'Relie vos visites comptées par un nombre aléatoire sur cet appareil. La désactivation efface ce nombre. Les visites, la durée de jeu, la progression et les fonctions utilisées sont comptées dans tous les cas, sauf si “Do Not Track” est activé.',
     contact: 'Signaler un problème',
     contactText: 'Un souci, ou une idée? Dites-le-nous sur Discord ou GitHub.',
     contactOpen: 'OUVRIR',

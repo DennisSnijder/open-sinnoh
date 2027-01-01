@@ -49,7 +49,7 @@ describe('what a picked file is', () => {
   });
 
   it('says which HeartGold and SoulSilver Johto takes when it is given another one', async () => {
-    for (const code of ['IPKF', 'IPKJ', 'IPKK', 'IPGF', 'IPGJ', 'IPGK']) expect(await identify(file(rom(code)))).toEqual({ game: null, refusal: { message: S.rom.otherJohto, details: `Game code ${code}, revision 0.` } });
+    for (const code of ['IPKF', 'IPKJ', 'IPKK', 'IPGF', 'IPGJ', 'IPGK']) expect(await identify(file(rom(code)))).toEqual({ game: null, refusal: { reason: 'other_language', message: S.rom.otherJohto, details: `Game code ${code}, revision 0.` } });
     expect(await said(rom('IPKE', { revision: 10 }))).toMatch(/HeartGold or SoulSilver is not supported yet.*US, German, Italian or Spanish/);
   });
 
@@ -94,7 +94,7 @@ describe('what a picked file is', () => {
     const huge = { size: 600 * KB * KB, slice: () => new Blob([rom('CPUE')]) } as unknown as Blob;
     expect((await identify(huge)).refusal!.message).toMatch(/too large.*\(600 MB\)/);
     const gone = { size: 4096, slice: () => ({ arrayBuffer: () => Promise.reject(new Error('gone')) }) } as unknown as Blob;
-    expect((await identify(gone)).refusal).toEqual({ message: S.rom.unreadable, details: 'gone' });
+    expect((await identify(gone)).refusal).toEqual({ reason: 'unreadable', message: S.rom.unreadable, details: 'gone' });
   });
 
   it('speaks the page\'s language', async () => {
@@ -121,7 +121,7 @@ describe('the check of the whole file', () => {
     // One changed byte: refused, with the hash of the file as it is.
     const patched = part.slice();
     patched[1000]! ^= 1;
-    expect((await check(file(patched))).result).toEqual({ ok: false, sha1: sha1(patched), message: S.rom.changed('Pokémon Platinum'), details: `Game code CPUE, revision 0. SHA-1 of your file: ${sha1(patched)}` });
+    expect((await check(file(patched))).result).toEqual({ ok: false, sha1: sha1(patched), reason: 'damaged', message: S.rom.changed('Pokémon Platinum'), details: `Game code CPUE, revision 0. SHA-1 of your file: ${sha1(patched)}` });
   });
 
   it('does not touch a file that is whole, or not one of ours', async () => {

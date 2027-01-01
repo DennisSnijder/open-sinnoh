@@ -530,11 +530,11 @@ export const ES: Strings = {
 
   ask: {
     reports: {
-      title: '¿Enviar informes de errores?',
-      text: 'Si algo falla, OpenSinnoh puede enviar un informe para que se arregle. En cualquier caso, las visitas, el tiempo de juego y el progreso se cuentan de forma anónima y sin cookies.',
+      title: '¿Enviar informes y vincular las visitas?',
+      text: 'Si algo falla, OpenSinnoh puede enviar un informe para que se arregle. También puede vincular tus visitas con un número aleatorio guardado en este dispositivo, para saber cuántos jugadores vuelven. Las visitas, el tiempo de juego, el progreso y las funciones usadas se cuentan en cualquier caso.',
       entries: [
-        { label: 'Permitir', description: 'Envía los errores y un resumen del rendimiento, nunca nombres ni partidas.' },
-        { label: 'No permitir', description: 'No se envían ni informes de errores ni el resumen del rendimiento.' },
+        { label: 'Permitir', description: 'Envía los errores y un resumen del rendimiento, nunca nombres ni partidas, y vincula tus visitas.' },
+        { label: 'No permitir', description: 'Sin informes de errores ni resumen del rendimiento, y las visitas no se vinculan.' },
       ],
     },
     addon: {
@@ -763,7 +763,9 @@ export const ES: Strings = {
     deleteRomText: 'Borra de este navegador el juego y todas las ROM\nguardadas. Tus partidas se conservan.',
     deleteRomConfirm: { title: '¿Borrar el juego importado?', text: 'Sus datos y todas las ROM guardadas se borrarán de este navegador. Tus partidas se conservan. Para volver a jugar necesitarás el archivo de la ROM.', yes: 'Borrar', no: 'Conservar' },
     reports: 'INFORMES DE ERRORES',
-    reportsText: 'Informes de errores y un resumen del rendimiento, sin nombres. En cualquier caso, las visitas, el tiempo de juego y el progreso se cuentan sin cookies, salvo que “No rastrear” esté activado.',
+    reportsText: 'Informes de errores y un resumen del rendimiento, sin nombres.',
+    links: 'VINCULAR VISITAS',
+    linksText: 'Vincula el recuento de tus visitas con un número aleatorio en este dispositivo. Al desactivarlo, el número se borra. Las visitas, el tiempo de juego, el progreso y las funciones usadas se cuentan en cualquier caso, salvo que “No rastrear” esté activado.',
     contact: 'Informar de un problema',
     contactText: '¿Algo va mal o tienes una idea? Cuéntanoslo en Discord o GitHub.',
     contactOpen: 'ABRIR',
