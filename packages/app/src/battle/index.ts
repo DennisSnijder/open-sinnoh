@@ -76,14 +76,6 @@ export interface BattleSceneInfo {
   caught: Rect;
 }
 
-/**
- * The canvas's place in the page: the part clear of the notch and the home indicator, to whose edges the scene
- * composes. In portrait the full height, with the backdrop running on under them (stage.ts).
- */
-function area({ mode, main, safe }: Layout): Rect {
-  return mode === 'portrait' ? { x: safe.x, y: main.y, width: safe.width, height: main.height } : safe;
-}
-
 export function mountBattle(deps: {
   root: HTMLElement;
   canvas: HTMLCanvasElement;
@@ -108,26 +100,25 @@ export function mountBattle(deps: {
   let layout: Layout | null = null;
   let shown = false;
 
-  /** An encounter cut-in covers the whole field, the battle after it only the part clear of the notch. */
-  let overField = false;
-  const placeCanvas = (l: Layout) => {
-    const m = overField ? l.main : area(l);
-    Object.assign(deps.canvas.style, { left: `${m.x}px`, top: `${m.y}px`, width: `${m.width}px`, height: `${m.height}px` });
-    scene.resize(m.width, m.height, devicePixelRatio || 1, l.mode === 'portrait' ? { top: l.safe.y - m.y, bottom: m.y + m.height - l.safe.y - l.safe.height } : null);
+  /** The canvas covers the whole field; what must be clear of the notch and the home indicator is placed in `safe` (scene.ts). */
+  const placeCanvas = ({ main, safe, mode }: Layout) => {
+    Object.assign(deps.canvas.style, { left: `${main.x}px`, top: `${main.y}px`, width: `${main.width}px`, height: `${main.height}px` });
+    const insets = { top: safe.y - main.y, right: main.x + main.width - safe.x - safe.width, bottom: main.y + main.height - safe.y - safe.height, left: safe.x - main.x };
+    scene.resize(main.width, main.height, devicePixelRatio || 1, mode === 'portrait', insets);
   };
 
   const placeCard = () => {
     if (!layout) return;
     const r = scene.rect;
-    const main = area(layout);
+    const { main, safe } = layout;
     const s = card.el.style;
     const portrait = layout.mode === 'portrait';
     card.el.classList.toggle('is-band', !portrait);
     // A window spans its width; a scene filling the view, the view's width between the touch controls.
     const inset = portrait || scene.windowed || !layout.controls ? 0 : layout.room.left;
     const { top, height } = scene.cardPlace;
-    s.left = `${scene.windowed ? main.x + r.x : main.x + inset}px`;
-    s.width = `${scene.windowed ? r.width : main.width - 2 * inset}px`;
+    s.left = `${scene.windowed ? main.x + r.x : safe.x + inset}px`;
+    s.width = `${scene.windowed ? r.width : safe.width - 2 * inset}px`;
     s.top = `${main.y + top}px`;
     s.height = `${height}px`;
   };
@@ -139,7 +130,7 @@ export function mountBattle(deps: {
     if (layout && (battle || evolution) && scene.windowed) {
       const { main } = layout;
       const { rect } = scene;
-      const [left, top] = [area(layout).x - main.x + rect.x, area(layout).y - main.y + rect.y];
+      const [left, top] = [rect.x, rect.y];
       // The battle dims the field around its window itself; an evolution's black does not.
       next = [`${top}px`, `${main.height - top - rect.height}px`, battle ? `${left}px ${top}px / ${rect.width}px ${rect.height}px` : ''];
     }
@@ -214,10 +205,6 @@ export function mountBattle(deps: {
       // canvas, which holds a picture only in a frame that drew it.
       if (!fresh && v && shown && (v.transition || (!scene.loading() && !card.loading()))) return;
       if (v) scene.setDoubles(v.topology !== 'single');
-      if (overField !== !!v?.transition && layout) {
-        overField = !overField;
-        placeCanvas(layout);
-      }
       // The card is placed first: it fits its text to its box.
       placeCard();
       const after = game.afterBattle();
@@ -269,7 +256,7 @@ export function mountBattle(deps: {
     },
     holdReason: () => [...scene.missing(), ...card.loadingArt()].join(', ') || 'nothing',
     scene: () => {
-      const m = layout ? area(layout) : { x: 0, y: 0 };
+      const m = layout?.main ?? { x: 0, y: 0 };
       const r = scene.rect;
       return {
         rect: { x: m.x + r.x, y: m.y + r.y, width: r.width, height: r.height },

@@ -220,6 +220,9 @@ test('starter scene and all its touch targets (the balls, NO) clear the notch', 
   await expect(page.locator('.starter')).toBeVisible({ timeout: 30_000 });
   await starterReady(page);
   await safe('.starter');
+  // Its floor goes on around it, over the field, to the edges of the glass.
+  const reach = Math.max(...Object.values(await notch()));
+  expect(await page.locator('.starter').evaluate((e) => { const s = getComputedStyle(e); return [s.boxShadow, s.backgroundColor === 'rgb(0, 0, 0)']; })).toEqual([await page.locator('.starter').evaluate((e, px) => `${getComputedStyle(e).backgroundColor} 0px 0px 0px ${px}px`, reach), false]);
   for (let i = 0; i < 3; i++) {
     await pickBall(page, i, true);
     if (i === 2) await shot('starter');

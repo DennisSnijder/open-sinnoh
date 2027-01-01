@@ -2,8 +2,8 @@
  * The battle scene (single screen): the DS top screen drawn from a `BattleView` on a 2D canvas at a whole
  * number of device pixels per DS pixel, composed as one screen:
  * - Wide screens: the scene and the command card's band under the player's healthboxes (LANDSCAPE_CARD) fill
- *   the view's height at the largest whole-pixel scale that fits, resting on the view's bottom, the sky
- *   extending upward and the ground under the DS's textbox; sideways the backdrop's 512 px map wraps, as the DS BG
+ *   the height clear of the notch and the home indicator at the largest whole-pixel scale that fits, resting on its bottom;
+ *   the backdrop goes on to the glass's edges, the sky extending upward and the ground under the DS's textbox; sideways the backdrop's 512 px map wraps, as the DS BG
  *   layer does. Moves, openings and send-outs fill the same view (wide.ts); in the window, only the DS's screen.
  * - Portrait: a stage over a command deck (stage.ts), the foe higher than on the DS and both sides drawn bigger;
  *   the deck holds the textbox.
@@ -19,8 +19,8 @@
 import { reducedMotion } from '@opensinnoh/render/motion';
 import { touch, type Id } from '@opensinnoh/core';
 import type { Game } from '@opensinnoh/game';
-import { deskScale, type Rect } from '../layout.ts';
-import { type Frame, portraitStage, type Stage, type StageInsets } from './stage.ts';
+import { deskScale, type Insets, NO_INSETS, type Rect } from '../layout.ts';
+import { type Frame, portraitStage, type Stage } from './stage.ts';
 import { type AnimBattlerView, type AnimBgMonView, type AnimParticle, type AnimPicture, type AnimSpriteView, type AssetRef, type AssetSource, type BattlerView, type BattleView, type LoadedFont, type PartyGaugeView, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
 import { barColor, gaugeCells } from '@opensinnoh/battle/formulas';
 import { drawText, menuFont, textWidth } from '@opensinnoh/text';
@@ -201,11 +201,11 @@ export class BattleScene {
     return this.pending > 0;
   }
 
-  /** Sizes the canvas (CSS px of the main view) and places the scene (see the header). */
-  resize(width: number, height: number, dpr: number, portrait: StageInsets | null): void {
+  /** Sizes the canvas (CSS px of the main view) and places the scene (see the header) inside `insets`. */
+  resize(width: number, height: number, dpr: number, portrait: boolean, insets: Insets): void {
     this.canvas.width = Math.max(1, Math.round(width * dpr));
     this.canvas.height = Math.max(1, Math.round(height * dpr));
-    this.size = { width, height, dpr, portrait };
+    this.size = { width, height, dpr, portrait, insets };
     this.layoutScene();
   }
 
@@ -222,7 +222,7 @@ export class BattleScene {
   }
 
   /** The view `resize` gave, kept to place the scene again when the battle's topology changes the allowed crop. */
-  private size: { width: number; height: number; dpr: number; portrait: StageInsets | null } = { width: 1, height: 1, dpr: 1, portrait: null };
+  private size: { width: number; height: number; dpr: number; portrait: boolean; insets: Insets } = { width: 1, height: 1, dpr: 1, portrait: false, insets: NO_INSETS };
 
   private clearMoveBgs(): void {
     for (const bg of this.moveBgs.values()) {
@@ -242,27 +242,32 @@ export class BattleScene {
 
   private layoutScene(): void {
     this.clearMoveBgs();
-    const { width, height, dpr, portrait } = this.size;
-    const W = this.canvas.width;
-    const H = this.canvas.height;
-    const fitW = Math.max(1, Math.floor(W / SCENE.width));
-    const band = this.cardBand;
-    this.panel = panelScale(width, height, !!portrait);
-    this.stage = portrait ? portraitStage(W, H, dpr, this.doubles, portrait) : null;
+    const { dpr, portrait, insets } = this.size;
+    this.stage = portrait ? portraitStage(this.canvas.width, this.canvas.height, dpr, this.doubles, insets) : null;
     if (this.stage) {
       const { frame, deck } = this.stage;
+      this.panel = 0;
       this.scale = frame.k;
       this.origin = { x: frame.x, y: frame.y };
-      this.rect = { x: 0, y: 0, width: W / dpr, height: deck.y / dpr };
+      this.rect = { x: 0, y: 0, width: this.canvas.width / dpr, height: deck.y / dpr };
       return;
     }
+    // The part clear of the notch and the home indicator, in device px: the scene is placed in it.
+    const width = this.size.width - insets.left - insets.right;
+    const height = this.size.height - insets.top - insets.bottom;
+    const [left, top] = [Math.round(insets.left * dpr), Math.round(insets.top * dpr)];
+    const W = Math.round(width * dpr);
+    const H = Math.round(height * dpr);
+    const fitW = Math.max(1, Math.floor(W / SCENE.width));
+    const band = this.cardBand;
+    this.panel = panelScale(width, height, false);
     const composedHeight = band.top + band.height;
     // The window's scale or, filling the view, the width's, at most the one at which the scene and the card's band
     // fit the height.
     this.scale = Math.max(1, Math.min(this.panel ? Math.floor(this.panel * dpr) : fitW, Math.floor(H / composedHeight)));
     const w = SCENE.width * this.scale;
     const h = SCENE.height * this.scale;
-    this.origin = { x: Math.floor((W - w) / 2), y: this.panel ? Math.floor((H - composedHeight * this.scale) / 2) : H - composedHeight * this.scale };
+    this.origin = { x: left + Math.floor((W - w) / 2), y: top + (this.panel ? Math.floor((H - composedHeight * this.scale) / 2) : H - composedHeight * this.scale) };
     this.rect = { x: this.origin.x / dpr, y: this.origin.y / dpr, width: w / dpr, height: h / dpr };
   }
 
@@ -285,7 +290,7 @@ export class BattleScene {
   private get caughtFrame(): Frame {
     const k = this.scale;
     if (!this.stage) return { ...this.origin, k };
-    const top = Math.round(this.size.portrait!.top * this.size.dpr);
+    const top = Math.round(this.size.insets.top * this.size.dpr);
     return { x: Math.round(this.canvas.width / 2 - CAUGHT_AT.x * k), y: Math.round((top + this.stage.deck.y) / 2 - CAUGHT_AT.y * k), k };
   }
 

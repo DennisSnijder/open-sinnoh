@@ -3,7 +3,7 @@
  * OpenSinnoh wordmark (pixel art at a whole scale) is over it. The menu uses the in-game UI's window language (ui.css) on the DS main
  * menu's blue, with the focused window's frame cycling colour (--focus, set per frame).
  */
-.title { position: fixed; inset: 0; z-index: 30; overflow: hidden; background: radial-gradient(ellipse at 50% 40%, #12141f 0%, #000 70%); touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+.title { position: fixed; inset: 0; z-index: 30; overflow: hidden; background: #000 radial-gradient(ellipse at 50% 40%, #12141f 0%, #000 70%); touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; cursor: pointer; }
 .title-3d { position: absolute; left: 0; top: 0; display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
 /* A soft vignette pulls the eye to the centre and keeps the wordmark and the note readable. */
 .title-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 75% 70% at 50% 45%, transparent 55%, rgb(0 0 0 / 0.65) 100%), linear-gradient(transparent 60%, rgb(0 0 0 / 0.35)); }
