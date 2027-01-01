@@ -17,14 +17,23 @@ html, body { touch-action: manipulation; }
 [hidden] { display: none !important; }
 .small { font-size: 13px; color: var(--muted); }
 
-#game { position: fixed; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+/*
+ * The colours iOS gives its own strips, the one under the status bar and the one behind Safari's toolbar: it takes the
+ * `background-color` of the fixed box at that edge. A box without one it samples once, at whatever the field showed
+ * then, and keeps that (a tan strip over a black room). So the boxes at the edges have a plain colour each: black at
+ * the top, as around a room, and the controls' strip its own at the bottom.
+ */
+#game { position: fixed; inset: 0; background-color: #000; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 #game > canvas { position: absolute; display: block; }
 /* At the title (title.css, z 30, laid out in the field's area by game-view.ts) only the touch controls show, over it. */
-#game.at-title { z-index: 31; pointer-events: none; }
-#game.at-title > :not(.controls, #safe-area-probe) { display: none; }
+#game.at-title { z-index: 31; pointer-events: none; visibility: hidden; }
+#game.at-title > :not(.controls, #control-strip, #safe-area-probe) { display: none; }
+#game.at-title > :is(.controls, #control-strip) { visibility: visible; }
 #game.at-title > .controls { pointer-events: auto; }
 #panel-canvas { image-rendering: pixelated; image-rendering: crisp-edges; border-radius: 10px; box-shadow: 0 10px 40px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.08); z-index: 2; }
 #overlay-canvas { pointer-events: none; }
+/* Portrait: what the touch controls stand on, under the field (game-view.ts sets its height). */
+#control-strip { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; background-color: var(--os-bg); }
 #safe-area-probe { position: fixed; visibility: hidden; pointer-events: none; padding: var(--sat) var(--sar) var(--sab) var(--sal); }
 
 /*
