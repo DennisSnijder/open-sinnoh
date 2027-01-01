@@ -66,6 +66,8 @@ const YAW: Record<Facing, number> = { up: 180, down: 0, left: 270, right: 90 };
 /** Footprints and tracks: opaque for 16 ticks, then alpha −2 (of 31) per tick (ov5_021F1CC8.c). */
 const FADES = /^(FOOTPRINT|TRACK)_/;
 const MOUNDS = /^DISGUISE_MOUND_/;
+/** The effects that stand in the way as a prop does. The cutaway (cutaway.ts) leaves the others whole: dust before a player behind a ledge is not what hides them. */
+const SOLID = /^VEILSTONE_GYM_/;
 /** The dust on a wall or the ceiling, and how the player there is turned (degrees). */
 const OFF_FLOOR: Record<string, number> = { LANDING_DUST_WEST_WALL: 90, LANDING_DUST_EAST_WALL: 270, LANDING_DUST_CEILING: 180 };
 /** Surf blob bob (surf_mount_renderer.c): 1 → 4 units and back at 0.25 per tick; drawn at y + bob − 1. */
@@ -242,7 +244,7 @@ export class FieldEffects {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       const source = mesh.material as THREE.MeshBasicMaterial;
-      const m = fieldOutputs(source.clone(), { ...(source.userData.fieldOutput as FieldOutput), nearer: true, ...(standing && { standing }) });
+      const m = fieldOutputs(source.clone(), { ...(source.userData.fieldOutput as FieldOutput), nearer: true, cutaway: SOLID.test(effect.name), ...(standing && { standing }) });
       if (FADES.test(effect.name)) m.transparent = true;
       // A flat mound 3 units up: in the depth buffer the enhanced styles' occlusion would darken the ground around it.
       if (MOUNDS.test(effect.name)) {

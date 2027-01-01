@@ -81,6 +81,15 @@ it("a puff of smoke stands before the feet of who is in it (6 south of their mid
   expect(mark).toBeLessThan(40 + 16);
 });
 
+it('the cutaway leaves an effect whole, but for the tyres that stand in the way', async () => {
+  const { draw, load, materials } = effects(['ROCK_CLIMB_DUST', 'VEILSTONE_GYM_TIRE_STACK']);
+  const views = ['ROCK_CLIMB_DUST', 'VEILSTONE_GYM_TIRE_STACK'].map((name, key): Partial<EffectView> => ({ key, effect: `t:${name}` }));
+  draw(...views);
+  await load('ROCK_CLIMB_DUST');
+  await load('VEILSTONE_GYM_TIRE_STACK');
+  expect(materials().map((m) => (m.userData.fieldOutput as FieldOutput).cutaway)).toEqual([false, true]);
+});
+
 /** The effect SPRAY (a clip `ride` of 6 ticks): two materials with a pattern each and a fade, on a joint clip. */
 async function spray(loop: boolean) {
   const scene = new THREE.Scene();
