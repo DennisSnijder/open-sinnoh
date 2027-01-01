@@ -15,6 +15,11 @@ interface Seen {
   sprite: string;
   path: { x: number; z: number; fade: number; anim: string; blocked: boolean }[];
 }
+/** The ways someone went, one after the other: each [x, z] a tick. */
+function ways({ path }: Seen): string[] {
+  const steps = path.slice(1).map((p, i) => `${(p.x - path[i]!.x).toFixed(3)},${(p.z - path[i]!.z).toFixed(3)}`.replaceAll('-0.000', '0.000'));
+  return steps.filter((s, i) => s !== '0.000,0.000' && s !== steps[i - 1]);
+}
 const short = (id: Id | null) => String(id).replace(/^.*(OBJ_EVENT_GFX|MAP_HEADER)_/, '');
 
 describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the edges of scenes (OPENSINNOH_NDS_ROM)', () => {
@@ -49,15 +54,20 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the edges of scenes (OPENSINNO
     }
   }, 300_000);
 
-  it('nobody walks through a wall, slides, walks in place or turns, and all are gone at the end', () => {
+  it('nobody walks through a wall, slides, walks in place, changes pace or turns back, and all are gone at the end', () => {
     expect(leavers.length).toBeGreaterThan(20);
-    for (const { zone, sprite, path } of leavers) {
+    for (const seen of leavers) {
+      const { zone, sprite, path } = seen;
       const name = `${sprite} in ${zone}`;
       const steps = path.slice(1).map((p, i) => [p.x - path[i]!.x, p.z - path[i]!.z] as const);
-      const ways = new Set(steps.filter(([x, z]) => x || z).map(([x, z]) => `${x.toFixed(3)},${z.toFixed(3)}`));
-      expect(ways.size, `${name}: one way at one pace`).toBeLessThanOrEqual(1);
-      // Who leaves over a blocked tile stands on it: a doorway, where the scene walked them.
-      expect(path.some((p, i) => p.blocked && i > 0 && steps[i - 1]!.some(Boolean)), `${name}: through a wall`).toBe(false);
+      const went = ways(seen).map((w) => w.split(',').map(Number) as [number, number]);
+      expect(new Set(went.map(([x, z]) => Math.hypot(x, z))).size, `${name}: one pace`).toBeLessThanOrEqual(1);
+      expect(went.length, `${name}: few turns`).toBeLessThanOrEqual(6);
+      expect(went.every(([x, z], i) => !i || x * went[i - 1]![0] + z * went[i - 1]![1] === 0), `${name}: a turn is to the side`).toBe(true);
+      // Who leaves over a blocked tile stands on it, a doorway where the scene walked them, or goes into a door, and is gone in it.
+      const last = path.map((p) => p.blocked).lastIndexOf(false);
+      expect(path.slice(0, last).some((p, i) => p.blocked && i > 0 && steps[i - 1]!.some(Boolean)), `${name}: through a wall`).toBe(false);
+      expect(path.length - 1 - last, `${name}: into a wall`).toBeLessThanOrEqual(16);
       steps.forEach(([x, z], i) => path[i + 1]!.anim !== 'stand' && expect(x || z, `${name}: walks in place`).toBeTruthy());
       expect(path.every((p, i) => !i || p.fade <= path[i - 1]!.fade), name).toBe(true);
     }
@@ -69,6 +79,11 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the edges of scenes (OPENSINNO
     expect(far('ETERNA_CITY', 'CYRUS')).toEqual([13]);
     // Out of the laboratory's door, and down to Eterna's fence.
     expect(far('SANDGEM_TOWN_POKEMON_RESEARCH_LAB', 'PLAYER_F')).toEqual([0]);
+    // At the end of their road they turn: down the steps into Celestic Town, out of the ruins, past Lake Valor's trees.
+    const turns = (zone: string, sprite: string) => leavers.filter((l) => l.zone === zone && l.sprite === sprite).map(ways).map((w) => w.length - 1);
+    expect(turns('CELESTIC_TOWN', 'GRUNT_M')).toEqual([2]);
+    expect(turns('CELESTIC_TOWN_CAVE', 'EXPERT_F')).toEqual([2]);
+    expect(turns('VALOR_LAKEFRONT', 'BARRY')).toEqual([2]);
     expect(arrivals.get('ROUTE_201 PROF_ROWAN')).toMatchObject({ dir: 'right', tiles: 8, ticks: 64, behind: 8 });
   });
 });

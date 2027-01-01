@@ -18,6 +18,11 @@ const MEET = 3;
 const TWICE = 16;
 /** The renderer draws none as far away as this (tiles). */
 const FAR = 32;
+/** What a tile on the way out costs the way they went and sideways, and a turn beside it; the most a way out may cost. */
+const ONWARD = 1;
+const ASIDE = 2;
+const TURN = 4;
+const LONGEST = 40;
 
 /** The last steps of an actor: which way, how fast, and when the latest started (`World.stepCount`). */
 export interface Way {
@@ -36,6 +41,10 @@ export function wayOf(a: Actor, m: Motion, at: number): Way | null {
 export interface EdgeHost {
   /** Someone could walk from tile x/z (at height y) one tile on: the height there, or null. */
   walkable(a: Actor, x: number, z: number, y: number, dir: Facing): number | null;
+  /** The tile that way leads to another map: a door, stairs, a cave's mouth, the mat at an exit. */
+  exit(a: Actor, x: number, z: number, y: number, dir: Facing): boolean;
+  /** Someone who looks the same is as near as this (tiles): another grunt, or the same person where the script wants them next. */
+  twin(a: Actor, near: number): boolean;
   /** The ground under it, its place and what a step stirs up, as for any other object. */
   moved(a: Actor, ended: Motion | null): void;
   stepStarted(a: Actor, m: Motion): void;
@@ -55,10 +64,63 @@ function room(host: EdgeHost, a: Actor, x: number, z: number, y: number, dir: Fa
   return most;
 }
 
+/**
+ * How far (tiles) the longest pictures reach, 21:9 and an upright phone: the camera looks north and sees furthest there.
+ * Someone beside the DS's tiles is in the one, someone above or below them in the other.
+ */
+const DS = { side: 8, north: 6, south: 6 };
+const WIDE = { side: 16, north: 10, south: 8 };
+const UPRIGHT = { side: 11, north: 30, south: 17 };
+
+interface Step {
+  x: number;
+  z: number;
+  y: number;
+  dir: Facing;
+  /** The steps up to this one. */
+  path: Facing[];
+  exit?: true;
+}
+
+/**
+ * The way out of the picture for one whose straight way is blocked: to where nobody sees them or to the next map, with few
+ * turns, never back the way they came nor through the DS's own picture. Empty when there is none, or when nobody should
+ * look at them for so long (`twin`).
+ */
+function wayOut(host: EdgeHost, a: Actor, way: Way): Facing[] {
+  if (host.twin(a, TWICE)) return [];
+  const p = host.player();
+  const beyond = (x: number, z: number, { side, north, south }: typeof DS) => Math.abs(x - p.x) > side || p.z - z > north || z - p.z > south;
+  const view = Math.abs(a.x - p.x) > DS.side ? WIDE : UPRIGHT;
+  // By cost: the first that arrives is the best.
+  const open: Step[][] = [[{ x: a.x, z: a.z, y: a.y, dir: a.facing, path: [] }]];
+  const seen = new Set<string>();
+  const key = (x: number, z: number, dir: Facing) => `${x},${z},${dir}`;
+  for (let cost = 0; cost < open.length; cost++) {
+    for (const s of open[cost] ?? []) {
+      if (s.exit || beyond(s.x, s.z, view)) return s.path;
+      if (seen.has(key(s.x, s.z, s.dir))) continue;
+      seen.add(key(s.x, s.z, s.dir));
+      for (const dir of [s.dir, ...(Object.keys(DELTA) as Facing[]).filter((d) => d !== s.dir)]) {
+        if (dir === OPPOSITE[way.dir] || dir === OPPOSITE[s.dir]) continue;
+        const then = cost + (dir === way.dir ? ONWARD : ASIDE) + (dir === s.dir ? 0 : TURN);
+        const [x, z] = [s.x + DELTA[dir][0], s.z + DELTA[dir][1]];
+        if (then > LONGEST || !beyond(x, z, DS) || seen.has(key(x, z, dir))) continue;
+        const exit = host.exit(a, s.x, s.z, s.y, dir);
+        const y = exit ? s.y : host.walkable(a, s.x, s.z, s.y, dir);
+        if (y !== null) (open[then] ??= []).push({ x, z, y, dir, path: [...s.path, dir], ...(exit ? { exit } : {}) });
+      }
+    }
+  }
+  return [];
+}
+
 interface Leaver {
   key: number;
   actor: Actor;
   way: Way | null;
+  /** The steps of their way out (`wayOut`) still to walk, after which they go straight on; looked for once. */
+  route: Facing[] | null;
   /** Ticks of its fade so far; 0 before it. */
   fading: number;
 }
@@ -74,7 +136,7 @@ export class Leavers {
   add(a: Actor, now: number): number {
     const way = a.way && now - a.way.at <= STOOD && a.facing === a.way.dir ? a.way : null;
     a.script = null;
-    this.list.push({ key: ++this.last, actor: a, way, fading: 0 });
+    this.list.push({ key: ++this.last, actor: a, way, route: null, fading: 0 });
     return this.last;
   }
 
@@ -98,6 +160,20 @@ export class Leavers {
     return this.list.map(({ key, actor, fading }) => ({ key, actor, fade: 1 - fading / LEAVE_TICKS }));
   }
 
+  /** How many of its next tiles, up to `most`, a leaver can still walk: its way out, then straight on. */
+  private free({ actor: a, route }: Leaver, most: number): number {
+    let { x, z, y, facing: dir } = a;
+    for (let n = 0; n < most; n++) {
+      dir = route?.[n] ?? dir;
+      const next = this.host.walkable(a, x, z, y, dir);
+      if (next === null) return n + 1 === route?.length && this.host.exit(a, x, z, y, dir) ? n + 1 : n;
+      x += DELTA[dir][0];
+      z += DELTA[dir][1];
+      y = next;
+    }
+    return most;
+  }
+
   /** One tick: they walk on the way they went for as long as they can, and are faded out by the end of it. */
   step(during: (key: number, step: () => void) => void): void {
     const p = this.host.player();
@@ -108,12 +184,13 @@ export class Leavers {
       a.jumpPrev = a.jump;
       if (l.fading) l.fading++;
       const { way } = l;
-      const ahead = (most: number) => (way ? room(this.host, a, a.x, a.z, a.y, way.dir, most) : 0);
-      if (way && !a.motion && ahead(1)) {
-        walk(a, way.dir, way.ticks, way.anim, 'auto');
+      const soon = way ? Math.ceil(LEAVE_TICKS / way.ticks) : 0;
+      if (way && !a.motion && !l.fading && !l.route && this.free(l, soon + 1) <= soon) l.route = wayOut(this.host, a, way);
+      if (way && !a.motion && this.free(l, 1)) {
+        walk(a, l.route?.shift() ?? a.facing, way.ticks, way.anim, 'auto');
         during(l.key, () => this.host.stepStarted(a, a.motion!));
       }
-      const left = (a.motion ? a.motion.ticks - a.motion.elapsed : 0) + (way ? ahead(Math.ceil(LEAVE_TICKS / way.ticks)) * way.ticks : 0);
+      const left = (a.motion ? a.motion.ticks - a.motion.elapsed : 0) + (way ? this.free(l, soon) * way.ticks : 0);
       if (left <= LEAVE_TICKS) l.fading ||= 1;
       if (Math.max(Math.abs(a.x - p.x), Math.abs(a.z - p.z)) <= MEET) l.fading ||= 1;
       const ended = advance(a);
