@@ -37,6 +37,9 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
+- 0.152.0 (no save bump; no importer change): who comes and goes at the edge of a wide or tall view: `FieldView.leaving` (people a script
+  removed, walking on or fading), `ActorView.arrival` (one a script just added, with their first walk), `EffectView.leaver`. All three are for
+  the picture only.
 - 0.151.0 (no save bump; no importer change but for the Korean build): Korean and Japanese together: `NewGame.menuFont` for Korean too,
   the consonants' places in `EasyChatView.groups[].at`.
 - 0.150.0 (no save bump; no importer change for the languages there were): Japanese Platinum: `NewGame.menuFont`, the font of

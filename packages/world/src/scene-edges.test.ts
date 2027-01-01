@@ -12,6 +12,7 @@ function scene(x: number, z: number, facing: Facing = 'down'): Harness {
   const g = setup(newState('ROUTE_E', 48, 4, 'up'), { regs });
   g.world.switchMovementType(6, 0);
   g.world.setPositionLive(6, x, z, facing);
+  g.hold([], 20);
   return g;
 }
 const walks = (g: Harness, move: string) => {
@@ -119,18 +120,34 @@ describe('who leaves a scene (FieldView.leaving)', () => {
     expect(dark.world.view().leaving).toBeUndefined();
   });
 
+  it('a script that puts someone elsewhere has them leave the one place and arrive at the other', () => {
+    const g = scene(50, 28);
+    walks(g, 'EAST');
+    g.world.setPositionLive(6, 40, 10, 'up');
+    const live = g.world.view().actors.find((a) => a.localId === 6)!;
+    expect([tile(live.cur), live.arrival]).toEqual([[40, 10], { ticks: 0 }]);
+    const seen = leave(g);
+    expect(seen[0]!.at).toEqual([52, 28]);
+    expect(seen.at(-1)!.at[0]).toBeGreaterThan(61);
+    // Turned where they stand, they stay.
+    g.world.setPositionLive(6, 40, 10, 'left');
+    expect(g.world.view().leaving).toBeUndefined();
+  });
+
   it('takes their grass along, marked as theirs', () => {
     const g = setup(newState('ROUTE_E', 34, 6, 'up'), { regs });
     g.world.switchMovementType(6, 0);
     g.world.setPositionLive(6, 6, 9, 'up');
     walks(g, 'NORTH');
+    g.hold([], 20);
     g.world.removeObject(6);
+    const { key } = g.world.view().leaving![0]!;
     const marks = new Set<number | undefined>();
     for (let i = 0; i < 60; i++) {
       for (const e of g.world.view().effects) marks.add(e.leaver);
       g.tick();
     }
-    expect([...marks]).toEqual([1]);
+    expect([...marks]).toEqual([key]);
   });
 });
 

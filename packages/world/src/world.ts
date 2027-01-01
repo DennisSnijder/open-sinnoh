@@ -4133,6 +4133,11 @@ export class FieldWorld implements OpenSinnohWorld {
    */
   setPositionLive(localId: number, x: number, z: number, facing: Facing): void {
     const a = this.resolve(localId);
+    // A bigger view may see both places: one goes from the old place, one comes to the new one.
+    if ((x !== a.x || z !== a.z) && this.actors.get(localId) === a && this.seen(a)) {
+      this.leavers.add({ ...a }, this.stepCount);
+      a.arrival = { ticks: 0 };
+    }
     a.x = x;
     a.z = z;
     a.facing = facing;
