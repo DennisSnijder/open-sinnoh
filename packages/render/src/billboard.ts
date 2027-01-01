@@ -31,7 +31,7 @@ function nearerBy(view: THREE.Vector3, projection: THREE.Matrix4, orthographic: 
 /**
  * Normalized depth (0 near … 1 far, the default depth range) of a billboard fragment: where the view ray through
  * `view` (a view-space point) meets the plane leaning back from `anchor` (world), or the upright plane
- * `BILLBOARD_BACK` north of it if that is nearer, or the DS's own depth (its anchor's, `DS_NEARER`) if that is; under a ceiling at `ceilingY`, at that height (`UNDER_CEILING`). Mirrors the
+ * `BILLBOARD_BACK` north of it if that is nearer, or the DS's own depth (its anchor's, `DS_NEARER`) if that is; under a ceiling at `ceilingY`, at that height (`UNDER_CEILING`), but never behind the DS's. Mirrors the
  * shader in `billboardMaterial`; exported for tests.
  */
 export function billboardDepth(view: THREE.Vector3, anchor: THREE.Vector3, viewMatrix: THREE.Matrix4, projection: THREE.Matrix4, orthographic: boolean, ceilingY = Infinity): number {
@@ -51,7 +51,10 @@ export function billboardDepth(view: THREE.Vector3, anchor: THREE.Vector3, viewM
   if (Number.isFinite(ceilingY)) {
     const up = new THREE.Vector3(0, 1, 0).transformDirection(viewMatrix);
     const top = up.dot(new THREE.Vector3(0, ceilingY, 0).applyMatrix4(viewMatrix));
-    if (up.dot(p) > top) p.lerp(origin.clone().addScaledVector(dir, (top - up.dot(origin)) / up.dot(dir)), 1 - UNDER_CEILING);
+    if (up.dot(p) > top) {
+      p.lerp(origin.clone().addScaledVector(dir, (top - up.dot(origin)) / up.dot(dir)), 1 - UNDER_CEILING);
+      if (quad.z > p.z) p.copy(quad);
+    }
   }
   const clip = new THREE.Vector4(p.x, p.y, p.z, 1).applyMatrix4(projection);
   return (clip.z / clip.w) * 0.5 + 0.5;
@@ -218,6 +221,8 @@ void main() {`);
 		vec3 enter = min( t0, t1 ), leave = max( t0, t1 );
 		if ( min( leave.x, min( leave.y, leave.z ) ) >= max( enter.x, max( enter.y, enter.z ) ) ) {
 			hit = mix( rayO + rayD * ( ( ceilingC - dot( up, rayO ) ) / dot( up, rayD ) ), hit, ${UNDER_CEILING.toFixed(2)} );
+			// Never behind the DS's own depth: a counter north of a character beside it is no deck over its head.
+			if ( uRider < 0.5 && quad.z > hit.z ) hit = quad;
 		}
 	}
 	if ( uPlain > 0.5 ) {
