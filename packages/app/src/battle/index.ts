@@ -5,11 +5,12 @@
  * dimmed field (which keeps being drawn, frozen); elsewhere the scene fills the view and the field is not
  * drawn under it, and after the battle the field comes back out of black.
  */
-import { isShiny } from '@opensinnoh/core';
-import type { AssetSource, BattleSetup, BattleView } from '@opensinnoh/contracts';
+import { isShiny, type Id } from '@opensinnoh/core';
+import { baseNs, inHgssLook, type AssetSource, type BattleSetup, type BattleView, type DeviceOptions } from '@opensinnoh/contracts';
 import type { Game } from '@opensinnoh/game';
 import { enhancedVisuals, placeOf, type EnhancedConfig } from '@opensinnoh/render';
 import type { Layout, Rect } from '../layout.ts';
+import { hgssCutInSheet } from '../player-picture.ts';
 import type { PixelFont } from '../ui/pixel-font.ts';
 import type { CardStrings } from './strings.ts';
 import { BattleCard } from './card.ts';
@@ -89,13 +90,18 @@ export function mountBattle(deps: {
   /** The field view's canvas (the transition draws it cut up). */
   field: HTMLCanvasElement;
   game(): Game;
+  options(): DeviceOptions;
   assets: AssetSource;
   font(): import('@opensinnoh/contracts').LoadedFont;
   pixelFont(): PixelFont;
   strings(): CardStrings;
   pressB(): void;
 }): BattleUi {
-  const scene = new BattleScene(deps.canvas, { registries: () => deps.game().registries, assets: deps.assets, font: deps.font, frame: () => deps.game().state.options.frame, gender: () => deps.game().state.gender });
+  const playerCutIn = (): Id => {
+    const { registries, state } = deps.game();
+    return inHgssLook(registries, deps.options()) ? hgssCutInSheet(state.gender, 'cut_in') : (`${baseNs(registries)}:ui2d/cut_in/player_${state.gender}` as Id);
+  };
+  const scene = new BattleScene(deps.canvas, { registries: () => deps.game().registries, assets: deps.assets, font: deps.font, frame: () => deps.game().state.options.frame, playerCutIn });
   const card = new BattleCard({ game: deps.game, font: deps.pixelFont, strings: deps.strings, assets: deps.assets, pressB: deps.pressB });
   const hand = new LessonHand(deps.root, card.pictures);
   deps.root.append(card.el, hand.el);

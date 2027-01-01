@@ -6,7 +6,7 @@
  */
 import type { AssetSource, Registries, Ui2dSheet, UndergroundTransitionView } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
-import { hgssPlayerPicture } from './player-picture.ts';
+import { hgssUndergroundPicture } from './player-picture.ts';
 
 const W = 256;
 const H = 192;
@@ -53,7 +53,7 @@ export function createUndergroundTransitionDrawer(assets: AssetSource, registrie
       if (!sh) throw new Error(`underground transition: no sheet ui2d/${path}`);
       const cell = transitionCell(sh, s.anim, s.frame);
       const c = sh.cells[cell]!;
-      const own = s === view.player && view.hgssLook ? hgssPlayerPicture(registries(), view.gender, 'underground', cell) : null;
+      const own = s === view.player && view.hgssLook ? hgssUndergroundPicture(registries(), view.gender, cell) : null;
       const img = image(own?.atlas ?? sh.atlas);
       if (!img || !c.w) return;
       g.drawImage(img, own?.x ?? c.x, own ? 0 : c.y, c.w, c.h, ox + (Math.trunc(s.x) - c.ox) * k, oy + (Math.trunc(s.y) - c.oy) * k, c.w * k, c.h * k);

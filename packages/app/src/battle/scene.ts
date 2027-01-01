@@ -179,7 +179,7 @@ export class BattleScene {
   /** Move animations' particle textures, tinted and tiled as drawn. */
   private readonly particles = new ParticleTextures((id) => this.sheet(id));
   /** The encounter cut-ins over the field. */
-  private readonly cutIns = new CutIns({ registries: () => this.deps.registries(), sheet: (id) => this.sheet(id), ns: (path) => this.ns(path), font: () => this.deps.font(), gender: () => this.deps.gender() });
+  private readonly cutIns = new CutIns({ registries: () => this.deps.registries(), sheet: (id) => this.sheet(id), ns: (path) => this.ns(path), font: () => this.deps.font(), player: () => this.deps.playerCutIn() });
   /** The battlers of the view being drawn (a swapped picture takes its gender and shininess from its battler). */
   private battlers: BattlerView[] = [];
   /** The system asks for less motion: nothing bobs while the player picks a command. */
@@ -191,7 +191,7 @@ export class BattleScene {
 
   constructor(
     readonly canvas: HTMLCanvasElement,
-    private readonly deps: { registries: () => Registries; assets: AssetSource; font: () => LoadedFont; frame: () => number; gender: () => 'male' | 'female' },
+    private readonly deps: { registries: () => Registries; assets: AssetSource; font: () => LoadedFont; frame: () => number; /** The player's picture in the League's cut-in. */ playerCutIn: () => Id },
   ) {
     this.ctx = canvas.getContext('2d')!;
   }
@@ -413,7 +413,7 @@ export class BattleScene {
       ...(view.opening?.textures ?? []).map(sheet),
       ...['enemy', view.kind === 'safari' ? 'safari' : view.topology === 'single' ? 'player_singles' : 'player_doubles', 'parts', 'digits'].map((n) => sheet(this.ns(`ui2d/battle/healthbox/${n}`))),
       sheet(this.ns(messageFrame(this.deps.frame()))),
-      ...(view.transition ? cutInSheets(view.transition.cutIn) : []).map((n) => sheet(this.ns(n))),
+      ...(view.transition ? [...cutInSheets(view.transition.cutIn).map((n) => this.ns(n)), this.deps.playerCutIn()] : []).map(sheet),
       ...['shadows', 'party_gauge', 'substitute'].map((n) => sheet(this.ns(`ui2d/battle/${n}`))),
       ...trainers.flatMap((c) => [sheet(reg.trainerSprites.get(c)?.front), sheet(reg.trainerSprites.get(c)?.back)]),
       ...mons.map((m) => {
