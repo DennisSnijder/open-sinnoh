@@ -3,7 +3,7 @@
  * import has none, as this version's, or what an older version wrote, and an objective table that names only what the game has.
  */
 import { describe, expect, it } from 'vitest';
-import type { PackData } from '@opensinnoh/core';
+import { ENGLISH, FRENCH, GERMAN, ITALIAN, SPANISH, type PackData } from '@opensinnoh/core';
 import { checkReferences, loadGamePacks, OBJECTIVES, ownTexts, type GamePacks } from '@opensinnoh/game';
 import { loadFont, textWidth } from '../../packages/text/src/index.ts';
 import { JOHTO_WORDS } from '../../packages/game/src/johto-words/index.ts';
@@ -41,6 +41,15 @@ describe.skipIf(!ROM)('our own records over the import (OPENSINNOH_NDS_ROM)', ()
           for (const line of lines) if (width(line) > 216) bad.push(`${language} ${id} ${width(line)}: ${line}`);
         }
     expect(bad).toEqual([]);
+  });
+
+  it('our line in a battle fits its window, two lines, in every language of the Latin font', () => {
+    const font = loadFont((pack.registries.fonts as unknown as Parameters<typeof loadFont>[0][])[0]!, {} as never);
+    for (const language of [ENGLISH, GERMAN, FRENCH, SPANISH, ITALIAN]) {
+      const lines = ownTexts('platinum', language).OpenSinnoh_Battle_TeamExp!.replace('{clear}', '').split('\n');
+      expect(lines.length).toBeLessThanOrEqual(2);
+      for (const line of lines) expect(textWidth(font, line), line).toBeLessThanOrEqual(216);
+    }
   });
 
   it("the objectives name the game's flags, vars, zones and texts, and towns of the Town Map", () => {
