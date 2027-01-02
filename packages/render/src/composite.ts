@@ -284,6 +284,7 @@ uniform sampler2D tColor;
 uniform sampler2D tField;
 uniform sampler2D tDepth;
 uniform vec2 uStep;
+uniform int uStepPixels;
 uniform bool uEdges;
 uniform bool uShowIds;
 uniform vec3 uEdgeColors[8];
@@ -346,6 +347,26 @@ vec3 fogged(vec3 color, vec4 field, float depth) {
   return mix(color, uFogColor, fogAmount(field, depth));
 }
 
+// Whether the polygon of a pixel (at, id) is in front of the one it meets on the way to the next DS pixel, by steps of one
+// pixel of the picture. Both are read half a DS pixel from their border, so a whole line, and both its sides, get one answer:
+// pixel by pixel, two that run into each other got broken and double lines, and flecks beside them. As deep as each other
+// (two steps of the DS's depth), the one of the lower ID takes the line.
+bool inFront(vec2 at, vec2 one, int id) {
+  int border = 1;
+  // A loop of a fixed length: with an open one the whole pass took three times as long.
+  for (int i = 1; i < 32; i++) {
+    if (i >= uStepPixels || fieldId(texture(tField, at + one * float(i))) != id) break;
+    border = i + 1;
+  }
+  int side = uStepPixels / 2;
+  vec2 mine = at + one * float(border - 1 - side);
+  vec2 other = at + one * float(border + side);
+  if (fieldId(texture(tField, mine)) != id) mine = at;
+  if (fieldId(texture(tField, other)) == id) other = at + one * float(uStepPixels);
+  float even = fieldId(texture(tField, other)) < id ? 2.0 / 32767.0 : -2.0 / 32767.0;
+  return texture(tDepth, other).r - texture(tDepth, mine).r > even;
+}
+
 void main() {
   // The poison's wobble (FieldView.wobble): every other band of 10 DS lines goes the other way.
   vec2 at = vec2(vUv.x + (mod(floor((1.0 - vUv.y) * 19.2), 2.0) < 0.5 ? uWobble : -uWobble), vUv.y);
@@ -366,8 +387,8 @@ void main() {
   for (int i = 0; i < 4; i++) {
     vec2 n = at + offsets[i];
     vec4 nField = texture(tField, n);
+    if (fieldId(nField) == id || !inFront(at, offsets[i] / float(uStepPixels), id)) continue;
     float nDepth = texture(tDepth, n).r;
-    if (fieldId(nField) == id || nDepth <= depth) continue;
     // The cutaway (cutaway.ts) ends softly: no line around it.
     if (nField.b > 0.5 && field.b < 0.5) continue;
     // Fog runs on both layers before the anti-aliasing blend (melonDS ScanlineFinalPass).
@@ -405,6 +426,7 @@ export class Composite {
         tField: { value: this.target.textures[1] },
         tDepth: { value: this.target.depthTexture },
         uStep: { value: new THREE.Vector2() },
+        uStepPixels: { value: 1 },
         uEdges: { value: true },
         uShowIds: { value: false },
         uEdgeColors: { value: EDGE_COLORS.outdoors },
@@ -433,6 +455,7 @@ export class Composite {
     this.target.setSize(width, height);
     const k = Math.max(1, Math.round(dsPixel));
     (this.material.uniforms.uStep!.value as THREE.Vector2).set(k / width, k / height);
+    this.material.uniforms.uStepPixels!.value = k;
   }
 
   /**

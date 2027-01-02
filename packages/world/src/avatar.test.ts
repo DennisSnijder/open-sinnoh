@@ -98,7 +98,10 @@ describe('surfing (FieldTask_StartUseSurf, PlayerAvatar_SetMovement_Normal)', ()
     g.tick();
     g.world.surf(0);
     expect(g.world.surfDone()).toBe(false);
-    expect(until(g, () => g.world.surfDone())).toBe(HM_CUT_IN_TICKS + 8);
+    // The mount waits for the jump already turned the way the player goes (SurfMountRenderer_HandleSurfBegin).
+    const mounted = until(g, () => effects(g).length > 0);
+    expect(g.world.view().effects[0]!.facing).toBe('left');
+    expect(mounted + until(g, () => g.world.surfDone())).toBe(HM_CUT_IN_TICKS + 8);
     expect(g.state.playerState).toBe('surf');
     expect(pos(g.state)).toEqual([f('TERRAIN'), 9, 5, 'left']);
     expect(effects(g)).toEqual([{ effect: f('FLDEFF_SURF_MOUNT'), anim: 'mount' }]);

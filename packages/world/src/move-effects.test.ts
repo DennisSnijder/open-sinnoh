@@ -46,6 +46,8 @@ describe("Rock Climb's rubble (ov6_022488D8)", () => {
     g.world.rockClimb(0);
     g.hold([], HM_CUT_IN_TICKS);
     expect(rubble(g)).toEqual([[x, y + 32, z + 16]]);
+    // The Pokémon that climbs waits there, turned to the wall.
+    expect(live(g, 'ROCK_CLIMB_MOUNT').map((e) => e.facing)).toEqual(['up']);
   });
 });
 
