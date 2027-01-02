@@ -14,7 +14,7 @@ const { registries: base, loaded } = loadGamePacks([readPackFolder((p) => (exist
 const id = (s: string) => `fixture:${s}` as Id;
 const WORDS: Partial<Record<(typeof EASY_CHAT_BANKS)[number], string[]>> = {
   TEXT_BANK_MOVE_NAMES_UPPERCASE: ['-----', 'NUDGE', 'LEAP', 'MIST'],
-  TEXT_BANK_PEOPLE_WORDS: ['AUNT', 'BROTHER', 'ÉLAN', 'EVERYONE', 'NUDGE', '...', ...Array.from({ length: 13 }, (_, i) => `PAL ${String(i).padStart(2, '0')}`)],
+  TEXT_BANK_PEOPLE_WORDS: ['AUNT', 'BROTHER', 'ÉLAN', 'EVERYONE', 'NUDGE', ...Array.from({ length: 13 }, (_, i) => `PAL ${String(i).padStart(2, '0')}`)],
   TEXT_BANK_FEELINGS: ['GLAD', '¿GOT IT?'],
 };
 const dictionary = (WORDS: Partial<Record<(typeof EASY_CHAT_BANKS)[number], string[]>>, language?: number): Registries => {
@@ -22,7 +22,7 @@ const dictionary = (WORDS: Partial<Record<(typeof EASY_CHAT_BANKS)[number], stri
   const banks = new Map(base.textBanks);
   const text = (name: string, t: string) => (texts.set(id(name), { id: id(name), text: t } as never), id(name));
   for (const n of EASY_CHAT_MESSAGES) text(n, n);
-  for (const b of EASY_CHAT_BANKS) banks.set(id(b), { ...([...base.textBanks.values()][0] as TextBank), id: id(b), messages: (WORDS[b] ?? ['-----']).map((w, i) => text(`${b}_${i}`, w)) });
+  for (const b of EASY_CHAT_BANKS) banks.set(id(b), { ...([...base.textBanks.values()][0] as TextBank), id: id(b), messages: (WORDS[b] ?? []).map((w, i) => text(`${b}_${i}`, w)) });
   const newGame = new Map([...base.newGame].map(([k, v]) => [k, { ...v, ...(language === undefined ? {} : { language }) }]));
   return { ...base, texts, textBanks: banks, newGame } as Registries;
 };
@@ -94,6 +94,30 @@ describe('Easy Chat', () => {
     expect(words(3)).toEqual(['사과', '아침']);
   });
 
+  it('"..." is the first greeting and under "!"; what no list of the ROM has is not offered', () => {
+    const bank = (length: number, named: Record<number, string>) => Array.from({ length }, (_, i) => named[i] ?? `WORD ${i}`);
+    const registries = dictionary({
+      TEXT_BANK_MOVE_NAMES_UPPERCASE: bank(468, { 0: '-', 449: 'JUDGMENT', 464: 'DARK VOID', 465: 'SEED FLARE' }),
+      TEXT_BANK_POKEMON_TYPE_NAMES: ['NORMAL', ...Array.from({ length: 8 }, () => 'FLYING'), '???', 'FIRE'],
+      TEXT_BANK_ABILITY_NAMES_UPPERCASE: bank(124, { 0: ' -', 121: 'MULTITYPE', 123: 'BAD DREAMS' }),
+      TEXT_BANK_GREETINGS: ['HELLO', 'AAH', '...'],
+    });
+    const p = open(1, (s) => (s.records.hallOfFame = '2026-01-01'), registries);
+    p.tap('slot:0', 'group:7');
+    expect(p.view().words).toEqual(['...', 'AAH', 'HELLO']);
+    p.press('b');
+    const listed = [3, 4].flatMap((g) => {
+      p.tap(`group:${g}`);
+      const { words } = p.view();
+      p.press('b');
+      return words;
+    });
+    expect(listed).toContain('FIRE');
+    expect(listed.filter((w) => !/^WORD/.test(w)).sort()).toEqual(['FIRE', 'FLYING', 'NORMAL']);
+    p.tap('by:letter', 'group:26');
+    expect(p.view().words).toEqual(['...']);
+  });
+
   it("the Japanese game's letters are the kana table: marks, small and katakana letters under their own, the cursor's ways as there", () => {
     const words = ['アメ', 'ガム', 'ぎんが', 'ヴェ－ル', 'ナッツ', 'わたし', 'ＧＴＳ', 'トマト'];
     const p = open(1, (s) => (s.records.hallOfFame = '2026-01-01'), dictionary({ TEXT_BANK_PEOPLE_WORDS: words, TEXT_BANK_MOVE_NAMES_UPPERCASE: ['－－－', '１０まんボルト', 'とびはねる', 'なみのり'] }, JAPANESE));
@@ -138,7 +162,7 @@ describe('Easy Chat', () => {
   it('the words scroll by rows and by pages', () => {
     const p = open(1);
     p.tap('slot:0', 'group:6');
-    // Eighteen words ("..." is none): nine rows, five of them shown.
+    // Eighteen words: nine rows, five of them shown.
     expect(p.view()).toMatchObject({ top: 0, rows: 5 });
     expect(p.view().words).toHaveLength(18);
     p.press('right', 'down', 'down', 'down', 'down', 'down');

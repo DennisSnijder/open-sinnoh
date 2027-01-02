@@ -197,6 +197,14 @@ describe('mail', () => {
     expect(result).toEqual({ app: 'mailbox' });
   });
 
+  it('a letter with a word the lists no longer offer is read as it was written', () => {
+    const s = fresh();
+    s.mailbox = [{ ...newMail(s, LETTER, 0), sentences: [{ template: id(`${EASY_CHAT_SENTENCE_BANKS[3]}_0`), words: [id('TEXT_BANK_MOVE_NAMES_UPPERCASE_0'), id('TEXT_BANK_ABILITY_NAMES_UPPERCASE_0')] }, null, null] }];
+    const app = open(s, { app: 'mailbox' });
+    tap(app, 'row:0', 'menu:0');
+    expect(view<MailView>(app).sentences[0]).toBe('See TEXT_BANK_MOVE_NAMES_UPPERCASE zero,\nTEXT_BANK_ABILITY_NAMES_UPPERCASE zero!');
+  });
+
   it('sentences turn with left and right and keep the words', () => {
     const s = fresh();
     giveItem(s, registries, LETTER, 1);

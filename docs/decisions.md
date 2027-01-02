@@ -1336,7 +1336,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Easy Chat's touch screen is part of its page** (menus `easy-chat.ts`, app `easy-chat.ts`): GROUP MODE and ABC MODE beside
   the page, or under it on a phone; SELECT switches them too. As on the DS the moves are words only after the Hall of Fame, and a group
   without words shows as "???". Two differences: a chosen word moves the cursor on to the next blank, and every language's
-  greeting is offered (the DS unlocks the foreign ones by meeting players).
+  greeting is offered (the DS unlocks the foreign ones by meeting players). As in every language's ROM, Judgment, Dark Void, Seed
+  Flare, Multitype and Bad Dreams are in no list (`UNLISTED`); a save that holds one still shows it.
 - **Easy Chat's and the naming keyboard's moves play over the new view** (app `transition.ts`): the slides and fades have the
   DS's lengths, but the model has already changed and takes input, where Easy Chat on the DS waits for each to end. So
   "Is this your answer?" and the chosen word show at once, not after the fades. With reduced motion there are none.

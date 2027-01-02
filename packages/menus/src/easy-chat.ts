@@ -43,6 +43,16 @@ const GROUPS: readonly { label: string; banks: readonly EasyChatBank[]; half?: 0
   { label: 'EasyChatGroups_Text_ToughWords', banks: ['TEXT_BANK_TOUGH_WORDS'] },
   { label: 'EasyChatGroups_Text_Union', banks: ['TEXT_BANK_UNION_WORDS'] },
 ];
+/**
+ * The entries that are in no list of the ROM (easy_chat_word_list.c; the same in every language): each name bank's "-----", the
+ * ??? type, and the moves and abilities of Pokémon that were still to be given away: Judgment, Dark Void, Seed Flare, Multitype
+ * and Bad Dreams. A save may hold one of these, and shows it.
+ */
+const UNLISTED: Partial<Record<EasyChatBank, readonly number[]>> = {
+  TEXT_BANK_MOVE_NAMES_UPPERCASE: [0, 449, 464, 465],
+  TEXT_BANK_POKEMON_TYPE_NAMES: [9],
+  TEXT_BANK_ABILITY_NAMES_UPPERCASE: [0, 121, 123],
+};
 const CLOSED = 'EasyChatGroups_Text_QuestionMarks';
 const CANCEL = 'EasyChatGroups_Text_Cancel';
 /**
@@ -126,8 +136,7 @@ function groupWords(registries: Registries, text: MenuText, state: GameState, ta
       }
       if (bank === 'TEXT_BANK_TOUGH_WORDS' && !isToughWordUnlocked(state.unlockedToughWords, entry)) return;
       const s = text.text(id);
-      // Entry 0 of the name banks ("-----") and the empty ones are not words.
-      if (!/[\p{L}\p{N}]/u.test(s) || words.has(s)) return;
+      if (!s || UNLISTED[bank]?.includes(entry) || words.has(s)) return;
       // A figure (10만볼트) is before every letter.
       if (half !== undefined && half !== Number(table.letterOf(s) >= table.half && !/^\p{N}/u.test(s))) return;
       words.set(s, { word: easyChatWord(registries, bank, entry), id, text: s });
