@@ -1001,7 +1001,7 @@ export class Avatar {
           if (!this.h.cutInDone()) return;
           const [dx, dz] = DELTA[t.dir];
           this.h.effects.remove(this.mount);
-          this.mount = this.h.effects.add(FLDEFF.SURF_MOUNT, 'mount', [tileCentre(p.x + dx), p.y, tileCentre(p.z + dz)], { ticks: null });
+          this.mount = this.h.effects.add(FLDEFF.SURF_MOUNT, 'mount', [tileCentre(p.x + dx), p.y, tileCentre(p.z + dz)], { facing: t.dir, ticks: null });
           this.h.state.playerState = 'surf';
           this.speed = 0;
           this.hop(t.dir, HOP, 'auto');
@@ -1216,7 +1216,7 @@ export class Avatar {
       case 'cut-in': {
         if (!this.h.cutInDone()) return;
         const [dx, dz] = DELTA[t.dir];
-        this.mount = this.h.effects.add(FLDEFF.ROCK_CLIMB_MOUNT, 'mount', [tileCentre(p.x + dx), p.y, tileCentre(p.z + dz)], { ticks: null });
+        this.mount = this.h.effects.add(FLDEFF.ROCK_CLIMB_MOUNT, 'mount', [tileCentre(p.x + dx), p.y, tileCentre(p.z + dz)], { facing: t.dir, ticks: null });
         t.rubble = { wait: 0, last: [...p.cur], keys: [] };
         this.throwRubble(t.rubble);
         this.hop(t.dir, HOP, 'auto');

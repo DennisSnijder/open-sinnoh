@@ -68,6 +68,20 @@ describe('an effect that changes under its key', () => {
   });
 });
 
+it("a trench in deep snow is drawn nearer, as on the DS, but not over the Pokémon that follows through it", async () => {
+  const { field, draw, load, materials } = effects(['TRACK_SNOW_VERTICAL']);
+  const trench = { effect: 't:TRACK_SNOW_VERTICAL', cur: [100, 0, 100] } as Partial<EffectView>;
+  draw(trench);
+  await load('TRACK_SNOW_VERTICAL');
+  const drawnWith = (...sunk: [number, number, number][]) => {
+    field.update([{ key: 1, prev: [100, 0, 100], tick: 0, ...trench } as EffectView], 1, new THREE.Color(), new THREE.PerspectiveCamera(), sunk);
+    return ((materials()[0]!.userData.fieldOutput as FieldOutput).nearer as { value: number }).value;
+  };
+  expect(drawnWith()).toBe(4);
+  expect(drawnWith([100, 0, 108])).toBe(0);
+  expect(drawnWith([100, 0, 148])).toBe(4);
+});
+
 it("a puff of smoke stands before the feet of who is in it (6 south of their middle), and behind the '!' and who stands a tile further south", async () => {
   const { draw, load, materials } = effects(['UG_SMOKE', 'UG_EMOTE_ALERT']);
   const views = ['UG_SMOKE', 'UG_EMOTE_ALERT'].map((name, key): Partial<EffectView> => ({ key, effect: `t:${name}`, cur: [24, 0, 40], prev: [24, 0, 40] }));

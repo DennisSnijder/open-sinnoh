@@ -46,6 +46,9 @@ const SETTLED = 1e-6;
 const LIFT = 1.2;
 /** A ground step the shadow does not climb (world units). */
 const STEP = 10;
+/** The ground between the feet and a corner is looked at this often, and rises no more than this from one place to the next: more is a bank, not a slope. */
+const PACE = 4;
+const BANK = 6;
 
 /**
  * A shadow of the sun falls at least this far to its side (heights of the sprite): to the north it lies behind its own
@@ -178,6 +181,18 @@ export class CastShadows {
   }
 }
 
+/** The ground from `at` to a place steps up or down on the way. */
+function bank(at: THREE.Vector3, x: number, z: number, ground: (x: number, z: number, y: number) => number): boolean {
+  const paces = Math.ceil(Math.hypot(x - at.x, z - at.z) / PACE);
+  let last = at.y;
+  for (let i = 1; i <= paces; i++) {
+    const y = ground(at.x + ((x - at.x) * i) / paces, at.z + ((z - at.z) * i) / paces, last);
+    if (Math.abs(y - last) > BANK) return true;
+    last = y;
+  }
+  return false;
+}
+
 /** The frame's corners on the ground: its first filled row across the light under the feet, its head line `away` from it. */
 export function lay(corners: THREE.BufferAttribute, c: Caster, away: THREE.Vector2, ground: (x: number, z: number, y: number) => number): void {
   const half = c.size / 2;
@@ -189,7 +204,9 @@ export function lay(corners: THREE.BufferAttribute, c: Caster, away: THREE.Vecto
   const corner = (i: number, x: number, z: number) => {
     const [px, pz] = [c.feet.x - away.x * c.footing.empty + x, c.feet.z - away.y * c.footing.empty + z];
     const y = ground(px, pz, c.at.y);
-    corners.setXYZ(i, px, (Math.abs(y - c.at.y) < STEP ? y : c.at.y) + LIFT, pz);
+    const off = Math.abs(y - c.at.y);
+    // Over a bank it goes on flat: bent down to the water, the whole of it sank into the shore but for a few dark flecks.
+    corners.setXYZ(i, px, (off <= BANK || (off < STEP && !bank(c.at, px, pz, ground)) ? y : c.at.y) + LIFT, pz);
   };
   const [ax, az] = [away.x * c.size, away.y * c.size];
   corner(0, -wx, -wz);

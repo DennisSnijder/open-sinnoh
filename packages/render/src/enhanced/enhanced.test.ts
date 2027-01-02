@@ -360,6 +360,21 @@ describe('shadows in their own shape', () => {
       }
   });
 
+  it('climb a slope, and go on flat over the edge of a bank', () => {
+    const at = new THREE.Vector3(806, 16, 584);
+    const caster = { key: '', texture: new THREE.Texture(), at, size: 32, footing: { empty: 4, reach: 8 }, feet: at.clone().setZ(586), visible: true, fade: 1, round: new THREE.Object3D() };
+    const heights = (ground: (x: number) => number) => {
+      const corners = new THREE.BufferAttribute(new Float32Array(12), 3);
+      lay(corners, caster, new THREE.Vector2(1.7, 0), (x) => ground(x));
+      return [0, 1, 2, 3].map((i) => corners.getY(i) - 1.2);
+    };
+    // Lake Verity's water begins at x 800, 8 units down; the feet end of the shadow reaches over it.
+    for (const y of heights((x) => (x <= 800 ? 8 : 16))) expect(y).toBeCloseTo(16, 4);
+    const [foot, , head] = heights((x) => 16 + (x - 806) / 6);
+    expect(foot).toBeLessThan(16);
+    expect(head).toBeGreaterThan(22);
+  });
+
   it('a window lights nobody behind its wall', () => {
     const behind = { ...lamp(0), at: new THREE.Vector3(0, 30, 20), facing: new THREE.Vector2(0, 1) };
     const sky = fallAt(23);

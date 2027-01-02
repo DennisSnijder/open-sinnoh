@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import type { Id } from '@opensinnoh/core';
 import { storyOnField, type Area, type Camera as CameraRecord, type FieldRenderer, type GameState, type MountFieldRenderer, type Registries, type StubLog, type TextureAnimation } from '@opensinnoh/contracts';
 import { MapGrid, TILE, gridOffset, type FieldView, type OpenSinnohWorld, type Vec3 } from '@opensinnoh/world';
-import { Actors, lerp3, type DrawnActor } from './actors.ts';
+import { Actors, lerp3, type DrawnActor, LOCALID_PLAYER } from './actors.ts';
 import { MapWorker } from './bake/client.ts';
 import { AssetCache, collectTreeRefs, disposeGeometries, disposeTree, type TextureSource } from './assets.ts';
 import { Chunks } from './chunks.ts';
@@ -877,7 +877,7 @@ class Field implements FieldRenderer {
     this.stats.actors = this.actors.draw(view, alpha);
     if (enhanced) enhanced.castShadows(this.scene, this.actors.casters(), view.clock.seconds, place, this.weather.overGround().fair, (x, z, y) => this.grid!.heightAt(x, z, y));
     else this.enhanced?.dropShadows();
-    this.effects.update(view.effects.filter((e) => e.leaver === undefined || this.actors.leavers.has(e.leaver)), alpha, this.billboardColor, this.camera);
+    this.effects.update(view.effects.filter((e) => e.leaver === undefined || this.actors.leavers.has(e.leaver)), alpha, this.billboardColor, this.camera, view.actors.filter((a) => a.sink && a.localId !== LOCALID_PLAYER).map((a) => a.cur));
     this.syncActiveMaterials();
     this.materials.animate(this.state.tick, this.debug.heldTextureAnimations, this.posedAnimations(view.features?.propPoses), this.stoppedAnimations(view.features?.stoppedProps), this.activeMaterials);
     if (weather.pending?.length) this.reportOnce(`weather:${weather.id}`, 'render:weather', `${weather.id}: ${weather.pending.join(', ')} not decoded`);
