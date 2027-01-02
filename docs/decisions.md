@@ -845,6 +845,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   marking (the ROM's edge colour tables, one DS pixel wide, blended 17/32 for the DS anti-aliasing) and
   DS fog (our 15-bit depth equals the DS Z-buffer within one unit). Translucent polygons keep the ID and
   fog flag under them. The edge table never changes by time, as on the DS.
+- **A whole edge line gets one answer.** Our picture has several pixels to one of the DS's. Compared pixel by pixel, two
+  polygons that run into each other (the player and the surf mount) got broken and double lines with flecks beside them. So
+  which of the two is in front is read half a DS pixel to either side of their border, and the lower ID wins a tie.
 - **Translucency follows the DS rules** (GBATEK "DS 3D Alpha Blending"). A polygon is translucent at polygon alpha
   under 31 or with an a3i5/a5i3 texture. Its pixel alpha is ((texel + 1) × (polygon + 1) − 1) / 32: 0 is not drawn,
   31 is an opaque pixel (depth, polygon ID, fog flag), 1..30 blends at (alpha + 1) / 32 after the opaque polygons.
@@ -865,9 +868,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   571 and 572 do, unused), and the fldeff billboards are drawn as sprites.
 - **Reflections hang under the ground,** as on the DS (ov5_021F17B8.c): 12 units under a puddle or reflective
   floor, 16 under river water, 7 units north of the character, drawn before the translucent map polygons. Their
-  depth is that of a plane 1 unit under the character's ground, not the quad's own: the quad reaches past a shallow
+  depth is that of a plane 3 units under the character's ground, not the quad's own: the quad reaches past a shallow
   puddle bed (Pastoria City, Route 212: 16 units deep), which would hide all but the feet where the DS shows the
   whole reflection. The opaque ground in front still hides them outside the water of the reflective tiles.
+  So does the black outside the Hall of Fame's doors, which lies as low as the floor there (2 units); so near, it hides the DS's too.
   The angled and the photo camera move the quad so that it still starts at the feet (water.ts `REFLECTION`).
 - **A material's program key is read when it is wrapped** (composite.ts `fieldOutputs`): three's default key is the text
   of `onBeforeCompile`, the same wrapper for every field material. Read later, the first plain sprite of a session (a
@@ -887,6 +891,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   a counter or a flower bed north of someone beside it took the hat off every clerk in a corner of one. They take the rule together with the effects, or soil, tracks and grass would
   cover their feet. The rider's plane moves with the mount. A stencil mark keeps shadows off every character's pixels.
   Cinematic's contact shade skips characters, which now stand nearer than their feet and cast a shadow of their own.
+  A track in deep snow covers the legs of who steps back into it, as on the DS, but not of our following Pokémon, which always
+  stands in the player's last one (`effects.ts` `TRENCH`).
 - **The moves', machines' and floors' effects are the ROM's own models and clips** (`platinum-126`): Rock Climb's rubble every five ticks,
   the waterfall's splash and water, a trap's puff, the drill's sparks, a berry plant's sparkle, the mud of a bike slope and an
   escalator's steps. An escalator and a slope are props that the field sets going through `FieldView.doors`, but nothing waits for

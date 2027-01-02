@@ -58,7 +58,7 @@ const REFLECTS: Record<string, { wobble: boolean; depth: number }> = {
   REFLECTIVE: { wobble: false, depth: 12 },
   PUDDLE_NO_SPLASHING: { wobble: false, depth: 12 },
 };
-/** How far under the character's ground the reflection's depth plane lies. */
+/** How far under the character's ground the reflection's depth plane lies: under the black outside the Hall of Fame's doors (2), which hides it on the DS too. */
 const REFLECTION_PLANE = 3;
 /**
  * The '!' emote (decomp ov5_021F5A10.c): drawn at the object position + (0, 32, 1), bouncing up by
