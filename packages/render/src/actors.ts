@@ -33,7 +33,7 @@ const DS_EDGE = 0.95;
 /** The alpha test of the characters' sprites. */
 const SOLID = 0.5;
 /** The player's local id in `ActorView` (decomp LOCALID_PLAYER). */
-const LOCALID_PLAYER = 255;
+export const LOCALID_PLAYER = 255;
 /** Character shadow ellipse (world units, x by z) and opacity. */
 const SHADOW_SIZE = [14, 8] as const;
 const SHADOW_OPACITY = 0.4;

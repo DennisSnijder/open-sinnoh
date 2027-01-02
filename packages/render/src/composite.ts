@@ -131,8 +131,8 @@ export interface FieldOutput {
   mark?: boolean;
   /** Map and prop parts, not characters and signs: left out of what the angled camera's cutaway shows where they hide a character (cutaway.ts). */
   cutaway?: boolean;
-  /** Drawn `DS_NEARER` nearer in depth (draw-order.ts). */
-  nearer?: boolean;
+  /** Drawn `DS_NEARER` nearer in depth (draw-order.ts), or this much. */
+  nearer?: boolean | { value: number };
   /** A square turned to the camera: where that is nearer, in the depth of an upright plane at this z (`STANDING_GLSL`). */
   standing?: { value: number };
   /** Water, for the enhanced visuals (green, in `WATER_STEP`s); a pond's bed also moves under the angled camera (water.ts). */
@@ -233,7 +233,7 @@ export function fieldOutputs<M extends THREE.Material>(material: M, out: FieldOu
     if (material.transparent) material.alphaTest ||= LEAST_ALPHA;
     Object.assign(material, { defaultAttributeValues: DEFAULT_ATTRIBUTES });
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, { uFieldId: id(), uTexels: { value: TEXELS[out.texels ?? 'all'] }, uBedShift: out.water === WATER.bed ? BED_SHIFT : NO_SHIFT, uCutaway: out.cutaway ? CUTAWAY : NO_CUTAWAY, uNearer: out.nearer ? DS_NEARER : AS_IT_STANDS, uStanding: out.standing ?? NOT_STANDING });
+      Object.assign(shader.uniforms, { uFieldId: id(), uTexels: { value: TEXELS[out.texels ?? 'all'] }, uBedShift: out.water === WATER.bed ? BED_SHIFT : NO_SHIFT, uCutaway: out.cutaway ? CUTAWAY : NO_CUTAWAY, uNearer: typeof out.nearer === 'object' ? out.nearer : out.nearer ? DS_NEARER : AS_IT_STANDS, uStanding: out.standing ?? NOT_STANDING });
       Object.assign(shader, plain(shader));
     };
     material.customProgramCacheKey = () => 'field';

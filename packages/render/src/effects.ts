@@ -5,7 +5,7 @@ import type { AssetCache, TextureSource } from './assets.ts';
 import { disposeGeometries, sharedCopy, splitRef } from './assets.ts';
 import { billboardMaterial, type Upright, uprightAt } from './billboard.ts';
 import { fieldOutputs, type FieldOutput } from './composite.ts';
-import { ACTOR_ORDER } from './draw-order.ts';
+import { ACTOR_ORDER, AS_IT_STANDS, DS_NEARER } from './draw-order.ts';
 import { moveTexture, said, showAlpha } from './materials.ts';
 
 /**
@@ -58,6 +58,8 @@ const STAND_UP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0,
  * object's height too (ov5_021F3E54, ov5_021F636C).
  */
 const DS_HEIGHT = /^(BERRY_PATCH_SOIL|DISGUISE_MOUND|HEARTHOME_GYM_CLUE)_|^WARP_ARROW$/;
+/** The trench left in deep snow. */
+const TRENCH = /^TRACK_SNOW_/;
 /** What the player rides. */
 export const MOUNT = /^(SURF_BLOB|ROCK_CLIMB_MOUNT)$/;
 /** Models rotated by facing (DS: N 180°, S 0°, W 270°, E 90° about Y). */
@@ -110,6 +112,8 @@ interface Instance {
   lift: number;
   /** Model: the z of the upright plane whose depth it takes (`FieldOutput.standing`). */
   standing?: { south: number; value: number };
+  /** A trench: how much nearer it is drawn (`FieldOutput.nearer`). */
+  nearer?: { value: number };
 }
 
 /** DS frames per second: a joint clip plays one frame per tick. */
@@ -175,9 +179,10 @@ export class FieldEffects {
 
   /**
    * `light`: the colour of a billboard under the area light (lighting.ts billboardLight); model effects are lit as meshes.
-   * `camera`: the placed camera, which the camera-facing models turn to.
+   * `camera`: the placed camera, which the camera-facing models turn to. `sunk`: where others than the player stand sunk in
+   * the ground.
    */
-  update(effects: readonly EffectView[], alpha: number, light: THREE.Color, camera: THREE.Camera): void {
+  update(effects: readonly EffectView[], alpha: number, light: THREE.Color, camera: THREE.Camera, sunk: readonly Vec3[] = []): void {
     const seen = new Set<number>();
     this.drawnAs.length = 0;
     for (const e of effects) {
@@ -187,6 +192,9 @@ export class FieldEffects {
       // The one before stands as it was until the new one is there.
       if (inst?.effect.id === e.effect) this.place(inst, e, alpha, camera);
       if (inst?.sprite) (inst.object as THREE.Sprite).material.color.copy(light);
+      // The DS draws a trench over the legs of whoever steps back into it. Our following Pokémon always stands in the
+      // player's last one, and had a hole where its body was.
+      if (inst?.nearer) this.drawnAs.push((inst.nearer.value = sunk.some((at) => Math.hypot(at[0] - e.cur[0], at[2] - e.cur[2]) < 24) ? AS_IT_STANDS.value : DS_NEARER.value));
     }
     for (const [key, inst] of this.live) {
       if (seen.has(key)) continue;
@@ -240,11 +248,12 @@ export class FieldEffects {
     const materials: THREE.MeshBasicMaterial[] = [];
     const south = STANDS.find(([re]) => re.test(effect.name))?.[1];
     const standing = south === undefined ? undefined : { south, value: 0 };
+    const nearer = TRENCH.test(effect.name) ? { value: DS_NEARER.value } : undefined;
     object.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       const source = mesh.material as THREE.MeshBasicMaterial;
-      const m = fieldOutputs(sharedCopy(source), { ...(source.userData.fieldOutput as FieldOutput), nearer: true, cutaway: SOLID.test(effect.name), ...(standing && { standing }) });
+      const m = fieldOutputs(sharedCopy(source), { ...(source.userData.fieldOutput as FieldOutput), nearer: nearer ?? true, cutaway: SOLID.test(effect.name), ...(standing && { standing }) });
       if (FADES.test(effect.name)) m.transparent = true;
       // A flat mound 3 units up: in the depth buffer the enhanced styles' occlusion would darken the ground around it.
       if (MOUNDS.test(effect.name)) {
@@ -254,7 +263,7 @@ export class FieldEffects {
       mesh.material = m;
       materials.push(m);
     });
-    const inst: Instance = { effect, object, materials, patterns: [], fades: [], scrolls: [], lift, ...(standing && { standing }) };
+    const inst: Instance = { effect, object, materials, patterns: [], fades: [], scrolls: [], lift, ...(standing && { standing }), ...(nearer && { nearer }) };
     const anim = Object.values(effect.animations ?? {})[0];
     // A clip names a texture animation, or a glTF joint clip; a joint clip plays the model's own patterns
     // (`Model.animations`) on the same tick (Rock Smash's dust, the waterfall's spray).
