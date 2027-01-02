@@ -46,6 +46,8 @@ export function starterSprite(page: Page): Promise<{ share: number; colours: num
 async function tapAt(page: Page, p: { x: number; y: number }, phone: boolean): Promise<void> {
   if (phone) await page.touchscreen.tap(p.x, p.y);
   else await page.mouse.click(p.x, p.y);
+  // A touch can reach the page after the tap is done: not in the middle of a test that runs many ticks at once.
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))));
 }
 
 /** Taps (phone) or clicks (desktop) ball `i`: its Pokémon comes out, and the scene asks. */
