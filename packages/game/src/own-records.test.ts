@@ -48,7 +48,7 @@ describe('our own words', () => {
 
 it('the Japanese words are in the letters the Japanese font has: no kanji, no ー and no ASCII spaces', () => {
   // The Options' names are drawn by OpenSinnoh's own screen, in its own fonts.
-  for (const [id, text] of Object.entries(ownTexts('platinum', JAPANESE)).filter(([id]) => !id.includes('_Options_'))) expect(text.replace(/\{var \d\}|\n/g, ''), id).toMatch(/^[\u3041-\u3093\u30a1-\u30f3\uff01-\uff5a\u3000、。・「」]*$/);
+  for (const [id, text] of Object.entries(ownTexts('platinum', JAPANESE)).filter(([id]) => !id.includes('_Options_'))) expect(text.replace(/\{var \d\}|\{clear\}|\n/g, ''), id).toMatch(/^[\u3041-\u3093\u30a1-\u30f3\uff01-\uff5a\u3000、。・「」]*$/);
 });
 
 it("the Johto expansion's objectives and our words for them are the same steps", () => {
