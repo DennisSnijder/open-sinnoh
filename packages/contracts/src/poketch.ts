@@ -264,6 +264,8 @@ export interface PoketchDeps {
   sound?: AudioHost;
   /** 0.31.0. The live Poké Radar chain (`World.radarChain`; the Trainer Counter). Absent: none runs. */
   radarChain?(): { species: import('@opensinnoh/core').Id; count: number } | null;
+  /** 0.157.0. The level no Pokémon grows past (`CreateScriptRunner`'s), for the Day-Care Checker. Absent: none. */
+  levelCap?(): number | undefined;
   /** 0.54.0. The mod apps' code (game `loadModCode`); absent when the packs have no `poketchApps`. */
   modApps?: PoketchModHost;
 }

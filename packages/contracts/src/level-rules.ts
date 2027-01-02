@@ -5,7 +5,9 @@
  */
 import { nsOf, type Id } from '@opensinnoh/core';
 import type { EncounterSlot, EncounterTable, LevelRules, Trainer } from './records.ts';
+import { journalTables } from './journal.ts';
 import type { Registries } from './runtime.ts';
+import type { GameState } from './state.ts';
 
 /** The rules of a game's namespace, if a pack has them. */
 export function levelRulesOf(registries: Pick<Registries, 'levelRules'>, ns: string): LevelRules | undefined {
@@ -75,6 +77,19 @@ export function levelledTable(registries: Pick<Registries, 'levelRules'>, badges
     superRod: water(table.superRod),
     ...(table.rockSmash ? { rockSmash: water(table.rockSmash) } : {}),
   };
+}
+
+/**
+ * 0.157.0. The level cap (`DeviceOptions.levelCap`, an OpenSinnoh addition): the level of the strongest Pokémon of the next
+ * Gym Leader, by how many of the badges the player has and not by which, as some Gyms can wait; with all of them the
+ * Champion's. Read from the trainers themselves, so a mod's own count. None once the player entered the Hall of Fame.
+ */
+export function levelCap(registries: Registries, state: Pick<GameState, 'badges' | 'hallOfFame'>): number | undefined {
+  const tables = journalTables(registries);
+  if (!tables || state.hallOfFame.total) return undefined;
+  const best = (trainer: Id) => Math.max(...need(registries.trainers.get(trainer), `level cap: no trainer ${trainer}`).party.map((m) => m.level));
+  const gyms = tables.gyms.map((g) => best(g.trainer)).sort((a, b) => a - b);
+  return gyms[tables.gyms.filter((g) => state.badges.includes(g.badge)).length] ?? best(tables.champion[0]!);
 }
 
 function need<T>(v: T | undefined, what: string): T {

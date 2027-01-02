@@ -216,6 +216,8 @@ export class Runner implements ScriptRunner {
   readonly textSpeed: () => number;
   /** HMs without teaching them (`DeviceOptions.fieldHms`). */
   readonly fieldHms: () => boolean;
+  /** The level no Pokémon grows past (the `levelCap` option). */
+  readonly levelCap: () => number | undefined;
   readonly log: StubLog;
   readonly battleLog: Parameters<CreateScriptRunner>[0]['battleLog'];
   readonly audio: Parameters<CreateScriptRunner>[0]['audio'];
@@ -250,6 +252,7 @@ export class Runner implements ScriptRunner {
     this.rng = deps.rng;
     this.textSpeed = deps.textSpeed;
     this.fieldHms = deps.fieldHms ?? (() => false);
+    this.levelCap = deps.levelCap ?? (() => undefined);
     this.log = deps.log;
     this.battleLog = deps.battleLog;
     this.audio = deps.audio;

@@ -379,6 +379,11 @@ export class BattleText {
     return fill(this.text(`${this.ns}:BattleParty_Text_${name}` as Id), vars);
   }
 
+  /** "The rest of your team gained Exp. Points, too!" (OpenSinnoh's own line, for `BattleDeps.expAll`). */
+  teamExp(): string {
+    return fill(this.text(`${this.ns}:OpenSinnoh_Battle_TeamExp` as Id), []);
+  }
+
   /** "HM moves can't be forgotten now." (decomp BattleParty_Text_HMMovesCantBeForgotten; HeartGold's import names the summary's, the same words). */
   hmMove(): string {
     return this.text(`${this.ns}:PokemonSummary_Text_HmMovesCantBeForgotten` as Id);

@@ -33,7 +33,7 @@
  * (controller/ai-view.ts) and the target cursor (controller/target-screen.ts).
  */
 import { type Battle as SimBattle, PRNG, toID } from '@pkmn/sim';
-import { battlePokerus, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, leadAbility, leadPid, runningNumbers, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, nameLengths, nsOf, Prng, randomIvs, rollWildHeldItem, setMoveSlot, updateFriendship, type BattleCondition, type Dex, type Id, type Pokemon, type Stats, type StatusCondition } from '@opensinnoh/core';
+import { battlePokerus, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, leadAbility, leadPid, runningNumbers, createTrainerPokemon, expGain, expShares, expForAll, expRoom, gainEvs, isShiny, maxPp, monGender, nameLengths, nsOf, Prng, randomIvs, rollWildHeldItem, setMoveSlot, updateFriendship, type BattleCondition, type Dex, type Id, type Pokemon, type Stats, type StatusCondition } from '@opensinnoh/core';
 import { dexOf, HAND_TICKS, HGSS_PLAYER_CLASSES, keepsHmMove, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battle, type BattleChoice, type BattleDeps, type BattleOwner, type BattleTopology, type BattleMoveView, type BattleOutcome, type BattlePrompt, type BattleResult, type BattlerView, type BattleSetup, type BattleView, type CreateBattle, type CryMod, type AppRequest, type AppResult, type BattleAnimation, type InputFrame, type Item, type Move, type PointingHand, type Trainer, pokeBallOf } from '@opensinnoh/contracts';
 import { barColor, canEscape, EXP_PIXELS, gaugeFrame, gaugeCells, gaugeTemp, HP_PIXELS, moneyPenalty, prizeMoney } from './formulas.ts';
 import { CAUGHT, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './catch.ts';
@@ -2657,7 +2657,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   /**
    * Decomp BtlCmd_CalcExpGain / the get-exp task: the foe's exp split between the Pokémon that fought it
    * and Exp. Share holders, the boosts (Lucky Egg, trainer battle, outsider), EVs, then level-ups with their
-   * moves, one Pokémon at a time.
+   * moves, one Pokémon at a time. `BattleDeps.expAll` and `levelCap` are OpenSinnoh's options.
    */
   private *grantExp(defeated: Side): Tick {
     // BATTLE_TYPE_NO_EXPERIENCE includes the tutorial's type and BATTLE_TYPE_FRONTIER.
@@ -2671,24 +2671,38 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.own.sims.forEach((s, i) => s && this.pullSim(this.own, i));
     const standing = (i: number) => alive.has(i) && !this.fallen.has(this.own.sims[i]!);
     const fought = [...this.participants[defeated.id]!].filter(standing);
-    const holders = party.map((_, i) => i).filter((i) => standing(i) && this.dex.holdEffect(party[i]!.heldItem).holdEffect === 'EXP_SHARE');
-    if (!fought.length && !holders.length) return;
+    const { expAll, levelCap: cap } = this.deps;
+    /** Who gains a share without having to fight: the Exp. Share's holders, or everyone else (`BattleDeps.expAll`). */
+    const sharers = party.map((_, i) => i).filter((i) => standing(i) && (expAll ? !fought.includes(i) : this.dex.holdEffect(party[i]!.heldItem).holdEffect === 'EXP_SHARE'));
+    if (!fought.length && !sharers.length) return;
     // Decomp SEQ_GET_EXP_START: the wild victory music once the foe has fainted and someone gains from it; with two
     // wild Pokémon, once both have.
     if (!this.trainer && this.foes().every((f) => this.activeSim(this.teams[f.id]!).hp === 0)) this.victory();
-    const { gained, shared } = expShares(foeData.baseExp, foe.level, fought.length, holders.length);
-    for (let i = 0; i < party.length; i++) {
+    const { gained, shared } = expAll ? expForAll(foeData.baseExp, foe.level) : expShares(foeData.baseExp, foe.level, fought.length, sharers.length);
+    const inOrder = (at: number[]) => party.map((_, i) => i).filter((i) => at.includes(i));
+    let told = false;
+    for (const i of expAll ? [...inOrder(fought), ...inOrder(sharers)] : inOrder([...fought, ...sharers])) {
       const mon = party[i]!;
-      if (!fought.includes(i) && !holders.includes(i)) continue;
       if (mon.level >= 100) continue;
+      const room = expRoom(this.dex, mon, cap);
+      if (!room) {
+        // At the level cap only the effort values still count.
+        gainEvs(this.dex, mon, foeData.evYield);
+        continue;
+      }
       const player = this.deps.player;
       const outsider = mon.otId !== player.trainerId || mon.otName !== player.name || mon.otGender !== player.gender;
-      const base = (fought.includes(i) ? gained : 0) + (holders.includes(i) ? shared : 0);
-      const exp = (this.deps.cheats?.exp ?? 1) * expGain(base, { luckyEgg: this.dex.holdEffect(mon.heldItem).holdEffect === 'EXP_UP', trainerBattle: (this.battleType & BATTLE_TYPE.TRAINER) !== 0, outsider: outsider ? (mon.language ?? ENGLISH) === (player.language ?? this.dex.language) ? 'same-language' : 'other-language' : false });
+      const base = (fought.includes(i) ? gained : 0) + (sharers.includes(i) ? shared : 0);
+      const exp = Math.min(room, (this.deps.cheats?.exp ?? 1) * expGain(base, { luckyEgg: this.dex.holdEffect(mon.heldItem).holdEffect === 'EXP_UP', trainerBattle: (this.battleType & BATTLE_TYPE.TRAINER) !== 0, outsider: outsider ? (mon.language ?? ENGLISH) === (player.language ?? this.dex.language) ? 'same-language' : 'other-language' : false }));
       gainEvs(this.dex, mon, foeData.evYield);
       const name = this.nameOf(mon);
-      yield* this.print(this.text.get(outsider ? 'PokemonGainedABoostedExpPoints' : 'PokemonGainedExpPoints', [name, String(exp)]));
-      for (let t = 0; t < EXP_DELAY; t++) yield;
+      // With Exp. for all one line tells of everyone who only watched.
+      const watched = expAll && !fought.includes(i);
+      if (!watched || !told) {
+        yield* this.print(watched ? this.text.teamExp() : this.text.get(outsider ? 'PokemonGainedABoostedExpPoints' : 'PokemonGainedExpPoints', [name, String(exp)]));
+        for (let t = 0; t < EXP_DELAY; t++) yield;
+      }
+      told ||= !!watched;
       const before = { level: mon.level, maxHp: mon.stats.hp };
       let stats = mon.stats;
       const levels = addExp(this.dex, mon, exp);

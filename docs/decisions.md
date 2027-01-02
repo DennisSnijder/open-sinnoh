@@ -1793,6 +1793,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   Pokémon's Surf stays until the player has HM03. The Move Deleter is as it was.
 - **Experience for catching** (off by default, `catchExp`): a caught wild Pokémon pays what it would have paid beaten, by
   the same code, after "Gotcha!" and before its Pokédex page. Not in the Safari Game, the facilities or the catching lesson.
+- **Experience for all** (off by default, `expAll`): as in the later games, each that fought gains all of a foe's experience and
+  every other Pokémon that stands half of it, effort values too. Exp. Share then adds nothing. One line tells of those that only
+  watched, as six a foe would slow every battle; their new levels and moves are shown as ever.
+- **Level cap** (off by default, `levelCap`): experience stops at the level of the next Gym Leader's strongest Pokémon, with all
+  badges at the Champion's, and there is none after the first Hall of Fame (so none in Johto). It goes by how many badges, not
+  which, as some Gyms can wait, and reads the trainers, so a mod's own levels count. Rare Candies and the Day Care keep to it; effort
+  values still count at the cap, and a Pokémon already above it keeps its level.
 - **Game speed:** fast-forward at 2x to 8x, presentation only (the same 30 Hz ticks, more per wall
   second); the device clock is not sped up. Fast ticks run only while a frame's work stays under 10 ms;
   the rest is dropped, never owed.

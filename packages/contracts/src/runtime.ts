@@ -539,6 +539,8 @@ export type CreateScriptRunner = (deps: {
   textSpeed: () => number;
   /** 0.154.0. `CreateWorld`'s: `find_party_slot_with_move` finds who stands in for an HM nobody was taught. Absent: off (the DS). */
   fieldHms?: () => boolean;
+  /** 0.157.0. The level no Pokémon grows past (`levelCap`, with the option on), which the Day Care keeps to. Absent: none (the DS). */
+  levelCap?: () => number | undefined;
   log: StubLog;
   /** Appends to the game's battle log (battle stubs report each stubbed battle here; the game sets `tick`). */
   battleLog: (entry: Omit<BattleLogEntry, 'tick'>) => void;

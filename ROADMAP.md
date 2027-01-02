@@ -95,7 +95,7 @@ cries, battle music by encounter, the title and app music.
 - skipping the intro on a repeat play, a suspend point;
 - a trade-evolution substitute;
 - the current objective in the start menu, its destination marked on the Town Map;
-- HMs without teaching them (the HM and its badge are enough), HM moves that a new move can replace, and experience for catching, all off by default;
+- HMs without teaching them (the HM and its badge are enough), HM moves that a new move can replace, experience for catching and for the whole team, and a level cap, all off by default;
 - Modern menus (MENUS in Options): the party, bag, summary, PC and Pokédex in OpenSinnoh's own style, Original by default.
 
 **Enhanced visuals (opt-in).** Options › Device's VISUAL STYLE (DS, Subtle, Cinematic) and ANGLED CAMERA, also asked

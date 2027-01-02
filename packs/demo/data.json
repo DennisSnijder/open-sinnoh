@@ -13207,6 +13207,26 @@
    "text": "A caught creature gives points too."
   },
   {
+   "id": "demo:OpenSinnoh_Options_ExpAll",
+   "text": "Points for all"
+  },
+  {
+   "id": "demo:OpenSinnoh_Options_ExpAllDescription",
+   "text": "The whole team gains points."
+  },
+  {
+   "id": "demo:OpenSinnoh_Options_LevelCap",
+   "text": "Level limit"
+  },
+  {
+   "id": "demo:OpenSinnoh_Options_LevelCapDescription",
+   "text": "No creature outgrows the next trial."
+  },
+  {
+   "id": "demo:OpenSinnoh_Battle_TeamExp",
+   "text": "The others earned\nexperience too!{clear}"
+  },
+  {
    "id": "demo:Lantern_Options_Followers",
    "text": "FOLLOW"
   },

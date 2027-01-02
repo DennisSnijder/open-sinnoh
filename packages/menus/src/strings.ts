@@ -518,6 +518,10 @@ export const MENU_TEXT = {
   optForgetHmsDesc: 'OpenSinnoh_Options_ForgetHmsDescription',
   optCatchExp: 'OpenSinnoh_Options_CatchExp',
   optCatchExpDesc: 'OpenSinnoh_Options_CatchExpDescription',
+  optExpAll: 'OpenSinnoh_Options_ExpAll',
+  optExpAllDesc: 'OpenSinnoh_Options_ExpAllDescription',
+  optLevelCap: 'OpenSinnoh_Options_LevelCap',
+  optLevelCapDesc: 'OpenSinnoh_Options_LevelCapDescription',
   optClose: 'OptionsMenu_Text_CloseLabel',
   optCloseDesc: 'OptionsMenu_Text_CloseDescription',
 

@@ -619,6 +619,17 @@ export function expShares(baseExp: number, foeLevel: number, participants: numbe
   return { gained: Math.max(1, Math.floor(Math.floor(exp / 2) / participants)), shared: Math.max(1, Math.floor(Math.floor(exp / 2) / expShareHolders)) };
 }
 
+/** The exp when the whole team gains it (OpenSinnoh's option, as in the later games): all of it to each that fought, half to each other. */
+export function expForAll(baseExp: number, foeLevel: number): { gained: number; shared: number } {
+  const exp = Math.floor((baseExp * foeLevel) / 7);
+  return { gained: Math.max(1, exp), shared: Math.max(1, Math.floor(exp / 2)) };
+}
+
+/** How much more exp a Pokémon can gain before it is past level `cap`, which it may reach. */
+export function expRoom(dex: Dex, mon: Pokemon, cap = MAX_LEVEL): number {
+  return mon.level >= cap ? 0 : dex.expTable(dex.form(mon.species, mon.form).growthRate)[cap]! - mon.exp;
+}
+
 /** Decomp BattleScript get-exp task: Lucky Egg, trainer battle and outsider (other OT; ×1.7 for another language) boosts, in that order. */
 export function expGain(base: number, o: { luckyEgg: boolean; trainerBattle: boolean; outsider: false | 'same-language' | 'other-language' }): number {
   let exp = base;

@@ -72,6 +72,7 @@ import {
   openJournalPage,
   type JournalDate,
   journalEvent,
+  levelCap,
   levelledTrainers,
   blackOutZone,
   cheatsNow,
@@ -529,6 +530,7 @@ export function createGame(options: GameOptions): Game {
   let blackOut: { phase: 'pending' | 'screen' | 'warping'; label: Id; text: string; t: number; out: boolean } | null = null;
   const device = options.device ?? memoryDevice();
   const fieldHms = () => device.options().fieldHms === 0;
+  const capNow = () => (device.options().levelCap === 0 ? levelCap(registries, state) : undefined);
   /**
    * The open menu app; `script` when a script op waits on it, `evolution` for the evolution scene after a
    * battle. Not saved (saves happen without one).
@@ -690,7 +692,7 @@ export function createGame(options: GameOptions): Game {
         while (challenge && !challenge.read());
       },
     };
-    scripts = options.createScriptRunner({ registries, labels, state, field: () => world, rng, textSpeed: () => TEXT_FRAME_DELAY[textSpeed], fieldHms, log, battleLog, clock, audio: sound, saves });
+    scripts = options.createScriptRunner({ registries, labels, state, field: () => world, rng, textSpeed: () => TEXT_FRAME_DELAY[textSpeed], fieldHms, levelCap: capNow, log, battleLog, clock, audio: sound, saves });
     const start = (asked: BattleSetup) => {
       const setup = asked.wild.length && asked.kind !== 'tutorial' && cheatsNow(state)?.shiny ? { ...asked, wild: asked.wild.map((w) => (w.roamer ? w : { ...w, shiny: true as const })) } : asked;
       if (battle) throw new Error('startBattle: a battle is already running');
@@ -1097,6 +1099,7 @@ export function createGame(options: GameOptions): Game {
       if (!create) return false;
       const free = firstFreeBox(state);
       const bebe = `${ns}:FLAG_MET_BEBE` as Id;
+      const cap = capNow();
       b.run = create(b.setup, {
         // An expansion's level bands (contracts levelRules): its trainers as the bands field them; unchanged without rules.
         registries: registries.levelRules.size ? { ...registries, trainers: levelledTrainers(registries, state.badges) } : registries,
@@ -1108,6 +1111,8 @@ export function createGame(options: GameOptions): Game {
         ...(!b.setup.frontier && cheatsNow(state) ? { cheats: cheatsNow(state)! } : {}),
         catchExp: device.options().catchExp === 0,
         forgetHms: device.options().forgetHms === 0,
+        expAll: device.options().expAll === 0,
+        ...(cap === undefined ? {} : { levelCap: cap }),
         caught: state.pokedex.caught,
         pc: {
           current: { box: state.currentBox, name: state.boxes[state.currentBox]!.name },
@@ -1217,7 +1222,7 @@ export function createGame(options: GameOptions): Game {
     if (poketch) return poketch;
     poketchLoads = world.loads;
     fieldReplaced = false;
-    return (poketch = options.createPoketch({ registries, state, log, rng, clock, sound, radarChain: () => world.radarChain(), ...(registries.poketchApps.size ? { modApps } : {}) }));
+    return (poketch = options.createPoketch({ registries, state, log, rng, clock, sound, radarChain: () => world.radarChain(), levelCap: capNow, ...(registries.poketchApps.size ? { modApps } : {}) }));
   };
   /**
    * One Pokétch tick (field ticks only: menus and battles pause it, and it starts again after them). Its input is the

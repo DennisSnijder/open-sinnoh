@@ -1,14 +1,16 @@
 /**
- * The three comfort options on the real ROM (OPENSINNOH_NDS_ROM), all off unless the player turns them on:
+ * The comfort options on the real ROM (OPENSINNOH_NDS_ROM), all off unless the player turns them on:
  * - HMs without teaching them (`fieldHms`): the systems replays of the field HMs with the HM in the bag and a party that
  *   does not know it, by A in the field (Defog from the party menu) and Fly from the party's menu; the same places without
  *   the HM, without the badge and with the option off.
  * - a new move in an HM move's place (`forgetHms`): each of the eight, while that HM is in the bag.
  * - experience for a catch (`catchExp`): a level and the evolution after the battle, and none in the Safari Game.
+ * - experience for the whole team (`expAll`): one that only watched gains too.
+ * - the level cap (`levelCap`): the Gym Leaders' and the Champion's best by the badges, and a Rare Candy at it.
  */
 import { describe, expect, it } from 'vitest';
 import { createBattle } from '@opensinnoh/battle';
-import { keepsHmMove, type DeviceOptions, type PartyView } from '@opensinnoh/contracts';
+import { keepsHmMove, levelCap, type DeviceOptions, type PartyView } from '@opensinnoh/contracts';
 import { CountingStubLog, createGame, gameDriver, memoryDevice } from '@opensinnoh/game';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
@@ -120,4 +122,44 @@ describe.skipIf(!ROM)('experience for a catch (OPENSINNOH_NDS_ROM)', () => {
     }
     expect(ends[0]).toEqual(ends[1]);
   }, 240_000);
+});
+
+describe.skipIf(!ROM)('the level cap (OPENSINNOH_NDS_ROM)', () => {
+  it("is the best of the next Gym Leader, by the number of badges, then the Champion's, then none", async () => {
+    const { game } = await play('', {});
+    const [journal] = [...game.registries.newGame.values()].map((n) => n.journal!);
+    const badges = journal!.gyms.map((g) => g.badge);
+    const cap = (n: number, total = 0) => levelCap(game.registries, { badges: badges.slice(0, n), hallOfFame: { total, entries: [] } });
+    expect(Array.from({ length: 9 }, (_, n) => cap(n))).toEqual([14, 22, 26, 32, 37, 41, 44, 50, 62]);
+    expect(cap(8, 1)).toBeUndefined();
+  });
+
+  it('a Rare Candy has no effect at it', async () => {
+    // Piplup at level 15: past Roark's 14, and under Gardenia's 22 with the first badge.
+    const candy = resolveReplay('svc-rare-candy.replay', '').text;
+    const used = candy.slice(0, candy.indexOf('+1 assert state party[0].level 16'));
+    const after = async (text: string, levelCap: number) => {
+      const { game, result } = await play(text, { levelCap }, 'rare-candy');
+      expect(result.error).toBeUndefined();
+      return [game.state.party[0]!.level, game.state.bag.medicine?.length ?? 0];
+    };
+    expect(await after(used, 1)).toEqual([16, 0]);
+    expect(await after(used, 0)).toEqual([15, 1]);
+    expect(await after(`give badge platinum:BADGE_ID_COAL\n${used}`, 0)).toEqual([16, 0]);
+  }, 120_000);
+});
+
+describe.skipIf(!ROM)('experience for the whole team (OPENSINNOH_NDS_ROM)', () => {
+  it('one that only watched gains half, and both options off is the DS', async () => {
+    const text = resolveReplay('m2-evolve.replay', '').text;
+    const fight = text.slice(0, text.indexOf('+0 assert app evolution')).replace(/^(party 0 .*)$/m, '$1\nparty 1 platinum:SPECIES_STARLY 5 platinum:MOVE_TACKLE');
+    const gained = async (expAll: number) => {
+      const { game, result } = await play(fight, { expAll });
+      expect(result.error).toBeUndefined();
+      return game.state.party.map((m) => m.exp);
+    };
+    const [off, on] = [await gained(1), await gained(0)];
+    expect(on[0]).toBe(off[0]);
+    expect(on[1]).toBeGreaterThan(off[1]!);
+  }, 120_000);
 });

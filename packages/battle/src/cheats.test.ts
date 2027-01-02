@@ -1,6 +1,6 @@
 /**
  * The battle's two cheats (BattleDeps.cheats) on the fixture pack: every ball catches, and experience times two or four;
- * and the option for experience from a catch (BattleDeps.catchExp).
+ * and the options for experience: from a catch (BattleDeps.catchExp), for the whole team (expAll) and up to a level (levelCap).
  */
 import { describe, expect, it } from 'vitest';
 import { createPokemon, type Id, type Pokemon } from '@opensinnoh/core';
@@ -146,5 +146,68 @@ describe('experience for a catch (BattleDeps.catchExp)', () => {
       b.step(idle(b));
     }
     expect(seen).toEqual(['is yours!', 'experience!', 'pokedex', 'nickname']);
+  });
+});
+
+describe('experience for the whole team (BattleDeps.expAll)', () => {
+  const base = Math.floor((dex.species(f('SPECIES_SKYLET')).baseExp * 3) / 7);
+  const lead = (more: Partial<Pokemon> = {}) => mon('SPECIES_MOSSLET', 30, { moves: [f('MOVE_BOP')], pp: [30], ppUps: [0], ...more });
+  const rest = (more: Partial<Pokemon> = {}) => mon('SPECIES_EMBERKIT', 30, more);
+  /** Each one's experience and effort values, and every line of the battle. */
+  const won = (party: Pokemon[], more: Partial<BattleDeps>, c?: Cheats, setup: Partial<BattleSetup> = {}) => {
+    const b = battle(structuredClone(party), c, 1, setup, more);
+    const lines: string[] = [];
+    for (let i = 0; i < 30000 && !b.done(); i++) {
+      if (b.view().prompt?.kind === 'command') b.choose(bop());
+      b.step(idle(b));
+      const text = b.view().message?.done ? b.view().message!.text : '';
+      if (text && lines.at(-1) !== text) lines.push(text);
+    }
+    const r = b.done()!;
+    expect(r.outcome).toBe('won');
+    return { exp: r.party.map((m, i) => m.exp - party[i]!.exp), evs: r.party.map((m) => Object.values(m.evs).reduce((a, n) => a + n, 0)), levels: r.party.map((m) => m.level), levelled: r.levelled, told: lines.filter((l) => l.includes('experience')) };
+  };
+
+  it('all of it to the one that fought, half to each other, none to one that fainted, and one line for those that watched', () => {
+    const party = [rest({ hp: 0 }), lead(), rest(), rest()];
+    const r = won(party, { expAll: true });
+    expect(r.exp).toEqual([0, base, Math.floor(base / 2), Math.floor(base / 2)]);
+    expect(r.evs.map((n) => n > 0)).toEqual([false, true, true, true]);
+    expect(r.told).toHaveLength(2);
+    expect(r.told[1]).toContain('The others earned');
+    expect(won(party, {}).exp).toEqual([0, base, 0, 0]);
+  });
+
+  it('an Exp. Share adds nothing to it, and takes nothing from who fought', () => {
+    const party = [lead(), rest({ heldItem: f('ITEM_SHARE_CHARM') })];
+    expect(won(party, { expAll: true }).exp).toEqual([base, Math.floor(base / 2)]);
+  });
+
+  it('on its own the one that fought has no line about others', () => {
+    expect(won([lead()], { expAll: true }).told).toHaveLength(1);
+  });
+
+  it('one that watched levels up too', () => {
+    const r = won([lead(), mon('SPECIES_EMBERKIT', 5)], { expAll: true }, cheats({ exp: 4 }), { wild: [{ species: f('SPECIES_SKYLET'), level: 10 }] });
+    expect(r.levels[1]).toBeGreaterThan(5);
+    expect(r.levelled).toContain(1);
+  });
+});
+
+describe('the level cap (BattleDeps.levelCap)', () => {
+  const strong = { hp: 300, attack: 300, defense: 300, speed: 300, spAttack: 300, spDefense: 300 };
+  const fight = (level: number, levelCap?: number) => {
+    const m = mon('SPECIES_MOSSLET', level, { moves: [f('MOVE_BOP')], pp: [30], ppUps: [0], stats: strong, hp: 300 });
+    const r = play(battle([m], cheats({ exp: 4 }), 1, { wild: [{ species: f('SPECIES_SKYLET'), level: 40 }] }, levelCap === undefined ? {} : { levelCap }), bop)!;
+    expect(r.outcome).toBe('won');
+    return { level: r.party[0]!.level, gained: r.party[0]!.exp - m.exp, evs: Object.values(r.party[0]!.evs).some((n) => n > 0), at: r.party[0]!.exp };
+  };
+  it('a Pokémon reaches it and stops there, at the level\'s first point', () => {
+    expect(fight(12).level).toBe(14);
+    expect(fight(12, 13)).toMatchObject({ level: 13, at: mon('SPECIES_MOSSLET', 13).exp });
+    expect(fight(12, 20)).toEqual(fight(12));
+  });
+  it('at it or above, no experience but the effort values', () => {
+    for (const cap of [12, 10]) expect(fight(12, cap)).toMatchObject({ level: 12, gained: 0, evs: true });
   });
 });

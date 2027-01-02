@@ -323,10 +323,12 @@ export function optionsScreen(ctx: Pick<MenuContext, 'registries' | 'text' | 'ho
     { key: 'spiritombVendors', label: 'optSpiritombVendors', desc: 'optSpiritombVendorsDesc', values: () => ctx.text.onOff },
     // OpenSinnoh, not Platinum: the start menu shows the current objective.
     { key: 'objective', label: 'optObjective', desc: 'optObjectiveDesc', values: () => ctx.text.onOff },
-    // OpenSinnoh, not Platinum: HMs without teaching them, and experience for catching.
+    // OpenSinnoh, not Platinum: HMs without teaching them, experience for catching and for all, and a level cap.
     { key: 'fieldHms', label: 'optFieldHms', desc: 'optFieldHmsDesc', values: () => ctx.text.onOff },
     { key: 'forgetHms', label: 'optForgetHms', desc: 'optForgetHmsDesc', values: () => ctx.text.onOff },
     { key: 'catchExp', label: 'optCatchExp', desc: 'optCatchExpDesc', values: () => ctx.text.onOff },
+    { key: 'expAll', label: 'optExpAll', desc: 'optExpAllDesc', values: () => ctx.text.onOff },
+    { key: 'levelCap', label: 'optLevelCap', desc: 'optLevelCapDesc', values: () => ctx.text.onOff },
   ];
   const step = (row: number, delta: number) => {
     const r = rows[row]!;

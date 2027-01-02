@@ -404,10 +404,12 @@ export const SETTINGS: readonly Setting[] = [
   dsOption('objective', 'game', 'toggle', 'additions'),
   // The modern trade-evolution rule.
   dsOption('tradeEvolution', 'game', 'toggle', 'additions'),
-  // The modern comforts, off until the player turns them on: HMs without teaching them, HM moves that can be forgotten, experience for catching.
+  // The modern comforts, off until the player turns them on: HMs without teaching them, HM moves that can be forgotten, experience for catching and for all, a level cap.
   dsOption('fieldHms', 'game', 'toggle', 'additions'),
   dsOption('forgetHms', 'game', 'toggle', 'additions'),
   dsOption('catchExp', 'game', 'toggle', 'additions'),
+  dsOption('expAll', 'game', 'toggle', 'additions'),
+  dsOption('levelCap', 'game', 'toggle', 'additions'),
   // Naming keyboard: lowercase after the first capital.
   dsOption('autoLowercase', 'game', 'toggle', 'additions'),
   // Repeat play: NEW GAME offers to skip Rowan's intro once this device has finished it (OpenSinnoh, title/intro-skip.ts).

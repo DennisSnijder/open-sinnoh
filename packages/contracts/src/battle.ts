@@ -751,6 +751,13 @@ export interface BattleDeps {
   catchExp?: boolean;
   /** 0.155.0. `DeviceOptions.forgetHms`: a new move may take the place of an HM's (`keepsHmMove`). Absent: off (the DS). */
   forgetHms?: boolean;
+  /**
+   * 0.157.0. `DeviceOptions.expAll`: who fought gains a beaten foe's whole experience (not split), every other Pokémon that
+   * stands half of it, all with its effort values. Exp. Share then does nothing more. Absent: off (the DS).
+   */
+  expAll?: boolean;
+  /** 0.157.0. `levelCap`: no Pokémon gains experience past this level; effort values it does. Absent: none (the DS). */
+  levelCap?: number;
   /** Frames per character of battle messages (the text speed option). */
   textSpeed: number;
   log: StubLog;

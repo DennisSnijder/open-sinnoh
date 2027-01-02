@@ -152,7 +152,7 @@ test('the title and the game open the same Options screen: five sections, the sa
   // Installing a mod from a folder is offered where the browser picks folders (not on a phone).
   expect(title.rows.data!.map(([id]) => id)).toEqual(['exportSave', 'importSave', 'suspend', 'installMod', ...(info.project.name === 'phone' ? [] : ['installModFolder']), 'mod/demo-mod']);
   // The QoL additions (OpenSinnoh): GAME after the DS's six, CONTROLS before the bindings.
-  expect(title.rows.game!.map(([id]) => id)).toEqual(['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'followers', 'followerStyle', 'followerTalk', 'repelPrompt', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'tradeEvolution', 'fieldHms', 'forgetHms', 'catchExp', 'autoLowercase', 'introSkip', 'cheats']);
+  expect(title.rows.game!.map(([id]) => id)).toEqual(['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'followers', 'followerStyle', 'followerTalk', 'repelPrompt', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'tradeEvolution', 'fieldHms', 'forgetHms', 'catchExp', 'expAll', 'levelCap', 'autoLowercase', 'introSkip', 'cheats']);
   expect(title.rows.controls!.slice(0, 2).map(([id]) => id)).toEqual(['autoRun', 'itemWheel']);
   await board(page).locator('[role="tab"][data-section="game"]').click();
   await rowsFitTheList(page);

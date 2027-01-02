@@ -37,6 +37,9 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
+- 0.157.0 (no save bump; no importer change): `DeviceOptions.expAll` and `levelCap`, both off by default: the whole team gains
+  experience from a battle, and no Pokémon grows past the next Gym Leader's best (`levelCap` in level-rules.ts). `BattleDeps` takes
+  an optional `expAll` and `levelCap`, `CreateScriptRunner` and `PoketchDeps` an optional `levelCap` (absent: the DS).
 - 0.156.0 (no save bump; no importer change): `StoryActor.sprite`: a story scene's card shows a field sprite in place of its own
   pictures. The world sets it on the player's card at Spear Pillar in the HGSS look.
 - 0.155.0 (no save bump; no importer change): `DeviceOptions.forgetHms`, off by default: a new move may take the place of an

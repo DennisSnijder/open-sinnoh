@@ -17,6 +17,7 @@ import {
   genderOf,
   isShiny,
   levelFromExp,
+  expRoom,
   MAX_LEVEL,
   natureIndex,
   pushMove,
@@ -141,17 +142,17 @@ function daycareMon(d: Daycare, slot: number): DaycareMon {
   return m;
 }
 
-/** Decomp BoxPokemon_GiveExperience: the level after the steps' exp (nothing changes). */
-export function daycareLevel(dex: Dex, d: Daycare, slot: number): number {
+/** Decomp BoxPokemon_GiveExperience: the level after the steps' exp (nothing changes); `cap`: no further than that level (the level cap option). */
+export function daycareLevel(dex: Dex, d: Daycare, slot: number, cap?: number): number {
   const { mon, steps } = daycareMon(d, slot);
-  return levelFromExp(dex.expTable(dex.form(mon.species, mon.form).growthRate), mon.exp + steps);
+  return levelFromExp(dex.expTable(dex.form(mon.species, mon.form).growthRate), mon.exp + Math.min(steps, expRoom(dex, mon, cap)));
 }
 
 /** Decomp Daycare_GiveDaycareMonExperience: the levels gained so far. */
-export const daycareLevelsGained = (dex: Dex, d: Daycare, slot: number): number => daycareLevel(dex, d, slot) - daycareMon(d, slot).mon.level;
+export const daycareLevelsGained = (dex: Dex, d: Daycare, slot: number, cap?: number): number => daycareLevel(dex, d, slot, cap) - daycareMon(d, slot).mon.level;
 
 /** Decomp DaycareMon_BufferDaycarePrice: 100 + 100 per level gained. */
-export const daycareFee = (dex: Dex, d: Daycare, slot: number): number => 100 + 100 * daycareLevelsGained(dex, d, slot);
+export const daycareFee = (dex: Dex, d: Daycare, slot: number, cap?: number): number => 100 + 100 * daycareLevelsGained(dex, d, slot, cap);
 
 /**
  * Decomp Daycare_MoveToPartyFromDaycareSlot: the steps become exp (below level 100) and the Pokémon levels
@@ -159,11 +160,11 @@ export const daycareFee = (dex: Dex, d: Daycare, slot: number): number => 100 + 
  * (ov5_021E63E0: Pokemon_LevelUpMove, then Pokemon_ReplaceMove). Back in the party it is at full HP with
  * no status (Pokemon_FromBoxPokemon). The second slot shifts down.
  */
-export function withdrawMon(dex: Dex, d: Daycare, slot: number): Pokemon {
+export function withdrawMon(dex: Dex, d: Daycare, slot: number, cap?: number): Pokemon {
   const { mon, steps } = daycareMon(d, slot);
   if (mon.level !== MAX_LEVEL) {
     const table = dex.expTable(dex.form(mon.species, mon.form).growthRate);
-    const target = Math.min(mon.exp + steps, table[MAX_LEVEL]!);
+    const target = mon.exp + Math.min(steps, expRoom(dex, mon, cap));
     while (mon.level < MAX_LEVEL && target >= table[mon.level + 1]!) {
       for (const up of addExp(dex, mon, table[mon.level + 1]! - mon.exp)) for (const m of up.moves) if (m.result === 'full') pushMove(dex, mon, m.move);
     }

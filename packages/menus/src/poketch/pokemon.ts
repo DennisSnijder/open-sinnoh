@@ -348,7 +348,7 @@ export function daycareChecker(ctx: AppCtx): PoketchApp {
   const dex = dexOf(ctx.deps.registries);
   const read = () => {
     const d = structuredClone(ctx.deps.state.daycare);
-    const mons = d.mons.flatMap((m, slot) => (m ? [{ mon: m.mon, level: daycareLevel(dex, d, slot) }] : []));
+    const mons = d.mons.flatMap((m, slot) => (m ? [{ mon: m.mon, level: daycareLevel(dex, d, slot, ctx.deps.levelCap?.()) }] : []));
     return { mons, egg: d.offspring !== 0 };
   };
   let data = read();

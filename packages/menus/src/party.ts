@@ -20,8 +20,8 @@
  * Every panel shows the Ball Capsule marker of a Pokémon with one.
  * The battle's party (`party-select`) and the battle bag's target are battle.ts.
  */
-import { evolutionTarget, isShiny, maxPp, monGender, movesAtLevel, setMoveSlot, type Button, type Id, type Mail, type Pokemon, type Stats } from '@opensinnoh/core';
-import { canGiveItem, dexOf, fieldMoveStandIns, hmsInBag, itemCount, levelEvolutionTrigger, markCaught, newGameRecord, saveTvSegment, styleMark, takeItem as takeBagItem, type AppMenu, type AppResult, type PartyView } from '@opensinnoh/contracts';
+import { evolutionTarget, expRoom, isShiny, maxPp, monGender, movesAtLevel, setMoveSlot, type Button, type Id, type Mail, type Pokemon, type Stats } from '@opensinnoh/core';
+import { canGiveItem, dexOf, fieldMoveStandIns, hmsInBag, itemCount, levelCap, levelEvolutionTrigger, markCaught, newGameRecord, saveTvSegment, styleMark, takeItem as takeBagItem, type AppMenu, type AppResult, type PartyView } from '@opensinnoh/contracts';
 import { bySource, canShayminSky, contestEligible, detachCapsule, setCapsule, frontierBanned, HALL, canHold, canUseItemOn, giveHeldItem, giveMailFromPc, giveWrittenMail, isMail, sendMailToPc, stationeryOf, ITEM_GRACIDEA, itemPicksMove, itemRecord, setShayminForm, SHAYMIN_SKY, takeHeldItem, teachTm, tmCompatibility, useItemOnMon, type ItemUsedMessage } from '@opensinnoh/services';
 import { menuDialog, menuSe, type MenuContext } from './context.ts';
 import type { Text } from './dialog.ts';
@@ -573,7 +573,8 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
   };
   const useLevelItem = (slot: number, item: Id): Step => {
     const mon = party()[slot]!;
-    if (!canUseItemOn(ctx.registries, mon, item)) return say('partyNoEffect', [], done);
+    const cap = ctx.host.options().levelCap === 0 ? levelCap(ctx.registries, ctx.state) : undefined;
+    if (!canUseItemOn(ctx.registries, mon, item) || !expRoom(dexOf(ctx.registries), mon, cap)) return say('partyNoEffect', [], done);
     const before = { ...mon.stats };
     useItemOnMon(ctx.state, ctx.registries, slot, item, 0);
     const rows = (right: (s: keyof Stats) => string) => LEVEL_UP_STATS.map(([s, label]) => ({ label: t.t(label), right: right(s) }));

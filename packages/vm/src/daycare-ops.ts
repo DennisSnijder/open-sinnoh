@@ -147,7 +147,7 @@ export function daycareHandlers(r: Runner): Record<string, Handler> {
     buffer_daycare_gained_levels_by_slot: (t, _c, a) => {
       const slot = val(t, a[1]);
       if (!daycare().mons[slot]) return (dest(t, a[0], 0), 'continue');
-      const levels = daycareLevelsGained(dex(), daycare(), slot);
+      const levels = daycareLevelsGained(dex(), daycare(), slot, r.levelCap());
       t.slots[0] = nickname(daycareMon(slot));
       t.slots[1] = String(levels);
       dest(t, a[0], levels);
@@ -158,7 +158,7 @@ export function daycareHandlers(r: Runner): Record<string, Handler> {
       const slot = val(t, a[3]);
       const m = daycareMon(slot);
       t.slots[val(t, a[0])] = nickname(m);
-      t.slots[val(t, a[1])] = String(daycareLevel(dex(), daycare(), slot));
+      t.slots[val(t, a[1])] = String(daycareLevel(dex(), daycare(), slot, r.levelCap()));
       let gender = monGender(dex(), m);
       if (m.nickname === null && (local(m.species) === 'SPECIES_NIDORAN_F' || local(m.species) === 'SPECIES_NIDORAN_M')) gender = 'none';
       t.slots[val(t, a[2])] = gender === 'male' ? '♂' : gender === 'female' ? '♀' : '';
@@ -166,7 +166,7 @@ export function daycareHandlers(r: Runner): Record<string, Handler> {
     },
     buffer_daycare_price_by_slot: (t, _c, a) => {
       const slot = val(t, a[1]);
-      const fee = daycareFee(dex(), daycare(), slot);
+      const fee = daycareFee(dex(), daycare(), slot, r.levelCap());
       t.slots[0] = nickname(daycareMon(slot));
       t.slots[1] = String(fee);
       dest(t, a[0], fee);
@@ -177,7 +177,7 @@ export function daycareHandlers(r: Runner): Record<string, Handler> {
       const slot = val(t, a[1]);
       if (state().party.length >= PARTY_SIZE) throw new Error('move_mon_to_party_from_daycare_slot: the party is full');
       t.slots[0] = nickname(daycareMon(slot));
-      const m = withdrawMon(dex(), daycare(), slot);
+      const m = withdrawMon(dex(), daycare(), slot, r.levelCap());
       state().party.push(m);
       dest(t, a[0], native(m.species));
       return 'continue';

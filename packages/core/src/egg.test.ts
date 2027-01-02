@@ -307,6 +307,15 @@ describe('the daycare (Daycare_Update, deposit and withdraw)', () => {
     expect(d.mons).toEqual([null, null]);
   });
 
+  it('no further than a level cap, the price neither; one above it keeps its level', () => {
+    for (const [cap, level] of [[6, 6], [4, 4], [3, 4], [9, 7]] as const) {
+      const d = emptyDaycare();
+      depositMon(dex, d, mon('GROWER', { level: 4, moves: ['TACKLE'] }));
+      d.mons[0]!.steps = 343 - 64; // to level 7
+      expect([daycareLevel(dex, d, 0, cap), daycareFee(dex, d, 0, cap), withdrawMon(dex, d, 0, cap).level]).toEqual([level, 100 + 100 * (level - 4), level]);
+    }
+  });
+
   it('shifts the second slot down when the first leaves', () => {
     const d = daycare(mon('PIKACHU', { pid: FEMALE }), mon('RATTA'));
     withdrawMon(dex, d, 0);
