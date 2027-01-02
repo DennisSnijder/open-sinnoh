@@ -223,6 +223,9 @@ test('the summoning at Spear Pillar: the player in their look with their back to
         }
         throw new Error('Cyrus never turned round');
       }, { gender, character });
+      // The scene asks for the player's card when it first draws it, and keeps the picture before it until the card is there.
+      await settle(page);
+      await page.waitForFunction(() => !window.openSinnohApp!.sceneLoading());
       await settle(page);
       await page.screenshot({ path: `${SHOTS}/${look}-${gender}-pillar.png` });
       const { red, yellow, white } = await cardColours();
