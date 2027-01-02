@@ -37,6 +37,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 A number that is not here was never used.
+- 0.158.0 (no save bump; no importer change): `LoadedFont.ink(color)` gives the pictures of a font's glyphs in a colour by their
+  index (`GlyphPictures`), for the window's own ink too, in place of `image` (a whole atlas) and of an atlas for each colour.
 - 0.157.0 (no save bump; no importer change): `DeviceOptions.expAll` and `levelCap`, both off by default: the whole team gains
   experience from a battle, and no Pokémon grows past the next Gym Leader's best (`levelCap` in level-rules.ts). `BattleDeps` takes
   an optional `expAll` and `levelCap`, `CreateScriptRunner` and `PoketchDeps` an optional `levelCap` (absent: the DS).

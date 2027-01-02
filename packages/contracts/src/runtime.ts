@@ -655,10 +655,12 @@ export interface SignArt {
  */
 export type DrawScriptOverlay = (ctx: CanvasRenderingContext2D, view: ScriptView, font: LoadedFont, scale: number, frames?: OverlayFrames, unown?: LoadedFont) => void;
 
+/** 0.158.0. A font in one colour: the picture of a glyph, by its index, at (x, y) in an image. */
+export type GlyphPictures = (index: number) => { image: CanvasImageSource; x: number; y: number };
+
 export interface LoadedFont {
-  image: CanvasImageSource;
-  /** 0.122.0. The atlas in the window's colour N (`{color N}`, 1 to `TEXT_COLORS`): its letters and their shadow. */
-  ink?: (color: number) => CanvasImageSource;
+  /** 0.158.0 (before: an atlas). The glyphs in the window's colour N (`{color N}`, 1 to `TEXT_COLORS`; 0 is its own ink), letters with their shadow. */
+  ink: (color: number) => GlyphPictures;
   cellWidth: number;
   cellHeight: number;
   glyph: Map<string, { index: number; width: number }>;

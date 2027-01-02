@@ -12,11 +12,11 @@ import { baseNs, storyOnField, WAIT_DIAL, type ArrowArt, type AssetRef, type Ass
 import { createGame, saveFromJson, saveToJson, type Game, type GameDevice, type NewGameOptions, type PackChange } from '@opensinnoh/game';
 import { createApp, createPoketch } from '@opensinnoh/menus';
 import { mountFieldRenderer } from '@opensinnoh/render';
-import { drawScriptOverlay, loadFont } from '@opensinnoh/text';
+import { drawScriptOverlay } from '@opensinnoh/text';
 import { cutInView } from './battle/cut-ins.ts';
 import { drawBlackOut } from './black-out.ts';
 import { calmFade, calmView } from './calm-view.ts';
-import { tint } from './tint.ts';
+import { readFont, tint } from './tint.ts';
 import { PALETTES, UNDERGROUND_INKS } from './ui/pixel-font.ts';
 import type { Corner } from './layout.ts';
 import { createRadarDrawer, drawTrapCover } from './underground-radar.ts';
@@ -186,9 +186,9 @@ export async function createSession(
   // Asked for together: the stored reads share one transaction (store.ts batchedReader).
   const bitmap = async (atlas: AssetRef) => createImageBitmap(await assets.get(atlas));
   const fontLoading = Promise.all([bitmap(fontRecord.atlas), menuRecord && bitmap(menuRecord.atlas)]).then(([image, menuImage]) =>
-    tint({ ...loadFont(fontRecord, image), ...(menuRecord ? { menu: loadFont(menuRecord, menuImage!) } : {}) }, PALETTES.ink));
+    ({ ...readFont(fontRecord, image, PALETTES.ink), ...(menuRecord ? { menu: readFont(menuRecord, menuImage!, PALETTES.ink) } : {}) }));
   const [font, unownImage, frameArt] = await Promise.all([fontLoading, unownRecord ? bitmap(unownRecord.atlas) : undefined, fontLoading.then((f) => loadFrames(game, assets, f))]);
-  const unownFont = unownRecord ? tint(loadFont(unownRecord, unownImage!), PALETTES.ink) : undefined;
+  const unownFont = unownRecord ? readFont(unownRecord, unownImage!, PALETTES.ink) : undefined;
   const underground = frameArt?.underground;
   const undergroundFont = underground ? tint(font, [underground.text.fg, underground.text.shadow, ...UNDERGROUND_INKS]) : font;
   /** The FRAME option (saved with the game) picks the message box frame, but in the Underground, which has its own window style (UndergroundTextPrinter). */

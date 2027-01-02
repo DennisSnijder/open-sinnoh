@@ -59,9 +59,9 @@ describe('colours and sizes', () => {
     expect(ticks('{size 200}ab{size 100}')).toBe(ticks('{cursor_y 0}ab{cursor_y 0}'));
   });
 
-  it('take no width, and are drawn from the colour\'s atlas; twice the height is the first two rows once and the rest doubled', () => {
-    const image = (name: string) => ({ name, width: 16 }) as unknown as CanvasImageSource;
-    const font = { ...loadFont({ chars: 'ab', widths: [6, 5], cellWidth: 8, cellHeight: 16 }, image('own')), ink: (n: number) => image(`ink ${n}`) };
+  it('take no width, and are drawn from the colour\'s pictures; twice the height is the first two rows once and the rest doubled', () => {
+    const image = (name: string) => ({ name }) as unknown as CanvasImageSource;
+    const font = loadFont({ chars: 'ab', widths: [6, 5], cellWidth: 8, cellHeight: 16 }, (n) => pictures(image(n ? `ink ${n}` : 'own'))(n));
     expect(textWidth(font, markedText('{color 1}a{size 200}b'))).toBe(11);
     const calls: unknown[][] = [];
     const ctx = fakeCtx([]);
@@ -286,7 +286,7 @@ describe('png', () => {
 
 describe('drawScriptOverlay', () => {
   it('an ASCII apostrophe draws as the font\'s typographic one ("DON\'T" had a cell-wide gap)', () => {
-    const font = loadFont({ chars: 'DNT\u2019', widths: [6, 6, 6, 2], cellWidth: 8, cellHeight: 16 }, { width: 64 } as unknown as CanvasImageSource);
+    const font = loadFont({ chars: 'DNT\u2019', widths: [6, 6, 6, 2], cellWidth: 8, cellHeight: 16 }, pictures());
     expect(font.glyph.get("'")).toEqual(font.glyph.get('\u2019'));
   });
 
@@ -304,7 +304,7 @@ describe('drawScriptOverlay', () => {
       fillRect: (...a: unknown[]) => calls.push(['fillRect', ...a]),
       drawImage: (...a: unknown[]) => calls.push(['drawImage', ...a.slice(1)]),
     } as unknown as CanvasRenderingContext2D;
-    const font: LoadedFont = loadFont({ chars: 'HiYESNO', widths: [6, 3, 6, 6, 6, 6, 6], cellWidth: 8, cellHeight: 16 }, { width: 64 } as unknown as CanvasImageSource);
+    const font: LoadedFont = loadFont({ chars: 'HiYESNO', widths: [6, 3, 6, 6, 6, 6, 6], cellWidth: 8, cellHeight: 16 }, pictures());
     const view: ScriptView = { message: { text: 'Hi', waitingForInput: true }, yesNo: { yes: 'YES', no: 'NO', cursor: 1 }, menu: null, panel: { kind: 'idle', title: '' }, app: null };
     drawScriptOverlay(ctx, view, font, 2);
     const glyphs = calls.filter((c) => c[0] === 'drawImage');
@@ -318,7 +318,7 @@ describe('drawScriptOverlay', () => {
   it('draws a scripted menu: entries 12 px in, the cursor on its row, and list scroll marks', () => {
     const calls: unknown[][] = [];
     const ctx = fakeCtx(calls);
-    const font: LoadedFont = loadFont({ chars: 'YESNO', widths: [6, 6, 6, 6, 6], cellWidth: 8, cellHeight: 16 }, { width: 64 } as unknown as CanvasImageSource);
+    const font: LoadedFont = loadFont({ chars: 'YESNO', widths: [6, 6, 6, 6, 6], cellWidth: 8, cellHeight: 16 }, pictures());
     const view: ScriptView = { message: null, yesNo: null, menu: { entries: ['YES', 'NO', 'NO'], cursor: 1, columns: 1, rows: 2, top: 1, x: 200, y: 8, width: 40 }, panel: { kind: 'idle', title: '' }, app: null };
     drawScriptOverlay(ctx, view, font, 2);
     const glyphs = calls.filter((c) => c[0] === 'drawImage');
@@ -344,7 +344,7 @@ describe('drawScriptOverlay', () => {
   it('draws the current-floor window: framed, each line at its offset in the interior', () => {
     const calls: unknown[][] = [];
     const ctx = fakeCtx(calls);
-    const font: LoadedFont = loadFont({ chars: 'C2F', widths: [6, 6, 6], cellWidth: 8, cellHeight: 16 }, { width: 64 } as unknown as CanvasImageSource);
+    const font: LoadedFont = loadFont({ chars: 'C2F', widths: [6, 6, 6], cellWidth: 8, cellHeight: 16 }, pictures());
     const floorWindow = { x: 160, y: 8, width: 88, height: 32, lines: [{ text: 'C', x: 0, y: 0 }, { text: '2F', x: 32, y: 16 }] };
     drawScriptOverlay(ctx, { message: null, yesNo: null, menu: null, floorWindow, panel: { kind: 'idle', title: '' }, app: null }, font, 2);
     const glyphs = calls.filter((c) => c[0] === 'drawImage');
@@ -361,7 +361,7 @@ describe('drawScriptOverlay', () => {
   it('draws the money window: framed, the label at the top left and the amount right-aligned on line 2', () => {
     const calls: unknown[][] = [];
     const ctx = fakeCtx(calls);
-    const font: LoadedFont = loadFont({ chars: 'M$12 ', widths: [7, 5, 6, 6, 4], cellWidth: 8, cellHeight: 16 }, { width: 64 } as unknown as CanvasImageSource);
+    const font: LoadedFont = loadFont({ chars: 'M$12 ', widths: [7, 5, 6, 6, 4], cellWidth: 8, cellHeight: 16 }, pictures());
     const moneyWindow = { x: 8, y: 8, width: 80, height: 32, label: 'M', amount: '$  12' };
     drawScriptOverlay(ctx, { message: null, yesNo: null, menu: null, moneyWindow, panel: { kind: 'idle', title: '' }, app: null }, font, 2);
     const glyphs = calls.filter((c) => c[0] === 'drawImage');
@@ -377,7 +377,7 @@ describe('drawScriptOverlay', () => {
     const ctx = fakeCtx(calls);
     const fills: string[] = [];
     Object.defineProperty(ctx, 'fillStyle', { set: (v: string) => fills.push(v), get: () => '' });
-    const font: LoadedFont = loadFont({ chars: 'Hi', widths: [6, 3], cellWidth: 8, cellHeight: 16 }, { width: 64 } as unknown as CanvasImageSource);
+    const font: LoadedFont = loadFont({ chars: 'Hi', widths: [6, 3], cellWidth: 8, cellHeight: 16 }, pictures());
     const sign = (kind: 'map' | 'landmark', offset: number): ScriptView => ({ message: { text: 'Hi', waitingForInput: false, signpost: { kind, offset } }, yesNo: null, menu: null, panel: { kind: 'idle', title: '' }, app: null });
     drawScriptOverlay(ctx, sign('map', 16), font, 2);
     // Map sign text window at (72, 152), 16 px low → canvas (144, 336).
@@ -396,7 +396,7 @@ describe('drawScriptOverlay', () => {
     const calls: unknown[][] = [];
     const ctx = fakeCtx(calls);
     const image = (name: string) => ({ name, width: 64 }) as unknown as CanvasImageSource;
-    const font = (name: string) => loadFont({ chars: 'Hi', widths: [6, 3], cellWidth: 8, cellHeight: 16 }, image(name));
+    const font = (name: string) => loadFont({ chars: 'Hi', widths: [6, 3], cellWidth: 8, cellHeight: 16 }, pictures(image(name)));
     const art = (name: string) => ({ image: image(name), width: 24, height: 24, slice: [8, 8, 8, 8] as [number, number, number, number] });
     const cells = [{ x: 0, y: 0, w: 48, h: 32 }, { x: 48, y: 0, w: 48, h: 32 }];
     const frames = { message: art('message'), window: art('window'), signs: { arrow: { board: art('board'), font: font('sign'), pictures: { image: image('pictures'), cells } } } };
@@ -415,7 +415,7 @@ describe('drawScriptOverlay', () => {
 
   it("draws the waiting arrow on the frame's right while the text waits, in the frame's art, and the font's menu cursor", () => {
     const image = (name: string) => ({ name, width: 64 }) as unknown as CanvasImageSource;
-    const font = loadFont({ chars: 'Hi‣', widths: [6, 3, 6], cellWidth: 8, cellHeight: 16 }, image('font'));
+    const font = loadFont({ chars: 'Hi‣', widths: [6, 3, 6], cellWidth: 8, cellHeight: 16 }, pictures(image('font')));
     const art: NineSliceArt = { image: image('frame'), width: 24, height: 24, slice: [8, 8, 8, 8] };
     const arrow = (name: string) => ({ image: image(name), cells: [0, 1, 2].map((i) => ({ x: i * 16, y: 0, w: 16, h: 16, ox: 3, oy: 0 })) });
     const frames: OverlayFrames = { message: art, window: art, arrow: arrow('arrow'), dial: { image: image('dial'), cells: Array.from({ length: 8 }, (_, i) => ({ x: i * 16, y: 0, w: 16, h: 16, ox: 0, oy: 0 })) }, signs: { scrolling: { board: art, font, arrow: arrow('blue') } } };
@@ -437,7 +437,7 @@ describe('drawScriptOverlay', () => {
   });
 
   it('{cursor_x} starts the next glyph at that column of the window, in messages and menus, and prints as any other code does', () => {
-    const wide = loadFont({ chars: 'ab$1', widths: [6, 6, 6, 6], cellWidth: 8, cellHeight: 16 }, { width: 32 } as never);
+    const wide = loadFont({ chars: 'ab$1', widths: [6, 6, 6, 6], cellWidth: 8, cellHeight: 16 }, pictures());
     const page = toPrintOps('ab{cursor_x 40}$1').map(opText).join('');
     expect(measureWith(wide)(page)).toBe(52);
     expect(withoutMarks(page)).toBe('ab $1');
@@ -469,6 +469,9 @@ describe('drawScriptOverlay', () => {
     expect(hitChoice(3, { x: 0, y: 0 })).toBe(-1);
   });
 });
+
+/** A font's glyphs in one row of 8×16 cells, in the same picture whatever the colour. */
+const pictures = (image = {} as CanvasImageSource): LoadedFont['ink'] => () => (index) => ({ image, x: index * 8, y: 0 });
 
 function fakeCtx(calls: unknown[][]): CanvasRenderingContext2D {
   return {

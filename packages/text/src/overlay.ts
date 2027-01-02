@@ -6,7 +6,7 @@
  * Signposts are the ROM's boards with their pictures (`OverlayFrames.signs`); without one, original drawn ones. The waiting
  * arrow and dial are the ROM's too (`OverlayFrames.arrow`, `dial`), and the menus' cursor is the message font's.
  */
-import { menuRects, YES_NO_BOX, columnOf, styleOf, type DrawScriptOverlay, type LoadedFont, type MenuView, type NineSliceArt, type SignpostKind, type TextStyle } from '@opensinnoh/contracts';
+import { menuRects, YES_NO_BOX, columnOf, styleOf, type DrawScriptOverlay, type GlyphPictures, type LoadedFont, type MenuView, type NineSliceArt, type SignpostKind, type TextStyle } from '@opensinnoh/contracts';
 import { LINE_HEIGHT } from './printer.ts';
 import { measureWith, MESSAGE_BOX } from './layout.ts';
 
@@ -247,28 +247,23 @@ export function textWidth(font: LoadedFont, s: string): number {
 /** The rows of a glyph that {size 200} leaves as they are. */
 const TALL_TOP = 2;
 
-function inkOf(font: LoadedFont, color: number): CanvasImageSource {
-  if (color === 0) return font.image;
-  if (!font.ink) throw new Error(`drawText: a font without colours for colour ${color}`);
-  return font.ink(color);
-}
-
 /**
  * Draws a string with a bitmap font at canvas pixel (x, y). Unknown chars are skipped by their cell width; a column mark's
  * next glyph starts that far from `window` (the window's left edge, the string's start when not given). A style mark picks the
- * colour's atlas, and twice the height (Window_CopyGlyph: a glyph's first two rows once, the others twice; as wide as ever).
+ * colour's pictures, and twice the height (Window_CopyGlyph: a glyph's first two rows once, the others twice; as wide as ever).
  */
 export function drawText(ctx: CanvasRenderingContext2D, font: LoadedFont, s: string, x: number, y: number, scale: number, window = x): void {
-  const cols = Math.floor((font.image as { width: number }).width / font.cellWidth);
   const { cellWidth: w, cellHeight: h } = font;
   let cx = x;
   let style: TextStyle = { color: 0, tall: false };
-  let image = font.image;
+  let pictures = font.ink(0);
+  // All the pictures before the first is drawn: painting one on a sheet that is being drawn from has the browser copy the sheet.
+  const glyphs: { picture: ReturnType<GlyphPictures>; left: number; tall: boolean }[] = [];
   for (const c of s) {
     const next = styleOf(c);
     if (next) {
       style = next;
-      image = inkOf(font, style.color);
+      pictures = font.ink(style.color);
       continue;
     }
     const column = columnOf(c);
@@ -281,25 +276,27 @@ export function drawText(ctx: CanvasRenderingContext2D, font: LoadedFont, s: str
       cx += w * scale;
       continue;
     }
-    const sx = (g.index % cols) * w;
-    const sy = Math.floor(g.index / cols) * h;
-    if (style.tall) {
-      ctx.drawImage(image, sx, sy, w, TALL_TOP, cx, y, w * scale, TALL_TOP * scale);
-      ctx.drawImage(image, sx, sy + TALL_TOP, w, h - TALL_TOP, cx, y + TALL_TOP * scale, w * scale, (h - TALL_TOP) * 2 * scale);
-    } else ctx.drawImage(image, sx, sy, w, h, cx, y, w * scale, h * scale);
+    glyphs.push({ picture: pictures(g.index), left: cx, tall: style.tall });
     cx += g.width * scale;
+  }
+  for (const { picture, left, tall } of glyphs) {
+    const { image, x: sx, y: sy } = picture;
+    if (tall) {
+      ctx.drawImage(image, sx, sy, w, TALL_TOP, left, y, w * scale, TALL_TOP * scale);
+      ctx.drawImage(image, sx, sy + TALL_TOP, w, h - TALL_TOP, left, y + TALL_TOP * scale, w * scale, (h - TALL_TOP) * 2 * scale);
+    } else ctx.drawImage(image, sx, sy, w, h, left, y, w * scale, h * scale);
   }
 }
 
-/** Builds a LoadedFont from a Font record's fields and its decoded atlas image. */
-export function loadFont(record: { chars: string; widths: number[]; cellWidth: number; cellHeight: number }, image: CanvasImageSource): LoadedFont {
+/** Builds a LoadedFont from a Font record's fields and its glyphs' pictures. */
+export function loadFont(record: { chars: string; widths: number[]; cellWidth: number; cellHeight: number }, ink: LoadedFont['ink']): LoadedFont {
   const chars = Array.from(record.chars);
   if (chars.length !== record.widths.length) throw new Error(`font: ${chars.length} chars but ${record.widths.length} widths`);
   const glyph = new Map(chars.map((c, index) => [c, { index, width: record.widths[index]! }]));
   // The DS font has the typographic apostrophe only; our own UI strings type the ASCII one ("DON'T").
   const apostrophe = glyph.get('\u2019');
   if (!glyph.has("'") && apostrophe) glyph.set("'", apostrophe);
-  return { image, cellWidth: record.cellWidth, cellHeight: record.cellHeight, glyph };
+  return { ink, cellWidth: record.cellWidth, cellHeight: record.cellHeight, glyph };
 }
 
 // Local copy of contracts 0.3.1 `choiceRects` / `hitChoice` (packages/contracts/src/ui.ts on main);

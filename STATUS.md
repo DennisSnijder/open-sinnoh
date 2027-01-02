@@ -5,7 +5,7 @@ Fame and the credits, and on into the post-game. The European English Platinum (
 French, Spanish, Italian, Japanese and Korean ones import and play in their own language, OpenSinnoh's own words too. What's
 next is in [ROADMAP.md](ROADMAP.md); the design decisions are in [docs/decisions.md](docs/decisions.md).
 
-Versions: contracts 0.157.0, importer `platinum-126`, HeartGold importer `heartgold-15`, HeartGold asset pack `hgss-18` (1.1.0).
+Versions: contracts 0.158.0, importer `platinum-126`, HeartGold importer `heartgold-15`, HeartGold asset pack `hgss-18` (1.1.0).
 
 ## Works
 

@@ -9,7 +9,7 @@ import { BLUE, RED, tint, type Inks } from '../tint.ts';
 
 const INK = ['#484848', '#d0d0c8'] as const;
 
-/** Letter and shadow colours (the atlas has two inks: dark letters, light shadow), then those of `{color 1}` on (tint.ts `Inks`). */
+/** Letter and shadow colours (the font's picture has two inks: dark letters, light shadow), then those of `{color 1}` on (tint.ts `Inks`). */
 export const PALETTES = {
   /** Dark text on the paper windows (the DS look). */
   ink: INK,

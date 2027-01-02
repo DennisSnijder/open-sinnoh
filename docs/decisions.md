@@ -2589,6 +2589,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   localStorage (`opensinnoh:import-checked`; the build is the game chunk's hashed name), and the next ones take the records
   as they are. What a mod or an add-on adds or changes is checked at every start, and an update checks everything. A start
   that fails takes the stamp away, so the next one checks in full and says what is wrong.
+- **A font's glyphs are painted when a text first uses them** (app `tint.ts`), on sheets of 64 for each pair of a letter's and
+  its shadow's colour, which all windows with those colours share. A font's picture is read once into a byte a pixel and let go.
+  Before, each window's colours had a copy of the whole picture, 3 MB of it in Korean: a battle, the menus, the Pokédex, a
+  letter and the Underground took 106 MB there, now 3.1 (18 → 1.8 in Japanese, 15 → 1.5 in English), and a colour's first text
+  no longer waits for its copy.
 - **A canvas whose pixels are read asks for `willReadFrequently` with its first `getContext`:** later the browser no longer
   listens, and each read then waits for the GPU.
 - **The import's files are stored as bytes, not Blobs.** Browsers keep each Blob in a file of its own on the disk, and
