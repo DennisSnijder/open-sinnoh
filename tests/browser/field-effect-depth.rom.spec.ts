@@ -292,9 +292,9 @@ const REFLECTIVE = ['PUDDLE', 'PUDDLE_NO_SPLASHING', 'WATER_RIVER', 'REFLECTIVE'
 /**
  * `whole`: the water reaches past the reflections' lower ends (the characters stand on the top row of a puddle 3 rows
  * long), so each shows its whole height on screen. Elsewhere the puddle's far rim, the river bank in front or the
- * floor's opaque texels hide part of it, as on the DS.
+ * floor's opaque texels hide part of it, as on the DS. `floor`: how far under the player's ground the mirroring floor lies.
  */
-const SCENES: { name: string; lines: string[]; actors: number; whole?: true }[] = [
+const SCENES: { name: string; lines: string[]; actors: number; whole?: true; floor?: number }[] = [
   {
     // The player and the follower (Infernape) stand in the 4×3 puddle.
     name: 'solaceon-puddle',
@@ -328,6 +328,13 @@ const SCENES: { name: string; lines: string[]; actors: number; whole?: true }[] 
     lines: ['warp platinum:MAP_HEADER_IRON_RUINS 7 3 down', 'until idle', '+0 press down', 'until position 7 7', '+0 release down', 'until idle'],
     actors: 1,
   },
+  {
+    // In the door of the way to the Hall of Fame, as its scene begins: the black outside lies as low as the floor, 2 units down, and hides it.
+    name: 'hall-of-fame-door',
+    lines: ['warp platinum:MAP_HEADER_POKEMON_LEAGUE_HALLWAY_TO_HALL_OF_FAME 5 23 up', '+0 assert state player.z 23'],
+    actors: 3,
+    floor: 2,
+  },
 ];
 
 for (const scene of SCENES) {
@@ -337,7 +344,7 @@ for (const scene of SCENES) {
     await waitForScene(page);
     await page.screenshot({ path: `${SHOTS}/${scene.name}-app.png` });
     const result = await page.evaluate(
-      async ({ reflective }) => {
+      async ({ reflective, floor }) => {
         const three = (await new Function('return import("/__test/three.js")')()) as typeof import('three');
         const store = (await new Function('return import("/__test/store.js")')()) as typeof import('../../packages/app/src/store.ts');
         const { importedSource } = (await new Function('return import("/__test/pack-source.js")')()) as typeof import('../../packages/app/src/pack-source.ts');
@@ -409,7 +416,7 @@ for (const scene of SCENES) {
           });
           for (const o of sprites) o.material.visible = true;
           // Each reflection pixel's view ray meets the reflective surface (the player's ground) over a tile.
-          const ground = game.world.view().actors.find((a) => a.localId === 255)!.cur[1];
+          const ground = game.world.view().actors.find((a) => a.localId === 255)!.cur[1] - floor;
           const camera = internals.camera;
           let inside = 0;
           const outside: [number, number, string][] = [];
@@ -432,7 +439,7 @@ for (const scene of SCENES) {
           db.close();
         }
       },
-      { reflective: REFLECTIVE },
+      { reflective: REFLECTIVE, floor: scene.floor ?? 0 },
     );
     const { image, ...counts } = result;
     mkdirSync(SHOTS, { recursive: true });

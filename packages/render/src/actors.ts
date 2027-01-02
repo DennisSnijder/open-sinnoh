@@ -59,7 +59,7 @@ const REFLECTS: Record<string, { wobble: boolean; depth: number }> = {
   PUDDLE_NO_SPLASHING: { wobble: false, depth: 12 },
 };
 /** How far under the character's ground the reflection's depth plane lies. */
-const REFLECTION_PLANE = 1;
+const REFLECTION_PLANE = 3;
 /**
  * The '!' emote (decomp ov5_021F5A10.c): drawn at the object position + (0, 32, 1), bouncing up by
  * these offsets on its first ticks (velocity 6, −2 per tick), then resting.
